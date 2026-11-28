@@ -66,8 +66,9 @@ impl Predicate {
                 } else {
                     "OR"
                 };
-                let left = pair[0].emit(depth + 1, nodes)?;
-                let right = pair[1].emit(depth + 1, nodes)?;
+                let [left, right] = pair.as_ref();
+                let left = left.emit(depth + 1, nodes)?;
+                let right = right.emit(depth + 1, nodes)?;
                 format!("({left}) {op} ({right})")
             }
         })
@@ -158,3 +159,22 @@ impl std::fmt::Display for Cell {
         }
     }
 }
+
+/// One private definition, without parameters or results. Zero id and revision
+/// identify a new draft. Positive revisions are checked by the writer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Draft {
+    /// Definition identifier.
+    pub id: i64,
+    /// Revision opened for editing.
+    pub revision: i64,
+    /// Staff member's title.
+    pub name: String,
+    /// Original authoring language.
+    pub mode: String,
+    /// Versioned blocks or handwritten SQL.
+    pub body: String,
+}
+
+/// A private library listing, limited to 100 definitions.
+pub type Library = Vec<(i64, String, i64)>;

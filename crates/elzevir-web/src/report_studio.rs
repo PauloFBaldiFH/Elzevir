@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of the bounded inventory projection.
 
-use axum::extract::{Form, State};
+use std::sync::Arc;
+
+use axum::extract::{Form, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::reports::studio::{Definition, PreviewError};
+use elzevir_app::reports::studio::{Definition, Draft, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{ReportStudio, StudioResult};
 use serde::Deserialize;
@@ -20,6 +22,9 @@ const DEFAULT_BLOCKS: &str = r#"{"version":1,"columns":["item_id","instance_id",
 #[derive(Deserialize)]
 #[serde(default)]
 pub(crate) struct Input {
+    id: i64,
+    revision: i64,
+    name: String,
     csrf: String,
     mode: String,
     definition: String,
@@ -31,6 +36,9 @@ pub(crate) struct Input {
 impl Default for Input {
     fn default() -> Self {
         Self {
+            id: 0,
+            revision: 0,
+            name: String::new(),
             csrf: String::new(),
             mode: "blocks".into(),
             definition: DEFAULT_BLOCKS.into(),
@@ -47,7 +55,7 @@ async fn access(
 ) -> Result<(ActiveSession, StaffAccount), Box<Response>> {
     let session = current_session(state, headers)
         .ok_or_else(|| Box::new(Redirect::to("/equipe/login").into_response()))?;
-    let directory = state.inner.staff.clone();
+    let directory = Arc::clone(&state.inner.staff);
     let login = session.identity.login.clone();
     let account = tokio::task::spawn_blocking(move || directory.by_login(&login))
         .await
@@ -71,6 +79,15 @@ fn screen<'a>(
 ) -> ReportStudio<'a> {
     ReportStudio {
         t: &state.inner.i18n,
+        id: input.id,
+        revision: input.revision,
+        name: &input.name,
+        library: Vec::new(),
+        show_library: false,
+        search: String::new(),
+        order: String::new(),
+        page: 1,
+        pages: 1,
         csrf: &session.csrf,
         can_sql: account.permissions.contains(&Permission::ReportSql),
         can_export: account.permissions.contains(&Permission::ReportExport),
@@ -84,17 +101,119 @@ fn screen<'a>(
     }
 }
 
-pub(crate) async fn page(State(state): State<AppState>, headers: HeaderMap) -> Response {
-    match access(&state, &headers).await {
-        Ok((session, account)) => render(&screen(&state, &session, &account, &Input::default())),
-        Err(response) => *response,
+#[derive(Default, Deserialize)]
+#[serde(default)]
+pub(crate) struct Open {
+    id: i64,
+    q: String,
+    order: String,
+    page: usize,
+}
+
+pub(crate) async fn page(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(open): Query<Open>,
+) -> Response {
+    let (session, account) = match access(&state, &headers).await {
+        Ok(pair) => pair,
+        Err(response) => return *response,
+    };
+    let Some(reader) = state.reports.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let owner = account.id;
+    let sql = account.permissions.contains(&Permission::ReportSql);
+    let loaded = tokio::task::spawn_blocking(move || {
+        let library = reader.library(owner, sql)?;
+        let draft = if open.id == 0 {
+            None
+        } else {
+            reader.draft(owner, open.id, sql)?
+        };
+        Ok::<_, elzevir_app::reports::ReportError>((library, draft))
+    })
+    .await;
+    let Ok(Ok((mut library, draft))) = loaded else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let mut input = Input::default();
+    if let Some(d) = draft {
+        input.id = d.id;
+        input.revision = d.revision;
+        input.name = d.name;
+        if d.mode == "sql" {
+            input.sql = d.body;
+        } else {
+            input.definition = d.body;
+        }
+        input.mode = d.mode;
+    } else if open.id != 0 {
+        return StatusCode::NOT_FOUND.into_response();
     }
+    let mut page = screen(&state, &session, &account, &input);
+    let search = open.q.trim().to_lowercase();
+    if search.len() > 256 {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    library.retain(|(_, title, _)| title.to_lowercase().contains(&search));
+    if open.order == "revision" {
+        library.sort_by(|a, b| b.2.cmp(&a.2).then(a.1.cmp(&b.1)).then(a.0.cmp(&b.0)));
+    }
+    page.pages = library.len().div_ceil(20).max(1);
+    page.page = open.page.clamp(1, page.pages);
+    page.search = open.q;
+    page.order = open.order;
+    page.show_library = open.id == 0 && (!library.is_empty() || !search.is_empty());
+    page.library = library
+        .into_iter()
+        .skip((page.page - 1) * 20)
+        .take(20)
+        .collect();
+    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+fn convert(
+    state: &AppState,
+    session: &ActiveSession,
+    account: &StaffAccount,
+    input: &mut Input,
+) -> Response {
+    let error = if input.format == "to_blocks" {
+        if let Some(definition) = Definition::from_sql(&input.sql) {
+            let Ok(json) = serde_json::to_string(&definition) else {
+                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            };
+            input.definition = json;
+            input.mode = "blocks".into();
+            None
+        } else {
+            Some("studio-unconvertible")
+        }
+    } else if let Some(sql) = serde_json::from_str::<Definition>(&input.definition)
+        .ok()
+        .and_then(|d| d.sql())
+    {
+        input.sql = sql;
+        input.mode = "sql".into();
+        None
+    } else {
+        Some("studio-invalid-blocks")
+    };
+    let mut page = screen(state, session, account, input);
+    page.message = error;
+    let status = if error.is_some() {
+        StatusCode::UNPROCESSABLE_ENTITY
+    } else {
+        StatusCode::OK
+    };
+    (status, render(&page)).into_response()
 }
 
 pub(crate) async fn run(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(input): Form<Input>,
+    Form(mut input): Form<Input>,
 ) -> Response {
     let (session, account) = match access(&state, &headers).await {
         Ok(pair) => pair,
@@ -103,9 +222,16 @@ pub(crate) async fn run(
     let mut page = screen(&state, &session, &account, &input);
     if !tokens_match(&session.csrf, &input.csrf)
         || (input.mode == "sql" && !page.can_sql)
-        || (input.format != "html" && !page.can_export)
+        || (matches!(input.format.as_str(), "to_sql" | "to_blocks") && !page.can_sql)
+        || (!matches!(
+            input.format.as_str(),
+            "html" | "save" | "to_sql" | "to_blocks"
+        ) && !page.can_export)
     {
         return StatusCode::FORBIDDEN.into_response();
+    }
+    if matches!(input.format.as_str(), "to_blocks" | "to_sql") {
+        return convert(&state, &session, &account, &mut input);
     }
     let generated;
     let sql = match input.mode.as_str() {
@@ -125,9 +251,37 @@ pub(crate) async fn run(
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Ok(slot) = state.inner.report_slots.clone().try_acquire_owned() else {
+    let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
+    if input.format == "save" {
+        let draft = Draft {
+            id: input.id,
+            revision: input.revision,
+            name: input.name.clone(),
+            mode: input.mode.clone(),
+            body: if input.mode == "blocks" {
+                input.definition.clone()
+            } else {
+                input.sql.clone()
+            },
+        };
+        let saved = tokio::task::spawn_blocking(move || {
+            let _slot = slot;
+            reader.save_draft(account.id, draft)
+        })
+        .await;
+        return match saved {
+            Ok(Ok(id)) => {
+                Redirect::to(&format!("/equipe/relatorios/estudio?id={id}")).into_response()
+            }
+            Ok(Err(PreviewError::Refused)) => {
+                page.message = Some("studio-save-refused");
+                (StatusCode::CONFLICT, render(&page)).into_response()
+            }
+            _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        };
+    }
     let query = sql.to_owned();
     let value = input.value;
     let preview = tokio::task::spawn_blocking(move || {
@@ -158,4 +312,16 @@ pub(crate) async fn run(
         partial_result: result.partial_result,
     });
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+pub(crate) fn routes() -> axum::Router<AppState> {
+    use axum::routing::get;
+    axum::Router::new()
+        .route("/equipe/relatorios", get(super::reports::page))
+        .route(
+            "/equipe/relatorios/estudio",
+            get(page)
+                .post(run)
+                .layer(axum::extract::DefaultBodyLimit::max(32768)),
+        )
 }

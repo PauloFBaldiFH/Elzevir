@@ -1527,6 +1527,7 @@ dependencies = [
  "mimalloc",
  "ring",
  "rpassword",
+ "rusqlite",
  "rustix 1.1.6",
  "rustls",
  "rustls-native-certs",
