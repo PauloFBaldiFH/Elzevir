@@ -21,6 +21,9 @@ pub enum WriteCommand {
     /// In-process repository operation. Its operator must come from an authorized session.
     #[serde(skip)]
     Repository(Box<crate::repository::RepositoryCommand>),
+    /// Atomic import of independently identified semantic authorities.
+    #[serde(skip)]
+    ImportAuthorities(Box<crate::import::authority::Command>),
     /// Atomic import of private registration fields.
     #[serde(skip)]
     ImportPatrons(Box<crate::import::patron::Command>),
@@ -72,6 +75,8 @@ enum AuditPayload<'a> {
 pub enum WriteOutput {
     /// Optional receipt for a repository upload.
     Repository(Option<Box<crate::repository::UploadReceipt>>),
+    /// Authority review counts after confirmation.
+    AuthoritiesImported(crate::import::independent::Review),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
     /// A staff account was created.
@@ -95,6 +100,9 @@ pub enum WriteRefusal {
     /// Idempotent replay rolls back its redundant audit entry.
     #[error("repository upload already committed")]
     RepositoryReplay(Box<crate::repository::UploadReceipt>),
+    /// Authority confirmation lost its reviewed identity, version or authorization.
+    #[error("authority import requires a new authorized review")]
+    AuthorityImport,
     /// Private registration plan is stale, unauthorized or conflicts with a native patron.
     #[error("registration import requires a new authorized review")]
     PatronImport,
@@ -122,6 +130,9 @@ impl WriteCommand {
     #[must_use]
     pub fn audit_payload(&self) -> impl Serialize {
         match self {
+            Self::ImportAuthorities(cmd) => AuditPayload::Registration {
+                rows: cmd.document.prepared().units.len(),
+            },
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
             },
@@ -144,6 +155,7 @@ impl WriteCommand {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
+            Self::ImportAuthorities(_) => "authorities.import",
             Self::ImportPatrons(_) => "patrons.import",
             Self::Repository(cmd) => cmd.kind(),
             Self::Staff(StaffCommand::Create { .. }) => "staff.create",
@@ -273,7 +285,9 @@ impl WriteCommand {
             // administration (docs/specs/interface/mural.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::Staff(_) | Self::Circulation(_) | Self::Board(_) => Permission::Administration,
-            Self::Catalog(_) | Self::Repository(_) => Permission::Cataloguing,
+            Self::Catalog(_) | Self::Repository(_) | Self::ImportAuthorities(_) => {
+                Permission::Cataloguing
+            }
             Self::Patrons(_) | Self::ImportPatrons(_) => Permission::Patrons,
         }
     }

@@ -61,6 +61,10 @@ pub(crate) fn update_agent(
                         params![agent.0, heading],
                     )
                     .map_err(StoreError::from)?;
+                connection.execute("UPDATE subjects SET heading=?2,row_version=row_version+1
+                    WHERE id=(SELECT subject_id FROM authority_nodes WHERE agent_id=?1)",
+                    params![agent.0,heading]).map_err(StoreError::from)?;
+
             }
         }
     }
@@ -71,7 +75,8 @@ pub(crate) fn update_agent(
     )?;
     records_changed(
         tx,
-        "SELECT work_id FROM contributions WHERE agent_id = ?1",
+        "SELECT work_id FROM contributions WHERE agent_id = ?1 UNION
+         SELECT w.work_id FROM work_subjects w JOIN authority_nodes n ON n.subject_id=w.subject_id WHERE n.agent_id=?1",
         agent.0,
     )?;
     Ok(CatalogOutput::AgentUpdated { agent, row_version })
@@ -137,6 +142,10 @@ pub(crate) fn update_subject(
                         params![subject.0, heading],
                     )
                     .map_err(StoreError::from)?;
+                connection.execute("UPDATE agents SET heading=?2,row_version=row_version+1
+                    WHERE id=(SELECT agent_id FROM authority_nodes WHERE subject_id=?1)",
+                    params![subject.0,heading]).map_err(StoreError::from)?;
+
             }
         }
     }
@@ -147,7 +156,8 @@ pub(crate) fn update_subject(
     )?;
     records_changed(
         tx,
-        "SELECT work_id FROM work_subjects WHERE subject_id = ?1",
+        "SELECT work_id FROM work_subjects WHERE subject_id = ?1 UNION
+         SELECT c.work_id FROM contributions c JOIN authority_nodes n ON n.agent_id=c.agent_id WHERE n.subject_id=?1",
         subject.0,
     )?;
     Ok(CatalogOutput::SubjectUpdated {
@@ -434,7 +444,8 @@ impl AuthorityReader for ElzevirStore {
                         "SELECT DISTINCT i.kind, i.value FROM contribution_identifiers i
                          JOIN contributions c ON c.work_id = i.work_id
                                              AND c.position = i.contribution
-                         WHERE c.agent_id = ?1 ORDER BY i.kind, i.value LIMIT ?2",
+                         WHERE c.agent_id = ?1 UNION SELECT i.kind,i.value FROM authority_identifiers i
+                         JOIN authority_nodes n ON n.id=i.node_id WHERE n.agent_id=?1 ORDER BY 1,2 LIMIT ?2",
                         id.0,
                     )?,
                 })
@@ -487,7 +498,8 @@ impl AuthorityReader for ElzevirStore {
                         "SELECT DISTINCT i.kind, i.value FROM subject_identifiers i
                          JOIN work_subjects w ON w.work_id = i.work_id
                                              AND w.position = i.subject
-                         WHERE w.subject_id = ?1 ORDER BY i.kind, i.value LIMIT ?2",
+                         WHERE w.subject_id = ?1 UNION SELECT i.kind,i.value FROM authority_identifiers i
+                         JOIN authority_nodes n ON n.id=i.node_id WHERE n.subject_id=?1 ORDER BY 1,2 LIMIT ?2",
                         id.0,
                     )?,
                 })
