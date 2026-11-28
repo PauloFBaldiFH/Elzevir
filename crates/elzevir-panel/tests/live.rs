@@ -359,12 +359,7 @@ fn interactive_cloudflare_sign_in_displays_only_the_projected_browser_link() {
             .operations
             .authorization_uris
             .push("https://dash.cloudflare.com/argotunnel?callback=fictional".to_owned());
-    }
-    if let Mode::Live(state) = &mut panel.mode {
-        state
-            .snapshot
-            .as_mut()
-            .unwrap()
+        sample
             .operations
             .broker_authorization_uris
             .push("https://broker.example.org/device".into());
@@ -404,8 +399,16 @@ fn public_tunnel_test_and_log_tabs_never_conflate_a_gate_with_a_failure() {
             });
     }
     for (language, gate, event) in [
-        ("en", "Protected by", "Connector registered"),
-        ("pt-BR", "Protegido pela", "Conector registrou"),
+        (
+            "en",
+            "Access restricted (HTTP 401/403)",
+            "Connector registered",
+        ),
+        (
+            "pt-BR",
+            "Acesso restrito (HTTP 401/403)",
+            "Conector registrou",
+        ),
     ] {
         panel.tunnel_tab = elzevir_panel::TunnelTab::Test;
         let tested = screen(&panel, language);
