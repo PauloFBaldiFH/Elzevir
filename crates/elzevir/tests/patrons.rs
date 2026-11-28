@@ -2330,3 +2330,81 @@ fn the_desk_marks_an_item_lost_and_names_the_statuses() {
     assert_status(&forged, 403);
     drop(server);
 }
+
+#[test]
+fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    stock(data.path());
+    let store = open(data.path());
+    for (login, extra) in [
+        ("designer", vec![]),
+        (
+            "analyst",
+            vec![Permission::ReportSql, Permission::ReportExport],
+        ),
+    ] {
+        let permissions = [Permission::StaffInterface, Permission::ReportStudio]
+            .into_iter()
+            .chain(extra)
+            .collect();
+        submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions,
+            }),
+        );
+    }
+    store.shutdown().unwrap();
+    let (_server, addr) = start(data.path());
+    let path = "/equipe/relatorios/estudio";
+    let cat = sign_in(addr, "cat");
+    assert_status(&request(addr, "GET", path, &cat, ""), 403);
+    let design = sign_in(addr, "designer");
+    let page = request(addr, "GET", path, &design, "");
+    let token = csrf(&page);
+    let form = format!("{design}Content-Type: application/x-www-form-urlencoded\r\n");
+    let post = |body: &str| request(addr, "POST", path, &form, &format!("csrf={token}&{body}"));
+    assert_status(&post("mode=sql"), 403);
+    assert_status(&post("mode=blocks&format=json"), 403);
+    assert_status(&post("mode=blocks&definition=%7B%7D"), 422);
+    assert_status(&request(addr, "POST", path, &form, "csrf=x"), 403);
+    let saved = post("format=save&name=Current");
+    assert_status(&saved, 303);
+    let opened = request(addr, "GET", &format!("{path}?id=1"), &design, "");
+    assert_status(&opened, 200);
+    assert!(opened.contains("name=\"revision\" value=\"1\""));
+    assert_status(&post("format=save&name=Updated&id=1&revision=1"), 303);
+    assert_status(&post("format=save&name=Stale&id=1&revision=1"), 409);
+    let other = sign_in(addr, "analyst");
+    assert_status(
+        &request(addr, "GET", &format!("{path}?id=1"), &other, ""),
+        404,
+    );
+    let page = request(addr, "GET", path, &other, "");
+    let form = format!("{other}Content-Type: application/x-www-form-urlencoded\r\n");
+    let export = request(
+        addr,
+        "POST",
+        path,
+        &form,
+        &format!("csrf={}&mode=sql&format=json", csrf(&page)),
+    );
+    assert_status(&export, 200);
+    assert!(export.contains("\"rows\":[[2,1]]"), "{export}");
+    // Revoke the synthetic operator's SQL grant while the original session is active.
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute("DELETE FROM staff_permissions WHERE permission='report_sql' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
+    assert_status(
+        &request(
+            addr,
+            "POST",
+            path,
+            &form,
+            &format!("csrf={}&mode=sql&format=json", csrf(&page)),
+        ),
+        403,
+    );
+}

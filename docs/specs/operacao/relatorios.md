@@ -67,3 +67,14 @@ exige também a concessão de SQL. Cada execução reconsulta a conta. Blocos e 
 usam a mesma projeção isolada, sem contato do SQL do operador com o banco da
 biblioteca. Nenhum dado de leitor é copiado. Consulte o ADR 0009 e a matriz em
 `docs/evidencias/reports-studio/` para a cobertura e os marcos pendentes.
+
+Definições salvas são privadas por conta e instituição. Cada gravação guarda uma
+revisão com o modo e o texto original ou a árvore validada. O valor do parâmetro
+não fica salvo. A revisão esperada é obrigatória para editar uma definição
+existente. Abrir e salvar revalidam o acesso. O limite inicial é de 100 relatórios
+por conta e 100 revisões por relatório. A auditoria guarda a operação sem o texto.
+
+Nos três relatórios fixos, cada medida pode ser aberta como gráfico de barras.
+O ranking usa todos os grupos da consulta e mostra até 12 por medida, em ordem
+decrescente, com indicação dos grupos restantes. O cálculo precede a criação
+da linha sintética de total. Tabela e gráfico usam a mesma leitura.

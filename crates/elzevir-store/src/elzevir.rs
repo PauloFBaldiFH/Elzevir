@@ -72,6 +72,9 @@ impl CommandHandler for ElzevirHandler {
         command: &WriteCommand,
     ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
         match command {
+            WriteCommand::SaveReport(owner, draft) => {
+                crate::reports::library::save(tx, *owner, draft)
+            }
             WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
             WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
             WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),

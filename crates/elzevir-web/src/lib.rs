@@ -393,13 +393,7 @@ pub fn router(state: AppState) -> Router {
         .route("/equipe/busca", get(staff_bar::search))
         .route("/equipe", get(staff::home))
         .route("/equipe/acervo", get(catalog::catalog))
-        .route("/equipe/relatorios", get(reports::page))
-        .route(
-            "/equipe/relatorios/estudio",
-            get(report_studio::page)
-                .post(report_studio::run)
-                .layer(axum::extract::DefaultBodyLimit::max(32768)),
-        )
+        .merge(report_studio::routes())
         .route("/equipe/leitores", get(patrons::search))
         .route("/equipe/leitores/carteirinhas", get(patron_cards::print))
         .route(

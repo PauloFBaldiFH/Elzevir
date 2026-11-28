@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Fixed reports, each also as CSV (docs/specs/operacao/relatorios.md).
 
+mod conversion;
 pub mod spreadsheet;
 pub mod studio;
 
@@ -69,6 +70,37 @@ pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
 pub trait ReportReader: Send + Sync {
+    /// Lists definitions belonging to this authenticated owner.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn library(
+        &self,
+        owner: crate::staff::StaffId,
+        sql: bool,
+    ) -> Result<studio::Library, ReportError>;
+
+    /// Reads a private definition at its current revision.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn draft(
+        &self,
+        owner: crate::staff::StaffId,
+        id: i64,
+        sql: bool,
+    ) -> Result<Option<studio::Draft>, ReportError>;
+
+    /// Saves a checked private definition through the institution writer.
+    ///
+    /// # Errors
+    /// On conflicts, access changes, invalid definitions or storage failure.
+    fn save_draft(
+        &self,
+        owner: crate::staff::StaffId,
+        draft: studio::Draft,
+    ) -> Result<i64, studio::PreviewError>;
+
     /// Runs one statement on an isolated, bounded inventory projection.
     ///
     /// # Errors
