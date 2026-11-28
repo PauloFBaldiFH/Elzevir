@@ -12,6 +12,7 @@ pub mod containers;
 pub mod edits;
 pub mod inspection;
 pub mod koha_sql;
+pub mod patron;
 pub mod postgres;
 pub mod preview;
 pub mod relations;
