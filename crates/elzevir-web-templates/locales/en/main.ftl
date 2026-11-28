@@ -1652,3 +1652,11 @@ import-rel-child = Child
 import-rel-outcome = Decision
 import-rel-target = Parent candidates
 import-rel-lineage = Ancestors
+
+import-inspect = Inspect source
+import-inspect-reader = Structural reader
+import-inspect-xml = MARCXML report
+import-inspect-measure = Table or measure
+import-inspect-records = Bibliographic descriptions
+import-inspect-proposals = External copy proposals
+import-inspect-internal = Embedded holdings (952)

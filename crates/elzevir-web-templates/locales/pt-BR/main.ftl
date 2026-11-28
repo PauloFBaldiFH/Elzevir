@@ -1243,3 +1243,11 @@ import-rel-child = Filho
 import-rel-outcome = Decisão
 import-rel-target = Candidatos a pai
 import-rel-lineage = Ancestrais
+
+import-inspect = Inspecionar fonte
+import-inspect-reader = Leitor estrutural
+import-inspect-xml = Relatório MARCXML
+import-inspect-measure = Tabela ou medida
+import-inspect-records = Descrições bibliográficas
+import-inspect-proposals = Propostas de exemplar externo
+import-inspect-internal = Exemplares internos (952)

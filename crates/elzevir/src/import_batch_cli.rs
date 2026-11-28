@@ -71,6 +71,17 @@ enum Step {
         #[arg(long, default_value_t = 1)]
         from: u64,
     },
+    /// Inspect one preserved source by SHA-256, without writing catalog records.
+    Inspect {
+        #[command(flatten)]
+        owner: Owner,
+        id: String,
+        revision: u64,
+        #[arg(long)]
+        sha256: String,
+        #[arg(long,value_parser=["sql-values","marcxml-report"])]
+        reader: String,
+    },
     /// Inventory a textual `PostgreSQL` COPY dump locally and print aggregate counts as JSON.
     Inventory { file: PathBuf },
     /// Capture the original file into a new private batch.
@@ -175,6 +186,21 @@ fn run_step(step: Step) -> Result<(), String> {
                 BatchCommand::Relations(id, revision, selection, from),
             )
         }
+        Step::Inspect {
+            owner,
+            id,
+            revision,
+            sha256,
+            reader,
+        } => (
+            owner,
+            BatchCommand::Inspect(
+                id,
+                revision,
+                sha256,
+                elzevir_app::import::inspection::Reader::parse(&reader)?,
+            ),
+        ),
         Step::Inventory { file } => {
             let reader = std::io::BufReader::new(open_path(&file)?);
             let tables = elzevir_app::import::postgres::inventory(reader)
@@ -231,6 +257,9 @@ fn run_step(step: Step) -> Result<(), String> {
 
 fn print_reply(reply: BatchReply) -> Result<(), String> {
     match reply {
+        BatchReply::Inspection(preview) => {
+            serde_json::to_writer(std::io::stdout().lock(), &preview).map_err(|e| e.to_string())
+        }
         BatchReply::Relations(preview) => serde_json::to_writer(std::io::stdout().lock(), &preview)
             .map_err(|error| error.to_string()),
         BatchReply::Batch(view) => {

@@ -989,3 +989,100 @@ fn reorder_cli_sources(data: &Path, samples: &Path, id: &str) -> (String, String
     let id = output.split_whitespace().nth(1).unwrap().to_owned();
     (id, plan)
 }
+
+#[test]
+fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let hybrid =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool/MARCXML-sample.sql");
+    let first = dir.path().join("a");
+    let second = dir.path().join("b");
+    std::fs::write(&first, b"INSERT INTO same VALUES (NULL);").unwrap();
+    std::fs::write(&second, b"INSERT INTO same VALUES ('secret'),('001');").unwrap();
+    let import = |step| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+        cmd.args(["import", step, "--data-dir"])
+            .arg(dir.path())
+            .args(["--operator", "2"]);
+        cmd
+    };
+    let out = import("stage-set")
+        .args(["--origin", "test-library"])
+        .args([&second, &hybrid, &first, &first])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let text = String::from_utf8(out.stdout).unwrap();
+    let id = text.split_whitespace().nth(1).unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(text.lines().nth(1).unwrap()).unwrap();
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let ana = sign_in(address, "ana");
+    let url = format!("{IMPORT}/{id}");
+    let page = request(address, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
+    assert!(page.contains("id=\"inspect-source\""));
+    let token = csrf(&page);
+    for (i, reader) in [(0, "sql-values"), (1, "marcxml-report")] {
+        let digest = manifest["members"][i]["sha256"].as_str().unwrap();
+        let output = import("inspect")
+            .args([id, "1", "--sha256", digest, "--reader", reader])
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(cli["sources"]["origin"], "test-library");
+        assert_eq!(cli["report"]["member"], i + 1);
+        if i == 0 {
+            assert_eq!(cli["report"]["tables"]["same"]["rows"], 2);
+        } else {
+            assert_eq!(cli["report"]["proposals"], 30);
+        }
+        let submit = |cookie: &str, csrf: &str, rev: u64| {
+            form(
+                address,
+                &format!("{url}/inspecionar"),
+                cookie,
+                &format!("csrf={csrf}&revision={rev}&digest={digest}&reader={reader}"),
+            )
+        };
+        assert_status(&submit(&ana, token, 1), 403);
+        assert_status(&submit(&bia, "bad", 1), 403);
+        assert_status(&submit(&bia, token, 2), 409);
+        let page = submit(&bia, token, 1);
+        assert_status(&page, 200);
+        assert_eq!(header(&page, "cache-control"), "no-store");
+        let raw = page
+            .split_once("<pre>")
+            .unwrap()
+            .1
+            .split_once("</pre>")
+            .unwrap()
+            .0
+            .replace("&#34;", "\"");
+        assert_eq!(
+            serde_json::from_str::<serde_json::Value>(&raw).unwrap(),
+            cli
+        );
+        assert!(!page.contains("secret"));
+    }
+    let dup = manifest["members"][2]["sha256"].as_str().unwrap();
+    let run = |digest: &str| {
+        import("inspect")
+            .args([id, "1", "--sha256", digest, "--reader", "sql-values"])
+            .output()
+            .unwrap()
+    };
+    assert!(!run(dup).status.success());
+    assert!(!run("absent").status.success());
+    std::fs::write(
+        dir.path().join("imports").join(id).join("original"),
+        b"changed",
+    )
+    .unwrap();
+    assert!(
+        !run(manifest["members"][0]["sha256"].as_str().unwrap())
+            .status
+            .success()
+    );
+}

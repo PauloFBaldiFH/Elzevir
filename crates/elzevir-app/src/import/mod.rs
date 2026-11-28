@@ -9,11 +9,13 @@ pub mod batches;
 pub mod biblivre;
 pub mod containers;
 pub mod edits;
+pub mod inspection;
 pub mod koha_sql;
 pub mod postgres;
 pub mod preview;
 pub mod relations;
 pub mod sheet;
+mod sql_lexer;
 pub mod table;
 mod unimarc;
 

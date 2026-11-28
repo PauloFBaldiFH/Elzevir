@@ -9,7 +9,6 @@ use super::preview::MAX_IMPORT_RECORDS;
 
 mod assemble;
 mod database;
-mod lexer;
 mod parser;
 
 /// Maximum source bytes in one SQL statement, including discarded values.
