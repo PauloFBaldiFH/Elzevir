@@ -4,6 +4,8 @@
 <div class="reports">
 <h1>{{ t.get("reports-title") }}</h1>
 <p class="form-hint">{{ t.get("reports-intro") }}</p>
+{% if studio %}<p><a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a></p>{% endif %}
+<div class="ready-reports">
 <form method="get" action="/equipe/relatorios" class="report-form">
   <h2>{{ t.get("reports-circulation") }}</h2>
   <p class="form-hint">{{ t.get("reports-circulation-hint") }}</p>
@@ -28,6 +30,7 @@
   <input type="date" id="report-since" name="desde" value="{{ since }}" required>
   <button type="submit">{{ t.get("reports-show") }}</button>
 </form>
+</div>
 {% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
 {% if let Some(table) = table %}
 <section class="report-result" aria-labelledby="report-result-title">

@@ -1,0 +1,69 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("studio-title") }}{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js" defer></script>{% endblock %}
+{% block content %}
+<div class="report-studio">
+<nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
+<h1>{{ t.get("studio-title") }}</h1>
+<p>{{ t.get("studio-scope") }}</p>
+<form method="post" id="report-editor" action="/equipe/relatorios/estudio">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="definition" value="{{ definition }}">
+<div class="studio-bar">
+<label>{{ t.get("studio-method") }} <select name="mode">
+<option value="blocks"{% if mode == "blocks" %} selected{% endif %}>{{ t.get("studio-blocks") }}</option>
+{% if can_sql %}<option value="sql"{% if mode == "sql" %} selected{% endif %}>{{ t.get("studio-sql") }}</option>{% endif %}
+</select></label>
+<label>{{ t.get("studio-value") }} <input type="number" required name="value" value="{{ value }}" step="1"></label>
+<button name="format" value="html">{{ t.get("studio-preview") }}</button>
+</div>
+<section data-blocks aria-label="{{ t.get("studio-blocks") }}">
+<h2>{{ t.get("studio-blocks") }}</h2>
+<noscript>{{ t.get("studio-noscript") }}</noscript>
+<div id="studio-blocks" hidden>
+<fieldset><legend>{{ t.get("studio-columns") }}</legend>
+<div id="studio-columns"></div>
+</fieldset>
+<fieldset><legend>{{ t.get("studio-filter") }}</legend>
+<p class="form-hint">{{ t.get("studio-sockets") }}</p>
+<div class="studio-palette">
+{% for (value, key) in [("equal","studio-equal"),("greater","studio-greater"),("and","studio-and"),("or","studio-or"),("not","studio-not")] %}
+<button type="button" draggable="true" data-op="{{ value }}">{{ t.get(key) }}</button>{% endfor %}
+</div>
+<div id="studio-tree"></div>
+<button type="button" id="studio-undo">{{ t.get("studio-undo") }}</button>
+<button type="button" id="studio-redo">{{ t.get("studio-redo") }}</button>
+</fieldset>
+</div>
+</section>
+{% if can_sql %}<section data-sql>
+<label for="studio-sql"><strong>{{ t.get("studio-sql") }}</strong></label>
+<textarea id="studio-sql" name="sql" maxlength="4096" rows="6" spellcheck="false">{{ sql }}</textarea>
+<p class="form-hint">{{ t.get("studio-language") }}</p>
+</section>{% endif %}
+<details><summary>{{ t.get("studio-dictionary") }}</summary>
+<p><code>inventory_v1</code> · {{ t.get("studio-grain") }}</p>
+<dl>
+{% for (field, key) in [("item_id","studio-item"),("instance_id","studio-instance"),("home_branch_id","studio-home"),("holding_branch_id","studio-holding"),("withdrawn","studio-withdrawn")] %}
+<dt><code>{{ field }}</code></dt><dd data-field="{{ field }}">{{ t.get(key) }}</dd>{% endfor %}
+</dl></details>
+{% if can_export %}<fieldset><legend>{{ t.get("studio-export") }}</legend><p class="form-hint">{{ t.get("studio-rerun") }}</p>
+{% for fmt in ["csv","tsv","json","ods","xlsx"] %}<button name="format" value="{{ fmt }}">{{ fmt|upper }}</button>{% endfor %}
+</fieldset>{% endif %}
+</form>
+{% if let Some(key) = message %}<p role="alert">{{ t.get(key) }}</p>{% endif %}
+{% if let Some(query) = generated %}<details><summary>{{ t.get("studio-generated") }}</summary><pre>{{ query }}</pre></details>{% endif %}
+{% if let Some(data) = result %}
+<section aria-labelledby="preview-title"><h2 id="preview-title">{{ t.get("studio-preview") }}</h2>
+<p>{{ t.get("studio-sampled") }} {{ data.sampled }} · {{ t.get("studio-returned") }} {{ data.rows.len() }}</p>
+{% if data.partial_source %}<p>{{ t.get("studio-partial-source") }}</p>{% endif %}
+{% if data.partial_result %}<p>{{ t.get("studio-partial-result") }}</p>{% endif %}
+<div class="studio-table"><table class="report-lines"><thead><tr>{% for name in data.columns %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in data.rows %}<tr>{% for cell in row %}<td>{% if let Some(text) = cell %}{{ text }}{% else %}<em>NULL</em>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+</section>{% endif %}
+<template id="studio-labels">
+{% for (role, key) in [("up","studio-up"),("down","studio-down"),("remove","studio-remove"),("apply","studio-apply"),("socket","studio-socket"),("field","studio-field"),("empty","studio-empty"),("invalid","studio-invalid-blocks")] %}
+<span data-label="{{ role }}">{{ t.get(key) }}</span>{% endfor %}
+</template>
+<p role="status" id="studio-status"></p>
+</div>{% endblock %}

@@ -9,6 +9,8 @@ use crate::I18n;
 #[derive(Template)]
 #[template(path = "staff_reports.html")]
 pub struct StaffReports<'a> {
+    /// Show the inventory authoring entry point.
+    pub studio: bool,
     /// Interface texts.
     pub t: &'a I18n,
     /// The report asked for: `circulacao`, `acervo` or `leitores`; empty for none.
@@ -34,4 +36,46 @@ pub struct ReportTable {
     pub headers: Vec<String>,
     /// The rows, the last one the totals.
     pub rows: Vec<Vec<String>>,
+}
+
+/// Staff inventory report designer.
+#[derive(Template)]
+#[template(path = "report_studio.html")]
+pub struct ReportStudio<'a> {
+    /// Interface language.
+    pub t: &'a I18n,
+    /// Session token.
+    pub csrf: &'a str,
+    /// Current authorization for SQL input.
+    pub can_sql: bool,
+    /// Current authorization for preview downloads.
+    pub can_export: bool,
+    /// Serialization of the edited blocks.
+    pub definition: &'a str,
+    /// SQL draft, including unsupported expressions.
+    pub sql: &'a str,
+    /// Integer run parameter.
+    pub value: i64,
+    /// Mode of this run.
+    pub mode: &'a str,
+    /// Safe diagnostic message key.
+    pub message: Option<&'static str>,
+    /// Generated query of the successful block run.
+    pub generated: Option<&'a str>,
+    /// Rendered preview, preserving SQL NULL as a separate value.
+    pub result: Option<StudioResult>,
+}
+
+/// Bounded preview and its source coverage.
+pub struct StudioResult {
+    /// SQL result columns.
+    pub columns: Vec<String>,
+    /// Rows, with missing cells for SQL NULL.
+    pub rows: Vec<Vec<Option<String>>>,
+    /// Item count in source projection.
+    pub sampled: usize,
+    /// Source exceeds projection.
+    pub partial_source: bool,
+    /// More result rows were available.
+    pub partial_result: bool,
 }

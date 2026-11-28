@@ -1157,3 +1157,20 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .board-form button.danger, .patron-anonymize button.danger { background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); }
 /* Pending work on a module card (interface spec, §22 item 14). */
 .module-name .pending-chip { justify-self: start; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: var(--tone-soft); color: var(--tone); font-size: 11px; font-weight: 700; }
+
+.ready-reports {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1rem}
+.report-studio {max-width:76rem; margin:auto}
+.report-studio section, .report-studio details, .report-studio fieldset {margin-block:1rem}
+.report-studio fieldset {min-width:0; padding:1rem; border:1px solid var(--elzevir-color-border)}
+.studio-bar, .studio-palette, .studio-column, .studio-socket-tools {display:flex; flex-wrap:wrap; align-items:center; gap:.5rem}
+.studio-column {margin:.35rem 0}
+.studio-column label {min-width:14rem}
+.report-studio textarea, .report-studio pre {width:100%; box-sizing:border-box; font:1rem/1.5 monospace; overflow:auto}
+.report-studio textarea {padding:.75rem}
+.studio-palette button[aria-pressed=true], .studio-condition {border-inline-start:4px solid var(--elzevir-color-primary)}
+.studio-condition {padding:.6rem; margin:.5rem 0; background:var(--elzevir-color-canvas)}
+.studio-condition .studio-condition {margin-inline-start:min(2vw,1rem)}
+.studio-condition select {border-radius:1rem; padding:.25rem .65rem}
+.studio-table {overflow-x:auto}
+.studio-table th {position:sticky; top:0; background:var(--elzevir-color-bg)}
+.report-studio button:focus-visible, .report-studio select:focus-visible {outline:2px solid var(--elzevir-color-primary); outline-offset:2px}
