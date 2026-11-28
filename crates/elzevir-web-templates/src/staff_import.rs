@@ -31,6 +31,23 @@ pub enum ImportDetail {
 
 /// Contents of the import workspace.
 pub enum ImportView {
+    /// Private aggregate review or receipt for native patron enrolment.
+    Registration {
+        /// Batch identifier.
+        batch: String,
+        /// Reviewed source-set revision.
+        revision: u64,
+        /// Canonical plan with only mapping settings.
+        plan: String,
+        /// Current review stamp.
+        stamp: String,
+        /// Projected or newly created patrons.
+        create: usize,
+        /// Matching registrations left intact.
+        unchanged: usize,
+        /// Whether the operator has already confirmed.
+        confirmed: bool,
+    },
     /// Upload and list of the operator's drafts.
     Home(Vec<ImportBatchLink>, Vec<String>, ImportUpload, bool),
     /// Scoped member identities in a private batch.

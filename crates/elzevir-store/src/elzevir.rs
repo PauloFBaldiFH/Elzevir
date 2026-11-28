@@ -72,6 +72,7 @@ impl CommandHandler for ElzevirHandler {
         command: &WriteCommand,
     ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
         match command {
+            WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
             WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
             WriteCommand::Staff(StaffCommand::Create {
                 login,

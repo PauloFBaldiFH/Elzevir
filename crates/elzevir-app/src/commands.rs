@@ -21,6 +21,9 @@ pub enum WriteCommand {
     /// In-process repository operation. Its operator must come from an authorized session.
     #[serde(skip)]
     Repository(Box<crate::repository::RepositoryCommand>),
+    /// Atomic import of private registration fields.
+    #[serde(skip)]
+    ImportPatrons(Box<crate::import::patron::Command>),
     /// Staff account management.
     Staff(StaffCommand),
     /// Catalog: records, items and their vocabularies.
@@ -58,6 +61,9 @@ enum AuditPayload<'a> {
         target: PatronId,
         access_enabled: bool,
     },
+    Registration {
+        rows: usize,
+    },
     Command(&'a WriteCommand),
 }
 
@@ -66,6 +72,8 @@ enum AuditPayload<'a> {
 pub enum WriteOutput {
     /// Optional receipt for a repository upload.
     Repository(Option<Box<crate::repository::UploadReceipt>>),
+    /// Only aggregate private registration counts leave the writer.
+    PatronsImported(crate::import::patron::Review),
     /// A staff account was created.
     StaffCreated(StaffId),
     /// A catalog command succeeded.
@@ -87,6 +95,9 @@ pub enum WriteRefusal {
     /// Idempotent replay rolls back its redundant audit entry.
     #[error("repository upload already committed")]
     RepositoryReplay(Box<crate::repository::UploadReceipt>),
+    /// Private registration plan is stale, unauthorized or conflicts with a native patron.
+    #[error("registration import requires a new authorized review")]
+    PatronImport,
     /// The login is already taken.
     #[error("login `{0}` is already in use")]
     LoginTaken(String),
@@ -111,6 +122,9 @@ impl WriteCommand {
     #[must_use]
     pub fn audit_payload(&self) -> impl Serialize {
         match self {
+            Self::ImportPatrons(cmd) => AuditPayload::Registration {
+                rows: cmd.rows.len(),
+            },
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(StaffCommand::Create { login, .. }) => {
                 AuditPayload::Staff { target: login }
@@ -130,6 +144,7 @@ impl WriteCommand {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
+            Self::ImportPatrons(_) => "patrons.import",
             Self::Repository(cmd) => cmd.kind(),
             Self::Staff(StaffCommand::Create { .. }) => "staff.create",
             Self::Catalog(CatalogCommand::CreateBranch { .. }) => "catalog.create_branch",
@@ -259,7 +274,7 @@ impl WriteCommand {
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::Staff(_) | Self::Circulation(_) | Self::Board(_) => Permission::Administration,
             Self::Catalog(_) | Self::Repository(_) => Permission::Cataloguing,
-            Self::Patrons(_) => Permission::Patrons,
+            Self::Patrons(_) | Self::ImportPatrons(_) => Permission::Patrons,
         }
     }
 }
