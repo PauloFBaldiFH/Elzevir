@@ -65,6 +65,14 @@
       <thead><tr><th>{{ t.get("import-source-position") }}</th><th>{{ t.get("import-file") }}</th><th>{{ t.get("import-source-hint") }}</th><th>{{ t.get("import-source-bytes") }}</th><th>SHA-256</th><th>{{ t.get("import-source-duplicate") }}</th></tr></thead>
       <tbody>{% for member in members %}<tr><th scope="row">{{ member.position }}</th><td>{{ member.name }}</td><td>{{ member.format }}</td><td>{{ member.bytes }}</td><td>{{ member.sha256 }}</td><td>{% if let Some(pos) = member.duplicate_of %}{{ pos }}{% endif %}</td></tr>{% endfor %}</tbody>
     </table>
+    <form method="post" action="/equipe/acervo/importar/{{ id }}/inspecionar">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+      <label for="inspect-source">{{ t.get("import-file") }}</label>
+      <select id="inspect-source" name="digest">{% for member in members %}<option value="{{ member.sha256 }}">{{ member.position }} · {{ member.name }}</option>{% endfor %}</select>
+      <label for="inspect-reader">{{ t.get("import-inspect-reader") }}</label>
+      <select id="inspect-reader" name="reader"><option value="sql-values">SQL VALUES</option><option value="marcxml-report">{{ t.get("import-inspect-xml") }}</option></select>
+      <button type="submit">{{ t.get("import-inspect") }}</button>
+    </form>
     <form method="post" action="/equipe/acervo/importar/{{ id }}/relacoes">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
       <label for="relation-method">{{ t.get("import-rel-method") }}</label>
@@ -95,6 +103,11 @@
     <tbody>{% for (child, reason, parents, chain) in edge.page %}<tr><th scope="row">{{ child }}</th><td>{{ reason }}</td><td>{{ parents }}</td><td>{{ chain }}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% endfor %}
     <details><summary>{{ t.get("import-rel-evidence") }}</summary><pre>{{ report.json }}</pre></details>
+  {% when ImportView::Inspection with { batch, member, origin, counts, json } %}
+    <p><a href="/equipe/acervo/importar/{{ batch }}">{{ t.get("import-source-set") }}</a> · {{ origin }} · {{ member }}</p>
+    <table><caption>{{ t.get("import-inspect") }}</caption><thead><tr><th scope="col">{{ t.get("import-inspect-measure") }}</th><th scope="col">{{ t.get("import-pg-rows") }}</th></tr></thead>
+    <tbody>{% for (name, count) in counts %}<tr><th scope="row">{{ name }}</th><td>{{ count }}</td></tr>{% endfor %}</tbody></table>
+    <details><summary>{{ t.get("import-rel-evidence") }}</summary><pre>{{ json }}</pre></details>
   {% when ImportView::Postgres with (tables) %}
     <table><caption>{{ t.get("import-postgres-inventory") }}</caption>
       <thead><tr><th>{{ t.get("import-pg-table") }}</th><th>{{ t.get("import-pg-columns") }}</th><th>{{ t.get("import-pg-rows") }}</th><th>{{ t.get("import-pg-nulls") }}</th><th>{{ t.get("import-pg-empty") }}</th></tr></thead>
