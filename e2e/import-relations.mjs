@@ -26,9 +26,9 @@ try {
   await page.click("form.login button[type=submit]");
   await page.waitForURL(`${base}/equipe`);
 
-  async function stage(files) {
+  async function stage(files, origin = "cornell-e2e") {
     await page.goto(`${base}/equipe/acervo/importar`);
-    await page.fill("#source-set-origin", "cornell-e2e");
+    await page.fill("#source-set-origin", origin);
     await page.locator("#source-set-files").setInputFiles(files);
     await page.locator('form[action$="/conjuntos"] button').click();
     await page.locator("#relation-method").waitFor();
@@ -58,6 +58,32 @@ try {
   assert.deepEqual(replay.edges, first.edges);
   assert.deepEqual(replay.identities.map((d) => d.member), [3, 2, 1]);
   console.log("e2e: Cornell hierarchy and explicit recipe replay passed after renaming and reordering");
+
+  const samples = new URL("../samples-import-tool/", import.meta.url);
+  await stage(await Promise.all(["04-openbiblio/biblio.sql", "MARCXML-sample.sql"].map(async (path, index) => ({
+    name: `member-${index}`,
+    mimeType: "application/octet-stream",
+    buffer: await readFile(new URL(path, samples)),
+  }))), "inspection-e2e");
+  const batchPage = page.url();
+  for (const [index, reader] of ["sql-values", "marcxml-report"].entries()) {
+    await page.goto(batchPage);
+    await page.selectOption("#inspect-source", { index });
+    await page.selectOption("#inspect-reader", reader);
+    await page.locator('form[action$="/inspecionar"] button').click();
+    const { sources, report } = JSON.parse(await page.locator("details pre").textContent());
+    assert.equal(sources.origin, "inspection-e2e");
+    assert.equal(report.member, index + 1);
+    if (index === 0) {
+      assert.equal(report.inventory.tables.biblio.rows, 22);
+      assert.ok((await page.locator("tbody").textContent()).includes("22"));
+    } else {
+      assert.equal(report.inventory.internal_952, 0);
+      assert.equal(report.inventory.proposals, 30);
+      assert.equal(report.inventory.page.at(-1).line, 30);
+    }
+  }
+  console.log("e2e: structural inventory of two renamed members passed");
 } finally {
   await browser.close();
 }

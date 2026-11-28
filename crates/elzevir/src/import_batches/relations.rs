@@ -5,7 +5,8 @@ use super::{
     create_file, io_error, load_json, lock_file, read_file, source_set,
 };
 use cap_std::fs::Dir;
-use elzevir_app::import::batches::RelationPreview;
+use elzevir_app::import::batches::{InspectedMember, RelationPreview, SourceReview, SourceSet};
+use elzevir_app::import::inspection;
 use elzevir_app::import::relations::{self, Selection};
 use sha2::Digest;
 use std::fs::File;
@@ -80,6 +81,23 @@ impl Read for MemberBytes<'_> {
     }
 }
 
+fn member_bytes<'a>(
+    directory: &'a Dir,
+    sources: &'a SourceSet,
+    position: usize,
+) -> Result<BufReader<MemberBytes<'a>>, String> {
+    let member = position
+        .checked_sub(1)
+        .and_then(|i| sources.members.get(i))
+        .filter(|m| m.position == position)
+        .ok_or("unknown source member")?;
+    let reader = ActiveSource::open(directory, member.offset)?;
+    Ok(BufReader::new(MemberBytes {
+        source: HashInput::new(reader.take(member.bytes)),
+        expected: &member.sha256,
+    }))
+}
+
 impl Batches {
     pub(crate) fn stop_source_review(&self, batch: &Batch) -> Result<(), String> {
         if batch.is_source_set() {
@@ -97,10 +115,44 @@ impl Batches {
 
     pub(crate) fn relations(
         self,
-        mut batch: Batch,
+        batch: Batch,
         selection: Selection,
         from: u64,
     ) -> Result<Box<RelationPreview>, String> {
+        self.review_sources(batch, |directory, sources| {
+            let digests: Vec<_> = sources.members.iter().map(|m| m.sha256.as_str()).collect();
+            relations::analyze(&digests, selection, from, |pos| {
+                member_bytes(directory, sources, pos)
+            })
+        })
+    }
+
+    pub(crate) fn inspect(
+        self,
+        batch: Batch,
+        digest: &str,
+        reader: inspection::Reader,
+    ) -> Result<Box<SourceReview<InspectedMember>>, String> {
+        self.review_sources(batch, |directory, sources| {
+            let mut candidates = sources.members.iter().filter(|m| m.sha256 == digest);
+            let member = candidates.next().ok_or("selected digest absent")?;
+            if candidates.next().is_some() {
+                return Err("ambiguous source digest".into());
+            }
+            let inventory =
+                inspection::read(member_bytes(directory, sources, member.position)?, reader)?;
+            Ok(InspectedMember {
+                member: member.position,
+                inventory,
+            })
+        })
+    }
+
+    fn review_sources<T>(
+        self,
+        mut batch: Batch,
+        analyze: impl FnOnce(&Dir, &SourceSet) -> Result<T, String>,
+    ) -> Result<Box<SourceReview<T>>, String> {
         if batch.state != State::Review {
             return Err("reviewable source set required".into());
         }
@@ -113,24 +165,7 @@ impl Batches {
         let directory = &files.directory;
         drop(self); // An operator can cancel or manage other batches during a large scan.
         source_set::verify(&sources, ActiveSource::open(directory, 0)?)?;
-        let open = |position: usize| {
-            let member = position
-                .checked_sub(1)
-                .and_then(|i| sources.members.get(i))
-                .filter(|m| m.position == position)
-                .ok_or("unknown source member")?;
-            let reader = ActiveSource::open(directory, member.offset)?;
-            Ok(BufReader::new(MemberBytes {
-                source: HashInput::new(reader.take(member.bytes)),
-                expected: &member.sha256,
-            }))
-        };
-        let digests: Vec<_> = sources
-            .members
-            .iter()
-            .map(|member| member.sha256.as_str())
-            .collect();
-        let report = relations::analyze(&digests, selection, from, open)?;
+        let report = analyze(directory, &sources)?;
         let current: Batch = load_json(read_file(directory, MANIFEST)?)?;
         if directory.try_exists(CANCEL_READ).map_err(io_error)?
             || current.id != batch.id
@@ -149,7 +184,7 @@ impl Batches {
         {
             return Err("source set changed during relation review".into());
         }
-        Ok(Box::new(RelationPreview {
+        Ok(Box::new(SourceReview {
             batch: batch.id,
             revision: batch.revision,
             manifest_sha256: batch.sha256,
