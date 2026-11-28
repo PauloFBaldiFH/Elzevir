@@ -1,4 +1,11 @@
 -- Undo migrations 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+DROP TABLE IF EXISTS authority_evidence;
+DROP TABLE IF EXISTS authority_identifiers;
+DROP TABLE IF EXISTS authority_variants;
+DROP TABLE IF EXISTS authority_relations;
+DROP TABLE IF EXISTS authority_sources;
+DROP TABLE IF EXISTS authority_nodes;
+DROP TABLE IF EXISTS authority_documents;
 DROP TRIGGER IF EXISTS forget_patron_origins;
 DROP TABLE IF EXISTS patron_origins;
 ALTER TABLE returned_loans DROP COLUMN loan_id;

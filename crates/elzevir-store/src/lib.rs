@@ -15,6 +15,9 @@
 
 mod accounts;
 mod authorities;
+mod authority_import;
+mod authority_matching;
+mod authority_occurrences;
 mod backup;
 mod batch;
 mod biblivre;
@@ -64,6 +67,7 @@ mod patron_desk;
 mod patron_export;
 mod patron_fields;
 mod patron_import;
+pub use authority_import::review_authorities;
 mod patron_privacy;
 pub use patron_import::review_patrons;
 mod patron_retention;

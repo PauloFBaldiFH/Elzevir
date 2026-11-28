@@ -48,7 +48,7 @@ fn reference(heading: NewSubject, position: usize, needs_review: bool) -> Refere
         _ => None,
     };
     Reference {
-        form: heading,
+        form: Some(heading),
         target,
         field: position,
         needs_review,
@@ -99,6 +99,7 @@ pub(crate) fn project(
     let mut number = None;
     let mut agency = None;
     let mut authorized = None;
+    let mut compound = false;
     let mut variants = Vec::new();
     let mut relations = Vec::new();
     let mut sources = Vec::new();
@@ -148,6 +149,7 @@ pub(crate) fn project(
                 }
                 match tag[0] {
                     b'1' => {
+                        compound = subfields.iter().any(|s| b"tvxyz".contains(&s.code));
                         if authorized.replace(heading).is_some() {
                             return Err("multiple authorized forms");
                         }
@@ -181,6 +183,7 @@ pub(crate) fn project(
     Ok(Unit {
         key: agency.zip(number).and_then(|(a, n)| key(a, n)),
         authorized: authorized.ok_or("missing authorized form")?,
+        compound,
         variants,
         relations,
         sources,

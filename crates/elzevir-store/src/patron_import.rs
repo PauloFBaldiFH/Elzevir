@@ -115,6 +115,7 @@ fn observe(
     Ok((
         Review {
             create,
+            linked: 0,
             unchanged: rows.len() - create,
             stamp,
         },
