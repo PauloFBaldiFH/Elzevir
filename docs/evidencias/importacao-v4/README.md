@@ -488,3 +488,51 @@ regressão agora mantém o leitor aberto enquanto outra thread pede o
 cancelamento. Verifica que o original ainda existe quando o leitor recebe o
 sinal e que o diretório é removido após o fechamento. Pode ser executado com
 `cargo test --locked -p elzevir --bin elzevir cancelled_set_interrupts`.
+
+## Inventários estruturais da fase 1d
+
+| Fonte preservada | Resultado da leitura nativa |
+|---|---|
+| OpenBiblio em quatro membros | 22 tuplas em `biblio`, 93 em `biblio_copy`, 604 em `biblio_field` e 1.299 em `biblio_subfield` |
+| SLiMS, `install/senayan.sql` | 61 tabelas declaradas. A tabela bibliográfica tem zero tuplas |
+| SLiMS, `install/sampledata.sql` | Oito tabelas com inserções, 15 tuplas bibliográficas, dez de exemplar e duas expressões pendentes em `biblio` |
+| Relatório híbrido | 30 descrições, zero 952 internos e 30 propostas externas com intervalos no original |
+
+```sh
+cargo test --locked -p elzevir-app --test source_inspection
+cargo test --locked -p elzevir --test staff_import inspected_source_is_private_scoped_and_identical_in_cli_and_staff
+cargo test --locked -p elzevir --bin elzevir cancelled_set_interrupts
+python3 docs/evidencias/importacao-v4/verificar.py
+```
+
+O teste de integração cria duas fontes com tabela homônima, compara o JSON
+da CLI com a resposta da sessão Staff autorizada e tenta revisar com outra
+permissão, token inválido, revisão antiga, digest ambíguo e original alterado.
+O cenário Chromium de `npm --prefix e2e run import-relations` inspeciona os
+dois formatos após renomear os membros. As instruções para iniciar o servidor
+de teste constam no cenário da fase 1c acima.
+
+Para repetir o fuzzing de ambos os leitores, execute na raiz do repositório.
+
+```sh
+corpus=$(mktemp -d)
+head -n 1 samples-import-tool/MARCXML-sample.sql > "$corpus/report"
+printf '%s' "CREATE TABLE q (code TEXT,n INT); INSERT INTO q VALUES ('001',NULL),('',NOW());" > "$corpus/tuples"
+cargo +nightly fuzz run source_inspection "$corpus" -- -runs=20000 -seed=7431 -max_len=8192
+```
+
+Em Linux x86-64, com o executável de teste sem otimizações, uma leitura da CLI
+contou 100.000 tuplas em 1.164.000 bytes (2.000 instruções de 50 tuplas) em
+0,41 s e usou 53 MiB de RSS de pico. Outra leu 100 repetições do relatório
+híbrido (3.000 linhas, 10.077.100 bytes) em 3,79 s e usou 54 MiB. As 3.000
+linhas ficaram com a decisão de código de barras repetido. O tempo inclui a
+revalidação dos originais privados. A medição usa o relógio monotônico e
+`wait4` do processo de `elzevir import inspect`, sem incluir o staging.
+
+A validação local em Linux x86-64 passou em 1.422 testes do workspace, nos
+dois testes de rclone executados separadamente, em um doctest e nos 25 testes
+das ferramentas. Passaram também o cenário Chromium, Clippy com avisos como
+erro, formatação, `cargo xtask ci`, cargo-deny e as extrações Koha e BIBFRAME.
+A regressão de cancelamento passou em 30 execuções consecutivas. O alvo
+`source_inspection` completou 20.000 entradas de libFuzzer com a seed 7431 e
+instrumentação de cobertura LLVM sem ASan.

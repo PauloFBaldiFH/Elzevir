@@ -35,6 +35,23 @@ pub enum ImportView {
     Home(Vec<ImportBatchLink>, Vec<String>, ImportUpload, bool),
     /// Scoped member identities in a private batch.
     Sources(String, u64, String, Option<String>, Vec<SourceMemberRow>),
+    /// Structural counts for a preserved source with its complete evidence.
+    Inspection {
+        /// Private batch identifier.
+        batch: String,
+        /// Selected original name.
+        member: String,
+        /// Source installation.
+        origin: String,
+        /// Rows per table or per structural finding.
+        counts: Vec<(String, u64)>,
+        /// Localized labels for the per-layout or per-record evidence.
+        headers: Vec<String>,
+        /// Up to fifty source locations and their structural evidence.
+        rows: Vec<Vec<String>>,
+        /// Complete located evidence shared with the CLI.
+        json: String,
+    },
     /// Private relation preview and inspectable evidence.
     Relations(Box<RelationsView>),
     /// Structural counts for a private `PostgreSQL` upload.

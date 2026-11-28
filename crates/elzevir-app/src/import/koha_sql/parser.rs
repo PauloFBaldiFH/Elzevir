@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Only named catalog columns reach the assembled dump.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::io::BufRead;
 
-use super::lexer::Lexer;
 use super::{DumpError, DumpProblem, MAX_SQL_COLUMNS, Target};
+use crate::import::sql_lexer::Lexer;
 
 type Cells<C> = Vec<(C, Option<Vec<u8>>)>;
 
@@ -115,8 +115,8 @@ impl<R: BufRead, T: Target> Parser<R, T> {
         }
         let table = self.table(name, true)?;
         self.lexer.expect(b'(', "expected table columns")?;
-        let columns = self.column_names(true)?;
-        self.options()?;
+        let columns = self.lexer.column_names(true)?;
+        self.lexer.options(false)?;
         if let Some(table) = table
             && self.columns.insert(table, columns).is_some()
         {
@@ -127,81 +127,12 @@ impl<R: BufRead, T: Target> Parser<R, T> {
         Ok(())
     }
 
-    fn column_names(&mut self, definitions: bool) -> Result<Vec<String>, DumpError> {
-        let mut columns = Vec::new();
-        let mut found = BTreeSet::new();
-        loop {
-            let quoted = self.lexer.head()? == Some(b'`');
-            let mut name = self.lexer.name(true)?;
-            name.make_ascii_lowercase();
-            let constraint = definitions
-                && !quoted
-                && matches!(
-                    name.as_str(),
-                    "primary"
-                        | "foreign"
-                        | "constraint"
-                        | "unique"
-                        | "key"
-                        | "index"
-                        | "check"
-                        | "fulltext"
-                        | "spatial"
-                );
-            if !constraint {
-                if columns.len() == MAX_SQL_COLUMNS {
-                    return Err(self.lexer.error(DumpProblem::Limit("columns")));
-                }
-                if !found.insert(name.clone()) {
-                    return Err(self.lexer.error(DumpProblem::Duplicate("column")));
-                }
-                columns.push(name);
-                if definitions {
-                    self.lexer.name(false)?;
-                }
-            }
-            if definitions {
-                self.lexer.definition_end()?;
-            }
-            if !self.lexer.accept(b',')? {
-                break;
-            }
-        }
-        self.lexer
-            .expect(b')', "expected the end of the column list")?;
-        if columns.is_empty() {
-            return Err(self.lexer.syntax("the table has no columns"));
-        }
-        Ok(columns)
-    }
-
-    fn options(&mut self) -> Result<(), DumpError> {
-        while self.lexer.head()? != Some(b';') {
-            let mut option = self.lexer.keyword()?;
-            if option == "default" {
-                option = self.lexer.keyword()?;
-            }
-            match option.as_str() {
-                "character" => self.lexer.word("set")?,
-                "charset" | "collate" | "engine" | "auto_increment" | "row_format" | "comment" => {}
-                _ => return Err(self.lexer.syntax("unsupported table option")),
-            }
-            self.lexer.accept(b'=')?;
-            if option == "comment" {
-                self.lexer.literal(false)?;
-            } else {
-                self.lexer.name(true)?;
-            }
-        }
-        Ok(())
-    }
-
     fn insert(&mut self) -> Result<(), DumpError> {
         self.lexer.word("into")?;
         let name = self.lexer.name(true)?;
         let table = self.table(name, true)?;
         let explicit = if self.lexer.accept(b'(')? {
-            Some(self.column_names(false)?)
+            Some(self.lexer.column_names(false)?)
         } else {
             None
         };
