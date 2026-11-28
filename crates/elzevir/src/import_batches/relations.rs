@@ -133,19 +133,34 @@ impl Batches {
         digest: &str,
         reader: inspection::Reader,
     ) -> Result<Box<SourceReview<InspectedMember>>, String> {
+        self.review_member(batch, digest, |member, input| {
+            Ok(InspectedMember {
+                member_sha256: member.sha256.clone(),
+                member: member.position,
+                inventory: inspection::read(input, reader)?,
+            })
+        })
+    }
+
+    pub(crate) fn review_member<T>(
+        self,
+        batch: Batch,
+        digest: &str,
+        analyze: impl FnOnce(
+            &elzevir_app::import::batches::SourceMember,
+            &mut dyn io::BufRead,
+        ) -> Result<T, String>,
+    ) -> Result<Box<SourceReview<T>>, String> {
         self.review_sources(batch, |directory, sources| {
             let mut candidates = sources.members.iter().filter(|m| m.sha256 == digest);
             let member = candidates.next().ok_or("selected digest absent")?;
             if candidates.next().is_some() {
                 return Err("ambiguous source digest".into());
             }
-            let inventory =
-                inspection::read(member_bytes(directory, sources, member.position)?, reader)?;
-            Ok(InspectedMember {
-                member_sha256: member.sha256.clone(),
-                member: member.position,
-                inventory,
-            })
+            analyze(
+                member,
+                &mut member_bytes(directory, sources, member.position)?,
+            )
         })
     }
 

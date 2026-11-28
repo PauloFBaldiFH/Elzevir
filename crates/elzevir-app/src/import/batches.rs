@@ -232,6 +232,8 @@ pub enum BatchCommand {
     ArchiveSet(String, u64, String, Vec<usize>),
     /// Inspect one verified original by digest and reader.
     Inspect(String, u64, String, super::inspection::Reader),
+    /// Review or confirm the registrations from one verified member.
+    Register(String, u64, super::patron::Plan, Option<String>),
     /// Evaluate private source links from a profile or explicit recipe, starting at a child line.
     Relations(String, u64, super::relations::Selection, u64),
     /// Read a batch and optionally show a page of its preview.
@@ -250,6 +252,8 @@ pub enum BatchCommand {
 pub enum BatchReply {
     /// Inventory of a verified original.
     Inspection(Box<SourceReview<InspectedMember>>),
+    /// Value-free patron registration counts and confirmation token.
+    Registration(super::patron::Review),
     /// Read-only relation evidence.
     Relations(Box<RelationPreview>),
     /// Visible batch summaries.

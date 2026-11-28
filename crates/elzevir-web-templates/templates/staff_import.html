@@ -73,6 +73,11 @@
       <select id="inspect-reader" name="reader"><option value="sql-values">SQL VALUES</option><option value="marcxml-report">{{ t.get("import-inspect-xml") }}</option><option value="authority-marcxml">{{ t.get("import-authority-records") }} · MARCXML</option><option value="authority-iso">{{ t.get("import-authority-records") }} · ISO 2709</option><option value="authority-mrk">{{ t.get("import-authority-records") }} · MRK</option></select>
       <button type="submit">{{ t.get("import-inspect") }}</button>
     </form>
+    <form method="post" action="/equipe/acervo/importar/{{ id }}/leitores">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+      <label for="patron-plan">{{ t.get("import-patron-plan") }}</label><textarea id="patron-plan" name="plan" rows="4" required></textarea>
+      <button>{{ t.get("import-patron-review") }}</button>
+    </form>
     <form method="post" action="/equipe/acervo/importar/{{ id }}/relacoes">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
       <label for="relation-method">{{ t.get("import-rel-method") }}</label>
@@ -103,6 +108,15 @@
     <tbody>{% for (child, reason, parents, chain) in edge.page %}<tr><th scope="row">{{ child }}</th><td>{{ reason }}</td><td>{{ parents }}</td><td>{{ chain }}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% endfor %}
     <details><summary>{{ t.get("import-rel-evidence") }}</summary><pre>{{ report.json }}</pre></details>
+  {% when ImportView::Registration with { batch, revision, plan, stamp, create, unchanged, confirmed } %}
+    <p><a href="/equipe/acervo/importar/{{ batch }}">{{ t.get("import-source-set") }}</a></p>
+    <h2>{% if confirmed %}{{ t.get("import-patron-done") }}{% else %}{{ t.get("import-patron-review") }}{% endif %}</h2>
+    <dl><dt>{{ t.get("import-patron-create") }}</dt><dd>{{ create }}</dd><dt>{{ t.get("import-patron-unchanged") }}</dt><dd>{{ unchanged }}</dd></dl>
+    {% if !confirmed %}<form method="post" action="/equipe/acervo/importar/{{ batch }}/leitores">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+      <input type="hidden" name="plan" value="{{ plan }}"><input type="hidden" name="confirm" value="{{ stamp }}">
+      <button>{{ t.get("import-patron-confirm") }}</button>
+    </form>{% endif %}
   {% when ImportView::Inspection with { batch, member, origin, counts, headers, rows, json } %}
     <p><a href="/equipe/acervo/importar/{{ batch }}">{{ t.get("import-source-set") }}</a> · {{ origin }} · {{ member }}</p>
     <table><caption>{{ t.get("import-inspect") }}</caption><thead><tr><th scope="col">{{ t.get("import-inspect-measure") }}</th><th scope="col">{{ t.get("import-pg-rows") }}</th></tr></thead>
