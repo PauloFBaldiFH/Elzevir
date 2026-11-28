@@ -13,6 +13,8 @@ pub use hybrid::Decision;
 pub enum Reader {
     /// Bounded MySQL-style declarations and VALUES lists.
     SqlValues,
+    /// Independent MARC21 authority records.
+    Authority(super::authority::Transport),
     /// Physical report lines containing escaped MARCXML and an external holding.
     MarcXmlReport,
 }
@@ -23,6 +25,9 @@ impl Reader {
     /// Returns a value-free diagnostic for an unknown reader.
     pub fn parse(name: &str) -> Result<Self, String> {
         match name {
+            "authority-marcxml" => Ok(Self::Authority(super::authority::Transport::Xml)),
+            "authority-iso" => Ok(Self::Authority(super::authority::Transport::Iso)),
+            "authority-mrk" => Ok(Self::Authority(super::authority::Transport::Mnemonic)),
             "sql-values" => Ok(Self::SqlValues),
             "marcxml-report" => Ok(Self::MarcXmlReport),
             _ => Err("unknown structural reader".into()),
@@ -43,6 +48,15 @@ pub enum Report {
     /// Located descriptions and conservative external-copy proposals.
     #[serde(rename = "marcxml-report")]
     MarcXmlReport(hybrid::Inventory),
+    /// Independent MARC21 authority evidence across all records.
+    #[serde(rename = "marc21-authorities")]
+    Authorities {
+        /// Operator-selected transport.
+        transport: super::authority::Transport,
+        /// Aggregate semantic evidence after reading the complete member.
+        #[serde(flatten)]
+        inventory: super::authority::Inventory,
+    },
 }
 
 /// Inspect the complete member; only a successfully closed input produces a report.
@@ -50,6 +64,12 @@ pub enum Report {
 /// Refuses malformed, truncated, interrupted or oversized sources.
 pub fn read(input: impl BufRead, reader: Reader) -> Result<Report, String> {
     match reader {
+        Reader::Authority(transport) => {
+            super::authority::read(input, transport).map(|batch| Report::Authorities {
+                transport,
+                inventory: batch.inventory(),
+            })
+        }
         Reader::SqlValues => values::read(input)
             .map(|tables| Report::SqlValues { tables })
             .map_err(|e| format!("SQL VALUES at byte {}: {}", e.offset, e.problem)),

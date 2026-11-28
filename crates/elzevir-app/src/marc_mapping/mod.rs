@@ -6,6 +6,7 @@
 
 mod admin;
 mod authority;
+pub(crate) mod authority_import;
 mod books;
 mod classification;
 mod content;

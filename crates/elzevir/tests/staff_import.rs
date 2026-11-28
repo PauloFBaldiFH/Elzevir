@@ -1010,6 +1010,10 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
     let out = import("stage-set")
         .args(["--origin", "test-library"])
         .args([&second, &hybrid, &first, &first])
+        .arg(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../elzevir-store/tests/data/import-v4/authorities.xml"),
+        )
         .output()
         .unwrap();
     assert!(out.status.success());
@@ -1023,7 +1027,11 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
     let page = request(address, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
     assert!(page.contains("id=\"inspect-source\""));
     let token = csrf(&page);
-    for (i, reader) in [(0, "sql-values"), (1, "marcxml-report")] {
+    for (i, reader) in [
+        (0, "sql-values"),
+        (1, "marcxml-report"),
+        (4, "authority-marcxml"),
+    ] {
         let digest = manifest["members"][i]["sha256"].as_str().unwrap();
         let output = import("inspect")
             .args([id, "1", "--sha256", digest, "--reader", reader])
@@ -1034,12 +1042,7 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
         assert_eq!(cli["sources"]["origin"], "test-library");
         assert_eq!(cli["report"]["member"], i + 1);
         assert_eq!(cli["report"]["member_sha256"], digest);
-        assert_eq!(cli["report"]["reader"], reader);
-        if i == 0 {
-            assert_eq!(cli["report"]["tables"]["same"]["rows"], 2);
-        } else {
-            assert_eq!(cli["report"]["proposals"], 30);
-        }
+        assert_inspection_counts(&cli, i, reader);
         let submit = |cookie: &str, csrf: &str, rev: u64| {
             form(
                 address,
@@ -1087,4 +1090,19 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
             .status
             .success()
     );
+}
+
+fn assert_inspection_counts(cli: &serde_json::Value, i: usize, reader: &str) {
+    if i == 4 {
+        assert_eq!(cli["report"]["reader"], "marc21-authorities");
+        assert_eq!(cli["report"]["resolved"], 2);
+        assert!(!cli.to_string().contains("Nome de teste"));
+    } else {
+        assert_eq!(cli["report"]["reader"], reader);
+    }
+    if i == 0 {
+        assert_eq!(cli["report"]["tables"]["same"]["rows"], 2);
+    } else if i == 1 {
+        assert_eq!(cli["report"]["proposals"], 30);
+    }
 }
