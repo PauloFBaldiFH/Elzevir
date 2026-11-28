@@ -10,6 +10,10 @@ use rusqlite::Connection;
 const QUERY: &str = "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id";
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Cargo passes --bench for measurements. Discovery must not run the workload.
+    if !std::env::args().any(|arg| arg == "--bench") {
+        return Ok(());
+    }
     println!("catalog_items,sampled,iterations,p50_us,p95_us");
     for items in [1000, 30_000, 100_000, 1_000_000] {
         let dir = tempfile::tempdir()?;
