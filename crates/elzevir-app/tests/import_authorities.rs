@@ -99,3 +99,29 @@ fn unsupported_fields_and_qualified_relationships_keep_their_positions_and_bytes
     assert_eq!(batch.units[0].unprojected, [5, 6]);
     assert!(String::from_utf8_lossy(&batch.units[0].original).contains("Fonte sintética"));
 }
+
+#[test]
+fn explicitly_mapped_authority_table_keeps_order_exact_source_and_unprojected_cells() {
+    use elzevir_app::import::authority::{Plan, digest, document};
+    let input=b"x,x,x,x,x,x,x,x\r\ncorp,01,person,Same,Alias 1,Alias 2,(corp)02,private\r\ncorp,02,person,Same,,,(corp)01,\r\n";
+    let plan=serde_json::json!({"version":1,"source_sha256":digest(input),"reader":"table","encoding":"utf8","delimiter":"comma",
+        "columns":["agency","external_id","kind","preferred","variant","variant","related_control","omit"]}).to_string();
+    let doc = document(input.to_vec(), Plan::parse(plan.as_bytes()).unwrap()).unwrap();
+    assert_eq!(doc.original(), input);
+    assert_eq!(doc.prepared().inventory().resolved, 2);
+    assert_eq!(doc.prepared().inventory().unprojected_fields, 1);
+    let one = &doc.prepared().units[0];
+    assert_eq!(
+        one.variants
+            .iter()
+            .map(|v| v.heading.as_str())
+            .collect::<Vec<_>>(),
+        ["Alias 1", "Alias 2"]
+    );
+    assert_eq!(
+        &input[usize::try_from(one.offset).unwrap()..][..one.original.len()],
+        one.original
+    );
+    let invalid = plan.replace("related_control", "made_up");
+    assert!(Plan::parse(invalid.as_bytes()).is_err());
+}
