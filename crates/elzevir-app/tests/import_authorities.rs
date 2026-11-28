@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Independent authority transport, reconciliation and privacy.
+use elzevir_app::import::authority::{Transport, read};
+use elzevir_domain::catalog::SubjectKind;
+
+const XML: &[u8] = include_bytes!("../../elzevir-store/tests/data/import-v4/authorities.xml");
+
+#[test]
+fn two_homonyms_keep_their_components_variants_reciprocal_links_and_private_source() {
+    let batch = read(XML, Transport::Xml).unwrap();
+    assert_eq!(batch.units.len(), 2);
+    let (first, second) = (&batch.units[0], &batch.units[1]);
+    assert!(first.key != second.key);
+    assert_eq!(first.authorized.kind, SubjectKind::Person);
+    assert!(!first.authorized.name_parts.is_empty());
+    assert_eq!(first.variants[0].heading, "Variante de teste");
+    assert_eq!(second.authorized.identifiers.len(), 1);
+    assert_eq!(batch.inventory().resolved, 2);
+    assert_eq!(first.sources, ["Fonte sintética"]);
+    let report = serde_json::to_string(&batch.inventory()).unwrap();
+    for private in ["Nome de teste", "Fonte sintética", "example", "A1"] {
+        assert!(!report.contains(private));
+    }
+}
+
+#[test]
+fn a_long_variant_list_survives_and_a_duplicate_key_invalidates_both_claims() {
+    let source = std::str::from_utf8(XML)
+        .unwrap()
+        .replace("tag=\"001\">A2", "tag=\"001\">A1");
+    let variant = source
+        .lines()
+        .find(|line| line.contains("tag=\"400\""))
+        .unwrap();
+    let source = source.replace(variant, &variant.repeat(6));
+    let batch = read(source.as_bytes(), Transport::Xml).unwrap();
+    assert_eq!(batch.units[0].variants.len(), 6);
+    let inventory = batch.inventory();
+    assert_eq!(inventory.conflicting_records, 2);
+    assert_eq!(inventory.resolved, 0);
+}
+
+#[test]
+fn wrong_class_and_unqualified_families_cannot_enter_as_marc21_authorities() {
+    for xml in [
+        std::str::from_utf8(XML)
+            .unwrap()
+            .replace("00000nz", "00000na"),
+        std::str::from_utf8(XML)
+            .unwrap()
+            .replace("tag=\"100\"", "tag=\"200\""),
+    ] {
+        let error = read(xml.as_bytes(), Transport::Xml).err().unwrap();
+        assert!(!error.contains("Nome de teste"));
+    }
+}
+
+#[test]
+fn all_three_transports_bind_the_semantics_to_the_exact_private_original() {
+    use elzevir_marc::{MarcXmlReader, XmlLimits};
+    let mut records = MarcXmlReader::new(
+        XML,
+        XmlLimits {
+            authorities: true,
+            ..XmlLimits::default()
+        },
+    );
+    let record = records.next().unwrap().unwrap();
+    let mut iso = Vec::new();
+    record.write_iso2709(&mut iso).unwrap();
+    let iso = read(&iso[..], Transport::Iso).unwrap();
+    let mrk = b"=LDR  00000nz  a2200000n  4500\r\n=001  A1\r\n=003  example\r\n=100  1\\$aNome de teste$d1900-1950\r\n";
+    let mnemonic = read(&mrk[..], Transport::Mnemonic).unwrap();
+    let xml = read(XML, Transport::Xml).unwrap();
+    assert_eq!(iso.units[0].authorized, xml.units[0].authorized);
+    assert_eq!(mnemonic.units[0].authorized, xml.units[0].authorized);
+    assert_eq!(mnemonic.units[0].original, mrk);
+    for unit in xml.units {
+        let start = usize::try_from(unit.offset).unwrap();
+        assert_eq!(unit.original, XML[start..start + unit.original.len()]);
+    }
+}
+
+#[test]
+fn unsupported_fields_and_qualified_relationships_keep_their_positions_and_bytes() {
+    let xml = std::str::from_utf8(XML)
+        .unwrap()
+        .replace(
+            "code=\"0\">(example)A2",
+            "code=\"w\">g</subfield><subfield code=\"0\">(example)A2",
+        )
+        .replace("tag=\"670\"", "tag=\"667\"");
+    let batch = read(xml.as_bytes(), Transport::Xml).unwrap();
+    let report = batch.inventory();
+    assert_eq!(
+        (report.resolved, report.pending, report.unprojected_fields),
+        (1, 1, 2)
+    );
+    assert_eq!(batch.units[0].unprojected, [5, 6]);
+    assert!(String::from_utf8_lossy(&batch.units[0].original).contains("Fonte sintética"));
+}

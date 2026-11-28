@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! MARC21 authority edge. Retain exact source bytes alongside each candidate.
+use super::{DataField, work::subject_of};
+use crate::{
+    catalog::NewSubject,
+    import::authority::{ControlKey, Reference, Unit},
+};
+use elzevir_domain::catalog::AuthorityLinkKind;
+use elzevir_marc::{Field, Record};
+
+fn text(bytes: &[u8]) -> Option<&str> {
+    std::str::from_utf8(bytes)
+        .ok()
+        .map(str::trim)
+        .filter(|v| !v.is_empty())
+}
+
+fn key(agency: &str, number: &str) -> Option<ControlKey> {
+    if agency.is_empty()
+        || number.is_empty()
+        || agency.contains(['(', ')'])
+        || agency.chars().chain(number.chars()).any(char::is_control)
+    {
+        return None;
+    }
+    Some(ControlKey {
+        agency: agency.into(),
+        number: number.into(),
+    })
+}
+
+fn form(tag: [u8; 3], field: DataField<'_>) -> Result<NewSubject, &'static str> {
+    // The second authority indicator does not select a bibliographic thesaurus.
+    let field = DataField {
+        indicators: [field.indicators[0], b' '],
+        ..field
+    };
+    subject_of([b'6', tag[1], tag[2]], field).ok_or("empty authority form")
+}
+
+fn reference(heading: NewSubject, position: usize, needs_review: bool) -> Reference {
+    let target = match heading.identifiers.as_slice() {
+        [id] if id.kind == AuthorityLinkKind::AuthorityRecord => id
+            .value
+            .strip_prefix('(')
+            .and_then(|value| value.split_once(')'))
+            .and_then(|(agency, number)| key(agency, number)),
+        _ => None,
+    };
+    Reference {
+        form: heading,
+        target,
+        field: position,
+        needs_review,
+    }
+}
+
+fn unimarc_access_point(tag: &[u8]) -> bool {
+    matches!(
+        tag,
+        b"200"
+            | b"210"
+            | b"215"
+            | b"216"
+            | b"220"
+            | b"230"
+            | b"235"
+            | b"240"
+            | b"245"
+            | b"250"
+            | b"260"
+            | b"280"
+    )
+}
+
+fn collect_sources(
+    sources: &mut Vec<String>,
+    subfields: &[elzevir_marc::Subfield],
+) -> Result<bool, &'static str> {
+    for subfield in subfields.iter().filter(|s| s.code == b'a') {
+        sources.push(
+            text(&subfield.value)
+                .ok_or("empty authority source")?
+                .to_owned(),
+        );
+    }
+    Ok(subfields.is_empty() || subfields.iter().any(|s| s.code != b'a'))
+}
+
+pub(crate) fn project(
+    record: &Record,
+    original: Vec<u8>,
+    offset: u64,
+    decoded: String,
+) -> Result<Unit, &'static str> {
+    if record.leader[6] != b'z' {
+        return Err("expected authority leader");
+    }
+    let mut number = None;
+    let mut agency = None;
+    let mut authorized = None;
+    let mut variants = Vec::new();
+    let mut relations = Vec::new();
+    let mut sources = Vec::new();
+    let mut unprojected = Vec::new();
+    for (i, field) in record.fields.iter().enumerate() {
+        let position = i + 1;
+        let tag = field.tag();
+        let tag = tag.as_bytes();
+        match field {
+            Field::Control { value, .. } if matches!(tag, b"001" | b"003") => {
+                let slot = if tag == b"001" {
+                    &mut number
+                } else {
+                    &mut agency
+                };
+                if slot
+                    .replace(text(value).ok_or("invalid control key")?)
+                    .is_some()
+                {
+                    return Err("repeated control key");
+                }
+            }
+            Field::Data {
+                indicators,
+                subfields,
+                ..
+            } if matches!(tag[0], b'1' | b'4' | b'5')
+                && matches!(
+                    [tag[1], tag[2]].as_ref(),
+                    b"00" | b"10" | b"11" | b"30" | b"48" | b"50" | b"51" | b"55"
+                ) =>
+            {
+                let field = DataField {
+                    indicators: *indicators,
+                    subfields,
+                };
+                let heading = form(*tag, field)?;
+                let supported = match heading.kind.agent() {
+                    Some(kind) => super::work::name_codes(kind),
+                    None => b"a".as_slice(),
+                };
+                let additional = subfields
+                    .iter()
+                    .any(|s| !supported.contains(&s.code) && !b"vxyz01".contains(&s.code));
+                if additional || indicators[1] != b' ' {
+                    unprojected.push(position);
+                }
+                match tag[0] {
+                    b'1' => {
+                        if authorized.replace(heading).is_some() {
+                            return Err("multiple authorized forms");
+                        }
+                    }
+                    b'4' => variants.push(heading),
+                    _ => {
+                        relations.push(reference(
+                            heading,
+                            position,
+                            additional || indicators[1] != b' ',
+                        ));
+                    }
+                }
+            }
+            Field::Data {
+                subfields,
+                indicators,
+                ..
+            } if tag == b"670" => {
+                if collect_sources(&mut sources, subfields)? || indicators != b"  " {
+                    unprojected.push(position);
+                }
+            }
+            // UNIMARC authority access points have their own meanings.
+            _ if unimarc_access_point(tag) => {
+                return Err("incompatible authority family");
+            }
+            _ => unprojected.push(position),
+        }
+    }
+    Ok(Unit {
+        key: agency.zip(number).and_then(|(a, n)| key(a, n)),
+        authorized: authorized.ok_or("missing authorized form")?,
+        variants,
+        relations,
+        sources,
+        unprojected,
+        original,
+        offset,
+        decoded,
+    })
+}

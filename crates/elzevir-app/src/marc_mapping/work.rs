@@ -119,7 +119,7 @@ fn contribution(tag: [u8; 3], field: DataField<'_>, primary: bool) -> Option<New
 }
 
 /// The subfields that make the name of an agent (MARC21 X00, X10, X11).
-const fn name_codes(kind: AgentKind) -> &'static [u8] {
+pub(super) const fn name_codes(kind: AgentKind) -> &'static [u8] {
     match kind {
         AgentKind::Meeting => b"abcdnq",
         AgentKind::Person | AgentKind::Family | AgentKind::Organization => b"abcdq",
