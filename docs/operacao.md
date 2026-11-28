@@ -91,6 +91,8 @@ antes da migração. [Comandos da CLI e limites](specs/catalogo/importacao-unive
 
 No conjunto privado, **Conferir relações** permite examinar chaves, referências pendentes e a hierarquia de registros antes da migração. A CLI oferece `elzevir import relations` para a mesma revisão. Salve `report.plan` para repetir as relações após renomear ou reordenar os arquivos. Para conteúdo novo, confira os papéis e atualize os digests pelo inventário. [Exemplo de receita e leitura do relatório](specs/catalogo/relacoes-entre-fontes.md)
 
+No conjunto privado, selecione o arquivo e o leitor em **Inspecionar fonte**. A CLI oferece a mesma conferência com `elzevir import inspect`. No SQL, confira a tabela e o total de tuplas. No relatório MARCXML, confira propostas de exemplar e abra os detalhes para localizar cada descrição no original. [Comandos, limites e decisões](specs/catalogo/inventario-estrutural.md)
+
 ## Backups e recuperação
 
 ```sh

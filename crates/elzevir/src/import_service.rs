@@ -117,6 +117,14 @@ pub(crate) fn execute(
                 .map_err(BatchError::Invalid)?,
             None,
         )),
+        BatchCommand::Inspect(id, revision, digest, reader) => {
+            let batch = load(&id)?;
+            check_revision(&batch, revision)?;
+            batches
+                .inspect(batch, &digest, reader)
+                .map(BatchReply::Inspection)
+                .map_err(BatchError::Invalid)
+        }
         BatchCommand::Relations(id, revision, selection, from) => {
             let batch = load(&id)?;
             check_revision(&batch, revision)?;
