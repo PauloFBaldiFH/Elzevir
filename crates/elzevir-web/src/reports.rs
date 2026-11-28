@@ -178,121 +178,137 @@ fn chart(
 
 /// Item 12: each report as headers and rows, with a last row of totals.
 fn table(t: &I18n, lines: &Lines) -> ReportTable {
-    let headers = |keys: &[&str]| keys.iter().map(|key| t.get(key)).collect::<Vec<_>>();
-    let no_category = || t.get("reports-no-category");
     match lines {
-        Lines::Circulation(lines) => {
-            let mut rows: Vec<Vec<String>> = lines
-                .iter()
-                .map(|line| {
-                    vec![
-                        line.branch.clone(),
-                        line.category.clone().unwrap_or_else(no_category),
-                        line.checkouts.to_string(),
-                        line.returns.to_string(),
-                    ]
-                })
-                .collect();
-            let charts = vec![
-                chart(
-                    t,
-                    "reports-checkouts",
-                    &rows,
-                    lines.iter().map(|l| l.checkouts),
+        Lines::Circulation(lines) => circulation_table(t, lines),
+        Lines::Collection(lines) => collection_table(t, lines),
+        Lines::Patrons(lines) => patrons_table(t, lines),
+    }
+}
+
+fn headers(t: &I18n, keys: &[&str]) -> Vec<String> {
+    keys.iter().map(|key| t.get(key)).collect()
+}
+
+fn circulation_table(t: &I18n, lines: &[CirculationLine]) -> ReportTable {
+    let mut rows: Vec<Vec<String>> = lines
+        .iter()
+        .map(|line| {
+            vec![
+                line.branch.clone(),
+                line.category
+                    .clone()
+                    .unwrap_or_else(|| t.get("reports-no-category")),
+                line.checkouts.to_string(),
+                line.returns.to_string(),
+            ]
+        })
+        .collect();
+    let charts = vec![
+        chart(
+            t,
+            "reports-checkouts",
+            &rows,
+            lines.iter().map(|l| l.checkouts),
+        ),
+        chart(t, "reports-returns", &rows, lines.iter().map(|l| l.returns)),
+    ];
+    let sum = |pick: fn(&CirculationLine) -> u64| lines.iter().map(pick).sum::<u64>();
+    rows.push(vec![
+        t.get("reports-total"),
+        String::new(),
+        sum(|line| line.checkouts).to_string(),
+        sum(|line| line.returns).to_string(),
+    ]);
+    ReportTable {
+        charts,
+        headers: headers(
+            t,
+            &[
+                "reports-branch",
+                "reports-category",
+                "reports-checkouts",
+                "reports-returns",
+            ],
+        ),
+        rows,
+    }
+}
+
+fn collection_table(t: &I18n, lines: &[CollectionLine]) -> ReportTable {
+    let mut rows: Vec<Vec<String>> = lines
+        .iter()
+        .map(|line| {
+            vec![
+                line.class.map_or_else(
+                    || t.get("reports-no-class"),
+                    |class| format!("{class:03}–{:03}", class + 99),
                 ),
-                chart(t, "reports-returns", &rows, lines.iter().map(|l| l.returns)),
-            ];
-            let sum = |pick: fn(&CirculationLine) -> u64| lines.iter().map(pick).sum::<u64>();
-            rows.push(vec![
-                t.get("reports-total"),
-                String::new(),
-                sum(|line| line.checkouts).to_string(),
-                sum(|line| line.returns).to_string(),
-            ]);
-            ReportTable {
-                charts,
-                headers: headers(&[
-                    "reports-branch",
-                    "reports-category",
-                    "reports-checkouts",
-                    "reports-returns",
-                ]),
-                rows,
-            }
-        }
-        Lines::Collection(lines) => {
-            let mut rows: Vec<Vec<String>> = lines
-                .iter()
-                .map(|line| {
-                    vec![
-                        line.class.map_or_else(
-                            || t.get("reports-no-class"),
-                            |class| format!("{class:03}–{:03}", class + 99),
-                        ),
-                        line.content.map_or_else(
-                            || t.get("reports-no-content"),
-                            |kind| t.get(content_badge(kind).label_key),
-                        ),
-                        line.items.to_string(),
-                    ]
-                })
-                .collect();
-            let charts = vec![chart(
-                t,
-                "reports-items",
-                &rows,
-                lines.iter().map(|l| l.items),
-            )];
-            rows.push(vec![
-                t.get("reports-total"),
-                String::new(),
-                lines.iter().map(|line| line.items).sum::<u64>().to_string(),
-            ]);
-            ReportTable {
-                charts,
-                headers: headers(&["reports-class", "reports-content", "reports-items"]),
-                rows,
-            }
-        }
-        Lines::Patrons(lines) => {
-            let mut rows: Vec<Vec<String>> = lines
-                .iter()
-                .map(|line| {
-                    vec![
-                        line.branch.clone(),
-                        line.category.clone(),
-                        line.patrons.to_string(),
-                        line.active.to_string(),
-                    ]
-                })
-                .collect();
-            let charts = vec![
-                chart(
-                    t,
-                    "reports-patron-count",
-                    &rows,
-                    lines.iter().map(|l| l.patrons),
+                line.content.map_or_else(
+                    || t.get("reports-no-content"),
+                    |kind| t.get(content_badge(kind).label_key),
                 ),
-                chart(t, "reports-active", &rows, lines.iter().map(|l| l.active)),
-            ];
-            let sum = |pick: fn(&PatronsLine) -> u64| lines.iter().map(pick).sum::<u64>();
-            rows.push(vec![
-                t.get("reports-total"),
-                String::new(),
-                sum(|line| line.patrons).to_string(),
-                sum(|line| line.active).to_string(),
-            ]);
-            ReportTable {
-                charts,
-                headers: headers(&[
-                    "reports-branch",
-                    "reports-category",
-                    "reports-patron-count",
-                    "reports-active",
-                ]),
-                rows,
-            }
-        }
+                line.items.to_string(),
+            ]
+        })
+        .collect();
+    let charts = vec![chart(
+        t,
+        "reports-items",
+        &rows,
+        lines.iter().map(|l| l.items),
+    )];
+    rows.push(vec![
+        t.get("reports-total"),
+        String::new(),
+        lines.iter().map(|line| line.items).sum::<u64>().to_string(),
+    ]);
+    ReportTable {
+        charts,
+        headers: headers(t, &["reports-class", "reports-content", "reports-items"]),
+        rows,
+    }
+}
+
+fn patrons_table(t: &I18n, lines: &[PatronsLine]) -> ReportTable {
+    let mut rows: Vec<Vec<String>> = lines
+        .iter()
+        .map(|line| {
+            vec![
+                line.branch.clone(),
+                line.category.clone(),
+                line.patrons.to_string(),
+                line.active.to_string(),
+            ]
+        })
+        .collect();
+    let charts = vec![
+        chart(
+            t,
+            "reports-patron-count",
+            &rows,
+            lines.iter().map(|l| l.patrons),
+        ),
+        chart(t, "reports-active", &rows, lines.iter().map(|l| l.active)),
+    ];
+    let sum = |pick: fn(&PatronsLine) -> u64| lines.iter().map(pick).sum::<u64>();
+    rows.push(vec![
+        t.get("reports-total"),
+        String::new(),
+        sum(|line| line.patrons).to_string(),
+        sum(|line| line.active).to_string(),
+    ]);
+    ReportTable {
+        charts,
+        headers: headers(
+            t,
+            &[
+                "reports-branch",
+                "reports-category",
+                "reports-patron-count",
+                "reports-active",
+            ],
+        ),
+        rows,
     }
 }
 
