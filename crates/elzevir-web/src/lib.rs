@@ -54,6 +54,8 @@ mod print_notices;
 mod record_fields;
 mod record_form;
 mod registries;
+mod report_download;
+mod report_studio;
 mod reports;
 mod repository;
 mod repository_discovery;
@@ -157,6 +159,7 @@ struct Inner {
     patron_sessions: session::SessionStore<elzevir_app::patron_account::PatronIdentity>,
     /// The API's patron tokens, apart from the OPAC's cookie sessions (api.md, item 9).
     api_tokens: session::SessionStore<elzevir_app::patron_account::PatronIdentity>,
+    report_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
     i18n: I18n,
     config: WebConfig,
@@ -207,6 +210,7 @@ impl AppState {
                 sessions: Sessions::new(config.session_idle),
                 patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
                 api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
+                report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
                 attempts: patron_login::Attempts::default(),
                 i18n,
                 config,
@@ -390,6 +394,12 @@ pub fn router(state: AppState) -> Router {
         .route("/equipe", get(staff::home))
         .route("/equipe/acervo", get(catalog::catalog))
         .route("/equipe/relatorios", get(reports::page))
+        .route(
+            "/equipe/relatorios/estudio",
+            get(report_studio::page)
+                .post(report_studio::run)
+                .layer(axum::extract::DefaultBodyLimit::max(32768)),
+        )
         .route("/equipe/leitores", get(patrons::search))
         .route("/equipe/leitores/carteirinhas", get(patron_cards::print))
         .route(
@@ -563,6 +573,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir.css", get(assets::stylesheet))
         .route("/static/htmx.min.js", get(assets::htmx))
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
+        .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))

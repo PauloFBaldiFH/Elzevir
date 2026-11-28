@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Downloads of the same bounded inventory preview as the Staff results table.
+
+use axum::http::{StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use elzevir_app::reports::{
+    spreadsheet::{Format, workbook},
+    studio::{Cell, Preview},
+};
+
+pub(crate) fn download(format: &str, preview: &Preview) -> Response {
+    let (mime, body) = match format {
+        "ods" | "xlsx" => {
+            let (kind, mime) = if format == "ods" { (Format::Ods, "application/vnd.oasis.opendocument.spreadsheet") }
+                else { (Format::Xlsx, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet") };
+            let Ok(bytes) = workbook(preview, kind) else { return StatusCode::UNPROCESSABLE_ENTITY.into_response(); };
+            (mime, bytes)
+        }
+        "json" => ("application/json", serde_json::json!({
+            "version":1, "columns":preview.columns, "rows":preview.rows, "sampled":preview.sampled,
+            "partial_source":preview.partial_source, "partial_result":preview.partial_result
+        }).to_string().into_bytes()),
+        "csv" | "tsv" => {
+            let separator = if format == "tsv" { '\t' } else { ',' };
+            let mut body = String::new();
+            write_line(&mut body, preview.columns.iter().map(|s| (s.clone(),true)), separator);
+            for row in &preview.rows {
+                write_line(&mut body, row.iter().map(|cell| (cell.as_ref().map(ToString::to_string).unwrap_or_default(), matches!(cell, Some(Cell::Text(_))))), separator);
+            }
+            (if format == "tsv" { "text/tab-separated-values; charset=utf-8" } else { "text/csv; charset=utf-8" }, body.into_bytes())
+        }
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    (
+        [
+            (header::CONTENT_TYPE, mime.to_owned()),
+            (header::CACHE_CONTROL, "no-store".to_owned()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"inventory-preview.{format}\""),
+            ),
+        ],
+        body,
+    )
+        .into_response()
+}
+
+fn write_line(out: &mut String, cells: impl Iterator<Item = (String, bool)>, separator: char) {
+    for (index, (value, text)) in cells.enumerate() {
+        if index > 0 {
+            out.push(separator);
+        }
+        let quoted = value.contains([separator, '"', '\r', '\n']);
+        if quoted {
+            out.push('"');
+        }
+        if text
+            && (value.trim_start().starts_with(['=', '+', '-', '@'])
+                || value.starts_with(['\t', '\r', '\n']))
+        {
+            out.push('\'');
+        }
+        out.push_str(&value.replace('"', "\"\""));
+        if quoted {
+            out.push('"');
+        }
+    }
+    out.push_str("\r\n");
+}

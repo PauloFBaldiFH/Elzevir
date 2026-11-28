@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Fixed reports, each also as CSV (docs/specs/operacao/relatorios.md).
 
+pub mod spreadsheet;
+pub mod studio;
+
 use jiff::civil::Date;
 
 use crate::material::ContentKind;
@@ -66,6 +69,17 @@ pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
 pub trait ReportReader: Send + Sync {
+    /// Runs one statement on an isolated, bounded inventory projection.
+    ///
+    /// # Errors
+    ///
+    /// Refuses statements outside the analytical policy and reports snapshot failures.
+    fn inventory_preview(
+        &self,
+        sql: &str,
+        value: i64,
+    ) -> Result<studio::Preview, studio::PreviewError>;
+
     /// Loans issued and returned in `period`, by branch and category, in name order.
     ///
     /// # Errors
