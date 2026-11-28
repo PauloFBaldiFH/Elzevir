@@ -610,12 +610,8 @@ fn catalog_stamp(
     source: &str,
     report: &elzevir_app::import::preview::PreviewReport,
 ) -> Result<String, BatchError> {
-    use sha2::{Digest, Sha256};
-    let mut hash = Sha256::new();
-    hash.update(source.as_bytes());
-    serde_json::to_writer(&mut hash, &report.scopes)
-        .map_err(|error| BatchError::Invalid(error.to_string()))?;
-    Ok(format!("{:x}", hash.finalize()))
+    elzevir_app::import::independent::stamp(source.as_bytes(), &report.scopes)
+        .map_err(|error| BatchError::Invalid(error.to_string()))
 }
 
 fn confirm(

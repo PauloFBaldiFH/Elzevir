@@ -563,3 +563,28 @@ O oráculo de projeção usa identificadores fictícios com zeros iniciais e uma
 coluna de senha explicitamente omitida. O teste do writer altera a categoria
 entre a prévia e a confirmação. O teste de interface confirma no Staff e
 repete pela CLI, comparando o número de leitores no banco após as duas ações.
+
+### Autoridades independentes, procedência e reconciliação
+
+A fixture sintética `crates/elzevir-store/tests/data/import-v4/authorities.xml`
+contém duas pessoas homônimas, uma variante, uma fonte e duas referências
+recíprocas. O teste de integração cria duas autoridades, descarta o lote e
+confere o documento original na instituição. O teste da Obra importa uma
+contribuição antes da autoridade e outra depois, preserva o papel de
+ilustrador, recusa uma confirmação obsoleta e verifica a separação por origem.
+
+```sh
+cargo test --locked -p elzevir-app --test import_authorities
+cargo test --locked -p elzevir-store --test import_authorities
+cargo test --locked -p elzevir --test staff_import registration::
+```
+
+Uma receita de autoridade MARCXML leva `version` igual a 1, `reader`
+igual a `marcxml` e `source_sha256` igual ao digest integral do membro
+exibido na captura. `iso` e `mrk` selecionam os outros transportes MARC21.
+A opção `table` acrescenta `delimiter`, `encoding` e `columns`.
+Cada posição tem destino explícito. Posições `omit` com valor entram na
+contagem de informação conservada apenas no original. O teste tabular usa
+cabeçalhos repetidos e duas colunas de variantes. Na CLI, executar
+`elzevir import authorities --data-dir DIR --operator N LOTE REV --plan plano.json`
+e repetir com `--confirm STAMP` após revisar as contagens.

@@ -225,21 +225,4 @@ pub struct Command {
     pub rows: Vec<Row>,
 }
 
-/// Value-free snapshot shown for confirmation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-pub struct Review {
-    /// New registrations.
-    pub create: usize,
-    /// Already imported with matching fields and native version.
-    pub unchanged: usize,
-    /// Digest binding the private row projections and native observations.
-    pub stamp: String,
-}
-
-/// Hash a typed, versioned private observation without putting its content in a report.
-/// # Errors
-/// Serialization failure.
-pub fn fingerprint(value: &impl Serialize) -> Result<String, serde_json::Error> {
-    use sha2::{Digest, Sha256};
-    Ok(format!("{:x}", Sha256::digest(serde_json::to_vec(value)?)))
-}
+pub use super::independent::{Review, fingerprint};

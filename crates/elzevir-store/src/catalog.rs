@@ -19,6 +19,7 @@ use elzevir_domain::catalog::{
 };
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
+use crate::authority_matching::{self, Usage};
 use crate::places::{self, Coded};
 use crate::statements::store_description;
 use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
@@ -423,29 +424,39 @@ pub(crate) fn link_contributions_at_from(
     origin: HeadingSource<'_>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     for (contribution, position) in contributions.iter().zip(start..) {
-        let identity = occurrence_identity(origin, work, position, &contribution.identifiers)?;
-        let args = params![contribution.kind.code(), contribution.heading, identity];
-        connection
+        let agent = if let Some(agent) = authority_matching::resolve(
+            connection,
+            origin,
+            Usage::Contributor(contribution.kind),
+            &contribution.identifiers,
+        )? {
+            agent
+        } else {
+            let identity = occurrence_identity(origin, work, position, &contribution.identifiers)?;
+            let args = params![contribution.kind.code(), contribution.heading, identity];
+            connection
             .execute(
                 "INSERT INTO agents(kind,heading,identity) VALUES(?1,?2,?3) ON CONFLICT DO NOTHING",
                 args,
             )
             .map_err(StoreError::from)?;
-        let agent: i64 = connection
-            .query_row(
-                "SELECT id FROM agents WHERE kind=?1 AND heading=?2 AND identity=?3",
-                args,
-                |r| r.get(0),
-            )
-            .map_err(StoreError::from)?;
-        if !contribution.name_parts.is_empty() {
-            connection
-                .execute(
-                    "UPDATE agents SET name_parts=?2 WHERE id=?1 AND name_parts=''",
-                    params![agent, name_parts_column(&contribution.name_parts)],
+            let agent: i64 = connection
+                .query_row(
+                    "SELECT id FROM agents WHERE kind=?1 AND heading=?2 AND identity=?3",
+                    args,
+                    |r| r.get(0),
                 )
                 .map_err(StoreError::from)?;
-        }
+            if !contribution.name_parts.is_empty() {
+                connection
+                    .execute(
+                        "UPDATE agents SET name_parts=?2 WHERE id=?1 AND name_parts=''",
+                        params![agent, name_parts_column(&contribution.name_parts)],
+                    )
+                    .map_err(StoreError::from)?;
+            }
+            agent
+        };
         let role = optional_term(
             connection,
             Vocabulary::Relator,
@@ -543,7 +554,7 @@ fn insert_links(
 
 /// The name parts as `agents.name_parts` and `subjects.name_parts` keep them:
 /// `kind@start`, separated by commas.
-fn name_parts_column(parts: &[NamePart]) -> String {
+pub(crate) fn name_parts_column(parts: &[NamePart]) -> String {
     parts
         .iter()
         .map(|part| format!("{}@{}", part.kind.code(), part.start))
@@ -591,30 +602,40 @@ pub(crate) fn link_subjects_at_from(
     origin: HeadingSource<'_>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     for (subject, position) in subjects.iter().zip(start..) {
-        let thesaurus = optional_term(
+        let subject_id = if let Some(id) = authority_matching::resolve(
             connection,
-            Vocabulary::Thesaurus,
-            subject.thesaurus.as_deref(),
-        )?;
-        let identity = occurrence_identity(origin, work, position, &subject.identifiers)?;
-        let subdivisions = subdivisions_column(&subject.subdivisions);
-        let args = params![
-            subject.kind.code(),
-            subject.heading,
-            thesaurus,
-            subdivisions,
-            identity
-        ];
-        connection.execute("INSERT INTO subjects(kind,heading,thesaurus,subdivisions,identity) VALUES(?1,?2,?3,?4,?5) ON CONFLICT DO NOTHING",args).map_err(StoreError::from)?;
-        let subject_id:i64 = connection.query_row("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5",args,|r|r.get(0)).map_err(StoreError::from)?;
-        if !subject.name_parts.is_empty() {
-            connection
-                .execute(
-                    "UPDATE subjects SET name_parts=?2 WHERE id=?1 AND name_parts=''",
-                    params![subject_id, name_parts_column(&subject.name_parts)],
-                )
-                .map_err(StoreError::from)?;
-        }
+            origin,
+            Usage::Subject(subject),
+            &subject.identifiers,
+        )? {
+            id
+        } else {
+            let thesaurus = optional_term(
+                connection,
+                Vocabulary::Thesaurus,
+                subject.thesaurus.as_deref(),
+            )?;
+            let identity = occurrence_identity(origin, work, position, &subject.identifiers)?;
+            let subdivisions = subdivisions_column(&subject.subdivisions);
+            let args = params![
+                subject.kind.code(),
+                subject.heading,
+                thesaurus,
+                subdivisions,
+                identity
+            ];
+            connection.execute("INSERT INTO subjects(kind,heading,thesaurus,subdivisions,identity) VALUES(?1,?2,?3,?4,?5) ON CONFLICT DO NOTHING",args).map_err(StoreError::from)?;
+            let subject_id:i64 = connection.query_row("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5",args,|r|r.get(0)).map_err(StoreError::from)?;
+            if !subject.name_parts.is_empty() {
+                connection
+                    .execute(
+                        "UPDATE subjects SET name_parts=?2 WHERE id=?1 AND name_parts=''",
+                        params![subject_id, name_parts_column(&subject.name_parts)],
+                    )
+                    .map_err(StoreError::from)?;
+            }
+            subject_id
+        };
         connection
             .execute(
                 "INSERT INTO work_subjects (work_id, position, subject_id) VALUES (?1, ?2, ?3)",

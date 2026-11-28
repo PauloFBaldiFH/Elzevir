@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Shared review evidence for native import classes.
+use serde::Serialize;
+/// Value-free snapshot shown for confirmation.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Review {
+    /// New entities.
+    pub create: usize,
+    /// Existing entities with matching data and native versions.
+    pub unchanged: usize,
+    /// Bibliographic occurrences linked to a scoped authority.
+    pub linked: usize,
+    /// Digest binding the private row projections and native observations.
+    pub stamp: String,
+}
+
+/// Hash a typed, versioned private observation without putting its content in a report.
+/// # Errors
+/// Serialization failure.
+pub fn fingerprint(value: &impl Serialize) -> Result<String, serde_json::Error> {
+    stamp(&[], value)
+}
+
+/// Bind a class-specific catalog observation to source evidence.
+/// # Errors
+/// Reports serialization failure.
+pub fn stamp(source: &[u8], observations: &impl Serialize) -> Result<String, serde_json::Error> {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    hash.update(source);
+    serde_json::to_writer(&mut hash, observations)?;
+    Ok(format!("{:x}", hash.finalize()))
+}
+
+use super::{authority, patron};
+
+/// The entity class selected by the operator before reading private source fields.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    /// Native patron registrations.
+    Patrons,
+    /// Semantic authorities.
+    Authorities,
+}
+
+/// A verified recipe for exactly one independent class.
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum Plan {
+    /// A private registration mapping.
+    Patrons(patron::Plan),
+    /// An authority source and mapping.
+    Authorities(authority::Plan),
+}
+
+impl Class {
+    /// Read a recipe for the selected class.
+    /// # Errors
+    /// Refuses invalid versions, columns or source bindings.
+    pub fn parse(self, bytes: &[u8]) -> Result<Plan, String> {
+        match self {
+            Self::Patrons => patron::Plan::parse(bytes).map(Plan::Patrons),
+            Self::Authorities => authority::Plan::parse(bytes).map(Plan::Authorities),
+        }
+    }
+}
+
+impl Plan {
+    /// Digest identifying the sole member that can be processed by this recipe.
+    #[must_use]
+    pub fn digest(&self) -> &str {
+        match self {
+            Self::Patrons(p) => &p.source_sha256,
+            Self::Authorities(p) => &p.source_sha256,
+        }
+    }
+}

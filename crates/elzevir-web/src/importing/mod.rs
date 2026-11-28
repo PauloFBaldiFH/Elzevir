@@ -281,6 +281,10 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/acervo/importar/{id}/leitores",
             post(registration::register).layer(DefaultBodyLimit::max(256 * 1024)),
         )
+        .route(
+            "/equipe/acervo/importar/{id}/autoridades",
+            post(registration::authorities).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
         .route("/equipe/acervo/importar/{id}/planilha", post(sheet))
         .route(
             "/equipe/acervo/importar/{id}/conjunto",
