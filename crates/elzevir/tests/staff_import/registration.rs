@@ -1,0 +1,107 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Two native registrations through the actual staged CLI and authenticated Staff paths.
+use super::*;
+
+use elzevir_app::{
+    catalog::CatalogCommand,
+    commands::WriteCommand,
+    patrons::{CategoryChange, PatronCommand},
+};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+#[test]
+fn patron_review_commits_on_staff_and_replays_offline_with_private_counts() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let path = dir.path().join("elzevir.db");
+    let open = || ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let store = open();
+    for c in [
+        WriteCommand::Catalog(CatalogCommand::CreateBranch {
+            name: "Library".into(),
+        }),
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Reader".into(),
+            enrolment: elzevir_domain::patron::Enrolment::Months(12),
+        })),
+    ] {
+        store.submit(c).unwrap().wait().unwrap();
+    }
+    store.shutdown().unwrap();
+    let file = dir.path().join("table");
+    std::fs::write(
+        &file,
+        "code,card,name,secret\n001,9001,PrivateSurname,discard-me\n",
+    )
+    .unwrap();
+    let command = |step| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+        cmd.args(["import", step, "--data-dir"])
+            .arg(dir.path())
+            .args(["--operator", "2"]);
+        cmd
+    };
+    let output = command("stage-set")
+        .args(["--origin", "synthetic"])
+        .arg(&file)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let out = String::from_utf8(output.stdout).unwrap();
+    let id = out.split_whitespace().nth(1).unwrap();
+    let source: serde_json::Value = serde_json::from_str(out.lines().nth(1).unwrap()).unwrap();
+    let plan = serde_json::json!({"version":1,"agency":"legacy","source_sha256":source["members"][0]["sha256"],
+        "delimiter":"comma","encoding":"utf8","enrolled":"2026-01-01","branch":1,"category":1,
+        "columns":["external_id","cardnumber","surname","omit"]}).to_string();
+    let settings = dir.path().join("plan.json");
+    std::fs::write(&settings, &plan).unwrap();
+    let cli = |stamp: Option<&str>| {
+        let mut c = command("register");
+        c.args([id, "1", "--plan"]).arg(&settings);
+        if let Some(stamp) = stamp {
+            c.args(["--confirm", stamp]);
+        }
+        c.output().unwrap()
+    };
+    let output = cli(None);
+    assert!(output.status.success(), "{output:?}");
+    let review: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(review["create"], 1);
+    assert!(!cli(Some("unreviewed")).status.success());
+    let count = || {
+        let store = open();
+        let count = store
+            .readers()
+            .read(|c| c.query_row("SELECT count(*) FROM patrons", [], |r| r.get::<_, i64>(0)))
+            .unwrap();
+        store.shutdown().unwrap();
+        count
+    };
+    assert_eq!(count(), 0);
+    {
+        let (_server, addr) = start(dir.path());
+        let bia = sign_in(addr, "bia");
+        let ana = sign_in(addr, "ana");
+        let url = format!("{IMPORT}/{id}");
+        let page = request(addr, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
+        let token = csrf(&page);
+        let args = format!(
+            "csrf={token}&revision=1&plan={}",
+            elzevir_web_templates::url_encode(&plan)
+        );
+        let submit =
+            |cookie: &str, args: &str| form(addr, &format!("{url}/leitores"), cookie, args);
+        assert_status(&submit(&ana, &args), 403);
+        let html = submit(&bia, &args);
+        assert_status(&html, 200);
+        let stamp = review["stamp"].as_str().unwrap();
+        assert!(html.contains(stamp));
+        assert!(!html.contains("discard-me") && !html.contains("PrivateSurname"));
+        assert_status(&submit(&bia, &format!("{args}&confirm={stamp}")), 200);
+    }
+    assert_eq!(count(), 1);
+    let output = cli(None);
+    let again: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(again["unchanged"], 1);
+    assert!(cli(again["stamp"].as_str()).status.success());
+    assert_eq!(count(), 1);
+}

@@ -5,6 +5,8 @@
     reason = "integration helpers fail the test on error"
 )]
 
+#[path = "staff_import/registration.rs"]
+mod registration;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;
@@ -1093,16 +1095,19 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
 }
 
 fn assert_inspection_counts(cli: &serde_json::Value, i: usize, reader: &str) {
-    if i == 4 {
-        assert_eq!(cli["report"]["reader"], "marc21-authorities");
-        assert_eq!(cli["report"]["resolved"], 2);
-        assert!(!cli.to_string().contains("Nome de teste"));
-    } else {
-        assert_eq!(cli["report"]["reader"], reader);
-    }
-    if i == 0 {
-        assert_eq!(cli["report"]["tables"]["same"]["rows"], 2);
-    } else if i == 1 {
-        assert_eq!(cli["report"]["proposals"], 30);
-    }
+    let (expected_reader, pointer, count) = match i {
+        0 => (reader, "/report/tables/same/rows", 2),
+        1 => (reader, "/report/proposals", 30),
+        _ => ("marc21-authorities", "/report/resolved", 2),
+    };
+    assert_eq!(
+        cli.pointer("/report/reader")
+            .and_then(serde_json::Value::as_str),
+        Some(expected_reader)
+    );
+    assert_eq!(
+        cli.pointer(pointer).and_then(serde_json::Value::as_u64),
+        Some(count)
+    );
+    assert!(!cli.to_string().contains("Nome de teste"));
 }

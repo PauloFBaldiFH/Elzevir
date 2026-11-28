@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Shared prepared import operations for the local CLI and the running institution.
 
+mod registration;
+
 use std::fs::File;
 use std::io::{BufRead, BufReader, Cursor, Seek};
 use std::path::{Path, PathBuf};
@@ -78,18 +80,22 @@ pub(crate) fn execute(
         Ok(batch)
     };
     match command {
-        BatchCommand::List => Ok(BatchReply::List(
-            batches
-                .list()
-                .map_err(BatchError::Unavailable)?
-                .into_iter()
-                .filter(|batch| mixed_access || batch.format != "SourceSet")
-                .collect(),
-        )),
+        BatchCommand::Register(id, revision, plan, approval) => {
+            let batch = load(&id)?;
+            check_revision(&batch, revision)?;
+            registration::run(
+                data_dir,
+                operator,
+                live,
+                batches,
+                batch,
+                &plan,
+                approval.as_deref(),
+            )
+        }
+        BatchCommand::List => list(&batches, mixed_access),
         BatchCommand::StageSet(origin, inputs) => {
-            if !mixed_access {
-                return Err(BatchError::Missing("inaccessible batch".into()));
-            }
+            require_mixed_access(mixed_access)?;
             Ok(view(
                 &batches,
                 batches
@@ -99,9 +105,7 @@ pub(crate) fn execute(
             ))
         }
         BatchCommand::ArchiveSet(parent, revision, origin, positions) => {
-            if !mixed_access {
-                return Err(BatchError::Missing("inaccessible batch".into()));
-            }
+            require_mixed_access(mixed_access)?;
             let batch = load(&parent)?;
             check_revision(&batch, revision)?;
             batch.check_review().map_err(BatchError::Conflict)?;
@@ -157,6 +161,25 @@ pub(crate) fn execute(
             cancel(&batches, load(&id)?, revision, acknowledge)
         }
     }
+}
+
+fn require_mixed_access(allowed: bool) -> Result<(), BatchError> {
+    if allowed {
+        Ok(())
+    } else {
+        Err(BatchError::Missing("inaccessible batch".into()))
+    }
+}
+
+fn list(batches: &Batches, mixed_access: bool) -> Result<BatchReply, BatchError> {
+    Ok(BatchReply::List(
+        batches
+            .list()
+            .map_err(BatchError::Unavailable)?
+            .into_iter()
+            .filter(|b| mixed_access || b.format != "SourceSet")
+            .collect(),
+    ))
 }
 
 fn cancel(
