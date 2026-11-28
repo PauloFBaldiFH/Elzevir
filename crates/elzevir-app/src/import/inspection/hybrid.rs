@@ -17,27 +17,41 @@ pub struct Inventory {
     /// Internal MARC holdings encountered.
     pub internal_952: u64,
     decisions: BTreeMap<Decision, u64>,
-    page: Vec<Row>,
+    /// First fifty located descriptions.
+    pub page: Vec<Row>,
 }
 
 #[derive(Copy, Clone, Eq, PartialEq, Ord, PartialOrd, Serialize)]
 #[serde(rename_all = "snake_case")]
-enum Decision {
+/// Evidence that permits or withholds a proposed external holding.
+pub enum Decision {
+    /// Consistent description and external item.
     Proposed,
+    /// The report identifiers disagree.
     IdentityConflict,
+    /// External fields require review.
     ReviewBlock,
+    /// Multiple rows claim the item.
     DuplicateBarcode,
+    /// The description already contains holdings.
     EmbeddedItems,
 }
 
 #[derive(Serialize)]
-struct Row {
-    line: u64,
-    start: u64,
-    xml_start: u64,
-    suffix_start: u64,
-    end: u64,
-    decision: Decision,
+/// Original byte ranges and review outcome of one physical line.
+pub struct Row {
+    /// One-based physical line.
+    pub line: u64,
+    /// Start of the identifier prefix.
+    pub start: u64,
+    /// Start of the escaped XML declaration.
+    pub xml_start: u64,
+    /// First byte after the closing record tag.
+    pub suffix_start: u64,
+    /// Exclusive end of the original line.
+    pub end: u64,
+    /// Review outcome for this line.
+    pub decision: Decision,
 }
 
 pub(super) fn read(mut input: impl BufRead) -> Result<Inventory, String> {

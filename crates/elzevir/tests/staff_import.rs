@@ -1033,6 +1033,8 @@ fn inspected_source_is_private_scoped_and_identical_in_cli_and_staff() {
         let cli: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
         assert_eq!(cli["sources"]["origin"], "test-library");
         assert_eq!(cli["report"]["member"], i + 1);
+        assert_eq!(cli["report"]["member_sha256"], digest);
+        assert_eq!(cli["report"]["reader"], reader);
         if i == 0 {
             assert_eq!(cli["report"]["tables"]["same"]["rows"], 2);
         } else {

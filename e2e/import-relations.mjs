@@ -74,13 +74,15 @@ try {
     const { sources, report } = JSON.parse(await page.locator("details pre").textContent());
     assert.equal(sources.origin, "inspection-e2e");
     assert.equal(report.member, index + 1);
+    assert.equal(report.member_sha256, sources.members[index].sha256);
+    assert.equal(report.reader, reader);
     if (index === 0) {
-      assert.equal(report.inventory.tables.biblio.rows, 22);
-      assert.ok((await page.locator("tbody").textContent()).includes("22"));
+      assert.equal(report.tables.biblio.rows, 22);
+      assert.ok((await page.locator("tbody").first().textContent()).includes("22"));
     } else {
-      assert.equal(report.inventory.internal_952, 0);
-      assert.equal(report.inventory.proposals, 30);
-      assert.equal(report.inventory.page.at(-1).line, 30);
+      assert.equal(report.internal_952, 0);
+      assert.equal(report.proposals, 30);
+      assert.equal(report.page.at(-1).line, 30);
     }
   }
   console.log("e2e: structural inventory of two renamed members passed");
