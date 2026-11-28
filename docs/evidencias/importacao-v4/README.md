@@ -551,3 +551,15 @@ Em `authorities.xml`, os dois registros têm controles distintos, uma variante a
 todo e duas referências recíprocas. O teste de transporte compara as formas
 nativas em ISO 2709, MARCXML e MRK e confere as posições nos bytes originais.
 A prova de interface compara o JSON da CLI com o do Staff autenticado.
+
+### Cadastro independente de leitores
+
+```sh
+cargo test --locked -p elzevir-app -p elzevir-store --test import_patrons
+cargo test --locked -p elzevir --test staff_import patron_review_commits
+```
+
+O oráculo de projeção usa identificadores fictícios com zeros iniciais e uma
+coluna de senha explicitamente omitida. O teste do writer altera a categoria
+entre a prévia e a confirmação. O teste de interface confirma no Staff e
+repete pela CLI, comparando o número de leitores no banco após as duas ações.
