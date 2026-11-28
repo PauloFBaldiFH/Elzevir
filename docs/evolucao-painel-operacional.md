@@ -113,3 +113,7 @@ O estudo externo complementar consultou a ajuda distribuída com o rclone. `rclo
 ## Continuidade após o Marco C
 
 O PR #300 integrou o Marco C. O Marco D cobre a oportunidade 07 com seleção de arquivo e chave pelo mouse, validação, revisão de escopo e recibos do host. O ensaio da instalação pessoal recuperou a configuração da cópia e confirmou a resposta do servidor reiniciado. A substituição pela TUI em instalação pessoal e a criação de uma função de ensaio isolado têm propostas próprias para revisão. [Comparação com as propostas 08 e 09, testes e pendências](evidencias/marco-d/README.md)
+
+## Continuidade do Marco E
+
+O PR #304 integrou o Marco D em `be79b410`. O Marco E atende à oportunidade 08. O operador escolhe entre endereço gratuito e domínio próprio, revisa o alcance da publicação e consulta as evidências de cadastro, conector, HTTP local e HTTPS público. Em terminal, a biblioteca de ensaio respondeu às duas sondas locais. A consulta explícita em instalação sem cadastro produziu um recibo de falha. Publicação externa e diagnóstico separado de DNS, conexão e TLS têm condições de homologação próprias. O Marco F começa pela experiência de primeiro acesso após a revisão deste marco. [Comparação com as referências 10 a 12, reprodução e pendências](evidencias/marco-e/README.md)
