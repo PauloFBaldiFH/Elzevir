@@ -71,6 +71,8 @@ enum Step {
         #[arg(long, default_value_t = 1)]
         from: u64,
     },
+    /// Review native patron registrations; confirm by supplying the approved stamp.
+    Register(MappedMember),
     /// Inspect one preserved source by SHA-256, without writing catalog records.
     Inspect {
         #[command(flatten)]
@@ -128,6 +130,31 @@ enum Step {
     },
 }
 
+#[derive(Args)]
+struct MappedMember {
+    #[command(flatten)]
+    owner: Owner,
+    id: String,
+    revision: u64,
+    /// Versioned positional mapping bound to one member digest.
+    #[arg(long)]
+    plan: PathBuf,
+    /// Review stamp returned by this command.
+    #[arg(long)]
+    confirm: Option<String>,
+}
+
+impl MappedMember {
+    fn registration(self) -> Result<(Owner, BatchCommand), String> {
+        let bytes = crate::import_batches::read_manifest_bytes(open_path(&self.plan)?)?;
+        let plan = elzevir_app::import::patron::Plan::parse(&bytes)?;
+        Ok((
+            self.owner,
+            BatchCommand::Register(self.id, self.revision, plan, self.confirm),
+        ))
+    }
+}
+
 /// Runs a direct import, or the requested batch step.
 pub(crate) fn run(args: ImportCommand) -> Result<(), String> {
     match (args.step, args.direct) {
@@ -171,6 +198,7 @@ fn run_step(step: Step) -> Result<(), String> {
                 BatchCommand::Relations(id, revision, selection, from),
             )
         }
+        Step::Register(member) => member.registration()?,
         Step::Inspect {
             owner,
             id,
@@ -186,13 +214,7 @@ fn run_step(step: Step) -> Result<(), String> {
                 elzevir_app::import::inspection::Reader::parse(&reader)?,
             ),
         ),
-        Step::Inventory { file } => {
-            let reader = std::io::BufReader::new(open_path(&file)?);
-            let tables = elzevir_app::import::postgres::inventory(reader)
-                .map_err(|error| error.to_string())?;
-            return serde_json::to_writer_pretty(std::io::stdout().lock(), &tables)
-                .map_err(|error| error.to_string());
-        }
+        Step::Inventory { file } => return inventory(&file),
         Step::Stage {
             owner,
             file,
@@ -240,6 +262,14 @@ fn run_step(step: Step) -> Result<(), String> {
     print_reply(reply)
 }
 
+fn inventory(file: &Path) -> Result<(), String> {
+    let reader = std::io::BufReader::new(open_path(file)?);
+    let tables =
+        elzevir_app::import::postgres::inventory(reader).map_err(|error| error.to_string())?;
+    serde_json::to_writer_pretty(std::io::stdout().lock(), &tables)
+        .map_err(|error| error.to_string())
+}
+
 fn source_input(file: &Path) -> Result<SourceInput, String> {
     let name = file
         .file_name()
@@ -266,6 +296,9 @@ fn relation_selection(
 
 fn print_reply(reply: BatchReply) -> Result<(), String> {
     match reply {
+        BatchReply::Registration(review) => {
+            serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
+        }
         BatchReply::Inspection(preview) => {
             serde_json::to_writer(std::io::stdout().lock(), &preview).map_err(|e| e.to_string())
         }
