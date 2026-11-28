@@ -249,7 +249,7 @@ fn tool_rows(panel: &Panel, observed: Option<&Snapshot>) -> Vec<Vec<Control>> {
         TunnelTab::Test => vec![vec![
             button("desk-test-local", 'v', Variant::Primary, observed.is_some()),
             button(
-                "ac-test-catalog",
+                "ac-test-both",
                 't',
                 Variant::Secondary,
                 observed
@@ -260,9 +260,10 @@ fn tool_rows(panel: &Panel, observed: Option<&Snapshot>) -> Vec<Vec<Control>> {
                 "ac-test-staff",
                 'T',
                 Variant::Secondary,
-                observed
-                    .and_then(|s| Endpoint::PublicStaff.url(s))
-                    .is_some(),
+                observed.is_some_and(|s| {
+                    matches!(&s.operations.tunnel, crate::TunnelState::Configured(t)
+                    if crate::sharing::public_route(&t.staff, "/equipe").is_some())
+                }),
             ),
         ]],
         TunnelTab::Log => vec![vec![secondary("ac-reobserve", 'f')]],

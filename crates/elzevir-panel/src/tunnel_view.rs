@@ -21,11 +21,11 @@ pub(crate) fn rows(
     if let Some(result) = operations.and_then(|operations| operations.result) {
         rows.push(Line::from(messages.get(result)));
     }
+    job_rows(operations, tab, messages, &mut rows);
     if matches!(tab, TunnelTab::Addresses | TunnelTab::Manage) {
         rows.extend(domain_rows(operations, messages));
         rows.extend(remote_rows(operations, messages));
     }
-    job_rows(operations, tab, messages, &mut rows);
     if tab == TunnelTab::Manage {
         return rows;
     }

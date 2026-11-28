@@ -11,8 +11,8 @@ Elzevir TUI  0.0.0  |  Online  |  SQLite OK  |  Tantivy OK  |  http://catalog.ex
 
 
   Tests                                                  Results from this computer
-       Test local access       - Test catalog HTTPS      Local tests check the catalog and staff login on this computer. Public tests
-                   - Test staff HTTPS                    request each configured HTTPS route from this host.
+       Test local access       - Test both via HTTPS     Local tests check the catalog and staff login on this computer. Public tests
+                   - Staff HTTPS only                    request each configured HTTPS route from this host.
                                                          Public tunnel configuration could not be observed.
 
                                                          Mode in loaded file: Same address
