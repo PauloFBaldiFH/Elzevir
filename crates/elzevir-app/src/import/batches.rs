@@ -83,6 +83,8 @@ pub type RelationPreview = SourceReview<super::relations::Report>;
 /// Structural inspection of one preserved member.
 #[derive(Serialize)]
 pub struct InspectedMember {
+    /// Verified content binding used to repeat this inspection.
+    pub member_sha256: String,
     /// One-based position in this verified manifest.
     pub member: usize,
     /// Evidence from the selected reader.

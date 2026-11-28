@@ -142,6 +142,7 @@ impl Batches {
             let inventory =
                 inspection::read(member_bytes(directory, sources, member.position)?, reader)?;
             Ok(InspectedMember {
+                member_sha256: member.sha256.clone(),
                 member: member.position,
                 inventory,
             })

@@ -45,6 +45,10 @@ pub enum ImportView {
         origin: String,
         /// Rows per table or per structural finding.
         counts: Vec<(String, u64)>,
+        /// Localized labels for the per-layout or per-record evidence.
+        headers: Vec<String>,
+        /// Up to fifty source locations and their structural evidence.
+        rows: Vec<Vec<String>>,
         /// Complete located evidence shared with the CLI.
         json: String,
     },

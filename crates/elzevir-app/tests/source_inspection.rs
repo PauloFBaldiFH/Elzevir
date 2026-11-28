@@ -134,3 +134,41 @@ fn repeated_external_barcode_withholds_first_and_later_claims() {
     assert_eq!(r["page"].as_array().unwrap().len(), 50);
     assert_eq!(r["page"][0]["decision"], "duplicate_barcode");
 }
+
+#[test]
+fn bounded_readers_refuse_oversize_values_lines_and_columns() {
+    let value = format!("INSERT INTO q VALUES ('{}');", "x".repeat(1024 * 1024 + 1));
+    assert!(inspect(value.as_bytes(), Reader::SqlValues).is_err());
+    let width = format!("INSERT INTO q VALUES ({}0);", "0,".repeat(1024));
+    assert!(inspect(width.as_bytes(), Reader::SqlValues).is_err());
+    assert!(inspect(&vec![b' '; 4 * 1024 * 1024 + 1], Reader::MarcXmlReport).is_err());
+}
+
+#[test]
+fn conflicting_embedded_or_unknown_external_fields_withhold_the_proposal() {
+    let samples =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples-import-tool/MARCXML-sample.sql");
+    let fixture = std::fs::read_to_string(samples).unwrap();
+    let row = fixture.lines().next().unwrap();
+    for (from, to, decision) in [
+        ("barcode:", "localcode:", "review_block"),
+        ("barcode:", "barcode: ", "review_block"),
+        (
+            "</record>",
+            r#"<datafield tag="952" ind1=" " ind2=" "><subfield code="p">other</subfield></datafield></record>"#,
+            "embedded_items",
+        ),
+    ] {
+        let report = inspect(row.replacen(from, to, 1).as_bytes(), Reader::MarcXmlReport).unwrap();
+        assert_eq!(report["proposals"], 0);
+        assert_eq!(report["page"][0]["decision"], decision);
+    }
+    assert!(
+        inspect(
+            row.replacen("barcode:", "barcode:one | barcode:", 1)
+                .as_bytes(),
+            Reader::MarcXmlReport
+        )
+        .is_err()
+    );
+}

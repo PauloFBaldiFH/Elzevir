@@ -13,18 +13,27 @@ pub struct Table {
     declared_columns: Option<Vec<String>>,
     /// Complete tuples across observed layouts.
     pub rows: u64,
-    layouts: Vec<Layout>,
+    /// Observed tuple layouts in order of first appearance.
+    pub layouts: Vec<Layout>,
 }
 
 #[derive(Default, Serialize)]
-struct Layout {
-    columns: Option<Vec<String>>,
-    width: usize,
-    first_tuple: u64,
-    rows: u64,
-    nulls: u64,
-    empty_text: u64,
-    pending_expressions: u64,
+/// Coordinates and cell counts for one observed column order.
+pub struct Layout {
+    /// Declared or explicit column names, in source order.
+    pub columns: Option<Vec<String>>,
+    /// Number of positions in a complete tuple.
+    pub width: usize,
+    /// Zero-based byte offset of the first opening parenthesis.
+    pub first_tuple: u64,
+    /// Number of complete tuples.
+    pub rows: u64,
+    /// Number of SQL NULL cells.
+    pub nulls: u64,
+    /// Number of empty string literals.
+    pub empty_text: u64,
+    /// Number of accepted expressions kept unevaluated.
+    pub pending_expressions: u64,
 }
 
 pub(super) fn read(input: impl BufRead) -> Result<BTreeMap<String, Table>, DumpError> {
