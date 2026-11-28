@@ -46,9 +46,12 @@ pub(crate) async fn page(
     headers: HeaderMap,
     Query(params): Query<ReportParams>,
 ) -> Response {
-    if current_session(&state, &headers).is_none() {
+    let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
-    }
+    };
+    let studio = session
+        .identity
+        .can(elzevir_app::staff::Permission::ReportStudio);
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -61,6 +64,7 @@ pub(crate) async fn page(
         Ok(asked) => asked,
         Err(refused) => {
             let page = StaffReports {
+                studio,
                 t,
                 report: &params.relatorio,
                 from: &from,
@@ -88,6 +92,7 @@ pub(crate) async fn page(
     }
     let csv_url = table.as_ref().map(|_| csv_url(&params));
     render(&StaffReports {
+        studio,
         t,
         report: &params.relatorio,
         from: &from,

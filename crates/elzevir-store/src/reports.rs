@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The fixed reports, read from the pool (docs/specs/operacao/relatorios.md).
 
+mod studio;
+
 use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::material::ContentKind;
@@ -57,6 +59,20 @@ fn count(value: i64) -> u64 {
 }
 
 impl ReportReader for ElzevirStore {
+    fn inventory_preview(
+        &self,
+        sql: &str,
+        value: i64,
+    ) -> Result<elzevir_app::reports::studio::Preview, elzevir_app::reports::studio::PreviewError>
+    {
+        use elzevir_app::reports::studio::PreviewError;
+        let sample = self
+            .readers()
+            .read(studio::sample)
+            .map_err(|_| PreviewError::Unavailable)?;
+        studio::preview(&sample, sql, value).map_err(|_| PreviewError::Refused)
+    }
+
     fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError> {
         let (from, to) = (period.from.to_string(), period.to.to_string());
         self.readers()
@@ -142,4 +158,39 @@ fn collection(c: &Connection) -> Result<Vec<CollectionLine>, StoreError> {
             items,
         })
         .collect())
+}
+
+#[cfg(test)]
+mod studio_tests {
+    use super::*;
+    use elzevir_app::reports::studio::Cell;
+
+    #[test]
+    fn preview_groups_only_the_copied_items_and_binds_the_threshold() {
+        let source = Connection::open_in_memory().unwrap();
+        source
+            .execute_batch(
+                "CREATE TABLE items(id, instance_id, home_branch, holding_branch, withdrawn);
+            INSERT INTO items VALUES (1, 30, 4, 4, 0), (2, 30, 4, 7, 0), (3, 32, 7, 7, 1);
+            CREATE TABLE private_notes(note);",
+            )
+            .unwrap();
+        let sample = studio::sample(&source).unwrap();
+        let result = studio::preview(&sample, "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id", 0).unwrap();
+        assert_eq!(
+            result.rows,
+            vec![vec![Some(Cell::Integer(4)), Some(Cell::Integer(2))]]
+        );
+        for sql in [
+            "SELECT note FROM private_notes",
+            "SELECT sql FROM sqlite_schema",
+            "PRAGMA user_version",
+            "DELETE FROM inventory_v1",
+            "SELECT 1; SELECT 2",
+            "SELECT randomblob(4)",
+            "SELECT :unknown",
+        ] {
+            assert!(studio::preview(&sample, sql, 0).is_err(), "{sql}");
+        }
+    }
 }
