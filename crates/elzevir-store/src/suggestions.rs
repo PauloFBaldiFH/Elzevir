@@ -49,6 +49,8 @@ fn agents(c: &Connection, prefix: &str, limit: usize) -> Result<Vec<AgentSuggest
     // LIKE ignores ASCII case, and the NOCASE index of migration 10 serves it.
     let mut statement = c.prepare_cached(
         "SELECT heading, kind FROM agents WHERE heading LIKE ?1 ESCAPE '\\'
+         OR id IN (SELECT n.agent_id FROM authority_variants v JOIN authority_nodes n ON n.id=v.node_id
+                   WHERE v.heading LIKE ?1 ESCAPE '\\' AND n.agent_id IS NOT NULL)
          ORDER BY heading COLLATE NOCASE, kind LIMIT ?2",
     )?;
     let rows = statement.query_map(params![starts_with(prefix), limit_of(limit)], |row| {
@@ -74,6 +76,8 @@ fn subjects(
         "SELECT subjects.heading, subjects.kind, terms.code FROM subjects
          LEFT JOIN terms ON terms.id = subjects.thesaurus
          WHERE subjects.heading LIKE ?1 ESCAPE '\\'
+         OR subjects.id IN (SELECT n.subject_id FROM authority_variants v JOIN authority_nodes n ON n.id=v.node_id
+                            WHERE v.heading LIKE ?1 ESCAPE '\\')
          ORDER BY subjects.heading COLLATE NOCASE, subjects.kind LIMIT ?2",
     )?;
     let rows = statement.query_map(params![starts_with(prefix), limit_of(limit)], |row| {

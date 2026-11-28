@@ -33,6 +33,19 @@ impl Fnv {
 pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreError> {
     let mut hash = Fnv(FNV_OFFSET);
     for table in tables(connection)? {
+        // Optional authority content participates only once present, keeping historical I1 fixtures stable.
+        if table.starts_with("authority_")
+            && !connection.query_row(
+                &format!(
+                    "SELECT EXISTS(SELECT 1 FROM \"{}\")",
+                    table.replace('"', "\"\"")
+                ),
+                [],
+                |row| row.get::<_, bool>(0),
+            )?
+        {
+            continue;
+        }
         hash.sized(b'T', table.as_bytes());
         let columns: Vec<String> = column_names(connection, &table)?
             .into_iter()

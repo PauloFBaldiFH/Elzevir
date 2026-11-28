@@ -73,6 +73,8 @@ enum Step {
     },
     /// Review native patron registrations; confirm by supplying the approved stamp.
     Register(MappedMember),
+    /// Review and confirm independent semantic authorities.
+    Authorities(MappedMember),
     /// Inspect one preserved source by SHA-256, without writing catalog records.
     Inspect {
         #[command(flatten)]
@@ -145,9 +147,12 @@ struct MappedMember {
 }
 
 impl MappedMember {
-    fn registration(self) -> Result<(Owner, BatchCommand), String> {
+    fn registration(
+        self,
+        class: elzevir_app::import::independent::Class,
+    ) -> Result<(Owner, BatchCommand), String> {
         let bytes = crate::import_batches::read_manifest_bytes(open_path(&self.plan)?)?;
-        let plan = elzevir_app::import::patron::Plan::parse(&bytes)?;
+        let plan = class.parse(&bytes)?;
         Ok((
             self.owner,
             BatchCommand::Register(self.id, self.revision, plan, self.confirm),
@@ -198,7 +203,12 @@ fn run_step(step: Step) -> Result<(), String> {
                 BatchCommand::Relations(id, revision, selection, from),
             )
         }
-        Step::Register(member) => member.registration()?,
+        Step::Register(member) => {
+            member.registration(elzevir_app::import::independent::Class::Patrons)?
+        }
+        Step::Authorities(member) => {
+            member.registration(elzevir_app::import::independent::Class::Authorities)?
+        }
         Step::Inspect {
             owner,
             id,

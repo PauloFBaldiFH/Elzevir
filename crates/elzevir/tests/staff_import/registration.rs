@@ -105,3 +105,88 @@ fn patron_review_commits_on_staff_and_replays_offline_with_private_counts() {
     assert!(cli(again["stamp"].as_str()).status.success());
     assert_eq!(count(), 1);
 }
+
+#[test]
+fn staff_authority_confirmation_retains_original_after_cli_cancel_and_replays() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let name = dir.path().join("input");
+    let bytes = include_bytes!("../../../elzevir-store/tests/data/import-v4/authorities.xml");
+    std::fs::write(&name, bytes).unwrap();
+    let cli = |step: &str| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+        c.args(["import", step, "--data-dir"])
+            .arg(dir.path())
+            .args(["--operator", "2"]);
+        c
+    };
+    let stage = cli("stage-set")
+        .args(["--origin", "example"])
+        .arg(&name)
+        .output()
+        .unwrap();
+    assert!(stage.status.success(), "{stage:?}");
+    let output = String::from_utf8(stage.stdout).unwrap();
+    let id = output.split_whitespace().nth(1).unwrap();
+    let plan=serde_json::json!({"version":1,"reader":"marcxml","source_sha256":elzevir_app::import::authority::digest(bytes)}).to_string();
+    let settings = dir.path().join("mapping.json");
+    std::fs::write(&settings, &plan).unwrap();
+    let review = || {
+        let output = cli("authorities")
+            .args([id, "1", "--plan"])
+            .arg(&settings)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        serde_json::from_slice::<serde_json::Value>(&output.stdout).unwrap()
+    };
+    let first = review();
+    assert_eq!(first["create"], 2);
+    {
+        let (_server, addr) = start(dir.path());
+        let bia = sign_in(addr, "bia");
+        let url = format!("{IMPORT}/{id}");
+        let page = request(addr, "GET", &url, &format!("Cookie: {bia}\r\n"), "");
+        let args = format!(
+            "csrf={}&revision=1&plan={}",
+            csrf(&page),
+            elzevir_web_templates::url_encode(&plan)
+        );
+        let url = format!("{url}/autoridades");
+        let preview = form(addr, &url, &bia, &args);
+        assert_status(&preview, 200);
+        let stamp = first["stamp"].as_str().unwrap();
+        assert!(preview.contains(stamp));
+        assert_status(
+            &form(addr, &url, &bia, &format!("{args}&confirm={stamp}")),
+            200,
+        );
+    }
+    let replay = review();
+    assert_eq!(replay["unchanged"], 2);
+    assert!(
+        cli("authorities")
+            .args([id, "1", "--plan"])
+            .arg(&settings)
+            .args(["--confirm", replay["stamp"].as_str().unwrap()])
+            .status()
+            .unwrap()
+            .success()
+    );
+    assert!(cli("cancel").arg(id).status().unwrap().success());
+    let db = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    assert_eq!(
+        db.readers()
+            .read(
+                |c| c.query_row("SELECT original FROM authority_documents", [], |r| r
+                    .get::<_, Vec<u8>>(0))
+            )
+            .unwrap(),
+        bytes
+    );
+}

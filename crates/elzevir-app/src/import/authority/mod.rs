@@ -5,7 +5,10 @@ use crate::marc_mapping::authority_import;
 use elzevir_marc::{
     Limits, MarcReader, MarcTextReader, MarcXmlReader, MrkLimits, Record, XmlLimits,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
+mod document;
+mod table;
+pub use document::{Command, Document, Plan, digest, document};
 use std::{collections::BTreeMap, io::BufRead};
 
 /// Maximum input bytes per independent review. Includes markup and record separators.
@@ -14,7 +17,7 @@ pub const MAX_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_RECORDS: usize = 8192;
 
 /// A control number within its agency. The enclosing source set supplies the installation.
-#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord, Serialize)]
 pub struct ControlKey {
     /// Issuing agency.
     pub agency: String,
@@ -23,9 +26,10 @@ pub struct ControlKey {
 }
 
 /// A directed reference. Control information with unqualified semantics requires review.
+#[derive(Clone, PartialEq, Eq, Serialize)]
 pub struct Reference {
     /// Target heading, type and ordered identifiers observed in the original.
-    pub form: NewSubject,
+    pub form: Option<NewSubject>,
     /// Qualified target record when the source identifies exactly one.
     pub target: Option<ControlKey>,
     /// One-based field position in the preserved record.
@@ -35,11 +39,14 @@ pub struct Reference {
 }
 
 /// An authority candidate with its native semantic forms and a private original.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Unit {
     /// Unique control key when present.
     pub key: Option<ControlKey>,
     /// Authorized form with native components and typed identifiers.
     pub authorized: NewSubject,
+    /// The authorized access point includes subject subdivisions or a name-title combination.
+    pub compound: bool,
     /// All variant forms in source order.
     pub variants: Vec<NewSubject>,
     /// Directed links including unresolved ones.
@@ -57,7 +64,7 @@ pub struct Unit {
 }
 
 /// A bounded, private review. Only the counts can be serialized for reporting.
-#[derive(Default)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Prepared {
     /// Candidates in original order.
     pub units: Vec<Unit>,
@@ -122,7 +129,11 @@ impl Prepared {
                     .flatten();
                 if source.is_some()
                     && !link.needs_review
-                    && target.is_some_and(|t| t.authorized.kind == link.form.kind)
+                    && target.is_some_and(|t| {
+                        link.form
+                            .as_ref()
+                            .is_none_or(|form| t.authorized.kind == form.kind)
+                    })
                 {
                     inventory.resolved += 1;
                 } else {
@@ -135,7 +146,7 @@ impl Prepared {
 }
 
 /// MARC21 transport explicitly chosen for this member.
-#[derive(Clone, Copy, Debug, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Transport {
     /// MARCXML, UTF-8.

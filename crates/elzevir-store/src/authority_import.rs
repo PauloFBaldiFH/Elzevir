@@ -1,0 +1,298 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Confirm independent authority forms and directed links against native catalog identities.
+use crate::{CommandFailed, ReadPool, StoreError, WriteTx, catalog};
+use elzevir_app::{
+    commands::{WriteOutput, WriteRefusal},
+    import::{
+        authority::{Command, ControlKey, Document, Unit, digest},
+        independent::{Review, fingerprint},
+    },
+};
+use elzevir_domain::catalog::Vocabulary;
+use rusqlite::{Connection, OptionalExtension, params};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    num::NonZeroUsize,
+    path::Path,
+};
+
+use crate::authority_occurrences::{self, Occurrence};
+
+type Failure = CommandFailed<WriteRefusal>;
+const UNAVAILABLE: &str = "authority catalog unavailable";
+
+/// Observe an existing catalog without initializing a data directory.
+/// # Errors
+/// Access, malformed identities or incompatible catalog observations.
+pub fn review_authorities(
+    path: &Path,
+    actor: i64,
+    origin: &str,
+    document: &Document,
+) -> Result<Review, String> {
+    ReadPool::open(path, NonZeroUsize::MIN)
+        .map_err(|_| UNAVAILABLE)?
+        .review_authorities(actor, origin, document)
+}
+
+impl ReadPool {
+    /// Review native identities, versions and related entities within one snapshot.
+    /// # Errors
+    /// Reports a position and reason, without private source values.
+    pub fn review_authorities(
+        &self,
+        actor: i64,
+        origin: &str,
+        document: &Document,
+    ) -> Result<Review, String> {
+        self.read(|c| {
+            let tx = c.unchecked_transaction().map_err(|_| UNAVAILABLE)?;
+            observe(&tx, actor, origin, document).map(|(review, _)| review)
+        })
+    }
+}
+
+struct Observed<'a> {
+    key: &'a ControlKey,
+    projection: String,
+    id: Option<i64>,
+    occurrences: BTreeSet<Occurrence>,
+}
+
+fn observe<'a>(
+    c: &Connection,
+    actor: i64,
+    origin: &str,
+    doc: &'a Document,
+) -> Result<(Review, Vec<Observed<'a>>), String> {
+    let allowed:bool=c.query_row("SELECT count(*)=2 FROM staff_permissions WHERE staff_id=?1 AND permission IN ('cataloguing','staff_interface')",
+        [actor],|r|r.get(0)).map_err(|_|UNAVAILABLE)?;
+    if !allowed || origin.trim().is_empty() {
+        return Err("authority review unavailable for this operator or scope".into());
+    }
+    let mut seen = BTreeMap::new();
+    let mut states = Vec::new();
+    let mut budget = 16384;
+    let mut claims = BTreeSet::new();
+    let mut evidence = Vec::new();
+    for (position, unit) in doc.prepared().units.iter().enumerate() {
+        let key = unit
+            .key
+            .as_ref()
+            .ok_or_else(|| format!("record {}: missing qualified control", position + 1))?;
+        if seen.insert(key, unit.authorized.kind).is_some() {
+            return Err(format!(
+                "record {}: ambiguous qualified control",
+                position + 1
+            ));
+        }
+        let projection = fingerprint(&(
+            1,
+            &unit.authorized,
+            unit.compound,
+            &unit.variants,
+            &unit.relations,
+            &unit.sources,
+            &unit.unprojected,
+            digest(&unit.original),
+        ))
+        .map_err(|_| UNAVAILABLE)?;
+        let existing=c.query_row("SELECT n.id,n.projection,n.subject_version=s.row_version AND n.agent_version IS a.row_version
+             FROM authority_nodes n JOIN subjects s ON s.id=n.subject_id LEFT JOIN agents a ON a.id=n.agent_id
+             WHERE n.origin=?1 AND n.agency=?2 AND n.external_id=?3",params![origin,key.agency,key.number],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,bool>(2)?)))
+             .optional().map_err(|_|UNAVAILABLE)?;
+        let id = match existing {
+            Some((id, hash, true)) if hash == projection => Some(id),
+            Some(_) => {
+                return Err(format!(
+                    "record {}: changed authority requires reconciliation",
+                    position + 1
+                ));
+            }
+            None => None,
+        };
+        for (kind, value) in unit
+            .authorized
+            .identifiers
+            .iter()
+            .map(|l| (l.kind.code(), l.value.clone()))
+            .chain(std::iter::once((
+                elzevir_domain::catalog::AuthorityLinkKind::AuthorityRecord.code(),
+                format!("({}){}", key.agency, key.number),
+            )))
+            .collect::<BTreeSet<_>>()
+        {
+            let collision:bool=c.query_row("SELECT EXISTS(SELECT 1 FROM authority_nodes n WHERE n.origin=?1 AND n.id IS NOT ?2 AND
+                ((?3=1 AND '('||n.agency||')'||n.external_id=?4) OR n.id IN (SELECT node_id FROM authority_identifiers WHERE kind=?3 AND value=?4)))",
+                params![origin,id,kind,value],|r|r.get(0)).map_err(|_|UNAVAILABLE)?;
+            if collision || !claims.insert((kind, value)) {
+                return Err(format!(
+                    "record {}: ambiguous authority identifier",
+                    position + 1
+                ));
+            }
+        }
+        let occurrences = authority_occurrences::find(c, origin, key, unit, &mut budget)?;
+        evidence.push((
+            key,
+            projection.clone(),
+            id,
+            fingerprint(&occurrences).map_err(|_| UNAVAILABLE)?,
+        ));
+        states.push(Observed {
+            key,
+            projection,
+            id,
+            occurrences,
+        });
+    }
+    let targets = related_observations(c, origin, doc, &seen)?;
+    let stamp =
+        fingerprint(&(1, actor, origin, doc.plan(), evidence, targets)).map_err(|_| UNAVAILABLE)?;
+    let create = states.iter().filter(|s| s.id.is_none()).count();
+    Ok((
+        Review {
+            create,
+            unchanged: states.len() - create,
+            linked: 16384 - budget,
+            stamp,
+        },
+        states,
+    ))
+}
+
+fn create_node(
+    c: &Connection,
+    origin: &str,
+    unit: &Unit,
+    state: &Observed<'_>,
+) -> Result<i64, Failure> {
+    let form = &unit.authorized;
+    let identity =
+        serde_json::to_string(&("authority", origin, state.key)).map_err(StoreError::from)?;
+    let name_parts = catalog::name_parts_column(&form.name_parts);
+    let thesaurus = catalog::optional_term(c, Vocabulary::Thesaurus, form.thesaurus.as_deref())?;
+    c.execute("INSERT INTO subjects(kind,heading,identity,thesaurus,subdivisions,name_parts) VALUES(?1,?2,?3,?4,?5,?6)",
+        params![form.kind.code(),form.heading,identity,thesaurus,catalog::subdivisions_column(&form.subdivisions),name_parts]).map_err(StoreError::from)?;
+    let subject = c.last_insert_rowid();
+    let mut agent = None;
+    if let Some(kind) = form.kind.agent().filter(|_| !unit.compound) {
+        c.execute(
+            "INSERT INTO agents(kind,heading,identity,name_parts) VALUES(?1,?2,?3,?4)",
+            params![kind.code(), form.heading, identity, name_parts],
+        )
+        .map_err(StoreError::from)?;
+        agent = Some(c.last_insert_rowid());
+    }
+    c.execute("INSERT INTO authority_nodes(origin,agency,external_id,subject_id,agent_id,projection,subject_version,agent_version)
+        VALUES(?1,?2,?3,?4,?5,?6,1,?7)",params![origin,state.key.agency,state.key.number,subject,agent,state.projection,agent.map(|_|1)]).map_err(StoreError::from)?;
+    let node = c.last_insert_rowid();
+    for (i, variant) in (0_i64..).zip(&unit.variants) {
+        c.execute("INSERT INTO authority_variants(node_id,position,kind,heading,form) VALUES(?1,?2,?3,?4,?5)",
+            params![node,i,variant.kind.code(),variant.heading,serde_json::to_string(variant).map_err(StoreError::from)?]).map_err(StoreError::from)?;
+    }
+    for (i, link) in (0_i64..).zip(&form.identifiers) {
+        c.execute(
+            "INSERT INTO authority_identifiers(node_id,position,kind,value) VALUES(?1,?2,?3,?4)",
+            params![node, i, link.kind.code(), link.value],
+        )
+        .map_err(StoreError::from)?;
+    }
+    for (i, citation) in (0_i64..).zip(&unit.sources) {
+        c.execute(
+            "INSERT INTO authority_sources(node_id,position,citation) VALUES(?1,?2,?3)",
+            params![node, i, citation],
+        )
+        .map_err(StoreError::from)?;
+    }
+    Ok(node)
+}
+
+pub(crate) fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<WriteOutput, Failure> {
+    let conflict = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
+    let c = tx.connection();
+    let actor: Option<i64> = c
+        .query_row(
+            "SELECT actor FROM audit_log WHERE seq=?1",
+            [tx.audit_seq()],
+            |r| r.get(0),
+        )
+        .map_err(StoreError::from)?;
+    let doc = &cmd.document;
+    let (review, states) =
+        observe(c, actor.ok_or_else(conflict)?, &cmd.origin, doc).map_err(|_| conflict())?;
+    if cmd.stamp != review.stamp {
+        return Err(conflict());
+    }
+    let sha = &doc.plan().source_sha256;
+    let mapping = serde_json::to_string(doc.plan()).map_err(StoreError::from)?;
+    c.execute("INSERT INTO authority_documents(sha256,original) VALUES(?1,?2) ON CONFLICT(sha256) DO NOTHING",params![sha,doc.original()]).map_err(StoreError::from)?;
+    let mut created = Vec::new();
+    let mut links = BTreeMap::new();
+    for (unit, state) in doc.prepared().units.iter().zip(&states) {
+        let node = if let Some(id) = state.id {
+            id
+        } else {
+            let id = create_node(c, &cmd.origin, unit, state)?;
+            created.push((id, unit));
+            id
+        };
+        links.extend(state.occurrences.iter().map(|o| (*o, node)));
+        c.execute("INSERT INTO authority_evidence(node_id,document,mapping,offset,original_length,encoding,unprojected)
+            VALUES(?1,?2,?3,?4,?5,?6,?7) ON CONFLICT(node_id,document,mapping) DO NOTHING",
+            params![node,sha,mapping,i64::try_from(unit.offset).map_err(|_|conflict())?,i64::try_from(unit.original.len()).map_err(|_|conflict())?,unit.decoded,serde_json::to_string(&unit.unprojected).map_err(StoreError::from)?]).map_err(StoreError::from)?;
+    }
+    for (node, unit) in created {
+        for link in &unit.relations {
+            let target = link.target.as_ref().ok_or_else(conflict)?;
+            let id:i64=c.query_row("SELECT id FROM authority_nodes WHERE origin=?1 AND agency=?2 AND external_id=?3",params![cmd.origin,target.agency,target.number],|r|r.get(0)).map_err(StoreError::from)?;
+            c.execute("INSERT INTO authority_relations(source,position,target,kind,form) VALUES(?1,?2,?3,'related',?4)",
+                params![node,i64::try_from(link.field).map_err(|_|conflict())?,id,link.form.as_ref().map(serde_json::to_string).transpose().map_err(StoreError::from)?]).map_err(StoreError::from)?;
+        }
+    }
+    authority_occurrences::apply(tx, &links)?;
+    Ok(WriteOutput::AuthoritiesImported(review))
+}
+
+fn related_observations(
+    c: &Connection,
+    origin: &str,
+    doc: &Document,
+    seen: &BTreeMap<&ControlKey, elzevir_domain::catalog::SubjectKind>,
+) -> Result<Vec<(i64, i64, i64)>, String> {
+    let mut targets = Vec::new();
+    for (position, unit) in doc.prepared().units.iter().enumerate() {
+        for reference in &unit.relations {
+            let pending = || {
+                format!(
+                    "record {}, field {}: unresolved authority relation",
+                    position + 1,
+                    reference.field
+                )
+            };
+            let target = reference
+                .target
+                .as_ref()
+                .filter(|_| !reference.needs_review)
+                .ok_or_else(pending)?;
+            if let Some(kind) = seen.get(target) {
+                if reference.form.as_ref().is_some_and(|f| f.kind != *kind) {
+                    return Err(pending());
+                }
+            } else {
+                let peer=c.query_row("SELECT n.id,s.kind,s.row_version FROM authority_nodes n JOIN subjects s ON s.id=n.subject_id
+                      WHERE n.origin=?1 AND n.agency=?2 AND n.external_id=?3",params![origin,target.agency,target.number],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?,r.get::<_,i64>(2)?)))
+                      .optional().map_err(|_|UNAVAILABLE)?.ok_or_else(pending)?;
+                if reference
+                    .form
+                    .as_ref()
+                    .is_some_and(|f| i64::from(f.kind.code()) != peer.1)
+                {
+                    return Err(pending());
+                }
+                targets.push(peer);
+            }
+        }
+    }
+    Ok(targets)
+}

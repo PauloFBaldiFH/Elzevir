@@ -33,6 +33,8 @@ pub enum ImportDetail {
 pub enum ImportView {
     /// Private aggregate review or receipt for native patron enrolment.
     Registration {
+        /// Selects authority or registration copy and the matching confirmation action.
+        authorities: bool,
         /// Batch identifier.
         batch: String,
         /// Reviewed source-set revision.
@@ -45,6 +47,8 @@ pub enum ImportView {
         create: usize,
         /// Matching registrations left intact.
         unchanged: usize,
+        /// Bibliographic occurrences reconciled by identifier.
+        linked: usize,
         /// Whether the operator has already confirmed.
         confirmed: bool,
     },

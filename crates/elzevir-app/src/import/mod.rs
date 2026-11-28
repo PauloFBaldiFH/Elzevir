@@ -10,6 +10,7 @@ pub mod batches;
 pub mod biblivre;
 pub mod containers;
 pub mod edits;
+pub mod independent;
 pub mod inspection;
 pub mod koha_sql;
 pub mod patron;
