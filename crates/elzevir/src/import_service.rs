@@ -165,6 +165,9 @@ fn cancel(
             "interrupted confirmation: check the catalog and acknowledge before cancelling".into(),
         ));
     }
+    batches
+        .stop_source_review(&batch)
+        .map_err(BatchError::Unavailable)?;
     close(&mut batch);
     batches
         .save(&batch)

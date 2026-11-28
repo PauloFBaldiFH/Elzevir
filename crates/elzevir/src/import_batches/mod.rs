@@ -31,6 +31,8 @@ const VERSION: u32 = 1;
 const ROOT: &str = "imports";
 const LOCK: &str = ".lock";
 const RELATION_LOCK: &str = "import-relations.lock";
+const READER_LOCK: &str = "review.lock";
+const CANCEL_READ: &str = "review.cancel";
 const SOURCE: &str = "original";
 const MANIFEST: &str = "manifest.json";
 const NEXT: &str = "manifest.next";
@@ -449,6 +451,10 @@ impl Batches {
 
     pub(crate) fn clean(&self, batch: &Batch) -> Result<(), String> {
         let dir = self.batch_dir(&batch.id)?;
+        if batch.is_source_set() {
+            remove_if_present(&dir, READER_LOCK)?;
+            remove_if_present(&dir, CANCEL_READ)?;
+        }
         remove_if_present(&dir, SOURCE)?;
         remove_if_present(&dir, NEXT)?;
         if dir.entries().map_err(io_error)?.count() != 1 {
@@ -623,12 +629,16 @@ fn size(dir: &Dir) -> Result<u64, String> {
     let mut length = MANIFEST_RESERVATION;
     for entry in dir.entries().map_err(io_error)? {
         let name = entry.map_err(io_error)?.file_name();
-        if name != SOURCE && name != MANIFEST && name != NEXT {
+        let review_file = name == READER_LOCK || name == CANCEL_READ;
+        if !review_file && name != SOURCE && name != MANIFEST && name != NEXT {
             return Err("unrecognized file in an import batch".into());
         }
         let metadata = dir.symlink_metadata(&name).map_err(io_error)?;
         if !metadata.is_file() {
             return Err("import batch entries must be regular files".into());
+        }
+        if review_file && metadata.len() != 0 {
+            return Err("batch review files must be empty".into());
         }
         if name == SOURCE {
             length = length.saturating_add(metadata.len());
