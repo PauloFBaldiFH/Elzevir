@@ -1174,3 +1174,14 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .studio-table {overflow-x:auto}
 .studio-table th {position:sticky; top:0; background:var(--elzevir-color-bg)}
 .report-studio button:focus-visible, .report-studio select:focus-visible {outline:2px solid var(--elzevir-color-primary); outline-offset:2px}
+main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
+.ready-reports form {align-content:start; padding:1rem; border:1px solid var(--elzevir-color-border); border-radius:.5rem}
+#studio-blocks:not([hidden]) {display:grid; grid-template-columns:minmax(16rem,2fr) minmax(26rem,3fr); gap:1rem; align-items:start}
+#studio-blocks fieldset {margin:0}
+.studio-table table {width:100%; border-collapse:collapse}
+.studio-table th, .studio-table td {padding:.35rem .6rem; border-bottom:1px solid var(--elzevir-color-border); text-align:start; font-variant-numeric:tabular-nums}
+.report-studio button:disabled {opacity:.55; cursor:default}
+@media (max-width:48rem) {#studio-blocks:not([hidden]) {grid-template-columns:minmax(0,1fr)}}
+.report-chart {margin-block:.8rem}
+.report-chart li {display:grid; grid-template-columns:minmax(7rem,1fr) minmax(5rem,2fr) 5ch; align-items:center; gap:.6rem; margin:.4rem 0}
+.report-chart meter {width:100%}

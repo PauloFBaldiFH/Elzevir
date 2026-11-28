@@ -577,3 +577,7 @@ Repositório [horizon-rust/horizon](https://github.com/horizon-rust/horizon), br
 - [docs/cleanroom/README.md](https://github.com/horizon-rust/horizon/blob/main/docs/cleanroom/README.md): processo de *clean room*
 
 Library of Congress: [MARC-8 code tables](https://www.loc.gov/marc/specifications/codetables.xml). Koha: arquivos citados, verificados no 26.06 e agora em `reference/koha/` (26.05.05).
+
+A exclusão histórica de SQL livre permanece para o banco operacional. O estúdio
+de relatórios introduz SQL analítico sobre uma projeção privada de exemplares,
+com permissão própria e limites de execução. [ADR 0009](../adr/0009-estudio-relatorios.md)

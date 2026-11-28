@@ -18,6 +18,9 @@ use crate::staff::{Permission, StaffId};
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WriteCommand {
+    /// Internal, owner-bound report revision. Excluded from generic command input.
+    #[serde(skip)]
+    SaveReport(StaffId, crate::reports::studio::Draft),
     /// In-process repository operation. Its operator must come from an authorized session.
     #[serde(skip)]
     Repository(Box<crate::repository::RepositoryCommand>),
@@ -56,6 +59,10 @@ pub enum StaffCommand {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum AuditPayload<'a> {
+    Report {
+        report_id: i64,
+        previous_revision: i64,
+    },
     Repository(serde_json::Value),
     Staff {
         target: &'a str,
@@ -73,6 +80,8 @@ enum AuditPayload<'a> {
 /// What a successful command returns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WriteOutput {
+    /// Identifier of the saved report.
+    ReportSaved(i64),
     /// Optional receipt for a repository upload.
     Repository(Option<Box<crate::repository::UploadReceipt>>),
     /// Authority review counts after confirmation.
@@ -94,6 +103,9 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
+    /// The report changed or this revision cannot be saved.
+    #[error("report revision refused")]
+    ReportRevision,
     /// Domain refusal from the repository.
     #[error(transparent)]
     Repository(crate::repository::RepositoryError),
@@ -130,6 +142,10 @@ impl WriteCommand {
     #[must_use]
     pub fn audit_payload(&self) -> impl Serialize {
         match self {
+            Self::SaveReport(_, draft) => AuditPayload::Report {
+                report_id: draft.id,
+                previous_revision: draft.revision,
+            },
             Self::ImportAuthorities(cmd) => AuditPayload::Registration {
                 rows: cmd.document.prepared().units.len(),
             },
@@ -155,6 +171,7 @@ impl WriteCommand {
     #[must_use]
     pub const fn kind(&self) -> &'static str {
         match self {
+            Self::SaveReport(_, _) => "reports.save",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::ImportPatrons(_) => "patrons.import",
             Self::Repository(cmd) => cmd.kind(),
@@ -183,15 +200,11 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::LinkAuthority(_)) => "catalog.link_authority",
             Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
             Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",
-            Self::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create { .. })) => {
-                "patrons.create_category"
-            }
-            Self::Patrons(PatronCommand::ChangeCategory(CategoryChange::Update { .. })) => {
-                "patrons.update_category"
-            }
-            Self::Patrons(PatronCommand::ChangeCategory(CategoryChange::Delete(_))) => {
-                "patrons.delete_category"
-            }
+            Self::Patrons(PatronCommand::ChangeCategory(change)) => match change {
+                CategoryChange::Create { .. } => "patrons.create_category",
+                CategoryChange::Update { .. } => "patrons.update_category",
+                CategoryChange::Delete(_) => "patrons.delete_category",
+            },
             Self::Patrons(PatronCommand::ChangeField(change)) => match **change {
                 crate::patron_fields::FieldChange::Create(_) => "patrons.create_field",
                 crate::patron_fields::FieldChange::Update { .. } => "patrons.update_field",
@@ -284,6 +297,7 @@ impl WriteCommand {
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/mural.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
+            Self::SaveReport(_, _) => Permission::ReportStudio,
             Self::Staff(_) | Self::Circulation(_) | Self::Board(_) => Permission::Administration,
             Self::Catalog(_) | Self::Repository(_) | Self::ImportAuthorities(_) => {
                 Permission::Cataloguing
