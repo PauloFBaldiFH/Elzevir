@@ -480,3 +480,11 @@ o cenário Chromium acima e 20.000 execuções de libFuzzer com seed 7431.
 A instrumentação de cobertura local usou LLVM sem ASan. O exemplo JSONL da
 especificação foi executado pela CLI com os membros em ordem inversa e
 produziu um vínculo e as posições 2 e 1.
+
+Nos jobs Windows x64 e ARM64, 1.396 de 1.397 testes passaram. O teste
+`cancelled_set_interrupts_an_open_reader_while_analysis_lock_is_held` encontrou
+o erro de compartilhamento 32 ao cancelar com arquivos abertos. O cenário de
+regressão agora mantém o leitor aberto enquanto outra thread pede o
+cancelamento. Verifica que o original ainda existe quando o leitor recebe o
+sinal e que o diretório é removido após o fechamento. Pode ser executado com
+`cargo test --locked -p elzevir --bin elzevir cancelled_set_interrupts`.

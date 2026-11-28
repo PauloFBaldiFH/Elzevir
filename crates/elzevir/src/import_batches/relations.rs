@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Release the institution mutation lock while scanning private, immutable ranges.
 use super::{
-    Batch, Batches, HashInput, MANIFEST, RELATION_LOCK, SOURCE, State, io_error, load_json,
-    lock_file, read_file, source_set,
+    Batch, Batches, CANCEL_READ, HashInput, MANIFEST, READER_LOCK, RELATION_LOCK, SOURCE, State,
+    create_file, io_error, load_json, lock_file, read_file, source_set,
 };
 use cap_std::fs::Dir;
 use elzevir_app::import::batches::RelationPreview;
@@ -10,6 +10,23 @@ use elzevir_app::import::relations::{self, Selection};
 use sha2::Digest;
 use std::fs::File;
 use std::io::{self, BufReader, Read, Seek, SeekFrom, Take};
+
+// Fields drop in declaration order. Cleanup may remove the directory as soon
+// as the reader releases the lock, including on an early return.
+struct ReviewFiles {
+    directory: Dir,
+    _reader: File,
+}
+
+impl ReviewFiles {
+    fn open(directory: Dir) -> Result<Self, String> {
+        let reader = lock_file(&directory, READER_LOCK)?;
+        Ok(Self {
+            directory,
+            _reader: reader,
+        })
+    }
+}
 
 struct ActiveSource<'a> {
     directory: &'a Dir,
@@ -32,12 +49,13 @@ impl<'a> ActiveSource<'a> {
 impl Read for ActiveSource<'_> {
     fn read(&mut self, out: &mut [u8]) -> io::Result<usize> {
         if self.until_check == 0 {
-            if !self.directory.try_exists(SOURCE)? {
+            if self.directory.try_exists(CANCEL_READ)? {
                 return Err(io::Error::other("source set cancelled"));
             }
             self.until_check = 1024 * 1024;
         }
-        let n = self.file.read(out)?;
+        let len = out.len().min(self.until_check);
+        let n = self.file.read(out.split_at_mut(len).0)?;
         self.until_check = self.until_check.saturating_sub(n);
         Ok(n)
     }
@@ -63,6 +81,20 @@ impl Read for MemberBytes<'_> {
 }
 
 impl Batches {
+    pub(crate) fn stop_source_review(&self, batch: &Batch) -> Result<(), String> {
+        if batch.is_source_set() {
+            let dir = self.batch_dir(&batch.id)?;
+            if dir.try_exists(READER_LOCK).map_err(io_error)? {
+                if !dir.try_exists(CANCEL_READ).map_err(io_error)? {
+                    create_file(&dir, CANCEL_READ)?;
+                }
+                // No new review may start while the caller owns the mutation lock.
+                read_file(&dir, READER_LOCK)?.lock().map_err(io_error)?;
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn relations(
         self,
         mut batch: Batch,
@@ -76,17 +108,18 @@ impl Batches {
         if source_set::stamp(&sources)? != batch.sha256 {
             return Err("source set manifest changed".into());
         }
-        let directory = self.batch_dir(&batch.id)?;
         let _analysis_lock = lock_file(&self.data, RELATION_LOCK)?;
+        let files = ReviewFiles::open(self.batch_dir(&batch.id)?)?;
+        let directory = &files.directory;
         drop(self); // An operator can cancel or manage other batches during a large scan.
-        source_set::verify(&sources, ActiveSource::open(&directory, 0)?)?;
+        source_set::verify(&sources, ActiveSource::open(directory, 0)?)?;
         let open = |position: usize| {
             let member = position
                 .checked_sub(1)
                 .and_then(|i| sources.members.get(i))
                 .filter(|m| m.position == position)
                 .ok_or("unknown source member")?;
-            let reader = ActiveSource::open(&directory, member.offset)?;
+            let reader = ActiveSource::open(directory, member.offset)?;
             Ok(BufReader::new(MemberBytes {
                 source: HashInput::new(reader.take(member.bytes)),
                 expected: &member.sha256,
@@ -98,8 +131,9 @@ impl Batches {
             .map(|member| member.sha256.as_str())
             .collect();
         let report = relations::analyze(&digests, selection, from, open)?;
-        let current: Batch = load_json(read_file(&directory, MANIFEST)?)?;
-        if current.id != batch.id
+        let current: Batch = load_json(read_file(directory, MANIFEST)?)?;
+        if directory.try_exists(CANCEL_READ).map_err(io_error)?
+            || current.id != batch.id
             || current.operator != batch.operator
             || current.institution != batch.institution
             || current.revision != batch.revision
@@ -138,21 +172,55 @@ mod tests {
             input: Box::new(io::repeat(1).take(2 * 1024 * 1024)),
         };
         let batch = batches.stage_set("test".into(), Box::new(std::iter::once(Ok(input))))?;
-        let directory = batches.batch_dir(&batch.id)?;
+        let files = ReviewFiles::open(batches.batch_dir(&batch.id)?)?;
+        let directory = &files.directory;
         let _analysis_lock = lock_file(&batches.data, RELATION_LOCK)?;
         assert!(lock_file(&batches.data, RELATION_LOCK).is_err());
         drop(batches);
-        let mut reader = ActiveSource::open(&directory, 0)?;
+        let mut reader = ActiveSource::open(directory, 0)?;
         io::copy(&mut (&mut reader).take(1024 * 1024), &mut io::sink()).map_err(io_error)?;
-        crate::import_service::execute(
-            dir.path(),
-            1,
-            None,
-            true,
-            BatchCommand::Cancel(batch.id, Some(1), false),
-        )
-        .map_err(|e| e.to_string())?;
-        assert!(reader.read(&mut [0]).is_err());
+        let data = dir.path().to_owned();
+        let path = data.join(super::super::ROOT).join(&batch.id);
+        let (done, result) = std::sync::mpsc::channel();
+        let worker = std::thread::spawn(move || {
+            let cancelled = crate::import_service::execute(
+                &data,
+                1,
+                None,
+                true,
+                BatchCommand::Cancel(batch.id, Some(1), false),
+            )
+            .map(|_| ())
+            .map_err(|e| e.to_string());
+            drop(done.send(cancelled));
+        });
+        let timeout = std::time::Duration::from_secs(10);
+        let start = std::time::Instant::now();
+        while !directory.try_exists(CANCEL_READ).map_err(io_error)? {
+            assert!(
+                start.elapsed() < timeout,
+                "cancel never signalled the reader"
+            );
+            if let Ok(early) = result.try_recv() {
+                early?;
+                return Err("cancel exited before the reader".into());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
+        assert!(directory.try_exists(SOURCE).map_err(io_error)?);
+        assert_eq!(
+            reader
+                .read(&mut [0])
+                .err()
+                .ok_or("cancelled reader returned data")?
+                .to_string(),
+            "source set cancelled"
+        );
+        drop(reader);
+        drop(files);
+        result.recv_timeout(timeout).map_err(|e| e.to_string())??;
+        worker.join().map_err(|_| "cancel worker panicked")?;
+        assert!(!path.try_exists().map_err(io_error)?);
         Ok(())
     }
 }
