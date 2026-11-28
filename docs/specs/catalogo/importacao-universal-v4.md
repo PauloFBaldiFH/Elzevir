@@ -240,3 +240,5 @@ e 02 aparecem em tipos distintos de propósito. O XML independente acrescenta
 uma variante, uma fonte e duas referências recíprocas entre A1 e A2. A
 fixture e o teste de recusa bibliográfica já podem ser executados. A tabela
 acima é critério para as futuras provas no writer, CLI e Staff.
+
+A fase 1d estende a revisão de um conjunto privado com contagens de tuplas SQL e propostas de exemplares em relatórios MARCXML. [Seleção de membro, leitores e critérios de revisão](inventario-estrutural.md)

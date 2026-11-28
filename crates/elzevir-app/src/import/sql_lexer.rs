@@ -1,16 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The fixed SQL dump grammar consumes ignored literals without collecting them.
 
-use std::collections::VecDeque;
+use super::koha_sql::MAX_SQL_COLUMNS;
+use std::collections::{BTreeSet, VecDeque};
 use std::io::{BufRead, Bytes};
 
-use super::{DumpError, DumpProblem, MAX_SQL_DDL_DEPTH, MAX_SQL_IDENTIFIER_BYTES};
-use super::{MAX_SQL_STATEMENT_BYTES, MAX_SQL_VALUE_BYTES};
+use super::koha_sql::{DumpError, DumpProblem, MAX_SQL_DDL_DEPTH, MAX_SQL_IDENTIFIER_BYTES};
+use super::koha_sql::{MAX_SQL_STATEMENT_BYTES, MAX_SQL_VALUE_BYTES};
 
 pub(super) struct Lexer<R> {
     input: Bytes<R>,
     ahead: VecDeque<u8>,
     max_bytes: u64,
+    reject_conditional: bool,
     pub(super) offset: u64,
     pub(super) statement: Option<u64>,
 }
@@ -21,9 +23,14 @@ impl<R: BufRead> Lexer<R> {
             input: input.bytes(),
             ahead: VecDeque::with_capacity(3),
             max_bytes,
+            reject_conditional: false,
             offset: 0,
             statement: None,
         }
+    }
+
+    pub(super) fn reject_conditional_comments(&mut self) {
+        self.reject_conditional = true;
     }
 
     pub(super) fn error(&self, problem: DumpProblem) -> DumpError {
@@ -107,6 +114,12 @@ impl<R: BufRead> Lexer<R> {
     fn block_comment(&mut self) -> Result<(), DumpError> {
         self.take()?;
         self.take()?;
+        if self.reject_conditional
+            && (self.peek(0)? == Some(b'!')
+                || (self.peek(0)? == Some(b'M') && self.peek(1)? == Some(b'!')))
+        {
+            return Err(self.syntax("conditional SQL comment needs review"));
+        }
         loop {
             match self.take()? {
                 Some(b'*') if self.peek(0)? == Some(b'/') => {
@@ -360,5 +373,75 @@ impl<R: BufRead> Lexer<R> {
                 }
             }
         }
+    }
+}
+
+impl<R: BufRead> Lexer<R> {
+    pub(super) fn column_names(&mut self, definitions: bool) -> Result<Vec<String>, DumpError> {
+        let mut columns = Vec::new();
+        let mut found = BTreeSet::new();
+        loop {
+            let quoted = self.head()? == Some(b'`');
+            let mut name = self.name(true)?;
+            name.make_ascii_lowercase();
+            let constraint = definitions
+                && !quoted
+                && matches!(
+                    name.as_str(),
+                    "primary"
+                        | "foreign"
+                        | "constraint"
+                        | "unique"
+                        | "key"
+                        | "index"
+                        | "check"
+                        | "fulltext"
+                        | "spatial"
+                );
+            if !constraint {
+                if columns.len() == MAX_SQL_COLUMNS {
+                    return Err(self.error(DumpProblem::Limit("columns")));
+                }
+                if !found.insert(name.clone()) {
+                    return Err(self.error(DumpProblem::Duplicate("column")));
+                }
+                columns.push(name);
+                if definitions {
+                    self.name(false)?;
+                }
+            }
+            if definitions {
+                self.definition_end()?;
+            }
+            if !self.accept(b',')? {
+                break;
+            }
+        }
+        self.expect(b')', "expected the end of the column list")?;
+        if columns.is_empty() {
+            return Err(self.syntax("the table has no columns"));
+        }
+        Ok(columns)
+    }
+
+    pub(super) fn options(&mut self, quoted_options: bool) -> Result<(), DumpError> {
+        while self.head()? != Some(b';') {
+            let mut option = self.keyword()?;
+            if option == "default" {
+                option = self.keyword()?;
+            }
+            match option.as_str() {
+                "character" => self.word("set")?,
+                "charset" | "collate" | "engine" | "auto_increment" | "row_format" | "comment" => {}
+                _ => return Err(self.syntax("unsupported table option")),
+            }
+            self.accept(b'=')?;
+            if option == "comment" || quoted_options && matches!(self.head()?, Some(b'\'' | b'"')) {
+                self.literal(false)?;
+            } else {
+                self.name(true)?;
+            }
+        }
+        Ok(())
     }
 }

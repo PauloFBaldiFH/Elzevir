@@ -64,7 +64,7 @@ pub struct SourceMember {
 
 /// Reproducible evidence from a specific source set and revision.
 #[derive(Serialize)]
-pub struct RelationPreview {
+pub struct SourceReview<T> {
     /// Private batch ID.
     pub batch: String,
     /// Reviewed immutable revision.
@@ -73,8 +73,23 @@ pub struct RelationPreview {
     pub manifest_sha256: String,
     /// Inventory needed to interpret every row/byte location.
     pub sources: SourceSet,
-    /// Results of the exact joins.
-    pub report: super::relations::Report,
+    /// Structural findings for this invocation.
+    pub report: T,
+}
+
+/// Reviewed relationships across supplied sources.
+pub type RelationPreview = SourceReview<super::relations::Report>;
+
+/// Structural inspection of one preserved member.
+#[derive(Serialize)]
+pub struct InspectedMember {
+    /// Verified content binding used to repeat this inspection.
+    pub member_sha256: String,
+    /// One-based position in this verified manifest.
+    pub member: usize,
+    /// Evidence from the selected reader.
+    #[serde(flatten)]
+    pub inventory: super::inspection::Report,
 }
 
 /// Durable state of a private batch.
@@ -215,6 +230,8 @@ pub enum BatchCommand {
     StageSet(String, SourceInputs),
     /// Create a separate source set from one-based positions in a reviewed inventory.
     ArchiveSet(String, u64, String, Vec<usize>),
+    /// Inspect one verified original by digest and reader.
+    Inspect(String, u64, String, super::inspection::Reader),
     /// Evaluate private source links from a profile or explicit recipe, starting at a child line.
     Relations(String, u64, super::relations::Selection, u64),
     /// Read a batch and optionally show a page of its preview.
@@ -231,6 +248,8 @@ pub enum BatchCommand {
 
 /// Result of the requested operation.
 pub enum BatchReply {
+    /// Inventory of a verified original.
+    Inspection(Box<SourceReview<InspectedMember>>),
     /// Read-only relation evidence.
     Relations(Box<RelationPreview>),
     /// Visible batch summaries.
