@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::{
     CirculationLine, CollectionLine, PatronsLine, Period, ReportError, ReportReader,
 };
-use elzevir_web_templates::{I18n, ReportTable, StaffReports};
+use elzevir_web_templates::{I18n, ReportChart, ReportTable, StaffReports};
 use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -144,6 +144,38 @@ async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, Repo
     .map_err(|error| ReportError(error.to_string()))?
 }
 
+/// Rank the full set of grouped counts. The synthetic total is added later and cannot
+/// become a category, even when a real branch happens to share its display name.
+fn chart(
+    t: &I18n,
+    measure: &str,
+    rows: &[Vec<String>],
+    values: impl Iterator<Item = u64>,
+) -> ReportChart {
+    let mut points: Vec<_> = rows
+        .iter()
+        .zip(values)
+        .map(|(row, n)| {
+            let group = row
+                .iter()
+                .take(2)
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join(" · ");
+            (group, n)
+        })
+        .collect();
+    points.sort_by(|(an, a), (bn, b)| b.cmp(a).then_with(|| an.cmp(bn)));
+    let omitted = points.len().saturating_sub(12);
+    points.truncate(12);
+    ReportChart {
+        measure: t.get(measure),
+        maximum: points.first().map_or(1, |(_, n)| (*n).max(1)),
+        omitted,
+        points,
+    }
+}
+
 /// Item 12: each report as headers and rows, with a last row of totals.
 fn table(t: &I18n, lines: &Lines) -> ReportTable {
     let headers = |keys: &[&str]| keys.iter().map(|key| t.get(key)).collect::<Vec<_>>();
@@ -161,6 +193,15 @@ fn table(t: &I18n, lines: &Lines) -> ReportTable {
                     ]
                 })
                 .collect();
+            let charts = vec![
+                chart(
+                    t,
+                    "reports-checkouts",
+                    &rows,
+                    lines.iter().map(|l| l.checkouts),
+                ),
+                chart(t, "reports-returns", &rows, lines.iter().map(|l| l.returns)),
+            ];
             let sum = |pick: fn(&CirculationLine) -> u64| lines.iter().map(pick).sum::<u64>();
             rows.push(vec![
                 t.get("reports-total"),
@@ -169,6 +210,7 @@ fn table(t: &I18n, lines: &Lines) -> ReportTable {
                 sum(|line| line.returns).to_string(),
             ]);
             ReportTable {
+                charts,
                 headers: headers(&[
                     "reports-branch",
                     "reports-category",
@@ -195,12 +237,19 @@ fn table(t: &I18n, lines: &Lines) -> ReportTable {
                     ]
                 })
                 .collect();
+            let charts = vec![chart(
+                t,
+                "reports-items",
+                &rows,
+                lines.iter().map(|l| l.items),
+            )];
             rows.push(vec![
                 t.get("reports-total"),
                 String::new(),
                 lines.iter().map(|line| line.items).sum::<u64>().to_string(),
             ]);
             ReportTable {
+                charts,
                 headers: headers(&["reports-class", "reports-content", "reports-items"]),
                 rows,
             }
@@ -217,6 +266,15 @@ fn table(t: &I18n, lines: &Lines) -> ReportTable {
                     ]
                 })
                 .collect();
+            let charts = vec![
+                chart(
+                    t,
+                    "reports-patron-count",
+                    &rows,
+                    lines.iter().map(|l| l.patrons),
+                ),
+                chart(t, "reports-active", &rows, lines.iter().map(|l| l.active)),
+            ];
             let sum = |pick: fn(&PatronsLine) -> u64| lines.iter().map(pick).sum::<u64>();
             rows.push(vec![
                 t.get("reports-total"),
@@ -225,6 +283,7 @@ fn table(t: &I18n, lines: &Lines) -> ReportTable {
                 sum(|line| line.active).to_string(),
             ]);
             ReportTable {
+                charts,
                 headers: headers(&[
                     "reports-branch",
                     "reports-category",
@@ -289,4 +348,34 @@ fn csv(report: &str, table: &ReportTable) -> Response {
         body,
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chart_ranks_all_real_groups_before_adding_the_total() {
+        let i18n = I18n::english().unwrap();
+        let groups = (1..=15)
+            .map(|count| PatronsLine {
+                branch: if count == 15 {
+                    "Total".into()
+                } else {
+                    format!("Branch {count}")
+                },
+                category: "Adults".into(),
+                patrons: count,
+                active: 1,
+            })
+            .collect();
+        let table = table(&i18n, &Lines::Patrons(groups));
+        let chart = table.charts.first().unwrap();
+        assert_eq!(chart.points.first(), Some(&("Total · Adults".into(), 15)));
+        assert_eq!(
+            (chart.points.len(), chart.maximum, chart.omitted),
+            (12, 15, 3)
+        );
+        assert_eq!(table.rows.last().unwrap().get(2).unwrap(), "120");
+    }
 }

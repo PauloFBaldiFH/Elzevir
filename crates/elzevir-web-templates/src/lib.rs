@@ -112,7 +112,7 @@ pub use staff_record_form::{
     FormPart, FormSection, History, HistoryLine, IdentifierChip, NewRecordForm, RecordForm,
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
-pub use staff_reports::{ReportStudio, ReportTable, StaffReports, StudioResult};
+pub use staff_reports::{ReportChart, ReportStudio, ReportTable, StaffReports, StudioResult};
 
 use askama::Template;
 use fluent_bundle::concurrent::FluentBundle;

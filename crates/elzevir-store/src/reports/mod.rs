@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The fixed reports, read from the pool (docs/specs/operacao/relatorios.md).
 
+pub(crate) mod library;
 mod studio;
+use elzevir_app::reports::studio::{Draft, Library, Preview, PreviewError};
+use elzevir_app::staff::StaffId;
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -59,13 +62,30 @@ fn count(value: i64) -> u64 {
 }
 
 impl ReportReader for ElzevirStore {
-    fn inventory_preview(
-        &self,
-        sql: &str,
-        value: i64,
-    ) -> Result<elzevir_app::reports::studio::Preview, elzevir_app::reports::studio::PreviewError>
-    {
-        use elzevir_app::reports::studio::PreviewError;
+    fn library(&self, owner: StaffId, sql: bool) -> Result<Library, ReportError> {
+        self.readers()
+            .read(|db| library::list(db, owner, sql))
+            .map_err(failed)
+    }
+    fn draft(&self, owner: StaffId, id: i64, sql: bool) -> Result<Option<Draft>, ReportError> {
+        self.readers()
+            .read(|db| library::load(db, owner, id, sql))
+            .map_err(failed)
+    }
+    fn save_draft(&self, owner: StaffId, draft: Draft) -> Result<i64, PreviewError> {
+        use elzevir_app::commands::{WriteCommand, WriteOutput};
+        match self
+            .submit_as(owner.0, WriteCommand::SaveReport(owner, draft))
+            .map_err(|_| PreviewError::Unavailable)?
+            .wait()
+        {
+            Ok(WriteOutput::ReportSaved(id)) => Ok(id),
+            Err(crate::CommandFailed::Rejected(_)) => Err(PreviewError::Refused),
+            _ => Err(PreviewError::Unavailable),
+        }
+    }
+
+    fn inventory_preview(&self, sql: &str, value: i64) -> Result<Preview, PreviewError> {
         let sample = self
             .readers()
             .read(studio::sample)
@@ -192,5 +212,43 @@ mod studio_tests {
         ] {
             assert!(studio::preview(&sample, sql, 0).is_err(), "{sql}");
         }
+    }
+    #[test]
+    fn converted_nested_filters_preserve_results_and_order() {
+        use elzevir_app::reports::studio::Definition;
+        let sample = [[1, 8, 2, 2, 0], [2, 9, 3, 3, 1], [3, 8, 2, 2, 1]];
+        let sql = "SELECT instance_id,item_id FROM inventory_v1 WHERE (withdrawn = :value) AND (NOT (home_branch_id = :value)) ORDER BY item_id";
+        let generated = Definition::from_sql(sql).unwrap().sql().unwrap();
+        let expected = vec![
+            vec![Some(Cell::Integer(9)), Some(Cell::Integer(2))],
+            vec![Some(Cell::Integer(8)), Some(Cell::Integer(3))],
+        ];
+        for query in [sql, &generated] {
+            assert_eq!(studio::preview(&sample, query, 1).unwrap().rows, expected);
+        }
+        assert!(Definition::from_sql("SELECT count(*) FROM inventory_v1").is_none());
+        assert!(
+            Definition::from_sql(
+                "SELECT item_id FROM inventory_v1 WHERE item_id = :VALUE ORDER BY item_id"
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn preview_limits_separate_the_source_from_the_output() {
+        let items: Vec<_> = (1..=1001).map(|id| [id, 1, 1, 1, 0]).collect();
+        let result = studio::preview(
+            &items,
+            "SELECT item_id FROM inventory_v1 ORDER BY item_id",
+            0,
+        )
+        .unwrap();
+        assert_eq!(result.sampled, 1000);
+        assert!(result.partial_source && result.partial_result);
+        assert_eq!(result.rows.len(), 100);
+        let count = studio::preview(&items, "SELECT count(*) FROM inventory_v1", 0).unwrap();
+        assert_eq!(count.rows, vec![vec![Some(Cell::Integer(1000))]]);
+        assert!(!count.partial_result);
     }
 }

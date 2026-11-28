@@ -5,10 +5,29 @@
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
 <h1>{{ t.get("studio-title") }}</h1>
+<nav><a href="/equipe/relatorios/estudio">{{ t.get("studio-new") }}</a></nav>
+{% if show_library %}<details open><summary>{{ t.get("studio-mine") }}</summary>
+<form method="get" class="studio-bar" action="/equipe/relatorios/estudio">
+<label>{{ t.get("studio-search") }} <input type="search" name="q" value="{{ search }}" maxlength="100"></label>
+<label>{{ t.get("studio-sort") }} <select name="order"><option value="name">{{ t.get("studio-name") }}</option>
+<option value="revision"{% if order == "revision" %} selected{% endif %}>{{ t.get("studio-revision") }}</option></select></label>
+<button type="submit">{{ t.get("studio-search") }}</button>
+{% if page > 1 %}<button name="page" value="{{ page - 1 }}">{{ t.get("studio-prev") }}</button>{% endif %}
+{% if page < pages %}<button name="page" value="{{ page + 1 }}">{{ t.get("studio-next") }}</button>{% endif %}
+</form>
+{% if library.is_empty() %}<p>{{ t.get("studio-no-match") }}</p>{% else %}<table><thead><tr><th scope="col">{{ t.get("studio-name") }}</th><th scope="col">{{ t.get("studio-revision") }}</th></tr></thead>
+<tbody>{% for (key,title,rev) in library %}<tr><td><a href="/equipe/relatorios/estudio?id={{ key }}">{{ title }}</a></td><td>{{ rev }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+</details>{% endif %}
 <p>{{ t.get("studio-scope") }}</p>
 <form method="post" id="report-editor" action="/equipe/relatorios/estudio">
+<input type="hidden" name="id" value="{{ id }}"><input type="hidden" name="revision" value="{{ revision }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="definition" value="{{ definition }}">
+<div class="studio-bar">
+<label>{{ t.get("studio-name") }} <input name="name" maxlength="100" value="{{ name }}"></label>
+<button name="format" value="save">{{ t.get("studio-save") }}</button>
+{% if revision > 0 %}<span>{{ t.get("studio-revision") }} {{ revision }}</span>{% endif %}
+</div>
 <div class="studio-bar">
 <label>{{ t.get("studio-method") }} <select name="mode">
 <option value="blocks"{% if mode == "blocks" %} selected{% endif %}>{{ t.get("studio-blocks") }}</option>
@@ -34,12 +53,14 @@
 <button type="button" id="studio-undo">{{ t.get("studio-undo") }}</button>
 <button type="button" id="studio-redo">{{ t.get("studio-redo") }}</button>
 </fieldset>
+{% if can_sql %}<button name="format" value="to_sql">{{ t.get("studio-to-sql") }}</button>{% endif %}
 </div>
 </section>
 {% if can_sql %}<section data-sql>
 <label for="studio-sql"><strong>{{ t.get("studio-sql") }}</strong></label>
 <textarea id="studio-sql" name="sql" maxlength="4096" rows="6" spellcheck="false">{{ sql }}</textarea>
 <p class="form-hint">{{ t.get("studio-language") }}</p>
+<button name="format" value="to_blocks">{{ t.get("studio-to-blocks") }}</button>
 </section>{% endif %}
 <details><summary>{{ t.get("studio-dictionary") }}</summary>
 <p><code>inventory_v1</code> · {{ t.get("studio-grain") }}</p>

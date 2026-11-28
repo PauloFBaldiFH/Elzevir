@@ -32,6 +32,8 @@ pub struct StaffReports<'a> {
 /// A report as a table: its headers and rows, each cell already written out.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ReportTable {
+    /// Largest groups for each typed measure, calculated before the total row.
+    pub charts: Vec<ReportChart>,
     /// The column headers.
     pub headers: Vec<String>,
     /// The rows, the last one the totals.
@@ -42,6 +44,24 @@ pub struct ReportTable {
 #[derive(Template)]
 #[template(path = "report_studio.html")]
 pub struct ReportStudio<'a> {
+    /// Open definition or zero for a new draft.
+    pub id: i64,
+    /// Revision against which the next save compares.
+    pub revision: i64,
+    /// Operator-assigned name.
+    pub name: &'a str,
+    /// Display the owner library on the new-report screen.
+    pub show_library: bool,
+    /// Previous search.
+    pub search: String,
+    /// List order, by name or revision.
+    pub order: String,
+    /// Current one-based library page.
+    pub page: usize,
+    /// Number of pages after filtering.
+    pub pages: usize,
+    /// Owner's saved definitions.
+    pub library: Vec<(i64, String, i64)>,
     /// Interface language.
     pub t: &'a I18n,
     /// Session token.
@@ -78,4 +98,17 @@ pub struct StudioResult {
     pub partial_source: bool,
     /// More result rows were available.
     pub partial_result: bool,
+}
+
+/// One aggregate measure across the complete fixed report.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReportChart {
+    /// Localized measure name.
+    pub measure: String,
+    /// Up to twelve groups in decreasing count order.
+    pub points: Vec<(String, u64)>,
+    /// Common nonzero scale for this measure.
+    pub maximum: u64,
+    /// Number of additional groups outside the chart.
+    pub omitted: usize,
 }
