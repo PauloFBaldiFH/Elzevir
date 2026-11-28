@@ -76,7 +76,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         "SELECT name FROM sqlite_master
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*'
            AND name NOT IN ('saved_lists', 'saved_list_families', 'patrons',
-                            'patron_categories', 'circulation_rules',
+                            'patron_categories', 'patron_origins', 'circulation_rules',
                             'calendar_weekly', 'calendar_annual', 'calendar_dates',
                             'loans', 'returned_loans', 'transfers',
                             'patron_restrictions', 'account_lines', 'account_offsets',
