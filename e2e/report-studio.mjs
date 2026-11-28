@@ -68,6 +68,16 @@ try {
   await page.getByRole("link", {name:title,exact:true}).waitFor();
   await page.setViewportSize({width:1920,height:1080});
   await shot("library");
+  await page.getByRole('searchbox', {name:'Search reports'}).fill(title);
+  await page.getByRole("button", {name:"Search reports"}).click();
+  assert.equal(await page.locator('a[href*="estudio?id="]').count(),1);
+  await page.goto(base + "/equipe/relatorios?relatorio=acervo");
+  await page.locator(".report-chart summary").first().click();
+  const bars = page.locator(".report-chart meter");
+  assert.ok(await bars.count() > 0);
+  assert.ok(await bars.first().getAttribute("value"));
+  await page.locator(".report-chart").first().scrollIntoViewIfNeeded();
+  await shot("collection-chart");
   assert.deepEqual(errors, []);
   console.log("report studio: keyboard and drag composition, undo/redo, private save, reopen, SQL, preview, download passed");
 } finally {
