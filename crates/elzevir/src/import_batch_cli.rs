@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Local operator interface to staged catalog imports.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use clap::{Args, Subcommand};
 use elzevir_app::import::batches::BatchPreview;
-use elzevir_app::import::batches::{BatchCommand, BatchReply, FormatChoice};
+use elzevir_app::import::batches::{BatchCommand, BatchReply, FormatChoice, SourceInput};
 use elzevir_app::import_detection::ImportFormat;
 
 use crate::import_batches::{open_path, read_recipe};
@@ -144,17 +144,7 @@ fn run_step(step: Step) -> Result<(), String> {
             origin,
             files,
         } => {
-            let inputs = files.into_iter().map(|file| {
-                let name = file
-                    .file_name()
-                    .and_then(|s| s.to_str())
-                    .ok_or("invalid source filename")?
-                    .to_owned();
-                Ok(elzevir_app::import::batches::SourceInput {
-                    name,
-                    input: Box::new(open_path(&file)?),
-                })
-            });
+            let inputs = files.into_iter().map(|file| source_input(&file));
             (owner, BatchCommand::StageSet(origin, Box::new(inputs)))
         }
         Step::ArchiveSet {
@@ -175,12 +165,7 @@ fn run_step(step: Step) -> Result<(), String> {
             from,
             ..
         } => {
-            let selection = if let Some(path) = plan {
-                let bytes = crate::import_batches::read_manifest_bytes(open_path(&path)?)?;
-                elzevir_app::import::relations::Selection::parse(&bytes)?
-            } else {
-                elzevir_app::import::relations::Selection::FolioV1
-            };
+            let selection = relation_selection(plan.as_deref())?;
             (
                 owner,
                 BatchCommand::Relations(id, revision, selection, from),
@@ -253,6 +238,30 @@ fn run_step(step: Step) -> Result<(), String> {
         crate::import_service::execute(&owner.data_dir, owner.operator, None, true, command)
             .map_err(|error| error.to_string())?;
     print_reply(reply)
+}
+
+fn source_input(file: &Path) -> Result<SourceInput, String> {
+    let name = file
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or("invalid source filename")?
+        .to_owned();
+    Ok(SourceInput {
+        name,
+        input: Box::new(open_path(file)?),
+    })
+}
+
+fn relation_selection(
+    plan: Option<&Path>,
+) -> Result<elzevir_app::import::relations::Selection, String> {
+    use elzevir_app::import::relations::Selection;
+    match plan {
+        Some(path) => Selection::parse(&crate::import_batches::read_manifest_bytes(open_path(
+            path,
+        )?)?),
+        None => Ok(Selection::FolioV1),
+    }
 }
 
 fn print_reply(reply: BatchReply) -> Result<(), String> {

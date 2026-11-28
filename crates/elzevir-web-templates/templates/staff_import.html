@@ -103,10 +103,15 @@
     <tbody>{% for (child, reason, parents, chain) in edge.page %}<tr><th scope="row">{{ child }}</th><td>{{ reason }}</td><td>{{ parents }}</td><td>{{ chain }}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% endfor %}
     <details><summary>{{ t.get("import-rel-evidence") }}</summary><pre>{{ report.json }}</pre></details>
-  {% when ImportView::Inspection with { batch, member, origin, counts, json } %}
+  {% when ImportView::Inspection with { batch, member, origin, counts, headers, rows, json } %}
     <p><a href="/equipe/acervo/importar/{{ batch }}">{{ t.get("import-source-set") }}</a> · {{ origin }} · {{ member }}</p>
     <table><caption>{{ t.get("import-inspect") }}</caption><thead><tr><th scope="col">{{ t.get("import-inspect-measure") }}</th><th scope="col">{{ t.get("import-pg-rows") }}</th></tr></thead>
     <tbody>{% for (name, count) in counts %}<tr><th scope="row">{{ name }}</th><td>{{ count }}</td></tr>{% endfor %}</tbody></table>
+    {% if !rows.is_empty() %}<table>
+      <caption>{{ t.get("import-inspect-first") }}</caption>
+      <thead><tr>{% for header in headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for row in rows %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table>{% endif %}
     <details><summary>{{ t.get("import-rel-evidence") }}</summary><pre>{{ json }}</pre></details>
   {% when ImportView::Postgres with (tables) %}
     <table><caption>{{ t.get("import-postgres-inventory") }}</caption>

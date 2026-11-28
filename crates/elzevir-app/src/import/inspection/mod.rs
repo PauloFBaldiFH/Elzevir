@@ -6,6 +6,8 @@ use std::io::BufRead;
 mod hybrid;
 mod values;
 
+pub use hybrid::Decision;
+
 /// Explicit structural reader for a member of a private inventory.
 #[derive(Debug, Copy, Clone)]
 pub enum Reader {
@@ -30,14 +32,16 @@ impl Reader {
 
 /// Source-specific structural evidence without field values.
 #[derive(Serialize)]
-#[serde(tag = "reader", rename_all = "snake_case")]
+#[serde(tag = "reader")]
 pub enum Report {
     /// Named tables and the exact layouts observed in this source.
+    #[serde(rename = "sql-values")]
     SqlValues {
         /// Independent counts for each original table.
         tables: std::collections::BTreeMap<String, values::Table>,
     },
     /// Located descriptions and conservative external-copy proposals.
+    #[serde(rename = "marcxml-report")]
     MarcXmlReport(hybrid::Inventory),
 }
 
