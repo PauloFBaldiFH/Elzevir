@@ -91,6 +91,7 @@ pub struct MarcTextReader<R> {
     record_start: usize,
     index: usize,
     done: bool,
+    authorities: bool,
 }
 
 impl<R: BufRead> MarcTextReader<R> {
@@ -106,7 +107,15 @@ impl<R: BufRead> MarcTextReader<R> {
             record_start: 0,
             index: 0,
             done: false,
+            authorities: false,
         }
+    }
+
+    /// Accept authority leaders for a caller that checks the class of each record.
+    #[must_use]
+    pub const fn with_authorities(mut self) -> Self {
+        self.authorities = true;
+        self
     }
 
     /// Raw byte offset of the leader line of the last record read.
@@ -216,7 +225,7 @@ impl<R: BufRead> MarcTextReader<R> {
             if let Some(current) = &mut record {
                 current.fields.push(field(content).map_err(fail)?);
             } else {
-                let leader = leader(content).map_err(fail)?;
+                let leader = leader(content, self.authorities).map_err(fail)?;
                 self.record_start = offset;
                 record = Some(Record {
                     leader,
@@ -268,7 +277,7 @@ const fn blank(byte: u8) -> u8 {
     if byte == b'\\' { b' ' } else { byte }
 }
 
-fn leader(line: &[u8]) -> Result<[u8; LEADER_LEN], MrkProblem> {
+fn leader(line: &[u8], authorities: bool) -> Result<[u8; LEADER_LEN], MrkProblem> {
     let value = line
         .strip_prefix(b"=LDR  ")
         .ok_or(MrkProblem::Invalid("missing leader"))?;
@@ -288,7 +297,7 @@ fn leader(line: &[u8]) -> Result<[u8; LEADER_LEN], MrkProblem> {
     {
         return Err(MrkProblem::Invalid("leader"));
     }
-    if leader.get(6) == Some(&b'z') {
+    if leader.get(6) == Some(&b'z') && !authorities {
         return Err(MrkProblem::Invalid("authority leader"));
     }
     *leader

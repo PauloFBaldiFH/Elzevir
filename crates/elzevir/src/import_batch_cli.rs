@@ -79,7 +79,7 @@ enum Step {
         revision: u64,
         #[arg(long)]
         sha256: String,
-        #[arg(long,value_parser=["sql-values","marcxml-report"])]
+        #[arg(long,value_parser=["sql-values","marcxml-report","authority-marcxml","authority-iso","authority-mrk"])]
         reader: String,
     },
     /// Inventory a textual `PostgreSQL` COPY dump locally and print aggregate counts as JSON.

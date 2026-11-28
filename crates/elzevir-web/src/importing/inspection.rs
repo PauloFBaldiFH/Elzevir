@@ -71,6 +71,7 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
         .ok_or_else(|| BatchError::Unavailable("missing inspected member".into()))?;
     let mut rows = Vec::new();
     let (counts, headers) = match data.report.inventory {
+        Report::Authorities { inventory, .. } => (authority_counts(&inventory, t), Vec::new()),
         Report::SqlValues { tables } => {
             let mut counts = Vec::new();
             for (name, table) in tables {
@@ -147,4 +148,22 @@ fn view(data: SourceReview<InspectedMember>, t: &super::I18n) -> Result<ImportVi
         rows,
         json,
     })
+}
+
+fn authority_counts(
+    r: &elzevir_app::import::authority::Inventory,
+    t: &super::I18n,
+) -> Vec<(String, u64)> {
+    [
+        ("import-authority-records", r.records),
+        ("import-authority-unqualified", r.unqualified),
+        ("import-authority-conflicts", r.conflicting_records),
+        ("import-authority-variants", r.variants),
+        ("import-authority-resolved", r.resolved),
+        ("import-authority-pending", r.pending),
+        ("import-authority-unprojected", r.unprojected_fields),
+    ]
+    .into_iter()
+    .map(|(key, n)| (t.get(key), n as u64))
+    .collect()
 }

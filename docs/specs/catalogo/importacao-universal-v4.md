@@ -242,3 +242,21 @@ fixture e o teste de recusa bibliográfica já podem ser executados. A tabela
 acima é critério para as futuras provas no writer, CLI e Staff.
 
 A fase 1d estende a revisão de um conjunto privado com contagens de tuplas SQL e propostas de exemplares em relatórios MARCXML. [Seleção de membro, leitores e critérios de revisão](inventario-estrutural.md)
+
+## Revisão independente das formas de autoridade (fase 2)
+
+Na revisão bd09ba01 o catálogo guarda agentes, assuntos, qualificadores de
+nome e identificadores de ocorrências. A prévia de rascunhos remotos exibe
+até três variantes. A leitura para importação conserva todas as ocorrências,
+em ordem, inclusive as posteriores à terceira. Uma forma projetada carrega
+a classe e os componentes do modelo nativo. Um vínculo distingue a autoridade
+referenciada pelo número de controle da entidade real apontada por uma IRI.
+
+O adaptador MARC21 Autoridades verifica o líder de cada registro, exige uma
+única forma autorizada e distingue uma chave local qualificada de um nome.
+A revisão contabiliza referências por chave no conjunto inteiro, inclusive
+referências para a frente e ciclos. Identidades repetidas são ambíguas.
+Uma ocorrência sem alvo, com qualificadores de relação sem interpretação ou
+com referência ambígua precisa de revisão. Campos sem projeção têm posição
+no original privado. A revisão não publica formas, notas ou identificadores.
+As interfaces vinculam a leitura ao digest e à revisão do lote.
