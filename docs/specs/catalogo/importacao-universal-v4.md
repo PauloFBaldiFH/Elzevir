@@ -260,3 +260,21 @@ Uma ocorrência sem alvo, com qualificadores de relação sem interpretação ou
 com referência ambígua precisa de revisão. Campos sem projeção têm posição
 no original privado. A revisão não publica formas, notas ou identificadores.
 As interfaces vinculam a leitura ao digest e à revisão do lote.
+
+## Confirmação de autoridades independentes
+
+A identidade de origem relaciona o controle local, a agência e a instalação
+ao recurso de autoridade. O recurso remete às linhas nativas de agente ou
+assunto usadas nas contribuições e assuntos. As formas variantes e os vínculos
+associativos dirigidos têm ordem e tipo próprios. Os identificadores do
+registro e da entidade real conservam os tipos nativos. O original integral e
+o mapeamento ficam em armazenamento privado para conferência após o descarte
+do staging. Uma nota interna não entra no índice público.
+
+A revisão observa as versões e os vínculos do catálogo. A confirmação revalida
+a observação na thread escritora e faz duas passagens na mesma transação,
+primeiro identificando as autoridades, depois ligando os alvos qualificados.
+Um nome coincidente nunca autoriza uma fusão. Uma revisão ambígua ou que perdeu
+a versão deve ser refeita. Uma linha tabular recebe destinos por posição e
+pode oferecer várias variantes e referências sem adotar nomes de cabeçalho
+ou de arquivos de uma instalação.

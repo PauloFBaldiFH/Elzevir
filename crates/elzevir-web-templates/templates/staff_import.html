@@ -78,6 +78,11 @@
       <label for="patron-plan">{{ t.get("import-patron-plan") }}</label><textarea id="patron-plan" name="plan" rows="4" required></textarea>
       <button>{{ t.get("import-patron-review") }}</button>
     </form>
+    <form method="post" action="/equipe/acervo/importar/{{ id }}/autoridades">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+      <label for="authority-plan">{{ t.get("import-authority-plan") }}</label><textarea id="authority-plan" name="plan" rows="4" required></textarea>
+      <button>{{ t.get("import-authority-review") }}</button>
+    </form>
     <form method="post" action="/equipe/acervo/importar/{{ id }}/relacoes">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
       <label for="relation-method">{{ t.get("import-rel-method") }}</label>
@@ -108,14 +113,14 @@
     <tbody>{% for (child, reason, parents, chain) in edge.page %}<tr><th scope="row">{{ child }}</th><td>{{ reason }}</td><td>{{ parents }}</td><td>{{ chain }}</td></tr>{% endfor %}</tbody></table>{% endif %}
     {% endfor %}
     <details><summary>{{ t.get("import-rel-evidence") }}</summary><pre>{{ report.json }}</pre></details>
-  {% when ImportView::Registration with { batch, revision, plan, stamp, create, unchanged, confirmed } %}
+  {% when ImportView::Registration with { authorities, batch, revision, plan, stamp, create, unchanged, linked, confirmed } %}
     <p><a href="/equipe/acervo/importar/{{ batch }}">{{ t.get("import-source-set") }}</a></p>
-    <h2>{% if confirmed %}{{ t.get("import-patron-done") }}{% else %}{{ t.get("import-patron-review") }}{% endif %}</h2>
-    <dl><dt>{{ t.get("import-patron-create") }}</dt><dd>{{ create }}</dd><dt>{{ t.get("import-patron-unchanged") }}</dt><dd>{{ unchanged }}</dd></dl>
-    {% if !confirmed %}<form method="post" action="/equipe/acervo/importar/{{ batch }}/leitores">
+    <h2>{% if confirmed %}{% if authorities %}{{ t.get("import-authority-done") }}{% else %}{{ t.get("import-patron-done") }}{% endif %}{% else %}{% if authorities %}{{ t.get("import-authority-review") }}{% else %}{{ t.get("import-patron-review") }}{% endif %}{% endif %}</h2>
+    <dl><dt>{% if authorities %}{{ t.get("import-authority-create") }}{% else %}{{ t.get("import-patron-create") }}{% endif %}</dt><dd>{{ create }}</dd><dt>{% if authorities %}{{ t.get("import-authority-unchanged") }}{% else %}{{ t.get("import-patron-unchanged") }}{% endif %}</dt><dd>{{ unchanged }}</dd>{% if authorities %}<dt>{{ t.get("import-authority-linked") }}</dt><dd>{{ linked }}</dd>{% endif %}</dl>
+    {% if !confirmed %}<form method="post" action="/equipe/acervo/importar/{{ batch }}/{% if authorities %}autoridades{% else %}leitores{% endif %}">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
       <input type="hidden" name="plan" value="{{ plan }}"><input type="hidden" name="confirm" value="{{ stamp }}">
-      <button>{{ t.get("import-patron-confirm") }}</button>
+      <button>{% if authorities %}{{ t.get("import-authority-confirm") }}{% else %}{{ t.get("import-patron-confirm") }}{% endif %}</button>
     </form>{% endif %}
   {% when ImportView::Inspection with { batch, member, origin, counts, headers, rows, json } %}
     <p><a href="/equipe/acervo/importar/{{ batch }}">{{ t.get("import-source-set") }}</a> · {{ origin }} · {{ member }}</p>
