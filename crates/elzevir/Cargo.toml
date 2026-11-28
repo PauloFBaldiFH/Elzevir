@@ -63,6 +63,7 @@ zstd = { version = "0.13", default-features = false }
 ksni = { version = "0.3.7", default-features = false, features = ["tokio", "blocking"] }
 
 [dev-dependencies]
+rusqlite.workspace = true
 elzevir-scenarios.workspace = true
 http-body-util.workspace = true
 tower.workspace = true

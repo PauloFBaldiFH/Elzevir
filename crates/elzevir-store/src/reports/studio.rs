@@ -115,7 +115,7 @@ fn within_preview_language(sql: &str) -> bool {
                 .iter()
                 .take_while(|c| c.is_ascii_alphanumeric() || **c == b'_')
                 .count();
-            let word = &chars[..len];
+            let (word, tail) = chars.split_at(len);
             if word.eq_ignore_ascii_case(b"select") {
                 selects += 1;
             } else if word.eq_ignore_ascii_case(b"inventory_v1") {
@@ -165,7 +165,7 @@ fn within_preview_language(sql: &str) -> bool {
             {
                 return false;
             }
-            chars = &chars[len..];
+            chars = tail;
         } else {
             if !first.is_ascii_whitespace() && !b"(),:=<>!+-*.;".contains(&first) {
                 return false;
@@ -210,13 +210,13 @@ pub(super) fn preview(items: &[[i64; 5]], sql: &str, value: i64) -> Result<Previ
                 ValueRef::Null => None,
                 ValueRef::Integer(number) => Some(Cell::Integer(number)),
                 ValueRef::Real(number) if number.is_finite() => Some(Cell::Real(number)),
-                ValueRef::Real(_) => return Err(Error::InvalidQuery),
+
                 ValueRef::Text(text) => Some(Cell::Text(
                     std::str::from_utf8(text)
                         .map_err(|_| Error::InvalidQuery)?
                         .to_owned(),
                 )),
-                ValueRef::Blob(_) => return Err(Error::InvalidQuery),
+                ValueRef::Real(_) | ValueRef::Blob(_) => return Err(Error::InvalidQuery),
             };
             bytes += match &cell {
                 Some(Cell::Text(s)) => s.len(),
@@ -237,4 +237,52 @@ pub(super) fn preview(items: &[[i64; 5]], sql: &str, value: i64) -> Result<Previ
         partial_source: items.len() > SOURCE_LIMIT,
         partial_result,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connection_itself_enforces_the_boundary() {
+        let db = isolate(&[[1, 2, 3, 3, 0]]).unwrap();
+        for statement in [
+            "PRAGMA user_version",
+            "SELECT name FROM sqlite_schema",
+            "DELETE FROM inventory_v1",
+            "BEGIN",
+            "SELECT random()",
+        ] {
+            assert!(db.prepare(statement).is_err(), "{statement}");
+        }
+        let permitted = db
+            .query_row("SELECT count(*) FROM inventory_v1", [], |r| {
+                r.get::<_, i64>(0)
+            })
+            .unwrap();
+        assert_eq!(permitted, 1);
+    }
+
+    #[test]
+    fn computation_budget_interrupts_only_its_disposable_connection() {
+        let rows: Vec<_> = (1..=1000).map(|id| [id, 1, 1, 1, 0]).collect();
+        let db = isolate(&rows).unwrap();
+        // Drive the VM with trusted fixture SQL to test the inner execution budget
+        // independently of the smaller vocabulary of the public editor.
+        let result = db.query_row(
+            "SELECT sum(a.withdrawn+b.withdrawn) FROM inventory_v1 a,inventory_v1 b",
+            [],
+            |r| r.get::<_, i64>(0),
+        );
+        assert!(
+            matches!(result,Err(Error::SqliteFailure(err,_)) if err.code==rusqlite::ErrorCode::OperationInterrupted)
+        );
+        assert_eq!(
+            preview(&rows, "SELECT count(*) FROM inventory_v1", 0)
+                .unwrap()
+                .rows
+                .len(),
+            1
+        );
+    }
 }

@@ -53,7 +53,7 @@
       }
       columns.append(row);
     }
-    document.getElementById("studio-tree").replaceChildren(socket(model.filter, [], v => {model.filter = v;}));
+    document.getElementById("studio-tree").replaceChildren(socket(model.filter, [], v => {model.filter = v;}, () => {model.filter = null;}));
     document.getElementById("studio-undo").disabled = !past.length;
     document.getElementById("studio-redo").disabled = !future.length;
     if (focus) document.getElementById(focus)?.focus();
@@ -79,7 +79,7 @@
     future.length = 0;
     paint(focus);
   }
-  function socket(tree, path, set) {
+  function socket(tree, path, set, remove) {
     const region = node("div");
     region.className = "studio-condition";
     region.setAttribute("role", "group");
@@ -101,7 +101,7 @@
     insert.id = focusId;
     insert.setAttribute("aria-label", label("apply") + " · " + name);
     controls.append(insert);
-    if (tree) controls.append(button(label("remove"), () => change(() => set(path.length ? {equal:"withdrawn"} : null), focusId)));
+    if (tree) controls.append(button(label("remove"), () => change(remove, path.length ? "socket-" + position.substring(0, position.lastIndexOf(".")) : focusId)));
     region.append(controls);
     if (op === "equal" || op === "greater") {
       const select = node("select");
@@ -110,8 +110,8 @@
       for (const [f, title] of fields) select.add(new Option(title, f, false, f === arg));
       select.addEventListener("change", () => change(() => set({[op]:select.value}), select.id));
       region.append(select, op === "equal" ? " = :value" : " > :value");
-    } else if (op === "not") region.append(socket(arg, [...path, 0], v => {tree.not = v;}));
-    else if (op === "and" || op === "or") arg.forEach((p, i) => region.append(socket(p, [...path, i], v => {arg[i] = v;})));
+    } else if (op === "not") region.append(socket(arg, [...path, 0], v => {tree.not = v;}, remove));
+    else if (op === "and" || op === "or") arg.forEach((p, i) => region.append(socket(p, [...path, i], v => {arg[i] = v;}, () => set(arg[1 - i]))));
     region.addEventListener("dragover", e => {e.preventDefault(); e.stopPropagation();});
     region.addEventListener("drop", e => {
       e.preventDefault(); e.stopPropagation();

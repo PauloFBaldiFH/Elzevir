@@ -67,3 +67,30 @@ fn write_line(out: &mut String, cells: impl Iterator<Item = (String, bool)>, sep
     }
     out.push_str("\r\n");
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn separated_values_quote_controls_and_protect_only_text() {
+        for sep in [',', '\t'] {
+            let mut out = String::new();
+            write_line(
+                &mut out,
+                [
+                    ("  =1".into(), true),
+                    ("-2".into(), false),
+                    ("001".into(), true),
+                    (format!("a{sep}\"b\nc"), true),
+                ]
+                .into_iter(),
+                sep,
+            );
+            assert_eq!(
+                out,
+                format!("'  =1{sep}-2{sep}001{sep}\"a{sep}\"\"b\nc\"\r\n")
+            );
+        }
+    }
+}
