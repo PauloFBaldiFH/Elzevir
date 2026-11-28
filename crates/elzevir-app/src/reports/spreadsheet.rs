@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Single-sheet OpenDocument and Office Open XML exports of bounded analytical previews.
+//! Single-sheet `OpenDocument` and Office Open XML exports of bounded analytical previews.
 
 use std::fmt::Write as _;
 use std::io::{Cursor, Write};
@@ -11,7 +11,7 @@ use super::studio::{Cell, Preview};
 /// Supported workbook container.
 #[derive(Clone, Copy)]
 pub enum Format {
-    /// OpenDocument 1.2 spreadsheet.
+    /// `OpenDocument` 1.2 spreadsheet.
     Ods,
     /// Office Open XML spreadsheet.
     Xlsx,
