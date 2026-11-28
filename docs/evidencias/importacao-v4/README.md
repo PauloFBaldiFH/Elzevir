@@ -536,3 +536,18 @@ erro, formatação, `cargo xtask ci`, cargo-deny e as extrações Koha e BIBFRAM
 A regressão de cancelamento passou em 30 execuções consecutivas. O alvo
 `source_inspection` completou 20.000 entradas de libFuzzer com a seed 7431 e
 instrumentação de cobertura LLVM sem ASan.
+
+### Formas e referências de autoridade em MARC21
+
+A revisão no conjunto privado usa o digest do membro e a revisão do lote.
+Para reproduzir a prova com a fixture sintética, execute na raiz:
+
+```sh
+cargo test --locked -p elzevir-app --test import_authorities
+cargo test --locked -p elzevir --test staff_import inspected_source_is_private_scoped_and_identical_in_cli_and_staff
+```
+
+Em `authorities.xml`, os dois registros têm controles distintos, uma variante ao
+todo e duas referências recíprocas. O teste de transporte compara as formas
+nativas em ISO 2709, MARCXML e MRK e confere as posições nos bytes originais.
+A prova de interface compara o JSON da CLI com o do Staff autenticado.

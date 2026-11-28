@@ -5,6 +5,7 @@
 //! the writer one by one, in file order. The order is what keeps a parallel import equal
 //! to a serial one (docs/arquitetura/03-estrategia-reconstrucao.md, §1.2 items 2 and 8).
 
+pub mod authority;
 pub mod batches;
 pub mod biblivre;
 pub mod containers;
