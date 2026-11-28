@@ -233,7 +233,7 @@ fn enrolment_of(
 
 /// The checked fields with the expiry filled in, after every reference and unique value
 /// is confirmed; `patron` is the one being edited (0 for a new one).
-fn ready(
+pub(crate) fn ready(
     connection: &Connection,
     fields: &PatronFields,
     patron: i64,
