@@ -52,3 +52,18 @@
 
 - O `borrowers_stats.pl` do Koha conta como ativo só quem tem empréstimo encerrado (`old_issues`) desde a data; o Elzevir conta também o empréstimo em aberto.
 - O Koha monta os relatórios com filtros e cruzamentos livres (linha × coluna); o Elzevir tem estes três relatórios fixos. Relatório com SQL livre não entra.
+
+## Estúdio de relatórios • primeira superfície analítica
+
+A prévia de exemplares usa a relação `inventory_v1`. Cada linha corresponde a um
+exemplar da instituição, inclusive baixados. Os campos inteiros obrigatórios são
+`item_id`, `instance_id`, `home_branch_id`, `holding_branch_id` e `withdrawn`
+(0 ou 1). A amostra tem no máximo os primeiros 1.000 exemplares em ordem de ID.
+A página informa quando existe acervo além da amostra. A execução retorna até 100
+linhas e indica se o resultado foi cortado. Agregações contam apenas a amostra.
+
+O acesso institucional à prévia exige uma concessão explícita. A consulta escrita
+exige também a concessão de SQL. Cada execução reconsulta a conta. Blocos e SQL
+usam a mesma projeção isolada, sem contato do SQL do operador com o banco da
+biblioteca. Nenhum dado de leitor é copiado. Consulte o ADR 0009 e a matriz em
+`docs/evidencias/reports-studio/` para a cobertura e os marcos pendentes.

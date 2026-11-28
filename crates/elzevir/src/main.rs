@@ -227,6 +227,15 @@ enum StaffAction {
         /// Also grant patron management: enrolling and editing patrons.
         #[arg(long)]
         patrons: bool,
+        /// Grant institution-wide item report previews and block authoring.
+        #[arg(long)]
+        report_studio: bool,
+        /// Also allow handwritten inventory SQL (requires --report-studio).
+        #[arg(long, requires = "report_studio")]
+        report_sql: bool,
+        /// Also allow preview downloads (requires --report-studio).
+        #[arg(long, requires = "report_studio")]
+        report_export: bool,
     },
 }
 
@@ -269,6 +278,9 @@ fn main() -> ExitCode {
             cataloguing,
             circulation,
             patrons,
+            report_studio,
+            report_sql,
+            report_export,
         }) => add_staff(
             &data_dir,
             &login,
@@ -277,6 +289,9 @@ fn main() -> ExitCode {
                 (cataloguing, Permission::Cataloguing),
                 (circulation, Permission::Circulation),
                 (patrons, Permission::Patrons),
+                (report_studio, Permission::ReportStudio),
+                (report_sql, Permission::ReportSql),
+                (report_export, Permission::ReportExport),
             ],
         ),
         Command::Import(args) => import_batch_cli::run(args),
@@ -892,7 +907,7 @@ async fn wait_shutdown(receiver: tokio::sync::watch::Receiver<bool>) {
     shutdown::wait(receiver).await;
 }
 
-fn add_staff(data_dir: &Path, login: &str, granted: [(bool, Permission); 4]) -> Result<(), String> {
+fn add_staff(data_dir: &Path, login: &str, granted: [(bool, Permission); 7]) -> Result<(), String> {
     let password = if let Ok(password) = std::env::var("ELZEVIR_STAFF_PASSWORD") {
         password
     } else {
