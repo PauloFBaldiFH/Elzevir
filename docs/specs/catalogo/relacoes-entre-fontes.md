@@ -112,6 +112,7 @@ de índice, 48 MiB cumulativos de bytes de chaves e um milhão de avaliações
 de relação por passagem. Um limite atingido devolve uma recusa integral.
 A prévia exibe no máximo 20 linhas por relação, os totais globais e um
 exemplo por resultado. Uma análise de relações por instituição pode executar
-a cada vez. O operador pode cancelar o lote durante a leitura. A presença
-do original é consultada a cada MiB, e o manifesto é revalidado ao terminar.
+a cada vez. O operador pode cancelar o lote durante a leitura. O leitor verifica o sinal de cancelamento privado do lote
+a cada MiB e revalida o manifesto ao terminar. O cancelamento aguarda o
+fechamento dos arquivos desse lote antes de remover o original e o diretório.
 O relatório é recalculado a pedido e usa somente o staging privado da 1b.
