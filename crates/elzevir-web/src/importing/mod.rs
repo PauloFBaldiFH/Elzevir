@@ -38,6 +38,7 @@ use crate::session::ActiveSession;
 use crate::{AppState, render, staff::current_session};
 
 mod inspection;
+mod registration;
 mod relations;
 mod source_sets;
 
@@ -275,6 +276,10 @@ pub(crate) fn routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/importar/{id}/inspecionar",
             post(inspection::preview).layer(DefaultBodyLimit::max(4096)),
+        )
+        .route(
+            "/equipe/acervo/importar/{id}/leitores",
+            post(registration::register).layer(DefaultBodyLimit::max(256 * 1024)),
         )
         .route("/equipe/acervo/importar/{id}/planilha", post(sheet))
         .route(
@@ -664,6 +669,7 @@ async fn change(
             BatchReply::List(_)
             | BatchReply::Completed(_)
             | BatchReply::Relations(_)
+            | BatchReply::Registration(_)
             | BatchReply::Inspection(_),
         ) => session.error(
             &state,
