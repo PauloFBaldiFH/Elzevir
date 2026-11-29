@@ -113,6 +113,18 @@ pub trait ReportReader: Send + Sync {
         after: Option<i64>,
     ) -> Result<(studio::Preview, Option<i64>), studio::PreviewError>;
 
+    /// Visits bounded pages of a block report from one consistent inventory snapshot.
+    /// The flag is true on the final page, including for an empty inventory.
+    ///
+    /// # Errors
+    /// Stops on validation, storage or visitor failure.
+    fn visit_inventory_snapshot(
+        &self,
+        definition: &studio::Definition,
+        value: i64,
+        visit: &mut dyn FnMut(&studio::Preview, bool) -> Result<(), studio::PreviewError>,
+    ) -> Result<(), studio::PreviewError>;
+
     /// Runs one statement on an isolated, bounded inventory projection.
     ///
     /// # Errors

@@ -46,7 +46,7 @@ Não houve execução do servidor Koha nem piloto com bibliotecários.
 | Categorias, favoritos, compartilhamento, histórico navegável | Pendente | As revisões imutáveis existem no banco. Falta modelo de concessões por definição, metadados e interface de histórico |
 | SQL salvo e parâmetros | Um SELECT, projeção de cinco campos inteiros, comparações, CASE e agregações, um parâmetro inteiro por execução | Testes `reports::studio_tests` e dicionário da tela |
 | Programação visual | Projeção ordenável, encaixes de predicados, AND/OR/NOT, arrastar ou usar teclado, desfazer/refazer, conversão do subconjunto | `e2e/report-studio.mjs`; operadores relacionais, subconsultas, mais tipos e parâmetros seguem pendentes |
-| Resultados volumosos | A prévia declara 1.000 exemplares e até 100 linhas. Os relatórios fixos existentes têm semântica própria | Falta execução completa paginada com orçamento, snapshot e cancelamento solicitado pelo usuário |
+| Resultados volumosos | A prévia declara 1.000 exemplares e até 100 linhas. Os relatórios fixos existentes têm semântica própria | Os downloads integrais dos blocos usam uma leitura consistente por arquivo. A navegação interativa é ao vivo. Falta cancelamento explícito na interface |
 | Formatos de exportação | CSV, TSV, JSON, ODS e XLSX da prévia com permissão própria. CSV, TSV e JSON também cobrem o acervo completo no modo de blocos | Leitura de planilhas por calamine nos testes. Em Chromium, conferência de todas as 30 mil linhas dos três formatos integrais |
 | Gráficos | Relatórios prontos têm barras das maiores 12 categorias de cada medida com tabela acessível | Teste do ranking inclui grupo de nome Total, total sintético e exclusão de grupos excedentes. Designer de eixos, séries e outros tipos seguem pendentes |
 | Agendamento, cache e resultados salvos | Pendente | Integrar agendador nativo, revisão fixada, revalidação, idempotência, expiração e remoção |
@@ -90,9 +90,10 @@ latência sob circulação concorrente, vazão de exportação e testes com disc
    fontes. Criar fixtures de empréstimo com devolução em outra unidade, categoria
    histórica, anonimização, contribuições e assuntos repetidos. Confrontar as
    contagens com consultas de referência independentes.
-2. Criar execução paginada com snapshot, orçamento de disco e cancelamento.
-   Usar a mesma revisão e parâmetros para exportação e gráficos do conjunto
-   completo. Fazer o teste de 30 mil linhas sem DOM proporcional ao acervo.
+2. Estender a execução consistente aos resultados salvos e incluir cancelamento
+   na interface. Usar a mesma revisão e parâmetros para exportação e gráficos do
+   conjunto completo. Conferir os gráficos com a mesma amostra sintética de 30 mil
+   correspondências usada para os downloads.
 3. Ampliar a IR, o dicionário e a paleta em conjunto. Cobrir NULL, intervalos,
    datas, joins com cardinalidade, medidas, aliases e conversão por equivalência
    de resultados. Adicionar navegação por erro e diagnóstico por linha no SQL.
@@ -109,8 +110,13 @@ A navegação por ID entrou no PR #321. A exportação dos blocos em CSV, TSV e 
 definição, filtro e ordem da navegação. A geração recomeça no primeiro ID, mesmo
 se a página aberta estiver no meio do acervo. O arquivo temporário anônimo é
 entregue somente após o término da leitura e uma nova verificação da sessão,
-da identidade e da permissão de exportação. O leitor do banco é liberado entre
-páginas. A leitura é ao vivo e não oferece um snapshot transacional único.
+da identidade e da permissão de exportação. Cada arquivo usa uma transação de
+leitura em uma conexão dedicada. A transação termina antes da entrega do arquivo.
+Enquanto ela estiver aberta, o SQLite pode precisar conservar páginas no WAL
+para concluir a leitura. O teste
+`full_export_keeps_one_snapshot_across_writes_and_releases_it_on_exit` verifica
+que uma baixa, uma exclusão e uma inserção entre páginas aparecem na próxima
+exportação e que interromper a geração libera a transação.
 As planilhas ODS e XLSX e o SQL escrito pelo operador usam a amostra.
 
 Em Chromium, a definição inicial com parâmetro zero foi executada contra 31.000
