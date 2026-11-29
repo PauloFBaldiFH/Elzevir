@@ -91,6 +91,18 @@ pub trait ReportReader: Send + Sync {
         sql: bool,
     ) -> Result<Option<studio::Draft>, ReportError>;
 
+    /// Opens revision history for a private report. No revision selects the current one.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn history(
+        &self,
+        owner: crate::staff::StaffId,
+        id: i64,
+        revision: Option<i64>,
+        sql: bool,
+    ) -> Result<Option<studio::History>, ReportError>;
+
     /// Saves a checked private definition through the institution writer.
     ///
     /// # Errors

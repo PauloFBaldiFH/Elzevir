@@ -113,7 +113,7 @@ pub use staff_record_form::{
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
-    ReportChart, ReportStudio, ReportTable, StaffReports, StudioResult, StudioScope,
+    ReportChart, ReportHistory, ReportStudio, ReportTable, StaffReports, StudioResult, StudioScope,
 };
 
 use askama::Template;
