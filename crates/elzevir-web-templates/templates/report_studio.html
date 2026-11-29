@@ -39,6 +39,9 @@
 <section data-blocks aria-label="{{ t.get("studio-blocks") }}">
 <h2>{{ t.get("studio-blocks") }}</h2>
 <button name="format" value="browse">{{ t.get("studio-browse") }}</button>
+{% if can_export %}
+<button name="format" value="full_csv">{{ t.get("studio-full-csv") }}</button>
+<p class="form-hint">{{ t.get("studio-full-csv-hint") }}</p>{% endif %}
 <noscript>{{ t.get("studio-noscript") }}</noscript>
 <div id="studio-blocks" hidden>
 <fieldset><legend>{{ t.get("studio-columns") }}</legend>

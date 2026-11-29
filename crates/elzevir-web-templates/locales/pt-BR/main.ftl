@@ -1348,3 +1348,6 @@ studio-no-match = Nenhum relatório salvo corresponde à busca.
 studio-browse = Percorrer acervo completo
 studio-browse-hint = Cada página consulta até 1.000 exemplares e exibe até 100 correspondências em ordem de ID. Continue mesmo se uma página não tiver correspondências. Alterações no acervo entre páginas podem afetar o resultado.
 studio-browse-end = Fim do acervo.
+studio-full-csv = Baixar todas as correspondências (CSV)
+studio-full-csv-hint = Exporta o relatório de blocos em todo o acervo, em ordem de ID. Alterações durante a leitura podem afetar os resultados. A preparação é limitada a 60 segundos e 32 MiB.
+studio-full-csv-refused = A exportação excedeu seus limites ou a definição de blocos é inválida.

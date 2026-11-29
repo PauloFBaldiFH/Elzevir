@@ -84,3 +84,10 @@ Cada página lê até 1.000 exemplares seguintes em ordem de ID e mostra até 10
 correspondências. Uma página vazia pode ter continuação se houver exemplares
 pendentes. A leitura é ao vivo: alterações entre páginas podem afetar os
 resultados. SQL agregado e downloads continuam usando a prévia declarada.
+
+A exportação **Baixar todas as correspondências (CSV)** usa os blocos e o valor
+atuais, começa no primeiro exemplar e percorre as páginas em ordem de ID. Exige
+permissões de estúdio e exportação. A leitura é ao vivo, como a navegação pelo
+acervo completo. A preparação tem limites de 60 segundos e 32 MiB por arquivo.
+Ao atingir um limite, a requisição informa a recusa antes de iniciar o download.
+Uma busca sem correspondências produz apenas o cabeçalho.

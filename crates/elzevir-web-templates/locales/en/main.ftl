@@ -1757,3 +1757,6 @@ studio-no-match = No saved report matches this search.
 studio-browse = Browse full inventory
 studio-browse-hint = Each live page checks up to 1,000 Items and shows up to 100 matches in Item ID order. Continue even if a page has no matches. Inventory changes between pages may affect results.
 studio-browse-end = End of inventory.
+studio-full-csv = Download all matches (CSV)
+studio-full-csv-hint = Exports the current block report across the live inventory in Item ID order. Changes during the export may affect results. File preparation is limited to 60 seconds and 32 MiB.
+studio-full-csv-refused = The export could not complete within its limits or the block definition is invalid.
