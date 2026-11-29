@@ -236,8 +236,8 @@ pub(crate) async fn run(
     if matches!(input.format.as_str(), "to_blocks" | "to_sql") {
         return convert(&state, &session, &account, &mut input);
     }
-    if input.format == "full_csv" {
-        return full_csv(&state, &headers, &account, &input, page).await;
+    if let Some(format) = super::inventory_export::Format::from_action(&input.format) {
+        return full_export(&state, &headers, &account, &input, page, format).await;
     }
     if input.format == "browse" {
         return browse(&state, &input, page).await;
@@ -327,12 +327,13 @@ fn display(result: elzevir_app::reports::studio::Preview) -> StudioResult {
     }
 }
 
-async fn full_csv(
+async fn full_export(
     state: &AppState,
     headers: &HeaderMap,
     account: &StaffAccount,
     input: &Input,
     mut page: ReportStudio<'_>,
+    format: super::inventory_export::Format,
 ) -> Response {
     if input.mode != "blocks" {
         return StatusCode::BAD_REQUEST.into_response();
@@ -341,14 +342,15 @@ async fn full_csv(
         page.message = Some("studio-invalid-blocks");
         return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
     };
-    let prepared = match super::inventory_csv::prepare(state, definition, input.value).await {
-        Ok(export) => export,
-        Err(StatusCode::UNPROCESSABLE_ENTITY) => {
-            page.message = Some("studio-full-csv-refused");
-            return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
-        }
-        Err(status) => return status.into_response(),
-    };
+    let prepared =
+        match super::inventory_export::prepare(state, definition, input.value, format).await {
+            Ok(export) => export,
+            Err(StatusCode::UNPROCESSABLE_ENTITY) => {
+                page.message = Some("studio-full-export-refused");
+                return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
+            }
+            Err(status) => return status.into_response(),
+        };
     match access(state, headers).await {
         Ok((_, current))
             if current.id == account.id

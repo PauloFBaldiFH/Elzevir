@@ -40,8 +40,10 @@
 <h2>{{ t.get("studio-blocks") }}</h2>
 <button name="format" value="browse">{{ t.get("studio-browse") }}</button>
 {% if can_export %}
-<button name="format" value="full_csv">{{ t.get("studio-full-csv") }}</button>
-<p class="form-hint">{{ t.get("studio-full-csv-hint") }}</p>{% endif %}
+<fieldset><legend>{{ t.get("studio-full-export") }}</legend>
+{% for fmt in ["csv","tsv","json"] %}<button name="format" value="full_{{ fmt }}">{{ fmt|upper }}</button>{% endfor %}
+</fieldset>
+<p class="form-hint">{{ t.get("studio-full-export-hint") }}</p>{% endif %}
 <noscript>{{ t.get("studio-noscript") }}</noscript>
 <div id="studio-blocks" hidden>
 <fieldset><legend>{{ t.get("studio-columns") }}</legend>
