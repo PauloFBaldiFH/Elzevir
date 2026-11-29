@@ -1349,5 +1349,5 @@ studio-browse = Percorrer acervo completo
 studio-browse-hint = Cada página consulta até 1.000 exemplares e exibe até 100 correspondências em ordem de ID. Continue mesmo se uma página não tiver correspondências. Alterações no acervo entre páginas podem afetar o resultado.
 studio-browse-end = Fim do acervo.
 studio-full-export = Baixar todas as correspondências
-studio-full-export-hint = Exporta o relatório de blocos em todo o acervo, em ordem de ID. Alterações durante a leitura podem afetar os resultados. A preparação é limitada a 60 segundos e 32 MiB.
+studio-full-export-hint = Cada download lista as correspondências em ordem de ID e usa o estado do acervo no início da leitura. A preparação é limitada a 60 segundos e 32 MiB.
 studio-full-export-refused = A exportação excedeu seus limites ou a definição de blocos é inválida.
