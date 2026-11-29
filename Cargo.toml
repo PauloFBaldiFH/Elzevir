@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*", "xtask"]
 default-members = ["crates/*"]
-exclude = ["fuzz"]
+exclude = ["fuzz", "vendor/x25519-dalek"]
 
 [workspace.package]
 version = "0.1.0-alpha.2"
@@ -112,3 +112,7 @@ self_named_module_files = "deny"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+[patch.crates-io]
+# Keep age-compatible X25519 keys and use the patched curve backend.
+x25519-dalek = { path = "vendor/x25519-dalek" }
