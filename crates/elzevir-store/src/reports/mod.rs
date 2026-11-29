@@ -98,6 +98,19 @@ impl ReportReader for ElzevirStore {
         studio::block_page(&items, definition, value)
     }
 
+    fn visit_inventory_snapshot(
+        &self,
+        definition: &Definition,
+        value: i64,
+        visit: &mut dyn FnMut(&Preview, bool) -> Result<(), PreviewError>,
+    ) -> Result<(), PreviewError> {
+        let mut reader = self
+            .readers()
+            .export_reader()
+            .map_err(|_| PreviewError::Unavailable)?;
+        studio::visit_snapshot(&mut reader, definition, value, visit)
+    }
+
     fn inventory_preview(&self, sql: &str, value: i64) -> Result<Preview, PreviewError> {
         let sample = self
             .readers()

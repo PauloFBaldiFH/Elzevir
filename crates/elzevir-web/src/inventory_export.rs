@@ -54,7 +54,8 @@ pub(super) struct Export {
 }
 
 impl Export {
-    fn append(&mut self, page: &Preview, first: bool, last: bool) -> Result<(), StatusCode> {
+    fn append(&mut self, page: &Preview, last: bool) -> Result<(), PreviewError> {
+        let first = self.bytes == 0;
         let chunk = match self.format {
             Format::Csv | Format::Tsv => {
                 let separator = if matches!(self.format, Format::Csv) {
@@ -71,7 +72,7 @@ impl Export {
                 if first {
                     bytes.extend_from_slice(br#"{"version":1,"scope":"full_inventory","columns":"#);
                     serde_json::to_writer(&mut bytes, &page.columns)
-                        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+                        .map_err(|_| PreviewError::Unavailable)?;
                     bytes.extend_from_slice(br#","rows":["#);
                 }
                 for row in &page.rows {
@@ -79,7 +80,7 @@ impl Export {
                         bytes.push(b',');
                     }
                     serde_json::to_writer(&mut bytes, row)
-                        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+                        .map_err(|_| PreviewError::Unavailable)?;
                     self.wrote_rows = true;
                 }
                 if last {
@@ -90,11 +91,11 @@ impl Export {
         };
         self.bytes += chunk.len() as u64;
         if self.bytes > MAX_BYTES {
-            return Err(StatusCode::UNPROCESSABLE_ENTITY);
+            return Err(PreviewError::Refused);
         }
         self.file
             .write_all(&chunk)
-            .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
+            .map_err(|_| PreviewError::Unavailable)
     }
 
     pub(super) fn response(self) -> Response {
@@ -122,56 +123,45 @@ pub(super) async fn prepare(
     value: i64,
     format: Format,
 ) -> Result<Export, StatusCode> {
-    let reader = state.reports.as_ref().ok_or(StatusCode::NOT_FOUND)?;
+    let reader = state.reports.clone().ok_or(StatusCode::NOT_FOUND)?;
     let slot = Arc::clone(&state.inner.report_slots)
         .try_acquire_owned()
         .map_err(|_| StatusCode::TOO_MANY_REQUESTS)?;
-    let file = tokio::task::spawn_blocking(tempfile::tempfile)
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-    let mut export = Export {
-        format,
-        wrote_rows: false,
-        file,
-        bytes: 0,
-        slot,
-    };
-    let mut after = None;
     let deadline = Instant::now() + MAX_TIME;
-    loop {
-        let reader = Arc::clone(reader);
-        let definition = definition.clone();
-        // Ownership crosses the blocking boundary one page at a time. If the request
-        // disappears, only this page can finish before the file and permit drop.
-        let (updated, next) = tokio::task::spawn_blocking(move || {
-            if Instant::now() >= deadline {
-                return Err(StatusCode::UNPROCESSABLE_ENTITY);
+    // Dropping the HTTP future closes the receiver, so the blocking worker
+    // releases its snapshot at the next page boundary even after a disconnect.
+    let (cancel, _request) = tokio::sync::oneshot::channel::<()>();
+    tokio::task::spawn_blocking(move || {
+        let check_request = || {
+            if cancel.is_closed() || Instant::now() >= deadline {
+                return Err(PreviewError::Refused);
             }
-            let (page, next) = reader
-                .inventory_page(definition, value, after)
-                .map_err(|err| match err {
-                    PreviewError::Refused => StatusCode::UNPROCESSABLE_ENTITY,
-                    PreviewError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
-                })?;
-            export.append(&page, after.is_none(), next.is_none())?;
-            if next.is_none() {
-                export
-                    .file
-                    .rewind()
-                    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-            }
-            if Instant::now() >= deadline {
-                return Err(StatusCode::UNPROCESSABLE_ENTITY);
-            }
-            Ok((export, next))
-        })
-        .await
-        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)??;
-        if next.is_none() {
-            return Ok(updated);
-        }
-        export = updated;
-        after = next;
-    }
+            Ok(())
+        };
+        check_request()?;
+        let file = tempfile::tempfile().map_err(|_| PreviewError::Unavailable)?;
+        let mut export = Export {
+            format,
+            wrote_rows: false,
+            file,
+            bytes: 0,
+            slot,
+        };
+        reader.visit_inventory_snapshot(&definition, value, &mut |page, last| {
+            check_request()?;
+            export.append(page, last)
+        })?;
+        export
+            .file
+            .rewind()
+            .map_err(|_| PreviewError::Unavailable)?;
+        check_request()?;
+        Ok(export)
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    .map_err(|err| match err {
+        PreviewError::Refused => StatusCode::UNPROCESSABLE_ENTITY,
+        PreviewError::Unavailable => StatusCode::SERVICE_UNAVAILABLE,
+    })
 }
