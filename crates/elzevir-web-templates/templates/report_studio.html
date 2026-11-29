@@ -15,10 +15,11 @@
 {% if page > 1 %}<button name="page" value="{{ page - 1 }}">{{ t.get("studio-prev") }}</button>{% endif %}
 {% if page < pages %}<button name="page" value="{{ page + 1 }}">{{ t.get("studio-next") }}</button>{% endif %}
 </form>
-{% if library.is_empty() %}<p>{{ t.get("studio-no-match") }}</p>{% else %}<table><thead><tr><th scope="col">{{ t.get("studio-name") }}</th><th scope="col">{{ t.get("studio-revision") }}</th></tr></thead>
-<tbody>{% for (key,title,rev) in library %}<tr><td><a href="/equipe/relatorios/estudio?id={{ key }}">{{ title }}</a></td><td>{{ rev }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if library.is_empty() %}<p>{{ t.get("studio-no-match") }}</p>{% else %}<table><thead><tr><th scope="col">{{ t.get("studio-name") }}</th><th scope="col">{{ t.get("studio-revision") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
+<tbody>{% for (key,title,rev) in library %}<tr><td><a href="/equipe/relatorios/estudio?id={{ key }}">{{ title }}</a></td><td>{{ rev }}</td><td><a href="/equipe/relatorios/estudio?id={{ key }}&amp;copy_revision={{ rev }}">{{ t.get("studio-copy") }}</a></td></tr>{% endfor %}</tbody></table>{% endif %}
 </details>{% endif %}
 <p>{{ t.get("studio-scope") }}</p>
+{% if let Some((title, rev)) = copy_source %}<p>{{ t.get("studio-copy-source") }} <strong>{{ title }}</strong> · {{ t.get("studio-revision") }} {{ rev }}. {{ t.get("studio-copy-name") }}</p>{% endif %}
 <form method="post" id="report-editor" action="/equipe/relatorios/estudio">
 <input type="hidden" name="id" value="{{ id }}"><input type="hidden" name="revision" value="{{ revision }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">

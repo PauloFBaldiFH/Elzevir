@@ -86,6 +86,7 @@ fn screen<'a>(
         name: &input.name,
         library: Vec::new(),
         show_library: false,
+        copy_source: None,
         search: String::new(),
         order: String::new(),
         page: 1,
@@ -108,6 +109,7 @@ fn screen<'a>(
 #[serde(default)]
 pub(crate) struct Open {
     id: i64,
+    copy_revision: Option<i64>,
     q: String,
     order: String,
     page: usize,
@@ -127,24 +129,36 @@ pub(crate) async fn page(
     };
     let owner = account.id;
     let sql = account.permissions.contains(&Permission::ReportSql);
+    if open.id == 0 && open.copy_revision.is_some() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
     let loaded = tokio::task::spawn_blocking(move || {
-        let library = reader.library(owner, sql)?;
-        let draft = if open.id == 0 {
-            None
+        if open.id == 0 {
+            return reader.library(owner, sql).map(|library| (library, None));
+        }
+        let draft = if let Some(revision) = open.copy_revision {
+            reader
+                .history(owner, open.id, Some(revision), sql)?
+                .map(|history| history.selected)
         } else {
             reader.draft(owner, open.id, sql)?
         };
-        Ok::<_, elzevir_app::reports::ReportError>((library, draft))
+        Ok((Vec::new(), draft))
     })
     .await;
     let Ok(Ok((mut library, draft))) = loaded else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let mut input = Input::default();
+    let mut copy_source = None;
     if let Some(d) = draft {
-        input.id = d.id;
-        input.revision = d.revision;
-        input.name = d.name;
+        if open.copy_revision.is_some() {
+            copy_source = Some((d.name, d.revision));
+        } else {
+            input.id = d.id;
+            input.revision = d.revision;
+            input.name = d.name;
+        }
         if d.mode == "sql" {
             input.sql = d.body;
         } else {
@@ -155,6 +169,7 @@ pub(crate) async fn page(
         return StatusCode::NOT_FOUND.into_response();
     }
     let mut page = screen(&state, &session, &account, &input);
+    page.copy_source = copy_source;
     let search = open.q.trim().to_lowercase();
     if search.len() > 256 {
         return StatusCode::BAD_REQUEST.into_response();
