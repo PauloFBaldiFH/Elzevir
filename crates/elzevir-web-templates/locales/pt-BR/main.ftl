@@ -1354,3 +1354,7 @@ studio-full-export-refused = A exportação excedeu seus limites ou a definiçã
 studio-history = Histórico de revisões
 studio-open-current = Abrir relatório atual
 studio-saved-at = Data de gravação (UTC)
+studio-actions = Ações
+studio-copy = Fazer uma cópia
+studio-copy-source = Cópia de
+studio-copy-name = Escolha um novo nome e salve para adicionar o relatório à sua biblioteca.
