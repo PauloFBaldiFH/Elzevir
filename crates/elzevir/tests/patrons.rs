@@ -2369,6 +2369,7 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     let post = |body: &str| request(addr, "POST", path, &form, &format!("csrf={token}&{body}"));
     assert_status(&post("mode=sql"), 403);
     assert_status(&post("mode=blocks&format=json"), 403);
+    assert_status(&post("mode=blocks&format=full_csv"), 403);
     let full = post("mode=blocks&format=browse");
     assert_status(&full, 200);
     assert!(full.contains("End of inventory.") && full.contains("<td>1</td>"));
@@ -2399,6 +2400,7 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     );
     assert_status(&export, 200);
     assert!(export.contains("\"rows\":[[2,1]]"), "{export}");
+    check_full_inventory_csv(addr, path, &form, csrf(&page), data.path());
     // Revoke the synthetic operator's SQL grant while the original session is active.
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     db.execute("DELETE FROM staff_permissions WHERE permission='report_sql' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
@@ -2412,4 +2414,37 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
         ),
         403,
     );
+}
+
+fn check_full_inventory_csv(addr: SocketAddr, path: &str, form: &str, token: &str, data: &Path) {
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute_batch("UPDATE items SET withdrawn=1;
+        WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<1250)
+        INSERT INTO items(id,instance_id,home_branch,holding_branch,policy_id,withdrawn)
+        SELECT n,instance_id,home_branch,holding_branch,policy_id,n<=1000 FROM seq,items WHERE id=1").unwrap();
+    let run = |extras: &str| {
+        request(
+            addr,
+            "POST",
+            path,
+            form,
+            &format!("csrf={token}&format=full_csv&{extras}"),
+        )
+    };
+    let csv = run("after=1200");
+    assert_status(&csv, 200);
+    let (headers, body) = csv.split_once("\r\n\r\n").unwrap();
+    assert!(headers.contains("inventory-full.csv"));
+    let mut lines = body.split_terminator("\r\n");
+    assert_eq!(lines.next(), Some("item_id,instance_id,home_branch_id"));
+    for id in 1001..=1250 {
+        assert_eq!(lines.next().unwrap(), format!("{id},1,2"));
+    }
+    assert_eq!(lines.next(), None);
+    let empty = run("value=42");
+    assert_status(&empty, 200);
+    assert!(empty.ends_with("\r\n\r\nitem_id,instance_id,home_branch_id\r\n"));
+    assert_status(&run("mode=sql"), 400);
+    db.execute("DELETE FROM staff_permissions WHERE permission='report_export' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
+    assert_status(&run(""), 403);
 }
