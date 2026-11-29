@@ -26,7 +26,8 @@
 <div class="studio-bar">
 <label>{{ t.get("studio-name") }} <input name="name" maxlength="100" value="{{ name }}"></label>
 <button name="format" value="save">{{ t.get("studio-save") }}</button>
-{% if revision > 0 %}<span>{{ t.get("studio-revision") }} {{ revision }}</span>{% endif %}
+{% if revision > 0 %}<span>{{ t.get("studio-revision") }} {{ revision }}</span>
+<a href="/equipe/relatorios/estudio/{{ id }}/historico">{{ t.get("studio-history") }}</a>{% endif %}
 </div>
 <div class="studio-bar">
 <label>{{ t.get("studio-method") }} <select name="mode">

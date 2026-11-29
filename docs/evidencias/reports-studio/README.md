@@ -42,8 +42,8 @@ Não houve execução do servidor Koha nem piloto com bibliotecários.
 | Capacidade observada ou requerida | Situação nesta branch | Evidência ou próxima dependência |
 |---|---|---|
 | Consultas prontas e totais | Três relatórios existentes e ranking por medida | Teste HTTP `the_reports_are_shown_and_downloaded_as_csv` e `chart_ranks_all_real_groups_before_adding_the_total` |
-| Biblioteca de relatórios | Privada por conta, título, busca, ordem, paginação, gravação com controle de revisão | `inventory_studio_checks_each_route_and_reopens_private_revisions` |
-| Categorias, favoritos, compartilhamento, histórico navegável | Pendente | As revisões imutáveis existem no banco. Falta modelo de concessões por definição, metadados e interface de histórico |
+| Biblioteca de relatórios | Privada por conta, título, busca, ordem, paginação, gravação com controle de revisão e consulta do histórico por modo e data | `inventory_studio_checks_each_route_and_reopens_private_revisions` |
+| Categorias, favoritos, compartilhamento | Pendente | Faltam metadados e concessões por definição |
 | SQL salvo e parâmetros | Um SELECT, projeção de cinco campos inteiros, comparações, CASE e agregações, um parâmetro inteiro por execução | Testes `reports::studio_tests` e dicionário da tela |
 | Programação visual | Projeção ordenável, encaixes de predicados, AND/OR/NOT, arrastar ou usar teclado, desfazer/refazer, conversão do subconjunto | `e2e/report-studio.mjs`; operadores relacionais, subconsultas, mais tipos e parâmetros seguem pendentes |
 | Resultados volumosos | A prévia declara 1.000 exemplares e até 100 linhas. Os relatórios fixos existentes têm semântica própria | Os downloads integrais dos blocos usam uma leitura consistente por arquivo. A navegação interativa é ao vivo. Falta cancelamento explícito na interface |
@@ -97,7 +97,7 @@ latência sob circulação concorrente, vazão de exportação e testes com disc
 3. Ampliar a IR, o dicionário e a paleta em conjunto. Cobrir NULL, intervalos,
    datas, joins com cardinalidade, medidas, aliases e conversão por equivalência
    de resultados. Adicionar navegação por erro e diagnóstico por linha no SQL.
-4. Implementar favoritos, importação/exportação de definição sem dados, histórico,
+4. Implementar favoritos, importação/exportação de definição sem dados,
    compartilhamento e auditoria de execução/download. Agendar somente após
    provar revalidação na entrega, reinício, fuso e expiração.
 5. Qualificar em Windows e Firefox, leitor de tela, zoom de 200%, restauração

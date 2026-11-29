@@ -2400,10 +2400,18 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     );
     assert_status(&export, 200);
     assert!(export.contains("\"rows\":[[2,1]]"), "{export}");
+    check_report_history(addr, path, &form, csrf(&page), &design, &cat);
     check_full_inventory_exports(addr, path, &form, csrf(&page), data.path());
     // Revoke the synthetic operator's SQL grant while the original session is active.
     let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
     db.execute("DELETE FROM staff_permissions WHERE permission='report_sql' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
+    let history = |suffix: &str| request(addr, "GET", &format!("{path}/{suffix}"), &other, "");
+    let blocks = history("2/historico");
+    assert_status(&blocks, 200);
+    assert!(!blocks.contains("href=\"?revision=2\""));
+    assert_status(&history("2/historico?revision=1"), 200);
+    assert_status(&history("2/historico?revision=2"), 404);
+    assert_status(&history("3/historico?revision=1"), 404);
     assert_status(
         &request(
             addr,
@@ -2414,6 +2422,65 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
         ),
         403,
     );
+}
+
+fn check_report_history(
+    addr: SocketAddr,
+    path: &str,
+    form: &str,
+    token: &str,
+    other: &str,
+    staff: &str,
+) {
+    let save = |params: &str| {
+        request(
+            addr,
+            "POST",
+            path,
+            form,
+            &format!("format=save&csrf={token}&{params}"),
+        )
+    };
+    let query = "SELECT+item_id+FROM+inventory_v1+ORDER+BY+item_id";
+    assert_status(&save("name=History"), 303);
+    assert_status(
+        &save(&format!(
+            "name=History&id=2&revision=1&mode=sql&sql={query}"
+        )),
+        303,
+    );
+    assert_status(&save("name=Renamed&id=2&revision=2&mode=blocks"), 303);
+    assert_status(&save("name=SQL-head"), 303);
+    assert_status(
+        &save(&format!(
+            "name=SQL-head&id=3&revision=1&mode=sql&sql={query}"
+        )),
+        303,
+    );
+
+    let url = format!("{path}/2/historico");
+    let get =
+        |suffix: &str, cookie: &str| request(addr, "GET", &format!("{url}{suffix}"), cookie, "");
+    let current = get("", form);
+    assert_status(&current, 200);
+    assert!(
+        current.contains("Revision history · Renamed") && current.contains("<h2>Revision 3</h2>")
+    );
+    assert!(
+        current
+            .to_ascii_lowercase()
+            .contains("cache-control: no-store")
+    );
+    assert!(current.find("?revision=3").unwrap() < current.find("?revision=2").unwrap());
+    let old = get("?revision=2", form);
+    assert_status(&old, 200);
+    assert!(old.contains("<h2>Revision 2</h2>"));
+    assert!(old.contains("<code>SELECT item_id FROM inventory_v1 ORDER BY item_id</code>"));
+    assert!(!old.contains("id=\"report-editor\""));
+    assert_status(&get("?revision=4", form), 404);
+    assert_status(&get("?revision=2", other), 404);
+    assert_status(&get("", staff), 403);
+    assert_status(&get("", ""), 303);
 }
 
 fn check_full_inventory_exports(
