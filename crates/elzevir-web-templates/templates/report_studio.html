@@ -38,6 +38,7 @@
 </div>
 <section data-blocks aria-label="{{ t.get("studio-blocks") }}">
 <h2>{{ t.get("studio-blocks") }}</h2>
+<button name="format" value="browse">{{ t.get("studio-browse") }}</button>
 <noscript>{{ t.get("studio-noscript") }}</noscript>
 <div id="studio-blocks" hidden>
 <fieldset><legend>{{ t.get("studio-columns") }}</legend>
@@ -75,12 +76,22 @@
 {% if let Some(key) = message %}<p role="alert">{{ t.get(key) }}</p>{% endif %}
 {% if let Some(query) = generated %}<details><summary>{{ t.get("studio-generated") }}</summary><pre>{{ query }}</pre></details>{% endif %}
 {% if let Some(data) = result %}
-<section aria-labelledby="preview-title"><h2 id="preview-title">{{ t.get("studio-preview") }}</h2>
+<section aria-labelledby="preview-title"><h2 id="preview-title">{% if scope.live() %}{{ t.get("studio-browse") }}{% else %}{{ t.get("studio-preview") }}{% endif %}</h2>
+{% if scope.live() %}<p>{{ t.get("studio-browse-hint") }}</p>{% endif %}
 <p>{{ t.get("studio-sampled") }} {{ data.sampled }} · {{ t.get("studio-returned") }} {{ data.rows.len() }}</p>
-{% if data.partial_source %}<p>{{ t.get("studio-partial-source") }}</p>{% endif %}
-{% if data.partial_result %}<p>{{ t.get("studio-partial-result") }}</p>{% endif %}
+{% if !scope.live() && data.partial_source %}<p>{{ t.get("studio-partial-source") }}</p>{% endif %}
+{% if !scope.live() && data.partial_result %}<p>{{ t.get("studio-partial-result") }}</p>{% endif %}
 <div class="studio-table"><table class="report-lines"><thead><tr>{% for name in data.columns %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in data.rows %}<tr>{% for cell in row %}<td>{% if let Some(text) = cell %}{{ text }}{% else %}<em>NULL</em>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% if let Some(cursor) = scope.next_item() %}
+<form method="post" action="/equipe/relatorios/estudio#preview-title">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="format" value="browse">
+<input type="hidden" name="after" value="{{ cursor }}"><input type="hidden" name="mode" value="blocks">
+<input type="hidden" name="definition" value="{{ definition }}"><input type="hidden" name="value" value="{{ value }}">
+<input type="hidden" name="sql" value="{{ sql }}"><input type="hidden" name="name" value="{{ name }}">
+<input type="hidden" name="id" value="{{ id }}"><input type="hidden" name="revision" value="{{ revision }}">
+<button>{{ t.get("studio-next") }}</button></form>
+{% else if scope.live() %}<p>{{ t.get("studio-browse-end") }}</p>{% endif %}
 </section>{% endif %}
 <template id="studio-labels">
 {% for (role, key) in [("up","studio-up"),("down","studio-down"),("remove","studio-remove"),("apply","studio-apply"),("socket","studio-socket"),("field","studio-field"),("empty","studio-empty"),("invalid","studio-invalid-blocks")] %}

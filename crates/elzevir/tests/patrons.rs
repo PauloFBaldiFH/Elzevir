@@ -2369,6 +2369,11 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     let post = |body: &str| request(addr, "POST", path, &form, &format!("csrf={token}&{body}"));
     assert_status(&post("mode=sql"), 403);
     assert_status(&post("mode=blocks&format=json"), 403);
+    let full = post("mode=blocks&format=browse");
+    assert_status(&full, 200);
+    assert!(full.contains("End of inventory.") && full.contains("<td>1</td>"));
+    assert_status(&post("mode=sql&format=browse"), 403);
+    assert_status(&post("format=browse&definition=%7B%7D"), 422);
     assert_status(&post("mode=blocks&definition=%7B%7D"), 422);
     assert_status(&request(addr, "POST", path, &form, "csrf=x"), 403);
     let saved = post("format=save&name=Current");

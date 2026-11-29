@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use elzevir_app::reports::studio::{Cell, Preview};
+use elzevir_app::reports::studio::{Cell, Definition, Field, Preview, PreviewError};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
 use rusqlite::types::ValueRef;
@@ -16,14 +16,59 @@ const BYTE_LIMIT: usize = 128 * 1024;
 /// One fixed read, complete before creating the isolated connection. The sentinel
 /// distinguishes an exact 1,000-item inventory from a sample.
 pub(super) fn sample(source: &Connection) -> Result<Vec<[i64; 5]>> {
-    let mut stmt = source.prepare(
-        "SELECT id, instance_id, home_branch, holding_branch, withdrawn
-        FROM items ORDER BY id LIMIT 1001",
-    )?;
-    stmt.query_map([], |r| {
+    sample_after(source, None)
+}
+
+pub(super) fn sample_after(source: &Connection, after: Option<i64>) -> Result<Vec<[i64; 5]>> {
+    let projection = "SELECT id, instance_id, home_branch, holding_branch, withdrawn FROM items";
+    let range = if after.is_some() {
+        " WHERE id > ?1"
+    } else {
+        ""
+    };
+    let mut stmt = source.prepare(&format!("{projection}{range} ORDER BY id LIMIT 1001"))?;
+    stmt.query_map(rusqlite::params_from_iter(after), |r| {
         Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?])
     })?
     .collect()
+}
+
+/// Carry an internal Item ID even when the librarian projects only nonunique fields.
+pub(super) fn block_page(
+    items: &[[i64; 5]],
+    mut definition: Definition,
+    value: i64,
+) -> Result<(Preview, Option<i64>), PreviewError> {
+    if definition.columns.is_empty() {
+        return Err(PreviewError::Refused);
+    }
+    let selected = definition
+        .columns
+        .iter()
+        .position(|field| *field == Field::ItemId);
+    let key = selected.unwrap_or(definition.columns.len());
+    if selected.is_none() {
+        definition.columns.push(Field::ItemId);
+    }
+    let query = definition.sql().ok_or(PreviewError::Refused)?;
+    let mut result = preview(items, &query, value).map_err(|_| PreviewError::Refused)?;
+    let next = if result.partial_result {
+        match result.rows.last().and_then(|row| row.get(key)) {
+            Some(Some(Cell::Integer(id))) => Some(*id),
+            _ => return Err(PreviewError::Unavailable),
+        }
+    } else if result.partial_source {
+        items.get(SOURCE_LIMIT - 1).map(|[id, ..]| *id)
+    } else {
+        None
+    };
+    if selected.is_none() {
+        result.columns.pop();
+        for row in &mut result.rows {
+            row.pop();
+        }
+    }
+    Ok((result, next))
 }
 
 fn authorize(ctx: AuthContext<'_>) -> Authorization {
@@ -284,5 +329,38 @@ mod tests {
                 .len(),
             1
         );
+    }
+}
+
+#[cfg(test)]
+mod paging_tests {
+    use super::*;
+    use elzevir_app::reports::studio::Predicate;
+
+    #[test]
+    fn live_pages_cross_empty_chunks_and_keep_repeated_projection_values() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
+            WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<1230)
+            INSERT INTO items SELECT n*2,17,2,2,n>1000 FROM ids").unwrap();
+        let definition = Definition {
+            version: 1,
+            columns: vec![Field::InstanceId],
+            filter: Some(Predicate::Equal(Field::Withdrawn)),
+        };
+        let mut after = None;
+        for (size, expected_cursor) in [
+            (0, Some(2000)),
+            (100, Some(2200)),
+            (100, Some(2400)),
+            (30, None),
+        ] {
+            let items = sample_after(&db, after).unwrap();
+            let (page, next) = block_page(&items, definition.clone(), 1).unwrap();
+            assert_eq!(page.columns, ["instance_id"]);
+            assert_eq!(page.rows, vec![vec![Some(Cell::Integer(17))]; size]);
+            assert_eq!(next, expected_cursor);
+            after = next;
+        }
     }
 }
