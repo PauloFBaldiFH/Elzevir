@@ -3,7 +3,7 @@
 
 pub(crate) mod library;
 mod studio;
-use elzevir_app::reports::studio::{Definition, Draft, Library, Preview, PreviewError};
+use elzevir_app::reports::studio::{Definition, Draft, History, Library, Preview, PreviewError};
 use elzevir_app::staff::StaffId;
 
 use std::collections::{BTreeMap, HashMap};
@@ -69,9 +69,21 @@ impl ReportReader for ElzevirStore {
     }
     fn draft(&self, owner: StaffId, id: i64, sql: bool) -> Result<Option<Draft>, ReportError> {
         self.readers()
-            .read(|db| library::load(db, owner, id, sql))
+            .read(|db| library::load(db, owner, id, None, sql))
             .map_err(failed)
     }
+    fn history(
+        &self,
+        owner: StaffId,
+        id: i64,
+        revision: Option<i64>,
+        sql: bool,
+    ) -> Result<Option<History>, ReportError> {
+        self.readers()
+            .read_with_hooks(|db| library::history(db, owner, id, revision, sql))
+            .map_err(failed)
+    }
+
     fn save_draft(&self, owner: StaffId, draft: Draft) -> Result<i64, PreviewError> {
         use elzevir_app::commands::{WriteCommand, WriteOutput};
         match self
