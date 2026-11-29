@@ -61,10 +61,13 @@ pub(crate) fn update_agent(
                         params![agent.0, heading],
                     )
                     .map_err(StoreError::from)?;
-                connection.execute("UPDATE subjects SET heading=?2,row_version=row_version+1
+                connection
+                    .execute(
+                        "UPDATE subjects SET heading=?2,row_version=row_version+1
                     WHERE id=(SELECT subject_id FROM authority_nodes WHERE agent_id=?1)",
-                    params![agent.0,heading]).map_err(StoreError::from)?;
-
+                        params![agent.0, heading],
+                    )
+                    .map_err(StoreError::from)?;
             }
         }
     }
@@ -142,10 +145,13 @@ pub(crate) fn update_subject(
                         params![subject.0, heading],
                     )
                     .map_err(StoreError::from)?;
-                connection.execute("UPDATE agents SET heading=?2,row_version=row_version+1
+                connection
+                    .execute(
+                        "UPDATE agents SET heading=?2,row_version=row_version+1
                     WHERE id=(SELECT agent_id FROM authority_nodes WHERE subject_id=?1)",
-                    params![subject.0,heading]).map_err(StoreError::from)?;
-
+                        params![subject.0, heading],
+                    )
+                    .map_err(StoreError::from)?;
             }
         }
     }
