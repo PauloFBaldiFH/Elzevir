@@ -83,11 +83,17 @@ O modo **Percorrer acervo completo** dos blocos permite avançar além da amostr
 Cada página lê até 1.000 exemplares seguintes em ordem de ID e mostra até 100
 correspondências. Uma página vazia pode ter continuação se houver exemplares
 pendentes. A leitura é ao vivo: alterações entre páginas podem afetar os
-resultados. SQL agregado e downloads continuam usando a prévia declarada.
+resultados. O SQL escrito pelo operador e os downloads da prévia usam a amostra.
 
-A exportação **Baixar todas as correspondências (CSV)** usa os blocos e o valor
-atuais, começa no primeiro exemplar e percorre as páginas em ordem de ID. Exige
-permissões de estúdio e exportação. A leitura é ao vivo, como a navegação pelo
-acervo completo. A preparação tem limites de 60 segundos e 32 MiB por arquivo.
-Ao atingir um limite, a requisição informa a recusa antes de iniciar o download.
-Uma busca sem correspondências produz apenas o cabeçalho.
+Em **Baixar todas as correspondências**, escolha CSV, TSV ou JSON. A exportação
+usa os blocos e o valor atuais, começa no primeiro exemplar e percorre as
+páginas em ordem de ID. Exige permissões de estúdio e exportação. A leitura é
+ao vivo, como a navegação pelo acervo completo. A preparação tem limites de
+60 segundos e 32 MiB por arquivo, incluindo cabeçalho e delimitadores. Ao
+atingir um limite, a requisição informa a recusa antes de iniciar o download.
+
+CSV e TSV usam CRLF e separam os campos por vírgula e tabulação, respectivamente.
+Uma busca sem correspondências produz apenas o cabeçalho nesses dois formatos.
+O JSON UTF-8 tem `version: 1`, `scope: "full_inventory"`, `columns` (nomes em
+ordem de projeção) e `rows` (linhas em ordem de ID, com valores tipados).
+Sem correspondências, `rows` é uma lista vazia.
