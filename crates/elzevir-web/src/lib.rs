@@ -31,6 +31,7 @@ mod import_rules;
 mod import_sheets;
 mod importing;
 mod inventory;
+mod inventory_csv;
 mod item_status;
 mod items;
 mod new_record;
