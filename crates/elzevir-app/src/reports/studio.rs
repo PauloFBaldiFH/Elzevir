@@ -176,5 +176,13 @@ pub struct Draft {
     pub body: String,
 }
 
+/// Read-only history of one report, restricted to revisions the owner may open.
+pub struct History {
+    /// Stored definition at the requested revision, with the current report title.
+    pub selected: Draft,
+    /// Revision number, authoring mode and UTC save time, newest first.
+    pub revisions: Vec<(i64, String, String)>,
+}
+
 /// A private library listing, limited to 100 definitions.
 pub type Library = Vec<(i64, String, i64)>;

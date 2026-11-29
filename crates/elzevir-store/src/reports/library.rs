@@ -3,7 +3,7 @@
 
 use crate::{CommandFailed, StoreError, WriteTx};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
-use elzevir_app::reports::studio::{Definition, Draft, Library};
+use elzevir_app::reports::studio::{Definition, Draft, History, Library};
 use elzevir_app::staff::StaffId;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -17,11 +17,52 @@ pub(super) fn load(
     db: &Connection,
     owner: StaffId,
     id: i64,
+    revision: Option<i64>,
     sql: bool,
 ) -> rusqlite::Result<Option<Draft>> {
-    db.query_row("SELECT d.id,d.name,d.revision,r.mode,r.body FROM report_definitions d JOIN report_revisions r
-        ON r.report_id=d.id AND r.revision=d.revision WHERE owner=?1 AND d.id=?2 AND (?3 OR r.mode='blocks')",
-        params![owner.0,id,sql], |r| Ok(Draft {id:r.get(0)?,name:r.get(1)?,revision:r.get(2)?,mode:r.get(3)?,body:r.get(4)?})).optional()
+    db.query_row(
+        "SELECT d.name, r.revision, r.mode, r.body
+             FROM report_definitions d
+             JOIN report_revisions head ON head.report_id=d.id AND head.revision=d.revision
+             JOIN report_revisions r ON r.report_id=d.id AND r.revision=coalesce(?3,d.revision)
+             WHERE d.id=?1 AND d.owner=?2 AND (?4 OR (head.mode='blocks' AND r.mode='blocks'))",
+        params![id, owner.0, revision, sql],
+        |r| {
+            Ok(Draft {
+                id,
+                name: r.get(0)?,
+                revision: r.get(1)?,
+                mode: r.get(2)?,
+                body: r.get(3)?,
+            })
+        },
+    )
+    .optional()
+}
+
+pub(super) fn history(
+    db: &mut Connection,
+    owner: StaffId,
+    id: i64,
+    revision: Option<i64>,
+    sql: bool,
+) -> rusqlite::Result<Option<History>> {
+    let snapshot = db.transaction()?;
+    let selected = load(&snapshot, owner, id, revision, sql)?;
+    let Some(selected) = selected else {
+        return Ok(None);
+    };
+    let revisions = snapshot
+        .prepare(
+            "SELECT revision, mode, saved_at FROM report_revisions
+             WHERE report_id=?1 AND (?2 OR mode='blocks') ORDER BY revision DESC",
+        )?
+        .query_map(params![id, sql], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(Some(History {
+        selected,
+        revisions,
+    }))
 }
 
 pub(crate) fn save(

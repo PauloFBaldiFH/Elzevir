@@ -64,6 +64,16 @@ try {
   const downloaded = page.waitForEvent("download");
   await page.locator('button[value="xlsx"]').click();
   assert.equal((await downloaded).suggestedFilename(),"inventory-preview.xlsx");
+  const savedSql = await page.locator("#studio-sql").inputValue();
+  await page.locator('button[value="save"]').click();
+  await page.getByRole("link", {name:"Revision history"}).click();
+  assert.equal(await page.locator("main pre code").textContent(), savedSql);
+  await page.getByRole("link", {name:"1", exact:true}).click();
+  const oldBlocks = JSON.parse(await page.locator("main pre code").textContent());
+  assert.ok(oldBlocks.filter.and[1].not);
+  await page.getByRole("link", {name:"Open current report"}).click();
+  assert.equal(await page.locator('input[name="revision"]').inputValue(), "2");
+  assert.equal(await page.locator("#studio-sql").inputValue(), savedSql);
   await page.getByRole("link", {name:"New report / My reports"}).click();
   await page.getByRole("link", {name:title,exact:true}).waitFor();
   await page.setViewportSize({width:1920,height:1080});

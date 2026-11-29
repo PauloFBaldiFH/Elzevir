@@ -88,6 +88,24 @@ pub struct ReportStudio<'a> {
     pub result: Option<StudioResult>,
 }
 
+/// Read-only revision history of a saved report.
+#[derive(Template)]
+#[template(path = "report_history.html")]
+pub struct ReportHistory<'a> {
+    /// Interface language.
+    pub t: &'a I18n,
+    /// Report ID for navigation.
+    pub id: i64,
+    /// Current title.
+    pub name: &'a str,
+    /// Selected revision.
+    pub revision: i64,
+    /// Saved definition at this revision.
+    pub body: &'a str,
+    /// Revision number, mode and UTC save time.
+    pub revisions: &'a [(i64, String, String)],
+}
+
 /// Bounded preview and its source coverage.
 pub struct StudioResult {
     /// SQL result columns.
