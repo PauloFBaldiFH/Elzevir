@@ -81,6 +81,13 @@ O título exibido é o atual. A consulta é privada e de leitura. O acesso ao
 histórico exige acesso à versão atual do relatório, e cada revisão em SQL exige
 também a permissão de SQL. **Abrir relatório atual** volta ao editor.
 
+Na biblioteca, **Fazer uma cópia** abre um novo rascunho a partir da revisão
+exibida na lista. No histórico, a mesma ação usa a revisão selecionada.
+O rascunho traz o modo e a definição dessa revisão. O operador escolhe um novo
+nome e salva para criar um relatório privado com histórico próprio, na revisão 1.
+A abertura revalida o acesso ao relatório e à revisão. A gravação usa as mesmas
+regras de permissão, nome único e limite de relatórios da criação manual.
+
 Nos três relatórios fixos, cada medida pode ser aberta como gráfico de barras.
 O ranking usa todos os grupos da consulta e mostra até 12 por medida, em ordem
 decrescente, com indicação dos grupos restantes. O cálculo precede a criação

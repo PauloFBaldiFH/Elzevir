@@ -1763,3 +1763,7 @@ studio-full-export-refused = The export could not complete within its limits or 
 studio-history = Revision history
 studio-open-current = Open current report
 studio-saved-at = Saved at (UTC)
+studio-actions = Actions
+studio-copy = Make a copy
+studio-copy-source = Copy of
+studio-copy-name = Choose a new name and save to add this report to your library.
