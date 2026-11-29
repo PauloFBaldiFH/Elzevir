@@ -78,3 +78,9 @@ Nos três relatórios fixos, cada medida pode ser aberta como gráfico de barras
 O ranking usa todos os grupos da consulta e mostra até 12 por medida, em ordem
 decrescente, com indicação dos grupos restantes. O cálculo precede a criação
 da linha sintética de total. Tabela e gráfico usam a mesma leitura.
+
+O modo **Percorrer acervo completo** dos blocos permite avançar além da amostra.
+Cada página lê até 1.000 exemplares seguintes em ordem de ID e mostra até 100
+correspondências. Uma página vazia pode ter continuação se houver exemplares
+pendentes. A leitura é ao vivo: alterações entre páginas podem afetar os
+resultados. SQL agregado e downloads continuam usando a prévia declarada.

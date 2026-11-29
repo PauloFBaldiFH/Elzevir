@@ -8,7 +8,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::studio::{Definition, Draft, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
-use elzevir_web_templates::{ReportStudio, StudioResult};
+use elzevir_web_templates::{ReportStudio, StudioResult, StudioScope};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -22,6 +22,7 @@ const DEFAULT_BLOCKS: &str = r#"{"version":1,"columns":["item_id","instance_id",
 #[derive(Deserialize)]
 #[serde(default)]
 pub(crate) struct Input {
+    after: Option<i64>,
     id: i64,
     revision: i64,
     name: String,
@@ -36,6 +37,7 @@ pub(crate) struct Input {
 impl Default for Input {
     fn default() -> Self {
         Self {
+            after: None,
             id: 0,
             revision: 0,
             name: String::new(),
@@ -97,6 +99,7 @@ fn screen<'a>(
         value: input.value,
         message: None,
         generated: None,
+        scope: StudioScope::Preview,
         result: None,
     }
 }
@@ -225,13 +228,16 @@ pub(crate) async fn run(
         || (matches!(input.format.as_str(), "to_sql" | "to_blocks") && !page.can_sql)
         || (!matches!(
             input.format.as_str(),
-            "html" | "save" | "to_sql" | "to_blocks"
+            "html" | "browse" | "save" | "to_sql" | "to_blocks"
         ) && !page.can_export)
     {
         return StatusCode::FORBIDDEN.into_response();
     }
     if matches!(input.format.as_str(), "to_blocks" | "to_sql") {
         return convert(&state, &session, &account, &mut input);
+    }
+    if input.format == "browse" {
+        return browse(&state, &input, page).await;
     }
     let generated;
     let sql = match input.mode.as_str() {
@@ -300,7 +306,12 @@ pub(crate) async fn run(
     if input.format != "html" {
         return super::report_download::download(&input.format, &result);
     }
-    page.result = Some(StudioResult {
+    page.result = Some(display(result));
+    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+fn display(result: elzevir_app::reports::studio::Preview) -> StudioResult {
+    StudioResult {
         columns: result.columns,
         rows: result
             .rows
@@ -310,8 +321,41 @@ pub(crate) async fn run(
         sampled: result.sampled,
         partial_source: result.partial_source,
         partial_result: result.partial_result,
-    });
-    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+    }
+}
+
+async fn browse(state: &AppState, input: &Input, mut page: ReportStudio<'_>) -> Response {
+    if input.mode != "blocks" {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let Ok(definition) = serde_json::from_str::<Definition>(&input.definition) else {
+        page.message = Some("studio-invalid-blocks");
+        return (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response();
+    };
+    let Some(reader) = state.reports.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
+        return StatusCode::TOO_MANY_REQUESTS.into_response();
+    };
+    let (value, after) = (input.value, input.after);
+    match tokio::task::spawn_blocking(move || {
+        let _slot = slot;
+        reader.inventory_page(definition, value, after)
+    })
+    .await
+    {
+        Ok(Ok((result, next))) => {
+            page.scope = StudioScope::Live(next);
+            page.result = Some(display(result));
+            ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+        }
+        Ok(Err(PreviewError::Refused)) => {
+            page.message = Some("studio-invalid-blocks");
+            (StatusCode::UNPROCESSABLE_ENTITY, render(&page)).into_response()
+        }
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 pub(crate) fn routes() -> axum::Router<AppState> {
