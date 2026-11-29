@@ -2412,6 +2412,18 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     assert_status(&history("2/historico?revision=1"), 200);
     assert_status(&history("2/historico?revision=2"), 404);
     assert_status(&history("3/historico?revision=1"), 404);
+    let copy = |id, rev| {
+        request(
+            addr,
+            "GET",
+            &format!("{path}?id={id}&copy_revision={rev}"),
+            &other,
+            "",
+        )
+    };
+    assert_status(&copy(2, 1), 200);
+    assert_status(&copy(2, 2), 404);
+    assert_status(&copy(3, 1), 404);
     assert_status(
         &request(
             addr,
@@ -2477,6 +2489,38 @@ fn check_report_history(
     assert!(old.contains("<h2>Revision 2</h2>"));
     assert!(old.contains("<code>SELECT item_id FROM inventory_v1 ORDER BY item_id</code>"));
     assert!(!old.contains("id=\"report-editor\""));
+    let copy_url = format!("{path}?id=2&copy_revision=2");
+    let copy = request(addr, "GET", &copy_url, form, "");
+    assert_status(&copy, 200);
+    assert!(copy.contains("name=\"id\" value=\"0\""));
+    assert!(copy.contains("name=\"revision\" value=\"0\""));
+    assert!(copy.contains("<option value=\"sql\" selected>"));
+    assert!(copy.contains("SELECT item_id FROM inventory_v1 ORDER BY item_id</textarea>"));
+    assert_status(
+        &request(
+            addr,
+            "GET",
+            &format!("{path}?id=2&copy_revision=1"),
+            other,
+            "",
+        ),
+        404,
+    );
+    assert_status(
+        &request(addr, "GET", &format!("{path}?id=4"), form, ""),
+        404,
+    );
+    assert_status(&save("id=0&revision=0&name=Renamed"), 409);
+    assert_status(
+        &request(
+            addr,
+            "GET",
+            &format!("{path}?id=2&copy_revision=4"),
+            form,
+            "",
+        ),
+        404,
+    );
     assert_status(&get("?revision=4", form), 404);
     assert_status(&get("?revision=2", other), 404);
     assert_status(&get("", staff), 403);
