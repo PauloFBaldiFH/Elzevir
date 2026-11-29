@@ -3,7 +3,7 @@
 
 pub(crate) mod library;
 mod studio;
-use elzevir_app::reports::studio::{Draft, Library, Preview, PreviewError};
+use elzevir_app::reports::studio::{Definition, Draft, Library, Preview, PreviewError};
 use elzevir_app::staff::StaffId;
 
 use std::collections::{BTreeMap, HashMap};
@@ -83,6 +83,19 @@ impl ReportReader for ElzevirStore {
             Err(crate::CommandFailed::Rejected(_)) => Err(PreviewError::Refused),
             _ => Err(PreviewError::Unavailable),
         }
+    }
+
+    fn inventory_page(
+        &self,
+        definition: Definition,
+        value: i64,
+        after: Option<i64>,
+    ) -> Result<(Preview, Option<i64>), PreviewError> {
+        let items = self
+            .readers()
+            .read(|db| studio::sample_after(db, after))
+            .map_err(|_| PreviewError::Unavailable)?;
+        studio::block_page(&items, definition, value)
     }
 
     fn inventory_preview(&self, sql: &str, value: i64) -> Result<Preview, PreviewError> {

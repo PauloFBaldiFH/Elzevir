@@ -1754,3 +1754,6 @@ studio-sort = Sort by
 studio-prev = Previous page
 studio-next = Next page
 studio-no-match = No saved report matches this search.
+studio-browse = Browse full inventory
+studio-browse-hint = Each live page checks up to 1,000 Items and shows up to 100 matches in Item ID order. Continue even if a page has no matches. Inventory changes between pages may affect results.
+studio-browse-end = End of inventory.
