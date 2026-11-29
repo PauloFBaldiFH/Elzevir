@@ -101,6 +101,18 @@ pub trait ReportReader: Send + Sync {
         draft: studio::Draft,
     ) -> Result<i64, studio::PreviewError>;
 
+    /// Reads the next live page of an institution-wide block report.
+    /// The continuation is the exclusive Item ID for the next call.
+    ///
+    /// # Errors
+    /// Returns a validation or storage failure.
+    fn inventory_page(
+        &self,
+        definition: studio::Definition,
+        value: i64,
+        after: Option<i64>,
+    ) -> Result<(studio::Preview, Option<i64>), studio::PreviewError>;
+
     /// Runs one statement on an isolated, bounded inventory projection.
     ///
     /// # Errors
