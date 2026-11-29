@@ -102,3 +102,21 @@ latência sob circulação concorrente, vazão de exportação e testes com disc
 5. Qualificar em Windows e Firefox, leitor de tela, zoom de 200%, restauração
    operacional e piloto. Nenhum dado sensível deve fazer parte das amostras
    usadas para repetir as medições.
+
+## Exportação CSV do acervo completo
+
+A navegação por ID entrou no PR #321. A exportação CSV dos blocos usa a mesma
+definição, filtro e ordem da navegação. A geração recomeça no primeiro ID, mesmo
+se a página aberta estiver no meio do acervo. O arquivo temporário anônimo é
+entregue somente após o término da leitura e uma nova verificação da sessão,
+da identidade e da permissão de exportação. O leitor do banco é liberado entre
+páginas. A leitura é ao vivo e não oferece um snapshot transacional único.
+Os demais formatos e o SQL escrito pelo operador continuam sujeitos à amostra.
+
+Em Chromium, a definição inicial com parâmetro zero foi executada contra 31.000
+exemplares sintéticos de IDs consecutivos. Os primeiros 1.000 estavam baixados.
+O CSV inteiro coincidiu, byte por byte, com o cabeçalho e os 30.000 IDs esperados;
+nenhuma linha de resultado foi inserida no DOM. O teste HTTP
+`inventory_studio_checks_each_route_and_reopens_private_revisions` também cobre
+cabeçalho sem dados, ordem, cursor ignorado ao exportar, primeira página sem
+correspondências e revogação da permissão em sessão ativa.
