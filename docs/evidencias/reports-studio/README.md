@@ -42,7 +42,7 @@ Não houve execução do servidor Koha nem piloto com bibliotecários.
 | Capacidade observada ou requerida | Situação nesta branch | Evidência ou próxima dependência |
 |---|---|---|
 | Consultas prontas e totais | Três relatórios existentes e ranking por medida | Teste HTTP `the_reports_are_shown_and_downloaded_as_csv` e `chart_ranks_all_real_groups_before_adding_the_total` |
-| Biblioteca de relatórios | Privada por conta, título, busca, ordem, paginação, gravação com controle de revisão e consulta do histórico por modo e data | `inventory_studio_checks_each_route_and_reopens_private_revisions` |
+| Biblioteca de relatórios | Privada por conta, título, busca, ordem, paginação, gravação com controle de revisão, consulta do histórico e cópia de uma revisão para um novo relatório | `inventory_studio_checks_each_route_and_reopens_private_revisions` |
 | Categorias, favoritos, compartilhamento | Pendente | Faltam metadados e concessões por definição |
 | SQL salvo e parâmetros | Um SELECT, projeção de cinco campos inteiros, comparações, CASE e agregações, um parâmetro inteiro por execução | Testes `reports::studio_tests` e dicionário da tela |
 | Programação visual | Projeção ordenável, encaixes de predicados, AND/OR/NOT, arrastar ou usar teclado, desfazer/refazer, conversão do subconjunto | `e2e/report-studio.mjs`; operadores relacionais, subconsultas, mais tipos e parâmetros seguem pendentes |

@@ -52,6 +52,8 @@ pub struct ReportStudio<'a> {
     pub name: &'a str,
     /// Display the owner library on the new-report screen.
     pub show_library: bool,
+    /// Title and revision used to start a new, unsaved copy.
+    pub copy_source: Option<(String, i64)>,
     /// Previous search.
     pub search: String,
     /// List order, by name or revision.
