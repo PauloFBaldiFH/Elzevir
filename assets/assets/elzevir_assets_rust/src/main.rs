@@ -70,6 +70,13 @@ fn main() -> Result<(), DynError> {
             let pixmap = rasterize(&tree, size)?;
             let filename = format!("{name}_{size}.png");
             pixmap.save_png(output.join(filename))?;
+            if name == "elzevir_tray_icon" && size == 32 {
+                let mut argb = pixmap.take_demultiplied();
+                for pixel in argb.chunks_exact_mut(4) {
+                    pixel.rotate_right(1);
+                }
+                fs::write(output.join("elzevir-tray.argb"), argb)?;
+            }
         }
         // Ícones multi-tamanho para usar em aplicativos Windows e bandeja.
         write_ico(&tree, &output.join(format!("{name}.ico")))?;
