@@ -1760,3 +1760,6 @@ studio-browse-end = End of inventory.
 studio-full-export = Download all matches
 studio-full-export-hint = Each download shows matching items in ID order. It reflects the inventory at the start of the read. File preparation is limited to 60 seconds and 32 MiB.
 studio-full-export-refused = The export could not complete within its limits or the block definition is invalid.
+studio-history = Revision history
+studio-open-current = Open current report
+studio-saved-at = Saved at (UTC)
