@@ -1345,3 +1345,6 @@ studio-sort = Ordenar por
 studio-prev = Página anterior
 studio-next = Próxima página
 studio-no-match = Nenhum relatório salvo corresponde à busca.
+studio-browse = Percorrer acervo completo
+studio-browse-hint = Cada página consulta até 1.000 exemplares e exibe até 100 correspondências em ordem de ID. Continue mesmo se uma página não tiver correspondências. Alterações no acervo entre páginas podem afetar o resultado.
+studio-browse-end = Fim do acervo.
