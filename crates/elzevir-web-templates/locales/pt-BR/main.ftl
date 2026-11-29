@@ -1351,3 +1351,6 @@ studio-browse-end = Fim do acervo.
 studio-full-export = Baixar todas as correspondências
 studio-full-export-hint = Cada download lista as correspondências em ordem de ID e usa o estado do acervo no início da leitura. A preparação é limitada a 60 segundos e 32 MiB.
 studio-full-export-refused = A exportação excedeu seus limites ou a definição de blocos é inválida.
+studio-history = Histórico de revisões
+studio-open-current = Abrir relatório atual
+studio-saved-at = Data de gravação (UTC)

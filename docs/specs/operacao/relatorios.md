@@ -74,6 +74,13 @@ não fica salvo. A revisão esperada é obrigatória para editar uma definição
 existente. Abrir e salvar revalidam o acesso. O limite inicial é de 100 relatórios
 por conta e 100 revisões por relatório. A auditoria guarda a operação sem o texto.
 
+Em um relatório salvo, **Histórico de revisões** abre a definição atual e lista
+as revisões acessíveis da mais recente à mais antiga, com modo e data em UTC.
+Selecionar uma revisão mostra o SQL ou o JSON dos blocos como foi gravado.
+O título exibido é o atual. A consulta é privada e de leitura. O acesso ao
+histórico exige acesso à versão atual do relatório, e cada revisão em SQL exige
+também a permissão de SQL. **Abrir relatório atual** volta ao editor.
+
 Nos três relatórios fixos, cada medida pode ser aberta como gráfico de barras.
 O ranking usa todos os grupos da consulta e mostra até 12 por medida, em ordem
 decrescente, com indicação dos grupos restantes. O cálculo precede a criação

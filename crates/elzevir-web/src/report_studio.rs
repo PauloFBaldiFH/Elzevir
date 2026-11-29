@@ -3,12 +3,12 @@
 
 use std::sync::Arc;
 
-use axum::extract::{Form, Query, State};
+use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::studio::{Definition, Draft, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
-use elzevir_web_templates::{ReportStudio, StudioResult, StudioScope};
+use elzevir_web_templates::{ReportHistory, ReportStudio, StudioResult, StudioScope};
 use serde::Deserialize;
 
 use crate::security::tokens_match;
@@ -174,6 +174,46 @@ pub(crate) async fn page(
         .take(20)
         .collect();
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+#[derive(Deserialize)]
+struct HistoryQuery {
+    revision: Option<i64>,
+}
+
+async fn history(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Query(query): Query<HistoryQuery>,
+) -> Response {
+    let (_, account) = match access(&state, &headers).await {
+        Ok(access) => access,
+        Err(response) => return *response,
+    };
+    let Some(reader) = state.reports.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let sql = account.permissions.contains(&Permission::ReportSql);
+    let history =
+        tokio::task::spawn_blocking(move || reader.history(account.id, id, query.revision, sql))
+            .await;
+    match history {
+        Ok(Ok(Some(history))) => {
+            let selected = history.selected;
+            let page = ReportHistory {
+                t: &state.inner.i18n,
+                id,
+                name: &selected.name,
+                revision: selected.revision,
+                body: &selected.body,
+                revisions: &history.revisions,
+            };
+            ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+        }
+        Ok(Ok(None)) => StatusCode::NOT_FOUND.into_response(),
+        _ => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
 
 fn convert(
@@ -400,6 +440,7 @@ async fn browse(state: &AppState, input: &Input, mut page: ReportStudio<'_>) -> 
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
     axum::Router::new()
+        .route("/equipe/relatorios/estudio/{id}/historico", get(history))
         .route("/equipe/relatorios", get(super::reports::page))
         .route(
             "/equipe/relatorios/estudio",
