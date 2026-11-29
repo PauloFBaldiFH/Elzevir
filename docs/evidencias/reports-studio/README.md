@@ -47,7 +47,7 @@ Não houve execução do servidor Koha nem piloto com bibliotecários.
 | SQL salvo e parâmetros | Um SELECT, projeção de cinco campos inteiros, comparações, CASE e agregações, um parâmetro inteiro por execução | Testes `reports::studio_tests` e dicionário da tela |
 | Programação visual | Projeção ordenável, encaixes de predicados, AND/OR/NOT, arrastar ou usar teclado, desfazer/refazer, conversão do subconjunto | `e2e/report-studio.mjs`; operadores relacionais, subconsultas, mais tipos e parâmetros seguem pendentes |
 | Resultados volumosos | A prévia declara 1.000 exemplares e até 100 linhas. Os relatórios fixos existentes têm semântica própria | Falta execução completa paginada com orçamento, snapshot e cancelamento solicitado pelo usuário |
-| Formatos de exportação | CSV, TSV, JSON, ODS e XLSX da prévia com permissão própria | Leitura por calamine nos testes, fluxo de download em Chromium. Exportação completa de 30 mil linhas, datas e seleção de página seguem pendentes |
+| Formatos de exportação | CSV, TSV, JSON, ODS e XLSX da prévia com permissão própria. CSV, TSV e JSON também cobrem o acervo completo no modo de blocos | Leitura de planilhas por calamine nos testes. Em Chromium, conferência de todas as 30 mil linhas dos três formatos integrais |
 | Gráficos | Relatórios prontos têm barras das maiores 12 categorias de cada medida com tabela acessível | Teste do ranking inclui grupo de nome Total, total sintético e exclusão de grupos excedentes. Designer de eixos, séries e outros tipos seguem pendentes |
 | Agendamento, cache e resultados salvos | Pendente | Integrar agendador nativo, revisão fixada, revalidação, idempotência, expiração e remoção |
 | Dados pessoais, filtros de unidade, publicação e API de resultados | Pendente | Não conceder acesso da prévia institucional a pessoas com escopo menor. Novas projeções exigem política própria |
@@ -103,20 +103,22 @@ latência sob circulação concorrente, vazão de exportação e testes com disc
    operacional e piloto. Nenhum dado sensível deve fazer parte das amostras
    usadas para repetir as medições.
 
-## Exportação CSV do acervo completo
+## Exportação do acervo completo
 
-A navegação por ID entrou no PR #321. A exportação CSV dos blocos usa a mesma
+A navegação por ID entrou no PR #321. A exportação dos blocos em CSV, TSV e JSON usa a mesma
 definição, filtro e ordem da navegação. A geração recomeça no primeiro ID, mesmo
 se a página aberta estiver no meio do acervo. O arquivo temporário anônimo é
 entregue somente após o término da leitura e uma nova verificação da sessão,
 da identidade e da permissão de exportação. O leitor do banco é liberado entre
 páginas. A leitura é ao vivo e não oferece um snapshot transacional único.
-Os demais formatos e o SQL escrito pelo operador continuam sujeitos à amostra.
+As planilhas ODS e XLSX e o SQL escrito pelo operador usam a amostra.
 
 Em Chromium, a definição inicial com parâmetro zero foi executada contra 31.000
 exemplares sintéticos de IDs consecutivos. Os primeiros 1.000 estavam baixados.
-O CSV inteiro coincidiu, byte por byte, com o cabeçalho e os 30.000 IDs esperados;
-nenhuma linha de resultado foi inserida no DOM. O teste HTTP
+O CSV e o TSV coincidiram, byte por byte, com o cabeçalho e as 30.000 linhas
+esperadas. No JSON, a verificação comparou versão, escopo, colunas e valores
+numéricos de cada linha após a leitura do arquivo. Os três downloads terminaram
+sem inserir linhas de resultado no DOM. O teste HTTP
 `inventory_studio_checks_each_route_and_reopens_private_revisions` também cobre
 cabeçalho sem dados, ordem, cursor ignorado ao exportar, primeira página sem
 correspondências e revogação da permissão em sessão ativa.
