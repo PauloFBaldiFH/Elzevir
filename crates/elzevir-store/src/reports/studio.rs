@@ -33,6 +33,29 @@ pub(super) fn sample_after(source: &Connection, after: Option<i64>) -> Result<Ve
     .collect()
 }
 
+/// Keep the WAL read transaction only while preparing the file. Dropping it on
+/// any exit releases the snapshot, including when the visitor cancels the export.
+pub(super) fn visit_snapshot(
+    source: &mut Connection,
+    definition: &Definition,
+    value: i64,
+    visit: &mut dyn FnMut(&Preview, bool) -> Result<(), PreviewError>,
+) -> Result<(), PreviewError> {
+    let snapshot = source
+        .transaction()
+        .map_err(|_| PreviewError::Unavailable)?;
+    let mut after = None;
+    loop {
+        let items = sample_after(&snapshot, after).map_err(|_| PreviewError::Unavailable)?;
+        let (page, next) = block_page(&items, definition.clone(), value)?;
+        visit(&page, next.is_none())?;
+        if next.is_none() {
+            return Ok(());
+        }
+        after = next;
+    }
+}
+
 /// Carry an internal Item ID even when the librarian projects only nonunique fields.
 pub(super) fn block_page(
     items: &[[i64; 5]],
@@ -336,6 +359,75 @@ mod tests {
 mod paging_tests {
     use super::*;
     use elzevir_app::reports::studio::Predicate;
+
+    #[test]
+    fn full_export_keeps_one_snapshot_across_writes_and_releases_it_on_exit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("inventory.db");
+        let writer = Connection::open(&path).unwrap();
+        writer.execute_batch(
+            "PRAGMA journal_mode=WAL;
+             CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
+             WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<202)
+             INSERT INTO items SELECT n,17,2,2,0 FROM ids",
+        ).unwrap();
+        let pool = crate::ReadPool::open(&path, std::num::NonZeroUsize::MIN).unwrap();
+        let mut reader = pool.export_reader().unwrap();
+        let definition = Definition {
+            version: 1,
+            columns: vec![Field::ItemId],
+            filter: Some(Predicate::Equal(Field::Withdrawn)),
+        };
+        let mut ids = Vec::new();
+        visit_snapshot(&mut reader, &definition, 0, &mut |page, last| {
+            if ids.is_empty() {
+                assert!(!last);
+                writer
+                    .execute_batch(
+                        "BEGIN;
+                     UPDATE items SET withdrawn=1 WHERE id=150;
+                     DELETE FROM items WHERE id=201;
+                     INSERT INTO items VALUES(203,17,2,2,0);
+                     COMMIT;",
+                    )
+                    .unwrap();
+                let flag: i64 = pool
+                    .read(|db| {
+                        db.query_row("SELECT withdrawn FROM items WHERE id=150", [], |r| r.get(0))
+                    })
+                    .unwrap();
+                assert_eq!(flag, 1);
+            }
+            ids.extend(page.rows.iter().map(|row| row[0].clone()));
+            Ok(())
+        })
+        .unwrap();
+        let expected = |id| Some(Cell::Integer(id));
+        assert_eq!(ids, (1..=202).map(expected).collect::<Vec<_>>());
+        ids.clear();
+        visit_snapshot(&mut reader, &definition, 0, &mut |page, _| {
+            ids.extend(page.rows.iter().map(|row| row[0].clone()));
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            ids,
+            (1..=203)
+                .filter(|id| ![150, 201].contains(id))
+                .map(expected)
+                .collect::<Vec<_>>()
+        );
+        let stopped = visit_snapshot(&mut reader, &definition, 0, &mut |_, last| {
+            assert!(!last);
+            Err(PreviewError::Refused)
+        });
+        assert!(matches!(stopped, Err(PreviewError::Refused)));
+        assert!(reader.is_autocommit());
+        let busy: i64 = writer
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(busy, 0);
+    }
 
     #[test]
     fn live_pages_cross_empty_chunks_and_keep_repeated_projection_values() {

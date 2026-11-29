@@ -87,8 +87,9 @@ resultados. O SQL escrito pelo operador e os downloads da prévia usam a amostra
 
 Em **Baixar todas as correspondências**, escolha CSV, TSV ou JSON. A exportação
 usa os blocos e o valor atuais, começa no primeiro exemplar e percorre as
-páginas em ordem de ID. Exige permissões de estúdio e exportação. A leitura é
-ao vivo, como a navegação pelo acervo completo. A preparação tem limites de
+páginas em ordem de ID. Exige permissões de estúdio e exportação. Cada download
+usa o estado do acervo observado na primeira página. Alterações confirmadas durante a
+geração aparecem na próxima exportação. A preparação tem limites de
 60 segundos e 32 MiB por arquivo, incluindo cabeçalho e delimitadores. Ao
 atingir um limite, a requisição informa a recusa antes de iniciar o download.
 
