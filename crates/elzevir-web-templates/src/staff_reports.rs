@@ -82,6 +82,8 @@ pub struct ReportStudio<'a> {
     pub message: Option<&'static str>,
     /// Generated query of the successful block run.
     pub generated: Option<&'a str>,
+    /// Navigation for the displayed inventory result.
+    pub scope: StudioScope,
     /// Rendered preview, preserving SQL NULL as a separate value.
     pub result: Option<StudioResult>,
 }
@@ -111,4 +113,24 @@ pub struct ReportChart {
     pub maximum: u64,
     /// Number of additional groups outside the chart.
     pub omitted: usize,
+}
+
+/// A sampled preview or a page of the full live collection.
+pub enum StudioScope {
+    /// Run against the first sample.
+    Preview,
+    /// Exclusive continuation ID, or the end of the inventory.
+    Live(Option<i64>),
+}
+
+impl StudioScope {
+    fn live(&self) -> bool {
+        matches!(self, Self::Live(_))
+    }
+    fn next_item(&self) -> Option<i64> {
+        match self {
+            Self::Live(next) => *next,
+            Self::Preview => None,
+        }
+    }
 }
