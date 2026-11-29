@@ -23,10 +23,7 @@ pub(crate) fn download(format: &str, preview: &Preview) -> Response {
         "csv" | "tsv" => {
             let separator = if format == "tsv" { '\t' } else { ',' };
             let mut body = String::new();
-            write_line(&mut body, preview.columns.iter().map(|s| (s.clone(),true)), separator);
-            for row in &preview.rows {
-                write_line(&mut body, row.iter().map(|cell| (cell.as_ref().map(ToString::to_string).unwrap_or_default(), matches!(cell, Some(Cell::Text(_))))), separator);
-            }
+            append_delimited(&mut body, preview, separator, true);
             (if format == "tsv" { "text/tab-separated-values; charset=utf-8" } else { "text/csv; charset=utf-8" }, body.into_bytes())
         }
         _ => return StatusCode::BAD_REQUEST.into_response(),
@@ -43,6 +40,33 @@ pub(crate) fn download(format: &str, preview: &Preview) -> Response {
         body,
     )
         .into_response()
+}
+
+pub(super) fn append_delimited(
+    body: &mut String,
+    preview: &Preview,
+    separator: char,
+    include_header: bool,
+) {
+    if include_header {
+        write_line(
+            body,
+            preview.columns.iter().map(|s| (s.clone(), true)),
+            separator,
+        );
+    }
+    for row in &preview.rows {
+        write_line(
+            body,
+            row.iter().map(|cell| {
+                (
+                    cell.as_ref().map(ToString::to_string).unwrap_or_default(),
+                    matches!(cell, Some(Cell::Text(_))),
+                )
+            }),
+            separator,
+        );
+    }
 }
 
 fn write_line(out: &mut String, cells: impl Iterator<Item = (String, bool)>, separator: char) {
