@@ -85,6 +85,16 @@ pub(crate) async fn mark() -> impl IntoResponse {
     )
 }
 
+pub(crate) async fn prefetch_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/prefetch.js"),
+    )
+}
+
 pub(crate) async fn theme_script() -> impl IntoResponse {
     (
         [
