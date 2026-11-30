@@ -1752,6 +1752,7 @@ reports-chart-omitted = Additional groups in the table:
 studio-search = Search reports
 studio-sort = Sort by
 studio-prev = Previous page
+studio-page-size = Reports per page
 studio-next = Next page
 studio-no-match = No saved report matches this search.
 studio-browse = Browse full inventory

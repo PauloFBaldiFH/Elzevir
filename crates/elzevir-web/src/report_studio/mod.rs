@@ -93,6 +93,7 @@ fn screen<'a>(
         order: String::new(),
         page: 1,
         pages: 1,
+        page_size: 20,
         csrf: &session.csrf,
         can_sql: account.permissions.contains(&Permission::ReportSql),
         can_export: account.permissions.contains(&Permission::ReportExport),
@@ -115,6 +116,7 @@ pub(crate) struct Open {
     q: String,
     order: String,
     page: usize,
+    page_size: Option<usize>,
 }
 
 pub(crate) async fn page(
@@ -180,15 +182,20 @@ pub(crate) async fn page(
     if open.order == "revision" {
         library.sort_by(|a, b| b.2.cmp(&a.2).then(a.1.cmp(&b.1)).then(a.0.cmp(&b.0)));
     }
-    page.pages = library.len().div_ceil(20).max(1);
+    page.page_size = match open.page_size {
+        None => 20,
+        Some(size @ (10 | 20 | 50)) => size,
+        Some(_) => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    page.pages = library.len().div_ceil(page.page_size).max(1);
     page.page = open.page.clamp(1, page.pages);
     page.search = open.q;
     page.order = open.order;
     page.show_library = open.id == 0 && (!library.is_empty() || !search.is_empty());
     page.library = library
         .into_iter()
-        .skip((page.page - 1) * 20)
-        .take(20)
+        .skip((page.page - 1) * page.page_size)
+        .take(page.page_size)
         .collect();
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
