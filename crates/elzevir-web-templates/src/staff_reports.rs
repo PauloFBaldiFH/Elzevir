@@ -62,6 +62,8 @@ pub struct ReportStudio<'a> {
     pub page: usize,
     /// Number of pages after filtering.
     pub pages: usize,
+    /// Selected number of saved definitions per page.
+    pub page_size: usize,
     /// Owner's saved definitions.
     pub library: Vec<(i64, String, i64)>,
     /// Interface language.
