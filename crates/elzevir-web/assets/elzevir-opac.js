@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // OPAC home (interface §23): the arrows of the "last catalogued" strip. Without this script
 // the strip still scrolls sideways, so the arrows stay hidden until it runs.
-(() => {
+function bindRecentStrip() {
   "use strict";
   const strip = document.getElementById("recent-strip");
   const nav = document.querySelector(".recent-nav");
@@ -14,4 +14,6 @@
     const step = card ? card.getBoundingClientRect().width + 16 : strip.clientWidth / 2;
     strip.scrollBy({ left: Number(button.dataset.recent) * step, behavior: "smooth" });
   });
-})();
+}
+bindRecentStrip();
+document.addEventListener("elzevir:navigate", bindRecentStrip);

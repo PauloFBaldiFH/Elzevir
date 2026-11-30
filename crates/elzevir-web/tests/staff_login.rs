@@ -158,6 +158,7 @@ async fn static_assets_are_served() {
     assert_eq!(js.status(), StatusCode::OK);
     for path in [
         "/static/elzevir-mark.svg",
+        "/static/prefetch.js",
         "/static/elzevir-theme.js",
         "/static/elzevir-staff.js",
     ] {
