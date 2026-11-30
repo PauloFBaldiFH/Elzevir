@@ -90,6 +90,7 @@ fn screen<'a>(
         show_library: false,
         copy_source: None,
         search: String::new(),
+        method: String::new(),
         order: String::new(),
         page: 1,
         pages: 1,
@@ -114,6 +115,7 @@ pub(crate) struct Open {
     id: i64,
     copy_revision: Option<i64>,
     q: String,
+    method: String,
     order: String,
     page: usize,
     page_size: Option<usize>,
@@ -178,7 +180,16 @@ pub(crate) async fn page(
     if search.len() > 256 {
         return StatusCode::BAD_REQUEST.into_response();
     }
-    library.retain(|(_, title, _)| title.to_lowercase().contains(&search));
+    if !matches!(open.method.as_str(), "" | "blocks" | "sql") {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    if open.method == "sql" && !sql {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    library.retain(|(_, title, _, mode)| {
+        (open.method.is_empty() || *mode == open.method) && title.to_lowercase().contains(&search)
+    });
+    page.method = open.method;
     if open.order == "revision" {
         library.sort_by(|a, b| b.2.cmp(&a.2).then(a.1.cmp(&b.1)).then(a.0.cmp(&b.0)));
     }
@@ -191,7 +202,8 @@ pub(crate) async fn page(
     page.page = open.page.clamp(1, page.pages);
     page.search = open.q;
     page.order = open.order;
-    page.show_library = open.id == 0 && (!library.is_empty() || !search.is_empty());
+    page.show_library =
+        open.id == 0 && (!library.is_empty() || !search.is_empty() || !page.method.is_empty());
     page.library = library
         .into_iter()
         .skip((page.page - 1) * page.page_size)
