@@ -18,8 +18,10 @@ use serde::Deserialize;
 use crate::icons::content_badge;
 use crate::inventory::cell;
 use crate::patrons::today;
+use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
+use elzevir_app::staff::{Permission, StaffAccount};
 
 /// Query string of `/equipe/relatorios`.
 #[derive(Debug, Default, Deserialize)]
@@ -39,6 +41,26 @@ enum Asked {
     Patrons(Date),
 }
 
+pub(super) async fn staff_access(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(ActiveSession, StaffAccount), Box<Response>> {
+    let session = current_session(state, headers)
+        .ok_or_else(|| Box::new(Redirect::to("/equipe/login").into_response()))?;
+    let directory = Arc::clone(&state.inner.staff);
+    let login = session.identity.login.clone();
+    let account = tokio::task::spawn_blocking(move || directory.by_login(&login))
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .ok_or_else(|| Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response()))?
+        .filter(|a| {
+            a.id == session.identity.id && a.permissions.contains(&Permission::StaffInterface)
+        })
+        .ok_or_else(|| Box::new(StatusCode::FORBIDDEN.into_response()))?;
+    Ok((session, account))
+}
+
 /// `GET /equipe/relatorios`: the forms, and the report asked for, on the page or as CSV
 /// (items 10 to 13).
 pub(crate) async fn page(
@@ -46,12 +68,11 @@ pub(crate) async fn page(
     headers: HeaderMap,
     Query(params): Query<ReportParams>,
 ) -> Response {
-    let Some(session) = current_session(&state, &headers) else {
-        return Redirect::to("/equipe/login").into_response();
+    let (_, account) = match staff_access(&state, &headers).await {
+        Ok(pair) => pair,
+        Err(response) => return *response,
     };
-    let studio = session
-        .identity
-        .can(elzevir_app::staff::Permission::ReportStudio);
+    let studio = account.permissions.contains(&Permission::ReportStudio);
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };

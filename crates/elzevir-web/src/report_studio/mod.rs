@@ -15,7 +15,6 @@ use serde::Deserialize;
 
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
-use crate::staff::current_session;
 use crate::{AppState, render};
 
 const DEFAULT_SQL: &str = "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id";
@@ -57,21 +56,10 @@ async fn access(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, StaffAccount), Box<Response>> {
-    let session = current_session(state, headers)
-        .ok_or_else(|| Box::new(Redirect::to("/equipe/login").into_response()))?;
-    let directory = Arc::clone(&state.inner.staff);
-    let login = session.identity.login.clone();
-    let account = tokio::task::spawn_blocking(move || directory.by_login(&login))
-        .await
-        .ok()
-        .and_then(Result::ok)
-        .ok_or_else(|| Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response()))?
-        .filter(|a| {
-            a.id == session.identity.id
-                && a.permissions.contains(&Permission::StaffInterface)
-                && a.permissions.contains(&Permission::ReportStudio)
-        })
-        .ok_or_else(|| Box::new(StatusCode::FORBIDDEN.into_response()))?;
+    let (session, account) = super::reports::staff_access(state, headers).await?;
+    if !account.permissions.contains(&Permission::ReportStudio) {
+        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+    }
     Ok((session, account))
 }
 
