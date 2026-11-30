@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of the bounded inventory projection.
 
+mod transfer;
+
 use std::sync::Arc;
 
 use axum::extract::{Form, Path, Query, State};
@@ -223,6 +225,7 @@ async fn history(
                 revision: selected.revision,
                 body: &selected.body,
                 revisions: &history.revisions,
+                can_export: account.permissions.contains(&Permission::ReportExport),
             };
             ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
         }
@@ -455,6 +458,15 @@ async fn browse(state: &AppState, input: &Input, mut page: ReportStudio<'_>) -> 
 pub(crate) fn routes() -> axum::Router<AppState> {
     use axum::routing::get;
     axum::Router::new()
+        .route(
+            "/equipe/relatorios/estudio/{id}/definicao",
+            get(transfer::download),
+        )
+        .route(
+            "/equipe/relatorios/estudio/importar",
+            axum::routing::post(transfer::import)
+                .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
+        )
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))
         .route("/equipe/relatorios", get(super::reports::page))
         .route(
