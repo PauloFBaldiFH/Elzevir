@@ -184,5 +184,5 @@ pub struct History {
     pub revisions: Vec<(i64, String, String)>,
 }
 
-/// A private library listing, limited to 100 definitions.
-pub type Library = Vec<(i64, String, i64)>;
+/// A private library listing of ID, title, current revision and its authoring mode (up to 100 definitions).
+pub type Library = Vec<(i64, String, i64, String)>;

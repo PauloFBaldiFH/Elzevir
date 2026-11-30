@@ -1288,6 +1288,7 @@ import-authority-linked = Ocorrências bibliográficas vinculadas
 
 studio-title = Estúdio de relatórios de exemplares
 studio-scope = Consulte os primeiros 1.000 exemplares por ID em toda a instituição. A prévia exibe até 100 linhas. Contagens e filtros se aplicam à amostra.
+studio-all-methods = Todos os editores
 studio-method = Editor
 studio-blocks = Blocos
 studio-sql = SQL analítico
