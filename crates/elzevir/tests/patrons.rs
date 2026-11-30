@@ -2401,6 +2401,17 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     assert_status(&export, 200);
     assert!(export.contains("\"rows\":[[2,1]]"), "{export}");
     check_report_history(addr, path, &form, csrf(&page), &design, &cat);
+    let library =
+        |query: &str, cookie: &str| request(addr, "GET", &format!("{path}?{query}"), cookie, "");
+    let sql_only = library("method=sql", &other);
+    assert_status(&sql_only, 200);
+    assert!(sql_only.contains(">SQL-head</a>") && !sql_only.contains(">Renamed</a>"));
+    let blocks = library("method=blocks&q=renamed", &other);
+    assert!(blocks.contains(">Renamed</a>") && !blocks.contains(">SQL-head</a>"));
+    let empty = library("method=sql&q=renamed", &other);
+    assert!(empty.contains("No saved report matches this search."));
+    assert_status(&library("method=sql", &design), 403);
+    assert_status(&library("method=unknown", &other), 400);
     check_portable_reports(addr, path, &other, csrf(&page), &design, token);
     for i in 0..11 {
         assert_status(&post(&format!("format=save&name=Shelf-{i:02}")), 303);
