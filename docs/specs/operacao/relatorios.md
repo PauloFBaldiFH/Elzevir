@@ -88,6 +88,24 @@ nome e salva para criar um relatório privado com histórico próprio, na revis�
 A abertura revalida o acesso ao relatório e à revisão. A gravação usa as mesmas
 regras de permissão, nome único e limite de relatórios da criação manual.
 
+**Baixar definição** no histórico exporta a revisão selecionada para
+`report-definition.json`. Exige a permissão de exportação e o acesso à
+revisão. O JSON inclui a versão do formato (1), o nome atual e a definição
+em blocos ou SQL. O arquivo contém o texto escrito pelo operador e deve ser
+revisado antes do compartilhamento. Resultados, parâmetros de execução,
+identidades e histórico ficam fora do arquivo. Por exemplo, uma definição
+que lista os IDs em ordem pode ser transferida neste formato.
+
+```json
+{"version":1,"name":"IDs dos exemplares","definition":{"blocks":{"version":1,"columns":["item_id"],"filter":null}}}
+```
+
+Em **Novo relatório / Meus relatórios**, **Importar definição** aceita um
+arquivo JSON de até 32 KiB. O estúdio valida a versão, os campos e a definição.
+SQL exige a permissão local correspondente e passa pela validação em uma projeção
+vazia. A importação abre um rascunho privado editável. Somente **Salvar como
+privado** cria o novo relatório, com as regras locais de nomes e cotas.
+
 Nos três relatórios fixos, cada medida pode ser aberta como gráfico de barras.
 O ranking usa todos os grupos da consulta e mostra até 12 por medida, em ordem
 decrescente, com indicação dos grupos restantes. O cálculo precede a criação

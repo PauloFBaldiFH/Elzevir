@@ -98,7 +98,7 @@ pub(crate) fn save(
                 .ok()
                 .and_then(|d| d.sql())
                 .is_some() => {}
-        "sql" if sql && super::studio::preview(&[], &draft.body, 0).is_ok() => {}
+        "sql" if sql && super::studio::accepts_sql(&draft.body) => {}
         _ => return Err(refuse()),
     }
     let id = if draft.id == 0 && draft.revision == 0 {

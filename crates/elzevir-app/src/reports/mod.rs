@@ -103,6 +103,9 @@ pub trait ReportReader: Send + Sync {
         sql: bool,
     ) -> Result<Option<studio::History>, ReportError>;
 
+    /// Checks a SQL definition against an empty isolated inventory before import.
+    fn accepts_inventory_sql(&self, sql: &str) -> bool;
+
     /// Saves a checked private definition through the institution writer.
     ///
     /// # Errors
