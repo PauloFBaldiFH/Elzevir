@@ -56,6 +56,8 @@ pub struct ReportStudio<'a> {
     pub copy_source: Option<(String, i64)>,
     /// Previous search.
     pub search: String,
+    /// Authoring method selected in the library filter.
+    pub method: String,
     /// List order, by name or revision.
     pub order: String,
     /// Current one-based library page.
@@ -65,7 +67,7 @@ pub struct ReportStudio<'a> {
     /// Selected number of saved definitions per page.
     pub page_size: usize,
     /// Owner's saved definitions.
-    pub library: Vec<(i64, String, i64)>,
+    pub library: Vec<(i64, String, i64, String)>,
     /// Interface language.
     pub t: &'a I18n,
     /// Session token.
