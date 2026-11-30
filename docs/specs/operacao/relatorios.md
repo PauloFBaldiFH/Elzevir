@@ -29,6 +29,15 @@
 12. Cada tabela tem o link "Baixar em CSV" com o mesmo relatório: `relatorio-circulacao.csv`, `relatorio-acervo.csv` ou `relatorio-leitores.csv`, com cabeçalho e textos na língua da página, a linha de total e as mesmas regras de célula do CSV do inventário (aspas e `'` antes do que a planilha leria como fórmula).
 13. Dia inválido, período invertido ou relatório desconhecido voltam à página com a mensagem (422).
 
+### Escopo institucional
+
+Os três relatórios fixos agregam os dados de todas as unidades da instituição.
+A unidade escolhida no balcão identifica onde ocorreu uma operação de circulação.
+A conta de equipe tem permissões institucionais e não possui uma lista de unidades autorizadas.
+A página e o CSV consultam a permissão atual `staff_interface` a cada requisição.
+O estúdio exige também `report_studio`. Essas regras de acesso aos totais fixos
+não concedem acesso a registros individuais de circulação.
+
 ## 2. Origem no Koha
 
 - `reports/issues_stats.pl` (circulação por unidade e categoria num período), `reports/catalogue_stats.pl` e `reports/catalog_by_itemtype.pl` (acervo por número de chamada e tipo) e `reports/borrowers_stats.pl` (leitores por categoria e unidade, ativos com empréstimo desde uma data).
