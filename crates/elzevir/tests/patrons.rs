@@ -2223,6 +2223,15 @@ fn the_reports_are_shown_and_downloaded_as_csv() {
     let refused = request(address, "GET", backwards, &cat, "");
     assert_status(&refused, 422);
     assert!(refused.contains("The period ends before it starts."));
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute("DELETE FROM staff_permissions WHERE permission='staff_interface' AND staff_id=(SELECT id FROM staff_accounts WHERE login='cat')", []).unwrap();
+    for format in ["html", "csv"] {
+        let url = format!(
+            "/equipe/relatorios?relatorio=circulacao&de=2026-03-01&ate=2026-03-31&formato={format}"
+        );
+        assert_status(&request(address, "GET", &url, &cat, ""), 403);
+        assert_status(&request(address, "GET", &url, "", ""), 303);
+    }
     drop(server);
 }
 
