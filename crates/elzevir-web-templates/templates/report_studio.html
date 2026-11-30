@@ -17,6 +17,11 @@
 <label>{{ t.get("studio-search") }} <input type="search" name="q" value="{{ search }}" maxlength="100"></label>
 <label>{{ t.get("studio-sort") }} <select name="order"><option value="name">{{ t.get("studio-name") }}</option>
 <option value="revision"{% if order == "revision" %} selected{% endif %}>{{ t.get("studio-revision") }}</option></select></label>
+<label>{{ t.get("studio-page-size") }} <select name="page_size">
+<option value="10"{% if page_size == 10 %} selected{% endif %}>10</option>
+<option value="20"{% if page_size == 20 %} selected{% endif %}>20</option>
+<option value="50"{% if page_size == 50 %} selected{% endif %}>50</option>
+</select></label>
 <button type="submit">{{ t.get("studio-search") }}</button>
 {% if page > 1 %}<button name="page" value="{{ page - 1 }}">{{ t.get("studio-prev") }}</button>{% endif %}
 {% if page < pages %}<button name="page" value="{{ page + 1 }}">{{ t.get("studio-next") }}</button>{% endif %}

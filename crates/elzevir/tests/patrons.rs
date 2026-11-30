@@ -2402,6 +2402,23 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     assert!(export.contains("\"rows\":[[2,1]]"), "{export}");
     check_report_history(addr, path, &form, csrf(&page), &design, &cat);
     check_portable_reports(addr, path, &other, csrf(&page), &design, token);
+    for i in 0..11 {
+        assert_status(&post(&format!("format=save&name=Shelf-{i:02}")), 303);
+    }
+    let second = request(
+        addr,
+        "GET",
+        &format!("{path}?q=Shelf-&page_size=10&page=2"),
+        &design,
+        "",
+    );
+    assert_status(&second, 200);
+    assert!(second.contains(">Shelf-10</a>") && !second.contains(">Shelf-09</a>"));
+    assert!(second.contains(r#"<option value="10" selected>"#));
+    assert_status(
+        &request(addr, "GET", &format!("{path}?page_size=0"), &design, ""),
+        400,
+    );
     check_full_inventory_exports(addr, path, &form, csrf(&page), data.path());
     check_revoked_report_grants(addr, path, &other, &form, csrf(&page), data.path());
 }
