@@ -2401,15 +2401,28 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     assert_status(&export, 200);
     assert!(export.contains("\"rows\":[[2,1]]"), "{export}");
     check_report_history(addr, path, &form, csrf(&page), &design, &cat);
+    check_portable_reports(addr, path, &other, csrf(&page), &design, token);
     check_full_inventory_exports(addr, path, &form, csrf(&page), data.path());
+    check_revoked_report_grants(addr, path, &other, &form, csrf(&page), data.path());
+}
+
+fn check_revoked_report_grants(
+    addr: SocketAddr,
+    path: &str,
+    cookie: &str,
+    form: &str,
+    token: &str,
+    data: &Path,
+) {
     // Revoke the synthetic operator's SQL grant while the original session is active.
-    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
     db.execute("DELETE FROM staff_permissions WHERE permission='report_sql' AND staff_id=(SELECT id FROM staff_accounts WHERE login='analyst')",[]).unwrap();
-    let history = |suffix: &str| request(addr, "GET", &format!("{path}/{suffix}"), &other, "");
+    let history = |suffix: &str| request(addr, "GET", &format!("{path}/{suffix}"), cookie, "");
     let blocks = history("2/historico");
     assert_status(&blocks, 200);
     assert!(!blocks.contains("href=\"?revision=2\""));
     assert_status(&history("2/historico?revision=1"), 200);
+    assert_status(&history("2/definicao?revision=1"), 403);
     assert_status(&history("2/historico?revision=2"), 404);
     assert_status(&history("3/historico?revision=1"), 404);
     let copy = |id, rev| {
@@ -2417,7 +2430,7 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
             addr,
             "GET",
             &format!("{path}?id={id}&copy_revision={rev}"),
-            &other,
+            cookie,
             "",
         )
     };
@@ -2429,8 +2442,8 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
             addr,
             "POST",
             path,
-            &form,
-            &format!("csrf={}&mode=sql&format=json", csrf(&page)),
+            form,
+            &format!("csrf={token}&mode=sql&format=json"),
         ),
         403,
     );
@@ -2525,6 +2538,83 @@ fn check_report_history(
     assert_status(&get("?revision=2", other), 404);
     assert_status(&get("", staff), 403);
     assert_status(&get("", ""), 303);
+}
+
+fn check_portable_reports(
+    addr: SocketAddr,
+    path: &str,
+    analyst: &str,
+    analyst_token: &str,
+    designer: &str,
+    designer_token: &str,
+) {
+    let export = |revision, cookie| {
+        request(
+            addr,
+            "GET",
+            &format!("{path}/2/definicao?revision={revision}"),
+            cookie,
+            "",
+        )
+    };
+    let upload = |contents: &str, cookie: &str, csrf: &str| {
+        let headers = format!("{cookie}Content-Type: multipart/form-data; boundary=StudioFile\r\n");
+        let body = format!(
+            "--StudioFile\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n{csrf}\r\n--StudioFile\r\nContent-Disposition: form-data; name=\"file\"; filename=\"report.json\"\r\nContent-Type: application/json\r\n\r\n{contents}\r\n--StudioFile--\r\n"
+        );
+        request(addr, "POST", &format!("{path}/importar"), &headers, &body)
+    };
+    let sql = export(2, analyst);
+    assert_status(&sql, 200);
+    let (headers, body) = sql.split_once("\r\n\r\n").unwrap();
+    assert!(headers.contains("report-definition.json"));
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(body).unwrap(),
+        serde_json::json!({
+            "version":1,"name":"Renamed","definition":{"sql":"SELECT item_id FROM inventory_v1 ORDER BY item_id"}
+        })
+    );
+    assert_status(&upload(body, designer, designer_token), 403);
+    let restored = upload(body, analyst, analyst_token);
+    assert_status(&restored, 200);
+    assert!(
+        restored.contains("name=\"id\" value=\"0\"")
+            && restored.contains("SELECT item_id FROM inventory_v1 ORDER BY item_id</textarea>")
+    );
+    let blocks = export(1, analyst);
+    assert_status(&blocks, 200);
+    let (_, body) = blocks.split_once("\r\n\r\n").unwrap();
+    assert_status(&upload(body, designer, designer_token), 200);
+    assert_status(&upload(body, analyst, "invalid"), 403);
+    assert_status(&export(1, designer), 403);
+    assert_status(&export(99, analyst), 404);
+    assert_status(
+        &request(
+            addr,
+            "GET",
+            &format!("{path}/1/definicao?revision=1"),
+            analyst,
+            "",
+        ),
+        404,
+    );
+    assert_status(
+        &upload(&" ".repeat(32 * 1024 + 1), analyst, analyst_token),
+        413,
+    );
+    for invalid in [
+        body.replacen("\"version\":1", "\"version\":9", 1),
+        body.replace("instance_id", "item_id"),
+        body.replacen("\"name\":", "\"id\":2,\"name\":", 1),
+        r#"{"version":1,"name":"X","definition":{"sql":"SELECT missing FROM inventory_v1"}}"#
+            .into(),
+    ] {
+        assert_status(&upload(&invalid, analyst, analyst_token), 422);
+    }
+    assert_status(
+        &request(addr, "GET", &format!("{path}?id=4"), analyst, ""),
+        404,
+    );
 }
 
 fn check_full_inventory_exports(

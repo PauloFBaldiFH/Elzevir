@@ -247,6 +247,10 @@ fn within_preview_language(sql: &str) -> bool {
     selects == 1 && sources == 1 && tokens <= 256
 }
 
+pub(super) fn accepts_sql(sql: &str) -> bool {
+    preview(&[], sql, 0).is_ok()
+}
+
 pub(super) fn preview(items: &[[i64; 5]], sql: &str, value: i64) -> Result<Preview> {
     if !within_preview_language(sql) {
         return Err(Error::InvalidQuery);
