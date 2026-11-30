@@ -1697,6 +1697,7 @@ import-authority-linked = Linked bibliographic occurrences
 
 studio-title = Inventory report studio
 studio-scope = Preview the first 1,000 Items by ID across this institution. Results show up to 100 rows. Counts and filters apply to this sample.
+studio-all-methods = All editors
 studio-method = Editor
 studio-blocks = Blocks
 studio-sql = Analytical SQL
