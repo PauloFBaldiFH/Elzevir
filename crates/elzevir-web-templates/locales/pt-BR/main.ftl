@@ -1343,6 +1343,7 @@ reports-chart-omitted = Outros grupos na tabela:
 studio-search = Buscar relatórios
 studio-sort = Ordenar por
 studio-prev = Página anterior
+studio-page-size = Relatórios por página
 studio-next = Próxima página
 studio-no-match = Nenhum relatório salvo corresponde à busca.
 studio-browse = Percorrer acervo completo
