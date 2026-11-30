@@ -6,6 +6,12 @@
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
 <h1>{{ t.get("studio-title") }}</h1>
 <nav><a href="/equipe/relatorios/estudio">{{ t.get("studio-new") }}</a></nav>
+{% if id == 0 %}<details><summary>{{ t.get("studio-import-definition") }}</summary>
+<form method="post" enctype="multipart/form-data" action="/equipe/relatorios/estudio/importar">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<label>{{ t.get("studio-definition-file") }} <input type="file" name="file" accept=".json,application/json" required></label>
+<button>{{ t.get("studio-open-draft") }}</button>
+</form></details>{% endif %}
 {% if show_library %}<details open><summary>{{ t.get("studio-mine") }}</summary>
 <form method="get" class="studio-bar" action="/equipe/relatorios/estudio">
 <label>{{ t.get("studio-search") }} <input type="search" name="q" value="{{ search }}" maxlength="100"></label>
