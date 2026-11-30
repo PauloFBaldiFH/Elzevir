@@ -94,6 +94,8 @@ pub struct ReportStudio<'a> {
 #[derive(Template)]
 #[template(path = "report_history.html")]
 pub struct ReportHistory<'a> {
+    /// Can download this saved definition.
+    pub can_export: bool,
     /// Interface language.
     pub t: &'a I18n,
     /// Report ID for navigation.

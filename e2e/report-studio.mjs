@@ -71,6 +71,10 @@ try {
   await page.getByRole("link", {name:"1", exact:true}).click();
   const oldBlocks = JSON.parse(await page.locator("main pre code").textContent());
   assert.ok(oldBlocks.filter.and[1].not);
+  const definitionDownload = page.waitForEvent("download");
+  await page.getByRole("link", {name:"Download definition"}).click();
+  const file = await definitionDownload;
+  assert.equal(file.suggestedFilename(), "report-definition.json");
   const historyUrl = page.url();
   await page.getByRole("link", {name:"Make a copy"}).click();
   assert.equal(await page.locator('input[name="name"]').inputValue(), "");
@@ -96,6 +100,16 @@ try {
   await found.getByRole("link", {name:"Make a copy"}).click();
   assert.equal(await page.locator("#studio-sql").inputValue(), savedSql);
   assert.equal(await page.locator('input[name="id"]').inputValue(), "0");
+  await page.getByText("Import definition", {exact:true}).click();
+  await page.locator('input[type="file"]').setInputFiles(await file.path());
+  await page.getByRole("button", {name:"Open as draft"}).click();
+  assert.deepEqual(JSON.parse(await definition.inputValue()), oldBlocks);
+  assert.equal(await page.locator('input[name="id"]').inputValue(), "0");
+  assert.equal(await page.locator('input[name="name"]').inputValue(), title);
+  await page.locator('input[name="name"]').fill("Imported " + crypto.randomUUID());
+  await page.locator('button[value="save"]').click();
+  await page.waitForURL(/\?id=\d+$/);
+  assert.equal(await page.locator('input[name="revision"]').inputValue(), "1");
   await page.goto(base + "/equipe/relatorios?relatorio=acervo");
   await page.locator(".report-chart summary").first().click();
   const bars = page.locator(".report-chart meter");
