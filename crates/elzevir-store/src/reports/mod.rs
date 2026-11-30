@@ -84,6 +84,10 @@ impl ReportReader for ElzevirStore {
             .map_err(failed)
     }
 
+    fn accepts_inventory_sql(&self, sql: &str) -> bool {
+        studio::accepts_sql(sql)
+    }
+
     fn save_draft(&self, owner: StaffId, draft: Draft) -> Result<i64, PreviewError> {
         use elzevir_app::commands::{WriteCommand, WriteOutput};
         match self
