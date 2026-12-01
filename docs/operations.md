@@ -9,7 +9,7 @@ próprios. O catálogo continua funcionando quando o painel é fechado.
 Linux x86_64/ARM64 exige systemd ou OpenRC para registrar o serviço. Windows
 x64/ARM64 exige Windows 10 1809+ ou Server 2019+. O banco deve ficar em disco
 local. Para instalar no PATH do usuário e rodar pelo terminal, siga a
-[instalação rápida](../README.md#instalação-rápida).
+[instalação rápida](../README.md#quick-installation).
 
 Com os scripts e uma release disponíveis:
 
