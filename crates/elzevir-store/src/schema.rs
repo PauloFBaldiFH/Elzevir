@@ -3,7 +3,7 @@
 //! writer connection at open time and tracked in `PRAGMA user_version`. A migration is
 //! never edited after it ships; changes are new migrations. Every table with rows that
 //! users edit carries a `row_version` column
-//! (docs/arquitetura/05-definicoes-de-implementacao.md, §3).
+//! (docs/architecture/05-implementation-decisions.md, §3).
 
 use std::path::Path;
 use std::time::Duration;
@@ -58,7 +58,7 @@ const MIGRATIONS: &[&str] = &[
          permission TEXT NOT NULL,
          PRIMARY KEY (staff_id, permission)
      ) STRICT, WITHOUT ROWID;",
-    // 3: the bibliographic model (docs/specs/catalogo/modelo-bibliografico.md). Columns
+    // 3: the bibliographic model (docs/specs/catalog/bibliographic-model.md). Columns
     // `kind`, `vocabulary` and `format` hold the stable numbers of `elzevir_domain::catalog`.
     "CREATE TABLE branches (
          id          INTEGER PRIMARY KEY,
@@ -199,7 +199,7 @@ const MIGRATIONS: &[&str] = &[
      ALTER TABLE items ADD COLUMN inventory_number TEXT;
      CREATE INDEX items_by_inventory_number ON items (inventory_number)
          WHERE inventory_number IS NOT NULL;",
-    // 5: match keys for importing without duplicates (docs/specs/catalogo/casamento.md).
+    // 5: match keys for importing without duplicates (docs/specs/catalog/record-matching.md).
     // The keys of records stored before this migration are filled in by
     // `backfill_match_keys`, because computing them needs Rust (ISBN-13, MARC 999).
     "CREATE TABLE match_keys (
@@ -226,10 +226,10 @@ const MIGRATIONS: &[&str] = &[
      CREATE INDEX hubs_in_listing ON hubs (sort_key, id);",
     // 9: the staff account a command comes from (catalogo/edicao.md, item 18); no foreign key.
     "ALTER TABLE audit_log ADD COLUMN actor INTEGER;",
-    // 10: name lookups for the cataloguing suggestions (docs/specs/catalogo/edicao.md, item 37).
+    // 10: name lookups for the cataloguing suggestions (docs/specs/catalog/editing.md, item 37).
     "CREATE INDEX agents_by_heading ON agents (heading COLLATE NOCASE);
      CREATE INDEX subjects_by_heading ON subjects (heading COLLATE NOCASE);",
-    // 11: BIBFRAME statements (docs/specs/catalogo/bibframe-completo.md, items 10a to 10g).
+    // 11: BIBFRAME statements (docs/specs/catalog/complete-bibframe.md, items 10a to 10g).
     // A top-level statement names its subject (1 Hub, 2 Work, 3 Instance, 4 Item); a
     // nested one names the statement whose resource it describes.
     "CREATE TABLE ontology_names (
@@ -457,7 +457,7 @@ const MIGRATIONS: &[&str] = &[
          WHERE i.material_type = 7 AND w.material_type IS NOT 7;
      ALTER TABLE works DROP COLUMN material_type;
      ALTER TABLE instances DROP COLUMN material_type;",
-    // 37: the history of an entity (docs/specs/catalogo/historico.md): when each command
+    // 37: the history of an entity (docs/specs/catalog/history.md): when each command
     // ran, and which Works and Instances it touched. Older edits of a Work or an Instance
     // are found from their commands; when they ran was not kept.
     "ALTER TABLE audit_log ADD COLUMN at TEXT;
@@ -476,21 +476,21 @@ const MIGRATIONS: &[&str] = &[
          UNION ALL
          SELECT 3, json_extract(command, '$.Catalog.SaveItems.instance'), seq
          FROM audit_log WHERE kind = 'catalog.save_items';",
-    // 38: an Instance can be hidden from the OPAC (docs/specs/catalogo/ocultar-no-opac.md);
+    // 38: an Instance can be hidden from the OPAC (docs/specs/catalog/opac-visibility.md);
     // the records already stored take it from their `942 $n`.
     "ALTER TABLE instances ADD COLUMN opac_hidden INTEGER NOT NULL DEFAULT 0
          CHECK (opac_hidden IN (0, 1));",
     // 39: an agent is edited once for every record that names it
-    // (docs/specs/catalogo/autoridades.md); an edit names the version it read.
+    // (docs/specs/catalog/authorities.md); an edit names the version it read.
     "ALTER TABLE agents ADD COLUMN row_version INTEGER NOT NULL DEFAULT 1;",
     // 40: a subject is edited once for every record that names it, as an agent is.
     "ALTER TABLE subjects ADD COLUMN row_version INTEGER NOT NULL DEFAULT 1;",
     // 41: the work lists read a person's commands, and the imports of a day, from the
-    // newest (docs/specs/catalogo/facetas.md, items 15 and 16).
+    // newest (docs/specs/catalog/facets.md, items 15 and 16).
     "CREATE INDEX audit_by_actor ON audit_log (actor, seq) WHERE actor IS NOT NULL;
      CREATE INDEX audit_by_kind ON audit_log (kind, at);
      CREATE INDEX audit_entities_by_seq ON audit_entities (audit_seq);",
-    // 42: lists of families the team saves (docs/specs/catalogo/lote.md, part c). A
+    // 42: lists of families the team saves (docs/specs/catalog/batch.md, part c). A
     // family is kept by its head as the listing writes it (`h12`, `w7`); `added` orders
     // a list, the last added first.
     "CREATE TABLE saved_lists (
@@ -506,13 +506,13 @@ const MIGRATIONS: &[&str] = &[
      ) STRICT, WITHOUT ROWID;
      CREATE INDEX saved_list_families_by_added ON saved_list_families (list_id, added);",
     // 43: the imports from a file, newest first, without reading each command's JSON at
-    // every page of "imported today" (docs/specs/catalogo/facetas.md, item 16). The
+    // every page of "imported today" (docs/specs/catalog/facets.md, item 16). The
     // condition must stay word for word the one `worklist::CHOSEN_IMPORTS` names.
     "CREATE INDEX audit_imports ON audit_log (at)
      WHERE kind = 'catalog.import_record'
         OR (kind = 'catalog.add_record'
             AND json_extract(command, '$.Catalog.AddRecord.source') IS NOT NULL);",
-    // 44: patrons and their categories (docs/specs/circulacao/leitores.md). A category
+    // 44: patrons and their categories (docs/specs/circulation/patrons.md). A category
     // has exactly one of the two periods. Dates are ISO text, as everywhere else.
     "CREATE TABLE patron_categories (
          id               INTEGER PRIMARY KEY,
@@ -541,7 +541,7 @@ const MIGRATIONS: &[&str] = &[
          row_version     INTEGER NOT NULL DEFAULT 1
      );
      CREATE INDEX patrons_by_name ON patrons (surname, first_name);",
-    // 45: circulation rules (docs/specs/circulacao/regras.md). NULL is "any"; one value
+    // 45: circulation rules (docs/specs/circulation/rules.md). NULL is "any"; one value
     // per kind and scope, which the unique index enforces with NULL counted as 0.
     "CREATE TABLE circulation_rules (
          id          INTEGER PRIMARY KEY,
@@ -553,7 +553,7 @@ const MIGRATIONS: &[&str] = &[
      );
      CREATE UNIQUE INDEX circulation_rules_scope ON circulation_rules
          (kind, coalesce(branch_id, 0), coalesce(category_id, 0), coalesce(policy_id, 0));",
-    // 46: each branch's calendar (docs/specs/circulacao/calendario.md). Weekdays count
+    // 46: each branch's calendar (docs/specs/circulation/calendar.md). Weekdays count
     // from Sunday = 0, as in Koha; dates are ISO text. A branch takes its calendar with it.
     "CREATE TABLE calendar_weekly (
          branch_id   INTEGER NOT NULL REFERENCES branches (id) ON DELETE CASCADE,
@@ -589,7 +589,7 @@ const MIGRATIONS: &[&str] = &[
          on_site   INTEGER NOT NULL CHECK (on_site IN (0, 1))
      );
      CREATE INDEX loans_by_patron ON loans (patron_id);",
-    // 48: ended loans and transfers between branches (docs/specs/circulacao/devolucao.md).
+    // 48: ended loans and transfers between branches (docs/specs/circulation/check-in.md).
     // An ended loan keeps its patron only when the patron's reading history is kept.
     "CREATE TABLE returned_loans (
          id          INTEGER PRIMARY KEY,
@@ -614,11 +614,11 @@ const MIGRATIONS: &[&str] = &[
          arrived_at  TEXT
      );
      CREATE UNIQUE INDEX transfers_open ON transfers (item_id) WHERE arrived_at IS NULL;",
-    // 49: renewals (docs/specs/circulacao/renovacao.md); an ended loan keeps its count.
+    // 49: renewals (docs/specs/circulation/renewal.md); an ended loan keeps its count.
     "ALTER TABLE loans ADD COLUMN renewals INTEGER NOT NULL DEFAULT 0;
      ALTER TABLE loans ADD COLUMN renewed_at TEXT;
      ALTER TABLE returned_loans ADD COLUMN renewals INTEGER NOT NULL DEFAULT 0;",
-    // 50: restrictions on a patron (docs/specs/circulacao/suspensao.md). A NULL `expires`
+    // 50: restrictions on a patron (docs/specs/circulation/suspension.md). A NULL `expires`
     // lasts until lifted; a patron has at most one suspension, which a later one extends.
     "CREATE TABLE patron_restrictions (
          id         INTEGER PRIMARY KEY,
@@ -629,7 +629,7 @@ const MIGRATIONS: &[&str] = &[
      );
      CREATE UNIQUE INDEX patron_restrictions_one_suspension
          ON patron_restrictions (patron_id) WHERE kind = 'SUSPENSION';",
-    // 51: a patron's account (docs/specs/circulacao/conta.md). Debits and credits share the
+    // 51: a patron's account (docs/specs/circulation/account.md). Debits and credits share the
     // table, as in Koha: a line is one or the other, amounts in cents, credits negative.
     // The types are checked by the code, so a new one needs no table rebuild.
     "CREATE TABLE account_lines (
@@ -657,7 +657,7 @@ const MIGRATIONS: &[&str] = &[
          amount     INTEGER NOT NULL,
          created_at TEXT NOT NULL
      );",
-    // 52: holds (docs/specs/circulacao/reservas.md). `priority` is the place in the
+    // 52: holds (docs/specs/circulation/holds.md). `priority` is the place in the
     // Instance's queue; a hold that ends moves to `ended_holds`, without its patron unless
     // the patron keeps a reading history.
     "CREATE TABLE holds (
@@ -682,7 +682,7 @@ const MIGRATIONS: &[&str] = &[
          ended_at    TEXT NOT NULL,
          outcome     TEXT NOT NULL CHECK (outcome IN ('CANCELLED'))
      );",
-    // 53: a hold set aside for its patron (docs/specs/circulacao/reservas.md, part b).
+    // 53: a hold set aside for its patron (docs/specs/circulation/holds.md, part b).
     // `found` is `W` waiting at the pickup branch or `T` in transit to it, with priority 0;
     // `item_level` keeps whether the patron asked for the Item, since a record hold gets its
     // Item when it is set aside. A filled hold ends as `FILLED`, so `ended_holds` is rebuilt
@@ -706,7 +706,7 @@ const MIGRATIONS: &[&str] = &[
      INSERT INTO ended_holds_new SELECT * FROM ended_holds;
      DROP TABLE ended_holds;
      ALTER TABLE ended_holds_new RENAME TO ended_holds;",
-    // 54: overdue notice rules and the queue of notices (docs/specs/circulacao/avisos.md).
+    // 54: overdue notice rules and the queue of notices (docs/specs/circulation/notices.md).
     // A NULL branch is any branch. A notice goes out once per patron, kind, level, branch,
     // transport and day, which the unique index enforces for the hourly run.
     "CREATE TABLE overdue_notice_rules (
@@ -741,7 +741,7 @@ const MIGRATIONS: &[&str] = &[
          due       TEXT NOT NULL,
          PRIMARY KEY (notice_id, item_id)
      );",
-    // 55: restrictions for overdue notices (docs/specs/circulacao/avisos.md, part b). A
+    // 55: restrictions for overdue notices (docs/specs/circulation/notices.md, part b). A
     // patron has at most one restriction of each kind, so the table is rebuilt with the
     // wider check; `daily_runs` keeps the day a once-a-day run last went through.
     "ALTER TABLE overdue_notice_rules ADD COLUMN restricts INTEGER NOT NULL DEFAULT 0
@@ -765,7 +765,7 @@ const MIGRATIONS: &[&str] = &[
     // 56: when the sender sent a notice, or gave up on it (circulacao/avisos.md, part c).
     "ALTER TABLE notices ADD COLUMN sent_at TEXT;
      CREATE INDEX notices_pending ON notices (id) WHERE status = 'pending';",
-    // 57: the notice of a hold waiting to be picked up (docs/specs/circulacao/avisos.md,
+    // 57: the notice of a hold waiting to be picked up (docs/specs/circulation/notices.md,
     // part d), by patron category. `notices` takes the new kind and the hold's last day,
     // and only overdue notices are kept to one a day; an Item of a hold notice has no due
     // date, so both tables are rebuilt.
@@ -809,14 +809,14 @@ const MIGRATIONS: &[&str] = &[
          ON notices (patron_id, kind, coalesce(level, 0), branch_id, transport, day)
          WHERE kind = 'OVERDUE';
      CREATE INDEX notices_pending ON notices (id) WHERE status = 'pending';",
-    // 58: the library's own notice texts (docs/specs/circulacao/avisos.md, part g).
+    // 58: the library's own notice texts (docs/specs/circulation/notices.md, part g).
     "CREATE TABLE notice_texts (
          kind    TEXT PRIMARY KEY
                  CHECK (kind IN ('OVERDUE1', 'OVERDUE2', 'OVERDUE3', 'HOLD')),
          subject TEXT NOT NULL,
          body    TEXT NOT NULL
      );",
-    // 59: the notice board of the homes (docs/specs/interface/mural.md).
+    // 59: the notice board of the homes (docs/specs/interface/noticeboard.md).
     "CREATE TABLE board_notes (
          id          INTEGER PRIMARY KEY,
          kind        TEXT NOT NULL

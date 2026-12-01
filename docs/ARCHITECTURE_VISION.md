@@ -1,6 +1,6 @@
 # Visão de arquitetura: núcleo BIBFRAME 2.0, borda MARC21/Koha e frontend
 
-> **Atenção (2026-11-14):** a diretriz de BIBFRAME completo ([ADR 0003](adr/0003-bibframe-completo.md), [spec](specs/catalogo/bibframe-completo.md)) substitui o que este documento diz sobre categoria de material, perfil de campos e subconjunto de propriedades: o núcleo implementa a ontologia inteira.
+> **Atenção (2026-11-14):** a diretriz de BIBFRAME completo ([ADR 0003](adr/0003-complete-bibframe.md), [spec](specs/catalog/complete-bibframe.md)) substitui o que este documento diz sobre categoria de material, perfil de campos e subconjunto de propriedades: o núcleo implementa a ontologia inteira.
 >
 > Status: aprovada por Paulo como direção em 2026-11-12 (21:59 BRT), junto com o novo nome do projeto, **Elzevir**. A parte A é a especificação dele, sem cortes de conteúdo. A parte B é o plano de integração com o código existente. Onde B diverge de A, a divergência está dita e justificada; Paulo aprovou o plano na íntegra, com as escolhas de B.2, em 2026-11-12 (22:07 BRT).
 >
@@ -80,7 +80,7 @@ Nada do que existe precisa ser desfeito. O plano **acrescenta**.
 3. **Tombo.** No Koha o tombo costuma ir em `952$i` (`stocknumber`, "número de inventário"). Entra como coluna `inventory_number` em `items`.
 4. **Nomes dos papéis.** Os relacionamentos usam códigos estáveis em inglês no banco (`translation_of`, relator `trl`); a interface mostra "tradução de", "traduzido por" pelo Fluent, como manda o `CLAUDE.md`.
 
-### B.3 Mudanças no núcleo (tarefa 1.5, parte 3: migração 4, antes da 1.6; feita em 2026-11-12, [ADR 0002](adr/0002-hub-relacoes-e-categoria.md))
+### B.3 Mudanças no núcleo (tarefa 1.5, parte 3: migração 4, antes da 1.6; feita em 2026-11-12, [ADR 0002](adr/0002-hub-relationships-and-category.md))
 
 1. **`hubs`**: `id`, `title`, `extra`, `row_version`; `works.hub_id` opcional (`REFERENCES hubs`). Na v1 nenhum registro importado cria Hub sozinho; Hub nasce de título uniforme (`130`/`240`) só quando a 1.6 decidir com teste, ou à mão.
 2. **`work_relations`**: `(work_id, kind, related_work_id, position)` com `kind` como `enum` estável no domínio (`TranslationOf`, `AdaptationOf`, `HasPart`...).
@@ -89,7 +89,7 @@ Nada do que existe precisa ser desfeito. O plano **acrescenta**.
 5. **`items.inventory_number`** (tombo).
 6. Comandos de escrita e leitura da parte 2 ganham esses campos; testes de esquema como os de `catalog_tests`.
 
-Spec afetada: `docs/specs/catalogo/modelo-bibliografico.md`; decisão: novo ADR 0002 (Hub, relações entre obras e categoria de material).
+Spec afetada: `docs/specs/catalog/bibliographic-model.md`; decisão: novo ADR 0002 (Hub, relações entre obras e categoria de material).
 
 ### B.4 Borda MARC21/Koha (tarefas 1.6, 1.10 e 1.11)
 

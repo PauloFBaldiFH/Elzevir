@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Measures the Elzevir on a copy of the library: how long a command takes and how much
 memory it needs, and how fast a running server answers the OPAC and the API
-(docs/specs/migracao/performance.md).
+(docs/specs/migration/performance.md).
 
     python3 -I tools/koha-parity/perf.py run LABEL [--log FILE] -- COMMAND ...
     python3 -I tools/koha-parity/perf.py http BASE QUERIES.json [--repeat 20] [--records 200] [--pid PID]

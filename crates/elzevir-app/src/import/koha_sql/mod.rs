@@ -118,7 +118,7 @@ pub struct UnreadableRecord {
     pub itemnumbers: Vec<u64>,
 }
 
-/// Most bytes in a whole Koha database dump (docs/specs/migracao/leitores-do-koha.md, item 3).
+/// Most bytes in a whole Koha database dump (docs/specs/migration/koha-patrons.md, item 3).
 pub const MAX_DATABASE_DUMP_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 
 /// What a reader keeps from the statements of a dump: which tables and columns, and

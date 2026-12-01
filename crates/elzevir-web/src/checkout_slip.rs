@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The checkout slip printed for a patron: the loans out and the overdue ones, or only
-//! today's (docs/specs/circulacao/avisos.md, items 38 to 40).
+//! today's (docs/specs/circulation/notices.md, items 38 to 40).
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};

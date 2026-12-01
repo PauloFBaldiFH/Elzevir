@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir koha-codes` against a local stand-in for Koha
-//! (docs/specs/catalogo/tabelas-de-codigos.md, items 6 to 13).
+//! (docs/specs/catalog/code-tables.md, items 6 to 13).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"

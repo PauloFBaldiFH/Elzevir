@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The staff catalog listing: browse and search on one screen
-//! (docs/specs/catalogo/listagem.md).
+//! (docs/specs/catalog/listing.md).
 
 use elzevir_app::authorities::AuthorityReader;
 use std::sync::Arc;
@@ -47,20 +47,20 @@ pub struct StaffPorts {
     pub listing: Arc<dyn CatalogListing>,
     /// Stored records, for exporting one.
     pub records: Arc<dyn RecordSource + Send + Sync>,
-    /// Edits from the screen (docs/specs/catalogo/edicao.md, items 16 to 24).
+    /// Edits from the screen (docs/specs/catalog/editing.md, items 16 to 24).
     pub editor: Arc<dyn CatalogEditor + Send + Sync>,
     /// Existing agents and subjects suggested while cataloguing.
     pub suggestions: Arc<dyn AuthoritySuggestions + Send + Sync>,
-    /// The Items of an Instance as the grid edits them (docs/specs/catalogo/exemplares.md).
+    /// The Items of an Instance as the grid edits them (docs/specs/catalog/items.md).
     pub items: Arc<dyn ItemGridSource>,
     /// The statements of any entity, for the forms of a Hub and an Item
-    /// (docs/specs/catalogo/bibframe-completo.md, step 6c).
+    /// (docs/specs/catalog/complete-bibframe.md, step 6c).
     pub statements: Arc<dyn StatementReader + Send + Sync>,
-    /// Who changed a Work or an Instance (docs/specs/catalogo/historico.md).
+    /// Who changed a Work or an Instance (docs/specs/catalog/history.md).
     pub history: Arc<dyn HistoryReader>,
-    /// The agents and subjects the authorities column edits (docs/specs/catalogo/autoridades.md).
+    /// The agents and subjects the authorities column edits (docs/specs/catalog/authorities.md).
     pub authorities: Arc<dyn AuthorityReader>,
-    /// The families of the work lists (docs/specs/catalogo/facetas.md, part c).
+    /// The families of the work lists (docs/specs/catalog/facets.md, part c).
     pub work_lists: Arc<dyn WorkListReader>,
 }
 
@@ -175,7 +175,7 @@ fn read_rows(
             .map(|page| Page::Search(page, Scan::Text))
             .map_err(drop)
     } else {
-        // One field for everything (docs/specs/catalogo/bipe.md).
+        // One field for everything (docs/specs/catalog/barcode-scan.md).
         let scan = listing::scan(listing, &params.q).map_err(drop)?;
         match &scan {
             Scan::Known(owner) => listing::scanned_page(listing, &params.q, owner).map_err(drop),
@@ -360,7 +360,7 @@ fn respond(page: &StaffCatalog<'_>, rows_only: bool) -> Response {
 }
 
 /// The strip with the saved lists' menu, and the batch actions of a cataloguer on a full
-/// page (docs/specs/catalogo/lote.md, items 16, 18 and 20).
+/// page (docs/specs/catalog/batch.md, items 16, 18 and 20).
 fn with_saved(
     strip: Option<FacetStrip>,
     page: &Page,
@@ -461,7 +461,7 @@ pub(crate) struct ExportParams {
 }
 
 /// `GET /equipe/acervo/instancia/{id}/marc?format=marc21|marcxml`: one record as an
-/// attachment (docs/specs/catalogo/listagem.md, items 33 to 36).
+/// attachment (docs/specs/catalog/listing.md, items 33 to 36).
 pub(crate) async fn export_marc(
     State(state): State<AppState>,
     headers: HeaderMap,

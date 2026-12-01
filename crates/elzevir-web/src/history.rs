@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The History of the focused Work or Instance (docs/specs/catalogo/historico.md): who
+//! The History of the focused Work or Instance (docs/specs/catalog/history.md): who
 //! changed what and when, read from the `audit_log`, for cataloguers only.
 
 use std::sync::Arc;

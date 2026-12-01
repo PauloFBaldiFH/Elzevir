@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `account_lines` and `account_offsets`: what a patron owes (docs/specs/circulacao/conta.md).
+//! `account_lines` and `account_offsets`: what a patron owes (docs/specs/circulation/account.md).
 
 use elzevir_app::accounts::{
     AccountLine, AccountLineId, LineKind, MAX_LINES_PER_PAYMENT, Paid, PayRefusal, PaymentRequest,

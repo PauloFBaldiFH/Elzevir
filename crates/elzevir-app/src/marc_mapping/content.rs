@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Geographic coverage, the languages of the parts and the script of the Work
-//! (docs/specs/catalogo/bibframe-completo.md, item 29, part 5e), after the Library of
+//! (docs/specs/catalog/complete-bibframe.md, item 29, part 5e), after the Library of
 //! Congress conversions (`marc2bibframe2`: `ConvSpec-010-048.xsl` and `ConvSpec-5XX.xsl`;
 //! `bibframe2marc`: `02-010-048.xml`).
 //!

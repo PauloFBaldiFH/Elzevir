@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The form of a Hub or an Item: every property the ontology gives it, as rows of its
-//! statements (docs/specs/catalogo/bibframe-completo.md, items 24 to 26, step 6c).
+//! statements (docs/specs/catalog/complete-bibframe.md, items 24 to 26, step 6c).
 
 use std::sync::Arc;
 

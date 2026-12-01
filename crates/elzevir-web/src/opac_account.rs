@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron's own account page on the OPAC: who they are, their loans, restrictions
-//! and debts, and renewing a loan (docs/specs/opac/conta-do-leitor.md, items 12 to 20).
+//! and debts, and renewing a loan (docs/specs/opac/patron-account.md, items 12 to 20).
 
 use axum::Form;
 use axum::extract::{Query, State};

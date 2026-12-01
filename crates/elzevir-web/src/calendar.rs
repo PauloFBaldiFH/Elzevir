@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The calendar screen: one month of a branch, its entries, and the forms that change them
-//! (docs/specs/circulacao/calendario.md, items 9 to 14).
+//! (docs/specs/circulation/calendar.md, items 9 to 14).
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

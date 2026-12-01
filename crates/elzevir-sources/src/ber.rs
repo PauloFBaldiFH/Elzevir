@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Just enough BER (X.690) for Z39.50, with the limits of docs/specs/catalogo/cliente-z3950.md
+//! Just enough BER (X.690) for Z39.50, with the limits of docs/specs/catalog/z3950-client.md
 //! (items 1 to 3): definite lengths only, bounded size, depth, tag numbers and integers.
 
 /// Largest message read or written: the same bound as an SRU response.

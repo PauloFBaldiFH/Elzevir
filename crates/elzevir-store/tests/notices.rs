@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Overdue notice rules and the daily queue of notices through the real store
-//! (docs/specs/circulacao/avisos.md).
+//! (docs/specs/circulation/notices.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

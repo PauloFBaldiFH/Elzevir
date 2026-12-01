@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A loan renewed and returned late on the Koha oracle is renewed, refused and suspended
 //! the same way by `circ.renew`, `circ.checkin` and `circ.checkout`
-//! (docs/specs/circulacao/renovacao.md, docs/specs/circulacao/suspensao.md;
+//! (docs/specs/circulation/renewal.md, docs/specs/circulation/suspension.md;
 //! `scenarios/circulacao/devolucao-renovacao.koha.json`); and two late returns are fined,
 //! hold back the next checkout and are paid and written off the same way
-//! (docs/specs/circulacao/conta.md; `scenarios/circulacao/multa-conta.koha.json`).
+//! (docs/specs/circulation/account.md; `scenarios/circulacao/multa-conta.koha.json`).
 
 #![expect(
     clippy::unwrap_used,

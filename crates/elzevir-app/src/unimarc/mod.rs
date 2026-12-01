@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! UNIMARC at the edge (docs/specs/catalogo/unimarc.md). A bibliographic UNIMARC record is
+//! UNIMARC at the edge (docs/specs/catalog/unimarc.md). A bibliographic UNIMARC record is
 //! read and written through its MARC21 projection, so that one mapping, MARC21 to
 //! BIBFRAME, describes the model, and one table per field says how the two families
 //! correspond.

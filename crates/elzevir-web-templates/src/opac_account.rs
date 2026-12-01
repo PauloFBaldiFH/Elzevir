@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron's side of the OPAC: the sign-in panel and the account page
-//! (docs/specs/opac/conta-do-leitor.md).
+//! (docs/specs/opac/patron-account.md).
 
 use askama::Template;
 
@@ -58,7 +58,7 @@ pub struct OpacAccount<'a> {
     /// Last day of the enrolment, as shown.
     pub expires: String,
     /// The additional fields shown on the OPAC: name and value
-    /// (docs/specs/circulacao/patron-attributes.md, item 13).
+    /// (docs/specs/circulation/patron-attributes.md, item 13).
     pub extra: Vec<(String, String)>,
     /// The restrictions that hold today, as told to the patron.
     pub restrictions: Vec<String>,

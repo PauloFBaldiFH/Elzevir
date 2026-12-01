@@ -1,6 +1,6 @@
 {
  "koha_version": "26.05.05.000",
- "spec": "docs/specs/circulacao/regras.md",
+ "spec": "docs/specs/circulation/rules.md",
  "recorder": "tools/circ-rules-recorder/record.py",
  "raw": [
   {

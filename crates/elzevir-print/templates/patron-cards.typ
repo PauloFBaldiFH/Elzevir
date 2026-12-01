@@ -1,4 +1,4 @@
-// Elzevir patron cards (docs/specs/circulacao/carteirinhas.md).
+// Elzevir patron cards (docs/specs/circulation/patron-cards.md).
 //
 // To change the card, copy this file into the data directory, edit it and name the copy
 // in elzevir.toml:

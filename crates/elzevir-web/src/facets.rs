@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The facets strip of the staff listing (docs/specs/catalogo/facetas.md, part b): the
+//! The facets strip of the staff listing (docs/specs/catalog/facets.md, part b): the
 //! filters of a URL, the addresses that add or drop one, and each value's name.
 
 use elzevir_app::catalog::CodeLists;
@@ -68,7 +68,7 @@ pub(crate) fn list_strip(list: WorkList, empty: bool) -> FacetStrip {
 }
 
 /// `strip` with the menu of the saved lists, `current` marked; a cataloguer may delete
-/// the one shown (docs/specs/catalogo/lote.md, items 18 and 20).
+/// the one shown (docs/specs/catalog/batch.md, items 18 and 20).
 pub(crate) fn with_saved(
     strip: &mut FacetStrip,
     saved: &[SavedList],

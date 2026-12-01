@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The registry of additional patron fields through the real store
-//! (docs/specs/circulacao/patron-attributes.md, items 1 to 7).
+//! (docs/specs/circulation/patron-attributes.md, items 1 to 7).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

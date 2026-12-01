@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! How long a late return suspends the patron (docs/specs/circulacao/suspensao.md).
+//! How long a late return suspends the patron (docs/specs/circulation/suspension.md).
 
 use elzevir_data::RuleKind;
 use jiff::Zoned;

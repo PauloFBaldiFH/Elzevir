@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the Elzevir holds under Koha's numbers, read from the edge tables for
-//! `elzevir verify-koha` (docs/specs/migracao/verificacao-do-koha.md, item 2).
+//! `elzevir verify-koha` (docs/specs/migration/koha-verification.md, item 2).
 
 use elzevir_app::holds::Suspension;
 use elzevir_app::item_status::StatusKind;
@@ -309,7 +309,7 @@ fn holidays(
 }
 
 /// The fields that came from Koha's attribute types, by `code`, and how many values each
-/// holds (docs/specs/circulacao/patron-attributes.md, item 19).
+/// holds (docs/specs/circulation/patron-attributes.md, item 19).
 fn attributes(connection: &Connection) -> rusqlite::Result<BTreeMap<String, usize>> {
     let mut statement = connection.prepare(
         "SELECT k.koha_key,
@@ -325,7 +325,7 @@ fn attributes(connection: &Connection) -> rusqlite::Result<BTreeMap<String, usiz
     rows.collect()
 }
 
-/// The status names, by kind and number (docs/specs/circulacao/lost-items.md, item 18).
+/// The status names, by kind and number (docs/specs/circulation/lost-items.md, item 18).
 fn status_names(connection: &Connection) -> rusqlite::Result<BTreeMap<(StatusKind, i64), String>> {
     let mut statement = connection.prepare("SELECT kind, number, label FROM item_status_names")?;
     let rows = statement.query_map([], |row| {

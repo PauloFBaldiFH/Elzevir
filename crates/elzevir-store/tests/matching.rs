@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Matching imported records with stored ones (docs/specs/catalogo/casamento.md).
+//! Matching imported records with stored ones (docs/specs/catalog/record-matching.md).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Catalog search: what goes into the index, and the indexer that follows the effect
-//! outbox (docs/specs/catalogo/busca.md).
+//! outbox (docs/specs/catalog/search.md).
 //!
 //! The index is built from the model, never from MARC (vision A.1): the indexer reads an
 //! Instance through [`CatalogReader`] and turns it into a [`SearchDocument`].
@@ -113,7 +113,7 @@ pub struct SearchDocument {
 }
 
 /// Who searches: the public catalogue leaves out hidden Instances, the staff finds them
-/// all (docs/specs/catalogo/ocultar-no-opac.md).
+/// all (docs/specs/catalog/opac-visibility.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SearchScope {
     /// The OPAC.
@@ -258,7 +258,7 @@ pub struct IndexBatch {
     pub cursor: i64,
 }
 
-/// A way to narrow the listing (docs/specs/catalogo/facetas.md, item 1).
+/// A way to narrow the listing (docs/specs/catalog/facets.md, item 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Facet {
     /// The home branch of an Item.

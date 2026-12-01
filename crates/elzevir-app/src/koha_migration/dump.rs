@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The four tables of a whole Koha database that the patron migration reads
-//! (docs/specs/migracao/leitores-do-koha.md, item 3).
+//! (docs/specs/migration/koha-patrons.md, item 3).
 
 use std::collections::BTreeMap;
 

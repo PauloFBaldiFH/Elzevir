@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The calendar screen of a branch (docs/specs/circulacao/calendario.md, items 9 to 14).
+//! The calendar screen of a branch (docs/specs/circulation/calendar.md, items 9 to 14).
 
 use askama::Template;
 

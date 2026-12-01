@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Patrons behind the wall, through the running server (docs/specs/circulacao/leitores.md,
+//! Patrons behind the wall, through the running server (docs/specs/circulation/patrons.md,
 //! items 10 to 14).
 #![expect(
     clippy::unwrap_used,
@@ -554,7 +554,7 @@ fn a_patron_is_enrolled_and_edited_on_the_form() {
 
 #[test]
 fn a_patron_is_exported_then_anonymized_from_the_edit_form() {
-    // docs/specs/circulacao/lgpd.md, items 6 and 11.
+    // docs/specs/circulation/lgpd.md, items 6 and 11.
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
     let (server, address) = start(data.path());
@@ -1340,7 +1340,7 @@ fn a_returned_item_is_set_aside_for_its_hold_at_the_checkin_desk() {
     drop(server);
 }
 
-/// docs/specs/catalogo/inventario.md, items 10 to 13: the shelf is read on the inventory
+/// docs/specs/catalog/inventory.md, items 10 to 13: the shelf is read on the inventory
 /// screen, by who catalogues, and the report comes on the page or as CSV.
 #[test]
 fn the_shelf_is_read_on_the_inventory_screen() {

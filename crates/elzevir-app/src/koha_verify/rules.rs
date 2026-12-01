@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The circulation rules of the dump against the Elzevir
-//! (docs/specs/migracao/verificacao-do-koha.md, item 18).
+//! (docs/specs/migration/koha-verification.md, item 18).
 
 use std::collections::BTreeSet;
 

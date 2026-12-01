@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's patron attributes (`borrower_attribute_types`, `borrower_attributes` and the
 //! `authorised_values` their types choose from) for the migration
-//! (docs/specs/circulacao/patron-attributes.md, items 16 to 18). Koha's codes stay at this
+//! (docs/specs/circulation/patron-attributes.md, items 16 to 18). Koha's codes stay at this
 //! edge: the writer keeps them in `koha_keys`.
 
 use std::collections::{BTreeMap, BTreeSet};
