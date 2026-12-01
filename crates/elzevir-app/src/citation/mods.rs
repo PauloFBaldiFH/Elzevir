@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! MODS 3.1 (docs/specs/catalogo/citacao-e-intercambio.md, items 10 and 11).
+//! MODS 3.1 (docs/specs/catalog/citation-and-interchange.md, items 10 and 11).
 //!
 //! Koha: `C4::Record::marc2modsxml` with `MARC21slim2MODS3-1.xsl`, for the parts item 10
 //! names.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! SIP2 for self-check machines (docs/specs/circulacao/sip2.md): the codec that turns
+//! SIP2 for self-check machines (docs/specs/circulation/sip2.md): the codec that turns
 //! the terminal's lines into typed requests and typed responses back into lines, as
 //! Koha's SIP server writes them. The codec does no I/O.
 #![forbid(unsafe_code)]

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Families for the staff listing (docs/specs/catalogo/listagem.md).
+//! Families for the staff listing (docs/specs/catalog/listing.md).
 //!
 //! A page is read in a fixed number of queries whatever its size: one for the heads, then
 //! one each for Hub titles, Works, languages, subjects, Instances and Items of the page.

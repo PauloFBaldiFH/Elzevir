@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `holds` and `ended_holds`: the queues of holds (docs/specs/circulacao/reservas.md).
+//! `holds` and `ended_holds`: the queues of holds (docs/specs/circulation/holds.md).
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};

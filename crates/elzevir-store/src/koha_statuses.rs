@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.migrate_koha_statuses`: the names of Koha's status numbers become status
 //! names, and the Items get the moment they took their statuses
-//! (docs/specs/circulacao/lost-items.md, item 17).
+//! (docs/specs/circulation/lost-items.md, item 17).
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! An Item checked in on the Koha oracle finds the hold, is set aside for it and fills it
 //! when its patron borrows it, as `circ.checkin`, `circ.set_hold_aside` and `circ.checkout`
-//! do (docs/specs/circulacao/reservas.md, items 13 to 17;
+//! do (docs/specs/circulation/holds.md, items 13 to 17;
 //! `scenarios/circulacao/reservas-devolucao.koha.json`).
 
 #![expect(

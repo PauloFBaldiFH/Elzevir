@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's calendar against each branch's calendar in the Elzevir
-//! (docs/specs/migracao/verificacao-do-koha.md, item 19).
+//! (docs/specs/migration/koha-verification.md, item 19).
 
 use std::collections::BTreeSet;
 

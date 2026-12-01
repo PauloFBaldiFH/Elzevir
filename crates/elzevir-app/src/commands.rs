@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Typed write commands (docs/arquitetura/05-definicoes-de-implementacao.md, §1).
+//! Typed write commands (docs/architecture/05-implementation-decisions.md, §1).
 //!
 //! Every change to an institution's data is one of these values, sent to the writer
 //! thread. Commands that change credentials use a separate audit payload.
@@ -295,7 +295,7 @@ impl WriteCommand {
             }
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
-            // administration (docs/specs/interface/mural.md, item 3).
+            // administration (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::SaveReport(_, _) => Permission::ReportStudio,
             Self::Staff(_) | Self::Circulation(_) | Self::Board(_) => Permission::Administration,

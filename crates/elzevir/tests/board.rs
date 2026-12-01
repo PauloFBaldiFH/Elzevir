@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The notice board, in the store and through the running server
-//! (docs/specs/interface/mural.md).
+//! (docs/specs/interface/noticeboard.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

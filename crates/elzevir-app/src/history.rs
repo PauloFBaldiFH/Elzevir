@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Who changed a Work or an Instance, what and when (docs/specs/catalogo/historico.md),
+//! Who changed a Work or an Instance, what and when (docs/specs/catalog/history.md),
 //! read from the `audit_log`: each command names the entities it touched, and its JSON
 //! says which parts it changed.
 
@@ -102,7 +102,7 @@ pub enum Change {
     Edited(Vec<Part>),
     /// It saved this many rows of the Items grid, or added one Item.
     Items(usize),
-    /// It changed the Items of a selection in one batch (docs/specs/catalogo/lote.md,
+    /// It changed the Items of a selection in one batch (docs/specs/catalog/batch.md,
     /// item 13).
     BatchItems,
     /// Something this build does not describe.

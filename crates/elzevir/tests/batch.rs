@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Exporting a selection of families over the real store, with the 200 records of the
-//! staff export (docs/specs/catalogo/lote.md, items 6 to 8), and printing its spine labels
-//! (docs/specs/catalogo/etiquetas.md).
+//! staff export (docs/specs/catalog/batch.md, items 6 to 8), and printing its spine labels
+//! (docs/specs/catalog/labels.md).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"

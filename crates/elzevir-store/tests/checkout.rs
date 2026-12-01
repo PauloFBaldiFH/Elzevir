@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Checkouts and checkins through the real store (docs/specs/circulacao/emprestimo.md,
-//! docs/specs/circulacao/devolucao.md, docs/specs/circulacao/suspensao.md).
+//! Checkouts and checkins through the real store (docs/specs/circulation/checkout.md,
+//! docs/specs/circulation/check-in.md, docs/specs/circulation/suspension.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

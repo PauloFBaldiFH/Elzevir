@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The staff listing: the catalog as family rows, a page at a time
-//! (docs/specs/catalogo/listagem.md, UI spec §2 and §8).
+//! (docs/specs/catalog/listing.md, UI spec §2 and §8).
 //!
 //! A family is a Hub with all its Works, or a Work outside any Hub. The store reads whole
 //! families through [`CatalogListing`]; this module decides what a row shows.
@@ -223,7 +223,7 @@ pub trait CatalogListing: Send + Sync {
     fn families(&self, heads: &[FamilyHead]) -> Result<Vec<Family>, CatalogReadError>;
 
     /// Whose code this is, read straight from the catalog
-    /// (docs/specs/catalogo/bipe.md, item 11). `None` when nothing has it.
+    /// (docs/specs/catalog/barcode-scan.md, item 11). `None` when nothing has it.
     ///
     /// # Errors
     ///
@@ -497,7 +497,7 @@ pub enum ListingError {
 /// `from`: hits are grouped by family (Hub, else Work), families ordered by their best
 /// hit, and the Instances found marked. A page ends before the hit that would start a
 /// family past [`PAGE_SIZE`], so no hit is skipped between pages. With filters and no
-/// words, every Instance passing them is a hit (docs/specs/catalogo/facetas.md, item 5);
+/// words, every Instance passing them is a hit (docs/specs/catalog/facets.md, item 5);
 /// with neither, the page is empty and the caller browses.
 ///
 /// # Errors

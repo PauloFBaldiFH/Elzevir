@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron messages: status (`23`) and information (`63`)
-//! (docs/specs/circulacao/sip2.md, items 20 to 23).
+//! (docs/specs/circulation/sip2.md, items 20 to 23).
 //!
 //! Koha: `C4::SIP::ILS::Patron::new`, `C4::SIP::Sip::MsgType::handle_patron_status` and
 //! `handle_patron_info`.

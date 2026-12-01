@@ -225,7 +225,7 @@ def main():
             sys.exit("the oracle's rules did not come back as they were: check them by hand")
     json.dump({
         "koha_version": KOHA_VERSION,
-        "spec": ["docs/specs/circulacao/renovacao.md", "docs/specs/circulacao/suspensao.md"],
+        "spec": ["docs/specs/circulation/renewal.md", "docs/specs/circulation/suspension.md"],
         "recorder": "tools/checkin-recorder/record.py",
         "patron": {"category": "B", "library": "MAIN"},
         "preferences": {**PREFERENCES, RENEWAL_BASE: "date_due"},

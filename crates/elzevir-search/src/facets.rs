@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Facet counts by family (docs/specs/catalogo/facetas.md, items 2 and 3).
+//! Facet counts by family (docs/specs/catalog/facets.md, items 2 and 3).
 //!
 //! The index has one document per Instance, but a facet counts families: a Hub with its
 //! Works, or a Work outside any Hub. Most families have one Instance: their values are

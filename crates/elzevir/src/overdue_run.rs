@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The run of overdue fines, overdue notices, long overdue Items and expired holds while the
-//! server is up (docs/specs/circulacao/conta.md, docs/specs/circulacao/avisos.md,
-//! docs/specs/circulacao/reservas.md).
+//! server is up (docs/specs/circulation/account.md, docs/specs/circulation/notices.md,
+//! docs/specs/circulation/holds.md).
 //!
 //! Koha runs `misc/cronjobs/fines.pl`, `overdue_notices.pl -t`, `longoverdue.pl` and
 //! `holds/cancel_expired_holds.pl` from cron, and `batch_anonymise.pl` and
-//! `cleanup_database.pl` for the retention periods (docs/specs/circulacao/lgpd.md); here the
+//! `cleanup_database.pl` for the retention periods (docs/specs/circulation/lgpd.md); here the
 //! server runs
 //! them when it starts and then every hour, so no system scheduler is needed. A run only
 //! changes a fine when its cents change, and an Item already lost is left alone, so

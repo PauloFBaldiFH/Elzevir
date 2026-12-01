@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron signing in to the OPAC, their session and their account page
-//! (docs/specs/opac/conta-do-leitor.md, items 5 to 12).
+//! (docs/specs/opac/patron-account.md, items 5 to 12).
 
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};

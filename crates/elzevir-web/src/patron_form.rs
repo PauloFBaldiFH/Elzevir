@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Enrolling and editing a patron (docs/specs/circulacao/leitores.md, items 15 to 18).
+//! Enrolling and editing a patron (docs/specs/circulation/patrons.md, items 15 to 18).
 
 use std::sync::Arc;
 
@@ -51,7 +51,7 @@ pub(crate) struct PatronForm {
     staff_note: String,
     history_kept: Option<String>,
     /// The additional fields, as typed: field id and value (an option id for a list), from
-    /// the inputs named `extra.FIELD.N` (docs/specs/circulacao/patron-attributes.md, item 8).
+    /// the inputs named `extra.FIELD.N` (docs/specs/circulation/patron-attributes.md, item 8).
     extra: Vec<(i64, String)>,
 }
 

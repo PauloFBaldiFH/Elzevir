@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The classifications of the Work (docs/specs/catalogo/bibframe-completo.md, item 29, part
+//! The classifications of the Work (docs/specs/catalog/complete-bibframe.md, item 29, part
 //! 5f), after the Library of Congress conversions (`marc2bibframe2`:
 //! `ConvSpec-050-088.xsl`; `bibframe2marc`: `03-050-088.xml`).
 //!

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `bibframe_to_marc`: the model back to MARC21 (docs/specs/catalogo/mapeamento-marc21.md, §7).
+//! `bibframe_to_marc`: the model back to MARC21 (docs/specs/catalog/marc21-mapping.md, §7).
 //!
 //! The original record is the starting point. Only the parts of the model that differ from
 //! what the original maps to are rewritten, and a rewritten list reuses every original field

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The inventory screen: a reading of the shelf and its report, on the page or as CSV
-//! (docs/specs/catalogo/inventario.md, items 10 to 13).
+//! (docs/specs/catalog/inventory.md, items 10 to 13).
 
 use std::sync::Arc;
 

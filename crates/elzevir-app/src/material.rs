@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What kind of resource a record is, read from its description: the content of the Work
 //! and the carrier of the Instance, each as one of the categories that have an icon
-//! (docs/specs/catalogo/bibframe-completo.md, items 14 and 15).
+//! (docs/specs/catalog/complete-bibframe.md, items 14 and 15).
 
 use elzevir_domain::statement::{Description, Value};
 

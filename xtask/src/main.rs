@@ -7,7 +7,7 @@
 //! - `check-file-size`: no hand-written Rust file exceeds [`file_size::MAX_LINES`] lines.
 //! - `codegen [--check]`: writes (or checks) `crates/elzevir-data/src/generated/` from
 //!   `koha-lock.json` and `data/koha-<series>/`.
-//! - `check-deviations`: validates `docs/desvios-conhecidos.md`.
+//! - `check-deviations`: validates `docs/known-deviations.md`.
 //! - `check-sysprefs`: every Koha preference has a destination in `tools/sysprefs-triage.json`.
 //! - `ledger [where <name>]`: port ledger, Koha subs cited with `/// Koha:` (needs
 //!   `reference/koha`).

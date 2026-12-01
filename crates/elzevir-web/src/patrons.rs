@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Patrons behind the wall: search, record and categories
-//! (docs/specs/circulacao/leitores.md, items 10 to 14; interface §18).
+//! (docs/specs/circulation/patrons.md, items 10 to 14; interface §18).
 
 use std::sync::Arc;
 

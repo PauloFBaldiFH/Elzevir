@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The blank forms that create a family or an Instance, with what carries over from the
-//! previous record (docs/specs/catalogo/criacao.md, items 13 to 19).
+//! previous record (docs/specs/catalog/record-creation.md, items 13 to 19).
 
 use std::sync::Arc;
 
@@ -33,10 +33,10 @@ const CARRIED_INSTANCE: &[&str] = &["Classes", "Publisher", "Place", "Date"];
 pub(crate) struct NewFamilyParams {
     /// The Instance created before, whose values carry over.
     from: Option<i64>,
-    /// A scanned ISBN the new family starts with (docs/specs/catalogo/bipe.md, item 10).
+    /// A scanned ISBN the new family starts with (docs/specs/catalog/barcode-scan.md, item 10).
     isbn: Option<String>,
     /// The key of an approved draft the family starts from
-    /// (docs/specs/catalogo/estacao-de-captura.md, item 8).
+    /// (docs/specs/catalog/capture-station.md, item 8).
     rascunho: Option<String>,
 }
 
@@ -90,7 +90,7 @@ fn station(state: &AppState, isbn: Option<String>) -> Option<DraftStation> {
 }
 
 /// The form of a new family filled from the draft kept under `key`, with the ISBNs the
-/// catalog already has (docs/specs/catalogo/estacao-de-captura.md, items 11 and 12).
+/// catalog already has (docs/specs/catalog/capture-station.md, items 11 and 12).
 async fn drafted_family(state: &AppState, key: &str) -> Response {
     let Some(draft) = state.drafts.as_ref().and_then(|drafts| drafts.kept(key)) else {
         return (StatusCode::NOT_FOUND, state.inner.i18n.get("draft-expired")).into_response();

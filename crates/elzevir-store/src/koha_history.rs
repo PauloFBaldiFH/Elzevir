@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.migrate_koha_history`: one write of Koha's returned loans
-//! (docs/specs/migracao/circulacao-do-koha.md, items 14 to 17).
+//! (docs/specs/migration/koha-circulation.md, items 14 to 17).
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan};

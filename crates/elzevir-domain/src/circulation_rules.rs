@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Circulation rules: where each value comes from, and what a value may be
-//! (docs/specs/circulacao/regras.md).
+//! (docs/specs/circulation/rules.md).
 //!
 //! A rule is a value for one [`RuleKind`] at one scope: a branch, a patron category and a
 //! circulation policy, each of them given or left as "any". Koha's third dimension is the

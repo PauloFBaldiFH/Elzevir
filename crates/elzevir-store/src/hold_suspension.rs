@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `circ.suspend_hold` and `circ.resume_suspended_holds`: a suspended hold keeps its place
-//! in the queue, but no Item fills it (docs/specs/circulacao/reservas.md, item 19).
+//! in the queue, but no Item fills it (docs/specs/circulation/holds.md, item 19).
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};

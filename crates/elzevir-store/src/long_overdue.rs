@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Items on loan long past their due date, declared lost (docs/specs/circulacao/conta.md,
+//! Items on loan long past their due date, declared lost (docs/specs/circulation/account.md,
 //! items 20 to 26).
 
 use elzevir_app::circulation_rules::{CirculationOutput, LongOverdueMarked, RuleKind};

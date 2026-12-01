@@ -8,6 +8,8 @@ use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 
 use super::{Change, git, read, table};
 
+const RENAME_MAP: &str = "tools/i18n/rename-map.tsv";
+
 fn parse(source: &str) -> impl Iterator<Item = (Event<'_>, Range<usize>)> {
     Parser::new_ext(source, Options::ENABLE_TABLES).into_offset_iter()
 }
@@ -85,6 +87,12 @@ fn is_markdown(file: &str) -> bool {
 
 pub(crate) fn check_links(root: &Path) -> Result<(), String> {
     let tracked = git(root, &["ls-files", "-z"])?;
+    let rename_map = root.join(RENAME_MAP);
+    let redirects = if rename_map.is_file() {
+        table(&rename_map)?
+    } else {
+        BTreeMap::new()
+    };
     let mut headings = BTreeMap::new();
     let mut errors = Vec::new();
     let mut links = 0;
@@ -94,7 +102,14 @@ pub(crate) fn check_links(root: &Path) -> Result<(), String> {
         .filter(|file| !file.starts_with("reference/") && !file.starts_with("target/"))
     {
         let path = root.join(file);
-        if is_markdown(file) {
+        if file == RENAME_MAP {
+            for destination in redirects.values() {
+                citations += 1;
+                if !root.join(destination).exists() {
+                    errors.push(format!("{file}: missing destination {destination}"));
+                }
+            }
+        } else if is_markdown(file) {
             let source = read(&path)?;
             for (event, range) in parse(&source) {
                 let Event::Start(Tag::Link { dest_url, .. }) = event else {
@@ -139,7 +154,15 @@ pub(crate) fn check_links(root: &Path) -> Result<(), String> {
                     && path
                         .parent()
                         .is_some_and(|folder| folder.join(target).exists());
-                if !root.join(target).exists() && !manifest_relative {
+                let protected = file.contains("/locales/pt-BR/")
+                    || file.contains("/tests/data/")
+                    || (file.starts_with("crates/elzevir-store/src/")
+                        && path.extension().is_some_and(|ext| ext == "sql"));
+                let historical = protected
+                    && redirects
+                        .get(target)
+                        .is_some_and(|new| root.join(new).exists());
+                if !root.join(target).exists() && !manifest_relative && !historical {
                     errors.push(format!(
                         "{file}:{}: missing path {target}",
                         line(source, offset)
@@ -240,7 +263,10 @@ fn features(
                 record(
                     &mut result,
                     "fenced code",
-                    format!("#{fence_index}: {}", &source[range.clone()]),
+                    format!(
+                        "#{fence_index}: {}",
+                        rename_citations(&source[range.clone()], path_map)
+                    ),
                     row(),
                 );
             }
@@ -252,11 +278,7 @@ fn features(
                 {
                     updated.replace_range(offset..offset + text.len(), &new);
                 } else {
-                    for (offset, cited) in citations_in(raw).collect::<Vec<_>>().into_iter().rev() {
-                        if let Some(new) = path_map.get(cited) {
-                            updated.replace_range(offset..offset + cited.len(), new);
-                        }
-                    }
+                    updated = rename_citations(raw, path_map);
                 }
                 record(&mut result, "inline code", updated, row());
             }
@@ -273,6 +295,20 @@ fn features(
         }
     }
     result
+}
+
+fn rename_citations(source: &str, paths: &BTreeMap<String, String>) -> String {
+    let mut updated = source.to_owned();
+    for (offset, cited) in citations_in(source).collect::<Vec<_>>().into_iter().rev() {
+        if let Some(new) = paths
+            .get(cited)
+            .or_else(|| paths.get(cited.trim_end_matches('/')))
+        {
+            let length = cited.trim_end_matches('/').len();
+            updated.replace_range(offset..offset + length, new);
+        }
+    }
+    updated
 }
 
 fn mapped_link(
@@ -303,8 +339,21 @@ fn mapped_link(
 }
 
 fn renamed_inline_path(path: &str, file: &str, map: &BTreeMap<String, String>) -> Option<String> {
-    if let Some(new) = map.get(path) {
-        return Some(new.clone());
+    if path.is_empty()
+        || path.starts_with(['#', '?'])
+        || path
+            .rsplit('/')
+            .find(|part| !part.is_empty())
+            .is_some_and(|part| matches!(part, "." | ".."))
+    {
+        return None;
+    }
+    if let Some(new) = map.get(path.trim_end_matches('/')) {
+        return Some(if path.ends_with('/') {
+            format!("{new}/")
+        } else {
+            new.clone()
+        });
     }
     if let Some((resolved, None)) = relative(path, file)
         && let Some(new) = map.get(&resolved)
@@ -328,7 +377,7 @@ fn renamed_inline_path(path: &str, file: &str, map: &BTreeMap<String, String>) -
             .to_str()
             .map(|path| path.replace(std::path::MAIN_SEPARATOR, "/"));
     }
-    if path.contains('/') {
+    if path.contains('/') || Path::new(path).extension().is_none() {
         return None;
     }
     let mut candidates = map.iter().filter_map(|(old, new)| {
@@ -356,14 +405,43 @@ pub(super) fn check_translation(
     changes: Vec<Change>,
     map: &Path,
 ) -> Result<(), String> {
-    let path_map = table(map)?;
+    let mut path_map = table(map)?;
+    if path_map.values().collect::<BTreeSet<_>>().len() != path_map.len() {
+        return Err("rename map has duplicate destinations".into());
+    }
+    let base_paths = git(root, &["ls-tree", "-rt", "--name-only", "-z", base])?;
+    let base_paths: BTreeSet<_> = base_paths.split_terminator('\0').collect();
+    let current_paths = git(
+        root,
+        &[
+            "ls-files",
+            "-z",
+            "--cached",
+            "--others",
+            "--exclude-standard",
+        ],
+    )?;
+    let mut current: BTreeSet<&str> = BTreeSet::new();
+    for file in current_paths
+        .split_terminator('\0')
+        .filter(|file| root.join(file).is_file())
+    {
+        current.insert(file);
+        current.extend(
+            file.match_indices('/')
+                .filter_map(|(index, _)| file.get(..index)),
+        );
+    }
+    path_map.retain(|old, new| {
+        old != new
+            && base_paths.contains(old.as_str())
+            && !current.contains(old.as_str())
+            && current.contains(new.as_str())
+    });
     let reverse: BTreeMap<_, _> = path_map
         .iter()
         .map(|(old, new)| (new.as_str(), old.as_str()))
         .collect();
-    if reverse.len() != path_map.len() {
-        return Err("rename map has duplicate destinations".into());
-    }
     let mut documents = Vec::new();
     let mut errors = Vec::new();
     for Change { before, after } in changes {
@@ -481,6 +559,19 @@ mod tests {
         assert_ne!(
             features(old, "a.md", &map, &map),
             features(&new.replace("a();", "b();"), "a.md", &map, &map)
+        );
+        let old_path = concat!("docs", "/old");
+        let new_path = concat!("docs", "/new");
+        let moved = [(old_path.into(), new_path.into())].into();
+        let old_cmd = format!("```sh\ncp {old_path}/* ./backup/\n```\n");
+        let new_cmd = old_cmd.replace(old_path, new_path);
+        assert_eq!(
+            features(&old_cmd, "a.md", &moved, &map),
+            features(&new_cmd, "a.md", &map, &map)
+        );
+        assert_ne!(
+            features(&old_cmd, "a.md", &moved, &map),
+            features(&new_cmd.replace("cp", "mv"), "a.md", &map, &map)
         );
         assert_eq!(
             numbers("2026-11-27 / 1,000").collect::<Vec<_>>(),

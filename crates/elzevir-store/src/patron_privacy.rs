@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `patrons.anonymize` (docs/specs/circulacao/lgpd.md, items 1 to 7): the patron's personal
+//! `patrons.anonymize` (docs/specs/circulation/lgpd.md, items 1 to 7): the patron's personal
 //! data leaves the record, the reading history and the audit log, for good.
 
 use std::collections::BTreeSet;
@@ -69,7 +69,7 @@ pub(crate) fn anonymize(
         // Item 4: a notice keeps what it was about, not where it went.
         "UPDATE notices SET to_address = NULL WHERE patron_id = ?1",
         // The values of the additional fields go with the rest of the record
-        // (docs/specs/circulacao/patron-attributes.md, item 15).
+        // (docs/specs/circulation/patron-attributes.md, item 15).
         "DELETE FROM patron_field_values WHERE patron_id = ?1",
         "UPDATE patrons SET cardnumber = 'anon-' || id, surname = '', first_name = NULL,
                 cpf = NULL, date_of_birth = NULL, email = NULL, phone = NULL, address = NULL,
