@@ -1,12 +1,12 @@
-# Elzevir: definições de implementação
+# Elzevir: implementation decisions
 
-> Status: aprovado por Paulo em 2026-11-12, junto com o início da Fase 0. Complementa [04-decisoes.md](04-decisions.md); onde houver diferença com os docs 01 a 03, vale este documento.
+> Status: approved by Paulo on 2026-11-12 along with the start of Phase 0. Supplements [04-decisions.md](04-decisions.md). This document takes precedence wherever it differs from docs 01 through 03.
 
-Cinco definições que faltavam para começar a escrever código sem retrabalho.
+Five decisions were still needed before writing code could begin without rework.
 
-## 1. Interface da thread escritora: comandos tipados
+## 1. Writer thread interface: typed commands
 
-O resto do sistema não envia funções para a escritora. Envia **comandos**: um `enum` por área, com os dados já validados, e recebe a resposta por um canal de volta.
+The rest of the system sends **commands** to the writer in place of functions. Each area has an `enum` with data that has already been validated, and the caller gets the reply over a return channel.
 
 ```rust
 pub enum WriteCommand {
@@ -26,56 +26,56 @@ pub struct WriteRequest {
 }
 ```
 
-Por quê:
+Reasons:
 
-- **Testável sem banco de verdade.** Um teste monta o comando e confere a decisão; o mesmo comando roda contra o oráculo do Koha nos cenários.
-- **Auditoria de graça.** O comando, serializado, é o registro do `audit_log`: quem pediu o quê, quando. Reaplicar a sequência de comandos reproduz o estado.
-- **Nada escapa da fila.** Uma função enviada poderia capturar qualquer coisa (conexões, `Arc`s, relógio). Um comando só carrega dados.
+- **Testable without a real database.** A test constructs a command and checks the decision. The same command runs against the Koha oracle in scenarios.
+- **Auditing comes with the command.** The serialized command is the `audit_log` record of who requested what and when. Replaying the sequence of commands reproduces the state.
+- **Everything goes through the queue.** A submitted function could capture anything (connections, `Arc`s, the clock). A command carries data only.
 
-Regras:
+Rules:
 
-- O "agora" (`at`) vem dentro do comando, decidido na borda. A escritora nunca lê o relógio.
-- A fila é limitada. Fila cheia devolve `WriteError::Busy` para quem pediu, que responde 503 com `Retry-After`; nunca bloqueia o *runtime* assíncrono.
-- A escritora agrupa comandos que chegam juntos numa só transação (até um limite de tamanho e de tempo), e cada comando recebe a própria resposta.
+- The current time (`at`) is included in the command and determined at the boundary. The writer never reads the clock.
+- The queue is bounded. When it is full, the caller receives `WriteError::Busy` and replies with 503 and `Retry-After`. This never blocks the asynchronous runtime.
+- The writer groups commands that arrive together into one transaction, subject to size and time limits. Each command gets its own reply.
 
-## 2. Várias instituições: uma escritora por instituição, com limites
+## 2. Multiple institutions: one writer per institution, with limits
 
-Cada instituição tem a sua pasta de dados, a sua thread escritora e o seu pool de leitura. Com dezenas de instituições no mesmo servidor, isso precisa de limites:
+Each institution has its own data directory, writer thread, and read pool. Running dozens of institutions on the same server requires limits:
 
-| Recurso | Padrão | Configurável em |
+| Resource | Default | Configured in |
 |---|---|---|
-| Instituições abertas ao mesmo tempo | 64 | `[servidor] instituicoes_abertas` |
-| Conexões de leitura por instituição | 4 | `[banco] leitores` |
-| Tempo sem uso até fechar uma instituição | 15 minutos | `[banco] fechar_apos` |
+| Institutions open at the same time | 64 | `[servidor] instituicoes_abertas` |
+| Read connections per institution | 4 | `[banco] leitores` |
+| Idle time before closing an institution | 15 minutes | `[banco] fechar_apos` |
 
-- Uma instituição é **aberta sob demanda** na primeira requisição para o seu endereço e **fechada** depois do tempo sem uso: a escritora termina a fila, faz `PRAGMA optimize` e um *checkpoint* do WAL, e solta as conexões.
-- Se o limite de instituições abertas for atingido, fecha-se a que está há mais tempo sem uso (LRU).
-- Tarefas agendadas de uma instituição fechada a reabrem no horário e a deixam fechar depois.
-- O Tantivy segue a mesma regra: o índice de cada instituição abre e fecha junto com ela.
+- An institution is **opened on demand** on the first request to its address and **closed** after the idle timeout. The writer drains the queue, runs `PRAGMA optimize` and a WAL checkpoint, and releases the connections.
+- If the open-institution limit is reached, close the least recently used institution (LRU).
+- Scheduled tasks for a closed institution reopen it when due and let it close afterward.
+- Tantivy follows the same rule. Each institution's index opens and closes with the institution.
 
-## 3. Pré-cálculo otimista com `row_version`: adiado
+## 3. Optimistic precomputation with `row_version`: deferred
 
-Na v1 a **escritora faz tudo**: lê, decide (chamando as funções puras do domínio) e grava, dentro da mesma transação. O pré-cálculo nas conexões de leitura com conferência de `row_version` (doc 03, §1.2) fica **fora** até um benchmark mostrar fila na escritora.
+In v1 the **writer does everything** in the same transaction. It reads, makes a decision (calling pure domain functions), and writes. Precomputation on read connections with a `row_version` check (doc 03, §1.2) **stays out** until a benchmark shows queueing at the writer.
 
-- A coluna `row_version` continua existindo desde a primeira migração: custa pouco e serve para cache de fragmentos por versão e para detectar edição concorrente em formulários.
-- Gatilho para reabrir o assunto: p95 de espera na fila da escritora acima de 20 ms no benchmark de circulação, ou importação abaixo da meta de 2.000 registros/s por culpa da escritora.
+- The `row_version` column stays in place from the first migration. It is inexpensive and supports fragment caching by version and detection of concurrent edits in forms.
+- Revisit when p95 wait time in the writer queue exceeds 20 ms in the circulation benchmark, or when the writer causes import throughput to fall below the target of 2,000 records/s.
 
-## 4. Formatos de trabalho
+## 4. Working formats
 
-### Spec
+### Specification
 
-Uma spec por funcionalidade em `docs/specs/<area>/<nome>.md`, com estas seções, nesta ordem:
+One specification per feature in `docs/specs/<area>/<nome>.md`, with these sections in this order:
 
-1. **Comportamento**: o que acontece, em frases curtas e verificáveis.
-2. **Origem no Koha**: subs, telas e testes `.t` consultados, com caminho em `reference/koha/`.
-3. **Paridade**: `exigida` ou `livre` (ver doc 04, §2). Se exigida, os cenários que a provam.
-4. **Casos de borda**: lista numerada; cada um vira um teste ou cenário.
-5. **Desvios**: diferenças intencionais, também registradas em `docs/known-deviations.md`.
-6. **Fora do escopo**.
+1. **Behavior** in short, verifiable sentences.
+2. **Source in Koha**, including consulted subs, screens, and `.t` tests with the path in `reference/koha/`.
+3. **Parity**, either `exigida` or `livre` (see doc 04, §2). If required, include the scenarios that prove it.
+4. **Edge cases** as a numbered list. Each becomes a test or scenario.
+5. **Deviations**, with intentional differences also recorded in `docs/known-deviations.md`.
+6. **Out of scope**.
 
-### Cenário diferencial (YAML)
+### Differential scenario (YAML)
 
-Em `scenarios/<area>/<nome>.yaml`, executado contra o Elzevir e contra o oráculo gravado do Koha:
+The file in `scenarios/<area>/<nome>.yaml` runs against Elzevir and the recorded Koha oracle:
 
 ```yaml
 id: circ-due-date-default-loan
@@ -90,22 +90,22 @@ then:
   - loan: { due: recorded }
 ```
 
-- O oráculo é uma instância real com **relógio real** (doc 04, §3): não dá para fixar a data. Por isso o cenário não traz `now`. Quem grava anota o instante da operação, e a gravação guarda esse instante.
-- A gravação também guarda as **entradas efetivas** que o Koha usou: a regra de circulação resolvida para o contexto (`issuelength`, `lengthunit`, `daysmode`, `hardduedate` e afins), o calendário da biblioteca (dias da semana fechados, feriados fixos e datas avulsas) e as preferências que a sub consulta. O Elzevir refaz o cálculo a partir dessas entradas e deve chegar à mesma saída.
-- `then` diz o que comparar; o valor esperado vem da gravação (`recorded`). Quando o cenário fixa um valor (por exemplo, uma recusa), ele precisa bater com a gravação e com o Elzevir.
-- Nomes de regras e campos seguem o Koha (`issuelength`, `categorycode`) para o executor traduzir sem tabela de apelidos.
-- Só dados fictícios ou o cadastro de exemplo autorizado; o gravador nunca lê outros leitores.
+- The oracle is a real instance with a **real clock** (doc 04, §3). The date cannot be fixed, so the scenario carries no `now`. The person recording notes when the operation occurred, and the recording stores that instant.
+- The recording also stores the **effective inputs** that Koha used: the circulation rule resolved for the context (`issuelength`, `lengthunit`, `daysmode`, `hardduedate`, and related fields), the library calendar (closed weekdays, fixed holidays, and individual dates), and the preferences the subroutine reads. Elzevir repeats the calculation from those inputs and must reach the same output.
+- `then` says what to compare. The expected value comes from the recording (`recorded`). When the scenario fixes a value, such as a refusal, it must match the recording and Elzevir.
+- Rule and field names follow Koha (`issuelength`, `categorycode`) so the runner can translate them without an alias table.
+- Use only fictional data or the approved sample patron record. The recorder never reads other patrons.
 
-### Gravação do oráculo
+### Oracle recording
 
-- Arquivo `scenarios/<area>/<nome>.koha.json`, ao lado do cenário, com: versão do Koha (bate com o `koha-lock.json`), hash do cenário, instante da operação com fuso, entradas efetivas e saídas.
-- O gravador (`elzevir-scenarios`, binário `oracle-record`) lê a URL e as credenciais de variáveis de ambiente, faz a operação pela API REST e pelas telas da equipe, e **desfaz o que fez** (devolve o exemplar, apaga regra criada).
-- O CI comum nunca acessa a instância. Ele confere que cada gravação corresponde ao cenário atual (hash) e que o Elzevir reproduz as saídas.
-- Cenário alterado exige gravação nova; sem acesso ao oráculo, o executor acusa a gravação desatualizada em vez de passar.
+- File `scenarios/<area>/<nome>.koha.json`, next to the scenario, containing the Koha version (matching `koha-lock.json`), scenario hash, operation instant with time zone, effective inputs, and outputs.
+- The recorder (`elzevir-scenarios`, binary `oracle-record`) reads the URL and credentials from environment variables, performs the operation through the REST API and staff screens, and **undoes what it did** (returns the item or deletes a rule it created).
+- Regular CI never accesses the instance. It checks that each recording matches the current scenario by hash and that Elzevir reproduces its outputs.
+- A changed scenario requires a fresh recording. Without access to the oracle, the runner reports a stale recording rather than passing.
 
-### Cenário convertido de teste do Koha (`.t.yaml`)
+### Scenario converted from a Koha test (`.t.yaml`)
 
-Os testes `.t` do Koha fixam todas as entradas e afirmam a saída com `is()`, então já são um oráculo e não precisam de gravação. Cada um vira `scenarios/<area>/<nome>.t.yaml`, com um caso por asserção:
+Koha's `.t` tests fix all inputs and assert the output with `is()`, so they already serve as an oracle and need no recording. Each becomes `scenarios/<area>/<nome>.t.yaml`, with one case per assertion:
 
 ```yaml
 id: calcfine-t
@@ -123,27 +123,27 @@ cases:
     expect: { fine: "29.00" }                    # e/ou due: "AAAA-MM-DDTHH:MM"
 ```
 
-- O caso roda contra a `transition()` pura do domínio; datas são civis, no fuso `timezone` do contexto (padrão UTC).
-- O contexto usa os nomes do Koha: regras (`issuelength`, `renewalperiod`, `daysmode`, `fine`, `firstremind`...), preferências (`useDaysMode`, `ReturnBeforeExpiry`, `finesCalendar`...), `calendar` (`weekly_closed`, `annual`, `closed`, `open`) e `library_hours`.
-- O teste do Koha muda preferências e feriados em sequência; cada caso escreve o estado em vigor na hora da asserção, e um comentário explica quando o `.t` depende de efeito colateral (por exemplo, uma data mutada).
-- Âncoras YAML e `<<` servem para repetir contexto. O CI roda todos os casos (`crates/elzevir-scenarios/tests/koha_tests.rs`).
+- The case runs against the domain's pure `transition()`. Dates are civil dates in the context's `timezone` (UTC by default).
+- The context uses Koha names for rules (`issuelength`, `renewalperiod`, `daysmode`, `fine`, `firstremind`...), preferences (`useDaysMode`, `ReturnBeforeExpiry`, `finesCalendar`...), `calendar` (`weekly_closed`, `annual`, `closed`, `open`), and `library_hours`.
+- The Koha test changes preferences and holidays in sequence. Each case records the state in effect at the assertion, and a comment explains when the `.t` depends on a side effect, such as a mutated date.
+- YAML anchors and `<<` repeat context. CI runs all cases (`crates/elzevir-scenarios/tests/koha_tests.rs`).
 
 ### Logs (`tracing`)
 
-- Eventos estruturados, nunca texto montado: `info!(item = %item_id, branch = %branch, "checkout accepted")`.
-- Mensagem em inglês, curta, no passado ou estado; os dados vão em campos.
-- *Spans* por requisição HTTP, por comando da escritora e por tarefa agendada, com `institution` sempre presente.
-- Níveis: `error` exige ação de alguém; `warn` é anomalia tratada; `info` é evento de negócio; `debug` e `trace` só para diagnóstico.
-- **Nunca** registrar nome, documento, e-mail, telefone ou endereço de leitor, nem senhas e tokens. Leitor aparece só pelo ID interno.
-- Saída em JSON em produção e legível no terminal em desenvolvimento.
+- Use structured events rather than assembled text: `info!(item = %item_id, branch = %branch, "checkout accepted")`.
+- Keep messages short, in English, and in the past tense or describing a state. Put data in fields.
+- Use spans for each HTTP request, writer command, and scheduled task, with `institution` always present.
+- Levels: `error` requires action, `warn` is a handled anomaly, `info` is a business event, and `debug` and `trace` are for diagnostics only.
+- **Never** log a patron's name, ID document, email, telephone, or address, or any passwords or tokens. Patrons are identified exclusively by internal ID.
+- JSON output in production and readable terminal output in development.
 
-## 5. Toolchain e lints
+## 5. Toolchain and lints
 
-- **Rust fixado** em `rust-toolchain.toml` (1.97.0), **edition 2024**, `rust-version` igual no workspace. Atualizar a versão é um PR próprio.
-- **Lints do workspace** em `Cargo.toml`, herdados por todas as crates com `[lints] workspace = true`:
-  - `unsafe_code = "forbid"` em todas as crates. Se o `elzevir-marc` um dia precisar de `unsafe` (só com benchmark), ele troca os lints só dele, num PR que explique o motivo.
-  - Proibidos em código de produção: `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `unreachable`, `indexing_slicing`, `string_slice`, `exit`, `dbg_macro`, `print_stderr`, `float_arithmetic`.
-  - `allow_attributes` e `allow_attributes_without_reason`: exceção só com `#[expect(lint, reason = "...")]`, que também falha quando deixa de ser necessária.
-  - `clippy::pedantic` como aviso, e o CI roda com `-D warnings`.
-  - Em testes, `unwrap`, `expect`, `panic` e indexação são livres (`clippy.toml`).
-- **CI** (`.github/workflows/ci.yml`): `fmt`, `clippy`, `cargo xtask ci` (camadas e tamanho de arquivo) e `cargo-deny` no Linux; testes com `nextest` em Linux e Windows, cada um em x86_64 e ARM64. O macOS saiu da matriz em 2026-11-12 porque os runners são lentos; volta quando o projeto precisar validar a plataforma.
+- **Rust is pinned** in `rust-toolchain.toml` (1.97.0), with **edition 2024** and the same `rust-version` in the workspace. Updating the version gets its own PR.
+- **Workspace lints** in `Cargo.toml`, inherited by every crate through `[lints] workspace = true`:
+  - `unsafe_code = "forbid"` in all crates. If `elzevir-marc` ever needs `unsafe` (only with a benchmark), it changes its own lints in a PR explaining why.
+  - Forbidden in production code: `unwrap_used`, `expect_used`, `panic`, `todo`, `unimplemented`, `unreachable`, `indexing_slicing`, `string_slice`, `exit`, `dbg_macro`, `print_stderr`, `float_arithmetic`.
+  - `allow_attributes` and `allow_attributes_without_reason`: exceptions only with `#[expect(lint, reason = "...")]`, which also fails once no longer needed.
+  - `clippy::pedantic` as a warning, with CI running under `-D warnings`.
+  - Tests may use `unwrap`, `expect`, `panic`, and indexing freely (`clippy.toml`).
+- **CI** (`.github/workflows/ci.yml`): `fmt`, `clippy`, `cargo xtask ci` (layers and file size), and `cargo-deny` on Linux. Tests use `nextest` on Linux and Windows, each on x86_64 and ARM64. macOS left the matrix on 2026-11-12 because its runners are slow. It returns when the project needs to validate that platform.
