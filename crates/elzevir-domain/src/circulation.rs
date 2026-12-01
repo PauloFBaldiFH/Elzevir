@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The circulation state machine of one Item: pure, so the same state and event always
-//! give the same result (docs/arquitetura/03-estrategia-reconstrucao.md, §3.5, and
-//! `docs/specs/circulacao/transicao.md`).
+//! give the same result (docs/architecture/03-reconstruction-strategy.md, §3.5, and
+//! `docs/specs/circulation/transition.md`).
 //!
 //! v0 knows two states (available, on loan) and three events (checkout, renewal,
 //! checkin). Holds, transfers, lost and withdrawn Items come with their tasks.

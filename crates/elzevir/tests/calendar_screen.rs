@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The calendar screen, through the running server (docs/specs/circulacao/calendario.md,
+//! The calendar screen, through the running server (docs/specs/circulation/calendar.md,
 //! items 9 to 14).
 #![expect(
     clippy::unwrap_used,

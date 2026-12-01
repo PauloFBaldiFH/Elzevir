@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Draft sources: other catalogues a cataloguer copies a record from (interface §17.1,
-//! docs/specs/catalogo/fontes-de-rascunho.md). A draft lives only in the answer; nothing
+//! docs/specs/catalog/draft-sources.md). A draft lives only in the answer; nothing
 //! is stored until it is approved.
 
 use elzevir_domain::catalog::IdentifierKind;

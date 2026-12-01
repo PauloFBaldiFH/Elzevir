@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Reading a whole Koha dump for the patron migration
-//! (docs/specs/migracao/leitores-do-koha.md, circulacao-do-koha.md), with fictitious
+//! (docs/specs/migration/koha-patrons.md, circulacao-do-koha.md), with fictitious
 //! patrons.
 #![expect(clippy::unwrap_used, reason = "fixed synthetic dump")]
 

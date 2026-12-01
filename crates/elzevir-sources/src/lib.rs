@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Draft sources at the edge: the SRU and Z39.50 clients behind the application's
-//! [`DraftSource`] port (docs/specs/catalogo/fontes-de-rascunho.md and cliente-z3950.md).
+//! [`DraftSource`] port (docs/specs/catalog/draft-sources.md and cliente-z3950.md).
 //! The HTTP transport and the TCP connection are ports of their own, so this crate holds
 //! the protocols and nothing that talks to the network; the binary gives it the clients.
 

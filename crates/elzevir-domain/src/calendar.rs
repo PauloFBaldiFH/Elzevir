@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A library's opening calendar: weekly closed days, fixed annual holidays and dated
-//! entries (single holidays and exceptions). See `docs/specs/circulacao/vencimento.md`.
+//! entries (single holidays and exceptions). See `docs/specs/circulation/due-date.md`.
 
 use std::collections::{BTreeMap, BTreeSet};
 

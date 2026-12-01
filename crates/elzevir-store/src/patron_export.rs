@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Everything kept about one patron, as one JSON document (docs/specs/circulacao/lgpd.md,
+//! Everything kept about one patron, as one JSON document (docs/specs/circulation/lgpd.md,
 //! items 8 to 11).
 
 use elzevir_domain::patron::PatronId;

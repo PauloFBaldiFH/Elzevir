@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The SIP2 listener of `elzevir serve` (docs/specs/circulacao/sip2.md, items 16 and 17):
+//! The SIP2 listener of `elzevir serve` (docs/specs/circulation/sip2.md, items 16 and 17):
 //! `[sip2]` in `elzevir.toml`, one thread per terminal connection, at most
 //! [`MAX_CONNECTIONS`] at a time.
 

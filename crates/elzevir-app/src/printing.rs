@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Printed documents: spine labels (docs/specs/catalogo/etiquetas.md) and patron cards
-//! (docs/specs/circulacao/carteirinhas.md).
+//! Printed documents: spine labels (docs/specs/catalog/labels.md) and patron cards
+//! (docs/specs/circulation/patron-cards.md).
 
 use elzevir_domain::labels::{code39, split_dewey_call_number};
 use serde::Serialize;

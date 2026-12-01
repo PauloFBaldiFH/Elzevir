@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's calendar (`repeatable_holidays` and `special_holidays`) for the switch
-//! (docs/specs/migracao/troca-do-koha.md, item 7b). Each row becomes an entry of the same
+//! (docs/specs/migration/koha-cutover.md, item 7b). Each row becomes an entry of the same
 //! branch's calendar, as `circ.change_calendar` sets it; nothing becomes a default.
 
 use std::collections::{BTreeMap, BTreeSet};

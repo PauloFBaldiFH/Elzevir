@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `catalog.inventory` (docs/specs/catalogo/inventario.md): the Items read off the shelf
+//! `catalog.inventory` (docs/specs/catalog/inventory.md): the Items read off the shelf
 //! are seen, and the report says what is wrong.
 
 use std::collections::{BTreeMap, BTreeSet};

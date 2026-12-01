@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! An Instance's Items saved as one batch, all or nothing, and read for the grid
-//! (docs/specs/catalogo/exemplares.md).
+//! (docs/specs/catalog/items.md).
 
 use std::collections::HashMap;
 

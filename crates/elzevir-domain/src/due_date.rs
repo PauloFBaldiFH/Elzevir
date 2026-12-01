@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Due date of a loan or a renewal. See `docs/specs/circulacao/vencimento.md`.
+//! Due date of a loan or a renewal. See `docs/specs/circulation/due-date.md`.
 
 use jiff::civil::{Date, Time};
 use jiff::{ToSpan, Zoned};

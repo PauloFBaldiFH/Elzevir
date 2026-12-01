@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The work lists read the `audit_log` (docs/specs/catalogo/facetas.md, items 15 and 16).
+//! The work lists read the `audit_log` (docs/specs/catalog/facets.md, items 15 and 16).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

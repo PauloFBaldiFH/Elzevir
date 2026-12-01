@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The registries a library keeps for its Items: branches with their contact data,
 //! the shelving places and collections of each branch, and circulation policies
-//! (docs/specs/catalogo/bibframe-completo.md, items 23a to 23d and 23f).
+//! (docs/specs/catalog/complete-bibframe.md, items 23a to 23d and 23f).
 
 use elzevir_domain::catalog::{BranchId, CollectionId, PolicyId, SublocationId};
 use serde::{Deserialize, Serialize};

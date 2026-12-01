@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Batch import of MARC21 files (docs/specs/catalogo/importacao.md).
+//! Batch import of MARC21 files (docs/specs/catalog/import.md).
 //!
 //! Reading and mapping are pure, so they run on several threads; the records then go to
 //! the writer one by one, in file order. The order is what keeps a parallel import equal
-//! to a serial one (docs/arquitetura/03-estrategia-reconstrucao.md, §1.2 items 2 and 8).
+//! to a serial one (docs/architecture/03-reconstruction-strategy.md, §1.2 items 2 and 8).
 
 pub mod authority;
 pub mod batches;
@@ -57,7 +57,7 @@ pub struct ImportOptions {
     /// Records read and mapped together before they are handed to the writer.
     pub chunk: NonZeroUsize,
     /// How records are matched with stored ones; `None` stores every record
-    /// (docs/specs/catalogo/casamento.md).
+    /// (docs/specs/catalog/record-matching.md).
     pub matching: Option<Matching>,
     /// The library's translation of its Koha item types, applied to what each record does
     /// not already say (bibframe-completo.md, item 23e).
@@ -368,7 +368,7 @@ pub fn import_koha_sql<R: BufRead, S: RecordSink>(
 }
 
 /// Imports the catalog read from a whole Koha database through the same path as
-/// [`import_koha_sql`] (docs/specs/migracao/troca-do-koha.md, item 8).
+/// [`import_koha_sql`] (docs/specs/migration/koha-cutover.md, item 8).
 ///
 /// # Errors
 /// A stopped writer; committed records stay.

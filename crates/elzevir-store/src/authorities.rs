@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Editing an agent or a subject once for every record that names it, and linking one
-//! to a Work (docs/specs/catalogo/autoridades.md).
+//! to a Work (docs/specs/catalog/authorities.md).
 
 use elzevir_app::authorities::{AgentView, AuthorityReader, MAX_IDENTIFIERS, SubjectView};
 use elzevir_app::catalog::{

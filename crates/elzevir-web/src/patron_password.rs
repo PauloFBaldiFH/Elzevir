@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The staff setting or taking away a patron's OPAC password
-//! (docs/specs/opac/conta-do-leitor.md, items 1 to 4).
+//! (docs/specs/opac/patron-account.md, items 1 to 4).
 
 use std::sync::Arc;
 

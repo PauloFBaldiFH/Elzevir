@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A record created from the staff screen exports valid MARC and is found by the search
-//! (docs/specs/catalogo/criacao.md, the done criterion of task 2.6).
+//! (docs/specs/catalog/record-creation.md, the done criterion of task 2.6).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"

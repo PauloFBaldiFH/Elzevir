@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Paying and writing off what a patron owes (docs/specs/circulacao/conta.md).
+//! Paying and writing off what a patron owes (docs/specs/circulation/account.md).
 
 use elzevir_domain::account::{CreditType, DebitType, PaymentKind, PaymentRefusal};
 use elzevir_domain::catalog::{BranchId, Money};

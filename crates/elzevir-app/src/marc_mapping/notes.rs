@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Notes with a type of their own, custodial history and frequency (docs/specs/catalogo/
+//! Notes with a type of their own, custodial history and frequency (docs/specs/catalog/
 //! bibframe-completo.md, item 29, part 5b), after the Library of Congress conversion
 //! (`marc2bibframe2`: `ConvSpec-5XX.xsl` and `ConvSpec-3XX.xsl`).
 //!

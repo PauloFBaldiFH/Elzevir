@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! UNIMARC in and out through the store (docs/specs/catalogo/unimarc.md, items 15 to 19).
+//! UNIMARC in and out through the store (docs/specs/catalog/unimarc.md, items 15 to 19).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"

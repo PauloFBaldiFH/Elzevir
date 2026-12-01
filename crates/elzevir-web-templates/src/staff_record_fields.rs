@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Every filled field of a focused block (docs/specs/catalogo/listagem.md, items 42 to 45).
+//! Every filled field of a focused block (docs/specs/catalog/listing.md, items 42 to 45).
 
 use askama::Template;
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Catalog commands and the catalog read port, through the real writer
-//! (docs/specs/catalogo/modelo-bibliografico.md).
+//! (docs/specs/catalog/bibliographic-model.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

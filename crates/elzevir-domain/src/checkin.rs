@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What a checkin does to an Item: whether its loan ends, whether it is found, and where
-//! it must go next (docs/specs/circulacao/devolucao.md).
+//! it must go next (docs/specs/circulation/check-in.md).
 //!
 //! Fines, suspensions and the hold an Item answers are worked out by their own modules; the
 //! checkin only learns whether a hold keeps the Item here.

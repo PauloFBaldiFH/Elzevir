@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The translation of a library's Koha item types into BIBFRAME, kept at the MARC edge
-//! (docs/specs/catalogo/bibframe-completo.md, items 23e and 32).
+//! (docs/specs/catalog/complete-bibframe.md, items 23e and 32).
 //!
 //! It is data of one library, never code of Elzevir: a tab-separated file says, for a Koha
 //! type code, which classes and which coded statements a record of that type has. The

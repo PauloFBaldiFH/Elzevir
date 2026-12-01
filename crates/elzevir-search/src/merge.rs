@@ -4,7 +4,7 @@
 //!
 //! Segments are what the search executor spreads over the cores. A filter that matches
 //! most of a large catalog counts its facets over every matching document
-//! (docs/specs/catalogo/facetas.md, item 12); with one segment of 800 000 documents that
+//! (docs/specs/catalog/facets.md, item 12); with one segment of 800 000 documents that
 //! is one core's work; in segments of 64 000 every core gets a share of about the same size.
 
 use tantivy::index::SegmentMeta;
