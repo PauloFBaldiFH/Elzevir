@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `catalog.change_saved_list`: lists of families the team saves
-//! (docs/specs/catalogo/lote.md, items 15 to 21).
+//! (docs/specs/catalog/batch.md, items 15 to 21).
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;

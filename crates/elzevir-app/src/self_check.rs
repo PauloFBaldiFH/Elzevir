@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What a self-check terminal reads beyond the circulation desk: an Item by its barcode,
 //! the patron a hold is for, and whether a patron is blocked
-//! (docs/specs/circulacao/sip2.md, items 20, 25 and 27).
+//! (docs/specs/circulation/sip2.md, items 20, 25 and 27).
 
 use elzevir_domain::account::{DebtCheck, DebtSettings, check_debt};
 use elzevir_domain::catalog::{BranchId, ItemId, Money};

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron port on SQLite: commands through the writer, reads through the pool
-//! (docs/specs/circulacao/leitores.md, items 10 to 14).
+//! (docs/specs/circulation/patrons.md, items 10 to 14).
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_account::{
@@ -80,7 +80,7 @@ fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
 
 /// `?1` the card number, `?2` the CPF digits, `?3` a `LIKE` pattern for names (or
 /// `NULL`), `?4` the most rows. `?1` and `?3` also find the values of searchable additional
-/// fields (docs/specs/circulacao/patron-attributes.md, item 14).
+/// fields (docs/specs/circulation/patron-attributes.md, item 14).
 // Unit separator between due moments: a zoned date-time never holds it.
 const SEARCH: &str = "SELECT p.id, p.cardnumber, p.surname, p.first_name, c.name, p.expires,
                              b.name,

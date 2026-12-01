@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The registries of branches, shelving places, collections and circulation policies
-//! (docs/specs/catalogo/bibframe-completo.md, items 23d and 23f).
+//! (docs/specs/catalog/complete-bibframe.md, items 23d and 23f).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

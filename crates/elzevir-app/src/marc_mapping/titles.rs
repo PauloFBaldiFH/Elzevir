@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Titles other than the preferred one (docs/specs/catalogo/bibframe-completo.md, item 29,
+//! Titles other than the preferred one (docs/specs/catalog/complete-bibframe.md, item 29,
 //! part 5a), after the Library of Congress conversion (`marc2bibframe2`:
 //! `ConvSpec-200-247not240-Titles.xsl`).
 //!

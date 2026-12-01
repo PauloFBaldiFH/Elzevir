@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.migrate_koha`: one write of the migration of patrons from Koha
-//! (docs/specs/migracao/leitores-do-koha.md). Koha's codes go only to the edge tables
+//! (docs/specs/migration/koha-patrons.md). Koha's codes go only to the edge tables
 //! `koha_codes` (branches) and `koha_keys` (categories, patrons).
 
 use elzevir_app::commands::WriteRefusal;

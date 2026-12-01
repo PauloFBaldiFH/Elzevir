@@ -1,6 +1,6 @@
 # Interface BIBFRAME: listagem, catalogação e exemplares (especificação conceitual)
 
-> **Atenção (2026-11-14):** a diretriz de BIBFRAME completo ([ADR 0003](adr/0003-bibframe-completo.md), [spec](specs/catalogo/bibframe-completo.md)) substitui o foco 80/20 dentro do bloco de edição (§3), os perfis por categoria (§4.2) e "Todos os campos" (§20 item 10): o formulário mostra todas as propriedades oficiais, sem expandir, e o tipo de material vem das listas da LC.
+> **Atenção (2026-11-14):** a diretriz de BIBFRAME completo ([ADR 0003](adr/0003-complete-bibframe.md), [spec](specs/catalog/complete-bibframe.md)) substitui o foco 80/20 dentro do bloco de edição (§3), os perfis por categoria (§4.2) e "Todos os campos" (§20 item 10): o formulário mostra todas as propriedades oficiais, sem expandir, e o tipo de material vem das listas da LC.
 >
 > Status: v1. A v0 (2026-11-13) partiu do esboço interativo `bibframe-E.html` ("Esboço Teórico v4"); a v1 incorpora o esboço `elzevir-esboco-v9.html` (coluna de Autoridades, estações de captura no bloco, muro Acervo ↔ Leitores, `Esc` direto para a visão geral), com os ajustes aprovados por Paulo em 2026-11-13 (§16 a §19). **Não há código de produção aqui.** É o contrato de interação para a Onda 1 e a Onda 2 do frontend ([visão de arquitetura](ARCHITECTURE_VISION.md), A.3 e B.6) e para as rotas e comandos que as servem.
 >
@@ -228,7 +228,7 @@ Mostra origem → destino, **o que será movido** (contagens: "3 Instâncias, 12
 
 ## 9. Ação na tela → comando → tabelas → MARC
 
-Toda escrita é um comando tipado da escritora (`WriteCommand::Catalog`), registrado no `audit_log`. Nenhuma tela escreve SQL; o MARC nunca é guardado editado: a exportação o gera do modelo mais o registro original (`bibframe_to_marc`, tarefa 1.6, spec `docs/specs/catalogo/mapeamento-marc21.md` §1.5). O papel que a visão chamava de `raw_marc_extra` é o de `source_records` (B.2, aprovado).
+Toda escrita é um comando tipado da escritora (`WriteCommand::Catalog`), registrado no `audit_log`. Nenhuma tela escreve SQL; o MARC nunca é guardado editado: a exportação o gera do modelo mais o registro original (`bibframe_to_marc`, tarefa 1.6, spec `docs/specs/catalog/marc21-mapping.md` §1.5). O papel que a visão chamava de `raw_marc_extra` é o de `source_records` (B.2, aprovado).
 
 | Ação | Comando | Tabelas | Efeito no MARC exportado |
 |---|---|---|---|
@@ -395,7 +395,7 @@ A validação de onde uma cordinha pode cair é por **papel da ligação**, não
 ### 16.3 Editar e renomear
 
 - Editar uma autoridade muda **todos** os registros ligados. O bloco focado mostra o alcance antes de salvar ("afeta 3.012 registros") e o comando (`catalog.update_agent`, `catalog.update_subject`) recusa com `row_version` velho, como os demais.
-- O mesmo comando, na mesma transação, **sobe o `row_version` de todas as Instâncias ligadas** e grava um efeito de reindexação para cada uma. Sem isso, o cache de páginas do OPAC por versão do registro (spec `docs/specs/opac/busca-e-registro.md`, item 9) mostraria o nome antigo. A reindexação vai em lotes pelo indexador (tarefa 1.8), sem travar a escritora.
+- O mesmo comando, na mesma transação, **sobe o `row_version` de todas as Instâncias ligadas** e grava um efeito de reindexação para cada uma. Sem isso, o cache de páginas do OPAC por versão do registro (spec `docs/specs/opac/search-and-record.md`, item 9) mostraria o nome antigo. A reindexação vai em lotes pelo indexador (tarefa 1.8), sem travar a escritora.
 - Mesclar autoridades segue §7 (Agente → Agente), e o cabeçalho de origem vira forma variante.
 - Identificadores externos (VIAF, LCNAF, BN) ficam em `agent_identifiers` (§10) e aparecem no bloco focado como chips com link para a fonte.
 
@@ -498,7 +498,7 @@ Aprovadas por Paulo em 2026-11-14, com o rascunho `elzevir-rascunho-v10.html` co
 12. **Largura das colunas.** Obra e Instância são as colunas mais largas, porque têm os campos que o catalogador lê; Autoridades e Hub são as mais estreitas (proporção de referência 0,8 : 0,7 : 1,55 : 1,7 : 1,35). Ocultar uma coluna devolve a largura dela às outras.
 9. **Validar sem travar.** Campo opcional vazio nunca impede salvar. Faltar campo obrigatório do perfil marca o registro como "incompleto", que entra na lista de trabalho; só o mínimo para existir (título da Obra, título da Instância, tipo de material) é recusa no comando.
 10. **Todos os campos BIBFRAME.** O bloco focado tem "Todos os campos", que mostra, além do perfil da categoria (§4.2), todas as propriedades que o modelo guarda para aquela entidade, agrupadas (títulos variantes, identificadores, notas, relações, papéis, datas, público), ainda sem etiqueta MARC. Propriedade do BIBFRAME que o modelo não guarda entra pela lista de lacunas (§10), com migração e mapeamento antes da tela.
-11. **Exportar o registro.** O bloco focado da Instância exporta o registro em MARC21 (ISO 2709) e MARCXML, pela mesma `bibframe_to_marc` da exportação em lote, e em BIBFRAME 2.0 RDF/XML, no vocabulário da Library of Congress. Exporta também nos formatos de citação e intercâmbio RIS, BibTeX, MODS e Dublin Core ([citação e intercâmbio](specs/catalogo/citacao-e-intercambio.md)). A seleção de várias famílias exporta em lote no mesmo formato.
+11. **Exportar o registro.** O bloco focado da Instância exporta o registro em MARC21 (ISO 2709) e MARCXML, pela mesma `bibframe_to_marc` da exportação em lote, e em BIBFRAME 2.0 RDF/XML, no vocabulário da Library of Congress. Exporta também nos formatos de citação e intercâmbio RIS, BibTeX, MODS e Dublin Core ([citação e intercâmbio](specs/catalog/citation-and-interchange.md)). A seleção de várias famílias exporta em lote no mesmo formato.
 
 | Mecânica | Tarefa |
 |---|---|
@@ -513,7 +513,7 @@ Aprovadas por Paulo em 2026-11-14, com o rascunho `elzevir-rascunho-v10.html` co
 ## 21. Importação universal na interface da equipe
 
 Proposta I0; a implementação da tela pertence ao I7 da
-[spec de importação universal](specs/catalogo/importacao-universal.md).
+[spec de importação universal](specs/catalog/universal-import.md).
 É uma rota própria da equipe, acessível com permissão de catalogação.
 Não é uma tela do TUI. Usa Askama + HTMX e Fluent (en antes de pt-BR).
 
@@ -608,7 +608,7 @@ Partimos do rascunho v2 do OPAC (Paulo, 2026-11-20), com três ajustes pedidos p
 4. **Últimos catalogados.** Mostra as 12 Instâncias mais novas que não estão ocultas no OPAC, da mais nova para a mais antiga. Cada uma aparece como um cartão de livro com o número de chamada, o título, o primeiro contribuidor e a data, e leva a `/record/{id}`. O número de chamada é o do primeiro exemplar que tiver um; sem exemplar, vale a classificação da Obra. Os dados saem de uma consulta só (`CatalogReader::recent_instances`), sem nenhum dado de leitor. Se a leitura falhar, a página abre com a caixa vazia em vez de dar erro, porque a busca continua funcionando.
 5. **Rolagem.** Sem script, a faixa rola de lado. O script `elzevir-opac.js` mostra os botões "anterior" e "próximo", que andam uma tela por vez.
 6. **Conta do leitor.** Por enquanto é um placeholder: os campos e o botão ficam desabilitados, com o aviso de que a entrada do leitor vem depois (tarefa 3.10). A entrada será pelo número do cartão, nunca pelo nome.
-7. **Mural.** Os recados ficam guardados no servidor ([mural](specs/interface/mural.md)). O OPAC mostra só os recados públicos, e a nota de boas-vindas fixa aparece quando não há nenhum.
+7. **Mural.** Os recados ficam guardados no servidor ([mural](specs/interface/noticeboard.md)). O OPAC mostra só os recados públicos, e a nota de boas-vindas fixa aparece quando não há nenhum.
 
 ## 24. Zoom: modo compacto e modo completo
 

@@ -163,7 +163,7 @@ def main():
             sys.exit("the oracle's rules did not come back as they were: check them by hand")
     json.dump({
         "koha_version": KOHA_VERSION,
-        "spec": ["docs/specs/circulacao/conta.md"],
+        "spec": ["docs/specs/circulation/account.md"],
         "recorder": "tools/fines-recorder/record.py",
         "patron": {"category": "B", "library": "MAIN"},
         "preferences": {**PREFERENCES, FINES_MODE: "production"},

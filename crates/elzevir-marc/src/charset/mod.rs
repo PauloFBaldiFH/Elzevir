@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Legacy character sets to UTF-8 (task 1.4, docs/specs/marc/conversao-de-caracteres.md).
+//! Legacy character sets to UTF-8 (task 1.4, docs/specs/marc/character-conversion.md).
 
 mod iso5426;
 mod marc8;

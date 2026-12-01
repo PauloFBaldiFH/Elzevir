@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What finding a lost Item does to the charges of its loss, by the rules `lostreturn` and
-//! `processingreturn` (docs/specs/circulacao/lost-items.md, items 9 to 16).
+//! `processingreturn` (docs/specs/circulation/lost-items.md, items 9 to 16).
 
 use elzevir_app::circulation_rules::RuleKind;
 use elzevir_app::item_status::LostFound;

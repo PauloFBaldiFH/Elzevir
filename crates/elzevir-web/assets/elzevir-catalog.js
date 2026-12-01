@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Cords and focus of the staff catalog listing (docs/specs/catalogo/listagem.md, sketch v9): one
+// Cords and focus of the staff catalog listing (docs/specs/catalog/listing.md, sketch v9): one
 // Bezier curve from each parent block to each child block, with the label the server wrote
 // in Fluent. A block may have several parents: `data-parent` lists them separated by
 // spaces and `data-cord-label` lists their labels, in the same order, separated by `|`.

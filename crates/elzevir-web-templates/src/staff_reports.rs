@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The reports screen (docs/specs/operacao/relatorios.md, items 10 to 13).
+//! The reports screen (docs/specs/operations/reports.md, items 10 to 13).
 
 use askama::Template;
 

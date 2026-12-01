@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Fixed reports, each also as CSV (docs/specs/operacao/relatorios.md).
+//! Fixed reports, each also as CSV (docs/specs/operations/reports.md).
 
 mod conversion;
 pub mod spreadsheet;

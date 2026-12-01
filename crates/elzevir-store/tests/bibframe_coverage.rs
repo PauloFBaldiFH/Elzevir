@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Model coverage of the BIBFRAME ontology (docs/specs/catalogo/bibframe-completo.md,
+//! Model coverage of the BIBFRAME ontology (docs/specs/catalog/complete-bibframe.md,
 //! items 3 and 10a to 10g): every property that describes a Hub, Work, Instance or Item
 //! either has a typed column or comes back unchanged after being stored as a statement.
 #![expect(

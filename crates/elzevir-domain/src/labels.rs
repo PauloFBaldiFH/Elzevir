@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Printed labels and cards (docs/specs/catalogo/etiquetas.md, docs/specs/circulacao/carteirinhas.md).
+//! Printed labels and cards (docs/specs/catalog/labels.md, docs/specs/circulation/patron-cards.md).
 
 /// The lines a Dewey call number takes on a spine label: the class, with any letters before
 /// it on a line of their own, then each word of the rest.
@@ -88,7 +88,7 @@ fn prefixed_class(class: &str) -> Option<(&str, &str)> {
 /// The Dewey main class of a call number: the hundreds (0, 100, …, 900) of the first line
 /// of its spine label that starts with three digits or more, after any letters before it
 /// ([`split_dewey_call_number`]); `None` when it does not start with a class
-/// (docs/specs/operacao/relatorios.md, item 5).
+/// (docs/specs/operations/reports.md, item 5).
 #[must_use]
 pub fn dewey_main_class(call_number: &str) -> Option<u16> {
     let lines = split_dewey_call_number(call_number);

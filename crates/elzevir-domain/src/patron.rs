@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Patrons and their categories: identities, the CPF and the enrolment period
-//! (docs/specs/circulacao/leitores.md).
+//! (docs/specs/circulation/patrons.md).
 
 use jiff::ToSpan;
 use jiff::civil::Date;
@@ -14,7 +14,7 @@ pub struct PatronId(pub i64);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct PatronCategoryId(pub i64);
 
-/// An additional patron field the library defined (docs/specs/circulacao/patron-attributes.md).
+/// An additional patron field the library defined (docs/specs/circulation/patron-attributes.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct PatronFieldId(pub i64);
 

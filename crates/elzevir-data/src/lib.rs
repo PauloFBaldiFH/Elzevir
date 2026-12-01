@@ -28,7 +28,7 @@ pub struct KohaReference {
 /// One Koha system preference: its default and the `elzevir.toml` field it becomes.
 ///
 /// Koha: `installer/data/mysql/mandatory/sysprefs.sql`; the field comes from
-/// `tools/sysprefs-triage.json` (docs/specs/migracao/preferencias-do-koha.md).
+/// `tools/sysprefs-triage.json` (docs/specs/migration/koha-preferences.md).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct KohaSyspref {
     /// The name, as in `systempreferences.variable`.

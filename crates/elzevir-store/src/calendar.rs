@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `circ.change_calendar` and each branch's calendar (docs/specs/circulacao/calendario.md).
+//! `circ.change_calendar` and each branch's calendar (docs/specs/circulation/calendar.md).
 
 use elzevir_app::calendar::{
     CalendarAction, CalendarBook, CalendarChange, Holiday, HolidayText, HolidayWhen,

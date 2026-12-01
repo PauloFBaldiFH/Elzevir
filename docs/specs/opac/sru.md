@@ -1,6 +1,6 @@
 # Servidor SRU do catálogo público (v0)
 
-> Status: v0, tarefa 4.6b. Base: [doc 03](../../arquitetura/03-estrategia-reconstrucao.md), Fase 4, tarefa 4.6; [OAI-PMH](oai-pmh.md) (4.6a); [busca](../catalogo/busca.md); [ocultar no OPAC](../catalogo/ocultar-no-opac.md); [fontes de rascunho](../catalogo/fontes-de-rascunho.md) (o cliente SRU do Elzevir). Protocolo: SRU 1.1, 1.2 e 2.0 com CQL, [diagnósticos](https://www.loc.gov/standards/sru/diagnostics/diagnosticsList.html) `info:srw/diagnostic/1`. Critério da tarefa: **um cliente externo encontra e colhe os registros visíveis no OPAC, nada oculto**.
+> Status: v0, tarefa 4.6b. Base: [doc 03](../../architecture/03-reconstruction-strategy.md), Fase 4, tarefa 4.6; [OAI-PMH](oai-pmh.md) (4.6a); [busca](../catalog/search.md); [ocultar no OPAC](../catalog/opac-visibility.md); [fontes de rascunho](../catalog/draft-sources.md) (o cliente SRU do Elzevir). Protocolo: SRU 1.1, 1.2 e 2.0 com CQL, [diagnósticos](https://www.loc.gov/standards/sru/diagnostics/diagnosticsList.html) `info:srw/diagnostic/1`. Critério da tarefa: **um cliente externo encontra e colhe os registros visíveis no OPAC, nada oculto**.
 
 Um cliente SRU (outro Koha, o próprio Elzevir, um catálogo coletivo) busca o acervo público por CQL e recebe MARCXML ou Dublin Core. A busca é a do OPAC: o mesmo índice, sem as Instâncias ocultas.
 
@@ -56,14 +56,14 @@ Um cliente SRU (outro Koha, o próprio Elzevir, um catálogo coletivo) busca o a
     - tudo (`serverChoice`): `=`, `all` e `adj` como a caixa do OPAC; `any`, qualquer palavra;
     - códigos (identificador, ano, idioma, código de barras, número): `=`, `==` e `exact`, valor inteiro.
     Outra relação dá **19** com a relação. Modificador (`=/stem`) dá **20**; modificador em booleano e `prox` dão **37**.
-10a. **Truncagem**: `*` sem `\` no começo ou no fim do termo, com ou sem aspas, trunca como o atributo 5 do Z39.50 ([Z39.50](z3950.md), item 10): `dc.title=brasi*` acha "Brasil" e "brasileiro", `*ileiro` acha pelo fim, `*asil*` pelo meio. Sem `*`, a palavra acha só o seu radical. Um termo sem índice (`cql.anywhere`, `dc.anywhere` ou só o termo) com `*` no fim, sem a relação `any`, é a caixa de busca do OPAC com as palavras completadas ([busca](../catalogo/busca.md), item 5a): `"historia do brasil*"` completa as três palavras e acha também o ISBN digitado.
+10a. **Truncagem**: `*` sem `\` no começo ou no fim do termo, com ou sem aspas, trunca como o atributo 5 do Z39.50 ([Z39.50](z3950.md), item 10): `dc.title=brasi*` acha "Brasil" e "brasileiro", `*ileiro` acha pelo fim, `*asil*` pelo meio. Sem `*`, a palavra acha só o seu radical. Um termo sem índice (`cql.anywhere`, `dc.anywhere` ou só o termo) com `*` no fim, sem a relação `any`, é a caixa de busca do OPAC com as palavras completadas ([busca](../catalog/search.md), item 5a): `"historia do brasil*"` completa as três palavras e acha também o ISBN digitado.
 11. Termo vazio (`""`, ou só `*`) dá **27**. `*` no meio do termo e `?` sem `\` dão **28**. Parênteses sem par dão **13**. `sortBy` dá **80**. Atribuição de prefixo (`>dc="…"`) e o resto que a gramática não lê dão **10**.
 12. **Limites**: até 64 cláusulas e 16 níveis de parênteses; mais que isso dá **10**.
 
 ### Resultado
 
 13. A busca usa o escopo do OPAC: **Instância oculta não entra** no total nem nos registros. Ordem: relevância, como o OPAC.
-14. Cada registro é a Instância como a [exportação MARC](../marc/escrita.md) a grava, **com os exemplares** (952), como o servidor Z39.50/SRU do Koha entrega. Em Dublin Core, o crosswalk é o do [OAI-PMH](oai-pmh.md), item 16, no elemento `srw_dc:dc` (`info:srw/schema/1/dc-schema`).
+14. Cada registro é a Instância como a [exportação MARC](../marc/writing.md) a grava, **com os exemplares** (952), como o servidor Z39.50/SRU do Koha entrega. Em Dublin Core, o crosswalk é o do [OAI-PMH](oai-pmh.md), item 16, no elemento `srw_dc:dc` (`info:srw/schema/1/dc-schema`).
 15. O índice é atualizado depois da gravação. Uma Instância que ficou oculta, sumiu ou não se grava em MARC entre a busca e a leitura sai como **diagnóstico substituto** no lugar do registro (`recordSchema` `info:srw/schema/1/diagnostics-v1.1`, diagnóstico **64**), sem nenhum dado dela.
 16. `numberOfRecords` é o total; `nextRecordPosition` vem quando há mais registros depois da página. Cada registro leva `recordSchema` (o nome pedido, normalizado: `marcxml` ou `dc`), `recordPacking` (1.x) ou `recordXMLEscaping` (2.0), `recordData` e `recordPosition`.
 17. Um diagnóstico traz `uri` (`info:srw/diagnostic/1/N`), `details` quando há, e `message` (a descrição da lista do SRU). Falha do banco ou do índice dá **1** ("General system error") sem detalhe, e o log registra a causa.

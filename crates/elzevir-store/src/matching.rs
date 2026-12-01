@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Importing a record against the stored ones, and replacing a stored record
-//! (docs/specs/catalogo/casamento.md).
+//! (docs/specs/catalog/record-matching.md).
 
 use std::collections::BTreeSet;
 

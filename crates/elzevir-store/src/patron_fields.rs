@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.*_field`: the additional patron fields
-//! (docs/specs/circulacao/patron-attributes.md, items 1 to 7).
+//! (docs/specs/circulation/patron-attributes.md, items 1 to 7).
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patron_fields::{

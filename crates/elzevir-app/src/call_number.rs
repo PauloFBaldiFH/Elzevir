@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The call number the item grid suggests for an Instance: its classification and the
-//! author notation from the library's table (docs/specs/catalogo/numero-de-chamada.md).
+//! author notation from the library's table (docs/specs/catalog/call-number.md).
 
 use elzevir_domain::call_number::{AuthorTable, MainEntry, NotationError};
 use elzevir_domain::catalog::AgentKind;

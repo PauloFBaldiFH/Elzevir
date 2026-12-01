@@ -1,12 +1,12 @@
 # Colheita OAI-PMH do catálogo público (v0)
 
-> Status: v0, tarefa 4.6a. Base: [doc 03](../../arquitetura/03-estrategia-reconstrucao.md), Fase 4, tarefa 4.6; [OPAC](busca-e-registro.md); [ocultar no OPAC](../catalogo/ocultar-no-opac.md); [escrita MARC](../marc/escrita.md); protocolo [OAI-PMH 2.0](https://www.openarchives.org/OAI/openarchivesprotocol.html). Critério da tarefa: **um cliente externo encontra e colhe os registros visíveis no OPAC, nada oculto**.
+> Status: v0, tarefa 4.6a. Base: [doc 03](../../architecture/03-reconstruction-strategy.md), Fase 4, tarefa 4.6; [OPAC](search-and-record.md); [ocultar no OPAC](../catalog/opac-visibility.md); [escrita MARC](../marc/writing.md); protocolo [OAI-PMH 2.0](https://www.openarchives.org/OAI/openarchivesprotocol.html). Critério da tarefa: **um cliente externo encontra e colhe os registros visíveis no OPAC, nada oculto**.
 
 A tarefa 4.6 tem três partes, cada uma num PR:
 
 - **4.6a, OAI-PMH** (esta spec): colheita dos registros do OPAC por `/oai`.
 - **4.6b, servidor SRU**: busca do OPAC por SRU 1.2/2.0, com CQL, em spec própria.
-- **4.6c, servidor Z39.50**: a mesma busca por Z39.50, sobre o BER da [tarefa 4.3](../catalogo/cliente-z3950.md), em spec própria.
+- **4.6c, servidor Z39.50**: a mesma busca por Z39.50, sobre o BER da [tarefa 4.3](../catalog/z3950-client.md), em spec própria.
 
 Um registro OAI é uma **Instância**, como no Koha um registro é um `biblio`: é a unidade que a exportação MARC grava e que o OPAC mostra em `/record/{id}`.
 
@@ -53,7 +53,7 @@ Um registro OAI é uma **Instância**, como no Koha um registro é um `biblio`: 
 
 ### Metadados
 
-15. `marc21` e `marcxml` são o mesmo **MARCXML** de um registro (`<record xmlns="http://www.loc.gov/MARC21/slim">`), gerado pela [escrita MARC](../marc/escrita.md) da Instância, **sem os campos de exemplar** (`952`), como o Koha no modo simples (`include_items` desligado). O registro leva o `942 $n` da marca de oculta, como a exportação.
+15. `marc21` e `marcxml` são o mesmo **MARCXML** de um registro (`<record xmlns="http://www.loc.gov/MARC21/slim">`), gerado pela [escrita MARC](../marc/writing.md) da Instância, **sem os campos de exemplar** (`952`), como o Koha no modo simples (`include_items` desligado). O registro leva o `942 $n` da marca de oculta, como a exportação.
 16. `oai_dc` é o **Dublin Core simples**, tirado desse MARC pelas regras do `MARC21slim2OAIDC.xsl` do Koha, nesta ordem:
     - `dc:title`: `245 $a $b $f $g $h $k`;
     - `dc:creator`: cada `100`, `110`, `111`, `700`, `710`, `711` e `720`, com os subcampos;

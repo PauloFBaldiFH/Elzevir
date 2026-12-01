@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's status names and item status dates through the real store, and their check
-//! (docs/specs/circulacao/lost-items.md, items 17 and 18).
+//! (docs/specs/circulation/lost-items.md, items 17 and 18).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

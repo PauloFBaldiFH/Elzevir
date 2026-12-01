@@ -109,7 +109,7 @@ def main():
             sys.exit("the oracle's rules did not come back as they were: check them by hand")
     json.dump({
         "koha_version": KOHA_VERSION,
-        "spec": "docs/specs/circulacao/regras.md",
+        "spec": "docs/specs/circulation/rules.md",
         "recorder": "tools/circ-rules-recorder/record.py",
         "raw": [{"context": rules["context"], "rules": present(rules)} for rules in raw],
         "effective": effective,

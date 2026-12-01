@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Circulation rules set and read through the real store (docs/specs/circulacao/regras.md).
+//! Circulation rules set and read through the real store (docs/specs/circulation/rules.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The MARC21 edge of the catalog: `marc_to_bibframe` (docs/specs/catalogo/mapeamento-marc21.md).
+//! The MARC21 edge of the catalog: `marc_to_bibframe` (docs/specs/catalog/marc21-mapping.md).
 //!
 //! This is the only place, with the export that will mirror it, that reads MARC tags.
 //! Everything it does not map stays in the preserved source record.
@@ -360,7 +360,7 @@ pub fn source_leader_conventions(source: &[u8]) -> Option<Statement> {
 }
 
 /// Whether a stored source record hides its Instance from the OPAC (`942 $n`), for
-/// records stored before the model kept it (docs/specs/catalogo/ocultar-no-opac.md).
+/// records stored before the model kept it (docs/specs/catalog/opac-visibility.md).
 #[must_use]
 pub fn source_opac_hidden(source: &[u8]) -> bool {
     RecordRef::parse(source, &Limits::default()).is_ok_and(|parsed| {

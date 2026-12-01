@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Sending the queued e-mail notices (docs/specs/circulacao/avisos.md, part c).
+//! Sending the queued e-mail notices (docs/specs/circulation/notices.md, part c).
 //!
 //! Koha runs `misc/cronjobs/process_message_queue.pl` every 15 minutes from cron; here the
 //! server sends the pending notices on its own, as often. The text is written when the

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Fixed import baseline for the universal import roadmap
-//! (docs/specs/catalogo/importacao-universal.md, I1).
+//! (docs/specs/catalog/universal-import.md, I1).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: setup and import failures must fail the test"

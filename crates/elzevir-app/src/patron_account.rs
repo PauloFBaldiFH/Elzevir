@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron signing in to the OPAC and reading their own account
-//! (docs/specs/opac/conta-do-leitor.md).
+//! (docs/specs/opac/patron-account.md).
 
 use elzevir_domain::patron::PatronId;
 use jiff::civil::Date;
@@ -44,7 +44,7 @@ pub struct PatronCredentials {
     /// The first name, or the surname without one; the only name the OPAC home shows.
     pub greeting: String,
     /// The Argon2id hash, or Koha's bcrypt hash brought by the migration
-    /// (docs/specs/migracao/leitores-do-koha.md, item 12); `None` when there is no password.
+    /// (docs/specs/migration/koha-patrons.md, item 12); `None` when there is no password.
     pub password_hash: Option<String>,
 }
 
@@ -73,7 +73,7 @@ pub struct PatronAccount {
     /// Whether the returned loans are kept, as the patron agreed.
     pub reading_history: ReadingHistory,
     /// The additional fields shown on the OPAC, read only
-    /// (docs/specs/circulacao/patron-attributes.md, item 13).
+    /// (docs/specs/circulation/patron-attributes.md, item 13).
     pub extra_lines: Vec<crate::patron_fields::ExtraLine>,
 }
 
