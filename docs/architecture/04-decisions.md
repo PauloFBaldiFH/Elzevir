@@ -1,76 +1,76 @@
-# Elzevir: registro de decisões do planejamento
+# Elzevir: planning decision record
 
-> Status: decisões tomadas por Paulo em 2026-11-12, durante o planejamento. Complementa [01](01-architecture-assessment.md), [02](02-implementation-approach.md) e [03](03-reconstruction-strategy.md); onde houver diferença, vale este documento.
-> A implementação ainda não começou. Quando começar, cada decisão marcada com **ADR** vira um registro próprio em `docs/adr/`.
+> Status: decisions made by Paulo on 2026-11-12 during planning. Supplements [01](01-architecture-assessment.md), [02](02-implementation-approach.md), and [03](03-reconstruction-strategy.md). This document takes precedence wherever they differ.
+> Implementation has yet to begin. Once it starts, each decision marked **ADR** gets its own record in `docs/adr/`.
 
-## Sumário
+## Contents
 
-1. [Decisões de base](#1-decisões-de-base)
-2. [Princípio: o Elzevir não é uma cópia 1 para 1 do Koha](#2-princípio-o-elzevir-não-é-uma-cópia-1-para-1-do-koha)
-3. [Koha de referência e oráculo](#3-koha-de-referência-e-oráculo)
-4. [Bibliotecas, redes e instituições](#4-bibliotecas-redes-e-instituições)
-5. [OPAC e interface da equipe](#5-opac-e-interface-da-equipe)
-6. [Plataformas e distribuição](#6-plataformas-e-distribuição)
-7. [Painel de gestão no terminal](#7-painel-de-gestão-no-terminal)
-8. [Funcionalidades do Koha Nexus](#8-funcionalidades-do-koha-nexus)
-9. [Ajustes da revisão externa](#9-ajustes-da-revisão-externa)
-10. [Perfil da biblioteca de referência](#10-perfil-da-biblioteca-de-referência)
-11. [Em aberto](#11-em-aberto)
+1. [Foundational decisions](#1-foundational-decisions)
+2. [Principle: Elzevir is not a 1-to-1 copy of Koha](#2-principle-elzevir-is-not-a-1-to-1-copy-of-koha)
+3. [Reference Koha and oracle](#3-reference-koha-and-oracle)
+4. [Libraries, networks, and institutions](#4-libraries-networks-and-institutions)
+5. [OPAC and staff interface](#5-opac-and-staff-interface)
+6. [Platforms and distribution](#6-platforms-and-distribution)
+7. [Terminal management panel](#7-terminal-management-panel)
+8. [Koha Nexus features](#8-koha-nexus-features)
+9. [External review adjustments](#9-external-review-adjustments)
+10. [Reference library profile](#10-reference-library-profile)
+11. [Open issues](#11-open-issues)
 
 ---
 
-## 1. Decisões de base
+## 1. Foundational decisions
 
-| # | Tema | Decisão | ADR |
+| # | Topic | Decision | ADR |
 |---|---|---|---|
-| 1 | Licença | **GPL-3.0-or-later**, a mesma do Koha, para que estudar e reaproveitar o Koha não restrinja o projeto. Arquivo `LICENSE` na raiz; cada arquivo-fonte leva o cabeçalho SPDX `GPL-3.0-or-later`. | sim |
-| 2 | Porte | **Biblioteca única e redes de bibliotecas.** Uma base atende uma instituição com uma ou várias unidades (até ~20 unidades e ~2 milhões de itens por base SQLite). Várias instituições independentes podem dividir o mesmo servidor (§4). | sim |
-| 3 | Código do Koha | Fica em **`reference/`, fora do workspace Cargo**: nunca é compilado nem empacotado com o Elzevir. Pode virar um repositório separado mais tarde sem mudar nada no resto. | sim |
-| 4 | Formatos | **Importação e exportação em MARC21, MARCXML e UNIMARC; a base interna é BIBFRAME 2.0.** MARC21 primeiro (Fase 1), UNIMARC na Fase 4. | sim |
-| 5 | Modelo de dados | **Relacional, com a ontologia BIBFRAME da LC completa** (diretriz de 2026-11-14, [ADR 0003](../adr/0003-complete-bibframe.md); antes: "inspirado em BIBFRAME 2.0") (Obra, Instância, Item, Agente, Assunto em tabelas tipadas), **com o registro MARC original preservado** para exportação sem perdas. Sem triple store RDF; BIBFRAME em RDF só como formato de exportação. | sim |
-| 6 | Acesso ao SQLite | **`rusqlite` com ator de escrita única**: uma thread dedicada é dona de todas as escritas (fila limitada, transações em lote), e um pool de conexões atende as leituras em paralelo (WAL). | sim |
-| 7 | Idiomas | **Inglês como idioma principal da v1, depois português do Brasil.** Os demais idiomas entram mais tarde. Todo texto de interface passa por Fluent desde o primeiro dia, para que traduzir seja só acrescentar arquivos. | sim |
-| 8 | Norma descritiva | **RDA como padrão**, com troca para AACR2 por biblioteca no `elzevir.toml` (Paulo, 2026-11-15). A norma escolhe as regras de preenchimento que o servidor aplica; o modelo e a exportação são os mesmos nas duas. | não |
+| 1 | License | **GPL-3.0-or-later**, the same as Koha, so that studying and reusing Koha does not restrict the project. The root `LICENSE` file holds the license. Each source file carries the SPDX header `GPL-3.0-or-later`. | yes |
+| 2 | Scale | **Single libraries and library networks.** One database serves an institution with one or several branches (up to ~20 branches and ~2 million items per SQLite database). Several independent institutions can share a server (§4). | yes |
+| 3 | Koha code | Stays in **`reference/`, outside the Cargo workspace**. Elzevir never compiles or packages it. It can move to a separate repository later without affecting anything else. | yes |
+| 4 | Formats | **Import and export in MARC21, MARCXML, and UNIMARC, with BIBFRAME 2.0 as the internal model.** MARC21 first (Phase 1), UNIMARC in Phase 4. | yes |
+| 5 | Data model | **Relational, with the complete LC BIBFRAME ontology** (directive of 2026-11-14, [ADR 0003](../adr/0003-complete-bibframe.md), formerly "inspired by BIBFRAME 2.0") (Work, Instance, Item, Agent, and Subject in typed tables), **with the original MARC record preserved** for lossless export. The model uses no RDF triple store. RDF BIBFRAME is an export format only. | yes |
+| 6 | SQLite access | **`rusqlite` with a single writer actor.** One dedicated thread owns all writes (bounded queue, batched transactions), and a connection pool serves reads in parallel (WAL). | yes |
+| 7 | Languages | **English is the primary language for v1, followed by Brazilian Portuguese.** Other languages come later. All interface text goes through Fluent from day one, so translation only requires adding files. | yes |
+| 8 | Descriptive standard | **RDA by default**, with a per-library switch to AACR2 in `elzevir.toml` (Paulo, 2026-11-15). The standard selects the entry rules the server applies. Both standards use the same model and export. | no |
 
-Consequência do item 7: chaves de mensagem, textos-padrão de avisos e a documentação de uso nascem em inglês; a tradução pt-BR é uma tarefa explícita logo depois da v1 e entra no CI como verificação de chaves faltantes.
+As a consequence of item 7, message keys, default notice text, and user documentation start in English. The pt-BR translation is an explicit task right after v1 and is included in CI as a check for missing keys.
 
-## 2. Princípio: o Elzevir não é uma cópia 1 para 1 do Koha
+## 2. Principle: Elzevir is not a 1-to-1 copy of Koha
 
-O Horizon reconstrói o Minecraft quase 1 para 1, porque qualquer diferença quebra o jogador. O Elzevir usa **o método** do Horizon (versão fixada, oráculo, livro-razão, extração, camadas), mas **não o objetivo de cópia**:
+Horizon reconstructs Minecraft almost 1-to-1 because any difference breaks things for the player. Elzevir adopts **Horizon's method** (pinned version, oracle, ledger, extraction, layers) without adopting **its goal of copying**:
 
-- **Paridade exigida** onde o comportamento é observável e a biblioteca depende dele: cálculo de datas e calendário, multas, fila de reservas, exportação MARC, SIP2 e Z39.50.
-- **Liberdade para melhorar** interface, configuração (`elzevir.toml` tipado no lugar de ~935 preferências do sistema) e busca.
-- Toda diferença intencional numa área de paridade fica listada em `docs/known-deviations.md`.
-- Técnicas de desempenho mais elaboradas só entram quando um benchmark pede.
+- **Require parity** where behavior is observable and the library depends on it: date and calendar calculations, fines, the hold queue, MARC export, SIP2, and Z39.50.
+- **Allow improvements** to the interface, configuration (typed `elzevir.toml` in place of ~935 system preferences), and search.
+- List every intentional difference in a parity area in `docs/known-deviations.md`.
+- Adopt more elaborate performance techniques only when a benchmark calls for them.
 
-**ADR:** sim (o primeiro, ao começar o código).
+**ADR:** yes (the first one, when coding starts).
 
-## 3. Koha de referência e oráculo
+## 3. Reference Koha and oracle
 
-- **Versão-alvo: a estável mais recente, Koha 26.05.05**, a mesma da instância de testes. O código fica em `reference/koha` (submódulo, §1 item 3) e o `koha-lock.json` fixa essa versão.
-- **Oráculo:** a instância de testes de Paulo (decisão de 2026-11-12, que substitui o koha-testing-docker no GitHub Actions). Um gravador roda contra ela só quando alguém o chama, com as credenciais em variáveis de ambiente; as saídas ficam gravadas no repositório e o CI compara contra a gravação, sem acessar a instância. Formato e regras em 05, §4.
-- **Instância de testes:** cópia descartável e separada da produção, com os leitores removidos (só fica o cadastro de exemplo, que Paulo autorizou usar). Tem o acervo, as regras de circulação e o calendário reais da biblioteca. O backup nunca entra no repositório git, e credenciais nunca vão para documentos ou para o repositório.
+- **Target version: the latest stable release, Koha 26.05.05**, the same as on the test instance. The code stays in `reference/koha` (submodule, §1 item 3), and `koha-lock.json` pins that version.
+- **Oracle:** Paulo's test instance (decision of 2026-11-12, replacing koha-testing-docker in GitHub Actions). A recorder runs against it only when someone invokes it, with credentials in environment variables. Its outputs are recorded in the repository, and CI compares against the recording without accessing the instance. Format and rules are in 05, §4.
+- **Test instance:** a disposable copy separate from production, with patrons removed (only the sample record that Paulo authorized for use remains). It has the library's real collection, circulation rules, and calendar. Keep the backup out of the Git repository and credentials out of all documents and the repository.
 
-## 4. Bibliotecas, redes e instituições
+## 4. Libraries, networks, and institutions
 
-Dois níveis, ambos requisitos desde o início:
+Two levels, both required from the start:
 
-| Nível | Como funciona | Limite indicativo |
+| Level | How it works | Indicative limit |
 |---|---|---|
-| **Rede dentro de uma instituição** | Uma única base do Elzevir; `branch_id` em tudo que é de unidade (itens, empréstimos, regras, calendários, usuários da equipe); regras e calendários por unidade, como no Koha. | ~20 unidades, ~2 milhões de itens |
-| **Várias instituições no mesmo servidor** | Cada instituição tem a sua pasta de dados (base SQLite + índice Tantivy), isolada das outras. O mesmo binário atende todas; a instituição é escolhida pelo endereço (domínio ou subdomínio) da requisição. | definido por máquina |
+| **Network within an institution** | One Elzevir database. Use `branch_id` for everything scoped to a branch (items, loans, rules, calendars, and staff users). Rules and calendars are per branch, as in Koha. | ~20 branches, ~2 million items |
+| **Several institutions on one server** | Each institution has its own data directory (SQLite database + Tantivy index), isolated from the others. The same binary serves them all. The request address (domain or subdomain) selects the institution. | depends on the machine |
 
-Cada instituição tem o **seu próprio OPAC e a sua própria interface da equipe**, no seu domínio ou subdomínio. Dentro de uma instituição, cada unidade pode ter a **sua visão do OPAC** (acervo, horários e identidade visual da unidade). Isolamento por pasta também simplifica backup, restauração e remoção de uma instituição.
+Each institution has **its own OPAC and staff interface** on its domain or subdomain. Within an institution, each branch can have **its own view of the OPAC** (branch collection, hours, and visual identity). Directory isolation also simplifies backing up, restoring, and removing an institution.
 
-**ADR:** sim.
+**ADR:** yes.
 
-## 5. OPAC e interface da equipe
+## 5. OPAC and staff interface
 
-- **Padrão:** mesma porta, separados por caminho: OPAC em `/`, equipe em `/equipe` (o caminho final pode mudar quando a interface em inglês for definida).
-- **Configurável** em três modos, oferecidos pelo painel na instalação:
-  1. mesma porta e mesmo endereço, separados por caminho (padrão);
-  2. separados por nome de host;
-  3. equipe numa porta ou interface de rede própria, com lista opcional de IPs permitidos.
+- **Default:** same port, separated by path. OPAC at `/`, staff at `/equipe` (the final path may change when the English interface is defined).
+- **Configurable** in three modes, offered by the panel during installation:
+  1. same port and address, separated by path (default);
+  2. separated by hostname;
+  3. staff on a dedicated port or network interface, with an optional IP allowlist.
 
 ```toml
 [opac]
@@ -83,58 +83,58 @@ host   = "equipe.biblioteca.palotina.exemplo"
 permitir_ips = ["192.168.0.0/24"]
 ```
 
-HTTPS é embutido (sem exigir Nginx, Apache ou IIS), com opção de rodar atrás de um proxy reverso.
+HTTPS is built in (Nginx, Apache, or IIS are optional), with the option to run behind a reverse proxy.
 
-## 6. Plataformas e distribuição
+## 6. Platforms and distribution
 
-**Plataformas de produção, todas de primeira classe:** Linux, macOS, Windows (desktop) e Windows Server, em **x86_64 e ARM64**. Só 64 bits. Mínimos sugeridos: Windows 10, Windows Server 2019, macOS 12.
+**All production platforms are first-class:** Linux, macOS, Windows (desktop), and Windows Server, on **x86_64 and ARM64**. 64-bit only. Suggested minimums: Windows 10, Windows Server 2019, and macOS 12.
 
-**Fora do escopo:** BSD e hospedagem em Android. (Android como cliente, por exemplo leitura de código de barras pelo navegador, fica como ideia para depois da v1.)
+**Out of scope:** BSD and hosting on Android. (Android as a client, for example barcode scanning through the browser, remains an idea for after v1.)
 
-| Plataforma | Entrega | Serviço |
+| Platform | Delivery | Service |
 |---|---|---|
-| Linux | Binário estático (musl + mimalloc) que roda em qualquer distribuição; pacotes `.deb`, `.rpm`, `tar.gz` e imagem de container | systemd e OpenRC |
-| Windows e Windows Server | `.msi` | Serviço do Windows nativo; regra de firewall; oferta de exclusão do Defender para a pasta de dados; avisos de energia e atualização no desktop |
+| Linux | Static binary (musl + mimalloc) that runs on any distribution, with `.deb`, `.rpm`, `tar.gz`, and a container image | systemd and OpenRC |
+| Windows and Windows Server | `.msi` | Native Windows service, firewall rule, option to exclude the data directory from Defender, and desktop power and update notices |
 | macOS | `.pkg` | launchd |
 
-- A base de dados precisa estar em **disco local** (SQLite em WAL não funciona com segurança em compartilhamento de rede); o `init` verifica isso.
-- **CI** compila e testa nas três famílias de sistema e nas duas arquiteturas; testes de importação e indexação rodam no Windows desde a Fase 0. Distribuições Linux testadas: Debian/Ubuntu, família RHEL (Rocky/Alma) e Alpine.
+- The database must be on a **local disk** (SQLite in WAL mode cannot operate safely on a network share). `init` checks this.
+- **CI** builds and tests on all three OS families and both architectures. Import and indexing tests run on Windows starting in Phase 0. Tested Linux distributions: Debian/Ubuntu, the RHEL family (Rocky/Alma), and Alpine.
 
-**ADR:** sim.
+**ADR:** yes.
 
-## 7. Painel de gestão no terminal
+## 7. Terminal management panel
 
-- Painel simples no terminal, no espírito do painel do Koha Nexus, escrito **em Rust com `ratatui`** e embutido no mesmo binário: `elzevir panel`.
-- É só uma interface sobre os mesmos subcomandos de linha de comando, que continuam utilizáveis em scripts: `init`, `status`, `backup`, `update`, `scheduler`, `domain`, usuários administradores, `logs`, `reindex`, `import`.
-- Funciona igual nas quatro plataformas, sem Python ou outro interpretador instalado.
+- A simple terminal panel in the spirit of the Koha Nexus panel, written **in Rust with `ratatui`** and built into the same binary: `elzevir panel`.
+- It provides an interface over the same CLI subcommands, which remain usable in scripts: `init`, `status`, `backup`, `update`, `scheduler`, `domain`, administrator users, `logs`, `reindex`, `import`.
+- Works the same on all four platforms without installing Python or another interpreter.
 
-## 8. Funcionalidades do Koha Nexus
+## 8. Koha Nexus features
 
-O Koha Nexus é o painel do Paulo que instala e estende o Koha. As funcionalidades abaixo têm lugar previsto no Elzevir; os detalhes serão discutidos depois, quando o repositório do Nexus for compartilhado.
+Koha Nexus is Paulo's panel for installing and extending Koha. The features below have a planned place in Elzevir. Details will be discussed later when the Nexus repository is shared.
 
-| Funcionalidade do Nexus | Onde entra no Elzevir |
+| Nexus feature | Where it fits in Elzevir |
 |---|---|
-| Busca Z39.50 avançada em vários servidores | Núcleo, Fase 4. Na Fase 1 o fluxo de catalogação já nasce com um ponto de extensão de **"fontes de rascunho"**, que também servirá para SRU e para catalogação assistida por IA a partir de fotos |
-| Personalização visual avançada | *Tokens* de design desde a Fase 0; editor visual depois |
-| Subdomínios gratuitos (Cloudflare Worker) | Considerado valioso; combina com o modelo de várias instituições por servidor (§4). Forma de inclusão a discutir |
-| Backups na nuvem com rclone | Primeiro o backup nativo do SQLite; destinos rclone depois |
-| Lista intuitiva de tarefas agendadas (cron) | Modelo para a tela do agendador interno do Elzevir (Fase 3) |
+| Advanced Z39.50 search across multiple servers | Core, Phase 4. In Phase 1, the cataloging workflow already includes a **"draft sources"** extension point, also intended for SRU and AI-assisted cataloging from photos |
+| Advanced visual customization | Design *tokens* starting in Phase 0, visual editor later |
+| Free subdomains (Cloudflare Worker) | Considered valuable and fits the model of several institutions per server (§4). How to include it remains for discussion |
+| Cloud backups with rclone | Native SQLite backup first, rclone destinations later |
+| Intuitive scheduled task list (cron) | Model for Elzevir's internal scheduler screen (Phase 3) |
 
-## 9. Ajustes da revisão externa
+## 9. External review adjustments
 
-Três ajustes aceitos a partir da revisão do Gemini, já aplicados nos docs 01 a 03:
+Three adjustments accepted from the Gemini review, already applied to docs 01 through 03:
 
-- **A. Leitura MARC sem `unsafe` por padrão.** `elzevir-marc` lê os arquivos em fluxo, com um *buffer* reaproveitado, e o `RecordRef` empresta fatias desse *buffer*. Mapear o arquivo (`memmap2`) só entra se um benchmark mostrar ganho, num único bloco `unsafe` documentado. As crates de domínio, aplicação e web usam `#![forbid(unsafe_code)]`.
-- **B. Fase 0 enxuta.** Prioridade: workspace, CI, `elzevir-store` e `elzevir-marc`. O extrator começa só com `$RULE_KINDS`, o livro-razão começa como um script pequeno, e o executor de cenários passa para o início da Fase 1 (tarefa 1.0 do doc 03).
-- **C. Askama mantido, com medição.** Os templates ficam numa crate própria, `elzevir-web-templates`, e o CI mede o tempo de recompilação incremental depois de mudar um template. Se passar de ~10 segundos, reavaliamos o MiniJinja para as telas.
+- **A. MARC reading without `unsafe` by default.** `elzevir-marc` streams files with a reused buffer, and `RecordRef` borrows slices from that buffer. File mapping (`memmap2`) is added only when a benchmark demonstrates a gain, in a single documented `unsafe` block. The domain, application, and web crates use `#![forbid(unsafe_code)]`.
+- **B. Lean Phase 0.** Prioritize the workspace, CI, `elzevir-store`, and `elzevir-marc`. The extractor starts with `$RULE_KINDS` only, the ledger starts as a small script, and the scenario runner moves to the start of Phase 1 (task 1.0 in doc 03).
+- **C. Keep Askama and measure it.** Templates go in their own crate, `elzevir-web-templates`, and CI measures incremental rebuild time after a template change. If it exceeds ~10 seconds, reconsider MiniJinja for the screens.
 
-## 10. Perfil da biblioteca de referência
+## 10. Reference library profile
 
-A primeira biblioteca usuária (Biblioteca Municipal de Palotina) usa **MARC21**, classificação **CDD** e a **tabela Cutter PHA**. Esses três itens entram nos testes de aceitação desde a Fase 1 (importação, exibição, número de chamada e etiquetas).
+The first participating library (Biblioteca Municipal de Palotina) uses **MARC21**, **CDD** classification, and the **PHA Cutter table**. All three are included in acceptance tests starting in Phase 1 (import, display, call number, and labels).
 
-## 11. Em aberto
+## 11. Open issues
 
-- Como incluir os subdomínios gratuitos (§8).
-- Demais funcionalidades do Koha Nexus, quando o repositório for compartilhado.
-- Android como cliente (leitura de código de barras), depois da v1.
-- Ainda há detalhes de planejamento a definir antes de começar a implementação.
+- How to include free subdomains (§8).
+- Other Koha Nexus features when the repository is shared.
+- Android as a client (barcode scanning), after v1.
+- Planning details remain to be decided before implementation begins.
