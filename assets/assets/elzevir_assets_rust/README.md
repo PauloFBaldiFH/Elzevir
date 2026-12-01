@@ -6,7 +6,7 @@ Este pacote reúne **cinco artes originais**, geradas por funções Rust:
 - `src/assets/caranguejo_bibliotecario_busca.rs` — caranguejo com lupa, expressão de dúvida e estante; ideal para tela 404 e buscas sem resultados.
 - `src/assets/caranguejo_leitor.rs` — caranguejo com óculos lendo um livro; versões com e sem fundo.
 - `src/assets/elzevir_tray_icon.rs` — o novo ícone vetorial do caranguejo leitor, com óculos, livro e patas visíveis, para favicon e bandeja. Mantém o nome e os formatos de saída anteriores.
-- `src/assets/elzevir_backup_icon.rs` — caranguejo com um banco de dados e um cadeado para identificar backups.
+- `src/assets/elzevir_backup_icon.rs` — caranguejo com um banco de dados, com cadeado para backups criptografados e sem cadeado para backups sem criptografia.
 
 **Os desenhos são código vetorial, não PNG/JPG codificados em base64 ou arquivos de imagem externos.**
 
@@ -24,6 +24,7 @@ Saída: `generated-assets/`, com SVGs, PNGs (16, 24, 32, 48, 64, 128, 256, 512 p
 cargo run --release -- --only elzevir_tray_icon
 cargo run --release -- --only caranguejo_bibliotecario_busca
 cargo run --release -- --only elzevir_backup_icon
+cargo run --release -- --only elzevir_backup_icon_unencrypted
 cargo run --release -- --svg-only
 cargo run --release -- --out ./assets-gerados
 ```
