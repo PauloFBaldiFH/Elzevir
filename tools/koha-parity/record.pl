@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Records Koha's own answers on a copy of a library, for `elzevir parity-koha`
-# (docs/specs/migracao/koha-parity.md). Read only: it calls Koha's functions and writes
+# (docs/specs/migration/koha-parity.md). Read only: it calls Koha's functions and writes
 # nothing to the database.
 #
 #     sudo koha-shell INSTANCE -c 'perl record.pl [--now YYYY-MM-DDTHH:MM] [--every N]' > answers.json

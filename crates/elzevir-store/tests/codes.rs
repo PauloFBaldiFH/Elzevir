@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Names for the code tables (docs/specs/catalogo/tabelas-de-codigos.md, items 2 to 5).
+//! Names for the code tables (docs/specs/catalog/code-tables.md, items 2 to 5).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! UNIMARC both ways (docs/specs/catalogo/unimarc.md, §3).
+//! UNIMARC both ways (docs/specs/catalog/unimarc.md, §3).
 
 use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield, Tag};
 

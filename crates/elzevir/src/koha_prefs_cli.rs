@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir import-koha-prefs`: Koha's system preferences as an `elzevir.toml`
-//! (docs/specs/migracao/preferencias-do-koha.md).
+//! (docs/specs/migration/koha-preferences.md).
 
 use std::path::PathBuf;
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Z39.50 client against recorded answers (docs/specs/catalogo/cliente-z3950.md,
+//! The Z39.50 client against recorded answers (docs/specs/catalog/z3950-client.md,
 //! items 18 to 22). No test touches the network: each connection replays messages kept in
 //! `tests/data/z3950-*.ber`, built byte by byte from the standard's ASN.1, since the
 //! development environment reaches no Z39.50 server.

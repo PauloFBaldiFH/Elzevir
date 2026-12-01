@@ -1,5 +1,5 @@
 {
-  "_comment": "Which Elzevir crates each workspace crate may depend on (any dependency kind). Checked by `cargo xtask check-layers`. See docs/arquitetura/02-modo-de-implementacao.md, section 2.",
+  "_comment": "Which Elzevir crates each workspace crate may depend on (any dependency kind). Checked by `cargo xtask check-layers`. See docs/architecture/02-implementation-approach.md, section 2.",
   "crates": {
     "elzevir-data": [],
     "elzevir-domain": ["elzevir-data"],

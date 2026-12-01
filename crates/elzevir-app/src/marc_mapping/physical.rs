@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The physical description of the Instance (docs/specs/catalogo/bibframe-completo.md, item
+//! The physical description of the Instance (docs/specs/catalog/complete-bibframe.md, item
 //! 29, part 5e), after the Library of Congress conversions (`marc2bibframe2`:
 //! `ConvSpec-3XX.xsl`; `bibframe2marc`: `06-3XX.xml`).
 //!

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Helpers over descriptions (docs/specs/catalogo/bibframe-completo.md): the description a
+//! Helpers over descriptions (docs/specs/catalog/complete-bibframe.md): the description a
 //! new family starts with, and the texts that search and display read from statements.
 
 use elzevir_domain::statement::{Description, Statement, Value};

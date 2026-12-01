@@ -42,7 +42,7 @@ pub struct Marc8Text<'a> {
 /// Decodes a MARC-8 value.
 ///
 /// Koha: `MARC::Charset::marc8_to_utf8`, called by `C4::Charset::_marc_marc8_to_utf8`
-/// with errors ignored. See docs/specs/marc/conversao-de-caracteres.md for its quirks,
+/// with errors ignored. See docs/specs/marc/character-conversion.md for its quirks,
 /// which are reproduced here (trailing diacritics are lost, `ESC $` always designates G0).
 #[must_use]
 pub fn marc8_to_utf8(bytes: &[u8]) -> Marc8Text<'_> {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The status of an Item at the desk, and the names of the status numbers
-//! (docs/specs/circulacao/lost-items.md, items 2 and 3).
+//! (docs/specs/circulation/lost-items.md, items 2 and 3).
 
 use std::sync::Arc;
 

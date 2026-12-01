@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The fixed reports, read from the pool (docs/specs/operacao/relatorios.md).
+//! The fixed reports, read from the pool (docs/specs/operations/reports.md).
 
 pub(crate) mod library;
 mod studio;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The fixed reports, on the page or as CSV (docs/specs/operacao/relatorios.md, items 10
+//! The fixed reports, on the page or as CSV (docs/specs/operations/reports.md, items 10
 //! to 13).
 
 use std::sync::Arc;

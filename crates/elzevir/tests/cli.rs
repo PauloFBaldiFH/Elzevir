@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir import` and `elzevir export` as a user runs them
-//! (docs/specs/catalogo/linha-de-comando.md).
+//! (docs/specs/catalog/command-line.md).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -179,7 +179,7 @@ fn a_data_directory_in_use_is_refused() {
 
 #[test]
 fn a_koha_dump_brings_its_patrons_once() {
-    // docs/specs/migracao/leitores-do-koha.md: the dump as `koha-dump` writes it, gzipped.
+    // docs/specs/migration/koha-patrons.md: the dump as `koha-dump` writes it, gzipped.
     let dump = std::fs::read(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../elzevir-app/tests/data/koha-patrons.sql"
@@ -255,7 +255,7 @@ fn a_koha_dump_brings_its_patrons_once() {
 
 #[test]
 fn koha_preferences_become_an_elzevir_toml() {
-    // docs/specs/migracao/preferencias-do-koha.md: a whole-database dump, with a table the
+    // docs/specs/migration/koha-preferences.md: a whole-database dump, with a table the
     // importer skips.
     let dump = "CREATE DATABASE /*!32312 IF NOT EXISTS*/ `koha_library`;\nUSE `koha_library`;\n\
         CREATE TABLE `borrowers` (`borrowernumber` int(11) NOT NULL, `surname` mediumtext);\n\
@@ -395,7 +395,7 @@ fn switch_dump() -> (String, String) {
 
 #[test]
 fn a_koha_dump_switches_to_elzevir_in_one_command() {
-    // docs/specs/migracao/troca-do-koha.md.
+    // docs/specs/migration/koha-cutover.md.
     let (dump, patrons) = switch_dump();
     let dir = tempfile::tempdir().unwrap();
     let sql = path(dir.path(), "library-2026-11-27.sql");
@@ -508,7 +508,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
 
 #[test]
 fn an_unreadable_record_is_set_aside_and_the_switch_goes_on() {
-    // docs/specs/migracao/troca-do-koha.md, item 8: one record whose MARCXML is broken,
+    // docs/specs/migration/koha-cutover.md, item 8: one record whose MARCXML is broken,
     // with an Item on loan, does not stop the switch of the others.
     let (dump, _) = switch_dump();
     let broken = marcxml(13, "Quincas Borba").replace("</record>", "");
@@ -574,10 +574,10 @@ fn an_unreadable_record_is_set_aside_and_the_switch_goes_on() {
     assert!(!report.contains("WITHOUT A CAUSE"), "{report}");
 }
 
-/// docs/specs/migracao/verificacao-do-koha.md: the switched folder has no difference
+/// docs/specs/migration/koha-verification.md: the switched folder has no difference
 /// without a cause; a folder without the switch has nothing else.
 /// Koha's answers for the switched dump, worked out by hand from its rules and calendar
-/// (docs/specs/migracao/koha-parity.md).
+/// (docs/specs/migration/koha-parity.md).
 fn parity_after_the_switch(dir: &Path, data: &str) {
     // Issue 1: patron ADU at CTR, Item 100 of type LIV, issued Thursday 2026-11-05 14:30.
     // Rule 2 lends for 14 days, counted in open days (`useDaysMode` Calendar,
@@ -648,7 +648,7 @@ fn parity_after_the_switch(dir: &Path, data: &str) {
     }
 }
 
-/// Koha's day on the switched dump, worked out by hand (docs/specs/migracao/desk-day.md):
+/// Koha's day on the switched dump, worked out by hand (docs/specs/migration/desk-day.md):
 /// the renewal and the hold of Item 100 are the answers of `parity_after_the_switch`, and
 /// patron 1 owes the two overdue fines of 2.00 still outstanding. Writes to the folder,
 /// so it runs last.

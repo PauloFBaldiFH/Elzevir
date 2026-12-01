@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! HTTP-level tests of the staff catalog listing (docs/specs/catalogo/listagem.md).
+//! HTTP-level tests of the staff catalog listing (docs/specs/catalog/listing.md).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -847,7 +847,7 @@ async fn one_record_is_exported_as_marc21_or_marcxml() {
     assert!(xml.starts_with("<?xml"));
     assert!(xml.contains("Dom Casmurro"));
 
-    // UNIMARC (docs/specs/catalogo/unimarc.md, item 16).
+    // UNIMARC (docs/specs/catalog/unimarc.md, item 16).
     let unimarc = send(
         &app,
         get(
@@ -1741,7 +1741,7 @@ async fn a_cataloguer_gets_the_item_grid_with_its_rows_and_lists() {
     assert!(grid.contains(r#"<td role="gridcell" tabindex="-1" data-value="1">Normal loan</td>"#));
     assert!(grid.contains(r#"<datalist id="grid-list-branches"><option value="Main Library" data-code="1"></option><option value="East Branch" data-code="2"></option></datalist>"#));
     // A new Item starts with the call number of the class and the author table
-    // (docs/specs/catalogo/numero-de-chamada.md).
+    // (docs/specs/catalog/call-number.md).
     assert!(grid.contains(r#" data-suggested="869.3 A848d">"#));
     assert!(
         grid.contains("Suggested call number: <strong>869.3 A848d</strong> (table entry Assi)")
@@ -1757,7 +1757,7 @@ fn post_form(uri: &str, session: Option<&str>, form: &str) -> Request<Body> {
     builder.body(Body::from(form.to_owned())).unwrap()
 }
 
-/// docs/specs/catalogo/bibframe-completo.md, item 23d.
+/// docs/specs/catalog/complete-bibframe.md, item 23d.
 #[tokio::test]
 async fn a_cataloguer_lists_and_changes_the_registries() {
     let app = app();
@@ -1849,7 +1849,7 @@ async fn a_cataloguer_lists_and_changes_the_registries() {
     assert!(after.contains("Saved."));
 }
 
-/// docs/specs/catalogo/bipe.md, items 4 to 10.
+/// docs/specs/catalog/barcode-scan.md, items 4 to 10.
 #[tokio::test]
 async fn a_scanned_code_opens_its_family_and_tells_the_page_what_to_open() {
     let app = app();
@@ -1891,7 +1891,7 @@ async fn a_scanned_code_opens_its_family_and_tells_the_page_what_to_open() {
     assert!(!invalid.contains("978853590277"));
 }
 
-/// docs/specs/catalogo/autoridades.md.
+/// docs/specs/catalog/authorities.md.
 #[tokio::test]
 async fn a_cataloguer_renames_an_agent_knowing_how_many_records_change() {
     let app = app();

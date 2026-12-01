@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Existing agents and subjects suggested while cataloguing (docs/specs/catalogo/edicao.md,
+//! Existing agents and subjects suggested while cataloguing (docs/specs/catalog/editing.md,
 //! items 33 to 37), so that a name links to the entity already there instead of creating a
 //! duplicate.
 

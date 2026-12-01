@@ -4,7 +4,7 @@
 # LC vocabulary extractor: reads the pinned bulk downloads of id.loc.gov
 # (reference/loc-vocabularies/*.skosrdf.nt.gz) and writes
 # data/loc/vocabularies.json, the concepts that `cargo xtask codegen` turns into
-# Rust (docs/specs/catalogo/bibframe-completo.md, items 11 and 12): the vocabularies
+# Rust (docs/specs/catalog/complete-bibframe.md, items 11 and 12): the vocabularies
 # of id.loc.gov/vocabulary and the genre/form terms of the LCGFT
 # (id.loc.gov/authorities/genreForms), which bf:genreForm names by IRI.
 #

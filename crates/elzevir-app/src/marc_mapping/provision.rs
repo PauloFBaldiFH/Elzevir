@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Production, distribution, manufacture and copyright date (docs/specs/catalogo/
+//! Production, distribution, manufacture and copyright date (docs/specs/catalog/
 //! bibframe-completo.md, item 29, part 5c), after the Library of Congress conversion
 //! (`marc2bibframe2`: `ConvSpec-250-270.xsl` and `ConvSpec-Process8-ProvAct.xsl`).
 //!

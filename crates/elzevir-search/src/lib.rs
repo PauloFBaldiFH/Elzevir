@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Full-text search over the catalog with Tantivy (docs/specs/catalogo/busca.md).
+//! Full-text search over the catalog with Tantivy (docs/specs/catalog/search.md).
 //!
 //! [`TantivyIndex`] implements the [`SearchIndex`] port. It owns the only index writer
 //! (one owner, like the SQLite writer) and one shared [`IndexReader`], reloaded after each
-//! commit and never opened per request (docs/arquitetura/03-estrategia-reconstrucao.md,
+//! commit and never opened per request (docs/architecture/03-reconstruction-strategy.md,
 //! §2.3). Each commit stores the outbox cursor it reaches as the commit payload, so the
 //! documents and the cursor can never disagree after a crash.
 
@@ -57,7 +57,7 @@ pub struct TantivyIndex {
     /// The families with more than one Instance, by searcher generation, for counting.
     shared: Mutex<Option<(u64, Arc<HashSet<u64>>)>>,
     /// Whether the search box completes each word, as Koha's `QueryAutoTruncate`
-    /// (docs/specs/catalogo/busca.md, item 5a).
+    /// (docs/specs/catalog/search.md, item 5a).
     complete_words: bool,
 }
 
@@ -148,14 +148,14 @@ impl TantivyIndex {
     }
 
     /// Makes the search box complete each word it is given, or not: `histor` then finds
-    /// "história" and "historiografia" (docs/specs/catalogo/busca.md, item 5a; Koha:
+    /// "história" and "historiografia" (docs/specs/catalog/search.md, item 5a; Koha:
     /// `QueryAutoTruncate`). Off until set; a search by field never completes on its own.
     pub fn complete_words(&mut self, on: bool) {
         self.complete_words = on;
     }
 
     /// Every stored document as JSON, sorted, to compare two indexes built from the same
-    /// effects (docs/arquitetura/03-estrategia-reconstrucao.md, §1.2 item 8).
+    /// effects (docs/architecture/03-reconstruction-strategy.md, §1.2 item 8).
     ///
     /// # Errors
     ///

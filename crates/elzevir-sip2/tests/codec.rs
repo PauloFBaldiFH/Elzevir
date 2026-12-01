@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Conversations through the SIP2 codec (docs/specs/circulacao/sip2.md, items 1 to 15),
+//! Conversations through the SIP2 codec (docs/specs/circulation/sip2.md, items 1 to 15),
 //! with the bytes Koha's SIP server writes for the same messages.
 #![expect(
     clippy::unwrap_used,

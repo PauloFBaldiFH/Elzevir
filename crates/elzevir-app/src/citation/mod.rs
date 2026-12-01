@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The citation and interchange formats of one record: RIS, BibTeX, MODS and Dublin Core
-//! (docs/specs/catalogo/citacao-e-intercambio.md), all from the MARC21 record the export
+//! (docs/specs/catalog/citation-and-interchange.md), all from the MARC21 record the export
 //! writes.
 //!
 //! Koha: `opac/opac-export.pl` with `C4::Ris::marc2ris`, `C4::Record::marc2bibtex`,

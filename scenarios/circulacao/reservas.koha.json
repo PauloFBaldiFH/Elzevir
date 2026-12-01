@@ -1,7 +1,7 @@
 {
  "koha_version": "26.05.05.000",
  "spec": [
-  "docs/specs/circulacao/reservas.md"
+  "docs/specs/circulation/holds.md"
  ],
  "recorder": "tools/holds-recorder/record.py",
  "patron": {

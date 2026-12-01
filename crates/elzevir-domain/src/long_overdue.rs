@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Items on loan for so long past their due date that they are declared lost
-//! (docs/specs/circulacao/conta.md, items 20 to 26).
+//! (docs/specs/circulation/account.md, items 20 to 26).
 
 use jiff::{ToSpan, Zoned};
 use serde::{Deserialize, Serialize};

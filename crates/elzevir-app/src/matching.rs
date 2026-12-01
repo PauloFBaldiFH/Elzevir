@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Matching an imported record with a stored one, and what to do then
-//! (docs/specs/catalogo/casamento.md).
+//! (docs/specs/catalog/record-matching.md).
 
 use elzevir_domain::catalog::{IdentifierKind, MatchRule, isbn13};
 use elzevir_marc::{Limits, RecordRef, Tag};

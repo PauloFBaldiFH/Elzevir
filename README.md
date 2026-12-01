@@ -73,15 +73,15 @@ Para atualizar uma instalação pessoal, encerre o servidor e execute
 backup preventivo e substitui o executável. Use `update --data-dir CAMINHO`
 para atualizar uma instalação pessoal com dados fora do padrão. O WinGet continua responsável
 pelas suas instalações. Use `elzevir update --no-self-update` para
-recusar a substituição. Consulte o [guia de operação](docs/operacao.md)
-e a [especificação de inicialização](docs/specs/operacao/inicializacao.md).
+recusar a substituição. Consulte o [guia de operação](docs/operations.md)
+e a [especificação de inicialização](docs/specs/operations/startup.md).
 
 ## Saúde local
 
 `serve` anuncia uma URL de saúde em `127.0.0.1`, numa porta escolhida pelo
 sistema. Ela retorna JSON e HTTP 200 quando banco e indexador estão prontos;
 caso contrário, retorna 503. A rota não é exposta pelo endereço do catálogo.
-Veja o [contrato de saúde local](docs/specs/operacao/saude-local.md).
+Veja o [contrato de saúde local](docs/specs/operations/local-health.md).
 
 ## Consultar o estado
 
@@ -92,14 +92,14 @@ elzevir status --config elzevir.toml --json
 
 A consulta informa `running`, `degraded`, `stopped` ou `unavailable`, sem abrir
 SQLite nem criar arquivos. Retorna código zero somente quando o servidor está
-pronto. Veja o [contrato do status local](docs/specs/operacao/status-local.md).
+pronto. Veja o [contrato do status local](docs/specs/operations/local-status.md).
 
 ## Logs de operação
 
 `serve` grava eventos JSON em `DATA_DIR/logs/elzevir.DATA.jsonl`, com data UTC,
 rotação diária e retenção configurada para sete arquivos. Os eventos de início,
 parada e indexação omitem o conteúdo das requisições. Consulte o
-[contrato dos logs operacionais](docs/specs/operacao/logs-operacionais.md).
+[contrato dos logs operacionais](docs/specs/operations/operational-logs.md).
 
 ## Painel de administração
 
@@ -111,4 +111,4 @@ elzevir panel --lang pt-BR
 O modo demo usa dados simulados. O modo conectado consulta a instituição
 selecionada e mostra as ações disponíveis em cada seção. As operações que
 controlam serviços e arquivos de instalação exigem privilégios do operador.
-Veja o [guia e a situação do roadmap operacional](docs/operacao.md).
+Veja o [guia e a situação do roadmap operacional](docs/operations.md).

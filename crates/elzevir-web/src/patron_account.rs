@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron's account on their record: the lines, and paying or writing off
-//! (docs/specs/circulacao/conta.md).
+//! (docs/specs/circulation/account.md).
 
 use std::sync::Arc;
 

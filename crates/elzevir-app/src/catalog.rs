@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Catalog commands and the read port (docs/specs/catalogo/modelo-bibliografico.md).
+//! Catalog commands and the read port (docs/specs/catalog/bibliographic-model.md).
 //!
 //! Commands name vocabulary entries by their codes (`MAIN`, `BK`, `por`); the writer
 //! resolves codes to numeric identities. Branches and item types must exist already;
@@ -45,11 +45,11 @@ pub enum CatalogCommand {
     /// Adds an Item to an Instance.
     AddItem(Box<NewItem>),
     /// Imports one record, matching it with a stored one first
-    /// (docs/specs/catalogo/casamento.md).
+    /// (docs/specs/catalog/record-matching.md).
     ImportRecord(Box<ImportRecord>),
     /// Replaces the description of a stored record (its Instance and Work) with `record`,
     /// keeping the ids, the Items, the Hub and the relations between Works. The Items of
-    /// `record` are not used (docs/specs/catalogo/casamento.md, item 16).
+    /// `record` are not used (docs/specs/catalog/record-matching.md, item 16).
     ReplaceRecord {
         /// The Instance to replace.
         instance: InstanceId,
@@ -57,49 +57,49 @@ pub enum CatalogCommand {
         record: Box<NewRecord>,
     },
     /// Changes parts of a Work, if it is still at `row_version`
-    /// (docs/specs/catalogo/edicao.md).
+    /// (docs/specs/catalog/editing.md).
     UpdateWork(Box<WorkUpdate>),
     /// Changes parts of an Instance, if its record is still at `row_version`
-    /// (docs/specs/catalogo/edicao.md).
+    /// (docs/specs/catalog/editing.md).
     UpdateInstance(Box<InstanceUpdate>),
     /// Adds an Instance, without Items, to an existing Work
-    /// (docs/specs/catalogo/criacao.md).
+    /// (docs/specs/catalog/record-creation.md).
     AddInstance(Box<NewInstanceOfWork>),
     /// Saves an Instance's Items in one batch, all or nothing
-    /// (docs/specs/catalogo/exemplares.md).
+    /// (docs/specs/catalog/items.md).
     SaveItems(Box<ItemsUpdate>),
-    /// Changes every Item of some Instances, all or nothing (docs/specs/catalogo/lote.md,
+    /// Changes every Item of some Instances, all or nothing (docs/specs/catalog/batch.md,
     /// part b).
     ChangeItems(Box<crate::batch::ItemsChange>),
     /// Creates, fills, empties or deletes a saved list of families
-    /// (docs/specs/catalogo/lote.md, part c).
+    /// (docs/specs/catalog/batch.md, part c).
     ChangeSavedList(crate::worklist::SavedListChange),
     /// Gives codes of the code tables their names, creating the missing ones
-    /// (docs/specs/catalogo/tabelas-de-codigos.md).
+    /// (docs/specs/catalog/code-tables.md).
     NameCodes(Vec<NamedCode>),
     /// Changes the registries of branches, shelving places, collections and policies
-    /// (docs/specs/catalogo/bibframe-completo.md, item 23d).
+    /// (docs/specs/catalog/complete-bibframe.md, item 23d).
     ChangeRegistry(RegistryChange),
     /// Replaces the library's translation of its Koha item types, kept at the MARC edge
-    /// (docs/specs/catalogo/bibframe-completo.md, item 23e).
+    /// (docs/specs/catalog/complete-bibframe.md, item 23e).
     SetTypeTranslations(TypeTranslations),
     /// Replaces every BIBFRAME statement of a Hub, Work, Instance or Item, if it is still
-    /// at `row_version` (docs/specs/catalogo/bibframe-completo.md, items 10a to 10g).
+    /// at `row_version` (docs/specs/catalog/complete-bibframe.md, items 10a to 10g).
     SetStatements(Box<StatementsUpdate>),
     /// Replaces the statements of some properties of a Hub, Work, Instance or Item, if it
-    /// is still at `row_version` (docs/specs/catalogo/bibframe-completo.md, items 24 to 26).
+    /// is still at `row_version` (docs/specs/catalog/complete-bibframe.md, items 24 to 26).
     EditStatements(Box<PropertyEdit>),
     /// Changes an agent, and so every record that names it, if the agent is still at
-    /// `row_version` (docs/specs/catalogo/autoridades.md).
+    /// `row_version` (docs/specs/catalog/authorities.md).
     UpdateAgent(Box<AgentUpdate>),
-    /// Links an authority, stored or new, to a Work in one role (docs/specs/catalogo/
+    /// Links an authority, stored or new, to a Work in one role (docs/specs/catalog/
     /// autoridades.md); the Work and its Instances get new versions.
     LinkAuthority(Box<WorkAuthority>),
     /// Changes a subject, and so every record that names it, if the subject is still at
-    /// `row_version` (docs/specs/catalogo/autoridades.md).
+    /// `row_version` (docs/specs/catalog/authorities.md).
     UpdateSubject(Box<SubjectUpdate>),
     /// Marks the Items read off the shelf as seen and reports what is wrong
-    /// (docs/specs/catalogo/inventario.md).
+    /// (docs/specs/catalog/inventory.md).
     Inventory(Box<crate::inventory::InventoryScan>),
 }
 
@@ -284,7 +284,7 @@ pub enum WorkChange {
     Subjects(Vec<NewSubject>),
     /// Relations to other Works, replaced whole, in order.
     Relations(Vec<NewWorkRelation>),
-    /// The statements of one property, replaced whole (docs/specs/catalogo/
+    /// The statements of one property, replaced whole (docs/specs/catalog/
     /// bibframe-completo.md, items 24 to 26).
     Statements {
         /// The property's local name.
@@ -338,7 +338,7 @@ pub enum InstanceChange {
     Notes(Vec<NewNote>),
     /// Hidden from the public catalogue, or shown again.
     OpacHidden(bool),
-    /// The statements of one property, replaced whole (docs/specs/catalogo/
+    /// The statements of one property, replaced whole (docs/specs/catalog/
     /// bibframe-completo.md, items 24 to 26).
     Statements {
         /// The property's local name.
@@ -684,7 +684,7 @@ pub struct NewInstance {
     /// Notes, in order.
     #[serde(default)]
     pub notes: Vec<NewNote>,
-    /// Hidden from the public catalogue (docs/specs/catalogo/ocultar-no-opac.md): a rule of
+    /// Hidden from the public catalogue (docs/specs/catalog/opac-visibility.md): a rule of
     /// this catalogue's display, not part of the description, so it is no BIBFRAME
     /// property; at the MARC edge it is Koha's `942 $n`.
     #[serde(default)]
@@ -945,14 +945,14 @@ pub enum CatalogOutput {
         /// The Items of the batch's rows, in the batch's order.
         items: Vec<ItemId>,
     },
-    /// A batch change was made (docs/specs/catalogo/lote.md, item 13).
+    /// A batch change was made (docs/specs/catalog/batch.md, item 13).
     ItemsChanged {
         /// The Instances whose Items changed, each once.
         instances: Vec<InstanceId>,
         /// Items changed.
         items: usize,
     },
-    /// A saved list changed (docs/specs/catalogo/lote.md, item 21).
+    /// A saved list changed (docs/specs/catalog/batch.md, item 21).
     SavedListChanged(crate::worklist::SavedListId),
     /// Codes were named, counted per table in [`crate::codes::CodeTable::ALL`] order.
     CodesNamed([NamingCount; 4]),
@@ -1033,7 +1033,7 @@ pub enum CatalogRefusal {
     /// Cells of an Item batch that cannot be stored, all of them.
     #[error("{} cells of the item batch were refused", .0.len())]
     ItemRows(Vec<RowRefusal>),
-    /// Items a batch change cannot make, all of them (docs/specs/catalogo/lote.md,
+    /// Items a batch change cannot make, all of them (docs/specs/catalog/batch.md,
     /// item 11).
     #[error("{} items of the batch change were refused", .0.len())]
     BatchItems(Vec<crate::batch::ItemRefusal>),
@@ -1206,7 +1206,7 @@ impl ItemView {
 }
 
 /// One row of a registry an Item refers to, with the name people read
-/// (docs/specs/catalogo/exemplares.md, item 29).
+/// (docs/specs/catalog/items.md, item 29).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Named<Id> {
     /// The row.
@@ -1336,7 +1336,7 @@ pub trait CatalogReader: Send + Sync {
     fn codes(&self) -> Result<CodeLists, CatalogReadError>;
 
     /// The `limit` Instances catalogued last, newest first, leaving out those hidden from
-    /// the OPAC (docs/specs/opac/busca-e-registro.md, home page).
+    /// the OPAC (docs/specs/opac/search-and-record.md, home page).
     ///
     /// # Errors
     ///

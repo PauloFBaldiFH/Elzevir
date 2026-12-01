@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The overdue fine of a loan. See `docs/specs/circulacao/multa.md`.
+//! The overdue fine of a loan. See `docs/specs/circulation/fines.md`.
 
 use jiff::Zoned;
 

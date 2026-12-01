@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The circulation rules screen: the scopes with rules, and the rules of one scope with
-//! the value that applies and where it comes from (docs/specs/circulacao/regras.md,
+//! the value that applies and where it comes from (docs/specs/circulation/rules.md,
 //! items 8 to 13).
 
 use std::collections::BTreeMap;

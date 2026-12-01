@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Import → outbox → index → search, end to end (docs/specs/catalogo/busca.md).
+//! Import → outbox → index → search, end to end (docs/specs/catalog/search.md).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -257,7 +257,7 @@ fn the_index_and_its_cursor_survive_a_restart() {
 }
 
 /// Reference queries whose results differ from Koha's, with the biblionumbers only Koha
-/// finds and only the Elzevir finds (docs/specs/catalogo/busca.md, §4). Every other query
+/// finds and only the Elzevir finds (docs/specs/catalog/search.md, §4). Every other query
 /// must find exactly what Koha finds among the 200 records.
 const KNOWN_DIFFERENCES: &[(&str, &[i64], &[i64])] = &[
     // 590 (local note) `reimpressão`: Koha also truncates `rei`.

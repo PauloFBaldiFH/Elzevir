@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.migrate_koha_accounts`: one write of Koha's patron accounts, each whole
-//! (docs/specs/migracao/circulacao-do-koha.md, items 9 to 13).
+//! (docs/specs/migration/koha-circulation.md, items 9 to 13).
 
 use std::collections::BTreeMap;
 

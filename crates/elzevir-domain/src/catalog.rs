@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The bibliographic model: Hub, Work, Instance, Item, Agent, Subject
-//! (docs/specs/catalogo/modelo-bibliografico.md, ADR 0001 and 0002).
+//! (docs/specs/catalog/bibliographic-model.md, ADR 0001 and 0002).
 //!
 //! This module holds the identities and the fixed vocabularies. Every fixed vocabulary
 //! has a stable number, which is what the database stores; never renumber a variant.
@@ -248,7 +248,7 @@ stable_enum! {
 
 stable_enum! {
     /// A rule for finding a stored record equal to one being imported (Koha's default
-    /// matching rules, docs/specs/catalogo/casamento.md).
+    /// matching rules, docs/specs/catalog/record-matching.md).
     MatchRule {
         /// Same ISBN, normalized to ISBN-13.
         Isbn = 1,

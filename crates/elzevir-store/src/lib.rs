@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! SQLite storage: the single writer thread, the read pool, audit log and effect outbox.
 //!
-//! One [`Store`] serves one institution's database (docs/arquitetura/04-decisoes.md, §4).
+//! One [`Store`] serves one institution's database (docs/architecture/04-decisions.md, §4).
 //!
 //! - **Writes** go through one dedicated thread that owns the only writable connection.
 //!   Callers submit typed commands ([`CommandHandler::Command`]) to a bounded queue and get
-//!   the outcome back on a reply channel (docs/arquitetura/05-definicoes-de-implementacao.md,
+//!   the outcome back on a reply channel (docs/architecture/05-implementation-decisions.md,
 //!   §1). The writer groups queued commands into one transaction, gives each command its own
 //!   savepoint, records it in `audit_log`, and replies only after the commit.
 //! - **Reads** use a small pool of read-only connections; WAL lets them run while the writer
@@ -151,7 +151,7 @@ impl<H: CommandHandler> Store<H> {
     }
 
     /// Queues `command` on behalf of a staff account, which the audit log records
-    /// (docs/specs/catalogo/edicao.md, item 18).
+    /// (docs/specs/catalog/editing.md, item 18).
     ///
     /// # Errors
     ///
@@ -172,7 +172,7 @@ impl<H: CommandHandler> Store<H> {
     }
 
     /// A digest of every table's content, for comparing two databases built from the same
-    /// commands (docs/arquitetura/03-estrategia-reconstrucao.md, §1.2 item 8).
+    /// commands (docs/architecture/03-reconstruction-strategy.md, §1.2 item 8).
     ///
     /// # Errors
     ///

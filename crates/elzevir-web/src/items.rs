@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The grid of an Instance's Items: reading it and saving its batch
-//! (docs/specs/catalogo/exemplares.md, items 10 to 15).
+//! (docs/specs/catalog/items.md, items 10 to 15).
 
 use std::sync::Arc;
 

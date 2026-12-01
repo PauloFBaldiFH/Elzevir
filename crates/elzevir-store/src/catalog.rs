@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Catalog commands and reads on SQLite (docs/specs/catalogo/modelo-bibliografico.md).
+//! Catalog commands and reads on SQLite (docs/specs/catalog/bibliographic-model.md).
 
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
@@ -137,7 +137,7 @@ fn is_constraint(error: &rusqlite::Error) -> bool {
     matches!(error, rusqlite::Error::SqliteFailure(e, _) if e.code == ErrorCode::ConstraintViolation)
 }
 
-/// Imports one record with its matching rule (docs/specs/catalogo/casamento.md).
+/// Imports one record with its matching rule (docs/specs/catalog/record-matching.md).
 /// A record changed (its description, or Items it shows): its version moves, so the OPAC
 /// renders it again, and the index is told.
 pub(crate) fn record_changed(tx: &WriteTx<'_>, instance: InstanceId) -> Result<(), StoreError> {
@@ -148,7 +148,7 @@ pub(crate) fn record_changed(tx: &WriteTx<'_>, instance: InstanceId) -> Result<(
     reindex(tx, instance)
 }
 
-/// `catalog.add_instance` (docs/specs/catalogo/criacao.md, items 1 to 3).
+/// `catalog.add_instance` (docs/specs/catalog/record-creation.md, items 1 to 3).
 fn add_instance_of_work(
     tx: &WriteTx<'_>,
     new: &NewInstanceOfWork,
@@ -344,7 +344,7 @@ pub(crate) fn store_source_and_keys(
     Ok(())
 }
 
-/// Queues the Instance for reindexing once this command commits (docs/specs/catalogo/modelo-bibliografico.md, item 24).
+/// Queues the Instance for reindexing once this command commits (docs/specs/catalog/bibliographic-model.md, item 24).
 pub(crate) fn reindex(tx: &WriteTx<'_>, instance: InstanceId) -> Result<(), StoreError> {
     tx.emit_effect(
         REINDEX_INSTANCE,

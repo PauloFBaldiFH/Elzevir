@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Inventory by reading barcodes off the shelf (docs/specs/catalogo/inventario.md).
+//! Inventory by reading barcodes off the shelf (docs/specs/catalog/inventory.md).
 
 use std::collections::BTreeSet;
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The stored records as the export reads them (docs/specs/catalogo/linha-de-comando.md).
+//! The stored records as the export reads them (docs/specs/catalog/command-line.md).
 
 use std::num::NonZeroUsize;
 

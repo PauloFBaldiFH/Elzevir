@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron's holds on the OPAC, and their choice about the reading history
-//! (docs/specs/opac/conta-do-leitor.md, items 21 to 27).
+//! (docs/specs/opac/patron-account.md, items 21 to 27).
 
 use axum::Form;
 use axum::extract::{Path, State};

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The statuses that take an Item out of circulation, their names, and changing them at
-//! the desk (docs/specs/circulacao/lost-items.md, part a).
+//! the desk (docs/specs/circulation/lost-items.md, part a).
 
 use elzevir_domain::account::DebitType;
 use elzevir_domain::catalog::{BranchId, ItemId, Money};

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Every filled field of a focused Work or Instance block
-//! (docs/specs/catalogo/listagem.md, items 42 to 45).
+//! (docs/specs/catalog/listing.md, items 42 to 45).
 
 use std::sync::Arc;
 
@@ -410,7 +410,7 @@ const fn relation_key(kind: WorkRelationKind) -> &'static str {
     }
 }
 
-/// The form for a cataloguer (docs/specs/catalogo/edicao.md, item 25), with the versions
+/// The form for a cataloguer (docs/specs/catalog/editing.md, item 25), with the versions
 /// the edit must cite.
 async fn form(
     state: &AppState,
