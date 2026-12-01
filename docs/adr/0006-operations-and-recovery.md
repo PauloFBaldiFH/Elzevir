@@ -1,32 +1,33 @@
-# ADR 0006: trabalhador operacional e recuperação de arquivos
+# ADR 0006: Operational worker and file recovery
 
-- Status: adotado na continuidade do roadmap autorizado por Paulo.
-- Specs: backup, agendador, painel de operações e distribuição em `docs/specs/operations`.
+- Status: adopted in the continuation of the roadmap authorized by Paulo.
+- Specs: backup, scheduler, operations panel, and distribution in `docs/specs/operations`.
 
-O binário compõe as operações em módulos privados e adaptadores testáveis. O
-painel recebe projeções e intenções tipadas, sem dependências de store, banco,
-gerenciador de serviços ou executores de processos. Isso mantém as fronteiras
-existentes sem adicionar uma camada ao núcleo BIBFRAME.
+The binary composes operations in private modules and testable adapters. The
+panel receives typed projections and intents and has no dependency on the store,
+database, service manager, or process executors. This preserves the existing
+boundaries without adding a layer to the BIBFRAME core.
 
-Há um trabalhador por instituição para operações com o servidor ativo. O IPC
-aceita identificadores de artefatos, nunca um destino arbitrário para a conta
-do serviço. O histórico é limitado e persistido antes de aceitar o trabalho.
-Cópias SQLite usam a API de backup a partir de conexão somente de leitura; a
-nova conexão de escrita pertence exclusivamente ao arquivo de destino.
+There is one worker per institution for operations while the server is running.
+IPC accepts artifact identifiers only, so the service account receives no arbitrary
+destination. The history is bounded and persisted
+before the work is accepted. SQLite copies use the backup API from a read-only
+connection. The new write connection belongs exclusively to the destination file.
 
-O formato de backup é tar comprimido (Zstandard nas novas cópias e gzip nas antigas), autenticado e cifrado com age/X25519, usando
-implementação existente. Configuração e segredos ficam dentro da cifra; a chave
-de recuperação fica fora e é exportada somente para arquivo novo privado.
-Extração valida manifesto, nomes, tamanhos, hashes e integridade do SQLite.
+The backup format is compressed tar (Zstandard for new copies and gzip for old
+ones), authenticated and encrypted with age/X25519 using the existing implementation.
+Configuration and secrets are inside the encrypted payload. The recovery key is
+kept outside and exported only to a new private file. Extraction validates
+the manifest, names, sizes, hashes, and SQLite integrity.
 
-Restauração mantém o inode da trava e um diário com conjunto fixo de destinos.
-Após interrupção, inicialização recusa abrir o banco até recuperar o diário.
-Os originais ficam em diretório privado; erros comuns desfazem automaticamente
-a troca e a recuperação interrompida pode ser repetida. A versão reconstruída
-do índice não é transportada no backup. Permissões e dono da instituição são
-preservados em restaurações elevadas.
+Restoration preserves the lock inode and keeps a journal with a fixed set of
+destinations. After interruption, startup refuses to open the database until
+the journal is recovered. Originals remain in a private directory. Ordinary
+errors automatically roll back the replacement, and interrupted recovery can
+be retried. The rebuilt index is excluded from the backup. Elevated restores
+preserve the institution's permissions and owner.
 
-Operações que param o próprio servidor são executadas por cliente externo com
-privilégios do operador e confirmação explícita. Nenhuma integração executa
-comandos de shell com valores do usuário. CI usa adaptadores falsos para ações
-de sistema e diretórios/bancos fictícios para arquivos.
+Operations that stop the server itself run in an external client with operator
+privileges and explicit confirmation. Integrations never execute shell commands
+with user values. CI uses fake adapters for system actions and fictional
+directories and databases for file operations.
