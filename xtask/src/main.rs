@@ -22,6 +22,7 @@ mod charsets;
 mod codegen;
 mod deviations;
 mod file_size;
+mod i18n;
 mod layers;
 mod ledger;
 mod marc_framework;
@@ -42,13 +43,20 @@ fn main() -> ExitCode {
         "check-deviations" => deviations::run(&root),
         "check-sysprefs" => sysprefs::run(&root),
         "ledger" => ledger::run(&root, &std::env::args().skip(2).collect::<Vec<_>>()),
+        "check-links" => i18n::check_links(&root),
+        "check-fluent" => i18n::check_fluent(&root),
+        "check-comments-only" | "check-translation" => {
+            i18n::compare(&root, &command, std::env::args().skip(2))
+        }
         "ci" => layers::run(&root)
             .and_then(|()| file_size::run(&root))
             .and_then(|()| codegen::run(&root, codegen::Mode::Check))
             .and_then(|()| deviations::run(&root))
-            .and_then(|()| sysprefs::run(&root)),
+            .and_then(|()| sysprefs::run(&root))
+            .and_then(|()| i18n::check_links(&root))
+            .and_then(|()| i18n::check_fluent(&root)),
         _ => Err(format!(
-            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, ledger, ci"
+            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, check-links, check-fluent, check-comments-only, check-translation, ledger, ci"
         )),
     };
     match result {
