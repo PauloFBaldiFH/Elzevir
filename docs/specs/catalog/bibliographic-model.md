@@ -1,86 +1,86 @@
-# Modelo bibliográfico (v0)
+# Bibliographic model (v0)
 
-> **Atenção (2026-11-14):** a diretriz de BIBFRAME completo ([ADR 0003](../../adr/0003-complete-bibframe.md), [spec](complete-bibframe.md)) substitui os itens 8 (tipos de item), 12 (`extra`) e 16 (`material_type`), nas etapas 3 e 4 daquela spec.
+> **Attention (2026-11-14):** the complete BIBFRAME directive ([ADR 0003](../../adr/0003-complete-bibframe.md), [spec](complete-bibframe.md)) supersedes items 8 (item types), 12 (`extra`), and 16 (`material_type`) in stages 3 and 4 of that spec.
 >
-> Status: v0, tarefa 1.5. Base: decisões 4 e 5 do [doc 04](../../architecture/04-decisions.md) (modelo relacional inspirado em BIBFRAME 2.0, com o MARC original preservado), [ADR 0001](../../adr/0001-bibliographic-model.md), [ADR 0002](../../adr/0002-hub-relationships-and-category.md) e a [visão de arquitetura](../../ARCHITECTURE_VISION.md). Esta versão define as entidades e as tabelas; o que cada campo MARC preenche é da tarefa 1.6.
+> Status: v0, task 1.5. Based on decisions 4 and 5 of [doc 04](../../architecture/04-decisions.md) (relational model inspired by BIBFRAME 2.0, with the original MARC preserved), [ADR 0001](../../adr/0001-bibliographic-model.md), [ADR 0002](../../adr/0002-hub-relationships-and-category.md), and the [architecture vision](../../ARCHITECTURE_VISION.md). This version defines entities and tables. Task 1.6 defines what each MARC field populates.
 
-## 1. Comportamento
+## 1. Behavior
 
-1. **Obra** (`works`) é o conteúdo intelectual: título preferido (título uniforme), idiomas, contribuições (autores e colaboradores), assuntos, classificação, resumo e público-alvo (`521`, tarefa 2.1).
-2. **Instância** (`instances`) é uma edição publicada de uma Obra: título como está na publicação, edição, local, editora, data, descrição física, série, identificadores (ISBN, ISSN, LCCN, EAN) e notas (`instance_notes`: geral, de conteúdo e local, tarefa 2.1). Toda Instância pertence a exatamente uma Obra.
-3. Na v1, cada registro importado cria **uma Obra e uma Instância**. O esquema já aceita várias Instâncias por Obra, mas nada as funde automaticamente.
-4. **Item** (`items`) é o exemplar físico de uma Instância: código de barras, unidade de origem e unidade atual, tipo de item, número de chamada, localização, coleção, situação e preços. É o que a circulação empresta.
-5. **Agente** (`agents`) é uma pessoa, entidade coletiva, evento ou família, identificado pelo tipo e pelo cabeçalho. O mesmo cabeçalho do mesmo tipo é sempre o mesmo Agente.
-6. **Assunto** (`subjects`) é identificado pelo tipo, pelo cabeçalho e pelo tesauro de origem.
-7. **Registro de origem** (`source_records`): o MARC como chegou, byte a byte, um por Instância. A exportação de um registro não editado devolve esses bytes.
-8. **Identidades numéricas**: tudo que é vocabulário é guardado como número, nunca como texto repetido.
-   - Unidades (`branches`) e tipos de item (`item_types`) têm tabela própria, porque a circulação depende deles.
-   - Os outros códigos ficam em `terms`, separados por vocabulário: idioma, função do colaborador (relator), localização, coleção, esquema de classificação e tesauro.
-   - Tipos fixos (tipo de agente, de assunto, de identificador, de nota, formato do registro de origem) são `enum`s no domínio com um número estável cada.
-9. A ordem importa e é guardada (`position`): idiomas, contribuições, assuntos, identificadores e notas saem na ordem em que entraram.
-10. Situação do exemplar (`not_for_loan`, `damaged`, `lost`, `withdrawn`, `restricted`): número, com 0 = normal. Os outros valores são definidos pela biblioteca, como os valores autorizados do Koha.
-11. Dinheiro é inteiro em centavos. Datas são texto ISO 8601.
-12. Propriedades pouco usadas vão para a coluna `extra` (JSON) da entidade, em vez de uma coluna para cada.
-13. `works`, `instances`, `items`, `branches`, `item_types` e `hubs` têm `row_version` (doc 05, §3).
-14. **Hub** (`hubs`) agrupa Obras de mesma origem (traduções, adaptações, título uniforme). É opcional: a Obra aponta para no máximo um Hub (`works.hub_id`).
-15. **Relações entre Obras** (`work_relations`): tipo (`enum` estável: tradução de, adaptação de, parte de, suplemento de, continuação de) e a Obra relacionada, em ordem. Guardadas num sentido só: a linha fica na Obra que é a tradução, a adaptação, a parte.
-16. ~~**Categoria do material**~~ (retirada na etapa 7c de [BIBFRAME completo](complete-bibframe.md), item 14b; o que segue é histórico) (`material_type`, `enum` estável: livro, periódico, mapa, partitura, gravação sonora, vídeo, digital, material visual, misto) na Obra e na Instância. A Instância sem categoria própria recebe a da Obra; uma edição digital de um livro impresso é `livro` na Obra e `digital` na Instância. A categoria escolhe o ícone e o perfil de campos da catalogação.
-17. **Tombo** (`items.inventory_number`, `952$i` no Koha): opcional e pode repetir, como o `stocknumber` do Koha.
-18. Identificadores também incluem DOI e ISMN.
+1. A **Work** (`works`) is the intellectual content: preferred title (uniform title), languages, contributions (authors and collaborators), subjects, classification, summary, and target audience (`521`, task 2.1).
+2. An **Instance** (`instances`) is a published edition of a Work: title as published, edition, place, publisher, date, physical description, series, identifiers (ISBN, ISSN, LCCN, EAN), and notes (`instance_notes`: general, contents, and local, task 2.1). Each Instance belongs to exactly one Work.
+3. In v1, each imported record creates **one Work and one Instance**. The schema already accepts multiple Instances per Work, but nothing merges them automatically.
+4. An **Item** (`items`) is the physical copy of an Instance: barcode, home and current branches, item type, call number, location, collection, status, and prices. It is what circulation lends.
+5. An **Agent** (`agents`) is a person, corporate body, event, or family, identified by type and heading. The same heading of the same type always identifies the same Agent.
+6. A **Subject** (`subjects`) is identified by type, heading, and source thesaurus.
+7. **Source record** (`source_records`): MARC as received, byte for byte, one per Instance. Export of an unedited record returns these bytes.
+8. **Numeric identities**: vocabulary is always stored as numbers, never repeated as text.
+   - Branches (`branches`) and item types (`item_types`) have their own tables because circulation depends on them.
+   - Other codes go in `terms`, separated by vocabulary: language, contributor role (relator), location, collection, classification scheme, and thesaurus.
+   - Fixed types (agent type, subject type, identifier type, note type, source-record format) are domain `enum`s with one stable number each.
+9. Order matters and is stored (`position`). Languages, contributions, subjects, identifiers, and notes are returned in the order they entered.
+10. Item status (`not_for_loan`, `damaged`, `lost`, `withdrawn`, `restricted`) is numeric, with 0 = normal. Other values are defined by the library, like Koha authorized values.
+11. Money is an integer in cents. Dates are ISO 8601 text.
+12. Rarely used properties go in the entity's `extra` (JSON) column instead of having a column each.
+13. `works`, `instances`, `items`, `branches`, `item_types`, and `hubs` have `row_version` (doc 05, §3).
+14. A **Hub** (`hubs`) groups Works of the same origin (translations, adaptations, uniform title). It is optional: a Work points to at most one Hub (`works.hub_id`).
+15. **Relationships between Works** (`work_relations`): type (stable `enum`: translation of, adaptation of, part of, supplement to, continuation of) and the related Work, in order. Stored in one direction only: the row belongs to the Work that is the translation, adaptation, or part.
+16. ~~**Material category**~~ (removed in stage 7c of [complete BIBFRAME](complete-bibframe.md), item 14b. The following is historical) (`material_type`, stable `enum`: book, serial, map, score, sound recording, video, digital, visual material, mixed) on the Work and Instance. An Instance without its own category receives the Work's category. A digital edition of a printed book is `livro` on the Work and `digital` on the Instance. The category selects the icon and the cataloging field profile.
+17. **Accession number** (`items.inventory_number`, `952$i` in Koha): optional and may repeat, like Koha's `stocknumber`.
+18. Identifiers also include DOI and ISMN.
 
-### Comandos e leitura
+### Commands and reads
 
-19. Toda escrita passa pela thread escritora como `WriteCommand::Catalog`: criar unidade, criar tipo de item, criar Hub, acrescentar registro (Obra + Instância, com categoria, Hub e relações), acrescentar Item e editar Obra ou Instância ([edição](editing.md), tarefa 2.2).
-20. Os comandos citam vocabulário padronizado pelo **código** (idioma `por`, relator `aut`) e cadastros da biblioteca (unidade, localização, coleção) pelo **id**; códigos do Koha só existem na borda MARC (tabela `koha_codes`, [bibframe-completo](complete-bibframe.md) item 23b).
-    - Unidade e tipo de item precisam existir antes. Código desconhecido é recusado.
-    - Os outros vocabulários (idioma, relator, localização, coleção, esquema, tesauro) são criados no primeiro uso, com o próprio código como rótulo.
-21. Agente e Assunto já existentes são reaproveitados (itens 5 e 6), nunca duplicados.
-22. Recusas, sem nada gravado: código de unidade ou tipo de item já usado, unidade ou tipo de item desconhecido, Hub, Obra relacionada ou Instância inexistente, código de barras repetido e edição lida numa versão antiga (`Stale`).
-23. A leitura (`CatalogReader`) devolve uma Instância com sua Obra, Hub, categorias, relações, contribuições, assuntos, identificadores, notas e idiomas na ordem gravada, e os Itens de uma Instância na ordem de criação.
-24. Acrescentar registro ou Item grava, na mesma transação, o efeito `catalog.reindex_instance` (`{"instance": id}`) em `effect_outbox`, para o indexador (tarefa 1.8) refazer o documento daquela Instância depois do commit. Comando recusado não deixa efeito.
+19. All writes go through the writer thread as `WriteCommand::Catalog`: create a branch, an item type, or a Hub, add a record (Work + Instance, with category, Hub, and relationships), add an Item, and edit a Work or Instance ([editing](editing.md), task 2.2).
+20. Commands reference standard vocabularies by **code** (language `por`, relator `aut`) and library registries (branch, location, collection) by **ID**. Koha codes exist only at the MARC boundary (`koha_codes` table, [complete BIBFRAME](complete-bibframe.md) item 23b).
+    - Branch and item type must already exist. An unknown code is rejected.
+    - Other vocabularies (language, relator, location, collection, scheme, thesaurus) are created on first use, with the code itself as the label.
+21. Existing Agents and Subjects are reused (items 5 and 6) without duplication.
+22. Rejections, with no writes: branch or item type code already in use, unknown branch or item type, nonexistent Hub, related Work, or Instance, duplicate barcode, or an edit based on an old version (`Stale`).
+23. Reads (`CatalogReader`) return an Instance with its Work, Hub, categories, relationships, contributions, subjects, identifiers, notes, and languages in stored order, and the Items of an Instance in creation order.
+24. Adding a record or Item writes the effect `catalog.reindex_instance` (`{"instance": id}`) to `effect_outbox` in the same transaction, so the indexer (task 1.8) rebuilds the document for that Instance after commit. A rejected command leaves no effect.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-O modelo é do Elzevir, mas cada coluna tem de onde vir numa migração e para onde ir numa exportação. Tabelas em `reference/koha/installer/data/mysql/kohastructure.sql`:
+The model is Elzevir's, but each column must have a source for migration and a destination for export. Tables in `reference/koha/installer/data/mysql/kohastructure.sql`:
 
 | Elzevir | Koha |
 |---|---|
 | `works` + `instances` | `biblio`, `biblioitems` |
 | `source_records` | `biblio_metadata` |
-| `items` | `items` (`barcode` único, `stocknumber` → `inventory_number`, `homebranch`, `holdingbranch`, `itype`, `itemcallnumber`, `notforloan`, `damaged`, `itemlost`, `withdrawn`, `restricted`, `price`, `replacementprice`) |
-| `hubs`, `work_relations`, `material_type` | não existem no Koha: Hub e relações vêm de `130`/`240`/`7XX` e a categoria do líder e do `008`/`007` (tarefa 1.6) |
+| `items` | `items` (unique `barcode`, `stocknumber` → `inventory_number`, `homebranch`, `holdingbranch`, `itype`, `itemcallnumber`, `notforloan`, `damaged`, `itemlost`, `withdrawn`, `restricted`, `price`, `replacementprice`) |
+| `hubs`, `work_relations`, `material_type` | absent in Koha: Hub and relationships come from `130`/`240`/`7XX`, and category from leader and `008`/`007` (task 1.6) |
 | `branches` | `branches` |
 | `item_types` | `itemtypes` |
-| `sublocations`, `collections` por unidade, com o código em `koha_codes` (migração 15) | `authorised_values` (`LOC`, `CCODE`) |
-| `terms` (esquema de classificação) | `class_sources` |
+| `sublocations`, `collections` per branch, with the code in `koha_codes` (migration 15) | `authorised_values` (`LOC`, `CCODE`) |
+| `terms` (classification scheme) | `class_sources` |
 
-O Koha não tem Agente nem Assunto como tabela bibliográfica: guarda `biblio.author` como texto e o resto só no MARC.
+Koha has no Agent or Subject bibliographic table. It stores `biblio.author` as text, and the rest only in MARC.
 
-## 3. Paridade
+## 3. Parity
 
-`livre`: é modelo interno. A paridade exigida é a da **exportação MARC** (tarefas 1.6 e 1.11), que este modelo sustenta com o registro de origem preservado.
+`livre`: this is an internal model. Parity is required for **MARC export** (tasks 1.6 and 1.11), which this model supports by preserving the source record.
 
-Testes: `crates/elzevir-store/src/schema.rs` (`catalog_tests`, esquema) e `crates/elzevir-store/tests/catalog.rs` (comandos e leitura).
+Tests: `crates/elzevir-store/src/schema.rs` (`catalog_tests`, schema) and `crates/elzevir-store/tests/catalog.rs` (commands and reads).
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Apagar uma Obra que tem Instâncias, uma Instância que tem Itens, ou uma unidade ou tipo de item em uso: o banco recusa.
-2. Apagar uma Instância sem Itens apaga junto os identificadores, as notas e o registro de origem dela.
-3. Dois Itens com o mesmo código de barras: recusado. Vários Itens sem código de barras: aceito.
-4. Mesmo código em vocabulários diferentes (por exemplo `REF` como localização e como coleção): são dois termos.
-5. Assunto com o mesmo cabeçalho e tipo, um com tesauro e outro sem: são dois Assuntos. Dois sem tesauro: é o mesmo.
-6. `extra` que não é JSON válido: recusado.
-7. Número de tipo fixo desconhecido lido do banco (base de versão mais nova): erro, nunca um valor padrão.
-8. Obra que se relaciona com ela mesma: recusado pelo banco. Apagar uma Obra que outras citam numa relação, ou um Hub com Obras: recusado. Apagar uma Obra leva junto as relações dela.
-9. Registros gravados antes da migração 4 não têm categoria; a leitura devolve `None` para eles. Os comandos sempre gravam a categoria.
+1. Deleting a Work with Instances, an Instance with Items, or a branch or item type in use: rejected by the database.
+2. Deleting an Instance with no Items also deletes its identifiers, notes, and source record.
+3. Two Items with the same barcode are rejected. Multiple Items with no barcode are accepted.
+4. The same code in different vocabularies (for example `REF` as a location and as a collection) denotes two terms.
+5. Subjects with the same heading and type, one with a thesaurus and the other without, are two Subjects. Two without a thesaurus are the same.
+6. `extra` with invalid JSON is rejected.
+7. Unknown fixed-type number read from the database (a database from a newer version) is an error, never a default value.
+8. A Work related to itself is rejected by the database. Deleting a Work mentioned in a relationship by others, or a Hub with Works, is rejected. Deleting a Work also deletes its relationships.
+9. Records written before migration 4 have no category. Reads return `None` for them. Commands always write the category.
 
-## 5. Desvios
+## 5. Deviations
 
-Nenhum (paridade livre).
+None (unrestricted parity).
 
-## 6. Fora do escopo
+## 6. Out of scope
 
-- Títulos variantes e séries estruturadas no mapeamento MARC21.
-- Edição e exclusão de Obras, Instâncias e Itens pelos comandos: quando a catalogação na interface existir.
-- Autoridades (registro de autoridade por Agente e Assunto), fusão de Obras e serialização BIBFRAME em RDF: fases seguintes.
-- Empréstimos, reservas e leitores: Fase 3.
+- Variant titles and structured series in MARC21 mapping.
+- Editing and deleting Works, Instances, and Items through commands: when cataloging in the interface exists.
+- Authorities (authority record per Agent and Subject), merging Works, and serializing BIBFRAME to RDF: later phases.
+- Loans, holds, and patrons: Phase 3.

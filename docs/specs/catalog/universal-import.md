@@ -1,168 +1,173 @@
-# Importação universal: preparação, revisão e confirmação
+# Universal import: staging, review, and confirmation
 
-> Status: implementação incremental I0–I10; I2 acrescenta detecção à CLI,
-> preservando ISO 2709. I3 acrescenta MARCXML à aplicação e I4 acrescenta
-> MarcEdit `.mrk`. I5 entrega a preparação integral MARC por `--preview`.
-> I6 acrescenta lotes MARC privados, edições e confirmação por revisão.
-> I7 oferece a revisão desses lotes na interface autenticada da equipe.
-> I8 acrescenta preparação e confirmação de CSV e TSV nativos pela CLI e
-> pela interface da equipe, com um modelo BIBFRAME gerado pela aplicação.
-> I9 acrescenta a preparação e revisão de dumps parciais do Koha na borda MARC.
-> I10 acrescenta ZIP, gzip e as planilhas XLSX e ODS ao fluxo de lotes.
-> A importação direta pela CLI mantém o contrato de I2.
-> Base: [importação atual](import.md), [casamento](record-matching.md),
-> [BIBFRAME completo](complete-bibframe.md),
-> [ADR da importação universal](../../adr/0008-universal-import.md) e
-> [contrato da tela](../../UI_BIBFRAME_INTERACTION_SPEC.md#21-universal-import-in-the-staff-interface).
-> Cada PR I0–I10 depende da mesclagem do anterior por Paulo.
+> Status: incremental implementation I0–I10. I2 adds CLI detection while
+> preserving ISO 2709. I3 adds MARCXML to the application and I4 adds
+> MarcEdit `.mrk`. I5 delivers full MARC staging through `--preview`.
+> I6 adds private MARC batches, edits, and confirmation by revision.
+> I7 provides review of those batches in the authenticated staff interface.
+> I8 adds native CSV and TSV staging and confirmation through the CLI and
+> the staff interface, with an application-generated BIBFRAME template.
+> I9 adds staging and review of partial Koha dumps at the MARC boundary.
+> I10 adds ZIP, gzip, and XLSX and ODS spreadsheets to the batch workflow.
+> Direct CLI import retains the I2 contract.
+> Based on [current import](import.md), [matching](record-matching.md),
+> [complete BIBFRAME](complete-bibframe.md),
+> the [universal import ADR](../../adr/0008-universal-import.md), and
+> the [screen contract](../../UI_BIBFRAME_INTERACTION_SPEC.md#21-universal-import-in-the-staff-interface).
+> Each I0–I10 PR depends on Paulo merging the previous one.
 
-## 1. Comportamento
+## 1. Behavior
 
-### 1.1 Entrada única e caminho de gravação
+### 1.1 Single entry point and write path
 
-A equipe envia um arquivo, confere a detecção, prepara o lote inteiro, corrige
-os registros, revê a prévia e confirma a importação. A tela é web, em rota
-própria da equipe, dentro de `elzevir serve`. A CLI chama as mesmas funções
-de `elzevir-app`; não inicia outro processo de importação dentro do servidor.
+Staff upload a file, check detection, stage the whole batch, correct the
+records, review the preview, and confirm import. The screen is web-based,
+on its own staff route within `elzevir serve`. The CLI calls the same
+`elzevir-app` functions and does not start another import process inside the
+server.
 
-Todo registro chega a `RecordSink::submit(NewRecord, Option<Matching>)`, que
-usa `AddRecord` ou `ImportRecord`. A escritora consulta, decide o casamento
-e grava na transação existente. A prévia não autoriza uma decisão calculada
-fora dela. Não há outra conexão de escrita, SQL direto no importador, novo
-comando alternativo de gravação, nem tabelas SQLite para preparar o lote.
+Every record goes to `RecordSink::submit(NewRecord, Option<Matching>)`, which
+uses `AddRecord` or `ImportRecord`. The writer queries, decides the match,
+and writes in the existing transaction. Preview does not authorize a decision
+calculated outside it. There is no other write connection, direct SQL in the
+importer, new alternative write command, or SQLite tables for staging batches.
 
-`import_marc21` conserva assinatura, comportamento e `ImportReport`.
-O fluxo ISO 2709 direto continua aceitando os mesmos arquivos, opções,
-recusas por registro e resultados parciais. Uma função geral de importação
-pode ficar ao lado dele depois do digest fixo de I1; qualquer delegação
-interna depende de manter esse teste e os anteriores sem alteração.
+`import_marc21` retains its signature, behavior, and `ImportReport`.
+The direct ISO 2709 workflow continues accepting the same files, options,
+per-record rejections, and partial results. A general import function
+can sit beside it after the fixed digest in I1. Any internal delegation
+depends on keeping that test and the earlier tests unchanged.
 
-### 1.2 Formatos e detecção pelo conteúdo
+### 1.2 Formats and content-based detection
 
-| Entrada | Reconhecimento e tratamento planejados |
+| Input | Planned recognition and handling |
 |---|---|
-| ISO 2709 | Líder, diretório e delimitadores MARC; conserva o leitor atual. |
-| MARCXML | Estrutura MARC21, namespace e elementos `collection`/`record`; leitura em fluxo, preservando ordem, repetições e indicadores. |
-| MarcEdit `.mrk` | Linhas `=LDR`, campos de controle e dados; `\` representa indicador branco, `$` delimita subcampo e escapes como `{dollar}` representam texto literal. |
-| CSV/TSV | Estrutura tabular consistente; separador e codificação apresentados para conferência. |
-| Dump SQL parcial do Koha | Instruções e tabelas declaradas, antes de examinar XML dentro de valores; leitura de dados bibliográficos e exemplares, sem executar SQL. |
-| Backup completo do Koha | Inventário de uma instância completa; recusa com explicação de que restauração é outra operação. |
-| `.xlsx`/`.ods`, ZIP e gzip | Assinatura e estrutura do contêiner, com leitura limitada de seus membros; disponíveis somente em I10. |
+| ISO 2709 | MARC leader, directory, and delimiters. Retains the current reader. |
+| MARCXML | MARC21 structure, namespace, and `collection`/`record` elements. Streamed reading, preserving order, repeats, and indicators. |
+| MarcEdit `.mrk` | `=LDR` lines, control and data fields. `\` represents a blank indicator, `$` delimits a subfield, and escapes such as `{dollar}` represent literal text. |
+| CSV/TSV | Consistent tabular structure. Delimiter and encoding presented for review. |
+| Partial Koha SQL dump | Statements and declared tables, before examining XML within values. Read bibliographic and item data without executing SQL. |
+| Full Koha backup | Inventory of an entire installation. Refuse with an explanation that restoring is a separate operation. |
+| `.xlsx`/`.ods`, ZIP, and gzip | Container signature and structure with bounded member reads. Available only in I10. |
 
-O detector puro retorna `Iso2709`, `MarcXml`, `MarcText`, `Delimited`,
-`KohaSqlDump`, `KohaFullBackup` ou `Unknown`, acompanhado da evidência e de
-ambiguidades. Contêiner identificado ainda sem leitor é evidência de formato
-não suportado, não de ISO 2709. Nome e extensão não decidem o formato.
-No caminho ISO, usa o buffer existente (`fill_buf`), sem reler o arquivo.
+The pure detector returns `Iso2709`, `MarcXml`, `MarcText`, `Delimited`,
+`KohaSqlDump`, `KohaFullBackup`, or `Unknown`, along with evidence and
+ambiguities. An identified container with no reader yet is evidence of an
+unsupported format rather than ISO 2709. Name and extension do not determine
+the format. The ISO path uses the existing buffer (`fill_buf`) without
+rereading the file.
 
-Evidência insuficiente ou conflitante exige escolha manual. A troca de
-formato refaz leitura e validação; não contorna limites, autoriza backup
-completo nem permite tratar autoridade como registro bibliográfico.
-Formato reconhecido mas ainda não implementado é recusado antes de abrir
-uma base nova, criar códigos ou enviar comandos; a CLI termina com saída 1.
-O detector não promete distinguir qualquer formato a partir de um prefixo.
-No fluxo preparado, a validação integral confirma ou recusa a hipótese antes
-de gravar; o ISO direto mantém a leitura e as recusas por registro atuais.
+Insufficient or conflicting evidence requires a manual choice. Changing
+format repeats reading and validation. It cannot bypass limits, authorize
+a full backup, or allow an authority to be treated as a bibliographic record.
+Recognized but unimplemented formats are rejected before opening a new
+database, creating codes, or sending commands. The CLI exits with 1.
+The detector does not promise to identify every format from a prefix.
+In the staged workflow, full validation confirms or rejects the hypothesis
+before writing. Direct ISO keeps its current reading and per-record rejections.
 
-**Entrega I2:** `detect_format` em `elzevir-app` examina no máximo
-`MAX_DETECTION_BYTES` (8 KiB), sem I/O, alocação proporcional ao arquivo ou
-trechos da origem no resultado. A evidência é tipada. A CLI usa `fill_buf`
-do mesmo `BufReader` entregue à importação, antes de abrir a base ou criar
-códigos. A opção existente `--create-codes` mantém sua própria leitura prévia.
-Arquivo vazio ou somente espaço conserva o relatório ISO zerado; líder
-numérico e registros danificados continuam sob a validação do leitor atual.
+**I2 delivery:** `detect_format` in `elzevir-app` examines at most
+`MAX_DETECTION_BYTES` (8 KiB), without I/O, allocation proportional to file
+size, or source excerpts in its result. Evidence is typed. The CLI uses
+`fill_buf` on the same `BufReader` passed to import, before opening the
+database or creating codes. The existing `--create-codes` option retains
+its own pre-read. An empty or whitespace-only file retains the zeroed ISO
+report. Numeric leaders and damaged records remain subject to the current
+reader's validation.
 
-MARCXML exige raiz `record`/`collection` ligada ao namespace MARC21; `.mrk`,
-`=LDR`; CSV/TSV, duas linhas lógicas completas com quantidade consistente
-de colunas, respeitando aspas. Empate de separadores retorna `Unknown`.
-SQL exige declarações `CREATE TABLE`/`INSERT INTO`, não nomes dentro de
-comentários ou valores. O conjunto `biblio_metadata`, `items`, `borrowers`,
-`issues` e `systempreferences` é evidência de backup completo neste prefixo;
-uma tabela privada isolada não é. Prefixo incompleto não prova o inventário
-inteiro. ZIP/gzip retornam `Unknown` com evidência de contêiner reconhecido.
-Demais formatos, prefixos inconclusivos e contêineres são recusados com saída
-1, sem alterar a instituição. O leitor SQL da I9 confere as declarações de
-todo o arquivo antes de preparar registros para a escritora.
+MARCXML requires a `record`/`collection` root bound to the MARC21 namespace,
+and `.mrk` requires `=LDR`. CSV/TSV requires two complete logical rows with
+a consistent column count, respecting quotes. Tied delimiters return
+`Unknown`. SQL requires `CREATE TABLE`/`INSERT INTO` statements rather
+than names within comments or values. The combination of `biblio_metadata`,
+`items`, `borrowers`, `issues`, and `systempreferences` is evidence of a
+full backup in this prefix. A single private table is insufficient. An
+incomplete prefix does not establish the whole inventory. ZIP/gzip return
+`Unknown` with evidence of a recognized container. Other formats, inconclusive
+prefixes, and containers are rejected with exit 1 without altering the
+institution. The I9 SQL reader checks declarations in the whole file before
+staging records for the writer.
 
-### 1.3 Preparar e preservar a origem
+### 1.3 Staging and preserving the source
 
-Na versão de schema 61, a comparação das exportações ISO continua sendo byte a byte. O digest integral inclui também a representação original recebida e tem uma referência de regressão para cada formato.
+In schema version 61, ISO export comparison remains byte for byte. The full
+digest also covers the original representation received and has a regression
+reference for each format.
 
-**Entrega I3:** `MarcXmlReader` lê documentos XML 1.0 UTF-8 com raiz `record` ou
-`collection` no namespace MARC21, inclusive prefixado. Preserva ordem,
-repetições, indicadores, espaços e texto de campos; referências XML e CDATA
-viram texto UTF-8. O líder convertido declara UTF-8. DTD, entidades externas,
-codificações diferentes e registros de autoridade são recusados, sem buscar
-recursos pela rede ou colocar valores da origem nos diagnósticos do leitor.
+**I3 delivery:** `MarcXmlReader` reads UTF-8 XML 1.0 documents with a `record`
+or `collection` root in the MARC21 namespace, including a prefixed namespace.
+It preserves order, repetition, indicators, spaces, and field text. XML
+references and CDATA become UTF-8 text. The converted leader declares UTF-8.
+DTD, external entities, other encodings, and authority records are rejected
+without retrieving network resources or including source values in reader
+diagnostics.
 
-Os limites de `XmlLimits` são aplicados durante a leitura, inclusive antes
-de um evento XML ultrapassar seu orçamento de bytes. Além dos limites de
-XML abaixo, `MAX_XML_INPUT_BYTES` = 512 MiB e `MAX_XML_RECORDS` = 100.000
-reproduzem as cotas do fluxo novo; não restringem ISO 2709. Campos ausentes,
-estrutura inválida ou XML truncado interrompem esse fluxo, com índice e
-posição; lotes anteriormente confirmados permanecem. Falha de conversão
-ISO, mapeamento ou recusa da escritora continua no relatório por registro.
+`XmlLimits` are enforced during reading, including before an XML event
+exceeds its byte budget. In addition to the XML limits below,
+`MAX_XML_INPUT_BYTES` = 512 MiB and `MAX_XML_RECORDS` = 100,000 mirror the
+quotas of the new workflow and do not constrain ISO 2709. Missing fields,
+invalid structure, or truncated XML interrupt that workflow with index and
+position. Previously committed batches remain. ISO conversion or mapping
+failures and writer rejections stay in the per-record report.
 
-`import_marcxml` usa a mesma função interna de lotes de `import_marc21`,
-sem mudar sua assinatura, relatório ou decisões. O digest I1 e a exportação
-byte a byte dos 200 registros são os critérios dessa extração interna.
-I3 não habilita MARCXML na CLI: os testes de capacidade de I2 continuam
-exigindo recusa. A exposição no comando precisa resolver esse contrato
-explicitamente, preservando os testes de regressão do importador.
+`import_marcxml` uses the same internal batch function as `import_marc21`
+without changing its signature, report, or decisions. The I1 digest and
+byte-for-byte export of the 200 records are the criteria for this internal
+extraction. I3 does not enable MARCXML in the CLI. I2 capability tests
+continue to require rejection. Exposing it in the command must resolve this
+contract explicitly while preserving the importer's regression tests.
 
-**Entrega I4** — `MarcTextReader` lê o mnemônico bibliográfico UTF-8 do
-MarcEdit, com BOM opcional, linhas LF ou CRLF e uma linha vazia entre
-registros. O último campo pode terminar no fim do arquivo sem quebra de
-linha. Cada linha de dados começa com `=TAG` e dois espaços. `=LDR` inicia
-um registro e fornece um líder de 24 bytes. Campos `001`–`009` trazem um
-valor. Os demais trazem dois indicadores ASCII e subcampos delimitados por
-`$`, cada um com um código alfanumérico ASCII. Espaços, ordem, campos e
-subcampos repetidos são preservados. Entradas só com separadores ficam vazias.
+**I4 delivery** — `MarcTextReader` reads MarcEdit's UTF-8 bibliographic
+mnemonic, with an optional BOM, LF or CRLF lines, and a blank line between
+records. The last field can end at EOF without a newline. Each data line
+starts with `=TAG` and two spaces. `=LDR` starts a record and supplies a
+24-byte leader. Fields `001`–`009` carry a value. The others carry two
+ASCII indicators and subfields delimited by `$`, each with an ASCII
+alphanumeric code. Spaces, order, repeated fields, and repeated subfields
+are preserved. Input containing only separators is empty.
 
-No líder, nos campos de controle e nos indicadores, a barra invertida
-representa um espaço. No texto de subcampos, ela é literal. Os valores
-decodificam `{dollar}` como `$`, `{bsol}` como barra invertida e
-`{lcub}`/`{rcub}` como chaves literais, em uma passagem após separar os
-subcampos. Chaves fora desses escapes, bytes inválidos e linhas de
-continuação são recusados. A etapa cobre UTF-8 e esse conjunto de escapes
-ASCII. Formato `.mrk8` e mnemônicos de outros conjuntos de caracteres
-ficam fora do escopo.
-[Exemplos de MarcEdit](https://github.com/reeset/MarcEdit_tasks/blob/001c1f1d6061b38d4afb0d8693511d1f9a84c8e4/tests/m-020fixes_input.mrk)
-· [Sintaxe no Library Carpentry](https://github.com/LibraryCarpentry/lc-marcedit/blob/9df4a60266a792f3a7077bb18a4d45ff11d0e606/episodes/03-working-with-MARC-files.md)
-· [Tabela mnemônica MARCMaker](https://metacpan.org/release/EIJABB/MARC-File-MARCMaker-0.05/source/lib/MARC/File/MARCMaker.pm).
+In the leader, control fields, and indicators, backslash represents a
+space. In subfield text it is literal. Values decode `{dollar}` as `$`,
+`{bsol}` as backslash, and `{lcub}`/`{rcub}` as literal braces, in one pass
+after separating subfields. Braces outside those escapes, invalid bytes, and
+continuation lines are rejected. This stage covers UTF-8 and this set of
+ASCII escapes. The `.mrk8` format and mnemonics in other character sets
+are out of scope.
+[MarcEdit examples](https://github.com/reeset/MarcEdit_tasks/blob/001c1f1d6061b38d4afb0d8693511d1f9a84c8e4/tests/m-020fixes_input.mrk)
+· [Syntax in Library Carpentry](https://github.com/LibraryCarpentry/lc-marcedit/blob/9df4a60266a792f3a7077bb18a4d45ff11d0e606/episodes/03-working-with-MARC-files.md)
+· [MARCMaker mnemonic table](https://metacpan.org/release/EIJABB/MARC-File-MARCMaker-0.05/source/lib/MARC/File/MARCMaker.pm).
 
-`MrkLimits` aplica os limites durante a leitura em fluxo. Bytes de linha
-incluem o terminador. Bytes e linhas do registro incluem o líder e os
-campos. O orçamento de entrada inclui os separadores e o BOM. Erro de
-sintaxe, codificação, E/S ou limite interrompe a leitura com índice do
-registro, linha física e byte, sem ecoar valores da origem. A API
-`import_marc_text` serializa a origem em ISO 2709 UTF-8 e compartilha os
-lotes, o mapeamento e a escritora usados por `import_marc21`. Falhas na
-conversão ISO, no mapeamento ou na escritora seguem o relatório por
-registro. Lotes já confirmados permanecem após interrupção. Os testes
-de capacidade da CLI continuam a exigir recusa de `.mrk`.
+`MrkLimits` applies limits during streaming reads. Line bytes include the
+terminator. Record bytes and lines include the leader and fields. The input
+budget includes separators and the BOM. A syntax, encoding, I/O, or limit
+error interrupts reading with record index, physical line, and byte, without
+echoing source values. The `import_marc_text` API serializes the source as
+UTF-8 ISO 2709 and shares the batches, mapping, and writer used by
+`import_marc21`. ISO conversion, mapping, or writer failures use the
+per-record report. Committed batches remain after interruption. CLI
+capability tests continue to require rejection of `.mrk`.
 
-Preparar percorre o arquivo inteiro na ordem de entrada, aplica somente as
-escolhas explícitas do lote e executa o mesmo mapeamento e validação usados
-na confirmação. Registra todos os erros e avisos, não apenas os da amostra.
+Staging traverses the whole file in input order, applies only explicit batch
+choices, and runs the same mapping and validation as confirmation. It records
+all errors and warnings, including those outside the sample.
 
-- ISO 2709 já UTF-8 e sem edição conserva os bytes originais. MARC-8 e
-  Latin-1 seguem a conversão atual, conforme [importação §1.4](import.md).
-- MARCXML, `.mrk` e SQL produzem `Record` na borda, serializado como ISO
-  2709 UTF-8 para `source`. O resultado passa por `marc_to_bibframe` sem
-  alterar seu comportamento. Campos não mapeados continuam na origem.
-- Não há limpeza automática de `999 $c`, `999 $d` ou `952 $9`.
-  Identificadores de origem não viram chaves primárias locais; `999 $c`
-  continua disponível para o casamento `KohaBiblionumber`.
-- Planilha produz `NewRecord` nativo, com `source: None`; nunca passa por
-  MARC. Usa a validação pública de criação/edição e dos exemplares.
-  A exportação MARC posterior parte do modelo, como na catalogação nativa.
+- Unedited ISO 2709 already in UTF-8 retains the original bytes. MARC-8 and
+  Latin-1 use the current conversion, as in [import §1.4](import.md).
+- MARCXML, `.mrk`, and SQL produce a `Record` at the boundary, serialized as
+  UTF-8 ISO 2709 for `source`. The result goes through `marc_to_bibframe`
+  without changing its behavior. Unmapped fields stay in the source.
+- There is no automatic cleanup of `999 $c`, `999 $d`, or `952 $9`.
+  Source identifiers do not become local primary keys. `999 $c` remains
+  available for `KohaBiblionumber` matching.
+- Spreadsheets produce native `NewRecord` with `source: None` and never go
+  through MARC. They use public creation/editing and item validation. Later
+  MARC export starts from the model, as with native cataloging.
 
-#### Exemplares Biblivre no 949
+#### Biblivre items in 949
 
-Na prévia MARC da equipe, a seção **Exemplares do Biblivre (949)** aparece ao revisar uma página com esse campo. Selecione a instalação de origem, as bibliotecas proprietária e detentora e a política de circulação. Aplicar o perfil interpreta cada `949$a` como tombo textual da instalação e mantém o código de barras vazio. Escolha se `949$y` é a data de aquisição (AAAA-MM-DD) ou se deve ficar apenas no original. Outros subcampos, inclusive `$c`, permanecem na fonte. Reveja a contagem de exemplares antes de confirmar.
+In staff MARC preview, the **Biblivre items (949)** section appears when reviewing a page with this field. Select the source installation, home and holding libraries, and circulation policy. Applying the profile interprets each `949$a` as a textual accession number from the installation and keeps the barcode empty. Choose whether `949$y` is the acquisition date (YYYY-MM-DD) or should remain only in the original. Other subfields, including `$c`, remain in the source. Review the item count before confirming.
 
-A mesma escolha está disponível na receita de `elzevir import edit`. Os números abaixo são IDs dos cadastros da instituição.
+The same choice is available in the `elzevir import edit` recipe. The numbers below are IDs from the institution's registries.
 
 ```toml
 origin = "biblivre-escola"
@@ -173,88 +178,86 @@ holding_branch = 2
 policy = 1
 ```
 
-Use `date = "source_only"` para preservar datas ambíguas. A Instância é identificada pela instalação, pelo `001` e pelo `003` quando presente. Um tombo já vinculado à mesma Instância conta como zero inclusões na reapresentação. Tombo repetido ou sem vínculo de procedência na biblioteca proprietária, cadastros divergentes, descrições de origem diferentes sob a mesma identidade e registros com `952` exigem revisão. A escritora confere novamente a prévia antes de gravar a unidade. Sem o perfil, o fluxo MARC habitual preserva o `949` sem projetá-lo como exemplar.
+Use `date = "source_only"` to preserve ambiguous dates. The Instance is identified by installation, `001`, and `003` when present. An accession number already linked to the same Instance counts as zero additions on resubmission. A duplicate accession number or one with no provenance link at the home library, mismatching registry entries, different source descriptions under the same identity, and records containing `952` require review. The writer rechecks the preview before writing the unit. Without the profile, the usual MARC workflow preserves `949` without projecting it as an item.
 
-### 1.4 Mapeamento das planilhas
+### 1.4 Spreadsheet mapping
 
-CSV/TSV aceita UTF-8 com ou sem BOM e Latin-1. Bytes válidos como UTF-8 usam
-UTF-8; outra interpretação, separador empatado ou cabeçalho incerto exige
-conferência. Não se tenta corrigir codificação silenciosamente.
+CSV/TSV accepts UTF-8 with or without a BOM and Latin-1. Bytes valid as UTF-8
+use UTF-8. Another interpretation, a tied delimiter, or an uncertain header
+requires review. Encoding is never silently corrected.
 
-O leitor tabular recebe separador e codificação explícitos. Aceita aspas
-duplas, aspas duplicadas dentro de campos citados e quebras de linha dentro
-desses campos. Linhas físicas vazias entre registros são ignoradas.
-Campos vazios e colunas repetidas conservam suas posições. Erros informam
-a linha lógica, a coluna e o byte inicial da linha no arquivo.
+The tabular reader receives an explicit delimiter and encoding. It accepts
+double quotes, doubled quotes within quoted fields, and newlines within
+those fields. Empty physical lines between records are ignored. Empty fields
+and repeated columns retain their positions. Errors include logical line,
+column, and starting byte offset of the line in the file.
 
-O gerador produz um cabeçalho UTF-8 em CSV ou TSV, com a versão do modelo
-e a identidade da ontologia no início. Cada coluna de descrição qualifica
-a propriedade pela entidade, seguindo as tabelas geradas da LC na ordem
-das tabelas geradas para a ontologia vendorizada.
+The generator produces a UTF-8 header in CSV or TSV with the template
+version and ontology identity at the start. Each description column
+qualifies the property by entity, following the generated LC tables in the
+order the tables were generated for the vendored ontology.
 
-O mapeamento é um perfil TOML versionado. Cada entrada declara a posição
-e o cabeçalho exato da coluna, o destino e se deve aparar espaços.
-Colunas com cabeçalhos iguais são identificadas separadamente. A versão é
-obrigatória; versão desconhecida e destino inválido bloqueiam a preparação.
-Sem um perfil, a revisão de uma planilha própria oferece sugestões por
-posição a partir dos [sinônimos publicados](../../../crates/elzevir-app/data/import-header-aliases.tsv).
-O catalogador declara cada destino ou usa `target = "ignore"`.
+Mapping is a versioned TOML profile. Each entry declares the column position
+and exact header, the target, and whether to trim spaces. Columns with the
+same header are identified separately. The version is required. An unknown
+version or invalid target blocks staging. Without a profile, reviewing a
+user-supplied spreadsheet offers suggestions by position from the
+[published aliases](../../../crates/elzevir-app/data/import-header-aliases.tsv).
+The cataloger declares each target or uses `target = "ignore"`.
 
-Unidade de origem e atual, localização, coleção e política são resolvidas
-por **nome** nos cadastros genéricos. Localização e coleção pertencem à
-unidade escolhida. Nome ausente, desconhecido ou ambíguo exige revisão;
-nunca cria código, tipo de item ou padrão institucional. Classes, conteúdo,
-mídia e suporte vêm das listas oficiais da LC, sem inferência por política.
-Códigos e `koha_type_statements` permanecem exclusivamente na borda MARC.
+Home and current branches, location, collection, and policy are resolved by
+**name** in the generic registries. Location and collection belong to the
+selected branch. A missing, unknown, or ambiguous name requires review and
+never creates a code, item type, or institutional default. Classes, content,
+media, and carrier come from official LC lists without inference by policy.
+Codes and `koha_type_statements` remain solely at the MARC boundary.
 
-O modelo usa cabeçalhos qualificados como `Work.title` e
-`Instance.identifiedBy`. As duas colunas de identidade do modelo ficam
-vazias nas linhas de dados. Use `Work.@type`, `Instance.@type` e
-`Item.@type` para as classes. Células de propriedades repetidas e
-estruturadas usam listas JSON dos valores `Value` existentes. O título,
-o resumo, o público-alvo, a edição e a série aceitam texto simples.
-O destino `Instance.catalog.isbn` de um perfil aceita o ISBN em texto.
-Algumas propriedades normalizadas exigem uma forma específica ou uma
-identidade existente. O preparador recusa valores sem representação
-compatível e a associação de Hub usa um identificador já cadastrado.
-Os validadores de criação e descrição BIBFRAME conferem os valores.
+The template uses qualified headers such as `Work.title` and
+`Instance.identifiedBy`. The template's two identity columns remain blank
+in data rows. Use `Work.@type`, `Instance.@type`, and `Item.@type` for
+classes. Cells for repeated and structured properties use JSON lists of
+existing `Value` values. Title, summary, target audience, edition, and
+series accept plain text. A profile's `Instance.catalog.isbn` target
+accepts the ISBN as text. Some normalized properties require a specific
+form or an existing identity. Staging rejects values with no compatible
+representation, and Hub association uses an existing identifier. Creation
+and BIBFRAME description validators check the values.
 
-Cada linha descreve uma Instância e pode levar um exemplar. O agrupamento
-explícito por ISBN ou título reúne os exemplares e exige que todas as
-linhas no grupo tenham a mesma descrição.
-ISBN ou título coincidente não funde Obras silenciosamente. Mapeamento salvo
-contém regras e cabeçalhos, nunca linhas, amostras ou valores extraídos do
-arquivo. Reaplicá-lo exige conferir colunas ausentes ou incompatíveis.
+Each row describes one Instance and can include one item. Explicit grouping
+by ISBN or title combines the items and requires every row in the group to
+have the same description. A matching ISBN or title does not silently merge
+Works. Saved mapping contains rules and headers, never rows, samples, or
+values extracted from the file. Reapplication requires checking for missing
+or incompatible columns.
 
-Cada exemplar exige `Item.catalog.home_branch`,
-`Item.catalog.holding_branch` e `Item.catalog.policy` por nome.
-`Item.catalog.barcode` é obrigatório por padrão. Para aceitar ausência,
-liste a posição da linha de dados em `accept_missing_barcodes`. A primeira
-linha de dados vale 1 nessa lista e em `exclude`. Diagnósticos de planilha
-contam o cabeçalho como linha lógica 1, inclusive se houver células
-multilinha. A preparação rejeita um código de barras repetido entre as
-linhas selecionadas, com as duas posições e o código. Se o catálogo mudar
-depois da revisão, a escritora pode recusar o exemplar com sua posição e
-seu código. O [ADR 0007](../../adr/0007-native-items-in-import.md)
-define a entrada nativa da escritora e a compatibilidade das gravações MARC.
+Each item requires `Item.catalog.home_branch`, `Item.catalog.holding_branch`,
+and `Item.catalog.policy` by name. `Item.catalog.barcode` is required by
+default. To accept its absence, list the data row position in
+`accept_missing_barcodes`. The first data row is 1 in that list and in
+`exclude`. Spreadsheet diagnostics count the header as logical line 1,
+including where cells span lines. Staging rejects a duplicate barcode across
+selected rows, with both positions and the code. If the catalog changes
+after review, the writer can reject the item with its position and code.
+[ADR 0007](../../adr/0007-native-items-in-import.md) defines the writer's
+native input and compatibility for MARC writes.
 
-#### Preparar um CSV ou TSV
+#### Staging CSV or TSV
 
-Na interface autenticada da equipe, abra **Importar CSV ou TSV**,
-baixe um modelo ou envie uma planilha própria. Para planilha própria,
-a seção **Colunas da planilha** lista cada coluna do cabeçalho com um campo
-de destino que filtra a lista de destinos aceitos (`ignore`, a ISBN e as
-colunas qualificadas do modelo gerado). Cabeçalhos conhecidos, como
-`Título` ou `Código de barras`, já vêm sugeridos; a sugestão só vale depois
-de salva. Cada coluna precisa de um destino, e a opção de remover espaços e
-o agrupamento por ISBN ou título também ficam no formulário. Salvar grava o
-mesmo perfil versionado de `table.profile`, com o separador e a codificação
-lidos do arquivo; um destino fora da lista é recusado sem alterar a receita.
-Planilha no modelo gerado não mostra a seção. Revise a prévia antes de
-confirmar.
+In the authenticated staff interface, open **Import CSV or TSV** and
+download a template or upload your own spreadsheet. For a user-supplied
+spreadsheet, the **Spreadsheet columns** section lists each header column
+with a target field that filters the accepted targets (`ignore`, ISBN, and
+qualified columns in the generated template). Known headers such as
+`Título` or `Código de barras` have suggestions. A suggestion only applies
+after it is saved. Each column needs a target. The form also has the
+option to trim spaces and group by ISBN or title. Saving writes the same
+versioned `table.profile`, with the delimiter and encoding read from the
+file. A target outside the list is rejected without changing the recipe.
+Spreadsheets that use the generated template do not show the section.
+Review the preview before confirming.
 
-Na CLI, gere o cabeçalho ou prepare diretamente o arquivo preenchido.
-Use `--tsv` para gerar o modelo TSV. A etapa `stage` imprime o ID do lote.
+On the CLI, generate the header or stage the completed file directly.
+Use `--tsv` for the TSV template. The `stage` step prints the batch ID.
 
 ```sh
 elzevir import-model > modelo.csv
@@ -263,11 +266,11 @@ elzevir import preview --data-dir DIR --operator 1 ID
 elzevir import confirm --data-dir DIR --operator 1 ID 1
 ```
 
-Para um arquivo próprio com a coluna `Título`, salve a receita abaixo.
-Cada coluna adicional exige uma entrada `[[table.profile.columns]]`.
-Os separadores são `comma`, `semicolon` e `tab`. Declare `latin1`
-quando a origem usar ISO-8859-1. Para agrupar, declare `group_by = "isbn"`
-ou `group_by = "title"` em `[table]`.
+For your own file with the `Título` column, save the recipe below.
+Each additional column needs a `[[table.profile.columns]]` entry.
+Delimiters are `comma`, `semicolon`, and `tab`. Declare `latin1`
+when the source uses ISO-8859-1. To group, declare `group_by = "isbn"`
+or `group_by = "title"` in `[table]`.
 
 ```toml
 [table]
@@ -290,136 +293,135 @@ elzevir import preview --data-dir DIR --operator 1 ID
 elzevir import confirm --data-dir DIR --operator 1 ID 2
 ```
 
-### 1.5 Editar antes da confirmação
+### 1.5 Editing before confirmation
 
-Para origem MARC, regras em lote adicionam, removem ou substituem campos e
-subcampos, ou substituem texto com filtro por etiqueta; também há edição
-individual. Operações são estruturadas e ordenadas, sem execução de código.
-Aplicam-se ao `Record` antes de `marc_to_bibframe`; a prévia mostra antes,
-depois, alcance e problemas. A origem guardada é a versão editada em ISO
-2709. Sem edição, não se reserializa ISO 2709 UTF-8 desnecessariamente.
+For MARC sources, batch rules add, remove, or replace fields and subfields,
+or replace text filtered by tag. Individual edits are also available.
+Operations are structured, ordered, and execute no code. They apply to
+`Record` before `marc_to_bibframe`. Preview shows before, after, scope,
+and issues. The stored source is the edited version in ISO 2709. Unedited
+UTF-8 ISO 2709 is not reserialized unnecessarily.
 
-Para planilha, a edição atua nas propriedades BIBFRAME e nos exemplares,
-com os mesmos validadores da criação. Nenhuma operação inventa campos
-MARC intermediários. Valores inválidos permanecem visíveis para correção.
-Alterar formato, regras, mapeamento, seleção de registros, agrupamento ou
-opções de casamento invalida a prévia anterior e exige nova preparação.
+For spreadsheets, editing acts on BIBFRAME properties and items, using the
+same validators as creation. No operation invents intermediate MARC fields.
+Invalid values remain visible for correction. Changing format, rules,
+mapping, record selection, grouping, or matching options invalidates the
+earlier preview and requires staging again.
 
-### 1.6 Prévia, revisão e casamento
+### 1.6 Preview, review, and matching
 
-`elzevir import --data-dir DIR --preview ARQUIVO` prepara ISO 2709, MARCXML,
-MarcEdit e SQL parcial do Koha sem gravar catálogo, auditoria, códigos ou efeitos. A tela
-chama a mesma função de aplicação. Consulta ao catálogo usa só o pool de
-leitura, por portas de `elzevir-app`, inclusive para cadastros e colisões.
-`--preview` termina com saída 1 se houver erro ou revisão obrigatória pendente;
-prévia válida, inclusive com avisos, termina com 0. O ISO direto não muda.
+`elzevir import --data-dir DIR --preview ARQUIVO` stages ISO 2709, MARCXML,
+MarcEdit, and partial Koha SQL without writing catalog, audit, codes, or
+effects. The screen calls the same application function. Catalog queries
+use only the read pool through `elzevir-app` ports, including registry
+lookups and collisions. `--preview` exits with 1 for any error or pending
+required review. A valid preview, including one with warnings, exits with 0.
+Direct ISO stays the same.
 
-A prévia da CLI trata uma base ausente como catálogo vazio e exige schema
-atual para consultar uma base existente. `--create-codes` é incompatível com
-a prévia. Os leitores compartilham conversão e mapeamento com a importação.
-A leitura do catálogo usa um snapshot pelo pool de leitura. Erros
-estruturais dos formatos textuais interrompem a preparação. A CLI apresenta
-até três amostras mapeadas e emite todos os diagnósticos de validação nas
-entradas lidas até o fim.
-Ao abrir uma base SQLite em modo WAL, a própria biblioteca pode criar
-arquivos auxiliares WAL/SHM para coordenar a leitura.
+CLI preview treats a missing database as an empty catalog and requires the
+current schema to query an existing database. `--create-codes` is incompatible
+with preview. Readers share conversion and mapping with import. Catalog reads
+use a snapshot through the read pool. Structural errors in textual formats
+interrupt staging. The CLI presents up to three mapped samples and emits all
+validation diagnostics for inputs read to completion. On opening a SQLite
+database in WAL mode, the library itself may create WAL/SHM sidecar files to
+coordinate reading.
 
-As ações de casamento disponíveis na CLI também valem para a previsão.
-Chaves repetidas no lote pedem revisão e apontam para o primeiro registro
-nessa situação, sem pressupor o resultado de substituições ainda pendentes.
-Exemplares que a ação escolhida descarta ficam fora da validação de
-cadastros e de códigos de barras. Para exemplares que seriam gravados, o
-código ausente ou repetido exige revisão, salvo colisão coberta pela ação
-explícita de substituição.
+The matching actions available in the CLI also apply to prediction. Repeated
+keys in the batch require review and point to the first record in that
+situation, without assuming the outcome of replacements still pending.
+Items discarded by the chosen action are excluded from registry and barcode
+validation. For items that would be written, a missing or repeated barcode
+requires review unless the collision is covered by an explicit replacement
+action.
 
-A amostra inicial tem três registros em blocos Obra / Instância / Exemplar;
-todos os demais e todos os diagnósticos são acessíveis por paginação.
-Cada bloco mostra todos os campos preenchidos do registro preparado, com os
-mesmos rótulos e a mesma marcação do bloco focado do acervo
-([listagem](listing.md), itens 42 a 45): o catalogador vê o registro como
-ele será catalogado, não um resumo. Exemplares aparecem na tabela da grade,
-com unidade, localização, coleção e política pelo **nome** do cadastro;
-sem leitura dos cadastros, a tela mostra só a contagem. Origem MARC aparece
-ao lado dos blocos (original e, se houver, editado); em tela estreita, abaixo.
-A prévia carrega o próprio `NewRecord` que a escritora receberia, de modo que
-o que aparece nos blocos é o que a confirmação grava.
-Recusas com causa fixa (receita incompatível com a origem, membro ou aba
-não escolhidos, mapeamento de colunas ausente ou desatualizado, regras
-MARC numa planilha, receita grande demais, formato fora da lista) são
-variantes de `BatchRefusal` e aparecem na tela com mensagem própria do
-Fluent, sem detalhe em inglês; a CLI imprime o texto técnico, com as
-sugestões de colunas. Célula de planilha recusada (nome de unidade,
-política, localização ou coleção desconhecido ou ambíguo, campo de exemplar
-inválido, título ou identificador malformado, conflito de agrupamento etc.)
-e código de barras repetido também são variantes tipadas (`CellReason`): a
-tela diz em Fluent "Linha N, coluna M:" seguido do motivo, e a coluna é a do
-campo do exemplar recusado quando a planilha o mapeia. Os demais erros de
-leitura mostram a mensagem geral traduzida e o detalhe técnico com a
-posição, recolhido.
-Cada problema identifica posição, campo/célula, gravidade e motivo. Não
-confunde linha física de CSV multilinha com o número do registro lógico.
+The initial sample has three records in Work / Instance / Item blocks. All
+other records and diagnostics are accessible through pagination. Each block
+shows all populated fields of the staged record, with the same labels and
+markup as the focused catalog block ([listing](listing.md), items 42 to 45).
+The cataloger sees the record as it will be cataloged. Items appear in the
+grid table, with branch, location, collection, and policy by registry
+**name**. If the registries could not be read, the screen shows only the
+count. The MARC source appears beside the blocks (original and, if present,
+edited), or below them on a narrow screen. Preview loads the actual
+`NewRecord` that the writer would receive, so the blocks show what
+confirmation writes.
 
-Erro bloqueia a confirmação até correção ou exclusão explícita do registro;
-aviso permanece visível para revisão e não bloqueia sozinho. Código de
-barras ausente ou repetido no arquivo ou na base vai para revisão, sem
-geração automática, renumeração ou descarte. Ausência pode ser aceita
-explicitamente quando o modelo permite; colisão precisa ser resolvida ou
-receber a ação de exemplares já admitida pelo casamento existente.
+Rejections with fixed causes (recipe incompatible with source, member
+or sheet not selected, column mapping missing or stale, MARC rules on a
+spreadsheet, recipe too large, format outside the list) are `BatchRefusal`
+variants and appear on screen with their own Fluent message, without
+English details. The CLI prints the technical text with column suggestions.
+A rejected spreadsheet cell (unknown or ambiguous branch, policy, location,
+or collection name, invalid item field, malformed title or identifier,
+grouping conflict, and so on) and a duplicate barcode are also typed
+variants (`CellReason`). The screen uses Fluent to say "Row N, column M:"
+followed by the reason. The column is that of the rejected item field when
+the spreadsheet maps it. Other read errors show the general message
+translated, with the technical detail and position collapsed.
+Each issue identifies position, field/cell, severity, and reason. Physical
+lines in multiline CSV are kept distinct from logical record numbers.
 
-As opções são as mesmas da [CLI atual](command-line.md): sem regra,
-`None`; com regra, ISBN, ISSN ou `KohaBiblionumber`, ações de encontrado,
-não encontrado e exemplares. As regras de `matching.rs` não mudam.
-A prévia mostra possíveis casamentos, inclusive conflitos dentro do lote;
-não reserva registros nem toma a decisão final de casamento.
-Para a mesma entrada, opções e estado da base, validação de prévia e de
-confirmação deve produzir os mesmos erros. A escritora reavalia o estado
-atual e os efeitos dos registros anteriores; concorrência pode mudar o
-resultado previsto. O relatório distingue previsão de resultado efetivo.
+An error blocks confirmation until the record is corrected or explicitly
+excluded. A warning remains visible for review and does not block on its
+own. A barcode missing or repeated in the file or database goes to review
+with no automatic generation, renumbering, or discard. Absence can be
+explicitly accepted when the model permits it. A collision must be resolved
+or receive the item action already allowed by existing matching.
 
-### 1.7 Lote preparado, confirmação e resultado
+Options are the same as in the [current CLI](command-line.md): without a
+rule, `None`; with a rule, ISBN, ISSN, or `KohaBiblionumber`, and actions
+for found, not found, and items. The rules in `matching.rs` stay the same.
+Preview shows possible matches, including conflicts within the batch. It
+neither reserves records nor makes the final matching decision.
+For the same input, options, and database state, preview and confirmation
+validation must produce the same errors. The writer reevaluates current
+state and effects of earlier records. Concurrent changes can change the
+predicted outcome. The report distinguishes prediction from actual results.
 
-Em I6 o lote fica em `<data-dir>/imports/<id>/`: original imutável,
-identificação do formato e JSON versionado das edições e escolhas. O id é
-opaco, gerado pelo sistema; não é um caminho enviado pelo navegador.
-Permissões privadas e vínculo com instituição e operador restringem acesso.
-Não se segue link simbólico nem se reutiliza nome de arquivo como caminho.
+### 1.7 Staged batch, confirmation, and outcome
 
-A I6 oferece as etapas `stage ARQUIVO`, `edit LOTE REVISAO RECEITA.json`,
-`preview LOTE`, `confirm LOTE REVISAO` e `cancel LOTE` como subcomandos de
-`elzevir import`, cada uma com `--data-dir DIR --operator ID` depois do nome
-da etapa (`elzevir import stage --data-dir DIR --operator ID ARQUIVO`).
-Sem etapa, `elzevir import --data-dir DIR ARQUIVO` continua sendo a
-importação direta de ISO 2709. Até 2026-11-19 as etapas ficavam num comando
-separado, `elzevir import-batch`. O diretório da instituição já
-deve existir. A identidade do operador nessa CLI local é fornecida pelo
-operador do sistema. No Windows, o diretório de dados precisa ter a ACL
-privada da instalação. A CLI confirma pelo mesmo bloqueio de escritora de
-`elzevir import`, com `elzevir serve` parado.
+In I6 the batch lives in `<data-dir>/imports/<id>/`: immutable original,
+format identification, and versioned JSON for edits and choices. The ID
+is opaque and system-generated, with no browser-supplied path. Private
+permissions and the link to institution and operator restrict access.
+Symbolic links are not followed and file names are not reused as paths.
 
-Em I7, `/equipe/acervo/importar` abre a lista dos lotes do catalogador e
-oferece envio multipart em fluxo. A sessão fornece o operador e o servidor
-fornece a instituição. O token CSRF precede o arquivo no formulário e é
-conferido também nas ações de edição, prévia, confirmação e cancelamento.
-A tela usa os leitores MARC da I6, mostra a detecção e edita a mesma
-receita JSON estruturada. A troca de leitor invalida a revisão e passa
-pela validação do arquivo inteiro. Evidência de planilha, SQL ou
-contêiner impede a seleção de um leitor MARC. Revisão da origem e
-paginação ficam na rota do lote.
-O servidor chama a operação compartilhada com a CLI e usa a própria
-escritora para confirmar, com o operador da sessão na auditoria.
+I6 offers `stage ARQUIVO`, `edit LOTE REVISAO RECEITA.json`,
+`preview LOTE`, `confirm LOTE REVISAO`, and `cancel LOTE` as subcommands
+of `elzevir import`, each with `--data-dir DIR --operator ID` after the
+step name (`elzevir import stage --data-dir DIR --operator ID ARQUIVO`).
+Without a step, `elzevir import --data-dir DIR ARQUIVO` is still direct
+ISO 2709 import. Until 2026-11-19, the steps lived in a separate command,
+`elzevir import-batch`. The institution directory must already exist.
+The system operator supplies the operator identity in this local CLI.
+On Windows, the data directory needs the installation's private ACL.
+The CLI confirms under the same writer lock as `elzevir import`, with
+`elzevir serve` stopped.
 
-Após confirmar, a resposta redireciona ao relatório com as contagens e
-as posições de recusas. O operador pode baixar esse resultado como JSON.
-Os dez relatórios mais recentes ficam na memória do servidor, cada um
-acessível pelo mesmo catalogador até expirar dessa lista ou o servidor
-reiniciar. Originais e receitas seguem as regras de remoção da I6.
+In I7, `/equipe/acervo/importar` opens the cataloger's batch list and
+offers streaming multipart upload. The session supplies the operator and
+the server supplies the institution. The CSRF token precedes the file in
+the form and is also checked for edit, preview, confirm, and cancel.
+The screen uses the I6 MARC readers, displays detection, and edits the
+same structured JSON recipe. Changing readers invalidates the review and
+validates the whole file again. Evidence of a spreadsheet, SQL, or a
+container prevents selecting a MARC reader. Source review and pagination
+stay on the batch route. The server calls the operation shared with the
+CLI and uses its own writer to confirm, with the session operator in audit.
 
-A revisão inicial é 1. A receita JSON substitui a receita anterior e
-contém `edits`, `exclude`, `accept_missing_barcodes` e `matching` opcionais.
-Os números de registros começam em 1. `accept_missing_barcodes` aceita
-exemplares sem código de barras nos registros indicados. Cada regra tem uma
-etiqueta, um registro opcional e uma operação `change` com `op` e seus
-parâmetros. O exemplo edita o título do primeiro registro usando `245$a`.
+After confirmation, the response redirects to the report with counts and
+rejection positions. The operator can download this result as JSON. The
+ten most recent reports are kept in server memory, each accessible by the
+same cataloger until it ages out of the list or the server restarts.
+Originals and recipes follow the I6 removal rules.
+
+The initial revision is 1. The JSON recipe replaces the previous recipe
+and contains optional `edits`, `exclude`, `accept_missing_barcodes`, and
+`matching`. Record numbers start at 1. `accept_missing_barcodes` accepts
+items without barcodes in the indicated records. Each rule has a tag, an
+optional record, and a `change` operation with `op` and its parameters.
+The example edits the first record's title using `245$a`.
 
 ```json
 {
@@ -427,136 +429,129 @@ parâmetros. O exemplo edita o título do primeiro registro usando `245$a`.
 }
 ```
 
-As regras são aplicadas em ordem. A adição de campo põe o campo no fim.
-Remoção, substituição e edição de subcampos ou texto atingem as ocorrências
-selecionadas. `999 $c/$d` e `952 $9` de origem devem permanecer intactos.
-A edição só publica a nova receita e exige uma nova prévia.
+Rules apply in order. Adding a field places it at the end. Removal,
+replacement, and subfield or text edits affect selected occurrences.
+Source `999 $c/$d` and `952 $9` must remain intact. Editing only publishes
+the new recipe and requires another preview.
 
-Na tela, a receita é editada por formulário, sem JSON. A seção **Regras de
-edição** lista as regras salvas (alcance, campo, alteração e detalhe) com
-um botão de remover em cada uma, e um formulário de regra nova: número do
-registro (vazio vale para o lote todo), campo MARC de três dígitos, a
-alteração escolhida numa lista com as sete operações, subcampo, valor,
-texto a trocar e, para campo novo ou substituído, indicadores (`#` ou `\`
-para branco) e subcampos no formato mnemônico `$aTexto$bMais`, com
-`{dollar}` para um cifrão literal. Campos de controle (001 a 009) não
-aceitam subcampo nem indicador. Cada registro da prévia tem o botão
-**Excluir da importação**; excluídos aparecem numa lista com **Incluir de
-novo**. O casamento com o acervo usa quatro listas (chave, ação quando
-encontra, ação quando não encontra e exemplares). Cada envio grava uma
-nova revisão pela mesma operação da receita JSON, confere CSRF e a
-revisão recebida, e recusa entrada inválida com a mensagem traduzida sem
-alterar a receita. A receita JSON continua disponível em **Avançado** para
-`accept_missing_barcodes`, `table` e `archive`. Planilhas não mostram as
-regras de edição MARC.
+On screen, the recipe is edited through a form without JSON. The **Edit
+rules** section lists saved rules (scope, field, change, and detail) with a
+remove button for each and a form for a new rule: record number (blank
+applies to the whole batch), three-digit MARC field, change selected from
+seven operations, subfield, value, text to replace, and, for a new or
+replaced field, indicators (`#` or `\` for blank) and subfields in
+mnemonic form `$aTexto$bMais`, with `{dollar}` for a literal dollar sign.
+Control fields (001 to 009) accept neither subfields nor indicators. Each
+record in the preview has an **Exclude from import** button. Excluded records
+appear in a list with **Include again**. Catalog matching uses four lists
+(key, action on match, action on no match, and items). Each submission
+writes a new revision through the same operation as the JSON recipe,
+checks CSRF and the submitted revision, and rejects invalid input with the
+translated message without altering the recipe. The JSON recipe remains
+available under **Advanced** for `accept_missing_barcodes`, `table`, and
+`archive`. Spreadsheets do not show MARC edit rules.
 
-O manifesto vincula revisão, operador, instituição, formato e SHA-256 do
-original. A prévia de lote verifica essa identidade, renderiza uma cópia
-temporária limitada e registra a revisão como pronta se a validação
-integral passar. A confirmação refaz essa validação antes de submeter
-registros. ISO 2709 que não sofreu edição passa pela cópia byte a byte.
-As amostras de revisão informam quais registros mudaram e exibem os campos
-alterados antes e depois. Um manifesto persistido como confirmando bloqueia
-reenvio após interrupção. O cancelamento desse estado exige
+The manifest binds revision, operator, institution, format, and original
+SHA-256. Batch preview verifies this identity, renders a bounded temporary
+copy, and marks the revision ready if full validation passes. Confirmation
+repeats validation before submitting records. Unedited ISO 2709 goes
+through the byte-for-byte copy. Review samples state which records changed
+and show changed fields before and after. A manifest persisted as confirming
+blocks resubmission after interruption. Cancelling that state requires
 `--acknowledge-interrupted`.
 
-O estado distingue preparando, em revisão, pronto, confirmando e encerrado.
-Revisão do lote e identidade do original vinculam a confirmação à prévia
-vista; alteração ou versão incompatível obriga nova revisão. Só uma
-confirmação pode consumir o lote. Envio repetido, outra aba ou atualização
-da página não submetem novamente os mesmos registros.
+State distinguishes staging, under review, ready, confirming, and closed.
+Batch revision and original identity bind confirmation to the preview seen.
+A change or incompatible version forces a new review. Only one confirmation
+can consume a batch. Repeat submission, another tab, or page refresh do not
+resubmit the same records.
 
-Confirmar é uma ação explícita, após o resumo de registros e exemplares,
-avisos, casamento e substituições. Salvar edição nunca importa. A gravação
-preserva a ordem e as transações por registro do pipeline; não promete uma
-transação única do arquivo. Fila cheia aplica o controle de fluxo existente.
-E/S ou escritora indisponível interrompe; confirmações anteriores ficam.
+Confirmation is explicit, after the summary of records and items, warnings,
+matching, and replacements. Saving an edit never imports. Writes preserve
+pipeline order and per-record transactions and promise no single file
+transaction. A full queue applies existing flow control. I/O failure or an
+unavailable writer interrupts import. Earlier commits remain.
 
-O resultado acrescenta contexto ao `ImportReport` existente, sem mudar seu
-contrato: lidos, preparados, excluídos explicitamente, gravados, casados,
-substituídos, ignorados, falhas e exemplares acrescentados/substituídos/
-recusados. Falhas ficam em ordem de origem; posição e byte são usados quando
-existem, linha/célula nos demais formatos. Contagens não escondem recusas de
-exemplares nem apresentam sucesso total após interrupção.
+The outcome adds context to the existing `ImportReport` without changing
+its contract: read, staged, explicitly excluded, written, matched, replaced,
+ignored, failed, and items added/replaced/rejected. Failures stay in source
+order. Position and byte are used where available, line/cell in other
+formats. Counts show item rejections and do not claim full success after
+interruption.
 
-Ao concluir a confirmação, inclusive com resultado parcial conhecido, ou
-cancelar explicitamente, remove-se o original e as edições do lote. A tela
-informa essa remoção e permite guardar o relatório, sem copiar dados da
-origem. Cancelar pede confirmação; sair da tela não cancela. Lotes após
-queda do processo permanecem identificados como interrompidos: não há
-reenvio automático, pois pode ter ocorrido confirmação antes da queda.
-Retomar a revisão ou cancelar exige conferir o resultado; não se promete
-idempotência de banco nova. Falha de limpeza é informada e não apaga a
-evidência de gravação nem permite confirmar de novo.
+When confirmation concludes, including with a known partial outcome, or the
+batch is explicitly cancelled, the original and batch edits are removed. The screen
+reports removal and lets the operator keep the report without copying the
+source data. Cancellation prompts for confirmation. Leaving the screen
+does not cancel. Batches after a process crash remain marked interrupted.
+There is no automatic resubmission because confirmation may have occurred
+before the crash. Resuming review or cancelling requires checking the outcome.
+No new database idempotency is promised. A cleanup failure is reported and
+neither erases evidence of writes nor allows confirmation again.
 
-### 1.8 SQL, contêineres e privacidade
+### 1.8 SQL, containers, and privacy
 
-I9 lê o dump como dados. `CREATE TABLE [IF NOT EXISTS]` registra a ordem
-das colunas. `INSERT INTO ... [(colunas)] VALUES (...), (...)` usa a lista
-explícita, ou a ordem do `CREATE TABLE` anterior quando necessário.
-Palavras-chave aceitam maiúsculas ou minúsculas. Identificadores ASCII
-podem vir entre crases. Um nome qualificado pertence ao mesmo esquema
-durante toda a leitura. Uma coluna de catálogo repetida ou ausente, ou uma
-linha que diverge das colunas declaradas, bloqueia a preparação.
+I9 reads the dump as data. `CREATE TABLE [IF NOT EXISTS]` records column order.
+`INSERT INTO ... [(colunas)] VALUES (...), (...)` uses the explicit list or
+the previous `CREATE TABLE` order when needed. Keywords accept either case.
+ASCII identifiers may be backtick-quoted. A qualified name belongs to the
+same schema throughout the read. A duplicate or missing catalog column,
+or a row that does not match the declared columns, blocks staging.
 
-O subconjunto de exportação aceita números decimais, `NULL` e valores
-UTF-8 entre aspas simples ou duplas, com aspas duplicadas e os escapes
-MySQL `\0`, `\b`, `\n`, `\r`, `\t`, `\Z`, `\\`, `\'`,
-`\"`, `\%` e `\_`. São reconhecidos os comentários `--`, `#` e
-`/* ... */`, inclusive os condicionais do exportador. O leitor trata
-`DROP TABLE IF EXISTS`, `LOCK TABLES ... WRITE`, `UNLOCK TABLES` e
-`SET NAMES` de UTF-8 como cabeçalhos do dump. Cada instrução termina
-em ponto e vírgula. Expressões em valores, outros comandos e demais
-modos de escape ficam fora do subconjunto.
+The export subset accepts decimal numbers, `NULL`, and UTF-8 values in single
+or double quotes, with doubled quotes and the MySQL escapes `\0`, `\b`,
+`\n`, `\r`, `\t`, `\Z`, `\\`, `\'`, `\"`, `\%`, and `\_`.
+Comments `--`, `#`, and `/* ... */` are recognized, including conditional
+exporter comments. The reader treats `DROP TABLE IF EXISTS`,
+`LOCK TABLES ... WRITE`, `UNLOCK TABLES`, and UTF-8 `SET NAMES` as dump
+headers. Each statement ends with a semicolon. Expressions in values,
+other commands, and other escape modes are outside the subset.
 
-`biblio_metadata` exige `biblionumber` e um registro MARCXML 21 por
-coluna `metadata`. `items` exige `biblionumber` e `itemnumber`.
-A associação usa esses identificadores e aceita que os exemplares
-venham antes da descrição. Para formar `952`, o leitor usa as colunas
-de catálogo mapeadas no projeto e guarda `itemnumber` em `$9`.
-Um `952` existente é reconhecido por `$9` ou por `$p`, com conferência
-dos dois quando presentes e das colunas mapeadas fornecidas no dump.
-Registros equivalentes preservam campos, indicadores e ordem.
-Conflitos, identificadores repetidos e exemplares órfãos bloqueiam
-o lote com a posição em bytes. `999$c`, `999$d` e `952$9` de origem
-são preservados.
+`biblio_metadata` requires `biblionumber` and one MARCXML 21 record per
+`metadata` column. `items` requires `biblionumber` and `itemnumber`.
+Association uses those identifiers and allows items to precede descriptions.
+To build `952`, the reader uses the catalog columns mapped in the project
+and stores `itemnumber` in `$9`. An existing `952` is recognized by `$9`
+or `$p`, checking both when present as well as the mapped columns supplied
+by the dump. Equivalent records preserve fields, indicators, and order.
+Conflicts, duplicate identifiers, and orphan items block the batch with
+a byte position. Source `999$c`, `999$d`, and `952$9` are preserved.
 
-Tabelas `borrowers`, `borrower_*`, `issues`, `old_issues`, `reserves`,
-`accountlines` e demais tabelas fora de catálogo/exemplares são ignoradas
-sem materializar seus valores. Nenhum conteúdo delas entra em erro, log,
-relatório ou perfil salvo. A presença isolada de tabela ignorada não prova
-backup completo. A combinação `biblio_metadata`, `items`, `borrowers`,
-`issues` e `systempreferences` bloqueia a preparação mesmo quando
-as declarações aparecem depois da amostra de detecção.
+Tables `borrowers`, `borrower_*`, `issues`, `old_issues`, `reserves`,
+`accountlines`, and others outside catalog/items are ignored without
+materializing their values. None of their content goes into errors, logs,
+reports, or saved profiles. A single ignored table is not proof of a full
+backup. The combination `biblio_metadata`, `items`, `borrowers`, `issues`,
+and `systempreferences` blocks staging even when the declarations appear
+beyond the detection sample.
 
-`elzevir import --preview` e o fluxo de lotes aceitam a entrada SQL
-parcial. A etapa `import stage` também admite a escolha explícita
-`--koha-sql` quando o prefixo é inconclusivo. Na área da equipe, use
-**Importar dump de catálogo do Koha**. O leitor converte o
-catálogo selecionado em ISO 2709 UTF-8 na borda. As receitas e a
-confirmação usam a revisão MARC existente e a mesma escritora.
+`elzevir import --preview` and the batch workflow accept partial SQL input.
+The `import stage` step also accepts explicit `--koha-sql` when the prefix
+is inconclusive. In staff, use **Import Koha catalog dump**. The reader
+converts the selected catalog to UTF-8 ISO 2709 at the boundary. Recipes and
+confirmation use existing MARC review and the same writer.
 
-#### Arquivos compactados e planilhas
+#### Compressed files and spreadsheets
 
-O envio pelo fluxo de lotes apresenta o inventário dos membros e o formato
-detectado pelo conteúdo. Selecione um arquivo por revisão, com o caminho
-exato em `archive.member`. Para uma planilha na raiz, use uma lista vazia.
-Em XLSX e ODS, escolha também o título exato da aba em `archive.sheet`.
-Use a receita da I8 em `table` quando precisar mapear cabeçalhos próprios,
-agrupar registros ou excluir colunas. A primeira linha ocupada da aba é
-o cabeçalho. Células conservam suas posições e usam os valores salvos no
-arquivo. Guarde identificadores com zeros à esquerda como texto.
+Uploading through the batch workflow presents the member inventory and the
+format detected from contents. Select one file per revision, using the exact
+path in `archive.member`. Use an empty list for a root-level spreadsheet.
+In XLSX and ODS, also choose the exact sheet title in `archive.sheet`.
+Use the I8 recipe in `table` to map custom headers, group records, or
+exclude columns. The first occupied row of the sheet is the header. Cells
+retain their positions and use values saved in the file. Store identifiers
+with leading zeros as text.
 
 ```json
 {"archive":{"member":["acervo.xlsx"],"sheet":"Livros"}}
 ```
 
-Na tela da equipe, abra **Importar planilha ou arquivo compactado**.
-Envie o pacote, escolha o membro, ou a aba de uma pasta de trabalho, na
-lista **Arquivo ou aba a importar**, mapeie as colunas se for planilha
-própria e revise a prévia. Escolher outro membro ou aba descarta o
-mapeamento de colunas salvo, que descrevia o cabeçalho anterior. Pela CLI, salve a receita acima em `receita.json` e informe o
-identificador apresentado por `stage` no lugar de `ID_DO_LOTE`.
+On the staff screen, open **Import spreadsheet or archive**. Upload the
+package, select the member or a workbook sheet in **File or sheet to import**,
+map columns for a custom spreadsheet, and review the preview. Choosing a
+different member or sheet discards saved column mapping, which described the
+previous header. On the CLI, save the recipe above in `receita.json` and
+replace `ID_DO_LOTE` with the identifier from `stage`.
 
 ```sh
 elzevir import stage --data-dir ./dados --operator 1 lote.zip
@@ -565,187 +560,186 @@ elzevir import preview --data-dir ./dados --operator 1 ID_DO_LOTE
 elzevir import confirm --data-dir ./dados --operator 1 ID_DO_LOTE 2
 ```
 
-Confirme a revisão indicada pela prévia. Para um membro de detecção
-inconclusiva, a mesma receita admite `archive.format` com uma escolha
-compatível, como `"Delimited"` ou `"KohaSqlDump"`. O campo
-`archive.sheet` é exclusivo de planilhas.
+Confirm the revision indicated by the preview. For a member with inconclusive
+detection, the same recipe accepts `archive.format` with a compatible choice
+such as `"Delimited"` or `"KohaSqlDump"`. `archive.sheet` applies only to
+spreadsheets.
 
-Em ZIP, o leitor valida o diretório central antes de abrir os membros.
-Aceita entradas comuns em ZIP clássico, armazenamento direto ou Deflate,
-com caminhos relativos UTF-8. Em gzip, os membros são lidos separadamente,
-com o nome do cabeçalho ou um identificador ordinal quando ele estiver
-ausente. Cada membro recebe a mesma detecção e validação de natureza.
-As cotas incluem as duas camadas possíveis e as partes internas de
-uma planilha. A preparação verifica os tamanhos reais durante a expansão.
-Os caminhos identificam membros do lote. A expansão usa leitores
-limitados, sem gravar arquivos nos caminhos fornecidos.
+For ZIP, the reader validates the central directory before opening members.
+It accepts ordinary classic ZIP entries, stored or Deflate-compressed,
+with UTF-8 relative paths. In gzip, members are read separately, with the
+header name or an ordinal identifier if missing. Each member undergoes the
+same detection and type validation. Quotas include both possible layers and
+a spreadsheet's internal parts. Staging verifies actual sizes during
+expansion. Paths identify batch members. Expansion uses bounded readers and
+does not write files to the supplied paths.
 
-XLSX e ODS são reconhecidos pelas partes internas e lidos com `calamine`.
-O XML dos pacotes deve estar em UTF-8. ODS exige o manifesto do pacote.
-Antes da leitura, limites de dimensões, células, repetições e conteúdo
-impedem amplificação por coordenadas e metadados das planilhas.
-Macros, fórmulas e referências externas são dados inertes. A prévia usa
-valores já salvos e apresenta a aba selecionada. A confirmação revalida
-o original e vincula membro, aba e receita à revisão. Registros
-tabulares passam pelos mesmos validadores e pela escritora da I8.
-Logs contêm etapa, posição e código de problema, sem células ou registros.
+XLSX and ODS are recognized by internal parts and read using `calamine`.
+Package XML must be UTF-8. ODS requires a package manifest. Limits on
+dimensions, cells, repetitions, and content prevent amplification by
+spreadsheet coordinates and metadata before reading. Macros, formulas, and
+external references are inert data. Preview uses saved values and shows the
+selected sheet. Confirmation revalidates the original and binds member, sheet,
+and recipe to the revision. Tabular records go through the same validators
+and I8 writer. Logs include step, position, and issue code, with no cells or
+records.
 
-### 1.9 Limites planejados
+### 1.9 Planned limits
 
-Constantes nomeadas, aplicadas durante leitura, antes de alocar ou expandir;
-MiB/KiB são unidades binárias. Estes limites pertencem ao fluxo novo, não
-reduzem os limites nem a capacidade do importador ISO direto existente.
+Named constants apply during reading, before allocation or expansion.
+MiB/KiB are binary units. These limits belong to the new workflow and do
+not reduce the limits or capacity of the existing direct ISO importer.
 
-| Constante | Valor e alcance |
+| Constant | Value and scope |
 |---|---|
-| `MAX_IMPORT_FILE_BYTES` | 512 MiB por envio ou arquivo preparado, inclusive no CLI `--preview`. |
-| `MAX_IMPORT_RECORDS` | 100.000 registros por lote preparado. |
-| `MAX_PREVIEW_RECORDS` | 3 registros na primeira página; diagnóstico integral acessível. |
-| `MAX_STAGED_BATCHES` | 10 lotes por instituição. |
-| `MAX_STAGED_BATCH_BYTES` | 1 GiB por lote, incluindo original, edições e relatórios. |
-| `MAX_STAGED_TOTAL_BYTES` | 4 GiB por instituição, reservados antes de aceitar trabalho concorrente. |
-| `MAX_IMPORT_EDITS` | 10.000 operações por lote. |
-| `MAX_BATCH_MANIFEST_BYTES` | 1 MiB de metadados e receita JSON por lote. |
-| `MAX_IMPORT_PROFILE_BYTES` | 1 MiB por TOML de mapeamento. |
-| `MAX_XML_DEPTH` | 32 níveis; DTD e entidades externas proibidas. |
-| `MAX_XML_ELEMENT_BYTES` | 1 MiB de conteúdo direto acumulado por elemento; descendentes contam no registro. |
-| `MAX_XML_RECORD_BYTES` | 1 MiB por registro XML. |
-| `MAX_XML_ELEMENTS_PER_RECORD` | 20.000 elementos por registro. |
-| `MAX_TABLE_ROWS` | 1.000.000 linhas lógicas no total, incluindo exemplares e tabelas. |
-| `MAX_TABLE_COLUMNS` | 1.024 colunas por tabela. |
-| `MAX_TABLE_CELL_BYTES` | 64 KiB por célula decodificada. |
-| `MAX_TABLE_ROW_BYTES` | 1 MiB por linha lógica decodificada, inclusive CSV multilinha. |
-| `MAX_MRK_LINE_BYTES` | 1 MiB por linha. |
-| `MAX_MRK_RECORD_BYTES` | 1 MiB por registro textual. |
-| `MAX_MRK_LINES_PER_RECORD` | 20.000 linhas por registro. |
-| `MAX_MRK_INPUT_BYTES` | 512 MiB de entrada `.mrk`. |
-| `MAX_MRK_RECORDS` | 100.000 registros por entrada `.mrk`. |
-| `MAX_SQL_STATEMENT_BYTES` | 16 MiB por instrução, inclusive ao ignorar uma tabela. |
-| `MAX_SQL_COLUMNS` | 1.024 colunas por declaração ou linha. |
-| `MAX_SQL_IDENTIFIER_BYTES` | 64 bytes por nome SQL reconhecido. |
-| `MAX_SQL_VALUE_BYTES` | 1 MiB por valor de catálogo retido. |
-| `MAX_SQL_ITEMS` | 1.000.000 exemplares nas linhas de `items`. |
-| `MAX_SQL_DDL_DEPTH` | 32 níveis de parênteses nas definições de tabela. |
-| `MAX_ARCHIVE_MEMBERS` | 1.000 membros, contando diretórios e pacotes de planilha. |
-| `MAX_ARCHIVE_EXPANDED_BYTES` | 512 MiB no total expandido de um lote. |
-| `MAX_ARCHIVE_RATIO` | 100:1 por membro e acumulado, conferidos também durante expansão. |
-| `MAX_ARCHIVE_DEPTH` | 2 contêineres aninhados, contando o pacote de planilha. |
-| `MAX_ARCHIVE_NAME_BYTES` | 256 bytes por nome de membro. |
-| `MAX_WORKBOOK_CELLS` | 1.000.000 células no pacote e na área retangular da aba lida. |
-| `MAX_WORKBOOK_SHEETS` | 256 abas por planilha. |
+| `MAX_IMPORT_FILE_BYTES` | 512 MiB per upload or staged file, including CLI `--preview`. |
+| `MAX_IMPORT_RECORDS` | 100,000 records per staged batch. |
+| `MAX_PREVIEW_RECORDS` | 3 records on the first page, with full diagnostics accessible. |
+| `MAX_STAGED_BATCHES` | 10 batches per institution. |
+| `MAX_STAGED_BATCH_BYTES` | 1 GiB per batch, including original, edits, and reports. |
+| `MAX_STAGED_TOTAL_BYTES` | 4 GiB per institution, reserved before accepting concurrent work. |
+| `MAX_IMPORT_EDITS` | 10,000 operations per batch. |
+| `MAX_BATCH_MANIFEST_BYTES` | 1 MiB of metadata and JSON recipe per batch. |
+| `MAX_IMPORT_PROFILE_BYTES` | 1 MiB per TOML mapping. |
+| `MAX_XML_DEPTH` | 32 levels. DTD and external entities forbidden. |
+| `MAX_XML_ELEMENT_BYTES` | 1 MiB cumulative direct content per element. Descendants count toward the record. |
+| `MAX_XML_RECORD_BYTES` | 1 MiB per XML record. |
+| `MAX_XML_ELEMENTS_PER_RECORD` | 20,000 elements per record. |
+| `MAX_TABLE_ROWS` | 1,000,000 total logical rows, including items and tables. |
+| `MAX_TABLE_COLUMNS` | 1,024 columns per table. |
+| `MAX_TABLE_CELL_BYTES` | 64 KiB per decoded cell. |
+| `MAX_TABLE_ROW_BYTES` | 1 MiB per decoded logical row, including multiline CSV. |
+| `MAX_MRK_LINE_BYTES` | 1 MiB per line. |
+| `MAX_MRK_RECORD_BYTES` | 1 MiB per text record. |
+| `MAX_MRK_LINES_PER_RECORD` | 20,000 lines per record. |
+| `MAX_MRK_INPUT_BYTES` | 512 MiB of `.mrk` input. |
+| `MAX_MRK_RECORDS` | 100,000 records per `.mrk` input. |
+| `MAX_SQL_STATEMENT_BYTES` | 16 MiB per statement, including when ignoring a table. |
+| `MAX_SQL_COLUMNS` | 1,024 columns per declaration or row. |
+| `MAX_SQL_IDENTIFIER_BYTES` | 64 bytes per recognized SQL name. |
+| `MAX_SQL_VALUE_BYTES` | 1 MiB per retained catalog value. |
+| `MAX_SQL_ITEMS` | 1,000,000 items in `items` rows. |
+| `MAX_SQL_DDL_DEPTH` | 32 levels of parentheses in table definitions. |
+| `MAX_ARCHIVE_MEMBERS` | 1,000 members, counting directories and spreadsheet packages. |
+| `MAX_ARCHIVE_EXPANDED_BYTES` | 512 MiB total expanded size per batch. |
+| `MAX_ARCHIVE_RATIO` | 100:1 per member and cumulative, also checked during expansion. |
+| `MAX_ARCHIVE_DEPTH` | 2 nested containers, counting the spreadsheet package. |
+| `MAX_ARCHIVE_NAME_BYTES` | 256 bytes per member name. |
+| `MAX_WORKBOOK_CELLS` | 1,000,000 cells in the package and the rectangular area of the sheet read. |
+| `MAX_WORKBOOK_SHEETS` | 256 sheets per workbook. |
 
-MARC convertido também obedece a `Limits` e à escrita ISO 2709 existentes
-(99.999 bytes por registro, 5.000 campos). Descrições e valores BIBFRAME
-obedecem aos limites e validadores atuais de [BIBFRAME completo](complete-bibframe.md).
-Cada lote reserva espaço para duas versões do manifesto, para permitir
-atualização atômica e cancelamento mesmo perto da cota.
-Arquivos absolutos, caminhos com travessia, links, dispositivos e entradas
-duplicadas que sobrescreveriam conteúdo são recusados na extração.
-Limite atingido é erro explícito; nunca validação incompleta apresentada
-como sucesso. Não se descartam lotes antigos silenciosamente para abrir espaço.
+Converted MARC also follows the existing `Limits` and ISO 2709 writer
+(99,999 bytes per record, 5,000 fields). BIBFRAME descriptions and values
+follow the current limits and validators in [complete BIBFRAME](complete-bibframe.md).
+Each batch reserves space for two manifest versions so atomic updates and
+cancellation work even close to the quota. Absolute paths, traversal paths,
+links, devices, and duplicate entries that would overwrite content are
+rejected during extraction. Hitting a limit is an explicit error. Incomplete
+validation is never reported as success. Old batches are never silently
+discarded to free space.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-Referências já estabelecidas: `reference/koha/tools/stage-marc-import.pl`,
-`tools/manage-marc-import.pl` e `C4/ImportBatch.pm` (incluindo
-`_get_commit_action`), descritas em [casamento](record-matching.md).
-Não se portam tabelas de staging nem se executam os importadores do Koha.
-I0 não realizou nova comparação contra uma instância de Koha.
-Na I9, a estrutura das tabelas vem do `installer/data/mysql/kohastructure.sql`
-do Koha fixado. A leitura de metadados e a projeção de exemplares seguem as
-referências `Koha::Biblio::Metadata::record` e `Koha::Item::as_marc_field`
-e os respectivos testes em `t/db_dependent/Koha/`.
+Established references: `reference/koha/tools/stage-marc-import.pl`,
+`tools/manage-marc-import.pl`, and `C4/ImportBatch.pm` (including
+`_get_commit_action`), described in [matching](record-matching.md).
+No Koha staging tables are ported and no Koha importers are run.
+I0 made no new comparison against a Koha installation. In I9, table
+structure comes from `installer/data/mysql/kohastructure.sql` in the pinned
+Koha. Metadata reading and item projection follow the references
+`Koha::Biblio::Metadata::record` and `Koha::Item::as_marc_field` and their
+respective tests in `t/db_dependent/Koha/`.
 
-Inspiração de interação: `PauloFBaldiFH/koha.nexus`, `docs/magic-import.md`,
-`docs/field-mapping.md` e `panel/kei_panel/screens/fieldmap.py`.
-Não se copiam conversão de planilhas para MARC, remoção de identificadores,
-padrões de tipo de item, inferência de material por tipo ou fluxos de escrita.
-Marva/LC pode inspirar a disposição visual dos blocos, sem copiar código.
+Interaction inspiration: `PauloFBaldiFH/koha.nexus`, `docs/magic-import.md`,
+`docs/field-mapping.md`, and `panel/kei_panel/screens/fieldmap.py`.
+Spreadsheet-to-MARC conversion, identifier removal, item type defaults,
+material inference by type, and write workflows are not copied. Marva/LC
+may inspire the visual layout of the blocks, without copying code.
 
-## 3. Paridade
+## 3. Parity
 
-`livre` para detecção e interação. Exportação MARC continua na área de
-paridade exigida. As provas existentes de importação, casamento, mapeamento,
-exportação, criação, CLI e cobertura BIBFRAME permanecem sem alteração.
+`livre` for detection and interaction. MARC export remains in required
+parity. The existing evidence for import, matching, mapping, export,
+creation, CLI, and BIBFRAME coverage stays unchanged.
 
-| PR | Entrega e prova específica, além da regressão completa |
+| PR | Delivery and specific evidence, in addition to full regression coverage |
 |---|---|
-| I0 | Apenas esta spec, ADR, contrato de interação e referências; revisão de Paulo. |
-| I1 | Digest constante dos 200 registros com a configuração de `the_staff_export_imports_whole`; só teste. |
-| I2 | Detector puro, fixtures sintéticas e recusa dos formatos ainda não suportados antes de gravar. |
-| I3 | MARCXML com `quick-xml`, fuzzing, digest I1 e exportação byte a byte dos 200 registros convertidos no teste. |
-| I4 | Leitor e importação de `.mrk`, escapes e fuzzing. Gerar a versão textual no teste e obter o digest I1 e a exportação ISO byte a byte. |
-| I5 | Preparação integral e CLI `--preview`; digest antes/depois igual e erros equivalentes à confirmação. |
-| I6 | Lote fora do banco e edição; sem edição mantém digest I1; editar um campo muda só esse campo na exportação. |
-| I7 | Tela autenticada, permissão/CSRF, Fluent en/pt-BR, novos snapshots HTML e prova da função compartilhada com CLI. |
-| I8 | CSV/TSV, fuzzing e modelo gerado. Vinte livros sintéticos, reimportação por ISBN sem duplicar, MARC válido, cadastros por nome, recusa transacional por exemplar e bloqueio de códigos de barras repetidos no lote. |
-| I9 | SQL como dados, fuzzing e dump sintético gerado dos 200 registros, com digest I1 e tabelas privadas ignoradas. |
-| I10 | `calamine` para `.xlsx`/`.ods`, ZIP/gzip e fuzzing; provas de I8 e recusa de bomba de compressão. |
+| I0 | This spec, ADR, interaction contract, and references only. Paulo's review. |
+| I1 | Fixed digest of the 200 records with the setup from `the_staff_export_imports_whole`. Test only. |
+| I2 | Pure detector, synthetic fixtures, and rejection of unimplemented formats before writing. |
+| I3 | MARCXML with `quick-xml`, fuzzing, I1 digest, and byte-for-byte export of the 200 records converted in the test. |
+| I4 | `.mrk` reader and import, escapes, and fuzzing. Generate the text version in the test and obtain the I1 digest and byte-for-byte ISO export. |
+| I5 | Full staging and CLI `--preview`, identical digest before and after, and errors equivalent to confirmation. |
+| I6 | Batches outside the database and editing. With no edits, retains the I1 digest. Editing one field changes only that field in export. |
+| I7 | Authenticated screen, permission/CSRF, Fluent en/pt-BR, new HTML snapshots, and evidence for the function shared with the CLI. |
+| I8 | CSV/TSV, fuzzing, and generated template. Twenty synthetic books, reimport by ISBN without duplication, valid MARC, registries by name, transactional rejection per item, and blocking duplicate barcodes in the batch. |
+| I9 | SQL as data, fuzzing, and a synthetic dump generated from the 200 records, with I1 digest and private tables ignored. |
+| I10 | `calamine` for `.xlsx`/`.ods`, ZIP/gzip, and fuzzing, with I8 evidence and rejection of a compression bomb. |
 
-Cada leitor novo tem alvo em `fuzz/fuzz_targets/`. Dependências aprovadas:
-`quick-xml` (MIT), `csv` (MIT/Unlicense), `calamine` (MIT, só I10) e recurso
-`multipart` de Axum. Nenhuma é adicionada em I0. Outra dependência exige
-pergunta no PR antes de implementar.
+Each new reader gets a target in `fuzz/fuzz_targets/`. Approved dependencies:
+`quick-xml` (MIT), `csv` (MIT/Unlicense), `calamine` (MIT, I10 only),
+and Axum's `multipart` feature. I0 adds none. Another dependency requires
+asking in the PR before implementation.
 
-Todo PR informa testes antes/depois, resumos de fmt, clippy, nextest, deny
-e `xtask ci`, diff contra a base e ausência de mudanças nos arquivos
-protegidos. A partir de I3 mede também o benchmark de importação; queda
-superior a 10% ante a linha de base de [importação §4](import.md) exige
-explicação e condições da medição. Fixtures novas são sintéticas; não se
-alteram testes antigos, snapshots existentes ou o fixture dos 200 registros.
+Each PR reports before/after tests, fmt, clippy, nextest, deny, and `xtask ci`
+summaries, a diff against the base, and no changes to protected files.
+Starting at I3, it also measures the import benchmark. A drop of more than
+10% against the [import §4](import.md) baseline requires an explanation and
+measurement conditions. New fixtures are synthetic. Old tests, existing
+snapshots, and the 200-record fixture are left as they are.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Arquivo vazio ou só separadores: prévia zerada, sem comandos de gravação.
-2. Extensão falsa, XML dentro de SQL, prefixo curto e detecção empatada:
-   apresentar evidência; validação completa não aceita uma troca incompatível.
-3. Registro truncado, XML com entidade externa, `.mrk` com escape desconhecido
-   e célula acima do limite: erro localizado, sem correção adivinhada.
-4. Dois cabeçalhos iguais, coluna reordenada ou perfil incompatível:
-   identidade das colunas preservada e mapeamento incompleto bloqueado.
-5. Código de barras ausente ou repetido, no arquivo e no catálogo:
-   revisão explícita; nenhuma geração, substituição ou omissão automática.
-6. Unidade desconhecida, nomes iguais em cadastros distintos e localização
-   de outra unidade: resolver identidade pelo cadastro ou recusar.
-7. Duas linhas com ISBN igual: continuam separadas sem opção de agrupamento;
-   divergência de dados no grupo requer escolha do catalogador.
-8. Mudança de formato, edição ou casamento após prévia: invalidar resultado
-   antigo, inclusive se outra aba tentar confirmar sua revisão.
-9. Estado do catálogo alterado durante a revisão: escritora decide novamente;
-   a recusa real e a previsão aparecem separadas no relatório.
-10. SQL com colunas fora de ordem, aspas, XML multilinha, itens órfãos,
-    tabelas privadas ou esquema completo: respeitar gramática, revisão e recusa.
-11. ZIP com travessia, link, nome duplicado, razão excessiva ou planilha
-    aninhada: recusar antes de gravar além dos limites.
-12. Queda, falta de espaço, limite de lotes, confirmação concorrente ou falha
-    de limpeza: preservar estado conhecido e não reenviar registros cegamente.
-13. `Esc`, navegação, sessão expirada ou erro de validação: nunca descartar
-    edições silenciosamente nem transformar saída da tela em confirmação.
+1. Empty file or separators only: zeroed preview, with no write commands.
+2. False extension, XML within SQL, short prefix, and tied detection:
+   present evidence. Full validation does not accept an incompatible change.
+3. Truncated record, XML with an external entity, `.mrk` with an unknown escape,
+   and a cell above the limit: error with location, with no guessed fix.
+4. Two identical headers, a reordered column, or an incompatible profile:
+   column identity preserved and incomplete mapping blocked.
+5. Missing or repeated barcode in file and catalog:
+   explicit review, with no automatic generation, replacement, or omission.
+6. Unknown branch, identical names in separate registries, and a location
+   in another branch: resolve identity through the registry or reject.
+7. Two rows with the same ISBN: stay separate without a grouping option.
+   Different data within a group requires the cataloger's choice.
+8. Format, edit, or matching change after preview: invalidate the old
+   result even if another tab tries to confirm that revision.
+9. Catalog state changed during review: the writer decides again. Actual
+   rejection and prediction appear separately in the report.
+10. SQL with columns out of order, quotes, multiline XML, orphan items,
+    private tables, or a full schema: honor grammar, review, and rejection.
+11. ZIP with traversal, links, duplicate names, excessive ratio, or nested
+    spreadsheet: reject before writing beyond limits.
+12. Crash, no space, batch limit, concurrent confirmation, or cleanup
+    failure: preserve known state and avoid blindly resubmitting records.
+13. `Esc`, navigation, expired session, or validation error: never discard
+    edits silently or treat leaving the screen as confirmation.
 
-## 5. Desvios
+## 5. Deviations
 
-Nenhum desvio novo em área de paridade. Melhorias de revisão não alteram
-o casamento nem a exportação existentes. Se a solução exigir mudança de
-comportamento de `import_marc21`, matching, mapeamento ou schema, parar e
-perguntar no PR antes de fazê-la. Formato real não coberto ou dados que
-pareçam pessoais também exigem interromper a análise e pedir orientação.
+No new deviation in an area requiring parity. Review improvements preserve
+existing matching and export. If a solution requires a behavior change to
+`import_marc21`, matching, mapping, or schema, stop and ask in the PR before
+making it. An uncovered real format or seemingly personal data also requires
+pausing analysis and asking for guidance.
 
-## 6. Fora do escopo das entregas históricas I0–I10
+## 6. Outside the scope of the historical I0–I10 deliveries
 
-A proposta [v4](universal-import-v4.md) incorpora autoridades e leitores
-como classes independentes e circulação opcional com dependências. As exclusões
-abaixo descrevem a série original e os limites de seus leitores.
+The [v4](universal-import-v4.md) proposal adds authorities and patrons as
+independent classes and optional circulation with dependencies. The exclusions
+below describe the original series and the limits of its readers.
 
-- Implementação em I0 e início de outro PR antes da mesclagem do anterior.
-- Importação de autoridades (tarefa 2.9), leitores, circulação e reservas
-  (Fase 3), senhas e restauração completa de banco Koha.
-- Leitores próprios de Biblivre, Pergamum, ISIS e Biblioteca Fácil; UNIMARC,
-  `.xls`, `.dbf` e gramáticas SQL não especificadas.
-- Correção de ortografia, capitalização automática, IA e geração automática
-  de códigos de barras ou padrões institucionais.
-- Alterar comportamento de `marc_to_bibframe`/`bibframe_to_marc`, regras de
-  `matching.rs`, `MarcReader`, schema, migrações, testes ou snapshots existentes.
-- Alterar `creating.rs` e `editing.rs`; eventual helper público precisa de
-  commit separado sem mudança de comportamento e revisão do alcance.
-- Segunda escritora, transação global do lote, escrita pela prévia ou
-  garantia nova de reexecução automática após resultado desconhecido.
+- Implementation in I0 and starting another PR before merging the previous one.
+- Importing authorities (task 2.9), patrons, circulation and holds
+  (Phase 3), passwords, and restoring a full Koha database.
+- Dedicated Biblivre, Pergamum, ISIS, and Biblioteca Fácil readers, UNIMARC,
+  `.xls`, `.dbf`, and unspecified SQL grammars.
+- Spelling correction, automatic capitalization, AI, and automatic generation
+  of barcodes or institutional defaults.
+- Changing `marc_to_bibframe`/`bibframe_to_marc` behavior, `matching.rs`
+  rules, `MarcReader`, schema, migrations, tests, or existing snapshots.
+- Changing `creating.rs` and `editing.rs`. Any public helper needs a separate
+  commit with no behavior change and a scope review.
+- A second writer, global batch transaction, writes from preview, or a
+  new guarantee of automatic retry after an unknown outcome.

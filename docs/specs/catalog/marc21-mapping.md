@@ -1,128 +1,128 @@
-# Mapeamento MARC21 ↔ modelo bibliográfico (v0)
+# MARC21 ↔ bibliographic model mapping (v0)
 
-> Status: v0, tarefa 1.6 (importação e exportação). Base: [visão de arquitetura](../../ARCHITECTURE_VISION.md) (A.1, B.2 e B.4, aprovadas por Paulo em 2026-11-12), [modelo bibliográfico](bibliographic-model.md) e o framework MARC21 padrão do Koha 26.05.05 (`installer/data/mysql/en/marcflavour/marc21/mandatory/marc21_framework_DEFAULT.yml`).
+> Status: v0, task 1.6 (import and export). Based on the [architecture vision](../../ARCHITECTURE_VISION.md) (A.1, B.2, and B.4, approved by Paulo on 2026-11-12), the [bibliographic model](bibliographic-model.md), and the default MARC21 framework in Koha 26.05.05 (`installer/data/mysql/en/marcflavour/marc21/mandatory/marc21_framework_DEFAULT.yml`).
 
-## 1. Comportamento
+## 1. Behavior
 
-`marc_to_bibframe` recebe um registro MARC21 já em UTF-8 (tarefa 1.4) e devolve a Obra, a Instância e os Itens que ele descreve, mais o registro original para `source_records`. É uma função pura: não lê banco nem relógio. Nenhuma outra parte do Elzevir lê etiqueta MARC.
+`marc_to_bibframe` accepts a MARC21 record already in UTF-8 (task 1.4) and returns the Work, Instance, and Items it describes, plus the original record for `source_records`. It is a pure function and reads neither the database nor the clock. No other part of Elzevir reads MARC tags.
 
-Regras gerais:
+General rules:
 
-1. **Texto**: cada valor tem espaços nas pontas removidos e a pontuação ISBD final (`/`, `:`, `;`, `=`, `,`, com ou sem espaço antes, e `.` final que não seja de abreviatura de uma letra nem reticências) removida, como o Koha faz ao preencher `biblio.title` e `biblio.author`. Valor vazio depois disso é ignorado.
-2. **Primeira ocorrência**: campo não repetível no modelo usa a primeira ocorrência no MARC.
-3. Campo ou subcampo que não está nas tabelas abaixo não vira coluna; continua no registro original, que é guardado inteiro (B.2 item 1).
+1. **Text**: each value is trimmed at the edges and stripped of trailing ISBD punctuation (`/`, `:`, `;`, `=`, `,`, with or without a preceding space, and a trailing `.` outside one-letter abbreviations or ellipses), as Koha does when populating `biblio.title` and `biblio.author`. A value empty after this is ignored.
+2. **First occurrence**: a field that is nonrepeatable in the model uses the first occurrence in MARC.
+3. A field or subfield missing from the tables below does not become a column. It remains in the original record, which is kept in full (B.2 item 1).
 
-### 1.1 Classes da Obra e da Instância
+### 1.1 Work and Instance classes
 
-As classes da Obra vêm do líder, posições 06 e 07, como na conversão da LC ([BIBFRAME completo](complete-bibframe.md), item 10j). Não há mais categoria de material.
+Work classes come from leader positions 06 and 07, as in LC conversion ([complete BIBFRAME](complete-bibframe.md), item 10j). Material category no longer exists.
 
-A **Instância** recebe a classe `bf:Electronic` quando o líder 06 não é `m` e o registro descreve um recurso eletrônico: `007/00` = `c`, ou `008/23` (forma do item; vale para líder 06 `a`, `t`, `c`, `d`, `o` e `p`) é `o`, `q` ou `s`.
+The **Instance** receives class `bf:Electronic` when leader 06 is not `m` and the record describes an electronic resource: `007/00` = `c`, or `008/23` (form of item, applicable for leader 06 `a`, `t`, `c`, `d`, `o`, and `p`) is `o`, `q`, or `s`.
 
-Na exportação, quando as classes mudaram, o líder 06 e 07 voltam pela tabela inversa (`Text` `a`, ou `t` com `Manuscript`; `NotatedMusic` `c`/`d`; `Cartography` `e`/`f`; `MovingImage` `g`; `NonMusicAudio` `i`; `MusicAudio` e `Audio` `j`; `StillImage` `k`; `Multimedia` e `Kit` `m`; `MixedMaterial` `p`; `Object` `r`; `Monograph` `m`, `Serial` `s`, `Collection` `c`, `Integrating` `i`). Posição que nenhuma classe responde fica como estava. Uma Instância que passou a ser `bf:Electronic` e não tem `007` ganha `007` `cr`.
+On export, when classes have changed, leader 06 and 07 come from the reverse table (`Text` `a`, or `t` with `Manuscript`; `NotatedMusic` `c`/`d`; `Cartography` `e`/`f`; `MovingImage` `g`; `NonMusicAudio` `i`; `MusicAudio` and `Audio` `j`; `StillImage` `k`; `Multimedia` and `Kit` `m`; `MixedMaterial` `p`; `Object` `r`; `Monograph` `m`, `Serial` `s`, `Collection` `c`, `Integrating` `i`). A position without a corresponding class remains as it was. An Instance that became `bf:Electronic` and has no `007` gains `007` `cr`.
 
-### 1.2 Obra
+### 1.2 Work
 
-| Modelo | MARC21 |
+| Model | MARC21 |
 |---|---|
-| título | `130$a`, senão `240$a`, senão `245$a` |
-| classificação e esquema | `082$a` (`ddc`), senão `080$a` (`udc`), senão `050$a` (`lcc`) |
-| resumo | `520$a` |
-| público-alvo | `521$a` |
-| idiomas | cada código de 3 letras em cada `041$a` (o Koha às vezes junta `porfre` num subcampo); sem `041`, `008/35-37` quando não é branco nem `|||` |
-| contribuição principal | `100` (pessoa; família quando o 1º indicador é `3`), `110` (entidade), `111` (evento) |
-| outras contribuições | `700`, `710`, `711`, na ordem |
-| assuntos | `600`, `610`, `611` (agente), `630` (título), `648` (cronológico), `650` (tópico), `651` (lugar), `655` (gênero/forma), na ordem |
+| title | `130$a`, otherwise `240$a`, otherwise `245$a` |
+| classification and scheme | `082$a` (`ddc`), otherwise `080$a` (`udc`), otherwise `050$a` (`lcc`) |
+| summary | `520$a` |
+| target audience | `521$a` |
+| languages | each 3-letter code in each `041$a` (Koha sometimes joins them as `porfre` within a subfield); without `041`, use `008/35-37` when it is neither blank nor `|||` |
+| primary contribution | `100` (person or family when the 1st indicator is `3`), `110` (body), `111` (event) |
+| other contributions | `700`, `710`, `711`, in order |
+| subjects | `600`, `610`, `611` (agent), `630` (title), `648` (chronological), `650` (topic), `651` (place), `655` (genre/form), in order |
 
-- **Cabeçalho de agente**: subcampos `a`, `b`, `c`, `d`, `q` (e `n` em `111`/`711`), unidos por espaço como estão e limpos só no fim (`Ginzberg, Eli, 1911-2002`).
-- **Papel**: `$4` (código de relator) se houver; senão `$e` em minúsculas. Sem nenhum dos dois: sem papel.
-- **Cabeçalho de assunto**: `$a` (e `$b`, `$c`, `$d`, `$t` dos assuntos de agente), seguido das subdivisões `$v`, `$x`, `$y`, `$z` com ` -- `, na ordem do campo.
-- **Tesauro do assunto** pelo 2º indicador: `0` → `lcsh`, `1` → `lcac`, `2` → `mesh`, `3` → `nal`, `5` → `cash`, `6` → `rvm`, `7` → o valor de `$2`. Outros: sem tesauro.
+- **Agent heading**: subfields `a`, `b`, `c`, `d`, `q` (and `n` in `111`/`711`), joined by spaces as they are and cleaned up only at the end (`Ginzberg, Eli, 1911-2002`).
+- **Role**: `$4` (relator code) if present, otherwise lowercase `$e`. With neither, no role.
+- **Subject heading**: `$a` (and `$b`, `$c`, `$d`, `$t` for agent subjects), followed by the subdivisions `$v`, `$x`, `$y`, `$z` with ` -- `, in field order.
+- **Subject thesaurus** by the 2nd indicator: `0` → `lcsh`, `1` → `lcac`, `2` → `mesh`, `3` → `nal`, `5` → `cash`, `6` → `rvm`, `7` → the value of `$2`. Others: no thesaurus.
 
-Hub e relações entre Obras não são criados na importação desta versão (ADR 0002: só com teste próprio).
+This version of import does not create Hubs or relationships between Works (ADR 0002: only with a dedicated test).
 
-### 1.3 Instância
+### 1.3 Instance
 
-| Modelo | MARC21 |
+| Model | MARC21 |
 |---|---|
-| título | `245$a`, `$n`, `$p` e `$b`, nessa ordem dentro do campo, `$b` depois de ` : ` |
-| edição | `250$a` |
-| local, editora, data | primeiro `264` com 2º indicador `1`, senão `260`: todos os `$a` unidos por ` ; `, todos os `$b` unidos por ` : ` (como na ISBD), o primeiro `$c`; na exportação cada parte volta ao seu subcampo |
-| descrição física | `300` `$a`, `$b`, `$c` unidos por espaço, sem tirar a pontuação do meio |
-| série | `490$a` (e ` ; ` + `$v`), senão `830$a`, senão `440$a` |
-| ISBN | `020$a`; o que vem entre parênteses depois do número vira qualificador, e também `$q` |
+| title | `245$a`, `$n`, `$p`, and `$b`, in that order within the field, `$b` after ` : ` |
+| edition | `250$a` |
+| place, publisher, date | first `264` with 2nd indicator `1`, otherwise `260`: all `$a` values joined by ` ; `, all `$b` values joined by ` : ` (as in ISBD), the first `$c`; on export each part returns to its subfield |
+| physical description | `300` `$a`, `$b`, `$c` joined by spaces, retaining punctuation in the middle |
+| series | `490$a` (and ` ; ` + `$v`), otherwise `830$a`, otherwise `440$a` |
+| ISBN | `020$a`; parenthesized text after the number becomes a qualifier, as does `$q` |
 | ISSN | `022$a` |
 | LCCN | `010$a` |
-| DOI, ISMN, EAN | `024$a` com 1º indicador `7` e `$2` = `doi`; `2`; `3` |
-| número de controle | `035$a` |
-| notas, na ordem | `500$a` (geral), `505` (conteúdo: `$a`, ou `$g`, `$t` e `$r` na ordem do campo, unidos por espaço), `590$a` (local); a pontuação é mantida |
+| DOI, ISMN, EAN | `024$a` with 1st indicator `7` and `$2` = `doi`; `2`; `3` |
+| control number | `035$a` |
+| notes, in order | `500$a` (general), `505` (contents: `$a`, or `$g`, `$t`, and `$r` in field order, joined by spaces), `590$a` (local); punctuation is retained |
 
-Notas locais novas têm acesso de equipe por padrão. A receita pode conservar a política anterior na substituição ou atribuir acesso de equipe ou público. OPAC, índice público e RDF usam a visibilidade da nota.
+New local notes have staff access by default. The recipe can preserve the existing policy on replacement or assign staff or public access. The OPAC, public index, and RDF honor note visibility.
 
-### 1.4 Itens (`952`, convenção do Koha)
+### 1.4 Items (`952`, Koha convention)
 
-| Modelo | `952` | Koha |
+| Model | `952` | Koha |
 |---|---|---|
-| código de barras | `$p` | `barcode` |
-| tombo | `$i` | `stocknumber` |
-| unidade de origem | `$a` | `homebranch` |
-| unidade atual | `$b` (sem ela, a de origem) | `holdingbranch` |
-| localização | `$c` | `location` |
-| coleção | `$8` | `ccode` |
-| tipo de item | `$y`, senão `942$c` do registro | `itype` |
-| número de chamada | `$o`; sem ele, `090$a` + `$b`, senão `082$a` (B.4) | `itemcallnumber` |
-| número do exemplar | `$t` | `copynumber` |
-| designação de fascículo, transcrita | `$h` | `enumchron` |
-| situação | `$7`, `$4`, `$1`, `$0`, `$5` (número, 0 = normal) | `notforloan`, `damaged`, `itemlost`, `withdrawn`, `restricted` |
-| preço, preço de reposição | `$g`, `$v` (centavos; valor não numérico é ignorado) | `price`, `replacementprice` |
-| data de aquisição | `$d` | `dateaccessioned` |
+| barcode | `$p` | `barcode` |
+| accession number | `$i` | `stocknumber` |
+| home branch | `$a` | `homebranch` |
+| current branch | `$b` (home if omitted) | `holdingbranch` |
+| location | `$c` | `location` |
+| collection | `$8` | `ccode` |
+| item type | `$y`, otherwise `942$c` from the record | `itype` |
+| call number | `$o`; if absent, `090$a` + `$b`, otherwise `082$a` (B.4) | `itemcallnumber` |
+| copy number | `$t` | `copynumber` |
+| issue designation, transcribed | `$h` | `enumchron` |
+| status | `$7`, `$4`, `$1`, `$0`, `$5` (number, 0 = normal) | `notforloan`, `damaged`, `itemlost`, `withdrawn`, `restricted` |
+| price, replacement price | `$g`, `$v` (cents; nonnumeric values are ignored) | `price`, `replacementprice` |
+| acquisition date | `$d` | `dateaccessioned` |
 
-A ligação inequívoca entre o código de barras em `876$p` e um `863`, via `$8`, fornece enumeração (`863$a–h`) e cronologia (`863$i–m`) em campos próprios. Com instalação conhecida, `952$9` identifica o exemplar naquela origem. Os outros subcampos do `952` incluem dados que o Koha calcula ou mantém sozinho ( `$6` ordenação do número de chamada, `$l`, `$m`, `$s`, `$r`, `$w`, `$q` de circulação e controle). Não viram colunas; ficam no registro original.
+An unambiguous link between the barcode in `876$p` and an `863` via `$8` provides enumeration (`863$a–h`) and chronology (`863$i–m`) in dedicated fields. With a known installation, `952$9` identifies the item at that source. The other `952` subfields include data Koha calculates or maintains itself (`$6` call number sort key, `$l`, `$m`, `$s`, `$r`, `$w`, `$q` for circulation and control). They do not become columns and remain in the original record.
 
-### 1.5 Exportação (`bibframe_to_marc`)
+### 1.5 Export (`bibframe_to_marc`)
 
-1. O ponto de partida é o registro original (`source_records`). Sem ele, um registro novo com líder `00000nam a2200000 i 4500`.
-2. Cada parte do modelo é comparada com o que o original mapeia. **Só as partes diferentes são reescritas**; o resto do registro fica byte a byte.
-3. Partes de um campo só (título, edição, publicação, descrição física, série, classificação, resumo): o subcampo é trocado no primeiro campo da etiqueta, mantendo os outros subcampos (o `245$c` fica). Valor apagado remove o subcampo; campo sem subcampos sai.
-   - A edição do título da Instância reaproveita o `245` original, conservando indicadores, ordem e repetições. A alteração do título principal preserva `$n`, `$p` e as demais ocorrências. Cada menção de responsabilidade corresponde a uma ocorrência de `$c`.
-   - Título da Obra: `130$a` se o registro tem `130`, senão `240$a` (criado só se difere do título principal).
-   - Publicação: no `264` de 2º indicador `1`, ou no `260` quando é o que o registro usa.
-4. Listas (contribuições, assuntos, identificadores, notas, exemplares): cada valor do modelo reaproveita, sem mudança, o campo original que mapeia exatamente para ele, com `$0`, `$1`, `$9` e o que mais tiver. Só valores novos ou alterados geram campo novo, no lugar do primeiro campo da lista.
-   - Exemplar alterado com o mesmo código de barras: o `952` original é mantido e só os subcampos mapeados mudam (`$9`, `$6`, `$l`, `$r`... ficam).
-   - Exemplar novo: `952` novo depois dos outros.
-5. Categoria: posições 06 e 07 do líder pela tabela de §1.1 ao contrário (livro `am`, periódico `as`, mapa `em`, partitura `cm`, gravação sonora `jm`, vídeo `gm`, digital `mm`, visual `km`, misto `pc`). Instância digital sem `007` ganha `007` = `cr`.
-6. Idiomas: o primeiro vai para `008/35-37`; o `041 $a` só é escrito com mais de um idioma, ou quando o campo tem outros subcampos (o idioma do original, `$h`), como na volta da LC (`02-010-048.xml`). Um idioma só já está no `008`.
-7. Texto gerado sai sem pontuação ISBD; o registro novo é válido, mas não reproduz a pontuação que um catalogador digitaria.
+1. The starting point is the original record (`source_records`). Without it, use a new record with leader `00000nam a2200000 i 4500`.
+2. Each part of the model is compared with what the original maps to. **Only the parts that differ are rewritten**. The rest of the record is preserved byte for byte.
+3. Single-field parts (title, edition, publication, physical description, series, classification, summary): the subfield is replaced in the first field with that tag, preserving other subfields (`245$c` stays). Clearing a value removes the subfield, and a field with no subfields is removed.
+   - An Instance title edit reuses the original `245`, retaining indicators, order, and repetitions. Changing the main title preserves `$n`, `$p`, and the other occurrences. Each statement of responsibility corresponds to one occurrence of `$c`.
+   - Work title: `130$a` if the record has `130`, otherwise `240$a` (created only if it differs from the main title).
+   - Publication: in the `264` with 2nd indicator `1` or in `260` when the record uses that field.
+4. Lists (contributions, subjects, identifiers, notes, items): each model value reuses the original field that maps exactly to it, without changes, retaining `$0`, `$1`, `$9`, and anything else present. Only new or changed values generate a new field, in place of the first field of the list.
+   - Changed item with the same barcode: retains the original `952` and changes only the mapped subfields (`$9`, `$6`, `$l`, `$r`… stay).
+   - New item: new `952` after the others.
+5. Category: leader positions 06 and 07 through the reverse §1.1 table (book `am`, serial `as`, map `em`, score `cm`, sound recording `jm`, video `gm`, digital `mm`, visual `km`, mixed `pc`). A digital Instance without `007` gains `007` = `cr`.
+6. Languages: the first goes to `008/35-37`. `041 $a` is written only with multiple languages or when the field has other subfields (the original language, `$h`), as in the LC round trip (`02-010-048.xml`). A single language is already present in `008`.
+7. Generated text is exported without ISBD punctuation. The new record is valid, but does not reproduce the punctuation a cataloger would type.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- `Koha::Item` e o framework MARC21 padrão (`kohafield` de cada subcampo do `952`).
-- `C4::Biblio::TransformMarcToKoha` para a ideia de "primeira ocorrência" e da pontuação removida (`_disambiguate` e `_clean_punctuation` não são portados linha a linha).
-- Corpus: os 200 primeiros registros da base de testes de Paulo, exportados pela tela da equipe em 2026-11-13 (`tools/export.pl`, ISO 2709 e MARCXML com exemplares).
+- `Koha::Item` and default MARC21 framework (`kohafield` for each `952` subfield).
+- `C4::Biblio::TransformMarcToKoha` for the idea of "first occurrence" and removing punctuation (`_disambiguate` and `_clean_punctuation` are not ported line by line).
+- Corpus: the first 200 records from Paulo's test database, exported through the staff screen on 2026-11-13 (`tools/export.pl`, ISO 2709 and MARCXML with items).
 
-## 3. Paridade
+## 3. Parity
 
-`livre` para o modelo; `exigida` para a exportação, que a parte 2 prova. Prova (`crates/elzevir-app/tests/`):
+`livre` for the model and `exigida` for export, as proved in part 2. Evidence (`crates/elzevir-app/tests/`):
 
-- `marc_mapping.rs`: os 200 registros mapeiam; snapshots `insta` de 11 registros variados.
-- `marc_round_trip.rs` (critério A.4, item 3): os 200 registros, importados e exportados sem edição, saem **iguais byte a byte** em ISO 2709, com `952`, `082`/`090` e acentuação; um registro escrito do zero a partir do modelo mapeia de volta para o mesmo modelo; editar o título muda só o `245`; editar um exemplar muda só o `$o` daquele `952`; um exemplar novo vira um `952` novo; editar uma lista mantém os outros campos com seus links de autoridade.
+- `marc_mapping.rs`: all 200 records map. `insta` snapshots of 11 varied records.
+- `marc_round_trip.rs` (criterion A.4, item 3): the 200 records imported and exported without edits come out **byte for byte identical** in ISO 2709, with `952`, `082`/`090`, and accents. A record written from scratch from the model maps back to the same model. Editing a title changes just `245`. Editing an item changes just `$o` in that `952`. A new item becomes a new `952`. Editing a list preserves the other fields and their authority links.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Registro sem `245`: título vazio é recusado com erro de mapeamento (`MappingError::MissingTitle`), não com pânico.
-2. `952` sem `$a`: recusado (`MissingHomeBranch`), com a posição do campo.
-3. `952` sem tipo de item e registro sem `942$c`: recusado (`MissingItemType`).
-4. Preço com vírgula decimal (`12,50`) é lido; texto (`doação`) é ignorado.
-5. `041$a` com tamanho que não é múltiplo de 3: os códigos completos entram; o resto é ignorado.
-6. Agente repetido entre `100` e `700` com o mesmo cabeçalho: duas contribuições (o modelo deduplica o Agente, não a contribuição).
+1. Record without `245`: empty title results in a mapping error (`MappingError::MissingTitle`), without panicking.
+2. `952` without `$a`: rejected (`MissingHomeBranch`), with field position.
+3. `952` without item type and record without `942$c`: rejected (`MissingItemType`).
+4. Price with a decimal comma (`12,50`) is read. Text (`doação`) is ignored.
+5. `041$a` with length that is not a multiple of 3: complete codes are read, the remainder ignored.
+6. Agent repeated in `100` and `700` with the same heading: two contributions (the model deduplicates the Agent, not the contribution).
 
-## 5. Desvios
+## 5. Deviations
 
-Nenhum (área livre).
+None (area with discretion).
 
-## 6. Fora do escopo
+## 6. Out of scope
 
-- Exportar Hub e relações entre Obras.
-- Contribuição alterada (por exemplo, o papel) é gerada de novo e perde `$d`, `$0` e `$1` do campo original; manter esses subcampos fica para quando houver autoridades.
-- Hub a partir de título uniforme e relações a partir de `76X`–`78X` (`775` aparece no corpus): depois, com teste próprio.
-- Autoridades (`$0`, `$9`): fase seguinte.
-- Registros UNIMARC: entram pela projeção MARC21 ([UNIMARC](unimarc.md)).
+- Exporting the Hub and relationships between Works.
+- A changed contribution (for example, its role) is generated again and loses `$d`, `$0`, and `$1` from the original field. Preserving these subfields is deferred until authorities exist.
+- Hub from uniform title and relationships from `76X`–`78X` (`775` appears in the corpus): later, with a dedicated test.
+- Authorities (`$0`, `$9`): next phase.
+- UNIMARC records: imported through MARC21 projection ([UNIMARC](unimarc.md)).

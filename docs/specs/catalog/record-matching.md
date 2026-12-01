@@ -1,90 +1,90 @@
-# Casamento de registros na importação (v0)
+# Record matching on import (v0)
 
-> Status: v0, tarefa 1.10 (partes 1 e 2). Base: [doc 03](../../architecture/03-reconstruction-strategy.md) §3.2 (regras padrão do Koha), [importação](import.md) e [modelo bibliográfico](bibliographic-model.md). Critério da tarefa: **reimportar o mesmo arquivo não duplica**.
+> Status: v0, task 1.10 (parts 1 and 2). Based on [doc 03](../../architecture/03-reconstruction-strategy.md) §3.2 (Koha default rules), [import](import.md), and the [bibliographic model](bibliographic-model.md). Task criterion: **reimporting the same file creates no duplicates**.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Regras de casamento
+### Matching rules
 
-1. Uma importação pode usar **uma** regra de casamento, ou nenhuma (o padrão, como no Koha: "não procurar registros iguais"). Sem regra, a importação faz exatamente o que a [importação](import.md) já fazia.
-2. As regras são as três padrão do Koha (`marc21_default_matching_rules.yml`), cada uma com um ponto de casamento de peso 1000 e limiar 1000, ou seja: basta uma chave igual.
+1. An import can use **one** matching rule or none (the default, as in Koha: "do not look for matching records"). Without a rule, the import does exactly what [import](import.md) already did.
+2. The rules are the three Koha defaults (`marc21_default_matching_rules.yml`), each with one match point weighted 1000 and a threshold of 1000, so a single matching key suffices.
 
-| Regra | Chaves do registro que chega | Chaves de um registro guardado |
+| Rule | Incoming record keys | Stored record keys |
 |---|---|---|
-| `Isbn` | cada ISBN da Instância (020 `$a`), normalizado | os mesmos, guardados na gravação |
-| `Issn` | cada ISSN da Instância (022 `$a`), normalizado | idem |
-| `KohaBiblionumber` | `999 $c` do registro de origem (o `biblionumber` de uma exportação do Koha) | o `999 $c` do registro de origem guardado |
+| `Isbn` | each normalized Instance ISBN (020 `$a`) | same keys, stored on write |
+| `Issn` | each normalized Instance ISSN (022 `$a`) | same |
+| `KohaBiblionumber` | `999 $c` from the source record (the `biblionumber` from a Koha export) | `999 $c` from the stored source record |
 
-3. **Normalização do ISBN** (Koha: `Koha::Util::Normalize::ISBN`, que chama `C4::Koha::NormalizeISBN` com `ISBN-13` e sem hífens): ficam os algarismos e o `X`; um ISBN-10 com dígito verificador válido vira ISBN-13 (`978` + 9 algarismos + novo dígito); um ISBN-13 válido (`978` ou `979`) fica como está. Um ISBN inválido vira a chave sem hífens nem espaços e em maiúsculas.
-4. **ISSN**: sem hífens nem espaços, em maiúsculas.
-5. O primeiro `999$c` numérico fornece o `biblionumber`. Informe a mesma `origin` estável em cada lote da instalação. A migração 61 guarda identificadores por instalação, entidade, sistema e valor. Registros legados de procedência desconhecida exigem revisão.
-6. As chaves de todo registro gravado (por importação ou pela catalogação) ficam na tabela `match_keys (instance_id, rule, key)`, indexada por `(rule, key)`, escritas na mesma transação do registro. A migração 5 cria a tabela e calcula as chaves dos registros que já existiam.
+3. **ISBN normalization** (Koha: `Koha::Util::Normalize::ISBN`, which calls `C4::Koha::NormalizeISBN` with `ISBN-13` and without hyphens). Digits and `X` are retained. An ISBN-10 with a valid check digit becomes ISBN-13 (`978` + 9 digits + new digit). A valid ISBN-13 (`978` or `979`) stays as it is. An invalid ISBN becomes the uppercase key with no hyphens or spaces.
+4. **ISSN**: uppercase without hyphens or spaces.
+5. The first numeric `999$c` provides the `biblionumber`. Supply the same stable `origin` in each batch from the installation. Migration 61 stores identifiers by installation, entity, system, and value. Legacy records of unknown provenance require review.
+6. Keys for every saved record (whether imported or cataloged) are stored in `match_keys (instance_id, rule, key)`, indexed by `(rule, key)`, and written in the same transaction as the record. Migration 5 creates the table and computes keys for existing records.
 
-### Decisão por registro
+### Decision per record
 
-7. O casamento é feito **pela escritora, no momento de gravar**, na mesma transação. Por isso um registro casa também com um registro anterior do **mesmo arquivo**: no Koha, a etapa de preparação compara só com o acervo e duas cópias no mesmo arquivo viram dois registros. Aqui viram um (área livre; melhora o critério da tarefa).
-8. A prévia distingue ausência, candidato único, ambiguidade e conflito. Uma substituição exige procedência conhecida e um único candidato. A prévia inclui a Obra, as Instâncias relacionadas, os exemplares, a biblioteca detentora e os empréstimos abertos. A escritora confere novamente candidatos, versões e titularidade ao confirmar cada registro.
-9. Ação **quando casa** (`on_match`): `Ignore` (o registro guardado fica como está), `CreateNew` (grava um registro novo mesmo assim) ou `Replace` (a descrição importada substitui a guardada, item 16).
-10. Ação **quando não casa** (`on_no_match`): `CreateNew` (padrão) ou `Ignore` (não grava).
-11. **Exemplares** (`items`), como `C4::ImportBatch::_get_commit_action`:
+7. The match is performed **by the writer at write time**, in the same transaction. This lets a record also match an earlier record in the **same file**. In Koha, staging compares only against the catalog, and two copies in the same file become two records. Here they become one (area with discretion; improves the task criterion).
+8. Preview distinguishes absence, unique candidate, ambiguity, and conflict. Replacement requires known provenance and one candidate. Preview includes the Work, related Instances, items, holding library, and open loans. The writer rechecks candidates, versions, and ownership when confirming each record.
+9. Action **on match** (`on_match`): `Ignore` (keeps the stored record as it is), `CreateNew` (writes a new record anyway), or `Replace` (imported description replaces the stored one, item 16).
+10. Action **on no match** (`on_no_match`): `CreateNew` (default) or `Ignore` (does not write).
+11. **Items** (`items`), as in `C4::ImportBatch::_get_commit_action`:
 
-| `items` | Registro casou | Registro não casou |
+| `items` | Record matched | Record did not match |
 |---|---|---|
-| `AlwaysAdd` (padrão) | acrescenta à Instância casada | grava com o registro novo |
-| `AddOnlyForMatches` | acrescenta à Instância casada | não grava |
-| `AddOnlyForNew` | não grava | grava com o registro novo |
-| `Replace` | substitui pelo código de barras; os outros acrescenta à Instância casada | não grava |
-| `Ignore` | não grava | não grava |
+| `AlwaysAdd` (default) | adds to the matched Instance | writes with the new record |
+| `AddOnlyForMatches` | adds to the matched Instance | does not write |
+| `AddOnlyForNew` | does not write | writes with the new record |
+| `Replace` | replaces by barcode and adds the rest to the matched Instance | does not write |
+| `Ignore` | does not write | does not write |
 
-   Com `on_match = CreateNew`, os exemplares seguem a coluna "casou", mas vão para o registro novo, como no Koha.
-12. Na confirmação de uma unidade revisada, uma recusa de exemplar desfaz todas as alterações daquele registro, inclusive as da Obra. A importação direta com regra de acréscimo mantém o relatório de falhas por exemplar.
-13. Acrescentar ou substituir exemplar sobe a versão da Instância que o tem e gera reindexação, como `AddItem`.
+   With `on_match = CreateNew`, items follow the "matched" column but go to the new record, as in Koha.
+12. When confirming a reviewed unit, an item rejection rolls back all changes to that record, including the Work's changes. Direct import with an add rule retains the per-item failure report.
+13. Adding or replacing an item increments the version of the Instance holding it and triggers reindexing, as with `AddItem`.
 
-### Substituição
+### Replacement
 
-16. **Substituir a descrição** (`on_match = Replace`, ou o comando `ReplaceRecord` da catalogação), como `ModBiblio`: a Obra e a Instância guardadas recebem os campos do registro novo (títulos, categoria, classificação, resumo, edição, publicação, extensão, série), e idiomas, contribuições, assuntos, identificadores, registro de origem e chaves de casamento são trocados pelos do registro novo. Ficam os ids, os exemplares, o Hub e as relações entre Obras (que o MARC não traz). A versão de **todas as Instâncias da Obra** sobe e elas são reindexadas, porque a página delas mostra a Obra. `ReplaceRecord` para uma Instância que não existe é recusado; os exemplares do registro passado ao comando não são usados.
-17. A substituição de exemplar exige que o código de barras pertença à Instância revisada. Se a origem fornece `952$9`, a escritora também verifica o `itemnumber` daquela instalação. Um conflito impede a gravação. A substituição preserva campos locais ausentes na entrada, incluindo tombo, cota, número da cópia e notas.
+16. **Replace the description** (`on_match = Replace`, or the cataloging command `ReplaceRecord`), as with `ModBiblio`. The stored Work and Instance receive the fields of the new record (titles, category, classification, summary, edition, publication, extent, series), and languages, contributions, subjects, identifiers, source record, and matching keys are replaced with those from the new record. IDs, items, the Hub, and relationships between Works (absent from MARC) remain. The versions of **all Instances of the Work** increase and they are reindexed because their pages show the Work. `ReplaceRecord` on an unknown Instance is rejected. Items from the record passed to the command are not used.
+17. Item replacement requires that the barcode belong to the reviewed Instance. If the source provides `952$9`, the writer also checks the `itemnumber` for that installation. A conflict prevents the write. Replacement preserves local fields absent from the input, including accession number, call number, copy number, and notes.
 
-### Relatório
+### Report
 
-14. O relatório da importação passa a ter, além de lidos, gravados e exemplares gravados:
-    - **casados**: cada registro que casou, com sua posição no arquivo e a Instância casada (mesmo quando nada foi acrescentado a ela, ou quando um registro novo foi gravado com `on_match = CreateNew`);
-    - **substituídos**: registros cuja descrição substituiu a guardada, e **exemplares substituídos**;
-    - **pulados**: registros sem par não gravados (`on_no_match = Ignore`);
-    - **exemplares recusados**: posição do registro, posição do exemplar no registro e motivo.
-15. Um exemplar recusado não deixa nada para trás: cada exemplar é gravado num ponto de salvamento próprio, desfeito na recusa.
+14. The import report now includes the following besides counts of records read and written and items written:
+    - **matched**: each record that matched, with its file position and matched Instance (even if nothing was added to it, or a new record was written with `on_match = CreateNew`);
+    - **replaced**: records whose description replaced the stored one, and **items replaced**;
+    - **skipped**: unmatched records that were not written (`on_no_match = Ignore`);
+    - **rejected items**: record position, item position in the record, and reason.
+15. A rejected item leaves nothing behind. Each item is written in its own savepoint, rolled back on rejection.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- Regras: `installer/data/mysql/en/marcflavour/marc21/optional/marc21_default_matching_rules.yml`; pontuação e limiar: `C4::Matcher::get_matches`.
-- Chaves: `C4::Matcher::_get_match_keys`, normalização `ISBN` (`Koha::Util::Normalize::ISBN`).
-- Ações: `C4::ImportBatch::_get_commit_action` e `BatchCommitRecords`; exemplares: `_batchCommitItems`.
-- O Koha prepara a importação em tabelas (`import_batches`, `import_records`) e casa na preparação. O Elzevir casa na gravação, sem tabelas de preparação.
-- `AggressiveMatchOnISBN` (variações com e sem hífen, ISBN-10 e 13 na busca) fica coberto pela normalização para ISBN-13 dos dois lados.
-- O `itemnumber` fica em `item_origins`. A origem participa da consulta e o código de barras identifica o exemplar no acervo destinatário.
-- `Business::ISBN` também valida os intervalos de grupo e editora; o Elzevir confere só o dígito verificador.
+- Rules: `installer/data/mysql/en/marcflavour/marc21/optional/marc21_default_matching_rules.yml`. Score and threshold: `C4::Matcher::get_matches`.
+- Keys: `C4::Matcher::_get_match_keys`, `ISBN` normalization (`Koha::Util::Normalize::ISBN`).
+- Actions: `C4::ImportBatch::_get_commit_action` and `BatchCommitRecords`. Items: `_batchCommitItems`.
+- Koha stages imports in tables (`import_batches`, `import_records`) and matches during staging. Elzevir matches on write, without staging tables.
+- `AggressiveMatchOnISBN` (variants with and without hyphens, ISBN-10 and 13 on search) is covered by normalization to ISBN-13 on both sides.
+- The `itemnumber` is stored in `item_origins`. Origin participates in the lookup, and the barcode identifies the item in the destination catalog.
+- `Business::ISBN` also validates group and publisher ranges. Elzevir checks only the check digit.
 
-## 3. Paridade
+## 3. Parity
 
-`livre` (importação não está na lista de paridade exigida), com o Koha como referência. Prova:
+`livre` (import is outside required parity), with Koha as a reference. Evidence:
 
-- `crates/elzevir-domain`: normalização de ISBN (ISBN-10 com `X`, ISBN-13, inválidos, hífens e espaços).
-- `crates/elzevir-app`: decisão por ação (tabela do item 11) e chaves de um registro, incluindo `999 $c`.
-- `crates/elzevir-store/tests/matching.rs`, com os 200 registros da base de testes:
-  - **reimportar o mesmo arquivo com `KohaBiblionumber` não grava nenhum registro nem exemplar novo**: obras, Instâncias, exemplares, registros de origem, chaves e versões ficam iguais (só o `audit_log` registra os comandos); os 253 exemplares são recusados um a um por código de barras repetido;
-  - com `Isbn`, só os registros sem ISBN são gravados de novo;
-  - `AddOnlyForMatches` acrescenta à Instância casada só os exemplares com código de barras novo, e sobe a versão de cada Instância que ganhou exemplar;
-  - `on_match = CreateNew` grava o registro novo com os exemplares;
-  - sem regra, a importação continua gravando tudo;
-  - `on_no_match = Ignore` não grava registro sem par;
-  - duas cópias do mesmo registro no mesmo arquivo viram um registro;
-  - a migração 5 calcula as chaves de uma base criada antes dela;
-  - `on_match = Replace` troca a descrição dos 200 registros (títulos novos), mantendo ids e exemplares, sobe as versões, e o registro substituído continua casando;
-  - `items = Replace` sobrescreve os 253 exemplares pelo código de barras, com os mesmos ids e Instâncias, e sobe a versão de cada Instância com exemplar; sem par, não grava exemplar;
-  - `ReplaceRecord` mantém ids e exemplares, recalcula as chaves e recusa Instância inexistente.
+- `crates/elzevir-domain`: ISBN normalization (ISBN-10 with `X`, ISBN-13, invalid values, hyphens, and spaces).
+- `crates/elzevir-app`: decision per action (item 11 table) and record keys, including `999 $c`.
+- `crates/elzevir-store/tests/matching.rs`, with the 200 records from the test database:
+  - **reimporting the same file with `KohaBiblionumber` writes no new records or items**. Works, Instances, items, source records, keys, and versions stay the same (only the `audit_log` records the commands). The 253 items are rejected one at a time for duplicate barcodes;
+  - with `Isbn`, only records without an ISBN are written again;
+  - `AddOnlyForMatches` adds to the matched Instance only items with a new barcode and increments the version of each Instance that received an item;
+  - `on_match = CreateNew` writes the new record with its items;
+  - without a rule, import continues to write everything;
+  - `on_no_match = Ignore` does not write an unmatched record;
+  - two copies of the same record in one file become one record;
+  - migration 5 computes keys for a database created before it;
+  - `on_match = Replace` replaces the description of all 200 records (new titles), keeping IDs and items, increments versions, and the replaced record still matches;
+  - `items = Replace` overwrites the 253 items by barcode, with the same IDs and Instances, and increments the version of each Instance with an item. Without a match, no item is written;
+  - `ReplaceRecord` keeps IDs and items, recomputes keys, and rejects an unknown Instance.
 
-## 4. Fora desta parte
+## 4. Outside this part
 
-- Desfazer uma importação (o Koha guarda o registro antigo em `marcxml_old` para reverter o lote).
-- Regras definidas pela biblioteca (pontos de casamento e verificações obrigatórias de `C4::Matcher`).
-- Casamento de autoridades.
+- Undoing an import (Koha keeps the old record in `marcxml_old` to revert the batch).
+- Rules defined by the library (match points and mandatory checks from `C4::Matcher`).
+- Authority matching.

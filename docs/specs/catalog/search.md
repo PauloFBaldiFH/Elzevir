@@ -1,81 +1,81 @@
-# Busca no acervo: índice e indexador (v0)
+# Catalog search: index and indexer (v0)
 
-> Status: v0, tarefa 1.8 (partes 1 e 2). Base: [doc 03](../../architecture/03-reconstruction-strategy.md) §1.2 (itens 3 e 8) e §2.3, [visão de arquitetura](../../ARCHITECTURE_VISION.md) B.5, [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §8 e [importação](import.md). A parte 2 compara 50 consultas de referência com o Koha.
+> Status: v0, task 1.8 (parts 1 and 2). Based on [doc 03](../../architecture/03-reconstruction-strategy.md) §1.2 (items 3 and 8) and §2.3, [architecture vision](../../ARCHITECTURE_VISION.md) B.5, [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §8, and [import](import.md). Part 2 compares 50 reference queries with Koha.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Documento
+### Document
 
-1. **Um documento por Instância**, montado do modelo (`document_of`), nunca do MARC (visão A.1). O doc 03 pedia extração gerada do `mappings.yaml` do Koha; esse arquivo descreve etiquetas MARC, e a visão aprovada depois tirou o MARC do núcleo. Os nomes e o papel dos campos seguem os do Koha, mas a extração lê `InstanceView` e `ItemView`.
-2. Campos de palavras: título da Instância, título da Obra, os outros títulos da Obra e da Instância (variante, paralelo, abreviado, coletivo, chave; [bibframe-completo](complete-bibframe.md), item 29, parte 5a) e a menção de série da Instância (`seriesStatement`, como o índice de título do Koha inclui a série), contribuidores, assuntos, editora, local de publicação (como o índice de palavras do Koha), resumo da Obra e notas da Instância (geral, de conteúdo e local; tarefa 2.1) e as notas com tipo da Obra e da Instância (bibliografia, idioma e as demais da parte 5b). Os títulos contam o dobro. As palavras perdem maiúsculas e acentos e passam pelo radicalizador de português (Snowball), nessa ordem: `coração` acha `Coracao`, e `anuários` acha `Anuário`. Tirar o acento antes de radicalizar faz a palavra digitada sem acento ter o mesmo radical da acentuada.
-3. Campos de código, comparados inteiros: identificadores (ISBN e ISSN sem hífen nem espaço, `X` maiúsculo), código de barras, tombo, número de chamada (sem diferença de maiúsculas), classificação, localização e idioma.
-3a. Campos de faceta, contados pelas colunas do Tantivy ([facetas](facets.md), tarefa 2.10): a família (Matriz, senão Obra), a unidade de origem de cada exemplar, conteúdo, suporte, gênero, público, idioma, cabeçalho inteiro de cada assunto e ano.
-4. Campos guardados para montar a lista sem ir ao SQLite (B.5): Instância, Obra, Hub, título, autor principal (o primeiro contribuidor), data, categoria (a da Instância, senão a da Obra), classificação e números de chamada. A disponibilidade não entra no índice: vem do SQLite numa consulta por página (tarefa 1.9).
+1. **One document per Instance**, built from the model (`document_of`), never from MARC (vision A.1). Doc 03 called for extraction generated from Koha's `mappings.yaml`. That file describes MARC tags, and the architecture vision approved later removed MARC from the core. Field names and roles follow Koha's, but extraction reads `InstanceView` and `ItemView`.
+2. Word fields: Instance title, Work title, the other titles of the Work and Instance (variant, parallel, abbreviated, collective, key; [complete BIBFRAME](complete-bibframe.md), item 29, part 5a), the Instance series statement (`seriesStatement`, as Koha's title index includes series), contributors, subjects, publisher, place of publication (as in Koha's word index), Work summary, Instance notes (general, contents, and local; task 2.1), and typed Work and Instance notes (bibliography, language, and the others from part 5b). Titles count twice. Words are lowercased, stripped of accents, and processed by the Portuguese stemmer (Snowball), in that order: `coração` finds `Coracao`, and `anuários` finds `Anuário`. Removing the accent before stemming gives the word typed without accents the same stem as the accented word.
+3. Code fields matched in full: identifiers (ISBN and ISSN without hyphens or spaces, uppercase `X`), barcode, accession number, call number (case-insensitive), classification, location, and language.
+3a. Facet fields, counted using Tantivy columns ([facets](facets.md), task 2.10): the family (Hub, otherwise Work), the home branch of each item, content, carrier, genre, audience, language, full heading of each subject, and year.
+4. Stored fields for building the list without accessing SQLite (B.5): Instance, Work, Hub, title, main author (first contributor), date, category (Instance, otherwise Work), classification, and call numbers. Availability stays out of the index. It comes from SQLite in one query per page (task 1.9).
 
-### Consulta
+### Query
 
-5. O texto digitado vale ao mesmo tempo como:
-   - palavras: todas precisam aparecer (E), em qualquer campo de palavras. Sintaxe que o leitor de consultas não entende é ignorada, nunca vira erro;
-   - código exato: ISBN (com ou sem hífen), código de barras, tombo, número de chamada ou classificação. Código exato vale 10 vezes uma palavra, então aparece primeiro;
-   - prefixo de classificação: `82*` ou `869.3*` (algarismos e pontos antes de um `*` final).
-5a. **Palavras completadas** (Koha: `QueryAutoTruncate`, ligado por padrão nos dois): com `[search] complete_words` ligado (o padrão; `false` desliga), cada palavra da caixa de busca acha também as palavras que começam por ela, além do próprio radical: `histor` acha "história" e "historiografia", `do` acha "dos". Todas as palavras completadas precisam aparecer; as palavras como digitadas continuam pesando na relevância. Texto com aspas não é completado, como no Koha. Vale para a caixa de busca do OPAC, da equipe e da API; a busca por campo do SRU e do Z39.50 só completa quando o cliente pede truncagem ([SRU](../opac/sru.md), item 10a; [Z39.50](../opac/z3950.md), item 10). O repositório digital não completa.
-6. Resultados por relevância; empate pela Instância de menor número. Até `limit` resultados.
+5. Entered text is used simultaneously as:
+   - words: all must appear (AND), in any word field. Syntax the query parser does not understand is ignored and never becomes an error;
+   - exact code: ISBN (with or without hyphens), barcode, accession number, call number, or classification. An exact code has 10 times the weight of a word, so it appears first;
+   - classification prefix: `82*` or `869.3*` (digits and periods before a final `*`).
+5a. **Word completion** (Koha: `QueryAutoTruncate`, enabled by default in both). With `[search] complete_words` enabled (the default; `false` disables it), each word in the search box matches words starting with it, in addition to its own stem: `histor` finds "história" and "historiografia," and `do` finds "dos." All completed words must appear. The words as entered still contribute to relevance. Quoted text is not completed, as in Koha. This applies to the OPAC, staff, and API search boxes. SRU and Z39.50 field searches only complete words if the client requests truncation ([SRU](../opac/sru.md), item 10a; [Z39.50](../opac/z3950.md), item 10). The digital repository does not complete words.
+6. Results by relevance, breaking ties by lowest Instance number. Up to `limit` results.
 
-### Indexador
+### Indexer
 
-7. `index_pending` lê `effect_outbox` em ordem a partir do **cursor** salvo no índice, em lotes (1.024 efeitos por padrão). Cada `catalog.reindex_instance` refaz o documento daquela Instância; Instância repetida no lote é lida uma vez; Instância que não existe mais tem o documento removido. Outros efeitos são pulados.
-8. Cada lote é confirmado no Tantivy **junto com o cursor** (carga útil do commit): depois de uma queda, o índice tem o lote e o cursor, ou nenhum dos dois. Rodar de novo não refaz nada.
-9. O índice tem um único escritor (`IndexWriter` atrás de um `Mutex`) e um único leitor compartilhado (`IndexReader`), recarregado depois de cada commit.
-10. **`ELZEVIR_SERIAL=index`**: os documentos do lote são montados numa thread só, e o escritor do Tantivy usa uma thread de indexação (até 8 sem o interruptor).
-11. Um índice em disco criado com outro esquema (campos diferentes) é apagado e criado de novo ao abrir; sem cursor, o indexador relê a outbox inteira. O índice é derivado do banco, então nada se perde.
-12. `stored_documents()` devolve todos os documentos guardados, em JSON, ordenados: duas bases indexadas a partir dos mesmos efeitos têm a mesma lista, em série ou em paralelo.
+7. `index_pending` reads `effect_outbox` in order from the **cursor** saved in the index, in batches (1,024 effects by default). Each `catalog.reindex_instance` rebuilds the document for that Instance. An Instance repeated in the batch is read once. The document for an Instance that no longer exists is removed. Other effects are skipped.
+8. Each batch is committed in Tantivy **together with the cursor** (commit payload). After a crash, the index has both the batch and the cursor, or neither. Running again does not redo anything.
+9. The index has one writer (`IndexWriter` behind a `Mutex`) and one shared reader (`IndexReader`), reloaded after each commit.
+10. **`ELZEVIR_SERIAL=index`**: the batch documents are built on one thread, and the Tantivy writer uses one indexing thread (up to 8 without the switch).
+11. An on-disk index created with a different schema (different fields) is deleted and recreated on open. With no cursor, the indexer rereads the whole outbox. The index is derived from the database, so nothing is lost.
+12. `stored_documents()` returns all stored documents as ordered JSON. Two databases indexed from the same effects have the same list, whether serial or parallel.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-O Koha indexa com Zebra ou Elasticsearch a partir do MARC (`Koha::SearchEngine::Elasticsearch::Indexer`, `admin/searchengine/elasticsearch/mappings.yaml`) e reindexa por fila (`background_jobs` com `update_elastic_index`). O Elzevir indexa o modelo, e a fila é a `effect_outbox`.
+Koha indexes from MARC with Zebra or Elasticsearch (`Koha::SearchEngine::Elasticsearch::Indexer`, `admin/searchengine/elasticsearch/mappings.yaml`) and reindexes through a queue (`background_jobs` with `update_elastic_index`). Elzevir indexes the model, and its queue is `effect_outbox`.
 
-## 3. Paridade
+## 3. Parity
 
-`livre` (busca é área de liberdade), comparada com o Koha em 50 consultas (§4). Prova:
+`livre` (search is an area with discretion), compared with Koha in 50 queries (§4). Evidence:
 
-- `crates/elzevir/tests/search.rs`, sobre os 200 registros da base de testes importados:
-  - documentos iguais em série e em paralelo (1, 4 e 8 threads; lotes de 3, 7, 64 e 1.024 efeitos);
-  - indexar de novo não acha nada, e o cursor é o último efeito;
-  - palavras sem acento e sem diferença de maiúsculas; assunto e autor também acham;
-  - código de barras, número de chamada, classificação e ISBN com ou sem hífen vêm primeiro;
-  - `310*` só traz classificação que começa com `310`;
-  - índice em disco: documentos e cursor sobrevivem a fechar e abrir.
-- `elzevir-app::search` (unidade): lotes seguem a outbox, Instância repetida vira um documento, Instância apagada vira remoção.
+- `crates/elzevir/tests/search.rs`, on the 200 imported records of the test database:
+  - same documents serially and in parallel (1, 4, and 8 threads; batches of 3, 7, 64, and 1,024 effects);
+  - reindexing finds nothing to do, and the cursor is at the last effect;
+  - words match without accents and regardless of case, and subject and author also match;
+  - barcode, call number, classification, and ISBN with or without hyphens come first;
+  - `310*` returns only classifications starting with `310`;
+  - disk index: documents and cursor survive close and reopen.
+- `elzevir-app::search` (unit): batches follow the outbox, a duplicate Instance becomes one document, and a deleted Instance becomes a removal.
 
-## 4. Consultas de referência (parte 2)
+## 4. Reference queries (part 2)
 
-`tools/opac-search-recorder/record.pl` grava o que o OPAC do Koha acha para cada consulta de `queries.txt` (25 de título, 13 de autor, 8 de assunto, 4 de ISBN), página a página, guardando só os biblionumbers de 1 a 200, que são os registros da base de testes. Usa só o OPAC público: sem login e sem dados de leitores. Gravação: 2026-11-13, Koha 26.05.05, em `crates/elzevir/tests/data/koha-opac-search.tsv` (consulta, total no catálogo inteiro, biblionumbers até 200).
+`tools/opac-search-recorder/record.pl` records what Koha's OPAC finds for each query in `queries.txt` (25 title, 13 author, 8 subject, 4 ISBN), page by page, keeping only biblionumbers 1 to 200, the records from the test database. It uses only the public OPAC, with no login or patron data. Recorded on 2026-11-13 with Koha 26.05.05, in `crates/elzevir/tests/data/koha-opac-search.tsv` (query, whole catalog total, biblionumbers up to 200).
 
-O teste `reference_queries_find_what_koha_finds` compara os conjuntos. **47 das 50 consultas acham exatamente o mesmo** que o Koha (eram 45 antes das notas, tarefa 2.1). As 3 diferenças ficam listadas no teste:
+The `reference_queries_find_what_koha_finds` test compares the sets. **47 of the 50 queries find exactly the same results** as Koha (45 before notes, task 2.1). The 3 differences are listed in the test:
 
-| Consulta | Só o Koha acha | Só o Elzevir acha | Por quê |
+| Query | Only Koha finds | Only Elzevir finds | Why |
 |---|---|---|---|
-| `discurso do rei` | 187 | | nota local (`590`) "reimpressão": o Koha trunca `rei` e acha o prefixo; o Elzevir compara radicais |
-| `gramatica` | 179 | | resumo com "gramatical" (o Koha corta em `gramat`) |
-| `historia da arte` | | 146 | resumo com "histórica", mesmo radical de "história" |
+| `discurso do rei` | 187 | | local note (`590`) "reimpressão": Koha truncates `rei` and finds the prefix, while Elzevir compares stems |
+| `gramatica` | 179 | | summary with "gramatical" (Koha truncates at `gramat`) |
+| `historia da arte` | | 146 | summary with "histórica," which has the same stem as "história" |
 
-As três vêm da forma de comparar palavras: o Koha trunca, o Elzevir radicaliza. O resultado a mais é pertinente, então fica.
+All three come from the way words are compared. Koha truncates and Elzevir stems. The extra result is relevant, so it stays.
 
-Sem o radicalizador e sem o resumo, eram 6 diferenças. Radicalizar depois de tirar o acento é o que funciona: na ordem inversa, `populacao` e `População` ganham radicais diferentes, e três consultas de título deixam de achar o livro.
+Without the stemmer and without the summary there were 6 differences. Stemming after removing accents is what works. In the opposite order, `populacao` and `População` get different stems and three title queries no longer find the book.
 
-## 5. Casos de borda
+## 5. Edge cases
 
-1. Consulta vazia ou só com sintaxe inválida: nenhum resultado (ou só os códigos exatos), sem erro.
-2. Índice novo: cursor 0.
-3. Cursor salvo que não é número (índice corrompido): erro, não volta a 0 em silêncio.
-4. Dois indexadores no mesmo diretório: o segundo não abre (trava do Tantivy).
-5. Índice criado antes de um campo novo: é refeito do zero ao abrir.
+1. Empty query or invalid syntax only: no results (or only exact codes), no error.
+2. New index: cursor 0.
+3. Saved cursor that is nonnumeric (corrupt index): error instead of silently resetting to 0.
+4. Two indexers in one directory: the second cannot open (Tantivy lock).
+5. Index created before a new field: rebuilt from scratch on open.
 
-## 6. Desvios
+## 6. Deviations
 
-Nenhum (área livre).
+None (area with discretion).
 
-## 7. Fora do escopo
+## 7. Out of scope
 
-- Rodar o indexador sozinho no `elzevir serve` / `elzevir worker`: tarefas 1.9 e 1.11.
-- Agrupar resultados por família (Hub ou Obra), facetas e paginação por cursor: tarefa 1.9 e Onda 1a.
+- Running the indexer on its own in `elzevir serve` / `elzevir worker`: tasks 1.9 and 1.11.
+- Grouping results by family (Hub or Work), facets, and cursor pagination: task 1.9 and Wave 1a.

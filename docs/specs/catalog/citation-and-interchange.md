@@ -1,91 +1,91 @@
-# Formatos de citação e intercâmbio (v0)
+# Citation and interchange formats (v0)
 
-> Status: v0, tarefa 4.9. Base: [doc 03](../../architecture/03-reconstruction-strategy.md), Fase 4, tarefa 4.9; [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §11; [listagem](listing.md), itens 33 a 36; [OAI-PMH](../opac/oai-pmh.md), item 16 (o Dublin Core); [depósito digital](../repository/deposit.md). Critério da tarefa: **a Instância exporta nos quatro formatos**.
+> Status: v0, task 4.9. Based on [doc 03](../../architecture/03-reconstruction-strategy.md), Phase 4, task 4.9, [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §11, [listing](listing.md), items 33 to 36, [OAI-PMH](../opac/oai-pmh.md), item 16 (Dublin Core), and [digital deposit](../repository/deposit.md). Task criterion: **the Instance exports in all four formats**.
 
-A Instância sai em RIS, BibTeX, MODS e Dublin Core, para gerenciadores de referências (Zotero, Mendeley, EndNote) e para outros catálogos. Os quatro saem do registro MARC21 que a exportação já escreve, como no Koha: uma regra de conversão para a equipe e para o OPAC.
+An Instance can be exported in RIS, BibTeX, MODS, and Dublin Core for reference managers (Zotero, Mendeley, EndNote) and other catalogs. All four come from the MARC21 record the exporter already writes, as in Koha, with one conversion rule for staff and the OPAC.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Onde
+### Where
 
-1. **Equipe:** o menu "Export" do cartão da Instância ([listagem](listing.md), item 33) ganha RIS, BibTeX, MODS e Dublin Core. `GET /equipe/acervo/instancia/{id}/citacao?format=ris|bibtex|mods|dc` exige sessão da equipe.
-2. **OPAC:** a página do registro ganha "Salvar registro", um menu (`<details>`, sem JavaScript) com os mesmos quatro formatos. `GET /record/{id}/export?format=ris|bibtex|mods|dc` é público. Instância oculta no OPAC, ou que não existe, é 404, como a página do registro ([ocultar no OPAC](opac-visibility.md), item 3).
-3. Sem `format`, ou com formato desconhecido, é 400. O registro vem como anexo:
+1. **Staff:** the "Export" menu on the Instance card ([listing](listing.md), item 33) gains RIS, BibTeX, MODS, and Dublin Core. `GET /equipe/acervo/instancia/{id}/citacao?format=ris|bibtex|mods|dc` requires a staff session.
+2. **OPAC:** the record page gains "Save record," a menu (`<details>`, with no JavaScript) with the same four formats. `GET /record/{id}/export?format=ris|bibtex|mods|dc` is public. An Instance hidden from the OPAC or missing returns 404, as on the record page ([OPAC visibility](opac-visibility.md), item 3).
+3. Missing `format` or unknown format returns 400. The record comes as an attachment:
 
-   | Formato | Arquivo | Tipo |
+   | Format | File | Type |
    |---|---|---|
    | RIS | `elzevir-{id}.ris` | `application/x-research-info-systems` |
    | BibTeX | `elzevir-{id}.bib` | `application/x-bibtex` |
    | MODS | `elzevir-{id}-mods.xml` | `application/mods+xml` |
    | Dublin Core | `elzevir-{id}-dc.xml` | `application/xml` |
 
-   Todos em UTF-8 (`charset=utf-8`).
-4. O registro de partida é o da exportação MARC21 ([listagem](listing.md), item 35), lido de volta. Registro que não pode ser escrito em MARC é 500 na equipe, com o motivo, e 404 no OPAC, sem detalhe para o visitante.
+   All in UTF-8 (`charset=utf-8`).
+4. The source is the MARC21 export record ([listing](listing.md), item 35), read back in. A record that cannot be written as MARC returns 500 with the reason in staff and 404 in the OPAC, with no detail for the visitor.
 
-### Depósito digital
+### Digital deposit
 
-5. Se a Instância tem depósito publicado ([depósito](../repository/deposit.md), etapa 4a), o endereço da página estável dele entra no registro: `UR` no RIS (depois dos `856`), `url` no BibTeX (quando o registro não tem `856 $u`), `<location><url>` no MODS e `dc:identifier` no Dublin Core. O endereço é absoluto, montado com o host pedido, como os IRIs do BIBFRAME ([BIBFRAME completo](complete-bibframe.md), item 28b): `https://{host}/repository/{depósito}` (`http` só sem cookies seguros). Host com caractere que nenhum nome de host tem fica de fora, e o registro sai sem o endereço. Depósito em rascunho, retirado ou de Instância oculta não entra.
+5. If the Instance has a published deposit ([deposit](../repository/deposit.md), stage 4a), the stable deposit page address is included in the record: `UR` in RIS (after `856` entries), `url` in BibTeX (when the record has no `856 $u`), `<location><url>` in MODS, and `dc:identifier` in Dublin Core. The address is absolute and uses the requested host, like BIBFRAME IRIs ([complete BIBFRAME](complete-bibframe.md), item 28b): `https://{host}/repository/{depósito}` (`http` only without secure cookies). A host with a character that cannot occur in a hostname is excluded and the record is exported without the address. Draft or withdrawn deposits and deposits for hidden Instances are excluded.
 
 ### RIS
 
-6. Linhas `XX  - valor` terminadas em CRLF, nesta ordem, como `C4::Ris::marc2ris` com MARC21:
-   - `TY` pelo líder: posição 06 `a` com 07 `m` dá `BOOK`; `a` com 07 `a`, `c` ou `d` dá `GEN`; `a` com `b` ou `s` dá `SER`; `a` com `i` dá `DATA`; senão pela 06: `c` e `d` `MUSIC`, `e` e `f` `MAP`, `g` `ADVS`, `i` e `j` `SOUND`, `k` e `r` `ART`, `m` `DATA`, `o` e `p` `GEN`, `t` `MANSCPT`; outro valor, `GEN`;
-   - `AU` para cada `100`, depois cada `700`: com primeiro indicador `1` (sobrenome), o `$a` sem espaço depois de vírgula e ponto, sem pontuação final e sem o ponto depois de palavras de duas letras ou mais, seguido de `, $b` quando há `$b`; com outro indicador, o `$a` como está;
-   - `ED` com o `$a` de cada `110`, `111`, `710` e `711`;
-   - `TI` com o `245 $a` sem a pontuação final (`/ : ; .`) e, havendo `$b`, `: ` e o `$b` sem ela;
-   - `T2` com o `490 $a` do primeiro `490`, sem a pontuação final;
-   - `SN` com o `020 $a` do primeiro `020` e `SN` com os nove primeiros caracteres do `022 $a` do primeiro `022`;
-   - `AV` com `050 $a $b` e `U1` com `082 $a $2`, dos primeiros;
-   - da publicação, o primeiro `264`, ou, sem nenhum, o primeiro `260`: um `PY` por `$c` (o ano de quatro dígitos seguido de `///` e do resto; sem ano, `0000///` e o texto), depois `CY` com os `$a` e `PB` com os `$b`, cada um sem a pontuação final e juntos por `, `;
-   - `KW` com cada palavra-chave dos `600`, `610`, `611`, `630`, `650`, `651`, `653` a `658`, sem repetir: do `600`, o nome como no `AU`; dos outros, cada subcampo de letra ou `2` a `4`, fora `$i` e `$w`, sem a pontuação final;
-   - `N1` com as notas `500` a `535` (os subcampos que o Koha lê em cada uma) juntas por `; `;
-   - `N2` com `$a` e `$b` de cada `520`, juntos por `; `;
-   - `UR` com o `$u` de cada `856`, e o depósito (item 5);
-   - `ER  - ` fecha o registro.
-7. Linha sem valor não sai (o Koha escreve `AU  - ` vazio para nome com indicador `2` e `ED  - ` para campo sem `$a`).
+6. CRLF-terminated `XX  - valor` lines, in this order, as in `C4::Ris::marc2ris` with MARC21:
+   - `TY` from the leader: position 06 `a` with 07 `m` gives `BOOK`; `a` with 07 `a`, `c`, or `d` gives `GEN`; `a` with `b` or `s` gives `SER`; `a` with `i` gives `DATA`; otherwise from 06: `c` and `d` give `MUSIC`, `e` and `f` `MAP`, `g` `ADVS`, `i` and `j` `SOUND`, `k` and `r` `ART`, `m` `DATA`, `o` and `p` `GEN`, `t` `MANSCPT`, any other value `GEN`;
+   - `AU` for each `100`, then each `700`: with first indicator `1` (surname), use `$a` without spaces after commas or periods, without trailing punctuation, and without the period after words of two or more letters, followed by `, $b` when `$b` exists. With another indicator, use `$a` as is;
+   - `ED` with `$a` from each `110`, `111`, `710`, and `711`;
+   - `TI` with `245 $a` without trailing punctuation (`/ : ; .`) and, if there is a `$b`, `: ` and `$b` without that punctuation;
+   - `T2` with `490 $a` from the first `490`, without trailing punctuation;
+   - `SN` with `020 $a` from the first `020` and `SN` with the first nine characters of `022 $a` from the first `022`;
+   - `AV` with `050 $a $b` and `U1` with `082 $a $2`, from the first of each;
+   - from publication, the first `264` or, if absent, the first `260`: one `PY` per `$c` (the four-digit year followed by `///` and the remainder, or `0000///` and the text if there is no year), then `CY` with the `$a` values and `PB` with the `$b` values, each stripped of trailing punctuation and joined by `, `;
+   - `KW` with each keyword from `600`, `610`, `611`, `630`, `650`, `651`, and `653` to `658`, without duplicates: from `600`, the name as in `AU`; from the others, every letter subfield or `2` through `4`, excluding `$i` and `$w`, without trailing punctuation;
+   - `N1` with notes `500` through `535` (the subfields Koha reads from each), joined by `; `;
+   - `N2` with `$a` and `$b` from each `520`, joined by `; `;
+   - `UR` with `$u` from each `856`, and the deposit (item 5);
+   - `ER  - ` ends the record.
+7. Lines with no value are omitted (Koha writes an empty `AU  - ` for names with indicator `2` and `ED  - ` for fields without `$a`).
 
 ### BibTeX
 
-8. Uma entrada `@book{` com a chave igual ao número da Instância, como `C4::Record::marc2bibtex` com MARC21 e sem campos adicionais. Cada campo numa linha, `\tnome = {valor}`, separados por `,`, na ordem: `author` (o primeiro `$a` do primeiro `100`, `110`, `111`, `700`, `710` e `711`, juntos por ` and `), `title` (`245 $a`), `editor` (`260 $f`), `publisher` (`264 $b`, senão `260 $b`), `year` (`264 $c`, senão `260 $c`, senão `260 $g`), `series` (`490 $a`), `address` (`264 $a`, senão `260 $a`), `edition` (`250 $a`), `note` (`500 $a`) e `url` (`856 $u`, senão o depósito). Campo vazio não sai. Os valores saem como estão no registro, como no Koha.
-9. Chave `{` ou `}` num valor sai precedida de `\`, para não fechar o campo antes da hora (o Koha não escapa).
+8. One `@book{` entry keyed by the Instance number, like `C4::Record::marc2bibtex` with MARC21 and no additional fields. Each field is on a line, `\tnome = {valor}`, separated by `,`, in order: `author` (the first `$a` of the first `100`, `110`, `111`, `700`, `710`, and `711`, joined by ` and `), `title` (`245 $a`), `editor` (`260 $f`), `publisher` (`264 $b`, otherwise `260 $b`), `year` (`264 $c`, otherwise `260 $c`, otherwise `260 $g`), `series` (`490 $a`), `address` (`264 $a`, otherwise `260 $a`), `edition` (`250 $a`), `note` (`500 $a`), and `url` (`856 $u`, otherwise the deposit). Empty fields are omitted. Values are exported as they are in the record, as in Koha.
+9. A brace `{` or `}` in a value is preceded by `\` to avoid closing the field prematurely (Koha does not escape it).
 
 ### MODS
 
-10. Um documento MODS 3.1 (`<mods version="3.1">` no namespace `http://www.loc.gov/mods/v3`), pelas regras do `MARC21slim2MODS3-1.xsl` do Koha para o que segue, na ordem dele:
-    - `titleInfo` do `245` (`nonSort` pelos caracteres do segundo indicador, `title`, `subTitle` do `$b`, `partNumber` do `$n`, `partName` do `$p`); `type="alternative"` do `246` e do `740`; `type="uniform"` do `130`, `240` e `730`;
-    - `name` do `100`, `700` (`personal`), `110`, `710` (`corporate`), `111`, `711` (`conference`), com `namePart`, a data em `namePart type="date"`, `role` com `creator` nos `1XX` e `roleTerm` do `$e` (texto) e do `$4` (código `marcrelator`);
-    - `typeOfResource` pelo líder 06, com `collection="yes"` no líder 07 `c` e `manuscript="yes"` nos tipos manuscritos;
-    - `genre` do `655`;
-    - `originInfo`: país do `008/15-17` (`marccountry`), lugar, editora e data do `260`, ou, sem `260`, do `264` com segundo indicador `1`; data do `008/07-10` quando difere; `edition` do `250 $a`; `issuance` (`monographic` ou `continuing`) pelo líder 07;
-    - `language` do `008/35-37` e dos `041 $a`;
-    - `physicalDescription` com `extent` do `300`;
-    - `abstract` do `520`, `tableOfContents` do `505`, `targetAudience` do `521`;
-    - `note`: a indicação de responsabilidade (`245 $c`), o `500` e as outras notas `5XX` que o XSL lê;
-    - `subject` dos `600`, `610`, `611`, `630`, `650`, `651` e `653`, com a autoridade pelo segundo indicador (`lcsh`, `mesh`, …, ou o `$2`), e `$v`/`$x` como `topic`, `$y` como `temporal` e `$z` como `geographic`;
-    - `classification` do `050` (`lcc`), `060` (`nlm`), `080` (`udc`), `082` (`ddc`, com a edição) e `084` (o `$2`);
-    - `relatedItem type="series"` do `440`, `490` (primeiro indicador `0`), `800`, `810`, `811` e `830`;
-    - `identifier` do `020` (`isbn`), `022` (`issn`), `024` (`isrc`, `ismn`, `upc` pelo indicador) e `010` (`lccn`);
-    - `location` com `url` de cada `856 $u` e do depósito (item 5);
-    - `accessCondition` do `506` e do `540`;
-    - `recordInfo`: `recordContentSource` do `040 $a`, `recordCreationDate` do `008/00-05`, `recordChangeDate` do `005`, `recordIdentifier` do `001` (com `source` do `003`) e `languageOfCataloging` do `040 $b`.
-11. A pontuação final sai como no XSL (`chopPunctuation`: `. : , ; /` e espaço no fim).
+10. One MODS 3.1 document (`<mods version="3.1">` in namespace `http://www.loc.gov/mods/v3`), following the rules of Koha's `MARC21slim2MODS3-1.xsl` for the following, in its order:
+    - `titleInfo` from `245` (`nonSort` from the characters specified by the second indicator, `title`, `subTitle` from `$b`, `partNumber` from `$n`, `partName` from `$p`); `type="alternative"` from `246` and `740`; `type="uniform"` from `130`, `240`, and `730`;
+    - `name` from `100`, `700` (`personal`), `110`, `710` (`corporate`), `111`, `711` (`conference`), with `namePart`, date in `namePart type="date"`, `role` with `creator` in `1XX` tags, and `roleTerm` from `$e` (text) and `$4` (`marcrelator` code);
+    - `typeOfResource` from leader 06, with `collection="yes"` when leader 07 is `c` and `manuscript="yes"` for manuscript types;
+    - `genre` from `655`;
+    - `originInfo`: country from `008/15-17` (`marccountry`), place, publisher, and date from `260` or, if no `260`, from `264` with second indicator `1`; date from `008/07-10` when different; `edition` from `250 $a`; `issuance` (`monographic` or `continuing`) from leader 07;
+    - `language` from `008/35-37` and `041 $a` fields;
+    - `physicalDescription` with `extent` from `300`;
+    - `abstract` from `520`, `tableOfContents` from `505`, `targetAudience` from `521`;
+    - `note`: statement of responsibility (`245 $c`), `500`, and other `5XX` notes read by the XSL;
+    - `subject` from `600`, `610`, `611`, `630`, `650`, `651`, and `653`, with authority from the second indicator (`lcsh`, `mesh`, …, or `$2`), and `$v`/`$x` as `topic`, `$y` as `temporal`, and `$z` as `geographic`;
+    - `classification` from `050` (`lcc`), `060` (`nlm`), `080` (`udc`), `082` (`ddc`, with edition), and `084` (`$2`);
+    - `relatedItem type="series"` from `440`, `490` (first indicator `0`), `800`, `810`, `811`, and `830`;
+    - `identifier` from `020` (`isbn`), `022` (`issn`), `024` (`isrc`, `ismn`, `upc` by indicator), and `010` (`lccn`);
+    - `location` with `url` from each `856 $u` and from the deposit (item 5);
+    - `accessCondition` from `506` and `540`;
+    - `recordInfo`: `recordContentSource` from `040 $a`, `recordCreationDate` from `008/00-05`, `recordChangeDate` from `005`, `recordIdentifier` from `001` (with `source` from `003`), and `languageOfCataloging` from `040 $b`.
+11. Trailing punctuation is removed as in the XSL (`chopPunctuation`: `. : , ; /` and trailing space).
 
 ### Dublin Core
 
-12. O Dublin Core simples do OAI-PMH ([OAI-PMH](../opac/oai-pmh.md), item 16): um documento `oai_dc:dc`, igual ao `format=oaidc` do Koha.
+12. Simple Dublin Core from OAI-PMH ([OAI-PMH](../opac/oai-pmh.md), item 16): one `oai_dc:dc` document, like Koha's `format=oaidc`.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-`opac/opac-export.pl` (formatos `ris`, `bibtex`, `mods` e `dc`) e o "Salvar registro" do OPAC (`opac-detail-sidebar.inc`, preferência `OpacExportOptions`); `C4::Ris::marc2ris`, `C4::Record::marc2bibtex`, `C4::Record::marc2modsxml` (`MARC21slim2MODS3-1.xsl`) e `C4::Record::marc2dcxml` (`MARC21slim2OAIDC.xsl`). Na equipe, o Koha exporta pelo `catalogue/export.pl`, com os mesmos conversores. Diferenças intencionais:
+`opac/opac-export.pl` (formats `ris`, `bibtex`, `mods`, and `dc`) and "Save record" in the OPAC (`opac-detail-sidebar.inc`, preference `OpacExportOptions`); `C4::Ris::marc2ris`, `C4::Record::marc2bibtex`, `C4::Record::marc2modsxml` (`MARC21slim2MODS3-1.xsl`), and `C4::Record::marc2dcxml` (`MARC21slim2OAIDC.xsl`). In staff, Koha exports via `catalogue/export.pl` with the same converters. Intentional differences:
 
-- **Formatos fixos.** Os quatro sempre aparecem; não há `OpacExportOptions`, `RisExportAdditionalFields` nem `BibtexExportAdditionalFields`. EndNote, ISBD e MARC-8 ficam de fora.
-- **RIS:** nenhuma linha vazia (item 7); `TY  - GEN` quando o líder não dá tipo (o Koha não escreve `TY` para livro com nível bibliográfico fora da tabela).
-- **BibTeX:** chaves escapadas (item 9).
-- **MODS:** só as partes do item 10 (o XSL tem também cartografia, `007`, `form`, `genre` pelo `008` e itens relacionados `76X` a `78X`). O `264` entra na publicação, que o XSL de 2006 não conhece; e a `location` lê o `856`, onde o XSL do Koha lê o `050` por engano e nunca escreve URL.
-- **Depósito:** o endereço do depósito publicado (item 5) é do Elzevir.
+- **Fixed formats.** The four always appear. There is no `OpacExportOptions`, `RisExportAdditionalFields`, or `BibtexExportAdditionalFields`. EndNote, ISBD, and MARC-8 are excluded.
+- **RIS:** no empty lines (item 7), and `TY  - GEN` if the leader yields no type (Koha omits `TY` for books whose bibliographic level is outside the table).
+- **BibTeX:** braces are escaped (item 9).
+- **MODS:** only the parts in item 10 (the XSL also has cartography, `007`, `form`, `genre` from `008`, and related items `76X` through `78X`). Publication includes `264`, which the 2006 XSL does not recognize. `location` reads `856`, where Koha's XSL mistakenly reads `050` and never writes a URL.
+- **Deposit:** the published deposit address (item 5) is specific to Elzevir.
 
-## 3. Testes
+## 3. Tests
 
-- Unidade, por formato, com registros montados: cada linha do RIS, cada campo do BibTeX, cada elemento do MODS do item 10, a pontuação e os casos de borda (sem `245`, sem publicação, líder sem tipo, chaves).
-- Snapshots (`insta`) dos quatro formatos para registros da exportação de 200 registros da equipe.
-- Web: as rotas da equipe e do OPAC, formato desconhecido (400), Instância oculta no OPAC (404), sem sessão na equipe (redireciona) e o endereço do depósito publicado.
+- Unit tests per format with assembled records: each RIS line, each BibTeX field, each MODS element in item 10, punctuation, and edge cases (no `245`, no publication, leader without a type, braces).
+- Snapshots (`insta`) of all four formats for records from the staff export of 200 records.
+- Web: staff and OPAC routes, unknown format (400), hidden Instance in the OPAC (404), no staff session (redirect), and published deposit address.
