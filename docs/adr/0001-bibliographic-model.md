@@ -1,30 +1,30 @@
-# ADR 0001: modelo bibliográfico relacional inspirado em BIBFRAME
+# ADR 0001: BIBFRAME-inspired relational bibliographic model
 
-- **Status:** aceito (decisões 4 e 5 do [doc 04](../architecture/04-decisions.md), Paulo, 2026-11-12). Este registro detalha a forma das tabelas, proposta na tarefa 1.5.
-- **Spec:** [modelo-bibliografico.md](../specs/catalog/bibliographic-model.md).
+- **Status:** accepted (decisions 4 and 5 in [doc 04](../architecture/04-decisions.md), Paulo, 2026-11-12). This record details the table structure proposed in task 1.5.
+- **Spec:** [bibliographic-model.md](../specs/catalog/bibliographic-model.md).
 
-## Contexto
+## Context
 
-O Koha guarda o registro bibliográfico como MARCXML e extrai dele algumas colunas. Isso prende telas, busca e relatórios ao MARC. O BIBFRAME 2.0 separa Obra, Instância e Item, mas é um vocabulário RDF, e a conversão MARC → BIBFRAME → MARC perde informação.
+Koha stores the bibliographic record as MARCXML and extracts a few columns from it. This ties screens, search, and reports to MARC. BIBFRAME 2.0 separates Work, Instance, and Item, but it is an RDF vocabulary, and the MARC → BIBFRAME → MARC conversion loses information.
 
-## Decisão
+## Decision
 
-1. **Tabelas tipadas para Obra, Instância, Item, Agente e Assunto**, sem triple store. BIBFRAME em RDF é só formato de exportação.
-2. **O MARC original fica guardado** por Instância, byte a byte. Exportar um registro não editado devolve o original.
-3. **Uma Obra por registro importado na v1.** O esquema aceita várias Instâncias por Obra; fundir Obras será uma ferramenta com revisão humana.
-4. **Vocabulários como identidades numéricas.** Unidades e tipos de item em tabelas próprias; os demais códigos numa tabela `terms` por vocabulário; tipos fixos como `enum` com número estável.
-5. **Agentes e Assuntos são entidades únicas** por tipo e cabeçalho, ligadas às Obras por tabelas de ligação ordenadas.
-6. **Colunas para o que é consultado; `extra` em JSON para o resto.**
+1. **Typed tables for Work, Instance, Item, Agent, and Subject**, without a triple store. RDF BIBFRAME is an export format only.
+2. **Keep the original MARC** for each Instance, byte for byte. Exporting an unedited record returns the original.
+3. **One Work per imported record in v1.** The schema supports multiple Instances per Work. Merging Works will be a tool with human review.
+4. **Vocabularies as numeric identities.** Branches and item types have their own tables. Other codes go into a `terms` table by vocabulary. Fixed types use an `enum` with stable numbers.
+5. **Agents and Subjects are unique entities** by type and heading. Ordered join tables link them to Works.
+6. **Use columns for queried data and JSON `extra` for the rest.**
 
-## Consequências
+## Consequences
 
-- Listar "tudo deste autor" ou "tudo deste assunto" é uma junção por número, sem ler MARC.
-- A importação precisa resolver cabeçalhos e códigos para números (um lote por vez, tarefa 1.7).
-- Editar um registro no Elzevir exige regenerar o MARC a partir do modelo para os campos que ele entende (tarefa 1.6); até lá só o caminho "não editado" é sem perdas.
-- Sem controle de autoridade na v1, cabeçalhos com grafias diferentes viram Agentes diferentes.
+- Listing "everything by this author" or "everything about this subject" uses a join on a number without reading MARC.
+- Import must resolve headings and codes to numbers (one batch at a time, task 1.7).
+- Editing a record in Elzevir requires regenerating MARC from the model for the fields it understands (task 1.6). Until then, only the "unedited" path is lossless.
+- Without authority control in v1, headings with different spellings become different Agents.
 
-## Alternativas descartadas
+## Rejected alternatives
 
-- **MARC no núcleo, como o Koha:** mantém o problema que motivou o projeto.
-- **Triple store RDF no SQLite:** consultas simples ficam lentas e o código difícil de ler.
-- **Uma coluna de texto por código** (idioma, tipo de item): repete texto em milhões de linhas e deixa renomear um código caro.
+- **MARC in the core, as in Koha:** preserves the problem that motivated the project.
+- **RDF triple store in SQLite:** simple queries become slow and the code becomes hard to read.
+- **One text column per code** (language, item type): repeats text across millions of rows and makes renaming a code expensive.
