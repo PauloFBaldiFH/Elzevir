@@ -1,104 +1,104 @@
 # CLAUDE.md
 
-Instruções para quem escreve código no Elzevir (pessoas e agentes). Leia inteiro antes de mexer em qualquer coisa.
+Instructions for people and agents who write code in Elzevir. Read this entire document before making changes.
 
-## O projeto em uma frase
+## The project in one sentence
 
-O Elzevir é um sistema de bibliotecas em Rust que reconstrói o **comportamento** do Koha a partir de especificações e testes contra o Koha real, sem traduzir Perl, e melhora onde o Koha é ruim (interface, configuração, busca).
+Elzevir is a Rust library system that reconstructs Koha's **behavior** from specifications and tests against real Koha without translating Perl, and improves areas where Koha falls short (interface, configuration, and search).
 
-## Estado atual
+## Current state
 
-- **Fases 0 a 4 concluídas** (até o PR #259, 2026-11-26), com as pendências da Fase 3 (modo completo do acervo e "Mostrar CPF"). O plano e o critério de pronto de cada tarefa estão no [doc 03](docs/architecture/03-reconstruction-strategy.md), §4; a **Fase 5** (migração do Koha e operação da biblioteca) terminou com a 5.3 (PR #274). A **Fase 6** (ensaio da troca real numa cópia da Castro Alves) e o roadmap das Fases 7 a 12 foram aprovados em 2026-11-27 (doc 03, §4). **Dados reais de leitores:** o dump da produção fica só na máquina de Paulo e na VM do oráculo, nunca na nuvem nem no repositório; aqui chegam só relatórios agregados, sem dados pessoais. Cada fase nova só começa depois de Paulo aprovar o plano dela no doc 03.
-- O que existe, por área (cada uma com a sua spec em `docs/specs/`):
-  - **Catálogo:** núcleo BIBFRAME completo, MARC21 e UNIMARC só na borda (UNIMARC pela projeção em MARC21, [unimarc.md](docs/specs/catalog/unimarc.md)), importação universal, casamento, listagem com foco 80/20, edição por bloco, lote, autoridades, fontes de rascunho e de autoridade (SRU e Z39.50), exportação MARC, RDF e formatos de citação.
-  - **Circulação:** leitores atrás do muro, empréstimo, devolução, renovação, reservas, multas, suspensões, avisos e calendário, com cenários contra o oráculo.
-  - **OPAC e interoperabilidade:** busca e registro, conta do leitor, servidores SIP2, SRU, Z39.50 e OAI-PMH, e a API REST em `/api/v1` com contrato OpenAPI ([api.md](docs/specs/opac/api.md)).
-  - **Operação:** painel TUI, servidor em segundo plano, bandeja, backup, agendador, atualização e túnel (`docs/specs/operations/`).
-- O oráculo é a instância de testes de Paulo (doc 04, §3); as credenciais ficam só em variáveis de ambiente de quem grava. Paulo liberou o acesso SSH à VM do oráculo para quem trabalha no projeto (2026-11-26), sem guardar credencial em lugar nenhum do repositório.
-- A API REST tem desenho próprio, em JSON do modelo, e não copia a `api/v1` do Koha (Paulo, 2026-11-26). Nos textos em inglês da interface, o CPF se chama "ID number"; no pt-BR, "CPF" (Paulo, 2026-11-26).
-- Fontes de verdade, nesta ordem: [`docs/architecture/04-decisions.md`](docs/architecture/04-decisions.md) e [`05-implementation-decisions.md`](docs/architecture/05-implementation-decisions.md) > 03 > 02 > 01. Se o código contradiz o doc 04, o código está errado ou o doc 04 precisa de um PR primeiro.
-- **Nome: Elzevir** (Paulo, 2026-11-12). O projeto se chamava Atrium; documentos e commits antigos ainda usam o nome anterior.
-- **Antes de mexer no núcleo BIBFRAME (Hub, Work, Instance, Item), no mapeamento MARC21/Koha ou no frontend, leia [`docs/ARCHITECTURE_VISION.md`](docs/ARCHITECTURE_VISION.md)**: a especificação de Paulo (regra de ouro: nenhuma etiqueta MARC no núcleo, MARC só na borda, ida e volta sem perdas) e o plano de integração com o código, com a ordem das etapas.
-- **Antes de mexer na interface do acervo (listagem, busca, catalogação, grade de exemplares, mesclagem), leia [`docs/UI_BIBFRAME_INTERACTION_SPEC.md`](docs/UI_BIBFRAME_INTERACTION_SPEC.md)**: o contrato de interação das **Ondas 1 e 2** do frontend (foco 80/20, cordinhas, perfis por categoria, comandos por ação). Mudança de interação começa por esse documento. Decisões do esboço v9 aprovadas por Paulo em 2026-11-13 (spec §16 a §19), que valem para qualquer código da interface:
-  - Coluna de **Autoridades** à esquerda; ligação de autoridade validada **por papel** (contribuição, assunto, local de publicação), no comando, não no JavaScript. Série é relação entre Obras; coleção local é atributo do exemplar.
-  - Renomear autoridade avisa o alcance e **sobe o `row_version` de todas as Instâncias ligadas** na mesma transação (o cache do OPAC é por versão).
-  - Z39.50/SRU e IA são **fontes de rascunho** no servidor, atrás de uma porta única, dentro do bloco focado. Nada é gravado sem aprovação; aprovar passa por `marc_to_bibframe` e pelo matching. IA: CIP e ISBN validado antes, esquema fixo, marca "lido da foto"/"sugerido" por campo, chave e modelo em texto livre no `elzevir.toml`, só por API, sem modelo local (Paulo, 2026-11-16).
-  - **Muro Acervo ↔ Leitores no servidor**: ficha do leitor em rota própria, com permissão de circulação e `audit_log`; nenhum dado de leitor no HTML do acervo. Empréstimo inline usa as regras de circulação do servidor. CPF mascarado, sem perfil de leitura.
-  - `Esc` fecha o que é passageiro e depois volta direto à visão geral; edição pendente nunca é descartada em silêncio.
-- **BIBFRAME completo, sem cortes (diretriz obrigatória de Paulo, 2026-11-14):** leia [`docs/specs/catalog/complete-bibframe.md`](docs/specs/catalog/complete-bibframe.md) e o [ADR 0003](docs/adr/0003-complete-bibframe.md) antes de mexer em modelo, formulário, exemplares ou exportação. Toda classe e propriedade da ontologia da LC no modelo, no formulário (sem "expandir", sem perfil por categoria) e no RDF; tipo de material só das listas oficiais, em `<select>` com ícone SVG; sem tipo de item nem sigla inventada; códigos do Koha só na borda MARC.
-- **Fronteira arquitetural (obrigatória, Paulo, 2026-11-15):**
-  - O núcleo do Elzevir é 100% BIBFRAME 2.0 puro e agnóstico de instituição.
-  - Nunca inclua códigos locais do Koha de teste no core, em migrações, enums, seeds ou specs de domínio. Vale para tipos de item, para localizações e coleções e para qualquer outra sigla institucional.
-  - Unidades, localizações, coleções e políticas de circulação são cadastros genéricos, criados livremente pelo usuário.
-  - Dados da instância local existem exclusivamente como fixture de teste no adaptador de importação/exportação MARC (borda).
-- `reference/koha/` é **referência de leitura** (GPLv3, submódulo fixado no Koha 26.05.05), não código do Elzevir, e fica fora do workspace Cargo. Baixe com `git submodule update --init --depth 1 reference/koha`.
+- **Phases 0 through 4 are complete** (through PR #259, 2026-11-26), with Phase 3 items still pending (full catalog mode and "Show ID number"). The plan and completion criteria for each task are in [doc 03](docs/architecture/03-reconstruction-strategy.md), §4. **Phase 5** (Koha migration and library operations) ended with task 5.3 (PR #274). **Phase 6** (a rehearsal of the actual cutover on a copy of Castro Alves) and the roadmap for Phases 7 through 12 were approved on 2026-11-27 (doc 03, §4). **Real patron data:** the production dump stays exclusively on Paulo's machine and the oracle VM, and is kept out of the cloud and repository. Only aggregate reports without personal data reach this repository. Each new phase starts after Paulo approves its plan in doc 03.
+- What is available in each area (each has a specification in `docs/specs/`):
+  - **Catalog:** complete BIBFRAME core, MARC21 and UNIMARC at the boundary only (UNIMARC through projection to MARC21, [unimarc.md](docs/specs/catalog/unimarc.md)), universal import, matching, listings with an 80/20 focus, block editing, batch operations, authorities, draft and authority sources (SRU and Z39.50), MARC and RDF export, and citation formats.
+  - **Circulation:** patrons behind the access boundary, checkout, check-in, renewal, holds, fines, suspensions, notices, and the calendar, with scenarios against the oracle.
+  - **OPAC and interoperability:** search and record display, patron accounts, SIP2, SRU, Z39.50, and OAI-PMH servers, and the REST API at `/api/v1` with an OpenAPI contract ([api.md](docs/specs/opac/api.md)).
+  - **Operations:** TUI panel, background server, tray, backup, scheduler, updates, and tunneling (`docs/specs/operations/`).
+- The oracle is Paulo's test instance (doc 04, §3). Credentials stay exclusively in the environment variables of the person recording the oracle. Paulo authorized SSH access to the oracle VM for project contributors (2026-11-26), with credentials kept out of the entire repository.
+- The REST API has its own design and uses JSON from the model. It does not copy Koha's `api/v1` (Paulo, 2026-11-26). English interface text uses "ID number" for the CPF, and pt-BR uses "CPF" (Paulo, 2026-11-26).
+- Sources of truth, in order: [`docs/architecture/04-decisions.md`](docs/architecture/04-decisions.md) and [`05-implementation-decisions.md`](docs/architecture/05-implementation-decisions.md) > 03 > 02 > 01. If the code contradicts doc 04, either the code is wrong or doc 04 needs a PR first.
+- **Name: Elzevir** (Paulo, 2026-11-12). The project was called Atrium. Older documents and commits still use the former name.
+- **Before changing the BIBFRAME core (Hub, Work, Instance, Item), the MARC21/Koha mapping, or the frontend, read [`docs/ARCHITECTURE_VISION.md`](docs/ARCHITECTURE_VISION.md)**. It contains Paulo's specification (the golden rule is to keep MARC tags out of the core, use MARC only at the boundary, and preserve round-trip fidelity) and the plan for integrating it into the code in the specified order.
+- **Before changing the catalog interface (listings, search, cataloging, the item grid, or merging), read [`docs/UI_BIBFRAME_INTERACTION_SPEC.md`](docs/UI_BIBFRAME_INTERACTION_SPEC.md)**. It defines the frontend interaction contract for **Waves 1 and 2** (80/20 focus, connecting lines, profiles by category, and commands by action). Interaction changes start in this document. Paulo approved the decisions from draft v9 on 2026-11-13 (spec §§16–19). They apply to all interface code:
+  - The **Authorities** column is on the left. Only the command validates authority links **by role** (contribution, subject, or place of publication). Series are relationships between Works, and a local collection is an Item attribute.
+  - Renaming an authority warns about the scope and **increments the `row_version` of every linked Instance** in the same transaction (the OPAC cache is keyed by version).
+  - Z39.50/SRU and AI are server-side **draft sources** behind a single port, within the focused block. Saving requires approval, which goes through `marc_to_bibframe` and matching. For AI, validate CIP and ISBN first, use a fixed schema, mark each field as "read from the photo" or "suggested", and configure the key and model as free text in `elzevir.toml`. Use the API exclusively and keep the model off the local machine (Paulo, 2026-11-16).
+  - **Server-side boundary between Catalog and Patrons.** The patron record has its own route, requires circulation permission, and uses `audit_log`. Catalog HTML contains no patron data. Inline checkout uses the server's circulation rules. Mask the CPF and provide no reading profile.
+  - `Esc` closes transient elements, then returns directly to the overview. Pending edits are never discarded silently.
+- **Complete BIBFRAME coverage (mandatory directive from Paulo, 2026-11-14).** Read [`docs/specs/catalog/complete-bibframe.md`](docs/specs/catalog/complete-bibframe.md) and [ADR 0003](docs/adr/0003-complete-bibframe.md) before changing the model, forms, items, or exports. Include every class and property of the LC ontology in the model, in the form (with no "expand" option or profiles by category), and in RDF. Material types come exclusively from official lists, in a `<select>` with an SVG icon. Do not invent item types or abbreviations. Koha codes belong exclusively at the MARC boundary.
+- **Architectural boundary (mandatory, Paulo, 2026-11-15):**
+  - Elzevir's core is 100% pure BIBFRAME 2.0 and is institution-agnostic.
+  - Never include local codes from the Koha test instance in the core, migrations, enums, seed data, or domain specifications. This applies to item types, locations, collections, and any other institutional abbreviations.
+  - Branches, locations, collections, and circulation policies are generic records that users create freely.
+  - Data from the local instance exists exclusively as test fixtures in the MARC import/export adapter at the boundary.
+- `reference/koha/` is a **read-only reference** (GPLv3, submodule pinned to Koha 26.05.05). It is outside the Cargo workspace. Fetch it with `git submodule update --init --depth 1 reference/koha`.
 
-## Como trabalhar numa tarefa
+## How to work on a task
 
-1. **Entenda o comportamento antes de escrever.** Leia o código do Koha, os testes `.t` dele e, quando houver, o oráculo gravado. Escreva em uma frase o que a função faz, para quais entradas, com quais casos de borda.
-2. **Spec primeiro.** Mudou comportamento? Atualize ou crie a spec em `docs/specs/` antes do código.
-3. **Teste que falha primeiro.** Cenário diferencial (área de paridade) ou teste de unidade (resto). Só então implemente.
-4. **Implemente o mínimo** que faz o teste passar com o desenho certo. Nada de "já que estou aqui".
-5. **Registre a origem.** Função que porta comportamento do Koha leva `/// Koha: <Modulo::sub>` no doc-comment. Diferença intencional numa área de paridade vai para `docs/known-deviations.md`.
-6. **Rode as verificações** (seção "Antes de abrir PR") e só diga que algo funciona depois de ver passar.
+1. **Understand the behavior before writing.** Read the Koha source, its `.t` tests, and the recorded oracle when available. Write one sentence describing what the function does, for which inputs, and with which edge cases.
+2. **Specification first.** If behavior changes, update or create the specification in `docs/specs/` before changing the code.
+3. **Start with a failing test.** Write a differential scenario for parity areas or a unit test elsewhere. Then implement the change.
+4. **Implement the minimum** that makes the test pass with the right design. Avoid incidental changes.
+5. **Record the source.** A function that ports Koha behavior gets `/// Koha: <Modulo::sub>` in its doc comment. Record intentional differences in parity areas in `docs/known-deviations.md`.
+6. **Run the checks** ("Before opening a PR") and only say something works after seeing the checks pass.
 
-Se a tarefa é ambígua, escolha a leitura mais provável, diga qual escolheu e siga. Se a escolha muda o objetivo, pergunte.
+If a task is ambiguous, choose the most likely interpretation, state that choice, and proceed. Ask if the choice changes the objective.
 
-## Paridade com o Koha
+## Koha parity
 
-- **Paridade exigida:** datas de vencimento e calendário, multas, fila de reservas, exportação MARC, SIP2, Z39.50. Aqui o Koha é o oráculo; qualquer diferença é bug ou desvio documentado.
-- **Liberdade para melhorar:** interface, configuração (`elzevir.toml` tipado em vez de preferências soltas) e busca.
-- Nunca traduza Perl linha a linha. Porte a regra, não a estrutura. Se o Koha tem um bug observável numa área de paridade, reproduza-o e documente o desvio que queremos fazer depois.
+- **Parity required:** due dates and the calendar, fines, the hold queue, MARC export, SIP2, and Z39.50. Koha is the oracle in these areas. Every difference is either a bug or a documented deviation.
+- **Room for improvement:** interface, configuration (typed `elzevir.toml` in place of individual preferences), and search.
+- Never translate Perl line by line. Port the rule. If Koha has an observable bug in a parity area, reproduce it and document the deviation we want to make later.
 
-## Regras de Rust
+## Rust rules
 
-### Desenho
+### Design
 
-- **Domínio puro.** `elzevir-domain` não faz I/O: não lê relógio, banco, rede, disco nem variável de ambiente. "Agora", calendário e regras entram como parâmetro.
-- **Estados impossíveis não compilam.** `enum` com dados em vez de `bool`s e `Option`s combinados; *newtypes* para IDs (`ItemId(i64)`, nunca `i64` solto) e para valores com regra (`Barcode`, `Money`).
-- **Dinheiro é inteiro** em centavos (`Money(i64)`), nunca `f64`.
-- **Datas** com `jiff`; fuso da biblioteca explícito; nada de `Local::now()` fora da borda.
-- **Uma regra, um lugar.** Resolução de regras de circulação numa única função pura. Não duplique decisão de negócio em handler, template ou SQL.
-- **Camadas** (`tools/layers.json`, checado no CI): web → app → domain; store e search implementam portas de app. A web nunca toca o banco.
-- **Escrita no SQLite só pela thread escritora.** Leitura pelo pool. Nenhuma outra conexão de escrita, nunca.
+- **Pure domain.** `elzevir-domain` performs no I/O, including reads of the clock, databases, the network, disks, or environment variables. Pass "now", the calendar, and rules as parameters.
+- **Impossible states do not compile.** Use an `enum` with data in place of combined `bool`s and `Option`s. Use *newtypes* for IDs (`ItemId(i64)`, never a bare `i64`) and values with rules (`Barcode`, `Money`).
+- **Money is an integer** in cents (`Money(i64)`), never `f64`.
+- **Dates** use `jiff` and the library's explicit time zone. Keep `Local::now()` at the boundary.
+- **One rule, one place.** Resolve circulation rules in a single pure function. Keep business decisions out of handlers, templates, and SQL.
+- **Layers** (`tools/layers.json`, checked in CI): web → app → domain. Store and search implement app ports. The web never accesses the database.
+- **Only the writer thread writes to SQLite.** Reads go through the pool. No other write connection is allowed.
 
-### Erros
+### Errors
 
-- Erros tipados por módulo com `thiserror`; recusas de negócio são variantes com dados (`CheckoutRefusal::DebtOverLimit { owed, limit }`).
-- `anyhow` só no binário e em `xtask`/ferramentas.
-- Proibido em código de produção: `unwrap()`, `expect()` sem invariante provada no texto, `panic!`, `todo!`, `unimplemented!`, indexação que pode estourar (`v[i]` sem prova). Em testes, `unwrap` é livre.
-- Não engula erro (`let _ =`, `.ok()`) sem comentário dizendo por quê.
+- Use typed errors per module with `thiserror`. Business refusals are variants with data (`CheckoutRefusal::DebtOverLimit { owed, limit }`).
+- Use `anyhow` exclusively in the binary and in `xtask` or other tools.
+- Production code forbids `unwrap()`, `expect()` without a documented invariant, `panic!`, `todo!`, `unimplemented!`, and indexing that can panic (`v[i]` without proof). Tests may use `unwrap` freely.
+- To ignore an error (`let _ =`, `.ok()`), explain the reason in a comment.
 
-### Segurança e dependências
+### Security and dependencies
 
-- `#![forbid(unsafe_code)]` em domain, app, web e templates. `unsafe` só em `elzevir-marc`, num bloco documentado, e só se um benchmark provou o ganho.
-- SQL sempre parametrizado. Nunca `format!` para montar SQL com dado de fora.
-- Toda entrada externa (MARC, MARCXML, formulário, SIP2, Z39.50) tem limites explícitos de tamanho e profundidade.
-- Nova dependência precisa de motivo no PR, licença compatível com GPLv3 e passar no `cargo-deny`. Prefira a biblioteca padrão.
+- Use `#![forbid(unsafe_code)]` in domain, app, web, and templates. Use `unsafe` only in `elzevir-marc`, in a documented block, and only when a benchmark demonstrates a gain.
+- Always parameterize SQL. Never build SQL from external data with `format!`.
+- All external input (MARC, MARCXML, forms, SIP2, Z39.50) has explicit size and depth limits.
+- Explain any new dependency in the PR, ensure its license is GPLv3-compatible, and check it with `cargo-deny`. Prefer the standard library.
 
-### Estilo
+### Style
 
-- Código, identificadores, comentários e mensagens de log **em inglês**. Textos de interface só via Fluent (inglês primeiro, depois pt-BR); nenhuma string fixa em template.
-- Funções curtas com um propósito; arquivo com mais de 3.000 linhas falha no CI.
-- Nomes dizem o que é, sem abreviação inventada (`due_date`, não `dd`). Use o vocabulário de biblioteca (BIBFRAME, MARC, circulação) de forma consistente.
-- Comentário explica **por quê**, não o quê. Doc-comment em todo item público.
-- Sem código morto, `println!` de depuração, `#[allow]` sem justificativa ou TODO sem issue.
-- `clippy` com `-D warnings` e os lints `pedantic` que o workspace habilitar.
+- Write code, identifiers, comments, and log messages **in English**. All interface text goes through Fluent (English first, then pt-BR). Keep fixed strings out of templates.
+- Write short functions with one purpose. CI fails for files with more than 3,000 lines.
+- Use descriptive names without invented abbreviations (use `due_date` in place of `dd`). Use library vocabulary (BIBFRAME, MARC, circulation) consistently.
+- Comments explain **why**. Document every public item with a doc comment.
+- Keep out dead code, debugging `println!`, `#[allow]` without justification, and TODOs without issues.
+- Run `clippy` with `-D warnings` and the `pedantic` lints enabled by the workspace.
 
-### Desempenho
+### Performance
 
-- Exato e simples por padrão. Otimização (arena, mmap, cache, SIMD) só com benchmark `criterion` mostrando o ganho, no mesmo PR.
-- Evite cópia e alocação em laços quentes (parser MARC, importação, indexação): empreste (`&str`, `Cow`) em vez de clonar.
+- Prefer correctness and simplicity. Optimization (arena, mmap, cache, SIMD) requires a `criterion` benchmark demonstrating a gain in the same PR.
+- Avoid copying and allocation in hot loops (MARC parsing, import, indexing). Borrow (`&str`, `Cow`) in place of cloning.
 
-## Testes
+## Tests
 
-- Domínio: testes de unidade e `proptest` para invariantes (ex.: vencimento nunca cai em feriado).
-- Paridade: cenários YAML contra o oráculo gravado do Koha. O CI comum usa a gravação; não suba o Koha para isso.
-- Snapshots com `insta` para mapeamentos MARC → modelo e para HTML.
-- Parsers têm alvo de fuzzing.
-- Teste nunca depende de relógio real, rede ou ordem de execução. Nunca desative, ignore ou afrouxe um teste para ficar verde.
+- Domain: unit tests and `proptest` for invariants (for example, a due date never falls on a holiday).
+- Parity: YAML scenarios against the recorded Koha oracle. Regular CI uses the recording and does not require starting Koha.
+- Snapshots with `insta` for MARC → model mappings and HTML.
+- Parsers have a fuzzing target.
+- Tests never depend on a real clock, the network, or execution order. Never disable, ignore, or relax a test to make it pass.
 
-## Antes de abrir PR
+## Before opening a PR
 
 ```sh
 cargo fmt --all --check
@@ -109,28 +109,28 @@ cargo xtask check-layers
 cargo xtask codegen --check
 ```
 
-(`cargo xtask ci` roda as três verificações `xtask` de uma vez. Ao mexer em `reference/koha` ou `koha-lock.json`, rode também `perl tools/koha-extractor/extract.pl --check`.)
+(`cargo xtask ci` runs the three `xtask` checks together. When changing `reference/koha` or `koha-lock.json`, also run `perl tools/koha-extractor/extract.pl --check`.)
 
-Definition of Done: spec atualizada se mudou comportamento; testes do nível certo; tudo acima verde; ADR em `docs/adr/` se tomou decisão de arquitetura; sem regressão de desempenho. A partir da Fase 6, todo item cumpre também as **sete regras de método** (Paulo, 2026-11-27):
+Definition of Done: update the spec if behavior changed, add tests at the right level, pass every check above, add an ADR in `docs/adr/` for architectural decisions, and avoid performance regressions. Starting in Phase 6, every item also follows the **seven implementation rules** (Paulo, 2026-11-27):
 
-1. **Spec antes do código**, com as regras de negócio do Koha lidas no código e nos testes `.t` dele, casos de borda e o que fica de fora.
-2. **Persistência real:** migração do SQLite, escrita só pela thread escritora; nada guardado só em memória ou em arquivo solto.
-3. **Busca real:** o que o usuário procura entra no índice Tantivy, com teste de busca.
-4. **BIBFRAME nativo:** cada necessidade vira classe ou propriedade da ontologia da LC, ou entidade própria quando a ontologia não tem (listas, assinaturas, verbas); MARC21 e UNIMARC só na borda, com ida e volta testada. Nada de copiar frameworks ou conceitos legados do Koha.
-5. **Prova no oráculo:** circulação, multas, reservas, protocolos e migração com cenário gravado no Koha; diferença só como desvio aprovado.
-6. **Sem caminho feliz só:** testes de recusa, limite, concorrência e dado inválido; nenhum placeholder, mock no lugar de comportamento ou TODO sem issue.
-7. **Fatia vertical:** spec, modelo, comando, tela, índice, migração do Koha e prova no mesmo item, um item por vez, fechado antes de abrir o próximo.
+1. **Specification before code.** Read Koha's business rules in its source and `.t` tests, and cover edge cases and what is out of scope.
+2. **Real persistence.** Use a SQLite migration and write only through the writer thread. Do not keep data solely in memory or in a standalone file.
+3. **Real search.** What users search for goes into the Tantivy index, with a search test.
+4. **Native BIBFRAME.** Express each requirement as a class or property of the LC ontology, or as a separate entity when the ontology has no equivalent (lists, subscriptions, funds). Use MARC21 and UNIMARC only at the boundary, with tested round trips. Do not copy legacy Koha frameworks or concepts.
+5. **Proof against the oracle.** Circulation, fines, holds, protocols, and migration have recorded Koha scenarios. Differences require an approved deviation.
+6. **Cover failure cases.** Test refusals, limits, concurrency, and invalid data. No placeholders, mocks in place of behavior, or TODOs without issues.
+7. **Vertical slice.** Deliver the specification, model, command, screen, index, Koha migration, and proof in the same item. Finish each item before opening the next.
 
-PRs pequenos (até ~500 linhas), um assunto por PR. Commits no formato Conventional Commits, em português: `feat(circ): ...`, `fix(marc): ...`. Arquivos-fonte com cabeçalho `// SPDX-License-Identifier: GPL-3.0-or-later`.
+Keep PRs small (up to ~500 lines) and focused on one subject. Write Conventional Commits in English, for example `feat(circ): ...` and `fix(marc): ...`. Source files start with `// SPDX-License-Identifier: GPL-3.0-or-later`.
 
-## Dados, privacidade e segredos
+## Data, privacy, and secrets
 
-- Nunca coloque no repositório: backup do Koha, dados de leitores, senhas, tokens ou endereços de instâncias com credenciais.
-- Instâncias de teste do Koha são descartáveis e separadas da produção. Não leia dados de leitores além do cadastro de exemplo; se aparecerem dados reais, pare e avise.
-- Fixtures de teste usam leitores fictícios.
+- Keep Koha backups, patron data, passwords, tokens, and instance addresses that contain credentials out of the repository.
+- Koha test instances are disposable and separate from production. Do not read patron data beyond the sample patron record. If real data appears, stop and report it.
+- Test fixtures use fictional patrons.
 
-## Como escrever (código, docs e respostas)
+## How to write (code, docs, and responses)
 
-- Objetivo e verificável: diga o que fez, o que testou e o resultado. Se não testou, diga.
-- Não invente API, crate, função do Koha ou número. Confira no código ou na documentação antes de citar.
-- Documentação do projeto em português; código em inglês.
+- Be objective and verifiable. State what you did, what you tested, and the result. Say when you did not test something.
+- Do not invent APIs, crates, Koha functions, or numbers. Check the code or documentation before citing them.
+- Write repository documentation and code in English. Portuguese interface text belongs exclusively in the pt-BR Fluent language pack.
