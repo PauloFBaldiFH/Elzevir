@@ -13,7 +13,7 @@ use serde_json::Value;
 
 pub(crate) const TRIAGE: &str = "tools/sysprefs-triage.json";
 /// The page for Koha administrators, written by `cargo xtask codegen`.
-pub(crate) const PAGE: &str = "docs/specs/migracao/sysprefs-do-koha.md";
+pub(crate) const PAGE: &str = "docs/specs/migration/koha-sysprefs.md";
 const DESTINATIONS: [&str; 7] = [
     "config",
     "regra",
@@ -234,7 +234,7 @@ pub(crate) fn page(inventory: &Value, triage: &Value) -> Result<String, String> 
          # Para administradores do Koha: cada syspref ao lado do seu campo\n\n\
          As {} preferências do sistema do Koha e o lugar de cada uma no Elzevir. As que têm campo no \
          `elzevir.toml` são trazidas por `elzevir import-koha-prefs` \
-         ([preferencias-do-koha.md](preferencias-do-koha.md)); as outras, quando o valor da biblioteca \
+         ([koha-preferences.md](koha-preferences.md)); as outras, quando o valor da biblioteca \
          difere do padrão do Koha, vão para `[koha_legacy]`, para revisão.\n",
         all.len()
     );
