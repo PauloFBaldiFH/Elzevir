@@ -1,10 +1,14 @@
-//! Ícone vetorial do Elzevir para backups, com caranguejo, banco de dados e cadeado.
+//! Ícones vetoriais do Elzevir para backups, com e sem cadeado.
 
 pub fn svg() -> String {
-    SVG.to_owned()
+    format!("{SVG_BODY}{SVG_LOCK}</svg>")
 }
 
-const SVG: &str = r###"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+pub fn svg_unencrypted() -> String {
+    format!("{SVG_BODY}</svg>")
+}
+
+const SVG_BODY: &str = r###"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
 
   <g fill="#9E2208">
     <path d="M23 64 C21 75, 25 84, 33 93 C35 84, 34 74, 31 66 Z" />
@@ -44,10 +48,12 @@ const SVG: &str = r###"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 
     <path d="M31 66 C27 75, 31 85, 43 88 C47 89, 51 87, 53 84 L44 82 L51 78 C47 75, 40 75, 37 68 Z" />
     <path d="M97 66 C101 75, 97 85, 85 88 C81 89, 77 87, 75 84 L84 82 L77 78 C81 75, 88 75, 91 68 Z" />
   </g>
+"###;
 
+const SVG_LOCK: &str = r###"
 
   <path fill="none" stroke="#F59E0B" stroke-width="3.2" stroke-linecap="round" d="M58.5 83 V78.5 C58.5 74.5, 69.5 74.5, 69.5 78.5 V83" />
   <rect x="55" y="83" width="18" height="15" rx="3" fill="#F59E0B" />
   <circle cx="64" cy="89.5" r="1.8" fill="#18181B" />
   <rect x="63" y="90" width="2" height="4" rx="1" fill="#18181B" />
-</svg>"###;
+"###;
