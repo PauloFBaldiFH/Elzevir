@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The catalog of a whole Koha database dump, for `switch-from-koha`
-//! (docs/specs/migracao/troca-do-koha.md, items 7 and 8).
+//! (docs/specs/migration/koha-cutover.md, items 7 and 8).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::BufRead;

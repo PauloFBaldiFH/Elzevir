@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir.toml`, the typed configuration of a data directory (doc 04, decision 8, and
-//! docs/specs/catalogo/numero-de-chamada.md). Every key is optional; an unknown key is an
+//! docs/specs/catalog/call-number.md). Every key is optional; an unknown key is an
 //! error, so a typo is not silently ignored.
 
 use std::io::Read;
@@ -39,22 +39,22 @@ pub(crate) struct Config {
     /// Circulation settings that are not rules.
     #[serde(default)]
     circulation: Circulation,
-    /// How long patrons' data is kept (docs/specs/circulacao/lgpd.md).
+    /// How long patrons' data is kept (docs/specs/circulation/lgpd.md).
     #[serde(default)]
     privacy: Privacy,
-    /// How the search box reads what is typed (docs/specs/catalogo/busca.md).
+    /// How the search box reads what is typed (docs/specs/catalog/search.md).
     #[serde(default)]
     search: Search,
-    /// How notices go out (docs/specs/circulacao/avisos.md).
+    /// How notices go out (docs/specs/circulation/notices.md).
     #[serde(default)]
     notices: Notices,
-    /// The templates of printed documents (docs/specs/catalogo/etiquetas.md).
+    /// The templates of printed documents (docs/specs/catalog/labels.md).
     #[serde(default)]
     printing: Printing,
-    /// Other catalogues to copy records from (docs/specs/catalogo/fontes-de-rascunho.md).
+    /// Other catalogues to copy records from (docs/specs/catalog/draft-sources.md).
     #[serde(default)]
     draft_sources: Vec<DraftSourceEntry>,
-    /// The SIP2 server for self-check terminals (docs/specs/circulacao/sip2.md).
+    /// The SIP2 server for self-check terminals (docs/specs/circulation/sip2.md).
     sip2: Option<crate::sip2_server::Sip2Section>,
     /// The Z39.50 server of the public catalog (docs/specs/opac/z3950.md).
     z3950: Option<crate::z3950_server::Z3950Section>,
@@ -65,7 +65,7 @@ pub(crate) struct Config {
     #[serde(default)]
     sru: crate::sru_config::SruSection,
     /// Koha preferences left for review by `import-koha-prefs`; accepted and never read
-    /// (docs/specs/migracao/preferencias-do-koha.md, item 6).
+    /// (docs/specs/migration/koha-preferences.md, item 6).
     #[serde(rename = "koha_legacy")]
     _koha_legacy: Option<std::collections::BTreeMap<String, String>>,
 }
@@ -416,13 +416,13 @@ impl Email {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Circulation {
-    /// Declaring long overdue Items lost; off when absent (docs/specs/circulacao/conta.md).
+    /// Declaring long overdue Items lost; off when absent (docs/specs/circulation/account.md).
     long_overdue: Option<LongOverdue>,
-    /// Holds (docs/specs/circulacao/reservas.md).
+    /// Holds (docs/specs/circulation/holds.md).
     #[serde(default)]
     holds: Holds,
     /// Where a renewal's new period starts, `due_date` or `now`; `due_date` when absent
-    /// (docs/specs/circulacao/renovacao.md, item 5; Koha: `ManualRenewalPeriodBase`).
+    /// (docs/specs/circulation/renewal.md, item 5; Koha: `ManualRenewalPeriodBase`).
     renewal_base: Option<elzevir_domain::circulation::RenewalBase>,
 }
 
@@ -484,7 +484,7 @@ struct Printing {
 #[serde(deny_unknown_fields)]
 struct Privacy {
     /// Days a returned loan or an ended hold keeps its patron; forever when absent
-    /// (docs/specs/circulacao/lgpd.md, item 12).
+    /// (docs/specs/circulation/lgpd.md, item 12).
     reading_history_days: Option<u32>,
     /// Days after the enrolment expired before the patron is anonymized; never when absent.
     anonymize_expired_days: Option<u32>,
@@ -493,7 +493,7 @@ struct Privacy {
 #[derive(Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Search {
-    /// Complete each word typed in the search box; on when absent (docs/specs/catalogo/busca.md,
+    /// Complete each word typed in the search box; on when absent (docs/specs/catalog/search.md,
     /// item 5a; Koha: `QueryAutoTruncate`).
     complete_words: Option<bool>,
 }
@@ -502,7 +502,7 @@ struct Search {
 #[serde(deny_unknown_fields)]
 struct Library {
     /// The IANA name of its time zone, such as `America/Sao_Paulo`; the system's when
-    /// absent (docs/specs/catalogo/facetas.md, item 16).
+    /// absent (docs/specs/catalog/facets.md, item 16).
     time_zone: Option<String>,
 }
 
@@ -560,7 +560,7 @@ pub(crate) fn load(data_dir: &Path) -> Result<Loaded, String> {
 }
 
 /// Checks `text` as the server would read it from `elzevir.toml`, for a configuration that
-/// names no file (docs/specs/migracao/preferencias-do-koha.md, item 3).
+/// names no file (docs/specs/migration/koha-preferences.md, item 3).
 pub(crate) fn check(text: &str) -> Result<(), String> {
     from_text(Path::new("."), Path::new("elzevir.toml"), Some(text)).map(drop)
 }
@@ -890,7 +890,7 @@ mod tests {
 
     #[test]
     fn koha_preferences_for_review_are_accepted_as_text() {
-        // docs/specs/migracao/preferencias-do-koha.md, item 6.
+        // docs/specs/migration/koha-preferences.md, item 6.
         check("[koha_legacy]\nOPACUserCSS = \"a\"\n\"OAI-PMH:ConfFile\" = \"\"\n").unwrap();
         assert!(check("[koha_legacy]\nmaxoutstanding = 5\n").is_err());
         assert!(check("[koha_legado]\nx = \"1\"\n").is_err());

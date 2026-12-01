@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The library's translation of its Koha item types, stored at the MARC edge
-//! (docs/specs/catalogo/bibframe-completo.md, item 23e). A class is stored as the
+//! (docs/specs/catalog/complete-bibframe.md, item 23e). A class is stored as the
 //! property `class` with an empty scheme.
 
 use elzevir_app::catalog::{CatalogOutput, CatalogReadError};

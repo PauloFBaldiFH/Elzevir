@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The data fields (docs/specs/catalogo/unimarc.md, items 6 to 14): for each pair of
+//! The data fields (docs/specs/catalog/unimarc.md, items 6 to 14): for each pair of
 //! tags, one list of subfield correspondences, read one way to write UNIMARC and the
 //! other way to read it.
 

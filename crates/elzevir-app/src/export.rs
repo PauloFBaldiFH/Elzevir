@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Export of the catalog as MARC21 (docs/specs/catalogo/linha-de-comando.md).
+//! Export of the catalog as MARC21 (docs/specs/catalog/command-line.md).
 //!
 //! Records are read in Instance order, a batch at a time, and written back with
 //! `bibframe_to_marc` starting from the stored source record: a record nobody edited comes
@@ -147,14 +147,14 @@ pub fn export_marc21<W: Write, S: RecordSource>(
     Ok(report)
 }
 
-/// The format of a one-record export (docs/specs/catalogo/listagem.md, item 34).
+/// The format of a one-record export (docs/specs/catalog/listing.md, item 34).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecordFormat {
     /// ISO 2709, UTF-8.
     Marc21,
     /// A MARCXML document with one `<record>`.
     MarcXml,
-    /// UNIMARC in ISO 2709, UTF-8 (docs/specs/catalogo/unimarc.md).
+    /// UNIMARC in ISO 2709, UTF-8 (docs/specs/catalog/unimarc.md).
     Unimarc,
     /// UNIMARC in the MARCXML layout.
     UnimarcXml,
@@ -278,7 +278,7 @@ fn write_record(
     .map_err(ExportFailure::Write)
 }
 
-/// `record` as UNIMARC (docs/specs/catalogo/unimarc.md, items 17 to 19): a record read from
+/// `record` as UNIMARC (docs/specs/catalog/unimarc.md, items 17 to 19): a record read from
 /// UNIMARC and not changed since leaves as it came, in UTF-8; any other goes through its
 /// MARC21 export, with the fields of its UNIMARC original that the projection does not
 /// read.
@@ -332,7 +332,7 @@ pub fn marc_record<S: RecordSource + ?Sized>(
     Ok(Some(Record::from_ref(&record)))
 }
 
-/// A selection of records written as one file (docs/specs/catalogo/lote.md, items 7
+/// A selection of records written as one file (docs/specs/catalog/batch.md, items 7
 /// and 8).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SelectionExport {

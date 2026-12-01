@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Creating records from the staff screen (docs/specs/catalogo/criacao.md, items 5 to 12):
+//! Creating records from the staff screen (docs/specs/catalog/record-creation.md, items 5 to 12):
 //! the screen sends the same changes as an edit, applied to an empty Work and Instance.
 
 use crate::catalog::{InstanceChange, NewInstance, NewRecord, WorkChange};

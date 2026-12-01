@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The self-check port: an Item by its barcode, the patron of a hold and branch names
-//! (docs/specs/circulacao/sip2.md, items 25 and 27).
+//! (docs/specs/circulation/sip2.md, items 25 and 27).
 
 use elzevir_app::circulation_rules::CirculationDeskError;
 use elzevir_app::self_check::{HoldPatron, SelfCheck, SelfCheckItem};

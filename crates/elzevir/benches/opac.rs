@@ -208,7 +208,7 @@ async fn measure_listing(app: &Router, session: &str, records: usize) {
         );
     }
     report("staff listing, search page", search);
-    // Facets (docs/specs/catalogo/facetas.md): a filter alone, and words with a filter.
+    // Facets (docs/specs/catalog/facets.md): a filter alone, and words with a filter.
     let mut filtered = Vec::with_capacity(REQUESTS);
     for n in 0..REQUESTS {
         let uri = if n % 2 == 0 {

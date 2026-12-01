@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Overdue notice rules, the queue of notices and what the sender reads from it
-//! (docs/specs/circulacao/avisos.md).
+//! (docs/specs/circulation/notices.md).
 
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap};

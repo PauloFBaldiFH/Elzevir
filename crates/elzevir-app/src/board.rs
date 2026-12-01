@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The notice board of the staff home and the OPAC home (docs/specs/interface/mural.md).
+//! The notice board of the staff home and the OPAC home (docs/specs/interface/noticeboard.md).
 
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};

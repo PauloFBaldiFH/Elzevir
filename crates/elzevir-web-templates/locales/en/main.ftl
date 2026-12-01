@@ -499,7 +499,7 @@ new-instance-part = Instance
 new-create = Create
 new-cancel = Cancel
 
-## Capture station (docs/specs/catalogo/estacao-de-captura.md)
+## Capture station (docs/specs/catalog/capture-station.md)
 draft-open = Search the sources
 draft-heading = Draft sources
 draft-isbn = ISBN
@@ -527,7 +527,7 @@ draft-expired = The draft expired; search the sources again.
 draft-query-empty = Fill in at least one field.
 draft-query-long = Each field takes at most 256 characters.
 
-## Code tables (docs/specs/catalogo/tabelas-de-codigos.md)
+## Code tables (docs/specs/catalog/code-tables.md)
 registries-title = Branches and policies
 registries-intro = Branches, their shelving places and collections, and circulation policies are the library's own lists. Items point at them; a name can change at any time.
 registries-branches = Branches
@@ -768,7 +768,7 @@ import-biblivre-required = Select the installation, date interpretation, both li
 import-matching-save = Save matching
 import-advanced = Advanced: edit the recipe as JSON
 
-## Patrons (docs/specs/circulacao/leitores.md)
+## Patrons (docs/specs/circulation/patrons.md)
 patrons-title = Patrons
 patrons-search-label = Card number, ID number or name
 patrons-search = Search
@@ -913,7 +913,7 @@ patron-history-consent = The patron agreed to keep the reading history
 patron-error-cpf = This is not a valid ID number: 11 digits whose last two check the others.
 patron-error-no-category = Create a patron category first.
 
-## Circulation rules (docs/specs/circulacao/regras.md)
+## Circulation rules (docs/specs/circulation/rules.md)
 rules-title = Circulation rules
 rules-intro = A rule holds for a branch, a patron category and a circulation policy, each one given or left as "any". The most specific rule wins: a branch first, then a category, then a policy.
 rules-any = any
@@ -1078,7 +1078,7 @@ renew-error-too-much-owing = The patron owes more than the limit for renewing.
 renew-error-on-hold = Someone is waiting for this item; it cannot be renewed.
 renew-error-restricted = A restricted patron renews at the desk.
 
-## Calendar (docs/specs/circulacao/calendario.md)
+## Calendar (docs/specs/circulation/calendar.md)
 calendar-title = Calendar
 calendar-intro = Days a branch is closed: every week, every year or on given dates. A date open as an exception wins over the weekly and yearly closings. Due dates and fines skip closed days.
 calendar-no-branch = Create a branch first.
@@ -1293,7 +1293,7 @@ hold-error-not-reservable = This item cannot be held.
 hold-error-other-branch = Only patrons of the item's branch may hold it.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
 
-## Overdue notices by e-mail (docs/specs/circulacao/avisos.md)
+## Overdue notices by e-mail (docs/specs/circulation/notices.md)
 
 notice-overdue-subject-1 = Overdue items at { $library }
 notice-overdue-subject-2 = Second notice: overdue items at { $library }
@@ -1502,7 +1502,7 @@ desk-error-unavailable = The repository is temporarily unavailable. Try again sh
 desk-error-commit_unknown = The upload result could not be confirmed. Retry the same form with the same file.
 desk-hidden = This instance is hidden in the public catalogue.
 
-## Inventory (docs/specs/catalogo/inventario.md)
+## Inventory (docs/specs/catalog/inventory.md)
 tool-inventory = Inventory
 inventory-title = Inventory
 inventory-intro = Read the barcodes off the shelf. Each Item read is marked as seen that day and is no longer lost; the report lists what is wrong. An Item on loan is only reported: return it at the desk.
@@ -1576,7 +1576,7 @@ reports-no-category = No category
 reports-no-class = No class
 reports-no-content = Not described
 
-## Item statuses at the desk (docs/specs/circulacao/lost-items.md)
+## Item statuses at the desk (docs/specs/circulation/lost-items.md)
 item-status-title = Item status
 item-status-find = Find
 item-status-hint = Mark an item lost, damaged or withdrawn. Marking lost an item on loan charges the patron and ends the loan.

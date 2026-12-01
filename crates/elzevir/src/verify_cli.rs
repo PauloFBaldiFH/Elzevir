@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir verify-koha`: the dump compared with what the Elzevir holds from it, by Koha's
-//! numbers (docs/specs/migracao/verificacao-do-koha.md).
+//! numbers (docs/specs/migration/koha-verification.md).
 
 use std::fmt::Write as _;
 use std::path::PathBuf;

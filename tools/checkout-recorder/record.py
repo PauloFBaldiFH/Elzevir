@@ -167,7 +167,7 @@ def main():
             sys.exit("the oracle's rules did not come back as they were: check them by hand")
     json.dump({
         "koha_version": KOHA_VERSION,
-        "spec": "docs/specs/circulacao/emprestimo.md",
+        "spec": "docs/specs/circulation/checkout.md",
         "recorder": "tools/checkout-recorder/record.py",
         "patron": {"category": "B", "library": "MAIN"},
         "checks": recorder.checks,

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The notice board on SQLite (docs/specs/interface/mural.md).
+//! The notice board on SQLite (docs/specs/interface/noticeboard.md).
 
 use elzevir_app::board::{
     Audience, BoardCommand, BoardError, BoardNote, BoardNoteId, BoardOutput, BoardRefusal,

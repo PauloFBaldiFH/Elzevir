@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The positions of a book in `008/18-34` (docs/specs/catalogo/bibframe-completo.md, item
+//! The positions of a book in `008/18-34` (docs/specs/catalog/complete-bibframe.md, item
 //! 29, part 5f), after the Library of Congress conversions (`marc2bibframe2`:
 //! `ConvSpec-006,008.xsl` with the code tables of `conf/codeMaps.xml`; `bibframe2marc`:
 //! `01-001-008.xml`).

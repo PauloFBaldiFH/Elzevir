@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! ISO 2709 and MARCXML writing and atomic publication (docs/specs/marc/escrita.md).
+//! ISO 2709 and MARCXML writing and atomic publication (docs/specs/marc/writing.md).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Editing a stored Work or Instance in place (docs/specs/catalogo/edicao.md).
+//! Editing a stored Work or Instance in place (docs/specs/catalog/editing.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

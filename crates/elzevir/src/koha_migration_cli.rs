@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir migrate-koha`: branches, patron categories, patrons and their restrictions,
 //! then current loans, holds, patron accounts and returned loans, from a whole Koha database dump
-//! (docs/specs/migracao/leitores-do-koha.md, circulacao-do-koha.md).
+//! (docs/specs/migration/koha-patrons.md, circulacao-do-koha.md).
 
 use std::fs::File;
 use std::io::{BufRead, BufReader};

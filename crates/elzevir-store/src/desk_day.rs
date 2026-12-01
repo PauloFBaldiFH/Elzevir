@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What `elzevir desk-day` reads between the steps of a day: Koha's numbers found through
-//! what the switch kept, and what a patron owes (docs/specs/migracao/desk-day.md, item 8).
+//! what the switch kept, and what a patron owes (docs/specs/migration/desk-day.md, item 8).
 
 use elzevir_app::desk_day::{DeskItem, account_line};
 use elzevir_app::holds::HoldId;

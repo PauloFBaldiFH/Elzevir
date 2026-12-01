@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The search of authority sources in the "+ Authority" form
-//! (docs/specs/catalogo/fontes-de-autoridade.md, items 16 to 19): each source asked on
+//! (docs/specs/catalog/authority-sources.md, items 16 to 19): each source asked on
 //! its own; "Approve" fills the form's row and stores nothing.
 
 use std::sync::Arc;

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The public catalog pages: search and record (docs/specs/opac/busca-e-registro.md).
+//! The public catalog pages: search and record (docs/specs/opac/search-and-record.md).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};

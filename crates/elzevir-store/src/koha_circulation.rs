@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.migrate_koha_circulation`: one write of Koha's current loans and holds
-//! (docs/specs/migracao/circulacao-do-koha.md). Patrons, records and Items are found by
+//! (docs/specs/migration/koha-circulation.md). Patrons, records and Items are found by
 //! Koha's numbers in the edge tables the earlier migrations and the import filled.
 
 use elzevir_app::commands::WriteRefusal;

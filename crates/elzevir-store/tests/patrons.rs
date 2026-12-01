@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Patrons and patron categories through the real command handler
-//! (docs/specs/circulacao/leitores.md).
+//! (docs/specs/circulation/patrons.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -426,7 +426,7 @@ fn a_search_finds_card_numbers_cpfs_and_parts_of_names_and_views_are_logged() {
 
 #[test]
 fn anonymizing_follows_a_changed_card_number_and_spares_a_namesake() {
-    // docs/specs/circulacao/lgpd.md, item 5.
+    // docs/specs/circulation/lgpd.md, item 5.
     let dir = tempfile::tempdir().unwrap();
     let (store, branch, category) = library(&dir);
     let PatronOutput::Added(ana) = add(&store, fields(branch, category)).unwrap() else {
@@ -471,7 +471,7 @@ fn anonymizing_follows_a_changed_card_number_and_spares_a_namesake() {
 
 #[test]
 fn retention_drops_old_history_and_anonymizes_long_expired_patrons_once_a_day() {
-    // docs/specs/circulacao/lgpd.md, items 12 to 16.
+    // docs/specs/circulation/lgpd.md, items 12 to 16.
     let dir = tempfile::tempdir().unwrap();
     let (store, branch, category) = library(&dir);
     let patron = |card: &str, expires: Option<jiff::civil::Date>| {

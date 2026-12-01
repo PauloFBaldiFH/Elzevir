@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The notices screen: the overdue notice rules by branch and patron category, and how
-//! each category hears of a waiting hold (docs/specs/circulacao/avisos.md, items 28 to 30).
+//! each category hears of a waiting hold (docs/specs/circulation/notices.md, items 28 to 30).
 
 use std::sync::Arc;
 

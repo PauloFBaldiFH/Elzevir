@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `catalog.name_codes`: names that Koha gives its codes, written to the registries
-//! through the edge table (docs/specs/catalogo/tabelas-de-codigos.md, items 2 to 5, and
+//! through the edge table (docs/specs/catalog/code-tables.md, items 2 to 5, and
 //! bibframe-completo.md, item 23b).
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};

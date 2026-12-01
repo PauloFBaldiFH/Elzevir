@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The staff anonymizing a patron, or taking a copy of their data
-//! (docs/specs/circulacao/lgpd.md, items 1 to 11).
+//! (docs/specs/circulation/lgpd.md, items 1 to 11).
 
 use std::sync::Arc;
 

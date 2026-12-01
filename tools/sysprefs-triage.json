@@ -203,7 +203,7 @@
     },
     "AllowRenewalIfOtherItemsAvailable": {
       "destino": "fixo",
-      "nota": "Fixo desligado, como o padrão do Koha: qualquer reserva que o exemplar atenderia bloqueia a renovação (docs/specs/circulacao/renovacao.md)."
+      "nota": "Fixo desligado, como o padrão do Koha: qualquer reserva que o exemplar atenderia bloqueia a renovação (docs/specs/circulation/renewal.md)."
     },
     "AllowRenewalLimitOverride": {
       "destino": "revisar",
@@ -455,7 +455,7 @@
     },
     "AutoResumeSuspendedHolds": {
       "destino": "fixo",
-      "nota": "1: a reserva suspensa até um dia volta à fila nesse dia (docs/specs/circulacao/reservas.md, item 19)."
+      "nota": "1: a reserva suspensa até um dia volta à fila nesse dia (docs/specs/circulation/holds.md, item 19)."
     },
     "AutoReturnCheckedOutItems": {
       "destino": "revisar",
@@ -732,7 +732,7 @@
     },
     "ConfirmFutureHolds": {
       "destino": "fixo",
-      "nota": "0: sem reservas futuras (docs/specs/circulacao/reservas.md, §6)."
+      "nota": "0: sem reservas futuras (docs/specs/circulation/holds.md, §6)."
     },
     "ConsiderHeadingUse": {
       "destino": "revisar",
@@ -853,29 +853,29 @@
     "DefaultLongOverdueChargeValue": {
       "destino": "config",
       "campo": "[circulation.long_overdue] charge",
-      "nota": "Ligado quando é igual a DefaultLongOverdueLostValue; docs/specs/circulacao/conta.md, item 22."
+      "nota": "Ligado quando é igual a DefaultLongOverdueLostValue; docs/specs/circulation/account.md, item 22."
     },
     "DefaultLongOverdueDays": {
       "destino": "config",
       "campo": "[circulation.long_overdue] days",
-      "nota": "Ver docs/specs/circulacao/conta.md, item 20."
+      "nota": "Ver docs/specs/circulation/account.md, item 20."
     },
     "DefaultLongOverdueLostValue": {
       "destino": "config",
       "campo": "[circulation.long_overdue] lost_status",
-      "nota": "Ver docs/specs/circulacao/conta.md, item 20."
+      "nota": "Ver docs/specs/circulation/account.md, item 20."
     },
     "DefaultLongOverduePatronCategories": {
       "destino": "fixo",
-      "nota": "Sem filtro por categoria: o atraso longo vale para todos (docs/specs/circulacao/conta.md, §5)."
+      "nota": "Sem filtro por categoria: o atraso longo vale para todos (docs/specs/circulation/account.md, §5)."
     },
     "DefaultLongOverdueSkipLostStatuses": {
       "destino": "fixo",
-      "nota": "Só o exemplar que já tem a situação de perda configurada é ignorado (docs/specs/circulacao/conta.md, §5)."
+      "nota": "Só o exemplar que já tem a situação de perda configurada é ignorado (docs/specs/circulation/account.md, §5)."
     },
     "DefaultLongOverdueSkipPatronCategories": {
       "destino": "fixo",
-      "nota": "Sem filtro por categoria: o atraso longo vale para todos (docs/specs/circulacao/conta.md, §5)."
+      "nota": "Sem filtro por categoria: o atraso longo vale para todos (docs/specs/circulation/account.md, §5)."
     },
     "DefaultPatronSearchFields": {
       "destino": "revisar",
@@ -1144,7 +1144,7 @@
     },
     "ExpireReservesAutoFill": {
       "destino": "fixo",
-      "nota": "Desligada: a próxima reserva é achada na devolução seguinte (docs/specs/circulacao/reservas.md, item 18)."
+      "nota": "Desligada: a próxima reserva é achada na devolução seguinte (docs/specs/circulation/holds.md, item 18)."
     },
     "ExpireReservesAutoFillEmail": {
       "destino": "revisar",
@@ -1153,15 +1153,15 @@
     "ExpireReservesMaxPickUpDelay": {
       "destino": "config",
       "campo": "[circulation.holds] expire_waiting",
-      "nota": "Ver docs/specs/circulacao/reservas.md, item 18."
+      "nota": "Ver docs/specs/circulation/holds.md, item 18."
     },
     "ExpireReservesMaxPickUpDelayCharge": {
       "destino": "fixo",
-      "nota": "0: sem cobrança ao cancelar a reserva vencida (docs/specs/circulacao/reservas.md, §6)."
+      "nota": "0: sem cobrança ao cancelar a reserva vencida (docs/specs/circulation/holds.md, §6)."
     },
     "ExpireReservesOnHolidays": {
       "destino": "fixo",
-      "nota": "Ligada: a reserva vencida é cancelada mesmo em dia fechado (docs/specs/circulacao/reservas.md, item 18)."
+      "nota": "Ligada: a reserva vencida é cancelada mesmo em dia fechado (docs/specs/circulation/holds.md, item 18)."
     },
     "ExportCircHistory": {
       "destino": "revisar",
@@ -1213,7 +1213,7 @@
     },
     "FineNoRenewals": {
       "destino": "fixo",
-      "nota": "Fixo no padrão do Koha, 100 na moeda: saldo acima bloqueia a renovação (docs/specs/circulacao/renovacao.md)."
+      "nota": "Fixo no padrão do Koha, 100 na moeda: saldo acima bloqueia a renovação (docs/specs/circulation/renewal.md)."
     },
     "FineNoRenewalsBlockAutoRenew": {
       "destino": "revisar",
@@ -1225,7 +1225,7 @@
     },
     "FineNoRenewalsIncludeCredits": {
       "destino": "fixo",
-      "nota": "Fixo ligado, como o padrão do Koha: o saldo desconta créditos não usados (docs/specs/circulacao/renovacao.md)."
+      "nota": "Fixo ligado, como o padrão do Koha: o saldo desconta créditos não usados (docs/specs/circulation/renewal.md)."
     },
     "FineNotifyAtCheckin": {
       "destino": "revisar",
@@ -1265,7 +1265,7 @@
     },
     "FutureHoldsBlockRenewals": {
       "destino": "fixo",
-      "nota": "Fixo desligado, como o padrão do Koha; o Elzevir ainda não tem reserva com data futura (docs/specs/circulacao/renovacao.md)."
+      "nota": "Fixo desligado, como o padrão do Koha; o Elzevir ainda não tem reserva com data futura (docs/specs/circulation/renewal.md)."
     },
     "GenerateAuthorityField667": {
       "destino": "revisar",
@@ -1338,7 +1338,7 @@
     },
     "HoldsAutoFill": {
       "destino": "fixo",
-      "nota": "Desligada: a equipe confirma na devolução (docs/specs/circulacao/reservas.md, item 14)."
+      "nota": "Desligada: a equipe confirma na devolução (docs/specs/circulation/holds.md, item 14)."
     },
     "HoldsAutoFillPrintSlip": {
       "destino": "revisar",
@@ -1688,7 +1688,7 @@
     },
     "LockExpiredDelay": {
       "destino": "fixo",
-      "nota": "Sem bloqueio de conta: o leitor vencido não entra no OPAC pela validade, e a anonimização segue [privacy] (docs/specs/circulacao/lgpd.md, item 14)."
+      "nota": "Sem bloqueio de conta: o leitor vencido não entra no OPAC pela validade, e a anonimização segue [privacy] (docs/specs/circulation/lgpd.md, item 14)."
     },
     "LostChargesControl": {
       "destino": "fixo",
@@ -1710,7 +1710,7 @@
     "ManualRenewalPeriodBase": {
       "destino": "config",
       "campo": "[circulation] renewal_base",
-      "nota": "Ver docs/specs/circulacao/renovacao.md, item 5."
+      "nota": "Ver docs/specs/circulation/renewal.md, item 5."
     },
     "MARCAuthorityControlField008": {
       "destino": "revisar",
@@ -2002,7 +2002,7 @@
     },
     "OPACAllowHoldDateInFuture": {
       "destino": "fixo",
-      "nota": "Fixo desligado: o leitor não reserva com data futura pelo OPAC (docs/specs/opac/conta-do-leitor.md)."
+      "nota": "Fixo desligado: o leitor não reserva com data futura pelo OPAC (docs/specs/opac/patron-account.md)."
     },
     "OpacAllowPublicListCreation": {
       "destino": "revisar",
@@ -2018,7 +2018,7 @@
     },
     "OPACAllowUserToChooseBranch": {
       "destino": "fixo",
-      "nota": "Fixo ligado: o leitor escolhe a unidade de retirada, com a própria já escolhida (docs/specs/opac/conta-do-leitor.md)."
+      "nota": "Fixo ligado: o leitor escolhe a unidade de retirada, com a própria já escolhida (docs/specs/opac/patron-account.md)."
     },
     "OPACAmazonCoverImages": {
       "destino": "fora-v1",
@@ -2143,7 +2143,7 @@
     },
     "OPACHoldRequests": {
       "destino": "fixo",
-      "nota": "Fixo ligado: o leitor reserva pela própria conta, com as regras do balcão (docs/specs/opac/conta-do-leitor.md)."
+      "nota": "Fixo ligado: o leitor reserva pela própria conta, com as regras do balcão (docs/specs/opac/patron-account.md)."
     },
     "OPACHoldsHistory": {
       "destino": "revisar",
@@ -2279,7 +2279,7 @@
     },
     "OPACPrivacy": {
       "destino": "fixo",
-      "nota": "Fixo ligado: o leitor escolhe se o histórico de leitura é guardado (docs/specs/opac/conta-do-leitor.md)."
+      "nota": "Fixo ligado: o leitor escolhe se o histórico de leitura é guardado (docs/specs/opac/patron-account.md)."
     },
     "OpacPublic": {
       "destino": "revisar",
@@ -2291,7 +2291,7 @@
     },
     "OpacRenewalAllowed": {
       "destino": "fixo",
-      "nota": "Fixo ligado, como o padrão do Koha: o leitor renova pela própria conta (docs/specs/opac/conta-do-leitor.md)."
+      "nota": "Fixo ligado, como o padrão do Koha: o leitor renova pela própria conta (docs/specs/opac/patron-account.md)."
     },
     "OpacRenewalBranch": {
       "destino": "revisar",
@@ -2351,7 +2351,7 @@
     },
     "OPACShowCheckoutName": {
       "destino": "fixo",
-      "nota": "Desligada: o OPAC nunca mostra quem tem o exemplar (docs/specs/opac/busca-e-registro.md, itens 7 e 13; LGPD)."
+      "nota": "Desligada: o OPAC nunca mostra quem tem o exemplar (docs/specs/opac/search-and-record.md, itens 7 e 13; LGPD)."
     },
     "OPACShowHoldQueueDetails": {
       "destino": "revisar",
@@ -2537,11 +2537,11 @@
     },
     "OverdueNoticeCalendar": {
       "destino": "fixo",
-      "nota": "Desligado, o padrão do Koha: o atraso do aviso conta dias de calendário. O domínio já conta os dias fechados se for ligado (docs/specs/circulacao/avisos.md, item 9)."
+      "nota": "Desligado, o padrão do Koha: o atraso do aviso conta dias de calendário. O domínio já conta os dias fechados se for ligado (docs/specs/circulation/notices.md, item 9)."
     },
     "OverdueNoticeFrom": {
       "destino": "fixo",
-      "nota": "cron, o padrão: o aviso sai pela unidade do balcão do empréstimo (docs/specs/circulacao/avisos.md, item 6)."
+      "nota": "cron, o padrão: o aviso sai pela unidade do balcão do empréstimo (docs/specs/circulation/notices.md, item 6)."
     },
     "OverduesBlockCirc": {
       "destino": "revisar",
@@ -2562,7 +2562,7 @@
     "PatronAnonymizeDelay": {
       "destino": "config",
       "campo": "[privacy] anonymize_expired_days",
-      "nota": "Sem exigir conta bloqueada; docs/specs/circulacao/lgpd.md, item 14."
+      "nota": "Sem exigir conta bloqueada; docs/specs/circulation/lgpd.md, item 14."
     },
     "PatronAutoComplete": {
       "destino": "revisar",
@@ -2582,7 +2582,7 @@
     },
     "PatronRemovalDelay": {
       "destino": "fixo",
-      "nota": "O leitor anonimizado nunca é apagado: fica para as estatísticas e para a conta (docs/specs/circulacao/lgpd.md, item 16)."
+      "nota": "O leitor anonimizado nunca é apagado: fica para as estatísticas e para a conta (docs/specs/circulation/lgpd.md, item 16)."
     },
     "PatronRestrictionTypes": {
       "destino": "revisar",
@@ -2747,7 +2747,7 @@
     "QueryAutoTruncate": {
       "destino": "config",
       "campo": "[search] complete_words",
-      "nota": "Ver docs/specs/catalogo/busca.md, item 5a."
+      "nota": "Ver docs/specs/catalog/search.md, item 5a."
     },
     "QueryFuzzy": {
       "destino": "revisar",
@@ -2871,7 +2871,7 @@
     },
     "ReservesMaxPickUpDelay": {
       "destino": "fixo",
-      "nota": "7 dias quando holds_pickup_period não diz outra coisa (docs/specs/circulacao/reservas.md, item 15)."
+      "nota": "7 dias quando holds_pickup_period não diz outra coisa (docs/specs/circulation/holds.md, item 15)."
     },
     "ReservesNeedReturns": {
       "destino": "revisar",
@@ -3264,12 +3264,12 @@
     },
     "SuspendHoldsIntranet": {
       "destino": "fixo",
-      "nota": "1: a equipe suspende e retoma reservas na ficha do leitor (docs/specs/circulacao/reservas.md, item 19)."
+      "nota": "1: a equipe suspende e retoma reservas na ficha do leitor (docs/specs/circulation/holds.md, item 19)."
     },
     "SuspendHoldsOpac": {
       "destino": "config",
       "campo": "[circulation.holds] patrons_suspend",
-      "nota": "Ver docs/specs/opac/conta-do-leitor.md, item 25a."
+      "nota": "Ver docs/specs/opac/patron-account.md, item 25a."
     },
     "SuspensionsCalendar": {
       "destino": "revisar",
