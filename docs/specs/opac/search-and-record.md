@@ -6,7 +6,7 @@
 
 ### Início: `GET /`
 
-Mostra a busca no cabeçalho, o mural, as 12 Instâncias mais novas não ocultas no OPAC e o espaço da conta do leitor ([interface, §23](../../UI_BIBFRAME_INTERACTION_SPEC.md#23-início-do-opac)). Uma falha na leitura das Instâncias deixa a caixa vazia e não derruba a página.
+Mostra a busca no cabeçalho, o mural, as 12 Instâncias mais novas não ocultas no OPAC e o espaço da conta do leitor ([interface, §23](../../UI_BIBFRAME_INTERACTION_SPEC.md#23-opac-home-page)). Uma falha na leitura das Instâncias deixa a caixa vazia e não derruba a página.
 
 ### Busca: `GET /search?q=&page=`
 
