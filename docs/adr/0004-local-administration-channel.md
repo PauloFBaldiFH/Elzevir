@@ -1,60 +1,61 @@
-# ADR 0004: canal administrativo local com permissões do sistema
+# ADR 0004: Local administration channel with system permissions
 
-- **Status:** adotado na execução da A4, seguindo a alternativa recomendada na
-  análise do painel fornecida por Paulo. A continuidade da implementação foi autorizada.
-- **Spec:** [canal administrativo](../specs/operations/administration-channel.md).
+- **Status:** adopted during A4, following the recommended option in
+  the panel analysis provided by Paulo. Continued implementation was authorized.
+- **Spec:** [administration channel](../specs/operations/administration-channel.md).
 
-## Contexto
+## Context
 
-O servidor mantém a trava exclusiva da instituição. Painel e CLI não podem
-abrir uma segunda escritora para administrar um servidor ativo. O endpoint
-HTTP da A3 é uma sonda de saúde, sem autorização para comandos.
+The server holds the institution's exclusive lock. The panel and CLI cannot
+open a second writer to administer a running server. The A3 HTTP endpoint
+is a health probe without authorization for commands.
 
-## Decisão
+## Decision
 
-1. IPC nativo, sem porta TCP administrativa: socket Unix em pasta temporária
-   privada (0700; socket 0600), named pipe local no Windows. Usamos a API
-   segura de `interprocess` (Apache-2.0/0BSD), sem unsafe no Elzevir.
-2. Windows: DACL protegida com acesso total apenas a SYSTEM, Administradores
-   e proprietário do objeto (Owner Rights). Clientes remotos são recusados
-   pelo backend. Unix: cliente exige pasta e socket privados, sem links,
-   pertencentes ao usuário efetivo ou acessíveis por root.
-3. O endereço é exclusivo por execução, descoberto por um campo opcional
-   `admin` em `elzevir-runtime.json`. Não há nome global compartilhado por
-   instituições. A pasta temporária reduz o caminho Unix, que ainda precisa
-   caber no limite de tamanho de endereço do SO;
-   configuração de diretório de runtime de serviço fica para A7.
-4. Uma linha JSON por conexão, com schema, identidade da execução, id numérico
-   e comando tipado. Respostas ecoam id e identidade. A4 oferece somente
-   `Status`; não oferece SQL, caminhos arbitrários, shell, backup ou shutdown.
-5. O servidor despacha operações, sem duplicar regra de negócio. Escritas futuras
-   devem usar os comandos da escritora; trabalhos demorados precisam de workers.
-6. O `status` usa IPC quando anunciado. Falha de IPC não faz fallback para HTTP.
-   Metadata antiga da A3 sem `admin` continua usando somente a sonda HTTP.
+1. Use native IPC without an administrative TCP port: a Unix socket in a private
+   temporary directory (0700, socket 0600) and a local named pipe on Windows.
+   Use the safe `interprocess` API (Apache-2.0/0BSD) without unsafe code in Elzevir.
+2. Windows: a protected DACL grants full access exclusively to SYSTEM, Administrators,
+   and the object owner (Owner Rights). The backend refuses remote clients.
+   Unix: the client requires a private directory and socket without links,
+   owned by the effective user or accessible to root.
+3. The address is unique to each run and is discovered through an optional
+   `admin` field in `elzevir-runtime.json`. Institutions share no global
+   name. The temporary directory shortens the Unix path, which still must fit
+   the OS address length limit. Configuration of the service runtime directory
+   is deferred to A7.
+4. One JSON line per connection, with schema, run identity, numeric ID, and a
+   typed command. Responses echo the ID and identity. A4 offers only `Status`.
+   SQL, arbitrary paths, shell, backup, and shutdown are unavailable.
+5. The server dispatches operations without duplicating business rules. Future
+   writes must use writer commands. Long-running tasks require workers.
+6. `status` uses IPC when it is advertised. IPC failure does not fall back to
+   HTTP. Older A3 metadata without `admin` continues to use only the HTTP probe.
 
-## Consequências
+## Consequences
 
-- Autorização local é pelo sistema operacional, separada do login web.
-  Não há token em variável, arquivo ou parâmetro do canal.
-- No serviço Windows, um administrador pode precisar de terminal elevado.
-  Grupo Unix administrativo e ACLs da conta de serviço serão tratados na A7.
-- Fila de conexões e frames são limitados; tempo limite também vale para
-  clientes que não terminam a linha. Não se promete progresso de jobs nesta etapa.
-- Na parada normal, tarefas e endpoint são encerrados e a pasta privada removida.
-  Após kill/crash pode restar pasta temporária; nova execução não a reutiliza nem
-  remove caminhos antigos às cegas.
-- A3 continua com listener de saúde separado. A4 não publica comandos no HTTP.
-- Os transitivos `recvmsg` 1.0.0 e `doctest-file` 1.1.1 usam 0BSD. Seus
-  LICENSE.txt foram conferidos: permissão irrestrita de uso, cópia, modificação
-  e distribuição, sem condição incompatível com GPL. `deny.toml` aceita essa
-  licença só para essas versões, sem ampliar a lista global de licenças.
-- Metadata IPC não é uma identidade autenticada contra um usuário que já controla
-  os arquivos/conta do servidor; protege descoberta acidental de outra execução.
+- The operating system handles local authorization separately from web login.
+  The channel has no token in a variable, file, or parameter.
+- For the Windows service, an administrator may need an elevated terminal.
+  A7 will address the administrative Unix group and service account ACLs.
+- The connection queue and frames are bounded. The timeout also applies to
+  clients that do not finish a line. This stage makes no job progress guarantees.
+- On normal shutdown, tasks and the endpoint close and the private directory
+  is removed. A kill or crash may leave the temporary directory behind. The next
+  run avoids reusing it or blindly removing old paths.
+- A3 keeps a separate health listener. A4 exposes no commands over HTTP.
+- The transitive dependencies `recvmsg` 1.0.0 and `doctest-file` 1.1.1 use 0BSD.
+  Their LICENSE.txt files were checked and grant unrestricted use, copying,
+  modification, and distribution without conditions incompatible with the GPL.
+  `deny.toml` allows that license for those versions only, leaving the global list intact.
+- IPC metadata protects against accidental discovery of a different run. It
+  does not authenticate the identity against a user who already controls the
+  server files or account.
 
-## Alternativas
+## Alternatives
 
-- HTTP local com token: exigiria gerenciar segredo e uma porta privilegiada
-  de administração; dispensável com os transportes locais suportados.
-- Pasta fixa global `/run/elzevir`: exige provisionamento e permissões do
-  serviço, ainda não existentes. A7 poderá definir uma pasta compartilhada.
-- Abrir SQLite pelo painel: viola o dono único da escrita e a trava existente.
+- Local HTTP with a token: would require managing a secret and a privileged
+  administration port. The supported local transports make that unnecessary.
+- A fixed global `/run/elzevir` directory: requires service provisioning and
+  permissions that do not yet exist. A7 may define a shared directory.
+- Open SQLite from the panel: violates single-writer ownership and the existing lock.
