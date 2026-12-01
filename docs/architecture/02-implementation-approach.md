@@ -1,22 +1,22 @@
-# Elzevir: modo de implementação e melhorias propostas
+# Elzevir: implementation approach and proposed improvements
 
-> Status: proposta para discussão. Complementa [01-avaliacao-da-arquitetura.md](01-architecture-assessment.md).
-> Data: 2026-11-12. Licença do projeto: GPL-3.0-or-later.
+> Status: proposal for discussion. Supplements [01-architecture-assessment.md](01-architecture-assessment.md).
+> Date: 2026-11-12. Project license: GPL-3.0-or-later.
 
-O documento 01 diz **o que** construir e **com quais peças**. Este diz **como** construir: regras de código, modelagem de dados, transações, testes, a sequência concreta das primeiras tarefas e as melhorias que proponho além do plano original.
+Document 01 says **what** to build and **which components** to use. This document explains **how** to build it: coding rules, data modeling, transactions, tests, the concrete sequence of initial tasks, and the improvements I propose beyond the original plan.
 
 ---
 
-## 1. Princípios de código
+## 1. Coding principles
 
-1. **O domínio é puro.** `elzevir-domain` não faz I/O: não lê relógio, banco, rede nem disco. Recebe tudo como parâmetro (inclusive "agora" e o calendário) e devolve decisões. Isso torna regras como vencimento, multa e fila de reservas testáveis em microssegundos e sem mocks.
-2. **Estados impossíveis não compilam.** Usar `enum`s e *newtypes* em vez de strings e `bool`s soltos: `ItemStatus::OnLoan { loan_id, due }` em vez de `onloan: Option<Date>` + `itemlost: i32` + `withdrawn: i32`, como no Koha.
-3. **Erros são tipados e fazem parte da regra.** Um empréstimo negado devolve `Err(CheckoutRefusal::PatronDebtOverLimit { owed, limit })`, que a interface traduz em mensagem. Nada de `panic!` em caminho de requisição.
-4. **Uma regra, um lugar.** Cada política (quantos empréstimos, quantas renovações, quanto de multa) é resolvida por uma única função de resolução de regras (§4). O Koha espalha isso por dezenas de lugares.
-5. **Configuração tipada e pequena.** Cada nova opção precisa de uma justificativa escrita na spec. Meta: menos de 100 preferências na v1, contra ~935 no Koha.
-6. **Sem *magic numbers* no banco.** Códigos de status, tipos e categorias são `TEXT` com `CHECK` ou tabelas de referência, nunca inteiros com significado implícito.
+1. **The domain is pure.** `elzevir-domain` performs no I/O and reads no clock, database, network, or disk. It receives everything as parameters (including "now" and the calendar) and returns decisions. This makes rules such as due dates, fines, and the hold queue testable in microseconds without mocks.
+2. **Impossible states do not compile.** Use `enum`s and *newtypes* in place of loose strings and `bool`s. Use `ItemStatus::OnLoan { loan_id, due }` in place of `onloan: Option<Date>` + `itemlost: i32` + `withdrawn: i32`, as in Koha.
+3. **Errors are typed and part of the rule.** A refused checkout returns `Err(CheckoutRefusal::PatronDebtOverLimit { owed, limit })`, which the interface translates into a message. Keep `panic!` out of request paths.
+4. **One rule, one place.** A single rule resolution function (§4) resolves each policy (how many loans, how many renewals, how much to charge in fines). Koha spreads that logic across dozens of places.
+5. **Small, typed configuration.** Each new option requires a written justification in the spec. Target: fewer than 100 preferences in v1, compared with ~935 in Koha.
+6. **No magic numbers in the database.** Status codes, types, and categories are `TEXT` with `CHECK` constraints or reference tables. Avoid integers with implicit meanings.
 
-## 2. Camadas e regras de dependência
+## 2. Layers and dependency rules
 
 ```mermaid
 flowchart LR
@@ -29,12 +29,12 @@ flowchart LR
     SEARCH --> DOM
 ```
 
-- `elzevir-domain` não depende de nenhuma outra crate do Elzevir.
-- `elzevir-app` conhece só os *traits* (portas). As implementações concretas (SQLite, Tantivy, SMTP) são injetadas no binário.
-- A web nunca acessa o banco diretamente: sempre passa por um caso de uso.
-- O CI verifica essas regras (por exemplo, com `cargo-deny` *bans* ou um teste simples sobre `cargo metadata`).
+- `elzevir-domain` depends on no other Elzevir crate.
+- `elzevir-app` knows only the traits (ports). The concrete implementations (SQLite, Tantivy, SMTP) are injected into the binary.
+- The web never accesses the database directly. It always goes through a use case.
+- CI checks these rules (for example, with `cargo-deny` bans or a simple test against `cargo metadata`).
 
-Exemplo do formato esperado de um caso de uso:
+Expected shape of a use case:
 
 ```rust
 // elzevir-app: emprestar um item
@@ -59,56 +59,56 @@ pub fn checkout(
 }
 ```
 
-## 3. Modelagem de dados
+## 3. Data modeling
 
-### 3.1 Identificadores
+### 3.1 Identifiers
 
-- Chave primária interna: `INTEGER PRIMARY KEY` (rápida no SQLite).
-- Identificador público estável: **UUIDv7** (ordenável por tempo) para registros bibliográficos, leitores e itens. Aparece em URLs, na API e nas exportações. Isso facilita migrações, fusões de bases e URIs de dados ligados (`https://biblioteca.exemplo/work/<uuid>`).
-- Identificadores de negócio (código de barras, número do leitor, ISBN) são colunas próprias com índice único onde fizer sentido, nunca chave primária.
+- Internal primary key: `INTEGER PRIMARY KEY` (fast in SQLite).
+- Stable public identifier: **UUIDv7** (sortable by time) for bibliographic records, patrons, and items. It appears in URLs, in the API, and in exports. This simplifies migrations, database merges, and linked-data URIs (`https://biblioteca.exemplo/work/<uuid>`).
+- Business identifiers (barcode, patron number, ISBN) have their own columns with a unique index where appropriate. They never serve as primary keys.
 
-### 3.2 Multi-biblioteca desde o primeiro dia
+### 3.2 Multiple libraries from day one
 
-Mesmo que o primeiro cliente seja uma única biblioteca, `branch_id` entra no modelo de itens, leitores, regras, calendário e permissões desde a Fase 0. Adicionar isso depois é uma das migrações mais caras que existem.
+Even with a single library as the first customer, `branch_id` is part of the item, patron, rule, calendar, and permission models from Phase 0. Adding it later is one of the most expensive migrations.
 
-### 3.3 Auditoria e histórico
+### 3.3 Auditing and history
 
-- Tabela `audit_log` (append-only): quem, quando, o quê, antes/depois (JSON). Equivalente ao `action_logs` do Koha, mas sempre gravada na mesma transação da mudança.
-- Registros bibliográficos têm **versões**: cada edição guarda a versão anterior. Isso permite desfazer edições de catalogação e mostrar "quem mudou o quê".
-- Exclusão de registro bibliográfico e de item é lógica (`deleted_at`), com expurgo programado. O Koha resolve isso com tabelas `deleted*` duplicadas; uma coluna é mais simples.
+- Append-only `audit_log` table: who, when, what, and before and after values (JSON). This is equivalent to Koha's `action_logs`, with the audit always written in the same transaction as the change.
+- Bibliographic records have **versions**. Each edit saves the previous version. This makes it possible to undo cataloging edits and show "who changed what."
+- Deletion of bibliographic records and items is logical (`deleted_at`), with scheduled purging. Koha uses duplicate `deleted*` tables for this. One column is simpler.
 
-### 3.4 Migrações
+### 3.4 Migrations
 
-- Migrações SQL numeradas e só para frente (`rusqlite_migration` ou uma implementação mínima própria), embutidas no binário.
-- Na inicialização: backup automático do banco (`VACUUM INTO`) antes de aplicar migrações.
-- Teste no CI: criar banco vazio, aplicar todas as migrações e comparar com o esquema esperado (snapshot).
+- Numbered, forward-only SQL migrations (`rusqlite_migration` or a minimal implementation of our own), embedded in the binary.
+- On startup, back up the database automatically (`VACUUM INTO`) before applying migrations.
+- CI test: create an empty database, apply every migration, and compare against the expected schema (snapshot).
 
-### 3.5 Tipos no SQLite
+### 3.5 SQLite types
 
-- Tabelas `STRICT` (SQLite 3.37+) para que o banco rejeite tipos errados.
-- Datas em ISO 8601 `TEXT` (com fuso quando for instante), dinheiro em `INTEGER` de centavos, booleanos em `INTEGER` com `CHECK (x IN (0,1))`.
-- JSON (`TEXT` com `json_valid`) só para propriedades bibliográficas raras, nunca para campos consultados com frequência.
+- `STRICT` tables (SQLite 3.37+) so the database rejects incorrect types.
+- Dates as ISO 8601 `TEXT` (with time zone for instants), money as `INTEGER` cents, and booleans as `INTEGER` with `CHECK (x IN (0,1))`.
+- JSON (`TEXT` with `json_valid`) only for rare bibliographic properties. Keep frequently queried fields out of JSON.
 
-## 4. Motores de regras: circulação e calendário
+## 4. Rule engines: circulation and calendar
 
-São o coração funcional do Koha e onde mora a maioria dos bugs dele. Proposta:
+These are Koha's functional core and the source of most of its bugs. Proposal:
 
-**Resolução de regras de circulação.** As regras são definidas sobre a combinação biblioteca × categoria de leitor × tipo de item, com curingas (`*`). Atenção: no Koha 26.06 cada um dos 57 tipos de regra (`$RULE_KINDS` em `Koha/CirculationRules.pm`) declara o próprio escopo; `max_holds` usa só biblioteca × categoria, `holdallowed` só biblioteca × tipo. Esse inventário será extraído automaticamente (ver [03-estrategia-reconstrucao.md](03-reconstruction-strategy.md), §3.2). A resolução segue uma ordem de precedência explícita e documentada (da mais específica para a mais genérica), implementada em **uma única função pura**:
+**Circulation rule resolution.** Rules are defined over the combination library × patron category × item type, with wildcards (`*`). In Koha 26.06, each of the 57 rule types (`$RULE_KINDS` in `Koha/CirculationRules.pm`) declares its own scope. `max_holds` uses only library × category, and `holdallowed` only library × type. This inventory will be extracted automatically (see [03-reconstruction-strategy.md](03-reconstruction-strategy.md), §3.2). Resolution follows an explicit, documented order of precedence (most specific to most general), implemented in **one pure function**:
 
 ```text
 (biblioteca, categoria, tipo)  >  (biblioteca, categoria, *)  >  (biblioteca, *, tipo)  >  (biblioteca, *, *)
   > (*, categoria, tipo)  >  (*, categoria, *)  >  (*, *, tipo)  >  (*, *, *)
 ```
 
-A regra resolvida volta como uma struct completa (`ResolvedCircRules`), nunca campo a campo. A tela de administração mostra, para qualquer combinação, "qual regra vale e de onde ela veio".
+Resolution returns the complete rules struct (`ResolvedCircRules`) in one call. The administration screen shows "which rule applies and where it came from" for any combination.
 
-**Calendário.** Função pura `next_open_day(calendar, date)` e `due_date(rules, calendar, now)`. Feriados fixos, feriados únicos, dias da semana fechados e exceções por biblioteca. Testes de propriedade (`proptest`): "o vencimento nunca cai num dia fechado" e "o vencimento nunca é antes de agora".
+**Calendar.** Pure functions `next_open_day(calendar, date)` and `due_date(rules, calendar, now)`. Fixed holidays, one-off holidays, closed weekdays, and exceptions per library. Property tests (`proptest`): "the due date never falls on a closed day" and "the due date is never before now."
 
-**Multas.** Função pura `fine_for(loan, rules, calendar, returned_at)`, em centavos, com teto e carência. O cálculo noturno (job) apenas chama a função e grava as diferenças.
+**Fines.** Pure function `fine_for(loan, rules, calendar, returned_at)`, in cents, with a cap and grace period. The overnight calculation job only calls the function and writes the differences.
 
-**Fila de reservas.** Função pura que recebe as reservas pendentes e os itens disponíveis e devolve as alocações. É o ponto ideal para testes diferenciais contra o Koha.
+**Hold queue.** A pure function takes pending holds and available items and returns allocations. This is an ideal point for differential testing against Koha.
 
-## 5. Concorrência e transações
+## 5. Concurrency and transactions
 
 ```mermaid
 flowchart LR
@@ -122,81 +122,81 @@ flowchart LR
     R --> DB
 ```
 
-- **Escritas:** uma thread dedicada com a única conexão de escrita. Os handlers enviam uma *closure* de transação por um canal e aguardam a resposta (`oneshot`). Isso elimina `SQLITE_BUSY` entre escritores e serializa naturalmente.
-- **Agrupamento:** a thread escritora pode juntar várias transações pequenas num único `COMMIT` em momentos de pico (*group commit*). Opcional, só se as medições mostrarem necessidade.
-- **Leituras:** pool de conexões somente leitura (`r2d2`/`deadpool` ou um pool simples), usadas via `spawn_blocking`.
-- **Regra de ouro:** nenhuma chamada de rede ou de disco lento (SMTP, Tantivy, HTTP externo) dentro de uma transação de escrita. Esses efeitos vão para a outbox ou para a fila de jobs.
+- **Writes:** a dedicated thread with the only write connection. Handlers send a transaction closure over a channel and wait for the response (`oneshot`). This eliminates `SQLITE_BUSY` between writers and naturally serializes writes.
+- **Batching:** at peak times the writer thread can combine several small transactions into one `COMMIT` (group commit). This is optional and depends on measured need.
+- **Reads:** a pool of read-only connections (`r2d2`/`deadpool` or a simple pool), used through `spawn_blocking`.
+- **Golden rule:** no network or slow disk calls (SMTP, Tantivy, external HTTP) inside a write transaction. Those effects go to the outbox or the job queue.
 
-## 6. Estratégia de testes
+## 6. Test strategy
 
-| Nível | Ferramenta | O que cobre | Quando roda |
+| Level | Tool | Coverage | When it runs |
 |---|---|---|---|
-| Unidade e propriedade | `cargo nextest`, `proptest` | Regras puras do domínio, parsers | Todo push |
-| Snapshot | `insta` | Conversões MARC ↔ modelo, saída de RDF, HTML de fragmentos | Todo push |
-| Repositório | SQLite em memória ou arquivo temporário | SQL, migrações, transações | Todo push |
-| Aceitação | Cenários das specs (dado/quando/então) executados contra `elzevir-app` | Comportamento de cada módulo | Todo push |
-| Diferencial | Koha em container + dados-oráculo gravados | Equivalência com o Koha | Noturno, e ao mudar o módulo |
-| Ponta a ponta | Playwright | Telas HTMX críticas: balcão de circulação, catalogação, busca do OPAC | Antes do merge na main |
-| Fuzzing | `cargo-fuzz` | Parsers MARC, MARCXML, consultas de busca | Noturno |
-| Desempenho | `criterion`, `oha` | Metas do §4.5 do documento 01 | Noturno, com alerta de regressão |
+| Unit and property | `cargo nextest`, `proptest` | Pure domain rules, parsers | Every push |
+| Snapshot | `insta` | MARC ↔ model conversions, RDF output, HTML fragments | Every push |
+| Repository | In-memory SQLite or a temporary file | SQL, migrations, transactions | Every push |
+| Acceptance | Spec scenarios (given/when/then) run against `elzevir-app` | Each module's behavior | Every push |
+| Differential | Containerized Koha + recorded oracle data | Equivalence with Koha | Nightly and when the module changes |
+| End to end | Playwright | Critical HTMX screens: circulation desk, cataloging, OPAC search | Before merging into main |
+| Fuzzing | `cargo-fuzz` | MARC and MARCXML parsers, search queries | Nightly |
+| Performance | `criterion`, `oha` | Targets in §4.5 of document 01 | Nightly, with regression alerts |
 
-**Dados de teste:** um conjunto pequeno e versionado (algumas centenas de registros MARC escolhidos a dedo, incluindo casos patológicos) e um conjunto grande baixado sob demanda (registros abertos da Library of Congress) para desempenho.
+**Test data:** a small versioned dataset (a few hundred hand-picked MARC records, including pathological cases) and a large dataset downloaded on demand (open Library of Congress records) for performance testing.
 
-## 7. Fluxo de trabalho do dia a dia
+## 7. Daily workflow
 
-- **Branches curtos e PRs pequenos** (idealmente < 400 linhas). Um PR = uma spec ou parte dela.
-- **Definition of Done** de um PR:
-  1. spec atualizada (se mudou comportamento);
-  2. testes do nível adequado passando;
-  3. `clippy`, `fmt`, `deny` e `nextest` verdes;
-  4. ADR escrito se tomou decisão de arquitetura;
-  5. textos de interface em Fluent (sem string fixa no template);
-  6. sem regressão nas metas de desempenho.
-- **Ferramentas:** `just` (receitas de tarefas), `bacon` (recompilação contínua), `cargo nextest`, devcontainer com Rust estável fixado e um Koha de referência via `koha-testing-docker`.
-- **Commits:** Conventional Commits em português (`feat(circ): ...`, `fix(marc): ...`), o que facilita gerar o changelog.
+- **Short-lived branches and small PRs** (ideally < 400 lines). One PR equals one spec or part of one.
+- A PR's **Definition of Done**:
+  1. updated spec (if behavior changed);
+  2. passing tests at the appropriate level;
+  3. `clippy`, `fmt`, `deny`, and `nextest` green;
+  4. ADR written for architectural decisions;
+  5. interface text in Fluent, with no fixed strings in templates;
+  6. no regression in performance targets.
+- **Tools:** `just` (task recipes), `bacon` (continuous rebuilds), `cargo nextest`, a devcontainer with pinned stable Rust, and a reference Koha through `koha-testing-docker`.
+- **Commits:** Conventional Commits in Portuguese (`feat(circ): ...`, `fix(marc): ...`), which simplifies changelog generation.
 
-## 8. Primeiras tarefas concretas
+## 8. First concrete tasks
 
-### Fase 0: fundações (estimativa: 2 a 3 semanas de uma pessoa)
+### Phase 0: foundations (estimated 2 to 3 weeks for one person)
 
-1. Workspace Cargo com as crates `elzevir-domain`, `elzevir-marc`, `elzevir-store`, `elzevir-app`, `elzevir-web` e o binário `elzevir`.
-2. CI no GitHub Actions: `fmt`, `clippy -D warnings`, `nextest`, `cargo-deny`, verificação das regras de dependência.
-3. ADRs 0001 a 0007 a partir das decisões do §7 do documento 01.
-4. `elzevir-store`: abertura do banco com os PRAGMAs, thread escritora, pool de leitura, migrações, backup antes de migrar.
-5. `elzevir-web`: axum com layout base Askama, HTMX, Fluent (inglês primeiro, depois pt-BR), sessões, CSRF, login com Argon2id, página "olá".
-6. Configuração TOML tipada, logs estruturados com `tracing`, endpoint `/health`.
-7. Inventário de telas: listar as capturas em `Data/` por módulo e marcar o que entra na v1 (vira o índice das specs).
+1. Cargo workspace with the `elzevir-domain`, `elzevir-marc`, `elzevir-store`, `elzevir-app`, and `elzevir-web` crates and the `elzevir` binary.
+2. CI in GitHub Actions: `fmt`, `clippy -D warnings`, `nextest`, `cargo-deny`, and dependency rule verification.
+3. ADRs 0001 through 0007 based on the decisions in §7 of document 01.
+4. `elzevir-store`: open the database with the PRAGMAs, writer thread, read pool, migrations, and a pre-migration backup.
+5. `elzevir-web`: axum with a base Askama layout, HTMX, Fluent (English first, then pt-BR), sessions, CSRF, login with Argon2id, and a "hello" page.
+6. Typed TOML configuration, structured logs with `tracing`, and a `/health` endpoint.
+7. Screen inventory: list captures in `Data/` by module and mark what belongs in v1 (this becomes the spec index).
 
-### Fase 1: MARC e modelo bibliográfico (estimativa: 4 a 6 semanas)
+### Phase 1: MARC and bibliographic model (estimated 4 to 6 weeks)
 
-1. Spec `marc-21-leitura-escrita` → `elzevir-marc`: ISO 2709 tolerante, MARCXML em streaming, MARC-8 → UTF-8, ida e volta byte a byte nos casos válidos, fuzzing.
-2. Spec `modelo-bibliografico` → `Work`, `Instance`, `Item`, `Agent`, `Subject`, `Identifier` no domínio, tabelas e versões.
-3. Spec `mapeamento-marc21` → tabelas de mapeamento MARC21 ↔ modelo, com snapshots.
-4. Exportação sem perdas (registro de origem preservado) com teste de propriedade: "importar e exportar sem editar devolve o mesmo MARC".
-5. CLI `elzevir import` e `elzevir export`, com relatório de erros e meta de vazão.
-6. Serialização BIBFRAME (JSON-LD e Turtle) a partir do modelo.
+1. Spec `marc-21-leitura-escrita` → `elzevir-marc`: tolerant ISO 2709, streaming MARCXML, MARC-8 → UTF-8, byte-for-byte round trips for valid cases, and fuzzing.
+2. Spec `modelo-bibliografico` → domain `Work`, `Instance`, `Item`, `Agent`, `Subject`, `Identifier`, plus tables and versions.
+3. Spec `mapeamento-marc21` → MARC21 ↔ model mapping tables, with snapshots.
+4. Lossless export (preserve the source record), with a property test: "importing and exporting without edits returns the same MARC."
+5. CLI `elzevir import` and `elzevir export`, with error reporting and a throughput target.
+6. BIBFRAME serialization (JSON-LD and Turtle) from the model.
 
-## 9. Melhorias adicionais propostas
+## 9. Additional proposed improvements
 
-Além do que já está no documento 01:
+In addition to document 01:
 
-1. **LGPD desde o início.** Anonimização configurável do histórico de empréstimos (após N dias ou ao devolver), exportação dos dados do leitor a pedido, registro de base legal e consentimento, expurgo programado de leitores inativos. Para bibliotecas brasileiras isso é obrigatório e, no Koha, está espalhado.
-2. **Typst para documentos impressos.** Comprovantes, etiquetas de lombada, carteirinhas e relatórios em PDF gerados com Typst (motor de composição escrito em Rust, embutível). Substitui os criadores de etiquetas e carteirinhas do Koha com muito menos código e resultado tipográfico melhor.
-3. **Relatórios em SQL com segurança real.** Em vez do SQL livre do Koha (que já causou falhas de segurança), executar relatórios numa conexão somente leitura com o *authorizer* do SQLite, permitindo só `SELECT` em visões (*views*) públicas e escondendo colunas sensíveis (senhas, documentos). Relatórios prontos primeiro, SQL livre depois.
-4. **Disponibilidade em tempo real no OPAC.** Status do exemplar (disponível, emprestado, reservado) lido do SQLite na renderização da página, e não do índice. Fica sempre correto, sem reindexar a cada empréstimo.
-5. **Circulação offline (fase posterior).** O balcão como PWA, com fila local de empréstimos e devoluções sincronizada quando a rede voltar. Substitui o "offline circulation" do Koha, mas fica fora da v1.
-6. **Extensões via WebAssembly (fase posterior).** Se plugins forem necessários, usar componentes WASM (`wasmtime`) com uma API pequena e isolada, em vez de carregar código arbitrário no processo, como o Koha faz com Perl.
-7. **OpenTelemetry.** Traces de cada requisição até a transação SQLite e a consulta Tantivy, exportáveis para qualquer ferramenta. Ajuda a cumprir as metas de desempenho com evidência.
-8. **Importação incremental e idempotente.** Toda importação tem um identificador de lote e pode ser repetida sem duplicar registros, e desfeita como um todo (o Koha tem "reverter lote"; aqui é nativo).
-9. **Instalador de um comando.** Binário estático (musl) + `elzevir init` que cria a configuração, o banco, o primeiro usuário administrador e um serviço systemd. Mais um pacote `.deb` e uma imagem de container. Facilidade de instalação é o maior diferencial possível frente ao Koha.
-10. **Acessibilidade e mobile no OPAC.** Testes automáticos de acessibilidade (axe-core via Playwright) no CI. O OPAC deve funcionar bem em celular, que é como a maioria dos leitores acessa.
+1. **LGPD from the start.** Configurable loan history anonymization (after N days or at check-in), patron data export on request, recording the lawful basis and consent, and scheduled purging of inactive patrons. Brazilian libraries require this, and Koha spreads it across the system.
+2. **Typst for printed documents.** Receipts, spine labels, patron cards, and PDF reports generated with Typst (an embeddable typesetting engine written in Rust). It replaces Koha's label and card creators with much less code and better typography.
+3. **SQL reports with enforceable security.** In place of Koha's unrestricted SQL (which has caused security flaws), run reports on a read-only connection with SQLite's authorizer. Allow only `SELECT` on public views and hide sensitive columns (passwords and identity documents). Predefined reports first, free-form SQL later.
+4. **Real-time OPAC availability.** Read item status (available, on loan, on hold) from SQLite when rendering the page. This keeps it correct while avoiding reindexing on every checkout.
+5. **Offline circulation (later phase).** A PWA for the desk, with a local queue of checkouts and check-ins synchronized when the network returns. It replaces Koha's "offline circulation" and stays outside v1.
+6. **WebAssembly extensions (later phase).** If plugins are needed, use WASM components (`wasmtime`) with a small, isolated API. This avoids loading arbitrary code into the process as Koha does with Perl.
+7. **OpenTelemetry.** Traces from each request to the SQLite transaction and Tantivy query, exportable to any tool. This helps demonstrate that performance targets are met.
+8. **Incremental, idempotent import.** Each import has a batch identifier. It can run again without duplicating records and can be reversed as a whole (Koha has "undo batch," and here it is native).
+9. **One-command installer.** A static binary (musl) + `elzevir init` creates the configuration, database, first administrator, and a systemd service. Provide a `.deb` package and a container image as well. Easy installation is the biggest possible advantage over Koha.
+10. **OPAC accessibility and mobile support.** Automated accessibility tests (axe-core through Playwright) in CI. The OPAC must work well on phones, which most patrons use to access it.
 
-## 10. Riscos do modo de implementação e mitigações
+## 10. Implementation risks and mitigations
 
-| Risco | Mitigação |
+| Risk | Mitigation |
 |---|---|
-| Specs viram burocracia e travam o ritmo | Spec curta (1 a 3 páginas), escrita junto com os cenários; revisão em 24 h |
-| Mapeamento MARC ↔ modelo infinito | Mapear só o que a busca, a exibição e a circulação usam; o resto fica preservado no registro de origem |
-| Testes diferenciais frágeis (Koha muda entre versões) | Fixar a versão do Koha de referência (26.05.05, a estável mais recente; ver doc 04) e gravar os dados-oráculo em arquivos versionados |
-| SQLite insuficiente para um cliente grande | Metas de carga medidas desde a Fase 0; repositórios atrás de *traits* para permitir PostgreSQL no futuro |
-| Escopo cresce por pedidos de paridade com o Koha | Lista de "fora da v1" (documento 01, §5.1) só muda por ADR |
+| Specs become bureaucratic and stall progress | A short spec (1 to 3 pages), written with the scenarios, and reviewed within 24 h |
+| Endless MARC ↔ model mapping | Map only what search, display, and circulation use. Preserve the rest in the source record |
+| Brittle differential tests (Koha changes between versions) | Pin the reference Koha version (26.05.05, the latest stable release, see doc 04) and record oracle data in versioned files |
+| SQLite is insufficient for a large customer | Measure load targets from Phase 0. Keep repositories behind traits to allow PostgreSQL in the future |
+| Scope grows through Koha parity requests | Changes to the "out of v1" list (document 01, §5.1) require an ADR |
