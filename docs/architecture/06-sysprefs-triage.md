@@ -1,48 +1,48 @@
-# Elzevir: triagem das preferências do sistema do Koha (v0)
+# Elzevir: Koha system preference triage (v0)
 
-> Status: proposta (tarefa 0.11), para Paulo revisar. Data: 2026-11-12. Base: Koha 26.05.05.
+> Status: proposal (task 0.11), for Paulo to review. Date: 2026-11-12. Based on Koha 26.05.05.
 
-O Koha 26.05.05 tem **915 preferências do sistema**. O Elzevir não as copia: cada uma recebe um **destino**, e só vira opção do `elzevir.toml` o que tiver justificativa (meta da v1: menos de 100 opções; doc 02, §1 item 5).
+Koha 26.05.05 has **915 system preferences**. Elzevir assigns each one a **destination** and adds an option to `elzevir.toml` only when justified (v1 target: fewer than 100 options, doc 02, §1 item 5).
 
-- Inventário extraído do Koha: [`data/koha-26.05/sysprefs.json`](../../data/koha-26.05/sysprefs.json) (nome, valor padrão, aba e seção da tela de preferências).
-- Destino de cada uma: [`tools/sysprefs-triage.json`](../../tools/sysprefs-triage.json).
-- `cargo xtask check-sysprefs` (no CI) falha se alguma preferência ficar sem destino, por exemplo quando uma versão nova do Koha acrescentar preferências.
+- Inventory extracted from Koha: [`data/koha-26.05/sysprefs.json`](../../data/koha-26.05/sysprefs.json) (name, default value, tab, and section of the preferences screen).
+- Destination for each preference: [`tools/sysprefs-triage.json`](../../tools/sysprefs-triage.json).
+- `cargo xtask check-sysprefs` (in CI) fails if any preference has no destination, for example when a new Koha version adds preferences.
 
-## Destinos
+## Destinations
 
-| Destino | Significado | Quantas |
+| Destination | Meaning | Count |
 |---|---|---|
-| `config` | Vira chave tipada do `elzevir.toml` | 14 |
-| `regra` | Vira dado editável (regra de circulação, calendário), não opção global | 2 |
-| `fixo` | O Elzevir adota um comportamento e não oferece opção | 30 |
-| `interface` | Interface redesenhada: vira *token* de design ou deixa de existir | 36 |
-| `plataforma` | Resolvido pela plataforma (painel, servidor, sessões, SMTP, estado interno) | 55 |
-| `fora-v1` | Módulo que não entra na v1 | 129 |
-| `revisar` | Decidido na spec do módulo, uma a uma | 649 |
+| `config` | Becomes a typed `elzevir.toml` key | 14 |
+| `regra` | Becomes editable data (circulation rule or calendar) rather than a global option | 2 |
+| `fixo` | Elzevir adopts one behavior and offers no option | 30 |
+| `interface` | Redesigned interface: becomes a design *token* or is removed | 36 |
+| `plataforma` | Handled by the platform (panel, server, sessions, SMTP, internal state) | 55 |
+| `fora-v1` | Module excluded from v1 | 129 |
+| `revisar` | Decided individually in the module specification | 649 |
 
-## Por aba da tela de preferências
+## By tab on the preferences screen
 
-| Aba do Koha | Preferências | Destino padrão | Quando se decide o resto |
+| Koha tab | Preferences | Default destination | When the rest is decided |
 |---|---|---|---|
-| Circulation | 241 | `revisar` (2 já viram `regra`: `useDaysMode`, `finesCalendar`) | Spec de circulação, Fase 3. Área de paridade exigida: cada uma conferida contra o oráculo |
-| OPAC | 153 | `revisar` | Spec do OPAC: aparência vai para *tokens*, comportamento para `config` ou `fixo` |
-| Patrons | 79 | `revisar` | Spec de leitores, Fase 2 |
-| Enhanced content | 66 | `fora-v1` | Capas e resenhas de serviços externos, depois da v1 |
-| Cataloging | 63 | `revisar` | Spec de catalogação, Fase 1 |
-| Searching | 56 | `revisar` | Spec de busca, Fase 1 (a busca é Tantivy; muitas devem virar `fixo`) |
+| Circulation | 241 | `revisar` (2 already assigned `regra`: `useDaysMode`, `finesCalendar`) | Circulation spec, Phase 3. Parity is required: check each preference against the oracle |
+| OPAC | 153 | `revisar` | OPAC spec: appearance goes into *tokens*, behavior into `config` or `fixo` |
+| Patrons | 79 | `revisar` | Patron spec, Phase 2 |
+| Enhanced content | 66 | `fora-v1` | Covers and reviews from external services, after v1 |
+| Cataloging | 63 | `revisar` | Cataloging spec, Phase 1 |
+| Searching | 56 | `revisar` | Search spec, Phase 1 (search uses Tantivy, so many should become `fixo`) |
 | Administration | 44 | `plataforma` | — |
 | Staff interface | 36 | `interface` | — |
 | Acquisitions | 29 | `fora-v1` | — |
-| Logging | 26 | `fixo` | O `audit_log` registra toda escrita |
-| Authorities | 23 | `revisar` | Spec de autoridades |
-| (ocultas) | 17 | `plataforma` | — |
-| Tools | 16 | `revisar` | Por ferramenta |
-| Interlibrary loans, Serials | 14 cada | `fora-v1` | — |
-| Web services | 13 | `revisar` | Spec de OAI-PMH, SRU e API |
+| Logging | 26 | `fixo` | The `audit_log` records every write |
+| Authorities | 23 | `revisar` | Authority spec |
+| (hidden) | 17 | `plataforma` | — |
+| Tools | 16 | `revisar` | Per tool |
+| Interlibrary loans, Serials | 14 each | `fora-v1` | — |
+| Web services | 13 | `revisar` | OAI-PMH, SRU, and API specs |
 | I18N/L10N | 10 | `config` | — |
-| Accounting | 8 | `revisar` | Spec de multas e pagamentos, Fase 3 |
-| E-resource management, Preservation | 4 e 3 | `fora-v1` | — |
+| Accounting | 8 | `revisar` | Fines and payments spec, Phase 3 |
+| E-resource management, Preservation | 4 and 3 | `fora-v1` | — |
 
-## O que falta
+## Remaining work
 
-Esta é a v0: os grupos inteiros já têm destino e o CI garante que nada fica esquecido, mas **649 preferências** são decididas uma a uma na spec do módulo correspondente, com o critério de entrar como `config` só com justificativa escrita. Os valores que a Biblioteca Municipal de Palotina mudou em relação ao padrão são o melhor ponto de partida para essa revisão; eles podem ser lidos da instância de testes quando ela estiver pronta (preferências não contêm dados de leitores).
+This is v0. Whole groups already have a destination and CI ensures none are overlooked, but **649 preferences** are decided individually in the corresponding module specification. A preference goes into `config` only with a written justification. The values that Biblioteca Municipal de Palotina changed from the defaults are the best starting point for that review. They can be read from the test instance when it is ready (preferences contain no patron data).
