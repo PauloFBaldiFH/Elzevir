@@ -47,6 +47,10 @@ fn main() -> Result<(), DynError> {
         ("caranguejo_leitor_com_fundo", assets::caranguejo_leitor::svg_com_fundo),
         ("elzevir_tray_icon", assets::elzevir_tray_icon::svg),
         ("elzevir_backup_icon", assets::elzevir_backup_icon::svg),
+        (
+            "elzevir_backup_icon_unencrypted",
+            assets::elzevir_backup_icon::svg_unencrypted,
+        ),
     ];
 
     if let Some(ref key) = only {
@@ -116,5 +120,5 @@ fn write_ico(tree: &usvg::Tree, filename: &Path) -> Result<(), DynError> {
 fn help() {
     println!("Elzevir assets (Rust)\n\n\
 USO:\n  cargo run --release -- [--out caminho] [--svg-only] [--only nome]\n\n\
-NOMES:\n  caranguejo_bibliotecario\n  caranguejo_bibliotecario_recortado\n  caranguejo_bibliotecario_busca\n  caranguejo_leitor\n  caranguejo_leitor_com_fundo\n  elzevir_tray_icon\n  elzevir_backup_icon");
+NOMES:\n  caranguejo_bibliotecario\n  caranguejo_bibliotecario_recortado\n  caranguejo_bibliotecario_busca\n  caranguejo_leitor\n  caranguejo_leitor_com_fundo\n  elzevir_tray_icon\n  elzevir_backup_icon\n  elzevir_backup_icon_unencrypted");
 }
