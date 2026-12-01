@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Validates `docs/desvios-conhecidos.md` (task 0.12), the list of intentional differences
+//! Validates `docs/known-deviations.md` (task 0.12), the list of intentional differences
 //! from Koha that the scenario executor accepts.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-const FILE: &str = "docs/desvios-conhecidos.md";
+const FILE: &str = "docs/known-deviations.md";
 const AREAS: [&str; 6] = ["circulacao", "multas", "reservas", "marc", "sip2", "z3950"];
 const REQUIRED: [&str; 6] = ["id", "area", "koha", "scenarios", "decided_by", "date"];
 
@@ -114,7 +114,7 @@ mod tests {
 
     #[test]
     fn repository_file_is_valid() {
-        let text = include_str!("../../docs/desvios-conhecidos.md");
+        let text = include_str!("../../docs/known-deviations.md");
         assert!(parse(text).is_ok());
     }
 
