@@ -1,164 +1,164 @@
-# Elzevir: avaliação da arquitetura e plano de reconstrução
+# Elzevir: architecture assessment and reconstruction plan
 
-> Status: proposta para discussão (fase conceitual, nada implementado ainda).
-> Data: 2026-11-12.
-> Escopo: avaliar a stack proposta, apontar riscos, sugerir ajustes pragmáticos e definir o fluxo operacional da reconstrução do Koha em Rust.
+> Status: proposal for discussion (conceptual phase, no implementation yet).
+> Date: 2026-11-12.
+> Scope: assess the proposed stack, identify risks, suggest practical adjustments, and define the workflow for reconstructing Koha in Rust.
 
-## 0. Resumo executivo
+## 0. Executive summary
 
-A stack escolhida (Rust, tokio, axum, Askama + HTMX, SQLite em WAL, Tantivy) é **boa e coerente** com o objetivo de um sistema rápido, simples de implantar e fácil de manter. Recomendo mantê-la quase integralmente.
+The chosen stack (Rust, tokio, axum, Askama + HTMX, SQLite in WAL mode, Tantivy) is **a good fit** for a fast system that is simple to deploy and maintain. I recommend keeping nearly all of it.
 
-Os riscos reais do projeto **não estão na stack**, e sim em quatro pontos:
+The project's real risks lie in these four areas:
 
-1. **Licença.** **Decidido:** o Elzevir é **GPLv3** (GPL-3.0-or-later), a mesma licença do Koha. Assim não há conflito jurídico em estudar o código do Koha que está no repositório. O método de "reconstrução limpa" (§3) continua valendo, mas por qualidade técnica, não por exigência legal.
-2. **BIBFRAME 2.0 como núcleo.** É uma ótima direção, mas BIBFRAME é um vocabulário RDF (grafo), e a conversão MARC → BIBFRAME → MARC **perde informação**. Proponho um modelo de domínio *tipado e relacional inspirado em BIBFRAME*, com o registro MARC de origem preservado para garantir exportação fiel (ver §2.5).
-3. **Escopo.** O Koha tem 303 tabelas, ~935 preferências de sistema e ~110 grupos de endpoints REST. Reescrever tudo é um projeto de anos. É preciso um MVP fechado e fases bem definidas (ver §5).
-4. **Ecossistema MARC em Rust é fino.** Não há crate madura para UNIMARC, e MARC-8 / ISO 5426 (codificações legadas) são armadilhas clássicas. Vamos precisar de uma crate própria `elzevir-marc`, com fuzzing e testes de ida e volta.
+1. **License.** **Decided:** Elzevir is **GPLv3** (GPL-3.0-or-later), the same license as Koha. This avoids legal conflict when studying the Koha code in the repository. The "clean reconstruction" method (§3) still applies for technical quality rather than a legal requirement.
+2. **BIBFRAME 2.0 as the core.** This is a good direction, but BIBFRAME is an RDF vocabulary (a graph), and the MARC → BIBFRAME → MARC conversion **loses information**. I propose a *typed relational domain model inspired by BIBFRAME*, with the original MARC record retained to ensure faithful export (see §2.5).
+3. **Scope.** Koha has 303 tables, ~935 system preferences, and ~110 groups of REST endpoints. Rewriting all of it would take years. The project needs an MVP with a fixed scope and clearly defined phases (see §5).
+4. **Rust's MARC ecosystem is thin.** There is no mature crate for UNIMARC, and MARC-8 / ISO 5426 (legacy encodings) are common pitfalls. We will need our own `elzevir-marc` crate, with fuzzing and round-trip tests.
 
-Também proponho três adições que não estavam no plano e que, na minha avaliação, decidem se o projeto será adotado: **um migrador Koha → Elzevir**, **testes diferenciais contra uma instância real do Koha** (o Koha vira um oráculo de comportamento) e **SIP2 + Z39.50/SRU** cedo no roadmap, porque bibliotecas reais dependem deles.
+I also propose three additions beyond the original plan that I think will determine adoption: **a Koha → Elzevir migrator**, **differential tests against a real Koha instance** (Koha becomes a behavior oracle), and **SIP2 + Z39.50/SRU** early in the roadmap because real libraries rely on them.
 
 ---
 
-## 1. O que existe hoje no repositório
+## 1. What is currently in the repository
 
-| Caminho | Conteúdo | Observação |
+| Path | Contents | Notes |
 |---|---|---|
-| `koha/` | Código-fonte do Koha 26.06.00.052 (Perl, templates TT, testes `.t`, API OpenAPI) | GPLv3. Ótima referência, mas ver §3 sobre licença. Será trocado pela versão estável mais recente (26.05.05) e movido para `reference/` (ver [04](04-decisions.md)). |
-| `Data/*.html` | Capturas de páginas da interface do Koha (staff) | Útil para mapear telas e fluxos. |
-| `Data/kohastructure.sql` | Esquema do banco do Koha (303 `CREATE TABLE`) | Referência de domínio, não de modelagem a copiar. |
-| `Data/mandatory/sysprefs.sql` | ~935 preferências de sistema | A maior fonte de complexidade acidental do Koha. |
-| `Data/localization/` | Dados de localização | |
+| `koha/` | Koha 26.06.00.052 source code (Perl, TT templates, `.t` tests, OpenAPI) | GPLv3. A good reference, subject to §3 on licensing. It will be replaced with the latest stable release (26.05.05) and moved to `reference/` (see [04](04-decisions.md)). |
+| `Data/*.html` | Captures of Koha staff pages | Useful for mapping screens and workflows. |
+| `Data/kohastructure.sql` | Koha database schema (303 `CREATE TABLE`) | A domain reference only. Design the model independently. |
+| `Data/mandatory/sysprefs.sql` | ~935 system preferences | Koha's largest source of accidental complexity. |
+| `Data/localization/` | Localization data | |
 
-Recomendação: mover `koha/` e `Data/` para um repositório separado de referência (por exemplo `elzevir-reference`) ou para uma pasta `reference/` claramente fora do workspace Cargo. Isso reduz o tamanho do repositório (168 MB hoje), separa o que é "nosso" do que é "deles" e facilita a disciplina descrita em §3.
+Recommendation: move `koha/` and `Data/` to a separate reference repository such as `elzevir-reference`, or to a `reference/` directory clearly outside the Cargo workspace. This reduces repository size (168 MB today), separates "ours" from "theirs," and makes the discipline in §3 easier to follow.
 
 ---
 
-## 2. Avaliação da stack, componente por componente
+## 2. Stack assessment by component
 
-Legenda: ✅ manter · ⚠️ manter com ajustes · ❌ trocar
+Key: ✅ keep · ⚠️ keep with adjustments · ❌ replace
 
 ### 2.1 Rust ✅
 
-Escolha certa para o objetivo: desempenho previsível, binário único, sem GC, e um sistema de tipos que ajuda muito a modelar regras de circulação e catalogação (estados impossíveis viram tipos impossíveis).
+It suits the goal: predictable performance, a single binary, no GC, and a type system that helps model circulation and cataloging rules (impossible states become impossible types).
 
-Ajustes de disciplina, desde o primeiro commit:
+Coding discipline from the first commit:
 
-- `thiserror` nas bibliotecas, `anyhow` só nos binários.
-- `#![forbid(unsafe_code)]` em todas as crates de domínio.
-- `clippy -D warnings`, `rustfmt`, `cargo-deny` (licenças e vulnerabilidades) e `cargo-machete` no CI.
-- MSRV fixado e `Cargo.lock` versionado.
+- `thiserror` in libraries and `anyhow` only in binaries.
+- `#![forbid(unsafe_code)]` in all domain crates.
+- `clippy -D warnings`, `rustfmt`, `cargo-deny` (licenses and vulnerabilities), and `cargo-machete` in CI.
+- Pin the MSRV and track `Cargo.lock` in version control.
 
 ### 2.2 tokio + axum ✅
 
-Padrão de fato do ecossistema, maduro e rápido. Pontos de atenção:
+The ecosystem's de facto standard, mature and fast. Points to watch:
 
-- **SQLite é síncrono.** Toda chamada ao banco deve rodar fora das threads do runtime (`spawn_blocking` ou uma thread dedicada). Ver §2.4.
-- Usar `tower-http` para compressão, timeouts, limites de tamanho de corpo, tracing e cabeçalhos de segurança.
-- Sessões com `tower-sessions` (store em SQLite), CSRF em todos os formulários HTMX.
+- **SQLite is synchronous.** Every database call must run off the runtime threads (`spawn_blocking` or a dedicated thread). See §2.4.
+- Use `tower-http` for compression, timeouts, body size limits, tracing, and security headers.
+- Sessions with `tower-sessions` (SQLite store), with CSRF on every HTMX form.
 
 ### 2.3 Askama + HTMX ⚠️
 
-Ótima combinação para um sistema majoritariamente de formulários e tabelas como o de uma biblioteca: renderização no servidor, templates checados em tempo de compilação, quase nenhum JavaScript, OPAC rápido e indexável por buscadores.
+A good combination for a library system made mostly of forms and tables: server rendering, templates checked at compile time, very little JavaScript, and a fast OPAC that search engines can index.
 
-Ajustes:
+Adjustments:
 
-- **Internacionalização.** Askama não tem i18n embutido. O Koha atende dezenas de idiomas. Proponho **Fluent** (`fluent-rs`) com uma função de template `t("chave")`, começando pelo inglês como idioma principal e depois o português do Brasil; os demais idiomas entram mais tarde (decidido, ver [04](04-decisions.md)).
-- **Telas ricas.** O editor de catalogação e o balcão de circulação precisam de interações mais densas (atalhos de teclado, leitura contínua de códigos de barras, edição de campos repetíveis). Para essas, aceitar "ilhas" pequenas de JavaScript (Web Components em JS puro ou Alpine.js), sem framework SPA.
-- **Acessibilidade.** OPAC deve mirar WCAG 2.2 AA desde o início; é bem mais barato do que corrigir depois.
-- Askama recompila a cada mudança de template. Para iteração rápida de UI, considerar `cargo-watch` / `bacon` e manter templates pequenos e componentizados.
+- **Internationalization.** Askama has no built-in i18n. Koha supports dozens of languages. I propose **Fluent** (`fluent-rs`) with a template function `t("chave")`. Start with English as the primary language, then Brazilian Portuguese, with other languages later (decided, see [04](04-decisions.md)).
+- **Rich screens.** The cataloging editor and circulation desk need more involved interactions (keyboard shortcuts, continuous barcode scans, repeatable field editing). Allow small JavaScript "islands" for these (vanilla JS Web Components or Alpine.js), without an SPA framework.
+- **Accessibility.** The OPAC should target WCAG 2.2 AA from the start, which costs much less than fixing it later.
+- Askama recompiles on every template change. For fast UI iteration, consider `cargo-watch` / `bacon` and keep templates small and composed of components.
 
-### 2.4 SQLite em modo WAL ⚠️
+### 2.4 SQLite in WAL mode ⚠️
 
-Para uma biblioteca única ou uma rede pequena, SQLite é **mais rápido** que MySQL/PostgreSQL (sem rede, sem serialização) e drasticamente mais simples de operar. Uma biblioteca grande raramente passa de algumas dezenas de escritas por segundo, bem abaixo do que um único escritor SQLite suporta.
+For a single library or small network, SQLite is **faster** than MySQL/PostgreSQL (no network or serialization) and much simpler to operate. Even a large library rarely exceeds a few dozen writes per second, well below what one SQLite writer can handle.
 
-Limites que precisam ser aceitos conscientemente:
+Limits to accept explicitly:
 
-- **Um escritor por vez.** Resolver com arquitetura, não com sorte: um *pool de leitura* (N conexões) e **uma única conexão de escrita** atrás de uma fila (ator). Transações de escrita curtas, sempre `BEGIN IMMEDIATE`.
-- **Um processo, uma máquina.** Não há réplica nativa nem escala horizontal. Para backup e recuperação contínuos, usar **Litestream** (replicação do WAL para S3/disco). Para consórcios grandes (dezenas de bibliotecas, milhões de itens, alta disponibilidade), o SQLite pode não bastar.
-- PRAGMAs obrigatórios: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, `busy_timeout`, `cache_size` e `mmap_size` ajustados; `PRAGMA optimize` periódico.
+- **One writer at a time.** Address this in the architecture with a *read pool* (N connections) and **a single write connection** behind a queue (actor). Keep write transactions short and always use `BEGIN IMMEDIATE`.
+- **One process, one machine.** SQLite offers no native replication or horizontal scaling. Use **Litestream** for continuous backup and recovery (WAL replication to S3/disk). SQLite may be insufficient for large consortia (dozens of libraries, millions of items, high availability).
+- Required PRAGMAs: `journal_mode=WAL`, `synchronous=NORMAL`, `foreign_keys=ON`, with tuned `busy_timeout`, `cache_size`, and `mmap_size`. Run `PRAGMA optimize` periodically.
 
-**Decisão de driver.** Recomendo **`rusqlite`** com uma camada fina própria, em vez de `sqlx`:
+**Driver decision.** I recommend **`rusqlite`** with our own thin layer in place of `sqlx`:
 
-- controle total de PRAGMAs, transações e da conexão única de escrita;
-- menos sobrecarga (o `sqlx` com SQLite já usa uma thread de trabalho por baixo);
-- a perda da checagem de SQL em tempo de compilação é compensada por testes de repositório contra um banco real em memória.
+- Full control of PRAGMAs, transactions, and the single write connection.
+- Lower overhead (`sqlx` with SQLite already uses a worker thread underneath).
+- Repository tests against a real in-memory database compensate for losing compile-time SQL checks.
 
-**Portabilidade futura.** Não recomendo abstrair SQLite e PostgreSQL ao mesmo tempo agora (dobra o custo de testes). Recomendo, sim, regras que mantenham a porta aberta: SQL padrão, chaves e datas em formatos portáveis, todo acesso a dados atrás de *traits* de repositório por agregado.
+**Future portability.** I recommend postponing a joint SQLite and PostgreSQL abstraction because it doubles test costs. Keep that option open with standard SQL, portable key and date formats, and data access behind repository traits per aggregate.
 
-**Dinheiro e datas.** Multas e taxas em inteiros de centavos (`i64`), nunca `f64`. Datas com **`jiff`** (fuso horário correto, essencial para cálculo de vencimento com calendário de feriados).
+**Money and dates.** Fines and fees are integer cents (`i64`), never `f64`. Use **`jiff`** for dates (correct time zones are essential for computing due dates with a holiday calendar).
 
-### 2.5 BIBFRAME 2.0 como núcleo interno ⚠️ (o ponto mais importante)
+### 2.5 BIBFRAME 2.0 as the internal core ⚠️ (the most important point)
 
-É uma escolha moderna e diferencial: separa Obra (Work), Manifestação/Instância (Instance) e Item, se alinha a dados ligados e coloca o Elzevir à frente do Koha, que ainda é MARC no núcleo. Mas há quatro armadilhas:
+This modern design sets Elzevir apart. It separates Work, Manifestation/Instance, and Item, aligns with linked data, and puts Elzevir ahead of Koha, which still uses MARC at its core. Four pitfalls remain:
 
-1. **BIBFRAME é um vocabulário RDF, não um esquema de banco.** Guardar triplas genéricas em SQLite (um "triple store" caseiro) tornaria consultas simples lentas e o código difícil de entender.
-2. **A ida e volta MARC → BIBFRAME → MARC perde informação.** Nem os conversores oficiais da Library of Congress (`marc2bibframe2` e `bibframe2marc`) são sem perdas. Bibliotecas **precisam** exportar MARC fiel: catálogo coletivo, cópia de catalogação via Z39.50, envio para outros sistemas.
-3. **FRBRização (agrupar instâncias numa mesma obra) é difícil.** Fazer isso automaticamente na importação gera erros silenciosos.
-4. **UNIMARC tem muito menos ferramentas de conversão para BIBFRAME** que MARC21.
+1. **BIBFRAME defines an RDF vocabulary. A database schema is outside its scope.** Storing generic triples in SQLite (a homemade "triple store") would slow down simple queries and make the code hard to understand.
+2. **The MARC → BIBFRAME → MARC round trip loses information.** Even the Library of Congress's official converters (`marc2bibframe2` and `bibframe2marc`) are lossy. Libraries **need** faithful MARC exports for union catalogs, copy cataloging over Z39.50, and transfers to other systems.
+3. **FRBRization (grouping instances under one work) is difficult.** Doing it automatically on import introduces silent errors.
+4. **UNIMARC has far fewer tools for converting to BIBFRAME** than MARC21 does.
 
-**Proposta: "BIBFRAME no modelo, MARC preservado na borda".**
+**Proposal: "BIBFRAME in the model, MARC preserved at the boundary."**
 
-- **Modelo de domínio tipado e relacional, inspirado em BIBFRAME 2.0.** Entidades Rust (`Work`, `Instance`, `Item`, `Agent`, `Concept/Subject`, `Contribution`, `Title`, `Identifier`, ...) persistidas em tabelas normais. As propriedades menos usadas ficam numa coluna JSON por entidade, para não explodir o número de tabelas.
-- **BIBFRAME como serialização, não como armazenamento.** Exportar/importar JSON-LD, RDF/XML e Turtle a partir do modelo (crates `oxrdf`/`oxttl` ou `sophia`).
-- **Registro de origem preservado.** Todo registro importado guarda o MARC original (binário ou MARC-in-JSON) e um "saco de campos não mapeados". Na exportação MARC, os campos que o modelo entende são regenerados a partir dele, e os demais vêm do registro preservado. Resultado: exportação sem perdas para tudo o que não foi editado.
-- **Itens (exemplares) são relacionais e de primeira classe.** Circulação depende deles o tempo todo; não ficam dentro do grafo.
-- **v1: uma Obra por Instância.** Sem fusão automática. Uma ferramenta de "fundir obras" vem depois, com revisão humana.
-- **Mapeamentos como dados, não como código espalhado.** Tabelas de mapeamento MARC21 ↔ modelo e UNIMARC ↔ modelo, versionadas e testadas com exemplos reais. A especificação do `marc2bibframe2` da LC serve como referência de mapeamento (é um produto do governo dos EUA; confirmar a licença antes de reutilizar trechos).
-- **Ordem:** MARC21 primeiro (mais ferramentas, mais dados de teste), UNIMARC depois.
+- **Typed relational domain model inspired by BIBFRAME 2.0.** Persist Rust entities (`Work`, `Instance`, `Item`, `Agent`, `Concept/Subject`, `Contribution`, `Title`, `Identifier`, ...) in ordinary tables. Less-used properties go in a JSON column per entity to keep the number of tables manageable.
+- **BIBFRAME for serialization only.** Export and import JSON-LD, RDF/XML, and Turtle from the model (crates `oxrdf`/`oxttl` or `sophia`).
+- **Preserve the source record.** Each imported record keeps the original MARC (binary or MARC-in-JSON) and a "bag of unmapped fields." MARC export regenerates the fields the model understands, with the rest coming from the preserved record. Everything unedited exports losslessly.
+- **Items are first-class relational entities.** Circulation relies on them constantly. They stay outside the graph.
+- **v1: one Work per Instance.** Automatic merging is excluded. A tool for "merging works" comes later with human review.
+- **Keep mappings together as data.** Version the MARC21 ↔ model and UNIMARC ↔ model mapping tables and test them with real examples. The LC's `marc2bibframe2` specification is a mapping reference (a US government product, so verify its license before reusing parts).
+- **Order:** MARC21 first (more tools, more test data), then UNIMARC.
 
 ### 2.6 MARC21 / MARCXML / UNIMARC ⚠️
 
-- **Crate própria `elzevir-marc`.** O ecossistema Rust tem opções para MARC21 (`marc`, `marctk`, `marc-record`), mas nenhuma cobre UNIMARC, e o MARC é o coração da interoperabilidade. ISO 2709 é um formato simples; vale ter o controle. As crates existentes servem de comparação nos testes.
-- **Codificações legadas:** MARC-8 (MARC21, posição 09 do líder em branco) e ISO 5426/6937 (UNIMARC antigo). Muitos acervos brasileiros têm registros antigos com essas codificações. Isso precisa entrar no MVP de importação.
-- **Leitura tolerante, escrita estrita.** Registros reais vêm quebrados (comprimentos errados, diretórios inconsistentes). Importar com relatório de erros por registro, sem abortar o lote.
-- **MARCXML** com `quick-xml` em modo streaming, para lotes de milhões de registros sem carregar tudo em memória.
-- **Fuzzing** (`cargo-fuzz`) nos parsers desde o início.
+- **Our own `elzevir-marc` crate.** Rust has MARC21 options (`marc`, `marctk`, `marc-record`), but none covers UNIMARC, and MARC is central to interoperability. ISO 2709 is simple enough to keep under our control. Existing crates serve as comparisons in tests.
+- **Legacy encodings:** MARC-8 (MARC21, blank at leader position 09) and ISO 5426/6937 (older UNIMARC). Many Brazilian collections have older records in these encodings. Import support belongs in the MVP.
+- **Tolerant reads, strict writes.** Real records can be malformed (incorrect lengths, inconsistent directories). Import with per-record error reporting so the batch can continue.
+- **MARCXML** with streaming `quick-xml`, so batches of millions of records need not be loaded into memory.
+- **Fuzzing** (`cargo-fuzz`) for the parsers from the start.
 
 ### 2.7 Tantivy ✅
 
-Escolha excelente: substitui Zebra e Elasticsearch do Koha com uma biblioteca embutida, sem serviço extra. Ajustes:
+A good choice: it replaces Koha's Zebra and Elasticsearch with an embedded library, without an extra service. Adjustments:
 
-- **SQLite é a fonte da verdade; o índice é derivado e reconstruível.** Sincronizar com o padrão *transactional outbox*: cada escrita de catálogo grava, na mesma transação, um evento em `index_outbox`; um indexador em segundo plano consome a fila e confirma lotes no Tantivy. Nenhuma inconsistência se o processo cair no meio.
-- **Análise de texto para português:** remoção de diacríticos (ASCII folding), stemmer de português, e um campo "exato" sem stemming para títulos e autores.
-- **Facetas** (autor, assunto, tipo de material, idioma, ano, biblioteca, disponibilidade).
-- **Ordenação por número de chamada** (CDD, CDU, LCC) com chaves de ordenação normalizadas, como faz o `ClassSortRoutine` do Koha.
-- **Linguagem de consulta da equipe:** além da busca simples, uma sintaxe com prefixos de campo (`ti:`, `au:`, `su:`, `isbn:`) para catalogadores.
-- Disponibilidade (emprestado / disponível) muda muito; manter fora do índice textual ou num campo rápido atualizado separadamente, para não reindexar o registro a cada empréstimo.
-
----
-
-## 3. "Reconstrução limpa" a partir do Koha: método e licença
-
-### 3.1 O método
-
-A ideia está certa: **não traduzir Perl para Rust**. Traduzir carregaria junto 25 anos de decisões acidentais, e um tradutor (humano ou IA) lendo código legado tende a reproduzir bugs e "inventar" comportamento. O caminho robusto é:
-
-1. **Especificar comportamento, não código.** Para cada módulo, escrever em nossas palavras o que o sistema faz: regras, estados, casos-limite, mensagens.
-2. **Fontes de especificação, em ordem de preferência:** manual do Koha e documentação pública → uso da interface (as capturas em `Data/`) → testes do Koha (`reference/koha/t/`, ~850 arquivos `.t`, que descrevem casos-limite de forma explícita) → código Perl só para tirar dúvidas pontuais, nunca como base de implementação.
-3. **O Koha como oráculo.** Subir um Koha real (por exemplo, `koha-testing-docker`) e rodar **testes diferenciais**: mesma entrada nos dois sistemas, comparar a saída (data de vencimento, multa calculada, posição na fila de reservas, MARC exportado). Isso substitui "achismo" por evidência e é a melhor defesa contra alucinação.
-4. **Simplificar de propósito.** Cada preferência de sistema do Koha (~935) precisa justificar sua existência. A maioria vira um padrão sensato fixo, configuração tipada ou é descartada.
-
-### 3.2 Licença: GPLv3 (decidido)
-
-O Elzevir é licenciado sob **GPL-3.0-or-later**, a mesma do Koha ("versão 3 ou posterior"). O texto está em `LICENSE`, na raiz do repositório.
-
-Consequências práticas:
-
-- **Estudar o Koha é livre.** Ler o código, reaproveitar ideias, mapeamentos, textos de mensagens e até trechos não cria problema de licença. Quando algo vier diretamente do Koha, registrar a origem no commit ou na spec, por cortesia e rastreabilidade.
-- **O método do §3.1 continua.** A regra "não traduzir Perl" é técnica: evita carregar decisões acidentais e reduz comportamento inventado.
-- **Dependências:** crates MIT, Apache-2.0, BSD, MPL-2.0 e LGPL são compatíveis com GPLv3. O `cargo-deny` no CI deve barrar licenças incompatíveis, como Apache-1.1 e algumas licenças "source-available".
-- **Uso como serviço:** a GPLv3 não obriga quem hospeda o Elzevir como serviço web a publicar modificações. Se isso importar no futuro, a AGPLv3 fecha essa brecha, e a migração da GPL-3.0-or-later para a AGPLv3 é permitida pela própria licença.
-- **Cabeçalho:** cada arquivo-fonte leva um identificador SPDX curto: `// SPDX-License-Identifier: GPL-3.0-or-later`.
+- **SQLite is the source of truth. The index is derived and rebuildable.** Synchronize through a *transactional outbox*. Every catalog write records an event in `index_outbox` in the same transaction. A background indexer consumes the queue and commits batches in Tantivy. An interruption cannot leave inconsistent state.
+- **Portuguese text analysis:** diacritic removal (ASCII folding), a Portuguese stemmer, and an "exact" field without stemming for titles and authors.
+- **Facets** (author, subject, material type, language, year, library, availability).
+- **Sort by call number** (CDD, CDU, LCC) with normalized sort keys, as Koha's `ClassSortRoutine` does.
+- **Staff query language:** alongside simple search, provide field prefixes (`ti:`, `au:`, `su:`, `isbn:`) for catalogers.
+- Availability (on loan / available) changes often. Keep it out of the text index or in a fast field updated separately, so every checkout need not reindex the record.
 
 ---
 
-## 4. Arquitetura proposta
+## 3. "Clean reconstruction" from Koha: method and license
 
-### 4.1 Forma geral: monólito modular, binário único
+### 3.1 The method
 
-Um único executável `elzevir` serve OPAC, interface da equipe, API REST e tarefas em segundo plano, com um diretório de dados (`elzevir.db`, `index/`, `uploads/`). Instalação = copiar um binário e um arquivo de configuração. Escala vertical simples, backup simples.
+The premise is sound: **avoid translating Perl into Rust**. Translation would carry over 25 years of accidental decisions, and a translator (human or AI) reading legacy code tends to reproduce bugs and "invent" behavior. The robust approach is:
 
-Internamente, arquitetura hexagonal: o domínio não conhece SQLite, HTTP nem Tantivy.
+1. **Specify behavior.** Describe in our own words what each module does: its rules, states, edge cases, and messages.
+2. **Specification sources in order of preference:** Koha manual and public documentation → use the interface (captures in `Data/`) → Koha tests (`reference/koha/t/`, ~850 `.t` files that explicitly describe edge cases) → consult Perl only to clarify specific questions, never as the basis for implementation.
+3. **Koha as the oracle.** Start a real Koha (for example, `koha-testing-docker`) and run **differential tests**. Give both systems the same input and compare outputs (due date, fine calculated, hold queue position, exported MARC). This replaces guesswork with evidence and is the best defense against hallucinations.
+4. **Simplify deliberately.** Every Koha system preference (~935) must justify its existence. Most become a sensible fixed default, typed configuration, or are discarded.
+
+### 3.2 License: GPLv3 (decided)
+
+Elzevir uses **GPL-3.0-or-later**, the same license as Koha ("version 3 or later"). Its text is in `LICENSE` at the repository root.
+
+Practical consequences:
+
+- **Studying Koha is permitted.** Reading the code and reusing ideas, mappings, message text, or excerpts presents no licensing problem. When anything comes directly from Koha, record the source in the commit or spec for courtesy and traceability.
+- **The method in §3.1 still applies.** The rule to avoid translating Perl is technical. It avoids carrying accidental decisions and reduces invented behavior.
+- **Dependencies:** MIT, Apache-2.0, BSD, MPL-2.0, and LGPL crates are compatible with GPLv3. Incompatible licenses such as Apache-1.1 and some "source-available" licenses must be blocked by `cargo-deny` in CI.
+- **Use as a service:** GPLv3 does not require operators hosting Elzevir as a web service to publish modifications. If that matters later, AGPLv3 closes the gap, and GPL-3.0-or-later explicitly permits migration to AGPLv3.
+- **Header:** every source file carries a short SPDX identifier: `// SPDX-License-Identifier: GPL-3.0-or-later`.
+
+---
+
+## 4. Proposed architecture
+
+### 4.1 Overall shape: modular monolith, single binary
+
+One `elzevir` executable serves the OPAC, staff interface, REST API, and background tasks with a data directory (`elzevir.db`, `index/`, `uploads/`). Installation consists of copying a binary and a configuration file. Vertical scaling and backup are simple.
+
+Internally, the architecture is hexagonal. The domain knows nothing about SQLite, HTTP, or Tantivy.
 
 ```mermaid
 flowchart TB
@@ -203,24 +203,24 @@ flowchart TB
     DB --> LS
 ```
 
-### 4.2 Workspace Cargo
+### 4.2 Cargo workspace
 
-Começar com poucas crates e dividir quando doer. Sugestão inicial:
+Start with a few crates and split when needed. Initial proposal:
 
-| Crate | Responsabilidade | Depende de |
+| Crate | Responsibility | Depends on |
 |---|---|---|
-| `elzevir-domain` | Entidades, objetos de valor, regras (circulação, multas, calendário). Puro, sem I/O. | nada |
-| `elzevir-marc` | Leitura/escrita ISO 2709 e MARCXML, MARC-8, UNIMARC, validação. | nada |
-| `elzevir-bibframe` | Modelo bibliográfico, mapeamentos MARC ↔ modelo, serialização RDF. | domain, marc |
-| `elzevir-store` | Repositórios SQLite, migrações, ator de escrita, outbox. | domain |
-| `elzevir-search` | Esquema Tantivy, analisadores pt/en, indexador, consultas e facetas. | domain |
-| `elzevir-app` | Casos de uso (emprestar, devolver, importar lote, ...), transações, permissões. | todas acima |
-| `elzevir-web` | Rotas axum, templates Askama, fragmentos HTMX, i18n. | app |
-| `elzevir` (bin) | Configuração, inicialização, CLI (`import`, `reindex`, `migrate`, `admin`). | todas |
+| `elzevir-domain` | Entities, value objects, and rules (circulation, fines, calendar). Pure, without I/O. | none |
+| `elzevir-marc` | ISO 2709 and MARCXML reading/writing, MARC-8, UNIMARC, validation. | none |
+| `elzevir-bibframe` | Bibliographic model, MARC ↔ model mappings, RDF serialization. | domain, marc |
+| `elzevir-store` | SQLite repositories, migrations, writer actor, outbox. | domain |
+| `elzevir-search` | Tantivy schema, pt/en analyzers, indexer, queries, and facets. | domain |
+| `elzevir-app` | Use cases (checkout, check-in, batch import, ...), transactions, permissions. | all above |
+| `elzevir-web` | axum routes, Askama templates, HTMX fragments, i18n. | app |
+| `elzevir` (bin) | Configuration, initialization, CLI (`import`, `reindex`, `migrate`, `admin`). | all |
 
-`elzevir-api`, `elzevir-protocols` e `elzevir-jobs` nascem quando as fases correspondentes chegarem.
+`elzevir-api`, `elzevir-protocols`, and `elzevir-jobs` are added in their corresponding phases.
 
-### 4.3 Fluxo de dados de uma importação MARC
+### 4.3 MARC import data flow
 
 ```mermaid
 flowchart LR
@@ -238,40 +238,40 @@ flowchart LR
     J --> K["Tantivy: commit em lote"]
 ```
 
-### 4.4 Outras decisões transversais
+### 4.4 Other cross-cutting decisions
 
-- **Autenticação:** senhas com Argon2id; sessões em SQLite; depois LDAP, OIDC/SAML (o Koha tem "identity providers").
-- **Permissões:** RBAC simples (papéis × permissões × biblioteca), em vez das `userflags` em bitmask do Koha.
-- **Tarefas em segundo plano:** fila persistida em SQLite (importações, avisos por e-mail, cálculo de multas noturno, reindexação). Sem Redis, sem RabbitMQ.
-- **Avisos e comprovantes:** templates Askama/Fluent; envio SMTP com `lettre`; impressão de comprovantes em HTML.
-- **Observabilidade:** `tracing` com logs estruturados, métricas Prometheus, endpoint de saúde.
-- **API:** REST JSON versionada, OpenAPI gerado do código (`utoipa`).
-- **Configuração:** arquivo TOML + variáveis de ambiente, tipados com `serde`. Preferências editáveis pela interface só quando há motivo real.
+- **Authentication:** Argon2id passwords and SQLite sessions, then LDAP and OIDC/SAML (Koha has "identity providers").
+- **Permissions:** simple RBAC (roles × permissions × library) in place of Koha's bitmask `userflags`.
+- **Background tasks:** a queue persisted in SQLite (imports, email notices, overnight fine calculation, reindexing), without Redis or RabbitMQ.
+- **Notices and receipts:** Askama/Fluent templates, SMTP through `lettre`, and HTML receipt printing.
+- **Observability:** `tracing` with structured logs, Prometheus metrics, and a health endpoint.
+- **API:** versioned REST JSON, with OpenAPI generated from code (`utoipa`).
+- **Configuration:** TOML file + environment variables, typed with `serde`. Make preferences editable through the interface only when there is a real reason.
 
-### 4.5 Metas de desempenho (propostas, a validar)
+### 4.5 Performance targets (proposed, to validate)
 
-Definir números desde o começo para que "alta performance" seja verificável. Base de teste: 1 milhão de registros bibliográficos (os arquivos MARC abertos da Library of Congress servem) e 2 milhões de itens.
+Set numbers from the start so "high performance" can be verified. Test dataset: 1 million bibliographic records (the Library of Congress's open MARC files are suitable) and 2 million items.
 
-| Operação | Meta |
+| Operation | Target |
 |---|---|
-| Busca simples no OPAC, p95 | < 50 ms |
-| Página de registro no OPAC, p95 | < 30 ms |
-| Empréstimo / devolução no balcão, p95 | < 25 ms |
-| Importação MARC21 | > 2.000 registros/s, com indexação |
-| Reindexação completa | < 15 min para 1 milhão de registros |
-| Memória em repouso | < 200 MB |
+| Simple OPAC search, p95 | < 50 ms |
+| OPAC record page, p95 | < 30 ms |
+| Checkout / check-in at the desk, p95 | < 25 ms |
+| MARC21 import | > 2,000 records/s, including indexing |
+| Full reindexing | < 15 min for 1 million records |
+| Idle memory | < 200 MB |
 
-Medição com `criterion` (microbenchmarks) e um teste de carga (`oha` ou `k6`) no CI noturno.
+Measure with `criterion` (microbenchmarks) and a load test (`oha` or `k6`) in nightly CI.
 
 ---
 
-## 5. Escopo e fases
+## 5. Scope and phases
 
-### 5.1 O que fica fora da v1
+### 5.1 What stays out of v1
 
-Aquisições, periódicos (serials), ERM, empréstimo entre bibliotecas (ILL), reservas de curso, criador de etiquetas e de carteirinhas, PDV, clubes, recalls, agendamentos (bookings), preservação, Mana KB, relatórios em SQL livre. Todos podem voltar depois, cada um passando pelo mesmo fluxo do §6.
+Acquisitions, serials, ERM, interlibrary loan (ILL), course reserves, label and patron card designers, point of sale, clubs, recalls, bookings, preservation, Mana KB, and free-form SQL reports. Each can return later through the same workflow in §6.
 
-### 5.2 Fases
+### 5.2 Phases
 
 ```mermaid
 flowchart TB
@@ -289,13 +289,13 @@ flowchart TB
     F5 -. "substituto real do Koha" .-> P3(["Marco: 1.0"])
 ```
 
-O **migrador Koha → Elzevir** (Fase 5) é o que transforma o Elzevir de "projeto interessante" em "alternativa real": nenhuma biblioteca troca de sistema se tiver que redigitar leitores, empréstimos em aberto e histórico. O esquema em `Data/kohastructure.sql` é a referência para esse migrador.
+The **Koha → Elzevir migrator** (Phase 5) takes Elzevir from "interesting project" to "real alternative." Libraries will not switch if they must re-enter patrons, open loans, and history. The schema in `Data/kohastructure.sql` is the reference for that migrator.
 
 ---
 
-## 6. Fluxograma operacional da reconstrução
+## 6. Reconstruction workflow diagram
 
-Este é o ciclo que cada módulo (circulação, reservas, multas, importação, ...) percorre. Ele garante que nada seja implementado a partir de suposição e que cada comportamento tenha evidência.
+Each module (circulation, holds, fines, import, ...) follows this cycle. It ensures implementation avoids assumptions and every behavior has supporting evidence.
 
 ```mermaid
 flowchart TB
@@ -357,34 +357,34 @@ flowchart TB
     M2 -- sim --> M3(["Demonstração da fase e próximo módulo"])
 ```
 
-### Regras do fluxo
+### Workflow rules
 
-- **Nada de implementação sem spec aprovada.** A spec é o contrato; o código Perl não é.
-- **Toda diferença em relação ao Koha é intencional e documentada** na spec (seção "Diferenças em relação ao Koha").
-- **Uso de IA:** assistentes recebem a spec e os cenários como contexto, não o código Perl. Isso reduz drasticamente a chance de "tradução disfarçada" e de comportamento inventado.
-- **Decisões de arquitetura viram ADRs** curtos em `docs/adr/` (contexto, decisão, consequências).
+- **Implement only from an approved spec.** The spec defines the contract. Perl serves as a reference.
+- **Every difference from Koha is intentional and documented** in the spec (the "Differences from Koha" section).
+- **AI use:** give assistants the spec and scenarios as context and keep the Perl code out. This sharply reduces the likelihood of "disguised translation" and invented behavior.
+- **Architectural decisions become short ADRs** in `docs/adr/` (context, decision, consequences).
 
 ---
 
-## 7. Decisões
+## 7. Decisions
 
-Todas as decisões abaixo foram tomadas em 2026-11-12. O registro completo, com as demais decisões do planejamento, está em [04-decisoes.md](04-decisions.md).
+All decisions below were made on 2026-11-12. The complete record, including the remaining planning decisions, is in [04-decisions.md](04-decisions.md).
 
-| # | Decisão | Resultado |
+| # | Decision | Outcome |
 |---|---|---|
-| 1 | Licença do Elzevir | **Decidido:** GPL-3.0-or-later (ver §3.2) |
-| 2 | Porte-alvo da v1 | **Decidido:** biblioteca única e redes de bibliotecas (várias unidades numa instituição, até ~20 unidades e ~2 milhões de itens por base SQLite), mais várias instituições independentes por servidor |
-| 3 | Onde fica o código do Koha | **Decidido:** `reference/` fora do workspace Cargo (pode virar um repositório separado mais tarde) |
-| 4 | Formatos | **Decidido:** importação e exportação em MARC21, MARCXML e UNIMARC; a base interna é BIBFRAME 2.0. MARC21 primeiro, UNIMARC na Fase 4 |
-| 5 | Profundidade do BIBFRAME | **Decidido:** modelo relacional inspirado em BIBFRAME 2.0 + registro MARC original preservado; sem triple store RDF |
-| 6 | Driver SQLite | **Decidido:** `rusqlite` com ator de escrita única (thread dedicada) + pool de conexões de leitura |
-| 7 | Idiomas da v1 | **Decidido:** inglês como idioma principal, depois português do Brasil; os demais idiomas depois, via Fluent |
+| 1 | Elzevir license | **Decided:** GPL-3.0-or-later (see §3.2) |
+| 2 | Target scale for v1 | **Decided:** one library or library networks (several branches per institution, up to ~20 branches and ~2 million items per SQLite database), plus several independent institutions per server |
+| 3 | Where Koha code lives | **Decided:** `reference/` outside the Cargo workspace (may move to a separate repository later) |
+| 4 | Formats | **Decided:** MARC21, MARCXML, and UNIMARC import and export, with BIBFRAME 2.0 as the internal model. MARC21 first, UNIMARC in Phase 4 |
+| 5 | BIBFRAME depth | **Decided:** BIBFRAME 2.0-inspired relational model + original MARC record preserved, without an RDF triple store |
+| 6 | SQLite driver | **Decided:** `rusqlite` with a single writer actor (dedicated thread) + read connection pool |
+| 7 | v1 languages | **Decided:** English as the main language, then Brazilian Portuguese, with other languages later through Fluent |
 
-## 8. Próximos passos sugeridos
+## 8. Suggested next steps
 
-1. ~~Fechar as decisões do §7.~~ Feito; ver [04-decisoes.md](04-decisions.md).
-2. Registrar cada decisão como ADR em `docs/adr/`.
-3. Escrever a primeira spec pelo fluxo do §6: **`elzevir-marc` (leitura e escrita MARC21)**, que não depende de nada e destrava todo o resto.
-4. Fase 0: criar o workspace Cargo, CI e o esqueleto do servidor.
+1. ~~Settle the decisions in §7.~~ Done, see [04-decisions.md](04-decisions.md).
+2. Record each decision as an ADR in `docs/adr/`.
+3. Write the first spec using the workflow in §6: **`elzevir-marc` (MARC21 reading and writing)**, which has no dependencies and unblocks everything else.
+4. Phase 0: create the Cargo workspace, CI, and server skeleton.
 
-O modo de implementação detalhado (regras de código, modelagem, transações, testes, primeiras tarefas e melhorias adicionais) está em [02-modo-de-implementacao.md](02-implementation-approach.md).
+The detailed implementation approach (coding rules, modeling, transactions, tests, initial tasks, and additional improvements) is in [02-implementation-approach.md](02-implementation-approach.md).

@@ -13,7 +13,7 @@
 > Base: [importação atual](import.md), [casamento](record-matching.md),
 > [BIBFRAME completo](complete-bibframe.md),
 > [ADR da importação universal](../../adr/0008-universal-import.md) e
-> [contrato da tela](../../UI_BIBFRAME_INTERACTION_SPEC.md#21-importação-universal-na-interface-da-equipe).
+> [contrato da tela](../../UI_BIBFRAME_INTERACTION_SPEC.md#21-universal-import-in-the-staff-interface).
 > Cada PR I0–I10 depende da mesclagem do anterior por Paulo.
 
 ## 1. Comportamento
