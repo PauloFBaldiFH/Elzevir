@@ -1,67 +1,69 @@
-# Prévia de relações entre fontes (1c)
+# Cross-source relationship preview (1c)
 
-O operador confere como os registros de uma instalação se referem uns aos
-outros antes de propor qualquer escrita. O relatório é privado e vinculado ao
-lote, à revisão, ao digest do manifesto e aos digests dos membros. Uma posição
-de registro indica membro, linha a partir de 1 e deslocamento em bytes no
-membro. As referências são reproduzíveis a partir do original.
+The operator checks how the records in an installation refer to one another
+before proposing any write. The report is private and tied to the batch, the
+revision, the manifest digest, and the member digests. A record position gives
+the member, its 1-based line number, and the byte offset within the member. The
+references can be reproduced from the original.
 
-Uma receita v2 nomeia os conjuntos, leitores, componentes ordenados
-da identidade e relações direcionadas. Cada relação declara conjunto filho,
-chave estrangeira, conjunto pai e cardinalidade esperada (vários para um ou
-um para um). Uma tabela de associação pode ter chave composta e duas relações.
-As relações item → holding e holding → instância preservam o nível intermediário.
-Cada conjunto declara `source_sha256` com o digest do membro no inventário
-ou `null` quando o papel está ausente. O avaliador exige uma única ocorrência
-do digest no lote. Renomear ou reordenar os arquivos conserva a receita e os
-vínculos. Conteúdo alterado exige revisar o novo inventário e atualizar o
-digest do papel correspondente. As chaves e relações são reutilizadas.
-A posição efetiva aparece em `report.identities[].member`, na ordem dos
-conjuntos. Uma receita v1 da prévia experimental usa posições relativas:
-para migrar, conferir cada membro no inventário original, trocar `member`
-por `source_sha256` e usar a versão 2. Atribuições apenas posicionais são
-recusadas, inclusive quando os arquivos têm a mesma estrutura.
+A v2 recipe names the datasets, readers, ordered identity components, and
+directed relationships. Each relationship declares a child dataset, a foreign
+key, a parent dataset, and the expected cardinality (many-to-one or one-to-one).
+An association table can have a composite key and two relationships.
+Item → holding and holding → Instance relationships preserve the intermediate
+level. Each dataset declares `source_sha256` with the digest of the member in
+the inventory or `null` if the role is missing. The evaluator requires that
+the digest occur exactly once in the batch. Renaming or reordering files
+preserves the recipe and links. When the content changes, the new inventory
+must be reviewed and the digest for the relevant role updated. Keys and
+relationships are reused. The effective position appears in
+`report.identities[].member`, in dataset order. A v1 recipe from the
+experimental preview uses relative positions. To migrate it, check each
+member against the original inventory, replace `member` with
+`source_sha256`, and use version 2. Assignments based only on positions are
+rejected, even when the files have the same structure.
 
-A leitura aceita um objeto JSON por linha ou um envelope TSV com ID textual
-na primeira coluna e objeto JSON na segunda. Campos adicionais ficam no
-original. Caminhos seguem JSON Pointer. Identificadores textuais conservam
-zeros, espaços significativos e tipo. Componentes inteiros têm tipo próprio.
-O operador pode exigir que o ID do envelope concorde com a identidade JSON.
-Um conflito impede usar ambas as formas como prova de identidade.
+The reader accepts one JSON object per line or a TSV envelope with a textual
+ID in the first column and a JSON object in the second. Additional fields
+remain in the original. Paths use JSON Pointer. Textual identifiers preserve
+zeros, significant spaces, and type. Integer components have their own type.
+The operator can require that the envelope ID agree with the JSON identity.
+A conflict prevents the two forms from serving as evidence of identity.
 
-A prévia distingue vínculo único, ausência de pai, referência órfã, ambiguidade,
-identidade conflitante, violação de cardinalidade e chave indisponível.
-Distingue componentes ausentes, nulos, vazios e inválidos. Duplicatas apontam
-para as linhas candidatas. A cardinalidade um para um considera todas as
-linhas antes de declarar um vínculo único. A contabilidade e os exemplos
-localizados cobrem também problemas fora da página solicitada.
+The preview distinguishes a unique link, a missing parent, an orphan
+reference, ambiguity, a conflicting identity, a cardinality violation, and an
+unavailable key. It distinguishes missing, null, empty, and invalid
+components. Duplicates point to the candidate lines. One-to-one cardinality
+considers all lines before declaring a link unique. Counts and examples with
+record locations also cover problems outside the requested page.
 
-O perfil opcional `folio-v1` propõe uma receita pela estrutura observada.
-Arquivos renomeados são elegíveis. Atribuições concorrentes exigem revisão.
-Uma receita explícita usa o mesmo avaliador de relações. A evidência inclui
-o plano executado e o método de seleção. A avaliação abrange os originais
-do lote privado e conserva o catálogo BIBFRAME para a etapa de projeção.
+The optional `folio-v1` profile proposes a recipe based on the structure it
+observes. Renamed files are eligible. Competing assignments require review.
+An explicit recipe uses the same relationship evaluator. The evidence includes
+the plan executed and the selection method. Evaluation covers the originals
+from the private batch and leaves the BIBFRAME catalog for the projection stage.
 
-Critérios de aceitação: Cornell com 62/107/536 linhas e 107+536 referências
-resolvidas; 5kItems com 47.745/49.580/0 e 49.580 referências resolvidas;
-esquema independente com chaves compostas, hierarquia, órfãos, ambiguidade e
-conflito; troca de revisão ou de bytes, entrada truncada e ausência de permissão
-recusadas. Medir tempo e memória nas duas exportações.
+Acceptance criteria: Cornell with 62/107/536 lines and 107+536 resolved
+references; 5kItems with 47,745/49,580/0 and 49,580 resolved references; an
+independent schema with composite keys, hierarchy, orphans, ambiguity, and
+conflict; rejection of changes to revision or bytes, truncated input, and
+missing permission. Measure time and memory on both exports.
 
-## Operação e leitura da evidência
+## Operation and reading the evidence
 
-No Staff, abrir o conjunto privado e usar **Conferir relações**. Selecionar
-FOLIO v1 ou colar uma receita JSON explícita. A primeira linha da página é
-configurável. A CLI aceita os dois modos sobre o mesmo lote.
+In Staff, open the private set and use **Check relationships**. Select
+FOLIO v1 or paste an explicit JSON recipe. The first line of the page is
+configurable. The CLI accepts both modes on the same batch.
 
 ```sh
 elzevir import relations --data-dir DIR --operator 2 LOTE 1 --profile folio-v1 --from 100
 elzevir import relations --data-dir DIR --operator 2 LOTE 1 --plan receita.json
 ```
 
-Exemplo de receita para uma exportação independente. A ordem dos componentes
-faz parte da chave. O JSON do relatório inclui a receita efetivamente usada
-em `report.plan`, que pode ser salva e revista pela opção `--plan`. Os dois originais abaixo têm um objeto por linha em UTF-8, com LF final.
+Example recipe for an independent export. Component order is part of the key.
+The report JSON includes the recipe actually used in `report.plan`, which
+can be saved and reviewed using the `--plan` option. The two originals below
+contain one UTF-8 object per line, with a final LF.
 
 ```jsonl
 {"filial":"S","codigo":"01"}
@@ -84,35 +86,35 @@ em `report.plan`, que pode ser salva e revista pela opção `--plan`. Os dois or
 }
 ```
 
-A identificação do registro exige uma chave completa. Uma chave filha
-duplicada impede atestar seu vínculo. Na verificação um para um, todas
-as referências completas contam como reivindicações, inclusive quando
-outros dados daquela linha precisam de correção. Uma etapa resolvida
-pode terminar em ancestral órfão. A página distingue esses dois resultados
-e identifica a regra e a linha do ancestral. Interrompe o percurso em
-ramificações, ciclos ou após 16 passos adicionais. Em uma tabela de associação,
-cada papel permanece disponível por sua própria relação. As regras no JSON
-são numeradas a partir de zero. Membros e linhas começam em 1.
+Identifying a record requires a complete key. A duplicate child key prevents
+its link from being attested. In the one-to-one check, all complete references
+count as claims, including when other data on the same line needs correction.
+A resolved step can end at an orphan ancestor. The page distinguishes those
+two outcomes and identifies the ancestor's rule and line. Traversal stops at
+branches, cycles, or after 16 additional steps. In an association table, each
+role remains available through its own relationship. Rules in the JSON are
+numbered from zero. Members and lines start at 1.
 
-O perfil percorre todos os registros em busca de combinações de propriedades
-tipadas. Por exemplo, `instanceTypeId` e `title` fornecem evidência de
-Instância. O relatório mostra propriedades observadas e frequência por
-membro. Um membro bem formado sem assinatura reconhecida fica em
-`unassigned` quando os demais permitem reconhecer o conjunto. Dois candidatos
-para o mesmo papel ou sinais contraditórios no mesmo membro pedem receita
-explícita. Para um lote com formatos heterogêneos, a receita pode selecionar
-somente os membros pertinentes. A releitura integral verifica também os
-digests das fontes omitidas. Linhas ou propriedades JSON malformadas ou
-duplicadas recusam a análise sem ecoar seus valores.
+The profile scans all records for combinations of typed properties. For
+example, `instanceTypeId` and `title` provide evidence of an Instance. The
+report shows observed properties and their frequencies per member. A
+well-formed member with no recognized signature stays in `unassigned` when
+the other members make it possible to recognize the set. Two candidates for
+the same role or conflicting signals within the same member require an explicit
+recipe. For a batch with mixed formats, the recipe can select only the relevant
+members. The full reread also verifies the digests of omitted sources.
+Malformed or duplicate JSON lines or properties cause the analysis to be
+rejected without echoing their values.
 
-O leitor trabalha por linha (até 256 KiB, 200 mil linhas por passagem).
-O índice contém chaves tipadas de até 4 KiB, posições e contagens. Os limites
-são 64 conjuntos, 64 relações, oito componentes por chave, 400 mil entradas
-de índice, 48 MiB cumulativos de bytes de chaves e um milhão de avaliações
-de relação por passagem. Um limite atingido devolve uma recusa integral.
-A prévia exibe no máximo 20 linhas por relação, os totais globais e um
-exemplo por resultado. Uma análise de relações por instituição pode executar
-a cada vez. O operador pode cancelar o lote durante a leitura. O leitor verifica o sinal de cancelamento privado do lote
-a cada MiB e revalida o manifesto ao terminar. O cancelamento aguarda o
-fechamento dos arquivos desse lote antes de remover o original e o diretório.
-O relatório é recalculado a pedido e usa somente o staging privado da 1b.
+The reader works line by line (up to 256 KiB, 200 thousand lines per pass).
+The index contains typed keys of up to 4 KiB, positions, and counts. The limits
+are 64 datasets, 64 relationships, eight components per key, 400 thousand
+index entries, 48 MiB of cumulative key bytes, and one million relationship
+evaluations per pass. Reaching any limit rejects the entire analysis. The
+preview shows at most 20 lines per relationship, the global totals, and one
+example per outcome. One relationship analysis per institution can run at a
+time. The operator can cancel the batch while it is being read. The reader
+checks the batch's private cancellation signal at every MiB and revalidates
+the manifest at the end. Cancellation waits for the files in the batch to
+close before removing the original and the directory. The report is
+recalculated on demand and uses only the private staging from 1b.

@@ -1,57 +1,57 @@
-# Ações em lote na listagem
+# Batch actions in the listing
 
-> Status: tarefa 2.17, partes a (seleção e exportação), b (alterar exemplares) e c (listas com nome). Base: [doc 03](../../architecture/03-reconstruction-strategy.md) (tabela da Fase 2, linha 2.17), [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §20 itens 8 e 11, [listagem](listing.md) e [facetas](facets.md).
+> Status: task 2.17, parts a (selection and export), b (changing items), and c (named lists). Based on [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 2 table, row 2.17), [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §20 items 8 and 11, [listing](listing.md), and [facets](facets.md).
 
-## 1. Comportamento
+## 1. Behavior
 
-### Seleção (parte a)
+### Selection (part a)
 
-1. Cada linha-família da listagem tem uma caixa de seleção antes do ícone. Clicar nela marca ou desmarca a família sem abrir a linha.
-2. A seleção é da aba do navegador: vale entre páginas, buscas, filtros e listas de trabalho, e some ao fechar a aba (`sessionStorage`). Linhas que chegam pelo carregamento da página seguinte já vêm marcadas se estavam na seleção.
-3. Com ao menos uma família marcada, aparece abaixo da faixa uma barra com o número de famílias selecionadas, as ações e "Limpar seleção". Sem seleção, a barra fica escondida.
-4. Valem até 500 famílias por seleção. A caixa de quem passaria disso não marca, e a barra avisa do limite.
+1. Each family row in the listing has a checkbox before the icon. Clicking it selects or deselects the family without opening the row.
+2. The selection belongs to the browser tab. It persists across pages, searches, filters, and worklists, and clears when the tab closes (`sessionStorage`). Rows that arrive when the next page loads are already checked if they were selected.
+3. When at least one family is selected, a bar below the strip shows the number of selected families, available actions, and "Clear selection." The bar is hidden without a selection.
+4. A selection can contain up to 500 families. A checkbox that would exceed the limit stays unchecked, and the bar warns about the limit.
 
-### Exportar a seleção (parte a)
+### Export selection (part a)
 
-5. A barra exporta a seleção em MARC21 (ISO 2709), MARCXML ou UNIMARC ([UNIMARC](unimarc.md), item 16), para qualquer pessoa da equipe, como a exportação de um registro ([listagem](listing.md), itens 33 a 36).
-6. `GET /equipe/acervo/lote/marc?format=marc21|marcxml|unimarc|unimarcxml&head=h12&head=w7` exige sessão da equipe. `head` é a família como a listagem a escreve: `h` e o número da Matriz, ou `w` e o número da Obra. Família repetida conta uma vez; malformada é ignorada; passando de 500, as que sobram são ignoradas. Sem nenhuma família válida, ou com formato desconhecido, é 400.
-7. Saem todas as Instâncias de cada família, na ordem da seleção, e dentro da família na ordem da listagem (Obra, depois Instância). Cada registro sai pela mesma regra da exportação de um registro e da linha de comando. O MARCXML é uma coleção (`<collection>`), como a exportação em lote do Koha.
-8. O arquivo vem como anexo, `elzevir-lote.mrc` (`application/marc`) ou `elzevir-lote.xml` (`application/marcxml+xml`). Registro que não pode ser escrito fica de fora, e o cabeçalho `X-Elzevir-Not-Exported` lista as Instâncias que ficaram. Família que deixou de existir é ignorada.
+5. The bar exports the selection in MARC21 (ISO 2709), MARCXML, or UNIMARC ([UNIMARC](unimarc.md), item 16) for any staff member, as with single-record export ([listing](listing.md), items 33 to 36).
+6. `GET /equipe/acervo/lote/marc?format=marc21|marcxml|unimarc|unimarcxml&head=h12&head=w7` requires a staff session. `head` identifies a family as in the listing: `h` and the Hub number, or `w` and the Work number. A duplicate family counts once, malformed families are ignored, and families beyond 500 are ignored. No valid family or an unknown format returns 400.
+7. All Instances of each family are exported, in selection order and, within each family, in listing order (Work, then Instance). Each record follows the same rule as single-record and command-line export. MARCXML is a collection (`<collection>`), as with Koha batch export.
+8. The file is an attachment, `elzevir-lote.mrc` (`application/marc`) or `elzevir-lote.xml` (`application/marcxml+xml`). Records that cannot be written are omitted, and the `X-Elzevir-Not-Exported` header lists the omitted Instances. A family that no longer exists is ignored.
 
-### Alterar exemplares (parte b)
+### Change items (part b)
 
-9. Para quem pode catalogar, a barra tem "Alterar exemplares". Abre uma janela com cinco campos: unidade de origem, unidade atual, política de circulação, localização e coleção. Cada um começa em "Não mudar"; localização e coleção têm também "Nenhuma", que as tira. Os locais e coleções aparecem com o nome da unidade a que pertencem.
-10. Aplicar manda um comando só, `catalog.change_items { instances, set }`, com todas as Instâncias das famílias selecionadas e as mudanças escolhidas. O comando muda **todos os exemplares** dessas Instâncias, numa transação: ou todos mudam, ou nenhum.
-11. Cada exemplar é conferido com o resultado das mudanças, pela mesma regra da grade ([exemplares](items.md), item 5): unidade e política têm de existir, e localização e coleção têm de ser da unidade de origem do exemplar depois da mudança. Mudar a unidade de origem sem mudar uma localização da unidade antiga é recusado naquele exemplar. A recusa volta **por exemplar**: o código de barras (ou o tombo, ou o número), o campo e o motivo, todas de uma vez.
-12. Recusas do lote inteiro: nenhuma mudança escolhida; nenhuma Instância; Instância que não existe; mais de 5.000 exemplares no lote.
-13. Cada Instância alterada sobe de versão e vai para a reindexação, como na grade. O comando fica no `audit_log` com quem o fez, e o histórico de cada Instância mostra "Exemplares alterados em lote".
-14. `POST /equipe/acervo/lote/exemplares` recebe `{"heads": [...], "set": {...}}` em JSON, com sessão, permissão de catalogar e o token CSRF, como as outras edições ([edição](editing.md), item 17). Responde `{"instances": n, "items": m}`, ou 422 com as recusas. Depois de aplicar, a página recarrega e a seleção continua.
+9. For users allowed to catalog, the bar has "Change items." It opens a dialog with five fields: home branch, current branch, circulation policy, location, and collection. Each starts at "No change." Location and collection also have "None," which removes them. Locations and collections appear with their branch names.
+10. Apply sends a single command, `catalog.change_items { instances, set }`, with all Instances from the selected families and the chosen changes. The command changes **all items** of those Instances in one transaction. All change or none do.
+11. Each resulting item is checked by the same rule as in the grid ([items](items.md), item 5). Branches and the policy must exist, and location and collection must belong to the item's home branch after the change. Changing the home branch while keeping a location from the old branch rejects that item. Rejections are returned **per item** with its barcode (or accession number, or ID), the field, and the reason, all together.
+12. Whole batch rejections: no changes chosen, no Instance, an unknown Instance, or more than 5,000 items in the batch.
+13. The version of each changed Instance increases and the Instance is queued for reindexing, as in the grid. The command is recorded in `audit_log` with the person who ran it, and each Instance's history shows "Items changed in batch."
+14. `POST /equipe/acervo/lote/exemplares` receives `{"heads": [...], "set": {...}}` in JSON with a session, cataloging permission, and CSRF token, as with other edits ([editing](editing.md), item 17). It returns `{"instances": n, "items": m}` or 422 with the rejections. After applying changes, the page reloads and the selection remains.
 
-### Listas com nome (parte c)
+### Named lists (part c)
 
-15. Uma lista com nome guarda famílias para voltar a elas depois: "Doações de 2026", "Para revisar". As listas são da equipe: todos veem todas, e quem pode catalogar cria, acrescenta, tira e apaga.
-16. Na barra da seleção, quem pode catalogar escolhe uma lista existente ou "Nova lista…" (com o nome) e manda a seleção para ela. Depois disso a página vai para a lista. Família que já está na lista não se repete.
-17. O nome tem de 1 a 100 caracteres, sem espaços nas pontas, e não repete o de outra lista, sem distinguir maiúsculas. Uma lista guarda até 5.000 famílias; passar disso recusa a mudança inteira.
-18. A faixa da listagem tem, depois dos botões das listas de trabalho ([facetas](facets.md), item 13), o menu "Listas salvas" com o nome e o número de famílias de cada uma, em ordem de nome. A lista aberta fica marcada e dá nome ao menu.
-19. Cada lista tem endereço próprio, `/equipe/acervo?list=s` e o número da lista, e se comporta como as outras listas de trabalho (facetas.md, itens 14 e 17): sem texto nem filtros, 30 famílias por página, família que deixou de existir sai. A família acrescentada por último vem primeiro.
-20. Numa lista salva, a barra da seleção tem "Tirar desta lista", e a faixa tem "Apagar lista", que pede um segundo clique. Apagar tira só a lista; as famílias ficam no acervo.
-21. Um comando só, `catalog.change_saved_list`, com quatro mudanças: criar com famílias, acrescentar, tirar e apagar. Fica no `audit_log` com quem o fez, mas não entra no histórico de nenhuma Instância nem em "Meus recentes": não muda o registro.
-22. `POST /equipe/acervo/listas` recebe em JSON `{"action": "create", "name": ..., "heads": [...]}`, `{"action": "add" | "remove", "list": n, "heads": [...]}` ou `{"action": "delete", "list": n}`, com sessão, permissão de catalogar e o token CSRF. Responde `{"list": n, "url": ...}`; 422 com o campo `name` e o motivo quando o nome é recusado ou a lista passaria do limite; 404 para lista que não existe.
+15. A named list stores families to revisit later: "2026 donations," "To review." Lists belong to staff. Everyone on staff can see all lists, and catalogers can create, add to, remove from, and delete lists.
+16. In the selection bar, catalogers choose an existing list or "New list…" (with a name) and send the selection to it. The page then opens the list. A family already in the list is not duplicated.
+17. Names have 1 to 100 characters, with no leading or trailing spaces, and cannot duplicate another list's name case-insensitively. A list holds up to 5,000 families. Exceeding that rejects the whole change.
+18. After the worklist buttons ([facets](facets.md), item 13), the listing strip has a "Saved lists" menu with the name and family count of each list in name order. The open list is marked and supplies the menu label.
+19. Each list has its own address, `/equipe/acervo?list=s` followed by the list number, and behaves like other worklists (facets.md, items 14 and 17): no text or filters, 30 families per page, families that no longer exist are removed. The most recently added family comes first.
+20. In a saved list, the selection bar has "Remove from this list," and the strip has "Delete list," which asks for a second click. Deleting removes only the list. The families stay in the catalog.
+21. A single command, `catalog.change_saved_list`, has four changes: create with families, add, remove, and delete. It is recorded in `audit_log` with the person who ran it. It does not appear in an Instance's history or in "My recent" because it does not change the record.
+22. `POST /equipe/acervo/listas` receives JSON `{"action": "create", "name": ..., "heads": [...]}`, `{"action": "add" | "remove", "list": n, "heads": [...]}`, or `{"action": "delete", "list": n}`, with a session, cataloging permission, and CSRF token. It returns `{"list": n, "url": ...}`, 422 with the `name` field and reason if the name is rejected or the list would exceed its limit, or 404 if the list does not exist.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-A alteração em lote de exemplares do Koha (`tools/batchMod.pl`, `Koha::Items::batch_update`) recebe códigos de barras ou números de exemplar, mostra um formulário com os subcampos do `952` e aplica um a um, pulando os que falham. No Elzevir a alteração parte das famílias selecionadas, muda só unidade, política, localização e coleção nesta parte, e é tudo ou nada.
+Koha batch item modification (`tools/batchMod.pl`, `Koha::Items::batch_update`) takes barcodes or item numbers, shows a form with `952` subfields, and applies them to each item, skipping failures. In Elzevir the change starts from selected families, only changes branch, policy, location, and collection in this part, and is all or nothing.
 
-O Koha junta registros no carrinho (`opac-basket.pl`, `basket/basket.pl`) e nas listas (`virtualshelves/shelves.pl`) e exporta por `basket/downloadcart.pl` e `virtualshelves/downloadshelf.pl`, com `Koha::Exporter::Record::export` (MARC21, MARCXML e outros). No Elzevir a seleção é de famílias, sem carrinho guardado no servidor. As listas do Koha (`Koha::Virtualshelves`) são privadas ou públicas e guardam registros; as do Elzevir são da equipe, guardam famílias e não aparecem no OPAC.
+Koha gathers records in the cart (`opac-basket.pl`, `basket/basket.pl`) and lists (`virtualshelves/shelves.pl`), and exports via `basket/downloadcart.pl` and `virtualshelves/downloadshelf.pl`, with `Koha::Exporter::Record::export` (MARC21, MARCXML, and others). Elzevir selects families without a server-side cart. Koha lists (`Koha::Virtualshelves`) are private or public and store records. Elzevir lists belong to staff, store families, and do not appear in the OPAC.
 
-## 3. Paridade
+## 3. Parity
 
-`livre` (interface). Prova:
+`livre` (interface). Evidence:
 
-- `elzevir-app` (unidade): seleção lida dos parâmetros, sem repetição, com limite; Instâncias de cada família na ordem; MARCXML de vários registros numa coleção.
-- `crates/elzevir-web/tests/staff_catalog.rs`: caixa em cada linha, barra escondida, exportação exige sessão, formato e seleção vazia dão 400.
-- `elzevir-store` (unidade): 500 exemplares mudam numa transação; uma localização de outra unidade recusa o lote inteiro e diz quais exemplares; versão e reindexação das Instâncias; `audit_log` com as Instâncias tocadas.
-- `crates/elzevir-web/tests/staff_catalog.rs`: alteração exige catalogar e CSRF; recusas voltam por exemplar.
-- `crates/elzevir/tests/batch.rs`: a exportação da seleção sobre a base de testes dá os mesmos bytes que a exportação de cada registro, em sequência.
-- `elzevir-store` (unidade): criar, acrescentar sem repetir, tirar e apagar; nome repetido sem distinguir maiúsculas e limite de famílias recusados; a lista lida na ordem do acréscimo; o comando não entra em "Meus recentes".
-- `crates/elzevir-web/tests/staff_catalog.rs`: menu "Listas salvas" na faixa, página da lista, mudanças exigem catalogar e CSRF, nome recusado volta com o campo.
+- `elzevir-app` (unit): read selection from parameters with no duplicates and a limit, Instances of each family in order, MARCXML with multiple records in one collection.
+- `crates/elzevir-web/tests/staff_catalog.rs`: checkbox on each row, hidden bar, export requires a session, invalid format and empty selection give 400.
+- `elzevir-store` (unit): 500 items change in one transaction, a location from another branch rejects the entire batch and identifies the items, version and reindexing of Instances, `audit_log` with touched Instances.
+- `crates/elzevir-web/tests/staff_catalog.rs`: changes require cataloging permission and CSRF, rejections are returned per item.
+- `crates/elzevir/tests/batch.rs`: selection export on the test database yields the same bytes as exporting each record in sequence.
+- `elzevir-store` (unit): create, add without duplicates, remove, and delete, reject case-insensitive duplicate names and too many families, read the list in order of addition, the command is excluded from "My recent."
+- `crates/elzevir-web/tests/staff_catalog.rs`: "Saved lists" menu in the strip, list page, changes require cataloging permission and CSRF, rejected name is returned with the field.

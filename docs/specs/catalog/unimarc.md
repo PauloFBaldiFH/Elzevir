@@ -1,29 +1,29 @@
 # UNIMARC (v0)
 
-> Status: v0, tarefa 4.8. Base: [doc 04](../../architecture/04-decisions.md), decisão 4 (importação e exportação em MARC21, MARCXML e UNIMARC); [doc 03](../../architecture/03-reconstruction-strategy.md), Fase 4, tarefa 4.8; [mapeamento MARC21](marc21-mapping.md); [importação](import.md); [listagem](listing.md), itens 33 e 34; [lote](batch.md). Critério da tarefa: **ida e volta sem perdas nos registros de teste**.
+> Status: v0, task 4.8. Based on [doc 04](../../architecture/04-decisions.md), decision 4 (import and export in MARC21, MARCXML, and UNIMARC), [doc 03](../../architecture/03-reconstruction-strategy.md), Phase 4, task 4.8, [MARC21 mapping](marc21-mapping.md), [import](import.md), [listing](listing.md), items 33 and 34, and [batch actions](batch.md). Task criterion: **lossless round trip on the test records**.
 
-O Elzevir lê e escreve UNIMARC bibliográfico pela **projeção MARC21**: o registro UNIMARC vira um registro MARC21 e entra pelo [mapeamento MARC21](marc21-mapping.md); na saída, o registro MARC21 da exportação vira UNIMARC. Assim um só mapeamento descreve o modelo BIBFRAME, e uma só tabela por campo diz como as duas famílias se correspondem, lida num sentido para escrever e no outro para ler (`elzevir-app::unimarc`). O núcleo não conhece UNIMARC.
+Elzevir reads and writes bibliographic UNIMARC through a **MARC21 projection**. The UNIMARC record becomes a MARC21 record and enters through the [MARC21 mapping](marc21-mapping.md). On output, the MARC21 export record becomes UNIMARC. This way, one mapping describes the BIBFRAME model and one table per field defines how the two families correspond, read in one direction for writing and the other for reading (`elzevir-app::unimarc`). The core has no knowledge of UNIMARC.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Leitura
+### Reading
 
-1. **Reconhecimento.** Um registro é UNIMARC quando tem `200` (título) e não tem `245`. Vale para ISO 2709, MARCXML e as outras leituras da [importação universal](universal-import.md). Registro de autoridade (Líder/06 `x`, `y`, `z`) é recusado, como no MARC21.
-2. **Conjunto de caracteres.** `100 $a/26-29` declara o conjunto. `01` e `03` são ISO 5426 e são convertidos para UTF-8; `50` é UTF-8; sem declaração, os bytes precisam ser UTF-8 válido. Outro conjunto recusa o registro ("encoding"). O registro como chegou fica guardado sem mudança (`original_records`, família `UNIMARC`), com a declaração e o decodificador usado.
+1. **Recognition.** A record is UNIMARC if it has `200` (title) and no `245`. This applies to ISO 2709, MARCXML, and the other [universal import](universal-import.md) readers. An authority record (Leader/06 `x`, `y`, `z`) is rejected, as in MARC21.
+2. **Character set.** `100 $a/26-29` declares the character set. `01` and `03` are ISO 5426 and are converted to UTF-8. `50` is UTF-8. Without a declaration, bytes must be valid UTF-8. Any other set rejects the record ("encoding"). The record is stored as received (`original_records`, family `UNIMARC`), with its declaration and the decoder used.
 
-### Dados codificados
+### Coded data
 
-3. **Líder.** Situação (05), tipo (06) e nível (07) por tabela: `t`↔`b` (manuscrito), `m`↔`l` (recurso eletrônico), `o` e `p`→`m` (multimídia, que volta como `o`), `b` e `d`→`a` (parte, que volta como `a`); o resto tem o mesmo código. Líder/18: ISBD (`i`) é branco, ISBD parcial (`c`) é `i`, nenhum (branco) é `n`; AACR 2 (`a`) não tem código UNIMARC e vai para `801 $g AACR2`. As posições 20 a 23 saem `4500`, como o `MARC::Record` escreve para o Koha.
-4. **Fonte (`040` e `003`) ↔ `801`.** `040 $a` e `$e` vão para `801 #0 $b` e `$g`; cada `$c` para um `801 #1 $b`; cada `$d` para um `801 #2 $b`; `003` (quem atribuiu o `001`) para `801 #3 $b`, que no UNIMARC é a agência distribuidora: não há outro lugar para ele. `040 $b` é a língua de catalogação, em `100 $a/22-24`.
-5. **`008` ↔ `100`, `101`, `102`, `105` e `106`.**
-   - `100 $a`: data de entrada (`008/00-05` com o século, `yy` abaixo de 65 é 20yy), tipo de data (`008/06`, por tabela), as duas datas (`07-14`), público (`008/22` de livro) e `50` (UTF-8) nas posições 26 a 29.
-   - `101 $a`: a língua de `008/35-37` quando não há `041`; com `041`, o `101` vem dele (item 6).
-   - `102 $b` com `$2 marccountry`: o país de `008/15-17` no código MARC, que volta exato. O código ISO 3166 de `102 $a` fica para depois (§5).
-   - `105 $a` de livro: ilustrações (`008/18-21`, `y` sem nenhuma), natureza do conteúdo (`24-27`, `z` sem nenhuma), congresso, homenagem, índice, forma literária e biografia (`29` a `34`). `106 $a`: forma do item (`008/23`).
+3. **Leader.** Status (05), type (06), and level (07) by table: `t`↔`b` (manuscript), `m`↔`l` (electronic resource), `o` and `p`→`m` (multimedia, which returns as `o`), `b` and `d`→`a` (part, which returns as `a`). The rest keep the same code. Leader/18: ISBD (`i`) is blank, partial ISBD (`c`) is `i`, none (blank) is `n`. AACR 2 (`a`) has no UNIMARC code and goes to `801 $g AACR2`. Positions 20 through 23 are exported as `4500`, as `MARC::Record` writes them for Koha.
+4. **Source (`040` and `003`) ↔ `801`.** `040 $a` and `$e` go to `801 #0 $b` and `$g`, each `$c` to an `801 #1 $b`, each `$d` to an `801 #2 $b`, and `003` (who assigned `001`) to `801 #3 $b`, the distributing agency in UNIMARC. There is no other place for it. `040 $b` is the language of cataloging, in `100 $a/22-24`.
+5. **`008` ↔ `100`, `101`, `102`, `105`, and `106`.**
+   - `100 $a`: date entered (`008/00-05` with century, `yy` below 65 is 20yy), date type (`008/06`, by table), the two dates (`07-14`), audience (book `008/22`), and `50` (UTF-8) in positions 26 through 29.
+   - `101 $a`: the language from `008/35-37` if there is no `041`. With `041`, `101` comes from it (item 6).
+   - `102 $b` with `$2 marccountry`: the country from `008/15-17` in MARC code, which round-trips exactly. The ISO 3166 code in `102 $a` is deferred (§5).
+   - Book `105 $a`: illustrations (`008/18-21`, `y` for none), nature of contents (`24-27`, `z` for none), conference, festschrift, index, literary form, and biography (`29` through `34`). `106 $a`: form of item (`008/23`).
 
-### Campos de dados
+### Data fields
 
-6. **Uma tabela por par de etiquetas.** Cada campo MARC21 tem uma etiqueta UNIMARC, indicadores e uma lista de pares de subcampos `(MARC21, UNIMARC)`. Na escrita, cada subcampo MARC21 procura o primeiro par com o seu código; na leitura, cada subcampo UNIMARC procura o primeiro par com o seu. Subcampo sem par fica de fora. A tabela:
+6. **One table per tag pair.** Each MARC21 field has a UNIMARC tag, indicators, and a list of subfield pairs `(MARC21, UNIMARC)`. On write, each MARC21 subfield looks up the first pair with its code. On read, each UNIMARC subfield looks up the first pair with its code. A subfield without a pair is left out. The table:
 
    | MARC21 | UNIMARC | MARC21 | UNIMARC |
    |---|---|---|---|
@@ -36,60 +36,60 @@ O Elzevir lê e escreve UNIMARC bibliográfico pela **projeção MARC21**: o reg
    | `045` | `661` | `555` | `321` |
    | `050` | `680` | `561` | `317` |
    | `080` | `675` | `590` | `316` |
-   | `082` | `676` | `600` | `600` (família: `602`) |
-   | `084` | `686` | `610`, `611` | `601` (1º indicador `0`, `1`) |
-   | `100` | `700` (família: `720`) | `630` | `605` |
-   | `110`, `111` | `710` (1º indicador `0`, `1`) | `650` | `606` |
+   | `082` | `676` | `600` | `600` (family: `602`) |
+   | `084` | `686` | `610`, `611` | `601` (1st indicator `0`, `1`) |
+   | `100` | `700` (family: `720`) | `630` | `605` |
+   | `110`, `111` | `710` (1st indicator `0`, `1`) | `650` | `606` |
    | `130`, `240` | `500` | `651` | `607` |
    | `210` | `531` | `655` | `608` |
-   | `243` | `501` | `700` | `701` (família: `721`) |
-   | `245` | `200` | `710`, `711` | `711` (1º indicador `0`, `1`) |
-   | `246` | `510` a `517` (item 8) | `740` | `488`, ou `464` com 2º indicador `2` |
+   | `243` | `501` | `700` | `701` (family: `721`) |
+   | `245` | `200` | `710`, `711` | `711` (1st indicator `0`, `1`) |
+   | `246` | `510` to `517` (item 8) | `740` | `488`, or `464` with 2nd indicator `2` |
    | `250` | `205` | `775` | `451` |
    | `260` | `210` | `830` | `410` |
-   | `264` | `214` (2º indicador igual) | `856` | `856` |
+   | `264` | `214` (same 2nd indicator) | `856` | `856` |
    | `300` | `215` | `952` | `995` (item 10) |
    | `310` | `326` | `336`, `337`, `338` | `181`, `182`, `183` |
    | `440`, `490` | `225` (item 9) | | |
 
-   Na leitura entram também `702` (como `700`), `712` (como `710` ou `711`) e `722` (como `700` de família), que o Elzevir não escreve.
-7. **Nomes.** Nome invertido (1º indicador MARC21 `1`) separa-se na primeira vírgula: `$a` sobrenome e `$b` o resto, com 2º indicador UNIMARC `1`; na leitura, `$b` volta para `$a` depois de ", ". Numeração `$b`↔`$d`, datas `$d`↔`$f`, forma completa `$q`↔`$g`, função `$4`↔`$4`, autoridade `$0`↔`$3`, objeto do mundo real `$1`↔`$1`. Congresso: número `$n`↔`$d`, lugar `$c`↔`$e`, data `$d`↔`$f`. O termo de função `$e` não tem subcampo UNIMARC (item 14).
-8. **Títulos.** `245` `$a $b $n $p $c` ↔ `200` `$a $e $h $i $f`; o 1º indicador diz se o título gera entrada. O `246` vai para a etiqueta do seu tipo (2º indicador): paralelo `510`, capa `512`, folha de rosto adicional `513`, cabeçalho `514`, título corrente `515`, lombada `516`, outros `517`; na leitura, cada etiqueta volta com o seu indicador.
-9. **Séries.** `490` com 1º indicador `1` (com entrada em `8XX`) é `225` com 1º indicador `0`; `490` sem entrada é `225` `1`; `440` é `225` `2`. `830` `$a $p $v` é `410` `$t $i $v`.
-10. **Exemplares.** O `952` do Koha MARC21 e o `995` do Koha UNIMARC, subcampo por subcampo, pelo `kohafield` de cada um nos dois frameworks padrão do Koha (por exemplo, biblioteca `$a`↔`$b`, código de barras `$p`↔`$f`, número de chamada `$o`↔`$k`, tipo `$y`↔`$r`).
-11. **Assuntos.** Subdivisões de forma `$v`↔`$j`, geral `$x`↔`$x`, cronológica `$y`↔`$z` e geográfica `$z`↔`$y`. O tesauro do 2º indicador MARC21 vai para `$2` (`0` `lcsh`, `1` `lcshac`, `2` `mesh`, `3` `nal`, `5` `cash`, `6` `rvm`); `4` (não especificado) não escreve `$2`; `7` já o tem. Na leitura, o `$2` volta para o indicador, e `$2` desconhecido dá `7`. As marcas de palavras fora da ordenação (NSB e NSE, como U+0088 e U+0089 ou U+0098 e U+009C) são tiradas de todo subcampo lido.
-12. **Ordem.** Os campos saem em ordem de etiqueta; os de mesma etiqueta, na ordem do registro de origem.
-13. **Controle.** `001` e `005` são os mesmos nas duas famílias. Os outros campos de controle MARC21 (`006`, `007`) não têm lugar no UNIMARC.
-14. **Perdas MARC21 → UNIMARC.** O UNIMARC não tem lugar para: termo de função (`$e`) sem código; título em cabeçalho de assunto (`610 $t`); forma da obra (`380`); modo de publicação (`334`); termos (`$a`) de `336` a `338`, cujos códigos ficam; tipo de título variante porção, distintivo e outro (`246` 2º indicador `0`, `2` e `3`, todos `517`); escrita da nota de língua (`546 $b`); forma literária "romance" (`008/33` `f`, que volta como ficção `1`); público "especializado" (`008/22` `f`, que volta como adulto `e`), e "geral" (`g`) e "adulto" (`e`) ficam distintos. Tudo que o modelo diz e o UNIMARC tem onde dizer vai e volta.
+   On read, also accept `702` (as `700`), `712` (as `710` or `711`), and `722` (as family `700`), which Elzevir does not write.
+7. **Names.** An inverted name (1st MARC21 indicator `1`) is split at the first comma: `$a` for surname and `$b` for the remainder, with UNIMARC 2nd indicator `1`. On read, `$b` goes back into `$a` after ", ". Numbering `$b`↔`$d`, dates `$d`↔`$f`, fuller form `$q`↔`$g`, role `$4`↔`$4`, authority `$0`↔`$3`, real-world object `$1`↔`$1`. Conference: number `$n`↔`$d`, place `$c`↔`$e`, date `$d`↔`$f`. Relator term `$e` has no UNIMARC subfield (item 14).
+8. **Titles.** `245` `$a $b $n $p $c` ↔ `200` `$a $e $h $i $f`. The 1st indicator says whether the title generates an entry. `246` goes to the tag for its type (2nd indicator): parallel `510`, cover `512`, added title page `513`, caption `514`, running title `515`, spine `516`, other `517`. On read, each tag goes back with its indicator.
+9. **Series.** `490` with 1st indicator `1` (with an `8XX` entry) is `225` with 1st indicator `0`. `490` with no entry is `225` `1`. `440` is `225` `2`. `830` `$a $p $v` is `410` `$t $i $v`.
+10. **Items.** Koha MARC21 `952` and Koha UNIMARC `995`, subfield by subfield, according to each subfield's `kohafield` in both of Koha's default frameworks (for example, library `$a`↔`$b`, barcode `$p`↔`$f`, call number `$o`↔`$k`, type `$y`↔`$r`).
+11. **Subjects.** Form subdivision `$v`↔`$j`, general `$x`↔`$x`, chronological `$y`↔`$z`, and geographic `$z`↔`$y`. The thesaurus in the 2nd MARC21 indicator goes to `$2` (`0` `lcsh`, `1` `lcshac`, `2` `mesh`, `3` `nal`, `5` `cash`, `6` `rvm`). `4` (unspecified) does not write `$2`, and `7` already has it. On read, `$2` goes back to the indicator, and an unknown `$2` gives `7`. Non-sorting markers (NSB and NSE, such as U+0088 and U+0089 or U+0098 and U+009C) are removed from every subfield read.
+12. **Order.** Fields are exported in tag order, with fields of the same tag in source-record order.
+13. **Control.** `001` and `005` are the same in both families. Other MARC21 control fields (`006`, `007`) have no place in UNIMARC.
+14. **MARC21 → UNIMARC losses.** UNIMARC has no place for a relator term (`$e`) without a code, title in a subject heading (`610 $t`), form of Work (`380`), mode of issuance (`334`), terms (`$a`) in `336` through `338` (the codes are retained), portion, distinctive, and other variant title types (`246` 2nd indicator `0`, `2`, and `3`, all `517`), script of language note (`546 $b`), "novel" literary form (`008/33` `f`, which returns as fiction `1`), or "specialized" audience (`008/22` `f`, which returns as adult `e`). "General" (`g`) and "adult" (`e`) stay distinct. Everything expressed by the model for which UNIMARC has a place round-trips.
 
-### Escrita
+### Writing
 
-15. **Formatos.** UNIMARC em ISO 2709 (UTF-8, `100 $a/26-29` `50`) e UNIMARC no leiaute do MARCXML (o mesmo `<record>` do MARC21 slim, que o esquema permite; o Líder/09 não se aplica, porque o UNIMARC declara UTF-8 no `100`).
-16. **Onde.** O menu "Export" do cartão da Instância ganha UNIMARC e UNIMARC XML (`GET /equipe/acervo/instancia/{id}/marc?format=unimarc|unimarcxml`, arquivo `elzevir-{id}-unimarc.mrc` ou `.xml`), e a seleção de famílias ganha "Exportar UNIMARC" (`/equipe/acervo/lote/marc?format=unimarc`, `elzevir-lote-unimarc.mrc`). `unimarcxml` também vale no lote.
-17. **Registro que ninguém mudou.** Um registro lido de UNIMARC, cujo modelo ainda diz o que a sua projeção diz, sai como chegou, em UTF-8 (o ISO 5426 é convertido e o `100 $a/26-29` vira `50`): é a mesma regra do MARC21, que sai com os bytes guardados.
-18. **Registro mudado ou nascido no Elzevir.** Sai pela exportação MARC21 e pela tabela (itens 3 a 13).
-19. **Campos que a projeção não lê.** De um registro lido de UNIMARC e depois mudado, os campos do original que nenhuma linha da tabela lê (campos locais `9XX`, ligações `4XX` fora da tabela, campos de controle além de `001` e `005`) saem como chegaram, em ordem de etiqueta.
-20. **Falha.** Registro que não pode ser escrito fica de fora, com o motivo, como na exportação MARC21 ([lote](batch.md), item 8).
+15. **Formats.** UNIMARC in ISO 2709 (UTF-8, `100 $a/26-29` `50`) and UNIMARC in the MARCXML layout (the same MARC21 slim `<record>`, which the schema allows. Leader/09 does not apply because UNIMARC declares UTF-8 in `100`).
+16. **Where.** The "Export" menu on the Instance card gains UNIMARC and UNIMARC XML (`GET /equipe/acervo/instancia/{id}/marc?format=unimarc|unimarcxml`, file `elzevir-{id}-unimarc.mrc` or `.xml`), and the family selection gains "Export UNIMARC" (`/equipe/acervo/lote/marc?format=unimarc`, `elzevir-lote-unimarc.mrc`). `unimarcxml` also works for batches.
+17. **Unchanged record.** A record read from UNIMARC whose model still matches its projection is exported as received, in UTF-8 (ISO 5426 is converted and `100 $a/26-29` becomes `50`). This is the same rule as MARC21, which is exported with the stored bytes.
+18. **Record changed or created in Elzevir.** It goes through MARC21 export and the table (items 3 through 13).
+19. **Fields the projection does not read.** For a record read from UNIMARC and later changed, original fields that no row of the table reads (local `9XX` fields, `4XX` links outside the table, control fields beyond `001` and `005`) are exported as received, in tag order.
+20. **Failure.** A record that cannot be written is omitted, with the reason, as with MARC21 export ([batch actions](batch.md), item 8).
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-O Koha guarda os registros numa família só, escolhida na instalação (`marcflavour`), e não converte entre MARC21 e UNIMARC: não há oráculo para a tabela. A tabela segue as correspondências de etiqueta e subcampo do UNIMARC Bibliográfico (IFLA) e os frameworks padrão do Koha para as duas famílias (`installer/data/mysql/en/marcflavour/*/mandatory/*_framework_DEFAULT.yml`), que dão os exemplares (`952`↔`995`, item 10). Do Koha vêm também a leitura do conjunto de caracteres pelo `100 $a/26-29` (`C4::Charset`) e as posições 20 a 23 do Líder.
+Koha keeps records in only one family, chosen at installation (`marcflavour`), and does not convert between MARC21 and UNIMARC. There is no oracle for the table. It follows tag and subfield correspondences from UNIMARC Bibliographic (IFLA) and Koha's default frameworks for both families (`installer/data/mysql/en/marcflavour/*/mandatory/*_framework_DEFAULT.yml`), which define items (`952`↔`995`, item 10). Reading the character set from `100 $a/26-29` (`C4::Charset`) and positions 20 through 23 of the Leader also come from Koha.
 
-## 3. Testes
+## 3. Tests
 
-- **Ida e volta sem perdas** (critério da tarefa): os 200 registros da exportação da equipe viram registros UNIMARC; cada um é lido, exportado de novo e lido outra vez. O modelo é o mesmo, e os campos e o Líder do UNIMARC exportado são iguais aos do lido. A primeira geração difere só da pontuação ISBD que o escritor MARC21 põe antes de `$e`, que o UNIMARC não tem.
-- **MARC21 → UNIMARC:** dos mesmos 200, o teste lista um a um os registros que perdem algo, com o motivo do item 14 (28 registros, a maioria pelo termo de função); qualquer outro registro diferente falha.
-- Unidade: nomes invertidos, título, assunto com tesauro, exemplar, `100 $a` e `105 $a`; leitura de `702` e `712`, marcas NSB e NSE e `$2` local.
-- Integração com o banco: registro UNIMARC importado sai como chegou em ISO 2709 e em XML; registro ISO 5426 sai em UTF-8; registro editado passa pela tabela e mantém o campo local `930`; lote em UNIMARC XML.
+- **Lossless round trip** (task criterion): the 200 records from the staff export become UNIMARC records. Each is read, exported again, and read again. The model is the same, and the fields and Leader of the exported UNIMARC are identical to those read. The first generation differs only in the ISBD punctuation placed by the MARC21 writer before `$e`, which UNIMARC does not have.
+- **MARC21 → UNIMARC:** of the same 200 records, the test lists each record that loses data, with the reason from item 14 (28 records, mostly because of relator terms). Any other differing record fails.
+- Unit: inverted names, title, subject with thesaurus, item, `100 $a` and `105 $a`; reading `702` and `712`, NSB and NSE markers, and local `$2`.
+- Database integration: an imported UNIMARC record is exported as received in ISO 2709 and XML. An ISO 5426 record is exported as UTF-8. An edited record goes through the table and retains local field `930`. Batch in UNIMARC XML.
 
-## 4. Desvios
+## 4. Deviations
 
-- O `003` vai para `801 #3 $b` (item 4), que não é o seu sentido no UNIMARC.
-- `$1` (objeto do mundo real) e `$0` lido como `$0` (de agências que copiam o subcampo MARC21) não são subcampos definidos nos `7XX` do UNIMARC.
+- `003` goes to `801 #3 $b` (item 4), which has a different meaning in UNIMARC.
+- `$1` (real-world object) and `$0` read as `$0` (from agencies that copy the MARC21 subfield) are undefined subfields in UNIMARC `7XX`.
 
-## 5. Fora desta versão
+## 5. Outside this version
 
-- `102 $a` com o código ISO 3166 do país (a tabela MARC ↔ ISO não está no repositório).
-- Campos codificados de material não textual (`110` seriados, `115` a `128`, `135`) e o `007`.
-- Autoridades UNIMARC/A.
-- Exportar o catálogo inteiro em UNIMARC pela linha de comando (`elzevir export`), e a exportação UNIMARC no OPAC.
+- `102 $a` with the ISO 3166 country code (the MARC ↔ ISO table is absent from the repository).
+- Coded fields for non-textual material (`110` serials, `115` through `128`, `135`) and `007`.
+- UNIMARC/A authorities.
+- Exporting the whole catalog as UNIMARC from the command line (`elzevir export`), and UNIMARC export in the OPAC.

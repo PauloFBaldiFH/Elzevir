@@ -1,49 +1,49 @@
-# Um campo para tudo: bipe de código de barras e de ISBN (v0)
+# One field for everything: barcode and ISBN scans (v0)
 
-> Status: v0, tarefa 2.8. Base: [spec de interação](../../UI_BIBFRAME_INTERACTION_SPEC.md) §6.3 e §20 item 1, [listagem](listing.md), [casamento](record-matching.md) (chave de ISBN), [exemplares](items.md) e [criação](record-creation.md). Critério da tarefa: **ISBN bipado de livro já existente leva à grade dele**.
+> Status: v0, task 2.8. Basis: [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §6.3 and §20 item 1, [listing](listing.md), [matching](record-matching.md) (ISBN key), [items](items.md), and [creation](record-creation.md). Task criterion: **scanning the ISBN of an existing book opens its grid**.
 
-O trabalho mais frequente do balcão é acrescentar exemplar a um livro que a biblioteca já tem. Com o livro na mão, a pessoa bipa o ISBN da contracapa (ou o código de barras de um exemplar) no campo de busca e cai na grade de exemplares certa.
+The most frequent desk task is adding an item to a book the library already has. With the book in hand, the operator scans the back-cover ISBN or an item's barcode in the search field and goes to the correct item grid.
 
-## 1. Comportamento
+## 1. Behavior
 
-### A regra, numa função só
+### The rule in one function
 
-1. A busca da listagem (`GET /equipe/acervo?q=`) passa primeiro por uma função pura da camada app, `listing::scan`, que decide o que o texto é. A regra fica só nela; a tela obedece.
-2. Só a primeira página de uma busca passa pela regra (um pedido com `from` é a continuação de uma busca de texto).
-3. O texto é considerado **um código** quando, sem os espaços das pontas, tem de 1 a 64 caracteres e nenhum espaço no meio. Fora disso é busca de texto.
-4. Ordem da decisão para um código:
-   1. **Código de barras de um exemplar** (igual, caractere por caractere): abre a família desse exemplar, com a grade da Instância dele e o cursor na linha do exemplar.
-   2. **ISBN válido já cadastrado**: abre a família da Instância, com a grade dela. O ISBN é válido quando tem só dígitos, hifens e `X`, e o dígito verificador confere (ISBN-10 ou ISBN-13 com prefixo 978 ou 979). A comparação usa a chave de casamento ([casamento](record-matching.md)): ISBN-10 e ISBN-13 do mesmo livro se encontram, com ou sem hifens. Com mais de uma Instância com o mesmo ISBN, vale a mais antiga, como no casamento.
-   3. **ISBN válido que a base não tem**: a busca de texto roda normalmente e, para quem cataloga, abre "+ Nova família" já com o ISBN (normalizado em 13 dígitos) no campo de identificadores.
-   4. Qualquer outro código: busca de texto, como antes (tombo, nº de chamada, ISBN com dígito errado).
-5. O código de barras vem antes do ISBN porque um exemplar pode ter como código de barras um número que também é um ISBN válido; o exemplar é o achado mais específico.
+1. Listing search (`GET /equipe/acervo?q=`) first goes through the pure app-layer function `listing::scan`, which classifies the text. This function owns the rule and the screen follows it.
+2. Only the first page of a search goes through the rule. A request with `from` continues a text search.
+3. Treat text as **a code** when it has 1 to 64 characters after trimming and no spaces in the middle. Otherwise, use text search.
+4. Decision order for a code:
+   1. **An item barcode** (identical character for character): open that item's family and its Instance grid, with the cursor on the item's row.
+   2. **Valid ISBN already registered**: open the Instance family and grid. An ISBN is valid when it contains only digits, hyphens, and `X` and the check digit matches (ISBN-10 or ISBN-13 with prefix 978 or 979). The comparison uses the matching key ([matching](record-matching.md)). ISBN-10 and ISBN-13 for the same book match with or without hyphens. If several Instances share an ISBN, use the oldest, as in matching.
+   3. **Valid ISBN absent from the database**: run text search normally. For catalogers, open "+ New family" with the ISBN normalized to 13 digits in the identifiers field.
+   4. Any other code: use text search as before (accession number, call number, ISBN with an incorrect check digit).
+5. Barcode takes precedence because an item barcode can also be a valid ISBN. The item is the more specific result.
 
-### Tela
+### Screen
 
-6. A resposta de um código achado é a própria listagem, com uma família só, já aberta e com a Instância marcada como encontrada. A contagem diz "1 registro".
-7. Quem cataloga recebe a grade de exemplares aberta ([exemplares](items.md), item 17); com código de barras, o cursor vai para a linha daquele exemplar. Quem não cataloga vê a família aberta, sem grade.
-8. O servidor diz o que achou em atributos de `#families` (`data-scan`, `data-scan-instance`, `data-scan-item`, `data-scan-isbn`); o script da página abre a grade ou o formulário. Nada disso é decidido no JavaScript.
-9. Com mudança não gravada em outra grade ou formulário, vale a pergunta de sempre antes de trocar ([edição](editing.md), item 32).
-10. `GET /equipe/acervo/nova?isbn=` devolve o formulário da família nova com o ISBN preenchido; o valor passa pela mesma validação (ISBN inválido é ignorado). O que é herdado do registro anterior ([criação](record-creation.md), item 17) continua valendo.
+6. A match returns the listing itself with a single family already open and the Instance marked as found. The count says "1 record."
+7. Catalogers get the item grid open ([items](items.md), item 17). For a barcode, move the cursor to that item's row. Other users see the expanded family without a grid.
+8. The server reports the result in `#families` attributes (`data-scan`, `data-scan-instance`, `data-scan-item`, `data-scan-isbn`). The page script opens the grid or form. JavaScript only acts on the server's decision.
+9. If another grid or form has unsaved changes, ask the usual question before switching ([editing](editing.md), item 32).
+10. `GET /equipe/acervo/nova?isbn=` returns a new-family form with the ISBN filled in. Apply the same validation and ignore an invalid ISBN. Inheritance from the previous record still applies ([creation](record-creation.md), item 17).
 
-### Leitura
+### Read
 
-11. A camada app pede à porta da listagem (`CatalogListing::scanned`) o dono de um código: a cabeça da família (Hub ou Obra), a Instância e, para código de barras, o exemplar. A leitura é direta na base, pelo índice único de `items.barcode` e pela chave de `match_keys`; não depende do índice de busca, então um exemplar gravado há um segundo já é achado.
+11. The app layer asks the listing port (`CatalogListing::scanned`) for the code's owner: family head (Hub or Work), Instance, and, for a barcode, item. Read directly from the database using the unique `items.barcode` index and the `match_keys` key. This bypasses the search index, so an item saved a second ago is already findable.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- Busca do catálogo por código de barras e por ISBN: `catalogue/search.pl` (índices `bc` e `nb`), que mostra a lista de resultados; para um resultado só, vai ao detalhe (`catalogue/detail.pl`).
-- Normalização de ISBN: `C4::Koha::NormalizeISBN` e `GetVariationsOfISBN`.
-- "Acrescentar exemplar": `cataloguing/additem.pl?biblionumber=`.
+- Catalog search by barcode and ISBN: `catalogue/search.pl` (`bc` and `nb` indexes), which shows results. A single result opens the detail (`catalogue/detail.pl`).
+- ISBN normalization: `C4::Koha::NormalizeISBN` and `GetVariationsOfISBN`.
+- "Add item": `cataloguing/additem.pl?biblionumber=`.
 
-## 3. Paridade
+## 3. Parity
 
-`livre` (interface e busca). Diferença intencional: o Koha leva ao detalhe do registro; o Elzevir leva direto à grade de exemplares, que é onde o trabalho acontece.
+`livre` (interface and search). Intentional difference: Koha opens the record detail. Elzevir opens the item grid directly, where the work happens.
 
-Testes: `crates/elzevir-app/src/listing.rs` (a regra, caso a caso), `crates/elzevir-store/tests/listing.rs` (leitura por código de barras e por ISBN-10/13 sobre os registros do oráculo) e `crates/elzevir-web/tests/staff_catalog.rs` (atributos da página e formulário com ISBN).
+Tests: `crates/elzevir-app/src/listing.rs` (decision rule, case by case), `crates/elzevir-store/tests/listing.rs` (barcode and ISBN-10/13 lookup on oracle records), and `crates/elzevir-web/tests/staff_catalog.rs` (page attributes and form with ISBN).
 
-## 4. Fora desta versão
+## 4. Out of scope for this version
 
-- Rascunhos de fontes externas (Z39.50, SRU, IA) para o ISBN que a base não tem: Fase 4, atrás da porta `DraftSource` (spec de interação §17).
-- Aviso de duplicata ao digitar um ISBN já cadastrado dentro do formulário de família nova (§6.3 item 5): hoje o bipe na busca resolve antes de o formulário abrir.
-- ISSN bipado (periódicos).
+- External drafts (Z39.50, SRU, AI) for an ISBN absent from the local database: Phase 4, behind `DraftSource` (interaction spec §17).
+- Duplicate warning when entering an existing ISBN inside the new-family form (§6.3 item 5). Today a scan in search resolves it before the form opens.
+- Scanned ISSN (serials).
