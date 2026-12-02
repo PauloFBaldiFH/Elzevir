@@ -174,12 +174,15 @@ pub(crate) async fn page(
     if open.method == "sql" && !sql {
         return StatusCode::FORBIDDEN.into_response();
     }
-    library.retain(|(_, title, _, mode)| {
+    library.retain(|(_, title, _, mode, _)| {
         (open.method.is_empty() || *mode == open.method) && title.to_lowercase().contains(&search)
     });
     page.method = open.method;
-    if open.order == "revision" {
-        library.sort_by(|a, b| b.2.cmp(&a.2).then(a.1.cmp(&b.1)).then(a.0.cmp(&b.0)));
+    // Stable sorting keeps the library's title and ID order when values tie.
+    match open.order.as_str() {
+        "revision" => library.sort_by_key(|row| std::cmp::Reverse(row.2)),
+        "recent" => library.sort_by(|a, b| b.4.cmp(&a.4)),
+        _ => {}
     }
     page.page_size = match open.page_size {
         None => 20,
