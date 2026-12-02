@@ -40,7 +40,9 @@ mod runtime;
 mod service_view;
 mod setup;
 pub use inspection::{Inspection, InspectionAction, InstallationIssue};
-pub use setup::{Setup, SetupProfile, setup, setup_with_login};
+pub use setup::{
+    Setup, SetupDestination, SetupProfile, setup, setup_at, setup_complete, setup_with_login,
+};
 mod sharing;
 mod transfer;
 mod tunnel_view;

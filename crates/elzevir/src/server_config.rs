@@ -249,6 +249,7 @@ pub(crate) fn render_init(
     data_dir: &Path,
     listen: SocketAddr,
     insecure_cookies: bool,
+    language: Option<&str>,
 ) -> Result<String, ConfigError> {
     validate_name(name)?;
     let mut config = FileConfig {
@@ -261,7 +262,7 @@ pub(crate) fn render_init(
             listen,
             insecure_cookies,
             iri_base: None,
-            lang: None,
+            lang: language.map(str::to_owned),
         },
     };
     config.validate()?;

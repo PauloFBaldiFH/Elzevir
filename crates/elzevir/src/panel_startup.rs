@@ -163,18 +163,20 @@ pub(crate) fn open(
             }
             Some(InspectionAction::Create) => {}
         }
-        if let Some(setup) =
-            elzevir_panel::setup_with_login(lang, "admin", ascii).map_err(|e| e.to_string())?
-        {
-            let mut init = crate::init::InitArgs::first_use(
-                args.lang.clone(),
-                args.listen,
-                args.insecure_cookies,
-            );
-            init.listen = crate::listen_port::ensure(init.listen, None, lang)?;
+        let mut init =
+            crate::init::InitArgs::first_use(args.lang.clone(), args.listen, args.insecure_cookies);
+        init.listen = crate::listen_port::ensure(init.listen, None, lang)?;
+        if let Some(setup) = init.review(lang, ascii)? {
+            let mut next = args.clone();
+            next.lang = Some(setup.language.to_owned());
+            next.listen = None;
+            let name = setup.name.clone();
+            let language = setup.language;
             crate::init::initialize(&init, Some(setup))?;
-            // Return to the new institution; starting service is a separate explicit action.
-            return open(args, ascii, false, no_self_update);
+            let start =
+                elzevir_panel::setup_complete(language, &name, !crate::panel_cli::managed(), ascii)
+                    .map_err(|e| e.to_string())?;
+            return open(&next, ascii, start, no_self_update);
         }
     }
 }
@@ -201,6 +203,7 @@ mod tests {
             &folder,
             "127.0.0.1:7390".parse().unwrap(),
             true,
+            None,
         )
         .unwrap();
         fs::write(folder.join("server.toml"), config).unwrap();

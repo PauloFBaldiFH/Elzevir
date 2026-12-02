@@ -100,6 +100,15 @@ impl Inspection {
             section.key()
         };
         let help = match section {
+            Section::Diagnostics => match self.issue {
+                InstallationIssue::New => "inspect-new-help",
+                InstallationIssue::MissingAdministrator => "inspect-admin-help",
+                InstallationIssue::Legacy => "inspect-legacy-next",
+                InstallationIssue::InvalidConfig => "inspect-config-next",
+                InstallationIssue::MissingDatabase => "inspect-db-next",
+                InstallationIssue::Unavailable => "inspect-preserve",
+            }
+            .to_owned(),
             Section::Dashboard | Section::Settings if fresh => "inspect-new-help".to_owned(),
             Section::Dashboard | Section::Settings
                 if self.issue == InstallationIssue::MissingAdministrator =>
