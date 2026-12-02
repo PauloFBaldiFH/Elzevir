@@ -117,3 +117,7 @@ PR #300 has integrated Milestone C. Milestone D covers the opportunity 07 with f
 ## Continuity of Milestone E
 
 The PR #304 integrated Milestone D into `be79b410`. Milestone E meets the 08 opportunity. The operator chooses between free address and own domain, reviews the scope of the publication and consults the evidence of registration, connector, local HTTP and public HTTPS. In terminal, the test library responded to the two local probes. The explicit query in installation without registration produced a failure receipt. External publication and separate diagnosis of DNS, connection and TLS have their own approval conditions. Milestone F starts with the experience of first access after the review of this milestone. [Comparison with references 10 to 12, reproduction and to-dos](evidence/milestone-e/README.md)
+
+## Milestone F and the next review
+
+The first-use wizard now ends with a review and an explicit service decision. The terminal exercise follows the operator into the live staff site and checks how an invalid installation is diagnosed. The next architecture study covers storage and tunnel adapters independently. Its acceptance criteria and the remaining cross-platform checks are recorded with the [Milestone F evidence](evidence/milestone-f/README.md).
