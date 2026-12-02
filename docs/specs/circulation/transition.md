@@ -1,35 +1,35 @@
-# Máquina de estados da circulação
+# Circulation state machine
 
-> Status: tarefa 1.12 (v0). Base: Koha 26.05.05. Primeira versão da função pura `transition()` (doc 03, §3.5): só o necessário para rodar os cenários de vencimento e multa.
+> Status: task 1.12 (v0). Based on Koha 26.05.05. First version of the pure `transition()` function (doc 03, §3.5), with only what is needed to run due date and fine scenarios.
 
-## 1. Comportamento
+## 1. Behavior
 
-1. Um exemplar está **disponível** ou **emprestado** (com o instante do vencimento).
-2. Eventos: **empréstimo**, **renovação** e **devolução**, cada um com o instante em que acontece.
-3. Empréstimo de exemplar disponível: fica emprestado, com o vencimento de [vencimento.md](due-date.md), sem segundos.
-4. Renovação de exemplar emprestado: o novo prazo (`renewalperiod`, ou `issuelength` se vazio) parte do vencimento atual ou do instante da renovação, conforme `ManualRenewalPeriodBase` (`date_due` ou `now`).
-5. Devolução de exemplar emprestado: fica disponível. Com `CalculateFinesOnReturn`, a transição traz a multa de [multa.md](fines.md), contada do vencimento até a devolução; sem a preferência, não traz multa.
-6. Recusas: empréstimo de exemplar que não está disponível; renovação ou devolução de exemplar que não está emprestado; vencimento impossível de calcular (nenhum dia aberto).
-7. A função é pura: o mesmo estado, evento e contexto dão sempre o mesmo resultado. Regras e preferências entram já resolvidas.
+1. An item is either **available** or **checked out**, with its due instant.
+2. The events are **checkout**, **renewal**, and **check-in**, each with the instant at which it occurs.
+3. Checking out an available item makes it checked out, with the [due date](due-date.md) calculated without seconds.
+4. Renewing a checked-out item starts the new period (`renewalperiod`, or `issuelength` if empty) from the current due date or from the instant of renewal, according to `ManualRenewalPeriodBase` (`date_due` or `now`).
+5. Checking in a checked-out item makes it available. With `CalculateFinesOnReturn`, the transition includes the [fine](fines.md) calculated from the due date to check-in. Without the preference, it includes no fine.
+6. Rejections: checkout of an unavailable item, renewal or check-in of an item that is not checked out, or a due date that cannot be calculated because no day is open.
+7. The function is pure: the same state, event, and context always yield the same result. Rules and preferences are resolved before they are passed in.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- `C4::Circulation::AddIssue`, `AddRenewal` e `AddReturn` (`reference/koha/C4/Circulation.pm`), só a parte de vencimento e multa.
+- `C4::Circulation::AddIssue`, `AddRenewal`, and `AddReturn` (`reference/koha/C4/Circulation.pm`), covering due dates and fines only.
 
-## 3. Paridade
+## 3. Parity
 
-`exigida` nas saídas de vencimento e multa; os cenários estão em [vencimento.md](due-date.md) e [multa.md](fines.md).
+`exigida` for due date and fine outputs. Scenarios are in [due dates](due-date.md) and [fines](fines.md).
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Renovar com base `now` um empréstimo que ainda não venceu: o prazo conta do instante da renovação.
-2. Devolver sem `CalculateFinesOnReturn`: sem multa, mesmo com atraso.
-3. Emprestar um exemplar já emprestado: recusa.
+1. Renewing a loan that has yet to expire with base `now`: the period starts at the instant of renewal.
+2. Checking in without `CalculateFinesOnReturn`: no fine, even if overdue.
+3. Checking out an item already checked out: rejected.
 
-## 5. Desvios
+## 5. Deviations
 
-Nenhum.
+None.
 
-## 6. Fora do escopo (v0)
+## 6. Out of scope (v0)
 
-- Reservas, transferências, exemplar perdido ou retirado, limites de empréstimo e de renovação, bloqueios do leitor, débitos: cada um com sua tarefa.
+- Holds, transfers, lost or withdrawn items, checkout and renewal limits, patron blocks, and debts each have their own task.
