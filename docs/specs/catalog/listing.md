@@ -1,119 +1,119 @@
-# Listagem da equipe (v0)
+# Staff listing (v0)
 
-> Status: v1. Tarefa 2.3; lista compacta e foco (itens 27 a 32) exportação do registro (itens 33 a 36) e foco 80/20 (itens 37 a 41) são da tarefa 2.4, partes 1 a 3. Antes: v0, tarefa 2.3 (parte 1: leitura das famílias; parte 2: tela da equipe e busca). Base: [spec de interação](../../UI_BIBFRAME_INTERACTION_SPEC.md) §2, §8 e §11 e [modelo bibliográfico](bibliographic-model.md). A medição com 1 milhão de registros (parte 3) vem depois.
+> Status: v1. Task 2.3. The compact list and focus (items 27 through 32), record export (items 33 through 36), and 80/20 focus (items 37 through 41) belong to task 2.4, parts 1 through 3. Previously: v0, task 2.3 (part 1: reading families; part 2: staff screen and search). Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §2, §8, and §11 and the [bibliographic model](bibliographic-model.md). The measurement with 1 million records (part 3) comes later.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Famílias
+### Families
 
-1. A listagem mostra **famílias**. Uma família é um Hub com todas as suas Obras, ou uma Obra fora de qualquer Hub. Obra de um Hub só aparece dentro da família do Hub.
-2. Cada família traz:
-   - o título do Hub, quando é um Hub;
-   - cada Obra, por id, com título preferido, contribuidor principal (a entrada principal; sem ela, o primeiro contribuidor), classificação, idiomas e assuntos;
-   - as Instâncias de cada Obra, por id, com versão do registro, título, edição, editora, data, primeiro ISBN e categoria;
-   - os Itens de cada Instância.
-3. A linha mostra até 3 assuntos por Obra e conta o resto ("+N"). Mostra até 4 pílulas de exemplar por Instância e conta o resto ("+N exemplares"). Mostra também o total de exemplares e quantos estão disponíveis.
-4. Pílula: unidade, localização, número de chamada e tombo, com o sinal de balcão. Ordem: disponíveis primeiro, depois por tombo; empate mantém a ordem de criação.
+1. The listing shows **families**. A family is a Hub with all its Works or a Work outside any Hub. A Work in a Hub appears only within the Hub's family.
+2. Each family includes:
+   - the Hub title, when it is a Hub;
+   - each Work by ID, with preferred title, primary contributor (main entry, or first contributor if absent), classification, languages, and subjects;
+   - the Instances of each Work by ID, with record version, title, edition, publisher, date, first ISBN, and category;
+   - the Items of each Instance.
+3. The row shows up to 3 subjects per Work and counts the rest ("+N"). It shows up to 4 item badges per Instance and counts the rest ("+N items"). It also shows the total number of items and how many are available.
+4. Badge: branch, location, call number, and accession number, with the desk indicator. Order: available first, then by accession number, with ties kept in creation order.
 
-### Sinal de balcão
+### Desk indicator
 
-5. O sinal de cada exemplar sai de `ItemStatus::signal`, nunca da tela:
-   - **fora de circulação** (vermelho): `withdrawn`, `lost` ou `damaged` diferente de 0;
-   - senão, **não emprestável** (cinza): `not_for_loan` ou `restricted` diferente de 0;
-   - senão, **disponível** (verde).
-6. Fora de circulação vence não emprestável: uma obra de referência perdida não está na estante. Emprestado (amarelo) e em trânsito ou reservado (azul) chegam com a circulação (Fase 3).
+5. Each item's indicator comes from `ItemStatus::signal`, never from the screen:
+   - **out of circulation** (red): `withdrawn`, `lost`, or `damaged` differs from 0;
+   - otherwise, **not for loan** (gray): `not_for_loan` or `restricted` differs from 0;
+   - otherwise, **available** (green).
+6. Out of circulation takes precedence over not for loan. A lost reference book is off the shelf. Checked out (yellow) and in transit or on hold (blue) come with circulation (Phase 3).
 
-### Ordem e páginas
+### Order and pages
 
-7. As famílias são ordenadas pela **chave de ordenação** do título do Hub ou da Obra: minúsculas, sem acentos, sem pontuação e com espaços únicos. Assim, "Ética", "ética" e "[Ética]" ficam juntas.
-8. Empate na chave: Hub antes de Obra, e depois o id. A ordem é total, então uma página pode começar depois de qualquer família.
-9. A paginação é por **cursor** (chave e família), 30 famílias por página, sem `OFFSET`. A página lê uma família a mais para saber se existe a próxima, sem contar o total.
-10. A chave fica em `works.sort_key` e `hubs.sort_key` (migração 8, com índices parciais por chave e id). É recalculada ao criar Hub, acrescentar registro, substituir a descrição e editar o título da Obra. Bancos anteriores são preenchidos na migração.
-11. Cada página é lida num número fixo de consultas ao pool de leitura: uma para as famílias e uma para cada parte (títulos de Hub, Obras, idiomas, assuntos, Instâncias e Itens), qualquer que seja o tamanho da página.
+7. Families are sorted by the **sort key** of the Hub or Work title: lowercase, without accents or punctuation, and with single spaces. This keeps "Ética," "ética," and "[Ética]" together.
+8. Sort key ties put Hubs before Works, then sort by ID. The ordering is total, so a page can start after any family.
+9. Pagination uses a **cursor** (key and family), with 30 families per page and no `OFFSET`. The page reads one extra family to find out whether there is a next page, without counting the total.
+10. The key is stored in `works.sort_key` and `hubs.sort_key` (migration 8, with partial indexes by key and ID). It is recalculated when creating a Hub, adding a record, replacing the description, or editing the Work title. Older databases are backfilled by the migration.
+11. Each page is read in a fixed number of queries to the read pool: one for families and one for each part (Hub titles, Works, languages, subjects, Instances, and Items), regardless of page size.
 
-### Busca na mesma tela
+### Search on the same screen
 
-12. A busca filtra a mesma lista: com texto, as famílias saem das Instâncias que o índice encontrou (busca de texto, ISBN, CDD, número de chamada, código de barras e tombo, como no OPAC). Sem texto, é a listagem por título.
-13. Os resultados são agrupados por família (o Hub, quando a Obra tem um; senão a Obra) e as famílias saem na ordem do seu melhor resultado. Na família, as Instâncias encontradas vêm primeiro na sua Obra e com destaque.
-14. A página da busca lê 60 resultados e termina antes do resultado que abriria a 31ª família. A próxima página começa nesse resultado (`from`), então nenhum resultado é pulado. Uma família cujos resultados caem em duas páginas aparece nas duas.
-15. A busca usa no máximo 256 caracteres. `from` acima de 10.000 é lido como 10.000.
+12. Search filters the same list. With text, families come from the Instances found by the index (text, ISBN, DDC, call number, barcode, and accession number searches, as in the OPAC). Without text, it lists by title.
+13. Results are grouped by family (the Hub when the Work has one, otherwise the Work), and families appear in order of their best result. Within a family, matched Instances appear first in their Work and are highlighted.
+14. The search page reads 60 results and stops before the result that would open the 31st family. The next page starts at that result (`from`), so no result is skipped. A family with results across two pages appears on both.
+15. Search uses at most 256 characters. `from` above 10,000 is read as 10,000.
 
-### Tela
+### Screen
 
-16. `GET /equipe/acervo` exige sessão da equipe. A página inicial da equipe tem o link.
-17. Parâmetros: `q` (busca), `after` (cursor da listagem) e `from` (resultado inicial da busca). Cursor malformado ou com mais de 2.048 caracteres é lido como a primeira página.
-18. A última linha da página carrega a próxima com HTMX quando aparece na tela (`hx-trigger="intersect once"`), e o servidor devolve só as linhas. Sem JavaScript, a mesma linha é um link para a próxima página.
-19. O formulário de busca troca a lista inteira com HTMX e muda a URL; sem JavaScript, é um GET comum.
-20. A pílula escreve o sinal por extenso, além da cor. Linhas fora da tela não são desenhadas (`content-visibility: auto`).
-21. A tela segue o esboço v9: barra fixa com a busca e os botões de colunas, e fundo pontilhado. Cada família é uma grade de cinco trilhas (Autoridades, Hub, Obra, Instância, Exemplares), cada uma com o seu cabeçalho. A trilha do Hub some quando a família não tem Hub. Instância e Exemplares dividem as mesmas linhas (`subgrid`), então os exemplares ficam ao lado da sua Instância.
-21a. Os botões "Authorities" e "Hub" ocultam e mostram essas colunas em todas as famílias (`aria-pressed`). A escolha é de cada pessoa e fica no navegador (`localStorage`); sem JavaScript os botões não aparecem e todas as colunas ficam visíveis. Ocultar uma coluna oculta também as cordas que saem dela.
-22. Cada bloco é um cartão com selo e cor do seu tipo ("Agente", "Obra • por", "Instância • 2. ed."), com os campos rotulados: nome autorizado no Agente; título uniforme no Hub; título da obra, agentes, classificação e assuntos na Obra; capa, título, imprenta, ISBN e material na Instância. A Instância encontrada pela busca tem contorno destacado. Na coluna de Autoridades, por enquanto só leitura, aparece o contribuidor principal de cada Obra, uma vez por família. A capa ainda é um marcador colorido com título e ISBN (capas reais: §6.4).
-23. Os exemplares são faixas empilhadas ao lado da sua Instância, uma por exemplar, com fundo e borda da cor do sinal. Cada faixa começa com o ícone do tipo de material da Instância (livro, periódico, mapa, partitura, som, vídeo, digital, material visual, misto), na cor do sinal, seguido do nome do sinal por extenso; por isso a barra não tem legenda. Os ícones vêm de `/static/elzevir-icons.svg`. Um último item "+N exemplares — ver todos" leva ao registro.
-24. Cada cartão e cada faixa dizem quais são os seus pais (`data-node`; `data-parent` com os pais separados por espaço) e o rótulo de cada ligação, na mesma ordem e separados por `|`, escritos pelo servidor a partir do Fluent ("written by", "work", "edition", "items"). O módulo `elzevir-catalog.js` desenha, num `<svg>` sobreposto que não captura cliques, uma curva Bézier da borda direita de cada pai até cada filho: tracejada e roxa quando o pai é uma autoridade, cheia nas demais. Uma corda nunca passa por trás de um bloco: entre colunas vizinhas ela fica no vão, e quando pula uma coluna (autoridade direto para a Obra, passando pelo Hub) atravessa essa coluna numa faixa livre acima, entre ou abaixo dos blocos, a mais próxima do destino. O rótulo aparece uma vez por pai, sobre um fundo, no meio da curva ou no trecho que atravessa a coluna, quando há espaço. As curvas são refeitas por `ResizeObserver` e para as linhas que o HTMX acrescenta, e todas as posições são lidas antes de qualquer escrita.
-25. Em tela estreita as colunas se empilham, o cabeçalho some e as curvas não são desenhadas. Não há `<script>` nem `style` inline, porque a CSP proíbe. O foco 80/20 e a trilha são da tarefa 2.4; criar e ligar autoridades, da 2.9; capas (§6.4), "+ Nova" (2.6) e os estados de circulação, depois.
+16. `GET /equipe/acervo` requires a staff session. The staff home page links to it.
+17. Parameters: `q` (search), `after` (listing cursor), and `from` (first search result). A malformed cursor or one longer than 2,048 characters is read as the first page.
+18. The last row of a page loads the next one with HTMX when it becomes visible (`hx-trigger="intersect once"`), and the server returns only the rows. Without JavaScript, the same row is a link to the next page.
+19. The search form replaces the entire list with HTMX and changes the URL. Without JavaScript, it is a regular GET.
+20. The badge spells out the indicator as well as using color. Offscreen rows are not rendered (`content-visibility: auto`).
+21. The screen follows the v9 sketch: a fixed bar with search and column buttons and a dotted background. Each family is a grid with five tracks (Authorities, Hub, Work, Instance, Items), each with its own heading. The Hub track disappears when the family has no Hub. Instance and Items share rows (`subgrid`), so items sit beside their Instance.
+21a. The "Authorities" and "Hub" buttons hide and show those columns across all families (`aria-pressed`). The choice is per user and stays in the browser (`localStorage`). Without JavaScript, the buttons are hidden and all columns stay visible. Hiding a column also hides its connectors.
+22. Each block is a card with a badge and color for its type ("Agent," "Work • por," "Instance • 2nd ed.") and labeled fields: authorized name on Agent; uniform title on Hub; work title, agents, classification, and subjects on Work; cover, title, imprint, ISBN, and material on Instance. An Instance found by search has a highlighted outline. The Authorities column is read-only for now and shows each Work's primary contributor, once per family. The cover is still a colored placeholder with title and ISBN (real covers: §6.4).
+23. Items are strips stacked next to their Instance, one per item, with a background and border in the indicator's color. Each strip starts with the Instance's material type icon (book, serial, map, score, sound, video, digital, visual material, mixed), in the indicator's color, followed by its name in full, so the bar has no legend. Icons come from `/static/elzevir-icons.svg`. A final "+N items — view all" item leads to the record.
+24. Each card and strip declares its parents (`data-node`, `data-parent` with space-separated parents) and the label for each connection in the same order and separated by `|`, written by the server from Fluent ("written by," "work," "edition," "items"). The `elzevir-catalog.js` module draws a Bézier curve from each parent's right edge to each child in an overlaid `<svg>` that does not intercept clicks. The curve is dashed and purple for authority parents, solid elsewhere. A connector never goes behind a block. Between adjacent columns it stays in the gap, and when it skips a column (authority directly to Work, skipping Hub), it crosses that column through an open band above, between, or below blocks, closest to the destination. The label appears once per parent over a background, in the middle of the curve or in the section that crosses the column, when space permits. Curves are redrawn by `ResizeObserver` and for rows HTMX adds, and all positions are read before any writes.
+25. On narrow screens, columns stack, the heading disappears, and curves are not drawn. There is no inline `<script>` or `style` because CSP forbids it. The 80/20 focus and breadcrumb belong to task 2.4, authority creation and linking to 2.9, and covers (§6.4), "+ New" (2.6), and circulation states come later.
 
-### Desempenho
+### Performance
 
-26. Medido com `cargo bench -p elzevir --bench opac`, que monta 1 milhão de registros (o export da equipe repetido) e passa pelo roteador inteiro, com sessão e renderização. Numa máquina de 4 núcleos, em 2026-11-14, com 2.000 páginas cada:
-    - listagem, a partir de cursores espalhados pelo catálogo: p50 1,56 ms, p95 2,41 ms, p99 2,85 ms;
-    - busca: p50 2,37 ms, p95 6,42 ms, p99 8,61 ms.
+26. Measured with `cargo bench -p elzevir --bench opac`, which builds 1 million records (repeating the staff export) and goes through the full router, with session and rendering. On a 4-core machine on 2026-11-14, with 2,000 pages each:
+    - listing from cursors spread across the catalog: p50 1.56 ms, p95 2.41 ms, p99 2.85 ms;
+    - search: p50 2.37 ms, p95 6.42 ms, p99 8.61 ms.
 
-    O critério da tarefa é p95 abaixo de 50 ms no servidor. Em 2026-11-19, já com a faixa de facetas, as listas salvas e a seleção na página, a navegação deu p95 de 18,4 ms e a busca, 21,7 ms ([facetas](facets.md), desempenho).
+    The task criterion is p95 below 50 ms on the server. On 2026-11-19, with the facet strip, saved lists, and page selection already in place, browsing gave p95 18.4 ms and search 21.7 ms ([facets](facets.md), performance).
 
-### Lista compacta e foco (tarefa 2.4, parte 1)
+### Compact list and focus (task 2.4, part 1)
 
-27. Cada família aparece como uma **linha compacta** (spec de UI §20 item 2): ícone do material da primeira Instância, título (do Hub ou da Obra), o selo "Hub" quando é Hub, quantas Obras e Instâncias tem, os agentes como chips (cada nome uma vez), a classificação da primeira Obra e "N de M disponíveis" somando as Instâncias. Sem exemplares, diz que não há exemplares.
-28. A linha é o `<summary>` de um `<details>`, e os blocos com cordas (itens 21 a 25) são o conteúdo dele. Abrir a linha é **focar a família**: sem JavaScript o navegador abre e fecha com clique, `Enter` ou espaço, e mais de uma pode ficar aberta.
-29. Com o módulo `elzevir-catalog.js`, só uma família fica em foco: abrir uma fecha a anterior. A URL guarda o foco no fragmento (`#f-w40`, `#f-h3`, o mesmo token do cursor sem a chave), então recarregar ou mandar o link reabre a família, se ela estiver na página. A trilha no alto mostra "Acervo › título da família" enquanto há foco.
-30. Teclado, fora de campos de texto: `↑` e `↓` passam de linha em linha; `Enter` abre ou fecha; `Esc` fecha a família em foco e devolve o cursor à linha dela; `/` vai para a busca.
-31. As cordas são desenhadas quando a família abre e refeitas quando ela muda de tamanho; família fechada não tem cordas.
-32. A busca abre sozinha a primeira família que tem uma Instância encontrada.
+27. Each family appears as a **compact row** (UI spec §20 item 2): first Instance's material icon, title (Hub or Work), "Hub" badge if a Hub, number of Works and Instances, agents as chips (each name once), first Work's classification, and "N of M available" across its Instances. With no items it says there are none.
+28. The row is the `<summary>` of a `<details>`, and the blocks with connectors (items 21 to 25) are its content. Opening the row **focuses the family**. Without JavaScript, the browser opens and closes it with a click, `Enter`, or space, and more than one may be open.
+29. With the `elzevir-catalog.js` module, only one family is focused: opening one closes the previous one. The URL keeps focus in the fragment (`#f-w40`, `#f-h3`, the same token as the cursor without the key), so reloading or sending the link reopens the family if it is on the page. The breadcrumb at the top shows "Catalog › family title" while a family is focused.
+30. Keyboard outside text fields: `↑` and `↓` move between rows, `Enter` opens or closes, `Esc` closes the focused family and returns the cursor to its row, and `/` goes to search.
+31. Connectors are drawn when the family opens and redrawn when it changes size. A closed family has none.
+32. Search automatically opens the first family with a matched Instance.
 
-### Exportar o registro (tarefa 2.4, parte 2)
+### Exporting the record (task 2.4, part 2)
 
-33. O cartão da Instância tem "Export", um menu (`<details>`, sem JavaScript) com MARC21, MARCXML, UNIMARC, UNIMARC XML, BIBFRAME (Turtle e RDF/XML) e os formatos de citação RIS, BibTeX, MODS e Dublin Core (spec de UI §20 item 11; [citação e intercâmbio](citation-and-interchange.md)).
-34. `GET /equipe/acervo/instancia/{id}/marc?format=marc21|marcxml|unimarc|unimarcxml` exige sessão da equipe e devolve o registro como anexo: `elzevir-{id}.mrc` (`application/marc`) ou `elzevir-{id}.xml` (`application/marcxml+xml`), e para UNIMARC `elzevir-{id}-unimarc.mrc` ou `.xml` ([UNIMARC](unimarc.md), item 16). Sem `format`, é MARC21. Formato desconhecido é 400; Instância que não existe é 404.
-35. O registro sai pela mesma regra da exportação em lote (`docs/specs/catalog/command-line.md`): registro que ninguém editou sai com os bytes guardados, e editado sai por `bibframe_to_marc` a partir do original. O MARCXML é esse mesmo registro escrito como documento MARCXML, igual ao do Koha (`MARC::File::XML::record`).
-36. Registro que não cabe em ISO 2709, ou fonte guardada ilegível, é 500 com o motivo no corpo da resposta (a rota é só da equipe, e o motivo diz o que corrigir no registro).
+33. The Instance card has "Export," a menu (`<details>`, no JavaScript) with MARC21, MARCXML, UNIMARC, UNIMARC XML, BIBFRAME (Turtle and RDF/XML), and citation formats RIS, BibTeX, MODS, and Dublin Core (UI spec §20 item 11; [citation and interchange](citation-and-interchange.md)).
+34. `GET /equipe/acervo/instancia/{id}/marc?format=marc21|marcxml|unimarc|unimarcxml` requires a staff session and returns the record as an attachment: `elzevir-{id}.mrc` (`application/marc`) or `elzevir-{id}.xml` (`application/marcxml+xml`), and for UNIMARC `elzevir-{id}-unimarc.mrc` or `.xml` ([UNIMARC](unimarc.md), item 16). Without `format`, it is MARC21. An unknown format gives 400 and an unknown Instance 404.
+35. Records are exported by the same rule as batch export (`docs/specs/catalog/command-line.md`). An unedited record is exported with the stored bytes, and an edited record goes through `bibframe_to_marc` starting from its original. MARCXML is that same record written as a MARCXML document, as in Koha (`MARC::File::XML::record`).
+36. A record that does not fit in ISO 2709, or an unreadable stored source, returns 500 with the reason in the response body (the route is staff-only, and the reason tells users what to correct in the record).
 
-### Foco 80/20 dentro da família (tarefa 2.4, parte 3)
+### 80/20 focus within the family (task 2.4, part 3)
 
-37. Na família aberta, cada cartão pode receber o foco (`tabindex="0"`) e diz o seu nível (`data-level`: `auth`, `hub`, `work`, `instance`). Clicar num cartão, ou `Enter` com o cursor nele, **foca o nível**: a coluna dele fica com a maior parte da largura (cerca de 80 % do espaço das colunas) e as outras continuam visíveis e ligadas (spec de UI §3). Clicar de novo no mesmo cartão volta à divisão normal.
-38. As outras colunas mudam de forma conforme a distância. A coluna **vizinha** do nível focado vira um **relance** de 8,5 rem: o selo e o primeiro campo do cartão (o título ou o nome), em até três linhas, e nos exemplares o ícone e o sinal. As colunas **distantes** viram **faixas** de 2,5 rem com o selo na vertical e, nos exemplares, só o ícone. No foco de Instância, os exemplares ficam sempre em relance, porque pertencem a ela. Clicar num relance ou numa faixa foca aquela coluna; os links dele só valem depois do foco. Colunas ocultas pelos botões não contam. O vão entre colunas cai de 56 px para 40 px. A mudança é animada (`grid-template-columns`, 0,3 s; nada com `prefers-reduced-motion`), e as cordas acompanham. Em tela estreita (até 60 rem), as colunas já ficam empilhadas, e o foco não muda a largura.
-39. No foco de Instância, as outras Instâncias da família e os exemplares delas ficam esmaecidos (opacidade 0,35) e `inert`, para ninguém mexer no exemplar errado.
-40. A trilha acrescenta o nível focado ("Catalog › título › Work"). `←` e `→` levam o cursor ao primeiro cartão da coluna anterior ou seguinte. `Esc` volta direto à visão geral: fecha a família e desfaz o foco de nível (spec de UI §3, "`Esc` em camadas").
-41. O foco de nível vive só na página: não muda a URL, e recarregar abre a família na divisão normal.
+37. Within the open family, each card can receive focus (`tabindex="0"`) and declares its level (`data-level`: `auth`, `hub`, `work`, `instance`). Clicking a card, or pressing `Enter` with the cursor on it, **focuses the level**. Its column takes most of the width (about 80% of the column space), and the others stay visible and connected (UI spec §3). Clicking the same card again restores the normal split.
+38. Other columns change shape according to distance. A **neighboring** column of the focused level becomes an 8.5 rem **glance**: the badge and first field of the card (title or name) in up to three lines, or the icon and indicator for items. **Distant** columns become 2.5 rem **strips** with a vertical badge and, for items, just the icon. With an Instance focused, items are always a glance because they belong to it. Clicking a glance or a strip focuses that column. Its links work only after it gets focus. Columns hidden by the buttons do not count. The gap between columns drops from 56 px to 40 px. The change is animated (`grid-template-columns`, 0.3 s, none with `prefers-reduced-motion`), and the connectors follow it. On narrow screens (up to 60 rem), the columns are already stacked, and focus does not change width.
+39. When an Instance is focused, other Instances in the family and their items are dimmed (opacity 0.35) and `inert`, to prevent users from acting on the wrong item.
+40. The breadcrumb adds the focused level ("Catalog › title › Work"). `←` and `→` move the cursor to the first card of the preceding or following column. `Esc` goes straight back to the overview: it closes the family and clears level focus (UI spec §3, "layered `Esc`").
+41. Level focus lives only on the page. It does not change the URL, and reloading opens the family in its normal split.
 
-### Todos os campos do bloco focado (tarefa 2.4, parte 3)
+### All fields of the focused block (task 2.4, part 3)
 
-42. Ao receber o foco, um cartão de Obra ou de Instância carrega **todos os campos preenchidos** do registro, só para leitura, por `GET /equipe/acervo/instancia/{id}/campos?level=work|instance` (fragmento HTML, só com sessão da equipe; a Obra usa a primeira Instância dela). Carrega uma vez e fica no cartão; os campos curtos da listagem, fora o título, saem enquanto o cartão está focado. Para quem pode catalogar, o fragmento é o formulário de edição ([edição](editing.md), itens 25 a 32).
-43. Obra: título preferido, conteúdo, contribuições (nome, tipo de agente, papel e "entrada principal"), classificação com o esquema, assuntos com o tipo e o tesauro, idiomas, resumo, público-alvo e obras relacionadas com o tipo de relação. Instância: título, edição, local, editora, data, extensão, série, suporte, identificadores com o tipo e o qualificador, e notas por tipo (geral, conteúdo, local).
-44. A Instância mostra também a **tabela de exemplares**: situação (o mesmo sinal da pílula), código de barras, tombo, número de chamada, biblioteca (com a de posse quando difere), localização, coleção, tipo de item, exemplar e data de aquisição. Preço fica para a aquisição.
-45. Campo vazio não aparece. Um tipo de valor que esta versão não conhece (código guardado por outra versão) recusa a leitura com 503, como o resto do acervo; Instância inexistente dá 404 e `level` desconhecido, 400. A edição desses campos no próprio bloco é a tarefa 2.5.
+42. On focus, a Work or Instance card loads **all populated fields** of the record, read-only, through `GET /equipe/acervo/instancia/{id}/campos?level=work|instance` (HTML fragment, staff session only, a Work uses its first Instance). It loads once and stays on the card. The short listing fields other than the title disappear while the card is focused. For users who can catalog, the fragment is the edit form ([editing](editing.md), items 25 through 32).
+43. Work: preferred title, content, contributions (name, agent type, role, and "main entry"), classification with scheme, subjects with type and thesaurus, languages, summary, audience, and related Works with relationship type. Instance: title, edition, place, publisher, date, extent, series, carrier, identifiers with type and qualifier, and notes by type (general, contents, local).
+44. The Instance also shows the **items table**: status (same indicator as the badge), barcode, accession number, call number, library (with holding library when different), location, collection, item type, copy, and acquisition date. Price is left to acquisitions.
+45. Empty fields are hidden. A value type unknown to this version (a code stored by another version) rejects the read with 503, as in the rest of the catalog. An unknown Instance returns 404 and an unknown `level` returns 400. Editing these fields in the same block is task 2.5.
 
-### Modo completo (pendência da Fase 3, interface §24.5)
+### Full mode (pending from Phase 3, interface §24.5)
 
-46. A listagem tem o botão **Zoom** da interface §24.1 (lupa, `Alt+Z`, `aria-pressed`), à direita dos botões de colunas. O modo fica no cookie `elzevir_zoom_catalog` (caminho `/equipe`), lido pelo servidor só para abrir a página no modo certo; valor desconhecido vale o inicial, que é o **compacto**. Sem JavaScript, a página fica no modo do cookie.
-47. **Compacto** é a linha-família dos itens 27 a 32, sem mudança. **Completo** abre todas as famílias da página com os blocos e as cordas, só para leitura: o servidor manda cada `<details>` já aberto, também nas linhas que o carregador da próxima página traz. O tamanho da página não muda.
-48. No completo, o foco continua por família e por nível (itens 37 a 45): clicar ou dar `Enter` num bloco foca aquele nível, e só ele carrega os campos e o formulário de edição. Abrir uma família não fecha as outras, e a URL não muda ao abrir. `Esc` desfaz o foco de nível e devolve o cursor ao primeiro bloco da família, sem fechar nada; edição pendente pergunta antes, como no item 40.
-49. Voltar ao compacto fecha as famílias, menos a que tem um nível em foco, que passa a ser a família em foco (item 29). As cordas são desenhadas só nas famílias que estão na tela e refeitas quando as outras entram nela (item 31).
-50. Nos dois modos ficam a caixa de seleção do lote, o sinal de disponibilidade, a grade de exemplares, "Emprestar" na pílula disponível e a exportação.
+46. The listing has the **Zoom** button from interface §24.1 (magnifying glass, `Alt+Z`, `aria-pressed`), to the right of the column buttons. The mode stays in the `elzevir_zoom_catalog` cookie (path `/equipe`), read by the server only to open the page in the correct mode. An unknown value uses the initial mode, **compact**. Without JavaScript, the page stays in the cookie's mode.
+47. **Compact** is the unchanged family row from items 27 to 32. **Full** opens all families on the page with blocks and connectors, read-only. The server sends each `<details>` already open, including rows fetched by the next-page loader. Page size stays the same.
+48. In full mode, focus still works by family and level (items 37 to 45). Clicking or pressing `Enter` on a block focuses that level, and only that block loads the fields and edit form. Opening a family does not close the others, and the URL does not change on opening. `Esc` clears level focus and returns the cursor to the first block of the family without closing anything. A pending edit prompts first, as in item 40.
+49. Returning to compact closes all families except the one with a focused level, which becomes the focused family (item 29). Connectors are drawn only in visible families and redrawn when others enter view (item 31).
+50. Both modes retain batch selection checkboxes, the availability indicator, the item grid, "Check out" on the available badge, and export.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-Não há equivalente direto. A lista de resultados da equipe do Koha (`catalogue/search.pl`) é por registro (`biblio`), não por família, e não tem listagem sem busca.
+There is no direct equivalent. Koha's staff results list (`catalogue/search.pl`) is per record (`biblio`), rather than per family, and has no listing without a search.
 
-## 3. Paridade
+## 3. Parity
 
-`livre`: é interface.
+`livre`: this is interface.
 
-Testes:
-- `crates/elzevir-app/src/listing.rs`: chave de ordenação, sinal, pílulas e páginas;
-- `crates/elzevir-store/tests/listing.rs`: 200 registros do oráculo em ordem, Hub e Obra com a mesma chave, famílias por cabeça, renomear Obra, migração 8;
-- `crates/elzevir-web/tests/staff_catalog.rs`: sessão, páginas, linhas para o HTMX, busca, cursor malformado, linha compacta e foco.
+Tests:
+- `crates/elzevir-app/src/listing.rs`: sort key, indicator, badges, and pages;
+- `crates/elzevir-store/tests/listing.rs`: 200 oracle records in order, Hub and Work with the same key, families by head, renaming a Work, migration 8;
+- `crates/elzevir-web/tests/staff_catalog.rs`: session, pages, HTMX rows, search, malformed cursor, compact row, and focus.
 
-## 4. Fora desta parte
+## 4. Outside this part
 
-- Outras ordens (CDD, número de chamada, mais recentes).
-- O bipe de código de barras abrindo a grade daquele exemplar: tarefa 2.7.
-- Artigos iniciais ("O", "A", "The") ainda contam na ordenação. O MARC indica quantos caracteres pular (segundo indicador do 245), mas o modelo ainda não guarda isso.
+- Other sort orders (DDC, call number, newest).
+- Barcode scanning that opens the grid for that item: task 2.7.
+- Leading articles ("O," "A," "The") still count in sorting. MARC specifies how many characters to skip (second indicator of 245), but the model does not yet store it.
