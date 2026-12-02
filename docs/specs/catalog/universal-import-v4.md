@@ -294,3 +294,10 @@ inventory names. Keys are scoped by entity kind and retain leading zeros.
 Only aggregate counts leave the reader. Missing or repeated parent keys keep
 dependent rows pending. The review examines dependencies within this source.
 A later review against the institution is required to resolve external links.
+
+A role may name a different member of the same private set in the plan's
+`members` object. Each override binds the role to an exact member SHA-256;
+other roles use the member selected on the form. Table names are local to
+each member. The reader verifies each selected original to completion before
+combining keys. The row limit applies to the entire review. A missing or
+ambiguous member or a failed read discards all counts.
