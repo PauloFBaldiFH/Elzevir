@@ -370,3 +370,10 @@ registration cannot be committed from that fixture alone.
 cargo test --locked -p elzevir-app -p elzevir-store --test import_patrons
 cargo test --locked -p elzevir --test staff_import patron_copy_selection
 ```
+
+The multi-member CLI and Staff check binds movements to a second dump
+containing a different table of the same name. The primary source's three
+movements then contribute to the count outside the selection; exactly one
+movement from the other original resolves. The receipt identifies both
+verified members. The model test checks a missing bound member and an orphan
+item when the descriptions and items come from different files.
