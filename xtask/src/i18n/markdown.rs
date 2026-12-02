@@ -10,11 +10,11 @@ use super::{Change, git, read, table};
 
 const RENAME_MAP: &str = "tools/i18n/rename-map.tsv";
 
-fn parse(source: &str) -> impl Iterator<Item = (Event<'_>, Range<usize>)> {
+pub(super) fn parse(source: &str) -> impl Iterator<Item = (Event<'_>, Range<usize>)> {
     Parser::new_ext(source, Options::ENABLE_TABLES).into_offset_iter()
 }
 
-fn line(source: &str, byte: usize) -> usize {
+pub(super) fn line(source: &str, byte: usize) -> usize {
     source
         .as_bytes()
         .iter()
