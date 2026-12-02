@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff-only preview of the bounded inventory projection.
 
+mod templates;
 mod transfer;
 
 use std::sync::Arc;
@@ -477,6 +478,7 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             axum::routing::post(transfer::import)
                 .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
         )
+        .route("/equipe/relatorios/estudio/modelo", get(templates::open))
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))
         .route(
             "/equipe/relatorios/emprestimos",
