@@ -1,38 +1,38 @@
-# Renovação
+# Renewal
 
-> Status: tarefa 3.5, partes b e d; reservas e saldo devedor entraram na tarefa 3.10c. A suspensão não bloqueia no balcão (`RestrictionBlockRenewing` desligado). Base: Koha 26.05.05.
+> Status: task 3.5, parts b and d. Holds and outstanding debt were added in task 3.10c. Suspension does not block desk renewal (`RestrictionBlockRenewing` off). Based on Koha 26.05.05.
 
-## 1. Comportamento
+## 1. Behavior
 
-1. O comando `circ.renew`, com a permissão de circulação, recebe o código de barras, o momento (no fuso da biblioteca) e se a equipe passa por cima dos limites (Koha: `override_limit`).
-2. Recusas, nesta ordem e sem gravar nada:
-   - código desconhecido; exemplar sem empréstimo (Koha: `no_checkout`);
-   - empréstimo local (`onsite_checkout`), mesmo passando por cima dos limites;
-   - sem renovações sobrando (`too_many`): `renewalsallowed` ausente, vazio, zero ou não maior que as renovações já feitas, lido como número do Perl;
-   - atraso (`overdue`), conforme `OverduesBlockRenewing`: `allow` (padrão) não bloqueia, `block` bloqueia se algum empréstimo do leitor está atrasado, `blockitem` só se este está;
-   - saldo devedor (`too_much_owing`): o saldo do leitor, débitos menos créditos ainda não usados (`FineNoRenewalsIncludeCredits` ligado), acima de 100 na moeda (`FineNoRenewals`, fixo no padrão do Koha);
-   - reserva (`on_reserve`): uma reserva neste exemplar que ainda não foi atendida, ou uma reserva que o exemplar atenderia, pelas mesmas regras da devolução (`CheckReserves`). Qualquer reserva assim bloqueia, mesmo que outro exemplar do registro esteja livre (`AllowRenewalIfOtherItemsAvailable` desligado);
-   - cedo demais (`too_soon`): com `norenewalbefore`, a renovação só vale a partir do vencimento menos esse número de dias (ou de horas, se `lengthunit` é `hours`). Com `NoRenewalBeforePrecision` = `date` e empréstimo em dias, a partir do começo daquele dia; o padrão `exact_time` conta a hora exata. A recusa diz a data mais cedo.
-3. Passar por cima dos limites dispensa a contagem, o atraso, o saldo devedor e a data mais cedo, mas não a reserva: no Koha, renovar um exemplar reservado pede outra permissão (`AllowRenewalOnHoldOverride`), que o Elzevir ainda não tem.
-4. As regras e o calendário são os da unidade em que o exemplar está, da categoria do leitor e da política do exemplar, como no empréstimo ([emprestimo.md](checkout.md), item 13).
-5. O novo vencimento parte do vencimento atual (`ManualRenewalPeriodBase` = `date_due`, o padrão) ou do momento da renovação (`now`), conforme `[circulation] renewal_base` do `elzevir.toml` (`due_date`, padrão, ou `now`; a troca do Koha traz `now` pela `import-koha-prefs`). Vale para o balcão, o OPAC, a API e o SIP2. O cálculo usa `renewalperiod` (ou `issuelength`, quando `renewalperiod` é vazio; ausente vale 0, como no Koha). Ele é truncado no minuto, como o Koha grava.
-6. A renovação grava o novo vencimento, soma uma renovação e guarda o momento. O empréstimo encerrado leva a contagem.
-7. Renovar pelo empréstimo (o exemplar já está com o mesmo leitor) ainda é recusado; a equipe usa a renovação. O balcão (3.6) junta os dois.
+1. The `circ.renew` command requires circulation permission and takes the barcode, time (in the library's time zone), and whether staff override limits (Koha: `override_limit`).
+2. Rejections, in this order, with no writes:
+   - unknown barcode, then item not checked out (Koha: `no_checkout`);
+   - on-site checkout (`onsite_checkout`), even with a limit override;
+   - no renewals remaining (`too_many`): `renewalsallowed` is absent, empty, zero, or no greater than renewals already made, read as a Perl number;
+   - overdue (`overdue`), according to `OverduesBlockRenewing`: `allow` (default) never blocks, `block` blocks if any of the patron's loans is overdue, and `blockitem` only if this loan is overdue;
+   - outstanding debt (`too_much_owing`): the patron's balance, debits minus unused credits (`FineNoRenewalsIncludeCredits` enabled), exceeds 100 in the currency (`FineNoRenewals`, fixed to Koha's default);
+   - hold (`on_reserve`): an unfilled hold on this item, or a hold the item would fill under the same rules as check-in (`CheckReserves`). Any such hold blocks renewal even if another item of the record is available (`AllowRenewalIfOtherItemsAvailable` off);
+   - too soon (`too_soon`): with `norenewalbefore`, renewal is valid only from the due date minus that many days (or hours if `lengthunit` is `hours`). With `NoRenewalBeforePrecision` = `date` and a loan in days, start at the beginning of that date. The default `exact_time` uses the exact time. The rejection includes the earliest date.
+3. A limit override bypasses counts, overdue status, outstanding debt, and the earliest date. The hold still blocks renewal. In Koha, renewing an item on hold requires a different permission (`AllowRenewalOnHoldOverride`), which Elzevir does not have yet.
+4. Rules and calendar use the branch where the item is, the patron category, and item policy, as for [checkout](checkout.md), item 13.
+5. The new due date starts from the current due date (`ManualRenewalPeriodBase` = `date_due`, the default) or time of renewal (`now`), according to `[circulation] renewal_base` in `elzevir.toml` (`due_date` by default, or `now`. Koha cutover imports `now` through `import-koha-prefs`). This applies at the desk, in OPAC, in the API, and in SIP2. Calculation uses `renewalperiod` (or `issuelength` when `renewalperiod` is empty; absent counts as 0, as in Koha). The result is truncated to the minute, as Koha stores it.
+6. Renewal stores the new due date, increments the renewal count by one, and records the time. The closed loan carries the count.
+7. Renewing through checkout (the item is already with the same patron) is still rejected. Staff use renewal. The desk (3.6) brings both together.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- `C4::Circulation::CanBookBeRenewed`, `GetSoonestRenewDate`, `AddRenewal`, `GetRenewCount` (renovações restantes).
+- `C4::Circulation::CanBookBeRenewed`, `GetSoonestRenewDate`, `AddRenewal`, `GetRenewCount` (remaining renewals).
 
-## 3. Paridade
+## 3. Parity
 
-`exigida`. Prova, por enquanto: `crates/elzevir-domain/src/renewal.rs` (decisão pura) e `crates/elzevir-store/tests/checkout.rs` (renovação pelo comando: cedo demais, renovação a partir do vencimento e a partir do momento, contagem, passar por cima, sem empréstimo, contagem no empréstimo encerrado) e `crates/elzevir/tests/checkin_oracle.rs`, que reproduz `scenarios/circulacao/devolucao-renovacao.koha.json` (gravado por `tools/checkin-recorder/record.py`): cedo demais (`too_soon`), renovação com o calendário da unidade (nova data igual à do Koha) e limite de renovações (`too_many`). O saldo devedor e a reserva (`crates/elzevir-store/tests/checkout.rs`, teste de multa acima do limite e de reserva) não foram gravados no oráculo, que tem um só leitor e não deixa reservar para outra pessoa.
+`exigida`. Evidence so far: `crates/elzevir-domain/src/renewal.rs` (pure decision), `crates/elzevir-store/tests/checkout.rs` (renewal through the command: too soon, renewal from the due date and from renewal time, count, override, no loan, closed loan count), and `crates/elzevir/tests/checkin_oracle.rs`, which replays `scenarios/circulacao/devolucao-renovacao.koha.json` (recorded by `tools/checkin-recorder/record.py`): too soon (`too_soon`), renewal with the branch calendar (same new date as Koha), and renewal limit (`too_many`). Debt and holds (`crates/elzevir-store/tests/checkout.rs`, tests for fines above the limit and for holds) were not recorded in the oracle, which has only one patron and does not allow a hold for someone else.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. `renewalsallowed` = `"many"`: lido como 0, nenhuma renovação.
-2. `norenewalbefore` vazio: sem data mais cedo.
-3. Renovar um empréstimo atrasado com `allow`: renova, e o novo vencimento parte do vencimento antigo; com `renewal_base = "now"`, parte do momento da renovação.
+1. `renewalsallowed` = `"many"`: read as 0, no renewals.
+2. Empty `norenewalbefore`: no earliest date.
+3. Renewing an overdue loan with `allow`: renewal succeeds and the new due date starts from the old due date. With `renewal_base = "now"`, the period starts at renewal time.
 
-## 5. Desvios
+## 5. Deviations
 
-Nenhum.
+None.
