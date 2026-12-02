@@ -2,7 +2,7 @@
   "koha_version": "26.05.05.000",
   "scenario": {
     "id": "vencimento-emprestimo-padrao",
-    "spec": "docs/specs/circulacao/vencimento.md",
+    "spec": "docs/specs/circulation/due-date.md",
     "parity": "required",
     "given": {
       "patron": {

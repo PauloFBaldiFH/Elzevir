@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The public catalog: a page of search results and the page of one record
-//! (docs/specs/opac/busca-e-registro.md).
+//! (docs/specs/opac/search-and-record.md).
 //!
 //! What the OPAC reads goes through [`SearchIndex`] and [`CatalogReader`]; neither reaches
 //! patrons or loans (vision B.5, LGPD).

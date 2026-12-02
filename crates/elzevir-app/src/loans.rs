@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Lending an Item to a patron and taking it back (docs/specs/circulacao/emprestimo.md,
-//! docs/specs/circulacao/devolucao.md).
+//! Lending an Item to a patron and taking it back (docs/specs/circulation/checkout.md,
+//! docs/specs/circulation/check-in.md).
 
 use elzevir_domain::catalog::{BranchId, ItemId, Money};
 use elzevir_domain::checkin::{Destination, LoanOutcome, LostOutcome};
@@ -122,7 +122,7 @@ pub struct CheckedIn {
     /// What happened to a lost Item.
     pub lost: LostOutcome,
     /// What finding a lost Item did to its charges
-    /// (docs/specs/circulacao/lost-items.md, item 15).
+    /// (docs/specs/circulation/lost-items.md, item 15).
     pub found: crate::item_status::LostFound,
     /// Where the Item goes next.
     pub destination: Destination,
@@ -130,7 +130,7 @@ pub struct CheckedIn {
     pub suspended_until: Option<Date>,
     /// The overdue fine the late return charged, as it stands now.
     pub fine: Option<Money>,
-    /// The hold the Item answers, if any (docs/specs/circulacao/reservas.md).
+    /// The hold the Item answers, if any (docs/specs/circulation/holds.md).
     pub hold: Option<CheckinHold>,
 }
 
@@ -167,7 +167,7 @@ pub struct RenewRequest {
     /// When, in the library's time zone.
     pub at: Zoned,
     /// The patron renewing their own loan on the OPAC: the loan must be theirs and no
-    /// restriction may hold (docs/specs/opac/conta-do-leitor.md). `None` at the desk.
+    /// restriction may hold (docs/specs/opac/patron-account.md). `None` at the desk.
     #[serde(default)]
     pub by_patron: Option<PatronId>,
     /// Where the new period starts: `[circulation] renewal_base` of `elzevir.toml`
@@ -362,7 +362,7 @@ pub trait LoanDesk: Send + Sync {
     ) -> Result<CirculationOutput, CirculationDeskError>;
 
     /// The patron renews their own loan on the OPAC; no staff member acts
-    /// (docs/specs/opac/conta-do-leitor.md).
+    /// (docs/specs/opac/patron-account.md).
     ///
     /// # Errors
     ///

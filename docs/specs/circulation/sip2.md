@@ -1,0 +1,119 @@
+# SIP2 server (v0)
+
+> Status: v0, task 4.5. Based on 3M Standard Interchange Protocol 2.00, [checkout](checkout.md), [check-in](check-in.md), [renewal](renewal.md), [patrons](patrons.md), and [the account](account.md). Task criterion: **SIP2 scenarios with the same responses as the oracle with SIP enabled**.
+
+Self-service terminals, return kiosks, and gates use SIP2 to talk to the library system. Elzevir responds like Koha's SIP server (`C4::SIP`), using the same rules as the desk. SIP2 is a codec translating messages into circulation commands and rejections into responses (doc 03, §1.2, item 11).
+
+The task has two parts, each in its own PR:
+
+- **4.5a, codec:** frames, checksum, reading requested messages, and writing responses without networking (items 1 to 15).
+- **4.5b, server:** connection, terminal accounts, login, and each message tied to circulation, with oracle scenarios (items 16 onward).
+
+## 1. Behavior
+
+### Frames (4.5a)
+
+1. A message ends in CR (`\r`). Before reading, clean the message as in Koha (`C4::SIP::SIPServer::read_request`): remove leading whitespace and characters that are not letters, digits, or `[\]^_\``; saem do começo e do fim os caracteres de controle e brancos; saem os LF e CRLF do meio. Uma mensagem vazia depois da limpeza é respondida com `96`.
+2. A message has at most 8 KiB before CR. Above that, close the connection without responding (Koha has no limit. Elzevir bounds it, as it does all external input).
+3. Read bytes as UTF-8. An invalid byte becomes U+FFFD in the field value without rejecting the message.
+4. A response ends in CRLF, or CR with `terminator = "cr"` in the terminal account (Koha default: CRLF). Fixed response `96` (request to resend) and literal resend of the last response always end with CR, as in Koha.
+
+### Error detection (4.5a)
+
+5. The checksum is the 16-bit two's complement of the sum of message bytes through `AZ` inclusive, written as four uppercase hexadecimal digits (`C4::SIP::Sip::Checksum`). For example, `12345` gives 65281 (`FF01`).
+6. A message longer than 11 bytes whose ninth byte from the end starts `AY` enables error detection in the session. The sequence number is the byte after `AY`, and the checksum after `AZ` is checked. A wrong checksum receives `96AZFEF6` and the message is not processed. `97AZFEF5` also enables detection and requests a resend.
+7. With detection on, append `AY<sequência>AZ<checksum>` to every response, using the request sequence (0 if the request had none). A message without `AY` while detection is enabled disables it.
+8. **Resend** (`97`): with no previous response, reply `96`. With a previous response without `AY`, repeat it literally. With `AY`, repeat it with the new sequence and checksum.
+
+### Request messages (4.5a)
+
+9. The message code is the first two bytes. Fixed fields follow Koha's layout (`C4::SIP::Sip::MsgType`, `%handlers`), sliced to each width, with trailing whitespace removed (like Perl `unpack "A"`). A message shorter than the layout has the fields that fit and no variable fields.
+10. Variable fields follow fixed fields, separated by `|`. Each has a two-character code and value. An unknown code for the message is ignored. A duplicate code keeps the first value.
+11. Elzevir reads these messages:
+
+    | Code | Message | Fixed fields | Variable fields |
+    |---|---|---|---|
+    | `93` | Login | user algorithm (1), password algorithm (1) | `CN`, `CO`, `CP` |
+    | `99` | SC Status | status (1), print width (3), protocol version (4) | |
+    | `97` | Resend | | |
+    | `23` | Patron Status | language (3), date (18) | `AO`, `AA`, `AC`, `AD` |
+    | `63` | Patron Information | language (3), date (18), summary (10) | `AO`, `AA`, `AC`, `AD`, `BP`, `BQ` |
+    | `17` | Item Information | date (18) | `AO`, `AB`, `AC` |
+    | `11` | Checkout | SC renewal policy (1), no block (1), date (18), no-block due date (18) | `AO`, `AA`, `AB`, `AC`, `CH`, `AD`, `BO`, `BI` |
+    | `09` | Checkin | no block (1), date (18), return date (18) | `AP`, `AO`, `AB`, `AC`, `CH`, `BI` |
+    | `29` | Renew | third party (1), no block (1), date (18), no-block due date (18) | `AO`, `AA`, `AD`, `AB`, `AJ`, `AC`, `CH`, `BO` |
+    | `35` | End Patron Session | date (18) | `AO`, `AA`, `AC`, `AD` |
+
+12. **Protocol version**: the session starts on 1.00. `93` changes it to 2.00. `99` changes it to the version in the field (`1.` gives 1.00, `2.` gives 2.00, anything else gives 1.00). `93` is read in any version (it switches to 2.00 itself). In 1.00, other 2.00-only messages (`63`, `17`, `29`, `35`) are not read, and `11` and `09` read only 1.00 fields (`AO`, `AA`, `AB`, `AC` and `AP`, `AO`, `AB`, `AC`).
+13. Any other message or a message outside the version receives `96`. **Deviation**: Koha also handles blocking a patron (`01`), holds (`15`), item updates (`19`), enabling a patron (`25`), payment (`37`), and renew all (`65`). Elzevir v0 returns `96` for these and does not advertise them in `BX` ([known deviations](../../known-deviations.md)).
+
+### Responses (4.5a)
+
+14. Write each response in Koha field order (`handle_*` in `C4::SIP::Sip::MsgType`):
+    - a required field appears even if empty (`AF|`). An empty optional field is omitted;
+    - CR, LF, and CRLF inside a value become a space, and `|` becomes `&#124;`;
+    - dates and times use `AAAAMMDD    HHMMSS` (four spaces) in the library time zone;
+    - the due date is emitted with the loan time truncated to the minute (`C4::SIP::ILS::Item`). A hold's waiting end date (`CM`) is given by day, always with `235900` (`C4::SIP::Sip::timestamp` for a date without time);
+    - yes/no values use `Y`/`N`. Denial flags use `Y` when denied and blank otherwise;
+    - counts have four digits (`0003`), and `98` timeout and retries have three.
+15. Written responses are `94`, `98`, `24`, `64`, `18`, `12`, `10`, `30`, `36`, and `96`, each with fields filled by the 4.5b server (items 16 onward).
+
+### Configuration and connection (4.5b)
+
+16. The `[sip2]` section of `elzevir.toml` enables the server. With no section, no port opens:
+    - `listen`: address and port (Koha uses 6001);
+    - `timeout_seconds`: inactivity that closes the connection (default 300, Koha's `client_timeout`);
+    - `currency`: currency for `BH` (up to three letters. Without it, omit the field);
+    - `[[sip2.terminals]]`, one per terminal: `login` (a staff account), `unit` (branch name, used as both transaction desk and response `AO`), `terminator` (`crlf` by default or `cr`), and `encoding` (`latin-1` by default or `utf-8`).
+16a. **Response encoding.** Without `encoding`, responses are written as Koha writes them when the `SIPconfig.xml` login has no `encoding`. Perl prints text in Latin-1, one byte per character, and the checksum sums those bytes. If a character does not fit Latin-1 (for example `€`), Perl prints the entire response in UTF-8 but still sums the low byte of each character, so the checksum does not match the transmitted bytes. Elzevir does the same. With `encoding = "utf-8"` (Koha's `encoding="utf8"`), the response is sent in UTF-8 and the checksum uses the UTF-8 bytes. Paulo's choice, 2026-11-27: the default follows Koha so a terminal that works with Koha keeps working after cutover.
+17. Up to 64 simultaneous connections. The next one is closed without a response.
+18. **Login** (`93`): the connection's first message must be `93`. Another closes the connection without response (Koha `raw_transport`). `CN` and `CO` are the login and password of a staff account with `circulation` permission, and the login must be in `[[sip2.terminals]]`. On rejection or an encryption algorithm other than `0`, return `940` and wait for another `93`.
+19. **SC Status** (`99`): reply `98` with Koha's example policy (`SIPconfig.xml`): check-in, checkout, and renewal yes, item update and offline mode no, timeout `100` and retries `005`, time, version, and, in 2.00, the `BX` from item 13.
+
+### Patron (4.5b)
+
+20. Find the patron by card (`AA`). For the terminal the patron is **blocked** when suspended, expired, or owing above the desk debt limit (`noissuescharge`, default 5.00). A blocked patron gets `Y` for the four denial flags (checkout, renewal, recall, and hold). If debt exceeds the limit, the excessive fines and fees flags (positions 11 and 12) also apply. Other flags are blank (Elzevir has no lost-card, claimed-returned, or collections status).
+21. The name is `<nome> <sobrenome>`. The screen message follows `C4::SIP::ILS::Patron::new`: `Greetings from Elzevir. `, plus `Your account has expired as of <data>` when expired, ` -- Patron blocked by fines` above the limit, and ` -- Patron owes <valor>` with a debit (or ` -- Patron has credit of <valor>` with a credit). The patron password (`AD`) is their OPAC password. If wrong, add ` -- Invalid password`. The password carried over in Koha format (bcrypt) during cutover also works. SIP2 only checks it. OPAC sign-in converts it to Argon2id ([Koha patrons](../migration/koha-patrons.md), item 12a).
+22. Monetary amounts (`BV`, `CC`, and messages) are written like Perl numbers without trailing zeros (`12.5`, `5`, `0`). `BV` is always present, even at zero. `CC` is the debt limit.
+23. **Patron Information** (`64`): holds (all), overdue loans, loans, per-item fines (0), recalls (0), and holds not yet waiting. The requested list uses barcodes, sliced by `BP` and `BQ` (starting at 1), like Koha's `x_items`. Also return `BD` (address), `BE`, `BF`, `PB` (birth date `AAAAMMDD`), `PC` (category name, where Koha sends its code), and `PI` (`Y` only if the patron has no block of any kind: suspension, expired account, or debt above the limit, because Koha's debt `noissues` also disables `inet`).
+24. **End session** (`35`): reply `36` with `Y` and `Thank you!`.
+
+### Items and circulation (4.5b)
+
+25. **Item Information** (`17`), by barcode: status `10` in transit, `12` lost, `04` checked out, `08` set aside for a hold, `01` damaged, `02` with negative "not for loan," `03` available. Security marker `02` and fee type `01` are fixed as in Koha. `AQ`, `AP`, and `BG` take home, current, and home branch names. `CF` carries record holds, `AH` the due date, and `CM` the last day of a hold waiting for this item.
+26. **Checkout** (`11`) in `C4::SIP::ILS::checkout` order at the terminal branch desk:
+    1. unknown card: `Invalid Patron`. Unknown barcode: `Invalid Item`;
+    2. blocked patron: `Patron debarred` (suspended), `Patron expired on <data>`, `Patron has fines`, or `Patron blocked`;
+    3. checked out to another patron: `Item checked out to another patron`;
+    4. desk rejection: `Issue failed : <motivo>`, with Koha reason name (`TOO_MANY`, `NOT_FOR_LOAN`, `WTHDRAWN`, `RESTRICTED`, `DEBT`, `EXPIRED`, `DEBARRED`);
+    5. confirmation requested: checked out to the same patron renews (under the [renewal](renewal.md) rule, as Koha's `AddIssue` calls `AddRenewal`), with `Item already checked out to you: renewing item.`, renewal `Y`, and the new due date. If renewal is refused, `Issue failed : NO_MORE_RENEWALS` (`NO_RENEWAL_FOR_ONSITE_CHECKOUTS` for on-site checkout). Another patron's hold: `Item is reserved for another patron upon return.` or, if set aside or in transit for it, `Item is on hold for another patron.`. Debt: `Outstanding Fines block issue`. Other: `Item cannot be issued: <motivo>`.
+    Successful checkout returns the due date, `desensitize` `Y`, and magnetic media `N`.
+27. **Check-in** (`09`) at the terminal branch desk (`AP`, if present, does not change the desk):
+    - unknown barcode: reject with alert `99` and `Invalid Item`. Withdrawn item: alert `99` and `Item withdrawn, return not allowed`. No loan: reject with `Item not checked out`;
+    - checked in: `AA` with the previous borrower's card, `AQ` (home branch), `AJ`, and `CS`;
+    - with a hold: set the item aside for it, as in Koha (`holds_get_captured`). Pickup at this branch, alert `01`. At another branch, alert `02` (goes in transit). `CY` and `DA` (name, with email and phone in parentheses) for the patron placing the hold and `CT` with the pickup branch;
+    - without a hold but returning to another branch: alert `04` and `CT` with that branch. When staff still need to transfer it, `This item must still be transferred to <unidade> branch.`;
+    - `resensitize` `Y` when checked in. Alert is `Y` when there is a rejection or an alert type.
+28. **Renewal** (`29`): unknown card: `Invalid patron barcode.`. Blocked patron: `Renewals not allowed.`. Item outside the patron's loans: `Item not checked out to <nome>`. Desk rejection uses the `CanBookBeRenewed` code, translated as in Koha: `Item unavailable due to outstanding holds`, `Item has reached maximum renewals`, and `too_soon`, `overdue`, `onsite_checkout`, `too_much_owing`, and `restriction` unchanged. On renewal: new due date, empty `CK`, and `desensitize` `N`.
+29. Messages with "no block" (`no_block`) are treated like other messages. Elzevir does not accept offline transactions.
+30. Each processed message is logged with event `sip2.message`: terminal, code, and outcome without passwords, card numbers, or barcodes.
+
+**Deviations** ([known deviations](../../known-deviations.md)): greeting says `Elzevir`, branches are given by name because the core has no branch codes, no checkout fees (`BV` in `12` and `30`), messages in item 13, and offline transactions in item 29.
+
+## 2. Origin in Koha
+
+- Frames and checksum: `C4::SIP::SIPServer::read_request`, `C4::SIP::Sip::write_msg`, `C4::SIP::Sip::Checksum`.
+- Messages: `C4::SIP::Sip::MsgType` (`%handlers`, `_initialize`, `handle`, `handle_*`, `send_acs_status`, `patron_status_string`).
+- Fields: `C4::SIP::Sip::Constants`. Format: `C4::SIP::Sip::add_field`, `maybe_add`, `timestamp`, `add_count`, `sipbool`, `boolspace`, `denied`.
+- Koha tests: `t/SIP/Sip.t` (checksum, date, fields) and `t/db_dependent/SIP/Message.t`.
+- Intentional differences: 8 KiB limit per message, fixed `|` delimiter (Koha makes it configurable), no `hide_fields`, `allow_fields`, field templates (`ae_field_template`), or custom fields (`custom_patron_fields`) in this task, and item 13 messages.
+
+## 3. Parity
+
+Required (doc 04, §2). Codec tests use messages from Koha's tests and the standard. Server tests use recorded scenarios from the oracle with SIP enabled, never the network.
+
+## 4. Outside this task
+
+- SIP over TLS and Koha's telnet transport.
+- Item 13 messages and paying fines at the terminal.
+- Output encodings other than Latin-1 and UTF-8 (Koha `encoding` accepts any Perl encoding). Input is still read as UTF-8 (item 3).

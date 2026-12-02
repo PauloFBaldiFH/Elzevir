@@ -1,0 +1,83 @@
+# Patron account
+
+> Status: task 3.7, parts a (fine posted at check-in and debt at checkout), b (payment and write-off), c (daily fines), and d (items lost after a long overdue period). Based on Koha 26.05.05.
+
+## 1. Behavior
+
+1. A patron account is a list of entries. Each is either a debit (the patron owes) or a credit (the patron paid or received a write-off), never both. Amounts are integers in cents. Each debit stores how much remains to pay.
+2. Each change to an entry leaves a movement record: `CREATE` when posted, `OVERDUE_INCREASE` or `OVERDUE_DECREASE` with the difference when a fine amount changes.
+3. **Fine at check-in.** With `CalculateFinesOnReturn` enabled (default), an overdue check-in computes the fine as in [fines](fines.md) and posts an `OVERDUE` debit. Lost items are not fined.
+4. Fine rules, calendar, and branch come from where the item was before check-in (`CircControl` = `ItemHomeLibrary` with `HomeOrHoldingBranch` = `holdingbranch`, Koha defaults, which charge the fine before moving the item to the desk).
+5. An open fine for the same loan (`UNRETURNED`) is adjusted instead of duplicated, and only when the amount in cents changes. Payments already made remain paid. The fine balance changes by the difference and never becomes negative. A new zero fine is not posted.
+6. With `MaxFine` set, the patron never owes more than it in overdue fines. A new fine or increase stops at the amount remaining under the cap, including outstanding amounts from all overdue fines and the one for the loan. At the cap, nothing changes.
+7. After calculation, the item's open fine becomes `RETURNED`. An open fine with zero amount and no payment is deleted.
+8. **Debt at checkout.** The amount owed is the sum of debit balances. Unapplied credits do not reduce it. Above `noissuescharge` (default 5.00; zero or blank means no cap), checkout is impossible. With `AllowFineOverride` enabled, it asks for confirmation. With `AllFinesNeedOverride` enabled (default), any debt asks for confirmation.
+9. The patron record shows the amount owed when applicable. The check-in response shows the posted fine.
+10. **Payment and write-off.** On the patron record, staff with circulation permission post a payment (`PAYMENT`) or write-off (`WRITEOFF`) for an amount, with or without selecting debits. Enter the amount with a comma or period and up to two decimal places.
+11. The amount must exceed zero and cannot exceed what is owed on selected debits, or all debits if none are selected (Koha: `error_over` in `paycollect.pl`). A selected debit with nothing left to pay rejects the request.
+12. The payment becomes a credit for the negative amount, with a `CREATE` movement. It pays selected debits first, oldest to newest, and any remainder goes to other debits, also oldest to newest, as with Koha `pay`. Each debit takes what is owed as long as credit lasts. Each application leaves an `APPLY` movement for the negative amount.
+13. The response gives how much was paid or written off and what the patron still owes. The record lists account entries newest to oldest with date, type, item barcode, amount, and outstanding balance.
+14. **Daily fines.** The running server recalculates fines on overdue loans at startup and then hourly (Koha runs `fines.pl` by cron, usually daily). For each overdue loan with an item that is not lost, the fine is calculated up to the current time and posted or adjusted as in item 5. It stays `UNRETURNED` and continues growing until check-in closes it (item 7).
+15. Running more than once in a day changes nothing. A fine only changes when its amount in cents changes. Hourly runs therefore charge the same as daily ones, with only hourly loans updated sooner.
+16. A fine is not recalculated on a day when the branch is closed (`ChargeFinesOnClosedDays` off, the default). Rules, calendar, and branch are those in item 4.
+17. Loans are scanned by patron and, within each patron, in checkout order (Koha `Getoverdues` sorts by patron). This determines which fine hits the `MaxFine` cap.
+18. Each run's result goes to the server log (`fines.charged` with counts of overdue loans and fines posted or kept, or `fines.failed` on failure, with another attempt next hour).
+19. Accounts are excluded from the import summary.
+20. **Long overdue becomes lost.** With `[circulation.long_overdue]` in `elzevir.toml` (off by default, as in Koha where `DefaultLongOverdueDays` is blank), the same hourly run marks a checked-out item as lost if its due date is between `days` and `max_days` days before today (default 366): earlier than today's midnight minus `days` and no earlier than today's midnight minus `max_days`, counting calendar days without the branch calendar, like `longoverdue.pl`. The item receives `lost_status` (default 1, "lost"). Items already with that status are ignored.
+21. Without `charge`, the item only becomes lost. The loan continues and its fine stops growing because daily fines ignore lost items. With `mark_returned`, the loan also ends.
+22. With `charge` enabled, in addition to marking lost, the loan's open fine becomes `LOST` (a zero fine with no payment is deleted as in item 7, not forgiven, with `WhenLostForgiveFine` disabled). The patron receives a `LOST` debit for the item's replacement price when positive, and a `PROCESSING` debit for the `lost_item_processing_fee` rule for the item's branch and policy when positive. The loan ends (Koha's `MarkLostItemsAsReturned` includes `cronjob` by default).
+23. No lost-item debit is posted twice for the same loan. If a `LOST` debit already exists for it, nothing is charged again.
+24. The branch for charges, rules, and recorded return is where the item is (`LostChargesControl` = `ItemHomeLibrary` with `HomeOrHoldingBranch` = `holdingbranch`). The closed loan goes to history as with check-in, dated on the run's day.
+25. The outcome goes to the log (`long_overdue.marked` with how many items were marked lost and how many incurred charges, or `long_overdue.failed` on failure). It runs right after daily fines, as in Koha's cron.
+26. The patron record shows `LOST` ("Lost item") and `PROCESSING` ("Lost item processing fee") debits like the others, and they count toward the debt in item 8.
+27. **Entry types.** The account knows the types installed by every Koha: debits `ACCOUNT`, `ACCOUNT_RENEW`, `ARTICLE_REQUEST`, `LOST`, `MANUAL`, `NEW_CARD`, `OVERDUE`, `PAYOUT`, `PROCESSING`, `RENT`, `RENT_DAILY`, `RENT_DAILY_RENEW`, `RENT_RENEW`, `RESERVE`, `RESERVE_EXPIRED`, and `VOID`, and credits `CANCELLATION`, `CREDIT`, `DISCOUNT`, `FORGIVEN`, `LOST_FOUND`, `OVERPAYMENT`, `PAYMENT`, `PROCESSING_FOUND`, `PURCHASE`, `REFUND`, and `WRITEOFF`. For now, Elzevir posts only those in items 3, 12, and 22. The others arrive through [Koha migration](../migration/koha-circulation.md) and appear in the patron record, OPAC, and API with their respective names. Every debit counts toward the debt in item 8.
+
+## 2. Origin in Koha
+
+- `C4::Circulation::AddReturn`, `_CalculateAndUpdateFine`, `_FixOverduesOnReturn`.
+- `C4::Overdues::UpdateFine`, `Koha::Account::add_debit`, `Koha::Account::Line::adjust`.
+- `misc/cronjobs/fines.pl`, `C4::Overdues::Getoverdues`.
+- `misc/cronjobs/longoverdue.pl`, `C4::Circulation::LostItem`, `C4::Accounts::chargelostitem`, `Koha::Checkout::branch_for_fee_context`.
+- `Koha::Account::pay`, `add_credit`, `Koha::Account::Line::apply`, `members/paycollect.pl`.
+- `C4::Circulation::CanBookBeIssued` (`DEBT`), `Koha::Patron::is_patron_inside_charge_limits`, `Koha::Account::non_issues_charges`.
+- Test: `reference/koha/t/db_dependent/Overdues.t` ("UpdateFine tests").
+
+## 3. Parity
+
+`exigida`. Evidence so far: `crates/elzevir-domain/src/account.rs` (the `MaxFine` sequence in `Overdues.t`, rule reading, debt), `crates/elzevir-store/tests/checkout.rs` (fine posted at check-in, confirmation and rejection for debt, oldest-first payment, write-off of selected debits, amount limits, daily fine growing and stopping on a closed day), and `crates/elzevir/tests/patrons.rs` (account on the record, payment and write-off through the form). `crates/elzevir/tests/checkin_oracle.rs` replays `scenarios/circulacao/multa-conta.koha.json` (recorded by `tools/fines-recorder/record.py`): two overdue check-ins spanning a weekend give the same fines as Koha, debt asks for the same confirmation (`DEBT`), payment without selected lines settles in the same order, and writing off the selected line leaves the same balances. `fines.pl` does not run through the web, so daily fines are compared only by the calculation, which is the same as check-in. `longoverdue.pl` does not run by web either. Loss after a long overdue period is verified by store tests against behavior read in Koha's code.
+
+## 4. Edge cases
+
+1. Check-in at the due date: no entry.
+2. Debt equal to the limit: asks for confirmation without rejecting (Koha compares with "greater than").
+3. Rule amount with more than two decimal places: round to the nearest cent (`0.005` becomes 0.01).
+4. Payment of the exact debt: settles everything and the credit has no remaining balance.
+5. Amount entered with three decimal places or a thousands separator: rejected before reaching the writer.
+6. Due exactly `days` days earlier at midnight: not marked lost yet (Koha compares with "less than").
+7. Item without replacement price or processing fee: becomes lost and its loan ends, with no debit.
+
+## 5. Configuration
+
+Elzevir has no `finesMode`. A fine is charged when its rule has a fine value. A library that charges no fines leaves `fine` blank. Other preferences follow Koha defaults until they come to `elzevir.toml`.
+
+Long overdue:
+
+```toml
+[circulation.long_overdue]
+days = 60          # obrigatório; liga a perda por atraso longo
+lost_status = 1    # situação de perda gravada no exemplar
+charge = true      # cobra reposição e taxa e termina o empréstimo
+max_days = 366     # vencimentos mais antigos que isso são ignorados
+mark_returned = false  # sem charge, termina o empréstimo mesmo assim
+```
+
+The categories, branches, and types filtered by `longoverdue.pl` options do not exist here. Neither does `DefaultLongOverdueSkipLostStatuses`.
+
+## 6. Outside this part
+
+- Payment type, cash register, and receipt (`RequirePaymentType`, `UseCashRegisters`, `AutomaticEmailReceipts`), change, reversal, and credit payout (`payout`, `OVERPAYMENT`).
+- Manual debits and one-off credits, and the specific payment permission (Koha: `updatecharges`), currently covered by circulation permission.
+- Check-in of a lost item: refunding replacement price (`lostreturn`) and reinstating the fine, forgiving a fine on loss (`WhenLostForgiveFine`), and default item-type replacement cost (`useDefaultReplacementCost`).
+- `fines.pl` options (`--maxdays`, `--verify-issue`, report file).
+- Fine exemption on check-in (`exemptfine`) and backdated check-in.
+- Debt limits for categories and guarantors (`NoIssuesChargeGuarantees`).

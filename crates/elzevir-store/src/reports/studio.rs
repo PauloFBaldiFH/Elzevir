@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use elzevir_app::reports::studio::{Cell, Preview};
+use elzevir_app::reports::studio::{Cell, Definition, Field, Preview, PreviewError};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
 use rusqlite::types::ValueRef;
@@ -16,14 +16,82 @@ const BYTE_LIMIT: usize = 128 * 1024;
 /// One fixed read, complete before creating the isolated connection. The sentinel
 /// distinguishes an exact 1,000-item inventory from a sample.
 pub(super) fn sample(source: &Connection) -> Result<Vec<[i64; 5]>> {
-    let mut stmt = source.prepare(
-        "SELECT id, instance_id, home_branch, holding_branch, withdrawn
-        FROM items ORDER BY id LIMIT 1001",
-    )?;
-    stmt.query_map([], |r| {
+    sample_after(source, None)
+}
+
+pub(super) fn sample_after(source: &Connection, after: Option<i64>) -> Result<Vec<[i64; 5]>> {
+    let projection = "SELECT id, instance_id, home_branch, holding_branch, withdrawn FROM items";
+    let range = if after.is_some() {
+        " WHERE id > ?1"
+    } else {
+        ""
+    };
+    let mut stmt = source.prepare(&format!("{projection}{range} ORDER BY id LIMIT 1001"))?;
+    stmt.query_map(rusqlite::params_from_iter(after), |r| {
         Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?])
     })?
     .collect()
+}
+
+/// Keep the WAL read transaction only while preparing the file. Dropping it on
+/// any exit releases the snapshot, including when the visitor cancels the export.
+pub(super) fn visit_snapshot(
+    source: &mut Connection,
+    definition: &Definition,
+    value: i64,
+    visit: &mut dyn FnMut(&Preview, bool) -> Result<(), PreviewError>,
+) -> Result<(), PreviewError> {
+    let snapshot = source
+        .transaction()
+        .map_err(|_| PreviewError::Unavailable)?;
+    let mut after = None;
+    loop {
+        let items = sample_after(&snapshot, after).map_err(|_| PreviewError::Unavailable)?;
+        let (page, next) = block_page(&items, definition.clone(), value)?;
+        visit(&page, next.is_none())?;
+        if next.is_none() {
+            return Ok(());
+        }
+        after = next;
+    }
+}
+
+/// Carry an internal Item ID even when the librarian projects only nonunique fields.
+pub(super) fn block_page(
+    items: &[[i64; 5]],
+    mut definition: Definition,
+    value: i64,
+) -> Result<(Preview, Option<i64>), PreviewError> {
+    if definition.columns.is_empty() {
+        return Err(PreviewError::Refused);
+    }
+    let selected = definition
+        .columns
+        .iter()
+        .position(|field| *field == Field::ItemId);
+    let key = selected.unwrap_or(definition.columns.len());
+    if selected.is_none() {
+        definition.columns.push(Field::ItemId);
+    }
+    let query = definition.sql().ok_or(PreviewError::Refused)?;
+    let mut result = preview(items, &query, value).map_err(|_| PreviewError::Refused)?;
+    let next = if result.partial_result {
+        match result.rows.last().and_then(|row| row.get(key)) {
+            Some(Some(Cell::Integer(id))) => Some(*id),
+            _ => return Err(PreviewError::Unavailable),
+        }
+    } else if result.partial_source {
+        items.get(SOURCE_LIMIT - 1).map(|[id, ..]| *id)
+    } else {
+        None
+    };
+    if selected.is_none() {
+        result.columns.pop();
+        for row in &mut result.rows {
+            row.pop();
+        }
+    }
+    Ok((result, next))
 }
 
 fn authorize(ctx: AuthContext<'_>) -> Authorization {
@@ -115,7 +183,7 @@ fn within_preview_language(sql: &str) -> bool {
                 .iter()
                 .take_while(|c| c.is_ascii_alphanumeric() || **c == b'_')
                 .count();
-            let word = &chars[..len];
+            let (word, tail) = chars.split_at(len);
             if word.eq_ignore_ascii_case(b"select") {
                 selects += 1;
             } else if word.eq_ignore_ascii_case(b"inventory_v1") {
@@ -165,7 +233,7 @@ fn within_preview_language(sql: &str) -> bool {
             {
                 return false;
             }
-            chars = &chars[len..];
+            chars = tail;
         } else {
             if !first.is_ascii_whitespace() && !b"(),:=<>!+-*.;".contains(&first) {
                 return false;
@@ -177,6 +245,10 @@ fn within_preview_language(sql: &str) -> bool {
         }
     }
     selects == 1 && sources == 1 && tokens <= 256
+}
+
+pub(super) fn accepts_sql(sql: &str) -> bool {
+    preview(&[], sql, 0).is_ok()
 }
 
 pub(super) fn preview(items: &[[i64; 5]], sql: &str, value: i64) -> Result<Preview> {
@@ -210,13 +282,13 @@ pub(super) fn preview(items: &[[i64; 5]], sql: &str, value: i64) -> Result<Previ
                 ValueRef::Null => None,
                 ValueRef::Integer(number) => Some(Cell::Integer(number)),
                 ValueRef::Real(number) if number.is_finite() => Some(Cell::Real(number)),
-                ValueRef::Real(_) => return Err(Error::InvalidQuery),
+
                 ValueRef::Text(text) => Some(Cell::Text(
                     std::str::from_utf8(text)
                         .map_err(|_| Error::InvalidQuery)?
                         .to_owned(),
                 )),
-                ValueRef::Blob(_) => return Err(Error::InvalidQuery),
+                ValueRef::Real(_) | ValueRef::Blob(_) => return Err(Error::InvalidQuery),
             };
             bytes += match &cell {
                 Some(Cell::Text(s)) => s.len(),
@@ -237,4 +309,154 @@ pub(super) fn preview(items: &[[i64; 5]], sql: &str, value: i64) -> Result<Previ
         partial_source: items.len() > SOURCE_LIMIT,
         partial_result,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn connection_itself_enforces_the_boundary() {
+        let db = isolate(&[[1, 2, 3, 3, 0]]).unwrap();
+        for statement in [
+            "PRAGMA user_version",
+            "SELECT name FROM sqlite_schema",
+            "DELETE FROM inventory_v1",
+            "BEGIN",
+            "SELECT random()",
+        ] {
+            assert!(db.prepare(statement).is_err(), "{statement}");
+        }
+        let permitted = db
+            .query_row("SELECT count(*) FROM inventory_v1", [], |r| {
+                r.get::<_, i64>(0)
+            })
+            .unwrap();
+        assert_eq!(permitted, 1);
+    }
+
+    #[test]
+    fn computation_budget_interrupts_only_its_disposable_connection() {
+        let rows: Vec<_> = (1..=1000).map(|id| [id, 1, 1, 1, 0]).collect();
+        let db = isolate(&rows).unwrap();
+        // Drive the VM with trusted fixture SQL to test the inner execution budget
+        // independently of the smaller vocabulary of the public editor.
+        let result = db.query_row(
+            "SELECT sum(a.withdrawn+b.withdrawn) FROM inventory_v1 a,inventory_v1 b",
+            [],
+            |r| r.get::<_, i64>(0),
+        );
+        assert!(
+            matches!(result,Err(Error::SqliteFailure(err,_)) if err.code==rusqlite::ErrorCode::OperationInterrupted)
+        );
+        assert_eq!(
+            preview(&rows, "SELECT count(*) FROM inventory_v1", 0)
+                .unwrap()
+                .rows
+                .len(),
+            1
+        );
+    }
+}
+
+#[cfg(test)]
+mod paging_tests {
+    use super::*;
+    use elzevir_app::reports::studio::Predicate;
+
+    #[test]
+    fn full_export_keeps_one_snapshot_across_writes_and_releases_it_on_exit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("inventory.db");
+        let writer = Connection::open(&path).unwrap();
+        writer.execute_batch(
+            "PRAGMA journal_mode=WAL;
+             CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
+             WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<202)
+             INSERT INTO items SELECT n,17,2,2,0 FROM ids",
+        ).unwrap();
+        let pool = crate::ReadPool::open(&path, std::num::NonZeroUsize::MIN).unwrap();
+        let mut reader = pool.export_reader().unwrap();
+        let definition = Definition {
+            version: 1,
+            columns: vec![Field::ItemId],
+            filter: Some(Predicate::Equal(Field::Withdrawn)),
+        };
+        let mut ids = Vec::new();
+        visit_snapshot(&mut reader, &definition, 0, &mut |page, last| {
+            if ids.is_empty() {
+                assert!(!last);
+                writer
+                    .execute_batch(
+                        "BEGIN;
+                     UPDATE items SET withdrawn=1 WHERE id=150;
+                     DELETE FROM items WHERE id=201;
+                     INSERT INTO items VALUES(203,17,2,2,0);
+                     COMMIT;",
+                    )
+                    .unwrap();
+                let flag: i64 = pool
+                    .read(|db| {
+                        db.query_row("SELECT withdrawn FROM items WHERE id=150", [], |r| r.get(0))
+                    })
+                    .unwrap();
+                assert_eq!(flag, 1);
+            }
+            ids.extend(page.rows.iter().map(|row| row[0].clone()));
+            Ok(())
+        })
+        .unwrap();
+        let expected = |id| Some(Cell::Integer(id));
+        assert_eq!(ids, (1..=202).map(expected).collect::<Vec<_>>());
+        ids.clear();
+        visit_snapshot(&mut reader, &definition, 0, &mut |page, _| {
+            ids.extend(page.rows.iter().map(|row| row[0].clone()));
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(
+            ids,
+            (1..=203)
+                .filter(|id| ![150, 201].contains(id))
+                .map(expected)
+                .collect::<Vec<_>>()
+        );
+        let stopped = visit_snapshot(&mut reader, &definition, 0, &mut |_, last| {
+            assert!(!last);
+            Err(PreviewError::Refused)
+        });
+        assert!(matches!(stopped, Err(PreviewError::Refused)));
+        assert!(reader.is_autocommit());
+        let busy: i64 = writer
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(busy, 0);
+    }
+
+    #[test]
+    fn live_pages_cross_empty_chunks_and_keep_repeated_projection_values() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
+            WITH RECURSIVE ids(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ids WHERE n<1230)
+            INSERT INTO items SELECT n*2,17,2,2,n>1000 FROM ids").unwrap();
+        let definition = Definition {
+            version: 1,
+            columns: vec![Field::InstanceId],
+            filter: Some(Predicate::Equal(Field::Withdrawn)),
+        };
+        let mut after = None;
+        for (size, expected_cursor) in [
+            (0, Some(2000)),
+            (100, Some(2200)),
+            (100, Some(2400)),
+            (30, None),
+        ] {
+            let items = sample_after(&db, after).unwrap();
+            let (page, next) = block_page(&items, definition.clone(), 1).unwrap();
+            assert_eq!(page.columns, ["instance_id"]);
+            assert_eq!(page.rows, vec![vec![Some(Cell::Integer(17))]; size]);
+            assert_eq!(next, expected_cursor);
+            after = next;
+        }
+    }
 }

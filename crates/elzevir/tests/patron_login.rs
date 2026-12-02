@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron's OPAC password and sign-in, through the running server
-//! (docs/specs/opac/conta-do-leitor.md).
+//! (docs/specs/opac/patron-account.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

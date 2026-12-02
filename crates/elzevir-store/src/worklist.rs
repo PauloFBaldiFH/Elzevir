@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The family heads of the work lists (docs/specs/catalogo/facetas.md, part c), read from
+//! The family heads of the work lists (docs/specs/catalog/facets.md, part c), read from
 //! `audit_log` through `audit_entities`, as the history is.
 
 use std::num::NonZeroUsize;

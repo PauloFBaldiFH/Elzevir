@@ -7,7 +7,15 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[features]
+i18n-gate-tests = []
+
 [dependencies]
+fluent-syntax = "0.12"
+github-slugger = "0.1"
+percent-encoding = "2"
+pulldown-cmark = { version = "0.13", default-features = false }
+ra-ap-rustc_lexer = "0.186"
 serde_json.workspace = true
 
 [lints]

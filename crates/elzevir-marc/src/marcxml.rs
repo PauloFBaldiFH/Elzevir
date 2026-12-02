@@ -43,7 +43,7 @@ impl Record {
     }
 
     /// [`Record::write_marcxml_document`] for a UNIMARC record, which declares UTF-8 in
-    /// `100 $a` rather than in the leader (docs/specs/catalogo/unimarc.md, item 15).
+    /// `100 $a` rather than in the leader (docs/specs/catalog/unimarc.md, item 15).
     ///
     /// # Errors
     ///

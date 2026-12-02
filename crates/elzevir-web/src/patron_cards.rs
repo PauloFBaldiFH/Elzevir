@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Patron cards as one PDF (docs/specs/circulacao/carteirinhas.md).
+//! Patron cards as one PDF (docs/specs/circulation/patron-cards.md).
 
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};

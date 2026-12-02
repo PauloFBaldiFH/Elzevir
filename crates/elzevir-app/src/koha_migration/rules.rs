@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's circulation rules (`circulation_rules`) for the switch
-//! (docs/specs/migracao/troca-do-koha.md, item 7a). The Elzevir's rule kinds are Koha's
+//! (docs/specs/migration/koha-cutover.md, item 7a). The Elzevir's rule kinds are Koha's
 //! own names, so a rule comes as it is; its scope is found by Koha's codes at the writer.
 
 use std::collections::BTreeMap;

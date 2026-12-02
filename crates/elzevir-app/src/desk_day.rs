@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A staged desk day on Koha and on the Elzevir: the plan, Koha's answers, each answer in
-//! Koha's words and the comparison (docs/specs/migracao/desk-day.md).
+//! Koha's words and the comparison (docs/specs/migration/desk-day.md).
 
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkout::Confirm;

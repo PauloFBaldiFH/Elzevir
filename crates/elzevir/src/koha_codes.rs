@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir koha-codes`: the names of branches, item types, locations and collections read
-//! from a Koha (docs/specs/catalogo/tabelas-de-codigos.md, items 6 to 13).
+//! from a Koha (docs/specs/catalog/code-tables.md, items 6 to 13).
 
 use std::path::PathBuf;
 use std::sync::Arc;

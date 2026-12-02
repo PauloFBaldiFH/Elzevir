@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Generates the BIBFRAME classes and properties in `elzevir-data` from
 //! `data/loc/bibframe.json`, which `tools/bibframe-extractor/extract.pl` writes from the
-//! pinned Library of Congress ontology (docs/specs/catalogo/bibframe-completo.md, item 2).
+//! pinned Library of Congress ontology (docs/specs/catalog/complete-bibframe.md, item 2).
 
 use std::fmt::Write as _;
 

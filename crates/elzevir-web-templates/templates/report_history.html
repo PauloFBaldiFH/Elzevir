@@ -1,0 +1,18 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("studio-history") }} · {{ name }}{% endblock %}
+{% block content %}
+<div class="report-studio">
+<nav><a href="/equipe/relatorios/estudio?id={{ id }}">{{ t.get("studio-open-current") }}</a>
+<a href="/equipe/relatorios/estudio?id={{ id }}&amp;copy_revision={{ revision }}">{{ t.get("studio-copy") }}</a>
+{% if can_export %}<a href="/equipe/relatorios/estudio/{{ id }}/definicao?revision={{ revision }}">{{ t.get("studio-definition-download") }}</a>{% endif %}</nav>
+<h1>{{ t.get("studio-history") }} · {{ name }}</h1>
+<h2>{{ t.get("studio-revision") }} {{ revision }}</h2>
+<pre><code>{{ body }}</code></pre>
+<table><thead><tr><th scope="col">{{ t.get("studio-revision") }}</th>
+<th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-saved-at") }}</th></tr></thead>
+<tbody>{% for (number, mode, saved_at) in revisions %}<tr>
+<th scope="row"><a href="?revision={{ number }}"{% if *number == revision %} aria-current="page"{% endif %}>{{ number }}</a></th>
+<td>{% if mode == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td><td>{{ saved_at }}</td>
+</tr>{% endfor %}</tbody></table>
+</div>
+{% endblock %}

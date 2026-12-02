@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Items of an Instance as a grid (docs/specs/catalogo/exemplares.md, items 12 and 17
+//! The Items of an Instance as a grid (docs/specs/catalog/items.md, items 12 and 17
 //! to 28). The server writes the rows; `<elz-item-grid>` in the catalog script edits them.
 
 use askama::Template;
@@ -23,7 +23,7 @@ pub struct ItemGrid<'a> {
     /// The codes the cells with a list choose from.
     pub lists: Vec<GridList>,
     /// The call number a new Item starts with, from the library's author table
-    /// (docs/specs/catalogo/numero-de-chamada.md).
+    /// (docs/specs/catalog/call-number.md).
     pub suggestion: Option<SuggestedCallNumber>,
 }
 

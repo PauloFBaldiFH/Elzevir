@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Elzevir's own answers on the loans of a switched copy, for `elzevir parity-koha`
-//! (docs/specs/migracao/koha-parity.md, item 7). Read only.
+//! (docs/specs/migration/koha-parity.md, item 7). Read only.
 
 use std::collections::{BTreeMap, BTreeSet};
 

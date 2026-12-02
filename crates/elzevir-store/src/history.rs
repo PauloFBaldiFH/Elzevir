@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The history of an entity, read from `audit_log` through `audit_entities`
-//! (docs/specs/catalogo/historico.md).
+//! (docs/specs/catalog/history.md).
 
 use elzevir_app::catalog::CatalogReadError;
 use elzevir_app::history::{HistoryReader, LoggedCommand};

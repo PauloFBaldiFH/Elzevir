@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `marc_to_bibframe` over records exported by the oracle's staff export with their items
-//! (docs/specs/catalogo/mapeamento-marc21.md).
+//! (docs/specs/catalog/marc21-mapping.md).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"

@@ -114,35 +114,19 @@ pub(crate) fn menu(state: State) -> Vec<(Action, &'static str)> {
     entries
 }
 
-/// A 32×32 ARGB32 (network byte order) icon: a slate book with a status dot.
+/// The institution mascot in ARGB byte order, with a state badge.
 pub(crate) fn icon(state: State) -> Vec<u8> {
-    const SIZE: i32 = 32;
-    let cover = [0x52, 0x5A, 0x66];
-    let paper = [0xF2, 0xEE, 0xE4];
-    let dot = state.colour();
-    let mut pixels = Vec::with_capacity(4 * 32 * 32);
-    for y in 0..SIZE {
-        for x in 0..SIZE {
-            let (dx, dy) = (x - 23, y - 23);
-            let distance = dx * dx + dy * dy;
-            let colour = if distance <= 36 {
-                Some(dot)
-            } else if distance <= 64 {
-                Some(paper)
-            } else if (3..=26).contains(&x) && (2..=29).contains(&y) {
-                // Cover, with three page lines.
-                Some(if (8..=21).contains(&x) && matches!(y, 9 | 14 | 19) {
-                    paper
-                } else {
-                    cover
-                })
-            } else {
-                None
+    let base: &[u8; 32 * 32 * 4] = include_bytes!("elzevir-tray.argb");
+    let mut pixels = base.to_vec();
+    for (y, row) in (0_i32..32).zip(pixels.chunks_exact_mut(32 * 4)) {
+        for (x, pixel) in (0_i32..32).zip(row.chunks_exact_mut(4)) {
+            let distance = (x - 26).pow(2) + (y - 26).pow(2);
+            let [r, g, b] = match distance {
+                0..=16 => state.colour(),
+                17..=25 => [0xFF, 0xF0, 0xCE],
+                _ => continue,
             };
-            match colour {
-                Some([red, green, blue]) => pixels.extend([0xFF, red, green, blue]),
-                None => pixels.extend([0, 0, 0, 0]),
-            }
+            pixel.copy_from_slice(&[255, r, g, b]);
         }
     }
     pixels
@@ -409,7 +393,7 @@ mod tests {
     fn the_icon_is_a_full_square_with_the_state_colour() {
         let pixels = icon(State::Running);
         assert_eq!(pixels.len(), 4 * 32 * 32);
-        let centre = 4 * (23 * 32 + 23);
+        let centre = 4 * (26 * 32 + 26);
         assert_eq!(pixels[centre..centre + 4], [0xFF, 0x2E, 0x9E, 0x5B]);
         assert_eq!(pixels[..4], [0, 0, 0, 0], "corners stay transparent");
     }

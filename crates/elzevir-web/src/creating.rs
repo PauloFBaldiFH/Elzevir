@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Creating a family or an Instance from the staff screen (docs/specs/catalogo/criacao.md,
+//! Creating a family or an Instance from the staff screen (docs/specs/catalog/record-creation.md,
 //! items 5 to 12). The screen sends the same changes as an edit; the app turns them into
 //! a new record and the writer stores it.
 
@@ -25,7 +25,7 @@ pub(crate) struct NewFamilyBody {
     #[serde(default)]
     instance: Vec<FormChange<InstanceChange>>,
     /// The key of the approved draft the family came from
-    /// (docs/specs/catalogo/estacao-de-captura.md, items 9 and 13).
+    /// (docs/specs/catalog/capture-station.md, items 9 and 13).
     #[serde(default)]
     draft: Option<String>,
 }

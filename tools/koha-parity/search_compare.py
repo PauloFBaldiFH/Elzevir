@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Asks Koha and the Elzevir the same searches on the same copy of the library, through
 the OPAC, SRU and Z39.50, and compares the records each one finds by Koha's
-`biblionumber` (docs/specs/migracao/desk-day.md, part b, items 15 to 19).
+`biblionumber` (docs/specs/migration/desk-day.md, part b, items 15 to 19).
 
 Run it on the oracle VM, next to both systems:
 

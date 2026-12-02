@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Electronic locations of the Instance (docs/specs/catalogo/bibframe-completo.md, item 29,
+//! Electronic locations of the Instance (docs/specs/catalog/complete-bibframe.md, item 29,
 //! part 5e), after the Library of Congress conversions (`marc2bibframe2`:
 //! `ConvSpec-841-887.xsl`; `bibframe2marc`: `10-8XX.xml`).
 //!

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Authorities: the agents that records share, edited once for all of them
-//! (docs/specs/catalogo/autoridades.md).
+//! (docs/specs/catalog/authorities.md).
 
 use elzevir_domain::catalog::{AgentId, AgentKind, InstanceId, SubjectId, SubjectKind, WorkId};
 use serde::Deserialize;
@@ -140,7 +140,7 @@ pub enum LinkRoleName {
 }
 
 /// The link of `request` to `work`, validated by role: a contributor must be an agent,
-/// and a place of publication a place, of `instance` (docs/specs/catalogo/autoridades.md).
+/// and a place of publication a place, of `instance` (docs/specs/catalog/authorities.md).
 /// Every error at once.
 ///
 /// # Errors

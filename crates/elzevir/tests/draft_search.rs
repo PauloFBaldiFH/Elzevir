@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir draft-search` against local stand-in SRU and Z39.50 servers
-//! (docs/specs/catalogo/fontes-de-rascunho.md, items 11 to 23, and cliente-z3950.md,
+//! (docs/specs/catalog/draft-sources.md, items 11 to 23, and cliente-z3950.md,
 //! items 25 and 26).
 #![expect(
     clippy::unwrap_used,

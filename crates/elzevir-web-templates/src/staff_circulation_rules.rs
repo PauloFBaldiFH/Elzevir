@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The circulation rules screen (docs/specs/circulacao/regras.md, items 8 to 13).
+//! The circulation rules screen (docs/specs/circulation/rules.md, items 8 to 13).
 
 use askama::Template;
 

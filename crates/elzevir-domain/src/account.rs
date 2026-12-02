@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron's account: what they owe and how an overdue fine is charged
-//! (docs/specs/circulacao/conta.md).
+//! (docs/specs/circulation/account.md).
 
 use elzevir_data::RuleKind;
 
@@ -250,7 +250,7 @@ pub enum OverdueStatus {
     /// The Item was declared lost; the fine no longer changes (`LOST`).
     Lost,
     /// The lost Item was found: on a fine, it counts again; on a lost charge, it was
-    /// settled by the finding (`FOUND`; docs/specs/circulacao/lost-items.md).
+    /// settled by the finding (`FOUND`; docs/specs/circulation/lost-items.md).
     Found,
 }
 

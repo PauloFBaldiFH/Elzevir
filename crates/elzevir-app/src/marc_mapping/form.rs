@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The form of the Work (`380`, docs/specs/catalogo/bibframe-completo.md, item 29, part
+//! The form of the Work (`380`, docs/specs/catalog/complete-bibframe.md, item 29, part
 //! 5f), after the Library of Congress conversion (`marc2bibframe2`: `ConvSpec-3XX.xsl`).
 //!
 //! The first `$a` of each `380` becomes a `bf:genreForm` of the Work: a `bf:GenreForm` with

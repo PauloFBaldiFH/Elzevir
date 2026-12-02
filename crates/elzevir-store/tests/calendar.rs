@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Branch calendars set and read through the real store
-//! (docs/specs/circulacao/calendario.md).
+//! (docs/specs/circulation/calendar.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

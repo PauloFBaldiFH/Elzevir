@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The OPAC over the real store and index, with the 200 records of the staff export
-//! (docs/specs/opac/busca-e-registro.md).
+//! (docs/specs/opac/search-and-record.md).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -291,7 +291,7 @@ fn an_instance_hidden_from_the_opac_is_found_only_by_the_staff() {
     assert!(String::from_utf8_lossy(local.raw()).contains("\x1fn1"));
 }
 
-/// docs/specs/catalogo/autoridades.md: a renamed agent shows in the OPAC, the search and
+/// docs/specs/catalog/authorities.md: a renamed agent shows in the OPAC, the search and
 /// the exported MARC of every record that names it.
 #[test]
 fn the_home_shows_the_newest_public_instances_first() {
