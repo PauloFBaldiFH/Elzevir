@@ -189,7 +189,10 @@ Operator SQL and preview downloads use the sample.
 **Count all matching items** returns the exact number of inventory items that
 match the current blocks and parameter, including matches beyond the preview
 sample. The count uses one snapshot from the start of the collection and
-requires Report Studio access. A scan that exceeds the 60-second limit
+requires Report Studio access. Its chart divides the matching items by current
+withdrawal status, even when the report shows other columns. Both counts
+come from the same snapshot and add up to the displayed total. With no
+matches, both categories show zero. A scan that exceeds the 60-second limit
 returns an error.
 
 In **Download all matches**, choose CSV, TSV, or JSON. The export uses the

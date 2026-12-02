@@ -24,7 +24,7 @@ The repository fixes the Koha 26.05.05, commit `4f25ee4`. The submodule was not 
 | Visual programming | Orderable projection, six integer comparisons, predicate sockets, AND/OR/NOT, drag or use keyboard, undo/redo, subset conversion | `e2e/report-studio.mjs`; relational operators, sub-consultations, more types and parameters remain pending |
 | Massive results | Previous 1,000 copies and up to 100 lines. Existing fixed reports have their own semantics | Full block downloads and the exact match count each use a single inventory snapshot. Interactive navigation is live. Explicit cancellation is missing on the interface |
 | Export formats | CSV, TSV, JSON, ODS and XLSX from the preview with an explicit export permission. CSV, TSV and JSON also cover the complete collection in block mode | Reading spreadsheets by calamine in the tests. In Chromium, verification of all 30 thousand lines of the three integral formats |
-| Charts | Ready reports have bars of the largest 12 categories of each measure with accessible table | Ranking test includes Total name group, synthetic total and exclusion of surplus groups. Axis designer, series and other types remain pending |
+| Charts | Fixed reports chart the top 12 groups per measure. Inventory block counts chart both withdrawal statuses, with labeled bars and numeric counts | Ranking test includes Total name group, synthetic total and exclusion of surplus groups. Axis designer, series and other types remain pending |
 | Schedule, cache and saved results | Pending | Integrate native scheduler, fixed review, revalidation, idempotence, expiration and removal |
 | Personal Data, Unit Filters, Publication and Results API | Pending | Do not grant access to institutional priors to people with smaller scope. New projections require own policy |
 | SQL Koha conversion and complete catalog | Pending | Tables and functions MariaDB do not correspond to the projection. Design sources of circulation and cardinality by Item/Instance/Work before offering joins |
@@ -67,6 +67,8 @@ ID navigation entered PR #321. Exporting the blocks in CSV, TSV and JSON uses th
 In Chromium, the initial zero parameter definition was executed against 31,000 synthetic copies of consecutive IDs. The first 1,000 were downloaded. CSV and TSV coincided, byte byte byte, with the header and 30,000 expected lines. In JSON, the verification compared version, scope, columns and numerical values of each line after reading the file. The three downloads ended without inserting output lines into the DOM. The HTTP `inventory_studio_checks_each_route_and_reopens_private_revisions` test also covers header without data, order, ignored cursor when exporting, first page without matching and revocation of active session permission.
 
 On the same 31,000-item fixture, a Chromium run with only staff interface and Report Studio permissions returned 30,000 for **Count all matching items**. A direct SQLite count of items with `withdrawn=0` returned the same total.
+
+For the withdrawal status chart, the same account filtered on `item_id <= 30000`. The chart displayed 29,000 items still in the collection and 1,000 withdrawn items, matching a direct SQLite count grouped by withdrawal status. The selected report columns omitted the withdrawal flag.
 
 ## Transfer of definitions
 
