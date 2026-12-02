@@ -475,6 +475,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(40 * 1024)),
         )
         .route("/equipe/relatorios/estudio/{id}/historico", get(history))
+        .route(
+            "/equipe/relatorios/emprestimos",
+            get(super::reports::open_loans),
+        )
         .route("/equipe/relatorios", get(super::reports::page))
         .route(
             "/equipe/relatorios/estudio",

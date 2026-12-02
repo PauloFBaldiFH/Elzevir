@@ -45,6 +45,15 @@ pub enum WriteCommand {
 /// Staff account commands.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum StaffCommand {
+    /// Changes a local administrator's assignment for individual loan reports.
+    SetReportBranch {
+        /// Target staff login in this institution.
+        login: String,
+        /// Lending desk branch ID.
+        branch: i64,
+        /// Whether to grant or revoke this assignment.
+        grant: bool,
+    },
     /// Creates an account.
     Create {
         /// Unique login.
@@ -88,6 +97,8 @@ pub enum WriteOutput {
     AuthoritiesImported(crate::import::independent::Review),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
+    /// A report branch assignment was applied.
+    ReportBranchUpdated,
     /// A staff account was created.
     StaffCreated(StaffId),
     /// A catalog command succeeded.
@@ -118,6 +129,9 @@ pub enum WriteRefusal {
     /// Private registration plan is stale, unauthorized or conflicts with a native patron.
     #[error("registration import requires a new authorized review")]
     PatronImport,
+    /// Assignment requires an existing operator and branch.
+    #[error("unknown staff login or branch")]
+    UnknownReportAssignment,
     /// The login is already taken.
     #[error("login `{0}` is already in use")]
     LoginTaken(String),
@@ -175,6 +189,7 @@ impl WriteCommand {
             Self::ImportAuthorities(_) => "authorities.import",
             Self::ImportPatrons(_) => "patrons.import",
             Self::Repository(cmd) => cmd.kind(),
+            Self::Staff(StaffCommand::SetReportBranch { .. }) => "staff.report_branch",
             Self::Staff(StaffCommand::Create { .. }) => "staff.create",
             Self::Catalog(CatalogCommand::CreateBranch { .. }) => "catalog.create_branch",
             Self::Catalog(CatalogCommand::CreatePolicy { .. }) => "catalog.create_policy",

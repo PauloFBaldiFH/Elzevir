@@ -11,6 +11,8 @@ use crate::I18n;
 pub struct StaffReports<'a> {
     /// Show the inventory authoring entry point.
     pub studio: bool,
+    /// Show the branch-scoped circulation report link.
+    pub circulation: bool,
     /// Interface texts.
     pub t: &'a I18n,
     /// The report asked for: `circulacao`, `acervo` or `leitores`; empty for none.
@@ -27,6 +29,18 @@ pub struct StaffReports<'a> {
     pub table: Option<ReportTable>,
     /// The same report as CSV.
     pub csv_url: Option<String>,
+}
+
+/// Open loans at assigned desks, in loan ID order.
+#[derive(Template)]
+#[template(path = "open_loans.html")]
+pub struct OpenLoans<'a> {
+    /// Interface language.
+    pub t: &'a I18n,
+    /// Branch, item ID and due date.
+    pub rows: Vec<(String, i64, String)>,
+    /// Last displayed loan ID if more rows are available.
+    pub next: Option<i64>,
 }
 
 /// A report as a table: its headers and rows, each cell already written out.
