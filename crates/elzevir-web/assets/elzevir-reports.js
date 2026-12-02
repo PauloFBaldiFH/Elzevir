@@ -6,6 +6,8 @@
   if (!form) return;
   const fields = new Map(Array.from(form.querySelectorAll("[data-field]"), el => [el.dataset.field, el.textContent]));
   const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
+  const comparisons = new Map([["equal", "="], ["not_equal", "<>"], ["less", "<"],
+    ["less_or_equal", "<="], ["greater", ">"], ["greater_or_equal", ">="]]);
   const labels = document.querySelector("#studio-labels").content;
   const label = key => labels.querySelector('[data-label="' + key + '"]').textContent;
   const past = [], future = [];
@@ -61,7 +63,7 @@
   function valid(tree, depth, count) {
     if (depth > 8 || ++count.n > 32 || !tree || typeof tree !== "object" || Object.keys(tree).length !== 1) return false;
     const [[op, arg]] = Object.entries(tree);
-    if (op === "equal" || op === "greater") return fields.has(arg);
+    if (comparisons.has(op)) return fields.has(arg);
     if (op === "not") return valid(arg, depth + 1, count);
     return (op === "and" || op === "or") && Array.isArray(arg) && arg.length === 2 && arg.every(p => valid(p, depth + 1, count));
   }
@@ -103,13 +105,13 @@
     controls.append(insert);
     if (tree) controls.append(button(label("remove"), () => change(remove, path.length ? "socket-" + position.substring(0, position.lastIndexOf(".")) : focusId)));
     region.append(controls);
-    if (op === "equal" || op === "greater") {
+    if (comparisons.has(op)) {
       const select = node("select");
       select.setAttribute("aria-label", label("field") + " · " + name);
       select.id = "field-" + position;
       for (const [f, title] of fields) select.add(new Option(title, f, false, f === arg));
       select.addEventListener("change", () => change(() => set({[op]:select.value}), select.id));
-      region.append(select, op === "equal" ? " = :value" : " > :value");
+      region.append(select, " " + comparisons.get(op) + " :value");
     } else if (op === "not") region.append(socket(arg, [...path, 0], v => {tree.not = v;}, remove));
     else if (op === "and" || op === "or") arg.forEach((p, i) => region.append(socket(p, [...path, i], v => {arg[i] = v;}, () => set(arg[1 - i]))));
     region.addEventListener("dragover", e => {e.preventDefault(); e.stopPropagation();});

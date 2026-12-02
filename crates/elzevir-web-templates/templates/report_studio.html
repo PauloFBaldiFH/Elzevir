@@ -70,7 +70,7 @@
 <fieldset><legend>{{ t.get("studio-filter") }}</legend>
 <p class="form-hint">{{ t.get("studio-sockets") }}</p>
 <div class="studio-palette">
-{% for (value, key) in [("equal","studio-equal"),("greater","studio-greater"),("and","studio-and"),("or","studio-or"),("not","studio-not")] %}
+{% for (value, key) in [("equal","studio-equal"),("greater","studio-greater"),("not_equal","studio-not-equal"),("less","studio-less"),("less_or_equal","studio-less-or-equal"),("greater_or_equal","studio-greater-or-equal"),("and","studio-and"),("or","studio-or"),("not","studio-not")] %}
 <button type="button" draggable="true" data-op="{{ value }}">{{ t.get(key) }}</button>{% endfor %}
 </div>
 <div id="studio-tree"></div>
