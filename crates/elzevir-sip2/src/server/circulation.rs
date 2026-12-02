@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Item messages: information (`17`), checkout (`11`), checkin (`09`) and renewal
 //! (`29`), on the circulation desk of the terminal's branch
-//! (docs/specs/circulacao/sip2.md, items 25 to 29).
+//! (docs/specs/circulation/sip2.md, items 25 to 29).
 //!
 //! Koha: `C4::SIP::ILS::checkout`, `checkin`, `renew`, `C4::SIP::ILS::Item`,
 //! `C4::SIP::ILS::Transaction::Checkout`, `Checkin` and `Renew`.

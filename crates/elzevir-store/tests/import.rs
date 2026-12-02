@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Batch import through the real writer (docs/specs/catalogo/importacao.md).
+//! Batch import through the real writer (docs/specs/catalog/import.md).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"

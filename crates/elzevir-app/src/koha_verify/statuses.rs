@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The names of the status numbers and the Items' status dates
-//! (docs/specs/circulacao/lost-items.md, item 18).
+//! (docs/specs/circulation/lost-items.md, item 18).
 
 use std::collections::BTreeSet;
 

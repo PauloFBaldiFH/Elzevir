@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Editing a Work or an Instance from the staff screen (docs/specs/catalogo/edicao.md,
+//! Editing a Work or an Instance from the staff screen (docs/specs/catalog/editing.md,
 //! items 16 to 24). The routes turn a JSON edit into a command; the writer applies it.
 
 use std::sync::Arc;
@@ -131,7 +131,7 @@ struct Accepted {
 }
 
 /// The answer to a creation: the new Instance and, for a new family, the listing page
-/// that starts at it, for the screen to focus it (docs/specs/catalogo/criacao.md, item 10).
+/// that starts at it, for the screen to focus it (docs/specs/catalog/record-creation.md, item 10).
 #[derive(Serialize)]
 struct Created {
     instance: i64,
@@ -154,7 +154,7 @@ fn family_page(title: &str, work: WorkId) -> String {
     )
 }
 
-/// The answer to a saved batch of Items (docs/specs/catalogo/exemplares.md, item 14).
+/// The answer to a saved batch of Items (docs/specs/catalog/items.md, item 14).
 #[derive(Serialize)]
 struct SavedItems {
     version: i64,
@@ -195,7 +195,7 @@ pub(crate) fn invalid_cells(state: &AppState, refusals: &[RowRefusal]) -> Respon
         .into_response()
 }
 
-/// The answer to a batch change of Items (docs/specs/catalogo/lote.md, item 14).
+/// The answer to a batch change of Items (docs/specs/catalog/batch.md, item 14).
 #[derive(Serialize)]
 struct ChangedItems {
     instances: usize,
@@ -516,7 +516,7 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
                 message_key: "link-error-already-linked",
             }],
         ),
-        // Joining two agents is a merge, not a rename (docs/specs/catalogo/autoridades.md).
+        // Joining two agents is a merge, not a rename (docs/specs/catalog/authorities.md).
         Ok(Err(EditFailed::Refused(CatalogRefusal::AgentHeadingTaken(_)))) => invalid(
             state,
             &[FieldError {
@@ -554,7 +554,7 @@ struct Suggestion {
     thesaurus: Option<String>,
 }
 
-/// `GET /equipe/acervo/sugestoes/agentes?q=` (docs/specs/catalogo/edicao.md, item 33).
+/// `GET /equipe/acervo/sugestoes/agentes?q=` (docs/specs/catalog/editing.md, item 33).
 pub(crate) async fn suggest_agents(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -608,7 +608,7 @@ struct IsbnAnswer {
     error: Option<String>,
 }
 
-/// `GET /equipe/acervo/isbn?q=` (docs/specs/catalogo/edicao.md, item 38): the check the
+/// `GET /equipe/acervo/isbn?q=` (docs/specs/catalog/editing.md, item 38): the check the
 /// field runs when the cataloguer leaves it, by the rule of the edit command.
 pub(crate) async fn check_isbn_field(
     State(state): State<AppState>,

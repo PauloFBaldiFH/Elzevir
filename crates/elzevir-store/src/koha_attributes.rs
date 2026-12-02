@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.migrate_koha_attributes`: Koha's patron attribute types become additional
 //! fields and their values come to the migrated patrons
-//! (docs/specs/circulacao/patron-attributes.md, items 16 and 17). Koha's codes stay in
+//! (docs/specs/circulation/patron-attributes.md, items 16 and 17). Koha's codes stay in
 //! `koha_keys`.
 
 use std::collections::BTreeMap;

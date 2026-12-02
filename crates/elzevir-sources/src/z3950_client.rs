@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The conversation with a Z39.50 server (docs/specs/catalogo/cliente-z3950.md, items 15
+//! The conversation with a Z39.50 server (docs/specs/catalog/z3950-client.md, items 15
 //! to 24): connect, Init, Search, Present and Close, over a connection the binary opens.
 
 use std::io::{self, Read, Write};

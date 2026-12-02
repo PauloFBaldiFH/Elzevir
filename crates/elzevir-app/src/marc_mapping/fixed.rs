@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The coded publication of `008` (docs/specs/catalogo/bibframe-completo.md, item 29, part
+//! The coded publication of `008` (docs/specs/catalog/complete-bibframe.md, item 29, part
 //! 5e): the type of date (`008/06`), the dates (`07-14`) and the country (`15-17`), after
 //! the Library of Congress conversions (`marc2bibframe2`: `ConvSpec-Process8-ProvAct.xsl`
 //! and `ConvSpec-006,008.xsl`; `bibframe2marc`: `01-001-008.xml`).

@@ -2,7 +2,7 @@
 //! The Library of Congress BIBFRAME ontology: every class and property, as published.
 //!
 //! The tables are generated from the pinned `reference/bibframe/bibframe.rdf`
-//! (docs/specs/catalogo/bibframe-completo.md, items 1 to 4). Nothing here is Elzevir's own
+//! (docs/specs/catalog/complete-bibframe.md, items 1 to 4). Nothing here is Elzevir's own
 //! vocabulary: names, labels and definitions are the ontology's.
 
 use crate::generated::bibframe::{CLASSES, ONTOLOGY, PROPERTIES};

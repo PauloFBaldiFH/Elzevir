@@ -1,7 +1,7 @@
 # Asserções de t/db_dependent/Circulation/CalcFine.t, uma por caso. O teste chama
 # `CalcFine` direto; aqui a multa vem da devolução com `CalculateFinesOnReturn`.
 id: calcfine-t
-spec: docs/specs/circulacao/multa.md
+spec: docs/specs/circulation/fines.md
 parity: required
 source: t/db_dependent/Circulation/CalcFine.t
 defaults:

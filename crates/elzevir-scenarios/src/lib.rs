@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Differential scenarios (docs/arquitetura/05-definicoes-de-implementacao.md, §4).
+//! Differential scenarios (docs/architecture/05-implementation-decisions.md, §4).
 //!
 //! A scenario (`scenarios/<area>/<name>.yaml`) says what to do; the oracle recording next to it
 //! (`<name>.koha.json`) holds the instant Koha ran it, the effective inputs Koha used and

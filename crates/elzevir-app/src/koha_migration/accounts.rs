@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's patron accounts, read for the migration (docs/specs/migracao/circulacao-do-koha.md,
+//! Koha's patron accounts, read for the migration (docs/specs/migration/koha-circulation.md,
 //! items 9 to 13): every line, paid or not, and the offsets between them.
 
 use std::collections::BTreeMap;

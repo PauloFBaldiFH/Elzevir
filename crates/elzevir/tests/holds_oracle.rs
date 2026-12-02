@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Holds placed and refused on the Koha oracle are placed and refused the same way by
 //! `circ.place_hold`, and the queue closes up the same way after `circ.cancel_hold`
-//! (docs/specs/circulacao/reservas.md; `scenarios/circulacao/reservas.koha.json`).
+//! (docs/specs/circulation/holds.md; `scenarios/circulacao/reservas.koha.json`).
 
 #![expect(
     clippy::unwrap_used,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir desk-day`: replays the day Koha did on a copy of the library on the same copy
-//! after the switch, and compares each step (docs/specs/migracao/desk-day.md).
+//! after the switch, and compares each step (docs/specs/migration/desk-day.md).
 
 use std::fmt::Write as _;
 use std::path::PathBuf;

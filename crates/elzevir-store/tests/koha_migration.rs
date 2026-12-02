@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The writes of the patron migration from Koha
-//! (docs/specs/migracao/leitores-do-koha.md), with fictitious patrons.
+//! (docs/specs/migration/koha-patrons.md), with fictitious patrons.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -443,7 +443,7 @@ fn history_keeps_only_consenting_patrons(store: &ElzevirStore, plan: &KohaPlan) 
     assert_eq!(history(store, plan).already_migrated, 4);
 }
 
-/// docs/specs/circulacao/lgpd.md, items 8 to 11: the copy of what is kept about the patron
+/// docs/specs/circulation/lgpd.md, items 8 to 11: the copy of what is kept about the patron
 /// brings the record without the password hash, the loans, holds and account, and the
 /// logged export itself.
 fn exporting_brings_everything_kept(store: &ElzevirStore, ana: PatronId) {
@@ -467,7 +467,7 @@ fn exporting_brings_everything_kept(store: &ElzevirStore, ana: PatronId) {
     assert!(!text.contains("$2a$08$") && !text.contains("A0006"));
 }
 
-/// docs/specs/circulacao/lgpd.md, items 1 to 7, on the migrated library: the patron's
+/// docs/specs/circulation/lgpd.md, items 1 to 7, on the migrated library: the patron's
 /// data leaves the record, the history and the audit log; another patron's stays.
 fn anonymizing_keeps_the_history_without_the_patron(store: &ElzevirStore, dir: &tempfile::TempDir) {
     let ana = PatronId(

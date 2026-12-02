@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Every Item of some Instances changed in one transaction (docs/specs/catalogo/lote.md,
+//! Every Item of some Instances changed in one transaction (docs/specs/catalog/batch.md,
 //! items 10 to 13).
 #![expect(
     clippy::unwrap_used,

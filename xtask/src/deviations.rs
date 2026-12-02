@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Validates `docs/desvios-conhecidos.md` (task 0.12), the list of intentional differences
+//! Validates `docs/known-deviations.md` (task 0.12), the list of intentional differences
 //! from Koha that the scenario executor accepts.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
-const FILE: &str = "docs/desvios-conhecidos.md";
+const FILE: &str = "docs/known-deviations.md";
 const AREAS: [&str; 6] = ["circulacao", "multas", "reservas", "marc", "sip2", "z3950"];
 const REQUIRED: [&str; 6] = ["id", "area", "koha", "scenarios", "decided_by", "date"];
 
@@ -27,10 +27,10 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// Parses every `## DEV-NNNN: ...` section after the `## Desvios` heading.
+/// Parses every `## DEV-NNNN: ...` section after the `## Deviations` heading.
 pub(crate) fn parse(text: &str) -> Result<Vec<Deviation>, String> {
-    let Some((_, list)) = text.split_once("\n## Desvios\n") else {
-        return Err(format!("{FILE} has no `## Desvios` section"));
+    let Some((_, list)) = text.split_once("\n## Deviations\n") else {
+        return Err(format!("{FILE} has no `## Deviations` section"));
     };
     let mut deviations = Vec::new();
     for section in list.split("\n## ").skip(1) {
@@ -107,14 +107,16 @@ mod tests {
     use super::*;
 
     fn doc(sections: &str) -> String {
-        format!("# Desvios\n\n## Formato\n\nignored ```deviation\nx\n```\n\n## Desvios\n{sections}")
+        format!(
+            "# Known deviations\n\n## Format\n\nignored ```deviation\nx\n```\n\n## Deviations\n{sections}"
+        )
     }
 
-    const GOOD: &str = "\n## DEV-0001: Exemplo\n\n```deviation\nid: DEV-0001\narea: circulacao\nkoha: C4::Circulation::CalcDateDue\nscenarios: scenarios/circulacao/x.yaml\ndecided_by: Paulo\ndate: 2026-11-12\n```\n\nMotivo.\n";
+    const GOOD: &str = "\n## DEV-0001: Example\n\n```deviation\nid: DEV-0001\narea: circulacao\nkoha: C4::Circulation::CalcDateDue\nscenarios: scenarios/circulacao/x.yaml\ndecided_by: Paulo\ndate: 2026-11-12\n```\n\nReason.\n";
 
     #[test]
     fn repository_file_is_valid() {
-        let text = include_str!("../../docs/desvios-conhecidos.md");
+        let text = include_str!("../../docs/known-deviations.md");
         assert!(parse(text).is_ok());
     }
 

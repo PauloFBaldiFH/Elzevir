@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The reports screen (docs/specs/operacao/relatorios.md, items 10 to 13).
+//! The reports screen (docs/specs/operations/reports.md, items 10 to 13).
 
 use askama::Template;
 
@@ -32,6 +32,8 @@ pub struct StaffReports<'a> {
 /// A report as a table: its headers and rows, each cell already written out.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ReportTable {
+    /// Largest groups for each typed measure, calculated before the total row.
+    pub charts: Vec<ReportChart>,
     /// The column headers.
     pub headers: Vec<String>,
     /// The rows, the last one the totals.
@@ -42,6 +44,30 @@ pub struct ReportTable {
 #[derive(Template)]
 #[template(path = "report_studio.html")]
 pub struct ReportStudio<'a> {
+    /// Open definition or zero for a new draft.
+    pub id: i64,
+    /// Revision against which the next save compares.
+    pub revision: i64,
+    /// Operator-assigned name.
+    pub name: &'a str,
+    /// Display the owner library on the new-report screen.
+    pub show_library: bool,
+    /// Title and revision used to start a new, unsaved copy.
+    pub copy_source: Option<(String, i64)>,
+    /// Previous search.
+    pub search: String,
+    /// Authoring method selected in the library filter.
+    pub method: String,
+    /// List order, by name or revision.
+    pub order: String,
+    /// Current one-based library page.
+    pub page: usize,
+    /// Number of pages after filtering.
+    pub pages: usize,
+    /// Selected number of saved definitions per page.
+    pub page_size: usize,
+    /// Owner's saved definitions.
+    pub library: Vec<(i64, String, i64, String)>,
     /// Interface language.
     pub t: &'a I18n,
     /// Session token.
@@ -62,8 +88,30 @@ pub struct ReportStudio<'a> {
     pub message: Option<&'static str>,
     /// Generated query of the successful block run.
     pub generated: Option<&'a str>,
+    /// Navigation for the displayed inventory result.
+    pub scope: StudioScope,
     /// Rendered preview, preserving SQL NULL as a separate value.
     pub result: Option<StudioResult>,
+}
+
+/// Read-only revision history of a saved report.
+#[derive(Template)]
+#[template(path = "report_history.html")]
+pub struct ReportHistory<'a> {
+    /// Can download this saved definition.
+    pub can_export: bool,
+    /// Interface language.
+    pub t: &'a I18n,
+    /// Report ID for navigation.
+    pub id: i64,
+    /// Current title.
+    pub name: &'a str,
+    /// Selected revision.
+    pub revision: i64,
+    /// Saved definition at this revision.
+    pub body: &'a str,
+    /// Revision number, mode and UTC save time.
+    pub revisions: &'a [(i64, String, String)],
 }
 
 /// Bounded preview and its source coverage.
@@ -78,4 +126,37 @@ pub struct StudioResult {
     pub partial_source: bool,
     /// More result rows were available.
     pub partial_result: bool,
+}
+
+/// One aggregate measure across the complete fixed report.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ReportChart {
+    /// Localized measure name.
+    pub measure: String,
+    /// Up to twelve groups in decreasing count order.
+    pub points: Vec<(String, u64)>,
+    /// Common nonzero scale for this measure.
+    pub maximum: u64,
+    /// Number of additional groups outside the chart.
+    pub omitted: usize,
+}
+
+/// A sampled preview or a page of the full live collection.
+pub enum StudioScope {
+    /// Run against the first sample.
+    Preview,
+    /// Exclusive continuation ID, or the end of the inventory.
+    Live(Option<i64>),
+}
+
+impl StudioScope {
+    fn live(&self) -> bool {
+        matches!(self, Self::Live(_))
+    }
+    fn next_item(&self) -> Option<i64> {
+        match self {
+            Self::Live(next) => *next,
+            Self::Preview => None,
+        }
+    }
 }

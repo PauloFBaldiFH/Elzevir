@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The administrative metadata of the description (docs/specs/catalogo/bibframe-completo.md,
+//! The administrative metadata of the description (docs/specs/catalog/complete-bibframe.md,
 //! item 29, part 5e), after the Library of Congress conversions (`marc2bibframe2`:
 //! `main.xsl`, `ConvSpec-001-007.xsl` and `ConvSpec-010-048.xsl`; `bibframe2marc`:
 //! `01-001-008.xml` and `02-010-048.xml`).

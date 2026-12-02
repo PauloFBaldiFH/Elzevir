@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! An Instance's Items saved as one batch (docs/specs/catalogo/exemplares.md).
+//! An Instance's Items saved as one batch (docs/specs/catalog/items.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -316,7 +316,7 @@ fn a_batch_read_before_another_change_is_stale() {
     );
 }
 
-/// docs/specs/catalogo/bipe.md, items 4 and 11.
+/// docs/specs/catalog/barcode-scan.md, items 4 and 11.
 #[test]
 fn a_scanned_barcode_or_isbn_finds_its_instance() {
     use elzevir_app::listing::{CatalogListing, Scan, ScanCode, scan, scanned_page};

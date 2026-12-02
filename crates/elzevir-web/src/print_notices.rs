@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The text of a notice, and the screen of printed notices: the ones pending, ready to
-//! print, and marked as sent once printed (docs/specs/circulacao/avisos.md, items 31 to 33).
+//! print, and marked as sent once printed (docs/specs/circulation/notices.md, items 31 to 33).
 
 use axum::Form;
 use axum::extract::{Query, State};

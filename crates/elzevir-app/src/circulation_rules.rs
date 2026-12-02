@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Setting and reading circulation rules (docs/specs/circulacao/regras.md).
+//! Setting and reading circulation rules (docs/specs/circulation/rules.md).
 
 pub use elzevir_data::RuleKind;
 use elzevir_domain::catalog::BranchId;
@@ -35,43 +35,43 @@ pub const MAX_RULES_PER_CHANGE: usize = RuleKind::ALL.len();
 pub enum CirculationCommand {
     /// Sets or removes rules at one scope.
     SetRules(RuleChange),
-    /// Changes one branch's calendar (docs/specs/circulacao/calendario.md).
+    /// Changes one branch's calendar (docs/specs/circulation/calendar.md).
     ChangeCalendar(CalendarChange),
-    /// Lends an Item to a patron (docs/specs/circulacao/emprestimo.md).
+    /// Lends an Item to a patron (docs/specs/circulation/checkout.md).
     Checkout(CheckoutRequest),
-    /// Takes an Item back (docs/specs/circulacao/devolucao.md).
+    /// Takes an Item back (docs/specs/circulation/check-in.md).
     Checkin(CheckinRequest),
-    /// Renews a loan (docs/specs/circulacao/renovacao.md).
+    /// Renews a loan (docs/specs/circulation/renewal.md).
     Renew(RenewRequest),
-    /// Pays or writes off what a patron owes (docs/specs/circulacao/conta.md).
+    /// Pays or writes off what a patron owes (docs/specs/circulation/account.md).
     Pay(PaymentRequest),
     /// Changes the lost, damaged or withdrawn status of an Item
-    /// (docs/specs/circulacao/lost-items.md).
+    /// (docs/specs/circulation/lost-items.md).
     SetItemStatus(crate::item_status::ItemStatusChange),
-    /// Names a status number, or removes its name (docs/specs/circulacao/lost-items.md).
+    /// Names a status number, or removes its name (docs/specs/circulation/lost-items.md).
     ChangeStatusName(crate::item_status::StatusNameChange),
-    /// Places a hold (docs/specs/circulacao/reservas.md).
+    /// Places a hold (docs/specs/circulation/holds.md).
     PlaceHold(HoldRequest),
-    /// Cancels a hold (docs/specs/circulacao/reservas.md).
+    /// Cancels a hold (docs/specs/circulation/holds.md).
     CancelHold(HoldCancellation),
-    /// Sets a checked-in Item aside for the hold it answers (docs/specs/circulacao/reservas.md).
+    /// Sets a checked-in Item aside for the hold it answers (docs/specs/circulation/holds.md).
     SetHoldAside(HoldAside),
-    /// Suspends or resumes a hold (docs/specs/circulacao/reservas.md, item 19).
+    /// Suspends or resumes a hold (docs/specs/circulation/holds.md, item 19).
     SuspendHold(HoldSuspensionRequest),
     /// Resumes the holds suspended until a day that has come
-    /// (docs/specs/circulacao/reservas.md, item 19).
+    /// (docs/specs/circulation/holds.md, item 19).
     ResumeSuspendedHolds {
         /// When, in the library's time zone.
         at: Zoned,
     },
     /// Brings the fine of every overdue loan to what it is worth at `at`: the daily run
-    /// (docs/specs/circulacao/conta.md).
+    /// (docs/specs/circulation/account.md).
     ChargeOverdues {
         /// When, in the library's time zone.
         at: Zoned,
     },
     /// Declares lost the Items on loan long past their due date, and charges for them when
-    /// the settings say so (docs/specs/circulacao/conta.md).
+    /// the settings say so (docs/specs/circulation/account.md).
     MarkLongOverdue {
         /// When, in the library's time zone.
         at: Zoned,
@@ -79,14 +79,14 @@ pub enum CirculationCommand {
         settings: LongOverdueSettings,
     },
     /// Cancels the holds waiting past their last day to pick up
-    /// (docs/specs/circulacao/reservas.md).
+    /// (docs/specs/circulation/holds.md).
     ExpireHolds {
         /// When, in the library's time zone.
         at: Zoned,
     },
-    /// Replaces the overdue notice levels of one scope (docs/specs/circulacao/avisos.md).
+    /// Replaces the overdue notice levels of one scope (docs/specs/circulation/notices.md).
     SetOverdueNoticeRule(OverdueNoticeRule),
-    /// Lifts a patron's restriction of one kind (docs/specs/circulacao/suspensao.md).
+    /// Lifts a patron's restriction of one kind (docs/specs/circulation/suspension.md).
     LiftRestriction {
         /// The patron.
         patron: PatronId,
@@ -94,7 +94,7 @@ pub enum CirculationCommand {
         kind: RestrictionKind,
     },
     /// Sets how a patron category hears of a hold waiting for it
-    /// (docs/specs/circulacao/avisos.md).
+    /// (docs/specs/circulation/notices.md).
     SetHoldNotice {
         /// The patron category.
         category: PatronCategoryId,
@@ -102,14 +102,14 @@ pub enum CirculationCommand {
         transports: Transports,
     },
     /// Sets the library's text of a notice, or goes back to the built-in one
-    /// (docs/specs/circulacao/avisos.md).
+    /// (docs/specs/circulation/notices.md).
     SetNoticeText {
         /// Which notice.
         kind: NoticeTextKind,
         /// The text; `None` is the built-in one.
         text: Option<NoticeText>,
     },
-    /// Records what became of a notice the sender tried (docs/specs/circulacao/avisos.md).
+    /// Records what became of a notice the sender tried (docs/specs/circulation/notices.md).
     MarkNotice {
         /// The notice.
         notice: NoticeId,
@@ -119,7 +119,7 @@ pub enum CirculationCommand {
         at: Zoned,
     },
     /// Queues the overdue notices due today: the daily run
-    /// (docs/specs/circulacao/avisos.md).
+    /// (docs/specs/circulation/notices.md).
     QueueOverdueNotices {
         /// When, in the library's time zone.
         at: Zoned,

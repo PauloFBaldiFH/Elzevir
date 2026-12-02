@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Each message of the Koha SIP2 recording is answered the same by the Elzevir server
-//! (docs/specs/circulacao/sip2.md; `scenarios/circulacao/sip2.koha.json`, recorded with
+//! (docs/specs/circulation/sip2.md; `scenarios/circulacao/sip2.koha.json`, recorded with
 //! `tools/sip2-recorder`). The greeting and the `BX` are the known deviations DEV-0003
 //! and DEV-0004.
 
@@ -73,7 +73,7 @@ impl Write for Wire {
 
 /// What the oracle held: the branch, a patron with the recording's card and an Item with
 /// its barcode, title and call number. The oracle has no `renewalperiod`, so a renewal
-/// keeps the due date (docs/specs/circulacao/renovacao.md, item 5).
+/// keeps the due date (docs/specs/circulation/renewal.md, item 5).
 fn library(dir: &tempfile::TempDir, branch: &str) -> Library {
     let codes: BTreeSet<(bool, String)> =
         [(true, branch.to_owned()), (false, "BK".to_owned())].into();

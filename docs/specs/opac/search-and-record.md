@@ -1,0 +1,74 @@
+# OPAC: search and record display (v0)
+
+> Status: v0, task 1.9. Loans, transfers, and holds in availability came with task 3.8e. Based on [doc 03](../../architecture/03-reconstruction-strategy.md) §1.2 (item 4) and §2.3, [architecture vision](../../ARCHITECTURE_VISION.md) B.5, [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §8, and [search](../catalog/search.md).
+
+## 1. Behavior
+
+### Home: `GET /`
+
+Shows search in the header, noticeboard, the 12 newest Instances visible in OPAC, and the patron account area ([interface, §23](../../UI_BIBFRAME_INTERACTION_SPEC.md#23-opac-home-page)). Failure to read Instances leaves the box empty and does not take down the page.
+
+### Search: `GET /search?q=&page=`
+
+1. Trim text and truncate to **256 characters**. Ignore the rest. Empty text displays the page without a list.
+2. **20 results per page.** `page` ranges from 1 to **500**. Anything below 1 becomes 1, above 500 becomes 500, and nonnumeric becomes 1. The limit prevents a crafted URL from making the index skip millions of documents.
+3. Each result shows title, main author, date, content and carrier with icon, call number, and availability. The first four are stored in the index and require no SQLite query ([search](../catalog/search.md), item 4).
+4. **Availability for the whole page comes from a single SQLite query.** `CatalogReader::item_statuses` reads the status of all items of the page's Instances. An item is available if it is neither not for loan, damaged, lost, withdrawn, nor restricted, and is neither checked out, in transit, nor on the hold shelf (`ItemState::is_available`). The row says "N of M available," "No items available," or "No items."
+5. "Previous" and "Next" links carry URL-encoded text. "Next" appears only if there are more results and the next page does not exceed 500.
+6. **HTMX:** on the results page, the header form requests `/search` with `hx-get`. On other pages it submits normally. With the `HX-Request` header, the response is only the list (`<section id="results">`), which replaces the previous list. Without it, the response is the full page. The URL goes into history (`hx-push-url`), so back and reload work without JavaScript.
+
+### Record: `GET /record/{id}`
+
+7. Shows title, Work title (if different), other titles (variant, parallel, abbreviated), authors, category, publication (publisher and date), classification, subjects, identifiers, languages, summary, notes (contents separately, typed notes with general notes), and the item table: library, location, call number, and status. Status is shown in order: lost; checked out, with the due date; in transit; set aside for a patron (waiting on the hold shelf); most severe of the other marked statuses (withdrawn, damaged, restricted, not for loan); otherwise "Available." It never says who has the item or who the hold is for. The "Save record" menu downloads the record in RIS, BibTeX, MODS, or Dublin Core ([citation and interchange](../catalog/citation-and-interchange.md), item 2).
+8. A nonnumeric `id` or missing Instance returns **404** with the "Record not found" page.
+9. **Fragment cached by version.** The record body without the item table is rendered once per **record version** (`instances.row_version`) and kept in memory. Each request reads only the version (one primary-key query). If the cached version matches, return the cached body without reading the record. The version increases when the Instance changes and when an item is added (`AddItem`). Future commands that change the Work or items must increase it too. The **item table** is read and built for each request (one query for the Instance's items), because loans, transfers, and holds change without changing the record.
+10. Read the version **before** the record. If the record changes between reads, the new body is stored under the old version and rendered again on the next request. An old body is never stored under a new version.
+11. The cache holds up to **10,000 records** and starts empty again when full. A body is a few kB, so the cache is tens of MB. There is one language per server for now. With more than one, language becomes part of the key.
+
+### Errors and limits
+
+12. Index or catalog failure returns **503** with short text and no detail for the visitor.
+13. OPAC reads only `SearchIndex` and `CatalogReader`. Neither has access to patrons. A loan supplies only the due date, and transfers and holds only that they exist (vision B.5, LGPD).
+14. Reads run off the HTTP server threads (`spawn_blocking`), so SQLite and Tantivy do not block other requests.
+
+### Server indexer
+
+15. `elzevir serve` opens the index at `<data-dir>/index` and maintains an `elzevir-indexer` thread that calls `index_pending` **once a second**. A cataloged record appears in search within about one second. Failure is written to the terminal and retried next cycle. The cursor moves only on commit, so nothing is lost. `ELZEVIR_SERIAL=index` applies here as in [search](../catalog/search.md), item 10.
+
+## 2. Origin in Koha
+
+`opac-search.pl` and `opac-detail.pl`. Koha calculates result availability item by item from the MARC stored in the index (`searchResults` in `C4::Search`) and does not cache the record page. Elzevir reads page statuses in one query and caches the record body by version. Availability rules follow Koha (`notforloan`, `damaged`, `itemlost`, `withdrawn`, `restricted`, checked out, in transit, and waiting for hold, as in `item-status.inc`). Koha displays several statuses at once. Elzevir shows one, in the order in item 7. `OPACShowCheckoutName` stays off, so the name of whoever has an item never appears.
+
+## 3. Parity
+
+`livre` (OPAC and search allow discretion). Evidence:
+
+- `crates/elzevir-web/tests/opac.rs` (fake catalog and index): availability and escaped title in listing; HTMX receives only the list; pages with encoded text and invalid `page`; empty text; record with items and statuses, rendered once per version and rerendered on version change; loan, transit, and hold appear without a new version and remove the item from available count; 404 for missing, nonnumeric, or negative ID.
+- `crates/elzevir/tests/opac.rs` on the 200 test database records with real SQLite and Tantivy: search, open the record, add a lost item, and see the record page change.
+- `crates/elzevir-store/tests/catalog.rs`: `AddItem` increases version. `item_statuses` returns statuses for multiple Instances in one call.
+- `crates/elzevir-store/tests/checkout.rs`: a waiting hold, transit, and loan reach `item_statuses` and `items`.
+- `crates/elzevir-web/src/opac.rs`: every status has Fluent text (content and carrier badges in `icons.rs`).
+
+## 4. Performance
+
+Criterion in doc 03: p95 under **50 ms for search** and **30 ms for a record**, over **1 million records**.
+
+Measured with `cargo bench -p elzevir --bench opac` (`ELZEVIR_BENCH_RECORDS` changes the size): repeat the 200-record file up to 1 million, omitting barcodes to avoid collisions between copies. Each word query finds thousands of records, the difficult case for sorting and counting. Requests go through the entire router, including rendering: 2,000 searches (the 50 reference queries on pages 1 to 3) and 2,000 records spread across the catalog, first uncached, then cached.
+
+Measurement on 2026-11-13 in the development container (4 cores, 15 GB, `release` build, database and index on disk):
+
+| Request | p50 | p95 | p99 | Maximum | Criterion |
+|---|---|---|---|---|---|
+| Search | 0.90 ms | **4.56 ms** | 5.98 ms | 11.39 ms | p95 < 50 ms |
+| Record, first request | 0.17 ms | **0.31 ms** | 0.41 ms | 1.29 ms | p95 < 30 ms |
+| Record, cached | 0.04 ms | **0.06 ms** | 0.08 ms | 0.14 ms | p95 < 30 ms |
+
+Building the catalog took 399 s of import (about 2,500 records/s with the database already large) and 40 s of indexing. With 20 thousand records, search p95 is 0.61 ms. Cost grows with the number of matching results rather than catalog size itself. The criterion is met with a factor of 10 to spare. There was no optimization beyond the design (list read from index, availability in one query, cached record body).
+
+## 5. Outside this version
+
+- Facets, filters, and sorting other than by relevance.
+- Availability with loans and holds (Phase 3).
+- Library and location names: the table shows codes until the registry with descriptions exists in the interface.
+- Notes (500, 505, 590) on the record page, which depend on model notes ([search](../catalog/search.md), §4).
+- Portuguese interface: text is English only for now, as in the rest of the interface.

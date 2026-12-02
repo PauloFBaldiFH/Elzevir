@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The registries of branches, shelving places, collections and circulation policies
-//! (docs/specs/catalogo/bibframe-completo.md, item 23d).
+//! (docs/specs/catalog/complete-bibframe.md, item 23d).
 
 use askama::Template;
 

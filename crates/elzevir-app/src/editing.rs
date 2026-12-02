@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Editing Works and Instances from the staff screen (docs/specs/catalogo/edicao.md,
-//! items 16 to 24, and docs/specs/catalogo/criacao.md): content validation before the command, and the port the store
+//! Editing Works and Instances from the staff screen (docs/specs/catalog/editing.md,
+//! items 16 to 24, and docs/specs/catalog/record-creation.md): content validation before the command, and the port the store
 //! implements.
 
 use elzevir_domain::catalog::{IdentifierKind, isbn10, isbn13};
@@ -23,29 +23,29 @@ pub enum Edit {
     Work(WorkUpdate),
     /// Parts of an Instance.
     Instance(InstanceUpdate),
-    /// A new family: a Work and its first Instance (docs/specs/catalogo/criacao.md).
+    /// A new family: a Work and its first Instance (docs/specs/catalog/record-creation.md).
     NewRecord(Box<NewRecord>),
-    /// A new Instance of a stored Work (docs/specs/catalogo/criacao.md).
+    /// A new Instance of a stored Work (docs/specs/catalog/record-creation.md).
     NewInstance(Box<NewInstanceOfWork>),
-    /// A batch of an Instance's Items (docs/specs/catalogo/exemplares.md).
+    /// A batch of an Instance's Items (docs/specs/catalog/items.md).
     Items(Box<ItemsUpdate>),
-    /// Every Item of the selected families' Instances (docs/specs/catalogo/lote.md,
+    /// Every Item of the selected families' Instances (docs/specs/catalog/batch.md,
     /// part b).
     BatchItems(Box<ItemsChange>),
-    /// A saved list of families (docs/specs/catalogo/lote.md, part c).
+    /// A saved list of families (docs/specs/catalog/batch.md, part c).
     SavedList(crate::worklist::SavedListChange),
-    /// A change to the registries (docs/specs/catalogo/bibframe-completo.md, item 23d).
+    /// A change to the registries (docs/specs/catalog/complete-bibframe.md, item 23d).
     Registry(RegistryChange),
     /// The statements of some properties of a Hub or an Item (bibframe-completo.md,
     /// items 24 to 26).
     Statements(Box<PropertyEdit>),
-    /// An agent, and so every record that names it (docs/specs/catalogo/autoridades.md).
+    /// An agent, and so every record that names it (docs/specs/catalog/authorities.md).
     Agent(Box<AgentUpdate>),
-    /// An authority linked to a Work (docs/specs/catalogo/autoridades.md).
+    /// An authority linked to a Work (docs/specs/catalog/authorities.md).
     Link(Box<WorkAuthority>),
-    /// A subject, and so every record that names it (docs/specs/catalogo/autoridades.md).
+    /// A subject, and so every record that names it (docs/specs/catalog/authorities.md).
     Subject(Box<SubjectUpdate>),
-    /// A reading of the shelf (docs/specs/catalogo/inventario.md).
+    /// A reading of the shelf (docs/specs/catalog/inventory.md).
     Inventory(Box<crate::inventory::InventoryScan>),
 }
 
@@ -305,7 +305,7 @@ fn is_isbn(value: &str) -> bool {
         && isbn13(value).is_some()
 }
 
-/// What the ISBN field says when the cataloguer leaves it (docs/specs/catalogo/edicao.md,
+/// What the ISBN field says when the cataloguer leaves it (docs/specs/catalog/editing.md,
 /// item 38).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IsbnCheck {

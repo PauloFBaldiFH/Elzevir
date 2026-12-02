@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The names of the code tables: what `catalog.name_codes` stores and how Koha's REST
-//! answers become its input (docs/specs/catalogo/tabelas-de-codigos.md).
+//! answers become its input (docs/specs/catalog/code-tables.md).
 
 use serde::{Deserialize, Serialize};
 

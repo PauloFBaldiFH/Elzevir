@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Generates the Library of Congress vocabularies in `elzevir-data` from
 //! `data/loc/vocabularies.json`, which `tools/bibframe-extractor/vocabularies.pl` writes
-//! from the pinned bulk downloads (docs/specs/catalogo/bibframe-completo.md, item 11).
+//! from the pinned bulk downloads (docs/specs/catalog/complete-bibframe.md, item 11).
 //! One file per downloaded file, so no generated file grows past the size limit; the
 //! LCGFT terms (item 12) have their own file and stay out of the schemes.
 

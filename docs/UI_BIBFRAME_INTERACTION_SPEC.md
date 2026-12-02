@@ -1,718 +1,718 @@
-# Interface BIBFRAME: listagem, catalogação e exemplares (especificação conceitual)
+# BIBFRAME interface: listing, cataloging, and items (conceptual specification)
 
-> **Atenção (2026-11-14):** a diretriz de BIBFRAME completo ([ADR 0003](adr/0003-bibframe-completo.md), [spec](specs/catalogo/bibframe-completo.md)) substitui o foco 80/20 dentro do bloco de edição (§3), os perfis por categoria (§4.2) e "Todos os campos" (§20 item 10): o formulário mostra todas as propriedades oficiais, sem expandir, e o tipo de material vem das listas da LC.
+> **Notice (2026-11-14):** the complete BIBFRAME directive ([ADR 0003](adr/0003-complete-bibframe.md), [spec](specs/catalog/complete-bibframe.md)) supersedes 80/20 focus inside the editing block (§3), category profiles (§4.2), and "All fields" (§20 item 10). The form shows every official property without an expand action, and material type comes from LC lists.
 >
-> Status: v1. A v0 (2026-11-13) partiu do esboço interativo `bibframe-E.html` ("Esboço Teórico v4"); a v1 incorpora o esboço `elzevir-esboco-v9.html` (coluna de Autoridades, estações de captura no bloco, muro Acervo ↔ Leitores, `Esc` direto para a visão geral), com os ajustes aprovados por Paulo em 2026-11-13 (§16 a §19). **Não há código de produção aqui.** É o contrato de interação para a Onda 1 e a Onda 2 do frontend ([visão de arquitetura](ARCHITECTURE_VISION.md), A.3 e B.6) e para as rotas e comandos que as servem.
+> Status: v1. v0 (2026-11-13) started from the interactive sketch `bibframe-E.html` ("Theoretical Sketch v4"). v1 incorporates `elzevir-esboco-v9.html` (Authorities column, in-block capture stations, Catalog ↔ Patrons boundary, `Esc` directly to overview), with adjustments approved by Paulo on 2026-11-13 (§16 through §19). **This document contains no production code.** It is the interaction contract for frontend Waves 1 and 2 ([architecture vision](ARCHITECTURE_VISION.md), A.3 and B.6) and for the routes and commands that serve them.
 >
-> Pré-condição de implementação (visão, A.4 item 4): núcleo BIBFRAME e testes de ida e volta MARC21 verdes (tarefas 1.5 e 1.6).
+> Implementation prerequisite (vision, A.4 item 4): the BIBFRAME core and MARC21 round-trip tests are green (tasks 1.5 and 1.6).
 
-## Sumário
+## Contents
 
-1. [Princípios](#1-princípios)
-2. [Anatomia da linha-família](#2-anatomia-da-linha-família)
-3. [Estados, foco 80/20 e trilha](#3-estados-foco-8020-e-trilha)
-4. [Edição no lugar e perfis por categoria](#4-edição-no-lugar-e-perfis-por-categoria)
-5. [Grade de exemplares](#5-grade-de-exemplares)
-6. [Criação rápida e catalogação derivada](#6-criação-rápida-e-catalogação-derivada)
-7. [Mesclagem e órfãos](#7-mesclagem-e-órfãos)
-8. [Busca e listagem são a mesma tela](#8-busca-e-listagem-são-a-mesma-tela)
-9. [Ação na tela → comando → tabelas → MARC](#9-ação-na-tela--comando--tabelas--marc)
-10. [Lacunas do modelo](#10-lacunas-do-modelo)
-11. [Renderização e desempenho](#11-renderização-e-desempenho)
-12. [Acessibilidade, idioma e privacidade](#12-acessibilidade-idioma-e-privacidade)
-13. [Atalhos de teclado](#13-atalhos-de-teclado)
-14. [Fases e critérios de aceite](#14-fases-e-critérios-de-aceite)
-15. [O que muda em relação ao esboço](#15-o-que-muda-em-relação-ao-esboço)
-16. [Coluna de Autoridades e ligação por papel](#16-coluna-de-autoridades-e-ligação-por-papel)
-17. [Estações de captura no bloco: Z39.50/SRU e IA](#17-estações-de-captura-no-bloco-z3950sru-e-ia)
-18. [Muro Acervo ↔ Leitores e empréstimo](#18-muro-acervo--leitores-e-empréstimo)
-19. [Decisões do esboço v9](#19-decisões-do-esboço-v9)
-20. [Mecânicas pelo olhar do catalogador](#20-mecânicas-pelo-olhar-do-catalogador)
-21. [Importação universal na interface da equipe](#21-importação-universal-na-interface-da-equipe)
-22. [Cabeçalho da equipe e tema](#22-cabeçalho-da-equipe-e-tema)
-23. [Início do OPAC](#23-início-do-opac)
-24. [Zoom: modo compacto e modo completo](#24-zoom-modo-compacto-e-modo-completo)
+1. [Principles](#1-principles)
+2. [Anatomy of the family row](#2-anatomy-of-the-family-row)
+3. [States, 80/20 focus, and trail](#3-states-8020-focus-and-trail)
+4. [In-place editing and category profiles](#4-in-place-editing-and-category-profiles)
+5. [Item grid](#5-item-grid)
+6. [Quick creation and copy cataloging](#6-quick-creation-and-copy-cataloging)
+7. [Merging and orphans](#7-merging-and-orphans)
+8. [Search and listing share one screen](#8-search-and-listing-share-one-screen)
+9. [Screen action → command → tables → MARC](#9-screen-action--command--tables--marc)
+10. [Model gaps](#10-model-gaps)
+11. [Rendering and performance](#11-rendering-and-performance)
+12. [Accessibility, language, and privacy](#12-accessibility-language-and-privacy)
+13. [Keyboard shortcuts](#13-keyboard-shortcuts)
+14. [Waves and acceptance criteria](#14-waves-and-acceptance-criteria)
+15. [Changes from the sketch](#15-changes-from-the-sketch)
+16. [Authorities column and linking by role](#16-authorities-column-and-linking-by-role)
+17. [In-block capture stations: Z39.50/SRU and AI](#17-in-block-capture-stations-z3950sru-and-ai)
+18. [Catalog ↔ Patrons boundary and checkout](#18-catalog--patrons-boundary-and-checkout)
+19. [Decisions from sketch v9](#19-decisions-from-sketch-v9)
+20. [Interactions from the cataloger's perspective](#20-interactions-from-the-catalogers-perspective)
+21. [Universal import in the staff interface](#21-universal-import-in-the-staff-interface)
+22. [Staff header and theme](#22-staff-header-and-theme)
+23. [OPAC home page](#23-opac-home-page)
+24. [Zoom: compact and full modes](#24-zoom-compact-and-full-modes)
 
-## 1. Princípios
+## 1. Principles
 
-1. **Uma tela só** para acervo, resultado de busca, catalogação e exemplares. Nada de "tela de busca", "tela do registro" e "tela de exemplares" separadas: o que muda é o **foco** dentro da mesma lista.
-2. **O grafo é o registro.** O usuário vê e edita entidades BIBFRAME (Agente, Hub, Obra, Instância, Item) ligadas por cordinhas, nunca etiquetas MARC. O MARC aparece só numa aba de inspeção, só leitura, e na exportação.
-3. **Foco sem perder o contexto** (80/20): ampliar um bloco nunca esconde de onde ele vem.
-4. **Teclado primeiro, mouse bem-vindo.** Toda ação com mouse tem atalho; toda ação de arrastar tem alternativa por teclado (§12).
-5. **Destrutivo só com confirmação, e reversível.** Mesclar e excluir passam por uma decisão explícita; o padrão é mandar para a quarentena, não apagar (§7).
-6. **Servidor renderiza, o navegador anima.** HTML vem do Axum (Askama + HTMX); o JavaScript cuida só de cordinhas, foco, grade e atalhos (§11).
-7. **Uma regra, um lugar** (`CLAUDE.md`): a interface não decide regra de negócio. Validação de código de barras, de mesclagem e de perfil vive nos comandos da escritora; a tela só mostra a recusa.
+1. **One screen** for catalog, search results, cataloging, and items. Separate "search," "record," and "items" screens give way to changing **focus** in the same list.
+2. **The graph is the record.** Users view and edit BIBFRAME entities (Agent, Hub, Work, Instance, Item) joined by connecting lines. MARC tags appear only in a read-only inspection tab and on export.
+3. **Focus preserves context** (80/20): enlarging a block never hides where it comes from.
+4. **Keyboard first, mouse welcome.** Every mouse action has a shortcut. Every drag action has a keyboard alternative (§12).
+5. **Destructive actions require confirmation and are reversible.** Merging and deletion require an explicit decision. Quarantine is the default in place of deletion (§7).
+6. **The server renders and the browser animates.** HTML comes from Axum (Askama + HTMX). JavaScript handles only connecting lines, focus, the grid, and shortcuts (§11).
+7. **One rule, one place** (`CLAUDE.md`): the interface makes no business decisions. Barcode, merge, and profile validation live in writer commands. The screen only displays refusals.
 
-## 2. Anatomia da linha-família
+## 2. Anatomy of the family row
 
-Cada linha da listagem é uma **família**: o menor conjunto ligado que faz sentido mostrar junto.
+Each listing row is a **family**, the smallest connected set that makes sense to show together.
 
-- **Unidade da família**: o Hub, quando a Obra pertence a um; senão, a Obra. Uma família com Hub mostra todas as Obras do Hub (as traduções lado a lado, como "Obra • Português" e "Obra • Inglês" no esboço).
-- **Colunas**, da esquerda para a direita, numa grade CSS de 5 trilhas:
+- **Family unit**: use the Hub if the Work belongs to one, otherwise the Work. A family with a Hub shows all works in the Hub (translations side by side, such as "Work • Portuguese" and "Work • English" in the sketch).
+- **Columns**, left to right, in a CSS grid with 5 tracks:
 
-| Coluna | Conteúdo no modo geral | Origem no banco |
+| Column | Contents in overview mode | Database source |
 |---|---|---|
-| Autoridades | Agentes (nome autorizado, datas, papel) e assuntos ligados à família; botão "+ Autoridade" com busca (§16) | `agents` via `contributions` (Obra) e contribuições da Instância (§10); `subjects` via `work_subjects` |
-| Matriz (Hub) | Título uniforme e criador | `hubs` |
-| Obra | Título, agentes, CDD, idioma, etiquetas, até 3 assuntos e "+N" | `works`, `work_languages`, `work_subjects` |
-| Instância | Capa (§6.4), título, imprenta, ISBN, edição, ícone da categoria | `instances`, `instance_identifiers` |
-| Exemplares | Até 4 pílulas por Instância e "+N exemplares" | `items` |
+| Authorities | Agents (authorized name, dates, role) and subjects linked to the family, plus "+ Authority" with search (§16) | `agents` via `contributions` (Work) and Instance contributions (§10), and `subjects` via `work_subjects` |
+| Hub | Uniform title and creator | `hubs` |
+| Work | Title, agents, CDD, tags, up to 3 subjects, and "+N" | `works`, `work_languages`, `work_subjects` |
+| Instance | Cover (§6.4), title, imprint, ISBN, edition, category icon | `instances`, `instance_identifiers` |
+| Items | Up to 4 pills per Instance and "+N items" | `items` |
 
-- **Hub ausente**: a trilha do Hub tem largura `0` e as cordinhas ligam Entidades direto à Obra. Sem espaço vazio.
-- **Pílula de exemplar**: `unidade | localização | nº de chamada | tombo`, com o **semáforo de balcão**:
+- **No Hub**: the Hub track has width `0` and the lines connect Entities directly to the Work, with no empty space.
+- **Item pill**: `unidade | localização | nº de chamada | tombo`, with the **desk status indicator**:
 
-| Cor | Situação | Regra (no domínio, nunca na tela) |
+| Color | Status | Rule (always in the domain) |
 |---|---|---|
-| Verde | Disponível | sem empréstimo aberto e todas as situações = 0 |
-| Amarelo | Emprestado | empréstimo aberto (Fase 3; até lá não aparece) |
-| Azul | Em trânsito ou reservado na estante | Fase 3 |
-| Vermelho | Fora de circulação | `withdrawn`, `lost` ou `damaged` ≠ 0 |
-| Cinza | Não emprestável | `not_for_loan` ≠ 0 |
+| Green | Available | no open loan and all statuses = 0 |
+| Yellow | On loan | open loan (Phase 3, hidden until then) |
+| Blue | In transit or held on the shelf | Phase 3 |
+| Red | Out of circulation | `withdrawn`, `lost` or `damaged` ≠ 0 |
+| Gray | Not for loan | `not_for_loan` ≠ 0 |
 
-  Cor nunca é a única pista: cada estado tem ícone e texto para leitor de tela (§12). O azul e o cinza são acréscimos ao esboço.
-- **Ordem das pílulas**: disponíveis primeiro, depois por tombo. O "+N" abre a grade (§5).
-- **Cordinhas**: uma curva Bézier por ligação, com rótulo curto da relação ("escrito por", "tradução de", "edição", "exemplares"), vindo do Fluent.
+  Color is never the sole cue. Each state has an icon and screen-reader text (§12). Blue and gray are additions to the sketch.
+- **Pill order**: available items first, then by inventory number. "+N" opens the grid (§5).
+- **Connecting lines**: a Bézier curve per connection, with a short relationship label ("written by," "translation of," "edition," "items") from Fluent.
 
-## 3. Estados, foco 80/20 e trilha
+## 3. States, 80/20 focus, and trail
 
-A tela é uma máquina de estados pequena, guardada na URL (para voltar, recarregar e compartilhar um link com o colega):
+The screen is a small state machine stored in the URL (for going back, reloading, and sharing a link with a colleague):
 
-| Estado | URL | Larguras das 5 trilhas | Entrada | Saída |
+| State | URL | Widths of the 5 tracks | Enter | Exit |
 |---|---|---|---|---|
-| Geral | `/equipe/acervo?q=…` | ~16/16/22/23/23 % (Hub 0 se não há) | — | — |
-| Foco no Hub | `…#hub-12` | 10/74/16/0/0 | clique ou `Enter` no Hub | `Esc` |
-| Foco na Obra | `…#work-40` | 0/11/75/14/0 | clique ou `Enter` na Obra | `Esc` |
-| Foco na Instância | `…#instance-77` | 0/0/11/76/13 | clique ou `Enter` na Instância | `Esc` |
-| Grade de exemplares | `…#items-77/3` | 0/0/0/21/79 | clique numa pílula (linha 3) ou no "+N" | `Esc` |
-| Decisão de mesclagem | (não muda a URL) | mantém | soltar uma cordinha (§7) | escolher ou `Esc` |
+| Overview | `/equipe/acervo?q=…` | ~16/16/22/23/23 % (Hub 0 if absent) | — | — |
+| Hub focus | `…#hub-12` | 10/74/16/0/0 | click or press `Enter` on the Hub | `Esc` |
+| Work focus | `…#work-40` | 0/11/75/14/0 | click or press `Enter` on the Work | `Esc` |
+| Instance focus | `…#instance-77` | 0/0/11/76/13 | click or press `Enter` on the Instance | `Esc` |
+| Item grid | `…#items-77/3` | 0/0/0/21/79 | click a pill (row 3) or "+N" | `Esc` |
+| Merge decision | (URL stays the same) | unchanged | drop a connecting line (§7) | choose or press `Esc` |
 
-- As porcentagens são as do esboço e são **ajustáveis por tema**; o que é contrato é a proporção ~80 % foco / ~20 % contexto, com os vizinhos imediatos visíveis e ligados.
-- **Só uma família em foco por vez.** As outras linhas continuam na lista, com opacidade reduzida, e não respondem a teclas de edição.
-- **Escurecimento seletivo** (*dimming*): no foco de Instância e na grade, as Instâncias irmãs e seus exemplares ficam com opacidade 0,35 e `inert`, para ninguém tombar no exemplar errado.
-- **Expansão vertical**: o bloco focado cresce para baixo e vira formulário (§4). A linha da família cresce junto; as linhas de baixo descem, sem sobrepor.
-- **Trilha superior**: `Autoridades › Matriz › Obra › Instância › Exemplares`, com o nível atual em destaque e níveis ausentes (sem Hub) omitidos. Cada item é um link para o estado correspondente: é a trilha que faz os saltos intermediários.
-- **`Esc` em camadas** (v1, esboço v9): `Esc` fecha primeiro o que é passageiro, nesta ordem: a célula em edição da grade, a minicaixinha de empréstimo (§18), a estação de captura (§17), o diálogo de mesclagem. Sem nada passageiro aberto, `Esc` volta **direto à visão geral**, sem subir nível por nível. No lado do leitor (§18), `Esc` atravessa o muro de volta ao acervo. "Concluir" e clicar no fundo da linha fazem o mesmo que esse último `Esc`.
-- **Edição pendente**: sair de um bloco com alterações não salvas (por `Esc`, "Concluir", clique no fundo ou na trilha) salva automaticamente se o formulário é válido; se não é, a saída é bloqueada com o campo inválido destacado (sem diálogo do navegador). Edição pendente nunca é descartada em silêncio.
+- The percentages come from the sketch and are **adjustable by theme**. The contract is ~80 % focus / ~20 % context, with immediate neighbors visible and connected.
+- **Only one family is in focus at a time.** The other rows stay in the list at a reduced opacity and do not respond to editing keys.
+- **Selective dimming**: in Instance focus and the grid, sibling Instances and their items have opacity 0.35 and are `inert`, so nobody assigns an inventory number to the wrong item.
+- **Vertical expansion**: the focused block grows downward into a form (§4). The family row grows with it and lower rows move down without overlap.
+- **Top trail**: `Autoridades › Matriz › Obra › Instância › Exemplares`, with the current level highlighted and absent levels (no Hub) omitted. Each item links to its corresponding state. The trail handles intermediate jumps.
+- **Layered `Esc`** (v1, sketch v9): `Esc` closes transient elements first, in this order: the grid cell being edited, the small checkout form (§18), the capture station (§17), and the merge dialog. With none open, `Esc` returns **straight to the overview**, without stepping up level by level. On the patron side (§18), `Esc` crosses the boundary back to the catalog. "Done" and clicking the row background have the same effect as that final `Esc`.
+- **Pending edits**: leaving a block with unsaved changes (via `Esc`, "Done," or by clicking the background or trail) saves automatically if the form is valid. Otherwise, exit is blocked and the invalid field highlighted, without a browser dialog. Pending edits are never discarded silently.
 
-## 4. Edição no lugar e perfis por categoria
+## 4. In-place editing and category profiles
 
-### 4.1 Mecânica
+### 4.1 Mechanics
 
-1. No foco, os valores do bloco viram campos editáveis **no mesmo lugar**, na mesma ordem.
-2. Abaixo deles, uma seção recolhível "Campos ainda não preenchidos" mostra o resto do **perfil da categoria** (`material_type`), na ordem do perfil.
-3. No modo leitura, só aparecem campos preenchidos (visão, A.3 Onda 1 item 2).
-4. **Concluir** (`Ctrl+Enter`) envia **um** comando com tudo o que mudou no bloco e o `row_version` lido. Recusa (validação ou edição concorrente) aparece junto do campo, e o formulário continua aberto.
-5. Campos repetíveis (agentes, assuntos, identificadores, idiomas, etiquetas) são listas de *chips* com reordenação por teclado (`Alt+↑/↓`) e autocompletar nos vocabulários existentes (agentes, assuntos, `terms`).
-6. Agente e assunto são **entidades**: digitar um nome sugere as existentes; escolher uma liga a ela; criar uma nova é explícito ("Criar agente 'Baldi, Paulo'"). Isso evita duplicatas na origem, antes de precisar de mesclagem.
+1. On focus, the block's values become editable fields **in place**, in the same order.
+2. Below them, a collapsible "Fields not yet filled" section shows the rest of the **category profile** (`material_type`), in profile order.
+3. Read mode shows only populated fields (vision, A.3 Wave 1 item 2).
+4. **Done** (`Ctrl+Enter`) sends **one** command with all changes to the block and the `row_version` that was read. A refusal (validation or concurrent edit) appears by the field, and the form stays open.
+5. Repeatable fields (agents, subjects, identifiers, languages, tags) are chip lists with keyboard reordering (`Alt+↑/↓`) and autocomplete from existing vocabularies (agents, subjects, `terms`).
+6. Agents and subjects are **entities**. Typing a name suggests existing entities, selecting one links to it, and creating a new one is explicit ("Create agent 'Baldi, Paulo'"). This prevents duplicates at the source, before a merge is needed.
 
-### 4.2 Perfis
+### 4.2 Profiles
 
-Os perfis são **dados tipados**, um arquivo por categoria, carregados na inicialização e conferidos em teste contra o modelo: cada campo do perfil aponta para uma propriedade do modelo, nunca para uma etiqueta MARC. A coluna "MARC" abaixo é só para catalogadores que pensam em MARC e para a ajuda contextual.
+Profiles are **typed data**, one file per category, loaded on startup and checked against the model in tests. Each profile field points exclusively to a model property. The "MARC" column below is only for catalogers who think in MARC and for contextual help.
 
-**Comuns a todas as categorias** (Obra): título, título uniforme/Hub, agentes com papel, idiomas, classificação (CDD), assuntos, resumo, público-alvo, etiquetas.
+**Common to all categories** (Work): title, uniform title/Hub, agents with roles, languages, classification (CDD), subjects, summary, audience, and tags.
 
-**Livro** (`book`), 18 campos:
+**Book** (`book`), 18 fields:
 
-| Bloco | Campo | Modelo | MARC (referência) |
+| Block | Field | Model | MARC (reference) |
 |---|---|---|---|
-| Obra | Título da obra | `works.title` | 240/245 |
-| Obra | Agentes e papéis | `contributions` | 100/700 |
-| Obra | Classificação (CDD) | `works.classification` + esquema `ddc` | 082 |
-| Obra | Idiomas | `work_languages` | 041/008 |
-| Obra | Assuntos | `work_subjects` | 6XX |
-| Obra | Resumo | `works.summary` | 520 |
-| Obra | Público-alvo | `works.extra.audience` (§10) | 521 |
-| Obra | Etiquetas | §10 | — |
-| Instância | Título na publicação | `instances.title` | 245 |
-| Instância | Contribuidores da edição (ilustrador, tradutor, prefaciador) | §10 | 700 com `$4` |
-| Instância | Edição | `instances.edition` | 250 |
-| Instância | Local, editora, data | `instances.place/publisher/date` | 260/264 |
-| Instância | Descrição física | `instances.extent` | 300 |
-| Instância | Série | `instances.series` | 490 |
-| Instância | ISBN | `instance_identifiers` | 020 |
-| Instância | Notas | `instances.extra.notes` (§10) | 500 |
-| Instância | Categoria | `instances.material_type` | líder/007 |
-| Instância | Capa | §6.4 | — |
+| Work | Work title | `works.title` | 240/245 |
+| Work | Agents and roles | `contributions` | 100/700 |
+| Work | Classification (CDD) | `works.classification` + `ddc` scheme | 082 |
+| Work | Languages | `work_languages` | 041/008 |
+| Work | Subjects | `work_subjects` | 6XX |
+| Work | Summary | `works.summary` | 520 |
+| Work | Audience | `works.extra.audience` (§10) | 521 |
+| Work | Tags | §10 | — |
+| Instance | Title on publication | `instances.title` | 245 |
+| Instance | Edition contributors (illustrator, translator, preface author) | §10 | 700 with `$4` |
+| Instance | Edition | `instances.edition` | 250 |
+| Instance | Place, publisher, date | `instances.place/publisher/date` | 260/264 |
+| Instance | Physical description | `instances.extent` | 300 |
+| Instance | Series | `instances.series` | 490 |
+| Instance | ISBN | `instance_identifiers` | 020 |
+| Instance | Notes | `instances.extra.notes` (§10) | 500 |
+| Instance | Category | `instances.material_type` | leader/007 |
+| Instance | Cover | §6.4 | — |
 
-**Periódico** (`periodical`): troca ISBN por ISSN, acrescenta periodicidade (310), numeração (362) e "título anterior/posterior" (relações entre Obras `continuation_of`).
-**Mapa** (`map`): escala (255), projeção, coordenadas; sem edição/série obrigatórias.
-**Partitura** (`score`): meio de execução (382), forma musical, ISMN.
-**Gravação sonora** e **vídeo**: duração (306), formato do suporte (338/007), intérpretes como contribuidores da edição.
-**Digital** (`digital`): URL e condições de acesso (856), formato do arquivo, DOI.
-**Material visual** e **misto**: título, agentes, descrição física, notas e assuntos; o resto sob demanda.
+**Serial** (`periodical`): replace ISBN with ISSN and add frequency (310), numbering (362), and "earlier/later title" (Work relationships `continuation_of`).
+**Map** (`map`): scale (255), projection, and coordinates. Edition and series are optional.
+**Score** (`score`): medium of performance (382), musical form, and ISMN.
+**Sound recording** and **video**: duration (306), carrier format (338/007), and performers as edition contributors.
+**Digital** (`digital`): URL and access conditions (856), file format, and DOI.
+**Visual** and **mixed material**: title, agents, physical description, notes, and subjects. The rest is available on demand.
 
-Cada perfil tem entre 12 e 20 campos (visão, A.1). Campos que o modelo ainda não tem estão em §10, com a migração que os cria; **nenhum campo entra num perfil antes de existir no modelo e no mapeamento MARC** (tarefa 1.6), para não quebrar a ida e volta.
+Each profile has 12 to 20 fields (vision, A.1). Fields the model still lacks are in §10 with the migration that creates them. **A field enters a profile only after it exists in the model and MARC mapping** (task 1.6), so the round trip stays intact.
 
-## 5. Grade de exemplares
+## 5. Item grid
 
-A coluna de exemplares, em foco, vira uma grade de planilha ancorada à Instância dona (~20 % à esquerda, com a cordinha).
+When focused, the items column becomes a spreadsheet grid anchored to its owning Instance (~20 % on the left, with the connecting line).
 
-- **Colunas**: situação (semáforo), tombo, código de barras, nº de chamada, unidade de origem, unidade atual, localização, coleção, tipo de item, nº do exemplar, preço, observações. Colunas visíveis e largura ficam salvas por usuário.
-- **Teclado**: setas movem a célula; `Tab`/`Shift+Tab` andam na linha; `Enter` confirma e desce; `F2` ou digitar edita; `Esc` cancela a célula (e um segundo `Esc` sai da grade); `Ctrl+D` copia a célula de cima (tombamento em série); `Ctrl+Enter` salva o lote.
-- **Leitor de código de barras**: funciona como teclado. Na coluna "código de barras", uma sequência rápida terminada em `Enter` vira a célula e desce para a próxima linha; na última linha, cria uma linha nova herdando unidade, localização, tipo e nº de chamada da anterior ("+ Novo exemplar (bipe)" do esboço).
-- **Tombamento em lote**: "+N linhas" com tombo inicial e incremento (`2026/0001…0020`); os códigos de barras vêm do bipe ou de uma sequência.
-- **Salvar**: as linhas alteradas vão num comando de lote só (`catalog.save_items`), atômico: ou todas entram ou nenhuma; cada recusa (código de barras repetido, unidade desconhecida) volta marcada na célula. Nada se salva célula a célula, para não fazer uma escrita por tecla.
-- **Filtrar e ordenar** na própria grade (por situação, unidade, localização), sem sair do foco.
-- **Circulação rápida** (Fase 3): na linha do exemplar, ações de balcão (emprestar a…, devolver, renovar) e o histórico **só para quem tem permissão de circulação**; o leitor nunca aparece na grade por padrão (§12).
+- **Columns**: status (status indicator), inventory number, barcode, call number, home branch, current branch, location, collection, item type, copy number, price, and notes. Visible columns and widths are saved per user.
+- **Keyboard**: arrow keys move between cells, `Tab`/`Shift+Tab` move along the row, `Enter` confirms and moves down, `F2` or typing edits, `Esc` cancels the cell (a second `Esc` leaves the grid), `Ctrl+D` copies the cell above (sequential inventory entry), and `Ctrl+Enter` saves the batch.
+- **Barcode scanner**: acts like a keyboard. In the "barcode" column, a rapid sequence ending in `Enter` fills the cell and moves down to the next row. At the last row, it creates a row inheriting branch, location, type, and call number from the previous one ("+ New item (scan)" in the sketch).
+- **Batch inventory numbering**: "+N rows" with starting number and increment (`2026/0001…0020`). Barcodes come from scans or a sequence.
+- **Save**: altered rows go in a single atomic batch command (`catalog.save_items`). All rows are accepted or none are. Each refusal (duplicate barcode, unknown branch) comes back marked on the cell. Save at batch level to avoid a write per keystroke.
+- **Filter and sort** in the grid (by status, branch, location) without leaving focus.
+- **Quick circulation** (Phase 3): on the item row, desk actions (check out to…, check in, renew) and history **only for users with circulation permission**. The patron never appears in the grid by default (§12).
 
-## 6. Criação rápida e catalogação derivada
+## 6. Quick creation and copy cataloging
 
-### 6.1 "+ Nova" por coluna
+### 6.1 "+ New" by column
 
-| Onde | Cria | Herda | Ligação |
+| Where | Creates | Inherits | Link |
 |---|---|---|---|
-| Coluna Obra | Obra nova no mesmo Hub (ex.: outra tradução) | Hub, agentes principais, CDD, assuntos | `hub_id` e, se for tradução, `translation_of` com a Obra de origem |
-| Coluna Instância | Instância nova da Obra focada | título, categoria, idioma | `instances.work_id` |
-| Grade | Linha de exemplar | unidade, localização, tipo, nº de chamada | `items.instance_id` |
-| Sem foco (`Ctrl+N`) | Família nova vazia | — | — |
+| Work column | New Work in the same Hub (e.g., another translation) | Hub, main agents, CDD, subjects | `hub_id` and, for a translation, `translation_of` with the source Work |
+| Instance column | New Instance of the focused Work | title, category, language | `instances.work_id` |
+| Grid | Item row | branch, location, type, call number | `items.instance_id` |
+| No focus (`Ctrl+N`) | New empty family | — | — |
 
-O bloco novo nasce já em edição, com o cursor no primeiro campo vazio do perfil.
+The new block opens in edit mode, with the cursor in the first empty profile field.
 
-### 6.2 Catalogação contínua (`Ctrl+N` em série)
+### 6.2 Continuous cataloging (repeated `Ctrl+N`)
 
-Depois de **Concluir**, `Ctrl+N` abre outra família nova com os mesmos valores fixos da sessão (categoria, unidade, localização, tipo de item), para catalogar uma pilha de livros sem tirar a mão do teclado.
+After **Done**, `Ctrl+N` opens another new family with the session's fixed values (category, branch, location, item type), so a stack of books can be cataloged without leaving the keyboard.
 
-### 6.3 Catalogação derivada (ISBN, Z39.50, SRU)
+### 6.3 Copy cataloging (ISBN, Z39.50, SRU)
 
-É o ponto de extensão "fontes de rascunho" do doc 04. Na v1, a busca externa e a IA acontecem **dentro do bloco** focado, como estações de captura (§17); os passos abaixo continuam valendo para o primeiro campo da família nova.
+This is the "draft sources" extension point from doc 04. In v1, external search and AI happen **inside the focused block** as capture stations (§17). The steps below still apply to the first field of the new family.
 
-1. Na família nova, o primeiro campo aceita **ISBN bipado** ou texto.
-2. O servidor consulta as fontes configuradas (a própria base primeiro, para detectar duplicata; depois SRU/Z39.50 na Fase 4).
-3. Os resultados aparecem como **blocos-rascunho** tracejados ao lado, com a origem ("Biblioteca Nacional", "LC").
-4. Escolher um rascunho preenche os blocos Obra e Instância passando o MARC recebido por `marc_to_bibframe` (o mesmo caminho da importação). O MARC recebido vira o registro de origem da Instância.
-5. **Duplicata**: se o ISBN já existe na base, a primeira sugestão é "Acrescentar exemplar à Instância existente", que leva direto à grade dela.
+1. In the new family, the first field accepts a **scanned ISBN** or text.
+2. The server queries configured sources (the local database first to detect duplicates, then SRU/Z39.50 in Phase 4).
+3. Results appear as dashed **draft blocks** alongside, with their source ("Biblioteca Nacional," "LC").
+4. Selecting a draft fills the Work and Instance blocks by passing received MARC through `marc_to_bibframe` (the same path as import). The MARC becomes the Instance's source record.
+5. **Duplicate**: if the ISBN already exists in the database, the first suggestion is "Add an item to the existing Instance," which opens its grid directly.
 
-### 6.4 Capa
+### 6.4 Cover
 
-Opcional por configuração. Buscada pelo ISBN numa fonte configurável, **pelo servidor**, guardada em cache local por Instância e servida pelo próprio Elzevir. O navegador do balcão não chama serviços externos (privacidade e funcionamento sem internet).
+Optional by configuration. The **server** fetches by ISBN from a configurable source, caches locally per Instance, and serves it through Elzevir. The desk browser makes no calls to external services (privacy and offline operation).
 
-## 7. Mesclagem e órfãos
+## 7. Merging and orphans
 
-### 7.1 Gesto
+### 7.1 Gesture
 
-- Cada bloco tem uma **alça** na borda direita. Arrastar a alça e soltar sobre um bloco **do mesmo nível** abre a decisão. Soltar em nível incompatível não faz nada (a cordinha volta, com animação).
-- **Alternativa por teclado** (acessibilidade): `M` no bloco focado entra em "modo mesclar"; setas escolhem o destino; `Enter` abre a decisão.
+- Each block has a **handle** on its right edge. Dragging and dropping it onto a block **at the same level** opens the decision. An incompatible drop has no effect (the line animates back).
+- **Keyboard alternative** (accessibility): `M` in the focused block enters "merge mode." Choose a destination with arrow keys and open the decision with `Enter`.
 
-### 7.2 Decisão (o único diálogo da tela)
+### 7.2 Decision (the screen's only dialog)
 
-Mostra origem → destino, **o que será movido** (contagens: "3 Instâncias, 12 exemplares, 2 relações") e três opções:
+Shows source → destination, **what will move** (counts: "3 Instances, 12 items, 2 relationships"), and three options:
 
-1. **Transferir filhos e excluir a origem** (mescla limpa).
-2. **Transferir filhos e mandar a origem para a quarentena** (padrão, destacada): nada é apagado.
-3. **Cancelar** (`Esc`).
+1. **Transfer children and delete the source** (clean merge).
+2. **Transfer children and quarantine the source** (highlighted default): everything is preserved.
+3. **Cancel** (`Esc`).
 
-### 7.3 O que move, por nível
+### 7.3 What moves, by level
 
-| Origem → destino | Filhos transferidos | Também |
+| Source → destination | Children transferred | Also |
 |---|---|---|
-| Agente → Agente | contribuições (Obra e Instância) e assuntos de agente | cabeçalho de origem vira forma variante do destino (§10) |
-| Hub → Hub | Obras | — |
-| Obra → Obra | Instâncias, relações entre Obras, idiomas e assuntos que o destino não tem | relações que apontavam para a origem passam a apontar para o destino |
-| Instância → Instância | exemplares e identificadores que o destino não tem | registro de origem: o do destino fica; o da origem vai junto para a quarentena (ou some, na mescla limpa) |
+| Agent → Agent | contributions (Work and Instance) and agent subjects | source heading becomes a variant form of the destination (§10) |
+| Hub → Hub | Works | — |
+| Work → Work | Instances, Work relationships, languages, and subjects the destination lacks | relationships pointing to the source are redirected to the destination |
+| Instance → Instance | items and identifiers the destination lacks | the destination keeps its source record. The original goes into quarantine with the source (or is removed in a clean merge) |
 
-### 7.4 Quarentena
+### 7.4 Quarantine
 
-- É um **estado**, não uma tabela à parte: o bloco ganha `quarantined_at` (§10) e some da listagem normal; aparece no filtro "Órfãos e quarentena".
-- Da quarentena: **restaurar** (volta à listagem, sem filhos), **excluir de vez** (só sem filhos) ou **mesclar** de novo.
-- Uma tarefa agendada lista quarentenas com mais de N dias para revisão; nunca apaga sozinha.
-- **Desfazer**: toda mesclagem fica no `audit_log` com o antes e o depois; "Desfazer" fica disponível na barra de avisos até a próxima ação, e depois pela tela de auditoria.
+- Store quarantine as a **state** on the existing table. The block gets `quarantined_at` (§10) and leaves the normal listing, appearing under "Orphans and quarantine."
+- From quarantine: **restore** (return to the listing without children), **delete permanently** (only without children), or **merge** again.
+- A scheduled task lists quarantined entities older than N days for review. It never deletes them automatically.
+- **Undo**: every merge is in `audit_log` with before and after values. "Undo" is available in the notice bar until the next action, and afterward through the audit screen.
 
-## 8. Busca e listagem são a mesma tela
+## 8. Search and listing share one screen
 
-- A caixa de busca filtra e reordena **as famílias da mesma lista**; não existe outra tela de resultados.
-- **Entradas**: texto livre (Tantivy), CDD (`823`, `82*`), ISBN, **bipe de código de barras** (vai direto ao foco na grade daquele exemplar), clique num chip de agente, assunto ou etiqueta (vira filtro), tombo.
-- **Retorno do índice**: o Tantivy devolve ids de Instância com pontuação; o servidor agrupa por família (Hub ou Obra), ordena as famílias pela melhor Instância e renderiza as linhas. Na família, a Instância que casou vem primeiro e com destaque; as outras ficam recolhidas ("+2 edições").
-- **Listagem sem busca**: ordem configurável (título, CDD/número de chamada, mais recentes); paginada por cursor.
-- **Primeira linha útil para o balcão** (visão, A.2): título, autor principal, nº de chamada, categoria, localização e contagem disponível/emprestado vêm do índice e de uma consulta por página ao SQLite; a família inteira só carrega quando a linha entra na tela.
-- Tudo do foco (§3), da edição (§4), da grade (§5) e da mesclagem (§7) funciona igual numa lista filtrada.
+- The search box filters and reorders **families in the same list**. There is no separate results screen.
+- **Inputs**: free text (Tantivy), CDD (`823`, `82*`), ISBN, **barcode scan** (goes straight to that item in the focused grid), click an agent, subject, or tag chip (becomes a filter), and inventory number.
+- **Index response**: Tantivy returns scored Instance IDs. The server groups by family (Hub or Work), orders families by their best Instance, and renders rows. Within a family, the matched Instance appears first and highlighted, while the others collapse ("+2 editions").
+- **Listing without a query**: configurable order (title, CDD/call number, most recent), paginated by cursor.
+- **A useful first row for the desk** (vision, A.2): title, primary author, call number, category, location, and available/on-loan counts come from the index and one SQLite query per page. The entire family loads only when the row enters the viewport.
 
-## 9. Ação na tela → comando → tabelas → MARC
+- Focus (§3), editing (§4), the grid (§5), and merging (§7) all behave the same in a filtered list.
 
-Toda escrita é um comando tipado da escritora (`WriteCommand::Catalog`), registrado no `audit_log`. Nenhuma tela escreve SQL; o MARC nunca é guardado editado: a exportação o gera do modelo mais o registro original (`bibframe_to_marc`, tarefa 1.6, spec `docs/specs/catalogo/mapeamento-marc21.md` §1.5). O papel que a visão chamava de `raw_marc_extra` é o de `source_records` (B.2, aprovado).
+## 9. Screen action → command → tables → MARC
 
-| Ação | Comando | Tabelas | Efeito no MARC exportado |
+Every write is a typed writer command (`WriteCommand::Catalog`) recorded in `audit_log`. Screens never write SQL. Edited MARC is never stored. Export generates it from the model and original record (`bibframe_to_marc`, task 1.6, spec `docs/specs/catalog/marc21-mapping.md` §1.5). `source_records` serves the role the vision called `raw_marc_extra` (B.2, approved).
+
+| Action | Command | Tables | Effect on exported MARC |
 |---|---|---|---|
-| Editar campo da Obra | `catalog.update_work { id, row_version, mudanças }` | `works`, `work_languages`, `contributions`, `work_subjects`, `terms`, `agents`, `subjects` | só os campos daquela parte (130/240, 082, 041, 1XX/7XX, 6XX, 520) de **todas** as Instâncias da Obra |
-| Editar campo da Instância | `catalog.update_instance { id, row_version, mudanças }` | `instances`, `instance_identifiers` | 245, 250, 26X, 300, 490, 020/022/024/035 daquela Instância |
-| Nova Obra no Hub | `catalog.add_record` com `hub` e `relations` | `works`, `work_relations` | registro novo, sem registro de origem; Hub e relações ainda não vão para o MARC (spec de mapeamento, §6) |
-| Nova Instância de uma Obra | `catalog.add_instance { work, … }` (novo) | `instances`, `instance_identifiers` | registro novo, gerado do zero |
-| Editar células da grade | `catalog.save_items { instance, linhas }` (novo, em lote) | `items` | `952` daquela Instância: linha alterada mantém os subcampos do Koha (`$9`, `$6`), linha nova vira `952` novo |
-| Mesclar Obras | `catalog.merge { level: Work, from, into, origin: Delete \| Quarantine }` (novo) | `instances.work_id`, `work_relations`, `work_languages`, `work_subjects`; `works.quarantined_at` ou `DELETE` | as Instâncias movidas passam a exportar os campos de Obra do destino |
-| Mesclar Instâncias | idem, `level: Instance` | `items.instance_id`, `instance_identifiers`; `source_records` da origem acompanha a origem | o `952` dos exemplares movidos sai no registro do destino |
-| Deixar órfão | parte do `merge` (`origin: Quarantine`) | `quarantined_at` | o órfão não é exportado nem indexado enquanto estiver em quarentena |
-| Restaurar da quarentena | `catalog.restore { level, id }` (novo) | `quarantined_at = NULL` | volta a ser exportado |
+| Edit a Work field | `catalog.update_work { id, row_version, mudanças }` | `works`, `work_languages`, `contributions`, `work_subjects`, `terms`, `agents`, `subjects` | only fields in that part (130/240, 082, 041, 1XX/7XX, 6XX, 520) in **all** Instances of the Work |
+| Edit an Instance field | `catalog.update_instance { id, row_version, mudanças }` | `instances`, `instance_identifiers` | 245, 250, 26X, 300, 490, 020/022/024/035 of that Instance |
+| New Work in a Hub | `catalog.add_record` with `hub` and `relations` | `works`, `work_relations` | new record, no source record. Hub and relationships do not enter MARC yet (mapping spec, §6) |
+| New Instance of a Work | `catalog.add_instance { work, … }` (new) | `instances`, `instance_identifiers` | new record generated from scratch |
+| Edit grid cells | `catalog.save_items { instance, linhas }` (new, batched) | `items` | `952` of that Instance: altered rows keep Koha subfields (`$9`, `$6`), and new rows become new `952` fields |
+| Merge Works | `catalog.merge { level: Work, from, into, origin: Delete \| Quarantine }` (new) | `instances.work_id`, `work_relations`, `work_languages`, `work_subjects`, plus `works.quarantined_at` or `DELETE` | moved Instances export Work fields from the destination |
+| Merge Instances | same, `level: Instance` | `items.instance_id`, `instance_identifiers`. The source's `source_records` stay with the source | moved items' `952` appears in the destination record |
+| Leave an orphan | part of `merge` (`origin: Quarantine`) | `quarantined_at` | orphan is excluded from export and indexing while quarantined |
+| Restore from quarantine | `catalog.restore { level, id }` (new) | `quarantined_at = NULL` | eligible for export again |
 
-Regras de integridade, todas no comando (não na tela):
+Integrity rules all run in the command:
 
-- Recusa com `row_version` diferente do lido (`CatalogRefusal::Stale`), mostrada como "alterado por outra pessoa; recarregar".
-- Mesclar exige o mesmo nível e instituição; Obra não se mescla com ela mesma nem com uma Obra que a cita em `work_relations` sem tratar o ciclo.
-- Exemplares movidos mantêm id, código de barras e histórico de circulação (circulação liga só ao Item, visão A.2).
-- Toda escrita gera evento na `effect_outbox` para o indexador (tarefa 1.8) reindexar as famílias afetadas.
+- Refuse if `row_version` differs from the one read (`CatalogRefusal::Stale`), displayed as "changed by someone else, reload."
+- Merging requires the same level and institution. A Work cannot merge with itself or with a Work that references it in `work_relations` without handling the cycle.
+- Moved items retain their ID, barcode, and circulation history (circulation links only to the Item, vision A.2).
+- Every write generates an `effect_outbox` event for the indexer (task 1.8) to reindex affected families.
 
-## 10. Lacunas do modelo
+## 10. Model gaps
 
-O esboço mostra coisas que o esquema de hoje (migração 4) ainda não guarda. Cada uma vira migração, comando e mapeamento MARC **antes** de entrar na tela:
+The sketch shows things the current schema (migration 4) does not yet store. Each becomes a migration, command, and MARC mapping **before** it appears on the screen:
 
-| Lacuna | Proposta | MARC |
+| Gap | Proposal | MARC |
 |---|---|---|
-| Contribuidores da edição (ilustrador, tradutor) | `instance_contributions` (como `contributions`, ligada à Instância) | 700/710 com `$4`, separados dos da Obra por regra de papel na 1.6 |
-| Etiquetas ("adulto", "ficção") | vocabulário `Tag` em `terms` + `work_tags` | 690 local ou só no Elzevir (decidir com Paulo) |
-| Público-alvo | **feito** (tarefa 2.1): `works.audience`, no OPAC | 521 |
-| Notas | **feito** (tarefa 2.1): `instance_notes` (geral, conteúdo, local), no índice e no OPAC | 500, 505, 590 |
-| Quarentena | `quarantined_at TEXT` em `hubs`, `works`, `instances`, `agents` | não exportado |
-| Formas variantes de agente (após mesclagem) | `agent_variants (agent_id, heading)` | 400 nas autoridades (fase de autoridades) |
-| Capa | arquivo em cache por Instância, fora do SQLite | — |
-| Emprestado (amarelo) | `loans` (Fase 3) | 952 `$q` no Koha, calculado |
-| Campos específicos de perfis (escala, ISMN, duração…) | colunas ou `extra` tipado, um por vez, com teste de ida e volta | 255, 024, 306… |
-| Identificador de autoridade externa (VIAF, LCNAF, BN) | `agent_identifiers (agent_id, source, value)` e o mesmo para `subjects`, únicos por fonte | `$0`/`$1` nos 1XX/6XX/7XX; 024 nas autoridades |
-| Local de publicação como autoridade | ligação opcional `instances.place_id → subjects` (Lugar), mantendo o texto da imprenta | 264 `$a` com `$0` |
-| Origem de um rascunho aprovado | `source_records.origin` (`marc_file`, `z3950:<servidor>`, `sru:<servidor>`, `ai:<modelo>`) e, para IA, a marca por campo no `audit_log` | — |
-| Ficha do leitor | `patrons` (Fase 3), com CPF guardado completo e mostrado mascarado; sem campo de "perfil de leitura"; histórico só com consentimento | — |
+| Edition contributors (illustrator, translator) | `instance_contributions` (like `contributions`, linked to the Instance) | 700/710 with `$4`, separated from Work contributions by role rule in 1.6 |
+| Tags ("adult," "fiction") | `Tag` vocabulary in `terms` + `work_tags` | local 690 or Elzevir only (decide with Paulo) |
+| Audience | **done** (task 2.1): `works.audience`, in the OPAC | 521 |
+| Notes | **done** (task 2.1): `instance_notes` (general, contents, local), in the index and OPAC | 500, 505, 590 |
+| Quarantine | `quarantined_at TEXT` in `hubs`, `works`, `instances`, `agents` | excluded from export |
+| Agent variant forms (after merge) | `agent_variants (agent_id, heading)` | 400 in authority records (authorities phase) |
+| Cover | cached file per Instance, outside SQLite | — |
+| On loan (yellow) | `loans` (Phase 3) | 952 `$q` in Koha, calculated |
+| Profile-specific fields (scale, ISMN, duration…) | columns or typed `extra`, one at a time, with round-trip testing | 255, 024, 306… |
+| External authority identifier (VIAF, LCNAF, BN) | `agent_identifiers (agent_id, source, value)` and the equivalent for `subjects`, unique per source | `$0`/`$1` in 1XX/6XX/7XX, and 024 in authority records |
+| Place of publication as authority | optional `instances.place_id → subjects` link (Place), keeping imprint text | 264 `$a` with `$0` |
+| Origin of an approved draft | `source_records.origin` (`marc_file`, `z3950:<servidor>`, `sru:<servidor>`, `ai:<modelo>`), plus the per-field mark in `audit_log` for AI | — |
+| Patron record | `patrons` (Phase 3), with CPF stored in full and shown masked. No "reading profile" field, and history only with consent | — |
 
-## 11. Renderização e desempenho
+## 11. Rendering and performance
 
-Meta: 60 FPS nas transições e resposta perceptível < 100 ms num computador simples de balcão; sem framework de SPA.
+Target: 60 FPS in transitions and perceptible response < 100 ms on a basic circulation desk computer, without an SPA framework.
 
-**Servidor** (Axum + Askama + HTMX):
+**Server** (Axum + Askama + HTMX):
 
-- Cada linha-família é um fragmento HTML com chave `família:row_version` (cache de fragmentos por versão, doc 05 §3).
-- Lista paginada por **cursor** (não `OFFSET`), 30 famílias por página; a próxima página entra com HTMX quando a última linha aparece (`hx-trigger="revealed"`), e páginas que saem muito da tela são descarregadas.
-- Foco e edição trocam só o fragmento do bloco (`hx-swap` no bloco), nunca a página.
+- Each family row is an HTML fragment keyed by `família:row_version` (fragment cache by version, doc 05 §3).
+- Paginate the list by **cursor** (without `OFFSET`), 30 families per page. HTMX loads the next page when the last row appears (`hx-trigger="revealed"`), and pages far outside the viewport are unloaded.
+- Focus and editing swap only the block fragment (`hx-swap` on the block).
 
-**Navegador** (CSS moderno e JS pequeno, em módulos sem dependência):
+**Browser** (modern CSS and small dependency-free JS modules):
 
-- Linhas com `content-visibility: auto` e `contain-intrinsic-size`, e `contain: layout paint`: o navegador não desenha nem calcula as linhas fora da tela.
-- **Foco 80/20**: a linha é `display: grid` com `grid-template-columns` vindo de uma variável por estado (`data-focus="work"`). A transição é de `grid-template-columns` (como no esboço), **só na linha focada**. Com `prefers-reduced-motion`, a troca é imediata.
-- **Troca de foco entre famílias** e entrada na grade: `document.startViewTransition` onde houver suporte, com `view-transition-name` só nos blocos envolvidos; sem suporte, a mesma mudança sem animação.
-- **Cordinhas**: um `<svg>` por linha, em camada absoluta com `pointer-events: none` (menos nas alças). Os caminhos são recalculados a partir de `getBoundingClientRect` dos blocos:
-  - por `ResizeObserver` na linha (cobre expansão vertical, mudança de janela e de fonte);
-  - durante a transição de foco, a cada `requestAnimationFrame` **só da linha focada**, por no máximo a duração da transição (o `animateCords` do esboço);
-  - leituras de posição todas antes das escritas no SVG, para não forçar layout repetido.
-  - Curva: `M x1 y1 C x1+d y1, x2-d y2, x2 y2` com `d` proporcional à distância horizontal.
-- **Grade de exemplares**: um *Web Component* (`<elz-item-grid>`) em JS puro, com `tabindex` itinerante; as linhas visíveis são renderizadas e as demais virtualizadas acima de ~200 exemplares.
-- **Orçamento**: JS da tela de acervo < 30 KB comprimido, sem dependências além do HTMX já vendorizado; CSS < 25 KB. Medido no CI (como o tempo de rebuild do Askama, doc 04).
+- Rows use `content-visibility: auto`, `contain-intrinsic-size`, and `contain: layout paint`. The browser neither paints nor lays out offscreen rows.
+- **80/20 focus**: the row uses `display: grid`, with `grid-template-columns` from a variable per state (`data-focus="work"`). Animate `grid-template-columns` (as in the sketch) **only on the focused row**. With `prefers-reduced-motion`, the change is immediate.
+- **Focus changes between families** and entering the grid: use `document.startViewTransition` where supported, with `view-transition-name` only on the affected blocks. Without support, apply the same change without animation.
+- **Connecting lines**: one `<svg>` per row in an absolute layer with `pointer-events: none` (except on handles). Recalculate paths from each block's `getBoundingClientRect`:
+  - with a `ResizeObserver` on the row (covers vertical expansion, window changes, and font changes);
+  - during the focus transition, at each `requestAnimationFrame` **only for the focused row**, for at most the transition duration (the sketch's `animateCords`);
+  - read all positions before writing to the SVG to avoid repeated layout.
+  - Curve: `M x1 y1 C x1+d y1, x2-d y2, x2 y2` with `d` proportional to horizontal distance.
+- **Item grid**: a vanilla JS Web Component (`<elz-item-grid>`) with roving `tabindex`. Render visible rows and virtualize the rest above ~200 items.
+- **Budget**: catalog screen JS < 30 KB compressed, with no dependencies beyond vendored HTMX. CSS < 25 KB. Measure in CI (like Askama rebuild time, doc 04).
 
-**Dados**: a linha geral pede ao SQLite uma consulta por página para disponibilidade; o resto da família vem do índice e do cache de fragmentos. Foco carrega a família inteira numa leitura do pool.
+**Data**: the overview row makes one SQLite query per page for availability. The rest of the family comes from the index and fragment cache. Focus loads the entire family in one read from the pool.
 
-**Esboço v9** (decisões aprovadas):
+**Sketch v9** (approved decisions):
 
-- A animação de `grid-template-columns` roda só na família focada; as outras linhas não mudam de layout.
-- O autocomplete de autoridades consulta o índice (prefixo por classe), nunca uma lista carregada no navegador.
-- Cordinhas só dentro da família. Uma autoridade ligada a muitos registros mostra a contagem ("+2.998 obras") em vez de desenhar um fio por registro.
-- Nada de `onclick` ou `<script>` inline (a CSP proíbe): o comportamento vem de listeners delegados num módulo JS da tela.
+- The `grid-template-columns` animation runs only on the focused family. Other rows keep their layout.
+- Authority autocomplete queries the index (prefix by class) and never loads a list in the browser.
+- Connecting lines stay within the family. An authority linked to many records shows the count ("+2,998 works") in place of one line per record.
+- Keep inline `onclick` and `<script>` out (CSP forbids them). Delegated listeners in a screen JS module provide behavior.
 
-## 12. Acessibilidade, idioma e privacidade
+## 12. Accessibility, language, and privacy
 
-- Listagem como `role="feed"` de `article`s; cada bloco é focável e tem nome acessível ("Obra: Um estudo em vermelho, Doyle"). As cordinhas são decorativas (`aria-hidden`); a relação é dita no nome do bloco ("Instância, edição de …").
-- Semáforo com ícone e texto, nunca só cor; contraste AA nos dois temas.
-- Toda ação de arrastar tem alternativa por teclado (§7.1); a grade segue o padrão de *grid* do WAI-ARIA.
-- Textos só pelo Fluent (inglês primeiro, depois pt-BR), incluindo rótulos das cordinhas e nomes dos campos dos perfis.
-- **LGPD** (visão, A.2): nada de leitor nas linhas, pílulas ou cordinhas; os dados do leitor só existem do outro lado do muro (§18). Na grade, o empréstimo mostra só "emprestado até 20/11"; quem emprestou aparece só com permissão de circulação e por ação explícita. O OPAC usa a mesma anatomia de família **sem** edição, grade, quarentena nem dados de circulação além de disponível/indisponível.
+- Listing as a `role="feed"` of `article`s. Each block is focusable with an accessible name ("Work: A Study in Scarlet, Doyle"). Connecting lines are decorative (`aria-hidden`), and the block name states the relationship ("Instance, edition of …").
+- Status indicator uses icons and text in addition to color. Both themes meet AA contrast.
+- Every drag action has a keyboard alternative (§7.1). The item grid follows the WAI-ARIA grid pattern.
+- All text comes from Fluent (English first, then pt-BR), including connecting line labels and profile field names.
+- **LGPD** (vision, A.2): rows, pills, and connecting lines contain no patron data. It exists only on the other side of the boundary (§18). An item on loan in the grid only shows "on loan until 20/11." The borrower appears only with circulation permission and an explicit action. OPAC uses the same family anatomy **without** editing, a grid, quarantine, or circulation data beyond available/unavailable.
 
-## 13. Atalhos de teclado
+## 13. Keyboard shortcuts
 
-| Atalho | Ação |
+| Shortcut | Action |
 |---|---|
-| `/` | Ir para a busca |
-| `↑` / `↓` | Família anterior / seguinte |
-| `←` / `→` | Bloco à esquerda / à direita na família (Entidades ↔ Hub ↔ Obra ↔ Instância ↔ Exemplares) |
-| `Enter` | Focar o bloco (80/20) / abrir a grade a partir de um exemplar |
-| `Esc` | Fechar o que é passageiro (célula, minicaixinha, estação, diálogo); sem nada aberto, voltar à visão geral; no lado do leitor, voltar ao acervo (§3) |
-| `E` ou `F2` | Editar o bloco focado |
-| `Ctrl+Enter` | Concluir (salvar) o bloco ou o lote da grade |
-| `Ctrl+N` | Novo bloco na coluna focada; sem foco, família nova (catalogação contínua) |
-| `G` então `H`/`W`/`I`/`X` | Ir para Hub / Obra / Instância / Exemplares da família |
-| `M` | Modo mesclar (alternativa ao arraste) |
-| `Ctrl+D` | Na grade, copiar a célula de cima |
-| `Alt+↑` / `Alt+↓` | Reordenar o chip ou a linha selecionada |
-| `Alt+Z` | Alternar entre o modo compacto e o completo (§24) |
-| `?` | Mostrar os atalhos |
+| `/` | Go to search |
+| `↑` / `↓` | Previous / next family |
+| `←` / `→` | Block to the left / right in the family (Entities ↔ Hub ↔ Work ↔ Instance ↔ Items) |
+| `Enter` | Focus the block (80/20) / open the grid from an item |
+| `Esc` | Close a transient element (cell, small form, station, dialog). With none open, return to overview. On the patron side, return to catalog (§3) |
+| `E` or `F2` | Edit the focused block |
+| `Ctrl+Enter` | Done (save) the block or grid batch |
+| `Ctrl+N` | New block in the focused column. With no focus, new family (continuous cataloging) |
+| `G` then `H`/`W`/`I`/`X` | Go to the family's Hub / Work / Instance / Items |
+| `M` | Merge mode (alternative to dragging) |
+| `Ctrl+D` | In the grid, copy the cell above |
+| `Alt+↑` / `Alt+↓` | Reorder the selected chip or row |
+| `Alt+Z` | Toggle compact and full modes (§24) |
+| `?` | Show shortcuts |
 
-Atalhos de letra só valem fora de campos de texto. Nenhum atalho conflita com os do navegador mais comuns (`Ctrl+N` só é capturado com o foco dentro da lista).
+Letter shortcuts apply only outside text fields. Shortcuts avoid conflicts with the most common browser shortcuts (`Ctrl+N` is captured only when focus is in the list).
 
-## 14. Fases e critérios de aceite
+## 14. Waves and acceptance criteria
 
-| Etapa | Entra | Depende de | Aceite |
+| Stage | Includes | Depends on | Acceptance |
 |---|---|---|---|
-| Onda 1a: lista e busca | Linha-família só leitura, semáforo (verde/vermelho/cinza), busca unificada, foco 80/20 com cordinhas e trilha | 1.8 (Tantivy), 1.9 | 1 milhão de registros: p95 < 50 ms por página de busca no servidor; transição de foco sem quadro perdido em Chrome e Firefox num PC de balcão de referência; navegação completa só por teclado |
-| Onda 1b: edição | Edição no lugar, perfis livro e periódico, `update_work`/`update_instance` com `row_version`, catalogação contínua | 1.6, lacunas de §10 que o perfil usar | Editar e exportar: o MARC muda só nos campos editados (teste de ida e volta) |
-| Onda 1c: grade | `<elz-item-grid>`, bipe, lote, `save_items` | 1.5 | 50 exemplares bipados seguidos sem perder leitura; recusa por célula |
-| Onda 1d: derivada | Rascunhos por ISBN da própria base; estação Z39.50/SRU (§17) na Fase 4 | 1.7, 1.10 (matching), Fase 4 | ISBN bipado de livro já existente leva à grade dele |
-| Onda 1e: autoridades | Coluna de Autoridades, "+ Autoridade" com autocomplete, ligação por papel (§16), aviso de alcance ao renomear | `agent_identifiers`, `update_agent` | Renomear um agente reflete em todas as páginas de registro e no MARC exportado |
-| Estação de IA | Estação de IA (§17.2), ligada pela configuração quando a porta de fontes de rascunho existe | porta `DraftSource`, Onda 1d | Nenhum campo gravado sem aprovação; ISBN com dígito inválido recusado; cada campo com a marca de origem |
-| Circulação no muro | Minicaixinha de empréstimo, lado do leitor, cordinhas laranja (§18) | Fase 3 (circulação, CalcDateDue) | Data de devolução igual à do Koha; recusas na minicaixinha; dados do leitor ausentes do HTML do acervo |
-| Onda 2: grafo e mesclagem | Arraste de cordinha, decisão, quarentena, desfazer; canvas horizontal completo | Onda 1, `merge` | Mesclar e desfazer deixam banco e MARC exportado como antes |
+| Wave 1a: list and search | Read-only family row, status indicator (green/red/gray), unified search, 80/20 focus with lines and trail | 1.8 (Tantivy), 1.9 | 1 million records: server p95 < 50 ms per search page. Focus transition with no dropped frames in Chrome and Firefox on a reference desk PC, with full keyboard navigation |
+| Wave 1b: editing | In-place editing, book and serial profiles, `update_work`/`update_instance` with `row_version`, continuous cataloging | 1.6, the §10 gaps used by the profile | Edit and export changes only edited MARC fields (round-trip test) |
+| Wave 1c: grid | `<elz-item-grid>`, scanning, batching, `save_items` | 1.5 | 50 items scanned in a row without a dropped scan, refusal per cell |
+| Wave 1d: copy cataloging | ISBN drafts from the local database, Z39.50/SRU station (§17) in Phase 4 | 1.7, 1.10 (matching), Phase 4 | Scanning an existing book's ISBN opens its grid |
+| Wave 1e: authorities | Authorities column, "+ Authority" with autocomplete, link by role (§16), scope warning on rename | `agent_identifiers`, `update_agent` | Agent rename appears in all record pages and in MARC export |
+| AI station | AI station (§17.2), enabled by configuration when the draft source port exists | `DraftSource` port, Wave 1d | Every field requires approval to save. ISBN with invalid digit is refused, and each field shows the origin mark |
+| Circulation across the boundary | Small checkout form, patron side, orange connecting lines (§18) | Phase 3 (circulation, CalcDateDue) | Due date matches Koha, refusals appear in the small form, and catalog HTML contains no patron data |
+| Wave 2: graph and merge | Drag lines, decision, quarantine, undo, full horizontal canvas | Wave 1, `merge` | Merge and undo restore database and MARC export to their previous state |
 
-## 15. O que muda em relação ao esboço
+## 15. Changes from the sketch
 
-Preservado: listagem vertical contínua, família BIBFRAME da esquerda para a direita com cordinhas Bézier, Hub que colapsa, pílulas com semáforo e "+N", foco 80/20 com contexto ligado, expansão vertical com campos do perfil, grade de exemplares ancorada à Instância, escurecimento das irmãs, trilha superior, "+ Nova" por coluna, arraste para mesclar com as duas saídas.
+Preserved: continuous vertical listing, left-to-right BIBFRAME family with Bézier connections, collapsible Hub, status pills and "+N," 80/20 focus with connected context, vertical expansion with profile fields, item grid anchored to the Instance, dimmed siblings, top trail, "+ New" by column, and drag-to-merge with both outcomes.
 
-Refinado ou acrescentado:
+Refined or added:
 
-1. **Estado na URL** (voltar, recarregar, mandar link ao colega).
-2. **Quarentena como padrão** na mesclagem, com contagem do que move e **desfazer**.
-3. **Alternativa por teclado** para o arraste e atalhos para toda a navegação.
-4. **Semáforo com mais dois estados** (em trânsito/reservado, não emprestável) e sem depender só de cor.
-5. **Salvar por bloco e por lote**, nunca por tecla; recusas no próprio campo.
-6. **Catalogação derivada e duplicatas** no primeiro campo da família nova.
-7. **Capa pelo servidor**, com cache, sem o navegador chamar terceiros.
-8. **OPAC** reaproveita a anatomia, sem edição nem dados internos.
-9. O esboço mostra contribuidor da edição e etiquetas, que o modelo ainda não tem: ficam em §10, para entrar com migração e mapeamento antes da tela.
+1. **State in the URL** (back, reload, sharing a link with a colleague).
+2. **Quarantine as the merge default**, with a count of what moves and **undo**.
+3. **Keyboard alternative** to dragging and shortcuts for all navigation.
+4. **Status indicator with two more states** (in transit/on hold, not for loan) and cues beyond color.
+5. **Save by block and batch** rather than by keystroke, with refusals on the relevant field.
+6. **Copy cataloging and duplicates** in the new family's first field.
+7. **Server-side covers** with a cache, so the browser does not call third parties.
+8. **OPAC** reuses the layout without editing or internal data.
+9. The sketch shows edition contributors and tags that the model still lacks. They stay in §10 and require migration and mapping before the screen.
 
-## 16. Coluna de Autoridades e ligação por papel
+## 16. Authorities column and linking by role
 
-A primeira coluna da família deixa de ser só leitura (esboço v9): é a coluna de **Autoridades**, com as entidades compartilhadas que o núcleo já trata como tabelas próprias (`agents`, `subjects`).
+The family's first column becomes editable (sketch v9). It is the **Authorities** column, with shared entities the core already stores in separate tables (`agents`, `subjects`).
 
-### 16.1 Criar e buscar
+### 16.1 Create and search
 
-- Botão **"+ Autoridade"** no topo da coluna, com seletor de classe e busca instantânea:
+- **"+ Authority"** button at the top of the column with class selector and instant search:
 
-| Classe na tela | BIBFRAME | Modelo |
+| Class on screen | BIBFRAME | Model |
 |---|---|---|
-| Pessoa | `bf:Person` | `agents`, `AgentKind::Person` |
-| Família | `bf:Family` | `agents`, `AgentKind::Family` |
-| Instituição | `bf:Organization` | `agents`, `AgentKind::Organization` |
-| Evento | `bf:Meeting` | `agents`, `AgentKind::Meeting` |
-| Assunto (tópico, gênero/forma, período) | `bf:Topic`, `bf:GenreForm`, `bf:Temporal` | `subjects`, `SubjectKind` correspondente |
-| Lugar | `bf:Place` | `subjects`, `SubjectKind::Place` |
+| Person | `bf:Person` | `agents`, `AgentKind::Person` |
+| Family | `bf:Family` | `agents`, `AgentKind::Family` |
+| Organization | `bf:Organization` | `agents`, `AgentKind::Organization` |
+| Event | `bf:Meeting` | `agents`, `AgentKind::Meeting` |
+| Subject (topic, genre/form, period) | `bf:Topic`, `bf:GenreForm`, `bf:Temporal` | `subjects`, corresponding `SubjectKind` |
+| Place | `bf:Place` | `subjects`, `SubjectKind::Place` |
 
-- O autocomplete consulta o índice por prefixo na classe escolhida; o último item é sempre "Criar … 'texto digitado'", explícito, como em §4.1 item 6.
-- **Série não é autoridade desta coluna**: uma série ("Coleção Vaga-Lume") é uma Obra ou um Hub ao qual a Obra se liga por `work_relations` (`PartOf`), criada pela coluna Obra. **Coleção local** ("Acervo Histórico de Palotina") é atributo do exemplar (vocabulário `Collection`, 952 `$8` no Koha) e se aplica na grade (§5), nunca com cordinha.
+- Autocomplete queries the index by prefix in the selected class. The final item is always an explicit "Create … 'typed text'," as in §4.1 item 6.
+- **Series are managed in the Work column**: a series ("Coleção Vaga-Lume") is a Work or Hub that the Work links to through `work_relations` (`PartOf`), created in the Work column. A **local collection** ("Acervo Histórico de Palotina") is an item attribute (`Collection` vocabulary, 952 `$8` in Koha) and is applied in the grid (§5) without a connecting line.
 
-### 16.2 Ligar por papel
+### 16.2 Link by role
 
-A validação de onde uma cordinha pode cair é por **papel da ligação**, não pela classe da autoridade. A mesma Pessoa pode ser autora de uma Obra e assunto de outra (um livro sobre Doyle); um Evento pode ser autor de anais; um Lugar pode ser assunto ou local de publicação.
+Validate where a line can be dropped by the **role of the link**. The same Person can be the author of one Work and the subject of another (a book about Doyle), an Event can author proceedings, and a Place can be a subject or place of publication.
 
-| Papel | Autoridades aceitas | Destinos válidos | Modelo |
+| Role | Accepted authorities | Valid destinations | Model |
 |---|---|---|---|
-| Contribuição (autor, ilustrador, tradutor…) | Pessoa, Família, Instituição, Evento | Obra; Instância (contribuidor da edição); Hub (criador) | `contributions` com `relator`; `instance_contributions` (§10) |
-| Assunto | todas | Obra | `work_subjects` (agente como assunto: `SubjectKind::Person`, `Family`, `Organization` ou `Meeting`) |
-| Local de publicação | Lugar | Instância | `instances.place_id` (§10) |
+| Contribution (author, illustrator, translator…) | Person, Family, Organization, Event | Work, Instance (edition contributor), Hub (creator) | `contributions` with `relator`, `instance_contributions` (§10) |
+| Subject | all | Work | `work_subjects` (agent as subject: `SubjectKind::Person`, `Family`, `Organization`, or `Meeting`) |
+| Place of publication | Place | Instance | `instances.place_id` (§10) |
 
-- Ao começar a arrastar, o papel padrão vem da classe (agentes: contribuição; assuntos e lugares: assunto), e só os destinos válidos para **algum** papel se iluminam. Ao soltar num destino que aceita mais de um papel, aparece uma escolha curta de papel (lista com setas, `Enter` confirma), já marcada no padrão; o papel de contribuição pede o termo relator (autocomplete em `terms`, vocabulário `Relator`).
-- A regra vive no comando (`catalog.link_authority { authority, target, role, relator }`), não no JavaScript: a tela só ilumina o que o servidor mandou como válido para aquela classe e mostra a recusa se o comando discordar.
+- On drag start, the class supplies the default role (agents: contribution, subjects and places: subject). Only valid destinations for **any** role highlight. Dropping on a destination that accepts several roles shows a short choice list (arrow keys, `Enter` to confirm) with the default selected. Contribution asks for the relator term (autocomplete in `terms`, `Relator` vocabulary).
+- The rule lives in the command (`catalog.link_authority { authority, target, role, relator }`). The screen only highlights what the server says is valid for that class and displays the refusal if the command disagrees.
 
-### 16.3 Editar e renomear
+### 16.3 Edit and rename
 
-- Editar uma autoridade muda **todos** os registros ligados. O bloco focado mostra o alcance antes de salvar ("afeta 3.012 registros") e o comando (`catalog.update_agent`, `catalog.update_subject`) recusa com `row_version` velho, como os demais.
-- O mesmo comando, na mesma transação, **sobe o `row_version` de todas as Instâncias ligadas** e grava um efeito de reindexação para cada uma. Sem isso, o cache de páginas do OPAC por versão do registro (spec `docs/specs/opac/busca-e-registro.md`, item 9) mostraria o nome antigo. A reindexação vai em lotes pelo indexador (tarefa 1.8), sem travar a escritora.
-- Mesclar autoridades segue §7 (Agente → Agente), e o cabeçalho de origem vira forma variante.
-- Identificadores externos (VIAF, LCNAF, BN) ficam em `agent_identifiers` (§10) e aparecem no bloco focado como chips com link para a fonte.
+- Editing an authority changes **all** linked records. The focused block shows the scope before saving ("affects 3,012 records"), and the command (`catalog.update_agent`, `catalog.update_subject`) refuses stale `row_version` values as elsewhere.
+- In the same transaction, the command **increments the `row_version` of all linked Instances** and records a reindexing effect for each. Otherwise, the OPAC page cache by record version (spec `docs/specs/opac/search-and-record.md`, item 9) would display the old name. The indexer reindexes in batches (task 1.8) without blocking the writer.
+- Merging authorities follows §7 (Agent → Agent), and the source heading becomes a variant form.
+- External identifiers (VIAF, LCNAF, BN) live in `agent_identifiers` (§10) and appear as chips linking to their source in the focused block.
 
-## 17. Estações de captura no bloco: Z39.50/SRU e IA
+## 17. In-block capture stations: Z39.50/SRU and AI
 
-Um bloco focado de Autoridade, Obra ou Instância pode trocar o seu corpo por uma **estação de captura**: os campos normais somem enquanto ela está aberta, para não poluir a tela, e voltam ao fechar (botão "← Voltar" ou `Esc`). Nada de modal nem de bloco solto.
+A focused Authority, Work, or Instance block can replace its body with a **capture station**. Usual fields hide while it is open to keep the screen clear, then return when it closes ("← Back" or `Esc`). The station stays in the block without a modal or detached block.
 
-### 17.1 Porta comum: fontes de rascunho
+### 17.1 Common port: draft sources
 
-- Z39.50, SRU e IA são **fontes de rascunho** do doc 04 atrás de uma só porta da camada de aplicação (`DraftSource`): recebem uma consulta (texto, título/autor/ISBN, fotos) e devolvem rascunhos com a origem. Rodam **só no servidor**; o navegador nunca fala com servidores externos (CSP, privacidade, funcionamento sem internet no balcão).
-- Cada fonte tem tempo-limite próprio; as fontes configuradas são consultadas em paralelo e os resultados chegam à estação conforme ficam prontos (HTMX com polling curto ou SSE). Uma fonte lenta ou fora do ar aparece como "sem resposta", sem segurar as outras.
-- Configuração no `elzevir.toml`, por instituição: servidores com host, porta, base, sintaxe e codificação, em ordem de prioridade. O botão "⚙️ Servidores" mostra e liga/desliga os da instituição; editar a lista é tarefa de administração.
-- **Aprovar** (`✓ Aprovar`) nunca grava direto:
-  - autoridade: preenche o bloco da Autoridade com o nome autorizado, datas e o identificador da fonte (`agent_identifiers`);
-  - registro bibliográfico: o MARC recebido passa por `marc_to_bibframe` (mesmo caminho da importação) e pelo **matching** da tarefa 1.10, que propõe pendurar a Instância numa Obra existente (outra edição) em vez de criar Obra nova. Duplicata de ISBN leva à grade da Instância existente (§6.3 item 5). O MARC recebido vira o registro de origem, com `origin = z3950:<servidor>` ou `sru:<servidor>` (§10).
-- Contexto por bloco: na Autoridade, busca nas bases de autoridade (BN, VIAF, LCNAF); na Obra e na Instância, busca bibliográfica por título, autor e ISBN.
+- Z39.50, SRU, and AI are doc 04's **draft sources** behind a single application-layer port (`DraftSource`). They take a query (text, title/author/ISBN, photos) and return drafts with provenance. They run **only on the server**. The browser never contacts external servers (CSP, privacy, offline operation at the desk).
+- Each source has its own timeout. Query configured sources in parallel, returning results to the station as ready (HTMX with short polling or SSE). A slow or offline source shows "no response" without holding up other sources.
+- Configure per institution in `elzevir.toml`: servers with host, port, database, syntax, and encoding in priority order. The "⚙️ Servers" button shows and toggles the institution's servers. Editing the list is an administrative task.
+- **Approve** (`✓ Aprovar`) never saves directly:
+  - authority: fill the Authority block with the authorized name, dates, and source identifier (`agent_identifiers`);
+  - bibliographic record: received MARC goes through `marc_to_bibframe` (same import path) and task 1.10 **matching**, which proposes linking the Instance to an existing Work (another edition) in place of creating a Work. A duplicate ISBN opens the existing Instance's grid (§6.3 item 5). Received MARC becomes the source record, with `origin = z3950:<servidor>` or `sru:<servidor>` (§10).
+- Context per block: in Authority, search authority databases (BN, VIAF, LCNAF). In Work and Instance, search bibliographic sources by title, author, and ISBN.
 
-### 17.2 Estação de IA (multimodal)
+### 17.2 AI station (multimodal)
 
-Especificada agora para ser ligada assim que a porta de fontes de rascunho existir (decisão de Paulo, 2026-11-13). Entra desligada por padrão.
+Specified now to be enabled as soon as the draft source port exists (Paulo's decision, 2026-11-13). Disabled by default.
 
-1. **Entradas**: fotos (capa, folha de rosto, ficha catalográfica) e um prompt opcional para aquele exemplar.
-2. **Ordem do pipeline**, para reduzir invenção:
-   1. ler a ficha catalográfica (CIP) e a folha de rosto;
-   2. extrair o ISBN e validar o dígito verificador; ISBN inválido é descartado e marcado;
-   3. buscar pelo ISBN na própria base (duplicata) e nas fontes Z39.50/SRU configuradas;
-   4. só então pedir ao modelo que preencha as **lacunas** que nem a ficha nem as fontes cobriram.
-3. **Saída em esquema fixo**: o modelo devolve JSON validado contra um esquema do Elzevir (campos de Obra e Instância do perfil da categoria), que vira um rascunho igual aos outros. O texto de instrução da biblioteca complementa o pedido, mas não troca o formato; saída fora do esquema é descartada com aviso.
-4. **Marca de origem por campo**: cada valor do rascunho mostra **"lido da foto"**, **"da fonte <servidor>"** ou **"sugerido"**. CDD, Cutter e assuntos sugeridos aparecem como sugestão, nunca como valor pronto. A marca vai para o `audit_log` quando o rascunho é aprovado; o registro de origem leva `origin = ai:<modelo>`.
-5. **Nenhuma gravação sem aprovação** humana, campo a campo editável antes de aprovar.
-6. **Configuração** no `elzevir.toml`, por instituição:
-   - provedor e modelo como **texto livre** (sem lista fixa no código, que envelhece);
-   - chave de API só no servidor (variável de ambiente ou arquivo de segredo referenciado), nunca enviada ao navegador nem gravada no banco;
-   - só provedores por API: sem modelo local, que é pesado demais para o servidor da biblioteca (Paulo, 2026-11-16);
-   - padrão descritivo e de classificação (RDA ou AACR2, CDD com a edição, tabela Cutter da biblioteca, como PHA) e a instrução permanente da biblioteca.
-7. **Fotos**: usadas na chamada e descartadas, a não ser a capa, que pode virar a capa da Instância (§6.4) se o catalogador aprovar.
+1. **Inputs**: photos (cover, title page, cataloging-in-publication record) and an optional prompt for that item.
+2. **Pipeline order** to reduce invention:
+   1. read the cataloging-in-publication record (CIP) and title page;
+   2. extract the ISBN and validate the check digit. Mark and discard an invalid ISBN;
+   3. search by ISBN in the local database (duplicates) and configured Z39.50/SRU sources;
+   4. only then ask the model to fill **gaps** that the CIP and sources did not cover.
+3. **Fixed-schema output**: the model returns JSON validated against an Elzevir schema (Work and Instance fields from the category profile), which becomes a draft like the others. The library's instruction text supplements the request while retaining the format. Out-of-schema output is discarded with a warning.
+4. **Source mark per field**: each draft value shows **"read from photo"**, **"from source <server>"**, or **"suggested"**. Suggested CDD, Cutter, and subjects appear only as suggestions. The mark goes to `audit_log` when the draft is approved. The source record carries `origin = ai:<modelo>`.
+5. **Every write requires human approval** and each field is editable before approval.
+6. **Configuration** in `elzevir.toml`, per institution:
+   - provider and model as **free text** (a fixed list in code would age);
+   - API key on the server only (environment variable or referenced secret file), never sent to the browser or written to the database;
+   - API providers only. A local model is too heavy for the library server (Paulo, 2026-11-16);
+   - description and classification standards (RDA or AACR2, CDD edition, the library's Cutter table such as PHA) and the library's permanent instruction.
+7. **Photos**: use and discard them in the request, except the cover, which may become the Instance cover (§6.4) if the cataloger approves.
 
-## 18. Muro Acervo ↔ Leitores e empréstimo
+## 18. Catalog ↔ Patrons boundary and checkout
 
-O acervo e o leitor ficam em lados opostos de um **muro** visual na borda direita do acervo. O muro existe **no servidor**, não só no CSS.
+Catalog and patron sit on opposite sides of a visual **boundary** on the catalog's right edge. The boundary is enforced **on the server** as well as in CSS.
 
-### 18.1 Regras do muro
+### 18.1 Boundary rules
 
-- **Lado do acervo**: a mesma tela de sempre (§2 a §8), sem nenhum dado de leitor no HTML.
-- **Lado do leitor**: rota própria, `/equipe/leitores/{id}`, carregada só ao atravessar o muro, com **permissão de circulação**; cada abertura da ficha fica no `audit_log` (quem viu qual leitor e quando). Ao voltar, o lado do leitor sai do DOM; dado de leitor não fica escondido fora da tela.
-- A animação de deslizar entre os lados é só transição (View Transitions); o que muda de verdade é a rota e o fragmento carregado.
+- **Catalog side**: the same screen as before (§2 through §8), free of patron data in HTML.
+- **Patron side**: dedicated route `/equipe/leitores/{id}`, loaded only on crossing the boundary, with **circulation permission**. Opening the record goes into `audit_log` (who viewed which patron and when). On return, the patron side is removed from the DOM so no patron data remains hidden offscreen.
+- Sliding between sides is only a transition (View Transitions). The actual change is the route and loaded fragment.
 
-### 18.2 Fluxo 1: emprestar a partir do exemplar
+### 18.2 Flow 1: checkout from the item
 
-1. Pílula verde (disponível) mostra o botão **"⇄ Emprestar"** para quem tem permissão de circulação.
-2. O botão abre uma **minicaixinha** na própria pílula com o campo do `cardnumber` (leitor de código de barras ou digitação); `Enter` envia.
-3. O servidor aplica as **regras de circulação** (Fase 3): data de devolução calculada com paridade com o Koha (CalcDateDue), bloqueios, débito acima do limite, reserva de outro leitor. A data vem da resposta, nunca do navegador.
-4. Sucesso: a pílula vira amarela com **"Dev. DD/MM"** e uma seta **→** encostada no muro. Recusa: o motivo aparece dentro da minicaixinha (por exemplo, "Débito de R$ 12,00 acima do limite"), e a pílula continua verde.
-5. A seta → só aparece com permissão de circulação e atravessa o muro para a ficha daquele leitor. O aviso de sucesso no acervo mostra o leitor só para quem tem essa permissão.
+1. A green (available) pill shows **"⇄ Check out"** for users with circulation permission.
+2. The button opens a **small form** in the pill with the `cardnumber` field (barcode scanner or typing). `Enter` submits.
+3. The server applies **circulation rules** (Phase 3): due date calculated with Koha parity (CalcDateDue), blocks, debt above the limit, another patron's hold. The due date comes from the response.
+4. Success: the pill turns yellow with **"Due DD/MM"** and an arrow **→** against the boundary. Refusal: the reason appears inside the small form (for example "Debt of R$ 12.00 above the limit") and the pill stays green.
+5. The → arrow only appears with circulation permission and crosses the boundary to that patron's record. The catalog success notice shows the patron only to users with that permission.
 
-### 18.3 Fluxo 2: a partir do leitor
+### 18.3 Flow 2: checkout from the patron record
 
-1. Do outro lado do muro, a **ficha do leitor** fica à direita, com a caixa de empréstimo por código de barras **dentro do próprio bloco do leitor**.
-2. À esquerda, só os exemplares **emprestados a esse leitor**, ligados à ficha por cordinhas laranja, nada mais do acervo.
-3. Cada bipe envia o empréstimo pelas mesmas regras do fluxo 1; no sucesso, o exemplar entra na lista e a cordinha nova se desenha animada; na recusa, o motivo aparece na caixa.
-4. Renovar e devolver ficam em cada exemplar da lista, também pelos comandos de circulação.
-5. Cartões, cordinhas, modos compacto e completo e a travessia animada de volta ao acervo: §24.
+1. On the other side of the boundary, the **patron record** is on the right, with the barcode checkout form **inside the patron block itself**.
+2. On the left are only the items **on loan to that patron**, joined to the record by orange connecting lines.
+3. Each scan submits a checkout under the same rules as flow 1. On success, the item joins the list and the new line animates into view. On refusal, the reason appears in the form.
+4. Renew and check in appear on each listed item and also use circulation commands.
+5. Cards, connecting lines, compact and full modes, and the animated crossing back to the catalog: §24.
 
-### 18.4 Ficha do leitor e LGPD
+### 18.4 Patron record and LGPD
 
-- CPF mostrado **mascarado** (`***.419.829-**`); o completo só por ação explícita, registrada no `audit_log`.
-- **Nenhum campo de perfil de leitura** (nada como "retira romances policiais quinzenalmente"): hábito de leitura é dado sensível.
-- Histórico de empréstimos só com **consentimento** do leitor, como a preferência de privacidade do Koha (`privacy`).
-- Fixtures e esboços usam leitores fictícios (`CLAUDE.md`).
+- Display CPF **masked** (`***.419.829-**`). Revealing it in full requires an explicit action recorded in `audit_log`.
+- **No reading profile field** (nothing like "checks out crime novels every two weeks"). Reading habits are sensitive data.
+- Keep loan history only with the patron's **consent**, as in Koha's privacy preference (`privacy`).
+- Fixtures and sketches use fictional patrons (`CLAUDE.md`).
 
-## 19. Decisões do esboço v9
+## 19. Decisions from sketch v9
 
-Aprovadas por Paulo em 2026-11-13, a partir da análise do esboço `elzevir-esboco-v9.html`:
+Approved by Paulo on 2026-11-13, from the review of sketch `elzevir-esboco-v9.html`:
 
-1. **Coluna de Autoridades** à esquerda, com "+ Autoridade", seletor de classe e autocomplete pelo índice (§16.1).
-2. **Validação por papel**, não por classe: contribuição, assunto e local de publicação, cada um com seus destinos (§16.2).
-3. **Série** é relação entre Obras (`PartOf`); **coleção local** é atributo do exemplar, aplicado na grade (§16.1).
-4. **Identificador externo de autoridade** em `agent_identifiers`, junto das formas variantes (§10).
-5. **Renomear autoridade** avisa o alcance e sobe a versão de todas as Instâncias ligadas, por causa do cache por versão do OPAC (§16.3).
-6. **Estações de captura dentro do bloco** (Z39.50/SRU e IA), no servidor, atrás da porta de fontes de rascunho, com tempo-limite por fonte e aprovação pelo matching da 1.10 (§17.1).
-7. **IA** com pipeline híbrido (CIP, ISBN validado, fontes, só depois lacunas), esquema fixo, marca "lido da foto" / "da fonte" / "sugerido", sem gravação sem aprovação, chave e modelo em texto livre no `elzevir.toml`, só por API. A estação fica especificada junto da captura derivada para ser ligada quando a porta existir (§17.2).
-8. **Muro no servidor**: rota própria do leitor, permissão de circulação, `audit_log` de cada acesso, nada de leitor no DOM do acervo (§18.1).
-9. **Empréstimo inline** pelas regras de circulação do servidor, com recusas na minicaixinha e seta → só com permissão (§18.2).
-10. **Ficha do leitor**: CPF mascarado, sem perfil de leitura, histórico só com consentimento (§18.4).
-11. **`Esc` em camadas**: fecha o passageiro primeiro e depois volta direto à visão geral; edição pendente nunca é descartada em silêncio (§3).
-12. **Desempenho**: animação só na família focada, autocomplete pelo índice, cordinhas só dentro da família com contagem para autoridades muito ligadas, sem JS inline (§11).
+1. **Authorities column** on the left, with "+ Authority," a class selector, and index-backed autocomplete (§16.1).
+2. **Validation by role** rather than class: contribution, subject, and place of publication, each with its own destinations (§16.2).
+3. **Series** is a relationship between Works (`PartOf`). **Local collection** is an item attribute applied in the grid (§16.1).
+4. **External authority identifier** in `agent_identifiers` alongside variant forms (§10).
+5. **Authority renaming** warns about scope and increments the version of every linked Instance because OPAC caches by version (§16.3).
+6. **In-block capture stations** (Z39.50/SRU and AI) on the server, behind the draft source port, with per-source timeouts and approval through matching in 1.10 (§17.1).
+7. **AI** with a hybrid pipeline (CIP, validated ISBN, sources, then gaps), fixed schema, "read from photo" / "from source" / "suggested" marks, approval required before saving, free-text key and model in `elzevir.toml`, and API only. Specify the station alongside copy cataloging so it can be enabled when the port exists (§17.2).
+8. **Server-side boundary**: dedicated patron route, circulation permission, `audit_log` for every access, and no patron data in the catalog DOM (§18.1).
+9. **Inline checkout** under the server's circulation rules, with refusals in the small form and the → arrow only with permission (§18.2).
+10. **Patron record**: masked CPF, no reading profile, and history only with consent (§18.4).
+11. **Layered `Esc`**: close transient elements first, then return straight to overview. Pending edits are never discarded silently (§3).
+12. **Performance**: animate only the focused family, query the index for autocomplete, draw lines only inside a family and show counts for heavily linked authorities, and keep JS out of inline markup (§11).
 
-## 20. Mecânicas pelo olhar do catalogador
+## 20. Interactions from the cataloger's perspective
 
-Aprovadas por Paulo em 2026-11-14, com o rascunho `elzevir-rascunho-v10.html` como referência visual. Valem sobre o que estiver em conflito nas seções anteriores. O critério é o trabalho do dia a dia, nesta ordem de frequência: acrescentar exemplar a uma Instância que já existe, catalogar nova edição de uma Obra que já existe e, por último, criar um registro novo.
+Approved by Paulo on 2026-11-14, with draft `elzevir-rascunho-v10.html` as the visual reference. These decisions take precedence wherever they conflict with earlier sections. The criterion is day-to-day work, ordered by frequency: add an item to an existing Instance, catalog a new edition of an existing Work, and finally create a new record.
 
-1. **Um campo para tudo.** A busca da barra aceita bipe de ISBN, código de barras ou texto e decide sozinha: código de barras conhecido abre a grade daquele exemplar; ISBN conhecido abre a grade da Instância; ISBN desconhecido abre "+ Nova" já com o rascunho (§6.3); o resto é busca. A regra fica no servidor, numa função só.
-2. **Lista compacta, blocos no foco.** Fora do foco, cada família é uma linha compacta (título, contribuidor principal, classificação, edições e exemplares com o sinal), de modo que caibam umas 15 por tela. A família focada abre os blocos com cordas (§2, §3). A grade de cinco trilhas e as cordas valem só para a família focada.
-3. **Cordas para entender, teclado para ligar.** Ligar agente, assunto, Hub ou série é digitar no campo com autocompletar (§4.1 item 6). Arrastar fica só para mover exemplar e mesclar (§7), sempre com "Desfazer".
-4. **O bloco é a unidade de salvar.** Não existe "salvar registro". Cada bloco salva sozinho com `row_version` (§9). Depois de salvar aparece um aviso com "Desfazer", que grava os valores anteriores como uma nova versão. Diálogo de confirmação só na mesclagem (§7.2).
-5. **Hub sugerido, não exigido.** Ninguém cria Hub ao catalogar. Quando uma segunda Obra recebe o mesmo título uniforme de outra, o bloco sugere "Agrupar num Hub", e aceitar cria o Hub e as duas ligações num comando.
-6. **Autoridades como chips fora do foco.** Na linha compacta, autor e assuntos são chips dentro da Obra. Os cartões de autoridade e as cordas tracejadas aparecem só na família focada.
-7. **Catalogação em série herda o anterior.** No `Ctrl+N` (§6.2), editora, local, ano, idioma e assuntos vêm do registro anterior, marcados como "herdado" até serem confirmados ou trocados.
-8. **Listas de trabalho e facetas numa faixa horizontal.** Logo abaixo da busca, uma faixa compacta tem os filtros salvos ("todo o acervo", "meus recentes", "incompletos para o perfil", "importados hoje", "em quarentena") como botões segmentados, as facetas (material, unidade, idioma, ano) como menus com contagem, os filtros ativos como chips removíveis e a ordem. Não há barra lateral: a largura inteira fica para os blocos. O catalogador trabalha em lote.
-12. **Largura das colunas.** Obra e Instância são as colunas mais largas, porque têm os campos que o catalogador lê; Autoridades e Hub são as mais estreitas (proporção de referência 0,8 : 0,7 : 1,55 : 1,7 : 1,35). Ocultar uma coluna devolve a largura dela às outras.
-9. **Validar sem travar.** Campo opcional vazio nunca impede salvar. Faltar campo obrigatório do perfil marca o registro como "incompleto", que entra na lista de trabalho; só o mínimo para existir (título da Obra, título da Instância, tipo de material) é recusa no comando.
-10. **Todos os campos BIBFRAME.** O bloco focado tem "Todos os campos", que mostra, além do perfil da categoria (§4.2), todas as propriedades que o modelo guarda para aquela entidade, agrupadas (títulos variantes, identificadores, notas, relações, papéis, datas, público), ainda sem etiqueta MARC. Propriedade do BIBFRAME que o modelo não guarda entra pela lista de lacunas (§10), com migração e mapeamento antes da tela.
-11. **Exportar o registro.** O bloco focado da Instância exporta o registro em MARC21 (ISO 2709) e MARCXML, pela mesma `bibframe_to_marc` da exportação em lote, e em BIBFRAME 2.0 RDF/XML, no vocabulário da Library of Congress. Exporta também nos formatos de citação e intercâmbio RIS, BibTeX, MODS e Dublin Core ([citação e intercâmbio](specs/catalogo/citacao-e-intercambio.md)). A seleção de várias famílias exporta em lote no mesmo formato.
+1. **One field for everything.** The search bar accepts a scanned ISBN, barcode, or text and decides what to do. A known barcode opens that item's grid. A known ISBN opens the Instance's grid. An unknown ISBN opens "+ New" with the draft already loaded (§6.3). Other input is a search. One server function owns the rule.
+2. **Compact list, blocks in focus.** Outside focus, each family is a compact row (title, main contributor, classification, editions, and items with status indicator), so about 15 fit on screen. The focused family opens the blocks with connecting lines (§2, §3). The five-track grid and connecting lines only apply to the focused family.
+3. **Lines show relationships and the keyboard creates them.** Link an agent, subject, Hub, or series by typing in the autocomplete field (§4.1 item 6). Dragging is reserved for moving items and merging (§7), always with "Undo."
+4. **The block is the unit of saving.** There is no "save record" action. Each block saves on its own with `row_version` (§9). A notice with "Undo" appears after saving. Undo writes the previous values as a new version. A confirmation dialog is used only for merging (§7.2).
+5. **Hub suggested when applicable.** Cataloging never requires creating a Hub. When a second Work receives the same uniform title as another, the block suggests "Group in a Hub." Accepting creates the Hub and both links in one command.
+6. **Authorities are chips outside focus.** In a compact row, author and subjects appear as chips inside the Work. Authority cards and dashed connecting lines appear only in the focused family.
+7. **Continuous cataloging inherits the previous record.** With `Ctrl+N` (§6.2), publisher, place, year, language, and subjects come from the previous record and are marked "inherited" until confirmed or changed.
+8. **Work lists and facets in a horizontal strip.** Immediately below search, a compact strip shows saved filters ("whole catalog," "my recent," "incomplete for profile," "imported today," "quarantined") as segmented buttons, facets (material, branch, language, year) as menus with counts, active filters as removable chips, and sort order. The blocks have the entire width, without a sidebar. The cataloger works in batches.
+12. **Column widths.** Work and Instance are the widest columns because they hold the fields a cataloger reads. Authorities and Hub are the narrowest (reference ratio 0.8 : 0.7 : 1.55 : 1.7 : 1.35). Hiding a column returns its width to the others.
+9. **Validate without blocking unnecessarily.** A blank optional field never prevents saving. A missing required profile field marks the record "incomplete" and sends it to the work list. Only fields essential for the record to exist (Work title, Instance title, material type) trigger a command refusal.
+10. **All BIBFRAME fields.** The focused block has "All fields," which shows every property the model stores for the entity in addition to the category profile (§4.2). Properties are grouped (variant titles, identifiers, notes, relationships, roles, dates, audience) and still appear without MARC tags. BIBFRAME properties the model lacks enter through the gap list (§10), with migration and mapping before they reach the screen.
+11. **Export the record.** The focused Instance block exports the record in MARC21 (ISO 2709) and MARCXML through the same `bibframe_to_marc` as batch export, and in BIBFRAME 2.0 RDF/XML using the Library of Congress vocabulary. It also exports RIS, BibTeX, MODS, and Dublin Core for citation and interchange ([citation and interchange](specs/catalog/citation-and-interchange.md)). Selecting multiple families exports a batch in the same format.
 
-| Mecânica | Tarefa |
+| Interaction | Task |
 |---|---|
-| 2, 6 (lista compacta, chips) | 2.4, com o foco 80/20 |
-| 3, 4, 9, 10 (ligar digitando, salvar por bloco com desfazer, incompleto, todos os campos) | 2.5 |
-| 5, 7 (Hub sugerido, herança no `Ctrl+N`) | 2.6 |
-| 1 (um campo para tudo) | 2.7 (código de barras) e 2.8 (ISBN) |
-| 8 (listas de trabalho e facetas na faixa horizontal) | 2.10 (nova) |
-| 12 (largura das colunas) | 2.3 (feito) |
-| 11 (exportar o registro) | MARC21 e MARCXML na 2.4; BIBFRAME RDF/XML na 2.11 (nova); citação e intercâmbio na Fase 4 |
+| 2, 6 (compact list, chips) | 2.4, with 80/20 focus |
+| 3, 4, 9, 10 (link by typing, save by block with undo, incomplete, all fields) | 2.5 |
+| 5, 7 (Hub suggestion, inheritance with `Ctrl+N`) | 2.6 |
+| 1 (one field for everything) | 2.7 (barcode) and 2.8 (ISBN) |
+| 8 (work lists and facets in a horizontal strip) | 2.10 (new) |
+| 12 (column widths) | 2.3 (done) |
+| 11 (export the record) | MARC21 and MARCXML in 2.4, BIBFRAME RDF/XML in 2.11 (new), citation and interchange in Phase 4 |
 
-## 21. Importação universal na interface da equipe
+## 21. Universal import in the staff interface
 
-Proposta I0; a implementação da tela pertence ao I7 da
-[spec de importação universal](specs/catalogo/importacao-universal.md).
-É uma rota própria da equipe, acessível com permissão de catalogação.
-Não é uma tela do TUI. Usa Askama + HTMX e Fluent (en antes de pt-BR).
+Proposal I0. Screen implementation belongs to I7 of the
+[universal import specification](specs/catalog/universal-import.md).
+It has a dedicated staff route accessible with cataloging permission, outside
+the TUI. It uses Askama + HTMX and Fluent (en before pt-BR).
 
-### 21.1 Passos e resultado visível
+### 21.1 Steps and visible results
 
-1. **Enviar arquivo:** informar limites antes do envio; mostrar progresso
-   e permitir voltar sem criar registros no acervo.
-2. **Conferir formato:** exibir formato detectado e evidência, com troca
-   manual. Ambiguidade pede revisão; troca refaz a validação inteira.
-3. **Preparar e mapear:** analisar todo o arquivo. Para planilha, conferir
-   colunas → propriedades BIBFRAME/campos de exemplar; sugestões incertas
-   não são decisões. Cadastros são escolhidos por nome, sem siglas locais.
-4. **Ver prévia e editar:** três registros iniciais, com acesso aos demais,
-   em blocos Obra / Instância / Exemplar. Origem MARC tem inspeção ao lado,
-   comparação antes/depois e edição individual ou regras em lote.
-   Planilha é editada diretamente em BIBFRAME. Aplicar regra mostra alcance.
-   Regras, exclusões e casamento são formulários com listas; o JSON da
-   receita fica recolhido em **Avançado**.
-5. **Rever problemas e casamento:** erros e avisos do arquivo inteiro,
-   navegáveis até o registro/campo; códigos de barras ausentes ou repetidos
-   vão para revisão. Mesmas regras e ações da CLI. Alterar uma escolha
-   invalida a prévia anterior e sinaliza a necessidade de preparar de novo.
-6. **Confirmar:** ação separada, com contagens, avisos e substituições.
-   Erros pendentes bloqueiam; avisos ficam visíveis. O botão de salvar uma
-   edição nunca confirma o lote. O servidor valida a revisão recebida.
-7. **Relatório:** mostrar o que a escritora realmente confirmou, inclusive
-   recusas de exemplares e interrupção parcial. Atualizar a página não
-   importa de novo. Informar a remoção do lote ao concluir a confirmação
-   e oferecer o relatório sem dados brutos de origem.
+1. **Upload file:** show limits before upload, show progress, and allow
+   going back without creating catalog records.
+2. **Check format:** show the detected format and evidence, with a manual
+   override. Ambiguity requires review, and an override repeats validation in full.
+3. **Prepare and map:** analyze the entire file. For a spreadsheet, check the
+   mapping of columns to BIBFRAME properties and item fields. Uncertain suggestions
+   require a decision. Choose registry entries by name, without local abbreviations.
+4. **Preview and edit:** show three initial records, with access to the rest,
+   in Work / Instance / Item blocks. MARC sources show side-by-side inspection,
+   before/after comparison, and individual edits or batch rules.
+   Edit spreadsheets directly in BIBFRAME. Applying a rule shows its scope.
+   Rules, exclusions, and matching are forms with lists. Recipe JSON stays
+   collapsed in **Advanced**.
+5. **Review problems and matching:** show errors and warnings from the entire
+   file and allow navigating to the record/field. Missing or duplicate barcodes
+   go to review. Use the same rules and actions as the CLI. Changing a choice
+   invalidates the previous preview and signals that preparation is required again.
+6. **Confirm:** a separate action with counts, warnings, and replacements.
+   Pending errors block confirmation. Warnings stay visible. Saving an edit
+   never confirms the batch. The server validates the submitted revision.
+7. **Report:** show what the writer actually confirmed, including item refusals
+   and partial interruption. Refreshing the page does not import again. Explain
+   that the batch is removed on completion and offer the report without raw source data.
 
-### 21.2 Teclado e preservação da revisão
+### 21.2 Keyboard and preserving review
 
-- `Tab`/`Shift+Tab` percorrem controles na ordem visual; listas e grade
-  oferecem navegação por teclado, com rótulo, posição e erro associado.
-- `Enter` aciona o controle focado. Num campo não é confirmação de lote.
-  `Ctrl+Enter` aplica a edição ao lote preparado, sem gravar no acervo;
-  somente o botão explícito de confirmação inicia a importação.
-- `Esc` fecha primeiro menus, ajuda e comparação passageira; depois volta
-  diretamente à visão geral do lote. Mantém escolhas e edições preparadas.
-  Edição local ainda não salva oferece guardar ou descartar explicitamente;
-  erro ao guardar mantém o conteúdo e o foco no problema.
-- Sair da rota mantém o lote privado. **Cancelar lote** é outra ação, com
-  confirmação que informa a remoção do original e das edições. Nunca há
-  descarte por `Esc`, expiração de sessão ou troca de etapa sem aviso.
-- Não se perdem silenciosamente colunas, campos repetidos, registros
-  excluídos, regras, valores inválidos, avisos ou resultados parciais.
+- `Tab`/`Shift+Tab` move through controls in visual order. Lists and the grid
+  support keyboard navigation, with label, position, and associated error.
+- `Enter` activates the focused control. In a field it does not confirm the batch.
+  `Ctrl+Enter` applies the edit to the prepared batch without writing to the catalog.
+  Only the explicit confirmation button starts import.
+- `Esc` first closes menus, help, and temporary comparison, then goes straight to
+  the batch overview. Prepared choices and edits remain. Unsaved local edits
+  offer explicit save or discard. A save error leaves the content and focus
+  on the problem.
+- Leaving the route preserves the private batch. **Cancel batch** is a separate
+  action with confirmation explaining that it removes the original and edits.
+  `Esc`, session expiry, and switching steps never discard work without warning.
+- Columns, repeated fields, excluded records, rules, invalid values, warnings,
+  and partial results are never silently lost.
 
-### 21.3 Alcance das exceções e fronteiras
+### 21.3 Scope of exceptions and boundaries
 
-A rota de preparação é uma exceção ao fluxo de tela única do §1.1.
-Editar MARC antes da importação é uma exceção restrita ao lote, na borda;
-não muda a inspeção somente leitura do MARC catalogado (§1.2 e §9).
-Salvar por bloco (§20.4) aqui significa salvar preparação fora do banco.
-Todas as propriedades e listas oficiais seguem o ADR 0003, sem perfis.
+The preparation route is an exception to the single-screen flow in §1.1.
+Editing MARC before import is a batch-only exception at the boundary. Read-only
+inspection of cataloged MARC remains as in §1.2 and §9.
+Here saving by block (§20.4) means saving preparation outside the database.
+All official properties and lists follow ADR 0003 without profiles.
 
-O servidor exige sessão, permissão e CSRF em mudanças e confirmação;
-valida instituição, operador e id opaco do lote. Conteúdo enviado aparece
-escapado. A web chama portas de `elzevir-app`; não lê MARC ou SQLite
-diretamente, não inicia a CLI e não decide casamento no navegador.
+The server requires a session, permission, and CSRF for changes and confirmation.
+It validates institution, operator, and opaque batch ID. Uploaded content is
+displayed escaped. The web calls `elzevir-app` ports. It never reads MARC or
+SQLite directly, starts the CLI, or decides matches in the browser.
 
-## 22. Cabeçalho da equipe e tema
+## 22. Staff header and theme
 
-Base: rascunho de tela inicial de Paulo (`elzevir-home-v11`, 2026-11-20), adaptado ao servidor.
+Basis: Paulo's home screen draft (`elzevir-home-v11`, 2026-11-20), adapted to the server.
 
-1. **Um cabeçalho em toda tela da equipe** (menos o login), em duas linhas como no rascunho. Na primeira ficam o símbolo do Elzevir (o caranguejo com livro, `elzevir_tray_icon` dos assets de Paulo em `assets/assets/elzevir_assets_rust`), o rótulo da área, o botão laranja "Novo", o botão de tema e o operador, com um menu que tem "Sair". Na segunda ficam a caixa de busca, com o escopo ativo dentro dela, e à direita os botões de escopo só com ícone (dica com nome e atalho); as operações, como a Devolução, vêm depois de um divisor, em laranja.
-2. **A barra tem escopos.** Cada escopo diz o que a caixa procura ou faz: Leitores (nome, CPF ou cartão), Acervo (título, autor, ISBN ou assunto) e Devolução (código de barras do exemplar). Enviar a barra vai para `/equipe/busca?escopo=…&q=…`, que leva à tela do escopo (`/equipe/leitores?q=`, `/equipe/acervo?q=`, `/equipe/circulacao/devolucao?codigo=`). A devolução abre o balcão com o código preenchido e o botão em foco: a unidade do balcão continua escolhida ali, e nada muda sem o operador confirmar.
-3. **Permissão.** Um escopo ou item do "Novo" só aparece para quem pode usar a tela dele, e `/equipe/busca` recusa (403) um escopo sem permissão; um escopo desconhecido é pedido inválido (400). Leitores pede circulação ou leitores (muro, §18); Devolução pede circulação; Acervo vale para toda a equipe.
-4. **"Novo"** abre um menu com o que o operador pode criar: registro (catalogação) e leitor (leitores).
-5. **Um só registro.** Escopos e itens do "Novo" ficam declarados numa lista no servidor, cada um com nome, ícone, atalho, permissão e rota. As funções dos roadmaps 2 e 3 entram como novas linhas quando existirem; até lá não aparecem.
-6. **Atalhos** (fora de campos de texto também valem, por usar `Alt`): `Alt+U` Leitores, `Alt+C` Acervo, `Alt+D` Devolução, `Alt+N` abre o "Novo"; `/` vai para a barra. Ficam reservados para as funções futuras: `Alt+A` Autoridades, `Alt+P` Repositórios, `Alt+R` Renovação, `Alt+I` IA, `Alt+L` Listas.
-7. **Cada tela escolhe o escopo inicial** (o acervo começa em Acervo, a ficha do leitor em Leitores, o balcão em Devolução); a tela inicial, ou uma tela cujo escopo o operador não tem, começa no primeiro escopo permitido.
-8. **Cores por domínio**, como variáveis do CSS nos temas claro e escuro: laranja para circulação, verde-azulado para acervo, azul para leitores e ardósia para gestão.
-9. **Tema.** Sem escolha, segue o sistema (`prefers-color-scheme`). O botão alterna claro e escuro e guarda a escolha só neste navegador; vale também no OPAC.
-10. **Sem script, funciona.** A barra é um formulário com os escopos como opções; o JavaScript só troca o texto de ajuda e cuida dos atalhos e do tema. Fontes e ícones são locais (a política de segurança não permite nada de fora).
-11. **Tela inicial como no rascunho.** À esquerda fica o mural de recados, com a nota de boas-vindas. À direita ficam os nove módulos do rascunho, na mesma ordem e sem títulos de grupo: Circulação, Usuários, Catalogação, Autoridades, Repositórios, Seriados e Aquisições, Relatórios, Ferramentas e Administração. O menu hambúrguer, no canto superior esquerdo, lista os mesmos módulos e, abaixo deles, as telas que já existem (importação, avisos impressos, unidades e políticas, regras, avisos e calendário).
-13. **Placeholders (Paulo, 2026-11-20).** O que o rascunho mostra e ainda não existe aparece desabilitado, com a marca "em breve", e não leva a lugar nenhum. Isso vale para módulos, escopos (Autoridades, Repositórios e Renovação, que respondem 404 em `/equipe/busca`), itens do "Novo", IA, Listas, Chat, Calendário, Notificações, pesquisa avançada, "Mostrar todos" e "Personalizar". Cada um vira uma entrada real do registro quando a tela existir.
-12. **Página pontilhada.** O fundo de todas as telas, da equipe e do OPAC, é o pontilhado claro do rascunho, com cores próprias no tema escuro. O OPAC usa o mesmo símbolo, com o rótulo "Catálogo Online · OPAC".
-14. **Pendências nos módulos.** Para quem tem permissão de circulação, o cartão Circulação da tela inicial mostra três contagens:
-    - empréstimos em atraso, sem contar exemplares perdidos;
-    - reservas esperando na estante;
-    - avisos na fila de impressão.
+1. **A header on every staff screen** except login, in two rows as in the draft. The first has the Elzevir mark (the crab with a book, `elzevir_tray_icon` from Paulo's assets in `assets/assets/elzevir_assets_rust`), area label, orange "New" button, theme button, and operator with a menu including "Sign out." The second has the search box, with the active scope inside it, and icon-only scope buttons on the right (tooltip with name and shortcut). Operations such as Check-in follow a divider and use orange.
+2. **The bar has scopes.** Each scope defines what the field searches or does: Patrons (name, CPF, or card), Catalog (title, author, ISBN, or subject), and Check-in (item barcode). Submitting sends to `/equipe/busca?escopo=…&q=…`, which goes to the scope's screen (`/equipe/leitores?q=`, `/equipe/acervo?q=`, `/equipe/circulacao/devolucao?codigo=`). Check-in opens the desk with the code filled in and the button focused. The desk branch is still selected there, and the operator must confirm to make a change.
+3. **Permission.** A scope or "New" item appears only for staff with access to its screen. `/equipe/busca` refuses scopes without permission (403) and unknown scopes as invalid requests (400). Patrons requires circulation or patron permission (boundary, §18). Check-in requires circulation. Catalog applies to all staff.
+4. **"New"** opens a menu of what the operator can create: record (cataloging) and patron (patrons).
+5. **One registry.** Declare scopes and "New" items in a list on the server, each with name, icon, shortcut, permission, and route. Features from roadmaps 2 and 3 get new entries when they exist. They stay out of the registry until then.
+6. **Shortcuts** (also apply outside text fields because they use `Alt`): `Alt+U` Patrons, `Alt+C` Catalog, `Alt+D` Check-in, `Alt+N` opens "New." `/` focuses the bar. Reserve these for future features: `Alt+A` Authorities, `Alt+P` Repositories, `Alt+R` Renewal, `Alt+I` AI, `Alt+L` Lists.
+7. **Each screen chooses its initial scope** (catalog opens in Catalog, patron record in Patrons, desk in Check-in). Home or a screen whose scope the operator lacks starts with the first allowed scope.
+8. **Colors by domain**, as CSS variables in both light and dark themes: orange for circulation, teal for catalog, blue for patrons, and slate for management.
+9. **Theme.** By default, follow the system (`prefers-color-scheme`). The button toggles light and dark and saves the choice in this browser only. It also applies to OPAC.
+10. **Works without scripts.** The bar is a form with scopes as options. JavaScript only changes help text and handles shortcuts and theme. Fonts and icons are local because the security policy blocks external resources.
+11. **Home screen as in the draft.** On the left, the noticeboard with the welcome note. On the right, the nine draft modules in the same order and without group headings: Circulation, Users, Cataloging, Authorities, Repositories, Serials and Acquisitions, Reports, Tools, and Administration. The hamburger menu in the upper left lists the same modules and the screens that already exist below them (import, printed notices, branches and policies, rules, notices, and calendar).
+13. **Placeholders (Paulo, 2026-11-20).** Features shown in the draft that do not exist yet are disabled, labeled "coming soon," and lead nowhere. This applies to modules, scopes (Authorities, Repositories, and Renewal, which return 404 at `/equipe/busca`), "New" items, AI, Lists, Chat, Calendar, Notifications, advanced search, "Show all," and "Customize." Each becomes a real registry entry when its screen exists.
+12. **Dotted background.** All staff and OPAC screens use the draft's light dotted background, with dark-theme colors. OPAC uses the same mark with the label "Online Catalog · OPAC."
+14. **Pending tasks in modules.** For staff with circulation permission, the home Circulation card shows three counts:
+    - overdue loans, excluding lost items;
+    - holds waiting on the shelf;
+    - notices in the print queue.
 
-    São só números, de uma leitura no pool (`PendingReader`), sem nome de leitor. Contagem zero não aparece. Se a leitura falhar, o cartão fica sem contagem e a página abre normalmente. O atraso é calculado na hora do pedido, comparando o vencimento guardado com o instante atual.
+    Only counts are shown, from one read on the pool (`PendingReader`), with no patron names. Hide zero counts. If the read fails, the card has no counts and the page opens normally. Overdue status is calculated on request by comparing the stored due date with the current instant.
 
-## 23. Início do OPAC
+## 23. OPAC home page
 
-Partimos do rascunho v2 do OPAC (Paulo, 2026-11-20), com três ajustes pedidos por ele: a caixa do carrossel mais estreita, um mural no estilo da equipe à esquerda e atalhos entre as duas interfaces.
+Starts from OPAC draft v2 (Paulo, 2026-11-20) with three changes he requested: a narrower carousel, a staff-style noticeboard on the left, and shortcuts between the two interfaces.
 
-1. **Cabeçalho do OPAC.** Tem as mesmas duas linhas do cabeçalho da equipe. Na primeira ficam o símbolo, o rótulo "Catálogo Online · OPAC", um ícone que leva à equipe (`/equipe`) e o botão de tema. Na segunda fica a busca: a marca "Acervo", o campo, o filtro de busca avançada desabilitado ("em breve") e o botão de buscar. A busca vale em todas as páginas do OPAC e também na tela de entrada da equipe.
-2. **Atalho de volta.** O cabeçalho da equipe ganha um ícone que leva ao OPAC (`/`), antes do botão de tema.
-3. **Três colunas.** À esquerda fica o mural de recados, com uma nota amarela de boas-vindas no estilo da nota da equipe. No centro fica a caixa "Últimos catalogados", com no máximo 820 px de largura. À direita fica "Conta do leitor". Em telas médias o carrossel ocupa a primeira linha inteira; no celular as três partes ficam empilhadas, nessa ordem.
-4. **Últimos catalogados.** Mostra as 12 Instâncias mais novas que não estão ocultas no OPAC, da mais nova para a mais antiga. Cada uma aparece como um cartão de livro com o número de chamada, o título, o primeiro contribuidor e a data, e leva a `/record/{id}`. O número de chamada é o do primeiro exemplar que tiver um; sem exemplar, vale a classificação da Obra. Os dados saem de uma consulta só (`CatalogReader::recent_instances`), sem nenhum dado de leitor. Se a leitura falhar, a página abre com a caixa vazia em vez de dar erro, porque a busca continua funcionando.
-5. **Rolagem.** Sem script, a faixa rola de lado. O script `elzevir-opac.js` mostra os botões "anterior" e "próximo", que andam uma tela por vez.
-6. **Conta do leitor.** Por enquanto é um placeholder: os campos e o botão ficam desabilitados, com o aviso de que a entrada do leitor vem depois (tarefa 3.10). A entrada será pelo número do cartão, nunca pelo nome.
-7. **Mural.** Os recados ficam guardados no servidor ([mural](specs/interface/mural.md)). O OPAC mostra só os recados públicos, e a nota de boas-vindas fixa aparece quando não há nenhum.
+1. **OPAC header.** Same two rows as the staff header. The first has the mark, label "Online Catalog · OPAC," an icon leading to staff (`/equipe`), and theme button. The second has search: the "Catalog" marker, field, disabled advanced search filter ("coming soon"), and search button. Search works on all OPAC pages and on the staff login screen.
+2. **Shortcut back.** The staff header gains an icon leading to OPAC (`/`) before the theme button.
+3. **Three columns.** Noticeboard on the left with a yellow welcome note in the staff note's style. The "Recently cataloged" box is centered, with a maximum width of 820 px. "Patron account" is on the right. On medium screens the carousel spans the entire first row. On phones the three parts stack in that order.
+4. **Recently cataloged.** Show the 12 newest Instances visible in OPAC, newest to oldest. Each appears as a book card with call number, title, first contributor, and date, linking to `/record/{id}`. Use the call number from the first item that has one. With no item, use the Work's classification. The data comes from one query (`CatalogReader::recent_instances`) without patron data. If the read fails, the page opens with an empty box because search still works.
+5. **Scrolling.** Without scripts, the strip scrolls horizontally. The `elzevir-opac.js` script shows "previous" and "next" buttons that move one screen at a time.
+6. **Patron account.** A placeholder for now. Fields and button are disabled with a notice that patron sign-in comes later (task 3.10). Sign-in uses the card number exclusively.
+7. **Noticeboard.** Notices are stored on the server ([noticeboard](specs/interface/noticeboard.md)). OPAC shows public notices only, with a fixed welcome note when there are none.
 
-## 24. Zoom: modo compacto e modo completo
+## 24. Zoom: compact and full modes
 
-Proposta de Paulo, 2026-11-20. Os empréstimos aparecem como cartões à esquerda da ficha do leitor, ligados a ela por cordinhas. Clicar num cartão atravessa para o acervo com animação. Leitores e registros bibliográficos têm um modo compacto e um modo completo, alternados por um botão de Zoom ou `Alt+Z`. Esta seção completa a §18.3 e a §20 item 2, e vale sobre o que estiver em conflito com elas.
+Paulo's proposal, 2026-11-20. Loans appear as cards to the left of the patron record, linked by connecting lines. Clicking a card crosses into the catalog with animation. Patrons and bibliographic records have a compact and full mode, toggled by a Zoom button or `Alt+Z`. This section supplements §18.3 and §20 item 2 and overrides conflicts with them.
 
-### 24.1 Dois modos, um botão
+### 24.1 Two modes, one button
 
-1. **Modo compacto.** É o modo para percorrer muitos registros: identificação, situação e as ações de balcão, sem o resto.
-2. **Modo completo.** Mostra todos os detalhes do cadastro e do uso do leitor, ou da ficha bibliográfica.
-3. **Botão Zoom.** Fica na barra da tela, à direita: ícone de lupa com "+" no modo compacto e "−" no completo, com a dica "Mostrar completo (Alt+Z)" ou "Mostrar compacto (Alt+Z)" e `aria-pressed`.
-4. **Atalho `Alt+Z`.** Faz o mesmo que o botão e vale também dentro de campo de texto, porque usa `Alt`, como os escopos (§22 item 6). O `Alt+Z` não estava reservado.
-5. **Onde vale.** Na ficha do leitor (`/equipe/leitores/{id}`), na lista de leitores (`/equipe/leitores?q=`) e na listagem do acervo (`/equipe/acervo`). Cada uma dessas três telas tem o seu modo.
-6. **Modo inicial.** As listas abrem no compacto. A ficha do leitor abre no completo, porque quem abre uma ficha quer atender aquele leitor.
-7. **O modo fica só neste navegador**, por tela, num cookie próprio da tela (`elzevir_zoom_patron` para a ficha, caminho `/equipe`). É conveniência visual:
-   - o servidor lê o cookie só para abrir a página no modo certo, sem piscar no outro; valor desconhecido vale o modo inicial;
-   - o HTML tem tudo nos dois modos; o modo é só o atributo `data-zoom` do contêiner;
-   - trocar de modo não faz pedido ao servidor nem muda a URL: o script troca o atributo e regrava o cookie.
-8. **Sem JavaScript.** Cada tela fica no modo inicial, e todo registro tem link para os seus detalhes.
-9. **Nenhum modo perde função.** Identificação, situação, as ações de circulação e o caminho para os detalhes existem nos dois modos. No compacto, as ações viram botões só com ícone, com dica e nome acessível. O que o compacto esconde está sempre a um `Alt+Z` ou a um clique.
+1. **Compact mode.** For scanning many records: identification, status, and desk actions only.
+2. **Full mode.** Shows all the details of the patron record and library use, or the bibliographic record.
+3. **Zoom button.** At the right of the screen bar: magnifier icon with "+" in compact mode and "−" in full mode, with the tooltip "Show full view (Alt+Z)" or "Show compact view (Alt+Z)" and `aria-pressed`.
+4. **`Alt+Z` shortcut.** Same as the button. It also works inside text fields because it uses `Alt`, like scopes (§22 item 6). `Alt+Z` was unreserved.
+5. **Where it applies.** Patron record (`/equipe/leitores/{id}`), patron list (`/equipe/leitores?q=`), and catalog listing (`/equipe/acervo`). Each of the three screens has its own mode.
+6. **Initial mode.** Lists open in compact. The patron record opens in full because someone opening a record wants to serve that patron.
+7. **Store the mode in this browser only**, per screen in a dedicated cookie (`elzevir_zoom_patron` for the patron record, path `/equipe`). It is a visual convenience:
+   - the server reads the cookie only to open the page in the correct mode without flashing the other. Unknown values use initial mode;
+   - the HTML has everything in both modes. Mode is only the container's `data-zoom` attribute;
+   - changing mode requires no server request or URL change. The script changes the attribute and rewrites the cookie.
+8. **Without JavaScript.** Each screen stays in initial mode, and every record links to its details.
+9. **Both modes retain functionality.** Identification, status, circulation actions, and the path to details are available in both. Compact turns actions into icon-only buttons with a tooltip and accessible name. Anything hidden in compact is one `Alt+Z` or click away.
 
-### 24.2 Ficha do leitor
+### 24.2 Patron record
 
-1. **Disposição.** Os cartões de empréstimo ficam à esquerda, as cordinhas no meio e a ficha à direita (§18.3). A ficha mantém o tom azul de leitores (§22 item 8) e as cordinhas, o laranja de circulação.
-2. **Cabeçalho, igual nos dois modos.** Tem:
-   - um círculo com as iniciais do leitor;
-   - o nome;
-   - as etiquetas de categoria, carteirinha e unidade;
-   - as etiquetas de situação, cada uma com ícone e texto (nunca só cor): "em dia", "N em atraso", "suspenso até DD/MM", "deve R$ X" e "inscrição vencida";
-   - os botões compactos, com dica: Editar, Reservar, Recibo, Recibo rápido e Zoom.
-3. **Caixa de empréstimo, igual nos dois modos.** Fica logo abaixo do cabeçalho: campo do código de barras com foco, botão "Emprestar" e unidade do balcão. As recusas aparecem nela.
-4. **Compacto.** O cabeçalho e a caixa de empréstimo, mais uma linha de contagens que são links:
-   - reservas, que leva à seção de reservas;
-   - multas e pagamentos, que leva à seção da conta;
-   - validade da inscrição.
+1. **Layout.** Loan cards on the left, connecting lines in the middle, record on the right (§18.3). The record keeps the patron blue (§22 item 8) and the lines keep circulation orange.
+2. **Same header in both modes.** It shows:
+   - a circle with the patron's initials;
+   - name;
+   - category, card, and branch labels;
+   - status labels, each with icon and text in addition to color: "in good standing," "N overdue," "suspended until DD/MM," "owes R$ X," and "expired registration";
+   - compact buttons with tooltips: Edit, Hold, Receipt, Quick Receipt, and Zoom.
+3. **Same checkout box in both modes.** Just below the header: focused barcode field, "Check out" button, and desk branch. Refusals appear there.
+4. **Compact.** Header and checkout box plus a row of counts serving as links:
+   - holds, leading to the holds section;
+   - fines and payments, leading to the account section;
+   - enrollment expiry.
 
-   Seguir um desses links troca para o modo completo e desce até a seção. A suspensão aparece com o botão "Retirar", como hoje.
-5. **Completo.** O compacto, mais três colunas de dados (a grade vira uma coluna em tela estreita):
-   - **Contato:** e-mail, celular, endereço e nascimento;
-   - **Uso da biblioteca:** inscrito em, válido até e histórico de leitura (guardado ou não, pela escolha do leitor);
-   - **Identificação:** carteirinha, CPF mascarado (`***.482.917-**`) e nota da equipe. O botão "Mostrar CPF" mostra o CPF completo por ação explícita e grava a abertura no `audit_log` (§18.4).
+   Following one of these links switches to full and scrolls to the section. The suspension shows the "Lift" button as it does today.
+5. **Full.** Compact plus three data columns (one column on narrow screens):
+   - **Contact:** email, mobile number, address, and birth date;
+   - **Library use:** enrolled on, valid until, and reading history (kept or not by patron choice);
+   - **Identification:** card, masked CPF (`***.482.917-**`), and staff note. "Show ID number" reveals the full CPF on explicit action and logs the access in `audit_log` (§18.4).
 
-   Abaixo das colunas ficam as seções que já existem: reservas (com "Reservar" e "Cancelar") e multas e pagamentos (com "Pagar" e "Abonar").
-6. **Só campos que o modelo guarda.** Marcas do Koha que o Elzevir não tem (leitor protegido, endereço em dúvida, cartão perdido) não aparecem. Se entrarem no modelo, vão para a coluna Identificação. Não há campo de perfil de leitura (§18.4).
+   Below are the existing sections: holds (with "Hold" and "Cancel"), and fines and payments (with "Pay" and "Write off").
+6. **Only fields stored by the model.** Koha flags that Elzevir lacks (protected patron, questionable address, lost card) do not appear. If added to the model, they go into Identification. No reading profile field (§18.4).
 
-### 24.3 Cartões de empréstimo e cordinhas
+### 24.3 Loan cards and connecting lines
 
-1. **Um cartão por empréstimo aberto.** Os atrasados vêm primeiro e, dentro de cada grupo, os que vencem antes.
-2. **A urgência vem do servidor.** Ela é decidida numa função só da camada de aplicação, nunca no template:
-   - **em atraso:** o vencimento já passou;
-   - **vence logo:** vence hoje ou nos próximos 2 dias corridos;
-   - **no prazo:** o resto.
+1. **One card per open loan.** Overdue first, then earliest due first within each group.
+2. **Urgency comes from the server.** One application-layer function decides it, outside the template:
+   - **overdue:** the due date has passed;
+   - **due soon:** due today or in the next 2 calendar days;
+   - **on time:** the remainder.
 
-   A urgência dá a cor da etiqueta da data: vermelho, laranja ou verde, cada uma com ícone e texto.
-3. **Compacto.** Título em uma linha (o resto vira "…", com o título inteiro na dica), tombo e data de devolução. "Renovar" e "Devolver" viram botões só com ícone, com dica.
-4. **Completo.** Mais número de chamada, unidade do exemplar e renovações restantes, com "Renovar" e "Devolver" em botões com texto.
-5. **Cordinhas.** Uma curva liga cada cartão à porta da ficha, na altura do cabeçalho:
-   - laranja para empréstimo no prazo ou vencendo logo, vermelha para atraso;
-   - pontos nas pontas, na cor da etiqueta;
-   - decorativas (`aria-hidden`): o cartão diz a situação em texto.
+   Urgency determines the date label color: red, orange, or green, each with an icon and text.
+3. **Compact.** One-line title (the rest becomes "…", with the full title in a tooltip), inventory number, and due date. "Renew" and "Check in" are icon-only buttons with tooltips.
+4. **Full.** Also shows call number, item branch, and remaining renewals, with "Renew" and "Check in" text buttons.
+5. **Connecting lines.** A curve connects each card to the record port at header height:
+   - orange for on-time or due-soon loans, red for overdue;
+   - dots at the ends in the label's color;
+   - decorative (`aria-hidden`), with text status on the card.
 
-   O script desenha as cordinhas como no acervo (§2) e as refaz ao trocar o modo, ao redimensionar a tela e quando um empréstimo entra ou sai. Um empréstimo novo desenha a sua cordinha com animação (§18.3 item 3).
-6. **Muitos empréstimos.** A coluna mostra até 12 cartões e um cartão "+N empréstimos" com uma cordinha só. Esse cartão abre os demais na própria coluna, com rolagem.
-7. **Celular** (largura menor que 720 px): os cartões ficam empilhados abaixo da ficha, sem cordinhas.
+   The script draws the lines as in the catalog (§2) and redraws on mode change, screen resize, or addition/removal of a loan. A new loan animates its line (§18.3 item 3).
+6. **Many loans.** The column shows up to 12 cards and a "+N loans" card with a single line. It opens the rest in the same column with scrolling.
+7. **Phone** (width below 720 px): stack cards below the record without connecting lines.
 
-### 24.4 Travessia para o acervo
+### 24.4 Crossing to the catalog
 
-1. **O link.** O título do cartão é um link para `GET /equipe/acervo?q={tombo}`. Pela regra do campo único (§20 item 1), o tombo conhecido abre a grade daquele exemplar. A URL leva só o tombo, nada do leitor.
-2. **O muro continua no servidor.** O acervo não sabe de onde o operador veio:
-   - nenhum parâmetro, cookie ou estado leva o leitor;
-   - o servidor não lê o `Referer`;
-   - a página é a mesma de quem chegou pela busca.
-3. **Animação da ida.** É uma transição de página do navegador (View Transitions entre documentos, `@view-transition { navigation: auto; }`):
-   - o cartão e a linha do exemplar na grade têm o mesmo nome de transição, `item-{id do exemplar}`, então o cartão desliza até virar a linha;
-   - o resto da tela desliza para a direita, porque o acervo fica do lado esquerdo do muro (§18).
+1. **The link.** Card title links to `GET /equipe/acervo?q={tombo}`. Under the single-field rule (§20 item 1), a known inventory number opens that item's grid. The URL carries only the inventory number.
+2. **The boundary stays on the server.** The catalog has no knowledge of where the operator came from:
+   - no parameter, cookie, or state carries the patron;
+   - the server ignores `Referer`;
+   - the page is the same as for someone arriving through search.
+3. **Outbound animation.** A browser page transition (cross-document View Transitions, `@view-transition { navigation: auto; }`):
+   - card and item row in the grid have the same transition name, `item-{id do exemplar}`, so the card slides into the row;
+   - the rest of the screen slides right because the catalog is on the left side of the boundary (§18).
 
-   O nome de transição é o id do exemplar, que já está no HTML do acervo. Num navegador sem esse recurso, a navegação é comum.
-4. **A volta.** É pelo botão Voltar do navegador ou pela seta → do exemplar emprestado (§18.2 item 5). A seta reabre a ficha pelo servidor e grava a abertura no `audit_log`. A animação é a inversa.
+   The transition name uses the item ID already in the catalog HTML. A browser without this feature navigates normally.
+4. **Return.** Use browser Back or the → arrow from the item on loan (§18.2 item 5). The arrow reopens the patron record through the server and records the access in `audit_log`. The animation runs in reverse.
 
-### 24.5 Acervo
+### 24.5 Catalog
 
-1. **Compacto** é a linha-família de hoje (§20 item 2), sem mudança.
-2. **Completo** abre todas as famílias da página com os blocos e as cordas (§2), só para leitura.
-   - O foco 80/20 e a edição (§3, §4) continuam por família: clicar ou dar `Enter` num bloco foca aquela família, e o `Esc` volta ao modo em que a tela estava.
-   - O tamanho da página não muda (§11).
-   - As cordas só são desenhadas nas famílias visíveis na tela.
-3. **Nos dois modos ficam:** a caixa de seleção do lote, o sinal de disponibilidade, a grade de exemplares, "Emprestar" na pílula disponível (§18.2) e a exportação.
+1. **Compact** is the current family row (§20 item 2), unchanged.
+2. **Full** opens all families on the page with blocks and lines (§2), read-only.
+   - 80/20 focus and editing (§3, §4) remain per family. Click or press `Enter` on a block to focus its family, and `Esc` returns to the mode the screen was in.
+   - Page size stays the same (§11).
+   - Draw lines only for families visible on screen.
+3. **Both modes retain:** batch checkbox, availability indicator, item grid, "Check out" on an available pill (§18.2), and export.
 
-### 24.6 Lista de leitores
+### 24.6 Patron list
 
-1. **Compacto.** Uma linha por leitor, com cabeçalho de colunas: iniciais, nome (link para a ficha), carteirinha, categoria, unidade, quantos empréstimos, quantas reservas, débito, etiquetas de situação e validade. As etiquetas são as da ficha (§24.2 item 2), calculadas pela mesma função. No celular ficam nome, carteirinha e situação.
-2. **Completo.** Um cartão largo por leitor, numa coluna só, com o cabeçalho da ficha (iniciais, nome, etiquetas de carteirinha, categoria e unidade, situação, link "Abrir ficha") e uma faixa de dados: empréstimos, próximo vencimento, reservas (e quantas aguardam retirada), débito, inscrito em, inscrito até e histórico de leitura.
-3. **Zoom próprio.** O modo fica no cookie `elzevir_zoom_patrons`; a lista abre no compacto.
-4. **Dados pessoais só na ficha.** A lista não mostra contato, endereço, CPF nem os títulos emprestados em nenhum modo, porque seriam dados pessoais de muitos leitores de uma vez, sem a abertura registrada no `audit_log` que a ficha grava.
+1. **Compact.** One row per patron with column headers: initials, name (link to record), card, category, branch, loan count, hold count, debt, status labels, and expiry. Labels are the same as in the record (§24.2 item 2) and calculated by the same function. Phones show name, card, and status.
+2. **Full.** One wide card per patron in a single column, with the record header (initials, name, card/category/branch labels, status, "Open record" link) and a data strip: loans, next due date, holds (and number waiting for pickup), debt, enrolled on, enrolled until, and reading history.
+3. **Dedicated Zoom.** Store mode in `elzevir_zoom_patrons`. The list opens in compact mode.
+4. **Personal data only in the patron record.** The list in either mode hides contacts, address, CPF, and titles on loan. Showing them would expose personal data for many patrons at once without the access entry the record writes to `audit_log`.
 
-### 24.7 Animação e acessibilidade
+### 24.7 Animation and accessibility
 
-1. **Trocar de modo.** Usa a transição da própria página (`document.startViewTransition`) quando o navegador tem, ou uma transição de altura e opacidade em CSS, de 200 a 250 ms. As cordinhas acompanham e são redesenhadas no fim.
-2. **Menos movimento.** Com `prefers-reduced-motion: reduce` não há animação: a troca de modo é instantânea e a travessia não desliza.
-3. **Teclado.** O foco fica no mesmo elemento depois da troca. O botão Zoom anuncia o modo ("Modo completo" ou "Modo compacto") por `aria-pressed` e por uma região `aria-live` discreta.
-4. **Textos.** Tudo pelo Fluent, inglês primeiro, depois pt-BR, incluindo as dicas e o atalho.
-5. **Código.** Todo o script fica nos arquivos locais. A política de segurança (`default-src 'self'`) não muda.
+1. **Change mode.** Use the page's own transition (`document.startViewTransition`) when supported, or a CSS transition of height and opacity lasting 200 to 250 ms. The connecting lines follow and redraw at the end.
+2. **Reduced motion.** With `prefers-reduced-motion: reduce`, mode changes instantly and crossing does not slide.
+3. **Keyboard.** Focus stays on the same element after switching. The Zoom button announces the mode ("Full mode" or "Compact mode") through `aria-pressed` and a quiet `aria-live` region.
+4. **Text.** All through Fluent, English first then pt-BR, including tooltips and shortcut.
+5. **Code.** All scripts live in local files. The security policy (`default-src 'self'`) stays the same.
 
-### 24.8 Fora desta etapa
+### 24.8 Out of scope for this stage
 
-- Zoom no OPAC.
-- Arrastar cartões de empréstimo.
-- Escolher o modo inicial no `elzevir.toml`.
+- Zoom in OPAC.
+- Dragging loan cards.
+- Choosing the initial mode in `elzevir.toml`.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Library of Congress controlled vocabularies that BIBFRAME values come from
-//! (docs/specs/catalogo/bibframe-completo.md, items 11 to 13).
+//! (docs/specs/catalog/complete-bibframe.md, items 11 to 13).
 //!
 //! The concepts are generated from the pinned bulk downloads of `id.loc.gov`; codes,
 //! IRIs and English labels are the Library of Congress's. Which property takes which

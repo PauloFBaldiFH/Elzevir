@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The writer queue as the staff screen's editor (docs/specs/catalogo/edicao.md, items 16
+//! The writer queue as the staff screen's editor (docs/specs/catalog/editing.md, items 16
 //! to 24).
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Loans, holds, accounts and returned loans of the dump against the Elzevir
-//! (docs/specs/migracao/verificacao-do-koha.md, items 13 to 16).
+//! (docs/specs/migration/koha-verification.md, items 13 to 16).
 
 use crate::holds::Suspension;
 use std::collections::{BTreeMap, BTreeSet};

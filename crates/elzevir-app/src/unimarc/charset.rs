@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The character set of a UNIMARC record (docs/specs/catalogo/unimarc.md, item 2).
+//! The character set of a UNIMARC record (docs/specs/catalog/unimarc.md, item 2).
 
 use elzevir_marc::{Field, Record, iso5426_to_utf8};
 

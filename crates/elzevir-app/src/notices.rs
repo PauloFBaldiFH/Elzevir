@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The queue of notices as the sender reads it (docs/specs/circulacao/avisos.md).
+//! The queue of notices as the sender reads it (docs/specs/circulation/notices.md).
 
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::NoticeText;

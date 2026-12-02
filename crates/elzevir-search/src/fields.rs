@@ -51,7 +51,7 @@ impl TantivyIndex {
         let truncation = term.truncation;
         match term.field {
             // A term of every field truncated on the right is the search box with each
-            // word completed, codes included (docs/specs/catalogo/busca.md, item 5a).
+            // word completed, codes included (docs/specs/catalog/search.md, item 5a).
             SearchField::Any
                 if truncation == Truncation::Right && term.matching != WordMatch::Any =>
             {

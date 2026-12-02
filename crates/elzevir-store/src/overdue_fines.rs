@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Overdue fines of loans still out and of late returns (docs/specs/circulacao/conta.md).
+//! Overdue fines of loans still out and of late returns (docs/specs/circulation/account.md).
 
 use elzevir_app::circulation_rules::{CirculationOutput, OverduesCharged};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};

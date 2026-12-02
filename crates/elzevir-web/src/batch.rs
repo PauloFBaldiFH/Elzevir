@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Batch actions on the families selected in the listing (docs/specs/catalogo/lote.md).
+//! Batch actions on the families selected in the listing (docs/specs/catalog/batch.md).
 
 use std::sync::Arc;
 
@@ -99,7 +99,7 @@ pub(crate) async fn export_marc(
 const WITHOUT_CALL_NUMBER: &str = "x-elzevir-without-call-number";
 
 /// `GET /equipe/acervo/lote/etiquetas?head=…`: the spine labels of the Items of the
-/// selected families, as one PDF (docs/specs/catalogo/etiquetas.md, items 1 to 4).
+/// selected families, as one PDF (docs/specs/catalog/labels.md, items 1 to 4).
 pub(crate) async fn spine_labels(
     State(state): State<AppState>,
     headers: HeaderMap,

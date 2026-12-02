@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Store limits. Defaults follow docs/arquitetura/05-definicoes-de-implementacao.md, §§1-2.
+//! Store limits. Defaults follow docs/architecture/05-implementation-decisions.md, §§1-2.
 
 use std::num::NonZeroUsize;
 

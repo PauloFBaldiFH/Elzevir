@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The port of authority sources (docs/specs/catalogo/fontes-de-autoridade.md): servers
+//! The port of authority sources (docs/specs/catalog/authority-sources.md): servers
 //! that answer a name of a class with MARC21 authority records, behind the same outcomes
 //! as the draft sources.
 
