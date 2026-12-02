@@ -49,3 +49,9 @@ On the CLI, `elzevir import register --data-dir DIR --operator 2 LOTE REV --plan
 shows how many records will be created or recognized. The same command
 with `--confirm STAMP` confirms the preview. In Staff, the set review form
 accepts the same JSON and offers confirmation after checking the catalog.
+
+A staff member with the patron permission can capture, review, confirm and discard registrations at
+`/equipe/importar/leitores`. Cataloguers use `/equipe/importar/autoridades` for authority sources.
+Each page lists batches owned by the signed-in operator for that class. The private mixed-source
+inventory retains its separate access checks. For either class the local CLI can create a scoped
+batch with `import stage-set --class patrons` or `--class authorities`.

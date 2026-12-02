@@ -127,6 +127,7 @@ impl Batches {
         })
     }
 
+    #[cfg(test)]
     pub(crate) fn stage_set(&self, origin: String, inputs: SourceInputs) -> Result<Batch, String> {
         self.stage_sources(origin, inputs, None, None)
     }
@@ -533,6 +534,7 @@ impl Batch {
 
     pub(crate) fn summary(&self) -> BatchSummary {
         BatchSummary {
+            class: self.class,
             id: self.id.clone(),
             revision: self.revision,
             state: self.state,

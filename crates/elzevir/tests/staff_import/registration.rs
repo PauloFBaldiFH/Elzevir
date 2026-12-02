@@ -190,3 +190,48 @@ fn staff_authority_confirmation_retains_original_after_cli_cancel_and_replays() 
         bytes
     );
 }
+
+#[test]
+fn single_class_staff_capture_requires_only_its_native_permission() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let (_server, addr) = start(dir.path());
+    let ana = sign_in(addr, "ana");
+    let leo = sign_in(addr, "leo");
+    let get =
+        |url: &str, cookie: &str| request(addr, "GET", url, &format!("Cookie: {cookie}\r\n"), "");
+    for (class, owner, other) in [("autoridades", &ana, &leo), ("leitores", &leo, &ana)] {
+        let root = format!("/equipe/importar/{class}");
+        assert_status(&get(&root, other), 403);
+        let home = get(&root, owner);
+        assert_status(&home, 200);
+        let body = format!(
+            "--B\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n{}\r\n--B\r\nContent-Disposition: form-data; name=\"origin\"\r\n\r\nnative\r\n--B\r\nContent-Disposition: form-data; name=\"file\"; filename=\"private.tsv\"\r\n\r\na\tb\r\n--B--\r\n",
+            csrf(&home)
+        );
+        let upload = request(
+            addr,
+            "POST",
+            &root,
+            &format!("Cookie: {owner}\r\nContent-Type: multipart/form-data; boundary=B\r\n"),
+            &body,
+        );
+        assert_status(&upload, 303);
+        let url = header(&upload, "location");
+        assert!(url.starts_with(&format!("{root}/")));
+        let page = get(url, owner);
+        assert_status(&page, 200);
+        assert!(page.contains("private.tsv"));
+        assert_status(&get(url, other), 403);
+        let id = url.rsplit('/').next().unwrap();
+        assert_status(&get(&format!("{IMPORT}/{id}"), &ana), 404);
+        let erased = form(
+            addr,
+            &format!("{url}/cancelar"),
+            owner,
+            &format!("csrf={}&revision=1", csrf(&page)),
+        );
+        assert_status(&erased, 303);
+        assert_status(&get(url, owner), 404);
+    }
+}

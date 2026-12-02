@@ -243,7 +243,21 @@ const MODULES: [LinkEntry; 10] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 7] = [
+const TOOLS: [LinkEntry; 9] = [
+    link(
+        "import-authority-review",
+        "mod-import",
+        "catalog",
+        Some("/equipe/importar/autoridades"),
+        imports,
+    ),
+    link(
+        "import-patron-review",
+        "mod-import",
+        "patrons",
+        Some("/equipe/importar/leitores"),
+        patron_imports,
+    ),
     link(
         "tool-import",
         "mod-import",
@@ -325,6 +339,10 @@ fn repository_staff(state: &AppState, session: &ActiveSession) -> bool {
 
 fn imports(state: &AppState, session: &ActiveSession) -> bool {
     state.imports.is_some() && session.identity.can(Permission::Cataloguing)
+}
+
+fn patron_imports(state: &AppState, session: &ActiveSession) -> bool {
+    state.imports.is_some() && session.identity.can(Permission::Patrons)
 }
 
 fn administers(_: &AppState, session: &ActiveSession) -> bool {

@@ -78,14 +78,7 @@ pub(crate) fn execute(
             "interrupted restore requires recovery before managing import batches".into(),
         ));
     }
-    let create = matches!(
-        command,
-        BatchCommand::Stage(..)
-            | BatchCommand::StageSet(..)
-            | BatchCommand::List
-            | BatchCommand::ClassList(_)
-    );
-    let batches = Batches::open(data_dir, operator, create).map_err(BatchError::Unavailable)?;
+    let batches = open_batches(data_dir, operator, &command)?;
     let load = |id: &str| {
         let batch = batches.load(id).map_err(BatchError::Missing)?;
         if !mixed_access && batch.is_source_set() {
@@ -113,7 +106,7 @@ pub(crate) fn execute(
         BatchCommand::List => list(&batches, mixed_access),
         BatchCommand::ClassList(class) => {
             let mut owned = batches.list().map_err(BatchError::Unavailable)?;
-            owned.retain(|b| class_batch(&batches, &b.id, class).is_ok());
+            owned.retain(|b| b.class == Some(class));
             Ok(BatchReply::List(owned))
         }
         BatchCommand::ClassView(id, class) => {
@@ -127,30 +120,11 @@ pub(crate) fn execute(
             false,
         ),
         BatchCommand::StageSet(origin, inputs, class) => {
-            if let Some(class) = class {
-                let batch = batches
-                    .stage_sources(origin, inputs, None, Some(class))
-                    .map_err(BatchError::Invalid)?;
-                return Ok(view(&batches, batch, None));
-            }
-            require_mixed_access(mixed_access)?;
-            Ok(view(
-                &batches,
-                batches
-                    .stage_set(origin, inputs)
-                    .map_err(BatchError::Invalid)?,
-                None,
-            ))
+            stage_sources(&batches, origin, inputs, class, mixed_access)
         }
         BatchCommand::ArchiveSet(parent, revision, origin, positions) => {
             require_mixed_access(mixed_access)?;
-            let batch = load(&parent)?;
-            check_revision(&batch, revision)?;
-            batch.check_review().map_err(BatchError::Conflict)?;
-            let child = batches
-                .stage_archive_set(&batch, origin, &positions)
-                .map_err(BatchError::Invalid)?;
-            Ok(view(&batches, child, None))
+            archive_set(&batches, &load(&parent)?, revision, origin, &positions)
         }
         BatchCommand::Stage(input, selected) => Ok(view(
             &batches,
@@ -199,6 +173,56 @@ pub(crate) fn execute(
             cancel(&batches, load(&id)?, revision, acknowledge)
         }
     }
+}
+
+fn open_batches(
+    data_dir: &Path,
+    operator: u64,
+    command: &BatchCommand,
+) -> Result<Batches, BatchError> {
+    let create = matches!(
+        command,
+        BatchCommand::Stage(..)
+            | BatchCommand::StageSet(..)
+            | BatchCommand::List
+            | BatchCommand::ClassList(_)
+    );
+    let batches = Batches::open(data_dir, operator, create).map_err(BatchError::Unavailable)?;
+    Ok(batches)
+}
+
+fn stage_sources(
+    batches: &Batches,
+    origin: String,
+    inputs: elzevir_app::import::batches::SourceInputs,
+    class: Option<elzevir_app::import::independent::Class>,
+    mixed_access: bool,
+) -> Result<BatchReply, BatchError> {
+    if class.is_none() {
+        require_mixed_access(mixed_access)?;
+    }
+    Ok(view(
+        batches,
+        batches
+            .stage_sources(origin, inputs, None, class)
+            .map_err(BatchError::Invalid)?,
+        None,
+    ))
+}
+
+fn archive_set(
+    batches: &Batches,
+    batch: &Batch,
+    revision: u64,
+    origin: String,
+    positions: &[usize],
+) -> Result<BatchReply, BatchError> {
+    check_revision(batch, revision)?;
+    batch.check_review().map_err(BatchError::Conflict)?;
+    let child = batches
+        .stage_archive_set(batch, origin, positions)
+        .map_err(BatchError::Invalid)?;
+    Ok(view(batches, child, None))
 }
 
 fn class_batch(
