@@ -58,6 +58,18 @@ pub struct ReportTable {
     pub rows: Vec<Vec<String>>,
 }
 
+/// Choose an editable inventory report and its starting branch.
+#[derive(Template)]
+#[template(path = "report_templates.html")]
+pub struct ReportTemplates<'a> {
+    /// Operator interface language.
+    pub t: &'a I18n,
+    /// Institution branches in name order.
+    pub branches: Vec<(i64, String)>,
+    /// Whether the operator may open SQL templates.
+    pub can_sql: bool,
+}
+
 /// Staff inventory report designer.
 #[derive(Template)]
 #[template(path = "report_studio.html")]

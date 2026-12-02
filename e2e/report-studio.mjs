@@ -27,12 +27,22 @@ try {
   const newReport = page.getByRole("link", {name:"New report / My reports"});
   const templates = page.getByText("Report templates", {exact:true});
   await templates.click();
-  await page.getByRole("spinbutton", {name:"Owning branch ID"}).fill("1");
+  await page.getByRole("combobox", {name:"Branch", exact:true}).selectOption("1");
   await page.getByRole("button", {name:"Items by owning branch"}).click();
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"home_branch_id"});
   await page.getByRole("button", {name:"Run preview"}).click();
   await page.waitForSelector("#preview-title");
   for (const branch of await page.locator(".studio-table tbody td:nth-child(3)").allTextContents()) {
+    assert.equal(branch, "1");
+  }
+  await newReport.click();
+  await templates.click();
+  await page.getByRole("combobox", {name:"Branch", exact:true}).selectOption("1");
+  await page.getByRole("button", {name:"Items by holding branch"}).click();
+  assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"holding_branch_id"});
+  await page.getByRole("button", {name:"Run preview"}).click();
+  await page.waitForSelector("#preview-title");
+  for (const branch of await page.locator(".studio-table tbody td:nth-child(4)").allTextContents()) {
     assert.equal(branch, "1");
   }
   await newReport.click();
