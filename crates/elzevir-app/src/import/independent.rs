@@ -23,6 +23,9 @@ pub struct CombinedReview {
     pub patrons: Review,
     /// Authority projection and native observations.
     pub authorities: Review,
+    /// Bibliographic records and items selected alongside registrations.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub catalog: Option<super::joint_catalog::Review>,
     /// Confirmation bound to both plans, observations and the staged revision.
     pub stamp: String,
 }
@@ -119,4 +122,26 @@ impl Plan {
             Self::Authorities(_) => Class::Authorities,
         }
     }
+}
+
+/// Independent native mappings and an optional bibliographic member.
+#[derive(Serialize)]
+pub struct RegistrationPlans {
+    /// Verified patron recipe.
+    pub patrons: patron::Plan,
+    /// Verified authority recipe.
+    pub authorities: authority::Plan,
+    /// Exact digest of the bibliographic member.
+    pub catalog: Option<String>,
+}
+
+/// All native writes authorized by the joint review.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegistrationCommand {
+    /// Private enrolment candidates.
+    pub patrons: patron::Command,
+    /// Independent semantic authority candidates.
+    pub authorities: authority::Command,
+    /// Optional bibliographic units to write after authority creation.
+    pub catalog: Option<super::joint_catalog::Command>,
 }

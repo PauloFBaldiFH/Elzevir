@@ -75,13 +75,31 @@ impl CommandHandler for ElzevirHandler {
             WriteCommand::SaveReport(owner, draft) => {
                 crate::reports::library::save(tx, *owner, draft)
             }
-            WriteCommand::ImportRegistrations(pair) => {
-                let (patrons, authorities) = pair.as_ref();
+            WriteCommand::ImportRegistrations(command) => {
+                let elzevir_app::import::independent::RegistrationCommand {
+                    patrons,
+                    authorities,
+                    catalog,
+                } = command.as_ref();
                 if !patrons.mixed || patrons.origin != authorities.origin {
                     return Err(CommandFailed::Rejected(WriteRefusal::AuthorityImport));
                 }
                 crate::patron_import::apply(tx, patrons)?;
+                let selection = catalog
+                    .as_ref()
+                    .map(|c| {
+                        crate::joint_catalog::revalidate(
+                            tx,
+                            &patrons.origin,
+                            c,
+                            &authorities.document,
+                        )
+                    })
+                    .transpose()?;
                 crate::authority_import::apply(tx, authorities)?;
+                if let (Some(command), Some(create)) = (catalog, selection) {
+                    crate::joint_catalog::apply(tx, command, create)?;
+                }
                 Ok(WriteOutput::RegistrationsImported)
             }
             WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
