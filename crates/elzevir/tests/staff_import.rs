@@ -94,6 +94,9 @@ fn account(data: &Path) -> elzevir_app::staff::StaffId {
         if login == "bia" {
             permissions.extend([Permission::Patrons, Permission::Circulation]);
         }
+        if login == "leo" {
+            permissions.insert(Permission::Patrons);
+        }
         if can_catalogue {
             permissions.insert(Permission::Cataloguing);
         }

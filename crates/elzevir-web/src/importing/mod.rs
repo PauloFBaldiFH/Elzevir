@@ -40,6 +40,7 @@ use crate::{AppState, render, staff::current_session};
 mod inspection;
 mod registration;
 mod relations;
+mod scoped;
 mod source_sets;
 
 const ROOT: &str = "/equipe/acervo/importar";
@@ -116,7 +117,14 @@ impl FromRequestParts<AppState> for ImportSession {
             imports,
             pt: prefers_portuguese(&parts.headers),
         };
-        if !session.active.identity.can(Permission::Cataloguing) {
+        let patron_route = parts.uri.path() == "/equipe/importar/leitores"
+            || parts.uri.path().starts_with("/equipe/importar/leitores/");
+        let permission = if patron_route {
+            Permission::Patrons
+        } else {
+            Permission::Cataloguing
+        };
+        if !session.active.identity.can(permission) {
             return Err(session.error(state, StatusCode::FORBIDDEN, "import-permission", None));
         }
         Ok(session)
@@ -253,6 +261,20 @@ fn refusal_key(refusal: &BatchRefusal) -> &'static str {
 
 pub(crate) fn routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/importar/{classe}",
+            get(scoped::home)
+                .merge(post(scoped::upload).layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES))),
+        )
+        .route(
+            "/equipe/importar/{classe}/{id}",
+            get(scoped::member)
+                .merge(post(scoped::review).layer(DefaultBodyLimit::max(256 * 1024))),
+        )
+        .route(
+            "/equipe/importar/{classe}/{id}/cancelar",
+            post(scoped::cancel),
+        )
         .route(
             ROOT,
             get(home).merge(post(upload).layer(DefaultBodyLimit::max(MAX_UPLOAD_BYTES))),

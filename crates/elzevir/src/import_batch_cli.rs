@@ -41,6 +41,9 @@ enum Step {
         owner: Owner,
         #[arg(long)]
         origin: String,
+        /// Scope private source access to patrons or authorities.
+        #[arg(long)]
+        class: Option<elzevir_app::import::independent::Class>,
         #[arg(required = true)]
         files: Vec<PathBuf>,
     },
@@ -169,16 +172,26 @@ pub(crate) fn run(args: ImportCommand) -> Result<(), String> {
     }
 }
 
+fn stage_files(
+    origin: String,
+    files: Vec<PathBuf>,
+    class: Option<elzevir_app::import::independent::Class>,
+) -> BatchCommand {
+    BatchCommand::StageSet(
+        origin,
+        Box::new(files.into_iter().map(|file| source_input(&file))),
+        class,
+    )
+}
+
 fn run_step(step: Step) -> Result<(), String> {
     let (owner, command) = match step {
         Step::StageSet {
             owner,
             origin,
             files,
-        } => {
-            let inputs = files.into_iter().map(|file| source_input(&file));
-            (owner, BatchCommand::StageSet(origin, Box::new(inputs)))
-        }
+            class,
+        } => (owner, stage_files(origin, files, class)),
         Step::ArchiveSet {
             owner,
             id,
