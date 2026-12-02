@@ -119,7 +119,7 @@ def verify_source_oracles():
                 table = statement[1].decode("ascii")
     assert table is None
     assert len(declarations) == 297 and expected.keys() <= declarations
-    assert size == 149654596 and all(rows[t] == n for t, n in expected.items())
+    assert size == 149343360 and all(rows[t] == n for t, n in expected.items())
     for name, fields in positions.items():
         assert all(declared_columns[name][index] == column for index, column in fields.items())
         ids = [row[0] for row in keys[name]]

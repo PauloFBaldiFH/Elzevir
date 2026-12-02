@@ -19,7 +19,7 @@ SQL counts are lexical readings of DDL, VALUES lists and COPY lines, without dat
 
 | Source and nature | Verified anatomy and decisive risk | Product frontier and next oracle |
 |---|---|---|
-| Koha SQL/gzip, mixed dump | 149,654,596 expanded bytes, 297 tables. 18,919  `biblio`, 18,919  `biblio_metadata`, 30,034  `items`, 1  `borrowers`, **1  `auth_header`**, 10  `old_issues`, 0  `issues`. The offline key oracle joins all 18,919 metadata records to descriptions, all 30,034 items to descriptions, and all ten historical loans to both an item and a patron. | Universal import recognizes and rejects the full backup, level 1 for this input. The store tests the **partial** bibliographic SQL path. A dedicated CLI migrates Koha patrons and circulation under a separate contract. Reconcile IDs, embedded MARC, and external items, then compare history and authorities against the local oracle. |
+| Koha SQL/gzip, mixed dump | 149,343,360 expanded bytes, 297 tables. 18,919  `biblio`, 18,919  `biblio_metadata`, 30,034  `items`, 1  `borrowers`, **1  `auth_header`**, 10  `old_issues`, 0  `issues`. The offline key oracle joins all 18,919 metadata records to descriptions, all 30,034 items to descriptions, and all ten historical loans to both an item and a patron. | Universal import recognizes and rejects the full backup, level 1 for this input. The store tests the **partial** bibliographic SQL path. A dedicated CLI migrates Koha patrons and circulation under a separate contract. Reconcile IDs, embedded MARC, and external items, then compare history and authorities against the local oracle. |
 | MRK Koha / Biblivre / Pergamum, exports | Each has ten bibliographic records. Koha has 18 fields 952, Biblivre has 18 fields 949. Pergamum does not present any of them. All have ten 001 and seven 035. | Biblivre reaches level 5 for the sample catalog and items, including redisplay and rejection of an ambiguous accession number. Koha 4 or higher in cases covered by matching. For Pergamum require zero fabricated items. Do not transfer the meaning of a local tag between origins. |
 | Report `MARCXML-sample.sql` | Each of 30 lines has an XML record, zero 952 internal and suffix with seven vertical separators. | Study 3 for XML block. Create envelope reader that holds prefix, XML and suffix. Validate physical suffix meaning/identity before adding items. The extension does not authorize treating it as dump. |
 | Fictional patron CSV | 100 rows, 84 columns, 100 distinct cards, 100 distinct IDs, four units, five categories, one `flags=1`. | Existing tabular transport. Patron support in universal import remains open. Oracle of 100 explicit destinations or to-dos, zero staff accounts. Solve unit and category in advance. |
@@ -39,6 +39,13 @@ SQL counts are lexical readings of DDL, VALUES lists and COPY lines, without dat
 | ABCD/ISIS, DSpace-CRIS, zstd of a library | Absent in this corpus. The presence of zstd in Elzevir's operational backup function does not qualify bibliographic import. | Request demonstrative export and oracle of an identified version. For ISIS require MST/XRF and repetitions, for DSpace distinguish metadata, authorities, accounts and digital objects. |
 
 The manifest records only structural statistics and digests. The original folder includes authentication tables, registration and circulation. Redistribution rights and the fictional nature of all dump records are unverified. The analysis has been local, with aggregated results. The patron spreadsheet identified as fictional and the two authority fixtures are for testing. Keep the originals under the maintainer's access conditions. The upstream Evergreen README also distinguishes the sources of its MARC files. No personal information was necessary to calculate the metrics.
+
+The tracked Koha dump retains its schema and row counts with synthetic account
+details and sanitized authentication and operational fields. The PostgreSQL text
+dump retains its record and occurrence rows with synthetic occurrence notes.
+The Biblivre archive retains its catalog, table data, and row counts with
+synthetic patrons and disabled sample login passwords. The manifest identifies
+these sanitized artifacts.
 
 ## Code, gaps and traceability
 
