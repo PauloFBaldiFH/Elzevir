@@ -851,6 +851,8 @@ const MIGRATIONS: &[&str] = &[
         branch_id INTEGER NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
         PRIMARY KEY(staff_id, branch_id)
     ) STRICT;",
+    "CREATE INDEX IF NOT EXISTS returned_loans_by_local_day
+        ON returned_loans(substr(returned_at,1,10));",
 ];
 
 /// The migration that creates `match_keys`.
