@@ -92,6 +92,7 @@ jobs:
           ELZEVIR_PASSWORD: e2e-password-123
         run: |
           npm run staff-login
+          node prefetch.mjs
           npm run import-relations
 
   test:
