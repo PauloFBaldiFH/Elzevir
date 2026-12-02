@@ -328,6 +328,10 @@ pub(crate) fn action_bar(
         return;
     }
     let contextual: &[(&str, char)] = match panel.section {
+        Section::Settings if panel.can_create_administrator() && panel.settings().is_some() => {
+            &[("ui-settings", 'c'), ("account-title", 'n')]
+        }
+        Section::Settings if panel.can_create_administrator() => &[("account-title", 'n')],
         Section::Settings if panel.settings().is_some() => &[("ui-settings", 'c')],
         Section::Dashboard => &[("panel-backup", 'b'), ("section-settings", 'g')],
         Section::Diagnostics => &[("ui-verify", 'v'), ("ui-export", 'e')],

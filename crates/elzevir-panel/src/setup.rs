@@ -58,8 +58,9 @@ pub struct Setup {
     pub profile: SetupProfile,
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 enum Step {
+    #[default]
     Language,
     Name,
     Login,
@@ -69,7 +70,9 @@ enum Step {
     Review,
 }
 
+#[derive(Default)]
 struct Wizard {
+    account: bool,
     language: &'static str,
     destination: Option<SetupDestination>,
     offset: u16,
@@ -119,7 +122,8 @@ pub fn setup_at(
             .as_ref()
             .and_then(|d| d.fixed_profile)
             .unwrap_or_default() as usize;
-        let mut wizard = Wizard {
+        let wizard = Wizard {
+            account: false,
             step: Step::Language,
             language: if language == "en" { "en" } else { "pt-BR" },
             offset: 0,
@@ -131,63 +135,80 @@ pub fn setup_at(
             profile: initial_profile,
             error: None,
         };
-        let mut scene = Scene::default();
-        loop {
-            let messages = if wizard.language == language {
-                &initial
-            } else {
-                &other
-            };
-            let drawn = terminal
-                .draw(|frame| wizard.draw(frame, messages, &mut scene, ascii))?
-                .area;
-            scene.reconcile();
-            let input = event::read()?;
-            if let Event::Paste(value) = input {
-                let value = Zeroizing::new(value);
-                if fits(terminal.size()?)
-                    && !value.chars().any(char::is_control)
-                    && let Some(field) = wizard.field()
-                    && field.len() + value.len() <= 1024
-                {
-                    field.push_str(&value);
-                    wizard.error = None;
-                }
-                continue;
+        dialog(&mut terminal, wizard, ascii, |lang| {
+            if lang == language { &initial } else { &other }
+        })
+    })
+}
+
+pub(crate) fn administrator(
+    terminal: &mut ratatui::DefaultTerminal,
+    messages: &Messages,
+    ascii: bool,
+) -> std::io::Result<Option<Setup>> {
+    let wizard = Wizard {
+        account: true,
+        step: Step::Login,
+        ..Default::default()
+    };
+    dialog(terminal, wizard, ascii, |_| messages)
+}
+
+fn dialog<'a>(
+    terminal: &mut ratatui::DefaultTerminal,
+    mut wizard: Wizard,
+    ascii: bool,
+    translate: impl Fn(&str) -> &'a Messages,
+) -> std::io::Result<Option<Setup>> {
+    let mut scene = Scene::default();
+    loop {
+        let messages = translate(wizard.language);
+        let drawn = terminal
+            .draw(|frame| wizard.draw(frame, messages, &mut scene, ascii))?
+            .area;
+        scene.reconcile();
+        let input = event::read()?;
+        if let Event::Paste(value) = input {
+            let value = Zeroizing::new(value);
+            if fits(terminal.size()?)
+                && !value.chars().any(char::is_control)
+                && let Some(field) = wizard.field()
+                && field.len() + value.len() <= 1024
+            {
+                field.push_str(&value);
+                wizard.error = None;
             }
-            let key = control(&input, &mut scene);
-            if let Some(key) = key {
-                scene.reset_input();
-                if key.code == KeyCode::Esc
-                    || (key.code == KeyCode::Char('c')
-                        && key.modifiers.contains(KeyModifiers::CONTROL))
-                {
-                    return Ok(None);
-                }
-                let size = terminal.size()?;
-                if size.width == drawn.width
-                    && size.height == drawn.height
-                    && wizard.handle(key, size)
-                {
-                    return Ok(Some(Setup {
-                        language: wizard.language,
-                        name: wizard.name,
-                        login: wizard.login,
-                        password: wizard.password,
-                        profile: [
-                            SetupProfile::Empty,
-                            SetupProfile::Public,
-                            SetupProfile::School,
-                            SetupProfile::University,
-                        ]
-                        .get(wizard.profile)
-                        .copied()
-                        .unwrap_or_default(),
-                    }));
-                }
+            continue;
+        }
+        let key = control(&input, &mut scene);
+        if let Some(key) = key {
+            scene.reset_input();
+            if key.code == KeyCode::Esc
+                || (key.code == KeyCode::Char('c') && key.modifiers.contains(KeyModifiers::CONTROL))
+            {
+                return Ok(None);
+            }
+            let size = terminal.size()?;
+            if size.width == drawn.width && size.height == drawn.height && wizard.handle(key, size)
+            {
+                return Ok(Some(Setup {
+                    language: wizard.language,
+                    name: wizard.name,
+                    login: wizard.login,
+                    password: wizard.password,
+                    profile: [
+                        SetupProfile::Empty,
+                        SetupProfile::Public,
+                        SetupProfile::School,
+                        SetupProfile::University,
+                    ]
+                    .get(wizard.profile)
+                    .copied()
+                    .unwrap_or_default(),
+                }));
             }
         }
-    })
+    }
 }
 
 /// Offers the dashboard and, on personal installations, an explicit service start.
@@ -318,6 +339,7 @@ impl Wizard {
         if key.code == KeyCode::F(3) {
             self.step = match self.step {
                 Step::Language | Step::Name => Step::Language,
+                Step::Login if self.account => Step::Login,
                 Step::Login => Step::Name,
                 Step::Password => Step::Login,
                 Step::Confirm => Step::Password,
@@ -422,6 +444,9 @@ impl Wizard {
                 return false;
             }
             Step::Password => Step::Confirm,
+            Step::Confirm if self.account && self.password.as_str() == self.confirm.as_str() => {
+                return true;
+            }
             Step::Confirm if self.password.as_str() == self.confirm.as_str() => Step::Profile,
             Step::Confirm => {
                 self.confirm = Zeroizing::new(String::new());
@@ -433,6 +458,34 @@ impl Wizard {
             Step::Review => return true,
         };
         false
+    }
+    fn prompt(&self, ascii: bool) -> (&'static str, String) {
+        let (key, value) = match self.step {
+            Step::Language => ("setup-language", String::new()),
+            Step::Review => ("setup-review", String::new()),
+            Step::Name => ("setup-name", crate::dashboard::text(&self.name)),
+            Step::Login => ("setup-login", crate::dashboard::text(&self.login)),
+            Step::Password => (
+                "setup-password-step",
+                (if ascii { "*" } else { "•" }).repeat(self.password.chars().count().min(50)),
+            ),
+            Step::Confirm => (
+                "setup-repeat-step",
+                (if ascii { "*" } else { "•" }).repeat(self.confirm.chars().count().min(50)),
+            ),
+            Step::Profile => ("setup-profile", String::new()),
+        };
+        let key = if self.account {
+            match self.step {
+                Step::Login => "account-login",
+                Step::Password => "account-password",
+                Step::Confirm => "account-repeat",
+                _ => key,
+            }
+        } else {
+            key
+        };
+        (key, value)
     }
     fn draw(&mut self, frame: &mut Frame, messages: &Messages, scene: &mut Scene, ascii: bool) {
         scene.clear();
@@ -451,22 +504,15 @@ impl Wizard {
             return;
         }
         frame.render_widget(Clear, area);
-        let (key, value) = match self.step {
-            Step::Language => ("setup-language", String::new()),
-            Step::Review => return,
-            Step::Name => ("setup-name", crate::dashboard::text(&self.name)),
-            Step::Login => ("setup-login", crate::dashboard::text(&self.login)),
-            Step::Password => (
-                "setup-password-step",
-                (if ascii { "*" } else { "•" }).repeat(self.password.chars().count().min(50)),
-            ),
-            Step::Confirm => (
-                "setup-repeat-step",
-                (if ascii { "*" } else { "•" }).repeat(self.confirm.chars().count().min(50)),
-            ),
-            Step::Profile => ("setup-profile", String::new()),
-        };
-        let title = format!(" {} ", messages.get("setup-title"));
+        let (key, value) = self.prompt(ascii);
+        let title = format!(
+            " {} ",
+            messages.get(if self.account {
+                "account-title"
+            } else {
+                "setup-title"
+            })
+        );
         frame.render_widget(crate::view::block(title, ascii), area);
         let inner = |offset, height| {
             Rect::new(
@@ -540,12 +586,15 @@ impl Wizard {
     fn controls(&self, frame: &mut Frame, m: &Messages, scene: &mut Scene, area: Rect) {
         let buttons = Rect::new(area.x + 1, area.bottom() - 2, area.width - 2, 1);
         let primary = match self.step {
+            Step::Confirm if self.account => "account-title",
             Step::Profile => "setup-review",
             Step::Review => "setup-create",
             _ => "setup-next",
         };
         let mut actions = vec![(m.get(primary), Action::Key(KeyCode::Enter), true)];
-        if !matches!(self.step, Step::Language) {
+        if !(matches!(self.step, Step::Language)
+            || self.account && matches!(self.step, Step::Login))
+        {
             actions.push((m.get("ac-back"), Action::Key(KeyCode::F(3)), false));
         }
         actions.push((m.get("desk-cancel"), Action::Key(KeyCode::Esc), false));
@@ -670,6 +719,7 @@ mod tests {
     #[test]
     fn a_hidden_confirmation_cannot_create_an_institution() {
         let mut wizard = Wizard {
+            account: false,
             login: "admin".into(),
             step: Step::Profile,
             language: "en",
