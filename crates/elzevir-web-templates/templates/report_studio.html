@@ -21,7 +21,8 @@
 <option value="sql"{% if method == "sql" %} selected{% endif %}>{{ t.get("studio-sql") }}</option>
 </select></label>{% endif %}
 <label>{{ t.get("studio-sort") }} <select name="order"><option value="name">{{ t.get("studio-name") }}</option>
-<option value="revision"{% if order == "revision" %} selected{% endif %}>{{ t.get("studio-revision") }}</option></select></label>
+<option value="revision"{% if order == "revision" %} selected{% endif %}>{{ t.get("studio-revision") }}</option>
+<option value="recent"{% if order == "recent" %} selected{% endif %}>{{ t.get("studio-recent") }}</option></select></label>
 <label>{{ t.get("studio-page-size") }} <select name="page_size">
 <option value="10"{% if page_size == 10 %} selected{% endif %}>10</option>
 <option value="20"{% if page_size == 20 %} selected{% endif %}>20</option>
@@ -31,8 +32,8 @@
 {% if page > 1 %}<button name="page" value="{{ page - 1 }}">{{ t.get("studio-prev") }}</button>{% endif %}
 {% if page < pages %}<button name="page" value="{{ page + 1 }}">{{ t.get("studio-next") }}</button>{% endif %}
 </form>
-{% if library.is_empty() %}<p>{{ t.get("studio-no-match") }}</p>{% else %}<table><thead><tr><th scope="col">{{ t.get("studio-name") }}</th><th scope="col">{{ t.get("studio-revision") }}</th><th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
-<tbody>{% for (key,title,rev,editor) in library %}<tr><td><a href="/equipe/relatorios/estudio?id={{ key }}">{{ title }}</a></td><td>{{ rev }}</td><td>{% if editor == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td><td><a href="/equipe/relatorios/estudio?id={{ key }}&amp;copy_revision={{ rev }}">{{ t.get("studio-copy") }}</a></td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if library.is_empty() %}<p>{{ t.get("studio-no-match") }}</p>{% else %}<table><thead><tr><th scope="col">{{ t.get("studio-name") }}</th><th scope="col">{{ t.get("studio-revision") }}</th><th scope="col">{{ t.get("studio-method") }}</th><th scope="col">{{ t.get("studio-saved-at") }}</th><th scope="col">{{ t.get("studio-actions") }}</th></tr></thead>
+<tbody>{% for (key,title,rev,editor,saved_at) in library %}<tr><td><a href="/equipe/relatorios/estudio?id={{ key }}">{{ title }}</a></td><td>{{ rev }}</td><td>{% if editor == "sql" %}{{ t.get("studio-sql") }}{% else %}{{ t.get("studio-blocks") }}{% endif %}</td><td>{{ saved_at }}</td><td><a href="/equipe/relatorios/estudio?id={{ key }}&amp;copy_revision={{ rev }}">{{ t.get("studio-copy") }}</a></td></tr>{% endfor %}</tbody></table>{% endif %}
 </details>{% endif %}
 <p>{{ t.get("studio-scope") }}</p>
 {% if let Some((title, rev)) = copy_source %}<p>{{ t.get("studio-copy-source") }} <strong>{{ title }}</strong> · {{ t.get("studio-revision") }} {{ rev }}. {{ t.get("studio-copy-name") }}</p>{% endif %}

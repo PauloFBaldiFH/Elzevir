@@ -1758,6 +1758,7 @@ reports-chart = Chart
 reports-chart-scope = Largest groups in the full report, ranked by count. Totals are excluded.
 reports-chart-omitted = Additional groups in the table:
 studio-search = Search reports
+studio-recent = Recently saved
 studio-sort = Sort by
 studio-prev = Previous page
 studio-page-size = Reports per page
