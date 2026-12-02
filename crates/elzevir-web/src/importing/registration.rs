@@ -116,3 +116,73 @@ pub(super) async fn submit(
         ),
     }
 }
+
+#[derive(Deserialize)]
+pub(super) struct CombinedRequest {
+    csrf: String,
+    revision: u64,
+    patron_plan: String,
+    authority_plan: String,
+    confirm: Option<String>,
+}
+
+pub(super) async fn both(
+    State(state): State<AppState>,
+    session: ImportSession,
+    Path(id): Path<String>,
+    Form(form): Form<CombinedRequest>,
+) -> Response {
+    use elzevir_app::import::{authority, patron};
+    if !session.can_inventory_sources() || !tokens_match(&session.active.csrf, &form.csrf) {
+        return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
+    }
+    let plans = patron::Plan::parse(form.patron_plan.as_bytes())
+        .and_then(|p| authority::Plan::parse(form.authority_plan.as_bytes()).map(|a| (p, a)));
+    let plans = match plans {
+        Ok(plans) => plans,
+        Err(e) => return session.failure(&state, BatchError::Invalid(e)),
+    };
+    let confirmed = form.confirm.is_some();
+    match session
+        .run(BatchCommand::RegisterBoth(
+            id.clone(),
+            form.revision,
+            Box::new(plans),
+            form.confirm,
+        ))
+        .await
+    {
+        Ok(BatchReply::Registrations(r)) => session.page(
+            &state,
+            ImportView::Combined {
+                id,
+                revision: form.revision,
+                patron_plan: form.patron_plan,
+                authority_plan: form.authority_plan,
+                stamp: r.stamp,
+                confirmed,
+                counts: vec![
+                    ("import-patron-create", r.patrons.create),
+                    ("import-patron-unchanged", r.patrons.unchanged),
+                    ("import-authority-create", r.authorities.create),
+                    ("import-authority-unchanged", r.authorities.unchanged),
+                    ("import-authority-linked", r.authorities.linked),
+                    (
+                        "import-authority-unprojected",
+                        r.authorities.unprojected_fields,
+                    ),
+                ],
+            },
+            StatusCode::OK,
+            None,
+            None,
+        ),
+        Err(e) => session.failure(&state, e),
+        Ok(_) => session.error(
+            &state,
+            StatusCode::SERVICE_UNAVAILABLE,
+            "import-unavailable",
+            None,
+        ),
+    }
+}
