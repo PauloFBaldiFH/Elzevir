@@ -31,6 +31,23 @@ pub enum ImportDetail {
 
 /// Contents of the import workspace.
 pub enum ImportView {
+    /// Review or receipt for the complete registration selection.
+    Combined {
+        /// Source set identifier.
+        id: String,
+        /// Reviewed revision.
+        revision: u64,
+        /// Patron mapping.
+        patron_plan: String,
+        /// Authority mapping.
+        authority_plan: String,
+        /// Joint review stamp.
+        stamp: String,
+        /// Translated count keys and observed totals.
+        counts: Vec<(&'static str, usize)>,
+        /// Whether both writes committed.
+        confirmed: bool,
+    },
     /// Single-class capture and previously staged batches.
     ClassHome(String, Vec<String>),
     /// Selected members and their digests for an independent review.

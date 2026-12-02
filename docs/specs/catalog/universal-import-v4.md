@@ -306,3 +306,29 @@ Two distinct open loan rows for one item are conflicting claims. Mark both
 pending even if one has an unknown patron. Returned loans for the same item
 may coexist. A later transaction review also needs to validate native loan
 dates, policy and existing loans in the institution.
+
+### Confirming patrons and authorities together
+
+Stage the original members under the same installation with `import stage-set`.
+From the Staff source-set screen, supply both class recipes in the joint
+registration form. The equivalent CLI review is:
+
+```sh
+elzevir import register-both --data-dir DIR --operator N BATCH REV \
+  --plan patrons.json --authority-plan authorities.json
+```
+
+Inspect the counts for each class, including partially projected authority
+fields. Repeat the command with `--confirm STAMP` using the top-level stamp.
+It binds both mappings, the private manifest, the revision and both native
+observations. One writer transaction applies both selections, including
+authority provenance and native links. A refusal in either class rolls back
+the transaction. After a lost reply, review again to distinguish previously
+committed identities from new ones. This selection covers patron registrations
+and authorities. Catalog objects and circulation require their own review.
+
+Reproduce the rollback and replay evidence with
+`cargo test --locked -p elzevir --test staff_import combined_registration`.
+The test stages a synthetic CSV and a MARCXML authority document, injects
+a database refusal during authority persistence and queries the database
+before retrying through Staff and the CLI.

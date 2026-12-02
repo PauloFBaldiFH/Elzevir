@@ -259,6 +259,13 @@ pub enum BatchCommand {
         Vec<super::mixed::Class>,
         bool,
     ),
+    /// Review or atomically confirm patrons and authorities in one source set.
+    RegisterBoth(
+        String,
+        u64,
+        Box<(super::patron::Plan, super::authority::Plan)>,
+        Option<String>,
+    ),
     /// Review or confirm the registrations from one verified member.
     Register(String, u64, super::independent::Plan, Option<String>),
     /// Evaluate private source links from a profile or explicit recipe, starting at a child line.
@@ -283,6 +290,8 @@ pub enum BatchReply {
     MixedReview(Box<SourceReview<MixedMember>>),
     /// Value-free patron registration counts and confirmation token.
     Registration(super::patron::Review),
+    /// Separate class counts and the stamp for the entire selection.
+    Registrations(super::independent::CombinedReview),
     /// Read-only relation evidence.
     Relations(Box<RelationPreview>),
     /// Visible batch summaries.
