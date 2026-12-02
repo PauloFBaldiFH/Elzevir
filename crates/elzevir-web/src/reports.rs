@@ -140,29 +140,18 @@ pub(crate) async fn open_loans(
     headers: HeaderMap,
     Query(cursor): Query<LoanCursor>,
 ) -> Response {
-    let (_, account) = match staff_access(&state, &headers).await {
+    let (operator, reader) = match circulation_access(&state, &headers).await {
         Ok(pair) => pair,
         Err(response) => return *response,
     };
-    if !account.permissions.contains(&Permission::Circulation) {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    let Some(reader) = state.reports.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
     let Ok(Ok(mut loans)) = tokio::task::spawn_blocking(move || {
-        reader.open_loans(account.id, cursor.after, cursor.due_before)
+        reader.open_loans(operator, cursor.after, cursor.due_before)
     })
     .await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    let next = if loans.len() > 50 {
-        loans.truncate(50);
-        loans.last().map(|row| row.id)
-    } else {
-        None
-    };
+    let next = next_page(&mut loans, |row| row.id);
     let page = elzevir_web_templates::OpenLoans {
         t: &state.inner.i18n,
         due_before: cursor
@@ -175,6 +164,64 @@ pub(crate) async fn open_loans(
             .map(|l| (l.branch, l.item, l.due, l.days_overdue))
             .collect(),
         next,
+    };
+    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+async fn circulation_access(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(elzevir_app::staff::StaffId, Arc<dyn ReportReader>), Box<Response>> {
+    let (_, account) = staff_access(state, headers).await?;
+    if !account.permissions.contains(&Permission::Circulation) {
+        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
+    }
+    let reader = state
+        .reports
+        .clone()
+        .ok_or_else(|| Box::new(StatusCode::NOT_FOUND.into_response()))?;
+    Ok((account.id, reader))
+}
+
+fn next_page<T>(rows: &mut Vec<T>, id: impl FnOnce(&T) -> i64) -> Option<i64> {
+    if rows.len() <= 50 {
+        return None;
+    }
+    rows.truncate(50);
+    rows.last().map(id)
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ReturnsQuery {
+    day: Option<Date>,
+    #[serde(default)]
+    after: i64,
+}
+
+pub(crate) async fn daily_returns(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(query): Query<ReturnsQuery>,
+) -> Response {
+    let (operator, reader) = match circulation_access(&state, &headers).await {
+        Ok(pair) => pair,
+        Err(response) => return *response,
+    };
+    let day = query.day.unwrap_or_else(|| today(&state));
+    let Ok(Ok(mut rows)) =
+        tokio::task::spawn_blocking(move || reader.daily_returns(operator, day, query.after)).await
+    else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let next = next_page(&mut rows, |row| row.id);
+    let page = elzevir_web_templates::DailyReturns {
+        t: &state.inner.i18n,
+        day: day.to_string(),
+        next,
+        rows: rows
+            .into_iter()
+            .map(|row| (row.branch, row.item, row.returned_at))
+            .collect(),
     };
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }

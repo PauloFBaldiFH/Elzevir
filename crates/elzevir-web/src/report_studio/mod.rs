@@ -485,6 +485,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             "/equipe/relatorios/emprestimos",
             get(super::reports::open_loans),
         )
+        .route(
+            "/equipe/relatorios/devolucoes",
+            get(super::reports::daily_returns),
+        )
         .route("/equipe/relatorios", get(super::reports::page))
         .route(
             "/equipe/relatorios/estudio",

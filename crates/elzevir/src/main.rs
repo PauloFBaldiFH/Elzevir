@@ -214,7 +214,7 @@ enum StaffAction {
         /// Existing staff login.
         #[arg(long)]
         login: String,
-        /// Lending desk branch ID.
+        /// Branch ID for checkouts issued and returns received here.
         #[arg(long)]
         branch: i64,
         /// Remove the assignment.
