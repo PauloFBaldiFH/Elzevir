@@ -2497,9 +2497,36 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     assert_status(&library("method=sql", &design), 403);
     assert_status(&library("method=unknown", &other), 400);
     check_portable_reports(addr, path, &other, csrf(&page), &design, token);
+    check_inventory_templates(addr, path, &design, &other, &cat);
     check_library_pagination(post, |query| library(query, &design), data.path());
     check_full_inventory_exports(addr, path, &form, csrf(&page), data.path());
     check_revoked_report_grants(addr, path, &other, &form, csrf(&page), data.path());
+}
+
+fn check_inventory_templates(
+    addr: SocketAddr,
+    path: &str,
+    designer: &str,
+    analyst: &str,
+    cataloguer: &str,
+) {
+    let get = |query: &str, cookie: &str| {
+        request(addr, "GET", &format!("{path}/modelo?{query}"), cookie, "")
+    };
+    let branch = get("template=owning_branch&branch=2", designer);
+    assert_status(&branch, 200);
+    assert!(branch.contains("Items by owning branch"));
+    assert!(branch.contains(r#"name="value" value="2""#));
+    assert!(branch.contains(r#"name="revision" value="0""#));
+    assert_status(&get("template=owning_branch&branch=0", designer), 400);
+    assert_status(&get("template=owning_branch", designer), 400);
+    assert_status(&get("template=unknown", designer), 400);
+    assert_status(&get("template=withdrawn", cataloguer), 403);
+    assert_status(&get("template=withdrawn", designer), 403);
+    let withdrawn = get("template=withdrawn", analyst);
+    assert_status(&withdrawn, 200);
+    assert!(withdrawn.contains("WHERE withdrawn = 1 ORDER BY item_id"));
+    assert!(withdrawn.contains(r#"<option value="sql" selected>"#));
 }
 
 fn check_library_pagination(
