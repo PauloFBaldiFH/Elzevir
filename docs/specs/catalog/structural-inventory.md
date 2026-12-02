@@ -1,39 +1,40 @@
-# Inventário de VALUES e relatório MARCXML (fase 1d)
+# VALUES inventory and MARCXML report (phase 1d)
 
-A equipe seleciona um membro do conjunto privado pelo SHA-256 e escolhe o
-leitor pela estrutura observada. A CLI e o Staff usam a mesma leitura. Cada
-relatório identifica a origem, o lote, a revisão, o digest do manifesto, o
-digest do membro e os deslocamentos em bytes no original. A seleção exige
-digest único e autorização para examinar fontes mistas. Uma mudança de
-revisão, cancelamento, erro de leitura ou truncamento invalida o resultado.
+Staff select a member of the private set by SHA-256 and choose the reader
+based on the observed structure. The CLI and Staff use the same read. Each
+report identifies the source, batch, revision, manifest digest, member digest,
+and byte offsets in the original. Selection requires a unique digest and
+authorization to inspect mixed sources. A revision change, cancellation, read
+error, or truncation invalidates the result.
 
-O leitor SQL conta tuplas, células nulas, textos vazios e expressões pendentes
-em INSERT INTO e INSERT IGNORE INTO, incluindo listas de várias tuplas.
-Aceita identificadores e valores segundo o subconjunto MySQL das amostras.
-Registra a ordem das colunas quando declarada, a largura e o byte inicial da primeira tupla de cada disposição de colunas.
-Uma tupla sem cabeçalho conserva suas posições. `NOW()` e `DATE(NOW())` recebem classificação de
-expressão pendente. O inventário não executa instruções nem consulta o relógio.
-Tabelas homônimas de membros distintos mantêm inventários independentes.
+The SQL reader counts tuples, null cells, empty strings, and pending expressions
+in INSERT INTO and INSERT IGNORE INTO, including multiple-tuple lists.
+It accepts identifiers and values according to the MySQL subset in the samples.
+For each column layout, it records the declared column order, width, and first
+tuple's starting byte. A tuple without a header retains its positions. Classify
+`NOW()` and `DATE(NOW())` as pending expressions. The inventory executes no
+statements and reads no clock. Same-named tables in distinct members keep
+independent inventories.
 
-No relatório híbrido cada linha física contém prefixo, documento MARCXML
-escapado e bloco externo. Os três intervalos referem-se aos bytes preservados.
-O leitor valida o documento com o parser MARCXML nativo e compara o identificador
-do prefixo ao 001 e ao 999$c quando presente. A proposta de exemplar exige
-identidade concordante, bloco externo reconhecido e identificador de exemplar.
-A equipe deve revisar o significado dos valores e os cadastros de destino na
-futura projeção. Nenhum registro de catálogo, leitor ou autoridade é gravado.
+In the hybrid report, a physical line contains a prefix, escaped MARCXML
+document, and external block. The three spans refer to preserved bytes.
+The reader validates the document with the native MARCXML parser and compares
+the prefix identifier with 001 and with 999$c when present. An item proposal
+requires matching identity, a recognized external block, and an item identifier.
+Staff must review the meaning of values and target registry entries in the
+future projection. No catalog, patron, or authority records are written.
 
-Critérios de aceitação incluem as 22 descrições, 93 cópias, 604 campos e 1.299
-subcampos nos quatro originais OpenBiblio. A amostra SLiMS deve distinguir
-15 tuplas bibliográficas e dez de exemplar. O relatório híbrido deve localizar
-30 descrições, zero campos 952 internos e 30 propostas externas. Os testes
-incluem origem isolada, identificação conflitante, entrada inválida, cancelamento
-e igualdade dos resultados da CLI e do Staff.
+Acceptance includes 22 descriptions, 93 copies, 604 fields, and 1,299
+subfields across the four OpenBiblio originals. The SLiMS sample must distinguish
+15 bibliographic tuples and ten item tuples. The hybrid report must find
+30 descriptions, zero internal 952 fields, and 30 external proposals. Tests
+cover isolated sources, conflicting identifiers, invalid input, cancellation,
+and matching results in the CLI and Staff.
 
-## Conferência pela CLI e no Staff
+## Checking in the CLI and Staff
 
-Em um diretório de dados existente, prepare um conjunto e anote o lote, a
-revisão e o SHA-256 do membro informado pela CLI.
+In an existing data directory, prepare a set and note the batch, revision, and
+member SHA-256 reported by the CLI.
 
 ```sh
 elzevir import stage-set --data-dir DADOS --operator 2 --origin biblioteca-a \
@@ -44,24 +45,24 @@ elzevir import inspect --data-dir DADOS --operator 2 LOTE REVISAO \
   --sha256 DIGEST_DO_RELATORIO --reader marcxml-report
 ```
 
-No Staff, abra o conjunto, escolha o membro e o leitor e clique em
-**Inspecionar fonte**. A tela mostra as contagens da fonte e até 50 posições
-com evidências. Os detalhes incluem o mesmo JSON da CLI. Para repetir a inspeção de conteúdo
-idêntico em outro conjunto, use `report.reader` e `report.member_sha256` com
-o lote e a revisão do novo conjunto. Os offsets começam em
-zero, relativos ao início do membro. No relatório MARCXML, o fim da linha é
-exclusivo e inclui o terminador quando presente.
+In Staff, open the set, select the member and reader, and click
+**Inspect source**. The screen shows source counts and up to 50 positions
+with evidence. Details include the same JSON as the CLI. To repeat inspection
+of identical content in another set, use `report.reader` and `report.member_sha256`
+with the new set's batch and revision. Offsets start at zero relative to
+the member start. In the MARCXML report, line end is exclusive and includes
+the terminator when present.
 
-Uma coluna declarada usa o nome ASCII em minúsculas. O nome da tabela conserva
-a grafia de origem. Uma declaração sem inserções produz contagem zero. A leitura
-aceita até 1.024 tabelas, 4.096 disposições de colunas, 65.536 nomes de coluna
-acumulados, 1.024 posições por tupla, 16 MiB por instrução e 1 MiB por valor.
-Instruções de inicialização fora da gramática e comentários SQL condicionais
-exigem revisão da fonte.
+A declared column uses the lowercase ASCII name. The table name retains
+its source spelling. A declaration without inserts yields zero. Reading
+supports up to 1,024 tables, 4,096 column layouts, 65,536 total column
+names, 1,024 positions per tuple, 16 MiB per statement, and 1 MiB per value.
+Initialization statements outside the grammar and conditional SQL comments
+require source review.
 
-O relatório híbrido aceita até 100 mil linhas de 4 MiB cada, dentro do limite
-de 512 MiB por membro. Um código de barras repetido retira também a primeira
-proposta, mesmo quando a repetição aparece depois da página exibida. Campos
-externos desconhecidos, divergência de identidade e exemplares já presentes
-em 952 aparecem com decisões próprias. Um bloco truncado invalida a leitura
-inteira. O original preserva os valores e os intervalos dos três componentes.
+The hybrid report supports up to 100 thousand lines of 4 MiB each, within
+the 512 MiB per-member limit. A duplicate barcode removes the first
+proposal too, even if the duplicate is on a later page than the one shown.
+Unknown external fields, identity mismatches, and items already present
+in 952 have their own outcomes. A truncated block invalidates the entire
+read. The original preserves values and all three component spans.

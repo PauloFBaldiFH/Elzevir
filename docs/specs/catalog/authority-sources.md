@@ -1,77 +1,77 @@
-# Fontes de autoridade (v0)
+# Authority sources (v0)
 
-> Status: v0, tarefa 4.4. Base: [spec de interação](../../UI_BIBFRAME_INTERACTION_SPEC.md) §17.1, [fontes de rascunho](draft-sources.md), [cliente Z39.50](z3950-client.md), [estação de captura](capture-station.md) e [autoridades](authorities.md). Critério da tarefa: **o nome autorizado e o identificador chegam ao bloco sem gravação automática**.
+> Status: v0, task 4.4. Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §17.1, [draft sources](draft-sources.md), [Z39.50 client](z3950-client.md), [capture station](capture-station.md), and [authorities](authorities.md). Task criterion: **the authorized name and identifier reach the block without automatic saving**.
 
-Quem liga um autor ou um assunto a uma Obra quer a forma autorizada de uma base de autoridades (Library of Congress, Biblioteca Nacional, VIAF, outra rede) em vez de digitar o nome de memória. Esta tarefa põe a busca de autoridades atrás da mesma infraestrutura das fontes de rascunho, como o Koha faz com os servidores Z39.50 de autoridade (`C4::Breeding::Z3950SearchAuth`): servidores Z39.50 ou SRU que devolvem registros MARC21 de autoridade, cadastrados por cada biblioteca.
+Someone linking an author or subject to a Work wants the authorized form from an authority database (Library of Congress, National Library, VIAF, another network) instead of typing the name from memory. This task puts authority search behind the same infrastructure as draft sources, as Koha does with its authority Z39.50 servers (`C4::Breeding::Z3950SearchAuth`): Z39.50 or SRU servers that return MARC21 authority records, configured by each library.
 
-A tarefa tem duas partes, cada uma num PR:
+The task has two parts, each in its own PR:
 
-- **4.4a, busca:** configuração, consulta, leitura do registro de autoridade e a porta, com o `elzevir authority-search` (itens 1 a 15).
-- **4.4b, tela:** a busca no painel "+ Autoridade", a aprovação e o identificador gravado com a ligação (itens 16 a 24).
+- **4.4a, search:** configuration, queries, authority record reading, and the port, with `elzevir authority-search` (items 1 to 15).
+- **4.4b, screen:** search in the "+ Authority" panel, approval, and the identifier saved with the link (items 16 to 24).
 
-## 1. Comportamento
+## 1. Behavior
 
-### Configuração (4.4a)
+### Configuration (4.4a)
 
-1. Um servidor de autoridade é uma entrada de `[[draft_sources]]` com `records = "authority"`; sem a chave, ou com `records = "bibliographic"`, o servidor é bibliográfico, como antes. Vale para `kind = "sru"` e `kind = "z3950"`, com as mesmas chaves.
-2. Servidores de autoridade não aparecem na estação de captura nem no `elzevir draft-search`; servidores bibliográficos não aparecem na busca de autoridades. Cada lista segue a ordem da configuração.
-3. No SRU, o mapa `fields` de um servidor de autoridade usa as chaves `personal_name`, `corporate_name`, `meeting_name`, `name`, `subject`, `uniform_title` e `any`; as chaves bibliográficas (`isbn`, `issn`, `title`, `author`) num servidor de autoridade são erro, e as de autoridade num servidor bibliográfico também.
-4. A origem de um rascunho de autoridade é `sru:<name>` ou `z3950:<name>`, como na busca bibliográfica.
+1. An authority server is a `[[draft_sources]]` entry with `records = "authority"`. Without the key or with `records = "bibliographic"`, the server is bibliographic, as before. This applies to `kind = "sru"` and `kind = "z3950"` with the same keys.
+2. Authority servers do not appear in the capture station or in `elzevir draft-search`. Bibliographic servers do not appear in authority search. Each list follows configuration order.
+3. For SRU, an authority server's `fields` map uses keys `personal_name`, `corporate_name`, `meeting_name`, `name`, `subject`, `uniform_title`, and `any`. Bibliographic keys (`isbn`, `issn`, `title`, `author`) are errors on authority servers, and authority keys are errors on a bibliographic server.
+4. An authority draft's origin is `sru:<name>` or `z3950:<name>`, as with bibliographic search.
 
-### Consulta (4.4a)
+### Query (4.4a)
 
-5. A consulta tem o **nome** (texto, até 256 caracteres, não vazio) e a **classe** do painel de autoridades (pessoa, família, organização, evento, tópico, lugar, título, gênero/forma, período).
-6. A classe escolhe o campo de busca do Koha (`C4::Breeding::_auth_build_query`):
+5. The query contains the **name** (text, up to 256 characters, nonempty) and the **class** from the authorities panel (person, family, organization, event, topic, place, title, genre/form, period).
+6. The class selects the Koha search field (`C4::Breeding::_auth_build_query`):
 
-   | Classe | Campo do Koha | Bib-1 | Chave de `fields` |
+   | Class | Koha field | Bib-1 | `fields` key |
    |---|---|---|---|
-   | pessoa | `authorpersonal` | `1=1` | `personal_name` |
-   | organização | `authorcorp` | `1=2` | `corporate_name` |
-   | evento | `authormeetingcon` | `1=3` | `meeting_name` |
-   | família | `nameany` | `1=1002` | `name` |
-   | título | `uniformtitle` | `1=6` | `uniform_title` |
-   | tópico, lugar, gênero/forma, período | `subject` | `1=21` | `subject` |
+   | person | `authorpersonal` | `1=1` | `personal_name` |
+   | organization | `authorcorp` | `1=2` | `corporate_name` |
+   | event | `authormeetingcon` | `1=3` | `meeting_name` |
+   | family | `nameany` | `1=1002` | `name` |
+   | title | `uniformtitle` | `1=6` | `uniform_title` |
+   | topic, place, genre/form, period | `subject` | `1=21` | `subject` |
 
-7. No Z39.50, a consulta é um termo Type-1 com o atributo da tabela, em UTF-8, como na [busca bibliográfica](z3950-client.md) (item 7). No SRU, é `<índice>="<nome>"`, com o índice da chave da tabela; sem ela, o índice de `any`; sem os dois, o nome sem índice, com o mesmo escape da [busca bibliográfica](draft-sources.md) (itens 8 e 9).
-8. Página de 20 registros, até a página 50, como na busca bibliográfica.
+7. In Z39.50, the query is a Type-1 term with the attribute from the table in UTF-8, as in [bibliographic search](z3950-client.md) (item 7). In SRU, it is `<índice>="<nome>"` with the index for the key in the table. If that key is missing, use the `any` index. If both are missing, use the name without an index, with the same escaping as in [bibliographic search](draft-sources.md) (items 8 and 9).
+8. Pages of 20 records through page 50, as in bibliographic search.
 
-### Registro de autoridade (4.4a)
+### Authority record (4.4a)
 
-9. Cada registro chega como MARC21 (MARCXML no SRU, ISO 2709 no Z39.50, com o conjunto de caracteres do item 21 do cliente Z39.50). O leitor de MARCXML aceita registros de autoridade só aqui; a importação continua a recusá-los. Um registro que não é de autoridade (líder 06 diferente de `z`) ou sem cabeçalho `1XX` é pulado e contado, como os registros ilegíveis.
-10. O **cabeçalho** vem do primeiro `100`, `110`, `111`, `130`, `148`, `150`, `151` ou `155`, lido pela mesma regra do campo de assunto correspondente da importação (`600` a `655`, [mapeamento MARC21](marc21-mapping.md)): o nome com as suas partes (datas, numeração, título) ou o termo, e as subdivisões `$v`, `$x`, `$y` e `$z` depois de ` -- `. Assim o cabeçalho aprovado é igual ao que a importação gravaria.
-11. A **classe** vem da etiqueta: `100` é pessoa (família com o primeiro indicador `3`), `110` organização, `111` evento, `130` título, `148` período, `150` tópico, `151` lugar, `155` gênero/forma.
-12. As **datas** são o `$d` do `100`, quando houver.
-13. O **identificador** é o número de controle na forma do `$0` do MARC21: `(<003>)<001>`, com os espaços do `001` mantidos; sem `003`, o `001` sozinho. Sem `001`, o registro não tem identificador, mas continua na lista.
-14. A lista mostra também até três **formas variantes** (`400` a `455`), cada uma lida como o cabeçalho, para distinguir homônimos.
-15. `elzevir authority-search --data-dir <pasta> --name <nome> --class <classe> [--page <n>]` consulta os servidores de autoridade e imprime, por servidor, o total e uma linha por registro (cabeçalho, classe, identificador e variantes), como o `draft-search`.
+9. Each record arrives as MARC21 (MARCXML for SRU, ISO 2709 for Z39.50 with the character set in item 21 of the Z39.50 client). The MARCXML reader accepts authority records only here. Import continues to reject them. A record that is not an authority (leader 06 other than `z`) or has no `1XX` heading is skipped and counted, as with unreadable records.
+10. The **heading** comes from the first `100`, `110`, `111`, `130`, `148`, `150`, `151`, or `155`, read by the same rule as the corresponding subject field in import (`600` to `655`, [MARC21 mapping](marc21-mapping.md)): the name with its parts (dates, numbering, title) or the term, and subdivisions `$v`, `$x`, `$y`, and `$z` following ` -- `. The approved heading is thus the same as what import would write.
+11. The **class** comes from the tag: `100` is person (family with first indicator `3`), `110` organization, `111` event, `130` title, `148` period, `150` topic, `151` place, and `155` genre/form.
+12. **Dates** are `$d` of `100`, when present.
+13. The **identifier** is the control number in MARC21 `$0` form, `(<003>)<001>`, keeping spaces from `001`. With no `003`, use only `001`. Without `001`, the record has no identifier but remains on the list.
+14. The list also shows up to three **variant forms** (`400` to `455`), each read like the heading, to distinguish namesakes.
+15. `elzevir authority-search --data-dir <pasta> --name <nome> --class <classe> [--page <n>]` queries authority servers and prints the total and one line per record (heading, class, identifier, and variants) for each server, as with `draft-search`.
 
-### Tela (4.4b)
+### Screen (4.4b)
 
-16. Com pelo menos um servidor de autoridade habilitado, o painel "+ Autoridade" ([autoridades](authorities.md), item 6) tem o botão **"Buscar nas fontes"**. Sem servidor, o botão não aparece e a rota do item 18 responde 404.
-17. O botão consulta com o nome e a classe já digitados no painel; cada servidor é pedido num pedido próprio, todos ao mesmo tempo, e a resposta de cada um aparece quando chega, como na [estação de captura](capture-station.md) (itens 4 e 5): achados (com "Próxima página"), nada achado, sem resposta ou recusa.
-18. `GET /equipe/acervo/fontes-de-autoridade/{n}?name=&class=&page=`, com a classe pelo nome do formulário (`person`, `genre_form`, `temporal`…), consulta só o servidor `n` (de 0, na ordem dos servidores de autoridade) e devolve o trecho HTML da resposta. Nome vazio ou longo demais, ou classe desconhecida, responde 422; servidor inexistente, 404. Pede sessão e a permissão `cataloguing`.
-19. **"✓ Aprovar" não grava nada**: preenche o painel com a classe e o cabeçalho do registro e guarda o identificador num campo oculto da linha, mostrado como "De <servidor>: <identificador>". O servidor não guarda os resultados da busca: o cabeçalho e o identificador voltam do navegador como texto digitado e passam pelas mesmas regras do painel. Mudar o nome à mão depois de aprovar descarta o identificador, porque ele não descreve mais o nome digitado.
-20. Ligar ([autoridades](authorities.md), item 8) aceita o identificador aprovado e o grava como `$0` (registro de autoridade) da contribuição ou do assunto ligado, como os identificadores que o MARC traz ([autoridades](authorities.md), item 16). O local de publicação não guarda identificador nesta tarefa, e o identificador enviado com ele é recusado (422, no campo). Um cabeçalho ligado com identificador segue a regra de identidade dos cabeçalhos com identificadores da migração 61: vira uma autoridade própria daquela ligação, em vez de reaproveitar outra de mesmo nome sem identificador.
-21. O identificador tem no máximo 256 caracteres (acima disso, 422 no campo). É texto e entra no `$0` como veio; o bloco da autoridade o mostra como os outros identificadores ([autoridades](authorities.md), item 16), que só viram link quando são endereços web.
-22. O MARC exportado escreve o identificador como `$0` do `1XX`/`7XX` ou `6XX` da Obra ligada.
-23. O registro de autoridade recebido não é guardado: só o cabeçalho, a classe e o identificador chegam ao painel. O Elzevir ainda não tem registros de autoridade próprios (fora desta tarefa).
-24. O log da consulta segue a [estação de captura](capture-station.md), item 15, com o evento próprio das fontes de autoridade.
+16. With at least one authority server enabled, the "+ Authority" panel ([authorities](authorities.md), item 6) has a **"Search sources"** button. Without a server, the button is hidden and the route in item 18 returns 404.
+17. The button queries with the name and class already entered in the panel. A separate request goes out for each server, all at the same time, and each response appears on arrival, as in the [capture station](capture-station.md) (items 4 and 5): matches (with "Next page"), no matches, no response, or refused.
+18. `GET /equipe/acervo/fontes-de-autoridade/{n}?name=&class=&page=`, with the class by its form name (`person`, `genre_form`, `temporal`…), queries only server `n` (from 0, in authority server order) and returns the response HTML fragment. An empty or overlong name or an unknown class returns 422. An unknown server returns 404. A session and `cataloguing` permission are required.
+19. **"✓ Approve" writes nothing**. It fills the panel with the record class and heading and keeps the identifier in a hidden row field, displayed as "From <server>: <identifier>." The server does not keep search results. The heading and identifier return from the browser as entered text and follow the panel's usual rules. Changing the name by hand after approval discards the identifier because it no longer describes the entered name.
+20. Linking ([authorities](authorities.md), item 8) accepts the approved identifier and writes it as `$0` (authority record) of the linked contribution or subject, like the identifiers from MARC ([authorities](authorities.md), item 16). Place of publication does not store an identifier in this task, and any identifier submitted with it is rejected (422 on the field). A heading linked with an identifier follows the identity rule for headings with identifiers from migration 61. It becomes a separate authority for that link instead of reusing another of the same name without an identifier.
+21. The identifier has at most 256 characters (longer returns 422 on the field). It is text and enters `$0` as received. The authority block shows it like other identifiers ([authorities](authorities.md), item 16), which become links only when they are web addresses.
+22. Exported MARC writes the identifier as `$0` of `1XX`/`7XX` or `6XX` of the linked Work.
+23. The received authority record is not stored. Only the heading, class, and identifier reach the panel. Elzevir does not yet have its own authority records (outside this task).
+24. Query logging follows the [capture station](capture-station.md), item 15, using the dedicated authority-source event.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- Busca: `C4::Breeding::Z3950SearchAuth` e `_auth_build_query`, pelos servidores de `z3950servers` com `recordtype = 'authority'`; tela `cataloguing/z3950_auth_search.pl`.
-- Aprovar: `ImportBreedingAuth` grava o registro no reservatório e o editor de autoridades abre com ele; nada vai para o catálogo antes de salvar.
-- Diferenças intencionais:
-  - a busca fica dentro do painel "+ Autoridade", sem janela;
-  - o Elzevir não guarda o registro de autoridade (não tem registros de autoridade próprios), só o cabeçalho e o identificador;
-  - a consulta usa um campo, escolhido pela classe; o Koha oferece todos os campos do formulário.
+- Search: `C4::Breeding::Z3950SearchAuth` and `_auth_build_query`, through servers in `z3950servers` with `recordtype = 'authority'`. Screen at `cataloguing/z3950_auth_search.pl`.
+- Approval: `ImportBreedingAuth` saves the record in the reservoir, and the authority editor opens with it. Nothing goes to the catalog before saving.
+- Intentional differences:
+  - search remains inside the "+ Authority" panel, without a separate window;
+  - Elzevir keeps only the heading and identifier, without storing the authority record (it has no authority records of its own);
+  - the query uses one field selected by class. Koha offers all fields in the form.
 
-## 3. Paridade
+## 3. Parity
 
-`livre` (interface e configuração). A consulta segue os atributos do Koha. Testes com registros de autoridade gravados como fixture, nunca a rede.
+`livre` (interface and configuration). The query follows Koha attributes. Tests use authority records saved as fixtures, never the network.
 
-## 4. Fora desta tarefa
+## 4. Outside this task
 
-- APIs próprias de cada base (id.loc.gov, VIAF, Wikidata) além de SRU e Z39.50.
-- Registros de autoridade próprios do Elzevir e a importação de autoridades.
-- Busca de autoridade no bloco de um agente ou assunto já gravado (substituir o nome ou acrescentar identificador).
+- Individual database APIs (id.loc.gov, VIAF, Wikidata) beyond SRU and Z39.50.
+- Elzevir's own authority records and authority import.
+- Authority lookup in the block of an already saved agent or subject (replace the name or add an identifier).

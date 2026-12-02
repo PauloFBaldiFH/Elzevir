@@ -1,68 +1,68 @@
-# Importação em lote de MARC21 (v0)
+# MARC21 batch import (v0)
 
-> Status: v0, tarefa 1.7. Base: [doc 03](../../architecture/03-reconstruction-strategy.md) §1.2 (itens 2, 3 e 8) e §2.2, [mapeamento MARC21](marc21-mapping.md) e [modelo bibliográfico](bibliographic-model.md). A linha de comando `elzevir import` é a tarefa 1.11 ([linha de comando](command-line.md)); o casamento com registros já existentes, a 1.10.
+> Status: v0, task 1.7. Based on [doc 03](../../architecture/03-reconstruction-strategy.md) §1.2 (items 2, 3, and 8) and §2.2, [MARC21 mapping](marc21-mapping.md), and the [bibliographic model](bibliographic-model.md). The `elzevir import` command line is task 1.11 ([command line](command-line.md)). Matching against existing records is task 1.10.
 
-## 1. Comportamento
+## 1. Behavior
 
-`import_marc21(entrada, destino, opções)` lê um arquivo ISO 2709 e grava cada registro como Obra, Instância e Itens. Devolve um relatório: registros lidos, gravados, exemplares gravados e, em ordem de arquivo, cada registro que ficou de fora, com posição, deslocamento em bytes e motivo.
+`import_marc21(entrada, destino, opções)` reads an ISO 2709 file and writes each record as a Work, an Instance, and Items. It returns a report giving the numbers of records read and written and of items written, followed by each rejected record in file order with its position, byte offset, and reason.
 
-1. **Leitura em fluxo**: `MarcReader` com os limites de `Limits` (99.999 bytes, 5.000 campos). A memória não cresce com o arquivo: só um lote de registros fica em memória por vez.
-2. **Pré-cálculo puro, em paralelo**: cada lote (1.024 registros por padrão) é dividido em fatias contíguas, uma por thread. Cada registro é convertido para UTF-8 (`marc21_to_utf8`, tarefa 1.4) e mapeado (`marc_to_bibframe`, tarefa 1.6). Nada aqui lê banco, relógio ou ambiente.
-3. **Confirmação em série, na ordem do arquivo**: os registros mapeados entram na fila limitada da escritora (`AddRecord`), um a um, na ordem do arquivo. Quando a fila está cheia, a importação espera (não recusa). A escritora grava o lote anterior enquanto as threads mapeiam o seguinte.
-4. **Registro de origem**: registro que já chegou em UTF-8 (líder 09 = `a` e bytes válidos) é guardado byte a byte. Registro convertido de MARC-8 ou Latin-1 é guardado já convertido, reescrito em ISO 2709.
-5. **Falha de um registro não para a importação.** Ficam no relatório:
-   - bytes que não são um registro ISO 2709 válido ou passam de um limite (`Unreadable`);
-   - registro sem o que o modelo exige (`Mapping`: sem título, `952` sem unidade ou sem tipo);
-   - registro recusado pela escritora (`Rejected`: unidade ou tipo de item desconhecido, código de barras repetido). Nada dele fica gravado.
-6. **A importação para** só quando a entrada não pode ser lida (erro de E/S) ou a escritora parou. O que já foi confirmado fica.
-7. **Efeitos**: cada registro gravado deixa um `catalog.reindex_instance` em `effect_outbox` (modelo bibliográfico, item 24).
-8. **Interruptor `ELZEVIR_SERIAL`**: quando a lista (separada por vírgula, sem diferença de maiúsculas) contém `import`, o pré-cálculo roda numa thread só. Quem lê a variável é o binário; a camada de aplicação recebe `Parallelism`.
-9. **Digest**: `Store::digest()` resume o conteúdo de todas as tabelas (ordenadas pelo nome e pelas colunas) num FNV-1a de 64 bits. Duas bases construídas pelos mesmos comandos na mesma ordem têm o mesmo digest.
+1. **Streaming reads**: `MarcReader` with the bounds in `Limits` (99,999 bytes, 5,000 fields). Memory use does not grow with the file. Only one batch of records is in memory at a time.
+2. **Pure parallel precomputation**: each batch (1,024 records by default) is divided into contiguous slices, one per thread. Each record is converted to UTF-8 (`marc21_to_utf8`, task 1.4) and mapped (`marc_to_bibframe`, task 1.6). This work reads neither the database, the clock, nor the environment.
+3. **Serial commit in file order**: the mapped records enter the writer's bounded queue (`AddRecord`) one at a time, in file order. When the queue is full, import waits without rejecting records. The writer writes the preceding batch while the threads map the next one.
+4. **Source record**: a record received as UTF-8 (leader position 09 = `a` and valid bytes) is stored byte for byte. A record converted from MARC-8 or Latin-1 is stored after conversion, rewritten in ISO 2709.
+5. **A single record failure does not stop import.** The report includes:
+   - bytes that cannot be parsed as a valid ISO 2709 record or exceed a limit (`Unreadable`);
+   - a record missing something the model requires (`Mapping`: no title, `952` with no branch or item type);
+   - a record rejected by the writer (`Rejected`: unknown branch or item type, duplicate barcode). No part of it is written.
+6. **Import stops** only if the input cannot be read (I/O error) or the writer stops. Committed records are kept.
+7. **Effects**: each record written leaves a `catalog.reindex_instance` entry in `effect_outbox` (bibliographic model, item 24).
+8. **`ELZEVIR_SERIAL` switch**: when this comma-separated, case-insensitive list contains `import`, precomputation runs on a single thread. The binary reads the variable. The application layer receives `Parallelism`.
+9. **Digest**: `Store::digest()` summarizes the contents of every table (sorted by name and columns) as a 64-bit FNV-1a digest. Two databases built by the same commands in the same order have the same digest.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-O Koha importa por `tools/stage-marc-import.pl` e `tools/manage-marc-import.pl` (`C4::ImportBatch`), em duas etapas com tabelas de preparação. O Elzevir não copia essa estrutura: a etapa de preparação e o casamento entram na tarefa 1.10. Aqui só a leitura, o mapeamento e a gravação.
+Koha imports through `tools/stage-marc-import.pl` and `tools/manage-marc-import.pl` (`C4::ImportBatch`), in two stages with staging tables. Elzevir does not copy this structure. Staging and matching are part of task 1.10. This task covers only reading, mapping, and writing.
 
-## 3. Paridade
+## 3. Parity
 
-`livre`. Prova (`crates/elzevir-store/tests/import.rs`):
+`livre`. Evidence (`crates/elzevir-store/tests/import.rs`):
 
-- os 200 registros da base de testes entram inteiros (200 Instâncias, 253 exemplares, 200 registros de origem iguais aos bytes do arquivo, 200 efeitos);
-- **digest igual** em série e em paralelo, com 4 e 16 threads e lotes de 3, 7, 64 e 1.024 registros;
-- o digest muda quando um valor muda;
-- registro quebrado no meio do arquivo: relatado com posição e deslocamento, os vizinhos entram;
-- registros recusados pela escritora: relatados em ordem, sem deixar linhas nem efeitos.
+- all 200 records in the test database are imported in full (200 Instances, 253 items, 200 source records identical to the bytes in the file, 200 effects);
+- **the same digest** with serial and parallel runs, with 4 and 16 threads and batches of 3, 7, 64, and 1,024 records;
+- the digest changes when a value changes;
+- a broken record in the middle of a file is reported with its position and offset, and the neighboring records are imported;
+- records the writer rejects are reported in order without leaving rows or effects.
 
-## 4. Medidas
+## 4. Measurements
 
-`cargo bench -p elzevir-store --bench import` importa os 200 registros repetidos 50 vezes (10.000 registros, sem `952$p` para não repetir código de barras). Numa máquina de 4 núcleos (2026-11-13):
+`cargo bench -p elzevir-store --bench import` imports the 200 records repeated 50 times (10,000 records, with `952$p` omitted to avoid duplicate barcodes). On a 4-core machine (2026-11-13):
 
-| Medida | Resultado | Critério do doc 03 |
+| Measurement | Result | Criterion from doc 03 |
 |---|---|---|
-| Importação completa, em série | ~3.900 registros/s | > 2.000 registros/s |
-| Importação completa, 4 threads | ~3.750 registros/s | |
-| Só leitura e mapeamento, uma thread | ~78.000 registros/s | |
-| Alocações na leitura | 1 no arquivo inteiro | |
-| Alocações na leitura + mapeamento | 141 por registro (linha de base) | < 5 por registro (suspenso) |
+| Full import, serial | ~3,900 records/s | > 2,000 records/s |
+| Full import, 4 threads | ~3,750 records/s | |
+| Reading and mapping only, one thread | ~78,000 records/s | |
+| Allocations when reading | 1 for the entire file | |
+| Allocations when reading and mapping | 141 per record (baseline) | < 5 per record (suspended) |
 
-A escritora é o gargalo: o mapeamento é 20 vezes mais rápido que a gravação, por isso o paralelismo não muda o total.
+The writer is the bottleneck. Mapping is 20 times faster than writing, so parallelism does not change the total.
 
-**Linha de base das alocações** (decisão de Paulo, 2026-11-13): as 141 alocações por registro ficam registradas como linha de base, e o critério de menos de 5 do doc 03 fica suspenso. O mapeamento custa cerca de 5% do tempo da importação, então reescrevê-lo agora seria otimização prematura. Arena e *interning* (doc 03, §2.2 item 5) só entram quando um perfil de memória ou de CPU mostrar necessidade real.
+**Allocation baseline** (Paulo's decision, 2026-11-13). The 141 allocations per record are recorded as the baseline, and the criterion of fewer than 5 in doc 03 is suspended. Mapping accounts for about 5% of import time, so rewriting it now would be premature optimization. Arena allocation and *interning* (doc 03, §2.2 item 5) will only be added when a memory or CPU profile shows an actual need.
 
-## 5. Casos de borda
+## 5. Edge cases
 
-1. Arquivo vazio ou só com espaços e quebras de linha no fim: relatório zerado.
-2. Registro maior que o limite: relatado; a leitura recomeça no próximo terminador.
-3. Arquivo terminado no meio de um registro: o último é relatado como truncado.
-4. Lote menor que o número de threads: as threads que sobram não são criadas.
+1. Empty file or file with only trailing spaces and line breaks: report with all counts zero.
+2. Record over the limit: reported. Reading resumes at the next terminator.
+3. File ending in the middle of a record: the last record is reported as truncated.
+4. Batch smaller than the thread count: surplus threads are not created.
 
-## 6. Fora do escopo
+## 6. Out of scope
 
-O módulo avançado de detecção, preparação, edição e prévia está planejado em
-[importação universal](universal-import.md) (I0–I10), compartilhado pela
-web da equipe e pela CLI. A proposta preserva o contrato descrito acima;
-I0 contém somente documentos, sem novos formatos disponíveis.
+The advanced module for detection, staging, editing, and preview is planned in
+[universal import](universal-import.md) (I0–I10), shared by the staff web
+interface and the CLI. The proposal preserves the contract described above.
+I0 contains documentation only, with no new formats available.
 
-- Casamento com registros existentes e reimportação sem duplicar: tarefa 1.10.
-- MARCXML passa a ser planejado em I3 da spec universal; UNIMARC entra pela projeção MARC21 ([UNIMARC](unimarc.md)). A linha de comando está em [linha de comando](command-line.md).
-- Acelerar a escritora (por exemplo, não serializar os bytes do registro de origem como lista JSON no `audit_log`): quando um caso real pedir.
+- Matching against existing records and reimporting without duplicates: task 1.10.
+- MARCXML is now planned in I3 of the universal spec. UNIMARC is handled by projection to MARC21 ([UNIMARC](unimarc.md)). The CLI is described in [command line](command-line.md).
+- Speeding up the writer (for example, avoiding serializing the source record bytes as a JSON list in `audit_log`): when a real use case calls for it.
