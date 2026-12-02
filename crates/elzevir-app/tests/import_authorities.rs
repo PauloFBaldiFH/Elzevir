@@ -125,3 +125,31 @@ fn explicitly_mapped_authority_table_keeps_order_exact_source_and_unprojected_ce
     let invalid = plan.replace("related_control", "made_up");
     assert!(Plan::parse(invalid.as_bytes()).is_err());
 }
+
+#[test]
+fn unimarc_authorities_preserve_their_original_and_reconcile_to_native_semantic_forms() {
+    use elzevir_app::import::authority::{Plan, digest, document};
+    let xml = r#"<collection xmlns="http://www.loc.gov/MARC21/slim"><record><leader>00000nx  a2200000n  4500</leader><controlfield tag="001">A1</controlfield>
+    <datafield tag="200" ind1=" " ind2="1"><subfield code="a">Nome de teste</subfield><subfield code="f">1900-1950</subfield></datafield>
+    <datafield tag="400" ind1=" " ind2="1"><subfield code="a">Variante de teste</subfield></datafield>
+    <datafield tag="500" ind1=" " ind2="1"><subfield code="a">Nome de teste</subfield><subfield code="3">A2</subfield></datafield>
+    <datafield tag="810" ind1=" " ind2=" "><subfield code="a">Fonte sintética</subfield></datafield>
+    <datafield tag="830" ind1=" " ind2=" "><subfield code="a">Internal</subfield></datafield>
+    </record><record><leader>00000nx  a2200000n  4500</leader><controlfield tag="001">A2</controlfield>
+    <datafield tag="200" ind1=" " ind2="1"><subfield code="a">Nome de teste</subfield><subfield code="f">1960-</subfield></datafield>
+    <datafield tag="500" ind1=" " ind2="1"><subfield code="a">Nome de teste</subfield><subfield code="3">A1</subfield></datafield>
+    </record></collection>"#;
+    let plan = |b: &[u8]| {
+        Plan::parse(&serde_json::to_vec(&serde_json::json!({"version":1,"reader":"unimarc","agency":"example","transport":"xml","source_sha256":digest(b)})).unwrap()).unwrap()
+    };
+    let doc = document(xml.as_bytes().to_vec(), plan(xml.as_bytes())).unwrap();
+    let native = read(XML, Transport::Xml).unwrap();
+    let first = &doc.prepared().units[0];
+    assert_eq!(first.authorized, native.units[0].authorized);
+    assert_eq!(first.variants, native.units[0].variants);
+    assert_eq!(first.sources, native.units[0].sources);
+    assert_eq!(doc.prepared().inventory().resolved, 2);
+    assert!(!first.unprojected.is_empty());
+    assert_eq!(doc.original(), xml.as_bytes());
+    assert!(document(XML.to_vec(), plan(XML)).is_err());
+}

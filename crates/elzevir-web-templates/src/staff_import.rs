@@ -55,6 +55,8 @@ pub enum ImportView {
         unchanged: usize,
         /// Bibliographic occurrences reconciled by identifier.
         linked: usize,
+        /// Count of fields retained only in the private original or partially projected.
+        unprojected: usize,
         /// Whether the operator has already confirmed.
         confirmed: bool,
     },
