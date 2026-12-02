@@ -572,6 +572,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
+        .route("/static/prefetch.js", get(assets::prefetch_script))
         .route("/static/elzevir-theme.js", get(assets::theme_script))
         .route("/static/elzevir-staff.js", get(assets::staff_script))
         .route("/static/elzevir-opac.js", get(assets::opac_script))
