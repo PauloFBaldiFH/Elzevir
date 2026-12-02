@@ -846,6 +846,11 @@ const MIGRATIONS: &[&str] = &[
     include_str!("patron_origins.sql"),
     include_str!("independent_authorities.sql"),
     include_str!("report_library.sql"),
+    "CREATE TABLE IF NOT EXISTS report_branch_grants (
+        staff_id INTEGER NOT NULL REFERENCES staff_accounts(id) ON DELETE CASCADE,
+        branch_id INTEGER NOT NULL REFERENCES branches(id) ON DELETE CASCADE,
+        PRIMARY KEY(staff_id, branch_id)
+    ) STRICT;",
 ];
 
 /// The migration that creates `match_keys`.
