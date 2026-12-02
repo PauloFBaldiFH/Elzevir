@@ -227,7 +227,13 @@ pub enum BatchCommand {
     /// Capture the source through the size-limited staging path.
     Stage(Box<dyn Read + Send>, Option<ImportFormat>),
     /// Capture related source files from one installation.
-    StageSet(String, SourceInputs),
+    StageSet(String, SourceInputs, Option<super::independent::Class>),
+    /// Load a private source captured specifically for this class.
+    ClassList(super::independent::Class),
+    /// A reviewed batch of a single entity class.
+    ClassView(String, super::independent::Class),
+    /// Discard a reviewed private class source.
+    ClassCancel(String, super::independent::Class, u64),
     /// Create a separate source set from one-based positions in a reviewed inventory.
     ArchiveSet(String, u64, String, Vec<usize>),
     /// Inspect one verified original by digest and reader.

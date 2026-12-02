@@ -40,6 +40,17 @@ impl BatchPort for WebImports {
         actor: &StaffIdentity,
         command: BatchCommand,
     ) -> Result<BatchReply, BatchError> {
+        let requested = match &command {
+            BatchCommand::StageSet(_, _, c) => *c,
+            BatchCommand::ClassList(c)
+            | BatchCommand::ClassView(_, c)
+            | BatchCommand::ClassCancel(_, c, _) => Some(*c),
+            BatchCommand::Register(_, _, plan, _) => Some(plan.class()),
+            _ => None,
+        };
+        if requested.is_some_and(|class| !actor.can(class.permission())) {
+            return Err(BatchError::Missing("inaccessible batch".into()));
+        }
         let operator = actor.id;
         let id = u64::try_from(operator.0)
             .map_err(|_| BatchError::Missing("invalid import operator".into()))?;
@@ -69,7 +80,10 @@ pub(crate) fn execute(
     }
     let create = matches!(
         command,
-        BatchCommand::Stage(..) | BatchCommand::StageSet(..) | BatchCommand::List
+        BatchCommand::Stage(..)
+            | BatchCommand::StageSet(..)
+            | BatchCommand::List
+            | BatchCommand::ClassList(_)
     );
     let batches = Batches::open(data_dir, operator, create).map_err(BatchError::Unavailable)?;
     let load = |id: &str| {
@@ -81,7 +95,10 @@ pub(crate) fn execute(
     };
     match command {
         BatchCommand::Register(id, revision, plan, approval) => {
-            let batch = load(&id)?;
+            let batch = batches.load(&id).map_err(BatchError::Missing)?;
+            if batch.class.map_or(!mixed_access, |c| c != plan.class()) {
+                return Err(BatchError::Missing("inaccessible batch".into()));
+            }
             check_revision(&batch, revision)?;
             registration::run(
                 data_dir,
@@ -94,7 +111,28 @@ pub(crate) fn execute(
             )
         }
         BatchCommand::List => list(&batches, mixed_access),
-        BatchCommand::StageSet(origin, inputs) => {
+        BatchCommand::ClassList(class) => {
+            let mut owned = batches.list().map_err(BatchError::Unavailable)?;
+            owned.retain(|b| class_batch(&batches, &b.id, class).is_ok());
+            Ok(BatchReply::List(owned))
+        }
+        BatchCommand::ClassView(id, class) => {
+            let batch = class_batch(&batches, &id, class)?;
+            Ok(view(&batches, batch, None))
+        }
+        BatchCommand::ClassCancel(id, class, revision) => cancel(
+            &batches,
+            class_batch(&batches, &id, class)?,
+            Some(revision),
+            false,
+        ),
+        BatchCommand::StageSet(origin, inputs, class) => {
+            if let Some(class) = class {
+                let batch = batches
+                    .stage_sources(origin, inputs, None, Some(class))
+                    .map_err(BatchError::Invalid)?;
+                return Ok(view(&batches, batch, None));
+            }
             require_mixed_access(mixed_access)?;
             Ok(view(
                 &batches,
@@ -161,6 +199,18 @@ pub(crate) fn execute(
             cancel(&batches, load(&id)?, revision, acknowledge)
         }
     }
+}
+
+fn class_batch(
+    batches: &Batches,
+    id: &str,
+    class: elzevir_app::import::independent::Class,
+) -> Result<Batch, BatchError> {
+    let batch = batches.load(id).map_err(BatchError::Missing)?;
+    if batch.class != Some(class) {
+        return Err(BatchError::Missing("inaccessible batch".into()));
+    }
+    Ok(batch)
 }
 
 fn require_mixed_access(allowed: bool) -> Result<(), BatchError> {

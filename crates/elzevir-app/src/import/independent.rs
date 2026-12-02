@@ -35,7 +35,8 @@ pub fn stamp(source: &[u8], observations: &impl Serialize) -> Result<String, ser
 use super::{authority, patron};
 
 /// The entity class selected by the operator before reading private source fields.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Class {
     /// Native patron registrations.
     Patrons,
@@ -72,6 +73,37 @@ impl Plan {
         match self {
             Self::Patrons(p) => &p.source_sha256,
             Self::Authorities(p) => &p.source_sha256,
+        }
+    }
+}
+
+impl std::str::FromStr for Class {
+    type Err = &'static str;
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        match text {
+            "patrons" => Ok(Self::Patrons),
+            "authorities" => Ok(Self::Authorities),
+            _ => Err("expected patrons or authorities"),
+        }
+    }
+}
+impl Class {
+    /// Native permission required to load and change entities of this class.
+    #[must_use]
+    pub const fn permission(self) -> crate::staff::Permission {
+        match self {
+            Self::Patrons => crate::staff::Permission::Patrons,
+            Self::Authorities => crate::staff::Permission::Cataloguing,
+        }
+    }
+}
+impl Plan {
+    /// Selected independent entity class.
+    #[must_use]
+    pub const fn class(&self) -> Class {
+        match self {
+            Self::Patrons(_) => Class::Patrons,
+            Self::Authorities(_) => Class::Authorities,
         }
     }
 }
