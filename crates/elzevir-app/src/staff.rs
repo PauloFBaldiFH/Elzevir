@@ -132,13 +132,23 @@ pub struct StaffIdentity {
     pub permissions: BTreeSet<Permission>,
 }
 
+/// Permissions required to inspect mixed private data after staff authentication.
+#[must_use]
+pub fn can_inventory_sources(permissions: &BTreeSet<Permission>) -> bool {
+    [
+        Permission::Cataloguing,
+        Permission::Patrons,
+        Permission::Circulation,
+    ]
+    .iter()
+    .all(|permission| permissions.contains(permission))
+}
+
 impl StaffIdentity {
     /// May inspect mixed sources containing catalog, patron and circulation data.
     #[must_use]
     pub fn can_inventory_sources(&self) -> bool {
-        self.can(Permission::Cataloguing)
-            && self.can(Permission::Patrons)
-            && self.can(Permission::Circulation)
+        can_inventory_sources(&self.permissions)
     }
 
     /// Whether this staff member holds `permission`.

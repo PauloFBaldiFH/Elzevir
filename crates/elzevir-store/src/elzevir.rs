@@ -192,3 +192,24 @@ impl StaffDirectory for ElzevirStore {
             .transpose()
     }
 }
+
+/// Check current staff permissions before opening a mixed import source.
+/// # Errors
+/// Returns a storage error if the institution cannot be read.
+pub fn can_review_mixed_import(path: &std::path::Path, operator: u64) -> Result<bool, StoreError> {
+    let Ok(actor) = i64::try_from(operator) else {
+        return Ok(false);
+    };
+    let c = crate::schema::open_reader(path)?;
+    let mut statement = c.prepare("SELECT permission FROM staff_permissions WHERE staff_id=?1")?;
+    let names = statement.query_map([actor], |row| row.get::<_, String>(0))?;
+    let mut permissions = BTreeSet::new();
+    for name in names {
+        let Some(permission) = Permission::from_name(&name?) else {
+            return Ok(false);
+        };
+        permissions.insert(permission);
+    }
+    Ok(permissions.contains(&Permission::StaffInterface)
+        && elzevir_app::staff::can_inventory_sources(&permissions))
+}
