@@ -18,6 +18,37 @@ from capture_backups import wait_for
 from capture_dashboard import Terminal, capture
 
 
+def sign_in(address, login, password):
+    browser = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    url = "http://" + address + "/equipe/login"
+    with browser.open(url, timeout=5) as response:
+        csrf = re.search(r'name="csrf" value="([^"]+)"', response.read().decode())[1]
+    form = urllib.parse.urlencode(dict(login=login, password=password, csrf=csrf)).encode()
+    with browser.open(urllib.request.Request(url, data=form, headers={"Origin": "http://" + address}), timeout=5) as response:
+        assert "/equipe" in response.url and "/login" not in response.url
+
+
+def exercise_administrator(term, address):
+    term.size(150, 42)
+    term.wait_for("Settings")
+    term.click("Settings")
+    term.wait_for("Create administrator")
+    password = secrets.token_urlsafe(20)
+    for secret, result in ((password, "Administrator created"),
+                           (secrets.token_urlsafe(20), "Could not create")):
+        term.click("Create administrator")
+        term.wait_for("New administrator login")
+        term.send(b"additional.admin")
+        term.click("Next")
+        term.send(secret.encode())
+        assert not term.contains(secret)
+        term.click("Next")
+        term.send(secret.encode())
+        term.click("Create administrator", last=True)
+        term.wait_for(result)
+    sign_in(address, "additional.admin", password)
+
+
 def exercise(binary, root, output, baseline):
     env = dict(os.environ, HOME=str(root), XDG_DATA_HOME=str(root), XDG_CONFIG_HOME=str(root),
                TERM="xterm-256color", LC_ALL="C.UTF-8")
@@ -77,13 +108,8 @@ def exercise(binary, root, output, baseline):
         assert not (data / "elzevir-runtime.json").exists()
         term.click("Start service")
         wait_for(lambda: (data / "elzevir-runtime.json").exists(), "explicit service start")
-        browser = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
-        url = "http://" + address + "/equipe/login"
-        with browser.open(url, timeout=5) as response:
-            csrf = re.search(r'name="csrf" value="([^"]+)"', response.read().decode())[1]
-        form = urllib.parse.urlencode(dict(login="admin", password=password, csrf=csrf)).encode()
-        with browser.open(urllib.request.Request(url, data=form, headers={"Origin": "http://" + address}), timeout=5) as response:
-            assert "/equipe" in response.url and "/login" not in response.url
+        sign_in(address, "admin", password)
+        exercise_administrator(term, address)
         print("PTY OK: language, masked password, editable review, persisted destination, explicit start and staff sign-in.")
     finally:
         term.close()

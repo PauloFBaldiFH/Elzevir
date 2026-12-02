@@ -404,19 +404,25 @@ fn read_password_line(reader: impl BufRead) -> Result<String, String> {
         .to_owned())
 }
 
-fn populate(
-    data_dir: &Path,
-    config: &Path,
-    source: &str,
+pub(crate) fn create_administrator(
+    store: &elzevir_store::ElzevirStore,
+    login: &str,
+    password: &str,
+) -> Result<(), ()> {
+    validate_login(login).map_err(|_| ())?;
+    if password.len() > 1024 || password.chars().count() < 8 {
+        return Err(());
+    }
+    let hash = hash_password(password).map_err(|_| ())?;
+    write_administrator(store, login, hash).map_err(|_| ())
+}
+
+fn write_administrator(
+    store: &elzevir_store::ElzevirStore,
     login: &str,
     hash: String,
-    profile: Option<Profile>,
-    messages: &Messages,
 ) -> Result<(), String> {
-    // On errors, DataDir drops the store before releasing the single-writer lock.
-    let data = crate::open_store(data_dir)?;
-    let outcome = data
-        .store
+    let outcome = store
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: login.to_owned(),
             password_hash: hash,
@@ -436,6 +442,21 @@ fn populate(
     if !matches!(outcome, WriteOutput::StaffCreated(_)) {
         return Err("unexpected answer while creating administrator".to_owned());
     }
+    Ok(())
+}
+
+fn populate(
+    data_dir: &Path,
+    config: &Path,
+    source: &str,
+    login: &str,
+    hash: String,
+    profile: Option<Profile>,
+    messages: &Messages,
+) -> Result<(), String> {
+    // On errors, DataDir drops the store before releasing the single-writer lock.
+    let data = crate::open_store(data_dir)?;
+    write_administrator(&data.store, login, hash)?;
     if let Some(profile) = profile {
         use elzevir_app::catalog::CatalogCommand;
         let key = match profile {

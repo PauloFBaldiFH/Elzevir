@@ -453,6 +453,19 @@ impl Collector {
         {
             self.latest = Some(release);
         }
+        if let ObservationRequest::Administrator(login, password) = request {
+            let created =
+                crate::runtime_info::read(&self.directory.join(crate::runtime_info::NAME))
+                    .ok()
+                    .is_some_and(|info| {
+                        crate::admin::create_administrator(&info, login, password.expose()).is_ok()
+                    });
+            self.operation_result = Some(if created {
+                "account-created"
+            } else {
+                "account-refused"
+            });
+        }
         if let ObservationRequest::Operate(operation) = request {
             if matches!(operation, elzevir_panel::Operation::BackupNow { .. }) {
                 self.manual_job = None;

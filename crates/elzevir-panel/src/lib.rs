@@ -54,8 +54,8 @@ pub use addresses::{
     AddressBook, PublicCheck, RemoteAddress, StaffAccess, Tunnel, TunnelLog, TunnelState, TunnelTab,
 };
 pub use diagnostics::{
-    CheckResult, DiagnosticAction, Diagnostics, ExportState, LogEntry, LogEvent, LogFeed, LogState,
-    ObservationRequest,
+    AccountPassword, CheckResult, DiagnosticAction, Diagnostics, ExportState, LogEntry, LogEvent,
+    LogFeed, LogState, ObservationRequest,
 };
 pub use live::{
     Component, Details, Host, Institution, LiveState, Mode, ServerStatus, Snapshot, Storage,
@@ -424,6 +424,17 @@ impl Panel {
         matches!(&self.mode, Mode::Live(state) if state.institution.managed)
     }
 
+    fn can_create_administrator(&self) -> bool {
+        !self.diagnostics.pending
+            && self.inspection.is_none()
+            && backup_center::sample(self).is_some_and(|s| {
+                matches!(
+                    s.status,
+                    ServerStatus::Running(_) | ServerStatus::Degraded(_)
+                )
+            })
+    }
+
     /// The settings form, filled with the values read when the panel opened;
     /// only an institution with a configuration file has any.
     fn settings(&self) -> Option<Operation> {
@@ -721,6 +732,10 @@ impl Panel {
                 policy
             }
             (Section::Backup, 'n' | 'v' | 'e' | 'k' | 'o') => backup_operation(key),
+            (Section::Settings, 'n') if self.can_create_administrator() => {
+                self.diagnostics.account_requested = true;
+                return true;
+            }
             (Section::Restart | Section::Settings, 'c') => match self.settings() {
                 Some(operation) => operation,
                 None => return false,
