@@ -79,14 +79,39 @@ pub(crate) fn execute(
         ));
     }
     let batches = open_batches(data_dir, operator, &command)?;
-    let load = |id: &str| {
-        let batch = batches.load(id).map_err(BatchError::Missing)?;
-        if !mixed_access && batch.is_source_set() {
-            return Err(BatchError::Missing("inaccessible batch".into()));
-        }
-        Ok(batch)
-    };
+    if matches!(command, BatchCommand::MixedReview(..))
+        && (!mixed_access
+            || !elzevir_store::can_review_mixed_import(&data_dir.join("elzevir.db"), operator)
+                .map_err(|e| BatchError::Unavailable(e.to_string()))?)
+    {
+        return Err(BatchError::Missing("inaccessible batch".into()));
+    }
+    execute_batch(data_dir, operator, live, mixed_access, batches, command)
+}
+
+fn execute_batch(
+    data_dir: &Path,
+    operator: u64,
+    live: LiveStore<'_>,
+    mixed_access: bool,
+    batches: Batches,
+    command: BatchCommand,
+) -> Result<BatchReply, BatchError> {
+    let load = |id: &str| load_for_access(&batches, id, mixed_access);
+    let load_revision = |id: &str, revision| current_batch(load(id)?, revision);
     match command {
+        BatchCommand::MixedReview(id, revision, digest, plan, classes, movements) => {
+            let batch = load_revision(&id, revision)?;
+            if batch.class.is_some() {
+                return Err(BatchError::Missing("inaccessible batch".into()));
+            }
+            batches
+                .review_member(batch, &digest, |_, input| {
+                    elzevir_app::import::mixed::review(input, &plan, &classes, movements)
+                })
+                .map(BatchReply::MixedReview)
+                .map_err(BatchError::Invalid)
+        }
         BatchCommand::Register(id, revision, plan, approval) => {
             let batch = batches.load(&id).map_err(BatchError::Missing)?;
             if batch.class.map_or(!mixed_access, |c| c != plan.class()) {
@@ -134,16 +159,14 @@ pub(crate) fn execute(
             None,
         )),
         BatchCommand::Inspect(id, revision, digest, reader) => {
-            let batch = load(&id)?;
-            check_revision(&batch, revision)?;
+            let batch = load_revision(&id, revision)?;
             batches
                 .inspect(batch, &digest, reader)
                 .map(BatchReply::Inspection)
                 .map_err(BatchError::Invalid)
         }
         BatchCommand::Relations(id, revision, selection, from) => {
-            let batch = load(&id)?;
-            check_revision(&batch, revision)?;
+            let batch = load_revision(&id, revision)?;
             batches
                 .relations(batch, selection, from)
                 .map(BatchReply::Relations)
@@ -165,14 +188,26 @@ pub(crate) fn execute(
             preview(data_dir, live, &batches, load(&id)?, revision, from)
         }
         BatchCommand::Confirm(id, revision) => {
-            let batch = load(&id)?;
-            check_revision(&batch, revision)?;
+            let batch = load_revision(&id, revision)?;
             confirm(data_dir, live, &batches, batch).map(BatchReply::Completed)
         }
         BatchCommand::Cancel(id, revision, acknowledge) => {
             cancel(&batches, load(&id)?, revision, acknowledge)
         }
     }
+}
+
+fn load_for_access(batches: &Batches, id: &str, mixed_access: bool) -> Result<Batch, BatchError> {
+    let batch = batches.load(id).map_err(BatchError::Missing)?;
+    if batch.is_source_set() && !mixed_access {
+        return Err(BatchError::Missing("inaccessible batch".into()));
+    }
+    Ok(batch)
+}
+
+fn current_batch(batch: Batch, revision: u64) -> Result<Batch, BatchError> {
+    check_revision(&batch, revision)?;
+    Ok(batch)
 }
 
 fn open_batches(

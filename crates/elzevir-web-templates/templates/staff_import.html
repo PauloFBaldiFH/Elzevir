@@ -97,6 +97,16 @@
       <label for="authority-plan">{{ t.get("import-authority-plan") }}</label><textarea id="authority-plan" name="plan" rows="4" required></textarea>
       <button>{{ t.get("import-authority-review") }}</button>
     </form>
+    <form method="post" action="/equipe/acervo/importar/{{ id }}/dependencias">
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
+      <label>{{ t.get("import-file") }} <select name="digest">{% for member in members %}<option value="{{ member.sha256 }}">{{ member.name }}</option>{% endfor %}</select></label>
+      <label>{{ t.get("import-mixed-plan") }} <textarea name="plan" rows="4" required></textarea></label>
+      <label><input type="checkbox" name="catalog">{{ t.get("import-mixed-catalog") }}</label>
+      <label><input type="checkbox" name="patrons">{{ t.get("import-mixed-patrons") }}</label>
+      <label><input type="checkbox" name="authorities">{{ t.get("import-mixed-authorities") }}</label>
+      <label><input type="checkbox" name="movements">{{ t.get("import-mixed-movements") }}</label>
+      <button>{{ t.get("import-mixed-review") }}</button>
+    </form>
     <form method="post" action="/equipe/acervo/importar/{{ id }}/relacoes">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
       <label for="relation-method">{{ t.get("import-rel-method") }}</label>

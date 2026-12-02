@@ -1,0 +1,355 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Source-local dependency review for explicitly mapped mixed datasets.
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::io::BufRead;
+
+use serde::{Deserialize, Serialize};
+
+use super::{postgres, preview::MAX_IMPORT_FILE_BYTES};
+
+/// Classes whose source rows the operator wants to review.
+#[derive(Debug, Clone, Copy, Eq, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Class {
+    /// Descriptions and their items.
+    Catalog,
+    /// Independent registrations.
+    Patrons,
+    /// Independent headings.
+    Authorities,
+}
+
+impl std::str::FromStr for Class {
+    type Err = &'static str;
+
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
+        match value {
+            "catalog" => Ok(Self::Catalog),
+            "patrons" => Ok(Self::Patrons),
+            "authorities" => Ok(Self::Authorities),
+            _ => Err("expected catalog, patrons or authorities"),
+        }
+    }
+}
+
+/// Explicit bindings. Each role can name its own source table and key columns.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Plan {
+    version: u32,
+    descriptions: Option<Entity>,
+    items: Option<Item>,
+    patrons: Option<Entity>,
+    authorities: Option<Entity>,
+    contributions: Option<Contribution>,
+    movements: Option<Movement>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Entity {
+    table: String,
+    id: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Item {
+    table: String,
+    id: String,
+    description: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Contribution {
+    table: String,
+    description: String,
+    authority: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Movement {
+    table: String,
+    id: String,
+    patron: String,
+    item: String,
+    returned: String,
+}
+
+/// Rows with all source-local dependencies, and rows requiring resolution.
+#[derive(Default, Debug, Serialize)]
+pub struct Counts {
+    /// Rows with unique, complete source keys and dependencies.
+    pub ready: usize,
+    /// Rows with missing or conflicting keys.
+    pub pending: usize,
+}
+
+/// Aggregate counts for the selected classes and their relationships.
+#[derive(Default, Debug, Serialize)]
+pub struct Report {
+    /// Classes requested by the operator.
+    pub classes: Vec<Class>,
+    /// Whether circulation dependencies were requested.
+    pub include_movements: bool,
+    /// COPY rows outside the selected bindings, including unrecognized tables.
+    pub outside_selection: u64,
+    /// Bibliographic descriptions.
+    pub descriptions: Counts,
+    /// Items and their descriptions.
+    pub items: Counts,
+    /// Patron registrations.
+    pub patrons: Counts,
+    /// Authority records.
+    pub authorities: Counts,
+    /// Typed references from descriptions to authorities.
+    pub contributions: Counts,
+    /// Resolved movements with a null return date.
+    pub open: usize,
+    /// Resolved movements with a valid return date.
+    pub returned: usize,
+    /// Transactions referencing patrons and items.
+    pub movements: Counts,
+}
+
+#[derive(Default)]
+struct Dataset<'a> {
+    table: &'a str,
+    columns: Vec<&'a str>,
+    rows: Vec<[String; 4]>,
+}
+
+impl<'a> Dataset<'a> {
+    fn bind<const N: usize>(
+        binding: Option<(&'a String, [&'a String; N])>,
+    ) -> Result<Self, String> {
+        let Some((table, keys)) = binding else {
+            return Ok(Self::default());
+        };
+        let columns: Vec<_> = keys.iter().map(|s| s.as_str()).collect();
+        if table.is_empty()
+            || columns.iter().any(|name| name.is_empty())
+            || columns.iter().collect::<BTreeSet<_>>().len() != N
+        {
+            return Err("missing or repeated key column in source binding".into());
+        }
+        Ok(Self {
+            table,
+            columns,
+            rows: Vec::new(),
+        })
+    }
+
+    fn positions(&self, columns: &[String]) -> Result<Vec<usize>, &'static str> {
+        self.columns
+            .iter()
+            .map(|name| {
+                columns
+                    .iter()
+                    .position(|column| column == name)
+                    .ok_or("missing mapped column")
+            })
+            .collect()
+    }
+
+    fn identities(&self, eligible: impl Fn(&[String; 4]) -> bool) -> (Counts, BTreeSet<&str>) {
+        let mut ids = HashMap::new();
+        for row in &self.rows {
+            ids.entry(row[0].as_str())
+                .and_modify(|unique| *unique = false)
+                .or_insert(true);
+        }
+        let valid: BTreeSet<_> = self
+            .rows
+            .iter()
+            .filter(|row| {
+                !row[0].is_empty() && ids.get(row[0].as_str()) == Some(&true) && eligible(row)
+            })
+            .map(|row| row[0].as_str())
+            .collect();
+        (counts(self.rows.len(), valid.len()), valid)
+    }
+}
+
+fn counts(total: usize, ready: usize) -> Counts {
+    Counts {
+        ready,
+        pending: total - ready,
+    }
+}
+
+fn entity(e: &Entity) -> (&String, [&String; 1]) {
+    (&e.table, [&e.id])
+}
+
+/// Read all COPY blocks before returning any counts. Only mapped key cells enter memory.
+/// # Errors
+/// Rejects unsupported plans, missing selected roots, ambiguous layouts and input limits.
+pub fn review(
+    input: impl BufRead,
+    plan: &Plan,
+    classes: &[Class],
+    movements: bool,
+) -> Result<Report, String> {
+    let selected: BTreeSet<_> = classes.iter().collect();
+    if plan.version != 1 || selected.is_empty() || selected.len() != classes.len() {
+        return Err("invalid version or class selection".into());
+    }
+    let catalog = selected.contains(&Class::Catalog);
+    let patrons = selected.contains(&Class::Patrons);
+    let authorities = selected.contains(&Class::Authorities);
+    if (catalog && plan.descriptions.is_none())
+        || (patrons && plan.patrons.is_none())
+        || (authorities && plan.authorities.is_none())
+    {
+        return Err("missing selected class binding".into());
+    }
+
+    let mut datasets = [
+        Dataset::bind(plan.descriptions.as_ref().filter(|_| catalog).map(entity))?,
+        Dataset::bind(
+            plan.items
+                .as_ref()
+                .filter(|_| catalog)
+                .map(|r| (&r.table, [&r.id, &r.description])),
+        )?,
+        Dataset::bind(plan.patrons.as_ref().filter(|_| patrons).map(entity))?,
+        Dataset::bind(
+            plan.authorities
+                .as_ref()
+                .filter(|_| authorities)
+                .map(entity),
+        )?,
+        Dataset::bind(
+            plan.contributions
+                .as_ref()
+                .filter(|_| catalog)
+                .map(|r| (&r.table, [&r.description, &r.authority])),
+        )?,
+        Dataset::bind(
+            plan.movements
+                .as_ref()
+                .filter(|_| movements)
+                .map(|r| (&r.table, [&r.id, &r.patron, &r.item, &r.returned])),
+        )?,
+    ];
+    let outside_selection = read_source(input, &mut datasets)?;
+    Ok(reconcile(&datasets, classes, movements, outside_selection))
+}
+
+fn read_source(input: impl BufRead, datasets: &mut [Dataset]) -> Result<u64, String> {
+    let mut layouts = BTreeMap::new();
+    for (index, dataset) in datasets
+        .iter()
+        .enumerate()
+        .filter(|(_, d)| !d.table.is_empty())
+    {
+        if layouts.insert(dataset.table, (index, None)).is_some() {
+            return Err("table selected for multiple roles".into());
+        }
+    }
+    let mut row_count = 0;
+    let inventory = postgres::scan(input, MAX_IMPORT_FILE_BYTES, |table, columns, data| {
+        let Some((index, layout)) = layouts.get_mut(table) else {
+            return Ok(());
+        };
+        let dataset = datasets.get_mut(*index).ok_or("invalid dataset index")?;
+        if layout.is_none() {
+            *layout = Some(dataset.positions(columns)?);
+        }
+        row_count += 1;
+        if row_count > 500_000 {
+            return Err("mixed review row limit exceeded");
+        }
+        let mut row: [String; 4] = Default::default();
+        for (i, value) in data.split(|b| *b == b'\t').enumerate() {
+            if let Some(slot) = layout.iter().flatten().position(|position| *position == i) {
+                if slot == 3 {
+                    row[3].push_str(movement_status(value));
+                    continue;
+                }
+                if value == br"\N" {
+                    continue;
+                }
+                if value.len() > 256 || value.contains(&b'\\') {
+                    return Err("unsupported source key length or escape");
+                }
+                let cell = row.get_mut(slot).ok_or("unsupported key width")?;
+                cell.push_str(
+                    std::str::from_utf8(value).map_err(|_| "invalid source key encoding")?,
+                );
+            }
+        }
+        dataset.rows.push(row);
+        Ok(())
+    })
+    .map_err(|error| error.to_string())?;
+    for d in datasets.iter().filter(|d| !d.table.is_empty()) {
+        d.positions(
+            &inventory
+                .get(d.table)
+                .ok_or("missing mapped table")?
+                .columns,
+        )?;
+    }
+    Ok(inventory
+        .iter()
+        .filter(|(name, _)| !layouts.contains_key(name.as_str()))
+        .map(|(_, table)| table.rows)
+        .sum())
+}
+
+// A text COPY null denotes an open loan. Blank or malformed dates require review.
+fn movement_status(value: &[u8]) -> &'static str {
+    if value == br"\N" {
+        return "open";
+    }
+    if value.len() == 10
+        && std::str::from_utf8(value).is_ok_and(|text| text.parse::<jiff::civil::Date>().is_ok())
+    {
+        return "returned";
+    }
+    ""
+}
+
+fn reconcile(
+    datasets: &[Dataset; 6],
+    classes: &[Class],
+    include_movements: bool,
+    outside_selection: u64,
+) -> Report {
+    let [desc, units, people, headings, links, loans] = datasets;
+    let (descriptions, titles) = desc.identities(|_| true);
+    let (items, copies) = units.identities(|row| titles.contains(row[1].as_str()));
+    let (patrons, cards) = people.identities(|_| true);
+    let (authorities, names) = headings.identities(|_| true);
+    let ready = links
+        .rows
+        .iter()
+        .filter(|row| titles.contains(row[0].as_str()) && names.contains(row[1].as_str()))
+        .count();
+    let contributions = counts(links.rows.len(), ready);
+    let (movements, resolved) = loans.identities(|row| {
+        !row[3].is_empty() && cards.contains(row[1].as_str()) && copies.contains(row[2].as_str())
+    });
+    let open = loans
+        .rows
+        .iter()
+        .filter(|row| row[3] == "open" && resolved.contains(row[0].as_str()))
+        .count();
+    Report {
+        open,
+        returned: movements.ready - open,
+        classes: classes.to_vec(),
+        include_movements,
+        outside_selection,
+        descriptions,
+        items,
+        patrons,
+        authorities,
+        contributions,
+        movements,
+    }
+}
