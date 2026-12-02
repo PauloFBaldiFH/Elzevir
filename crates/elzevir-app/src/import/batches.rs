@@ -110,6 +110,8 @@ pub enum BatchState {
 
 /// Metadata safe to show to the batch owner.
 pub struct BatchSummary {
+    /// Access scope fixed when the operator captured a single-class batch.
+    pub class: Option<super::independent::Class>,
     /// Opaque batch identity.
     pub id: String,
     /// Current recipe revision.
