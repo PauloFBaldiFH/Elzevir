@@ -63,3 +63,14 @@ For a registration export carried in MARC, replace the table's `delimiter` and
 These are example institutional assignments. The recipe must account for every
 field and subfield in the source. Repeated scalar values and unknown selectors
 stop preparation before enrollment. The MARC registration reader accepts UTF-8.
+
+### Registrations selected inside a mixed COPY source
+
+A registration recipe may bind one PostgreSQL text COPY table and its exact
+ordered column names in `copy`. Every source column has an explicit native
+destination or omission. The reviewed member belongs to a mixed source set
+and the operator needs its full private inventory permissions. The native
+writer rechecks registration permission, identity, registries and stamp.
+An invalid row, a changed layout or an incomplete later table invalidates the
+entire preparation. Missing mandatory registration fields require another
+source or an explicit correction before confirmation.

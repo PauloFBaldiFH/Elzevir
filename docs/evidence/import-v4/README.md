@@ -359,3 +359,14 @@ items, two registrations, two headings, one contribution, one open loan and
 one returned loan. One contribution and one movement remain pending. Two
 operator rows are outside the selection. The counts measure source-local key
 resolution before native validation. The read-only review has no commit step.
+
+The mixed registration writer has a separate test with complete, fictional
+registration fields and a staff table sharing the same column names. The
+CLI previews it, Staff confirms it, and an offline replay finds one existing
+patron. The original mixed dependency fixture has no surname. A native
+registration cannot be committed from that fixture alone.
+
+```sh
+cargo test --locked -p elzevir-app -p elzevir-store --test import_patrons
+cargo test --locked -p elzevir --test staff_import patron_copy_selection
+```
