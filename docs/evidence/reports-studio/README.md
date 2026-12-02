@@ -21,7 +21,7 @@ The repository fixes the Koha 26.05.05, commit `4f25ee4`. The submodule was not 
 | Reporting library | Private by account, title, search, order, pagination, recording with review control, history query, copy of a revision and transfer of the definition by JSON file | `inventory_studio_checks_each_route_and_reopens_private_revisions` |
 | Categories, bookmarks, sharing | Pending | Metadata and concessions are missing by definition |
 | Saved SQL and parameters | A SELECT, projection of five whole fields, comparisons, CASE and aggregations, an entire parameter per execution | `reports::studio_tests` Tests and Screen Dictionary |
-| Visual programming | Orderable projection, predicate sockets, AND/OR/NOT, drag or use keyboard, undo/redo, subset conversion | `e2e/report-studio.mjs`; relational operators, sub-consultations, more types and parameters remain pending |
+| Visual programming | Orderable projection, six integer comparisons, predicate sockets, AND/OR/NOT, drag or use keyboard, undo/redo, subset conversion | `e2e/report-studio.mjs`; relational operators, sub-consultations, more types and parameters remain pending |
 | Massive results | Previous 1,000 copies and up to 100 lines. Existing fixed reports have their own semantics | Full block downloads use a consistent file read. Interactive navigation is live. Explicit cancellation is missing on the interface |
 | Export formats | CSV, TSV, JSON, ODS and XLSX from the preview with an explicit export permission. CSV, TSV and JSON also cover the complete collection in block mode | Reading spreadsheets by calamine in the tests. In Chromium, verification of all 30 thousand lines of the three integral formats |
 | Charts | Ready reports have bars of the largest 12 categories of each measure with accessible table | Ranking test includes Total name group, synthetic total and exclusion of surplus groups. Axis designer, series and other types remain pending |
@@ -50,7 +50,7 @@ The repository fixes the Koha 26.05.05, commit `4f25ee4`. The submodule was not 
 | 100.000 | 1,000 | 625 | 695 |
 | 1,000,000 | 1,000 | 652 | 761 |
 
-Editor JavaScript has 7,481 bytes without compression and uses only browser APIs. There is still a lack of baseline before/after boot and RSS, latency under concurrent circulation, export flow and full disk testing.
+Editor JavaScript has 7,606 bytes without compression and uses only browser APIs. There is still a lack of baseline before/after boot and RSS, latency under concurrent circulation, export flow and full disk testing.
 
 ## Continuation
 
