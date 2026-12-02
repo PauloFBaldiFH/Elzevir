@@ -100,6 +100,7 @@ pub(super) async fn submit(
                 create: r.create,
                 unchanged: r.unchanged,
                 linked: r.linked,
+                unprojected: r.unprojected_fields,
                 confirmed,
             },
             StatusCode::OK,

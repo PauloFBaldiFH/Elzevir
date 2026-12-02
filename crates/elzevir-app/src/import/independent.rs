@@ -10,6 +10,8 @@ pub struct Review {
     pub unchanged: usize,
     /// Bibliographic occurrences linked to a scoped authority.
     pub linked: usize,
+    /// Source fields retained in the authority document with incomplete semantic projection.
+    pub unprojected_fields: usize,
     /// Digest binding the private row projections and native observations.
     pub stamp: String,
 }
