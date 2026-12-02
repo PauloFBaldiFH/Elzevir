@@ -134,8 +134,8 @@ pub struct ReportStudio<'a> {
     pub generated: Option<&'a str>,
     /// Navigation for the displayed inventory result.
     pub scope: StudioScope,
-    /// Exact number of items matching the blocks in one full inventory snapshot.
-    pub matching_items: Option<u64>,
+    /// Matching items by withdrawal status from one full inventory snapshot.
+    pub matching_items: Option<WithdrawalCounts>,
     /// Rendered preview, preserving SQL NULL as a separate value.
     pub result: Option<StudioResult>,
 }
@@ -158,6 +158,32 @@ pub struct ReportHistory<'a> {
     pub body: &'a str,
     /// Revision number, mode and UTC save time.
     pub revisions: &'a [(i64, String, String)],
+}
+
+/// Item counts by withdrawal status for a complete inventory block report.
+#[derive(Default)]
+pub struct WithdrawalCounts {
+    /// Matching items whose withdrawal flag is clear.
+    pub retained: u64,
+    /// Matching items whose withdrawal flag is set.
+    pub withdrawn: u64,
+}
+
+impl WithdrawalCounts {
+    fn total(&self) -> u64 {
+        self.retained + self.withdrawn
+    }
+
+    fn meter_maximum(&self) -> u64 {
+        self.total().max(1)
+    }
+
+    fn categories(&self) -> [(&'static str, u64); 2] {
+        [
+            ("studio-retained-items", self.retained),
+            ("studio-withdrawn-items", self.withdrawn),
+        ]
+    }
 }
 
 /// Bounded preview and its source coverage.

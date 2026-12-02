@@ -114,7 +114,7 @@ pub use staff_record_form::{
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
     DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
-    ReportTemplates, StaffReports, StudioResult, StudioScope,
+    ReportTemplates, StaffReports, StudioResult, StudioScope, WithdrawalCounts,
 };
 
 use askama::Template;

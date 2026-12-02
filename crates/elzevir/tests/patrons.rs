@@ -2854,11 +2854,25 @@ fn check_full_inventory_exports(
             &format!("csrf={token}&format=count&{extras}"),
         )
     };
-    for (extras, expected) in [("after=1200", 250), ("value=1", 1000), ("value=42", 0)] {
+    let all = r#"definition={"version":1,"columns":["instance_id"],"filter":null}"#;
+    for (extras, retained, withdrawn) in [
+        ("after=1200", 250, 0),
+        ("value=1", 0, 1000),
+        ("value=42", 0, 0),
+        (all, 250, 1000),
+    ] {
         let response = count(extras);
         assert_status(&response, 200);
-        assert!(response.contains(&format!("Matching items: <strong>{expected}</strong>")));
+        let total = retained + withdrawn;
+        assert!(response.contains(&format!("Matching items: <strong>{total}</strong>")));
+        for (label, value) in [("Not withdrawn", retained), ("Withdrawn", withdrawn)] {
+            assert!(response.contains(&format!(
+                r#"<meter aria-label="{label}" min="0" max="{}" value="{value}">"#,
+                total.max(1)
+            )));
+        }
     }
+    assert_status(&count(r#"definition={"version":1,"columns":[]}"#), 422);
     assert_status(&count("mode=sql"), 400);
     let run = |format: &str, extras: &str| {
         request(

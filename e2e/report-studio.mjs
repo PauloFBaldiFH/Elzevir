@@ -38,6 +38,9 @@ try {
   await page.locator('input[name="value"]').fill("-1");
   await page.getByRole("button", {name:"Count all matching items"}).click();
   assert.equal(await page.getByRole("status").filter({hasText:"Matching items:"}).innerText(), "Matching items: 0");
+  for (const name of ["Not withdrawn", "Withdrawn"]) {
+    assert.equal(await page.getByRole("meter", {name, exact:true}).getAttribute("value"), "0");
+  }
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"home_branch_id"});
   assert.equal(await page.locator('input[name="value"]').inputValue(), "-1");
   await newReport.click();
