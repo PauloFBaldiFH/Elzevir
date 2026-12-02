@@ -313,6 +313,40 @@ mod studio_tests {
     }
 
     #[test]
+    fn inventory_comparisons_keep_boundary_rows_when_converted() {
+        let sample = [[1, 1, 1, 1, 0], [2, 1, 1, 1, 0], [3, 1, 1, 1, 0]];
+        for (op, ids) in [
+            ("<", vec![1]),
+            ("<=", vec![1, 2]),
+            (">", vec![3]),
+            (">=", vec![2, 3]),
+            ("=", vec![2]),
+            ("<>", vec![1, 3]),
+            ("!=", vec![1, 3]),
+        ] {
+            let sql = format!(
+                "SELECT item_id FROM inventory_v1 WHERE item_id{op}:value ORDER BY item_id"
+            );
+            let blocks = Definition::from_sql(&sql).unwrap();
+            let expected: Vec<_> = ids
+                .into_iter()
+                .map(|id| vec![Some(Cell::Integer(id))])
+                .collect();
+            assert_eq!(
+                studio::block_page(&sample, blocks, 2).unwrap().0.rows,
+                expected,
+                "{op}"
+            );
+        }
+        for op in ["< =", "! =", "< >", "=>", "><"] {
+            let sql = format!(
+                "SELECT item_id FROM inventory_v1 WHERE item_id {op} :value ORDER BY item_id"
+            );
+            assert!(Definition::from_sql(&sql).is_none(), "{op}");
+        }
+    }
+
+    #[test]
     fn preview_limits_separate_the_source_from_the_output() {
         let items: Vec<_> = (1..=1001).map(|id| [id, 1, 1, 1, 0]).collect();
         let result = studio::preview(

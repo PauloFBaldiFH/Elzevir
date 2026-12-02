@@ -19,10 +19,16 @@ impl Definition {
             return None;
         }
         let mut normalized = String::new();
-        for ch in sql.chars() {
-            if ",()=><;".contains(ch) {
+        let mut chars = sql.chars().peekable();
+        while let Some(ch) = chars.next() {
+            if ",()=><!;".contains(ch) {
                 normalized.push(' ');
                 normalized.push(ch);
+                if let Some(second) =
+                    chars.next_if(|&next| matches!((ch, next), ('<' | '>' | '!', '=') | ('<', '>')))
+                {
+                    normalized.push(second);
+                }
                 normalized.push(' ');
             } else {
                 normalized.push(ch.to_ascii_lowercase());
@@ -125,6 +131,10 @@ impl<'a> Tokens<'a> {
         match op {
             "=" => Some(Predicate::Equal(field)),
             ">" => Some(Predicate::Greater(field)),
+            "!=" | "<>" => Some(Predicate::NotEqual(field)),
+            "<" => Some(Predicate::Less(field)),
+            "<=" => Some(Predicate::LessOrEqual(field)),
+            ">=" => Some(Predicate::GreaterOrEqual(field)),
             _ => None,
         }
     }
