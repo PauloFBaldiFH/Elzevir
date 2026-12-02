@@ -713,6 +713,7 @@ mod configuration_tests {
                 directory.path(),
                 "[::]:9099".parse().unwrap(),
                 false,
+                None,
             )
             .unwrap(),
         )
@@ -786,6 +787,7 @@ mod configuration_tests {
             directory.path(),
             "127.0.0.1:9099".parse().unwrap(),
             false,
+            None,
         )
         .unwrap();
         std::fs::write(&config, &original).unwrap();
