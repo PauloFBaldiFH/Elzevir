@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Editable starting definitions for inventory reports.
 
+use std::sync::Arc;
+
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -14,6 +16,7 @@ use crate::{AppState, render};
 #[serde(rename_all = "snake_case")]
 enum InventoryTemplate {
     OwningBranch,
+    HoldingBranch,
     Withdrawn,
 }
 
@@ -21,6 +24,42 @@ enum InventoryTemplate {
 pub(super) struct TemplateQuery {
     template: InventoryTemplate,
     branch: Option<i64>,
+}
+
+async fn branches(state: &AppState) -> Result<Vec<(i64, String)>, StatusCode> {
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    tokio::task::spawn_blocking(move || {
+        catalog.codes().map(|codes| {
+            codes
+                .branches
+                .into_iter()
+                .map(|b| (b.id.0, b.name))
+                .collect()
+        })
+    })
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
+}
+
+pub(super) async fn list(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let (_, account) = match access(&state, &headers).await {
+        Ok(pair) => pair,
+        Err(response) => return *response,
+    };
+    if state.reports.is_none() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    let branches = match branches(&state).await {
+        Ok(rows) => rows,
+        Err(status) => return status.into_response(),
+    };
+    let page = elzevir_web_templates::ReportTemplates {
+        t: &state.inner.i18n,
+        branches,
+        can_sql: account.permissions.contains(&Permission::ReportSql),
+    };
+    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
 pub(super) async fn open(
@@ -37,13 +76,29 @@ pub(super) async fn open(
     }
     let t = &state.inner.i18n;
     let input = match query.template {
-        InventoryTemplate::OwningBranch => {
+        kind @ (InventoryTemplate::OwningBranch | InventoryTemplate::HoldingBranch) => {
             let Some(branch) = query.branch.filter(|id| *id > 0) else {
                 return StatusCode::BAD_REQUEST.into_response();
             };
+            match branches(&state).await {
+                Ok(rows) if !rows.iter().any(|(id, _)| *id == branch) => {
+                    return StatusCode::NOT_FOUND.into_response();
+                }
+                Err(status) => return status.into_response(),
+                Ok(_) => {}
+            }
+            let (title, field) = if matches!(kind, InventoryTemplate::OwningBranch) {
+                ("studio-template-owning", "home_branch_id")
+            } else {
+                ("studio-template-holding", "holding_branch_id")
+            };
             Input {
-                name: t.get("studio-template-owning"),
-                definition: r#"{"version":1,"columns":["item_id","instance_id","home_branch_id","holding_branch_id","withdrawn"],"filter":{"equal":"home_branch_id"}}"#.into(),
+                name: t.get(title),
+                definition: serde_json::json!({
+                    "version": 1,
+                    "columns": ["item_id","instance_id","home_branch_id","holding_branch_id","withdrawn"],
+                    "filter": {"equal": field}
+                }).to_string(),
                 value: branch,
                 ..Input::default()
             }

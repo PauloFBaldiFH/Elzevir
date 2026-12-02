@@ -107,8 +107,10 @@ Blocks and SQL use the same isolated projection, keeping operator SQL away
 from the library database. No patron data is copied. See ADR 0009 and the
 matrix in `docs/evidence/reports-studio/` for coverage and remaining milestones.
 
-On the new-report screen, **Report templates** opens editable drafts. **Items by
-owning branch** uses the entered branch ID as the integer run parameter. It includes
+On the new-report screen, open **Report templates** and choose a branch by name.
+**Items by owning branch** filters on the item’s home branch. **Items by holding
+branch** filters on its current holding branch. Each draft uses the selected branch ID
+as its integer run parameter and includes
 active and withdrawn items, ordered by item ID, and shows the instance, owning and
 holding branches, and withdrawal flag. Preview samples the inventory. Browse and
 full block export use the same filter over the entire inventory. Saving records the

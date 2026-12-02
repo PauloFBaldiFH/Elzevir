@@ -2513,6 +2513,17 @@ fn check_inventory_templates(
     let get = |query: &str, cookie: &str| {
         request(addr, "GET", &format!("{path}/modelo?{query}"), cookie, "")
     };
+    let chooser = |cookie| request(addr, "GET", &format!("{path}/modelos"), cookie, "");
+    let choices = chooser(designer);
+    assert_status(&choices, 200);
+    assert!(choices.contains(r#"<option value="2">Anexo</option>"#));
+    assert!(!choices.contains("template=withdrawn"));
+    assert!(chooser(analyst).contains("template=withdrawn"));
+    assert_status(&chooser(cataloguer), 403);
+    let holding = get("template=holding_branch&branch=2", designer);
+    assert_status(&holding, 200);
+    assert!(holding.contains("Items by holding branch"));
+    assert_status(&get("template=holding_branch&branch=9999", designer), 404);
     let branch = get("template=owning_branch&branch=2", designer);
     assert_status(&branch, 200);
     assert!(branch.contains("Items by owning branch"));
