@@ -2231,6 +2231,21 @@ fn individual_loan_reports_use_the_assigned_lending_branches_on_every_page() {
     let last = page(&cir, "?after=51");
     assert!(last.contains("<td>Biblioteca Central</td><td>52</td>"));
     assert_eq!(last.matches("<td>Biblioteca Central</td>").count(), 1);
+    let overdue = page(&cir, "?due_before=2026-03-10");
+    assert_status(&overdue, 200);
+    assert!(overdue.contains("href=\"?after=51&amp;due_before=2026-03-10\""));
+    assert!(!overdue.contains("<td>Anexo</td>"));
+    let last_overdue = page(&cir, "?after=51&due_before=2026-03-10");
+    assert!(last_overdue.contains("<td>52</td><td>2026-03-09</td><td>1</td>"));
+    db.execute(
+        "UPDATE loans SET due='2026-03-08T23:59:00-03:00[America/Sao_Paulo]' WHERE id=52",
+        [],
+    )
+    .unwrap();
+    let boundary = page(&cir, "?due_before=2026-03-09");
+    assert_eq!(boundary.matches("<td>Biblioteca Central</td>").count(), 1);
+    assert!(boundary.contains("<td>52</td>") && boundary.contains("<td>1</td>"));
+    assert_status(&page(&cir, "?due_before=invalid"), 400);
     db.execute("DELETE FROM report_branch_grants WHERE branch_id=1", [])
         .unwrap();
     let revoked = page(&cir, "?after=51");

@@ -4,11 +4,16 @@
 <div class="reports">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
 <h1>{{ t.get("reports-open-loans") }}</h1>
+<form method="get">
+<label>{{ t.get("reports-due-before") }} <input type="date" name="due_before" value="{{ due_before }}" required></label>
+<button>{{ t.get("reports-show-overdue") }}</button>
+{% if filtered %}<a href="/equipe/relatorios/emprestimos">{{ t.get("reports-all-open") }}</a>{% endif %}
+</form>
 {% if rows.is_empty() %}<p>{{ t.get("reports-open-loans-empty") }}</p>
 {% else %}<table class="report-lines">
-<thead><tr><th scope="col">{{ t.get("reports-branch") }}</th><th scope="col">{{ t.get("studio-item") }}</th><th scope="col">{{ t.get("reports-due-date") }}</th></tr></thead>
-<tbody>{% for (branch,item,due) in rows %}<tr><td>{{ branch }}</td><td>{{ item }}</td><td>{{ due }}</td></tr>{% endfor %}</tbody>
+<thead><tr><th scope="col">{{ t.get("reports-branch") }}</th><th scope="col">{{ t.get("studio-item") }}</th><th scope="col">{{ t.get("reports-due-date") }}</th>{% if filtered %}<th scope="col">{{ t.get("reports-days-overdue") }}</th>{% endif %}</tr></thead>
+<tbody>{% for (branch,item,due,days) in rows %}<tr><td>{{ branch }}</td><td>{{ item }}</td><td>{{ due }}</td>{% if filtered %}<td>{% if let Some(n) = days %}{{ n }}{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
 </table>{% endif %}
-{% if let Some(id) = next %}<a href="?after={{ id }}">{{ t.get("studio-next") }}</a>{% endif %}
+{% if let Some(id) = next %}<a href="?after={{ id }}{% if filtered %}&amp;due_before={{ due_before }}{% endif %}">{{ t.get("studio-next") }}</a>{% endif %}
 </div>
 {% endblock %}
