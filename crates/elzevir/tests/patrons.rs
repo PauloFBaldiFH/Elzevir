@@ -2180,6 +2180,66 @@ fn patron_cards_are_printed_from_the_search_and_the_record() {
 }
 
 #[test]
+fn individual_loan_reports_use_the_assigned_lending_branches_on_every_page() {
+    let data = tempfile::tempdir().unwrap();
+    let patron = library(data.path());
+    stock(data.path());
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<52)
+        INSERT INTO items(id,instance_id,home_branch,holding_branch,policy_id)
+        SELECT n,instance_id,home_branch,holding_branch,policy_id FROM seq,items WHERE id=1",
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO loans(id,item_id,patron_id,branch_id,issued_at,due,on_site)
+        SELECT id,id,?1,CASE WHEN id=1 THEN 2 ELSE 1 END,'2026-03-02','2026-03-09',0 FROM items",
+        [patron],
+    )
+    .unwrap();
+
+    let assign = |login: &str, branch: &str, revoke: bool| {
+        let mut cli = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+        cli.args(["staff", "report-branch", "--data-dir"])
+            .arg(data.path())
+            .args(["--login", login, "--branch", branch]);
+        if revoke {
+            cli.arg("--revoke");
+        }
+        cli.output().unwrap().status.success()
+    };
+    assert!(!assign("missing", "1", false));
+    assert!(!assign("cir", "99", false));
+    assert!(assign("cir", "1", false));
+    assert!(assign("cir", "1", false));
+    assert!(assign("cir", "2", false));
+    assert!(assign("cir", "2", true));
+    assert!(assign("cat", "2", false));
+    let (_server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let path = "/equipe/relatorios/emprestimos";
+    let page =
+        |cookie: &str, query: &str| request(address, "GET", &format!("{path}{query}"), cookie, "");
+    assert_status(&page("", ""), 303);
+    assert_status(&page(&sign_in(address, "cat"), ""), 403);
+    let first = page(&cir, "?branch=2");
+    assert_status(&first, 200);
+    assert!(first.contains("cache-control: no-store"));
+    assert_eq!(first.matches("<td>Biblioteca Central</td>").count(), 50);
+    assert!(!first.contains("<td>Anexo</td>"));
+    assert!(first.contains("href=\"?after=51\""));
+    let last = page(&cir, "?after=51");
+    assert!(last.contains("<td>Biblioteca Central</td><td>52</td>"));
+    assert_eq!(last.matches("<td>Biblioteca Central</td>").count(), 1);
+    db.execute("DELETE FROM report_branch_grants WHERE branch_id=1", [])
+        .unwrap();
+    let revoked = page(&cir, "?after=51");
+    assert_status(&revoked, 200);
+    assert!(revoked.contains("No open loans on this page"));
+    assert!(!revoked.contains("<td>"));
+}
+
+#[test]
 fn the_reports_are_shown_and_downloaded_as_csv() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());

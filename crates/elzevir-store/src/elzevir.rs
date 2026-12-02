@@ -78,6 +78,34 @@ impl CommandHandler for ElzevirHandler {
             WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
             WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
             WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
+            WriteCommand::Staff(StaffCommand::SetReportBranch {
+                login,
+                branch,
+                grant,
+            }) => {
+                let db = tx.connection();
+                let staff: Option<i64> = db
+                    .query_row(
+                    "SELECT s.id FROM staff_accounts s, branches b WHERE s.login=?1 AND b.id=?2",
+                    params![login, branch],
+                    |r| r.get(0),
+                )
+                .optional()
+                .map_err(StoreError::from)?;
+                let Some(staff) = staff else {
+                    return Err(CommandFailed::Rejected(
+                        WriteRefusal::UnknownReportAssignment,
+                    ));
+                };
+                let sql = if *grant {
+                    "INSERT INTO report_branch_grants(staff_id,branch_id) VALUES(?1,?2) ON CONFLICT DO NOTHING"
+                } else {
+                    "DELETE FROM report_branch_grants WHERE staff_id=?1 AND branch_id=?2"
+                };
+                db.execute(sql, params![staff, branch])
+                    .map_err(StoreError::from)?;
+                Ok(WriteOutput::ReportBranchUpdated)
+            }
             WriteCommand::Staff(StaffCommand::Create {
                 login,
                 password_hash,
