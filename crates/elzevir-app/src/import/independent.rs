@@ -16,6 +16,17 @@ pub struct Review {
     pub stamp: String,
 }
 
+/// Review of a joint native registration transaction.
+#[derive(Serialize)]
+pub struct CombinedReview {
+    /// Patron projection and native observations.
+    pub patrons: Review,
+    /// Authority projection and native observations.
+    pub authorities: Review,
+    /// Confirmation bound to both plans, observations and the staged revision.
+    pub stamp: String,
+}
+
 /// Hash a typed, versioned private observation without putting its content in a report.
 /// # Errors
 /// Serialization failure.

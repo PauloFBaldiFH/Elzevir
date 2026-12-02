@@ -32,15 +32,7 @@ pub(super) fn run(
                 Plan::Patrons(p) => {
                     Candidates::Patrons(p.agency.clone(), patron::prepare(input, p)?)
                 }
-                Plan::Authorities(p) => {
-                    use std::io::Read;
-                    let mut bytes = Vec::new();
-                    input
-                        .take(authority::MAX_BYTES as u64 + 1)
-                        .read_to_end(&mut bytes)
-                        .map_err(|_| "authority source unavailable")?;
-                    Candidates::Authorities(authority::document(bytes, p.clone())?)
-                }
+                Plan::Authorities(p) => Candidates::Authorities(document(input, p)?),
             })
         })
         .map_err(BatchError::Invalid)?;
@@ -59,36 +51,22 @@ pub(super) fn run(
         &observed,
     ))
     .map_err(|_| BatchError::Invalid("invalid entity plan".into()))?;
-    let batches = Batches::open(data, operator, false).map_err(BatchError::Unavailable)?;
-    let mut current = batches.load(&prepared.batch).map_err(BatchError::Missing)?;
-    check_revision(&current, prepared.revision)?;
-    if current.state != super::State::Review
-        || current.sources.as_ref().map(|s| &s.origin) != Some(origin)
-    {
-        return Err(BatchError::Conflict("source changed during review".into()));
-    }
-    if let Some(approval) = approval {
-        if approval != review.stamp || current.preview_sha256.as_deref() != Some(approval) {
-            return Err(BatchError::Conflict("entity review changed".into()));
-        }
-        let local;
-        let store = if let Some((store, _)) = live {
-            store
-        } else {
-            local = crate::open_store(data).map_err(BatchError::Unavailable)?;
-            &local.store
-        };
-        let command = candidates.command(origin.clone(), observed, mixed);
-        let result = store
-            .submit_as(actor, command)
-            .map_err(|_| BatchError::Unavailable("entity writer unavailable".into()))?
-            .wait();
-        if !matches!(
-            result,
-            Ok(WriteOutput::PatronsImported(_) | WriteOutput::AuthoritiesImported(_))
-        ) {
-            return Err(BatchError::Conflict("entities require a new review".into()));
-        }
+    let (batches, mut current) = checked_batch(
+        data,
+        operator,
+        &prepared.batch,
+        prepared.revision,
+        origin,
+        approval,
+        &review.stamp,
+    )?;
+    if approval.is_some() {
+        submit(
+            data,
+            live,
+            actor,
+            candidates.command(origin.clone(), observed, mixed),
+        )?;
     } else {
         current.preview_sha256 = Some(review.stamp.clone());
         batches.save(&current).map_err(BatchError::Unavailable)?;
@@ -108,19 +86,9 @@ impl Candidates {
         origin: &str,
         live: LiveStore<'_>,
     ) -> Result<Review, String> {
-        match (self, live) {
-            (Self::Patrons(agency, rows), Some((store, _))) => {
-                store.readers().review_patrons(actor, origin, agency, rows)
-            }
-            (Self::Patrons(agency, rows), None) => {
-                elzevir_store::review_patrons(&data.join("elzevir.db"), actor, origin, agency, rows)
-            }
-            (Self::Authorities(doc), Some((store, _))) => {
-                store.readers().review_authorities(actor, origin, doc)
-            }
-            (Self::Authorities(doc), None) => {
-                elzevir_store::review_authorities(&data.join("elzevir.db"), actor, origin, doc)
-            }
+        match self {
+            Self::Patrons(agency, rows) => review_patrons(data, actor, origin, live, agency, rows),
+            Self::Authorities(doc) => review_authorities(data, actor, origin, live, doc),
         }
     }
     fn command(self, origin: String, stamp: String, mixed: bool) -> WriteCommand {
@@ -140,5 +108,174 @@ impl Candidates {
                 }))
             }
         }
+    }
+}
+
+fn document(
+    input: &mut dyn std::io::BufRead,
+    p: &authority::Plan,
+) -> Result<authority::Document, String> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    input
+        .take(authority::MAX_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "authority source unavailable")?;
+    authority::document(bytes, p.clone())
+}
+fn checked_batch(
+    data: &Path,
+    operator: u64,
+    id: &str,
+    revision: u64,
+    origin: &str,
+    approval: Option<&str>,
+    stamp: &str,
+) -> Result<(Batches, Batch), BatchError> {
+    let batches = Batches::open(data, operator, false).map_err(BatchError::Unavailable)?;
+    let current = batches.load(id).map_err(BatchError::Missing)?;
+    check_revision(&current, revision)?;
+    if current.state != super::State::Review
+        || current.sources.as_ref().map(|s| s.origin.as_str()) != Some(origin)
+    {
+        return Err(BatchError::Conflict("source changed during review".into()));
+    }
+    if approval.is_some_and(|a| a != stamp || current.preview_sha256.as_deref() != Some(a)) {
+        return Err(BatchError::Conflict("entity review changed".into()));
+    }
+    Ok((batches, current))
+}
+pub(super) fn both(
+    data: &Path,
+    operator: u64,
+    live: LiveStore<'_>,
+    batches: Batches,
+    batch: Batch,
+    selection: (&(patron::Plan, authority::Plan), Option<&str>),
+) -> Result<BatchReply, BatchError> {
+    use elzevir_app::import::independent::CombinedReview;
+    let (plans, approval) = selection;
+    if batch.class.is_some() {
+        return Err(BatchError::Missing("mixed source set required".into()));
+    }
+    let actor =
+        i64::try_from(operator).map_err(|_| BatchError::Missing("invalid operator".into()))?;
+    let prepared = batches
+        .review_pair(
+            batch,
+            &plans.0.source_sha256,
+            &plans.1.source_sha256,
+            |p, a| Ok((patron::prepare(p, &plans.0)?, document(a, &plans.1)?)),
+        )
+        .map_err(BatchError::Invalid)?;
+    let origin = &prepared.sources.origin;
+    let (rows, doc) = prepared.report;
+    let patrons = review_patrons(data, actor, origin, live, &plans.0.agency, &rows)
+        .map_err(BatchError::Conflict)?;
+    let authorities =
+        review_authorities(data, actor, origin, live, &doc).map_err(BatchError::Conflict)?;
+    let stamp = patron::fingerprint(&(
+        "registrations-v1",
+        &prepared.batch,
+        prepared.revision,
+        &prepared.manifest_sha256,
+        plans,
+        &patrons.stamp,
+        &authorities.stamp,
+    ))
+    .map_err(|_| BatchError::Invalid("invalid registration plans".into()))?;
+    let (batches, mut current) = checked_batch(
+        data,
+        operator,
+        &prepared.batch,
+        prepared.revision,
+        origin,
+        approval,
+        &stamp,
+    )?;
+    if approval.is_some() {
+        let pair = (
+            patron::Command {
+                origin: origin.clone(),
+                agency: plans.0.agency.clone(),
+                rows,
+                stamp: patrons.stamp.clone(),
+                mixed: true,
+            },
+            authority::Command {
+                origin: origin.clone(),
+                document: doc,
+                stamp: authorities.stamp.clone(),
+            },
+        );
+        submit(
+            data,
+            live,
+            actor,
+            WriteCommand::ImportRegistrations(Box::new(pair)),
+        )?;
+    } else {
+        current.preview_sha256 = Some(stamp.clone());
+        batches.save(&current).map_err(BatchError::Unavailable)?;
+    }
+    Ok(BatchReply::Registrations(CombinedReview {
+        patrons,
+        authorities,
+        stamp,
+    }))
+}
+
+fn review_patrons(
+    data: &Path,
+    actor: i64,
+    origin: &str,
+    live: LiveStore<'_>,
+    agency: &str,
+    rows: &[patron::Row],
+) -> Result<Review, String> {
+    match live {
+        Some((store, _)) => store.readers().review_patrons(actor, origin, agency, rows),
+        None => {
+            elzevir_store::review_patrons(&data.join("elzevir.db"), actor, origin, agency, rows)
+        }
+    }
+}
+fn review_authorities(
+    data: &Path,
+    actor: i64,
+    origin: &str,
+    live: LiveStore<'_>,
+    doc: &authority::Document,
+) -> Result<Review, String> {
+    match live {
+        Some((store, _)) => store.readers().review_authorities(actor, origin, doc),
+        None => elzevir_store::review_authorities(&data.join("elzevir.db"), actor, origin, doc),
+    }
+}
+
+fn submit(
+    data: &Path,
+    live: LiveStore<'_>,
+    actor: i64,
+    command: WriteCommand,
+) -> Result<(), BatchError> {
+    let local;
+    let store = if let Some((store, _)) = live {
+        store
+    } else {
+        local = crate::open_store(data).map_err(BatchError::Unavailable)?;
+        &local.store
+    };
+    let result = store
+        .submit_as(actor, command)
+        .map_err(|_| BatchError::Unavailable("entity writer unavailable".into()))?
+        .wait();
+    match result {
+        Ok(
+            WriteOutput::PatronsImported(_)
+            | WriteOutput::AuthoritiesImported(_)
+            | WriteOutput::RegistrationsImported,
+        ) => Ok(()),
+        _ => Err(BatchError::Conflict("entities require a new review".into())),
     }
 }
