@@ -2496,6 +2496,10 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     assert_status(&post("mode=sql"), 403);
     assert_status(&post("mode=blocks&format=json"), 403);
     assert_status(&post("mode=blocks&format=full_csv"), 403);
+    let count = post("mode=blocks&format=count");
+    assert_status(&count, 200);
+    assert!(count.contains("Matching items: <strong>1</strong>"));
+    assert_status(&post("format=count&definition=%7B%7D"), 422);
     let full = post("mode=blocks&format=browse");
     assert_status(&full, 200);
     assert!(full.contains("End of inventory.") && full.contains("<td>1</td>"));
@@ -2841,6 +2845,21 @@ fn check_full_inventory_exports(
         WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<1250)
         INSERT INTO items(id,instance_id,home_branch,holding_branch,policy_id,withdrawn)
         SELECT n,instance_id,home_branch,holding_branch,policy_id,n<=1000 FROM seq,items WHERE id=1").unwrap();
+    let count = |extras: &str| {
+        request(
+            addr,
+            "POST",
+            path,
+            form,
+            &format!("csrf={token}&format=count&{extras}"),
+        )
+    };
+    for (extras, expected) in [("after=1200", 250), ("value=1", 1000), ("value=42", 0)] {
+        let response = count(extras);
+        assert_status(&response, 200);
+        assert!(response.contains(&format!("Matching items: <strong>{expected}</strong>")));
+    }
+    assert_status(&count("mode=sql"), 400);
     let run = |format: &str, extras: &str| {
         request(
             addr,

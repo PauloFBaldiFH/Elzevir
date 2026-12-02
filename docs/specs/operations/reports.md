@@ -186,6 +186,12 @@ shows up to 100 matches. An empty page may have a continuation if items
 remain. This is a live read, so changes between pages may affect results.
 Operator SQL and preview downloads use the sample.
 
+**Count all matching items** returns the exact number of inventory items that
+match the current blocks and parameter, including matches beyond the preview
+sample. The count uses one snapshot from the start of the collection and
+requires Report Studio access. A scan that exceeds the 60-second limit
+returns an error.
+
 In **Download all matches**, choose CSV, TSV, or JSON. The export uses the
 current blocks and parameter value, starts at the first item, and traverses
 pages in ID order. It requires studio and export permissions. Each download
