@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Checkouts and checkins through the real store (docs/specs/circulacao/emprestimo.md,
-//! docs/specs/circulacao/devolucao.md, docs/specs/circulacao/suspensao.md).
+//! Checkouts and checkins through the real store (docs/specs/circulation/checkout.md,
+//! docs/specs/circulation/check-in.md, docs/specs/circulation/suspension.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -2080,6 +2080,12 @@ fn the_reports_match_the_counts_read_from_the_tables() {
         returns,
     };
     assert_eq!(circulation, [line("Anexo", 2, 0), line("Central", 0, 1)]);
+    // The same closed loan has two events, each at its own desk on its own day.
+    for (day, expected) in [(2, line("Anexo", 1, 0)), (10, line("Central", 0, 1))] {
+        let day = date(2026, 3, day);
+        let period = Period::new(day, day).unwrap();
+        assert_eq!(library.store.circulation(period).unwrap(), [expected]);
+    }
     // The same counts straight from the tables.
     let issued: i64 = library.read(
         "SELECT (SELECT count(*) FROM loans WHERE issued_at LIKE '2026-03-%')
@@ -2112,6 +2118,88 @@ fn the_reports_match_the_counts_read_from_the_tables() {
         .map(|line: &CollectionLine| (line.class, line.items))
         .collect();
     assert_eq!(classes, [(Some(0), 1), (Some(800), 1), (None, 1)]);
+}
+
+#[test]
+fn circulation_keeps_the_category_at_return_after_patron_changes() {
+    use elzevir_app::patrons::{PatronDesk, PatronUpdate};
+    use elzevir_app::reports::{CirculationLine, Period, ReportReader};
+
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.rules(&[("maxissueqty", "5"), ("issuelength", "7")]);
+    for barcode in ["A1", "A2"] {
+        library.item(barcode, ItemStatus::default());
+        library
+            .lend(barcode, "2026-03-02T10:00:00-03:00", false)
+            .unwrap();
+    }
+    library
+        .give_back("A1", library.central, "2026-03-03T10:00:00-03:00")
+        .unwrap();
+
+    let change = |command| submit(&library.store, WriteCommand::Patrons(command)).unwrap();
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(new_category))) =
+        change(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Researcher".to_owned(),
+            enrolment: Enrolment::Until(date(2026, 12, 31)),
+        }))
+    else {
+        panic!("missing new category");
+    };
+    let stored = library.store.patron(library.patron).unwrap().unwrap();
+    let original = stored.fields.category;
+    change(PatronCommand::Update(Box::new(PatronUpdate {
+        patron: library.patron,
+        row_version: stored.row_version,
+        fields: PatronFields {
+            category: new_category,
+            reading_history: ReadingHistory::Kept,
+            ..stored.fields
+        },
+    })));
+
+    let march = || {
+        library
+            .store
+            .circulation(Period::new(date(2026, 3, 1), date(2026, 3, 31)).unwrap())
+            .unwrap()
+    };
+    let line = |branch: &str, category: Option<&str>, checkouts, returns| CirculationLine {
+        branch: branch.into(),
+        category: category.map(str::to_owned),
+        checkouts,
+        returns,
+    };
+    assert_eq!(
+        march(),
+        [
+            line("Anexo", Some("Adulto"), 1, 0),
+            line("Anexo", Some("Researcher"), 1, 0),
+            line("Central", Some("Adulto"), 0, 1),
+        ]
+    );
+    library
+        .give_back("A2", library.central, "2026-03-04T10:00:00-03:00")
+        .unwrap();
+    let linked_returns = || library.read::<i64>("SELECT count(patron_id) FROM returned_loans");
+    assert_eq!(linked_returns(), 1);
+    let before_anonymization = march();
+    change(PatronCommand::Anonymize(library.patron));
+    assert_eq!(linked_returns(), 0);
+    assert_eq!(march(), before_anonymization);
+    change(PatronCommand::ChangeCategory(CategoryChange::Delete(
+        original,
+    )));
+    assert_eq!(
+        march(),
+        [
+            line("Anexo", Some("Researcher"), 1, 0),
+            line("Anexo", None, 1, 0),
+            line("Central", Some("Researcher"), 0, 1),
+            line("Central", None, 0, 1),
+        ]
+    );
 }
 
 fn set_status(

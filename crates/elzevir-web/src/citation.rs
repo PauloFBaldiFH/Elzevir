@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The citation and interchange formats of one record, for the staff and for the OPAC
-//! (docs/specs/catalogo/citacao-e-intercambio.md, items 1 to 5).
+//! (docs/specs/catalog/citation-and-interchange.md, items 1 to 5).
 
 use std::sync::Arc;
 

@@ -1,8 +1,8 @@
 {
  "koha_version": "26.05.05.000",
  "spec": [
-  "docs/specs/circulacao/renovacao.md",
-  "docs/specs/circulacao/suspensao.md"
+  "docs/specs/circulation/renewal.md",
+  "docs/specs/circulation/suspension.md"
  ],
  "recorder": "tools/checkin-recorder/record.py",
  "patron": {

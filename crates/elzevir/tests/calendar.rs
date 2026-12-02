@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's due date and fine tests hold with each calendar saved by the store and read back
-//! (docs/specs/circulacao/calendario.md; doc 03, task 3.3).
+//! (docs/specs/circulation/calendar.md; doc 03, task 3.3).
 
 use std::path::{Path, PathBuf};
 

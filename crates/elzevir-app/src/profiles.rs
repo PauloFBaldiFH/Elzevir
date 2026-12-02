@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The typed parts of a Work and an Instance that the form edits with fields of their own
-//! (docs/specs/catalogo/edicao.md, items 25 to 27). Each names a part of the model, never
+//! (docs/specs/catalog/editing.md, items 25 to 27). Each names a part of the model, never
 //! a MARC tag; there is no profile per category (bibframe-completo.md, items 24 and 25).
 
 /// A typed part of a Work.
@@ -49,6 +49,6 @@ pub enum InstanceField {
     Notes,
     /// The subclasses of the entity (bibframe-completo.md, item 14).
     Classes,
-    /// Whether the OPAC leaves it out (docs/specs/catalogo/ocultar-no-opac.md).
+    /// Whether the OPAC leaves it out (docs/specs/catalog/opac-visibility.md).
     OpacHidden,
 }

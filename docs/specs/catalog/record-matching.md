@@ -1,0 +1,90 @@
+# Record matching on import (v0)
+
+> Status: v0, task 1.10 (parts 1 and 2). Based on [doc 03](../../architecture/03-reconstruction-strategy.md) §3.2 (Koha default rules), [import](import.md), and the [bibliographic model](bibliographic-model.md). Task criterion: **reimporting the same file creates no duplicates**.
+
+## 1. Behavior
+
+### Matching rules
+
+1. An import can use **one** matching rule or none (the default, as in Koha: "do not look for matching records"). Without a rule, the import does exactly what [import](import.md) already did.
+2. The rules are the three Koha defaults (`marc21_default_matching_rules.yml`), each with one match point weighted 1000 and a threshold of 1000, so a single matching key suffices.
+
+| Rule | Incoming record keys | Stored record keys |
+|---|---|---|
+| `Isbn` | each normalized Instance ISBN (020 `$a`) | same keys, stored on write |
+| `Issn` | each normalized Instance ISSN (022 `$a`) | same |
+| `KohaBiblionumber` | `999 $c` from the source record (the `biblionumber` from a Koha export) | `999 $c` from the stored source record |
+
+3. **ISBN normalization** (Koha: `Koha::Util::Normalize::ISBN`, which calls `C4::Koha::NormalizeISBN` with `ISBN-13` and without hyphens). Digits and `X` are retained. An ISBN-10 with a valid check digit becomes ISBN-13 (`978` + 9 digits + new digit). A valid ISBN-13 (`978` or `979`) stays as it is. An invalid ISBN becomes the uppercase key with no hyphens or spaces.
+4. **ISSN**: uppercase without hyphens or spaces.
+5. The first numeric `999$c` provides the `biblionumber`. Supply the same stable `origin` in each batch from the installation. Migration 61 stores identifiers by installation, entity, system, and value. Legacy records of unknown provenance require review.
+6. Keys for every saved record (whether imported or cataloged) are stored in `match_keys (instance_id, rule, key)`, indexed by `(rule, key)`, and written in the same transaction as the record. Migration 5 creates the table and computes keys for existing records.
+
+### Decision per record
+
+7. The match is performed **by the writer at write time**, in the same transaction. This lets a record also match an earlier record in the **same file**. In Koha, staging compares only against the catalog, and two copies in the same file become two records. Here they become one (area with discretion; improves the task criterion).
+8. Preview distinguishes absence, unique candidate, ambiguity, and conflict. Replacement requires known provenance and one candidate. Preview includes the Work, related Instances, items, holding library, and open loans. The writer rechecks candidates, versions, and ownership when confirming each record.
+9. Action **on match** (`on_match`): `Ignore` (keeps the stored record as it is), `CreateNew` (writes a new record anyway), or `Replace` (imported description replaces the stored one, item 16).
+10. Action **on no match** (`on_no_match`): `CreateNew` (default) or `Ignore` (does not write).
+11. **Items** (`items`), as in `C4::ImportBatch::_get_commit_action`:
+
+| `items` | Record matched | Record did not match |
+|---|---|---|
+| `AlwaysAdd` (default) | adds to the matched Instance | writes with the new record |
+| `AddOnlyForMatches` | adds to the matched Instance | does not write |
+| `AddOnlyForNew` | does not write | writes with the new record |
+| `Replace` | replaces by barcode and adds the rest to the matched Instance | does not write |
+| `Ignore` | does not write | does not write |
+
+   With `on_match = CreateNew`, items follow the "matched" column but go to the new record, as in Koha.
+12. When confirming a reviewed unit, an item rejection rolls back all changes to that record, including the Work's changes. Direct import with an add rule retains the per-item failure report.
+13. Adding or replacing an item increments the version of the Instance holding it and triggers reindexing, as with `AddItem`.
+
+### Replacement
+
+16. **Replace the description** (`on_match = Replace`, or the cataloging command `ReplaceRecord`), as with `ModBiblio`. The stored Work and Instance receive the fields of the new record (titles, category, classification, summary, edition, publication, extent, series), and languages, contributions, subjects, identifiers, source record, and matching keys are replaced with those from the new record. IDs, items, the Hub, and relationships between Works (absent from MARC) remain. The versions of **all Instances of the Work** increase and they are reindexed because their pages show the Work. `ReplaceRecord` on an unknown Instance is rejected. Items from the record passed to the command are not used.
+17. Item replacement requires that the barcode belong to the reviewed Instance. If the source provides `952$9`, the writer also checks the `itemnumber` for that installation. A conflict prevents the write. Replacement preserves local fields absent from the input, including accession number, call number, copy number, and notes.
+
+### Report
+
+14. The import report now includes the following besides counts of records read and written and items written:
+    - **matched**: each record that matched, with its file position and matched Instance (even if nothing was added to it, or a new record was written with `on_match = CreateNew`);
+    - **replaced**: records whose description replaced the stored one, and **items replaced**;
+    - **skipped**: unmatched records that were not written (`on_no_match = Ignore`);
+    - **rejected items**: record position, item position in the record, and reason.
+15. A rejected item leaves nothing behind. Each item is written in its own savepoint, rolled back on rejection.
+
+## 2. Origin in Koha
+
+- Rules: `installer/data/mysql/en/marcflavour/marc21/optional/marc21_default_matching_rules.yml`. Score and threshold: `C4::Matcher::get_matches`.
+- Keys: `C4::Matcher::_get_match_keys`, `ISBN` normalization (`Koha::Util::Normalize::ISBN`).
+- Actions: `C4::ImportBatch::_get_commit_action` and `BatchCommitRecords`. Items: `_batchCommitItems`.
+- Koha stages imports in tables (`import_batches`, `import_records`) and matches during staging. Elzevir matches on write, without staging tables.
+- `AggressiveMatchOnISBN` (variants with and without hyphens, ISBN-10 and 13 on search) is covered by normalization to ISBN-13 on both sides.
+- The `itemnumber` is stored in `item_origins`. Origin participates in the lookup, and the barcode identifies the item in the destination catalog.
+- `Business::ISBN` also validates group and publisher ranges. Elzevir checks only the check digit.
+
+## 3. Parity
+
+`livre` (import is outside required parity), with Koha as a reference. Evidence:
+
+- `crates/elzevir-domain`: ISBN normalization (ISBN-10 with `X`, ISBN-13, invalid values, hyphens, and spaces).
+- `crates/elzevir-app`: decision per action (item 11 table) and record keys, including `999 $c`.
+- `crates/elzevir-store/tests/matching.rs`, with the 200 records from the test database:
+  - **reimporting the same file with `KohaBiblionumber` writes no new records or items**. Works, Instances, items, source records, keys, and versions stay the same (only the `audit_log` records the commands). The 253 items are rejected one at a time for duplicate barcodes;
+  - with `Isbn`, only records without an ISBN are written again;
+  - `AddOnlyForMatches` adds to the matched Instance only items with a new barcode and increments the version of each Instance that received an item;
+  - `on_match = CreateNew` writes the new record with its items;
+  - without a rule, import continues to write everything;
+  - `on_no_match = Ignore` does not write an unmatched record;
+  - two copies of the same record in one file become one record;
+  - migration 5 computes keys for a database created before it;
+  - `on_match = Replace` replaces the description of all 200 records (new titles), keeping IDs and items, increments versions, and the replaced record still matches;
+  - `items = Replace` overwrites the 253 items by barcode, with the same IDs and Instances, and increments the version of each Instance with an item. Without a match, no item is written;
+  - `ReplaceRecord` keeps IDs and items, recomputes keys, and rejects an unknown Instance.
+
+## 4. Outside this part
+
+- Undoing an import (Koha keeps the old record in `marcxml_old` to revert the batch).
+- Rules defined by the library (match points and mandatory checks from `C4::Matcher`).
+- Authority matching.

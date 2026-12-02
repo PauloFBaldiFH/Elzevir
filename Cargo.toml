@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*", "xtask"]
 default-members = ["crates/*"]
-exclude = ["fuzz"]
+exclude = ["fuzz", "vendor/x25519-dalek"]
 
 [workspace.package]
 version = "0.1.0-alpha.2"
@@ -44,7 +44,7 @@ oxttl = { version = "0.2", default-features = false }
 stats_alloc = "0.1"
 tantivy = { version = "0.27", default-features = false, features = ["mmap", "stemmer"] }
 http-body-util = "0.1"
-# Sends the e-mail notices (docs/specs/circulacao/avisos.md): SMTP with STARTTLS or TLS by
+# Sends the e-mail notices (docs/specs/circulation/notices.md): SMTP with STARTTLS or TLS by
 # rustls and the system's certificates, as ureq; planned in doc 01, §5.
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "builder", "hostname", "rustls", "ring", "rustls-native-certs"] }
 jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-bundle-platform", "tzdb-zoneinfo"] }
@@ -112,3 +112,7 @@ self_named_module_files = "deny"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+
+[patch.crates-io]
+# Keep age-compatible X25519 keys and use the patched curve backend.
+x25519-dalek = { path = "vendor/x25519-dalek" }

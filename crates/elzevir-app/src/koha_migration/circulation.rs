@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's current loans and holds, read for the migration
-//! (docs/specs/migracao/circulacao-do-koha.md). Patrons, records and Items are named by
+//! (docs/specs/migration/koha-circulation.md). Patrons, records and Items are named by
 //! Koha's numbers; the writer finds them through the edge tables.
 
 use std::collections::BTreeMap;

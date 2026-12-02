@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Pure work split over threads, with results in input order
-//! (docs/arquitetura/03-estrategia-reconstrucao.md, §1.2 item 8).
+//! (docs/architecture/03-reconstruction-strategy.md, §1.2 item 8).
 //!
 //! Every batch job (import, indexing) has a serial switch, `ELZEVIR_SERIAL`, so that a
 //! test can run the same batch both ways and compare the outcome.

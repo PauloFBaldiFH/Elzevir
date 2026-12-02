@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Editing a stored Work or Instance in place (docs/specs/catalogo/edicao.md).
+//! Editing a stored Work or Instance in place (docs/specs/catalog/editing.md).
 //!
 //! An edit names the version it was read at; if the row moved since, it is refused and
 //! nothing is written. The source record is kept: the export starts from it and rewrites

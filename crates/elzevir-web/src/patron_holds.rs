@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron's holds on their record: the list, placing and cancelling
-//! (docs/specs/circulacao/reservas.md); and lifting a restriction
-//! (docs/specs/circulacao/suspensao.md).
+//! (docs/specs/circulation/holds.md); and lifting a restriction
+//! (docs/specs/circulation/suspension.md).
 
 use std::sync::Arc;
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Sublocations and collections per branch and the edge table of Koha codes
-//! (docs/specs/catalogo/bibframe-completo.md, items 23a and 23b).
+//! (docs/specs/catalog/complete-bibframe.md, items 23a and 23b).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

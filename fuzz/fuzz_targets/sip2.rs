@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Fuzz target: bytes from any SIP2 terminal must be framed and read, or answered with a
-//! request to send again, never crash (docs/specs/circulacao/sip2.md, items 1 to 13).
+//! request to send again, never crash (docs/specs/circulation/sip2.md, items 1 to 13).
 #![no_main]
 
 use elzevir_sip2::{Channel, Framer, Received, Response, Terminator};

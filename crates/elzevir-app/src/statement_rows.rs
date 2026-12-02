@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! One BIBFRAME property of an entity as rows of the cataloguing form
-//! (docs/specs/catalogo/bibframe-completo.md, items 24 to 26).
+//! (docs/specs/catalog/complete-bibframe.md, items 24 to 26).
 //!
 //! Every property gets the same few cells: a literal is a text and its language; any
 //! other value is a concept of the property's vocabulary, an IRI, or a resource named by

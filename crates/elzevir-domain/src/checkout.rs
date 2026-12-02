@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Whether a checkout may happen: the patron's and the Item's state and the loan limits of
-//! the circulation rules (docs/specs/circulacao/emprestimo.md).
+//! the circulation rules (docs/specs/circulation/checkout.md).
 //!
 //! Each check answers like Koha's `CanBookBeIssued`: a reason that makes the checkout
 //! impossible, one the staff may confirm, or an alert that does not stop it.

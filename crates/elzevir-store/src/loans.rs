@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `circ.checkout`: lending an Item (docs/specs/circulacao/emprestimo.md).
+//! `circ.checkout`: lending an Item (docs/specs/circulation/checkout.md).
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};

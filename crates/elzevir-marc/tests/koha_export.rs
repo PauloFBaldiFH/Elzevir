@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Byte parity with Koha's MARC export, against record 1 exported by the oracle's OPAC on
 //! 2026-11-12 (`opac-export.pl`, formats `utf8` and `marcxml`).
-//! See docs/specs/marc/escrita.md, §3.
+//! See docs/specs/marc/writing.md, §3.
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"

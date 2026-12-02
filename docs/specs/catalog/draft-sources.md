@@ -1,0 +1,89 @@
+# Draft sources: common port and SRU client (v0)
+
+> Status: v0, task 4.1. Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §17.1, the [draft sources](../../architecture/04-decisions.md) decision in doc 04, [import](import.md), and [matching](record-matching.md). Task criterion: **search by ISBN, title, and author returns drafts from each configured server with their origin. An unavailable server appears as "no response."**
+
+When cataloging a book the library does not have yet, the cataloger wants to start from another library's record (the National Library, Library of Congress, another network) instead of typing everything. This task adds the port through which those sources enter and the first client, SRU. The screen (capture station) and approval are task 4.2. Z39.50 is 4.3.
+
+## 1. Behavior
+
+### Port
+
+1. The application layer defines the `DraftSource` port. It receives a query and a page and returns an outcome for each server:
+   - **matches**: the total reported by the server and the drafts for the page;
+   - **no response**: the server did not respond within its timeout, or the connection failed;
+   - **refused**: the server returned a diagnostic (unsupported query, unknown index), with the text from the server.
+2. A draft is a MARC21 record read by Elzevir's MARCXML reader (with its limits), along with its origin, `sru:<nome do servidor>`. This task does not save the draft anywhere. It exists only in the response.
+3. For the results list, each draft includes a summary extracted from MARC using the same mapping as import, without the originating library's local `9XX` fields (an incomplete `952` would cause the mapping to reject the record): title, responsibility, edition, publication (place, publisher, date), and ISBNs.
+4. The servers are queried **in parallel**, each with its own timeout. A slow server does not hold up the others. The port returns when all have responded or timed out.
+5. Results follow server configuration order.
+
+### Query
+
+6. The query has the fields `isbn`, `issn`, `title`, `author`, and `any` (any field). At least one field must be filled in. An empty or whitespace-only field does not count. Each value is at most 256 characters.
+7. ISBNs are normalized as in [barcode scanning](barcode-scan.md), with hyphens and spaces removed. An ISBN with an incorrect check digit is sent as typed because the source may have recorded it that way.
+8. The CQL query follows Koha's rule (`C4::Breeding::_build_query` and `_translate_query`):
+   1. filled-in fields, in alphabetical order by name, become `<índice>="<valor>"`, joined by ` and `;
+   2. each field's index comes from the server's `fields` map (for example, `isbn = "bath.isbn"`);
+   3. a field with no index in the map uses the `any` index. With no `any` index, the field goes without an index (`"<valor>"`, a CQL search anywhere).
+9. Intentional difference: within a value, `"` and `\` are escaped (`\"` and `\\`) so typed text never changes the query's form. Koha does not escape them.
+10. Pages have 20 records, as in Koha (`hits_per_page`). Page `n` requests `startRecord = (n - 1) × 20 + 1`. Maximum page: 50.
+
+### SRU request and response
+
+11. The request is `GET <url>?operation=searchRetrieve&version=<versão>&query=<CQL>&startRecord=<n>&maximumRecords=20&recordSchema=<esquema>`, with URL-encoded values. Default version `1.2` (`2.0` is also accepted), default schema `marcxml`. The record arrives as XML rather than escaped text: `recordPacking=xml` in 1.2 and `recordXMLEscaping=xml` in 2.0.
+12. Only `http` and `https`. The server URL comes from configuration, never from the browser.
+13. Response reads are bounded: a body of at most 8 MiB, no more than 20 accepted records per response, and each record goes through the MARCXML reader with its limits.
+14. Extract `numberOfRecords`, the `recordData` elements containing the MARC21 record (`marc:record` or unprefixed `record`), and `diagnostics` from the response. A diagnostic becomes **refused** with the server message (up to 300 characters). Invalid MARC21 records are skipped and counted, and other records continue.
+15. An HTTP status outside 2xx becomes **refused** with the status code. A network error or timeout becomes **no response**.
+
+### Configuration
+
+16. Servers are listed in `elzevir.toml` under `[[draft_sources]]`, in priority order:
+
+    ```toml
+    [[draft_sources]]
+    name = "Biblioteca de exemplo"
+    kind = "sru"
+    url = "https://sru.example.org/catalogo"
+    version = "1.2"            # opcional, 1.2 ou 2.0
+    record_schema = "marcxml"  # opcional
+    timeout_seconds = 10       # opcional, de 1 a 60
+    enabled = true             # opcional
+    [draft_sources.fields]
+    isbn = "bath.isbn"
+    title = "dc.title"
+    author = "dc.creator"
+    any = "cql.anywhere"
+    ```
+
+17. `name` is required, unique, and at most 80 characters. It is what appears in the origin (`sru:<name>`). `kind` accepts `sru` and `z3950` ([Z39.50 client](z3950-client.md), items 15 and 16). A key specific to one kind is an error on a server of the other kind. Invalid configuration prevents startup and gives a message about the invalid field, as for the rest of `elzevir.toml`.
+18. With no servers configured (or all with `enabled = false`), the port is absent and the screen does not offer the station.
+19. The configuration comes with no sample servers from any institution. Each library adds its own.
+
+### Privacy and logging
+
+20. The query goes only from the Elzevir server to the source. The browser never contacts the source.
+21. The query carries only the bibliographic terms entered, never patron or session data.
+22. When the screen queries sources, the log records the server's configuration position, result (matches, no response, refused), and elapsed time, without query terms or server name ([capture station](capture-station.md), item 15).
+
+### Command-line diagnostics
+
+23. `elzevir draft-search --data-dir <dir> [--isbn] [--issn] [--title] [--author] [--any] [--page]` queries enabled servers in `elzevir.toml` and prints, per server, the total and one line per draft (title, author, edition, publication, ISBNs), "no response," or "refused" with the message. This lets the library check its servers before cataloging. If no server is configured, the command exits with an error and says so.
+24. The HTTP transport uses system certificates and accepts `http` only because the library configured it. It follows up to 3 redirects and reads at most 8 MiB.
+
+## 2. Origin in Koha
+
+- Source search: `C4::Breeding::Z3950Search` (both Z39.50 and SRU through ZOOM), with `_bib_build_query`, `_build_query`, `_translate_query`, and `_create_connection`.
+- Server registry: table `z3950servers` (`servername`, `host`, `port`, `db`, `servertype` `zed`/`sru`, `sru_fields`, `sru_options`, `syntax`, `encoding`, `timeout`, `rank`, `checked`) and `admin/z3950servers.pl`.
+- Intentional differences: configuration in `elzevir.toml` instead of a table (doc 04 decision on typed configuration), escaping CQL values (item 9), and no per-server XSLT transformation (`add_xslt`), since the draft goes through the same mapping as import.
+
+## 3. Parity
+
+This is outside the parity areas (the Z39.50 parity requirement in CLAUDE.md applies to the server, task 4.6). Query translation follows Koha for consistency. The tests use SRU responses recorded in fixtures and never use the network.
+
+## 4. Outside this task
+
+- Capture station, preview, and approval: task 4.2.
+- Z39.50: task 4.3.
+- Authority sources: task 4.4.
+- Server registration through the screen.

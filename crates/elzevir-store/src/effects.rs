@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The effect outbox as the indexer's [`EffectLog`] (docs/specs/catalogo/busca.md).
+//! The effect outbox as the indexer's [`EffectLog`] (docs/specs/catalog/search.md).
 
 use elzevir_app::search::{Effect, EffectLog, EffectLogError, LoggedEffect, REINDEX_INSTANCE};
 use elzevir_domain::catalog::InstanceId;

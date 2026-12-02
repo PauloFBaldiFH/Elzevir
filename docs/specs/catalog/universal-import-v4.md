@@ -1,0 +1,279 @@
+# Universal import of catalog, patrons, and authorities
+
+Proposed contract following the 2026-11-28 study. Behavior delivered through
+PR #304 is described in the [I0–I10 spec](universal-import.md). The order in
+which deliveries are approved is in [doc 03](../../architecture/03-reconstruction-strategy.md).
+
+## Unit of work and privacy
+
+The operator chooses a stable institutional source and gathers one or more
+exports **declared compatible**. Each member has a batch identifier, size,
+SHA-256, logical path, format, and set. File name, hash, and date help identify
+an export. Another export from the same installation keeps its namespace.
+Copies with identical hashes are reported before aggregation. Databases from
+two branches with independent local sequences need distinct namespaces.
+
+Inventory starts with no targets selected. It distinguishes catalog
+(including holdings and items), patrons, and authorities. The operator can
+select any nonempty subset of the three classes. Transactions are an additional
+choice, requiring circulation permission and resolved patron and item
+references. Preserve references to excluded classes as typed pending entries
+when the selected operation depends on them. Reject invalid links even when
+another object has the same name or number.
+
+The server checks class permissions, session, batch ownership, revision, and
+CSRF on every Staff operation. The CLI enforces the same personal data access
+policy and uses the same application port. Catalog access does not grant access
+to the patron grid. Restrict mixed originals and staging to staff authorized
+for the classes present, even for a bibliographic-only preview. Show counts
+and technical locations to users with inventory access. Forbid credentials,
+privileges, tokens, and PII in logs, exportable recipes, RDF, public search,
+and AI services. Incidental secrets stay in the private original during its
+retention period. Test retention, expiration, directory permissions, recovery,
+and disposal before using a library's copy. The dedicated Koha migrator retains
+its operational contract and permissions.
+
+## Evidence, plan, and staging
+
+1. Detect by signature, structure, and full validation within limits.
+   Separate transport, dialect, system/version, and role by record/table.
+   Report ignored or undecodable members, reason, and known count.
+   Preserve physical position, lexical form, repetition, order, indicators,
+   and charset. Start the spreadsheet at its first row if the header is uncertain.
+2. Represent only operations needed for the approved recipe. Start with
+   selection by member, column/path, and occurrence, simple/composite keys,
+   joins and code resolution, filters, constants, and mapping by role.
+   Missing, null, empty, and invalid values have distinct effects. Keep the
+   original and transformation separate. The MVP can rescan the private source.
+   Require measurement and a retention decision before adding disk-based staging.
+3. Offer competing proposals with inspectable evidence and counts (distinct
+   parents, non-null references, resolved, orphaned, and ambiguous). Qualify
+   local identifiers by origin, entity, system, and lexical value. A repeated
+   ISBN, label, or card requires review. Inclusion of values between columns
+   alone is insufficient to link. Conflicts of role, ownership, circulation,
+   or origin prevent replacement.
+4. Bind the plan to the digest of all members, selection, reader version,
+   recipe version, chosen registry entries, and batch revision. Invalidate
+   preview if any change. Use the same deterministic staging in CLI and Staff.
+   Any AI suggestion goes through the same checks and changes a proposal only
+   after review. Execution depends solely on the approved plan.
+5. The writer revalidates version, candidates, permission, libraries, and
+   dependencies in the affected unit's transaction. It writes identity,
+   pending reindex effects, and a durable outcome together with the unit.
+   Persist the resume position tied to that outcome. If the process fails
+   after commit and before the receipt, a retry identifies the earlier
+   outcome. The unit policy must preserve atomicity of an Instance and its
+   approved items.
+
+## Rules by class
+
+- **Catalog.** Use Work/Instance/Item and the existing bibliographic
+  projections. Distinguish holdings, physical item, accession number, copy
+  number, barcode, enumeration, chronology, circulation, and availability
+  status. Preserve absent local fields, note privacy, repeatable 245, and MARC
+  origin. Ask for the policy for unknown branches/collections and distinguish
+  addition from editing. Never manufacture an item to satisfy a reference.
+- **Authorities.** Identify by record (including leader/06 and MARC21 or
+  UNIMARC family). Separate authorized form, variants, typed relationships,
+  qualifiers, ordered subdivisions, sources, public/restricted notes,
+  vocabulary, agency, $0 and $1. Record unprojected fields in the original.
+  Use native Agent, Subject, and links. Allow standalone authorities and
+  namesakes. Create identities before resolving reciprocal relationships or
+  forward references. Catalog before or after authorities must converge to
+  the same confirmed link, retaining role and origin. Transcribed authorship
+  on its own only provides a mention.
+- **Patrons and transactions.** Approve categories and branches, masks and
+  dates under an explicit convention, without changing existing zeros. Local
+  identity, card, and document may differ. Staff member, application user,
+  author, and intellectual contributor have distinct roles. Import minimal
+  account data and authorized dependencies. Ignore authentication and privileges.
+  Historical transactions observe consent, retention, and privacy. Abstain
+  for an occurrence without a patron/item, an undefined event, or an item
+  already checked out. Require independent evidence of date/status and
+  consistency of the circulation ledger. Historical import does not trigger
+  notices, fines, or current holds as side effects.
+
+## Streaming PostgreSQL inventory (1a approved)
+
+For textual PostgreSQL, inventory accepted statements and data blocks,
+counting lines up to the COPY terminator. Recognize schema-qualified
+identifiers, column order, and lexical null. Distinguish truncated lines,
+wrong column counts, incomplete blocks, and escapes. DDL and external
+commands are not executable. Reject COPY PROGRAM, external files, and other
+options with no proven grammar. Content that looks like a command within a
+value remains data. Keep cumulative limits per batch, member, line, and
+value. Report an empty table as present and empty. The test must prove
+absence of writes even with malformed input and cancellation, and compare
+the CLI inventory with authenticated Staff.
+
+The local CLI offers `elzevir import inventory ARQUIVO` with JSON output.
+In Staff, the inventory form requires a session with cataloging, patron, and
+circulation permissions because the dump class is unknown on upload. The file
+is read once. The response contains the table, COPY column order, and totals
+for rows, null values, and empty fields. It returns no values. The result is
+transient, with no batch ID or confirmation action that might use a stale
+read. Cancelling closes the stream and discards the totals. A declaration
+without COPY appears with zero rows and no COPY columns.
+
+The reader accepts a textual source of up to 512 MiB with physical lines up to
+4 MiB, fields up to 1 MiB, headers up to 64 KiB, 1,024 tables, and 256 columns
+per COPY. It accepts simple ASCII identifiers, including quoted and
+schema-qualified ones. It validates column count and order in each block.
+It accepts UTF-8 headers and explicit UTF-8 declarations, LF/CRLF, tab
+delimiters, and textual escapes in values, including literal backslash and a
+tab encoded as `\t`. Multiline SQL literals, functions, modified layouts,
+CSV/binary data, and physical continuations require another reader or export.
+DDL statements are structural evidence. The inventory disregards recognized
+auxiliary pg_dump metadata.
+
+## Private source set (1b)
+
+Staff select 1 to 64 local files from the same compatible export and provide
+the stable institutional source. On the CLI, use `elzevir import
+stage-set --data-dir DIR --operator ID --origin ORIGEM ARQUIVO...`. On the
+import screen, use the source set form with cataloging, patrons, and
+circulation permissions. Those privileges and ownership also apply to
+listing, review, and removal. Single-file batches created through the
+previous workflow retain their original contract.
+
+The manifest keeps the source, position (starting at 1), logical name,
+size, starting byte offset, SHA-256, and the format hypothesis derived from
+each member's prefix. Local member identity is batch plus position.
+Duplicate names remain distinct. Identical content refers to the first
+occurrence. To select members of ZIP or gzip, stage the container first with
+`elzevir import stage`. In the inventory, count entries from 1.
+For example, `elzevir import archive-set --data-dir DIR --operator ID
+--origin ORIGEM LOTE REVISAO 3 1` creates another batch with members 3 and 1,
+in that order. In Staff, open the container draft, give the origin, and
+select the desired members. The revision, ownership, and original SHA-256
+are checked before extraction. The reader validates the whole container,
+including unselected members and names in nested containers. Repeated or
+nonexistent positions invalidate the entire operation.
+
+For each extracted member, the manifest also records the exact path at each
+container level. The container SHA-256 binds the selection to the source.
+The new batch contains the member bytes and can be reopened after cancelling
+the container batch. A spreadsheet selected within a ZIP retains all its
+sheets. Choosing just one sheet for the catalog remains available in the
+mapping form.
+
+Capture is private and all or nothing, under the existing lock and quotas.
+The supplied name never becomes a storage path. Limit the set to 512 MiB in
+total. A read failure or incomplete upload discards the capture. The verify
+action in preview rereads the bytes and checks digests, member limits, and
+the exact end of the original. The set remains available for review and
+cancellation. Discovery does not authorize catalog editing or confirmation.
+Links between files can be checked in the [1c relationship preview](cross-source-relationships.md).
+
+## Integration with native authorities
+
+On `main` a0be08ba, `elzevir-app/src/authorities.rs` provides
+`AuthorityReader`, `AgentView`, `SubjectView`, and link validation by
+role. `elzevir-store/src/authorities.rs` applies editing, linking, version
+updates, and scope. The Turtle reader in `elzevir-app/src/rdf/parse.rs` and
+MADS component reading in `rdf/read.rs` support bibliographic description
+interchange. The UNIMARC bibliographic converter also has a scope of its own.
+The existing Turtle reader reorganizes graphs into trees, rejects shared
+blank nodes, and projects text/language without keeping the datatype in the
+projected literal. Reusing that result as the original would discard
+information. For authorities, qualify Turtle and RDF/XML separately with
+triple oracles, ordered MADS lists, and graphs with shared references.
+Standalone authority projection needs a write contract in the native module
+under development by Claude. Integration references:
+[authorities](authorities.md) and [model](complete-bibframe.md).
+
+| Future input | Evidence that must survive projection |
+|---|---|
+| MARC21 Authorities | Agency and control 003/001, 1XX, 4XX, 5XX with control subfields, subdivisions, qualifiers, 670 sources, 667/68X notes, and identifiers with their systems. |
+| BIBFRAME/RDF | Agent/Subject IRI and type, typed identifiers, literal language, roles, directed relationships, origin, and administrative provenance. |
+| MADS/RDF | Authorized form and typed variants, ordered lists of elements/components, scheme, hierarchical and associative relationships, and equivalences with original semantic strength. |
+| UNIMARC Authorities | Select by record family and type, apply its own definitions for 2XX/4XX/5XX and notes, and retain indicators, subfields, repetition, and charset. |
+
+Before the first authority write, check the current main revision and the
+specs and commands delivered by Claude. Interactive linking by name and
+role requires a Work, whereas the importer must allow standalone Agents
+or Subjects and avoid merging namesakes by textual form. Agree with the
+maintainer on which native contracts provide independent identity, variants,
+qualifiers, provenance, notes with visibility, and links between authorities.
+Where coverage is missing, leave the unit pending with its private, durable
+original (bytes, format, charset/base IRI, origin, position, and digest).
+Discarding a temporary batch cannot remove the sole evidence for a confirmed
+partial projection. Record fields/triples with no destination and the mapping
+version for idempotent reprocessing. Preserve blank node scope per document,
+language tags, and literal types. Acceptance requires comparing the original,
+projection, and links after the module evolves, with namesakes, variants,
+and reciprocal relationships, without reidentifying by label. BIBFRAME
+remains the internal model. No parallel MARC authority table is needed to
+inventory sources or advance the independent readers.
+
+## Accounting and oracles
+
+Per class and source: read = recognized + uninterpreted. Among recognized,
+distinguish selected from excluded. Each selected unit gets exactly one
+final outcome: created, updated, linked, unchanged, skipped by decision,
+pending, or rejected. Count relationships and effects separately. Splits
+and groupings have explicit keys and cardinality. Resubmitting a file and
+recipe must preserve identities after confirmation. An error in the last
+member of a unit invalidates the entire unit. Partial receipts identify
+units already confirmed.
+
+Oracle for the synthetic PostgreSQL fixture in an empty database. Columns
+count the descriptions, items, patrons, and authorities expected **after
+implementation**. The test plan uses one Instance per description and
+keeps the two namesakes.
+
+| Selection | Descriptions | Items | Patrons | Authorities |
+|---|---:|---:|---:|---:|
+| Catalog | 2 | 3 | 0 | 0 |
+| Patrons | 0 | 0 | 2 | 0 |
+| Authorities | 0 | 0 | 0 | 2 |
+| Catalog and patrons | 2 | 3 | 2 | 0 |
+| Catalog and authorities | 2 | 3 | 0 | 2 |
+| Patrons and authorities | 0 | 0 | 2 | 2 |
+| Three classes | 2 | 3 | 2 | 2 |
+
+With catalog and authorities, the contribution `01 → A1 (aut)` can be
+resolved. `02 → A9 (ill)` remains pending. With transactions selected and
+dependencies present, M1 is open, M2 returned, and M3 pending because patron
+99 is missing. The operators table has zero targets in every selection.
+Numbers 01 and 02 deliberately appear in different types. The separate XML
+adds a variant, a source, and two reciprocal references between A1 and A2.
+The fixture and bibliographic rejection test can already run. The table
+above is the criterion for future evidence in the writer, CLI, and Staff.
+
+Phase 1d extends review of a private set with SQL tuple counts and item proposals in MARCXML reports. [Member selection, readers, and review criteria](structural-inventory.md)
+
+## Independent review of authority forms (phase 2)
+
+At revision bd09ba01, the catalog stores agents, subjects, name qualifiers,
+and occurrence identifiers. Remote draft preview shows up to three variants.
+The import reader retains all occurrences in order, including those after
+the third. A projected form carries the native model's class and components.
+A link distinguishes the authority referenced by a control number from the
+real entity identified by an IRI.
+
+The MARC21 Authorities adapter checks each record's leader, requires a
+single authorized form, and distinguishes a qualified local key from a name.
+Review counts references by key across the whole set, including forward
+references and cycles. Duplicate identities are ambiguous. An occurrence
+with no target, uninterpreted relationship qualifiers, or an ambiguous
+reference requires review. Unprojected fields have a position in the private
+original. Review publishes no forms, notes, or identifiers. The interfaces
+bind the read to the batch digest and revision.
+
+## Confirmation of independent authorities
+
+Source identity links local control number, agency, and installation to the
+authority resource. The resource refers to the native agent or subject rows
+used in contributions and subjects. Variant forms and directed associative
+links have their own order and type. Identifiers of the record and the real
+entity retain their native types. The full original and mapping stay in
+private storage for review after staging is discarded. Internal notes stay
+out of the public index.
+
+Review observes catalog versions and links. Confirmation revalidates the
+observation on the writer thread and makes two passes in the same transaction,
+identifying authorities first and linking qualified targets second. A matching
+name never authorizes a merge. An ambiguous or stale review must be repeated.
+A tabular row receives targets by position and can supply multiple variants
+and references without adopting one installation's header or file names.

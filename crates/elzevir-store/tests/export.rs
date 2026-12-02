@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Exporting the catalog as MARC21 (docs/specs/catalogo/linha-de-comando.md).
+//! Exporting the catalog as MARC21 (docs/specs/catalog/command-line.md).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"

@@ -2,7 +2,7 @@
 # explícitas. O teste muda preferências e feriados em sequência; cada caso traz o estado
 # em vigor no momento da asserção.
 id: calcdatedue-t
-spec: docs/specs/circulacao/vencimento.md
+spec: docs/specs/circulation/due-date.md
 parity: required
 source: t/db_dependent/Circulation/CalcDateDue.t
 defaults:

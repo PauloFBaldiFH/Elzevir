@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Printed documents typeset by Typst behind the application's
-//! [`Printer`](elzevir_app::printing::Printer) port (docs/specs/catalogo/etiquetas.md).
+//! [`Printer`](elzevir_app::printing::Printer) port (docs/specs/catalog/labels.md).
 //!
 //! A template is one Typst file that reads its data, as JSON, from `sys.inputs.data`. It
 //! sees no other file, no package and no clock, and only the fonts built into Typst.

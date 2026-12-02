@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's system preferences as an `elzevir.toml`: the ones with a field go to it, the
 //! others that differ from Koha's default go to `[koha_legacy]` for review
-//! (docs/specs/migracao/preferencias-do-koha.md).
+//! (docs/specs/migration/koha-preferences.md).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -408,7 +408,7 @@ fn setting(value: &Setting) -> String {
 fn toml_text(sections: &[Section], legacy: &str) -> String {
     let mut out = String::from(
         "# Written by `elzevir import-koha-prefs` from Koha's system preferences\n\
-         # (docs/specs/migracao/preferencias-do-koha.md).\n",
+         # (docs/specs/migration/koha-preferences.md).\n",
     );
     for section in sections {
         out.push('\n');
@@ -423,7 +423,7 @@ fn toml_text(sections: &[Section], legacy: &str) -> String {
     if !legacy.is_empty() {
         out.push_str(
             "\n# Koha preferences that differ from Koha's default and have no field here, for\n\
-             # review; docs/specs/migracao/sysprefs-do-koha.md says where each one goes. The\n\
+             # review; docs/specs/migration/koha-sysprefs.md says where each one goes. The\n\
              # server does not read this section.\n[koha_legacy]\n",
         );
         out.push_str(legacy);

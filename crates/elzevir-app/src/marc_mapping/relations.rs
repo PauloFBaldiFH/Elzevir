@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Series and related works (docs/specs/catalogo/bibframe-completo.md, item 29, part 5d),
+//! Series and related works (docs/specs/catalog/complete-bibframe.md, item 29, part 5d),
 //! after the Library of Congress conversion (`marc2bibframe2`: `ConvSpec-Process6-Series.xsl`,
 //! `ConvSpec-720+740to755.xsl` and `ConvSpec-760-788-Links.xsl`).
 //!

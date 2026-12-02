@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The SIP2 server on the circulation desk (docs/specs/circulacao/sip2.md, items 16 to
+//! The SIP2 server on the circulation desk (docs/specs/circulation/sip2.md, items 16 to
 //! 30): one connection, from the login to the last message.
 //!
 //! Koha: `C4::SIP::SIPServer::raw_transport`, `sip_protocol_loop`,

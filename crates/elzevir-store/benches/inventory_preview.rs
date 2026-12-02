@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! End-to-end store latency for the bounded aggregate preview at four catalog sizes.
+
+use std::time::Instant;
+
+use elzevir_app::reports::ReportReader;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use rusqlite::Connection;
+
+const QUERY: &str = "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id";
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Cargo passes --bench for measurements. Discovery must not run the workload.
+    if !std::env::args().any(|arg| arg == "--bench") {
+        return Ok(());
+    }
+    println!("catalog_items,sampled,iterations,p50_us,p95_us");
+    for items in [1000, 30_000, 100_000, 1_000_000] {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("synthetic.db");
+        ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler)?.shutdown()?;
+        // Construct an offline synthetic institution. Release the fixture connection
+        // before measurements so the product keeps exclusive ownership of its writer.
+        {
+            let db = Connection::open(&path)?;
+            db.execute_batch(
+                "PRAGMA foreign_keys=ON;
+              INSERT INTO branches(name) VALUES ('East'),('West');
+              INSERT INTO circulation_policies(name) VALUES ('Books');
+              INSERT INTO works(title) VALUES ('Synthetic');
+              INSERT INTO instances(work_id,title) VALUES (1,'Synthetic');",
+            )?;
+            db.execute(
+                "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
+                INSERT INTO items(instance_id,home_branch,holding_branch,policy_id,withdrawn)
+                SELECT 1,1+n%2,1+n%2,1,n%10=0 FROM seq",
+                [items],
+            )?;
+        }
+        let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler)?;
+        let warmup = store.inventory_preview(QUERY, 0)?;
+        assert_eq!(warmup.sampled, 1000);
+        assert_eq!(warmup.rows.len(), 2);
+        let mut times = Vec::with_capacity(51);
+        for _ in 0..51 {
+            let start = Instant::now();
+            std::hint::black_box(store.inventory_preview(QUERY, 0)?);
+            times.push(start.elapsed().as_micros());
+        }
+        times.sort_unstable();
+        let p50 = times.get(25).ok_or("missing median")?;
+        let p95 = times.get(48).ok_or("missing percentile")?;
+        println!("{items},{},51,{p50},{p95}", warmup.sampled);
+        store.shutdown()?;
+    }
+    Ok(())
+}

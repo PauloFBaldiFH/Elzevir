@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's patron attributes through the real store, and their check
-//! (docs/specs/circulacao/patron-attributes.md, items 16 to 19).
+//! (docs/specs/circulation/patron-attributes.md, items 16 to 19).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patron_restrictions`: suspensions of a patron and restrictions for overdue notices
-//! (docs/specs/circulacao/suspensao.md, docs/specs/circulacao/avisos.md).
+//! (docs/specs/circulation/suspension.md, docs/specs/circulation/notices.md).
 
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd, restricted_until};
