@@ -1,60 +1,60 @@
-# Criação pela tela: "+ Nova" e catalogação contínua (v0)
+# Creating from the screen: "+ New" and continuous cataloging (v0)
 
-> Status: v0, tarefa 2.6. Base: [spec de interação](../../UI_BIBFRAME_INTERACTION_SPEC.md) §6.1, §6.2 e §20 (itens 5, 7 e 9), [edição](editing.md) e [modelo bibliográfico](bibliographic-model.md). Critério da tarefa: **registro criado pela tela exporta MARC válido e entra no índice**.
+> Status: v0, task 2.6. Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §6.1, §6.2, and §20 (items 5, 7, and 9), [editing](editing.md), and the [bibliographic model](bibliographic-model.md). Task criterion: **a record created on screen exports as valid MARC and enters the index**.
 
-A tarefa 2.6 tem duas partes, cada uma num PR:
+Task 2.6 has two parts, each in its own PR:
 
-- **2.6a, escrita:** o comando `catalog.add_instance` e as rotas que criam uma família nova ou uma Instância nova de uma Obra existente (itens 1 a 12).
-- **2.6b, tela:** "+ Nova" na coluna Instância, `Ctrl+N` para família nova, o bloco novo já em edição e a catalogação contínua com herança do registro anterior (itens 13 a 20).
+- **2.6a, writes:** the `catalog.add_instance` command and the routes that create a new family or a new Instance of an existing Work (items 1 to 12).
+- **2.6b, screen:** "+ New" in the Instance column, `Ctrl+N` for a new family, the new block already in editing mode, and continuous cataloging with values inherited from the preceding record (items 13 to 20).
 
-Ficam para depois: Obra nova no mesmo Hub e a sugestão "Agrupar num Hub" (§20 item 5), que dependem de editar Hub; e a linha de exemplar nova, que é da grade (2.7).
+Deferred: creating a Work in the same Hub and suggesting "Group into a Hub" (§20 item 5), which depend on Hub editing, and adding a new item row, which belongs to the grid (2.7).
 
-## 1. Comportamento
+## 1. Behavior
 
-### Comando
+### Command
 
-1. `catalog.add_instance` (`CatalogCommand::AddInstance`) acrescenta uma Instância a uma Obra existente, sem Itens. A categoria da Instância, quando não vem, é a da Obra (como na inclusão de registro).
-2. Obra inexistente: `CatalogRefusal::UnknownWork`, e nada é gravado.
-3. A Instância nova ganha as chaves de casamento de ISBN e ISSN dos seus identificadores (como na inclusão) e entra na fila do índice (`catalog.reindex_instance`). A Obra e as outras Instâncias dela não mudam de versão: a página delas não mostra as irmãs.
-4. Família nova é o `catalog.add_record` que já existe, sem registro de origem e sem Itens.
+1. `catalog.add_instance` (`CatalogCommand::AddInstance`) adds an Instance to an existing Work without Items. If the Instance category is omitted, the Work's category is used (as when adding a record).
+2. Unknown Work: `CatalogRefusal::UnknownWork`, with no writes.
+3. The new Instance gets ISBN and ISSN matching keys from its identifiers (as when adding a record) and is queued for indexing (`catalog.reindex_instance`). The Work and its other Instances keep their versions because their pages do not show siblings.
+4. A new family uses the existing `catalog.add_record` command, with no source record and no Items.
 
-### Rotas
+### Routes
 
-5. `POST /equipe/acervo/nova` cria uma família nova (Obra e a primeira Instância). Corpo: `{"work": [...], "instance": [...]}`, com as mudanças no mesmo formato da edição ([edição](editing.md), item 16), aplicadas sobre uma Obra e uma Instância vazias.
-6. `POST /equipe/acervo/obra/{id}/instancias` cria uma Instância nova da Obra `{id}`. Corpo: `{"changes": [...]}`, mudanças de Instância.
-7. As duas rotas pedem o mesmo que a edição: sessão (401), cabeçalho CSRF e permissão `cataloguing` (403) ([edição](editing.md), item 17). O `audit_log` guarda quem criou.
-8. A validação é a da edição ([edição](editing.md), item 19), mais o mínimo para existir (spec de UI §20, item 9), recusado de uma vez com 422 e uma mensagem por campo:
-   - título da Obra (família nova) e título da Instância.
-   As classes escolhidas (`Classes`) são subclasses de `bf:Work` na Obra e de `bf:Instance` na Instância; linha vazia ou repetida cai, e outra classe é recusada no campo `classes` ([BIBFRAME completo](complete-bibframe.md), item 14).
-9. Na família nova, se o título da Instância não vem, ela herda o título da Obra (spec de UI §6.1: a Instância herda título e idioma; o idioma é da Obra).
-10. Criação aceita responde 201 com `{"instance": id}`, para a tela focar a família nova. Obra inexistente responde 404.
-11. A conversão das mudanças num registro novo é uma função pura da camada app (`creating.rs`), testada sozinha; a rota só a chama.
-12. Campo opcional vazio nunca impede criar (§20, item 9).
+5. `POST /equipe/acervo/nova` creates a new family (Work and first Instance). The body is `{"work": [...], "instance": [...]}`, with changes in the same format used for editing ([editing](editing.md), item 16), applied to an empty Work and Instance.
+6. `POST /equipe/acervo/obra/{id}/instancias` creates a new Instance of Work `{id}`. The body is `{"changes": [...]}` with Instance changes.
+7. Both routes have the same requirements as editing: a session (401), the CSRF header, and the `cataloguing` permission (403) ([editing](editing.md), item 17). The `audit_log` records who created it.
+8. The same validation applies as for editing ([editing](editing.md), item 19), plus the minimum required for existence (UI spec §20, item 9). Validation failures are returned together as 422 with one message per field:
+   - Work title (new family) and Instance title.
+   Selected classes (`Classes`) must be subclasses of `bf:Work` for the Work and of `bf:Instance` for the Instance. Empty or repeated rows are dropped, and a class outside the allowed set is rejected on the `classes` field ([complete BIBFRAME](complete-bibframe.md), item 14).
+9. For a new family, if the Instance title is omitted, it inherits the Work title (UI spec §6.1: the Instance inherits title and language, and language belongs to the Work).
+10. Successful creation responds with 201 and `{"instance": id}` so the screen can focus on the new family. An unknown Work returns 404.
+11. Converting the changes into a new record is a pure function in the app layer (`creating.rs`), tested on its own. The route just calls it.
+12. An empty optional field never prevents creation (§20, item 9).
 
-### Tela (2.6b)
+### Screen (2.6b)
 
-13. Para quem cataloga, cada bloco de Obra tem **"+ Instância"**, que abre o formulário de uma Instância nova daquela Obra, com o título da Instância de onde partiu e as classes da Obra e dessa Instância (spec de UI §6.1) e o cursor no primeiro campo vazio. O botão fica na Obra, e não no cabeçalho da coluna Instância, porque uma família com Hub tem várias Obras. O formulário abre logo abaixo dos blocos da família.
-14. A barra tem **"+ Nova família"**, e a tecla `N` (fora de um campo) faz o mesmo: sem família aberta, abre uma família nova vazia, com blocos de Obra e Instância já em edição, começando como livro impresso (Obra `Text` e `Monograph` com conteúdo `txt`, Instância `Print`), que quem cataloga troca; com família aberta, abre uma Instância nova da Obra em foco (ou da primeira Obra). `Ctrl+N` faz o mesmo onde o navegador deixa a página usá-lo; o Chrome o reserva para nova janela e não o entrega à página, por isso `N` é o atalho garantido.
-15. O bloco novo usa o mesmo formulário da edição, com todas as propriedades em seções (bibframe-completo.md, etapa 6d); **Criar** (`Ctrl+Enter`) grava; **Cancelar** e `Esc` fecham o formulário.
-16. Bloco novo com algo digitado segue a regra da edição pendente ([edição](editing.md), item 32): nada some sem "Descartar".
-17. **Catalogação contínua** (§6.2, §20 item 7): depois de criar, `N` (ou "+ Nova família") abre outra família nova com editora, local, data, idiomas, assuntos, classes e conteúdo do registro anterior, cada campo herdado marcado **"herdado"** até ser confirmado ou trocado.
-18. Confirmar um campo herdado é editá-lo ou passar por ele com `Tab`; a marca some. Um campo herdado é enviado como qualquer outro.
-19. A herança fica no `sessionStorage` da aba (a última Instância criada): vale enquanto a aba estiver aberta, mesmo depois que a tela vai para a família criada, e some ao fechar a aba. O formulário pede ao servidor `GET /equipe/acervo/nova?from={instância}`, e o servidor monta os valores herdados a partir do registro gravado.
-20. Criar uma família leva a tela para a página da listagem que começa nela, já aberta (`/equipe/acervo?after=...#f-w{id}`); criar uma Instância recarrega a família aberta.
-21. Os formulários vêm do servidor: `GET /equipe/acervo/nova?from=&isbn=` (família) e `GET /equipe/acervo/instancia/{id}/nova` (Instância da Obra de `{id}`), só para quem tem a permissão `cataloguing` (sem ela: 403).
+13. For catalogers, each Work block has **"+ Instance"**, which opens the form for a new Instance of that Work. It starts with the title of the Instance it was opened from and the classes of the Work and that Instance (UI spec §6.1), with the cursor in the first empty field. The button sits in the Work rather than in the Instance column header because a family with a Hub has several Works. The form opens directly below the family blocks.
+14. The bar has **"+ New family"**, and `N` (outside a field) does the same thing. With no family open, it opens a new empty family with Work and Instance blocks already in editing mode, starting as a printed book (Work `Text` and `Monograph` with content `txt`, Instance `Print`), which the cataloger can change. With a family open, it opens a new Instance of the focused Work (or of the first Work). `Ctrl+N` does the same where the browser lets the page use it. Chrome reserves it for a new window and does not pass it to the page, so `N` is the guaranteed shortcut.
+15. The new block uses the same form as editing, with all properties grouped into sections (complete-bibframe.md, stage 6d). **Create** (`Ctrl+Enter`) saves. **Cancel** and `Esc` close the form.
+16. A new block with any text entered follows the pending edit rule ([editing](editing.md), item 32). Nothing disappears without "Discard."
+17. **Continuous cataloging** (§6.2, §20 item 7). After creation, `N` (or "+ New family") opens another new family using publisher, place, date, languages, subjects, classes, and content from the preceding record. Each inherited field is marked **"inherited"** until confirmed or changed.
+18. To confirm an inherited field, edit it or tab through it with `Tab`. The marker disappears. An inherited field is submitted like any other.
+19. Inheritance is kept in the tab's `sessionStorage` (the last Instance created). It lasts as long as the tab remains open, even after the screen goes to the newly created family, and is cleared when the tab closes. The form requests `GET /equipe/acervo/nova?from={instância}`, and the server constructs the inherited values from the saved record.
+20. Creating a family opens the listing page that starts with that family, with the family already expanded (`/equipe/acervo?after=...#f-w{id}`). Creating an Instance reloads the open family.
+21. The forms come from the server: `GET /equipe/acervo/nova?from=&isbn=` (family) and `GET /equipe/acervo/instancia/{id}/nova` (Instance of the Work of `{id}`), only for users with the `cataloguing` permission (otherwise 403).
 
 
-### Nova Instância como esta (2.13)
+### New Instance like this one (2.13)
 
-22. Para quem cataloga, cada bloco de Instância tem **"+ Como esta"**, que abre o formulário de uma Instância nova da mesma Obra já preenchido com tudo da Instância de origem (título, edição, publicação, extensão, série, notas, classes e declarações), menos os identificadores (a coluna e as declarações `bf:identifiedBy`), que nomeiam só aquela Instância, os metadados administrativos (`bf:adminMetadata`: número de controle e datas), que descrevem o registro de origem, e os exemplares, que o formulário não tem. O formulário vem de `GET /equipe/acervo/instancia/{id}/nova?copiar=1`, com as mesmas permissões do item 21, e cria pela rota do item 6: a Instância nova não repete ISBN nem exemplar e exporta MARC gerado do modelo, sem os campos que só o registro de origem tinha (como `012`, `092`, `595`, `852` e `942`). Conferido num registro do oráculo.
+22. For catalogers, each Instance block has **"+ Like this one"**, which opens a form for a new Instance of the same Work already filled with everything from the source Instance (title, edition, publication, extent, series, notes, classes, and statements), except for identifiers (the column and `bf:identifiedBy` statements), which name only that Instance, administrative metadata (`bf:adminMetadata`: control number and dates), which describe the source record, and items, which the form does not contain. The form comes from `GET /equipe/acervo/instancia/{id}/nova?copiar=1`, with the same permissions as item 21, and creates through the route in item 6. The new Instance repeats neither ISBN nor items and exports MARC generated from the model without the fields found only in the source record (such as `012`, `092`, `595`, `852`, and `942`). Checked against an oracle record.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- Inclusão: `C4::Biblio::AddBiblio` (chamada por `cataloguing/addbiblio.pl`).
-- Catalogação contínua: o Koha não tem; o mais próximo é o modelo de catalogação ("framework" com valores padrão) e a duplicação de registro (`addbiblio.pl?op=duplicate`).
+- Adding: `C4::Biblio::AddBiblio` (called by `cataloguing/addbiblio.pl`).
+- Koha does not have continuous cataloging. The closest equivalents are the cataloging framework with default values and record duplication (`addbiblio.pl?op=duplicate`).
 
-## 3. Paridade
+## 3. Parity
 
-`livre`: criação é interface e modelo interno. O registro criado pela tela não tem registro de origem; a exportação o monta só pelo mapeamento ([mapeamento](marc21-mapping.md)), e o teste confere que o MARC sai válido.
+`livre`: creation is an interface and internal model concern. The record created on screen has no source record. Export constructs it solely from the mapping ([mapping](marc21-mapping.md)), and the test verifies that the resulting MARC is valid.
 
-Testes: `crates/elzevir-app/src/creating.rs` (conversão e validação), `crates/elzevir/tests/creating.rs` (comando, chaves, índice e exportação, de ponta a ponta) e `crates/elzevir-web/tests/staff_catalog.rs` (rotas).
+Tests: `crates/elzevir-app/src/creating.rs` (conversion and validation), `crates/elzevir/tests/creating.rs` (command, keys, index, and export, end to end), and `crates/elzevir-web/tests/staff_catalog.rs` (routes).

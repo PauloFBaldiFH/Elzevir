@@ -1,90 +1,90 @@
-# Importar e exportar pela linha de comando (v0)
+# Importing and exporting from the command line (v0)
 
-> Status: v0, tarefa 1.11. Base: [doc 03](../../architecture/03-reconstruction-strategy.md) §1.2 item 10 (um binário, vários papéis), [importação](import.md), [casamento](record-matching.md) e [mapeamento MARC21](marc21-mapping.md) §7. Critério da tarefa: **importação do corpus da LC e de uma base exportada de um Koha**.
+> Status: v0, task 1.11. Based on [doc 03](../../architecture/03-reconstruction-strategy.md) §1.2 item 10 (one binary, several roles), [import](import.md), [matching](record-matching.md), and [MARC21 mapping](marc21-mapping.md) §7. Task criterion: **import the LC corpus and a database exported from Koha**.
 
-## 1. Comportamento
+## 1. Behavior
 
 ### `elzevir import --data-dir DIR [opções] ARQUIVO`
 
-1. Detecta pelo conteúdo, sem consumir o buffer que será importado. Lê MARC21 ISO 2709 com `import_marc21`: o mesmo código que a importação pela tela vai usar. Formato ainda não suportado ou desconhecido termina com saída 1 antes de abrir a base ou criar códigos; extensão não decide o formato. Paralelismo pelo número de núcleos; `ELZEVIR_SERIAL=import` deixa numa thread só ([importação](import.md), item 8).
-2. **Casamento** ([casamento](record-matching.md)):
+1. Detects the format from the contents without consuming the buffer that will be imported. Reads MARC21 ISO 2709 with `import_marc21`, the same code the import screen will use. An unsupported or unknown format exits with 1 before opening the database or creating codes. The extension does not determine the format. Parallelism follows the number of cores. `ELZEVIR_SERIAL=import` limits it to one thread ([import](import.md), item 8).
+2. **Matching** ([matching](record-matching.md)):
 
-| Opção | Valores | Padrão |
+| Option | Values | Default |
 |---|---|---|
-| `--match` | `isbn`, `issn`, `koha-biblionumber` | nenhum: grava todo registro |
+| `--match` | `isbn`, `issn`, `koha-biblionumber` | none: writes every record |
 | `--on-match` | `ignore`, `create-new`, `replace` | `ignore` |
 | `--on-no-match` | `create-new`, `ignore` | `create-new` |
 | `--items` | `always-add`, `add-only-for-matches`, `add-only-for-new`, `replace`, `ignore` | `always-add` |
 
-   As três últimas só valem com `--match`; sem ele, a linha de comando recusa.
-3. `--create-codes`: antes de importar, lê o arquivo uma vez, junta as unidades (de origem e atual) e os tipos de item dos exemplares e cria os que faltam, com o código como nome. Os que já existem ficam como estão. Sem a opção, exemplar com código desconhecido recusa o registro inteiro (sem casamento) ou só o exemplar (com casamento).
-4. **Relatório**: na saída padrão, duas linhas com lidos, gravados, casados, substituídos, pulados e com falha; exemplares gravados, substituídos e recusados. Na saída de erro, uma linha por registro recusado (posição contada a partir de 1 e deslocamento em bytes) e por exemplar recusado.
-5. A saída é **0** quando a importação chega ao fim, mesmo com registros recusados (eles estão no relatório). É **1** quando não dá para abrir o arquivo ou a base, ou a leitura para no meio.
+   The final three require `--match`. Without it, the command line rejects them.
+3. `--create-codes`: before importing, reads the file once, collects item branches (home and current) and item types, and creates the missing ones using each code as its name. Existing codes stay as they are. Without the option, an item with an unknown code causes the entire record to be rejected without matching, or just that item to be rejected with matching.
+4. **Report**: two lines on standard output with counts of records read, written, matched, replaced, skipped, and failed, followed by items written, replaced, and rejected. Standard error has a line for each rejected record (1-based position and byte offset) and each rejected item.
+5. The exit code is **0** when import reaches the end, even with rejected records (they appear in the report). It is **1** if the file or database cannot be opened or if reading stops partway through.
 
 ### `elzevir import ETAPA --data-dir DIR --operator ID ...`
 
-5a. O mesmo comando reúne as etapas do lote privado da [importação universal](universal-import.md): `stage`, `edit`, `preview`, `confirm` e `cancel`. Com uma etapa, as opções da importação direta não valem e a etapa vem logo depois de `import`. Sem etapa, vale a importação direta acima, sem mudança. Os scripts de migração do Koha continuam com a gravação direta; o lote serve para revisar e editar antes de gravar, como na tela da equipe.
+5a. This command also covers the private batch stages of [universal import](universal-import.md): `stage`, `edit`, `preview`, `confirm`, and `cancel`. If a stage is specified, direct import options do not apply and the stage goes immediately after `import`. With no stage, direct import behaves as described above. Koha migration scripts continue to write directly. The batch is for review and editing before writing, as on the staff screen.
 
 ### `elzevir export --data-dir DIR [--output ARQUIVO] [--format marc21|turtle|rdfxml] [--iri-base URL]`
 
-6. Escreve todo o acervo em MARC21 ISO 2709, UTF-8, em ordem de Instância, num arquivo ou na saída padrão. A contagem vai para a saída de erro, para não se misturar ao MARC.
-7. Os registros são lidos do banco **1.024 de cada vez** (`RecordSource::records_after`), então a memória não cresce com o acervo.
-8. **Registro que ninguém mudou sai com os bytes guardados.** Quando o modelo ainda diz o mesmo que o registro de origem mapeado (`marc_to_bibframe`), a exportação escreve o registro de origem como está. Registro mudado passa por `bibframe_to_marc` a partir do de origem ([mapeamento MARC21](marc21-mapping.md) §7). Isso cobre registros que os leitores aceitam mas a escrita ISO 2709 recusa: 8 dos 250.000 registros da LC têm um delimitador de subcampo dentro do `001`.
-9. Registro sem origem (catalogado no Elzevir) é escrito só a partir do modelo. Registro que não cabe em ISO 2709 é relatado e pulado.
-9a. Com `--format turtle` ou `--format rdfxml`, escreve o acervo em BIBFRAME, um documento só, com os IRIs sob `--iri-base` (obrigatório nesses formatos): ver [BIBFRAME completo](complete-bibframe.md), item 28.
+6. Writes the entire catalog as MARC21 ISO 2709 in UTF-8, in Instance order, to a file or standard output. The count goes to standard error to keep it separate from the MARC data.
+7. The records are read from the database **1,024 at a time** (`RecordSource::records_after`), so memory use does not grow with the catalog.
+8. **Unchanged records are exported with the stored bytes.** When the model still says the same thing as the mapped source record (`marc_to_bibframe`), export writes the original record unchanged. Changed records go through `bibframe_to_marc` starting from the source record ([MARC21 mapping](marc21-mapping.md) §7). This covers records accepted by readers but rejected by the ISO 2709 writer: 8 of the 250,000 LC records have a subfield delimiter inside `001`.
+9. A record with no source (cataloged in Elzevir) is written solely from the model. Records that do not fit in ISO 2709 are reported and skipped.
+9a. With `--format turtle` or `--format rdfxml`, writes the catalog in BIBFRAME as one document, with IRIs under `--iri-base` (required for these formats). See [complete BIBFRAME](complete-bibframe.md), item 28.
 
 ### `elzevir koha-codes --data-dir DIR --url URL --user USUÁRIO`
 
-Traz do Koha os nomes de unidades, tipos de item, localizações e coleções: ver [tabelas de códigos](code-tables.md).
+Imports branch, item type, location, and collection names from Koha. See [code tables](code-tables.md).
 
-### Trava da pasta de dados
+### Data directory lock
 
-10. Todo papel que abre a base (`serve`, `staff`, `import`, `export`) trava `DIR/elzevir.lock` com uma trava exclusiva do sistema (`File::try_lock`) até terminar. Um segundo processo na mesma pasta para com "another Elzevir process is using DIR". Assim só existe uma escritora por base, como manda o desenho. Importar com o servidor no ar fica para a importação pela tela, que roda dentro do servidor. A trava some com o processo, mesmo se ele cair.
+10. Each role that opens the database (`serve`, `staff`, `import`, `export`) locks `DIR/elzevir.lock` with an exclusive system lock (`File::try_lock`) until it finishes. A second process in the same directory stops with "another Elzevir process is using DIR." This enforces one writer per database as designed. Import with the server running is deferred to import through the screen, which runs inside the server. The lock is released when the process ends, even on a crash.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- Importação: `misc/migration_tools/bulkmarcimport.pl` (opções de casamento `-match`, `-insert`, `-update`) e a tela `tools/stage-marc-import.pl`. O Elzevir usa os nomes de ação da tela (`_get_commit_action`) para as duas.
-- Exportação: `misc/export_records.pl` e `tools/export.pl`. O Koha regera o MARC do `biblio_metadata` e acrescenta os exemplares (952) e o `999`. O Elzevir guarda o registro de origem com os exemplares e reescreve só o que mudou.
+- Import: `misc/migration_tools/bulkmarcimport.pl` (matching options `-match`, `-insert`, `-update`) and the `tools/stage-marc-import.pl` screen. Elzevir uses the screen's action names (`_get_commit_action`) for both.
+- Export: `misc/export_records.pl` and `tools/export.pl`. Koha regenerates MARC from `biblio_metadata` and adds items (952) and `999`. Elzevir keeps the source record with its items and rewrites only what changed.
 
-## 3. Paridade
+## 3. Parity
 
-`livre` (a exportação MARC está na lista de paridade exigida, mas o que ela exige é o conteúdo do registro, coberto pela ida e volta do mapeamento; a forma de chamar é livre). Prova:
+`livre` (MARC export is on the required parity list, but the requirement covers record content, covered by round-trip mapping. Invocation is unrestricted). Evidence:
 
-- `crates/elzevir/tests/cli.rs`, rodando o binário:
-  - a exportação do Koha (200 registros, 253 exemplares) entra com `--create-codes` e sai **byte a byte igual**, em arquivo e na saída padrão;
-  - reimportar com `--match koha-biblionumber` não grava nada e recusa os 253 exemplares;
-  - sem `--create-codes`, exemplares com unidade desconhecida são recusados;
-  - `--on-match` sem `--match` é recusado;
-  - pasta travada por outro processo é recusada, e liberada volta a funcionar.
-- `crates/elzevir-store/tests/export.rs`: ida e volta byte a byte em lotes de 1.024 e de 7; exemplar acrescentado depois da importação aparece na exportação; o registro da LC com delimitador no `001` sai igual.
+- `crates/elzevir/tests/cli.rs`, running the binary:
+  - the Koha export (200 records, 253 items) goes in with `--create-codes` and comes out **byte for byte identical**, both to a file and to standard output;
+  - reimporting with `--match koha-biblionumber` writes nothing and rejects the 253 items;
+  - without `--create-codes`, items with an unknown branch are rejected;
+  - `--on-match` without `--match` is rejected;
+  - a directory locked by another process is rejected, and works again when released.
+- `crates/elzevir-store/tests/export.rs`: byte-for-byte round trip in batches of 1,024 and 7. An item added after import appears in the export. The LC record with a delimiter in `001` is exported unchanged.
 
-**Corpus da LC** (medido em 2026-11-13, contêiner de 4 núcleos, build `release`): `BooksAll.2016.part01.utf8` do MDSConnect da Library of Congress, 250.000 registros, 242 MB, sem exemplares.
+**LC corpus** (measured on 2026-11-13, 4-core container, `release` build): `BooksAll.2016.part01.utf8` from the Library of Congress MDSConnect, 250,000 records, 242 MB, no items.
 
-| Passo | Resultado |
+| Step | Result |
 |---|---|
-| `import` | 250.000 gravados, 0 falhas, 94 s (cerca de 2.650 registros/s); base de 1,7 GB |
-| `export` | 250.000 escritos, 0 falhas, 31 s; arquivo **byte a byte igual** ao original |
-| `import --match isbn --on-no-match ignore` | 0 gravados, 172.016 casados, 77.984 pulados (sem ISBN), 13 s |
+| `import` | 250,000 written, 0 failures, 94 s (around 2,650 records/s), 1.7 GB database |
+| `export` | 250,000 written, 0 failures, 31 s, file **byte for byte identical** to the original |
+| `import --match isbn --on-no-match ignore` | 0 written, 172,016 matched, 77,984 skipped (no ISBN), 13 s |
 
-O arquivo da LC não entra no repositório (242 MB); só o registro com delimitador no `001` virou fixture.
+The LC file is excluded from the repository (242 MB). Only the record with a delimiter in `001` became a fixture.
 
-## 4. Fora desta versão
+## 4. Outside this version
 
-- Importar MARCXML e UNIMARC pela linha de comando (a leitura existe; falta o papel).
-- Exportar só uma parte do acervo (por unidade, por data, por lista de ids), como `export_records.pl`.
-- Acrescentar o `999 $c` com o id do Elzevir na exportação.
-- Importação pela tela, no servidor.
+- Importing MARCXML and UNIMARC from the command line (the reader exists, but the role is missing).
+- Exporting only part of the catalog (by branch, date, or ID list), as in `export_records.pl`.
+- Adding `999 $c` with the Elzevir ID on export.
+- Importing through the screen, on the server.
 
-## 5. Compatibilidade
+## 5. Compatibility
 
-O contrato v0 acima continua descrevendo os comandos disponíveis. Os novos
-formatos e opções entram por PRs separados; a importação ISO 2709 direta,
-suas ações de casamento, códigos de saída e trava da pasta são preservados.
+The v0 contract above continues to describe the available commands. New
+formats and options are added in separate PRs. Direct ISO 2709 import, its
+matching actions, exit codes, and directory lock are preserved.
 
-## 6. Prévia da importação universal
+## 6. Universal import preview
 
-`elzevir import --data-dir DIR --preview ARQUIVO` aceita ISO 2709, MARCXML
-e MarcEdit UTF-8. A prévia consulta o catálogo em modo de leitura, apresenta
-até três amostras e retorna saída 1 se um problema exigir revisão.
-`--create-codes` é incompatível com a prévia. A importação direta continua
-aceitando ISO 2709. Veja a [spec da importação universal](universal-import.md).
+`elzevir import --data-dir DIR --preview ARQUIVO` accepts ISO 2709, MARCXML,
+and UTF-8 MarcEdit. Preview queries the catalog read-only, shows up to three
+samples, and exits with 1 if an issue needs review. `--create-codes` is
+incompatible with preview. Direct import continues to accept ISO 2709. See
+the [universal import spec](universal-import.md).

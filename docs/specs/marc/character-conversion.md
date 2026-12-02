@@ -1,83 +1,83 @@
-# Conversão de MARC-8 e ISO 5426 para UTF-8 (v0)
+# Converting MARC-8 and ISO 5426 to UTF-8 (v0)
 
-> Status: v0, tarefa 1.4. Base: Koha 26.05.05 (`C4::Charset`) e a biblioteca Perl `MARC::Charset` 1.35, que o Koha usa para MARC-8 (ver §6 sobre a versão). Cobre a conversão de texto e a decisão de codificação de um registro MARC21 na importação.
+> Status: v0, task 1.4. Basis: Koha 26.05.05 (`C4::Charset`) and Perl library `MARC::Charset` 1.35, which Koha uses for MARC-8 (see §6 on the version). Covers text conversion and the encoding decision for a MARC21 record on import.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Registro MARC21 de codificação desconhecida (`MarcToUTF8Record`)
+### MARC21 record with unknown encoding (`MarcToUTF8Record`)
 
-1. Se todos os valores do registro são UTF-8 válido, o registro é tratado como UTF-8. A posição 9 do líder não é consultada, porque muitos sistemas a preenchem errado.
-2. Senão, cada valor de subcampo é convertido de MARC-8. Se algum byte não tiver correspondência em nenhum subcampo, a tentativa inteira é descartada e o registro todo é convertido de ISO-8859-1 (cada byte vira o caractere Unicode de mesmo número).
-3. Campos de controle e indicadores não são convertidos.
-4. O líder sai com a posição 9 = `a`. O resultado informa qual codificação foi usada: UTF-8, MARC-8 ou ISO-8859-1.
+1. If all record values are valid UTF-8, treat the record as UTF-8. Ignore leader position 9 because many systems set it incorrectly.
+2. Otherwise, convert each subfield value from MARC-8. If any byte fails to map in any subfield, discard the entire attempt and convert the whole record from ISO-8859-1 (each byte becomes the Unicode character with the same number).
+3. Leave control fields and indicators as they are.
+4. Output the leader with position 9 = `a`. Report which encoding was used: UTF-8, MARC-8, or ISO-8859-1.
 
-### Texto em MARC-8 (`MARC::Charset::marc8_to_utf8`)
+### MARC-8 text (`MARC::Charset::marc8_to_utf8`)
 
-5. Cada valor começa com G0 = ASCII básico (`B`) e G1 = latim estendido, ANSEL (`E`).
-6. Espaço, `\t`, `\n`, `\v`, `\f` e `\r` passam como estão.
-7. Sequências de escape:
-   - `ESC g`, `ESC b`, `ESC p` e `ESC s` trocam o G0 para símbolos gregos, subscritos, sobrescritos ou ASCII;
-   - `ESC (` ou `ESC ,` + F trocam o G0 para F; `ESC )` ou `ESC -` + F trocam o G1 para F;
-   - `ESC $` + F troca o **G0** para F, mesmo quando F é `)` ou `-`. É o comportamento da `MARC::Charset`: as formas `ESC $ ,`, `ESC $ )` e `ESC $ -` da norma nunca são reconhecidas como tais, e o byte seguinte é lido como caractere;
-   - um `ESC` que não forma sequência é lido como caractere (U+001B).
-8. Busca do caractere, primeiro no G0 e depois no G1:
-   - no conjunto CJK (EACC), cada caractere ocupa 3 bytes;
-   - `0x21`–`0x7E` são buscados no G0, e `0xA1`–`0xFE` no G1 (o byte menos `0x80`);
-   - `0x88`–`0x8E` são buscados no latim estendido, e `0x1B`–`0x1F` no ASCII básico.
-9. Diacríticos (caracteres combinantes) vêm antes da letra no MARC-8 e depois dela no Unicode: ficam guardados e saem logo depois do próximo caractere que não é combinante.
-10. As segundas metades da ligadura (`0xEC`) e do til duplo (`0xFB`) são descartadas, porque a primeira metade já vira o diacrítico duplo do Unicode.
-11. Um byte sem correspondência é pulado e registrado como erro.
-12. Tabelas: as da Library of Congress (`data/loc/marc8.json`), mais seis caracteres EACC não padronizados que a `MARC::Charset` acrescenta, usados pelo sistema III (reticências, aspas curvas, travessão, marca registrada).
+5. Each value starts with G0 = basic ASCII (`B`) and G1 = extended Latin, ANSEL (`E`).
+6. Space, `\t`, `\n`, `\v`, `\f`, and `\r` pass through unchanged.
+7. Escape sequences:
+   - `ESC g`, `ESC b`, `ESC p`, and `ESC s` switch G0 to Greek symbols, subscripts, superscripts, or ASCII;
+   - `ESC (` or `ESC ,` + F switch G0 to F. `ESC )` or `ESC -` + F switch G1 to F;
+   - `ESC $` + F switches **G0** to F, even when F is `)` or `-`. This follows `MARC::Charset`: standard forms `ESC $ ,`, `ESC $ )`, and `ESC $ -` are never recognized as such, and the next byte is read as a character;
+   - an `ESC` outside a sequence is read as a character (U+001B).
+8. Look up the character in G0 first and then G1:
+   - in the CJK set (EACC), each character occupies 3 bytes;
+   - look up `0x21`–`0x7E` in G0 and `0xA1`–`0xFE` in G1 (byte minus `0x80`);
+   - look up `0x88`–`0x8E` in extended Latin and `0x1B`–`0x1F` in basic ASCII.
+9. Diacritics (combining characters) precede the letter in MARC-8 and follow it in Unicode. Buffer them and emit them immediately after the next non-combining character.
+10. Discard the second halves of the ligature (`0xEC`) and double tilde (`0xFB`) because the first half already becomes the Unicode double diacritic.
+11. Skip unmapped bytes and record an error.
+12. Tables: Library of Congress tables (`data/loc/marc8.json`) plus six nonstandard EACC characters added by `MARC::Charset` and used by system III (ellipsis, curly quotation marks, em dash, registered trademark).
 
-### Texto em ISO 5426 (`C4::Charset::char_decode5426`)
+### ISO 5426 text (`C4::Charset::char_decode5426`)
 
-13. Bytes de `0x00` a `0x7F` passam como estão, menos `0x00`, `0x01` e `0x0F`, que são removidos.
-14. De `0xC0` a `0xDF` (diacríticos): se o par com o byte seguinte está na tabela do Koha, vira esse caractere e consome os dois bytes; senão, vale a tabela para o byte sozinho; senão, o byte vira o caractere Unicode de mesmo número.
-15. Os outros bytes (`0x80`–`0xBF`, `0xE0`–`0xFF`): tabela para o byte sozinho, ou o caractere Unicode de mesmo número.
-16. Depois, só na **primeira** ocorrência de cada uma, nesta ordem: remove `ESC` seguido de qualquer caractere que não seja `\n`, remove `0x0E` e remove `ESC [`.
+13. Bytes from `0x00` through `0x7F` pass through unchanged except `0x00`, `0x01`, and `0x0F`, which are removed.
+14. For `0xC0` through `0xDF` (diacritics), if the pair with the next byte is in Koha's table, emit that character and consume both bytes. Otherwise look up the byte alone, falling back to the Unicode character with the same number.
+15. Other bytes (`0x80`–`0xBF`, `0xE0`–`0xFF`): look up the individual byte or use the Unicode character with the same number.
+16. Then remove only the **first** occurrence of each, in this order: `ESC` followed by any character other than `\n`, `0x0E`, and `ESC [`.
 
-## 2. Origem no Koha
+## 2. Source in Koha
 
 - `reference/koha/C4/Charset.pm`:
-  - `MarcToUTF8Record` e `_default_marc21_charconv_to_utf8`;
-  - `_marc_marc8_to_utf8` e `_marc_to_utf8_via_text_iconv`;
-  - `char_decode5426` e a tabela `%chars`, já extraída em `data/koha-26.05/iso5426.json`;
-  - `IsStringUTF8ish` e `SetMarcUnicodeFlag`.
+  - `MarcToUTF8Record` and `_default_marc21_charconv_to_utf8`;
+  - `_marc_marc8_to_utf8` and `_marc_to_utf8_via_text_iconv`;
+  - `char_decode5426` and the `%chars` table, already extracted into `data/koha-26.05/iso5426.json`;
+  - `IsStringUTF8ish` and `SetMarcUnicodeFlag`.
 - `MARC::Charset` (<https://github.com/perl4lib/marc-perl>, `marc-charset/`):
-  - `marc8_to_utf8` e `_process_escape` em `lib/MARC/Charset.pm`;
-  - `lib/MARC/Charset/Compiler.pm`: deslocamento G1→G0 dos conjuntos `45`, `51` e `34`, `alt` quando falta `ucs`, metades de diacríticos duplos;
-  - `etc/codetables.xml`: mesmos dados da LC, mais `marc_left_half` e `marc_right_half`;
+  - `marc8_to_utf8` and `_process_escape` in `lib/MARC/Charset.pm`;
+  - `lib/MARC/Charset/Compiler.pm`: G1→G0 shift for sets `45`, `51`, and `34`, `alt` when `ucs` is missing, and halves of double diacritics;
+  - `etc/codetables.xml`: same LC data plus `marc_left_half` and `marc_right_half`;
   - `etc/additional-iii-characters.xml`.
 
-## 3. Paridade
+## 3. Parity
 
-`exigida` (importação de registros que depois são exportados e trocados por Z39.50). Prova nesta versão:
+`exigida` (importing records later exported and exchanged over Z39.50). Evidence in this version:
 
-- Testes de unidade com os casos documentados nos testes da `MARC::Charset`, como a ligadura e o til duplo.
-- Testes de unidade com cada peculiaridade listada acima.
+- Unit tests for the cases documented in `MARC::Charset` tests, such as the ligature and double tilde.
+- Unit tests for each behavior noted above.
 
-O cenário diferencial com um corpus de registros legados convertidos pelo oráculo fica para quando a importação existir (tarefa 1.7). A importação em lote do Koha exige login de equipe.
+The differential scenario with a corpus of legacy records converted by the oracle awaits import (task 1.7). Batch import in Koha requires staff sign-in.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Diacríticos no fim do valor, sem letra depois: são **perdidos**, como na `MARC::Charset`.
-2. Diacrítico seguido de espaço: o espaço sai primeiro e o diacrítico vai para a próxima letra.
-3. Segunda metade de ligadura sem a primeira: descartada mesmo assim.
-4. CJK com menos de 3 bytes restantes: não encontra correspondência e tenta o G1 com 1 byte.
-5. Erro de MARC-8 em qualquer subcampo leva o registro **inteiro** para ISO-8859-1, mesmo os subcampos que converteram bem.
-6. ISO 5426 com diacrítico no último byte: busca o byte sozinho.
-7. ISO 5426: um segundo `ESC x` ou `0x0E` no mesmo valor permanece no texto.
-8. Campo de controle com bytes não ASCII num registro MARC-8: fica como está. O registro resultante pode não ser UTF-8 válido nesses campos, e a escrita MARCXML o recusa.
-9. Texto só com ASCII imprimível e espaços: devolvido sem cópia (`Cow::Borrowed`).
+1. Diacritics at the end of a value, with no letter afterward: **lost**, as in `MARC::Charset`.
+2. Diacritic followed by a space: emit the space first and attach the diacritic to the next letter.
+3. Second ligature half without the first: discarded anyway.
+4. CJK with fewer than 3 bytes remaining: lookup fails and attempts G1 with 1 byte.
+5. A MARC-8 error in any subfield sends the **entire** record to ISO-8859-1, even subfields that converted correctly.
+6. ISO 5426 with a diacritic in the last byte: look up the individual byte.
+7. ISO 5426: a second `ESC x` or `0x0E` in the same value remains in the text.
+8. Control field with non-ASCII bytes in a MARC-8 record: unchanged. The resulting record may contain invalid UTF-8 in those fields, and MARCXML writing refuses it.
+9. Text containing only printable ASCII and spaces: return without copying (`Cow::Borrowed`).
 
-## 5. Desvios
+## 5. Deviations
 
-Nenhum.
+None.
 
-## 6. Fora do escopo
+## 6. Out of scope
 
-- **Versão da `MARC::Charset`.** A versão 1.36 (outubro de 2026) acrescenta um caractere CCCII (`0x212024` → U+FF65) e corrige uma falha com `%` no texto. Esta spec segue a 1.35, a anterior, sem esse caractere; falta confirmar a versão instalada no oráculo (`dpkg -l libmarc-charset-perl`).
-- Registro com líder 9 = `a` cujos bytes não são UTF-8 válido: o `MARC::File::USMARC` do Koha decodifica antes da conversão, e esse caminho não foi verificado.
-- A conversão de registros UNIMARC (ISO 5426 em nível de registro e marcação no `100$a`) está em [UNIMARC](../catalog/unimarc.md), item 2; a conversão de texto ISO 5426 está aqui.
-- Normalização NFC/NFD depois da conversão: exportação (1.11) e importação (1.7).
-- Codificações escolhidas pelo usuário (`$source_encoding` via `Text::Iconv`).
+- **`MARC::Charset` version.** Version 1.36 (October 2026) adds a CCCII character (`0x212024` → U+FF65) and fixes a failure with `%` in text. This spec follows the earlier 1.35 without that character. The installed oracle version still needs confirmation (`dpkg -l libmarc-charset-perl`).
+- Record with leader 9 = `a` and bytes that are invalid UTF-8: Koha's `MARC::File::USMARC` decodes before conversion, and this path has not been verified.
+- UNIMARC record conversion (record-level ISO 5426 and marking in `100$a`) is in [UNIMARC](../catalog/unimarc.md), item 2. This spec covers ISO 5426 text conversion.
+- NFC/NFD normalization after conversion: export (1.11) and import (1.7).
+- User-selected encodings (`$source_encoding` via `Text::Iconv`).

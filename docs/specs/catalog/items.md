@@ -1,77 +1,77 @@
-# Grade de exemplares (v0)
+# Item grid (v0)
 
-> Status: v0, tarefa 2.7. Base: [spec de interação](../../UI_BIBFRAME_INTERACTION_SPEC.md) §5 e §9, [modelo bibliográfico](bibliographic-model.md), [mapeamento MARC21](marc21-mapping.md) §1.4 e [edição](editing.md). Critério da tarefa: **50 exemplares bipados seguidos sem perder leitura; recusa por célula**.
+> Status: v0, task 2.7. Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §5 and §9, the [bibliographic model](bibliographic-model.md), [MARC21 mapping](marc21-mapping.md) §1.4, and [editing](editing.md). Task criterion: **50 items scanned in a row without losing a scan, with per-cell rejections**.
 
-A tarefa 2.7 tem duas partes, cada uma num PR:
+Task 2.7 has two parts, each in its own PR:
 
-- **2.7a, escrita:** o comando `catalog.save_items`, a validação por linha e a rota que grava o lote (itens 1 a 11 e 13 a 16).
-- **2.7b, tela:** a leitura da grade (item 12) e a grade `<elz-item-grid>` na coluna de exemplares, com teclado, bipe, `Ctrl+D` e "+N linhas" (itens 17 a 29).
+- **2.7a, writes:** the `catalog.save_items` command, per-row validation, and the route that writes a batch (items 1 to 11 and 13 to 16).
+- **2.7b, screen:** grid reading (item 12) and the `<elz-item-grid>` grid in the items column, with keyboard navigation, barcode scans, `Ctrl+D`, and "+N rows" (items 17 to 29).
 
-Ficam para depois: filtrar e ordenar dentro da grade, desenhar só as linhas visíveis (item 27), colunas visíveis e largura salvas por usuário (§5), a circulação rápida (Fase 3) e apagar exemplar (que no Koha tem regras próprias: empréstimo, reserva, último exemplar).
+Deferred: in-grid filtering and sorting, rendering only visible rows (item 27), visible columns and widths saved per user (§5), quick circulation (Phase 3), and deleting items (which has its own rules in Koha: loans, holds, last item).
 
-## 1. Comportamento
+## 1. Behavior
 
-### O que a grade edita
+### What the grid edits
 
-1. Cada linha é um exemplar da Instância. As colunas editáveis são as do cadastro: código de barras, tombo, nº de chamada, unidade de origem, unidade atual, localização, coleção, tipo de item, nº do exemplar e preço. A situação (disponível, emprestado, extraviado...) aparece como sinal e **não** se edita na grade: é da circulação (Fase 3).
-2. Preço de reposição, data de aquisição e os números de situação de um exemplar existente ficam como estão. Exemplar novo nasce com situação normal (zeros) e sem esses campos.
+1. Each row is an item of the Instance. Editable columns are those in the item record: barcode, accession number, call number, home branch, current branch, location, collection, item type, item number, and price. Status (available, checked out, lost, and so on) appears as an indicator and **cannot** be edited in the grid. Circulation owns it (Phase 3).
+2. Replacement price, acquisition date, and status numbers for an existing item stay as they are. New items start with normal status (zeros) and without these fields.
 
-### Comando
+### Command
 
-3. `catalog.save_items` (`CatalogCommand::SaveItems`) grava o lote de uma Instância: linhas com `id` mudam aquele exemplar; linhas sem `id` criam exemplares novos, na ordem em que vêm.
-4. O lote cita o `row_version` da Instância lido quando a grade abriu, como a edição ([edição](editing.md), item 6). Versão diferente: `CatalogRefusal::Stale`, nada gravado.
-5. **Atômico:** ou todas as linhas entram ou nenhuma. As recusas vêm todas juntas, uma por célula, em `CatalogRefusal::ItemRows`, com a posição da linha no lote, a coluna e o motivo:
-   - unidade (de origem ou atual) desconhecida;
-   - tipo de item desconhecido;
-   - código de barras já usado por outro exemplar (da base ou de outra linha do mesmo lote);
-   - exemplar (`id`) que não existe ou é de outra Instância.
-6. Trocar códigos de barras entre dois exemplares do mesmo lote é permitido: a unicidade vale para o resultado do lote, não para a ordem das linhas.
-7. Localização e coleção são termos de vocabulário, como na importação: um código novo cria o termo.
-8. Lote aceito sobe uma vez o `row_version` da Instância e a reindexa (o índice mostra os exemplares). A resposta traz a nova versão e os ids de todas as linhas, na ordem do lote, para a grade continuar editando sem reler.
-9. Lote vazio: aceito se a versão confere, sem gravar nada.
+3. `catalog.save_items` (`CatalogCommand::SaveItems`) writes the batch for one Instance. Rows with an `id` update that item. Rows without an `id` create new items in the order supplied.
+4. The batch supplies the Instance `row_version` read when the grid opened, as with editing ([editing](editing.md), item 6). Different version: `CatalogRefusal::Stale`, no writes.
+5. **Atomic:** every row goes in or none does. Rejections come back together, one per cell in `CatalogRefusal::ItemRows`, with the row position in the batch, column, and reason:
+   - unknown branch (home or current);
+   - unknown item type;
+   - barcode already used by another item (from the database or another row in the same batch);
+   - item (`id`) missing or belonging to another Instance.
+6. Swapping barcodes between two items in the same batch is allowed. Uniqueness applies to the batch result instead of row order.
+7. Location and collection are vocabulary terms, as in import. A new code creates the term.
+8. An accepted batch increments the Instance `row_version` once and reindexes it (the index shows items). The response includes the new version and IDs of all rows in batch order, so the grid can continue editing without rereading.
+9. An empty batch is accepted if the version matches, with no writes.
 
-### Validação antes do comando
+### Validation before the command
 
-10. Uma função pura da camada app (`items.rs`) confere e normaliza as linhas antes do comando, e também recusa por célula, tudo de uma vez:
-    - espaços nas pontas saem; texto vazio vira campo vazio;
-    - unidade de origem e tipo de item são obrigatórios; unidade atual vazia vira a de origem;
-    - preço aceita `12,50`, `12.50` ou `12` e vira centavos; outro formato é recusado;
-    - código de barras repetido dentro do lote é recusado nas duas linhas.
-11. O lote tem no máximo 500 linhas (limite explícito de entrada).
+10. A pure app-layer function (`items.rs`) checks and normalizes rows before the command. It also rejects per cell, all together:
+    - trim spaces at the ends; empty text becomes an empty field;
+    - home branch and item type are required; a blank current branch defaults to home;
+    - price accepts `12,50`, `12.50`, or `12` and becomes cents; other formats are rejected;
+    - a duplicate barcode within the batch is rejected on both rows.
+11. A batch has at most 500 rows (explicit input limit).
 
-### Rotas
+### Routes
 
-12. `GET /equipe/acervo/instancia/{id}/exemplares` devolve a grade (fragmento HTML) com as linhas gravadas, a versão e as listas de unidades e tipos de item para as células de escolha. Pede sessão e a permissão `cataloguing` (sem ela: 403; a leitura dos exemplares sem edição continua no bloco, listagem item 42).
-13. `POST /equipe/acervo/instancia/{id}/exemplares` grava o lote. Corpo: `{"version": n, "rows": [{"id": 12 | null, "barcode": "...", ...}]}`. Mesma segurança da edição: sessão (401), CSRF e permissão (403), quem gravou no `audit_log`.
-14. Aceito: 200 com `{"version": n, "ids": [...]}`. Recusado na validação ou no comando: 422 com `{"errors": [{"row": 3, "field": "barcode", "message": "..."}]}`. Versão velha: 409 com `{"current": n}`.
-15. Os textos das recusas vêm do Fluent, como na edição.
-16. A exportação MARC já trata exemplares: linha alterada mantém os subcampos do Koha do `952` com o mesmo código de barras; linha nova vira `952` novo ([mapeamento](marc21-mapping.md), §1.4).
+12. `GET /equipe/acervo/instancia/{id}/exemplares` returns the grid (HTML fragment) with saved rows, version, and lists of branches and item types for selection cells. It requires a session and the `cataloguing` permission (without it: 403. Items can still be read without editing in the block, listing item 42).
+13. `POST /equipe/acervo/instancia/{id}/exemplares` writes the batch. Body: `{"version": n, "rows": [{"id": 12 | null, "barcode": "...", ...}]}`. Same security as editing: session (401), CSRF and permission (403), and who wrote it in `audit_log`.
+14. Accepted: 200 with `{"version": n, "ids": [...]}`. Rejected in validation or by the command: 422 with `{"errors": [{"row": 3, "field": "barcode", "message": "..."}]}`. Old version: 409 with `{"current": n}`.
+15. Rejection messages come from Fluent, as in editing.
+16. MARC export already handles items. An edited row retains Koha subfields from `952` with the same barcode. A new row becomes a new `952` ([mapping](marc21-mapping.md), §1.4).
 
-### Tela (2.7b)
+### Screen (2.7b)
 
-17. Quem cataloga vê "Editar exemplares" no bloco da Instância focada. A grade abre na coluna de exemplares, ancorada à Instância, que fica de relance à esquerda (§5).
-18. A grade segue o padrão *grid* do WAI-ARIA, com `tabindex` itinerante: setas movem a célula, `Tab`/`Shift+Tab` andam na linha, `Enter` confirma e desce, `F2` ou digitar edita, `Esc` cancela a célula e um segundo `Esc` fecha a grade (perguntando se há mudança não gravada).
-19. **Bipe:** o leitor de código de barras funciona como teclado. Na coluna "código de barras", `Enter` confirma e desce; na última linha, cria uma linha nova que herda unidade de origem, unidade atual, localização, coleção, tipo de item e nº de chamada da anterior, já com o cursor no código de barras. Assim 50 bipes seguidos viram 50 linhas, sem perder leitura. Se o bipe acabar e a pessoa apertar `Esc` na linha que esperava o próximo, essa linha some; uma linha que ficou esperando bipe e não recebeu nada não é gravada.
-20. Nenhuma tecla vai ao servidor: a grade só grava com `Ctrl+Enter` ou o botão "Gravar".
-21. `Ctrl+D` copia para a célula o valor da célula de cima.
-22. "+N linhas" acrescenta N linhas herdando da última, com tombo inicial e incremento opcionais (`2026/0001` com incremento 1 gera `2026/0001` a `2026/00NN`: o último número do texto sobe, com os zeros à esquerda).
-23. Linha nova ou alterada fica marcada até ser gravada. Recusa aparece na célula (item 5), com a mensagem, e o foco vai para a primeira.
-24. Gravar com sucesso atualiza a versão e os ids e tira as marcas; a família é relida para as pílulas mostrarem os exemplares.
-25. Sair da grade, trocar o foco ou fechar a família com mudança não gravada pergunta antes ([edição](editing.md), item 32).
-26. Unidade e tipo de item são escolhidos numa lista com os nomes cadastrados; localização e coleção são texto livre com sugestões dos nomes já usados. Digitar o nome ou o código (sem diferença de maiúsculas) escolhe o código; outro texto fica como digitado e o comando o confere (item 5).
-27. A grade desenha todas as linhas. Desenhar só as visíveis acima de 200 linhas (§11) fica para quando uma medição mostrar a necessidade. Medido no Chromium (servidor local, 2026-11-14): acrescentar 250 linhas leva 89 ms, gravá-las 113 ms, reabrir a grade com 252 linhas 128 ms, e 100 setas seguidas 614 ms (cerca de 6 ms por tecla, contando o próprio Playwright).
-28. A grade é um *Web Component* (`<elz-item-grid>`) em JavaScript sem dependências, no mesmo módulo da listagem.
-29. **Nomes, não códigos.** Unidade, localização, coleção e política de circulação são gravadas pelo id do cadastro; toda tela mostra o nome (`branches.name`, `sublocations.name`, `collections.name`, `circulation_policies.name`): a grade, as pílulas da listagem, a ficha de campos e o OPAC. Na grade, a célula mostra o nome e guarda o id, que é o que o lote leva; a lista de localizações e coleções mostra "unidade · nome". Os nomes vêm do Koha e se editam numa tela própria (tarefa seguinte); como o OPAC guarda a página por versão do registro, renomear um código terá de invalidar essas páginas.
+17. Catalogers see "Edit items" in the focused Instance block. The grid opens in the items column, anchored to the Instance, which stays visible at a glance on the left (§5).
+18. The grid follows the WAI-ARIA *grid* pattern with roving `tabindex`. Arrows move between cells, `Tab`/`Shift+Tab` move along the row, `Enter` confirms and moves down, `F2` or typing edits, `Esc` cancels the cell, and a second `Esc` closes the grid (prompting if there are unsaved changes).
+19. **Barcode scanning:** the barcode reader acts as a keyboard. In the "barcode" column, `Enter` confirms and moves down. On the last row it creates a new row inheriting home branch, current branch, location, collection, item type, and call number from the previous row, with the cursor already at the barcode. This makes 50 successive scans into 50 rows without missing a scan. If scanning ends and the user presses `Esc` on the row awaiting the next scan, that row disappears. A row that was waiting for a scan and received nothing is not written.
+20. Keystrokes never go to the server. The grid saves only on `Ctrl+Enter` or the "Save" button.
+21. `Ctrl+D` copies the value from the cell above.
+22. "+N rows" adds N rows inheriting from the last, with optional starting accession number and increment (`2026/0001` with increment 1 generates `2026/0001` to `2026/00NN`: the final number in the text increases and keeps its leading zeros).
+23. A new or changed row stays marked until saved. Rejection appears in the cell (item 5) with a message, and focus moves to the first rejection.
+24. A successful save updates the version and IDs and clears the marks. The family is reread so the badges show its items.
+25. Leaving the grid, shifting focus, or closing the family with unsaved changes prompts first ([editing](editing.md), item 32).
+26. Branch and item type are chosen from a list of known names. Location and collection are free text with suggestions from names already in use. Typing the name or code (case-insensitively) selects that code. Other text stays as typed and is checked by the command (item 5).
+27. The grid renders all rows. Rendering only visible rows above 200 (§11) is deferred until measurement shows it is needed. Measured in Chromium (local server, 2026-11-14): adding 250 rows takes 89 ms, saving them 113 ms, reopening the grid with 252 rows 128 ms, and pressing arrow keys 100 times in a row 614 ms (about 6 ms per keystroke, including Playwright itself).
+28. The grid is a *Web Component* (`<elz-item-grid>`) in dependency-free JavaScript, in the same module as the listing.
+29. **Display names in place of codes.** Branch, location, collection, and circulation policy are stored by registry ID. Every screen displays names (`branches.name`, `sublocations.name`, `collections.name`, `circulation_policies.name`): the grid, listing badges, field sheet, and OPAC. In the grid, the cell shows the name and stores the ID, which the batch sends. The location and collection list shows "branch · name." Names come from Koha and are edited in a dedicated screen (next task). Since the OPAC caches pages by record version, renaming a code will need to invalidate those pages.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- Inclusão e edição de exemplar: `cataloguing/additem.pl` (`C4::Items::AddItemFromMarc`, `ModItemFromMarc`; `Koha::Item->store`).
-- Lote: `tools/batchMod.pl` (edição em lote) e "Add multiple copies" de `additem.pl`, que incrementa o código de barras (`C4::Barcodes`).
-- Código de barras único: restrição `itembarcodeidx` em `items.barcode`.
-- Permissão: `editcatalogue` (`edit_items`).
+- Adding and editing items: `cataloguing/additem.pl` (`C4::Items::AddItemFromMarc`, `ModItemFromMarc`; `Koha::Item->store`).
+- Batch: `tools/batchMod.pl` (batch editing) and "Add multiple copies" in `additem.pl`, which increments the barcode (`C4::Barcodes`).
+- Unique barcode: `itembarcodeidx` constraint on `items.barcode`.
+- Permission: `editcatalogue` (`edit_items`).
 
-## 3. Paridade
+## 3. Parity
 
-`livre`: a grade é interface. A paridade exigida continua a da exportação MARC (`952`), que o item 16 preserva. Diferença intencional: o Koha grava exemplar por exemplar; o Elzevir grava o lote inteiro ou nada.
+`livre`: the grid is interface. Required parity remains MARC export (`952`), which item 16 preserves. Intentional difference: Koha saves one item at a time. Elzevir saves the whole batch or nothing.
 
-Testes: `crates/elzevir-app/src/items.rs` (validação), `crates/elzevir-store/tests/items.rs` (comando, atomicidade, troca de códigos, versão, exportação) e `crates/elzevir-web/tests/staff_catalog.rs` (rotas).
+Tests: `crates/elzevir-app/src/items.rs` (validation), `crates/elzevir-store/tests/items.rs` (command, atomicity, barcode swap, version, export), and `crates/elzevir-web/tests/staff_catalog.rs` (routes).

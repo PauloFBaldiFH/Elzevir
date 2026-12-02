@@ -1,55 +1,55 @@
-# Estação de captura: rascunhos das fontes na família nova (v0)
+# Capture station: drafts from sources in a new family (v0)
 
-> Status: v0, tarefa 4.2. Base: [spec de interação](../../UI_BIBFRAME_INTERACTION_SPEC.md) §6.3 e §17.1, [fontes de rascunho](draft-sources.md), [criação](record-creation.md), [bipe](barcode-scan.md) e [casamento](record-matching.md). Critério da tarefa: **um rascunho aprovado vira família nova só depois de "Criar", com o MARC recebido como registro de origem e a origem `sru:<servidor>` na Instância; ISBN já cadastrado leva à grade existente**.
+> Status: v0, task 4.2. Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §6.3 and §17.1, [draft sources](draft-sources.md), [creation](record-creation.md), [barcode scanning](barcode-scan.md), and [matching](record-matching.md). Task criterion: **an approved draft becomes a new family only after "Create," with the MARC received as its source record and the origin `sru:<servidor>` on the Instance; an ISBN already in the catalog leads to the existing grid**.
 
-Quem cataloga um livro que a biblioteca não tem abre "+ Nova família", busca o livro nas fontes configuradas sem sair do formulário, escolhe um rascunho e confere os campos já preenchidos antes de criar.
+A cataloger working on a book the library does not have opens "+ New family," searches for the book across the configured sources from within the form, chooses a draft, and checks the prefilled fields before creating the family.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Estação
+### Station
 
-1. Com pelo menos uma fonte de rascunho habilitada ([fontes de rascunho](draft-sources.md), item 18), o formulário da família nova tem o botão **"Buscar nas fontes"**. Sem fonte, o botão não aparece e as rotas desta spec respondem 404.
-2. O botão troca o corpo do formulário pela **estação de captura**: os blocos Obra e Instância somem e voltam ao fechar ("← Voltar" ou `Esc`). Nada do que foi digitado no formulário se perde.
-3. A estação tem os campos ISBN, título, autor e "qualquer campo", começando com o ISBN e o título já digitados no formulário. `Enter` num campo ou o botão **"Buscar"** consulta.
-4. A estação lista as fontes na ordem da configuração. Cada fonte é pedida ao servidor **num pedido próprio**, todos ao mesmo tempo, e a resposta de cada uma aparece quando chega: uma fonte lenta não segura as outras (§17.1). Enquanto espera, a fonte mostra "buscando".
-5. A resposta de uma fonte mostra:
-   - **achados**: o total, uma linha por rascunho (título; autor, edição e publicação; ISBNs) com o botão **"✓ Aprovar"**, a contagem de registros ilegíveis e, quando há mais páginas, **"Próxima página"** (no máximo a página 50);
-   - **nada achado**, quando o total é zero;
-   - **sem resposta** ou **recusa** com a mensagem do servidor.
-6. A família nova aberta pelo bipe de um ISBN que a base não tem ([bipe](barcode-scan.md), item 4.3) já abre com a estação e a busca pelo ISBN feita (§6.3, item 2).
+1. With at least one draft source enabled ([draft sources](draft-sources.md), item 18), the new-family form has a **"Search sources"** button. With no source, the button is hidden and the routes in this spec respond with 404.
+2. The button replaces the body of the form with the **capture station**. The Work and Instance blocks disappear and return when the station is closed ("← Back" or `Esc`). Everything entered in the form is preserved.
+3. The station has ISBN, title, author, and "any field" fields, prefilled with the ISBN and title already entered in the form. `Enter` in a field or the **"Search"** button runs the query.
+4. The station lists sources in configuration order. Each source is requested from the server **in its own request**, all at the same time, and each response appears when it arrives. A slow source does not hold up the others (§17.1). While waiting, the source displays "searching."
+5. The response for a source shows:
+   - **matches**: the total, one row per draft (title; author, edition, and publication; ISBNs) with a **"✓ Approve"** button, the number of unreadable records, and **"Next page"** if more pages are available (up to page 50);
+   - **no matches** when the total is zero;
+   - **no response** or **refused**, with the server message.
+6. A new family opened by scanning an ISBN missing from the database ([barcode scanning](barcode-scan.md), item 4.3) opens with the station already visible and the ISBN search already performed (§6.3, item 2).
 
-### Rotas
+### Routes
 
-7. `GET /equipe/acervo/fontes/{n}?isbn=&title=&author=&any=&page=` consulta só a fonte `n` (de 0, na ordem da configuração) e devolve o trecho HTML da resposta. Consulta vazia ou longa demais responde 422 com a mensagem ([fontes de rascunho](draft-sources.md), item 6); fonte inexistente, 404.
-8. `GET /equipe/acervo/nova?rascunho={chave}` devolve o formulário da família nova preenchido com o rascunho (item 11).
-9. `POST /equipe/acervo/nova` aceita no corpo `"draft": "{chave}"`, que liga a família criada ao rascunho (item 13).
-10. As três rotas pedem sessão e a permissão `cataloguing`, como a criação ([criação](record-creation.md), item 7).
+7. `GET /equipe/acervo/fontes/{n}?isbn=&title=&author=&any=&page=` queries only source `n` (starting at 0, in configuration order) and returns the HTML fragment for the response. An empty or overly long query returns 422 with the message ([draft sources](draft-sources.md), item 6). An unknown source returns 404.
+8. `GET /equipe/acervo/nova?rascunho={chave}` returns the new-family form prefilled from the draft (item 11).
+9. `POST /equipe/acervo/nova` accepts `"draft": "{chave}"` in the body, linking the new family to the draft (item 13).
+10. All three routes require a session and the `cataloguing` permission, as with record creation ([creation](record-creation.md), item 7).
 
-### Aprovar
+### Approval
 
-11. "✓ Aprovar" **não grava nada**: abre o formulário da família nova preenchido pelo rascunho. O MARC passa pelo mesmo mapeamento da importação (`marc_to_bibframe`), menos:
-    - os campos locais `9XX` (exemplares `952`, tipo `942`, número do registro `999` da outra biblioteca), que descrevem o acervo de quem emprestou o registro e não o livro;
-    - os exemplares.
-12. O formulário mostra a origem do rascunho ("Rascunho de <servidor>"). Se um ISBN do rascunho já está na base (chave de casamento, [casamento](record-matching.md), item 3), o formulário avisa e leva à grade da Instância existente (§6.3, item 5), pelo mesmo caminho do bipe (`/equipe/acervo?q=<ISBN>`). Criar mesmo assim continua possível.
-13. **Criar** grava a família como qualquer família nova ([criação](record-creation.md)), com os campos como estão no formulário, e acrescenta o registro de origem: o MARC recebido em ISO 2709 (UTF-8), sem os `9XX`. A Instância leva a origem `sru:<servidor>` (`NewInstance.origin`, gravada em `instance_origins`, a mesma marca de procedência da importação). As chaves de casamento são as da família gravada.
-14. Os rascunhos de uma busca ficam guardados **só na memória do servidor**, por chave aleatória, por até 2 horas e no máximo 1.000 de cada vez (o mais antigo sai primeiro). Chave desconhecida ou vencida: o formulário (item 8) responde 404 e a criação (item 9) responde 422 com "O rascunho expirou; busque de novo". O navegador nunca recebe nem envia o MARC.
+11. "✓ Approve" **writes nothing**. It opens the new-family form prefilled from the draft. The MARC data goes through the same mapping as in import (`marc_to_bibframe`), except for:
+    - the local `9XX` fields (items `952`, type `942`, the other library's record number `999`), which describe the holdings of the library that lent the record rather than the book;
+    - the items.
+12. The form shows the origin of the draft ("Draft from <server>"). If an ISBN from the draft is already in the database (matching key, [matching](record-matching.md), item 3), the form warns the user and leads to the existing Instance's grid (§6.3, item 5), along the same path as scanning (`/equipe/acervo?q=<ISBN>`). The user can still create a new family.
+13. **Create** saves the family like any other new family ([creation](record-creation.md)), with the fields as shown in the form, and adds the source record: the MARC received in ISO 2709 (UTF-8), with the `9XX` fields removed. The Instance gets the origin `sru:<servidor>` (`NewInstance.origin`, written to `instance_origins`, the same provenance marker used in import). The matching keys are those of the saved family.
+14. Search drafts are kept **only in server memory**, by random key, for up to 2 hours and at most 1,000 at a time (oldest first to be evicted). For an unknown or expired key, the form (item 8) responds with 404 and creation (item 9) responds with 422 and "The draft has expired. Search again." The browser never receives or sends MARC data.
 
-### Registro (log)
+### Logging
 
-15. Cada consulta a uma fonte registra no log operacional a **posição** da fonte na configuração, o resultado (`found`, `no_response`, `refused`) e o tempo em milissegundos. Nem os termos da consulta nem o nome do servidor vão ao log, que só aceita números (fontes de rascunho, item 22).
+15. Each query to a source records the source's **position** in the configuration, the result (`found`, `no_response`, `refused`), and elapsed time in milliseconds in the operational log. The query terms and the server name are omitted from the log, which accepts only numbers (draft sources, item 22).
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- Busca: `cataloguing/z3950_search.pl` (com `C4::Breeding::Z3950Search`), que abre numa janela à parte.
-- Aprovar: `cataloguing/addbiblio.pl?breedingid=`, que abre o editor com o registro do reservatório (`import_records`); nada é gravado antes de "Salvar".
-- Diferenças intencionais: a estação fica dentro do formulário, sem janela; o rascunho vive só na memória, sem reservatório; os `9XX` da fonte são descartados (o Koha os traz para o editor, e o `999` é sobrescrito ao salvar).
+- Search: `cataloguing/z3950_search.pl` (with `C4::Breeding::Z3950Search`), which opens in a separate window.
+- Approve: `cataloguing/addbiblio.pl?breedingid=`, which opens the editor with the record from the reservoir (`import_records`). Nothing is written before "Save."
+- Intentional differences: the station sits inside the form, with no separate window. The draft lives only in memory, with no reservoir. The source `9XX` fields are discarded (Koha brings them into the editor, and the `999` field is overwritten on save).
 
-## 3. Paridade
+## 3. Parity
 
-`livre` (interface). Testes: `crates/elzevir-app/src/drafts.rs` (rascunho aprovado sem `9XX` nem exemplares) e `crates/elzevir-web/tests/staff_catalog.rs` (estação, resposta por fonte, formulário preenchido, aviso de ISBN repetido, criação com registro de origem e origem da Instância, chave vencida), com uma fonte de mentira e nunca a rede.
+`livre` (interface). Tests: `crates/elzevir-app/src/drafts.rs` (approved draft without `9XX` fields or items) and `crates/elzevir-web/tests/staff_catalog.rs` (station, response per source, prefilled form, duplicate ISBN warning, creation with source record and Instance origin, expired key), using a fake source and never the network.
 
-## 4. Fora desta versão
+## 4. Outside this version
 
-- Estação nos blocos de Obra e Instância já gravados (substituir ou completar a descrição) e na Autoridade (tarefa 4.4).
-- Propor pendurar a Instância numa Obra existente (outra edição): falta uma regra de casamento de Obra.
-- Ligar e desligar servidores pela tela ("⚙️ Servidores").
+- Station in already saved Work and Instance blocks (replace or complete the description) and in Authority (task 4.4).
+- Suggest linking the Instance to an existing Work (another edition). This needs a Work matching rule.
+- Enabling and disabling servers from the screen ("⚙️ Servers").

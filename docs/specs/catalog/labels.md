@@ -1,41 +1,41 @@
-# Etiquetas de lombada
+# Spine labels
 
-> Status: tarefa 5.6, parte a (etiquetas de lombada). A parte b, as carteirinhas dos leitores, está em [carteirinhas.md](../circulation/patron-cards.md). Base: Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (tabela da Fase 5, linha 5.6) e [doc 02](../../architecture/02-implementation-approach.md) (Typst para documentos impressos).
+> Status: task 5.6, part a (spine labels). Part b, patron cards, is in [patron-cards.md](../circulation/patron-cards.md). Basis: Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 5 table, row 5.6), and [doc 02](../../architecture/02-implementation-approach.md) (Typst for printed documents).
 
-## 1. Comportamento
+## 1. Behavior
 
-1. Na barra da seleção do acervo, **Etiquetas de lombada (PDF)** baixa `etiquetas.pdf` com uma etiqueta para cada exemplar das famílias selecionadas, família por família na ordem da seleção e, dentro dela, na ordem da listagem. Cada família entra uma vez. Pede sessão da equipe, como a exportação MARC da seleção.
-2. Entra o exemplar com número de chamada. O que não tem número (ou só tem espaços) fica de fora, e o cabeçalho `x-elzevir-without-call-number` da resposta diz quantos foram. Se nenhum exemplar da seleção tem número, a resposta é 400, sem PDF.
-3. Uma impressão tem no máximo 5.000 etiquetas; mais que isso é recusado (413).
-4. **Linhas da lombada.** O número de chamada é dividido como no Koha para a CDD: sem as barras, a classe (com as letras que vêm antes dela, como `R` ou `CD-ROM`, numa linha própria) e depois cada palavra do resto numa linha. `869.3 A474d v.2 ex.3` dá `869.3`, `A474d`, `v.2`, `ex.3`; `R220.3 H2793Z H32 c.2` dá `R`, `220.3`, `H2793Z`, `H32`, `c.2`. O que não começa por uma classe de três algarismos ou mais é dividido nos espaços.
-5. **Modelo editável.** O PDF é composto pelo Typst, embutido no servidor, a partir de um modelo `.typ`. O modelo padrão é uma folha A4 de 65 etiquetas de 38,1 × 21,2 mm (5 colunas e 13 linhas), com as linhas centradas em DejaVu Sans Mono negrito de 9 pt, e as medidas da folha ficam no topo do arquivo. Para outra folha, a biblioteca copia o modelo para a pasta de dados, ajusta as medidas e o aponta no `elzevir.toml`:
+1. On the catalog selection bar, **Spine labels (PDF)** downloads `etiquetas.pdf` with one label per item from the selected families. Process families in selection order and items within each family in listing order. Include each family once. Requires a staff session, like MARC export of the selection.
+2. Include items with call numbers. Skip absent or whitespace-only numbers. The response header `x-elzevir-without-call-number` gives the count skipped. If no selected item has a number, return 400 without a PDF.
+3. One print contains at most 5,000 labels. More is refused (413).
+4. **Spine lines.** Split the call number as Koha does for CDD: remove slashes, print the class (with any leading letters such as `R` or `CD-ROM` on their own line), then each remaining word on a line. `869.3 A474d v.2 ex.3` gives `869.3`, `A474d`, `v.2`, `ex.3`. `R220.3 H2793Z H32 c.2` gives `R`, `220.3`, `H2793Z`, `H32`, `c.2`. If it does not start with a class of three or more digits, split on spaces.
+5. **Editable template.** The embedded Typst engine composes the PDF on the server from a `.typ` template. The default template is an A4 sheet with 65 labels of 38.1 × 21.2 mm (5 columns and 13 rows), with lines centered in bold 9 pt DejaVu Sans Mono. Sheet dimensions are at the top of the file. For another sheet, copy the template into the data directory, adjust the dimensions, and configure it in `elzevir.toml`:
 
    ```toml
    [printing]
    spine_labels = "modelos/etiquetas.typ"
    ```
 
-   O caminho é relativo à pasta de dados. Arquivo ausente ou maior que 1 MiB impede o servidor de iniciar, com a mensagem.
-6. O modelo recebe os dados em JSON em `sys.inputs.data`: `labels`, a lista das etiquetas, cada uma com `call_number`, `lines`, `barcode`, `title` (da Instância) e `author` (o contribuidor principal da Obra); os dois últimos e o código podem ser `none`. Assim um modelo pode pôr título, autor ou código na etiqueta.
-7. O modelo não lê arquivo nenhum, não baixa pacote e não vê a data; só tem as fontes embutidas no Typst (Libertinus Serif, New Computer Modern e DejaVu Sans Mono). Um erro no modelo responde 500 com as mensagens do Typst.
+   The path is relative to the data directory. A missing file or file larger than 1 MiB prevents the server from starting and reports the error.
+6. The template receives JSON in `sys.inputs.data`: `labels`, a list of labels with `call_number`, `lines`, `barcode`, `title` (Instance), and `author` (the Work's main contributor). The last two and the barcode can be `none`. A template can therefore put title, author, or barcode on the label.
+7. The template cannot read files, download packages, or see the date. It has only Typst's embedded fonts (Libertinus Serif, New Computer Modern, and DejaVu Sans Mono). A template error returns 500 with Typst's messages.
 
-## 2. Origem no Koha
+## 2. Source in Koha
 
-- `C4::Labels::Label::draw_label_text` (uma etiqueta por exemplar, número de chamada dividido quando `callnum_split` está ligado) e `C4::ClassSplitRoutine::Dewey::split_callnumber`, com `t/Labels_split_ddcn.t`.
-- O criador de etiquetas do Koha (`labels/`: modelos, perfis e lotes com coordenadas em PDF) é substituído pelo modelo Typst (doc 03, §3.4).
+- `C4::Labels::Label::draw_label_text` (one label per item, call number split when `callnum_split` is enabled) and `C4::ClassSplitRoutine::Dewey::split_callnumber`, with `t/Labels_split_ddcn.t`.
+- The Typst template (doc 03, §3.4) replaces Koha's label creator (`labels/`: templates, profiles, and batches with PDF coordinates).
 
-## 3. Paridade
+## 3. Parity
 
-`livre` (etiquetas não estão entre as áreas de paridade exigida), com a divisão do número de chamada igual à do Koha. Prova: testes de unidade em `elzevir-domain::labels` (os casos de `t/Labels_split_ddcn.t`, conferidos também rodando a sub do Koha), em `elzevir-app::printing` (uma etiqueta por exemplar com número) e em `elzevir-print` (PDF com uma página por folha, modelo com erro, modelo que tenta ler arquivo, limite); `crates/elzevir-web/tests/staff_catalog.rs` (link na barra, sessão, PDF, cabeçalho, ordem e repetição da seleção, sem impressora); `crates/elzevir/tests/batch.rs` (etiquetas das famílias do acervo de exemplo compostas pelo Typst); e o teste da configuração do modelo.
+`livre` (labels are outside the required parity areas), with call-number splitting matching Koha. Evidence: unit tests in `elzevir-domain::labels` (cases from `t/Labels_split_ddcn.t`, also checked by running the Koha sub), in `elzevir-app::printing` (one label per item with a number), and in `elzevir-print` (PDF with a page per sheet, invalid template, template that tries to read a file, limit). `crates/elzevir-web/tests/staff_catalog.rs` covers bar link, session, PDF, header, selection order and duplication, with no printer. `crates/elzevir/tests/batch.rs` covers labels composed by Typst from sample catalog families. The template configuration is also tested.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Dois espaços depois das letras (`REF  x`): o primeiro fica com as letras, como no Koha.
-2. Barra no meio (`869.3/A474d`): sai, e o número fica numa linha só (`869.3A474d`), como no Koha.
-3. Número com espaços em volta: aparado antes da divisão.
+1. Two spaces after letters (`REF  x`): the first stays with the letters, as in Koha.
+2. Slash in the middle (`869.3/A474d`): remove it and keep the number on one line (`869.3A474d`), as in Koha.
+3. Number with surrounding spaces: trim before splitting.
 
-## 5. Desvios
+## 5. Deviations
 
-- O Koha guarda modelos, perfis de impressora e lotes de etiquetas no banco e monta o PDF por coordenadas; o Elzevir imprime direto da seleção do acervo, e folha, margens e conteúdo ficam no modelo Typst.
-- O Koha oferece outras divisões (LCC, NLM, expressão regular) e tipos de etiqueta com código de barras; aqui a divisão é a da CDD, que é a da biblioteca; o código de barras do exemplar vai na etiqueta quando o modelo o escreve.
-- O Koha não apara o número de chamada antes de dividir; o Elzevir apara.
+- Koha stores templates, printer profiles, and label batches in the database and builds PDFs from coordinates. Elzevir prints directly from the catalog selection and the Typst template defines the sheet, margins, and content.
+- Koha offers other splitting methods (LCC, NLM, regular expression) and barcode label types. Elzevir uses the library's DDC split, and the item barcode appears when the template writes it.
+- Elzevir trims the call number before splitting. Koha does not.
