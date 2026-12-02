@@ -58,6 +58,7 @@
 </div>
 <section data-blocks aria-label="{{ t.get("studio-blocks") }}">
 <h2>{{ t.get("studio-blocks") }}</h2>
+<button name="format" value="count">{{ t.get("studio-count") }}</button>
 <button name="format" value="browse">{{ t.get("studio-browse") }}</button>
 {% if can_export %}
 <fieldset><legend>{{ t.get("studio-full-export") }}</legend>
@@ -100,6 +101,7 @@
 </form>
 {% if let Some(key) = message %}<p role="alert">{{ t.get(key) }}</p>{% endif %}
 {% if let Some(query) = generated %}<details><summary>{{ t.get("studio-generated") }}</summary><pre>{{ query }}</pre></details>{% endif %}
+{% if let Some(total) = matching_items %}<p role="status">{{ t.get("studio-matching-items") }} <strong>{{ total }}</strong></p>{% endif %}
 {% if let Some(data) = result %}
 <section aria-labelledby="preview-title"><h2 id="preview-title">{% if scope.live() %}{{ t.get("studio-browse") }}{% else %}{{ t.get("studio-preview") }}{% endif %}</h2>
 {% if scope.live() %}<p>{{ t.get("studio-browse-hint") }}</p>{% endif %}
