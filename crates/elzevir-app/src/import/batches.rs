@@ -77,6 +77,16 @@ pub struct SourceReview<T> {
     pub report: T,
 }
 
+/// Mixed dependency counts and the exact member examined in the enclosing set.
+#[derive(Serialize)]
+pub struct MixedMember {
+    /// Verified digest, distinguishing the selected source within a set.
+    pub member_sha256: String,
+    /// Value-free dependency counts.
+    #[serde(flatten)]
+    pub dependencies: super::mixed::Report,
+}
+
 /// Reviewed relationships across supplied sources.
 pub type RelationPreview = SourceReview<super::relations::Report>;
 
@@ -270,7 +280,7 @@ pub enum BatchReply {
     /// Inventory of a verified original.
     Inspection(Box<SourceReview<InspectedMember>>),
     /// Reviewed dependencies of a mixed source.
-    MixedReview(Box<SourceReview<super::mixed::Report>>),
+    MixedReview(Box<SourceReview<MixedMember>>),
     /// Value-free patron registration counts and confirmation token.
     Registration(super::patron::Review),
     /// Read-only relation evidence.

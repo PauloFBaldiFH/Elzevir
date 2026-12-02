@@ -47,7 +47,7 @@ fn registration_round_trip(copy: bool) {
     let out = String::from_utf8(output.stdout).unwrap();
     let id = out.split_whitespace().nth(1).unwrap();
     let source: serde_json::Value = serde_json::from_str(out.lines().nth(1).unwrap()).unwrap();
-    let mut plan = serde_json::json!({"version":1,"agency":"legacy","source_sha256":source["members"][0]["sha256"],
+    let mut plan = serde_json::json!({"version":1,"agency":"legacy","source_sha256":source.pointer("/members/0/sha256").unwrap(),
         "delimiter":"comma","encoding":"utf8","enrolled":"2026-01-01","branch":1,"category":1,
         "columns":["external_id","cardnumber","surname","omit"]});
     if copy {
@@ -73,7 +73,7 @@ fn registration_round_trip(copy: bool) {
     let output = cli(None);
     assert!(output.status.success(), "{output:?}");
     let review: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(review["create"], 1);
+    assert_eq!(*review.get("create").unwrap(), 1);
     assert!(!cli(Some("unreviewed")).status.success());
     let count = || {
         let store = open();
@@ -101,7 +101,7 @@ fn registration_round_trip(copy: bool) {
         assert_status(&submit(&ana, &args), 403);
         let html = submit(&bia, &args);
         assert_status(&html, 200);
-        let stamp = review["stamp"].as_str().unwrap();
+        let stamp = review.get("stamp").unwrap().as_str().unwrap();
         assert!(html.contains(stamp));
         assert!(!html.contains("discard-me") && !html.contains("PrivateSurname"));
         assert_status(&submit(&bia, &format!("{args}&confirm={stamp}")), 200);
@@ -109,8 +109,8 @@ fn registration_round_trip(copy: bool) {
     assert_eq!(count(), 1);
     let output = cli(None);
     let again: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(again["unchanged"], 1);
-    assert!(cli(again["stamp"].as_str()).status.success());
+    assert_eq!(*again.get("unchanged").unwrap(), 1);
+    assert!(cli(again.get("stamp").unwrap().as_str()).status.success());
     assert_eq!(count(), 1);
 }
 
@@ -333,7 +333,7 @@ fn scoped_marc_patron_and_unimarc_authority_replay_after_staff_confirmation() {
             );
         }
         let again = review();
-        assert_eq!(again["unchanged"], 1);
+        assert_eq!(*again.get("unchanged").unwrap(), 1);
         assert_eq!(again["create"], 0);
     }
 }

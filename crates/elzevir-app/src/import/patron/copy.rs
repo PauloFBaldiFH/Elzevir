@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Explicit registration selection inside a complete PostgreSQL COPY source.
+//! Explicit registration selection inside a complete `PostgreSQL` COPY source.
 use super::{Column, MAX_BYTES};
 use crate::import::{postgres, preview::MAX_IMPORT_FILE_BYTES};
 use serde::{Deserialize, Serialize};
@@ -62,9 +62,9 @@ impl Mapping {
             accept(cells, number).map_err(|_| "invalid or conflicting native registration")
         })
         .map_err(|e| e.to_string())?;
-        if !inventory
+        if inventory
             .get(&self.table)
-            .is_some_and(|table| table.columns == self.columns)
+            .is_none_or(|table| table.columns != self.columns)
         {
             return Err("missing or changed registration layout".into());
         }
