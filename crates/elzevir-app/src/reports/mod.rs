@@ -73,6 +73,8 @@ pub struct OpenLoanLine {
     pub item: i64,
     /// Due date as stored by circulation.
     pub due: String,
+    /// Calendar days past the due date when the operator filters by date.
+    pub days_overdue: Option<i64>,
 }
 
 /// Why a report could not be read.
@@ -90,6 +92,7 @@ pub trait ReportReader: Send + Sync {
         &self,
         operator: crate::staff::StaffId,
         after: i64,
+        due_before: Option<Date>,
     ) -> Result<Vec<OpenLoanLine>, ReportError>;
 
     /// Lists definitions belonging to this authenticated owner.
