@@ -263,7 +263,7 @@ pub enum BatchCommand {
     RegisterBoth(
         String,
         u64,
-        Box<(super::patron::Plan, super::authority::Plan)>,
+        Box<super::independent::RegistrationPlans>,
         Option<String>,
     ),
     /// Review or confirm the registrations from one verified member.

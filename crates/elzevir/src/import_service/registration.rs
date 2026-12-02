@@ -151,7 +151,10 @@ pub(super) fn both(
     live: LiveStore<'_>,
     batches: Batches,
     batch: Batch,
-    selection: (&(patron::Plan, authority::Plan), Option<&str>),
+    selection: (
+        &elzevir_app::import::independent::RegistrationPlans,
+        Option<&str>,
+    ),
 ) -> Result<BatchReply, BatchError> {
     use elzevir_app::import::independent::CombinedReview;
     let (plans, approval) = selection;
@@ -161,29 +164,53 @@ pub(super) fn both(
     let actor =
         i64::try_from(operator).map_err(|_| BatchError::Missing("invalid operator".into()))?;
     let prepared = batches
-        .review_pair(
+        .review_registration_members(
             batch,
-            &plans.0.source_sha256,
-            &plans.1.source_sha256,
-            |p, a| Ok((patron::prepare(p, &plans.0)?, document(a, &plans.1)?)),
+            &plans.patrons.source_sha256,
+            &plans.authorities.source_sha256,
+            plans.catalog.as_deref(),
+            |p, a, bytes| {
+                Ok((
+                    patron::prepare(p, &plans.patrons)?,
+                    document(a, &plans.authorities)?,
+                    bytes,
+                ))
+            },
         )
         .map_err(BatchError::Invalid)?;
     let origin = &prepared.sources.origin;
-    let (rows, doc) = prepared.report;
-    let patrons = review_patrons(data, actor, origin, live, &plans.0.agency, &rows)
+    let (rows, doc, bytes) = prepared.report;
+    let catalog = bytes
+        .map(|bytes| {
+            elzevir_store::review_joint_catalog(
+                &data.join("elzevir.db"),
+                actor,
+                origin,
+                &bytes,
+                &doc,
+            )
+        })
+        .transpose()
+        .map_err(BatchError::Conflict)?;
+    let (catalog_review, catalog_command) = catalog.unzip();
+    let patrons = review_patrons(data, actor, origin, live, &plans.patrons.agency, &rows)
         .map_err(BatchError::Conflict)?;
     let authorities =
         review_authorities(data, actor, origin, live, &doc).map_err(BatchError::Conflict)?;
-    let stamp = patron::fingerprint(&(
+    let mut stamp = patron::fingerprint(&(
         "registrations-v1",
         &prepared.batch,
         prepared.revision,
         &prepared.manifest_sha256,
-        plans,
+        (&plans.patrons, &plans.authorities),
         &patrons.stamp,
         &authorities.stamp,
     ))
     .map_err(|_| BatchError::Invalid("invalid registration plans".into()))?;
+    if let Some(c) = &catalog_command {
+        stamp = patron::fingerprint(&("joint-catalog-v1", stamp, &plans.catalog, &c.stamp))
+            .map_err(|_| BatchError::Invalid("invalid catalog plan".into()))?;
+    }
     let (batches, mut current) = checked_batch(
         data,
         operator,
@@ -194,31 +221,33 @@ pub(super) fn both(
         &stamp,
     )?;
     if approval.is_some() {
-        let pair = (
-            patron::Command {
+        let command = elzevir_app::import::independent::RegistrationCommand {
+            patrons: patron::Command {
                 origin: origin.clone(),
-                agency: plans.0.agency.clone(),
+                agency: plans.patrons.agency.clone(),
                 rows,
                 stamp: patrons.stamp.clone(),
                 mixed: true,
             },
-            authority::Command {
+            authorities: authority::Command {
                 origin: origin.clone(),
                 document: doc,
                 stamp: authorities.stamp.clone(),
             },
-        );
+            catalog: catalog_command,
+        };
         submit(
             data,
             live,
             actor,
-            WriteCommand::ImportRegistrations(Box::new(pair)),
+            WriteCommand::ImportRegistrations(Box::new(command)),
         )?;
     } else {
         current.preview_sha256 = Some(stamp.clone());
         batches.save(&current).map_err(BatchError::Unavailable)?;
     }
     Ok(BatchReply::Registrations(CombinedReview {
+        catalog: catalog_review,
         patrons,
         authorities,
         stamp,
