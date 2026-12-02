@@ -12,6 +12,10 @@ enum Reader {
     Marcxml,
     Iso,
     Mrk,
+    Unimarc {
+        transport: Transport,
+        agency: String,
+    },
     Table {
         delimiter: Delimiter,
         encoding: Encoding,
@@ -55,6 +59,15 @@ impl Plan {
         }
         if let Reader::Table { columns, .. } = &plan.reader {
             super::table::check(columns)?;
+        }
+        if let Reader::Unimarc { agency, .. } = &plan.reader
+            && (agency.trim().is_empty()
+                || agency.trim() != agency
+                || agency.len() > 256
+                || agency.contains(['(', ')'])
+                || agency.chars().any(char::is_control))
+        {
+            return Err("invalid UNIMARC authority agency".into());
         }
         Ok(plan)
     }
@@ -127,6 +140,9 @@ pub fn document(bytes: Vec<u8>, plan: Plan) -> Result<Document, String> {
             encoding,
             columns,
         } => super::table::read(&bytes, *delimiter, *encoding, columns)?,
+        Reader::Unimarc { transport, agency } => {
+            super::unimarc::read(bytes.as_slice(), *transport, agency)?
+        }
         Reader::Marcxml => super::read(bytes.as_slice(), Transport::Xml)?,
         Reader::Mrk => super::read(bytes.as_slice(), Transport::Mnemonic)?,
         Reader::Iso => super::read(bytes.as_slice(), Transport::Iso)?,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Explicit private projection of delimited records onto the native patron model.
+mod marc;
 use super::table::{Delimiter, Encoding, TableReader};
 use crate::patrons::{PatronFields, ReadingHistory, checked_patron};
 use elzevir_domain::{
@@ -45,8 +46,12 @@ pub struct Plan {
     pub source_sha256: String,
     /// Source system of this identifier, scoped by the source-set origin.
     pub agency: String,
-    delimiter: Delimiter,
-    encoding: Encoding,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    delimiter: Option<Delimiter>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    encoding: Option<Encoding>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    marc: Option<marc::Mapping>,
     branch: BranchId,
     category: PatronCategoryId,
     enrolled: Date,
@@ -93,6 +98,11 @@ impl Plan {
                 .any(|c| !columns.contains(c))
         {
             return Err("invalid patron mapping or identifier scope".into());
+        }
+        match (&plan.marc, plan.delimiter, plan.encoding) {
+            (Some(mapping), None, None) => mapping.validate(plan.columns.len())?,
+            (None, Some(_), Some(_)) => {}
+            _ => return Err("choose exactly one patron source reader".into()),
         }
         Ok(plan)
     }
@@ -174,26 +184,13 @@ fn project(cells: Vec<String>, plan: &Plan, number: u64) -> Result<Row, &'static
 /// # Errors
 /// A malformed, truncated or conflicting input yields no candidates.
 pub fn prepare(input: impl BufRead, plan: &Plan) -> Result<Vec<Row>, String> {
-    let mut input = input.take(MAX_BYTES as u64 + 1);
-    let mut rows = TableReader::new(BufReader::new(&mut input), plan.delimiter, plan.encoding)
-        .map_err(|_| "cannot open patron source")?;
-    let header = rows
-        .next()
-        .ok_or("missing patron header")?
-        .map_err(|_| "invalid patron header")?;
-    if header.cells.len() != plan.columns.len() {
-        return Err("header width differs from approved plan".into());
-    }
     let mut batch = Vec::new();
     let (mut ids, mut cards, mut cpfs) = (BTreeSet::new(), BTreeSet::new(), BTreeSet::new());
-    for row in rows {
-        let row =
-            row.map_err(|e| format!("invalid patron table at row {}, column {}", e.row, e.column))?;
-        if batch.len() == MAX_ROWS {
+    let mut accept = |cells: Vec<String>, number: u64| {
+        if batch.len() >= MAX_ROWS {
             return Err("patron record limit exceeded".into());
         }
-        let number = row.number;
-        let row = project(row.cells, plan, number).map_err(|e| format!("row {number}: {e}"))?;
+        let row = project(cells, plan, number).map_err(|e| format!("row {number}: {e}"))?;
         if !ids.insert(row.id.clone())
             || !cards.insert(row.fields.cardnumber.clone())
             || row
@@ -205,9 +202,34 @@ pub fn prepare(input: impl BufRead, plan: &Plan) -> Result<Vec<Row>, String> {
             return Err(format!("row {number}: duplicate identity claim"));
         }
         batch.push(row);
-    }
-    if input.limit() == 0 {
-        return Err("patron input limit exceeded".into());
+        Ok(())
+    };
+    if let Some(mapping) = &plan.marc {
+        mapping.read(input, &plan.columns, accept)?;
+    } else {
+        let mut input = input.take(MAX_BYTES as u64 + 1);
+        let mut rows = TableReader::new(
+            BufReader::new(&mut input),
+            plan.delimiter.ok_or("missing table separator")?,
+            plan.encoding.ok_or("missing table encoding")?,
+        )
+        .map_err(|_| "cannot open patron source")?;
+        let header = rows
+            .next()
+            .ok_or("missing patron header")?
+            .map_err(|_| "invalid patron header")?;
+        if header.cells.len() != plan.columns.len() {
+            return Err("header width differs from approved plan".into());
+        }
+        for row in rows {
+            let row = row.map_err(|e| {
+                format!("invalid patron table at row {}, column {}", e.row, e.column)
+            })?;
+            accept(row.cells, row.number)?;
+        }
+        if input.limit() == 0 {
+            return Err("patron input limit exceeded".into());
+        }
     }
     Ok(batch)
 }
