@@ -318,3 +318,28 @@ cargo test --locked -p elzevir --test staff_import registration::
 ```
 
 A MARCXML authority recipe takes `version` equal to 1, `reader` equal to `marcxml` and `source_sha256` equal to the integral digest of the member displayed in the capture. `iso` and `mrk` select the other MARC21 transports. The `table` option adds `delimiter`, `encoding` and `columns`. Each position has an explicit destination. Positions `omit` with value enter the information count kept only in the original. The tabular test uses repeated headers and two columns of variants. At CLI, run `elzevir import authorities --data-dir DIR --operator N LOTE REV --plan plano.json` and repeat with `--confirm STAMP` after reviewing the counts.
+
+### Independent MARC class checks
+
+Run the two unit suites together and then the native writer and interface checks.
+
+```sh
+cargo test --locked -p elzevir-app --test import_authorities --test import_patrons
+cargo test --locked -p elzevir-store --test import_authorities --test import_patrons
+cargo test --locked -p elzevir --test staff_import registration::
+```
+
+The UNIMARC Authorities fixture uses leader type x and explicit issuing agency.
+The version 1 plan uses `reader: "unimarc"`, `transport: "xml"` and
+`agency: "example"` in addition to the exact source digest. A 200 preferred
+name, 400 variant, 500 links and 810 source reconcile to the same native
+form, typed date, variant and source as the MARC21 fixture. The complete
+document retains the internal 830 note. An unhandled access-point class,
+unresolved relation, or conflicting agency prevents confirmation. The
+UNIMARC reader currently accepts UTF-8. Its limited set of projected
+access points is explicit in the reader and its tests.
+
+Registration MARC uses the operator's field mapping. The tests use synthetic
+local fields, preserve leading zeroes and reject repeated scalar values
+before writing. Both registration readers use the same native validator,
+permission, transaction and origin identity.

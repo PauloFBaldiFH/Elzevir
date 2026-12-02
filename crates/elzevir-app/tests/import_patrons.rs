@@ -40,3 +40,26 @@ fn duplicate_or_unmapped_claims_refuse_every_row_without_echoing_values() {
         assert!(Plan::parse(PLAN.replace("\"omit\"", &format!("\"{dest}\"")).as_bytes()).is_err());
     }
 }
+
+#[test]
+fn explicit_registration_marc_fields_preserve_leading_zeroes_and_refuse_unmapped_or_repeated_values()
+ {
+    let mut plan: serde_json::Value = serde_json::from_str(PLAN).unwrap();
+    let obj = plan.as_object_mut().unwrap();
+    obj.remove("delimiter");
+    obj.remove("encoding");
+    obj.insert(
+        "marc".into(),
+        serde_json::json!({"transport":"xml","selectors":["001","999$a","999$b","999$c","999$p"]}),
+    );
+    let plan = Plan::parse(&serde_json::to_vec(&plan).unwrap()).unwrap();
+    let xml = r#"<record xmlns="http://www.loc.gov/MARC21/slim"><leader>00000nam a2200000 a 4500</leader><controlfield tag="001">0001</controlfield><datafield tag="999" ind1=" " ind2=" "><subfield code="a">002</subfield><subfield code="b">Synthetic</subfield><subfield code="p">private</subfield></datafield></record>"#;
+    let rows = prepare(xml.as_bytes(), &plan).unwrap();
+    assert_eq!(rows[0].id, "0001");
+    assert_eq!(rows[0].fields.cardnumber, "002");
+    for code in ["a", "z"] {
+        let input = xml.replace("code=\"p\"", &format!("code=\"{code}\""));
+        let err = prepare(input.as_bytes(), &plan).unwrap_err();
+        assert!(!err.contains("private"));
+    }
+}

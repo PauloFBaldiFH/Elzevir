@@ -14,19 +14,7 @@ fn patron_review_commits_on_staff_and_replays_offline_with_private_counts() {
     account(dir.path());
     let path = dir.path().join("elzevir.db");
     let open = || ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
-    let store = open();
-    for c in [
-        WriteCommand::Catalog(CatalogCommand::CreateBranch {
-            name: "Library".into(),
-        }),
-        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
-            name: "Reader".into(),
-            enrolment: elzevir_domain::patron::Enrolment::Months(12),
-        })),
-    ] {
-        store.submit(c).unwrap().wait().unwrap();
-    }
-    store.shutdown().unwrap();
+    add_patron_registries(&path);
     let file = dir.path().join("table");
     std::fs::write(
         &file,
@@ -234,4 +222,114 @@ fn single_class_staff_capture_requires_only_its_native_permission() {
         assert_status(&erased, 303);
         assert_status(&get(url, owner), 404);
     }
+}
+
+#[test]
+fn scoped_marc_patron_and_unimarc_authority_replay_after_staff_confirmation() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let path = dir.path().join("elzevir.db");
+    add_patron_registries(&path);
+    let patron = serde_json::json!({"agency":"legacy","marc":{"transport":"xml","selectors":["001","999$a","999$b","999$p"]},
+        "columns":["external_id","cardnumber","surname","omit"],"enrolled":"2026-01-01","branch":1,"category":1});
+    let authority = serde_json::json!({"agency":"legacy","reader":"unimarc","transport":"xml"});
+    for (class, route, owner, login, step, leader, fields, mut plan) in [
+        (
+            "authorities",
+            "autoridades",
+            "1",
+            "ana",
+            "authorities",
+            "00000nx  a2200000n  4500",
+            r#"<datafield tag="200" ind1=" " ind2="1"><subfield code="a">Authority</subfield></datafield>"#,
+            authority,
+        ),
+        (
+            "patrons",
+            "leitores",
+            "3",
+            "leo",
+            "register",
+            "00000nam a2200000 a 4500",
+            r#"<datafield tag="999" ind1=" " ind2=" "><subfield code="a">0003</subfield><subfield code="b">PrivateSurname</subfield><subfield code="p">PrivatePassword</subfield></datafield>"#,
+            patron,
+        ),
+    ] {
+        let xml = format!(
+            r#"<record xmlns="http://www.loc.gov/MARC21/slim"><leader>{leader}</leader><controlfield tag="001">0001</controlfield>{fields}</record>"#
+        );
+        let source = dir.path().join("source");
+        std::fs::write(&source, &xml).unwrap();
+        let cli = |step: &str| {
+            let mut cmd = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+            cmd.args(["import", step, "--data-dir"])
+                .arg(dir.path())
+                .args(["--operator", owner]);
+            cmd
+        };
+        let staged = cli("stage-set")
+            .args(["--origin", "test", "--class", class])
+            .arg(&source)
+            .output()
+            .unwrap();
+        assert!(staged.status.success(), "{staged:?}");
+        let output = String::from_utf8(staged.stdout).unwrap();
+        let id = output.split_whitespace().nth(1).unwrap();
+        plan["source_sha256"] =
+            serde_json::json!(elzevir_app::import::authority::digest(xml.as_bytes()));
+        plan["version"] = 1.into();
+        let recipe = dir.path().join("plan");
+        std::fs::write(&recipe, plan.to_string()).unwrap();
+        let review = || {
+            let o = cli(step)
+                .args([id, "1", "--plan"])
+                .arg(&recipe)
+                .output()
+                .unwrap();
+            assert!(o.status.success(), "{o:?}");
+            serde_json::from_slice::<serde_json::Value>(&o.stdout).unwrap()
+        };
+        let first = review();
+        assert_eq!(first["create"], 1);
+        {
+            let (_server, addr) = start(dir.path());
+            let cookie = sign_in(addr, login);
+            let url = format!("/equipe/importar/{route}/{id}");
+            let page = request(addr, "GET", &url, &format!("Cookie: {cookie}\r\n"), "");
+            assert_status(&page, 200);
+            let args = format!(
+                "csrf={}&revision=1&plan={}",
+                csrf(&page),
+                elzevir_web_templates::url_encode(&plan.to_string())
+            );
+            let preview = form(addr, &url, &cookie, &args);
+            assert_status(&preview, 200);
+            let stamp = first["stamp"].as_str().unwrap();
+            assert!(preview.contains(stamp));
+            assert!(!preview.contains("PrivatePassword"));
+            assert_status(
+                &form(addr, &url, &cookie, &format!("{args}&confirm={stamp}")),
+                200,
+            );
+        }
+        let again = review();
+        assert_eq!(again["unchanged"], 1);
+        assert_eq!(again["create"], 0);
+    }
+}
+
+fn add_patron_registries(path: &Path) {
+    let store = ElzevirStore::open(path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    for c in [
+        WriteCommand::Catalog(CatalogCommand::CreateBranch {
+            name: "Library".into(),
+        }),
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Reader".into(),
+            enrolment: elzevir_domain::patron::Enrolment::Months(12),
+        })),
+    ] {
+        store.submit(c).unwrap().wait().unwrap();
+    }
+    store.shutdown().unwrap();
 }

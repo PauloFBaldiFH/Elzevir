@@ -55,3 +55,11 @@ A staff member with the patron permission can capture, review, confirm and disca
 Each page lists batches owned by the signed-in operator for that class. The private mixed-source
 inventory retains its separate access checks. For either class the local CLI can create a scoped
 batch with `import stage-set --class patrons` or `--class authorities`.
+
+For a registration export carried in MARC, replace the table's `delimiter` and
+`encoding` with a `marc` object. Choose `xml`, `iso`, or `mnemonic` as its
+`transport`. Supply one selector per entry of `columns`, for example
+`["001","999$a","999$b","999$p"]` for `["external_id","cardnumber","surname","omit"]`.
+These are example institutional assignments. The recipe must account for every
+field and subfield in the source. Repeated scalar values and unknown selectors
+stop preparation before enrollment. The MARC registration reader accepts UTF-8.
