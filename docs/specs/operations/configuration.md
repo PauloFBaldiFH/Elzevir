@@ -1,71 +1,78 @@
-# Configuração tipada do servidor — A1
+# Typed server configuration — A1
 
-## 1. Comportamento
+## 1. Behavior
 
-1. `elzevir serve --config CAMINHO` lê explicitamente um arquivo TOML UTF-8.
-   Não há busca automática de configuração nem interpolação de variáveis.
-2. A seção `[server]` aceita `data_dir` (pasta da instituição), `listen`
-   (IP e porta, incluindo IPv6 entre colchetes), `insecure_cookies` (booleano),
-   `iri_base` (base das IRIs BIBFRAME) e `lang` (`en` ou `pt-BR`; `--lang`
-   tem precedência e, sem nenhum dos dois, vale o idioma do sistema).
-   O arquivo de exemplo é `elzevir.example.toml`.
-3. Precedência: opções explícitas da CLI > arquivo > padrões internos.
-   `listen` tem padrão `127.0.0.1:7390` (porta livre no registro da IANA, longe da 8080 que outros serviços costumam ocupar); `insecure_cookies` é falso por padrão.
-   `data_dir` precisa vir do arquivo ou da CLI. Esta etapa continua atendendo
-   uma instituição por processo; a pasta identifica essa instituição.
-4. `serve --data-dir PASTA [--listen IP:PORTA] [--insecure-cookies]` continua
-   válido. Para sobrepor `insecure_cookies = true`, use
-   `--insecure-cookies=false`; o sinalizador sem valor continua significando true.
-5. Pasta relativa no arquivo é resolvida em relação à pasta desse arquivo.
-   Pasta fornecida pela CLI é relativa ao diretório de trabalho. Não há
-   expansão de `~` ou `$VAR`. A configuração é lida, nunca regravada.
-6. Chaves/seções desconhecidas, tipos incorretos, endereços inválidos, pasta
-   vazia, TOML inválido ou maior que 64 KiB são recusados antes de criar a
-   pasta de dados ou abrir banco/índice. O arquivo deve ser válido mesmo que
-   alguma opção seja sobreposta pela CLI. Os erros não reproduzem o conteúdo
-   do arquivo: indicam caminho e, quando disponível, linha e coluna.
-7. O endereço anunciado na inicialização é o efetivamente vinculado pelo
-   listener, inclusive quando a porta configurada é zero (alocação pelo SO).
-8. `--iri-base` continua disponível e tem precedência sobre `server.iri_base`.
-   Quando ambos estão ausentes, mantém a base derivada da requisição.
-9. A configuração operacional explícita não substitui o arquivo de domínio
-   `DATA_DIR/elzevir.toml`: sua seção `[call_number]` e a tabela de autores
-   continuam sendo carregadas pela rotina existente. São arquivos distintos;
-   esta etapa não unifica os dois esquemas.
+1. `elzevir serve --config CAMINHO` explicitly reads a UTF-8 TOML file.
+   It does no automatic configuration discovery or variable interpolation.
+2. The `[server]` section accepts `data_dir` (the institution
+   directory), `listen` (IP and port, including IPv6 in brackets),
+   `insecure_cookies` (boolean), `iri_base` (base for BIBFRAME
+   IRIs), and `lang` (`en` or `pt-BR`. `--lang`
+   takes precedence and the system language applies when neither is set).
+   The example file is `elzevir.example.toml`.
+3. Precedence is explicit CLI options, then the file, then internal defaults.
+   `listen` defaults to `127.0.0.1:7390` (an available IANA
+   registry port away from 8080, which other services often use).
+   `insecure_cookies` defaults to false. `data_dir` must come
+   from the file or CLI. This stage still serves one institution per process.
+   The directory identifies the institution.
+4. `serve --data-dir PASTA [--listen IP:PORTA] [--insecure-cookies]`
+   remains valid. To override `insecure_cookies = true`, use
+   `--insecure-cookies=false`. A bare flag still means true.
+5. A relative directory in the file resolves against the file's directory.
+   CLI directories resolve against the working directory. There is no
+   expansion of `~` or `$VAR`. The configuration file is read
+   and never rewritten.
+6. Unknown keys or sections, wrong types, invalid addresses, an empty
+   directory value, invalid TOML, or a file larger than 64 KiB are rejected
+   before creating the data directory or opening the database or index.
+   The file must be valid even when the CLI overrides an option. Errors
+   report the path and, when available, line and column, without repeating
+   file contents.
+7. The startup announcement gives the bound listener address, including
+   when the configured port is zero and the OS assigns one.
+8. `--iri-base` remains available and overrides `server.iri_base`.
+   If neither is present, the base is still derived from the request.
+9. Explicit operational configuration is separate from the domain file
+   `DATA_DIR/elzevir.toml`. The existing routine still loads its
+   `[call_number]` section and the author table. This stage keeps
+   the two file schemas separate.
 
-10. A seção opcional `[institution]` aceita `name`: nome com 1 a 200 caracteres
-    após remover espaços nas extremidades, sem caracteres de controle.
-    `init` grava esse nome; arquivos A1 sem a seção continuam válidos.
-    O nome ainda não personaliza o catálogo.
+10. The optional `[institution]` section accepts `name`, a name
+    of 1 to 200 characters after trimming, without control characters.
+    `init` writes this name. A1 files without the section remain valid.
+    The catalog does not yet use the name for customization.
 
-## 2. Origem no Koha
+## 2. Koha origins
 
-Não porta comportamento do Koha. Base: doc 04, §5 e §7, doc 06 e etapa A1
-da análise do painel fornecida por Paulo em 2026-11-16.
+There is no Koha behavior to port. This follows doc 04, §5 and §7, doc 06,
+and stage A1 of the panel assessment Paulo supplied on 2026-11-16.
 
-## 3. Paridade
+## 3. Parity
 
-Livre. `serde` faz a desserialização tipada; `toml` (MIT/Apache-2.0) faz a
-leitura do formato. Nenhuma regra bibliográfica ou de circulação muda.
+Flexible. `serde` handles typed deserialization and `toml`
+(MIT/Apache-2.0) reads the format. Bibliographic and circulation rules retain
+their behavior.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-- Um arquivo inicia o catálogo e aplica a política de cookies.
-- Opções explícitas da CLI vencem as do arquivo, incluindo false.
-- O modo antigo inicia sem arquivo e com cookies Secure por padrão.
-- Pasta relativa ao arquivo não depende do diretório de trabalho.
-- Arquivo ausente, grande demais, não UTF-8, chaves desconhecidas e valores
-  inválidos falham sem criar dados e sem mostrar valores do arquivo.
-- Arquivo sem `data_dir` pode ser completado pela CLI; pasta vazia é inválida.
-- IPv6 e padrões são cobertos na resolução tipada.
+- A file starts the catalog and applies cookie policy.
+- Explicit CLI options override the file, including false.
+- The old mode starts without a file and uses Secure cookies by default.
+- A path relative to the file does not depend on the working directory.
+- Missing, oversized, or non-UTF-8 files, unknown keys, and invalid values
+  fail without creating data or showing file values.
+- The CLI can supply `data_dir` when missing from the file. An empty
+  directory value is invalid.
+- Typed resolution covers IPv6 and defaults.
 
-## 5. Desvios
+## 5. Deviations
 
-Nenhum: não há área de paridade nesta entrega.
+None, because this delivery has no parity area.
 
-## 6. Fora do escopo
+## 6. Out of scope
 
-Inicialização de uma instituição é tratada na [A2](startup.md).
-Separação dos endereços da equipe,
-`public_url`, `[backup]`, `[tunnel]`, reload, segredos, HTTPS embutido e serviço
-ficam para etapas próprias. Chaves sem implementação são recusadas.
+[A2](startup.md) covers institution initialization. Separate staff
+addresses, `public_url`, `[backup]`, `[tunnel]`, reload,
+secrets, built-in HTTPS, and service handling have their own stages.
+Unimplemented keys are rejected.

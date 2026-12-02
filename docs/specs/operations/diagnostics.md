@@ -1,90 +1,44 @@
-# Diagnóstico e logs — P3
+# Diagnostics and logs — P3
 
-A [P4](access-addresses.md) reutiliza e amplia a sonda HTTP para os três modos
-da equipe, incluindo formulário de login, Host explícito sem DNS e IP específico
-confirmado em interface local. Cada requisição passa a ter prazo de 500 ms.
+[P4](access-addresses.md) reuses and expands the HTTP probe to all three staff access modes, including login form, an explicit Host without DNS and a specific IP confirmed on a local interface. Each request will have a 500 ms deadline.
 
-## 1. Comportamento
+## 1. Behavior
 
-1. A seção Diagnóstico (`x`) do painel conectado mostra serviço, saúde do banco
-   e indexador, espaço disponível, volume local e acesso básico à pasta de dados.
-   Continua usando o único worker da P2, sem I/O na thread de desenho.
-2. `v` executa verificações adicionais nesta seção; `e` executa e exporta um ZIP
-   novo na pasta de trabalho. A UI mostra andamento e resultado/caminho, sem
-   esperar pelo worker para navegar ou sair. Pedidos repetidos são coalescidos;
-   exportar inclui verificar e tem prioridade sobre atualização simples.
-3. `elzevir diagnose --config ARQUIVO` (ou `--data-dir PASTA`) oferece a mesma
-   operação fora da TUI, com saída JSON. `--output ARQUIVO.zip` exporta sem
-   sobrescrever arquivos existentes; o diretório pai precisa existir. As
-   verificações negativas são resultados do relatório, não falhas da CLI.
-4. `PRAGMA quick_check(1)` é explícito, pelo IPC privado, usando o pool de
-   leitura do servidor. O painel e a CLI não abrem SQLite. Uma única checagem
-   pode executar por processo; o permit permanece com o trabalho mesmo após
-   cancelamento do cliente. Um progress handler interrompe trabalho SQLite
-   após aproximadamente um segundo de CPU/execução; I/O bloqueado pelo SO não
-   é cancelável. Não há migração, checkpoint, reparo nem teste de escrita.
-5. O comando IPC `diagnose` estende o schema 1 com resposta pequena, identidade,
-   PID e resultado tipado. Preserva timeout de dois segundos, limite de 4 KiB
-   e validação da A4. Servidor legado/ocupado/erro produz desconhecido, nunca OK.
-6. O teste HTTP explícito consulta somente `/` do listener observado em loopback
-   (wildcard é convertido para loopback), sem proxy/redirect e com timeout de
-   um segundo. HTTP 200 é sucesso; outro resultado é falha. Bind específico
-   fora de loopback fica não verificado até a P4. Não testa login nem internet.
-7. Espaço disponível zero é falha; outras quantidades são medições, sem afirmar
-   capacidade de backup. Volume local reutiliza o verificador da A2. Em Unix,
-   acesso básico verifica leitura/escrita/travessia sem criar arquivos; no
-   Windows, onde não há inspeção equivalente implementada, fica desconhecido.
-8. O horário é exibido em UTC; sincronização do relógio não é comprovada.
-   Túnel e release mais nova são explicitamente não verificados nesta entrega.
-9. Verificações explícitas têm horário próprio e são invalidadas ao perder a
-   identidade confirmada do servidor ou ao reiniciá-lo. `f` atualiza observações
-   leves e logs, sem repetir `quick_check`. Observação antiga segue a P2.
-10. Logs ao vivo são uma janela limitada: no máximo 64 entradas de diretório,
-    sete arquivos `elzevir.AAAA-MM-DD.jsonl`, 64 KiB por coleta e 40 eventos.
-    Links e diretórios inesperados são recusados. Leitura começa no final dos
-    arquivos mais novos, ignora linhas parciais e sinaliza janela limitada.
-11. Só entram eventos conhecidos de `elzevir::ops`, instituição `local`, com
-    identidade válida, timestamp UTC válido e nível conhecido. UI/ZIP recebem
-    apenas horário, nível e código do evento: mensagem, caminhos, queries,
-    credenciais e campos adicionais nunca são copiados. Linhas inválidas ou
-    desconhecidas são omitidas e contadas. Sem arquivo, erro e lista vazia
-    são situações distintas. Não há busca por conteúdo arbitrário de log.
-12. O ZIP contém somente `report.json` e `events.jsonl`, com schema e versão do
-    cliente, estado/checks e medições permitidas. Não inclui TOML, banco,
-    leitores, nomes da instituição, endereços, identidades ou logs brutos. É
-    gerado em temporário oculto e publicado sem sobrescrita, com permissão privada
-    em Unix. O ZIP não é enviado automaticamente a nenhum serviço.
-13. Todos os textos da UI usam Fluent en/pt-BR. O modo demo continua independente
-    de dados reais e sem exportação.
+1. The Diagnostics section (`x`) of the connected panel shows service, database and indexer health, available space, local volume and basic access to the data folder. It continues using P2's only worker, without I/O in the render thread.
+2. `v` performs additional checks in this section; `e` executes and exports a new ZIP in the working directory. The UI shows progress and result/path, without blocking navigation or exit on the worker. Repeated requests are coalesced; export includes verification and has priority over a simple refresh.
+3. `elzevir diagnose --config ARQUIVO` (or `--data-dir PASTA`) offers the same operation outside TUI, with JSON output. `--output ARQUIVO.zip` exports without overwriting existing files; the parent directory needs to exist. Negative checks are report results, not CLI failures.
+4. `PRAGMA quick_check(1)` requires an explicit request through private IPC using the server read pool. The panel and CLI do not open SQLite. One check can run per process. The job holds the permit even after the client cancels. A progress handler interrupts SQLite work after approximately a second of CPU/execution; I/O blocked by the OS is not cancelable. There is no migration, checkpoint, repair or writing test.
+5. The IPC `diagnose` command extends the schema 1 with small response, identity, PID and typed result. It retains the two-second timeout, 4 KiB limit, and A4 validation. A legacy or busy server, or an error, yields unknown and never OK.
+6. The explicit HTTP test queries only `/` of the listener observed in loopback (wildcard is converted to loopback), without proxy/redirect and with one-second timeout. HTTP 200 is successful; another result is failure. Specific bind out of loopback gets unchecked until P4. No login or internet tests.
+7. Zero available space is failed; other quantities are measurements without asserting backup capacity. Local volume reuses the A2 verifier. In Unix, basic access verifies read, write, and traversal access without creating files; in Windows, where there is no equivalent inspection implemented, it becomes unknown.
+8. Time is displayed in UTC; clock synchronization is not proven. Newer tunnel and release are explicitly not checked on this delivery.
+9. Explicit checks have their own time and are invalidated by losing the server's confirmed identity or restarting it. `f` updates light observations and logs without repeating `quick_check`. Stale observations follow P2.
+10. Live logs are a limited window: maximum 64 directory entries, seven `elzevir.AAAA-MM-DD.jsonl` files, 64 KiB per collection and 40 events. Unexpected links and directories are refused. Reading starts at the end of the newer files, ignores partial lines and signals limited window.
+11. Only known events of `elzevir::ops`, `local` institution, with valid identity, valid UTC timestamp and known level. UI/ZIP receive only time, level and event code: message, paths, queries, credentials and additional fields are never copied. Invalid or unknown lines are omitted and counted. No file, error and empty list are distinct situations. There is no search for arbitrary log content.
+12. The ZIP contains only `report.json` and `events.jsonl`, with schema and client version, status/checks and allowed measurements. It does not include TOML, database, patron data, institution names, addresses, identities or raw logs. It is generated in a hidden temporary file and published without overwriting, with private permissions on Unix. ZIP is not automatically sent to any service.
+13. All UI texts use Fluent en/pt-BR. Demo mode remains independent of live data and offers no export.
 
-## 2. Origem no Koha
+## 2. Koha origins
 
-Não porta comportamento do Koha. Base: P3 da análise de painel fornecida por
-Paulo e contratos de saúde/IPC das etapas A3/A4.
+There is no Koha behavior to port. Base: P3 of the panel analysis provided by Paulo and health contracts/IPC of steps A3/A4.
 
-## 3. Paridade
+## 3. Parity
 
-Livre. ZIP sem compressão usa o formato ZIP32 documentado (dois arquivos
-pequenos, CRC32, UTF-8), sem dependência adicional. `jiff` já usado no workspace
-valida timestamps. A feature `hooks` do rusqlite permite limitar a checagem.
+Free. Uncompressed ZIP uses documented ZIP32 format (two small files, CRC32, UTF-8), without additional dependency. `jiff` already used in workspace validates timestamps. The rusqlite feature `hooks` allows you to limit checking.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-- Checagem concorrente recusada, erro/servidor antigo sem falso positivo.
-- Identidade da resposta conferida; saúde barata continua separada de integridade.
-- Logs grandes, rotação, linha parcial, JSON inválido, links, eventos desconhecidos
-  e campos com segredos não vazam para a tela nem para o ZIP.
-- Arquivo de saída existente preservado; falha não deixa relatório parcial.
-- Exportação não repete `quick_check` em cada atualização; sair não espera I/O.
-- Tela, teclas, estados e exportação cobertos em en/pt-BR e terminal Linux real.
+- A concurrent check is rejected. An error or legacy server never yields a false positive.
+- Response identity is checked. Lightweight health remains separate from integrity.
+- Large logs, rotation, partial line, invalid JSON, links, unknown events and fields with secrets do not leak to the screen or to the ZIP.
+- Existing output file preserved; failure leaves no partial report.
+- Export does not repeat `quick_check` in each update; exit does not wait I/O.
+- Screen, keys, states and export covered in en/pt-BR and real Linux terminal.
 
-## 5. Desvios
+## 5. Deviation
 
-Nenhum: não há área de paridade.
+None: there is no parity area.
 
-## 6. Limites
+## 6. Limits
 
-Não é auditoria completa, `integrity_check`, teste de restauração, prova de
-sincronização NTP ou de ACLs do Windows. A janela de logs não é uma contagem
-de erros por 24h. Túnel, releases e testes de rede ampliados vêm depois. Queda
-abrupta pode deixar temporário oculto; o nome final só aparece após a publicação.
+It is not a complete audit, `integrity_check`, restoration test, NTP or Windows ACL synchronization proof. The log window is not a count of errors by 24 h. Tunnel, releases and expanded network tests come later. An abrupt exit may leave a hidden temporary file. The final name appears only after publication.
