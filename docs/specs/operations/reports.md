@@ -33,10 +33,29 @@
 
 The three fixed reports aggregate data from all branches in the institution.
 The branch selected at the desk identifies where the circulation operation
-occurred. A staff account has institution-wide permissions and no list of
-authorized branches. The page and CSV check current `staff_interface`
+occurred. Staff interface permissions apply across the institution. The page and CSV check current `staff_interface`
 permission on each request. The studio also requires `report_studio`.
 Access to fixed totals grants no access to individual circulation records.
+
+### Individual open loans
+
+From **Reports**, circulation staff can select **Open loans at assigned branches**.
+Each page lists up to 50 active loans by issuing desk, item ID and due date.
+The server checks the operator's staff and circulation permissions and joins the
+current branch assignments before paginating. Accounts start with zero assignments,
+including on upgrade. A checkout disappears from the report when returned.
+
+The local institution administrator manages assignments with the service stopped,
+using the same data directory as the server. For example, to grant access to loans
+issued at branch ID 2 and later revoke it, run these commands separately.
+
+```sh
+elzevir staff report-branch --data-dir ./data --login ana --branch 2
+elzevir staff report-branch --data-dir ./data --login ana --branch 2 --revoke
+```
+
+Repeat the grant command for each authorized branch. Assignments apply only to
+individual loan reports. The existing aggregate reports retain their institution-wide scope.
 
 ## 2. Koha origins
 

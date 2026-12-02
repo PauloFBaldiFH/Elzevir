@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::{
-    CirculationLine, CollectionLine, PatronsLine, Period, ReportError, ReportReader,
+    CirculationLine, CollectionLine, OpenLoanLine, PatronsLine, Period, ReportError, ReportReader,
 };
 use elzevir_domain::labels::dewey_main_class;
 use jiff::civil::Date;
@@ -62,6 +62,30 @@ fn count(value: i64) -> u64 {
 }
 
 impl ReportReader for ElzevirStore {
+    fn open_loans(&self, operator: StaffId, after: i64) -> Result<Vec<OpenLoanLine>, ReportError> {
+        const QUERY: &str = "SELECT l.id, b.name, l.item_id, l.due FROM loans l
+            JOIN report_branch_grants g ON g.branch_id=l.branch_id AND g.staff_id=?1
+            JOIN branches b ON b.id=l.branch_id
+            WHERE l.id>?2
+              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='circulation')
+              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')
+            ORDER BY l.id LIMIT 51";
+        self.readers()
+            .read(|db| {
+                let mut statement = db.prepare_cached(QUERY)?;
+                let rows = statement.query_map(params![operator.0, after], |row| {
+                    Ok(OpenLoanLine {
+                        id: row.get(0)?,
+                        branch: row.get(1)?,
+                        item: row.get(2)?,
+                        due: row.get(3)?,
+                    })
+                })?;
+                rows.collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .map_err(failed)
+    }
+
     fn library(&self, owner: StaffId, sql: bool) -> Result<Library, ReportError> {
         self.readers()
             .read(|db| library::list(db, owner, sql))

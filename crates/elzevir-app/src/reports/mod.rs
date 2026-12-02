@@ -63,6 +63,18 @@ pub struct PatronsLine {
     pub active: u64,
 }
 
+/// One open checkout at an assigned lending branch.
+pub struct OpenLoanLine {
+    /// Stable loan ID used for pagination.
+    pub id: i64,
+    /// Issuing branch.
+    pub branch: String,
+    /// Catalog item ID.
+    pub item: i64,
+    /// Due date as stored by circulation.
+    pub due: String,
+}
+
 /// Why a report could not be read.
 #[derive(Debug, thiserror::Error)]
 #[error("the reports could not be read: {0}")]
@@ -70,6 +82,16 @@ pub struct ReportError(pub String);
 
 /// Port: reading the reports. The store implements it from the read pool.
 pub trait ReportReader: Send + Sync {
+    /// Reads up to 51 open loans after the cursor for the current operator's assigned branches.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn open_loans(
+        &self,
+        operator: crate::staff::StaffId,
+        after: i64,
+    ) -> Result<Vec<OpenLoanLine>, ReportError>;
+
     /// Lists definitions belonging to this authenticated owner.
     ///
     /// # Errors

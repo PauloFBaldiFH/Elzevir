@@ -72,6 +72,7 @@ pub(crate) async fn page(
         Ok(pair) => pair,
         Err(response) => return *response,
     };
+    let circulation = account.permissions.contains(&Permission::Circulation);
     let studio = account.permissions.contains(&Permission::ReportStudio);
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
@@ -85,6 +86,7 @@ pub(crate) async fn page(
         Ok(asked) => asked,
         Err(refused) => {
             let page = StaffReports {
+                circulation,
                 studio,
                 t,
                 report: &params.relatorio,
@@ -113,6 +115,7 @@ pub(crate) async fn page(
     }
     let csv_url = table.as_ref().map(|_| csv_url(&params));
     render(&StaffReports {
+        circulation,
         studio,
         t,
         report: &params.relatorio,
@@ -123,6 +126,49 @@ pub(crate) async fn page(
         table,
         csv_url,
     })
+}
+
+#[derive(Default, Deserialize)]
+pub(crate) struct LoanCursor {
+    #[serde(default)]
+    after: i64,
+}
+
+pub(crate) async fn open_loans(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(cursor): Query<LoanCursor>,
+) -> Response {
+    let (_, account) = match staff_access(&state, &headers).await {
+        Ok(pair) => pair,
+        Err(response) => return *response,
+    };
+    if !account.permissions.contains(&Permission::Circulation) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(reader) = state.reports.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(Ok(mut loans)) =
+        tokio::task::spawn_blocking(move || reader.open_loans(account.id, cursor.after)).await
+    else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let next = if loans.len() > 50 {
+        loans.truncate(50);
+        loans.last().map(|row| row.id)
+    } else {
+        None
+    };
+    let page = elzevir_web_templates::OpenLoans {
+        t: &state.inner.i18n,
+        rows: loans
+            .into_iter()
+            .map(|l| (l.branch, l.item, l.due))
+            .collect(),
+        next,
+    };
+    ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
 }
 
 /// The typed value, else the default day.
