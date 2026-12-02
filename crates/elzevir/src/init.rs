@@ -48,6 +48,33 @@ enum Profile {
 }
 
 impl InitArgs {
+    pub(crate) fn review(
+        &self,
+        language: &str,
+        ascii: bool,
+    ) -> Result<Option<elzevir_panel::Setup>, String> {
+        let paths = paths(self)?;
+        let parent = paths
+            .data_dir
+            .ancestors()
+            .find(|p| p.is_dir())
+            .ok_or("data directory needs an existing ancestor")?;
+        crate::local_disk::check(parent)?;
+        let destination = elzevir_panel::SetupDestination {
+            available: fs4::available_space(parent).ok(),
+            config: paths.config,
+            directory: paths.data_dir,
+            listen: self.listen,
+            fixed_profile: self.profile.map(|p| match p {
+                Profile::Public => elzevir_panel::SetupProfile::Public,
+                Profile::School => elzevir_panel::SetupProfile::School,
+                Profile::University => elzevir_panel::SetupProfile::University,
+            }),
+        };
+        elzevir_panel::setup_at(language, &self.login, ascii, Some(destination))
+            .map_err(|e| e.to_string())
+    }
+
     pub(crate) fn first_use(
         lang: Option<String>,
         listen: Option<SocketAddr>,
@@ -70,7 +97,17 @@ impl InitArgs {
 }
 
 pub(crate) fn run(args: &InitArgs) -> Result<(), String> {
-    initialize(args, None)
+    let selected = if args.name.is_none() && crate::first_use::interactive() {
+        let lang = crate::first_use::language(args.lang.as_deref());
+        let messages = Messages::new(lang).map_err(|e| e.to_string())?;
+        Some(
+            args.review(lang, false)?
+                .ok_or_else(|| messages.get("setup-cancelled"))?,
+        )
+    } else {
+        None
+    };
+    initialize(args, selected)
 }
 
 pub(crate) fn initialize(
@@ -85,7 +122,11 @@ pub(crate) fn initialize(
     } else {
         None
     };
-    let language = crate::first_use::language(args.lang.as_deref());
+    let selected_language = selected
+        .as_ref()
+        .map(|setup| setup.language)
+        .or(args.lang.as_deref());
+    let language = crate::first_use::language(selected_language);
     let messages = Messages::new(language).map_err(|error| error.to_string())?;
     let Paths {
         config,
@@ -96,14 +137,20 @@ pub(crate) fn initialize(
     if config == data_dir {
         return Err("configuration and data directory must have different paths".to_owned());
     }
-    let choices = initial_choices(args, &messages, language, selected)?;
+    let choices = initial_choices(args, &messages, selected)?;
     let (name, login, password, profile) = choices;
     validate_login(&login)?;
     let insecure = args
         .insecure_cookies
         .unwrap_or_else(|| using_default && args.listen.ip().is_loopback());
-    let source = crate::server_config::render_init(&name, &data_dir, args.listen, insecure)
-        .map_err(|error| error.to_string())?;
+    let source = crate::server_config::render_init(
+        &name,
+        &data_dir,
+        args.listen,
+        insecure,
+        selected_language,
+    )
+    .map_err(|error| error.to_string())?;
     let parent = data_dir.parent().ok_or("data directory needs a parent")?;
     let existing = parent
         .ancestors()
@@ -229,7 +276,6 @@ fn validate_login(login: &str) -> Result<(), String> {
 fn initial_choices(
     args: &InitArgs,
     messages: &Messages,
-    language: &str,
     selected: Option<elzevir_panel::Setup>,
 ) -> Result<(String, String, zeroize::Zeroizing<String>, Option<Profile>), String> {
     if let Some(name) = &args.name {
@@ -242,12 +288,7 @@ fn initial_choices(
     if !crate::first_use::interactive() {
         return Err("use --name for noninteractive initialization".into());
     }
-    let selected = match selected {
-        Some(selected) => selected,
-        None => elzevir_panel::setup_with_login(language, &args.login, false)
-            .map_err(|error| error.to_string())?
-            .ok_or_else(|| messages.get("setup-cancelled"))?,
-    };
+    let selected = selected.ok_or_else(|| messages.get("setup-cancelled"))?;
     let profile = match selected.profile {
         elzevir_panel::SetupProfile::Empty => None,
         elzevir_panel::SetupProfile::Public => Some(Profile::Public),

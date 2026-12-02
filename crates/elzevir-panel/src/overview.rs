@@ -997,20 +997,17 @@ fn welcome(page: &mut Page<'_, '_>, r: Rect, issue: &Inspection) {
     } else {
         ("section-settings", Action::Section(Section::Settings))
     };
-    page.button(
-        slice(
-            Rect {
-                width: inner.width.min(36),
-                ..inner
-            },
-            8,
-            3,
+    let actions = columns(slice(inner, 8, 3), 2);
+    for (slot, (label, intent, style)) in actions.into_iter().zip([
+        (key, action, Variant::Primary),
+        (
+            "inspect-diagnosis",
+            Action::Section(Section::Diagnostics),
+            Variant::Secondary,
         ),
-        key,
-        action,
-        Variant::Primary,
-        Availability::Enabled,
-    );
+    ]) {
+        page.button(slot, label, intent, style, Availability::Enabled);
+    }
 }
 
 pub(crate) fn gallery(frame: &mut Frame, m: &Messages, scene: &mut Scene) {
