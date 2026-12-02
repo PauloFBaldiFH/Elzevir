@@ -1375,6 +1375,9 @@ studio-copy-name = Escolha um novo nome e salve para adicionar o relatório à s
 studio-definition-download = Baixar definição
 studio-import-definition = Importar definição
 studio-definition-file = Definição de relatório (JSON, até 32 KiB)
+studio-templates = Modelos de relatório
+studio-template-owning = Exemplares por unidade de origem
+studio-template-withdrawn = Exemplares baixados
 studio-open-draft = Abrir como rascunho
 studio-import-invalid = Escolha uma definição de relatório válida na versão 1, de até 32 KiB.
 
