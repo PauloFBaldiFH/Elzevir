@@ -37,8 +37,12 @@ pub struct StaffReports<'a> {
 pub struct OpenLoans<'a> {
     /// Interface language.
     pub t: &'a I18n,
-    /// Branch, item ID and due date.
-    pub rows: Vec<(String, i64, String)>,
+    /// Selected cutoff, defaulting to the library's current date.
+    pub due_before: String,
+    /// Whether the cutoff applies to the displayed rows.
+    pub filtered: bool,
+    /// Branch, item ID, due date and optional calendar days overdue.
+    pub rows: Vec<(String, i64, String, Option<i64>)>,
     /// Last displayed loan ID if more rows are available.
     pub next: Option<i64>,
 }
