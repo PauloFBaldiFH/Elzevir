@@ -1,60 +1,60 @@
-# API REST do catálogo público e da conta do leitor (v0)
+# REST API for the public catalog and patron account (v0)
 
-> Status: v0, tarefa 4.7. Implementada: 4.7a (itens 1 a 7, catálogo e contrato) e 4.7b (itens 8 a 17, conta do leitor com tokens). Base: [doc 03](../../architecture/03-reconstruction-strategy.md), Fase 4, tarefa 4.7; [busca e registro](search-and-record.md); [conta do leitor](patron-account.md); [ocultar no OPAC](../catalog/opac-visibility.md). Referência: a `api/v1` do Koha (`api/v1/swagger/swagger.yaml`, `Koha/REST/V1/Auth.pm`). Critério da tarefa: **contrato OpenAPI publicado e testado**.
+> Status: v0, task 4.7. Implemented: 4.7a (items 1 to 7, catalog and contract) and 4.7b (items 8 to 17, patron account with tokens). Based on [doc 03](../../architecture/03-reconstruction-strategy.md), Phase 4, task 4.7, [search and record](search-and-record.md), the [patron account](patron-account.md), and [OPAC visibility](../catalog/opac-visibility.md). Reference: Koha's `api/v1` (`api/v1/swagger/swagger.yaml`, `Koha/REST/V1/Auth.pm`). Task criterion: **OpenAPI contract published and tested**.
 
-Um aplicativo, um site da prefeitura ou um painel de outra biblioteca lê o acervo público e, com um token do leitor, a conta dele, em JSON. A API não está na lista de paridade (CLAUDE.md, "Paridade com o Koha"): o desenho é próprio, em JSON do modelo BIBFRAME, e não copia os caminhos nem os objetos do Koha, que expõem colunas do `biblio` e etiquetas MARC (regra de ouro do [ARCHITECTURE_VISION](../../ARCHITECTURE_VISION.md)). Do Koha ficam as ideias: rotas públicas separadas das da equipe, contrato publicado e validado, um token por cliente.
+An app, a municipal website, or another library's dashboard reads the public catalog and, with a patron token, the patron's account as JSON. The API is outside the parity list (CLAUDE.md, "Koha parity"). It has its own design using JSON from the BIBFRAME model, with no copies of Koha paths or objects, which expose `biblio` columns and MARC tags (the golden rule in [ARCHITECTURE_VISION](../../ARCHITECTURE_VISION.md)). It takes these ideas from Koha: public routes separate from staff, a published and validated contract, and one token per client.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Geral
+### General
 
-1. Todas as rotas ficam sob `/api/v1`, no mesmo endereço do OPAC, e respondem `application/json; charset=utf-8`. Nenhuma lê a sessão de cookie do OPAC nem da equipe.
-2. O contrato é um documento **OpenAPI 3.0.3** escrito à mão e servido em `GET /api/v1/openapi.json`. Toda rota da API está nele, com os parâmetros e o esquema de cada resposta; rota fora do documento não existe.
-3. Erro é sempre `{"error": "<código>"}`, com códigos fixos em inglês (a interface de quem consome traduz):
-   - `not_found` (404): a rota, o registro ou o recurso não existe ou não é público;
-   - `bad_request` (400): parâmetro ou corpo fora da regra;
-   - `unauthorized` (401): sem token, token vencido ou cartão e senha recusados;
-   - `locked` (429): o cartão está bloqueado por tentativas (item 13);
-   - `refused` (409): a circulação recusou o pedido, com `reason` (item 17);
-   - `unavailable` (503): o catálogo, o índice ou a circulação falharam.
-   Rota desconhecida sob `/api/v1` dá `not_found` em JSON, não a página 404 do OPAC.
-4. Datas são `AAAA-MM-DD` no fuso da biblioteca; valores em dinheiro são inteiros em centavos, como no núcleo (`Money`).
-5. Sem CORS por enquanto: o navegador de outro domínio não lê a API. Um cliente de servidor ou um aplicativo lê.
+1. All routes are under `/api/v1` at the same address as OPAC and respond with `application/json; charset=utf-8`. None reads the OPAC or staff cookie session.
+2. The contract is a hand-written **OpenAPI 3.0.3** document served at `GET /api/v1/openapi.json`. It includes every API route, with parameters and the schema of every response. Routes outside the document do not exist.
+3. Errors always use `{"error": "<código>"}` with fixed English codes (the consuming interface translates them):
+   - `not_found` (404): route, record, or resource does not exist or is not public;
+   - `bad_request` (400): parameter or body is invalid;
+   - `unauthorized` (401): missing token, expired token, or rejected card number and password;
+   - `locked` (429): the card number is locked because of attempts (item 13);
+   - `refused` (409): circulation rejected the request, with `reason` (item 17);
+   - `unavailable` (503): catalog, index, or circulation failed.
+   An unknown route under `/api/v1` returns `not_found` in JSON instead of the OPAC 404 page.
+4. Dates are `AAAA-MM-DD` in the library time zone. Monetary values are in integer cents as in the core (`Money`).
+5. No CORS yet, so a browser on another domain cannot read the API. A server client or app can read it.
 
-### Catálogo público (4.7a)
+### Public catalog (4.7a)
 
-6. `GET /api/v1/search?q=&page=`: a busca do OPAC ([busca e registro](search-and-record.md)) com os mesmos limites: consulta cortada em 256 caracteres, 20 resultados por página, página de 1 a 500, página que não é número lida como 1, consulta vazia dá lista vazia. Instâncias ocultas não aparecem. A resposta:
+6. `GET /api/v1/search?q=&page=`: the OPAC [search and record](search-and-record.md) search with the same bounds: query truncated to 256 characters, 20 results per page, pages 1 to 500, a nonnumeric page read as 1, and an empty query giving an empty list. Hidden Instances are omitted. The response:
    - `query`, `total`, `page`, `has_next`;
-   - `results`: para cada Instância, `instance` (número), `work`, `hub` (ou `null`), `title`, `contributor`, `date`, `call_number` (ou `null`), `content` e `carrier` (os nomes estáveis de `ContentKind` e `CarrierKind`, como `text` e `print`, ou `null`), `items` e `available` (contagens).
-7. `GET /api/v1/instances/{id}`: o registro de uma Instância visível no OPAC; oculta ou inexistente dá `not_found`, e `id` que não é número também. A resposta traz o que a página do registro mostra, sem códigos MARC nem do Koha:
+   - `results`: for each Instance, `instance` (number), `work`, `hub` (or `null`), `title`, `contributor`, `date`, `call_number` (or `null`), `content` and `carrier` (stable `ContentKind` and `CarrierKind` names such as `text` and `print`, or `null`), `items` and `available` (counts).
+7. `GET /api/v1/instances/{id}`: the record for an Instance visible in OPAC. A hidden or missing Instance returns `not_found`, as does a nonnumeric `id`. The response includes what the record page shows, without MARC or Koha codes:
    - `instance`, `work`, `hub`, `title`, `work_title`, `other_titles`, `publisher`, `date`, `classification`, `summary`, `audience`, `genres`, `languages`, `content`, `carrier`;
-   - `contributors` e `subjects`: listas de `{kind, name}`, com `kind` em `snake_case` (`person`, `organization`, `topic`, `place`…);
-   - `identifiers` e `notes`: listas de `{kind, value}` (`isbn`, `issn`…; `general`, `contents`, `local`);
-   - `relations`: lista de `{kind, work}` (`translation_of`, `part_of`…);
-   - `items`: os exemplares, cada um com `branch` e `location` (o nome do cadastro, ou `null`), `call_number`, `available` e `status`, na ordem do OPAC (item 7 de busca-e-registro): `lost`, `on_loan`, `in_transit`, `on_hold_shelf`, `withdrawn`, `damaged`, `restricted`, `not_for_loan` ou `available`; com `due` (a data) quando está emprestado. Nunca o código de barras, o tombo nem quem tem o exemplar (LGPD).
+   - `contributors` and `subjects`: lists of `{kind, name}`, with `kind` in `snake_case` (`person`, `organization`, `topic`, `place`…);
+   - `identifiers` and `notes`: lists of `{kind, value}` (`isbn`, `issn`…; `general`, `contents`, `local`);
+   - `relations`: list of `{kind, work}` (`translation_of`, `part_of`…);
+   - `items`: each item with `branch` and `location` (registry name or `null`), `call_number`, `available`, and `status`, in OPAC order (item 7 of search and record): `lost`, `on_loan`, `in_transit`, `on_hold_shelf`, `withdrawn`, `damaged`, `restricted`, `not_for_loan`, or `available`, with `due` (the date) when checked out. Never the barcode, accession number, or who has the item (LGPD).
 
-### Conta do leitor com tokens (4.7b)
+### Patron account with tokens (4.7b)
 
-8. `POST /api/v1/patron/tokens` com corpo JSON `{"card": "…", "password": "…"}` (todo corpo da API vai até 4 KiB; corpo fora da regra dá `bad_request`) entra como o login do OPAC ([conta do leitor](patron-account.md), itens 5 a 8): mesma verificação Argon2 com hash isca, mesma contagem de recusas. Aceito, responde **201** com `{"token": "…", "expires_in": 1800}`.
-9. O token é aleatório (256 bits, como o id da sessão do OPAC), guardado só em memória, apartado das sessões de cookie. Vence depois de **30 minutos sem uso** (item 9 da conta), e cada pedido com ele renova o prazo. Reiniciar o servidor apaga os tokens.
-10. As rotas do leitor pedem o cabeçalho `Authorization: Bearer <token>`. Sem ele, ou com token desconhecido ou vencido, `unauthorized` com `WWW-Authenticate: Bearer`. Como o token não vai em cookie, não há CSRF.
-11. `DELETE /api/v1/patron/tokens/current` encerra o token do pedido (**204**).
-12. Respostas com dados do leitor levam `Cache-Control: no-store` (conta do leitor, item 11).
-13. Cinco recusas de um cartão em 15 minutos bloqueiam o cartão por 15 minutos, contando juntas as do OPAC e as da API (o mesmo contador). Bloqueado, `locked`, sem verificar a senha.
-14. `GET /api/v1/patron/account`: `name`, `card`, `branch`, `category`, `expires`, `restrictions` (`{kind, until}`, com `kind` `suspension` ou `overdues` e `until` `null` quando só a equipe levanta), `owed` (centavos) e `keeps_history`. Sem CPF nem endereço. Leitor removido depois de o token ser emitido: `unauthorized`, e o token é encerrado.
-15. `GET /api/v1/patron/loans`: os empréstimos, o que vence primeiro antes (`item`, `title`, `call_number`, `branch`, `due` (o dia), `due_at` (o instante, UTC), `renewals`, `renewals_left`, `on_site`). `GET /api/v1/patron/debts`: as linhas da conta, a mais nova antes (`date`, `kind`, o código do tipo do Koha em minúsculas (`overdue`, `lost`, `payment`, `writeoff` e os outros de [conta.md](../circulation/account.md), item 27), `amount` positivo no débito e negativo no crédito, `outstanding`).
-16. `GET /api/v1/patron/holds`: as reservas, a mais antiga antes (`hold`, `title`, `pickup` (o nome da unidade), `placed_on`, `status` `pending`, `in_transit` ou `waiting`, `position`, `expires_on`, `suspended` e `suspended_until`, o dia em que a suspensa volta ou `null`). `POST /api/v1/patron/holds` com `{"instance": n, "pickup": n}` reserva o registro como o OPAC ([conta do leitor](patron-account.md), item 21): **201** com `{hold, position}`; registro oculto ou inexistente dá `not_found`; recusa dá `refused` com `reason` entre `unavailable`, `pickup`, `restricted`, `debt`, `already_held`, `too_many` e `not_allowed`. `DELETE /api/v1/patron/holds/{id}` cancela uma reserva do próprio leitor ainda não separada (**204**); separada dá `refused` com `set_aside`; reserva de outro leitor ou já cancelada dá `not_found`.
-16a. `PUT /api/v1/patron/holds/{id}/suspension` com `{}` ou `{"until": "AAAA-MM-DD"}` suspende uma reserva do próprio leitor ainda não separada, sem fim ou até o dia (**204**), como no OPAC ([conta do leitor](patron-account.md), item 25a); repetir troca o dia. `DELETE /api/v1/patron/holds/{id}/suspension` retoma (**204**). Separada dá `refused` com `set_aside`; reserva de outro leitor ou que não existe dá `not_found`; corpo ou dia ilegível dá `bad_request`. Com `patrons_suspend = false`, as duas dão `not_found`.
-17. `POST /api/v1/patron/loans/{item}/renewal` renova um empréstimo do próprio leitor pelas regras de circulação do servidor ([renovação](../circulation/renewal.md)): **200** com o novo vencimento, ou `refused` com `reason` entre `on_site`, `too_many`, `overdue`, `owing`, `on_hold`, `too_soon`, `no_due_date`, `restricted` e `no_loan`. `{item}` é procurado entre os empréstimos do próprio leitor: Item que não está com ele dá `not_found`.
+8. `POST /api/v1/patron/tokens` with JSON body `{"card": "…", "password": "…"}` (every API body is up to 4 KiB; invalid body gives `bad_request`) signs in as OPAC login does ([patron account](patron-account.md), items 5 to 8): same Argon2 verification using a dummy hash, same rejection count. On acceptance, respond **201** with `{"token": "…", "expires_in": 1800}`.
+9. The token is random (256 bits, as with the OPAC session ID), kept in memory only, separate from cookie sessions. It expires after **30 minutes of inactivity** (account item 9), and each request using it renews the period. Restarting the server clears all tokens.
+10. Patron routes require `Authorization: Bearer <token>`. Missing, unknown, or expired token gives `unauthorized` with `WWW-Authenticate: Bearer`. The token is not in a cookie, so there is no CSRF.
+11. `DELETE /api/v1/patron/tokens/current` ends the request's token (**204**).
+12. Responses with patron data carry `Cache-Control: no-store` (patron account, item 11).
+13. Five rejections for a card in 15 minutes lock that card for 15 minutes, counting OPAC and API together (same counter). A locked card receives `locked` without checking the password.
+14. `GET /api/v1/patron/account`: `name`, `card`, `branch`, `category`, `expires`, `restrictions` (`{kind, until}`, with `kind` `suspension` or `overdues` and `until` `null` when only staff can lift it), `owed` (cents), and `keeps_history`. No CPF or address. A patron removed after token issuance gets `unauthorized` and the token is ended.
+15. `GET /api/v1/patron/loans`: loans in earliest-due order (`item`, `title`, `call_number`, `branch`, `due` (date), `due_at` (instant, UTC), `renewals`, `renewals_left`, `on_site`). `GET /api/v1/patron/debts`: account lines, newest first (`date`, `kind`, the lowercase Koha type code (`overdue`, `lost`, `payment`, `writeoff`, and others from [account](../circulation/account.md), item 27), `amount` positive for debits and negative for credits, `outstanding`).
+16. `GET /api/v1/patron/holds`: holds, oldest first (`hold`, `title`, `pickup` (branch name), `placed_on`, `status` `pending`, `in_transit`, or `waiting`, `position`, `expires_on`, `suspended`, and `suspended_until`, the day the suspended hold resumes or `null`). `POST /api/v1/patron/holds` with `{"instance": n, "pickup": n}` places a record hold as the OPAC does ([patron account](patron-account.md), item 21): **201** with `{hold, position}`. Hidden or missing record gives `not_found`. Rejection gives `refused` with `reason` among `unavailable`, `pickup`, `restricted`, `debt`, `already_held`, `too_many`, and `not_allowed`. `DELETE /api/v1/patron/holds/{id}` cancels the patron's own hold that has not been set aside (**204**). A hold set aside gives `refused` with `set_aside`. A hold for another patron or already cancelled gives `not_found`.
+16a. `PUT /api/v1/patron/holds/{id}/suspension` with `{}` or `{"until": "AAAA-MM-DD"}` suspends the patron's own hold that has not been set aside, indefinitely or through the date (**204**), as in OPAC ([patron account](patron-account.md), item 25a). Repeating changes the date. `DELETE /api/v1/patron/holds/{id}/suspension` resumes it (**204**). If set aside, return `refused` with `set_aside`. A hold for another patron or unknown gives `not_found`. An unreadable body or date gives `bad_request`. With `patrons_suspend = false`, both return `not_found`.
+17. `POST /api/v1/patron/loans/{item}/renewal` renews the patron's own loan under server circulation rules ([renewal](../circulation/renewal.md)): **200** with the new due date, or `refused` with `reason` among `on_site`, `too_many`, `overdue`, `owing`, `on_hold`, `too_soon`, `no_due_date`, `restricted`, and `no_loan`. Look for `{item}` among the patron's own loans. An Item they do not have gives `not_found`.
 
-## 2. Casos de borda
+## 2. Edge cases
 
-- `GET /api/v1/instances/abc` e `/api/v1/instances/99999999999999999999`: `not_found`.
-- Rota da API com método errado: **405** com `{"error": "method_not_allowed"}`.
-- Sem as contas de leitor ligadas no servidor, as rotas de `/api/v1/patron` dão `not_found`, como `/conta`.
+- `GET /api/v1/instances/abc` and `/api/v1/instances/99999999999999999999`: `not_found`.
+- API route with wrong method: **405** with `{"error": "method_not_allowed"}`.
+- If patron accounts are disabled on the server, routes under `/api/v1/patron` give `not_found`, like `/conta`.
 
-## 3. Testes
+## 3. Tests
 
-- 4.7a: o documento OpenAPI é JSON válido, versão 3.0.3, e cada caminho dele responde fora do 404 de rota; cada resposta de exemplo dos testes passa por um verificador de esquema mínimo (tipos, `required`, `properties`, `items`, `nullable`, `enum`, `$ref`) contra o esquema do documento; nenhuma rota `/api/v1` do roteador fica fora do documento.
-- Busca com Instância oculta, registro oculto, exemplar emprestado (com `due`) e perdido, `id` inválido e rota desconhecida.
-- 4.7b, de ponta a ponta no servidor real, com cada resposta passando pelo mesmo verificador de esquema: token emitido, usado e encerrado; sem token e token forjado; corpo inválido; conta sem CPF; débito da devolução atrasada; renovação aceita e recusada (`too_many`); Item de outro (`not_found`); a sessão do OPAC não aceita o token; reserva feita, repetida (`already_held`), listada e cancelada; bloqueio por tentativas da API que vale também no OPAC.
+- 4.7a: the OpenAPI document is valid JSON, version 3.0.3, and each path in it responds without a route-level 404. Each example test response runs through a minimal schema checker (types, `required`, `properties`, `items`, `nullable`, `enum`, `$ref`) using the document schema. No router route under `/api/v1` is outside the document.
+- Search with hidden Instance, hidden record, checked-out (with `due`) and lost item, invalid `id` and unknown route.
+- 4.7b, end to end on the real server, with each response passing the same schema checker: token issued, used, and ended; missing token and forged token; invalid body; account without CPF; debit from overdue check-in; accepted and rejected renewal (`too_many`); another patron's Item (`not_found`); OPAC session does not accept the token; hold placed, repeated (`already_held`), listed and cancelled; API attempts also lock in OPAC.

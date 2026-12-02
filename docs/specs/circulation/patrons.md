@@ -1,90 +1,90 @@
-# Leitores e categorias de leitor
+# Patrons and patron categories
 
-> Status: tarefa 3.1 completa: partes a (modelo e comandos), b (busca, ficha e categorias na tela) e c (cadastro e edição pela tela). Base: Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (tabela da Fase 3, linha 3.1) e [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §18.4.
+> Status: task 3.1 complete, parts a (model and commands), b (search, record, and categories on screen), and c (registration and editing on screen). Based on Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 3 table, row 3.1), and [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §18.4.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Categorias de leitor
+### Patron categories
 
-1. A categoria é um cadastro genérico criado pela biblioteca, como unidades e políticas de circulação: nome legível (1 a 256 caracteres, único) e período de inscrição. Não há categoria nem sigla de fábrica.
-2. O período de inscrição é **um** de dois: um número de meses (1 a 999) ou uma data fixa de validade.
-3. Renomear e mudar o período não muda a validade de quem já está inscrito. Apagar uma categoria que algum leitor usa é recusado.
+1. A category is a generic registry entry created by the library, like branches and circulation policies: a readable name (1 to 256 characters, unique) and an enrollment period. There are no built-in categories or abbreviations.
+2. Enrollment period is **one** of two: a number of months (1 to 999) or a fixed expiry date.
+3. Renaming a category or changing its period does not change expiry for already enrolled patrons. Deleting a category in use by a patron is rejected.
 
-### Leitor
+### Patron
 
-4. Campos do leitor:
+4. Patron fields:
 
-   | Campo | Regra |
+   | Field | Rule |
    |---|---|
-   | Carteirinha | obrigatória, única, até 32 caracteres, sem espaço nas pontas |
-   | Sobrenome | obrigatório, até 256 caracteres |
-   | Nome | opcional, até 256 caracteres |
-   | CPF | opcional, único; aceita pontuação e guarda só os 11 algarismos; os dois dígitos verificadores são conferidos, e 11 algarismos iguais são recusados |
-   | Nascimento | opcional; não pode ser depois da inscrição |
-   | E-mail | opcional, até 254 caracteres, com um `@` que não está na ponta |
-   | Telefone | opcional, até 50 caracteres |
-   | Endereço | opcional, até 512 caracteres |
-   | Unidade | obrigatória, do cadastro de unidades |
-   | Categoria | obrigatória, do cadastro de categorias |
-   | Inscrição | data; na criação, o dia de hoje no fuso da biblioteca |
-   | Validade | data; na criação, calculada pela categoria quando não vem preenchida |
-   | Observação interna | opcional, até 1.000 caracteres, só para a equipe |
-   | Histórico de leitura | guardar ou não guardar; o padrão é **não guardar** (interface §18.4) |
+   | Card number | required, unique, up to 32 characters, no surrounding spaces |
+   | Surname | required, up to 256 characters |
+   | Given name | optional, up to 256 characters |
+   | CPF | optional, unique. Accepts punctuation and stores only the 11 digits. Both check digits are verified, and 11 identical digits are rejected |
+   | Date of birth | optional, cannot be after enrollment |
+   | Email | optional, up to 254 characters, with one `@` neither at the start nor end |
+   | Phone | optional, up to 50 characters |
+   | Address | optional, up to 512 characters |
+   | Branch | required, from the branch registry |
+   | Category | required, from the category registry |
+   | Enrollment | date. On creation, today in the library time zone |
+   | Expiry | date. On creation, calculated from the category when blank |
+   | Staff note | optional, up to 1,000 characters, for staff only |
+   | Reading history | retain or do not retain. The default is **do not retain** (interface §18.4) |
 
-5. Validade calculada pela categoria: com período em meses, a inscrição mais os meses, limitada ao último dia do mês quando o dia não existe (31/01 + 1 mês = 28/02 ou 29/02); com data fixa, a própria data.
-6. O leitor está **vencido** quando a validade é anterior ao dia de hoje no fuso da biblioteca.
-7. Criar devolve o leitor; editar troca todos os campos de uma vez e exige o `row_version` lido (edição concorrente é recusada). Cada criação e edição vai para o `audit_log` com quem fez.
-8. O CPF é mostrado mascarado (`***.456.789-**`) em toda tela. O inteiro aparece no campo de edição, para quem tem a permissão de cadastro de leitores, e na ficha só pelo botão "Mostrar CPF" (interface §18.4): o botão envia o formulário da ficha com o token dela para `POST /equipe/leitores/{id}/cpf`, que exige a permissão de circulação, grava `patrons.reveal_cpf` no `audit_log` (além da abertura, `patrons.view`) **antes** de mostrar e devolve a ficha com o CPF inteiro e `Cache-Control: no-store`. Token errado ou sem permissão: 403. Na interface em inglês o rótulo é "ID number"; no pt-BR, "CPF".
-9. Permissões novas: **circulação** (Koha: `circulate`), que vai abrir a ficha e emprestar, e **leitores** (Koha: `borrowers`), que cria e edita leitores e categorias.
+5. Expiry calculated from category: for a period in months, enrollment plus the months, limited to the month's last day when the day does not exist (31/01 + 1 month = 28/02 or 29/02). With a fixed date, use that date.
+6. The patron is **expired** when the expiry date is earlier than today in the library time zone.
+7. Creation returns the patron. Editing replaces all fields at once and requires the `row_version` read (concurrent edit is rejected). Each creation and edit goes to `audit_log` with the actor.
+8. CPF is masked (`***.456.789-**`) on every screen. The full value appears in the edit field for users with patron registration permission, and on the record only via "Show ID number" (interface §18.4). The button submits the record form with its token to `POST /equipe/leitores/{id}/cpf`, which requires circulation permission, logs `patrons.reveal_cpf` in `audit_log` (in addition to opening, `patrons.view`) **before** showing the value, and returns the record with full CPF and `Cache-Control: no-store`. Wrong token or missing permission: 403. The English label is "ID number" and the pt-BR label is "CPF."
+9. New permissions: **circulation** (Koha: `circulate`), to open the record and check out, and **patrons** (Koha: `borrowers`), to create and edit patrons and categories.
 
-### Na tela (parte b)
+### On screen (part b)
 
-10. **Busca** em `/equipe/leitores?q=`, para quem tem a permissão de circulação ou a de leitores. O texto acha a carteirinha inteira, o CPF (com ou sem pontuação) e, com duas letras ou mais, um pedaço de "sobrenome nome" ou "nome sobrenome", sem diferença entre maiúscula e minúscula. `%` e `_` são letras, não curingas. Até 50 leitores, por sobrenome e nome. Cada linha mostra carteirinha, nome, categoria e validade, com "vencido" quando for o caso.
-11. Uma busca que acha **um só leitor, pela carteirinha**, vai direto à ficha (o bipe da carteirinha).
-12. **Ficha** em `/equipe/leitores/{id}`, do outro lado do muro (interface §18.1): só com a permissão de circulação. Cada abertura vai para o `audit_log` (`patrons.view`, com quem abriu e quando) **antes** de os dados saírem do servidor. A ficha mostra os campos preenchidos, o CPF mascarado e um aviso quando a inscrição venceu.
-13. **Categorias** em `/equipe/leitores/categorias`, para quem tem a permissão de leitores: nome e período (meses **ou** data fixa; os dois, ou nenhum, são recusados), quantos leitores cada uma tem, criar, salvar e apagar. As recusas aparecem na própria página.
-13a. **Campos adicionais** em `/equipe/leitores/campos`, com a permissão de leitores e um link na página de categorias: campos que a própria biblioteca define (texto, data ou lista), com as regras de [patron-attributes.md](patron-attributes.md).
-14. A página inicial da equipe só mostra o link "Leitores" para quem tem a permissão de circulação ou a de leitores. Nenhuma página do acervo traz dado de leitor.
+10. **Search** at `/equipe/leitores?q=`, for users with circulation or patron permission. Text matches the full card number, CPF (with or without punctuation), and, with two letters or more, part of "surname given name" or "given name surname," case-insensitively. `%` and `_` are literal characters, not wildcards. Up to 50 patrons, ordered by surname and given name. Each row shows card number, name, category, and expiry, with "expired" where applicable.
+11. A search finding **one patron, by card number**, goes directly to the record (card scan).
+12. **Record** at `/equipe/leitores/{id}`, on the other side of the access boundary (interface §18.1), requires circulation permission. Each opening goes to `audit_log` (`patrons.view`, who opened it and when) **before** data leaves the server. The record shows populated fields, masked CPF, and a notice if enrollment has expired.
+13. **Categories** at `/equipe/leitores/categorias`, for users with patron permission: name and period (months **or** fixed date, rejecting both or neither), patron count per category, create, save, and delete. Rejections show on the same page.
+13a. **Additional fields** at `/equipe/leitores/campos`, with patron permission and a link on the categories page: fields the library defines (text, date, or list), with the rules in [additional patron fields](patron-attributes.md).
+14. The staff home page shows the "Patrons" link only to users with circulation or patron permission. Catalog pages carry no patron data.
 
-### Cadastro e edição (parte c)
+### Registration and editing (part c)
 
-15. **Novo leitor** em `/equipe/leitores/novo` e **edição** em `/equipe/leitores/{id}/editar`, só com a permissão de leitores; a busca mostra o link "Novo leitor" e a ficha mostra "Editar leitor" para quem tem essa permissão. Unidade e categoria são listas de seleção dos cadastros; sem nenhuma categoria, o formulário avisa que é preciso criar uma antes.
-16. No leitor novo, a inscrição é o dia de hoje no fuso da biblioteca e a validade vazia vem da categoria (item 5). Na edição, a inscrição fica como está e a validade é a do campo.
-17. O formulário de edição é o único lugar que mostra o CPF inteiro (item 8); abri-lo também vai para o `audit_log` como abertura (`patrons.view`). CPF inválido, data malformada e cada regra do item 4 voltam ao formulário com o que foi digitado e o motivo (422); carteirinha ou CPF repetidos e edição concorrente, com 409.
-18. Salvar volta ao formulário de edição com "Salvo". `elzevir staff add --circulation --patrons` concede as duas permissões novas; o primeiro administrador criado pelo `init` já tem as duas.
+15. **New patron** at `/equipe/leitores/novo` and **edit** at `/equipe/leitores/{id}/editar` require patron permission. Search shows "New patron" and the record shows "Edit patron" for users with that permission. Branch and category are dropdowns from registries. Without any categories, the form tells users to create one first.
+16. On new patron creation, enrollment is today in the library time zone and blank expiry comes from the category (item 5). On edit, enrollment stays as it was, and expiry is the value from the field.
+17. The edit form is the only place that shows full CPF (item 8). Opening it also goes to `audit_log` as a record open (`patrons.view`). Invalid CPF, malformed date, and each rule in item 4 redisplay the form with the entered values and reason (422). Duplicate card number or CPF and concurrent edits return 409.
+18. Saving returns to the edit form with "Saved." `elzevir staff add --circulation --patrons` grants both new permissions. The first administrator created by `init` already has both.
 
-### Circulação na ficha (tarefa 3.6, parte a; interface §18.3)
+### Circulation on the patron record (task 3.6, part a; interface §18.3)
 
-19. A ficha mostra, à esquerda, os empréstimos do leitor, o primeiro a vencer primeiro, ligados à ficha por cordinhas laranja: título, código de barras, data de devolução (com a hora só quando não é o fim do dia), "atrasado" e quantas renovações. À direita, a ficha, a suspensão em curso ([suspensao.md](suspension.md)) e a caixa de empréstimo por código de barras, com o balcão (lista das unidades, começando pela unidade do leitor).
-20. `Enter` na caixa empresta pelos comandos de circulação ([emprestimo.md](checkout.md)); a data vem do servidor, no fuso da biblioteca. No sucesso, o exemplar entra na lista com a cordinha desenhada (sem animação com `prefers-reduced-motion`). Cada motivo de recusa aparece na ficha, e o que pede confirmação traz "Confirmar e emprestar", com o código mantido na caixa.
-21. Cada empréstimo tem **Renovar** e **Devolver** ([renovacao.md](renewal.md), [devolucao.md](check-in.md)); a devolução diz para onde o exemplar vai e se o leitor ficou suspenso.
-22. **Devolução por bipe** em `/equipe/circulacao/devolucao`, com a permissão de circulação: o código e o balcão, que continua o mesmo entre bipes. A resposta diz o que aconteceu com o exemplar (devolvido, não estava emprestado, encontrado, para onde vai, suspensão aplicada), sem nome nem carteirinha do leitor.
-23. Toda ação de circulação pede a permissão de circulação e o token da sessão. Uma recusa responde 422; uma ação que aconteceu responde 200, mesmo quando pede atenção (enviar a outra unidade).
-24. **Emprestar pela pílula do acervo.** Com a permissão de circulação, a pílula verde de um exemplar com código de barras mostra "⇄ Emprestar", que abre uma caixinha com o número da carteirinha. Só a carteirinha exata identifica o leitor (nunca nome ou CPF). O balcão é a unidade onde o exemplar está. As regras são as mesmas do lado do leitor; uma recusa aparece dentro da caixinha, que continua aberta. `Esc` fecha a caixinha antes de qualquer outra coisa.
-25. **Pílula amarela.** Um exemplar emprestado aparece como "Emprestado" com a data de devolução ("Dev. DD/MM"), no acervo, sem nenhum dado do leitor no HTML.
-26. **A seta atravessa o muro.** Na pílula amarela, quem tem a permissão de circulação vê uma seta para `/equipe/circulacao/exemplar/{id}`; o servidor descobre quem está com o exemplar e redireciona (303) para a ficha do leitor, que registra a abertura no `audit_log`. Sem a permissão, 403 e nenhuma seta.
+19. On the left, the record shows the patron's loans, earliest due first, connected to the record by orange lines: title, barcode, due date (with time only when it is not end of day), "overdue," and number of renewals. On the right are the record, current suspension ([suspension](suspension.md)), and the barcode checkout box with the desk branch (list of branches, starting with the patron's branch).
+20. `Enter` in the box checks out using the circulation commands ([checkout](checkout.md)). The date comes from the server in the library time zone. On success, the item enters the list and its connector is drawn (no animation with `prefers-reduced-motion`). Each rejection reason appears on the record. A confirmation prompt shows "Confirm and check out" and keeps the barcode in the box.
+21. Each loan has **Renew** and **Check in** ([renewal](renewal.md), [check-in](check-in.md)). Check-in reports where the item goes and whether the patron was suspended.
+22. **Check-in by scan** at `/equipe/circulacao/devolucao`, with circulation permission: barcode and desk branch, which stays the same between scans. The response reports what happened to the item (checked in, was not on loan, found, where it goes, suspension applied), without patron name or card number.
+23. Every circulation action requires circulation permission and the session token. Rejection returns 422. An action that happened returns 200, even when it requires attention (send to another branch).
+24. **Checkout from a catalog badge.** With circulation permission, the green badge for an item with a barcode shows "⇄ Check out," which opens a box for the card number. Only the exact card number identifies the patron (never name or CPF). The desk is the branch where the item is. Rules match those on the patron side. A rejection appears inside the box, which stays open. `Esc` closes the box before anything else.
+25. **Yellow badge.** A checked-out item appears as "Checked out" with the due date ("Due DD/MM") in the catalog, with no patron data in HTML.
+26. **The arrow crosses the access boundary.** On the yellow badge, users with circulation permission see an arrow to `/equipe/circulacao/exemplar/{id}`. The server finds who has the item and redirects (303) to the patron record, which logs the open in `audit_log`. Without permission, 403 and no arrow.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- Tabelas `categories` e `borrowers` (`reference/koha/installer/data/mysql/kohastructure.sql`).
-- `Koha::Patron::Category::get_expiry_date` (meses com `end_of_month => 'limit'`, ou `enrolmentperioddate`) e `Koha::Patron::is_expired`.
-- Permissões `circulate` e `borrowers` (`installer/data/mysql/mandatory/userflags.sql`).
+- `categories` and `borrowers` tables (`reference/koha/installer/data/mysql/kohastructure.sql`).
+- `Koha::Patron::Category::get_expiry_date` (months with `end_of_month => 'limit'`, or `enrolmentperioddate`) and `Koha::Patron::is_expired`.
+- `circulate` and `borrowers` permissions (`installer/data/mysql/mandatory/userflags.sql`).
 
-## 3. Paridade
+## 3. Parity
 
-`livre` (cadastro e interface), menos a validade, que segue o Koha (item 5). Prova: testes de unidade no domínio (CPF, máscara, validade) e em `elzevir-app::patrons` (limites dos campos); `crates/elzevir-store/tests/patrons.rs` (criar, editar, recusas de carteirinha e CPF repetidos, categoria em uso, edição concorrente, `audit_log`, busca e registro da abertura). `crates/elzevir/tests/patrons.rs`, com o servidor de verdade: permissões de cada página, busca por nome, carteirinha que abre a ficha, CPF mascarado, "Mostrar CPF" com `patrons.reveal_cpf` no `audit_log`, abertura no `audit_log`, categorias com meses ou data, cadastro com CPF inválido e carteirinha repetida recusados, CPF inteiro só no formulário de edição, edição concorrente recusada.
+`livre` (registration and interface), except expiry, which follows Koha (item 5). Evidence: unit tests in domain (CPF, mask, expiry) and `elzevir-app::patrons` (field limits), and `crates/elzevir-store/tests/patrons.rs` (create, edit, duplicate card number and CPF rejections, category in use, concurrent edit, `audit_log`, search, and recording open). `crates/elzevir/tests/patrons.rs` with the actual server: permissions for each page, search by name, card number opening the record, masked CPF, "Show ID number" with `patrons.reveal_cpf` in `audit_log`, open in `audit_log`, categories with months or a date, registration with invalid CPF and duplicate card number rejected, full CPF only on the edit form, concurrent edit rejected.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Inscrição em 31/01 numa categoria de 1 mês: validade no último dia de fevereiro.
-2. CPF `111.111.111-11`: dígitos verificadores batem, mas é recusado.
-3. Carteirinha com espaço nas pontas: guardada sem eles; repetida depois do corte é recusada.
+1. Enrollment on 31/01 in a 1-month category: expiry on the last day of February.
+2. CPF `111.111.111-11`: check digits match, but it is rejected.
+3. Card number with surrounding spaces: stored without spaces. A duplicate after trimming is rejected.
 
-## 5. Desvios
+## 5. Deviations
 
-- O Koha tem tipo de categoria (adulto, criança, profissional, organização, estatístico), idade mínima e máxima, taxa de inscrição e dezenas de opções por categoria. Elas entram quando uma tarefa precisar delas (limite de débito na 3.4, avisos na 3.9).
-- O Koha guarda o histórico de leitura por padrão (`privacy = 1`); o Elzevir só guarda com consentimento.
+- Koha has category type (adult, child, professional, organization, statistical), minimum and maximum age, enrollment fee, and dozens of options per category. These come when a task requires them (debt limit in 3.4, notices in 3.9).
+- Koha keeps reading history by default (`privacy = 1`). Elzevir keeps it only with consent.
 
 ## 6. LGPD
 
-Os comandos de leitor vão inteiros para o `audit_log`, como todo comando (o log pode ser reaplicado). A anonimização de um leitor apaga também os dados dele nesses registros ([lgpd.md](lgpd.md), item 5).
+Entire patron commands go into `audit_log`, as with any command (the log can be replayed). Anonymizing a patron also removes their data from those entries ([LGPD](lgpd.md), item 5).

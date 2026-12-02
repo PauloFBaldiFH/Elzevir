@@ -1,53 +1,53 @@
-# Multa por atraso
+# Overdue fines
 
-> Status: tarefa 1.12. Base: Koha 26.05.05. Cobre o cálculo da multa de um empréstimo; lançar a dívida na conta do leitor, multa diária pelo cron e suspensão (`finedays`) ficam para a Fase 3.
+> Status: task 1.12. Based on Koha 26.05.05. Covers calculating the fine for a loan. Posting debt to the patron account, daily fines by cron, and suspension (`finedays`) come in Phase 3.
 
-## 1. Comportamento
+## 1. Behavior
 
-1. Sem atraso (devolução no vencimento ou antes) não há multa: valor zero, zero unidades.
-2. As unidades em atraso seguem o `lengthunit` da regra (padrão `days`):
-   - **dias**: diferença de datas do calendário entre o vencimento e a devolução, sem olhar a hora;
-   - **horas**: horas inteiras de relógio entre os dois instantes. Com menos de uma hora de atraso, conta 1 se sobram segundos além dos minutos inteiros, e 0 se o atraso é um número exato de minutos.
-3. Com `finesCalendar = noFinesWhenClosed`, cada dia fechado entre o vencimento e a devolução (inclusive os dois) tira um dia, ou 24 horas, das unidades. Com `ignoreCalendar` todos os dias contam.
-4. A carência é `firstremind` (em unidades). Só há cobrança se `chargeperiod` é maior que zero e as unidades passam da carência.
-5. As unidades cobradas são as que passam da carência; com `FinesIncludeGracePeriod`, são todas.
-6. Os períodos são unidades ÷ `chargeperiod`, arredondado para baixo; para cima com `chargeperiod_charge_at = 1` (cobra no início de cada período).
-7. O valor é períodos × `fine`. Se o registro tem uma reserva de *recall* em atraso, o valor é períodos × `recall_overdue_fine`, e zero se a regra não define esse valor (o Koha não volta para `fine`).
-8. `overduefinescap` limita o valor quando é maior que zero (`0` e `0.00` não limitam).
-9. Com `useDefaultReplacementCost`, um exemplar sem preço de reposição (ou com zero) usa o custo padrão do tipo de item.
-10. Com `cap_fine_to_replacement_price`, o valor fica limitado ao preço de reposição quando ele não é zero.
-11. Dinheiro é inteiro em centavos; não há arredondamento de ponto flutuante.
+1. With no overdue time (return on or before the due date), there is no fine: zero amount, zero units.
+2. Overdue units follow the rule's `lengthunit` (default `days`):
+   - **days**: calendar date difference between due date and check-in, disregarding the time;
+   - **hours**: whole clock hours between the two instants. If less than an hour overdue, count 1 if there are seconds left over after whole minutes, and 0 if the overdue time is an exact number of minutes.
+3. With `finesCalendar = noFinesWhenClosed`, each closed day between due date and check-in, inclusive, subtracts one day or 24 hours from the units. With `ignoreCalendar` all days count.
+4. The grace period is `firstremind` (in units). Charge only when `chargeperiod` is greater than zero and units exceed the grace period.
+5. Charge the units beyond the grace period. With `FinesIncludeGracePeriod`, charge all units.
+6. Periods are units ÷ `chargeperiod`, rounded down, or rounded up with `chargeperiod_charge_at = 1` (charge at the start of each period).
+7. The amount is periods × `fine`. If the record has an overdue *recall* hold, the amount is periods × `recall_overdue_fine`, or zero if the rule does not define that value (Koha does not fall back to `fine`).
+8. `overduefinescap` caps the amount when above zero (`0` and `0.00` impose no cap).
+9. With `useDefaultReplacementCost`, an item with a missing or zero replacement price uses the item type's default cost.
+10. With `cap_fine_to_replacement_price`, cap the amount at the replacement price if it is nonzero.
+11. Money is in integer cents, with no floating-point rounding.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- `C4::Overdues::CalcFine` e `get_chargeable_units` (`reference/koha/C4/Overdues.pm`).
-- `Koha::Calendar::days_between` e `hours_between`.
-- Teste: `reference/koha/t/db_dependent/Circulation/CalcFine.t`.
+- `C4::Overdues::CalcFine` and `get_chargeable_units` (`reference/koha/C4/Overdues.pm`).
+- `Koha::Calendar::days_between` and `hours_between`.
+- Test: `reference/koha/t/db_dependent/Circulation/CalcFine.t`.
 
-## 3. Paridade
+## 3. Parity
 
-`exigida`. Cenários:
+`exigida`. Scenarios:
 
-- `scenarios/circulacao/calcfine.t.yaml`: as 10 asserções de `CalcFine.t` (formato no doc 05, §4), pela devolução com `CalculateFinesOnReturn`.
+- `scenarios/circulacao/calcfine.t.yaml`: the 10 assertions in `CalcFine.t` (format in doc 05, §4), through check-in with `CalculateFinesOnReturn`.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Devolução no próprio vencimento: zero.
-2. 29 dias de atraso a 1,00 por dia: 29,00; com `overduefinescap` `0` ou `0.00`, o mesmo.
-3. `fine` vazio: zero.
-4. Carência de 2 dias e 5 de atraso: 3 unidades cobradas; com `FinesIncludeGracePeriod`, 5.
-5. `chargeperiod` 7 e 10 dias de atraso: 1 período; com cobrança no início, 2.
-6. Teto de 3,00 e reposição de 5,00: 3,00; teto de 6,00: 5,00.
-7. Preço de reposição zero e custo padrão 6,00: o limite é 6,00.
-8. *Recall* em atraso com `recall_overdue_fine` 5,00 e 5 dias: 25,00; sem *recall*, 5,00.
-9. Empréstimo por hora devolvido 30 minutos depois: 0 horas; 2h30 depois: 2 horas.
+1. Check-in at the due date itself: zero.
+2. 29 days overdue at 1.00 per day: 29.00. Same with `overduefinescap` of `0` or `0.00`.
+3. Empty `fine`: zero.
+4. Grace period of 2 days and 5 days overdue: 3 units charged, or 5 with `FinesIncludeGracePeriod`.
+5. `chargeperiod` of 7 and 10 days overdue: 1 period, or 2 when charging at the start.
+6. Cap of 3.00 and replacement price of 5.00: 3.00. Cap of 6.00: 5.00.
+7. Zero replacement price and default cost of 6.00: the cap is 6.00.
+8. Overdue *recall* with `recall_overdue_fine` of 5.00 and 5 days: 25.00. Without a *recall*: 5.00.
+9. Hourly loan checked in 30 minutes late: 0 hours. 2h30 late: 2 hours.
 
-## 5. Desvios
+## 5. Deviations
 
-Nenhum. O zero com *recall* sem `recall_overdue_fine` e a regra dos segundos do item 2 são do Koha e estão reproduzidos.
+None. The zero for a *recall* without `recall_overdue_fine` and the rule for seconds in item 2 come from Koha and are reproduced.
 
-## 6. Fora do escopo
+## 6. Out of scope
 
-- Plugins `overwrite_calc_fine`.
-- Lançamento da multa na conta: [conta.md](account.md). Multa acumulada pelo cron (`fines.pl`): [conta.md](account.md), item 14. Suspensão por atraso: [suspensao.md](suspension.md).
-- Distinguir *recall* do exemplar e *recall* do registro: hoje basta "o registro tem um *recall* em atraso", que dá o mesmo valor nos dois casos.
+- `overwrite_calc_fine` plugins.
+- Posting the fine to the account: [patron account](account.md). Fines accrued by cron (`fines.pl`): [patron account](account.md), item 14. Overdue suspension: [suspension](suspension.md).
+- Distinguishing item-level from record-level *recalls*: for now, "the record has an overdue *recall*" suffices and gives the same amount in both cases.

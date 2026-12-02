@@ -1,101 +1,101 @@
-# Colheita OAI-PMH do catálogo público (v0)
+# OAI-PMH harvesting of the public catalog (v0)
 
-> Status: v0, tarefa 4.6a. Base: [doc 03](../../architecture/03-reconstruction-strategy.md), Fase 4, tarefa 4.6; [OPAC](search-and-record.md); [ocultar no OPAC](../catalog/opac-visibility.md); [escrita MARC](../marc/writing.md); protocolo [OAI-PMH 2.0](https://www.openarchives.org/OAI/openarchivesprotocol.html). Critério da tarefa: **um cliente externo encontra e colhe os registros visíveis no OPAC, nada oculto**.
+> Status: v0, task 4.6a. Based on [doc 03](../../architecture/03-reconstruction-strategy.md), Phase 4, task 4.6, [OPAC](search-and-record.md), [OPAC visibility](../catalog/opac-visibility.md), [MARC writing](../marc/writing.md), and the [OAI-PMH 2.0](https://www.openarchives.org/OAI/openarchivesprotocol.html) protocol. Task criterion: **an external client finds and harvests records visible in the OPAC, with hidden records excluded**.
 
-A tarefa 4.6 tem três partes, cada uma num PR:
+Task 4.6 has three parts, each in its own PR:
 
-- **4.6a, OAI-PMH** (esta spec): colheita dos registros do OPAC por `/oai`.
-- **4.6b, servidor SRU**: busca do OPAC por SRU 1.2/2.0, com CQL, em spec própria.
-- **4.6c, servidor Z39.50**: a mesma busca por Z39.50, sobre o BER da [tarefa 4.3](../catalog/z3950-client.md), em spec própria.
+- **4.6a, OAI-PMH** (this spec): harvest OPAC records through `/oai`.
+- **4.6b, SRU server**: search OPAC through SRU 1.2/2.0 with CQL, in its own spec.
+- **4.6c, Z39.50 server**: the same search through Z39.50, using BER from [task 4.3](../catalog/z3950-client.md), in its own spec.
 
-Um registro OAI é uma **Instância**, como no Koha um registro é um `biblio`: é a unidade que a exportação MARC grava e que o OPAC mostra em `/record/{id}`.
+An OAI record is an **Instance**, just as a Koha record is a `biblio`. It is the unit MARC export writes and OPAC displays at `/record/{id}`.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Configuração
+### Configuration
 
-1. A seção `[oai]` do `elzevir.toml` liga o repositório. Sem a seção, ou com `enabled = false`, `/oai` responde **404**, como o Koha com a preferência `OAI-PMH` desligada (o padrão).
-2. Chaves:
-   - `enabled` (padrão `false`);
-   - `repository_identifier`: o prefixo dos identificadores (o `OAI-PMH:archiveID` do Koha). Obrigatório quando ligado, de 1 a 64 caracteres entre letras, dígitos, `.`, `-` e `_`;
-   - `base_url`: o endereço público de `/oai` que o `Identify` informa, `http://` ou `https://`, sem consulta nem fragmento. Obrigatório quando ligado, porque o servidor atrás de um proxy não sabe o próprio endereço e o cabeçalho `Host` vem do cliente;
-   - `repository_name`: o nome que o `Identify` informa (o `LibraryName` do Koha), de 1 a 200 caracteres. Obrigatório quando ligado;
-   - `admin_email`: um ou mais endereços. Obrigatório quando ligado, porque o OAI-PMH exige pelo menos um;
-   - `max_count`: registros por página, de 1 a 1.000 (padrão **50**, como `OAI-PMH:MaxCount`).
-   Chave desconhecida ou valor fora da regra impede o servidor de subir, com a mensagem do campo.
+1. The `[oai]` section of `elzevir.toml` enables the repository. With no section or `enabled = false`, `/oai` returns **404**, like Koha with `OAI-PMH` disabled (the default).
+2. Keys:
+   - `enabled` (default `false`);
+   - `repository_identifier`: identifier prefix (Koha's `OAI-PMH:archiveID`). Required when enabled, 1 to 64 characters consisting of letters, digits, `.`, `-`, and `_`;
+   - `base_url`: public `/oai` address reported by `Identify`, `http://` or `https://`, with no query or fragment. Required when enabled because a server behind a proxy does not know its own address, and the `Host` header comes from the client;
+   - `repository_name`: name reported by `Identify` (Koha's `LibraryName`), 1 to 200 characters. Required when enabled;
+   - `admin_email`: one or more addresses. Required when enabled because OAI-PMH requires at least one;
+   - `max_count`: records per page, 1 to 1,000 (default **50**, like `OAI-PMH:MaxCount`).
+   An unknown key or invalid value prevents server startup with a message for the field.
 
-### Pedido e resposta
+### Request and response
 
-3. `GET /oai?verb=…` e `POST /oai` com corpo `application/x-www-form-urlencoded` (até 8 KiB) aceitam os mesmos argumentos. A resposta é `text/xml; charset=utf-8`, com status 200 também quando traz um erro OAI, como pede o protocolo. A rota fica no OPAC, sem sessão.
-4. A resposta segue o esquema do OAI-PMH 2.0: `responseDate` (agora, em UTC, `AAAA-MM-DDThh:mm:ssZ`), `request` com o `base_url` e os argumentos aceitos (sem eles quando há `badVerb` ou `badArgument`), e o elemento do verbo ou os `error`.
-5. Validação, antes de qualquer leitura:
-   - verbo ausente, repetido ou desconhecido: `badVerb`;
-   - argumento repetido, desconhecido para o verbo, obrigatório que falta, ou valor com mais de 256 caracteres: `badArgument`;
-   - `resumptionToken` junto de outro argumento além de `verb`: `badArgument`;
-   - `from` ou `until` que não é `AAAA-MM-DD` nem `AAAA-MM-DDThh:mm:ssZ`, os dois com granularidades diferentes, ou `from` depois de `until`: `badArgument`;
-   - `metadataPrefix` fora da lista do item 8: `cannotDisseminateFormat`.
-   Vários erros saem juntos, como faz o `validate_request` do Koha.
+3. `GET /oai?verb=…` and `POST /oai` with an `application/x-www-form-urlencoded` body (up to 8 KiB) accept the same arguments. The response is `text/xml; charset=utf-8` with status 200 even with an OAI error, as the protocol requires. The route is in OPAC, with no session.
+4. The response follows the OAI-PMH 2.0 schema: `responseDate` (now in UTC, `AAAA-MM-DDThh:mm:ssZ`), `request` with the `base_url` and accepted arguments (omitting them for `badVerb` or `badArgument`), and the verb element or `error` elements.
+5. Validation before any read:
+   - missing, repeated, or unknown verb: `badVerb`;
+   - repeated argument, unknown for the verb, missing required argument, or value longer than 256 characters: `badArgument`;
+   - `resumptionToken` combined with any argument besides `verb`: `badArgument`;
+   - `from` or `until` outside `AAAA-MM-DD` and `AAAA-MM-DDThh:mm:ssZ`, different granularities for the two, or `from` after `until`: `badArgument`;
+   - `metadataPrefix` outside the item 8 list: `cannotDisseminateFormat`.
+   Multiple errors are returned together, as in Koha's `validate_request`.
 
-### Identificadores, data e registros apagados
+### Identifiers, datestamps, and deleted records
 
-6. O identificador de um registro é `<repository_identifier>:<id da Instância>`, como o `<archiveID>:<biblionumber>` do Koha. Um identificador com outro prefixo, ou cujo resto não é um número inteiro positivo, dá `idDoesNotExist`.
-7. A **data do registro** (`datestamp`) é a última vez em que a versão da Instância subiu (`instances.row_version`), em UTC e com segundos. É a mesma versão que o cache do OPAC usa, então tudo que muda o registro mostrado conta: edição da Instância e da Obra, renomeação de autoridade ligada, exemplar acrescentado, marca de oculta. A migração nova guarda essa data numa tabela própria, preenchida no mesmo comando da escritora; para as Instâncias que já existem, vale o momento da migração.
-8. Uma Instância **oculta do OPAC** sai como **apagada**: só o cabeçalho, com `status="deleted"` e a data em que foi ocultada, nunca os metadados. Assim o colhedor que já tinha o registro o retira, e nenhum dado oculto sai pelo OAI. O Identify declara `deletedRecord` = `persistent`: a marca de apagado fica enquanto a Instância existir. Ao voltar a aparecer, o registro sai inteiro, com a data da volta. O Elzevir ainda não apaga Instâncias; quando apagar, a data fica na mesma tabela e o registro sai como apagado.
+6. A record identifier is `<repository_identifier>:<id da Instância>`, like Koha's `<archiveID>:<biblionumber>`. An identifier with another prefix or a remainder that is not a positive integer gives `idDoesNotExist`.
+7. The **record datestamp** (`datestamp`) is the last time the Instance version increased (`instances.row_version`), in UTC with seconds. This is the version used by the OPAC cache, so everything changing the displayed record counts: Instance and Work edits, renaming a linked authority, adding an item, or the hidden flag. The new migration stores this date in its own table, populated by the same writer command. Existing Instances use the migration time.
+8. An Instance **hidden from OPAC** appears as **deleted**, with header only, `status="deleted"`, and the date it was hidden, never metadata. A harvester that already has the record removes it, and OAI gives out no hidden data. Identify declares `deletedRecord` = `persistent`. The deleted marker stays while the Instance exists. When it becomes visible again, the complete record is returned with the date of its return. Elzevir does not yet delete Instances. Once it does, the date remains in the same table and the record is returned as deleted.
 
-### Verbos
+### Verbs
 
-9. **Identify**: `repositoryName`, `baseURL`, `protocolVersion` 2.0, `adminEmail` (um por endereço), `earliestDatestamp` (a menor data do item 7, ou `0001-01-01T00:00:00Z` sem registros, como o Koha), `deletedRecord` `persistent` e `granularity` `YYYY-MM-DDThh:mm:ssZ`. Não leva `description`, como o Koha, nem `compression`.
-10. **ListMetadataFormats**: `oai_dc`, `marc21` e `marcxml`, nessa ordem, com os esquemas e espaços de nome do Koha. Com `identifier`, a mesma lista para um registro que existe, ou `idDoesNotExist`.
-11. **ListSets**: `noSetHierarchy`, porque o v0 não tem conjuntos. `set` em `ListIdentifiers` ou `ListRecords` também dá `noSetHierarchy`.
-12. **GetRecord** (`identifier`, `metadataPrefix`): o registro no formato pedido; oculto, só o cabeçalho apagado; inexistente, `idDoesNotExist`.
-13. **ListIdentifiers** e **ListRecords** (`metadataPrefix`, `from`, `until`, `set`, ou só `resumptionToken`): os registros com data entre `from` e `until`, os dois inclusive, **em ordem de id**, até `max_count` por resposta. `from` só com dia vale `T00:00:00Z`, e `until` só com dia vale `T23:59:59Z`, como o `ResumptionToken` do Koha. Nenhum registro: `noRecordsMatch`.
-14. **Continuação**: quando sobram registros, a resposta termina com `<resumptionToken cursor="N">`, onde `N` é quantos registros as respostas anteriores já deram. O token tem a forma do Koha, `<prefixo>/<cursor>/<from>/<until>/<set>/<próximo id>`, e só carrega estado: a próxima página relê o banco a partir do próximo id, então um registro que muda no meio da colheita aparece com a data nova. Na última página de uma lista continuada, o token sai vazio (`<resumptionToken cursor="N"/>`), como pede o protocolo. Token que não se lê, com prefixo desconhecido, cursor ou id negativo, ou mais de 512 caracteres: `badResumptionToken`.
+9. **Identify**: `repositoryName`, `baseURL`, `protocolVersion` 2.0, `adminEmail` (one per address), `earliestDatestamp` (earliest date from item 7, or `0001-01-01T00:00:00Z` when there are no records, as in Koha), `deletedRecord` `persistent`, and `granularity` `YYYY-MM-DDThh:mm:ssZ`. It has no `description`, as in Koha, and no `compression`.
+10. **ListMetadataFormats**: `oai_dc`, `marc21`, and `marcxml`, in that order, with Koha schemas and namespaces. With `identifier`, return the same list for an existing record or `idDoesNotExist`.
+11. **ListSets**: `noSetHierarchy` because v0 has no sets. `set` in `ListIdentifiers` or `ListRecords` also gives `noSetHierarchy`.
+12. **GetRecord** (`identifier`, `metadataPrefix`): the record in the requested format. A hidden record returns only the deleted header. A missing record gives `idDoesNotExist`.
+13. **ListIdentifiers** and **ListRecords** (`metadataPrefix`, `from`, `until`, `set`, or just `resumptionToken`): records dated between `from` and `until` inclusive, **in ID order**, up to `max_count` per response. A date-only `from` means `T00:00:00Z` and a date-only `until` means `T23:59:59Z`, as in Koha's `ResumptionToken`. No records gives `noRecordsMatch`.
+14. **Continuation**: when more records remain, the response ends with `<resumptionToken cursor="N">`, where `N` is the number of records already returned in earlier responses. The token follows Koha's form, `<prefixo>/<cursor>/<from>/<until>/<set>/<próximo id>`, and only carries state. The next page rereads the database starting at the next ID, so a record that changes during harvest appears with its new date. On the last page of a continued list, the token is empty (`<resumptionToken cursor="N"/>`), as the protocol requires. An unreadable token, unknown prefix, negative cursor or ID, or more than 512 characters gives `badResumptionToken`.
 
-### Metadados
+### Metadata
 
-15. `marc21` e `marcxml` são o mesmo **MARCXML** de um registro (`<record xmlns="http://www.loc.gov/MARC21/slim">`), gerado pela [escrita MARC](../marc/writing.md) da Instância, **sem os campos de exemplar** (`952`), como o Koha no modo simples (`include_items` desligado). O registro leva o `942 $n` da marca de oculta, como a exportação.
-16. `oai_dc` é o **Dublin Core simples**, tirado desse MARC pelas regras do `MARC21slim2OAIDC.xsl` do Koha, nesta ordem:
+15. `marc21` and `marcxml` are the same **MARCXML** for one record (`<record xmlns="http://www.loc.gov/MARC21/slim">`), generated by [MARC writing](../marc/writing.md) for the Instance, **without item fields** (`952`), like Koha in simple mode (`include_items` disabled). The record carries `942 $n` for the hidden flag, as in export.
+16. `oai_dc` is **Simple Dublin Core**, derived from that MARC using the rules of Koha's `MARC21slim2OAIDC.xsl`, in this order:
     - `dc:title`: `245 $a $b $f $g $h $k`;
-    - `dc:creator`: cada `100`, `110`, `111`, `700`, `710`, `711` e `720`, com os subcampos;
-    - `dc:type`: `collection` quando o líder 07 é `c`, `manuscript` quando o líder 06 é `d`, `f`, `p` ou `t`, e o tipo pelo líder 06 (`text`, `cartographic`, `notated music`, `sound recording`, `still image`, `moving image`, `three dimensional object`, `software, multimedia`, `mixed material`), num só elemento, separados por espaço; depois um por `655`, com os subcampos;
-    - `dc:publisher` (`260`/`264` `$a $b`) e `dc:date` (`$c`), primeiro os `260`, depois os `264`;
-    - `dc:language`: `008` posições 35 a 37;
-    - `dc:format`: cada `856 $q`;
-    - `dc:description`: o primeiro `$a` de cada `520`, de cada `521` e dos outros `501` a `599`, menos `506`, `530`, `540` e `546` (o `500` fica de fora, como no XSL, que pede etiqueta maior que 500);
-    - `dc:subject`: `600`, `610`, `611`, `630`, `650` e `653`, `$a $b $c $d $q`;
+    - `dc:creator`: each `100`, `110`, `111`, `700`, `710`, `711`, and `720`, with its subfields;
+    - `dc:type`: `collection` when leader 07 is `c`, `manuscript` when leader 06 is `d`, `f`, `p`, or `t`, and type by leader 06 (`text`, `cartographic`, `notated music`, `sound recording`, `still image`, `moving image`, `three dimensional object`, `software, multimedia`, `mixed material`) in one element, space-separated, then one per `655` with subfields;
+    - `dc:publisher` (`260`/`264` `$a $b`) and `dc:date` (`$c`), `260` entries first, then `264`;
+    - `dc:language`: `008` positions 35 to 37;
+    - `dc:format`: each `856 $q`;
+    - `dc:description`: first `$a` from each `520`, each `521`, and other `501` to `599` except `506`, `530`, `540`, and `546` (`500` is excluded as in the XSL, which requires a tag greater than 500);
+    - `dc:subject`: `600`, `610`, `611`, `630`, `650`, and `653`, `$a $b $c $d $q`;
     - `dc:coverage`: `752 $a $b $c $d`;
-    - `dc:relation`: `530 $a $b $c $d $u`, e `$o $t` dos `760` a `787` de ligação;
-    - `dc:identifier`: o primeiro `$u` de cada `856`, e `URN:ISBN:` com o primeiro `$a` de cada `020`;
-    - `dc:rights`: o primeiro `$a` de cada `506` e de cada `540`.
-    Os subcampos se juntam com um espaço, e os campos se repetem na ordem do registro dentro de cada etiqueta. Elemento que ficaria vazio não sai.
+    - `dc:relation`: `530 $a $b $c $d $u`, and `$o $t` from linking fields `760` to `787`;
+    - `dc:identifier`: first `$u` from each `856`, and `URN:ISBN:` with the first `$a` from each `020`;
+    - `dc:rights`: first `$a` from each `506` and each `540`.
+    Join subfields with one space. Fields repeat in record order within each tag. Omit elements that would be empty.
 
-### Limites, log e desempenho
+### Limits, logging, and performance
 
-17. Uma resposta tem no máximo `max_count` registros; um pedido nunca lê mais que `max_count + 1` linhas por página. A data de cada registro vem da mesma consulta da página, e o MARC de cada um é montado um a um, sem guardar a página inteira em memória além da resposta.
-18. Falha do banco responde **503** com texto curto, como o OPAC; erro ao montar um registro (MARC inválido) sai como o registro apagado, com a falha no log, para não interromper a colheita.
-19. Cada pedido registra o evento `oai.request` com o verbo, o formato, o resultado (`answered`, um código de erro OAI ou `unavailable`) e quantos registros saíram, sem o endereço do cliente.
+17. A response has at most `max_count` records. A request never reads more than `max_count + 1` rows per page. Each record's date comes from the same page query. Its MARC is built one at a time, with no whole page kept in memory beyond the response.
+18. Database failure gives **503** with short text, as in OPAC. Failure building a record (invalid MARC) returns the record as deleted and logs the error so harvesting can continue.
+19. Each request logs `oai.request` with verb, format, outcome (`answered`, an OAI error code, or `unavailable`), and records returned, without the client address.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- `opac/oai.pl` e `Koha::OAI::Server::Repository` (validação por `HTTP::OAI::Repository::validate_request`, formatos `oai_dc`, `marc21`, `marcxml`, `OAI-PMH:archiveID`, `OAI-PMH:MaxCount`, `OAI-PMH:DeletedRecord`).
-- `Koha::OAI::Server::Identify`, `ListMetadataFormats`, `ListSets`, `GetRecord`, `ListBase` (`ListIdentifiers`, `ListRecords`), `ResumptionToken` e `DeletedRecord`.
-- `Koha::OAI::Server::Repository::get_biblio_marcxml`: registro suprimido no OPAC ou oculto por `OpacHiddenItems` sai sem metadados, como apagado.
-- `koha-tmpl/intranet-tmpl/prog/en/xslt/MARC21slim2OAIDC.xsl` e `subfieldSelect` do `MARC21slimUtils.xsl`.
-- Diferenças intencionais:
-  - configuração tipada no `elzevir.toml`, com `base_url` explícito em vez do endereço montado a partir do pedido;
-  - sem conjuntos (`oai_sets`) e sem o arquivo de formatos extras (`OAI-PMH:ConfFile`) no v0;
-  - o Dublin Core junta os subcampos e as partes do `dc:type` com espaço (o `xsl:value-of` do Koha cola o texto sem separador, ou com o espaço em branco do MARCXML indentado), não repete o `520` e o `521` em `dc:description`, não escreve elementos vazios e não põe o atributo `type="original"`, que o esquema do `oai_dc` não tem;
-  - a data é a da versão do registro, e não a do `timestamp` da tabela `biblio_metadata`;
-  - a última página de uma lista continuada traz o token vazio.
+- `opac/oai.pl` and `Koha::OAI::Server::Repository` (validation by `HTTP::OAI::Repository::validate_request`, formats `oai_dc`, `marc21`, `marcxml`, `OAI-PMH:archiveID`, `OAI-PMH:MaxCount`, `OAI-PMH:DeletedRecord`).
+- `Koha::OAI::Server::Identify`, `ListMetadataFormats`, `ListSets`, `GetRecord`, `ListBase` (`ListIdentifiers`, `ListRecords`), `ResumptionToken`, and `DeletedRecord`.
+- `Koha::OAI::Server::Repository::get_biblio_marcxml`: a record suppressed in OPAC or hidden by `OpacHiddenItems` is returned as deleted without metadata.
+- `koha-tmpl/intranet-tmpl/prog/en/xslt/MARC21slim2OAIDC.xsl` and `subfieldSelect` from `MARC21slimUtils.xsl`.
+- Intentional differences:
+  - typed configuration in `elzevir.toml` with explicit `base_url` instead of building the address from the request;
+  - no sets (`oai_sets`) or extra formats file (`OAI-PMH:ConfFile`) in v0;
+  - Dublin Core joins subfields and parts of `dc:type` with a space (Koha's `xsl:value-of` joins the text without a separator, or with whitespace from indented MARCXML), does not repeat `520` and `521` in `dc:description`, omits empty elements, and omits `type="original"`, which the `oai_dc` schema does not have;
+  - the date is the record version's date instead of `timestamp` from the `biblio_metadata` table;
+  - the last page of a continued list carries an empty token.
 
-## 3. Paridade
+## 3. Parity
 
-`livre`: o OAI-PMH não está nas áreas de paridade exigida. O Koha é a referência dos formatos, do identificador e do token; o protocolo é a referência do resto.
+`livre`: OAI-PMH is outside required parity. Koha is the reference for formats, identifier, and token, and the protocol for the rest.
 
-Testes: snapshots `insta` de cada verbo e de cada erro, a colheita completa em páginas com um registro oculto no meio (cabeçalho apagado, nenhum metadado), `from`/`until` nos limites do dia e do segundo, token adulterado, e o Dublin Core dos registros de teste da importação MARC comparado com o resultado do XSL do Koha gravado como fixture.
+Tests: `insta` snapshots of every verb and error, a full paged harvest with a hidden record in the middle (deleted header, no metadata), `from`/`until` at day and second boundaries, a modified token, and Dublin Core for the MARC import test records compared with Koha XSL output recorded as a fixture.
 
-## 4. Fora desta tarefa
+## 4. Outside this task
 
-- Conjuntos (`ListSets` com `oai_sets`), formatos extras por configuração e exemplares no MARCXML.
-- SRU e Z39.50 (4.6b e 4.6c).
-- Compressão da resposta e o XSLT de visualização no navegador (`OAI.xslt` do Koha).
+- Sets (`ListSets` with `oai_sets`), extra formats by configuration, and items in MARCXML.
+- SRU and Z39.50 (4.6b and 4.6c).
+- Response compression and a browser display XSLT (Koha's `OAI.xslt`).
