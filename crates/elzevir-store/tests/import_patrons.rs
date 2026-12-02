@@ -24,6 +24,7 @@ fn repeated_registration_is_idempotent_and_stale_confirmation_rolls_back() {
     .unwrap();
     let command = |origin: &str, stamp: &str| {
         WriteCommand::ImportPatrons(Box::new(Command {
+            mixed: false,
             origin: origin.into(),
             agency: plan.agency.clone(),
             stamp: stamp.into(),
@@ -38,6 +39,24 @@ fn repeated_registration_is_idempotent_and_stale_confirmation_rolls_back() {
     };
     let submit = |cmd| store.submit_as(7, cmd).unwrap().wait();
     let first = review();
+    let mixed_command = || {
+        let WriteCommand::ImportPatrons(mut cmd) = command("library", &first.stamp) else {
+            unreachable!()
+        };
+        cmd.mixed = true;
+        WriteCommand::ImportPatrons(cmd)
+    };
+    setup
+        .execute_batch("INSERT INTO staff_permissions VALUES (7,'cataloguing'),(7,'circulation');")
+        .unwrap();
+    let approved_mixed = mixed_command();
+    setup
+        .execute(
+            "DELETE FROM staff_permissions WHERE staff_id=7 AND permission='circulation'",
+            [],
+        )
+        .unwrap();
+    assert!(submit(approved_mixed).is_err());
     assert_eq!((first.create, first.unchanged), (2, 0));
     setup
         .execute(

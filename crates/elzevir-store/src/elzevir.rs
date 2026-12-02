@@ -201,6 +201,10 @@ pub fn can_review_mixed_import(path: &std::path::Path, operator: u64) -> Result<
         return Ok(false);
     };
     let c = crate::schema::open_reader(path)?;
+    mixed_permissions(&c, actor)
+}
+
+pub(crate) fn mixed_permissions(c: &rusqlite::Connection, actor: i64) -> Result<bool, StoreError> {
     let mut statement = c.prepare("SELECT permission FROM staff_permissions WHERE staff_id=?1")?;
     let names = statement.query_map([actor], |row| row.get::<_, String>(0))?;
     let mut permissions = BTreeSet::new();

@@ -22,6 +22,10 @@ pub(super) fn run(
 ) -> Result<BatchReply, BatchError> {
     let actor =
         i64::try_from(operator).map_err(|_| BatchError::Missing("invalid operator".into()))?;
+    let mixed = matches!(plan, Plan::Patrons(p) if p.is_mixed_source());
+    if mixed && batch.class.is_some() {
+        return Err(BatchError::Missing("mixed source set required".into()));
+    }
     let prepared = batches
         .review_member(batch, plan.digest(), |_, input| {
             Ok(match plan {
@@ -74,7 +78,7 @@ pub(super) fn run(
             local = crate::open_store(data).map_err(BatchError::Unavailable)?;
             &local.store
         };
-        let command = candidates.command(origin.clone(), observed);
+        let command = candidates.command(origin.clone(), observed, mixed);
         let result = store
             .submit_as(actor, command)
             .map_err(|_| BatchError::Unavailable("entity writer unavailable".into()))?
@@ -119,9 +123,10 @@ impl Candidates {
             }
         }
     }
-    fn command(self, origin: String, stamp: String) -> WriteCommand {
+    fn command(self, origin: String, stamp: String, mixed: bool) -> WriteCommand {
         match self {
             Self::Patrons(agency, rows) => WriteCommand::ImportPatrons(Box::new(patron::Command {
+                mixed,
                 origin,
                 agency,
                 rows,
