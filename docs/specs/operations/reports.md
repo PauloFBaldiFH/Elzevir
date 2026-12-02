@@ -41,6 +41,11 @@ Access to fixed totals grants no access to individual circulation records.
 
 From **Reports**, circulation staff can select **Open loans at assigned branches**.
 Each page lists up to 50 active loans by issuing desk, item ID and due date.
+Choose **Show overdue loans** to include only currently open loans with a due date
+earlier than the selected day. The date defaults to today in the library’s time zone.
+**Days overdue** counts calendar days from the loan’s local due date to the selected
+day, including weekends and holidays. Pagination preserves the selected date.
+
 The server checks the operator's staff and circulation permissions and joins the
 current branch assignments before paginating. Accounts start with zero assignments,
 including on upgrade. A checkout disappears from the report when returned.

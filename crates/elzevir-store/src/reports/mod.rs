@@ -62,25 +62,36 @@ fn count(value: i64) -> u64 {
 }
 
 impl ReportReader for ElzevirStore {
-    fn open_loans(&self, operator: StaffId, after: i64) -> Result<Vec<OpenLoanLine>, ReportError> {
-        const QUERY: &str = "SELECT l.id, b.name, l.item_id, l.due FROM loans l
+    fn open_loans(
+        &self,
+        operator: StaffId,
+        after: i64,
+        due_before: Option<Date>,
+    ) -> Result<Vec<OpenLoanLine>, ReportError> {
+        const QUERY: &str = "SELECT l.id, b.name, l.item_id, l.due,
+                CAST(julianday(?3) - julianday(substr(l.due,1,10)) AS INTEGER)
+            FROM loans l
             JOIN report_branch_grants g ON g.branch_id=l.branch_id AND g.staff_id=?1
             JOIN branches b ON b.id=l.branch_id
-            WHERE l.id>?2
+            WHERE l.id>?2 AND (?3 IS NULL OR substr(l.due,1,10) < ?3)
               AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='circulation')
               AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')
             ORDER BY l.id LIMIT 51";
         self.readers()
             .read(|db| {
                 let mut statement = db.prepare_cached(QUERY)?;
-                let rows = statement.query_map(params![operator.0, after], |row| {
-                    Ok(OpenLoanLine {
-                        id: row.get(0)?,
-                        branch: row.get(1)?,
-                        item: row.get(2)?,
-                        due: row.get(3)?,
-                    })
-                })?;
+                let rows = statement.query_map(
+                    params![operator.0, after, due_before.map(|day| day.to_string())],
+                    |row| {
+                        Ok(OpenLoanLine {
+                            id: row.get(0)?,
+                            branch: row.get(1)?,
+                            item: row.get(2)?,
+                            due: row.get(3)?,
+                            days_overdue: row.get(4)?,
+                        })
+                    },
+                )?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()
             })
             .map_err(failed)
