@@ -24,6 +24,24 @@ try {
   await page.getByRole("link", {name:"Inventory report studio"}).click();
   const title = process.env.ELZEVIR_REPORT_NAME || "Available inventory sample";
   const definition = page.locator('input[name="definition"]');
+  const newReport = page.getByRole("link", {name:"New report / My reports"});
+  const templates = page.getByText("Report templates", {exact:true});
+  await templates.click();
+  await page.getByRole("spinbutton", {name:"Owning branch ID"}).fill("1");
+  await page.getByRole("button", {name:"Items by owning branch"}).click();
+  assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"home_branch_id"});
+  await page.getByRole("button", {name:"Run preview"}).click();
+  await page.waitForSelector("#preview-title");
+  for (const branch of await page.locator(".studio-table tbody td:nth-child(3)").allTextContents()) {
+    assert.equal(branch, "1");
+  }
+  await newReport.click();
+  await templates.click();
+  await page.getByRole("link", {name:"Withdrawn items"}).click();
+  assert.equal(await page.locator('select[name="mode"]').inputValue(), "sql");
+  await page.getByRole("button", {name:"Run preview"}).click();
+  await page.waitForSelector("#preview-title");
+  await newReport.click();
   await page.locator('[data-op="and"]').focus();
   await page.keyboard.press("Enter");
   await page.locator('[id="socket-1"]').focus();

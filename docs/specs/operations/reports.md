@@ -107,6 +107,17 @@ Blocks and SQL use the same isolated projection, keeping operator SQL away
 from the library database. No patron data is copied. See ADR 0009 and the
 matrix in `docs/evidence/reports-studio/` for coverage and remaining milestones.
 
+On the new-report screen, **Report templates** opens editable drafts. **Items by
+owning branch** uses the entered branch ID as the integer run parameter. It includes
+active and withdrawn items, ordered by item ID, and shows the instance, owning and
+holding branches, and withdrawal flag. Preview samples the inventory. Browse and
+full block export use the same filter over the entire inventory. Saving records the
+definition. Enter the branch ID again when reopening it.
+
+**Withdrawn items** requires SQL permission. Its preview lists one row per withdrawn
+item in the sample, ordered by item ID, with the instance and both branches. The
+withdrawal condition is part of the SQL and stays in the saved revision.
+
 The private library shows when each report’s current revision was saved (UTC).
 Choose **Recently saved** to see the latest edits first. Reports saved in the same
 second appear in title order, including across page boundaries.
