@@ -1795,3 +1795,6 @@ import-mixed-ready = Source keys resolved
 import-mixed-outside = Source rows outside the selection
 import-mixed-open = Open loans with resolved keys
 import-mixed-returned = Returned loans with resolved keys
+import-combined-review = Review patrons and authorities
+import-combined-confirm = Confirm patrons and authorities
+import-combined-done = Patrons and authorities imported
