@@ -63,3 +63,25 @@ fn explicit_registration_marc_fields_preserve_leading_zeroes_and_refuse_unmapped
         assert!(!err.contains("private"));
     }
 }
+
+#[test]
+fn registration_in_a_mixed_copy_source_uses_only_the_approved_table_and_layout() {
+    let mut recipe: serde_json::Value = serde_json::from_str(PLAN).unwrap();
+    let fields = recipe.as_object_mut().unwrap();
+    fields.remove("encoding");
+    fields.remove("delimiter");
+    fields.insert("copy".into(),serde_json::json!({"table":"registrations","columns":["id","card","name","mail","password"]}));
+    let plan = Plan::parse(recipe.to_string().as_bytes()).unwrap();
+    let sql = "COPY staff (id,name) FROM stdin;\n01\tPrivateOperator\n\\.\nCOPY registrations (id,card,name,mail,password) FROM stdin;\n01\t00071\tSynthetic\t\\N\tPrivateSecret\n\\.\n";
+    let rows = prepare(sql.as_bytes(), &plan).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].fields.cardnumber, "00071");
+    assert!(rows[0].fields.email.is_none());
+    for bad in [
+        sql.replace("card,name", "name,card"),
+        sql.replace("Synthetic", ""),
+        format!("{sql}COPY x (id) FROM stdin;\n"),
+    ] {
+        assert!(prepare(bad.as_bytes(), &plan).is_err());
+    }
+}
