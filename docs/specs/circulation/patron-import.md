@@ -1,28 +1,27 @@
-# Importação de leitores por origem
+# Patron import by source
 
-A importação independente prepara um cadastro de leitor com unidade, categoria
-e data de matrícula aprovadas pelo operador. A receita versionada vincula a
-seleção ao SHA-256 do membro e mapeia cada posição de coluna, inclusive as
-omitidas explicitamente. O valor da chave externa conserva zeros iniciais.
-Uma conta de operador, uma senha, um hash ou a autorização para reter
-histórico não são destinos do mapeamento. Uma linha inválida impede confirmar
-o conjunto. A prévia informa posição e motivo sem devolver dados pessoais.
+Standalone import stages a patron record with branch, category, and
+enrollment date approved by the operator. The versioned recipe binds the
+selection to the member's SHA-256 and maps each column position, including
+those explicitly omitted. External key values keep leading zeros.
+Operator accounts, passwords, hashes, and authorization to retain history
+are outside the mapping targets. An invalid row prevents confirmation of the
+set. Preview reports the position and reason without returning personal data.
 
-O writer deve conferir a permissão de cadastro, as regras de matrícula,
-as referências, unicidade e campos obrigatórios na mesma transação que
-cria os leitores. A confirmação usa a revisão aprovada. Uma chave pertence
-à origem e à agência de origem da classe leitor. A repetição de uma linha
-já aplicada não cria novo cadastro. Uma carteirinha ocupada, uma identidade
-divergente ou um cadastro alterado exige revisão. O log de auditoria guarda
-somente totais e o ator. A anonimização remove os vínculos privados de origem.
+The writer must check registration permission, enrollment rules, references,
+uniqueness, and required fields in the same transaction that creates the
+patrons. Confirmation uses the approved revision. A key belongs to the
+source and source agency of the patron class. Repeating an already applied
+row creates no new record. A card number in use, a conflicting identity, or
+a changed record requires review. The audit log retains only totals and
+the actor. Anonymization removes private source links.
 
-## Receita de colunas
+## Column recipe
 
 `import stage-set --data-dir DIR --operator 2 --origin minha-biblioteca arquivo.tsv`
-devolve o lote e o digest do membro. O operador escolhe os identificadores
-de unidade e categoria já existentes e define a data de matrícula.
-O exemplo usa cabeçalho e quatro colunas. Nomes de colunas e extensão de
-arquivo podem variar.
+returns the batch and member digest. The operator chooses existing branch
+and category IDs and sets the enrollment date. The example uses a header
+and four columns. Column names and file extensions can vary.
 
 ```json
 {
@@ -38,14 +37,15 @@ arquivo podem variar.
 }
 ```
 
-Substituir o digest pelo devolvido no inventário. Os separadores são
-`comma`, `semicolon` e `tab`. A codificação é `utf8` ou `latin1`.
-Além das três colunas obrigatórias, há `first_name`, `cpf`, `date_of_birth`,
-`email`, `phone`, `address`, `expires` e `staff_note`. O aceite de `omit`
-é explícito por posição. O histórico de leitura começa desativado. O envio
-aceita até 4.096 leitores e 8 MiB de fonte por confirmação.
+Replace the digest with the one returned by inventory. Delimiters are
+`comma`, `semicolon`, and `tab`. Encoding is `utf8` or `latin1`.
+In addition to the three required columns, there are `first_name`, `cpf`,
+`date_of_birth`, `email`, `phone`, `address`, `expires`, and
+`staff_note`. Acceptance of `omit` is explicit by position. Reading
+history starts disabled. The upload accepts up to 4,096 patrons and 8 MiB
+of source data per confirmation.
 
-Na CLI, `elzevir import register --data-dir DIR --operator 2 LOTE REV --plan receita.json`
-mostra quantos cadastros serão criados ou reconhecidos. O mesmo comando com
-`--confirm STAMP` confirma a prévia. No Staff, o formulário de revisão do
-conjunto recebe o mesmo JSON e oferece a confirmação após conferir o catálogo.
+On the CLI, `elzevir import register --data-dir DIR --operator 2 LOTE REV --plan receita.json`
+shows how many records will be created or recognized. The same command
+with `--confirm STAMP` confirms the preview. In Staff, the set review form
+accepts the same JSON and offers confirmation after checking the catalog.

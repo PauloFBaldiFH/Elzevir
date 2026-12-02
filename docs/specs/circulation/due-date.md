@@ -1,65 +1,65 @@
-# Data de vencimento de um empréstimo
+# Loan due date
 
-> Status: tarefa 1.12 (antes: v0 da tarefa 1.0). Base: Koha 26.05.05. Cobre prazo em dias e em horas, renovação, vencimento rígido e `ReturnBeforeExpiry`; o resto está em "Fora do escopo".
+> Status: task 1.12 (formerly v0 of task 1.0). Based on Koha 26.05.05. Covers periods in days and hours, renewal, hard due date, and `ReturnBeforeExpiry`. The remainder is in "Out of scope."
 
-## 1. Comportamento
+## 1. Behavior
 
-1. O prazo vem da regra de circulação efetiva para biblioteca × categoria do leitor × tipo de item: `issuelength`, ou `renewalperiod` na renovação quando ele está definido e não é vazio (`0` vale: vence no mesmo dia), e `lengthunit` (`days` ou `hours`).
-2. O modo de contagem vem da regra `daysmode` do mesmo contexto; se ela não existe ou está vazia, vale a preferência `useDaysMode` (padrão do Koha: `Calendar`). Um valor desconhecido (por exemplo `noDays`) soma dias corridos, como `Days`, mas conta como "não `Days`" nas verificações de calendário dos itens 9 e 10.
-3. O ponto de partida é o instante do empréstimo, no fuso da biblioteca. No empréstimo o vencimento é guardado sem segundos (`AddIssue`); na renovação a partir de "agora" os segundos ficam.
-4. Prazo em **dias**: o vencimento é às **23:59** do dia calculado. Modos:
-   - `Days`: soma os dias corridos e ignora o calendário.
-   - `Calendar`: avança um dia aberto por vez, pulando cada dia fechado.
-   - `Datedue`: soma os dias corridos; se o dia final está fechado, avança um dia por vez até um dia aberto.
-   - `Dayweek`: soma os dias corridos; se o dia final está fechado, o primeiro passo é de 7 dias quando o prazo é múltiplo de 7 e o dia não é fechamento semanal, e de 1 dia nos outros casos. Os passos seguintes são de 7 dias sempre que o dia em que se está não é fechamento semanal, qualquer que seja o prazo.
-5. Prazo em **horas**, `Days`: soma as horas. Com `ConsiderLibraryHoursInCirculation` em `close` ou `open`, e se o empréstimo passaria do fechamento de hoje, o vencimento é o fechamento de hoje (`close`) ou a abertura de amanhã (`open`).
-6. Prazo em horas, outros modos: igual ao item 5 para `close`. Com `open`, parte da abertura no dia de hoje e soma 24 horas; sem conflito, soma as horas. Se o resultado cai num dia fechado, vai para o próximo dia aberto, às **10:00** (minutos mantidos).
-7. O horário da biblioteca só conta se existem as linhas de hoje e de amanhã, com fechamento hoje e abertura amanhã; senão vale `ignore`.
-8. **Vencimento rígido** (`hardduedate`, às 23:59 do dia): com `hardduedatecompare` `-1` limita (só se for antes), `0` fixa, `1` é piso (só se for depois).
-9. **`ReturnBeforeExpiry`**: se o vencimento passa das 23:59 do dia de validade do cadastro (comparação de relógio, sem fuso), vira esse limite.
-10. Depois do item 9, com modo diferente de `Days`, se o dia do vencimento está fechado ele recua para o dia aberto anterior.
-11. Um dia está fechado quando, nesta ordem:
-    1. há uma data avulsa para ele: feriado (fechado) ou exceção (aberto, mesmo que a regra semanal diga fechado);
-    2. o dia da semana é fechado toda semana;
-    3. o dia e mês são um feriado fixo anual.
-12. A busca por dia aberto, para frente ou para trás, para depois de 5.000 passos e falha com "nenhum dia aberto".
+1. The period comes from the effective circulation rule for library × patron category × item type: `issuelength`, or `renewalperiod` on renewal if defined and nonempty (`0` is valid, due on the same day), and `lengthunit` (`days` or `hours`).
+2. The counting mode comes from `daysmode` in the same context. If missing or empty, use `useDaysMode` (Koha default: `Calendar`). An unknown value (for example `noDays`) adds calendar days like `Days` but is treated as "non-`Days`" in the calendar checks in items 9 and 10.
+3. Start from the checkout instant in the library time zone. Checkout stores the due date without seconds (`AddIssue`). Renewal from "now" retains seconds.
+4. Period in **days**: the due time is **23:59** on the calculated day. Modes:
+   - `Days`: add calendar days and ignore the calendar.
+   - `Calendar`: advance one open day at a time, skipping closed days.
+   - `Datedue`: add calendar days. If the resulting day is closed, advance one day at a time to an open day.
+   - `Dayweek`: add calendar days. If the resulting day is closed, the first step is 7 days when the period is a multiple of 7 and the day is not a weekly closure, and 1 day otherwise. Later steps are 7 days whenever the current day is not a weekly closure, regardless of period.
+5. Period in **hours**, `Days`: add hours. With `ConsiderLibraryHoursInCirculation` set to `close` or `open`, if the loan would go past today's closing time, it is due at today's closing time (`close`) or tomorrow's opening time (`open`).
+6. Period in hours, other modes: same as item 5 for `close`. With `open`, start from today's opening time and add 24 hours. With no conflict, add the hours. If the result falls on a closed day, move to the next open day at **10:00** (retaining minutes).
+7. Library hours apply only when rows exist for today and tomorrow, with closing today and opening tomorrow. Otherwise use `ignore`.
+8. **Hard due date** (`hardduedate`, at 23:59 that day): `hardduedatecompare` of `-1` caps it (only when earlier), `0` fixes it, and `1` sets a floor (only when later).
+9. **`ReturnBeforeExpiry`**: if the due date exceeds 23:59 on the account expiry date (wall-clock comparison, without time zone), it is capped at that time.
+10. After item 9, in a mode other than `Days`, if the due date falls on a closed day, move back to the previous open day.
+11. A day is closed according to the following precedence:
+    1. one-off entry for the date: holiday (closed) or exception (open even if the weekly rule says closed);
+    2. weekday closed every week;
+    3. day and month are a fixed annual holiday.
+12. Searching forward or backward for an open day stops after 5,000 steps and fails with "no open day."
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- `C4::Circulation::CalcDateDue` e `AddIssue` (`reference/koha/C4/Circulation.pm`).
+- `C4::Circulation::CalcDateDue` and `AddIssue` (`reference/koha/C4/Circulation.pm`).
 - `Koha::Calendar::addDuration`, `addDays`, `addHours`, `is_holiday`, `next_open_days`, `prev_open_days`, `get_push_amt` (`reference/koha/Koha/Calendar.pm`).
 - `Koha::CirculationRules::get_effective_daysmode`.
-- Testes: `reference/koha/t/db_dependent/Circulation/CalcDateDue.t`, `t/db_dependent/Koha/Calendar.t`.
-- Telas: Ferramentas > Calendário (`tools/holidays.pl`); Administração > Bibliotecas (horário).
+- Tests: `reference/koha/t/db_dependent/Circulation/CalcDateDue.t`, `t/db_dependent/Koha/Calendar.t`.
+- Screens: Tools > Calendar (`tools/holidays.pl`); Administration > Libraries (hours).
 
-## 3. Paridade
+## 3. Parity
 
-`exigida`. Cenários:
+`exigida`. Scenarios:
 
-- `scenarios/circulacao/vencimento-emprestimo-padrao.yaml`: empréstimo com a regra e o calendário reais da biblioteca (14 dias, `Datedue`), gravado no oráculo.
-- `scenarios/circulacao/calcdatedue.t.yaml`: as 22 asserções de `CalcDateDue.t` (formato no doc 05, §4).
+- `scenarios/circulacao/vencimento-emprestimo-padrao.yaml`: checkout with the library's actual rule and calendar (14 days, `Datedue`), recorded in the oracle.
+- `scenarios/circulacao/calcdatedue.t.yaml`: the 22 assertions from `CalcDateDue.t` (format in doc 05, §4).
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Prazo de 0 dias: vence no mesmo dia, às 23:59.
-2. `Datedue` com vencimento num sábado e biblioteca fechada aos sábados e domingos: vai para a segunda-feira.
-3. `Datedue` com vencimento num feriado fixo (20/11): avança para o próximo dia aberto.
-4. Exceção numa data que a regra semanal fecha: o dia conta como aberto.
-5. `Calendar` com um fim de semana no meio do prazo: o vencimento anda dois dias.
-6. `Dayweek`, 14 dias, vencimento num feriado avulso numa quinta: vai para a quinta seguinte.
-7. `Dayweek`, 14 dias, vencimento num sábado fechado toda semana: avança 1 dia, não 7.
-8. `Dayweek`, 10 dias, vencimento num domingo fechado toda semana e segunda feriado avulso: anda 1 dia até a segunda e depois 7, até a segunda seguinte.
-9. Biblioteca fechada todos os dias: falha com "nenhum dia aberto".
-10. `renewalperiod` vazio na renovação: usa `issuelength`.
-11. `ReturnBeforeExpiry` com o dia da validade e o anterior fechados, modo `noDays`: recua dois dias.
-12. Prazo de 3 horas às 14:00, biblioteca fecha às 16:00: `close` dá 16:00; `open` dá 10:00 do dia seguinte, ou do próximo dia aberto em modo `Calendar`.
-13. Vencimento rígido antes, igual e depois do vencimento calculado, para cada `hardduedatecompare`.
+1. Period of 0 days: due the same day at 23:59.
+2. `Datedue` falling on a Saturday with the library closed Saturdays and Sundays: move to Monday.
+3. `Datedue` falling on a fixed holiday (20/11): advance to the next open day.
+4. Exception on a date closed under the weekly rule: the day counts as open.
+5. `Calendar` with a weekend partway through the period: the due date moves forward two days.
+6. `Dayweek`, 14 days, due on a one-off Thursday holiday: move to the next Thursday.
+7. `Dayweek`, 14 days, due on a Saturday closed weekly: advance 1 day instead of 7.
+8. `Dayweek`, 10 days, due on a Sunday closed weekly with a one-off holiday on Monday: move 1 day to Monday and then 7 to the following Monday.
+9. Library closed every day: fail with "no open day."
+10. Empty `renewalperiod` at renewal: use `issuelength`.
+11. `ReturnBeforeExpiry` when the expiry date and the preceding day are closed, mode `noDays`: move back two days.
+12. 3-hour loan at 14:00, library closes at 16:00: `close` gives 16:00. `open` gives 10:00 the following day, or the next open day in `Calendar` mode.
+13. Hard due date before, equal to, and after the calculated due date, for each `hardduedatecompare`.
 
-## 5. Desvios
+## 5. Deviations
 
-Nenhum. O passo de 7 dias do item 4 para prazos que não são múltiplos de 7 é comportamento do Koha (`get_push_amt` não olha o prazo) e está reproduzido.
+None. The 7-day step in item 4 for periods that are not multiples of 7 is Koha behavior (`get_push_amt` ignores the period) and is reproduced.
 
-## 6. Fora do escopo
+## 6. Out of scope
 
-- Vencimento escolhido à mão no balcão.
-- Empréstimo de ILL (`ill_request->due_date`) e `decreaseLoanHighHolds`.
+- Due date chosen manually at the desk.
+- ILL loans (`ill_request->due_date`) and `decreaseLoanHighHolds`.

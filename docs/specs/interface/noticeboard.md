@@ -1,46 +1,46 @@
-# Mural de recados
+# Noticeboard
 
-Recados da biblioteca guardados no servidor, mostrados no início da equipe e, quando públicos, no início do OPAC. Segue o mural do rascunho home-v11 (interface, §22 item 11, e §23 item 7).
+Library notes are kept on the server and shown on the staff home page and, when public, on the OPAC home page. This follows the noticeboard in draft home-v11 (interface, §22 item 11 and §23 item 7).
 
-## 1. Comportamento
+## 1. Behavior
 
-1. **Recado.** Cada recado tem:
-   - um texto de 1 a 1.400 caracteres, com espaços das pontas removidos e quebras de linha guardadas;
-   - um tipo, um de quatro: Equipe, Institucional, Pessoal e Urgente;
-   - um público, Equipe ou OPAC;
-   - quem escreveu e o dia da última mudança, no fuso da biblioteca.
+1. **Note.** Each note has:
+   - text of 1 to 1,400 characters, with spaces at the ends trimmed and line breaks preserved;
+   - one of four types: Staff, Institutional, Personal, and Urgent;
+   - an audience, Staff or OPAC;
+   - the writer and date of the last change, in the library's time zone.
 
-   O texto é só texto, nunca HTML.
-2. **Limite.** O mural guarda no máximo **50 recados**. O 51.º é recusado com aviso, para o mural não virar arquivo.
-3. **Quem mexe.**
-   - Qualquer pessoa da equipe cria, edita e remove recados da equipe.
-   - Recado do OPAC é publicado para o público, então criar, editar ou remover recado do OPAC, ou mudar um recado de público, pede permissão de administração.
-   - O comando leva o público, e o servidor confere que ele bate com o recado guardado. Assim a permissão é decidida antes do comando chegar à thread escritora.
-4. **Concorrência.** A edição leva a versão do recado (`row_version`). Se outra pessoa mudou o recado antes, a edição é recusada com aviso, e o texto digitado volta no formulário.
-5. **Início da equipe.**
-   - Mostra todos os recados, do mais novo para o mais antigo, com a cor do rascunho em rodízio: amarelo, azul, rosa e verde.
-   - Cada recado mostra o tipo, o texto, o autor e o dia. Um recado do OPAC traz a marca "OPAC".
-   - O botão "+ Nova nota" abre o formulário.
-   - Cada recado tem o link "Editar"; a remoção fica no formulário de edição, para não acontecer por um clique solto.
-   - Sem recados, aparece a nota de boas-vindas fixa.
-6. **Início do OPAC.**
-   - Mostra só os recados do OPAC, no máximo 6, do mais novo para o mais antigo.
-   - Cada recado mostra o tipo, o texto e o dia, sem o nome de quem escreveu.
-   - Sem recados públicos, aparece a nota de boas-vindas fixa.
-7. **Rotas.**
-   - `GET /equipe/mural/nova` abre o formulário.
-   - `POST /equipe/mural` cria o recado.
-   - `GET /equipe/mural/{id}` e `POST /equipe/mural/{id}` editam o recado.
-   - `POST /equipe/mural/{id}/remover` remove o recado.
-   - Todo `POST` leva o token CSRF da sessão. Recado inexistente responde 404, e falta de permissão responde 403.
-8. **Auditoria.** Os comandos `board.add`, `board.update` e `board.remove` vão para o `audit_log` com quem os fez, como os demais.
+   The text is plain text, never HTML.
+2. **Limit.** The board holds at most **50 notes**. The 51st is rejected with a message so the board does not turn into an archive.
+3. **Permissions.**
+   - Any staff member can create, edit, and remove staff notes.
+   - An OPAC note is public, so creating, editing, or removing one, or changing a note's audience, requires administration permission.
+   - The command carries the audience and the server checks it against the stored note. Permission is decided before the command reaches the writer thread.
+4. **Concurrency.** Edits carry the note version (`row_version`). If someone else changed it first, the edit is rejected with a message and the typed text is returned in the form.
+5. **Staff home page.**
+   - Shows every note from newest to oldest, cycling through the draft colors: yellow, blue, pink, and green.
+   - Each note shows its type, text, author, and date. An OPAC note has an "OPAC" marker.
+   - The "+ New note" button opens the form.
+   - Each note has an "Edit" link. Removal is inside the edit form to avoid deletion from a stray click.
+   - If there are no notes, show the fixed welcome note.
+6. **OPAC home page.**
+   - Shows only OPAC notes, up to 6, newest to oldest.
+   - Each note shows type, text, and date, without the writer's name.
+   - If there are no public notes, show the fixed welcome note.
+7. **Routes.**
+   - `GET /equipe/mural/nova` opens the form.
+   - `POST /equipe/mural` creates a note.
+   - `GET /equipe/mural/{id}` and `POST /equipe/mural/{id}` edit a note.
+   - `POST /equipe/mural/{id}/remover` removes a note.
+   - Every `POST` carries the session CSRF token. A missing note returns 404, and missing permission returns 403.
+8. **Audit.** The `board.add`, `board.update`, and `board.remove` commands go to `audit_log` with the person who ran them, like other commands.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-Corresponde às notícias do Koha (`Koha::AdditionalContents`, ferramenta "News"), que têm local de exibição (equipe ou OPAC), título, conteúdo em HTML e validade. No Koha, a ferramenta toda pede `tools.edit_additional_contents`. Aqui o recado da equipe fica aberto a toda a equipe, como no rascunho, e só o recado público pede administração. O conteúdo é texto puro, para nenhum HTML de fora entrar no OPAC. Não é área de paridade.
+Corresponds to Koha news (`Koha::AdditionalContents`, the "News" tool), which has a display location (staff or OPAC), title, HTML content, and validity dates. All of Koha's tool requires `tools.edit_additional_contents`. Here, staff notes are open to all staff as in the draft, and only public notes require administration. Content is plain text, so no external HTML enters the OPAC. This is outside parity areas.
 
-## 3. Fora desta versão
+## 3. Outside this version
 
-- Validade, com data de publicação e de expiração.
-- Recado por unidade e por idioma.
-- Recado fixado no topo.
+- Validity, with publication and expiry dates.
+- Notes by branch and language.
+- Pinned notes.
