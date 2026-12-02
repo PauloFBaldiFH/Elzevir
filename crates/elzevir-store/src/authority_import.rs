@@ -155,6 +155,12 @@ fn observe<'a>(
             create,
             unchanged: states.len() - create,
             linked: 16384 - budget,
+            unprojected_fields: doc
+                .prepared()
+                .units
+                .iter()
+                .map(|u| u.unprojected.len())
+                .sum(),
             stamp,
         },
         states,

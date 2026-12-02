@@ -13,6 +13,7 @@ pub mod edits;
 pub mod independent;
 pub mod inspection;
 pub mod koha_sql;
+mod marc_input;
 pub mod patron;
 pub mod postgres;
 pub mod preview;
