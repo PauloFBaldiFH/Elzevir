@@ -107,9 +107,7 @@ fn execute_batch(
                 return Err(BatchError::Missing("inaccessible batch".into()));
             }
             batches
-                .review_member(batch, &digest, |_, input| {
-                    elzevir_app::import::mixed::review(input, &plan, &classes, movements)
-                })
+                .mixed_review(batch, &digest, &plan, &classes, movements)
                 .map(BatchReply::MixedReview)
                 .map_err(BatchError::Invalid)
         }

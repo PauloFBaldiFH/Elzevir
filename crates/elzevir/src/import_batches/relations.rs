@@ -99,6 +99,23 @@ fn member_bytes<'a>(
 }
 
 impl Batches {
+    pub(crate) fn mixed_review(
+        self,
+        batch: Batch,
+        digest: &str,
+        plan: &elzevir_app::import::mixed::Plan,
+        classes: &[elzevir_app::import::mixed::Class],
+        movements: bool,
+    ) -> Result<Box<SourceReview<elzevir_app::import::batches::MixedMember>>, String> {
+        self.review_member(batch, digest, |member, input| {
+            let dependencies = elzevir_app::import::mixed::review(input, plan, classes, movements)?;
+            Ok(elzevir_app::import::batches::MixedMember {
+                member_sha256: member.sha256.clone(),
+                dependencies,
+            })
+        })
+    }
+
     pub(crate) fn stop_source_review(&self, batch: &Batch) -> Result<(), String> {
         if batch.is_source_set() {
             let dir = self.batch_dir(&batch.id)?;

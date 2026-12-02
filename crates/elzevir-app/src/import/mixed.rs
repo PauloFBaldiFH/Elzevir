@@ -203,6 +203,7 @@ pub fn review(
     if (catalog && plan.descriptions.is_none())
         || (patrons && plan.patrons.is_none())
         || (authorities && plan.authorities.is_none())
+        || (movements && plan.movements.is_none())
     {
         return Err("missing selected class binding".into());
     }
