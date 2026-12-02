@@ -353,3 +353,120 @@ fn add_patron_registries(path: &Path) {
     }
     store.shutdown().unwrap();
 }
+
+#[test]
+fn combined_registration_rolls_back_both_classes_and_replays_across_staff_and_cli() {
+    use elzevir_app::import::authority::digest;
+    use serde_json::{Value, json};
+    let dir = tempfile::tempdir().unwrap();
+    let data = dir.path();
+    account(data);
+    let db_path = data.join("elzevir.db");
+    add_patron_registries(&db_path);
+    let db = rusqlite::Connection::open(db_path).unwrap();
+    let csv = b"id,card,name\n001,9001,PrivateSurname\n";
+    let xml = include_bytes!("../../../elzevir-store/tests/data/import-v4/authorities.xml");
+    let p = data.join("patrons.csv");
+    let a = data.join("authorities.xml");
+    std::fs::write(&p, csv).unwrap();
+    std::fs::write(&a, xml).unwrap();
+    let command = |step: &str| {
+        let mut cmd = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+        cmd.args(["import", step, "--data-dir"])
+            .arg(data)
+            .args(["--operator", "2"]);
+        cmd
+    };
+    let staged = command("stage-set")
+        .args(["--origin", "combined"])
+        .arg(p)
+        .arg(a)
+        .output()
+        .unwrap();
+    assert!(staged.status.success(), "{staged:?}");
+    let output = String::from_utf8(staged.stdout).unwrap();
+    let id = output.split_whitespace().nth(1).unwrap();
+    let patron=json!({"version":1,"source_sha256":digest(csv),"agency":"legacy","delimiter":"comma","encoding":"utf8","branch":1,"category":1,"enrolled":"2026-01-01","columns":["external_id","cardnumber","surname"]}).to_string();
+    let authority = json!({"version":1,"source_sha256":digest(xml),"reader":"marcxml"}).to_string();
+    let p = data.join("p.json");
+    let a = data.join("a.json");
+    std::fs::write(&p, &patron).unwrap();
+    std::fs::write(&a, &authority).unwrap();
+    let cli = |stamp: Option<&str>| {
+        let mut cmd = command("register-both");
+        cmd.args([id, "1", "--plan"])
+            .arg(&p)
+            .arg("--authority-plan")
+            .arg(&a);
+        if let Some(s) = stamp {
+            cmd.args(["--confirm", s]);
+        }
+        cmd.output().unwrap()
+    };
+    let review = || {
+        let output = cli(None);
+        assert!(output.status.success(), "{output:?}");
+        serde_json::from_slice::<Value>(&output.stdout).unwrap()
+    };
+    let r = review();
+    assert_eq!(r["patrons"]["create"], 1);
+    assert_eq!(r["authorities"]["create"], 2);
+    let stamp = r["stamp"].as_str().unwrap();
+    db.execute_batch("CREATE TRIGGER fail_authority BEFORE INSERT ON authority_documents BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    assert!(!cli(Some(stamp)).status.success());
+    let count = |sql| db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
+    for sql in [
+        "SELECT count(*) FROM patrons",
+        "SELECT count(*) FROM patron_origins",
+        "SELECT count(*) FROM authority_documents",
+        "SELECT count(*) FROM audit_log WHERE kind='registrations.import'",
+    ] {
+        assert_eq!(count(sql), 0);
+    }
+    db.execute_batch("DROP TRIGGER fail_authority").unwrap();
+    confirm_registrations_on_staff(data, id, &patron, &authority, stamp);
+    assert!(!cli(Some(stamp)).status.success());
+    let again = review();
+    assert_eq!(again["patrons"]["unchanged"], 1);
+    assert_eq!(again["authorities"]["unchanged"], 2);
+    assert!(cli(again["stamp"].as_str()).status.success());
+    assert_eq!(count("SELECT count(*) FROM patrons"), 1);
+    assert_eq!(count("SELECT count(*) FROM authority_documents"), 1);
+}
+
+fn confirm_registrations_on_staff(
+    data: &Path,
+    id: &str,
+    patron: &str,
+    authority: &str,
+    stamp: &str,
+) {
+    let (_server, addr) = start(data);
+    let cookie = sign_in(addr, "bia");
+    let url = format!("{IMPORT}/{id}");
+    let token = csrf(&request(
+        addr,
+        "GET",
+        &url,
+        &format!("Cookie: {cookie}\r\n"),
+        "",
+    ))
+    .to_owned();
+    let args = format!(
+        "csrf={token}&revision=1&patron_plan={}&authority_plan={}",
+        elzevir_web_templates::url_encode(patron),
+        elzevir_web_templates::url_encode(authority)
+    );
+    let page = form(addr, &format!("{url}/cadastros"), &cookie, &args);
+    assert_status(&page, 200);
+    assert!(page.contains(stamp));
+    assert_status(
+        &form(
+            addr,
+            &format!("{url}/cadastros"),
+            &cookie,
+            &format!("{args}&confirm={stamp}"),
+        ),
+        200,
+    );
+}

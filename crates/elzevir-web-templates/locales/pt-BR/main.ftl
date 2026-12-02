@@ -1763,3 +1763,6 @@ import-mixed-ready = Chaves resolvidas na fonte
 import-mixed-outside = Linhas da fonte fora da seleção
 import-mixed-open = Empréstimos ativos com chaves resolvidas
 import-mixed-returned = Empréstimos devolvidos com chaves resolvidas
+import-combined-review = Revisar leitores e autoridades
+import-combined-confirm = Confirmar leitores e autoridades
+import-combined-done = Leitores e autoridades importados

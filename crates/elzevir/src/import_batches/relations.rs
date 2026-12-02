@@ -175,6 +175,20 @@ impl Batches {
         })
     }
 
+    pub(crate) fn review_pair<T>(
+        self,
+        batch: Batch,
+        first: &str,
+        second: &str,
+        analyze: impl FnOnce(&mut dyn io::BufRead, &mut dyn io::BufRead) -> Result<T, String>,
+    ) -> Result<Box<SourceReview<T>>, String> {
+        self.review_sources(batch, |directory, sources| {
+            let open =
+                |sha| member_bytes(directory, sources, unique_member(sources, sha)?.position);
+            analyze(&mut open(first)?, &mut open(second)?)
+        })
+    }
+
     pub(crate) fn review_member<T>(
         self,
         batch: Batch,

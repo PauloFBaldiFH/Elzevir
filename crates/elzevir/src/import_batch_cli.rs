@@ -93,6 +93,8 @@ enum Step {
     Inventory { file: PathBuf },
     /// Review source-local dependencies in a mixed text COPY dump.
     MixedReview(MixedReview),
+    /// Review or confirm patrons and authorities together.
+    RegisterBoth(CombinedRegistration),
     /// Capture the original file into a new private batch.
     Stage {
         #[command(flatten)]
@@ -239,6 +241,7 @@ fn run_step(step: Step) -> Result<(), String> {
                 elzevir_app::import::inspection::Reader::parse(&reader)?,
             ),
         ),
+        Step::RegisterBoth(args) => args.command()?,
         Step::MixedReview(args) => args.command()?,
         Step::Inventory { file } => return inventory(&file),
         Step::Stage {
@@ -356,6 +359,9 @@ fn relation_selection(
 
 fn print_reply(reply: BatchReply) -> Result<(), String> {
     match reply {
+        BatchReply::Registrations(review) => {
+            serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
+        }
         BatchReply::Registration(review) => {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }
@@ -463,5 +469,32 @@ fn print_preview(
         Ok(())
     } else {
         Err("preview requires review".into())
+    }
+}
+
+#[derive(Args)]
+struct CombinedRegistration {
+    #[command(flatten)]
+    member: MappedMember,
+    /// Authority recipe. The --plan option supplies the patron recipe.
+    #[arg(long)]
+    authority_plan: PathBuf,
+}
+impl CombinedRegistration {
+    fn command(self) -> Result<(Owner, BatchCommand), String> {
+        use elzevir_app::import::{authority, patron};
+        let Self {
+            member,
+            authority_plan,
+        } = self;
+        let read = |p: &Path| crate::import_batches::read_manifest_bytes(open_path(p)?);
+        let plans = (
+            patron::Plan::parse(&read(&member.plan)?)?,
+            authority::Plan::parse(&read(&authority_plan)?)?,
+        );
+        Ok((
+            member.owner,
+            BatchCommand::RegisterBoth(member.id, member.revision, Box::new(plans), member.confirm),
+        ))
     }
 }
