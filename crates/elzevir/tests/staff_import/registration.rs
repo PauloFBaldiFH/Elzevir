@@ -10,6 +10,15 @@ use elzevir_app::{
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 #[test]
 fn patron_review_commits_on_staff_and_replays_offline_with_private_counts() {
+    registration_round_trip(false);
+}
+
+#[test]
+fn patron_copy_selection_commits_on_staff_and_replays_without_importing_operators() {
+    registration_round_trip(true);
+}
+
+fn registration_round_trip(copy: bool) {
     let dir = tempfile::tempdir().unwrap();
     account(dir.path());
     let path = dir.path().join("elzevir.db");
@@ -18,7 +27,8 @@ fn patron_review_commits_on_staff_and_replays_offline_with_private_counts() {
     let file = dir.path().join("table");
     std::fs::write(
         &file,
-        "code,card,name,secret\n001,9001,PrivateSurname,discard-me\n",
+        if copy { "COPY operators (code,card,name,secret) FROM stdin;\n001\t9002\tPrivateOperator\tdiscard-me\n\\.\nCOPY registrations (code,card,name,secret) FROM stdin;\n001\t9001\tPrivateSurname\tdiscard-me\n\\.\n" }
+        else { "code,card,name,secret\n001,9001,PrivateSurname,discard-me\n" },
     )
     .unwrap();
     let command = |step| {
@@ -37,9 +47,19 @@ fn patron_review_commits_on_staff_and_replays_offline_with_private_counts() {
     let out = String::from_utf8(output.stdout).unwrap();
     let id = out.split_whitespace().nth(1).unwrap();
     let source: serde_json::Value = serde_json::from_str(out.lines().nth(1).unwrap()).unwrap();
-    let plan = serde_json::json!({"version":1,"agency":"legacy","source_sha256":source["members"][0]["sha256"],
+    let mut plan = serde_json::json!({"version":1,"agency":"legacy","source_sha256":source.pointer("/members/0/sha256").unwrap(),
         "delimiter":"comma","encoding":"utf8","enrolled":"2026-01-01","branch":1,"category":1,
-        "columns":["external_id","cardnumber","surname","omit"]}).to_string();
+        "columns":["external_id","cardnumber","surname","omit"]});
+    if copy {
+        let fields = plan.as_object_mut().unwrap();
+        fields.remove("delimiter");
+        fields.remove("encoding");
+        fields.insert(
+            "copy".into(),
+            serde_json::json!({"table":"registrations","columns":["code","card","name","secret"]}),
+        );
+    }
+    let plan = plan.to_string();
     let settings = dir.path().join("plan.json");
     std::fs::write(&settings, &plan).unwrap();
     let cli = |stamp: Option<&str>| {
@@ -53,7 +73,7 @@ fn patron_review_commits_on_staff_and_replays_offline_with_private_counts() {
     let output = cli(None);
     assert!(output.status.success(), "{output:?}");
     let review: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(review["create"], 1);
+    assert_eq!(*review.get("create").unwrap(), 1);
     assert!(!cli(Some("unreviewed")).status.success());
     let count = || {
         let store = open();
@@ -81,7 +101,7 @@ fn patron_review_commits_on_staff_and_replays_offline_with_private_counts() {
         assert_status(&submit(&ana, &args), 403);
         let html = submit(&bia, &args);
         assert_status(&html, 200);
-        let stamp = review["stamp"].as_str().unwrap();
+        let stamp = review.get("stamp").unwrap().as_str().unwrap();
         assert!(html.contains(stamp));
         assert!(!html.contains("discard-me") && !html.contains("PrivateSurname"));
         assert_status(&submit(&bia, &format!("{args}&confirm={stamp}")), 200);
@@ -89,8 +109,8 @@ fn patron_review_commits_on_staff_and_replays_offline_with_private_counts() {
     assert_eq!(count(), 1);
     let output = cli(None);
     let again: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(again["unchanged"], 1);
-    assert!(cli(again["stamp"].as_str()).status.success());
+    assert_eq!(*again.get("unchanged").unwrap(), 1);
+    assert!(cli(again.get("stamp").unwrap().as_str()).status.success());
     assert_eq!(count(), 1);
 }
 
@@ -313,7 +333,7 @@ fn scoped_marc_patron_and_unimarc_authority_replay_after_staff_confirmation() {
             );
         }
         let again = review();
-        assert_eq!(again["unchanged"], 1);
+        assert_eq!(*again.get("unchanged").unwrap(), 1);
         assert_eq!(again["create"], 0);
     }
 }
