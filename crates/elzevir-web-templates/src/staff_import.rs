@@ -31,12 +31,18 @@ pub enum ImportDetail {
 
 /// Contents of the import workspace.
 pub enum ImportView {
+    /// Single-class capture and previously staged batches.
+    ClassHome(String, Vec<String>),
+    /// Selected members and their digests for an independent review.
+    ClassMember(String, String, u64, Vec<(String, String)>),
     /// Private aggregate review or receipt for native patron enrolment.
     Registration {
         /// Selects authority or registration copy and the matching confirmation action.
         authorities: bool,
-        /// Batch identifier.
-        batch: String,
+        /// Class-bound destination for confirmation.
+        action: String,
+        /// Reviewed source members.
+        back: String,
         /// Reviewed source-set revision.
         revision: u64,
         /// Canonical plan with only mapping settings.

@@ -27,7 +27,7 @@ pub(super) async fn register(
     Path(id): Path<String>,
     Form(form): Form<Request>,
 ) -> Response {
-    submit(state, session, id, form, Class::Patrons).await
+    submit(state, session, id, form, Class::Patrons, None).await
 }
 
 pub(super) async fn authorities(
@@ -36,17 +36,21 @@ pub(super) async fn authorities(
     Path(id): Path<String>,
     Form(form): Form<Request>,
 ) -> Response {
-    submit(state, session, id, form, Class::Authorities).await
+    submit(state, session, id, form, Class::Authorities, None).await
 }
 
-async fn submit(
+pub(super) async fn submit(
     state: AppState,
     session: ImportSession,
     id: String,
     form: Request,
     class: Class,
+    scoped: Option<&str>,
 ) -> Response {
-    if !session.can_inventory_sources() || !tokens_match(&session.active.csrf, &form.csrf) {
+    if (scoped.is_none() && !session.can_inventory_sources())
+        || !session.active.identity.can(class.permission())
+        || !tokens_match(&session.active.csrf, &form.csrf)
+    {
         return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
     }
     let plan = match class.parse(form.plan.as_bytes()) {
@@ -75,7 +79,21 @@ async fn submit(
             &state,
             ImportView::Registration {
                 authorities: class == Class::Authorities,
-                batch: id,
+                action: scoped.map_or_else(
+                    || {
+                        format!(
+                            "{}/{id}/{}",
+                            super::ROOT,
+                            if class == Class::Authorities {
+                                "autoridades"
+                            } else {
+                                "leitores"
+                            }
+                        )
+                    },
+                    |root| format!("{root}/{id}"),
+                ),
+                back: format!("{}/{id}", scoped.unwrap_or(super::ROOT)),
                 revision: form.revision,
                 plan: settings,
                 stamp: r.stamp,
