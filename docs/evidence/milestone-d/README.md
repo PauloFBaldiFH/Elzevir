@@ -1,38 +1,38 @@
-# Marco D — restauração
+# Milestone D — restore
 
-O Marco C entrou na main pelo [PR #300](https://github.com/PauloFBaldiFH/Elzevir/pull/300). A base desta comparação é `c799bd96` e o código do Marco D está em `1b6c6d9d`. O estudo comparativo identificou dois obstáculos na recuperação de uma cópia. Era preciso descobrir a tecla F2 para escolher arquivos. Na instalação pessoal, a revisão também oferecia uma substituição que o auxiliar só executa em instalações gerenciadas. [Estudo e prioridades](../../operations-panel-roadmap.md) · [Contrato da restauração no painel](../../specs/operations/operations-panel.md)
+Milestone C entered the main by [PR #300](https://github.com/PauloFBaldiFH/Elzevir/pull/300). The basis of this comparison is `c799bd96` and Milestone D code is in `1b6c6d9d`. The comparative study identified two obstacles in the recovery of a copy. It was necessary to discover the F2 key to choose files. In the personal installation, the review also offered a replacement that the helper only performs in managed installations. [Study and priorities](../../operations-panel-roadmap.md) · [Restore contract in the panel](../../specs/operations/operations-panel.md)
 
-## Comparação visual
+## Visual comparison
 
-As imagens centrais são as propostas 08 e 09 do pacote do autor. As imagens das colunas externas vieram de execuções do binário em terminal. Cada imagem pode ser aberta no tamanho original.
+The core images are the 08 and 09 proposals of the author's package. Images from the external columns came from terminal binary executions. Each image can be opened in the original size.
 
-| Percurso | Antes | Proposta | Marco D |
+| Course | Before | Proposal | Mark D |
 | --- | --- | --- | --- |
-| Seleção do arquivo | ![Seletor anterior com atalhos](before-picker.png) | ![Referência fornecida para o seletor](08-restore-picker.png) | ![Seletor com controles clicáveis e detalhes do item](choose-file-160x45.png) |
-| Revisão em instalação pessoal | ![Escolha de aplicação na versão anterior](before-review.png) | ![Referência fornecida para a verificação](09-restore-verification.png) | ![Destino, condições observadas, escopo autenticado e procedimento pessoal](personal-review-80x24.png) |
+| File Selection | ![Previous selector with shortcuts](before-picker.png) | ![Reference provided for the selector](08-restore-picker.png) | ![Selector with clickable controls and item details](choose-file-160x45.png) |
+| Review on personal installation | ![Application choice in the previous version](before-review.png) | ![Reference provided for verification](09-restore-verification.png) | ![Destination, observed conditions, authenticated scope and personal procedure](personal-review-80x24.png) |
 
-O seletor dá acesso à pasta pessoal, à pasta de backups e aos arquivos em nuvem. Em 160×45 a lista e os detalhes ficam lado a lado. Em 80×24 a lista ganha a largura do terminal. O percurso de revisão conserva em tela o destino, a data da cópia, o esquema, o escopo e o impacto sobre banco e configuração. O disco livre e a contagem de sessões são observações do momento da consulta. O preparo e as verificações de segurança continuam no executor.
+The selector gives access to the personal folder, backup folder and cloud files. In 160×45 the list and details are side by side. In 80×24 the list gains the width of the terminal. The review path saves on-screen the destination, copy date, scheme, scope and impact on database and configuration. The free disk and session count are observations of the time of the query. The preparation and security checks continue in the executable.
 
-| Estado da operação | Captura real |
+| Status of operation | Real Capture |
 | --- | --- |
-| Antes da primeira validação | [Área de restauração](restore-start.png) |
-| Escolha da cópia e da chave no host do painel | [Cópias da instituição](choose-file-80x24.png) · [Arquivos para seleção da chave](key-picker.png) |
-| Caminhos preenchidos antes da autenticação | [Validar cópia](verify-key-file.png) |
-| Revisão disponível após autenticação | [Retorno à central](verified-copy-80x24.png) · [Revisão pessoal em tela larga](personal-review.png) |
-| Chave divergente após uma validação anterior | [Falha de validação e revisão indisponível](key-mismatch.png) |
+| Before first validation | [Restore area](restore-start.png) |
+| Choice of copy and key in the panel host | [Copies of the institution](choose-file-80x24.png) · [Files for key selection](key-picker.png) |
+| Paths filled before authentication | [Validate copy](verify-key-file.png) |
+| Review available after authentication | [Return to power station](verified-copy-80x24.png) · [Personal widescreen review](personal-review.png) |
+| Diverging key after previous validation | [Unavailable validation and revision failure](key-mismatch.png) |
 
-## O que o ensaio comprovou
+## What the trial proved
 
-- O roteiro inicializou uma biblioteca temporária e criou uma cópia cifrada nativa pelo servidor em loopback. A TUI permitiu escolher arquivo e chave com cliques, validar, voltar e reabrir a revisão. O cancelamento preservou o serviço. A validação com outra identidade de teste invalidou a revisão anterior. Uma segunda conexão confirmou a resposta administrativa do servidor.
-- Na instalação pessoal, a revisão indica a restauração pela CLI com o serviço parado. O roteiro parou exclusivamente a instituição descartável, alterou seu nome na configuração e executou a restauração real da cópia com confirmação explícita. O nome original retornou e o servidor reiniciado respondeu à consulta da política pelo canal administrativo.
-- A instalação gerenciada mantém a decisão inicial **Voltar**. A aplicação exige a escolha explícita de **Restaurar** e confirmação. O auxiliar existente verifica novamente a assinatura do manifesto, serializa a operação, controla o serviço e consulta sua saúde. Os testes de transição cobrem falha antes da troca, recuperação da instalação anterior e recuperação pendente. O histórico da TUI mostra o estado do recibo do host. Os testes de armazenamento cobrem exclusão concorrente, diário e falha de reindexação.
-- O resultado de um download concluído pode abrir a validação do arquivo local correspondente ao plano. O teste de interação cobre a troca do destino. O download continua usando o contrato de nuvem do Marco C.
+- The script initialized a temporary library and created a native encrypted copy by the server in loopback. TUI allowed you to choose file and key with clicks, validate, return and reopen the revision. Cancellation preserved the service. Validation with another test identity invalidated the previous revision. A second connection confirmed the server's administrative response.
+- In the personal installation, the revision indicates the restoration by CLI with the service stopped. The script stopped exclusively the disposable institution, changed its name in the configuration and executed the actual restoration of the copy with explicit confirmation. The original name returned and the server restarted responded to the policy query by the administrative channel.
+- The managed installation maintains the initial decision **Voltar**. The application requires the explicit choice of **Restaurar** and confirmation. The existing assistant checks the signature of the manifest again, serializes the operation, controls the service and query its health. The transition tests cover failure before the exchange, recovery from the previous installation and pending recovery. The TUI history shows the status of the host receipt. Storage tests cover concurrent deletion, daily and re-indexation failure.
+- The result of a completed download can open the validation of the local file corresponding to the plan. The interaction test covers the change of destination. The download continues using the Milestone C cloud contract.
 
-A suíte completa passou com 1.375 testes executados e nenhum ignorado. Os roteiros em terminal dos Marcos A, B, C e D passaram no binário desta branch. No roteiro C, o envio em nuvem produziu o recibo esperado de falha no ambiente sem rclone gerenciado e a CLI verificou a cópia local retida. Formatação, Clippy, xtask e cargo-deny passaram.
+The full suite passed with 1,375 tests performed and none ignored. The terminal scripts of Marcos A, B, C and D passed in the binary of this branch. In script C, the cloud sent produced the expected receipt of failure in the environment without managed rclone and CLI checked the retained local copy. Formatting, Clippy, xtask and post-deny passed.
 
-## Reprodução
+## Reproduction
 
-Debian GNU/Linux 13, Elzevir 0.1.0-alpha.2, terminal de teste xterm-256color em português brasileiro. O roteiro usa PTY, eventos SGR de pressionar e soltar o mouse, pyte, Pillow e fontes DejaVu. Os diretórios temporários são exclusivos de cada execução. A geração da comparação anterior usa o binário da base com `--baseline`.
+Debian GNU/Linux 13, Elzevir 0.1.0-alpha.2, test terminal xterm-256color in Brazilian Portuguese. The script uses PTY, SGR events to press and drop the mouse, pyte, Pillow and DejaVu fonts. Temporary directories are unique to each run. Generation of the previous comparison uses base binary with `--baseline`.
 
 ```sh
 cargo build --locked -p elzevir --bin elzevir
@@ -44,8 +44,8 @@ cargo nextest run --workspace --locked --run-ignored all --no-fail-fast --test-t
 cargo deny check
 ```
 
-## Limites e decisões para revisão
+## Limits and decisions for revision
 
-A substituição pessoal e o retorno do serviço foram observados nesta execução. A substituição gerenciada por systemd ou SCM precisa de homologação em uma instalação de ensaio registrada. Também ficam pendentes o cliente SSH em outro computador, Windows nativo, WSL e as tarefas com operadores da biblioteca.
+Personal replacement and return of service were observed in this execution. Systemd or SCM-managed replacement requires approval in a registered test installation. SSH client is also pending on another computer, native Windows, WSL and tasks with library operators.
 
-Para oferecer a substituição pessoal inteiramente pela TUI, a proposta é definir como o auxiliar identifica a instituição, aguarda a parada, publica o recibo durável e permite retomar após falha. Para oferecer uma função de **restauração de ensaio**, a proposta é um destino privado com identidade isolada, orçamento de disco, agendas e conectores externos inativos e descarte comprovado. Essas duas ampliações requerem revisão de contrato. O próximo marco do roteiro é Cloudflare, após a revisão visual e funcional de D.
+To offer a personal replacement entirely by the TUI, the proposal is to define how the assistant identifies the institution, waits for the stop, publishes the durable receipt and allows to resume after failure. To offer a function of **restore trial**, the proposal is a private destination with isolated identity, disk budget, inactive external schedules and connectors and proven disposal. These two extensions require contract review. The next milestone of the script is Cloudflare, after the visual and functional revision of D.

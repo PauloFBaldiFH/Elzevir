@@ -1,74 +1,47 @@
-# Painel de administração no terminal — P1
+# End-use injection panel — P1
 
-## 1. Comportamento
+## 1. Behavior
 
-Primeira entrega do painel previsto no doc 04, §7, baseada na análise
-`painel-tui-analise.md` de 2026-11-16 fornecida por Paulo.
+First delivery of the panel provided in doc 04, §7, based on analysis `painel-tui-analise.md` of 2026-11-16 provided by Paulo.
 
-A [P2](control-panel.md) acrescenta o modo conectado com `--config` ou
-`--data-dir`, sem exigir `--demo`. O comportamento da demonstração permanece.
+[P2](control-panel.md) adds the mode connected with `--config` or `--data-dir` without requiring `--demo`. The demonstration behavior remains.
 
-1. `elzevir panel --demo` abre uma TUI ratatui no mesmo binário, sem privilégios,
-   banco, rede, comandos externos ou alterações no sistema.
-2. O modo demonstração é explícito e obrigatório nesta etapa. `panel` sem
-   `--demo` recusa a operação antes de modificar o terminal.
-3. As seis seções são dados: painel de controle, diagnóstico, endereços e acesso,
-   backup e agendamentos, atualizações e reiniciar. Todas mostram conteúdo
-   demonstrativo, sem oferecer operações reais.
-4. O trabalho aparece à esquerda e o contexto da instituição selecionada à
-   direita. A instituição é fictícia e identificada como demonstração.
-5. Tab/setas percorrem as seções, com retorno ao início; d/x/a/b/u/r selecionam
-   diretamente; Ctrl+P abre a paleta; Enter/Esc fecham a paleta; q/Ctrl+C saem.
-   Eventos de soltura de tecla são ignorados. Mouse seleciona uma seção no menu
-   ou na paleta. Cliques fora desses elementos não mudam a seleção.
-6. Textos vêm de Fluent, com `--lang en` (padrão) e `--lang pt-BR`.
-   `--ascii` usa bordas ASCII; nenhuma informação depende somente de cor.
-7. A animação avança por ticks de 150 ms; a leitura de eventos tem timeout.
-   Não há tarefas externas nesta etapa. Terminais menores que 80×18 mostram
-   orientação para redimensionar e continuam permitindo sair.
-8. Entrada e saída precisam ser terminais interativos. O estado do terminal
-   (modo raw, tela alternativa e captura do mouse) é restaurado ao sair e ao
-   propagar erro. O hook do ratatui restaura o terminal em caso de panic.
+1. `elzevir panel --demo` opens a TUI ratatui in the same binary, without privileges, database, network, external commands or system changes.
+2. The demonstration mode is explicit and mandatory at this stage. `panel` without `--demo` refuses the operation before modifying the terminal.
+3. The six sections are given: Control panel, diagnosis, addresses and access, backup and scheduling, updates and restart. All show demonstrative content without offering real operations.
+4. The work appears on the left and the context of the institution selected on the right. The institution is fictitious and identified as a demonstration.
+5. Tab/arrows run through the sections, returning to the beginning; d/x/a/b/u/r select directly; Ctrl+P opens the palette; Enter/Esc closes the palette; q/Ctrl+C exits. Key release events are ignored. Mouse selects a section in the menu or palette. Clicks outside these elements do not change the selection.
+6. Texts come from Fluent, with `--lang en` (default) and `--lang pt-BR`. `--ascii` uses ASCII borders; no information depends only on color.
+7. The animation advances by 150 ms ticks; the reading of events has timeout. There are no external tasks in this step. Terminals smaller than 80×18 show orientation to resize and continue allowing to leave.
+8. Input and output need to be interactive terminals. Terminal status (raw mode, alternative screen and mouse capture) is restored when exiting and spreading error. Ratatui hook restores the terminal in case of panic.
 
-## 2. Origem no Koha
+## 2. Koha origins
 
-Não porta comportamento do Koha. Inspiração de fluxos do painel Koha Nexus,
-conforme a análise fornecida; não copia código Python ou Bash.
+Do not port Koha behavior. Inspiration of Koha Nexus panel flows, as provided by the analysis; do not copy Python or Bash code.
 
-## 3. Paridade
+## 3. Parity
 
-Livre. ratatui 0.30 e seu backend crossterm (MIT) desenham e controlam o
-terminal. Fluent e insta já são dependências do workspace. A nova crate
-`elzevir-panel` não depende de armazenamento, web ou domínio.
+Free. ratatui 0.30 and its crossterm backend (MIT) design and control the terminal. Fluent and install are already workspace dependencies. The new `elzevir-panel` script does not depend on storage, web or domain.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-- Navegar antes da primeira e depois da última seção mantém seleção válida.
-- Soltar uma tecla não repete navegação; Ctrl+C permite sair da paleta.
-- Redimensionar e clicar fora do menu não causa panic nem dispara operações.
-- Mensagens de ambas as línguas existem para todas as seções.
-- Renderizações determinísticas com TestBackend são comparadas por snapshot.
-- O comando sem `--demo` e sem TTY falha com mensagem útil.
+- Navigate before first and after last section keeps selection valid.
+- Drop a key does not repeat navigation; Ctrl+C lets you quit the palette.
+- Resize and click outside the menu does not cause panic or trigger operations.
+- Messages from both languages exist for all sections.
+- deterministic yields with TestBackend are compared by snapshot.
+- The command without `--demo` and without TTY fails with useful message.
 
-## 5. Desvios
+## 5. Deviation
 
-Nenhum: não há área de paridade nesta entrega.
+None: there is no parity area on this delivery.
 
-## 6. Fora do escopo
+## 6. Out of scope
 
-Estado real do servidor, canal administrativo, backups, serviços, instalação,
-releases, túnel, broker, rclone e reinício real. Dependem das etapas A/P
-posteriores da análise. Não há alegação de validação em Windows nesta máquina.
+Real server status, administrative channel, backups, services, installation, releases, tunnel, broker, rclone and real restart. Depending on the subsequent A/P steps of the analysis. There is no Windows validation claim on this machine.
 
-## Navegação interativa
+## Interactive navigation
 
-A apresentação interativa usa cores consistentes, barra superior com
-versão, estado observado do SQLite e Tantivy e navegação por números.
-As áreas clicáveis acompanham a geometria do quadro e o modal ativo.
-Atalhos e cliques enviam as mesmas intenções ao controlador. Confirmações
-continuam exigindo ação explícita. A demonstração permanece isolada.
+The interactive presentation uses consistent colors, upper bar with version, observed SQLite and Tantivy status and navigation by numbers. Clickable areas follow the frame geometry and active modal. Shortcuts and clicks send the same intentions to the controller. Confirmations continue to require explicit action. The demonstration remains isolated.
 
-O painel não lê nem altera o catálogo nem os cadastros. Registros,
-exemplares e políticas de circulação mudam só pela interface da equipe,
-com permissão e autor no `audit_log`; o canal administrativo não tem
-comando de catálogo.
+The panel does not read or change the catalog or registrations. Records, copies and circulation policies change only by the team interface, with permission and author in `audit_log`; the administrative channel has no catalog command.

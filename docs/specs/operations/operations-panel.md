@@ -1,122 +1,59 @@
-# Operações interativas — P8/P10/P11/P12
+# Interactive operations — P8/P10/P11/P12
 
-Uma ação de escrita nunca se mistura à coalescência de atualizações de leitura.
-A UI aceita no máximo uma solicitação explícita pendente. Formulários têm
-campos limitados e confirmação separada; Esc cancela antes da submissão e a
-repetição de tecla não duplica o comando. A confirmação identifica a operação
-e a instituição selecionada. Abrir uma seção não executa ações.
+Write actions are separate from coalesced read refreshes. The UI accepts at most one pending explicit request. Forms have limited fields and separate confirmation; Esc cancels before submission and key repetition does not duplicate the command. Confirmation identifies the operation and the selected institution. Opening a section executes no action.
 
-Backups: criar agora, verificar o último concluído, exportar arquivo cifrado,
-exportar chave de recuperação para destino novo, restaurar arquivo/chave após
-confirmação e servidor parado, e alterar retenção/agendamento diário com fuso.
-A tela apresenta resultados reais do trabalhador, inclusive falhas e
-interrupções. Não mostra conteúdo de arquivos, chaves ou credenciais em logs.
-Atualizações do painel continuam durante trabalhos longos do servidor.
+Backups: create now, verify the last completed file, export encrypted file, export recovery key to new destination, restore file/key after confirmation and stopped server, and change retention and daily scheduling with a time zone. The screen presents real worker results, including failures and interruptions. It does not show file contents, keys or credentials in logs. Panel updates continue during long server jobs.
 
-Reinício e atualização exigem confirmação; a indisponibilidade de observação
-de sessões nunca é apresentada como zero sessões. A operação de sistema é
-executada por cliente privilegiado, fora do processo que será parado.
+Restart and update require confirmation; the unavailability of session observation is never presented as zero sessions. System operation is performed by privileged client outside the process that will be stopped.
 
-Formulários mostram todos os campos ao mesmo tempo, cada um com seu rótulo e
-clicável; Tab e Enter avançam, e o campo em edição fica destacado. Campos de
-valores fixos (como o idioma) são botões de escolha: clique ou setas trocam o
-valor, e digitar não os altera. Os botões Confirmar e Cancelar ficam sempre
-visíveis; clicar em Confirmar é a confirmação explícita. Pelo teclado, Enter no
-último campo leva à confirmação e `y` a executa, como antes.
+Forms show all fields at the same time, each with its label and clickable; Tab and Enter advance, and the edit field is highlighted. Fixed-value fields such as language use choice buttons. Click or use the arrow keys to change the value. Typing leaves it alone. Confirm and Cancel buttons are always visible; click Confirm is explicit confirmation. By keyboard, Enter in the last field leads to confirmation and `y` executes it, as before.
 
-Seção Serviço (antes "Reiniciar", atalho `r`). O estado do servidor aparece em
-destaque (bolinha colorida, tempo ligado, endereço e sessões abertas), seguido
-de botões grandes e clicáveis; o que não se aplica ao estado atual fica
-apagado e não responde. Na instalação pessoal, sem
-gerenciador de serviços, `i` inicia o servidor em segundo plano, `p` o para e
-`t` o reinicia (para e inicia de novo). Cada ação pede confirmação, roda no
-trabalhador do painel e termina ali: o painel espera o servidor responder (ou
-liberar a trava, ao parar) e mostra "Pronto", com o estado real no topo, ou
-"recusada". Parar deixa o painel aberto, mostrando o servidor parado. Na
-instalação gerenciada (registro de instalação do executável presente), o
-gerenciador de serviços é o dono do processo: o painel só oferece `t`, que
-reinicia o serviço pelo auxiliar privilegiado, e recusa iniciar e parar. Em
-ambas, `m` reinicia o computador.
+Service section (before "Restart", shortcut `r`). The status of the server is highlighted (colored indicator, uptime, address, and open sessions), followed by large clickable buttons; actions that do not apply to the current state are disabled and do not respond. In the personal installation, without service manager, `i` starts the server in the background, `p` stops it and `t` restarts it (stops and starts again). Each action asks for confirmation, runs on the panel worker and ends there: the panel waits for the server to respond (or release the lock when stopping) and shows "Ready", with the real state at the top, or "refused". Stop leaves the panel open, showing that the server is stopped. In the managed installation (the installation registration for the current executable), the service manager is the owner of the process: the panel only offers `t`, which restarts the service by the privileged helper, and refuses to start and stop. In both, `m` restarts the computer.
 
-Configurações (botão na seção Serviço, atalho `c`): nome da biblioteca,
-endereço e porta, e idioma (English ou Português). Só existem com arquivo de
-configuração. O painel valida o nome (1 a 200 caracteres), o endereço (porta
-1024 ou mais; um endereço diferente do atual precisa estar livre) e o idioma,
-e grava o `server.toml` de forma atômica, mantendo o resto. O idioma fica em
-`server.lang` (`--lang` continua tendo precedência; sem nenhum, vale o do
-sistema). Nada muda no servidor em execução: a mensagem pede Reiniciar.
+Settings (button in Service section, shortcut `c`): library name, address and port, and language (English or Portuguese). Available only with a configuration file. The panel validates the name (1 to 200 characters), the address (port 1024 or more; a different address from the current one needs to be free) and the language, and records the `server.toml` atomically, keeping the rest. The language is in `server.lang` (`--lang` continues to take precedence; if neither is set, the system language applies). Nothing changes on the running server: the message asks to Restart.
 
-A contagem de sessões é calculada no próprio estado em memória do servidor,
-expurgando as expiradas sem renovar seu prazo. A resposta administrativa só
-contém o número, nunca identificadores, logins ou cookies. A contagem exibida é
-uma observação, não um bloqueio transacional contra novos acessos.
+The session count is calculated in the server's own memory state, purging the expired ones without renewing their deadline. The administrative response only contains the number, never identifiers, logins or cookies. The displayed count is an observation, not a transactional lock against new accesses.
 
-As operações locais demoradas que exigem parada rodam em processo auxiliar do
-mesmo executável, com entrada privada, limites de leitura e recibo de resultado.
-Fechar o painel não mata uma restauração em andamento. O auxiliar serializa
-operações de host com trava própria e não aceita pedidos do IPC do daemon.
-Nenhum token ou conteúdo de chave é passado em argumentos de subprocessos.
+Long-running local operations that require a stop use a helper process of the same executable, with private input, reading limits and output receipt. Close the panel does not kill an ongoing restore. The helper serializes host operations with its own lock and accepts no requests over daemon IPC. No token or key content is passed on to subprocess arguments.
 
-Atualização: fixar a versão e verificar o pacote antes de parar o serviço;
-efetuar e verificar backup cifrado; só então parar, substituir executável,
-iniciar e consultar saúde. Se iniciar/saúde falhar, parar a versão nova,
-restaurar executável e dados anteriores (a versão nova pode ter migrado o
-esquema), iniciar a anterior e verificar novamente. Falha de download, hash ou
-backup nunca para o serviço. No Windows o auxiliar é uma cópia do executável,
-permitindo substituir o arquivo original enquanto o painel ainda está aberto.
-## Recuperação de atualização
+Update: Pin the version and verify the package before stopping the service. Create and verify an encrypted backup. Then stop the service, replace the executable, restart, and check health. If start/health fails, stop the new version, restore executable and previous data (the new version may have migrated the scheme), start the previous one and check again. A download, hash, or backup failure never stops the service. In Windows the helper is a copy of the executable, allowing to replace the original file while the panel is still open.
+## Update Recovery
 
-Na seção Atualizações, `r` prepara a recuperação de uma atualização interrompida.
-O operador informa o executável instalado (vazio usa o atual) e confirma a ação.
-A composição valida que o diário privado pertence à configuração e instituição
-selecionadas antes de aceitar o trabalho. O painel não interpreta o diário nem
-executa comandos de serviço diretamente.
+In the Updates section, `r` prepares the recovery of an interrupted update. The operator informs the installed executable (empty uses the current) and confirms the action. The composition validates that the private journal belongs to the configuration and institution selected before accepting the work. The panel does not interpret the journal or perform service commands directly.
 
 
-Recibos de operações de host são limitados a 256. A retenção remove somente
-recibos reconhecidos de trabalhos encerrados, preservando trabalhos ativos e
-arquivos desconhecidos. Uma trava por trabalho permite reconhecer processo
-interrompido sem confundir reutilização de PID. Solicitação que não chega a
-iniciar em cinco minutos aparece como interrompida. A observação não escreve
-no histórico; a limpeza acontece na publicação de um novo recibo.
+Host operations receipts are limited to 256. Retention removes only recognized receipts from completed jobs, preserving active jobs and unknown files. A job lock allows you to recognize interrupted process without confusing PID reuse. Request that does not start in five minutes appears as interrupted. Observation does not write in history; cleaning happens in publishing a new receipt.
 
-Tickets e diretórios temporários de operações são privados desde a criação,
-independentemente da umask do processo. Em Unix, o criador solicita modo 0700
-para o diretório e 0600 para arquivos privados. A validação continua recusando
-tickets que o operador ou outro processo tornou acessíveis a grupo/outros.
-O mesmo criador privado é usado para estagiar dados de backup e restauração.
+Tickets and temporary operations directories are private from creation, regardless of the process umask. In Unix, the creator requests 0700 mode for the directory and 0600 for private files. Validation continues to refuse tickets that the operator or other process made accessible to the group/others. The same private creator is used to stage backup and restore data.
 
-O diário de atualização compara o caminho do executável anterior após resolver
-seu diretório pai, mantendo o nome derivado do identificador da atualização.
-Aliases do mesmo diretório (inclusive o prefixo verbatim do Windows) são válidos;
-um arquivo em outro diretório permanece recusado antes de publicar o diário.
+The update log compares the path of the previous executable after resolving its parent directory, keeping the name derived from the update identifier. Aliases from the same directory (including the Windows verbatim prefix) are valid; a file in another directory remains rejected before publishing the journal.
 
-## Central de backups, criação manual e conclusão
+## Backup center, manual creation, and completion
 
-A central lista cópias catalogadas por identidade. O tamanho e a data do arquivo só aparecem se o arquivo regular puder ser observado. Ações sobre uma linha selecionada conservam sua identidade mesmo que outra cópia termine durante a revisão. O status de exportação pertence à cópia identificada pelo recibo. Recibos antigos sem essa identidade continuam disponíveis no histórico geral.
+The backup center lists cataloged copies by identity. The size and date of the file only appear if the regular file can be observed. Actions on a selected line retain their identity even if another copy ends during review. The export status belongs to the copy identified by the receipt. Old receipts without this identity remain available in the general history.
 
-A criação manual pode usar a pasta gerenciada ou selecionar uma pasta adicional no computador do operador do painel. O explorador permite navegar, editar o caminho e criar uma subpasta explícita. A seleção por si só não solicita um backup. O servidor atribui o nome nativo e verifica a cópia no fluxo existente. A tela de conclusão acompanha a identidade devolvida pela solicitação, inclusive se a exportação separada falhar.
+Manual creation can use the managed folder or select an additional folder on the panel operator's computer. The explorer allows you to browse, edit the path and create an explicit subfolder. Selecting a destination does not request a backup. The server assigns the managed name and checks the copy through the existing flow. The completion screen follows the identity returned by the request, including if the separate export fails.
 
-Uma cópia retida pode ser exportada com o servidor parado. A cópia adicional exige um arquivo novo, conserva o formato cifrado e tem recibo próprio. A nova verificação autenticada usa a fila do servidor ativo. O painel informa separadamente a verificação feita na criação, a revalidação mais recente observada e o resultado da exportação. A preparação de SCP usa o caminho da cópia selecionada no servidor.
+A retained copy can be exported with the server stopped. The additional copy requires a new file, preserves the encrypted format and has its own receipt. The new authenticated check uses the queue of the active server. The panel separately informs the verification at creation, the latest revalidation observed and the export result. SCP preparation uses the path of the selected copy on the server.
 
-## Consulta e edição de agendas
+## Viewing and editing schedules
 
-Na central, Agendamentos abre uma consulta. A política local mostra retenção, horário e fuso lidos do servidor e o destino gerenciado. Os planos de nuvem têm nome, conexão, pasta, retenção e horário próprios. A primeira visita, a seleção e o retorno não gravam nada. Sem observação recente o painel informa a indisponibilidade. A edição local exige servidor acessível e política conhecida, inclusive pelo atalho existente. A confirmação usa o mesmo IPC da CLI. A execução imediata de um plano requer selecionar um destino observado e revisar a operação. Um plano removido ou movido exige nova seleção.
+In the center, Schedules opens a query. The local policy shows retention, time and time zone zone read from the server and managed destination. Cloud plans have their own name, connection, folder, retention and time. The first visit, selection and return do not save anything. Without recent observation the panel informs unavailability. The local edition requires accessible server and policy known, including the existing shortcut. Confirmation uses the same CLI IPC. Immediate execution of a plan requires selecting an observed destination and reviewing the operation. A removed or moved plan requires a new selection.
 
-A navegação da nuvem compartilha o cabeçalho da central. Conexões, planos, arquivos e histórico têm alvos de clique e foco. Consultar um provedor, abrir um formulário ou revisar uma execução conserva a confirmação existente. As ações que dependem do worker exigem observação recente. A lista de arquivos, a seleção por destino e o histórico usam as projeções existentes. Os atalhos da interface anterior continuam disponíveis.
+Cloud navigation shares the center header. Connections, plans, files, and history have click-and-focus targets. Looking up a provider, opening a form, or reviewing a run preserves the existing confirmation step. Actions that depend on the worker require recent observation. The file list, target selection, and history use existing projections. Shortcuts from the previous interface remain available.
 
-Nova conexão oferece o catálogo retornado pelo rclone da instituição. Nome e descrição podem ser filtrados por texto. Selecionar um provedor abre a configuração com o tipo preenchido e o nome da conexão editável. A seleção é vinculada ao nome técnico observado. Atualizar a lista durante o clique não pode abrir a configuração de outro tipo. Esc retorna às conexões e nenhum destes gestos inicia a autorização.
+New connection provides the catalog returned by the institution's rclone. Name and description can be filtered by text. Selecting a provider opens the configuration with the type filled and the name of the editable connection. The selection is linked to the technical name observed. Updating the list during the click cannot open the configuration of another type. Esc returns to the connections and none of these gestures starts the authorization.
 
-Em Agendamentos, editar um plano selecionado conserva o ID, a conexão e a pasta durante toda a revisão. A edição permite alterar nome, retenção, horário e fuso. Pausar abre a mesma revisão com o horário diário vazio. Para reativar, o operador escolhe o novo horário e fuso. O painel compara a política observada ao abrir e ao confirmar, e recusa confirmar se alguma leitura já mostrar mudança. A política continua submetida às validações do worker.
+In Schedules, editing a selected plan retains the ID, connection, and folder throughout review. Editing allows you to change name, retention, time and time zone. Pause opens the same revision with empty daily time. To reactivate, the operator chooses the new time and time zone. The panel compares the observed policy when opening and confirming, and refuses to confirm if any reading already shows change. The policy remains subject to the worker validations.
 
-Na aba Planos, Novo plano permite escolher pelo nome uma conexão pronta, revisar a subpasta e a política e confirmar. A identidade da conexão é fixada na seleção, inclusive se a lista mudar de ordem. Se a conexão deixar de estar disponível antes da confirmação, a revisão perde a validade. O serviço atribui a identidade de um plano novo. Escolher, voltar e cancelar preservam o cadastro e a fila.
+In the Plans tab, New Plan allows you to choose by name a ready connection, review the subfolder and policy and confirm. The identity of the connection is fixed in the selection, including if the list changes order. If the connection is no longer available before confirmation, the review is invalidated. The service assigns the identity of a new plan. Selection, back, and cancel preserve the registration and queue.
 
-A consulta de um plano apresenta o estado e o horário de aceitação da última solicitação desse plano no histórico disponível do serviço. A ordem é a de aceitação na fila. A interface distingue histórico indisponível e histórico consultado sem tentativa desse plano. Recibos de outro destino ou sem destino registrado trazem essa indicação. O recibo por si só não comprova a presença atual do arquivo remoto.
+The plan view shows the status and time of acceptance of the last request of this plan in the available service history. The order is that of acceptance in the queue. The interface distinguishes unavailable history from available history with no attempt for this plan. Receipts from another destination or no registered destination bring this indication. The receipt itself does not prove the current presence of the remote file.
 
-O endereço temporário de autorização do rclone pertence à conexão em andamento. Na aba Conexões, o painel explica onde abrir o endereço de loopback. Em um terminal remoto orienta o encaminhamento local restrito ao loopback pelo SSH. O endereço sai da tela quando o serviço encerra a solicitação. Autorizações de conectores do host continuam na área Endereços.
+The temporary authorization address of rclone belongs to the ongoing connection. In the Connections tab, the panel explains where to open the loopback address. In a remote terminal it guides the local forwarding restricted to the loopback by SSH. The address disappears when the service terminates the request. Host connectors authorizations remain in the Address area.
 
-## Percurso assistido de restauração
+## Guided restore
 
-A central permite iniciar a validação pelo arquivo selecionado ou pelos campos de arquivo e chave. O explorador permite usar mouse ou teclado para escolher um arquivo neste host. Abrir, escolher e cancelar conservam a instituição. Depois da validação, a central apresenta a revisão retornada pelo auxiliar e os recibos de restauração disponíveis. A revisão mostra instituição alvo, arquivo, escopo e impacto. O operador precisa escolher expressamente a substituição e confirmar. Uma instalação pessoal pode validar a cópia e consultar o procedimento da CLI para restaurar com o serviço parado. A troca pelo painel utiliza o auxiliar de instalação gerenciada.
+The center allows you to start validation by the selected file or by the file and key fields. The explorer allows you to use mouse or keyboard to choose a file in this host. Opening, selecting, and canceling leave the institution untouched. After validation, the center displays the review returned by the helper and the available restore receipts. The review shows target institution, file, scope and impact. The operator needs to expressly choose the replacement and confirm. A personal installation can validate the copy and consult the CLI procedure to restore with the stopped service. Replacement through the panel uses the managed installation helper.
 
-Na aba de arquivos da nuvem, o recibo de um download local do plano selecionado permite abrir a validação da cópia baixada. A ação é vinculada ao plano e ao arquivo. A validação mantém a escolha explícita da chave e autentica o arquivo local.
+In the cloud file tab, the receipt of a local download of the selected plan opens the validation of the downloaded copy. The action is linked to the plan and file. Validation keeps the explicit choice of the key and authenticates the local file.

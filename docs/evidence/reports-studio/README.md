@@ -1,139 +1,72 @@
-# Estúdio de relatórios — marcos de inventário e biblioteca privada
+# Reporting studio — inventory milestones and private library
 
-O primeiro marco entrou no PR #317. O segundo parte de `595429ab`.
-A unidade de análise dos blocos é um exemplar. Em SQL, uma agregação pode mudar
-essa unidade. A amostra usa os primeiros IDs da instituição e pode privilegiar
-exemplares antigos. Para estatísticas operacionais completas, os três relatórios
-fixos continuam disponíveis. Seus gráficos contam todos os grupos da consulta.
+The first milestone entered the PR #317. The second part of `595429ab`. The block analysis unit is an example. In SQL, an aggregation can change this unit. The sample uses the first IDs of the institution and can favor old copies. For full operational statistics, the three fixed reports remain available. Their charts count all groups of the query.
 
-## Como experimentar
+## How to experiment
 
-1. Compile o binário com `cargo build --locked -p elzevir`. Em uma instituição
-   de teste, crie uma conta com `elzevir staff add --data-dir DIRETORIO --login analista --report-studio --report-sql --report-export`.
-   O comando lê a senha pela entrada padrão. Conceda acesso a inventário somente
-   a quem pode consultar todas as unidades. As duas últimas opções são independentes.
-2. Acesse **Equipe → Relatórios → Estúdio de relatórios de exemplares**.
-   Na definição inicial, `withdrawn = :value` com valor 0 seleciona os exemplares
-   ainda no acervo. Escolha as colunas, aplique E no encaixe e altere um dos campos.
-   O botão Executar prévia mostra a quantidade de exemplares considerados e a de
-   linhas exibidas. A coluna `instance_id` identifica a Instância bibliográfica.
-3. Dê um nome e salve. A tela reabre a revisão confirmada. Abra o mesmo relatório
-   em duas abas para verificar a recusa de uma gravação desatualizada. Busque o
-   relatório na biblioteca privada por parte do título. A página mostra 20 por vez.
-4. Use a ação explícita de conversão para ver e editar o SQL dos blocos. O SQL
-   padrão agrupa exemplares por unidade. Tentar converter essa agregação informa
-   o limite da IR e conserva o rascunho SQL. Os parâmetros de execução não ficam
-   registrados na definição.
-5. Os botões de download executam de novo o rascunho atual. A amostra pode mudar
-   entre prévia e download. JSON conserva tipos e NULL e registra os dois limites.
-   CSV usa vírgula e TSV usa tabulação, ambos com CRLF e aspas duplas para campos
-   que contêm separador, aspas ou quebra de linha. NULL vira campo vazio nesses
-   dois formatos. XLSX e ODS distinguem texto, número e célula ausente. Inteiros
-   com mais de 15 dígitos são exportados como texto para preservar a precisão.
+1. Compile binary with `cargo build --locked -p elzevir`. In a test institution, create an account with `elzevir staff add --data-dir DIRETORIO --login analista --report-studio --report-sql --report-export`. The command reads the password by default input. Grant inventory access only to those who can consult all units. The last two options are independent.
+2. Go to **Equipment → Reports → Copy Reports Studio**. In the initial definition, `withdrawn = :value` with value 0 selects the copies still in the collection. Choose the columns, apply E in the fit and change one of the fields. The Run preset button shows the amount of copies considered and the number of lines displayed. The `instance_id` column identifies the bibliographic instance.
+3. Give a name and save. The screen reopens the confirmed revision. Open the same report in two tabs to verify the refusal of an outdated recording. Search the report in the private library by the title. The page shows 20 at a time.
+4. Use the explicit conversion action to view and edit the SQL of the blocks. The default SQL groups copies per unit. Trying to convert this aggregation tells the IR limit and saves the SQL draft. Execution parameters are not registered in the definition.
+5. Download buttons run the current draft again. The sample can change between preview and download. JSON conserves types and NULL and records the two limits. CSV uses comma and TSV uses tabulation, both with CRLF and double quotes for fields containing separator, quotes or line break. NULL turns empty field in these two formats. XLSX and ODS distinguish text, number and missing cell. Integers with more than 15 digits are exported as text to preserve accuracy.
 
-## Comparação funcional com o Koha
+## Functional comparison with Koha
 
-O repositório fixa o Koha 26.05.05, commit `4f25ee4`. O submódulo não estava
-inicializado. A comparação usa o código público dessa revisão e as seis imagens
-fornecidas. Nenhum cadastro das imagens foi usado no software ou nas evidências.
-Não houve execução do servidor Koha nem piloto com bibliotecários.
-[Controlador de relatórios da revisão de referência](https://github.com/Koha-Community/Koha/blob/4f25ee4dced64026e546e047a0b7cbb371902e10/reports/guided_reports.pl)
+The repository fixes the Koha 26.05.05, commit `4f25ee4`. The submodule was not initialized. The comparison uses the public code of this review and the six images provided. No record of the images was used in the software or evidence. There was no execution of the Koha server or pilot with librarians.
+[Reporting controller for the reference revision](https://github.com/Koha-Community/Koha/blob/4f25ee4dced64026e546e047a0b7cbb371902e10/reports/guided_reports.pl)
 
-| Capacidade observada ou requerida | Situação nesta branch | Evidência ou próxima dependência |
+| Observed or required capacity | Situation in this branch | Evidence or next dependency |
 |---|---|---|
-| Consultas prontas e totais | Três relatórios existentes e ranking por medida | Teste HTTP `the_reports_are_shown_and_downloaded_as_csv` e `chart_ranks_all_real_groups_before_adding_the_total` |
-| Biblioteca de relatórios | Privada por conta, título, busca, ordem, paginação, gravação com controle de revisão, consulta do histórico, cópia de uma revisão e transferência da definição por arquivo JSON | `inventory_studio_checks_each_route_and_reopens_private_revisions` |
-| Categorias, favoritos, compartilhamento | Pendente | Faltam metadados e concessões por definição |
-| SQL salvo e parâmetros | Um SELECT, projeção de cinco campos inteiros, comparações, CASE e agregações, um parâmetro inteiro por execução | Testes `reports::studio_tests` e dicionário da tela |
-| Programação visual | Projeção ordenável, encaixes de predicados, AND/OR/NOT, arrastar ou usar teclado, desfazer/refazer, conversão do subconjunto | `e2e/report-studio.mjs`; operadores relacionais, subconsultas, mais tipos e parâmetros seguem pendentes |
-| Resultados volumosos | A prévia declara 1.000 exemplares e até 100 linhas. Os relatórios fixos existentes têm semântica própria | Os downloads integrais dos blocos usam uma leitura consistente por arquivo. A navegação interativa é ao vivo. Falta cancelamento explícito na interface |
-| Formatos de exportação | CSV, TSV, JSON, ODS e XLSX da prévia com permissão própria. CSV, TSV e JSON também cobrem o acervo completo no modo de blocos | Leitura de planilhas por calamine nos testes. Em Chromium, conferência de todas as 30 mil linhas dos três formatos integrais |
-| Gráficos | Relatórios prontos têm barras das maiores 12 categorias de cada medida com tabela acessível | Teste do ranking inclui grupo de nome Total, total sintético e exclusão de grupos excedentes. Designer de eixos, séries e outros tipos seguem pendentes |
-| Agendamento, cache e resultados salvos | Pendente | Integrar agendador nativo, revisão fixada, revalidação, idempotência, expiração e remoção |
-| Dados pessoais, filtros de unidade, publicação e API de resultados | Pendente | Não conceder acesso da prévia institucional a pessoas com escopo menor. Novas projeções exigem política própria |
-| Conversão de SQL Koha e catálogo completo | Pendente | Tabelas e funções MariaDB não correspondem à projeção. Projetar fontes de circulação e cardinalidade por Item/Instância/Obra antes de oferecer joins |
+| Ready and total consultations | Three existing reports and ranking by measure | HTTP test `the_reports_are_shown_and_downloaded_as_csv` and `chart_ranks_all_real_groups_before_adding_the_total` |
+| Reporting library | Private by account, title, search, order, pagination, recording with review control, history query, copy of a revision and transfer of the definition by JSON file | `inventory_studio_checks_each_route_and_reopens_private_revisions` |
+| Categories, bookmarks, sharing | Pending | Metadata and concessions are missing by definition |
+| Saved SQL and parameters | A SELECT, projection of five whole fields, comparisons, CASE and aggregations, an entire parameter per execution | `reports::studio_tests` Tests and Screen Dictionary |
+| Visual programming | Orderable projection, predicate sockets, AND/OR/NOT, drag or use keyboard, undo/redo, subset conversion | `e2e/report-studio.mjs`; relational operators, sub-consultations, more types and parameters remain pending |
+| Massive results | Previous 1,000 copies and up to 100 lines. Existing fixed reports have their own semantics | Full block downloads use a consistent file read. Interactive navigation is live. Explicit cancellation is missing on the interface |
+| Export formats | CSV, TSV, JSON, ODS and XLSX from the preview with an explicit export permission. CSV, TSV and JSON also cover the complete collection in block mode | Reading spreadsheets by calamine in the tests. In Chromium, verification of all 30 thousand lines of the three integral formats |
+| Charts | Ready reports have bars of the largest 12 categories of each measure with accessible table | Ranking test includes Total name group, synthetic total and exclusion of surplus groups. Axis designer, series and other types remain pending |
+| Schedule, cache and saved results | Pending | Integrate native scheduler, fixed review, revalidation, idempotence, expiration and removal |
+| Personal Data, Unit Filters, Publication and Results API | Pending | Do not grant access to institutional priors to people with smaller scope. New projections require own policy |
+| SQL Koha conversion and complete catalog | Pending | Tables and functions MariaDB do not correspond to the projection. Design sources of circulation and cardinality by Item/Instance/Work before offering joins |
 
-## Verificações reproduzíveis
+## Reproducible checks
 
-- `cargo test --locked -p elzevir-store --lib reports` cobre isolamento, limite de VM, truncamento, agregação e equivalência de consultas com filtro composto.
-- `cargo test --locked -p elzevir --test patrons inventory_studio` cobre login, CSRF, autoria, revisão concorrente, formatos e revogação em sessão ativa.
-- `cargo test --locked -p elzevir-store --test backup inventory_report_migration` reabre um banco sintético da versão 76, grava duas revisões e verifica a cópia restaurada.
-- `cargo test --locked -p elzevir-app --lib reports` abre os dois formatos de planilha com leitor independente. `cargo test --locked -p elzevir-web --lib` cobre células de texto e o ranking dos gráficos.
-- Em uma conta de teste com as três permissões e interface em inglês, execute `node e2e/report-studio.mjs` com `ELZEVIR_URL`, `ELZEVIR_LOGIN` e `ELZEVIR_PASSWORD`. O roteiro usa uma conta nova ou um título de relatório exclusivo em `ELZEVIR_REPORT_NAME`. Chromium 156 e Playwright 1.63 executaram o percurso com mouse e teclado. Os arquivos PNG vêm do aplicativo compilado.
+- `cargo test --locked -p elzevir-store --lib reports` covers isolation, VM limit, truncation, aggregation and equivalence of queries with compound filter.
+- `cargo test --locked -p elzevir --test patrons inventory_studio` covers login, CSRF, authorship, concurrent review, formats and revocation in active session.
+- `cargo test --locked -p elzevir-store --test backup inventory_report_migration` reopens a synthetic database of version 76, records two revisions and checks the restored copy.
+- `cargo test --locked -p elzevir-app --lib reports` opens the two spreadsheet formats with independent reader. `cargo test --locked -p elzevir-web --lib` covers text cells and the ranking of graphics.
+- In a test account with the three permissions and English interface, run `node e2e/report-studio.mjs` with `ELZEVIR_URL`, `ELZEVIR_LOGIN` and `ELZEVIR_PASSWORD`. The script uses a new account or a unique report title in `ELZEVIR_REPORT_NAME`. Chromium 156 and Playwright 1.63 run the route with mouse and keyboard. PNG files come from the compiled application.
 
-[Blocos](blocks.png) · [Biblioteca](library.png) · [Prévia](preview.png) · [SQL](sql.png) · [Gráfico do acervo](collection-chart.png)
+[Blocks](blocks.png) · [Library](library.png) · [Previa](preview.png) · [SQL](sql.png) · [Acquis chart](collection-chart.png)
 
-## Desempenho da prévia
+## Preview performance
 
-`cargo bench --locked -p elzevir-store --bench inventory_preview` cria bancos
-temporários com chaves estrangeiras, duas unidades e um exemplar baixado em cada
-dez. O tempo medido começa na entrada da porta e termina com a tabela agregada
-em memória. Cada tamanho recebe um aquecimento e 51 execuções de uma consulta.
-Linux x86-64, AMD EPYC 9V74, cota de quatro CPUs, perfil otimizado. Outras
-verificações rodavam no ambiente. A consulta sempre lê até 1.001 linhas da
-origem. Estes números medem prévia, não uma varredura integral do acervo.
+`cargo bench --locked -p elzevir-store --bench inventory_preview` creates temporary databases with foreign keys, two units and one copy downloaded in every ten. The measured time starts at the port entry and ends with the aggregate table in memory. Each size receives a warm-up and 51 plays from a query. Linux x86-64, AMD EPYC 9V74, quota of four CPUs, optimized profile. Other checks run in the environment. The query always reads up to 1,001 lines of origin. These numbers measure prior, not an integral scan of the collection.
 
-| Exemplares no banco | Exemplares na projeção | p50 (µs) | p95 (µs) |
+| Items in the database | Items on projection | p50 (μs) | p95 (μs) |
 |---:|---:|---:|---:|
-| 1.000 | 1.000 | 624 | 4.718 |
-| 30.000 | 1.000 | 717 | 5.143 |
-| 100.000 | 1.000 | 625 | 695 |
-| 1.000.000 | 1.000 | 652 | 761 |
+| 1,000 | 1,000 | 624 | 4,718 |
+| 30,000 | 1,000 | 717 | 5,143 |
+| 100.000 | 1,000 | 625 | 695 |
+| 1,000,000 | 1,000 | 652 | 761 |
 
-O JavaScript do editor tem 7.481 bytes sem compressão e usa apenas APIs do
-navegador. Ainda faltam linha de base antes/depois para inicialização e RSS,
-latência sob circulação concorrente, vazão de exportação e testes com disco cheio.
+Editor JavaScript has 7,481 bytes without compression and uses only browser APIs. There is still a lack of baseline before/after boot and RSS, latency under concurrent circulation, export flow and full disk testing.
 
-## Continuação
+## Continuation
 
-1. Definir o filtro institucional por operador e unidade antes de ampliar as
-   fontes. Criar fixtures de empréstimo com devolução em outra unidade, categoria
-   histórica, anonimização, contribuições e assuntos repetidos. Confrontar as
-   contagens com consultas de referência independentes.
-2. Estender a execução consistente aos resultados salvos e incluir cancelamento
-   na interface. Usar a mesma revisão e parâmetros para exportação e gráficos do
-   conjunto completo. Conferir os gráficos com a mesma amostra sintética de 30 mil
-   correspondências usada para os downloads.
-3. Ampliar a IR, o dicionário e a paleta em conjunto. Cobrir NULL, intervalos,
-   datas, joins com cardinalidade, medidas, aliases e conversão por equivalência
-   de resultados. Adicionar navegação por erro e diagnóstico por linha no SQL.
-4. Implementar favoritos,
-   compartilhamento e auditoria de execução/download. Agendar somente após
-   provar revalidação na entrega, reinício, fuso e expiração.
-5. Qualificar em Windows e Firefox, leitor de tela, zoom de 200%, restauração
-   operacional e piloto. Nenhum dado sensível deve fazer parte das amostras
-   usadas para repetir as medições.
+1. Set institutional filter by operator and unit before expanding sources. Create loan fixtures with return in another unit, historical category, anonymization, contributions and repeated subjects. Face counts with independent reference queries.
+2. Extend consistent execution to the saved results and include cancellation in the interface. Use the same revision and parameters for export and graphics of the complete set. Check the charts with the same synthetic sample of 30 thousand matches used for downloads.
+3. Zoom in the IR, dictionary and palette together. Cover NULL, ranges, dates, joins with cardinality, measurements, aliases and conversion by result equivalence. Add error navigation and line diagnosis in SQL.
+4. Implement bookmarks, share and run/download audit. Schedule only after proving revalidation in delivery, restart, time zone and expiration.
+5. Qualify in Windows and Firefox, screen reader, 200% zoom, operational restoration and pilot. No sensitive data should be part of the samples used to repeat the measurements.
 
-## Exportação do acervo completo
+## Full collection export
 
-A navegação por ID entrou no PR #321. A exportação dos blocos em CSV, TSV e JSON usa a mesma
-definição, filtro e ordem da navegação. A geração recomeça no primeiro ID, mesmo
-se a página aberta estiver no meio do acervo. O arquivo temporário anônimo é
-entregue somente após o término da leitura e uma nova verificação da sessão,
-da identidade e da permissão de exportação. Cada arquivo usa uma transação de
-leitura em uma conexão dedicada. A transação termina antes da entrega do arquivo.
-Enquanto ela estiver aberta, o SQLite pode precisar conservar páginas no WAL
-para concluir a leitura. O teste
-`full_export_keeps_one_snapshot_across_writes_and_releases_it_on_exit` verifica
-que uma baixa, uma exclusão e uma inserção entre páginas aparecem na próxima
-exportação e que interromper a geração libera a transação.
-As planilhas ODS e XLSX e o SQL escrito pelo operador usam a amostra.
+ID navigation entered PR #321. Exporting the blocks in CSV, TSV and JSON uses the same definition, filter and navigation order. The generation starts again in the first ID, even if the open page is in the middle of the collection. The anonymous temporary file is delivered only after the end of the reading and a new session, identity and export permission check. Each file uses a read transaction on a dedicated connection. Transaction ends before the file is delivered. While it is open, SQLite may need to store pages in the WAL to complete the reading. The `full_export_keeps_one_snapshot_across_writes_and_releases_it_on_exit` test verifies that a drop, an exclusion and an insertion between pages appear at the next export and that stopping the generation releases the transaction. The ODS and XLSX spreadsheets and SQL written by the operator use the sample.
 
-Em Chromium, a definição inicial com parâmetro zero foi executada contra 31.000
-exemplares sintéticos de IDs consecutivos. Os primeiros 1.000 estavam baixados.
-O CSV e o TSV coincidiram, byte por byte, com o cabeçalho e as 30.000 linhas
-esperadas. No JSON, a verificação comparou versão, escopo, colunas e valores
-numéricos de cada linha após a leitura do arquivo. Os três downloads terminaram
-sem inserir linhas de resultado no DOM. O teste HTTP
-`inventory_studio_checks_each_route_and_reopens_private_revisions` também cobre
-cabeçalho sem dados, ordem, cursor ignorado ao exportar, primeira página sem
-correspondências e revogação da permissão em sessão ativa.
+In Chromium, the initial zero parameter definition was executed against 31,000 synthetic copies of consecutive IDs. The first 1,000 were downloaded. CSV and TSV coincided, byte byte byte, with the header and 30,000 expected lines. In JSON, the verification compared version, scope, columns and numerical values of each line after reading the file. The three downloads ended without inserting output lines into the DOM. The HTTP `inventory_studio_checks_each_route_and_reopens_private_revisions` test also covers header without data, order, ignored cursor when exporting, first page without matching and revocation of active session permission.
 
-## Transferência de definições
+## Transfer of definitions
 
-Em Chromium, uma conta com permissão de exportação baixou uma revisão antiga
-de blocos. Uma conta com acesso ao estúdio em uma segunda instituição sintética
-abriu o arquivo, conferiu a árvore de filtros e salvou a definição como revisão
-1. O teste HTTP `inventory_studio_checks_each_route_and_reopens_private_revisions`
-cobre o conteúdo do JSON exportado, a permissão de SQL no destino, a autoria,
-o token de sessão, a versão de arquivo e o limite de tamanho.
+In Chromium, an account with export permission downloaded an old block revision. An account with access to the studio in a second synthetic institution opened the file, checked the filter tree and saved the definition as revision
+1. The HTTP `inventory_studio_checks_each_route_and_reopens_private_revisions` test covers the contents of the exported JSON, SQL permission in the destination, authoring, session token, file version, and size limit.

@@ -1,83 +1,85 @@
-# Ferramentas opcionais e integrações — P5/P6/P7/P9/P10/P11
+# Optional tools and integrations — P5/P6/P7/P9/P10/P11
 
-`cloudflared` e `rclone` são instalados somente por ação explícita do operador.
-Cada instalação consulta a release oficial uma vez, fixa sua tag e seleciona
-exatamente o ativo da arquitetura do host. Exige digest SHA-256 do ativo na API
-oficial do GitHub, valida o download antes de extrair/executar, limita tamanhos
-e recusa ativos sem checksum. Um arquivo existente sem registro reconhecido é
-preservado. O registro contém versão/hash; não contém credenciais.
+Installing `cloudflared` or `rclone` requires explicit operator
+action. Each install looks up the official release once, pins its tag, and
+selects exactly the asset for the host architecture. It requires the asset's
+SHA-256 digest from the official GitHub API, checks the download before
+extraction or execution, enforces size limits, and rejects an asset without
+a checksum. An existing file without recognized registration is preserved.
+The registration stores the version and hash and excludes credentials.
 
-Os executáveis ficam em diretório de programas controlado pelo administrador,
-fora dos dados graváveis pela conta do daemon. Cada execução confere o registro
-e hash do arquivo. Ferramentas não são procuradas em PATH gravável para execução
-privilegiada. Instalação/substituição é serializada por trava de ferramenta.
-O diretório compartilhado de ferramentas fica separado dos diretórios privados
-de cada instituição. A instalação aplica leitura/execução para as contas de
-serviço, sem escrita, independentemente da umask ou da primeira instituição
-instalada. Os registros privados de recuperação continuam restritos ao operador.
-Execuções de rclone mantêm trava compartilhada desde a validação do hash até o
-fim do processo; atualização exige trava exclusiva e recusa ferramenta em uso.
-A publicação mantém diário privado no diretório de programas. Repetir a
-instalação recupera a troca interrompida: conclui o registro para um executável
-novo conhecido ou repõe o anterior se o destino estiver ausente. Executáveis
-com hash desconhecido são preservados e recusados.
-O hash antes e depois da verificação de versão do executável estagiado deve
-coincidir.
-Segredos são arquivos privados dentro de `DATA_DIR/secrets`; nunca argumentos,
-logs, histórico de trabalhos nem arquivos de suporte. Executores usam argv,
-entrada privada, captura limitada, timeout e encerramento/reap de subprocessos.
+Executables live in an administrator-controlled program directory outside data
+writable by the daemon account. Every execution verifies the registration
+and file hash. Privileged executions never search a writable PATH for tools.
+A tool lock serializes installation and replacement. The shared tools directory
+is separate from private institution directories. Installation grants service
+accounts read and execute access only, regardless of umask or the first
+institution installed. Private recovery records stay restricted to the operator.
+An rclone process holds a shared lock from hash validation until exit. Updates
+need an exclusive lock and refuse a tool in use. Publication keeps a private
+journal in the program directory. Repeating an installation recovers an
+interrupted replacement by completing registration for a known new executable
+or restoring the previous executable if the destination is missing.
+Executables with unknown hashes are preserved and rejected. The staged
+executable's hash must match before and after its version check.
+Secrets are private files under `DATA_DIR/secrets` and never appear in
+arguments, logs, job history, or support files. Process runners use argv,
+private input, bounded capture, timeouts, and subprocess termination and reaping.
 
-Domínio próprio é opcional e pode ser informado depois da instalação. Os
-hostnames do catálogo e da equipe entram na ação explícita de publicação; não
-há domínio padrão a registrar. Antes dessa ação, a instalação permanece local.
-Escolher o domínio depois não exige recompilar o Elzevir. A ativação pública
-exige autorização da conta Cloudflare, configuração de DNS e teste HTTPS real.
+A custom domain is optional and can be supplied after installation. The
+explicit publishing action takes the catalog and staff hostnames. There is
+no default domain to register. Until publishing, the installation stays
+local. Choosing a domain later needs no Elzevir recompile. Public activation
+requires Cloudflare account authorization, DNS setup, and a real HTTPS test.
 
-Túnel com domínio próprio exige configuração de equipe por hostname diferente
-do catálogo; a borda do Elzevir recusa equipe pelo hostname do catálogo. Origem
-é a porta efetiva configurada, nunca um fallback às portas do Koha. Login exige
-interação na conta do operador e só o endereço autorizado aparece na UI. O
-config de cloudflared é gerado de dados tipados (JSON compatível com YAML).
-Teste e log são projeções limitadas, sem conteúdo de tokens/certificados.
+A tunnel using a custom domain requires a staff hostname distinct from the
+catalog hostname. Elzevir's edge rejects staff requests on the catalog
+hostname. The origin is the effective configured port and never falls
+back to Koha ports. Login requires interaction in the operator account, and
+the UI shows only the authorized address. Cloudflared configuration comes
+from typed data (YAML-compatible JSON). Test and log projections are limited
+and exclude token and certificate contents.
 
-Endereço gratuito usa https://broker.elzevir.app e a zona elzevir.app,
-com override explícito por flag ou ELZEVIR_BROKER_URL. Segue o Device Flow e
-as rotas assinadas descritas em [broker.md](broker.md), sem exigir capabilities.
-A origem configurada e a separação de hostnames do Elzevir são preservadas.
-Assinaturas seguem KEI-SIG-v1, Ed25519, relógio UTC e nonce aleatório.
-Recuperação inclui chave somente em arquivo privado explicitamente exportado.
-Credenciais de equipe remota, rotação e desvinculação têm confirmação própria.
-QR contém somente endereço público validado, nunca token ou chave.
+A free address uses https://broker.elzevir.app and the elzevir.app zone,
+with an explicit override through a flag or ELZEVIR_BROKER_URL. It follows
+the Device Flow and signed routes in [broker.md](broker.md) without requiring
+capabilities. It retains the configured origin and separate hostnames.
+Signatures use KEI-SIG-v1, Ed25519, a UTC clock, and a random nonce.
+Recovery includes the key only in an explicitly exported private file.
+Remote staff credentials, rotation, and unlinking have their own confirmation.
+The QR code includes only the validated public address and excludes tokens
+and keys.
 
-A configuração de nuvem deriva das opções de `rclone config providers`, com
-limites de campos e tamanhos. Segredos usam entrada privada e arquivos; o
-processo de OAuth entrega endereço de autorização ao operador e guarda a
-resposta apenas em configuração privada. Crypt é opcional, além da cifra age
-do próprio artefato. Cada plano tem identidade, remoto, subdiretório, horário,
-fuso e retenção; envio de teste usa arquivo fictício. Retenção remota só remove
-nomes de artefatos gerados pelo Elzevir depois de um envio confirmado. Nunca
-usa sync/delete sobre o remoto inteiro. Histórico e agendamento pertencem ao
-trabalhador do servidor; fechar o painel não cancela um envio aceito.
+Cloud configuration derives from `rclone config providers` options,
+with field and size limits. Secrets use private input and files. OAuth gives
+the authorization address to the operator and stores the reply only in private
+configuration. Crypt is optional in addition to the artifact's age encryption.
+Each plan has an identity, remote, subdirectory, time, time zone, and
+retention. A test upload uses a fictional file. Remote retention removes
+only artifact names generated by Elzevir after a confirmed upload. It never
+uses sync or delete across the whole remote. History and scheduling belong
+to the server worker. Closing the panel does not cancel an accepted upload.
 
-A entrada e a gestão da conta Cloudflare exigem terminal elevado. O certificado
-da conta fica privado ao operador (Unix 0600; Windows ACL de Administradores e
-SYSTEM, sem herdar acesso do serviço). O daemon só usa as credenciais do túnel.
-O certificado não é transportado por backups automáticos; recuperar o conector
-não entrega acesso à gestão da conta. A UI mostra somente a URL de autorização.
+Cloudflare account login and management require an elevated terminal. The
+account certificate stays private to the operator (0600 on Unix, an ACL
+for Administrators and SYSTEM on Windows with no inherited service access).
+The daemon uses only tunnel credentials. Automatic backups exclude the
+certificate, so restoring the connector grants no access to account management.
+The UI shows only the authorization URL.
 
-O login mantém o certificado de gestão exclusivamente no perfil do operador
-(`~/.cloudflared/cert.pem` ou `%USERPROFILE%\.cloudflared\cert.pem`). O diretório
-da instituição recebe apenas a credencial limitada ao túnel; uma restauração
-não concede gestão da conta e exige novo login antes de alterar DNS.
+Login keeps the management certificate exclusively in the operator's profile
+(`~/.cloudflared/cert.pem` or `%USERPROFILE%\.cloudflared\cert.pem`).
+The institution directory receives only tunnel-limited credentials. Restore
+grants no account management and requires a fresh login before changing DNS.
 
-Atualizar cloudflared para o conector selecionado observa o serviço antes de
-instalar. Se estiver em execução, para e tenta reiniciá-lo também quando a
-instalação falha. Um conector parado permanece parado. A operação não para
-conectores de outras instituições; se outro processo impedir a troca do
-executável compartilhado, a instalação falha preservando o anterior.
+Updating cloudflared for the selected connector checks the service before
+installing. If running, it stops the connector and tries to restart it even
+if installation fails. A stopped connector stays stopped. Other institutions'
+connectors keep running. If another process blocks replacement of the shared
+executable, installation fails and preserves the previous executable.
 
-No Windows, editar a DACL e trocar o proprietário são comandos distintos do
-`icacls`; qualquer falha interrompe a publicação. O diretório compartilhado de
-ferramentas mantém SYSTEM/Administradores com controle total e o grupo SERVICE
-somente com leitura/execução. Credenciais de gestão e diários privados não
-recebem esse grant do serviço. A verificação nativa inspeciona as ACLs resultantes.
+On Windows, editing the DACL and changing ownership use separate `icacls`
+commands. Either failure stops publication. The shared tools directory grants
+full control to SYSTEM and Administrators and only read and execute to the
+SERVICE group. Management credentials and private journals do not receive
+the service grant. Native verification inspects the resulting ACLs.
