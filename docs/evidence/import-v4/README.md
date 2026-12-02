@@ -19,7 +19,7 @@ SQL counts are lexical readings of DDL, VALUES lists and COPY lines, without dat
 
 | Source and nature | Verified anatomy and decisive risk | Product frontier and next oracle |
 |---|---|---|
-| Koha SQL/gzip, mixed dump | 149,654,596 expanded bytes, 297 tables. 18,919  `biblio`, 18,919  `biblio_metadata`, 30,034  `items`, 1  `borrowers`, **1  `auth_header`**, 10  `old_issues`, 0  `issues`. Matching counts across tables still require a join on keys. | Universal import recognizes and rejects the full backup, level 1 for this input. The store tests the **partial** bibliographic SQL path. A dedicated CLI migrates Koha patrons and circulation under a separate contract. Reconcile IDs, embedded MARC, and external items, then compare history and authorities against the local oracle. |
+| Koha SQL/gzip, mixed dump | 149,654,596 expanded bytes, 297 tables. 18,919  `biblio`, 18,919  `biblio_metadata`, 30,034  `items`, 1  `borrowers`, **1  `auth_header`**, 10  `old_issues`, 0  `issues`. The offline key oracle joins all 18,919 metadata records to descriptions, all 30,034 items to descriptions, and all ten historical loans to both an item and a patron. | Universal import recognizes and rejects the full backup, level 1 for this input. The store tests the **partial** bibliographic SQL path. A dedicated CLI migrates Koha patrons and circulation under a separate contract. Reconcile IDs, embedded MARC, and external items, then compare history and authorities against the local oracle. |
 | MRK Koha / Biblivre / Pergamum, exports | Each has ten bibliographic records. Koha has 18 fields 952, Biblivre has 18 fields 949. Pergamum does not present any of them. All have ten 001 and seven 035. | Biblivre reaches level 5 for the sample catalog and items, including redisplay and rejection of an ambiguous accession number. Koha 4 or higher in cases covered by matching. For Pergamum require zero fabricated items. Do not transfer the meaning of a local tag between origins. |
 | Report `MARCXML-sample.sql` | Each of 30 lines has an XML record, zero 952 internal and suffix with seven vertical separators. | Study 3 for XML block. Create envelope reader that holds prefix, XML and suffix. Validate physical suffix meaning/identity before adding items. The extension does not authorize treating it as dump. |
 | Fictional patron CSV | 100 rows, 84 columns, 100 distinct cards, 100 distinct IDs, four units, five categories, one `flags=1`. | Existing tabular transport. Patron support in universal import remains open. Oracle of 100 explicit destinations or to-dos, zero staff accounts. Solve unit and category in advance. |
@@ -370,3 +370,10 @@ registration cannot be committed from that fixture alone.
 cargo test --locked -p elzevir-app -p elzevir-store --test import_patrons
 cargo test --locked -p elzevir --test staff_import patron_copy_selection
 ```
+
+The multi-member CLI and Staff check binds movements to a second dump
+containing a different table of the same name. The primary source's three
+movements then contribute to the count outside the selection; exactly one
+movement from the other original resolves. The receipt identifies both
+verified members. The model test checks a missing bound member and an orphan
+item when the descriptions and items come from different files.

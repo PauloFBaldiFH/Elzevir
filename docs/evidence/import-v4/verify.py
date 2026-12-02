@@ -72,6 +72,20 @@ def verify_source_oracles():
     # holds one tuple. Verify both delimiters before counting the line.
     expected = {"biblio": 18919, "biblio_metadata": 18919, "items": 30034,
                 "borrowers": 1, "auth_header": 1, "issues": 0, "old_issues": 10}
+    # Read only the fixed numeric tuple prefixes. Validate their DDL positions
+    # below before treating them as keys. No patron or catalog values are printed.
+    positions = {
+        "auth_header": {0: "authid"}, "biblio": {0: "biblionumber"},
+        "biblio_metadata": {1: "biblionumber"}, "borrowers": {0: "borrowernumber"},
+        "items": {0: "itemnumber", 1: "biblionumber"},
+        "issues": {0: "issue_id", 1: "borrowernumber", 3: "itemnumber"},
+        "old_issues": {0: "issue_id", 1: "borrowernumber", 3: "itemnumber"},
+    }
+    prefix = {name: re.compile(rb"^\(" + rb",".join([rb"(\d+|NULL)"] * (max(fields) + 1)) + rb",")
+              for name, fields in positions.items()}
+    keys = {name: [] for name in positions}
+    declaration = None
+    declared_columns = {}
     declarations = set()
     rows = Counter()
     size = 0
@@ -82,19 +96,44 @@ def verify_source_oracles():
             if table is not None:
                 value = line.rstrip()
                 assert value.startswith(b"(") and value.endswith((b"),", b");"))
+                match = prefix[table].match(value)
+                assert match is not None, "unexpected numeric key layout"
+                keys[table].append(tuple(match.group(index + 1) for index in positions[table]))
                 rows[table] += 1
                 if value.endswith(b";"):
                     table = None
                 continue
             ddl = re.fullmatch(rb"CREATE TABLE `(\w+)` \(", line.rstrip())
             if ddl:
-                declarations.add(ddl[1].decode("ascii"))
+                declaration = ddl[1].decode("ascii")
+                declarations.add(declaration)
+                declared_columns[declaration] = []
+            elif declaration in positions:
+                column = re.match(rb"\s*`(\w+)` ", line)
+                if column:
+                    declared_columns[declaration].append(column[1].decode("ascii"))
+                elif line.startswith(b")"):
+                    declaration = None
             statement = re.fullmatch(rb"INSERT INTO `(\w+)` VALUES", line.rstrip())
             if statement and statement[1].decode("ascii") in expected:
                 table = statement[1].decode("ascii")
     assert table is None
     assert len(declarations) == 297 and expected.keys() <= declarations
     assert size == 149654596 and all(rows[t] == n for t, n in expected.items())
+    for name, fields in positions.items():
+        assert all(declared_columns[name][index] == column for index, column in fields.items())
+        ids = [row[0] for row in keys[name]]
+        assert b"NULL" not in ids and len(ids) == len(set(ids)), "missing or duplicate key"
+    descriptions = {row[0] for row in keys["biblio"]}
+    assert descriptions == {row[0] for row in keys["biblio_metadata"]}
+    items = {item for item, parent in keys["items"] if parent in descriptions}
+    patrons = {row[0] for row in keys["borrowers"]}
+    print("Koha joined metadata", len(descriptions), "items with parent", len(items))
+    assert len(items) == expected["items"]
+    for name in ("issues", "old_issues"):
+        resolved = sum(item in items and patron in patrons for _, patron, item in keys[name])
+        assert resolved == expected[name], "unresolved circulation dependency"
+        print("Koha", name, "with item and patron", resolved, "of", len(keys[name]))
 
 
 def verify_openbiblio():
