@@ -43,6 +43,9 @@ fn form(
     let mut subdivisions = Vec::new();
     let mut additional = false;
     for field in fields.iter().filter(|s| s.code != b'a') {
+        if heading.len() > 4 * crate::authorities::MAX_HEADING {
+            return Err("authority heading exceeds native limit");
+        }
         let part = match (kind, field.code) {
             (SubjectKind::Person, b'b') if subdivisions.is_empty() => {
                 heading.push_str(", ");
@@ -138,7 +141,7 @@ fn project(
                 ..
             } if matches!(t[0], b'2' | b'4' | b'5') => {
                 let (value, additional) = form(*t, *indicators, subfields)?;
-                if additional {
+                if additional || indicators.iter().any(|i| *i != b' ') {
                     unprojected.push(position);
                 }
                 match t[0] {
