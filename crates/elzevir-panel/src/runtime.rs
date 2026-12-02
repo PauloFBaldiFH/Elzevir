@@ -340,11 +340,7 @@ fn control_input(
     access: &mut crate::access_actions::Actions,
     transfer_open: bool,
 ) -> Option<Event> {
-    let controls = (!transfer_open
-        && panel.section == crate::Section::Backup
-        && matches!(panel.mode, Mode::Live(_))
-        && panel.inspection.is_none())
-        || panel.live_addresses()
+    let controls = (!transfer_open && matches!(panel.mode, Mode::Live(_)))
         || panel.section == crate::Section::Dashboard
         || panel.form.is_some()
         || scene.gallery
