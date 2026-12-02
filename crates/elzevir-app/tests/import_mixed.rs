@@ -69,7 +69,7 @@ fn invalid_layout_truncation_and_unsupported_key_encoding_refuse_the_report() {
     for invalid in [
         source.replace("COPY descriptions (id,", "COPY descriptions (other,"),
         format!("{source}COPY incomplete (x) FROM stdin;\nprivate-value\n"),
-        source.replace("01\tVolume", r"private\040value"),
+        source.replace("01\tVolume", "private\\040value\tVolume"),
     ] {
         let error = review(invalid.as_bytes(), &plan, &[Class::Catalog], false).unwrap_err();
         assert!(!error.contains("private"));

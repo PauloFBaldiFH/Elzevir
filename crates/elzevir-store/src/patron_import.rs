@@ -133,14 +133,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<WriteOutput, Fail
             |r| r.get(0),
         )
         .map_err(StoreError::from)?;
-    let (review, states) = observe(
-        c,
-        actor.ok_or_else(conflict)?,
-        &cmd.origin,
-        &cmd.agency,
-        &cmd.rows,
-    )
-    .map_err(|_| conflict())?;
+    let actor = actor.ok_or_else(conflict)?;
+    if cmd.mixed && !crate::elzevir::mixed_permissions(c, actor)? {
+        return Err(conflict());
+    }
+    let (review, states) =
+        observe(c, actor, &cmd.origin, &cmd.agency, &cmd.rows).map_err(|_| conflict())?;
     if cmd.stamp != review.stamp {
         return Err(conflict());
     }

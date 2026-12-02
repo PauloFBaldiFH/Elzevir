@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Explicit private projection of delimited records onto the native patron model.
+mod copy;
 mod marc;
 use super::table::{Delimiter, Encoding, TableReader};
 use crate::patrons::{PatronFields, ReadingHistory, checked_patron};
@@ -52,6 +53,8 @@ pub struct Plan {
     encoding: Option<Encoding>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     marc: Option<marc::Mapping>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    copy: Option<copy::Mapping>,
     branch: BranchId,
     category: PatronCategoryId,
     enrolled: Date,
@@ -59,6 +62,12 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// Whether reading this recipe requires full mixed-source access.
+    #[must_use]
+    pub fn is_mixed_source(&self) -> bool {
+        self.copy.is_some()
+    }
+
     /// Read a bounded mapping, requiring one decision for every column and all required fields.
     /// # Errors
     /// Returned messages omit recipe content.
@@ -99,9 +108,10 @@ impl Plan {
         {
             return Err("invalid patron mapping or identifier scope".into());
         }
-        match (&plan.marc, plan.delimiter, plan.encoding) {
-            (Some(mapping), None, None) => mapping.validate(plan.columns.len())?,
-            (None, Some(_), Some(_)) => {}
+        match (&plan.copy, &plan.marc, plan.delimiter, plan.encoding) {
+            (Some(mapping), None, None, None) => mapping.validate(plan.columns.len())?,
+            (None, Some(mapping), None, None) => mapping.validate(plan.columns.len())?,
+            (None, None, Some(_), Some(_)) => {}
             _ => return Err("choose exactly one patron source reader".into()),
         }
         Ok(plan)
@@ -204,7 +214,9 @@ pub fn prepare(input: impl BufRead, plan: &Plan) -> Result<Vec<Row>, String> {
         batch.push(row);
         Ok(())
     };
-    if let Some(mapping) = &plan.marc {
+    if let Some(mapping) = &plan.copy {
+        mapping.read(input, &plan.columns, accept)?;
+    } else if let Some(mapping) = &plan.marc {
         mapping.read(input, &plan.columns, accept)?;
     } else {
         let mut input = input.take(MAX_BYTES as u64 + 1);
@@ -237,6 +249,8 @@ pub fn prepare(input: impl BufRead, plan: &Plan) -> Result<Vec<Row>, String> {
 /// In-process submission. The writer observes the authenticated actor in its audit savepoint.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Command {
+    /// Whether the transaction must recheck all mixed source permissions.
+    pub mixed: bool,
     /// Installation that supplied the records.
     pub origin: String,
     /// Agency issuing the identifiers.
