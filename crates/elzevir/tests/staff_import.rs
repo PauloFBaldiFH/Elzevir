@@ -1114,3 +1114,84 @@ fn assert_inspection_counts(cli: &serde_json::Value, i: usize, reader: &str) {
     );
     assert!(!cli.to_string().contains("Nome de teste"));
 }
+
+#[test]
+fn mixed_dependency_review_replays_the_same_private_member_in_cli_and_staff() {
+    let dir = tempfile::tempdir().unwrap();
+    account(dir.path());
+    let fixture =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../elzevir-store/tests/data/import-v4");
+    let import = |step| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_elzevir"));
+        command
+            .args(["import", step, "--data-dir"])
+            .arg(dir.path())
+            .args(["--operator", "2"]);
+        command
+    };
+    let staged = import("stage-set")
+        .args(["--origin", "synthetic"])
+        .arg(fixture.join("mixed.sql"))
+        .output()
+        .unwrap();
+    assert!(staged.status.success());
+    let text = String::from_utf8(staged.stdout).unwrap();
+    let id = text.split_whitespace().nth(1).unwrap();
+    let manifest: serde_json::Value = serde_json::from_str(text.lines().nth(1).unwrap()).unwrap();
+    let digest = manifest["members"][0]["sha256"].as_str().unwrap();
+    let plan = fixture.join("mixed-plan.json");
+    let output = import("mixed-review")
+        .args([
+            id,
+            "1",
+            "--sha256",
+            digest,
+            "--class",
+            "catalog",
+            "--class",
+            "patrons",
+            "--class",
+            "authorities",
+            "--movements",
+            "--plan",
+        ])
+        .arg(&plan)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(json["report"]["movements"]["ready"], 2);
+    assert_eq!(json["report"]["movements"]["pending"], 1);
+    let (_server, address) = start(dir.path());
+    let bia = sign_in(address, "bia");
+    let batch = format!("{IMPORT}/{id}");
+    let page = request(address, "GET", &batch, &format!("Cookie: {bia}\r\n"), "");
+    let route = format!("{batch}/dependencias");
+    assert!(page.contains(&route));
+    let plan = elzevir_web_templates::url_encode(&std::fs::read_to_string(plan).unwrap());
+    let post = |cookie, token, revision| {
+        form(
+            address,
+            &route,
+            cookie,
+            &format!(
+                "csrf={token}&revision={revision}&digest={digest}&catalog=on&patrons=on&authorities=on&movements=on&plan={plan}"
+            ),
+        )
+    };
+    let token = csrf(&page);
+    assert_status(&post(&bia, "invalid", 1), 403);
+    assert_status(&post(&bia, token, 2), 409);
+    let ana = sign_in(address, "ana");
+    let home = request(address, "GET", IMPORT, &format!("Cookie: {ana}\r\n"), "");
+    assert_status(&post(&ana, csrf(&home), 1), 403);
+    let report = post(&bia, token, 1);
+    assert_status(&report, 200);
+    assert_eq!(header(&report, "cache-control"), "no-store");
+    assert!(report.contains(digest));
+    assert!(!report.contains("Nome de teste"));
+}

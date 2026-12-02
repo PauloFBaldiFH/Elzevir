@@ -343,3 +343,19 @@ Registration MARC uses the operator's field mapping. The tests use synthetic
 local fields, preserve leading zeroes and reject repeated scalar values
 before writing. Both registration readers use the same native validator,
 permission, transaction and origin identity.
+
+### Mixed source dependency review
+
+```sh
+cargo test --locked -p elzevir-app --test import_mixed --test import_postgres
+cargo test --locked -p elzevir --test staff_import mixed_dependency_review
+```
+
+The private source-set command and the Staff form read the same member by
+digest and revision. The version 1 mapping is in
+`crates/elzevir-store/tests/data/import-v4/mixed-plan.json`. With all classes
+and movements selected, the source keys resolve for two descriptions, three
+items, two registrations, two headings, one contribution, one open loan and
+one returned loan. One contribution and one movement remain pending. Two
+operator rows are outside the selection. The counts measure source-local key
+resolution before native validation. The read-only review has no commit step.

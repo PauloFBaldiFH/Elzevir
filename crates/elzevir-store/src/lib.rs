@@ -33,6 +33,7 @@ mod editing;
 mod editor;
 mod effects;
 mod elzevir;
+pub use elzevir::can_review_mixed_import;
 mod error;
 mod export;
 mod history;

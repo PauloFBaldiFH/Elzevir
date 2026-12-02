@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "descriptions": {"table":"descriptions","id":"id"},
+  "items": {"table":"units","id":"id","description":"description"},
+  "patrons": {"table":"registrations","id":"id"},
+  "authorities": {"table":"headings","id":"id"},
+  "contributions": {"table":"contributions","description":"description","authority":"heading"},
+  "movements": {"table":"movements","id":"id","patron":"registration","item":"unit","returned":"returned"}
+}
