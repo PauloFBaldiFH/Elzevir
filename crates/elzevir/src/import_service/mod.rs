@@ -79,7 +79,8 @@ pub(crate) fn execute(
         ));
     }
     let batches = open_batches(data_dir, operator, &command)?;
-    if matches!(command, BatchCommand::MixedReview(..))
+    let copy_registration = matches!(&command, BatchCommand::Register(_, _, elzevir_app::import::independent::Plan::Patrons(plan), _) if plan.is_mixed_source());
+    if (copy_registration || matches!(command, BatchCommand::MixedReview(..)))
         && (!mixed_access
             || !elzevir_store::can_review_mixed_import(&data_dir.join("elzevir.db"), operator)
                 .map_err(|e| BatchError::Unavailable(e.to_string()))?)
@@ -106,9 +107,7 @@ fn execute_batch(
                 return Err(BatchError::Missing("inaccessible batch".into()));
             }
             batches
-                .review_member(batch, &digest, |_, input| {
-                    elzevir_app::import::mixed::review(input, &plan, &classes, movements)
-                })
+                .mixed_review(batch, &digest, &plan, &classes, movements)
                 .map(BatchReply::MixedReview)
                 .map_err(BatchError::Invalid)
         }

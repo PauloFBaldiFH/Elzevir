@@ -49,7 +49,7 @@ pub(super) async fn review(
     let command = BatchCommand::MixedReview(
         id,
         form.revision,
-        digest.clone(),
+        digest,
         plan,
         classes,
         form.movements.is_some(),
@@ -71,7 +71,7 @@ pub(super) async fn review(
             BatchError::Unavailable("cannot encode mixed report".into()),
         );
     };
-    let r = data.report;
+    let r = data.report.dependencies;
     let rows = [
         ("import-mixed-descriptions", r.descriptions),
         ("import-mixed-items", r.items),
@@ -88,7 +88,7 @@ pub(super) async fn review(
         ImportView::Inspection {
             batch: data.batch,
             origin: data.sources.origin,
-            member: digest,
+            member: data.report.member_sha256,
             counts: vec![
                 (t.get("import-mixed-outside"), r.outside_selection),
                 (t.get("import-mixed-open"), r.open as u64),

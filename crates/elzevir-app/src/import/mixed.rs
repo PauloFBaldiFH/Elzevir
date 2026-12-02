@@ -37,12 +37,25 @@ impl std::str::FromStr for Class {
 #[serde(deny_unknown_fields)]
 pub struct Plan {
     version: u32,
+    #[serde(default)]
+    members: Members,
     descriptions: Option<Entity>,
     items: Option<Item>,
     patrons: Option<Entity>,
     authorities: Option<Entity>,
     contributions: Option<Contribution>,
     movements: Option<Movement>,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Members {
+    descriptions: Option<String>,
+    items: Option<String>,
+    patrons: Option<String>,
+    authorities: Option<String>,
+    contributions: Option<String>,
+    movements: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -94,6 +107,8 @@ pub struct Report {
     pub classes: Vec<Class>,
     /// Whether circulation dependencies were requested.
     pub include_movements: bool,
+    /// Members scanned in deterministic order.
+    pub source_members: Vec<String>,
     /// COPY rows outside the selected bindings, including unrecognized tables.
     pub outside_selection: u64,
     /// Bibliographic descriptions.
@@ -117,6 +132,7 @@ pub struct Report {
 #[derive(Default)]
 struct Dataset<'a> {
     table: &'a str,
+    member: &'a str,
     columns: Vec<&'a str>,
     rows: Vec<[String; 4]>,
 }
@@ -137,6 +153,7 @@ impl<'a> Dataset<'a> {
         }
         Ok(Self {
             table,
+            member: "",
             columns,
             rows: Vec::new(),
         })
@@ -193,6 +210,27 @@ pub fn review(
     classes: &[Class],
     movements: bool,
 ) -> Result<Report, String> {
+    let mut source = Some(input);
+    review_set("", plan, classes, movements, |digest| {
+        if !digest.is_empty() {
+            return Err("additional source set member required".into());
+        }
+        source
+            .take()
+            .ok_or_else(|| "source already consumed".into())
+    })
+}
+
+/// Review tables from one installation, opening each selected member exactly once.
+/// # Errors
+/// Missing or conflicting bindings, input limits, interrupted reads or failed verification.
+pub fn review_set<R: BufRead>(
+    primary: &str,
+    plan: &Plan,
+    classes: &[Class],
+    movements: bool,
+    mut open: impl FnMut(&str) -> Result<R, String>,
+) -> Result<Report, String> {
     let selected: BTreeSet<_> = classes.iter().collect();
     if plan.version != 1 || selected.is_empty() || selected.len() != classes.len() {
         return Err("invalid version or class selection".into());
@@ -203,6 +241,7 @@ pub fn review(
     if (catalog && plan.descriptions.is_none())
         || (patrons && plan.patrons.is_none())
         || (authorities && plan.authorities.is_none())
+        || (movements && plan.movements.is_none())
     {
         return Err("missing selected class binding".into());
     }
@@ -235,22 +274,60 @@ pub fn review(
                 .map(|r| (&r.table, [&r.id, &r.patron, &r.item, &r.returned])),
         )?,
     ];
-    let outside_selection = read_source(input, &mut datasets)?;
-    Ok(reconcile(&datasets, classes, movements, outside_selection))
+    let m = &plan.members;
+    let bindings = [
+        &m.descriptions,
+        &m.items,
+        &m.patrons,
+        &m.authorities,
+        &m.contributions,
+        &m.movements,
+    ];
+    let mut members = BTreeSet::from([primary]);
+    for (dataset, binding) in datasets.iter_mut().zip(bindings) {
+        if let Some(digest) = binding
+            && (digest.len() != 64
+                || !digest
+                    .bytes()
+                    .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c)))
+        {
+            return Err("invalid bound member digest".into());
+        }
+        if !dataset.table.is_empty() {
+            dataset.member = binding.as_deref().unwrap_or(primary);
+            members.insert(dataset.member);
+        }
+    }
+    let mut row_count = 0;
+    let mut outside = 0;
+    for member in &members {
+        outside += read_source(open(member)?, &mut datasets, member, &mut row_count)?;
+    }
+    let mut report = reconcile(&datasets, classes, movements, outside);
+    report.source_members = members
+        .into_iter()
+        .filter(|m| !m.is_empty())
+        .map(str::to_owned)
+        .collect();
+    Ok(report)
 }
 
-fn read_source(input: impl BufRead, datasets: &mut [Dataset]) -> Result<u64, String> {
+fn read_source(
+    input: impl BufRead,
+    datasets: &mut [Dataset],
+    member: &str,
+    row_count: &mut usize,
+) -> Result<u64, String> {
     let mut layouts = BTreeMap::new();
     for (index, dataset) in datasets
         .iter()
         .enumerate()
-        .filter(|(_, d)| !d.table.is_empty())
+        .filter(|(_, d)| !d.table.is_empty() && d.member == member)
     {
         if layouts.insert(dataset.table, (index, None)).is_some() {
             return Err("table selected for multiple roles".into());
         }
     }
-    let mut row_count = 0;
     let inventory = postgres::scan(input, MAX_IMPORT_FILE_BYTES, |table, columns, data| {
         let Some((index, layout)) = layouts.get_mut(table) else {
             return Ok(());
@@ -259,8 +336,8 @@ fn read_source(input: impl BufRead, datasets: &mut [Dataset]) -> Result<u64, Str
         if layout.is_none() {
             *layout = Some(dataset.positions(columns)?);
         }
-        row_count += 1;
-        if row_count > 500_000 {
+        *row_count += 1;
+        if *row_count > 500_000 {
             return Err("mixed review row limit exceeded");
         }
         let mut row: [String; 4] = Default::default();
@@ -286,7 +363,10 @@ fn read_source(input: impl BufRead, datasets: &mut [Dataset]) -> Result<u64, Str
         Ok(())
     })
     .map_err(|error| error.to_string())?;
-    for d in datasets.iter().filter(|d| !d.table.is_empty()) {
+    for d in datasets
+        .iter()
+        .filter(|d| !d.table.is_empty() && d.member == member)
+    {
         d.positions(
             &inventory
                 .get(d.table)
@@ -331,8 +411,21 @@ fn reconcile(
         .filter(|row| titles.contains(row[0].as_str()) && names.contains(row[1].as_str()))
         .count();
     let contributions = counts(links.rows.len(), ready);
+    let mut active_claims = HashMap::new();
+    for row in loans
+        .rows
+        .iter()
+        .filter(|row| row[3] == "open" && !row[2].is_empty())
+    {
+        *active_claims.entry(row[2].as_str()).or_insert(0usize) += 1;
+    }
     let (movements, resolved) = loans.identities(|row| {
-        !row[3].is_empty() && cards.contains(row[1].as_str()) && copies.contains(row[2].as_str())
+        let status_resolved = match row[3].as_str() {
+            "open" => active_claims.get(row[2].as_str()) == Some(&1),
+            "returned" => true,
+            _ => false,
+        };
+        status_resolved && cards.contains(row[1].as_str()) && copies.contains(row[2].as_str())
     });
     let open = loans
         .rows
@@ -343,6 +436,7 @@ fn reconcile(
         open,
         returned: movements.ready - open,
         classes: classes.to_vec(),
+        source_members: Vec::new(),
         include_movements,
         outside_selection,
         descriptions,
