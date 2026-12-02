@@ -134,3 +134,9 @@ Keep PRs small (up to ~500 lines) and focused on one subject. Write Conventional
 - Be objective and verifiable. State what you did, what you tested, and the result. Say when you did not test something.
 - Do not invent APIs, crates, Koha functions, or numbers. Check the code or documentation before citing them.
 - Write repository documentation and code in English. Portuguese interface text belongs exclusively in the pt-BR Fluent language pack.
+
+Run `cargo xtask check-english` to check Markdown prose and Rust comments.
+`cargo xtask ci` runs the same check. It uses a small Portuguese vocabulary
+and accent clues, so it flags likely regressions. Keep prose in English and
+put exact commands and identifiers in code spans or blocks. The documented
+exceptions are in `tools/i18n/english-allowlist.tsv`.
