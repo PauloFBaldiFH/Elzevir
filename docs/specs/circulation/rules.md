@@ -1,56 +1,56 @@
-# Regras de circulação
+# Circulation rules
 
-> Status: tarefa 3.2, partes a (resolução, comando e gravação) e b (tela). Base: Koha 26.05.05 e [doc 03](../../architecture/03-reconstruction-strategy.md) (tabela da Fase 3, linha 3.2; §3.4, "uma função de resolução que explica de onde veio cada valor").
+> Status: task 3.2, parts a (resolution, command, and persistence) and b (screen). Based on Koha 26.05.05 and [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 3 table, row 3.2; §3.4, "a resolution function that explains where each value came from").
 
-## 1. Comportamento
+## 1. Behavior
 
-1. Uma regra é um valor de um **tipo** (os 57 de `$RULE_KINDS`, já gerados em `elzevir-data`) num **escopo** de três dimensões: unidade, categoria de leitor e política de circulação. Cada dimensão é um registro dos cadastros ou "qualquer". A política ocupa o lugar do tipo de item do Koha, que o Elzevir não tem.
-2. Há no máximo uma regra por tipo e escopo. O valor é texto de até 32 caracteres, e **texto vazio é um valor**: uma regra vazia mais específica esconde um número de uma regra menos específica.
-3. **Resolução.** A regra que vale para uma unidade, uma categoria e uma política é escolhida entre as regras cujo escopo cobre o pedido. Uma dimensão da regra cobre o pedido quando é "qualquer" ou é igual à pedida. Quando o pedido diz "qualquer", só regras com "qualquer" nessa dimensão servem. Entre as que cobrem, ganha a que tem unidade; depois, a que tem categoria; depois, a que tem política. Por isso uma regra da unidade para qualquer leitor e qualquer política vence uma regra de qualquer unidade para a categoria e a política exatas.
-4. A resolução devolve a própria regra, com seu escopo, que diz de onde veio o valor. É uma função pura do domínio (`effective_rule`), a única que resolve regras.
-5. **Gravação**, comando `circ.set_rules`, com a permissão de administração (Koha: `manage_circ_rules`). O comando recebe um escopo e vários tipos com seus valores, e grava tudo ou nada:
-   - um valor troca o anterior;
-   - nenhum valor apaga a regra;
-   - um valor vazio apaga a regra quando o tipo não pode ficar vazio (`can_be_blank` falso);
-   - tipo desconhecido ou repetido é recusado;
-   - escopo com uma dimensão que o tipo não usa é recusado (por exemplo, `max_holds` por política);
-   - valor monetário que não é algarismos com parte decimal opcional (`^\d+(\.\d+)?$`) é recusado, assim como valor com mais de 32 caracteres;
-   - unidade, categoria ou política inexistente no escopo é recusada.
-6. Unidade, categoria de leitor e política usadas por alguma regra não podem ser apagadas.
-7. As regras não entram no resumo da importação (não são conteúdo do catálogo).
+1. A rule is a value of one **kind** (the 57 kinds in `$RULE_KINDS`, already generated in `elzevir-data`) in a **scope** with three dimensions: branch, patron category, and circulation policy. Each dimension is a registry entry or "any." The policy takes the place of Koha's item type, which Elzevir does not have.
+2. There is at most one rule per kind and scope. The value is text up to 32 characters, and **empty text is a value**. A more specific empty rule hides a number from a less specific rule.
+3. **Resolution.** The effective rule for a branch, category, and policy is selected from rules with a scope that covers the request. A rule dimension covers the request when it is "any" or equals the requested value. If the request says "any," only rules with "any" in that dimension qualify. Among covering rules, a specific branch takes precedence, then a specific category, then a specific policy. Thus a branch rule for any patron and any policy takes precedence over an all-branches rule for the exact category and policy.
+4. Resolution returns the rule itself with its scope, indicating where the value came from. It is a pure domain function (`effective_rule`) and the only one that resolves rules.
+5. **Writes** use `circ.set_rules` with administration permission (Koha: `manage_circ_rules`). The command accepts one scope and several kinds with their values, and writes all or nothing:
+   - a value replaces the previous one;
+   - no value deletes the rule;
+   - an empty value deletes the rule when the kind cannot be blank (`can_be_blank` false);
+   - unknown or duplicate kinds are rejected;
+   - a scope with a dimension the kind does not use is rejected (for example, `max_holds` by policy);
+   - a monetary value outside digits with optional decimal part (`^\d+(\.\d+)?$`) is rejected, as is a value longer than 32 characters;
+   - an unknown branch, category, or policy in the scope is rejected.
+6. A branch, patron category, or policy in use by a rule cannot be deleted.
+7. Rules are excluded from the import summary (they are outside catalog content).
 
-### Tela (`/equipe/admin/regras`)
+### Screen (`/equipe/admin/regras`)
 
-8. A tela pede a permissão de administração, a mesma do comando. Sem ela, 403.
-9. **Visão geral.** Uma linha por escopo que tem regras, em ordem de unidade, categoria e política (o "qualquer" primeiro), com os nomes dos cadastros, cinco tipos principais (prazo do empréstimo, empréstimos simultâneos, renovações, multa, reservas) e quantas regras o escopo tem. Cada linha abre o escopo.
-10. **Escopo.** Três listas escolhem a unidade, a categoria de leitor e a política, cada uma com "qualquer". Para o escopo escolhido, cada tipo aparece numa linha, nos grupos empréstimo, renovação, multas e suspensão, reservas, devolução, chamadas de volta, agendamentos e pedidos de artigo, com:
-    - o valor guardado neste escopo, que se edita;
-    - o valor que vale aqui, resolvido por `effective_rule`, e de onde veio: "este escopo", o escopo de outra regra com os nomes dos cadastros, ou "sem regra".
-11. Um tipo que o escopo não admite (por exemplo, `max_holds` com uma política escolhida) aparece sem campo, só com o valor que vale e a dimensão que o tipo não usa.
-12. **Gravar** manda num único `circ.set_rules` só os tipos que mudaram em relação ao que está guardado. Campo vazio apaga a regra. Para guardar um texto vazio de propósito (que esconde a regra menos específica), marca-se "vazio" ao lado do campo; nos tipos que não podem ficar vazios a marca não aparece.
-13. Uma recusa mostra a mensagem do motivo e devolve a tela com o que foi digitado, sem gravar nada. O nome de cada tipo e de cada recusa vem do Fluent.
+8. The screen requires administration permission, as does the command. Without it, return 403.
+9. **Overview.** One row per scope with rules, ordered by branch, category, and policy ("any" first), with registry names, five main kinds (loan period, simultaneous checkouts, renewals, fines, holds), and the number of rules in the scope. Each row opens its scope.
+10. **Scope.** Three lists select branch, patron category, and policy, each with "any." For the selected scope, each kind appears in a row in the groups checkout, renewal, fines and suspension, holds, check-in, recalls, bookings, and article requests, with:
+    - the stored value for this scope, which can be edited;
+    - the effective value, resolved by `effective_rule`, and its origin: "this scope," the scope of another rule with registry names, or "no rule."
+11. A kind the scope does not permit (for example, `max_holds` with a policy selected) has no input. It shows only the effective value and the dimension the kind does not use.
+12. **Save** sends just the kinds changed from stored values in one `circ.set_rules`. An empty field deletes the rule. To store empty text on purpose (hiding a less specific rule), check "blank" beside the field. The checkbox is hidden for kinds that cannot be blank.
+13. A rejection shows the reason and redisplays the screen with the entered values, with no writes. The name of each kind and each rejection comes from Fluent.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- `Koha::CirculationRules::get_effective_rule`: busca com `branchcode`, `categorycode` e `itemtype` iguais ao pedido ou `NULL`, ordenada pelas três colunas de forma descendente, primeira linha. No MySQL, `NULL` fica por último numa ordem descendente.
-- `Koha::CirculationRules::set_rule`: escopo exigido por tipo, vazio que vira remoção, conferência de valor decimal.
-- `circulation_rules.rule_value` é `varchar(32)`.
+- `Koha::CirculationRules::get_effective_rule`: search with `branchcode`, `categorycode`, and `itemtype` equal to the request or `NULL`, sort by the three columns descending and take the first row. MySQL puts `NULL` last in descending order.
+- `Koha::CirculationRules::set_rule`: required scope by kind, empty value becoming removal, decimal value validation.
+- `circulation_rules.rule_value` is `varchar(32)`.
 
-## 3. Paridade
+## 3. Parity
 
-`exigida` na resolução. Prova:
+`exigida` for resolution. Evidence:
 
-- `scenarios/circulacao/regras-efetivas.koha.json`: as regras do oráculo e as efetivas que o Koha devolveu (`GET /api/v1/circulation_rules?effective=true`) para 24 combinações (unidade ou qualquer; duas categorias ou qualquer; três tipos de item ou qualquer). `crates/elzevir-scenarios/tests/rules.rs` resolve as mesmas regras no Elzevir: as 24 × 57 = 1.368 respostas são iguais. Os códigos do Koha viram ids genéricos dentro do teste e não chegam ao domínio.
-- O gravador é `tools/circ-rules-recorder/record.py`. As regras reais do oráculo são poucas, então ele acrescenta seis conjuntos temporários (unidade contra categoria, categoria contra tipo, vazio que esconde número, regra geral), grava e os remove, conferindo que as regras voltaram a ser as de antes.
-- Testes de unidade da resolução e dos valores; `crates/elzevir-store/tests/circulation_rules.rs`: gravar, trocar, apagar, vazio mantido, vazio que apaga, recusas sem gravar nada, política em uso.
-- `crates/elzevir/tests/circulation_rules.rs`, contra o servidor real: permissão, gravar pela tela só o que mudou, vazio marcado, origem do valor, recusa que mantém o digitado.
+- `scenarios/circulacao/regras-efetivas.koha.json`: oracle rules and the effective rules returned by Koha (`GET /api/v1/circulation_rules?effective=true`) for 24 combinations (branch or any, two categories or any, three item types or any). `crates/elzevir-scenarios/tests/rules.rs` resolves the same rules in Elzevir. All 24 × 57 = 1,368 responses match. Koha codes become generic IDs inside the test and do not reach the domain.
+- The recorder is `tools/circ-rules-recorder/record.py`. The oracle has few actual rules, so it adds six temporary sets (branch versus category, category versus type, empty value hiding a number, general rule), records, removes them, and checks that the original rules were restored.
+- Resolution and value unit tests. `crates/elzevir-store/tests/circulation_rules.rs`: save, replace, delete, preserve empty values, empty values that delete, rejections without writes, and policy in use.
+- `crates/elzevir/tests/circulation_rules.rs` against the actual server: permissions, save only changes through the screen, checked blank, value origin, and rejection that preserves entered values.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Regra vazia de unidade (`finedays` vazio em MAIN) vence `finedays = 2` de qualquer unidade para a categoria e o tipo exatos: o resultado é vazio.
-2. Pedido com unidade "qualquer" ignora todas as regras de unidade.
-3. Uma política nova, sem regra própria, recebe as regras de qualquer política.
+1. An empty branch rule (empty `finedays` at MAIN) takes precedence over `finedays = 2` for any branch with the exact category and type. The result is empty.
+2. A request with branch "any" ignores all branch-specific rules.
+3. A new policy with no rules of its own receives rules applicable to any policy.
 
-## 5. Desvios
+## 5. Deviations
 
-Nenhum na resolução. O Koha guarda o tipo de item no escopo; o Elzevir guarda a política de circulação, que é a mesma dimensão com outro nome (ADR 0003).
+None in resolution. Koha stores item type in the scope, and Elzevir stores circulation policy, the same dimension under another name (ADR 0003).

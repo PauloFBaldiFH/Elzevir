@@ -1,79 +1,79 @@
-# Conta do leitor no OPAC
+# Patron account in OPAC
 
-> Status: tarefa 3.10, partes a a d. Base: Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (tabela da Fase 3, linha 3.10) e [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §23 item 6. As partes são: entrada (a), empréstimos e débitos (b), renovação (c), reservas e histórico de leitura (d).
+> Status: task 3.10, parts a through d. Based on Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 3 table, row 3.10), and [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §23 item 6. Parts: sign-in (a), loans and debts (b), renewal (c), holds and reading history (d).
 
-## 1. Comportamento
+## 1. Behavior
 
-### Senha do leitor (parte a)
+### Patron password (part a)
 
-1. **Sem senha, sem conta.** Um leitor só entra no OPAC depois que a equipe define uma senha para ele. O leitor nasce sem senha.
-2. **Quem define.** A senha é definida na edição do leitor, por quem tem a permissão de leitores, pelo comando `patrons.set_password`. Uma senha nova substitui a anterior. Também dá para tirar a senha, e aí o leitor não entra mais.
-3. **Regra da senha.** A senha tem de 8 a 128 caracteres. Não pode ser igual à carteirinha nem ao CPF.
-4. **Guarda.** O servidor guarda só o hash Argon2id, nunca a senha. O comando que vai para o `audit_log` leva só o hash.
-4a. **Senha vinda do Koha.** O leitor migrado do Koha traz o hash bcrypt de lá ([migração](../migration/koha-patrons.md), item 12a). A entrada confere esse hash como o Koha (`C4::Auth::checkpw_hash`, sobre os bytes UTF-8 da senha) e, quando bate, troca pelo hash Argon2id da mesma senha, pelo comando `patrons.set_password` sem pessoa da equipe. Se a troca falhar, o leitor entra assim mesmo, e a troca é tentada no próximo login. Vale também para os tokens da API ([API](api.md), item 8).
+1. **No password, no account.** A patron can sign in to OPAC only after staff set a password. A new patron has no password.
+2. **Who sets it.** A user with patron permission sets the password while editing the patron, using `patrons.set_password`. A new password replaces the previous one. Removing the password is also possible and prevents the patron from signing in.
+3. **Password rule.** The password has 8 to 128 characters. It cannot equal the card number or CPF.
+4. **Storage.** The server stores only the Argon2id hash, never the password. The command logged in `audit_log` carries only the hash.
+4a. **Password from Koha.** A patron migrated from Koha brings its bcrypt hash ([migration](../migration/koha-patrons.md), item 12a). Sign-in verifies it as Koha does (`C4::Auth::checkpw_hash`, using the password's UTF-8 bytes) and, on a match, replaces it with the Argon2id hash of the same password via `patrons.set_password` without a staff user. If replacement fails, the patron still signs in and it is retried at the next login. This also applies to API tokens ([API](api.md), item 8).
 
-### Entrada (parte a)
+### Sign-in (part a)
 
-5. **Como entra.** O leitor entra pelo número da carteirinha e pela senha, no painel "Conta do leitor" do início do OPAC ou em `GET /conta/entrar`. O formulário vai para `POST /conta/entrar` e nunca pede o nome.
-6. **Recusa igual.** Carteirinha desconhecida, leitor sem senha e senha errada dão a mesma recusa, "Carteirinha ou senha incorretas". O tempo de resposta também é o mesmo, porque o servidor confere um hash de mentira quando não há hash de verdade. Assim, o OPAC não revela quais carteirinhas existem.
-7. **Tentativas.** Depois de **5 recusas seguidas** para a mesma carteirinha em 15 minutos, essa carteirinha fica bloqueada por 15 minutos, mesmo com a senha certa, com o aviso "Muitas tentativas; tente de novo mais tarde". O controle fica na memória do servidor e some quando ele reinicia. Uma entrada certa zera a contagem. As recusas da API REST contam junto ([API](api.md), item 13).
-8. **Inscrição vencida ou suspensão** não impedem a entrada. O leitor precisa ver a própria situação. Os bloqueios valem nas ações (partes c e d), com as mesmas recusas do balcão.
+5. **How to sign in.** The patron signs in with card number and password in the "Patron account" panel on the OPAC home page or at `GET /conta/entrar`. The form posts to `POST /conta/entrar` and never asks for a name.
+6. **Identical rejection.** An unknown card number, a patron without a password, and a wrong password receive the same rejection, "Incorrect card number or password." Response time is also the same because the server checks a dummy hash when there is no real hash. This keeps OPAC from revealing which card numbers exist.
+7. **Attempts.** After **5 consecutive rejections** for the same card number in 15 minutes, that number is locked for 15 minutes even with the correct password, with the message "Too many attempts. Try again later." The counter is in server memory and disappears on restart. A successful sign-in resets it. REST API rejections count toward the same limit ([API](api.md), item 13).
+8. **Expired enrollment or suspension** does not prevent sign-in. The patron needs to see their own status. Blocks apply to actions (parts c and d) with the same rejections as at the desk.
 
-### Sessão (parte a)
+### Session (part a)
 
-9. **Sessão própria.** A sessão do leitor é separada da sessão da equipe:
-   - o cookie é `elzevir_patron`, com `HttpOnly` e `SameSite=Lax`, e com `Secure` fora do modo de teste;
-   - o token anti-falsificação é próprio;
-   - a sessão expira depois de 30 minutos sem uso.
+9. **Separate session.** The patron session is separate from the staff session:
+   - cookie `elzevir_patron` with `HttpOnly` and `SameSite=Lax`, and `Secure` outside test mode;
+   - a separate anti-forgery token;
+   - session expiration after 30 minutes of inactivity.
 
-   Uma pessoa pode estar ao mesmo tempo na equipe e como leitora no mesmo navegador, sem que uma sessão dê acesso à outra.
-10. **Sair.** `POST /conta/sair`, com o token, encerra a sessão e volta ao início.
-11. **Muro.** A página do registro, guardada em cache por versão, nunca leva dado de leitor. O início do OPAC mostra no painel só o primeiro nome de quem entrou e é servido com `Cache-Control: no-store`. A página da conta também.
+   A person can be signed in as staff and patron in the same browser without either session granting access to the other.
+10. **Sign out.** `POST /conta/sair` with the token ends the session and returns to the home page.
+11. **Access boundary.** The record page is cached by version and never carries patron data. The OPAC home page shows only the signed-in patron's first name in the panel and is served with `Cache-Control: no-store`. So is the account page.
 
-### Página da conta
+### Account page
 
-12. `GET /conta` mostra o nome, a carteirinha, a unidade, a categoria e a validade da inscrição do próprio leitor. Sem sessão de leitor, leva a `/conta/entrar`.
-13. **Empréstimos (parte b).** A página lista os empréstimos do leitor, o primeiro a vencer primeiro, com o título, a data de devolução (com hora só quando não é o fim do dia), a marca "em atraso" quantas vezes foi renovado e o código de barras do exemplar, como no Koha (`opac-user.pl`).
-14. **Restrições.** Uma suspensão que vale hoje aparece com o dia em que acaba, ou com o aviso de falar com a biblioteca quando só a equipe a tira. A restrição por atraso aparece como bloqueio por itens em atraso. O leitor não tira restrição nenhuma.
-15. **Débitos.** A página mostra o total devido, quando há, e as linhas da conta, a mais nova primeiro: dia, o que é (multa por atraso, item perdido, taxa, pagamento, abono, com o código de barras do item quando a linha é de um item), valor e saldo. O pagamento é só no balcão.
-16. Os dados vêm das mesmas consultas da ficha do leitor na equipe, mas abrir a própria conta não grava no `audit_log`: o registro de abertura é para a equipe que vê dado alheio.
+12. `GET /conta` shows the patron's own name, card number, branch, category, and enrollment expiry. With no patron session, redirect to `/conta/entrar`.
+13. **Loans (part b).** The page lists the patron's loans, earliest due first, with title, due date (time only when it is not end of day), "overdue" marker, renewal count, and item barcode, as in Koha (`opac-user.pl`).
+14. **Restrictions.** An effective suspension shows when it ends, or a notice to contact the library when only staff can lift it. An overdue restriction appears as a block for overdue items. A patron cannot lift a restriction.
+15. **Debts.** The page shows the total owed when applicable and account lines, newest first: date, type (overdue fine, lost item, fee, payment, write-off, with item barcode for a line tied to an item), amount, and balance. Payment is at the desk only.
+16. The data comes from the same queries as the staff patron record. Opening one's own account does not write to `audit_log`. The open event is for staff viewing someone else's data.
 
-### Renovação (parte c)
+### Renewal (part c)
 
-17. Cada empréstimo mostra quantas renovações ainda restam pelas regras (Koha: `GetRenewCount`, `renewsleft`) e, quando resta alguma e não é empréstimo local, o botão "Renovar".
-18. `POST /conta/renovar`, com o token da sessão do leitor e o código de barras, renova pelo comando `circ.renew`, com as mesmas regras e na mesma ordem do balcão ([renovacao.md](../circulation/renewal.md)), sem passar por cima de nada. O comando leva o leitor (`by_patron`) e não tem ator da equipe no `audit_log`.
-19. Recusas próprias do OPAC, antes das regras:
-   - empréstimo de outra pessoa é tratado como sem empréstimo, para a página não revelar nada sobre ele;
-   - leitor com restrição valendo hoje (suspensão ou bloqueio por atraso) não renova pelo OPAC. A página não mostra os botões e diz para renovar no balcão. Koha: `opac-user.pl` esconde a renovação do leitor com `debarred`.
-20. Depois de renovar, a página volta para `/conta`. Se deu certo, diz o título e a nova data de devolução; se não, diz o motivo em texto para o leitor.
+17. Each loan shows how many renewals remain under the rules (Koha: `GetRenewCount`, `renewsleft`). When renewals remain and the loan is not on-site, it also shows "Renew."
+18. `POST /conta/renovar` with the patron session token and barcode renews using `circ.renew` with the same rules and order as the desk ([renewal](../circulation/renewal.md)), without any override. The command carries the patron (`by_patron`) and has no staff actor in `audit_log`.
+19. OPAC-specific rejections before the rules:
+   - someone else's loan is treated as no loan, so the page reveals nothing about it;
+   - a patron with a restriction in effect today (suspension or overdue block) cannot renew in OPAC. The page hides the buttons and says to renew at the desk. Koha: `opac-user.pl` hides renewal for patrons with `debarred`.
+20. After renewal the page returns to `/conta`. On success it shows title and new due date. Otherwise it gives the patron the reason in text.
 
-### Reservas e histórico de leitura (parte d)
+### Holds and reading history (part d)
 
-21. **Link.** A página do registro no OPAC mostra "Reservar" quando o registro tem exemplares e o OPAC tem contas de leitor. O link é o mesmo para todos (`/conta/reservar/{registro}`) e não depende de quem vê, então a página continua em cache por versão sem dado de leitor (item 11).
-22. **Página da reserva.** `GET /conta/reservar/{registro}` pede sessão de leitor (sem ela, leva a `/conta/entrar`) e é servida com `Cache-Control: no-store`. Mostra o título e a unidade de retirada, com a unidade do leitor já escolhida.
-23. **Pedir.** `POST /conta/reservar/{registro}`, com o token da sessão do leitor, faz uma **reserva de registro** pelo comando `circ.place_hold`, com as mesmas regras e na mesma ordem do balcão ([reservas.md](../circulation/holds.md), itens 3 e 4), sem passar por cima de nada, e com a dívida acima de `maxoutstanding`, que só recusa aqui e na API (item 3.3 de lá; Koha: `opac-reserve.pl` com `can_place_holds`). O comando não tem ator da equipe no `audit_log`. Se deu certo, volta para `/conta` com o aviso; se não, a página da reserva volta com o motivo em texto para o leitor (status 422).
-24. **Lista.** `/conta` lista as reservas do leitor, na ordem da ficha da equipe, com o título, a unidade de retirada e a situação: posição na fila, em trânsito ou "à sua espera até" o último dia de retirada.
-25. **Cancelar.** `POST /conta/reservas/{reserva}/cancelar`, com o token, cancela pelo comando `circ.cancel_hold` marcado como do leitor. O leitor só cancela reserva própria e ainda não separada: a reserva já separada (à espera ou em trânsito) é recusada e só o balcão a cancela. Koha: `Koha::Hold::is_cancelable_from_opac`.
-25a. **Suspender e retomar.** Com `patrons_suspend` ligada em `[circulation.holds]` do `elzevir.toml` (o padrão, como `SuspendHoldsOpac`), cada reserva ainda não separada tem "Suspender", com um dia final opcional, e cada suspensa tem "Retomar". `POST /conta/reservas/{reserva}/suspender` (com o token e `until` vazio ou `AAAA-MM-DD`) e `POST /conta/reservas/{reserva}/retomar` (com o token) passam pelo comando `circ.suspend_hold`, com as mesmas regras do balcão ([reservas](../circulation/holds.md), item 19): a reserva guarda a posição, e a lista mostra "Suspensa" ou "Suspensa até" o dia. Reserva separada é recusada com aviso; reserva de outro leitor ou que não existe não muda nada e volta para `/conta`; dia que não se lê dá 400. Com a chave desligada, os botões somem e as duas rotas dão 404. Koha: `opac-modrequest-suspend.pl`, que suspende e retoma a reserva que `is_cancelable_from_opac` aceita.
-26. **Histórico de leitura.** `/conta` diz se a biblioteca guarda os exemplares que o leitor devolve e oferece o botão para mudar. `POST /conta/historico`, com o token, grava a escolha pelo comando `patrons.set_reading_history`, sobe o `row_version` do leitor e não tem ator da equipe no `audit_log`.
-27. A escolha vale para as próximas devoluções. Parar de guardar não apaga o histórico já guardado, como no Koha (`opac-privacy.pl`, preferência `OPACPrivacy`); apagar o histórico antigo fica para depois.
+21. **Link.** The OPAC record page shows "Place hold" when the record has items and OPAC has patron accounts. The link is the same for everyone (`/conta/reservar/{registro}`). It does not depend on the visitor, so the page remains cached by version without patron data (item 11).
+22. **Hold page.** `GET /conta/reservar/{registro}` requires a patron session (without one, redirect to `/conta/entrar`) and is served with `Cache-Control: no-store`. It shows the title and pickup branch, defaulting to the patron's branch.
+23. **Place hold.** `POST /conta/reservar/{registro}` with the patron session token places a **record-level hold** via `circ.place_hold`, with the same rules and order as the desk ([holds](../circulation/holds.md), items 3 and 4), no override, and the debt check above `maxoutstanding` that rejects only here and in the API (item 3.3 there; Koha: `opac-reserve.pl` with `can_place_holds`). There is no staff actor in `audit_log`. On success, return to `/conta` with the notice. Otherwise, redisplay the hold page with the reason in text for the patron (status 422).
+24. **List.** `/conta` lists the patron's holds in staff-record order with title, pickup branch, and status: queue position, in transit, or "waiting for you until" the last pickup day.
+25. **Cancel.** `POST /conta/reservas/{reserva}/cancelar` with the token cancels using `circ.cancel_hold` marked as the patron's request. The patron can only cancel their own hold that has not been set aside. A hold set aside (waiting or in transit) is rejected and only the desk can cancel it. Koha: `Koha::Hold::is_cancelable_from_opac`.
+25a. **Suspend and resume.** With `patrons_suspend` enabled in `[circulation.holds]` in `elzevir.toml` (default, like `SuspendHoldsOpac`), each hold still to be set aside has "Suspend," with an optional end date, and each suspended hold has "Resume." `POST /conta/reservas/{reserva}/suspender` (with token and `until` blank or `AAAA-MM-DD`) and `POST /conta/reservas/{reserva}/retomar` (with token) go through `circ.suspend_hold` with the same rules as at the desk ([holds](../circulation/holds.md), item 19). The hold keeps its position and the list shows "Suspended" or "Suspended until" the date. A hold set aside is rejected with a notice. Another patron's or missing hold makes no change and returns to `/conta`. An unreadable date gives 400. Disabling the key hides buttons and both routes give 404. Koha: `opac-modrequest-suspend.pl` suspends and resumes holds accepted by `is_cancelable_from_opac`.
+26. **Reading history.** `/conta` says whether the library keeps the items the patron checks in and offers a button to change that. `POST /conta/historico` with the token saves the choice via `patrons.set_reading_history`, increases the patron's `row_version`, and has no staff actor in `audit_log`.
+27. The choice applies to future check-ins. Stopping retention does not erase history already kept, as in Koha (`opac-privacy.pl`, `OPACPrivacy` preference). Deleting old history comes later.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- Entrada: `C4::Auth::checkpw` e `opac-user.pl`. No Koha, o leitor entra pelo `userid` ou pela carteirinha, e aqui entra só pela carteirinha.
-- Tentativas: preferência `FailedLoginAttempts`. O Koha trava a conta no banco até a equipe destravar. Aqui o bloqueio é temporário e fica na memória do servidor, porque um bloqueio permanente deixaria qualquer pessoa trancar a conta de outra só errando a senha.
-- Tamanho da senha: `minPasswordLength` e `RequireStrongPassword`. Aqui o mínimo é fixo em 8 caracteres.
-- Renovação: `opac-renew.pl` e `opac-user.pl`. `OpacRenewalAllowed` fica fixo ligado. `BlockExpiredPatronOpacActions` vazio, como no padrão do Koha: inscrição vencida não impede renovar. Como `ReturnBeforeExpiry` está desligado, a nova data pode passar da validade da inscrição.
-- Reservas: `opac-reserve.pl`, `opac-modrequest-suspend.pl` e `Koha::Hold::is_cancelable_from_opac`. `SuspendHoldsOpac` é `patrons_suspend` em `[circulation.holds]`; `AutoResumeSuspendedHolds` fica fixa ligada, então o dia final sempre aparece. `OPACHoldRequests` e `OPACAllowUserToChooseBranch` ficam fixos ligados; `OPACAllowHoldDateInFuture`, fixo desligado. O leitor não escolhe exemplar.
-- Histórico de leitura: `opac-privacy.pl` e `OPACPrivacy`, ligado.
+- Sign-in: `C4::Auth::checkpw` and `opac-user.pl`. Koha accepts `userid` or card number. Here only the card number is used.
+- Attempts: `FailedLoginAttempts` preference. Koha locks the account in the database until staff unlock it. Here the lock is temporary and kept in server memory, because a permanent lock would let anyone lock another person's account just by entering the wrong password.
+- Password length: `minPasswordLength` and `RequireStrongPassword`. Here the minimum is fixed at 8 characters.
+- Renewal: `opac-renew.pl` and `opac-user.pl`. `OpacRenewalAllowed` stays enabled. `BlockExpiredPatronOpacActions` is blank, as in Koha's default: expired enrollment does not prevent renewal. Since `ReturnBeforeExpiry` is off, the new date can exceed enrollment expiry.
+- Holds: `opac-reserve.pl`, `opac-modrequest-suspend.pl`, and `Koha::Hold::is_cancelable_from_opac`. `SuspendHoldsOpac` is `patrons_suspend` in `[circulation.holds]`. `AutoResumeSuspendedHolds` stays enabled, so the end date always appears. `OPACHoldRequests` and `OPACAllowUserToChooseBranch` stay enabled, and `OPACAllowHoldDateInFuture` stays disabled. The patron does not select an item.
+- Reading history: `opac-privacy.pl` and `OPACPrivacy`, enabled.
 
-Não é área de paridade.
+This is outside parity areas.
 
-## 3. Fora desta versão
+## 3. Outside this version
 
-- O leitor trocar a própria senha.
-- Recuperar a senha por e-mail.
-- Entrar pelo CPF.
-- Configurar as regras de senha no `elzevir.toml`.
-- Reservar um exemplar escolhido, ou com data futura, pelo OPAC.
-- Apagar o histórico de leitura já guardado.
+- Patrons changing their own passwords.
+- Password recovery by email.
+- Signing in with CPF.
+- Configuring password rules in `elzevir.toml`.
+- Placing a hold on a selected item or with a future date in OPAC.
+- Deleting saved reading history.

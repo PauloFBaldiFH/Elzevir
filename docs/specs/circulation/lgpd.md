@@ -1,35 +1,35 @@
-# LGPD: ferramentas de privacidade do leitor
+# LGPD: patron privacy tools
 
-> Status: tarefa 5.4 completa: partes a (anonimizar um leitor), b (exportar os dados de um leitor) e c (prazos de guarda do histórico e dos leitores vencidos). Base: Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (tabela da Fase 5, linha 5.4) e [leitores.md](patrons.md) §6.
+> Status: task 5.4 complete, parts a (anonymize a patron), b (export patron data), and c (retention periods for history and expired patrons). Based on Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 5 table, row 5.4), and [patrons](patrons.md) §6.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Anonimizar um leitor
+### Anonymizing a patron
 
-1. O comando `patrons.anonymize` recebe o id do leitor. É definitivo: não há como desfazer, e o próprio comando no `audit_log` guarda só o id.
-2. É recusado enquanto o leitor tem empréstimo em aberto (`patron-error-has-loans`) ou reserva ativa (`patron-error-has-holds`), e para leitor que não existe ou já foi anonimizado. Quando passa, o cadastro perde carteirinha, sobrenome, nome, CPF, nascimento, e-mail, telefone, endereço, observação da equipe e senha do OPAC. A carteirinha passa a ser `anon-` seguido do id (é única e obrigatória), o sobrenome fica vazio, o histórico de leitura fica desligado e `anonymized_at` guarda o momento. Unidade, categoria, inscrição e validade ficam, para as estatísticas.
-3. Os empréstimos devolvidos (`returned_loans`) e as reservas encerradas (`ended_holds`) ficam, sem o leitor. A conta (débitos, créditos e o que foi pago) fica ligada ao registro anonimizado, porque é registro financeiro da biblioteca.
-4. Os avisos já gerados ficam (o que foi avisado e quando), sem o endereço para onde foram.
-5. **`audit_log`.** Todo comando registrado que traz a carteirinha ou o CPF do leitor perde, no objeto que é o leitor, os campos pessoais (os do item 2, e a senha em hash da migração do Koha). O resto do comando fica, e um homônimo, de outra carteirinha e sem o mesmo CPF, não é tocado. Os identificadores vêm do cadastro atual e das edições registradas (`patrons.update`); um objeto que é o leitor e traz outro identificador dele (a carteirinha antiga ao lado do CPF) faz esse identificador ser procurado também, até não aparecer nenhum novo.
-6. **Na tela.** O formulário de edição (`/equipe/leitores/{id}/editar`, permissão de leitores) tem a seção "Anonimizar", com o que será apagado e uma caixa "Entendo que não dá para desfazer". O envio vai para `POST /equipe/leitores/{id}/anonimizar`; sem a caixa marcada, volta 422 com o aviso; uma recusa volta ao formulário com a mensagem (422). Feito, a página redireciona (303) para a busca de leitores com o aviso "O leitor foi anonimizado".
-7. Um leitor anonimizado some da busca, da ficha (404), do formulário, do login do OPAC e do SIP2, e uma nova rodada da migração do Koha não lhe devolve empréstimos nem reservas.
+1. The `patrons.anonymize` command takes a patron ID. It is irreversible, and the command itself in `audit_log` stores only the ID.
+2. It is rejected for patrons with an open loan (`patron-error-has-loans`) or active hold (`patron-error-has-holds`), and for missing or already anonymized patrons. On success, the record loses card number, surname, given name, CPF, date of birth, email, phone, address, staff note, and OPAC password. Card number becomes `anon-` followed by the ID (it is unique and required), surname becomes empty, reading history is turned off, and `anonymized_at` stores the time. Branch, category, enrollment, and expiry remain for statistics.
+3. Returned loans (`returned_loans`) and ended holds (`ended_holds`) remain without the patron. The account (debits, credits, and amounts paid) stays linked to the anonymized record because it is a library financial record.
+4. Notices already generated remain (what was notified and when), without their destination address.
+5. **`audit_log`.** Every logged command carrying the patron's card number or CPF loses personal fields from the object representing that patron (the fields in item 2 and the password hash from Koha migration). The rest of the command remains, and a namesake with a different card number and a different CPF is untouched. Identifiers come from the current record and logged edits (`patrons.update`). If an object for the patron carries another of their identifiers (old card number alongside CPF), that identifier is searched too, until no new ones appear.
+6. **On screen.** The edit form (`/equipe/leitores/{id}/editar`, patron permission) has an "Anonymize" section explaining what will be erased and a checkbox "I understand this cannot be undone." Submission goes to `POST /equipe/leitores/{id}/anonimizar`. An unchecked box returns 422 with the notice. A rejection redisplays the form with its message (422). On success, redirect (303) to patron search with "The patron has been anonymized."
+7. An anonymized patron disappears from search, the record page (404), the form, OPAC login, and SIP2. Rerunning Koha migration does not restore loans or holds for that patron.
 
-### Exportar os dados de um leitor
+### Exporting a patron's data
 
-8. O comando `patrons.export` recebe o id do leitor e só registra, no `audit_log`, que a equipe tirou a cópia (quem e quando), como a abertura da ficha. Leitor que não existe ou foi anonimizado é recusado.
-9. A cópia é um documento JSON (`"format": "elzevir-patron-export/1"`) com tudo o que o Elzevir guarda do leitor:
-   - `patron`: o cadastro inteiro, com o CPF completo e os nomes da unidade e da categoria; a senha do OPAC aparece só como `opac_password` (sim ou não), nunca o hash;
-   - `loans`, `returned_loans`, `holds`, `ended_holds`: empréstimos em aberto e devolvidos, reservas ativas e encerradas, cada exemplar com código de barras e título;
-   - `account_lines` e `account_offsets`: a conta, linha a linha, e os movimentos entre as linhas;
-   - `restrictions`, `notices` e `notice_items`: suspensões e bloqueios, avisos gerados e os exemplares de cada aviso;
-   - `record_access`: quando a ficha foi aberta, o CPF mostrado ou a cópia tirada, sem dizer por quem (o login é dado do funcionário, não do leitor).
-   Cada lista traz todas as colunas da tabela, de modo que uma coluna nova entra sozinha.
-10. O registro de auditoria entra só como `record_access`; os comandos de cadastro e edição já estão representados pelo próprio cadastro.
-11. **Na tela.** O formulário de edição (permissão de leitores) tem a seção "Dados do leitor", com o botão "Baixar dados", que envia para `POST /equipe/leitores/{id}/exportar`. A resposta é o arquivo `leitor-{id}.json` para download (`Content-Disposition: attachment`, `Cache-Control: no-store`). O registro no `audit_log` acontece antes de os dados saírem do servidor. Cabe à biblioteca entregar o arquivo ao leitor que pedir (LGPD, art. 18, II, e art. 19).
+8. The `patrons.export` command receives the patron ID and only records in `audit_log` that staff made a copy (who and when), as with opening the record. A missing or anonymized patron is rejected.
+9. The copy is a JSON document (`"format": "elzevir-patron-export/1"`) containing everything Elzevir stores about the patron:
+   - `patron`: the whole record, with full CPF and branch and category names. The OPAC password appears only as `opac_password` (yes or no), never as the hash;
+   - `loans`, `returned_loans`, `holds`, `ended_holds`: open and returned loans, active and ended holds, each item with barcode and title;
+   - `account_lines` and `account_offsets`: the account line by line and movements between lines;
+   - `restrictions`, `notices`, and `notice_items`: suspensions and blocks, generated notices, and the items in each notice;
+   - `record_access`: when the record was opened, the CPF shown, or a copy made, without identifying who did it (the login is staff data, not patron data).
+   Each list includes every table column, so a new column appears automatically.
+10. Audit entries appear only as `record_access`. Registration and edit commands are represented by the record itself.
+11. **On screen.** The edit form (patron permission) has a "Patron data" section with a "Download data" button submitting to `POST /equipe/leitores/{id}/exportar`. The response is `leitor-{id}.json` for download (`Content-Disposition: attachment`, `Cache-Control: no-store`). The `audit_log` write happens before data leaves the server. The library is responsible for delivering the file to the requesting patron (LGPD, art. 18, II, and art. 19).
 
-### Prazos de guarda
+### Retention periods
 
-12. Dois prazos em `[privacy]` no `elzevir.toml`, em dias, os dois desligados por padrão:
+12. Two periods in `[privacy]` in `elzevir.toml`, in days, both off by default:
 
     ```toml
     [privacy]
@@ -37,38 +37,38 @@
     anonymize_expired_days = 1095   # leitor vencido há 3 anos é anonimizado
     ```
 
-    Chave desconhecida na seção é erro ao subir o servidor.
-13. **Histórico.** Com `reading_history_days`, o empréstimo devolvido e a reserva encerrada cujo dia (no fuso da biblioteca) é anterior a hoje menos o prazo perdem o leitor, mesmo de quem consentiu em guardar o histórico. O registro fica, sem o leitor, como no item 3.
-14. **Leitores vencidos.** Com `anonymize_expired_days`, o leitor cuja validade é hoje menos o prazo, ou antes, é anonimizado como no item 2, com a limpeza do `audit_log` (item 5). Fica como está, e é contado à parte, o leitor com empréstimo em aberto, reserva ativa ou saldo devedor na conta: a equipe resolve a pendência e a rodada seguinte o anonimiza.
-15. **Quando roda.** O servidor aplica os prazos ao subir e depois de hora em hora, junto com as multas e os avisos, pelo comando `patrons.apply_retention`; o comando só trabalha na primeira rodada de cada dia (`daily_runs`). O log operacional registra `patrons.retention_applied` com quantos registros do histórico perderam o leitor, quantos leitores foram anonimizados e quantos ficaram por pendência, ou `patrons.retention_failed`.
-16. O leitor anonimizado nunca é apagado: o registro fica para as estatísticas e para a conta.
+    An unknown key in the section is a server startup error.
+13. **History.** With `reading_history_days`, a returned loan or ended hold dated (in the library time zone) before today minus the period loses its patron link, even for a patron who consented to retention. The record stays without the patron, as in item 3.
+14. **Expired patrons.** With `anonymize_expired_days`, a patron whose expiry is today minus the period or earlier is anonymized as in item 2, with `audit_log` cleanup (item 5). A patron with an open loan, active hold, or outstanding debt on the account stays as is and is counted separately. Staff resolve the outstanding issue and the next run anonymizes the patron.
+15. **When it runs.** The server applies retention on startup and then hourly, alongside fines and notices, via `patrons.apply_retention`. The command only acts on the first run each day (`daily_runs`). The operational log records `patrons.retention_applied` with counts of history entries that lost their patron links, patrons anonymized, and patrons skipped for outstanding issues, or `patrons.retention_failed`.
+16. An anonymized patron is never deleted. The record stays for statistics and the account.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- `Koha::Patron::anonymize` (`reference/koha/Koha/Patron.pm`): recusa com empréstimos, limpa as colunas pessoais e marca `anonymized`. No Koha, campos obrigatórios recebem texto aleatório; aqui a carteirinha vira `anon-{id}` e os outros ficam vazios.
-- O Koha não tem uma cópia dos dados de um leitor; a preferência `GDPR_Policy` só pede, no OPAC, o consentimento à política de privacidade.
-- `Koha::Old::Checkouts::anonymize` e `misc/cronjobs/batch_anonymise.pl --days`: o histórico fica, sem o leitor (item 13).
-- `misc/cronjobs/cleanup_database.pl` com `PatronAnonymizeDelay` (`Koha::Patrons::search_anonymize_candidates`): anonimiza quem venceu há mais dias que o prazo (item 14). `LockExpiredDelay` e `PatronRemovalDelay` não têm equivalente (item 16 e desvios).
+- `Koha::Patron::anonymize` (`reference/koha/Koha/Patron.pm`): rejects patrons with loans, clears personal columns, and marks `anonymized`. Koha fills required fields with random text. Here the card number becomes `anon-{id}` and the other fields become empty.
+- Koha has no patron data copy. The `GDPR_Policy` preference only requests consent to the privacy policy in OPAC.
+- `Koha::Old::Checkouts::anonymize` and `misc/cronjobs/batch_anonymise.pl --days`: history remains without the patron (item 13).
+- `misc/cronjobs/cleanup_database.pl` with `PatronAnonymizeDelay` (`Koha::Patrons::search_anonymize_candidates`): anonymizes those whose expiry was more days ago than the period (item 14). `LockExpiredDelay` and `PatronRemovalDelay` have no equivalents (item 16 and deviations).
 
-## 3. Paridade
+## 3. Parity
 
-`livre`. Prova: `crates/elzevir-store/tests/patrons.rs` (carteirinha trocada e homônimo poupado no `audit_log`, segunda anonimização recusada), `crates/elzevir-store/tests/koha_migration.rs` (recusa com empréstimos, histórico e conta mantidos sem o leitor, `audit_log` da migração limpo só para o leitor, nova rodada da migração, exportação com cadastro sem hash, empréstimos, reservas, conta e `record_access`, nada de outro leitor, e cópia recusada depois de anonimizar), teste de unidade de `patron_privacy` e `crates/elzevir/tests/patrons.rs` (permissão, download com cabeçalho de anexo, confirmação, redirecionamento, ficha 404 e busca vazia). Prazos: `crates/elzevir-store/tests/patrons.rs` (histórico antigo sem o leitor e o recente com ele, só o vencido sem pendência anonimizado, dívida e empréstimo poupam, a mesma data não repete e o dia seguinte roda), teste de unidade de `patron_retention` (contagem dos dias) e `crates/elzevir/src/config.rs` (a seção `[privacy]`).
+`livre`. Evidence: `crates/elzevir-store/tests/patrons.rs` (changed card number and namesake spared in `audit_log`, second anonymization rejected), `crates/elzevir-store/tests/koha_migration.rs` (rejection with loans, history and account preserved without the patron, migration `audit_log` cleaned only for the patron, another migration run, export with record without hash, loans, holds, account and `record_access`, no other patron's data, copy rejected after anonymization), `patron_privacy` unit test, and `crates/elzevir/tests/patrons.rs` (permission, download with attachment header, confirmation, redirect, record 404, empty search). Periods: `crates/elzevir-store/tests/patrons.rs` (old history without the patron and recent history with them, only expired patron without outstanding issues anonymized, debt and loans spare patrons, same date does not repeat and the next day runs), `patron_retention` unit test (day count), and `crates/elzevir/src/config.rs` (`[privacy]` section).
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Leitor que trocou de carteirinha e manteve o CPF: a inscrição com a carteirinha antiga é achada pelo CPF.
-2. Leitor que trocou de carteirinha e tirou o CPF na mesma edição: a edição registrada traz a carteirinha nova; a antiga só é achada se outro registro a ligar a ele (item 5).
-3. Leitor com dívida em aberto: a anonimização pela equipe é aceita, e a dívida continua na conta do registro anonimizado; o prazo do item 14 não o anonimiza enquanto deve.
-4. Prazo de histórico de 1 dia: o devolvido ontem fica; o de anteontem perde o leitor.
+1. Patron changed card number and kept CPF: original registration with old card number is found by CPF.
+2. Patron changed card number and removed CPF in the same edit: the logged edit has the new card number, and the old one is found only if another entry links it to that patron (item 5).
+3. Patron with outstanding debt: staff anonymization succeeds and debt stays on the anonymized record's account. Item 14 retention does not anonymize them while they owe.
+4. History period of 1 day: a loan returned yesterday retains the patron. One returned the day before yesterday loses the patron.
 
-## 5. Desvios
+## 5. Deviations
 
-- O Koha anonimiza leitor e histórico em passos separados (`anonymize` e `batch_anonymise.pl`); aqui um só comando faz os dois para o leitor.
-- O Koha não mexe no `action_logs`; o Elzevir limpa o `audit_log` (item 5).
-- No Koha, `batch_anonymise.pl` poupa quem escolheu guardar o histórico "para sempre" (`privacy = 0`); no Elzevir a escolha do leitor é só guardar ou não, e o prazo da biblioteca vale para todos (item 13).
-- O Koha só anonimiza o leitor vencido que também está bloqueado (`LockExpiredDelay`) e não olha a dívida; o Elzevir não bloqueia contas e poupa quem deve (item 14).
-- O Koha pode apagar o leitor anonimizado (`PatronRemovalDelay`); o Elzevir o mantém (item 16).
+- Koha anonymizes patron and history in separate steps (`anonymize` and `batch_anonymise.pl`). Here one command does both for the patron.
+- Koha leaves `action_logs` untouched. Elzevir cleans `audit_log` (item 5).
+- In Koha, `batch_anonymise.pl` spares patrons who chose to keep history "forever" (`privacy = 0`). In Elzevir the patron only chooses whether to keep history, and the library's period applies to everyone (item 13).
+- Koha anonymizes expired patrons only if they are also blocked (`LockExpiredDelay`) and does not check debt. Elzevir does not block accounts and spares patrons with debt (item 14).
+- Koha can delete anonymized patrons (`PatronRemovalDelay`). Elzevir keeps them (item 16).
 
-## 6. Limites
+## 6. Limits
 
-Ficam fora do alcance do comando: os logs do servidor em disco, os backups feitos antes e as cópias impressas de avisos e recibos. A biblioteca cuida deles pelo seu prazo de guarda.
+Outside the command's reach: server logs on disk, earlier backups, and printed copies of notices and receipts. The library manages them under its retention policy.

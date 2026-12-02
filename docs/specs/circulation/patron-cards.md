@@ -1,42 +1,42 @@
-# Carteirinhas dos leitores
+# Patron cards
 
-> Status: tarefa 5.6, parte b (carteirinhas). A parte a, as etiquetas de lombada, está em [etiquetas.md](../catalog/labels.md), com o motor de impressão (Typst embutido). Base: Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (tabela da Fase 5, linha 5.6).
+> Status: task 5.6, part b (patron cards). Part a, spine labels, is in [labels](../catalog/labels.md), with the print engine (embedded Typst). Based on Koha 26.05.05 and [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 5 table, row 5.6).
 
-## 1. Comportamento
+## 1. Behavior
 
-1. `GET /equipe/leitores/carteirinhas?leitor=…` baixa `carteirinhas.pdf` com uma carteirinha para cada leitor dado, na ordem dada, cada um uma vez. Pede a permissão de circulação ou de leitores, como a busca de leitores. São no máximo 50 carteirinhas por vez, o mesmo teto da busca; mais que isso é recusado (413). Sem leitor ou com um valor que não é número, a resposta é 400; se nenhum dos leitores existe (ou todos foram anonimizados), 404. Leitor que não existe no meio dos outros é pulado.
-2. **Dados da carteirinha:** nome (prenome e sobrenome), cartão, categoria, unidade de origem, último dia da inscrição (escrito como a língua da interface escreve datas) e o cartão em código de barras. São os dados que a lista da busca já mostra; nada de CPF, contato ou endereço.
-3. **Código de barras:** Code 39, o tipo padrão das carteirinhas do Koha, com `*` no começo e no fim. Ele codifica algarismos, letras maiúsculas, espaço e `- . $ / + %`. Um cartão com outro caractere (minúscula, acento) sai sem as barras, só com o número escrito.
-4. **Modelo editável:** como as etiquetas, a carteirinha é composta pelo Typst a partir de um modelo `.typ`. O padrão é uma folha A4 com 10 cartões de 85,6 × 54 mm (o tamanho de cartão de crédito), em 2 colunas e 5 linhas, cada um com borda fina para o corte. A unidade vai no alto, depois o nome, a categoria e a validade, e o código de barras com o número embaixo. Para mudar, a biblioteca copia o modelo e o aponta no `elzevir.toml`:
+1. `GET /equipe/leitores/carteirinhas?leitor=…` downloads `carteirinhas.pdf` with one card per supplied patron, in supplied order, without duplicates. It requires circulation or patron permission, as does patron search. The limit is 50 cards at a time, the same as search. More are rejected (413). No patron or a nonnumeric value gives 400. If none of the patrons exists or all were anonymized, return 404. A missing patron among others is skipped.
+2. **Card data:** name (given name and surname), card number, category, home branch, last date of enrollment (formatted in the interface language), and card number as a barcode. These are the data already shown in the search list, without CPF, contact details, or address.
+3. **Barcode:** Code 39, the default type for Koha cards, with `*` at the beginning and end. It encodes digits, uppercase letters, spaces, and `- . $ / + %`. A card number with any other character (lowercase, accented) is printed without bars and shows only the written number.
+4. **Editable template:** as with labels, Typst composes the card from a `.typ` template. The default is an A4 sheet with 10 cards measuring 85.6 × 54 mm (credit card size), in 2 columns and 5 rows, each with a thin cutting border. Branch at the top, then name, category, and expiry, then barcode with the number below. To change it, the library copies the template and points to it in `elzevir.toml`:
 
    ```toml
    [printing]
    patron_cards = "modelos/carteirinhas.typ"
    ```
 
-5. O modelo recebe em `sys.inputs.data` a lista `cards` (cada uma com `name`, `surname`, `first_name`, `cardnumber`, `category`, `branch`, `expires` e `bars`, as larguras das barras e espaços em módulos estreitos, começando por barra) e `texts`, as palavras em volta dos dados na língua da interface (`cardnumber` e `expires`). As mesmas regras das etiquetas valem: sem arquivo, sem pacote, sem data, só as fontes do Typst.
-6. **Onde imprimir:** a lista da busca de leitores tem o link para imprimir as carteirinhas de todos os encontrados, e a ficha do leitor tem um botão para a carteirinha dele.
+5. The template receives in `sys.inputs.data` the `cards` list (each with `name`, `surname`, `first_name`, `cardnumber`, `category`, `branch`, `expires`, and `bars`, the bar and space widths in narrow modules, starting with a bar) and `texts`, the surrounding labels in the interface language (`cardnumber` and `expires`). Label rules also apply: no files, packages, or date, and only Typst fonts.
+6. **Where to print:** patron search lists have a link to print cards for every patron found, and the patron record has a button for that patron's card.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- `patroncards/create-pdf.pl` (uma carteirinha por leitor, do lote, da lista ou dos leitores escolhidos) e `C4::Patroncards::Patroncard::_draw_barcode` (Code 39 com `*`).
-- O criador de carteirinhas do Koha (`patroncards/`, com modelos, perfis, leiautes e imagens no banco) é substituído pelo modelo Typst (doc 03, §3.4).
+- `patroncards/create-pdf.pl` (one card per patron, from the batch, list, or selected patrons) and `C4::Patroncards::Patroncard::_draw_barcode` (Code 39 with `*`).
+- The Typst template (doc 03, §3.4) replaces Koha's card creator (`patroncards/`, with templates, profiles, layouts, and images in the database).
 
-## 3. Paridade
+## 3. Parity
 
-`livre` (carteirinhas não estão entre as áreas de paridade exigida). Prova:
+`livre` (patron cards are outside required parity). Evidence:
 
-- testes de unidade em `elzevir-domain::labels`: barras do Code 39 e recusa do que ele não codifica. A tabela foi conferida com a da biblioteca `python-barcode`, e uma carteirinha impressa foi lida de volta pelo `zbarimg`;
-- testes em `elzevir-app::printing`: dados da carteirinha;
-- testes em `elzevir-print`: 10 por folha e limite;
-- `crates/elzevir/tests/patrons.rs`, contra o servidor: link na busca e botão na ficha, permissão, PDF, leitor repetido, recusas;
-- o teste da configuração dos modelos.
+- unit tests in `elzevir-domain::labels`: Code 39 bars and rejection of character values it cannot encode. The table was checked against the `python-barcode` library, and a printed card was scanned back with `zbarimg`;
+- tests in `elzevir-app::printing`: card data;
+- tests in `elzevir-print`: 10 per sheet and the limit;
+- `crates/elzevir/tests/patrons.rs` against the server: search link, record button, permission, PDF, duplicate patron, rejections;
+- the template configuration test.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. O mesmo leitor duas vezes na lista: uma carteirinha só.
-2. Leitor sem prenome: o nome é só o sobrenome.
+1. The same patron twice in the list: one card.
+2. Patron without a given name: the name is just the surname.
 
-## 5. Desvios
+## 5. Deviations
 
-- O Koha guarda leiautes, imagens e lotes de carteirinhas no banco e permite Code 39 com dígito verificador (`CODE39MOD`, `CODE39MOD10`) e outros tipos; o Elzevir imprime direto da busca ou da ficha, em Code 39 simples, e o resto do desenho fica no modelo Typst.
+- Koha stores card layouts, images, and batches in the database and allows Code 39 with a check digit (`CODE39MOD`, `CODE39MOD10`) and other types. Elzevir prints directly from search or the record in plain Code 39, and the Typst template defines the rest of the design.
