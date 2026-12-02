@@ -8,9 +8,18 @@ use elzevir_app::staff::StaffId;
 use rusqlite::{Connection, OptionalExtension, params};
 
 pub(super) fn list(db: &Connection, owner: StaffId, sql: bool) -> rusqlite::Result<Library> {
-    db.prepare("SELECT d.id,d.name,d.revision,r.mode FROM report_definitions d JOIN report_revisions r
-        ON r.report_id=d.id AND r.revision=d.revision WHERE owner=?1 AND (?2 OR r.mode='blocks') ORDER BY d.name,d.id LIMIT 100")?
-        .query_map(params![owner.0,sql], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?)))?.collect()
+    let mut statement = db.prepare(
+        "SELECT d.id, d.name, d.revision, r.mode, r.saved_at
+         FROM report_definitions d JOIN report_revisions r
+           ON r.report_id=d.id AND r.revision=d.revision
+         WHERE d.owner=?1 AND (?2 OR r.mode='blocks')
+         ORDER BY d.name, d.id LIMIT 100",
+    )?;
+    statement
+        .query_map(params![owner.0, sql], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?))
+        })?
+        .collect()
 }
 
 pub(super) fn load(

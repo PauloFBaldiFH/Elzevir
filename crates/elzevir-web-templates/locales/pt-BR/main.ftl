@@ -1349,6 +1349,7 @@ reports-chart = Gráfico
 reports-chart-scope = Maiores grupos do relatório completo, em ordem de contagem. O total é excluído.
 reports-chart-omitted = Outros grupos na tabela:
 studio-search = Buscar relatórios
+studio-recent = Salvos recentemente
 studio-sort = Ordenar por
 studio-prev = Página anterior
 studio-page-size = Relatórios por página

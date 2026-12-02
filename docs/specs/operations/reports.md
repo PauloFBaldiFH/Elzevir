@@ -102,6 +102,10 @@ Blocks and SQL use the same isolated projection, keeping operator SQL away
 from the library database. No patron data is copied. See ADR 0009 and the
 matrix in `docs/evidence/reports-studio/` for coverage and remaining milestones.
 
+The private library shows when each report’s current revision was saved (UTC).
+Choose **Recently saved** to see the latest edits first. Reports saved in the same
+second appear in title order, including across page boundaries.
+
 Saved definitions are private to the account and institution. Each save
 records a revision with the mode and original text or validated tree. The
 parameter value is excluded. Editing an existing definition requires the

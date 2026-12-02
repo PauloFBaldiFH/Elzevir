@@ -76,7 +76,7 @@ pub struct ReportStudio<'a> {
     pub search: String,
     /// Authoring method selected in the library filter.
     pub method: String,
-    /// List order, by name or revision.
+    /// List order by title, revision number or save time.
     pub order: String,
     /// Current one-based library page.
     pub page: usize,
@@ -85,7 +85,7 @@ pub struct ReportStudio<'a> {
     /// Selected number of saved definitions per page.
     pub page_size: usize,
     /// Owner's saved definitions.
-    pub library: Vec<(i64, String, i64, String)>,
+    pub library: Vec<(i64, String, i64, String, String)>,
     /// Interface language.
     pub t: &'a I18n,
     /// Session token.
