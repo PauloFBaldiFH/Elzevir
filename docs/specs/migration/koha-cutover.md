@@ -1,76 +1,78 @@
-# Troca do Koha: o roteiro do dump ao servidor no ar (v0)
+# Switching from Koha: from dump to running server (v0)
 
-> Status: v0, tarefa 6.1 do [doc 03](../../architecture/03-reconstruction-strategy.md) (Fase 6, ensaio da troca real, aprovada por Paulo em 2026-11-27). Base: [leitores](koha-patrons.md), [circulação](koha-circulation.md) e [preferências](koha-preferences.md) do Koha, e a [importação do Koha em SQL](../catalog/universal-import.md) (§1.8). Critério: **o roteiro roda do dump até o servidor no ar sem passo manual fora dele**.
+> Status: v0, task 6.1 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 6, rehearsal of the actual cutover, approved by Paulo on 2026-11-27). Basis: Koha [patrons](koha-patrons.md), [circulation](koha-circulation.md), and [preferences](koha-preferences.md), and [Koha SQL import](../catalog/universal-import.md) (§1.8). Acceptance criterion: **the procedure goes from the dump to a running server without manual steps outside it**.
 
-Até a Fase 5, trocar o Koha pedia quatro comandos e dois arquivos. O acervo vinha de uma exportação MARC (`export_records.pl`) ou de um dump parcial, porque a importação recusa o dump inteiro do banco. Os leitores e a circulação vinham do `koha-dump` pelo `migrate-koha`, que precisava rodar duas vezes: os empréstimos esperam o acervo. Este comando faz tudo isso numa ordem só, a partir do dump que o `koha-dump` grava.
+Through Phase 5, switching from Koha required four commands and two files. The collection came from a MARC export (`export_records.pl`) or a partial dump, because import rejects a full database dump. Patrons and circulation came from `koha-dump` through `migrate-koha`, which had to run twice because checkouts depend on the collection. This command performs the same work in one sequence from the dump written by `koha-dump`.
 
-## 1. Comportamento
+## 1. Behavior
 
-### O roteiro
+### The procedure
 
-1. A troca tem três comandos, nesta ordem:
-   1. `elzevir init --data-dir DIR --name NOME` cria a pasta de dados e o primeiro administrador, como em qualquer instalação;
-   2. `elzevir switch-from-koha --data-dir DIR DUMP` traz tudo do Koha (itens 2 a 12);
-   3. `elzevir serve --data-dir DIR` sobe o servidor.
-   O backup depois da troca é o comando de sempre (`elzevir backup create`). A [seção 5](#5-roteiro-do-ensaio) traz o roteiro do ensaio com os cuidados da LGPD.
-2. `switch-from-koha` lê o `DUMP` como o `migrate-koha` (dump inteiro do banco, `mysqldump --databases`, com ou sem gzip) e trava a pasta de dados: com o servidor no ar, nada é lido.
-3. **Pasta limpa.** O comando recusa uma pasta que já tem Instâncias no acervo, com a mensagem: a troca parte de uma pasta nova, para que nada do Koha se misture com um acervo que já existe. Leitores e circulação já migrados por um `migrate-koha` anterior também fazem a pasta ser recusada.
-4. **Ler tudo antes de gravar.** O dump é lido três vezes, uma por leitura (preferências, acervo, migração), em vez de ser guardado inteiro na memória; cada leitura guarda só as tabelas de que precisa, com os limites de cada uma. Só depois das três leituras darem certo algo é gravado: um dump com defeito não deixa a pasta pela metade.
+1. Run three commands in this order:
+   1. `elzevir init --data-dir DIR --name NOME` creates the data directory and the first administrator, as for any installation.
+   2. `elzevir switch-from-koha --data-dir DIR DUMP` brings everything over from Koha (items 2 to 12).
+   3. `elzevir serve --data-dir DIR` starts the server.
 
-### Os passos, em ordem
+   After the switch, use the usual backup command (`elzevir backup create`). [Section 5](#5-rehearsal-procedure) gives the rehearsal procedure with LGPD safeguards.
+2. `switch-from-koha` reads `DUMP` the same way as `migrate-koha` (a full database dump, `mysqldump --databases`, with or without gzip) and locks the data directory. If the server is running, the command stops before reading.
+3. **Clean directory.** The command rejects a directory whose collection already contains Instances. Its message explains that the switch starts with a new directory to keep Koha data separate from an existing collection. It also rejects a directory with patrons or circulation already migrated by an earlier `migrate-koha`.
+4. **Read everything before writing.** The command reads the dump three times, once per reader (preferences, collection, migration). Each reader stores only the tables it needs and applies its own limits, so the full dump never has to fit in memory. Writing starts only after all three reads succeed, so a malformed dump cannot leave the directory partially migrated.
 
-5. **Preferências.** As preferências viram `elzevir.toml` como no `import-koha-prefs`. Se a pasta ainda não tem `elzevir.toml`, ele é escrito ali. Se já tem, o arquivo da biblioteca fica como está e o resultado vai para `elzevir.koha.toml`, ao lado, para revisão. Em nenhum caso um arquivo existente é sobrescrito; um `elzevir.koha.toml` antigo é recusado.
-6. **Unidades, categorias e leitores.** Primeira parte do `migrate-koha` (itens 4 a 16 de [leitores-do-koha.md](koha-patrons.md)): as unidades entram antes do acervo, para que os exemplares as encontrem pelo código do Koha.
-7. **Tipos de item.** Os tipos de item que os exemplares usam e a borda MARC ainda não conhece são criados como no `import --create-codes`, mas com o nome que o Koha dá (`itemtypes.description`), e não com o código. Um tipo sem linha em `itemtypes` fica com o código como nome. Os tipos que só as regras de circulação usam (item 7a) também são criados.
-7a. **Regras de circulação** (tarefa 6.3a). Cada linha de `circulation_rules` vira uma regra do Elzevir com o mesmo nome (`rule_name`) e o mesmo valor (`rule_value`, que guarda o vazio e os espaços), no escopo achado pelos códigos do Koha: a unidade por `branchcode`, a categoria por `categorycode` e a política por `itemtype`; `NULL` ou vazio é "qualquer". A regra é conferida como o `circ.set_rules` confere ([regras](../circulation/rules.md), item 5). Fica de fora, com o `id` e o motivo no relatório, a regra sem `rule_name`, de um tipo que o Koha 26.05 não tem, num escopo que o tipo não usa, com valor longo demais ou monetário que não é decimal, vazia num tipo que não pode ficar vazio (o Koha apaga essa regra) ou com um código que o Elzevir não tem. As regras entram numa escrita só (`patrons.migrate_koha_rules`), depois dos tipos de item e antes do acervo.
-7b. **Calendário** (tarefa 6.3b). Os feriados do Koha entram no calendário da mesma unidade, achada pelo `branchcode`, como o `circ.change_calendar` os grava ([calendário](../circulation/calendar.md)). Eles são dado da biblioteca, não do sistema: nenhum vira padrão, e uma biblioteca que começa do zero tem o calendário vazio (Paulo, 2026-11-27). Para cada linha:
-    - De `repeatable_holidays`, a linha com `weekday` fecha esse dia da semana (0 é domingo), mesmo que tenha dia e mês. A linha sem `weekday` fecha o dia e o mês todo ano. Koha: `Koha::Calendar::_init`.
-    - De `special_holidays`, a linha fecha a data, ou abre a data quando `isexception` é verdadeiro para o Perl, isto é, nem `NULL`, nem vazio, nem `0`. As linhas da mesma unidade e da mesma data valem como uma só, aberta quando alguma é exceção. Koha: `Koha::Calendar::_holidays`, `MAX(isexception)`. Entra a primeira linha, por `id`, no estado que vale.
-    - O Koha aceita título vazio e o Elzevir não. O título vazio recebe a primeira linha da descrição, cortada em 50 caracteres, ou `(Koha)` quando não há descrição. A descrição acima de 2.000 caracteres é cortada. O relatório conta os dois casos.
+### Steps in order
 
-    Fica de fora, com a tabela, o `id` e o motivo no relatório:
-    - a linha sem `id`, sem `branchcode`, sem dia da semana nem data;
-    - o dia da semana acima de 6;
-    - o dia que não existe, como 31 de abril;
-    - a linha que repete o dia de outra linha anterior da mesma unidade;
-    - a unidade que o Elzevir não tem.
+5. **Preferences.** The command converts preferences to `elzevir.toml` as `import-koha-prefs` does. If the directory does not already contain `elzevir.toml`, it writes that file. Otherwise it keeps the library's file and writes `elzevir.koha.toml` beside it for review. Existing files are never overwritten. The command rejects an existing `elzevir.koha.toml`.
+6. **Branches, categories, and patrons.** The first part of `migrate-koha` (items 4 to 16 of [patron migration](koha-patrons.md)). Branches are imported before the collection so items can find them by Koha code.
+7. **Item types.** Item types used by items and missing from the MARC boundary are created as with `import --create-codes`, using the Koha name (`itemtypes.description`). If a type has no row in `itemtypes`, use its code as the name. The command also creates types used only by circulation rules (item 7a).
+7a. **Circulation rules** (task 6.3a). Each `circulation_rules` row becomes an Elzevir rule with the same name (`rule_name`) and value (`rule_value`, preserving empty values and spaces). Koha codes resolve the scope by `branchcode` for branch, `categorycode` for category, and `itemtype` for policy. `NULL` and empty mean "any." The command validates the rule as `circ.set_rules` does ([rules](../circulation/rules.md), item 5). It excludes a rule and reports its `id` and reason when `rule_name` is missing, the type is unknown to Koha 26.05, the type does not use the scope, the value is too long, a monetary value is not decimal, the type disallows an empty value and the value is empty (Koha deletes such a rule), or a code is missing from Elzevir. Rules are imported in one write (`patrons.migrate_koha_rules`) after the item types and before the collection.
+7b. **Calendar** (task 6.3b). Koha holidays go into the calendar for the branch matched by `branchcode`, as `circ.change_calendar` writes them ([calendar](../circulation/calendar.md)). They belong to the library. There are no default holidays, and a library starting from scratch has an empty calendar (Paulo, 2026-11-27). For each row:
+    - In `repeatable_holidays`, a row with `weekday` closes that weekday (0 is Sunday) even when the row has a day and month. A row without `weekday` closes that day and month each year. Koha: `Koha::Calendar::_init`.
+    - In `special_holidays`, a row closes that date, or opens it if `isexception` is true in Perl (anything other than `NULL`, empty, or `0`). Rows with the same branch and date count as one. The date is open if any row is an exception. Koha: `Koha::Calendar::_holidays`, `MAX(isexception)`. Use the first row by `id` with the resulting status.
+    - Koha accepts empty titles. Elzevir fills them with the first line of the description, truncated to 50 characters, or `(Koha)` when there is no description. Descriptions over 2,000 characters are truncated. The report counts both cases.
 
-    As datas passadas também entram, porque as multas dos atrasos em curso contam os dias fechados. O calendário vai em escritas de até 5.000 entradas (`patrons.migrate_koha_calendar`), depois das regras.
-8. **Acervo.** `biblio_metadata` e `items` do dump inteiro entram pelo mesmo caminho da importação do Koha em SQL (importação universal, §1.8): mesmo leitor de tabelas, mesma montagem do `952`, mesmo MARCXML guardado como origem e mesma escritora. A diferença está em dois pontos. As outras tabelas do banco são puladas sem guardar valor nenhum, em vez de fazerem o dump ser recusado como backup completo. E o limite é o do dump inteiro (8 GiB), não o do arquivo de importação. Origem `koha-dump`. Um registro cujo MARCXML o Elzevir não consegue ler (XML quebrado, mais de um registro no valor, campos demais ou `999 $c` diferente do `biblionumber`) fica de fora com os seus exemplares, e a troca segue com os outros; a importação continua recusando o arquivo inteiro nesse caso, porque lá quem importa corrige o arquivo e tenta de novo, e na troca um registro estragado da produção não pode parar a biblioteca.
-9. **Circulação.** O restante do `migrate-koha`: empréstimos, reservas, contas e histórico, que agora encontram os exemplares e as Instâncias.
-10. **Índice.** O índice de busca é construído inteiro antes de o comando terminar, para que o primeiro `serve` não comece reindexando.
-11. **Relatório.** Sem dado pessoal, como os do `migrate-koha`: para cada passo, o tempo que levou e as contagens (preferências, regras de circulação, entradas do calendário, registros lidos e gravados, exemplares, recusas pelo número do Koha, leitores, empréstimos, reservas, contas, histórico, documentos no índice), seguidos dos relatórios dos passos 6 e 9 como o `migrate-koha` os escreve.
-12. **Falha na gravação.** Cada passo grava em lotes, como os comandos que ele reúne; uma falha da escritora (disco cheio, por exemplo) para o roteiro com o nome do passo, e o que já foi gravado fica. Como a pasta deixou de estar limpa, o ensaio recomeça numa pasta nova.
+    The following rows are excluded, with the table, `id`, and reason reported:
+    - a row without an `id`, without a `branchcode`, or without a weekday or date;
+    - a weekday greater than 6;
+    - a date that does not exist, such as April 31;
+    - a row that repeats a day from an earlier row for the same branch;
+    - a branch that Elzevir does not have.
 
-## 2. Casos de borda
+    Past dates also carry over because fines on active overdue checkouts take closed days into account. The calendar is written in batches of up to 5,000 entries (`patrons.migrate_koha_calendar`) after the rules.
+8. **Collection.** `biblio_metadata` and `items` from the full dump go through the Koha SQL import path (universal import, §1.8). It uses the same table reader, `952` construction, MARCXML stored as the source, and writer. For the switch, the reader skips other tables without retaining values. The size limit is the full-dump limit (8 GiB). The source is `koha-dump`. If Elzevir cannot read a record's MARCXML (malformed XML, multiple records in one value, too many fields, or `999 $c` differing from `biblionumber`), the switch skips that record and its items and continues. Universal import still rejects the entire file in this case. An importer can fix and resubmit a file, while the switch lets the library proceed with valid production records.
+9. **Circulation.** The rest of `migrate-koha` covers checkouts, holds, accounts, and history, which can now find their items and Instances.
+10. **Index.** The command builds the full search index before it exits so the first `serve` does not start with a reindex.
+11. **Report.** Like `migrate-koha` reports, it contains no personal data. It lists each step's elapsed time and counts (preferences, circulation rules, calendar entries, records read and written, items, rejections by Koha number, patrons, checkouts, holds, accounts, history, index documents), followed by the reports for steps 6 and 9 as written by `migrate-koha`.
+12. **Write failure.** Each step writes in batches, as the underlying commands do. A writer failure (for instance, a full disk) stops the procedure and names the step. Completed writes remain. The directory is no longer clean, so restart the rehearsal in a fresh directory.
 
-1. Dump sem `biblio_metadata`, sem `borrowers` ou sem `systempreferences`: recusado na leitura, antes de gravar qualquer coisa, nem o `elzevir.toml` (item 4).
-2. Exemplar de uma unidade que não está em `branches`: o registro é recusado, como na importação, e o relatório o nomeia pelo `biblionumber`; os empréstimos e reservas dele ficam de fora, com o número do Koha.
-3. Registro sem exemplar: entra, como na importação.
-4. Registro com MARCXML ilegível (item 8): o relatório o conta entre os recusados e o nomeia pelo `biblionumber`, com o motivo, sem valor do registro, e com o `itemnumber` de cada exemplar dele; os empréstimos e reservas desses exemplares ficam de fora, com o número do Koha. No catálogo do oráculo, 10 registros tinham `<subfield code=" ">`, que o leitor passou a aceitar como o Koha aceita; o que ainda for ilegível cai aqui. Provado no oráculo em 2026-11-27 com uma cópia do dump em que o registro 16 teve o `</record>` tirado de propósito: a troca gravou os outros 18.918 registros e 30.032 exemplares, listou o 16 com os exemplares 17 e 18, e o `verify-koha` explicou os três, sem diferença sem explicação. O banco do oráculo não foi alterado.
+## 2. Edge cases
 
-## 3. Origem no Koha
+1. A dump without `biblio_metadata`, `borrowers`, or `systempreferences` is rejected during reading, before writing any data or `elzevir.toml` (item 4).
+2. An item at a branch missing from `branches` causes the record to be rejected, as with import. The report identifies it by `biblionumber` and reports the excluded checkouts and holds with their Koha numbers.
+3. A record without items is imported, as with universal import.
+4. For a record with unreadable MARCXML (item 8), the report counts it among the rejections and gives its `biblionumber`, reason, and each item's `itemnumber`, without including record values. It reports the excluded checkouts and holds for those items by Koha number. In the oracle catalog, 10 records had `<subfield code=" ">`, which the reader now accepts as Koha does. Anything still unreadable falls into this case. Tested on the oracle on 2026-11-27 with a dump copy from which the `</record>` of record 16 was deliberately removed. The switch wrote the other 18,918 records and 30,032 items and listed record 16 with items 17 and 18. `verify-koha` explained all three, with zero unexplained differences. The oracle database was left intact.
 
-- `Koha::CirculationRules::set_rule` (a conferência de cada regra); `Koha::Calendar::_init` e `_holidays` (como o Koha lê o calendário).
-- `debian/scripts/koha-dump` (o formato do dump) e as tabelas `biblio_metadata`, `items`, `itemtypes`, `circulation_rules`, `repeatable_holidays` e `special_holidays` de `installer/data/mysql/kohastructure.sql`.
-- O resto vem das specs de migração e da importação citadas no topo.
+## 3. Koha sources
 
-## 4. Paridade
+- `Koha::CirculationRules::set_rule` (validation of each rule), `Koha::Calendar::_init` and `_holidays` (how Koha reads the calendar).
+- `debian/scripts/koha-dump` (dump format) and the `biblio_metadata`, `items`, `itemtypes`, `circulation_rules`, `repeatable_holidays`, and `special_holidays` tables in `installer/data/mysql/kohastructure.sql`.
+- The rest comes from the migration and import specifications linked above.
 
-`livre` (migração). Prova:
-- testes de unidade da leitura do acervo no dump inteiro e dos tipos de item (`elzevir-app`);
-- um teste do binário com um dump sintético no formato do `koha-dump`, com leitores fictícios, acervo, empréstimo e preferências: confere o relatório, o `elzevir.toml`, a pasta recusada na segunda vez e a busca encontrando o registro (`crates/elzevir/tests/cli.rs`);
-- o ensaio da [seção 5](#5-roteiro-do-ensaio) com a cópia da Castro Alves, cujo relatório (sem dado pessoal) Paulo traz para o projeto.
+## 4. Parity
 
-## 5. Roteiro do ensaio
+`livre` (migration). Evidence includes:
 
-O ensaio roda na máquina de Paulo ou na VM do oráculo, nunca na nuvem, porque o dump tem leitores reais (LGPD):
+- unit tests for reading the collection and item types from the full dump (`elzevir-app`);
+- a binary test with a synthetic dump in `koha-dump` format, with fictitious patrons, a collection, a checkout, and preferences. It checks the report, `elzevir.toml`, rejection of the directory on the second run, and that search finds the record (`crates/elzevir/tests/cli.rs`);
+- the [section 5](#5-rehearsal-procedure) rehearsal with the Castro Alves copy. Paulo brings the report, which has no personal data, to the project.
 
-1. Gerar o dump na produção com `koha-dump`, copiar para a máquina do ensaio e não guardar em mais nenhum lugar.
-2. Rodar `elzevir init` numa pasta nova, `elzevir switch-from-koha` com o dump e depois `elzevir verify-koha` com o mesmo dump ([verificação](koha-verification.md)), e guardar os dois relatórios, que não têm dado pessoal.
-3. Subir o `elzevir serve` e conferir o balcão e o OPAC (tarefas 6.3 e 6.4).
-4. Apagar a pasta e o dump no fim do ensaio.
+## 5. Rehearsal procedure
 
-## 6. Desvios
+Run the rehearsal on Paulo's machine or the oracle VM. The dump contains real patron data, so keep it out of the cloud (LGPD).
 
-- A importação do acervo pelo dump inteiro, que a importação universal recusa como backup completo, só existe neste comando: a tela de importação continua aceitando só o dump parcial, porque lá o dump passa pelo navegador e por um lote guardado.
+1. Generate the production dump with `koha-dump`, copy it to the rehearsal machine, and store it nowhere else.
+2. Run `elzevir init` in a fresh directory, then `elzevir switch-from-koha` and `elzevir verify-koha` with the same dump ([verification](koha-verification.md)). Keep both reports, which contain no personal data.
+3. Start `elzevir serve` and check the circulation desk and the OPAC (tasks 6.3 and 6.4).
+4. Delete the directory and dump at the end of the rehearsal.
+
+## 6. Deviations
+
+- Only this command imports the collection from a full dump. Universal import rejects a full backup. The import screen continues to accept partial dumps only because it passes the dump through the browser and stores it in a batch.

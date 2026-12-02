@@ -1,12 +1,12 @@
-# Desvios conhecidos
+# Known deviations
 
-Diferenças **intencionais** entre o Elzevir e o Koha 26.05.05 nas áreas de paridade exigida (datas e calendário, multas, fila de reservas, exportação MARC, SIP2, Z39.50; ver [04-decisoes.md](architecture/04-decisions.md), §2).
+**Intentional** differences between Elzevir and Koha 26.05.05 in areas requiring parity (dates and calendars, fines, the hold queue, MARC export, SIP2, Z39.50. See [doc 04](architecture/04-decisions.md), §2).
 
-Regra: o Elzevir é exato por padrão. Um cenário diferencial só pode divergir do oráculo do Koha se o desvio estiver listado aqui. O executor de cenários (tarefa 1.0) lê este arquivo, aceita a divergência de um cenário listado e rejeita qualquer outra; `cargo xtask check-deviations` (no CI) valida o formato.
+The rule is exact parity by default. A differential scenario may diverge from the Koha oracle only if the deviation is listed here. The scenario runner (task 1.0) reads this file, accepts a listed scenario's difference, and rejects all others. `cargo xtask check-deviations` validates the format in CI.
 
-## Formato
+## Format
 
-Cada desvio é uma seção `## DEV-NNNN: título` com **um** bloco `deviation` de chaves simples, seguido do motivo em prosa:
+Each deviation is a `## DEV-NNNN: título` section with **one** `deviation` block of simple keys, followed by the reason in prose:
 
 ````text
 ## DEV-0001: Vencimento não cai em feriado cadastrado depois do empréstimo
@@ -23,18 +23,18 @@ date: 2026-11-12
 Por que divergimos, o que o Koha faz, o que o Elzevir faz e como isso aparece para a biblioteca.
 ````
 
-| Chave | Obrigatória | Conteúdo |
+| Key | Required | Contents |
 |---|---|---|
-| `id` | sim | `DEV-` + 4 dígitos, igual ao título, em ordem crescente |
-| `area` | sim | `circulacao`, `multas`, `reservas`, `marc`, `sip2` ou `z3950` |
-| `koha` | sim | Sub(s) do Koha afetadas, separadas por vírgula |
-| `scenarios` | sim | Cenário(s) que divergem, separados por vírgula |
-| `decided_by` | sim | Quem aprovou |
-| `date` | sim | `AAAA-MM-DD` |
+| `id` | yes | `DEV-` + 4 digits, matching the title, in ascending order |
+| `area` | yes | `circulacao`, `multas`, `reservas`, `marc`, `sip2`, or `z3950` |
+| `koha` | yes | Affected Koha subs, separated by commas |
+| `scenarios` | yes | Diverging scenarios, separated by commas |
+| `decided_by` | yes | Who approved it |
+| `date` | yes | `AAAA-MM-DD` |
 
-## Desvios
+## Deviations
 
-## DEV-0001: Apagar um fechamento semanal ou anual mantém as exceções abertas
+## DEV-0001: Deleting a weekly or annual closure keeps open exceptions
 
 ```deviation
 id: DEV-0001
@@ -45,9 +45,9 @@ decided_by: Paulo
 date: 2026-11-19
 ```
 
-O Koha, ao apagar um fechamento semanal, marca como fechadas (`isexception = 0`) as exceções da unidade cujo `WEEKDAY()` do MySQL é igual ao dia guardado. Como o `WEEKDAY()` conta a partir de segunda-feira e o dia guardado a partir de domingo, as datas atingidas são as do dia seguinte. Ao apagar um fechamento anual, faz o mesmo com as exceções daquele dia e mês. Nos dois casos, datas que a biblioteca abriu de propósito passam a fechar. O Elzevir apaga só o fechamento e deixa as exceções como estão. O cálculo do vencimento e da multa com um calendário dado é igual ao do Koha; a diferença aparece só depois dessa edição ([calendario.md](specs/circulation/calendar.md), §5).
+When deleting a weekly closure, Koha marks as closed (`isexception = 0`) the branch's exceptions whose MySQL `WEEKDAY()` equals the stored day. Because `WEEKDAY()` counts from Monday and the stored day from Sunday, the dates affected are those on the following day. When deleting an annual closure, it does the same with exceptions for that day and month. In both cases, dates the library intentionally opened become closed. Elzevir deletes only the closure and keeps the exceptions as they are. Due date and fine calculations for a given calendar match Koha. The difference appears only after this edit ([calendar](specs/circulation/calendar.md), §5).
 
-## DEV-0002: Um fechamento novo num dia já fechado troca o título
+## DEV-0002: A new closure on an already closed day replaces the title
 
 ```deviation
 id: DEV-0002
@@ -58,9 +58,9 @@ decided_by: Paulo
 date: 2026-11-19
 ```
 
-O `tools/newHolidays.pl` do Koha não grava uma entrada num dia que já é feriado (`isHoliday`). O Elzevir grava e troca o título da entrada do mesmo tipo. Os dias fechados são os mesmos; muda só o nome mostrado ([calendario.md](specs/circulation/calendar.md), §5).
+Koha's `tools/newHolidays.pl` does not save an entry on an existing holiday (`isHoliday`). Elzevir saves it and replaces the title of the entry of the same type. The closed days are the same, and only the displayed name changes ([calendar](specs/circulation/calendar.md), §5).
 
-## DEV-0003: O servidor SIP2 v0 responde `96` às mensagens que não trata
+## DEV-0003: The SIP2 v0 server returns `96` for unsupported messages
 
 ```deviation
 id: DEV-0003
@@ -71,9 +71,9 @@ decided_by: Paulo
 date: 2026-11-26
 ```
 
-O Koha trata bloqueio do leitor (`01`), reserva (`15`), atualização do exemplar (`19`), habilitação do leitor (`25`), pagamento (`37`) e renovar tudo (`65`), e aceita transações guardadas offline (`BI` e o `98` com `offline_ok`). O Elzevir v0 trata login, estado do terminal, leitor, exemplar, empréstimo, devolução, renovação e fim de sessão; às outras responde `96`, não as anuncia no `BX` e diz `N` em `offline_ok`. Um terminal que segue o `BX` não as envia ([sip2.md](specs/circulation/sip2.md), itens 13 e 29).
+Koha handles blocking patrons (`01`), holds (`15`), item updates (`19`), enabling patrons (`25`), payment (`37`), and renewing all (`65`), and accepts transactions queued offline (`BI` and `98` with `offline_ok`). Elzevir v0 handles login, terminal status, patron, item, checkout, check-in, renewal, and end of session. Other messages receive `96`, are not advertised in `BX`, and `offline_ok` says `N`. A terminal that follows `BX` does not send them ([SIP2](specs/circulation/sip2.md), items 13 and 29).
 
-## DEV-0004: Saudação e unidades do SIP2 saem com o nome do Elzevir e da unidade
+## DEV-0004: SIP2 uses the Elzevir name in its greeting and branch names for branches
 
 ```deviation
 id: DEV-0004
@@ -84,9 +84,9 @@ decided_by: Paulo
 date: 2026-11-26
 ```
 
-O Koha começa a mensagem de tela do leitor com `Greetings from Koha. ` escreve as unidades (`AO`, `AQ`, `AP`, `BG`, `CT`) pelo código do `branchcode` e a categoria do leitor (`PC`) pelo `categorycode`. O Elzevir escreve `Greetings from Elzevir. `, as unidades e a categoria pelo nome, porque o núcleo não tem códigos de unidade nem de categoria ([fronteira arquitetural](../CLAUDE.md)). Um terminal configurado com o código da unidade do Koha passa a usar o nome cadastrado no Elzevir ([sip2.md](specs/circulation/sip2.md), itens 16 e 30).
+Koha starts the patron screen message with `Greetings from Koha. ` and writes branches (`AO`, `AQ`, `AP`, `BG`, `CT`) by `branchcode` and patron category (`PC`) by `categorycode`. Elzevir writes `Greetings from Elzevir. ` and uses names for branches and categories because the core has no branch or category codes ([architectural boundary](../CLAUDE.md)). A terminal configured with a Koha branch code switches to the name registered in Elzevir ([SIP2](specs/circulation/sip2.md), items 16 and 30).
 
-## DEV-0005: O SIP2 não cobra taxa de empréstimo nem de renovação
+## DEV-0005: SIP2 charges no checkout or renewal fees
 
 ```deviation
 id: DEV-0005
@@ -97,4 +97,4 @@ decided_by: Paulo
 date: 2026-11-26
 ```
 
-O Koha informa no `12` e no `30` a taxa de aluguel do tipo de item (`BV`, `BH`, `BT`). O Elzevir não tem tipos de item nem taxas de empréstimo, então o `BV` dessas respostas não sai ([sip2.md](specs/circulation/sip2.md), item 30).
+Koha reports the item type's rental fee in `12` and `30` (`BV`, `BH`, `BT`). Elzevir has no item types or checkout fees, so `BV` is omitted from those responses ([SIP2](specs/circulation/sip2.md), item 30).

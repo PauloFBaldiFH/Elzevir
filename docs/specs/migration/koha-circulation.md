@@ -1,56 +1,56 @@
-# Migração do Koha, parte 2: empréstimos, reservas, contas e histórico (v0)
+# Koha migration, part 2: checkouts, holds, accounts, and history (v0)
 
-> Status: v0, tarefas 5.2a (empréstimos e reservas, itens 1 a 8) 5.2b (contas dos leitores, itens 9 a 13) e 5.2c (empréstimos devolvidos, itens 14 a 17) do [doc 03](../../architecture/03-reconstruction-strategy.md) (Fase 5). Base: [parte 1](koha-patrons.md), [empréstimo](../circulation/checkout.md), [renovação](../circulation/renewal.md), [reservas](../circulation/holds.md), [conta](../circulation/account.md), [devolução](../circulation/check-in.md) e a [importação do Koha](../catalog/universal-import.md). Critério: **cada empréstimo e cada reserva em curso no Koha chega ao leitor e ao exemplar certos, na ordem da fila, e cada conta chega inteira, com o mesmo saldo, ou aparece no relatório com o motivo**.
+> Status: v0, tasks 5.2a (checkouts and holds, items 1 to 8), 5.2b (patron accounts, items 9 to 13), and 5.2c (returned checkouts, items 14 to 17) of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 5). Basis: [part 1](koha-patrons.md), [checkout](../circulation/checkout.md), [renewal](../circulation/renewal.md), [holds](../circulation/holds.md), [account](../circulation/account.md), [check-in](../circulation/check-in.md), and [Koha import](../catalog/universal-import.md). Acceptance criterion: **every active checkout and hold in Koha reaches the right patron and item, in queue order, and every account arrives complete, with the same balance, or appears in the report with a reason**.
 
-O mesmo `elzevir migrate-koha` da parte 1, depois de gravar os leitores, grava os empréstimos e as reservas do dump as contas dos leitores e, por fim, os empréstimos já devolvidos. O acervo precisa ter vindo antes, pela importação com origem e casamento por `biblionumber`: é por ela que o Elzevir sabe qual Instância e qual exemplar correspondem aos números do Koha. Nenhum número do Koha entra no núcleo; tudo é achado pelas tabelas de borda que a importação e a parte 1 preencheram.
+After writing the patrons, the same `elzevir migrate-koha` from part 1 writes the dump's checkouts and holds, the patrons' accounts, and finally the checkouts that have already been returned. Import the collection first, with provenance and matching by `biblionumber`. That import tells Elzevir which Instance and item correspond to the Koha numbers. Koha numbers stay outside the core. The import and part 1 populate the boundary tables used for all lookups.
 
-## 1. Comportamento
+## 1. Behavior
 
-### Como os números do Koha são achados
+### Looking up Koha numbers
 
-1. O leitor, pelo `borrowernumber` que a parte 1 guardou. O exemplar, pelo `itemnumber` que a importação guardou (952$9); quando nenhum ou mais de um exemplar o tem, pelo código de barras que `items.barcode` dá a esse `itemnumber`. A Instância, pelo `biblionumber` (999$c) que a importação guardou. A unidade, pelo código. Nada achado, ou achado mais de uma vez, deixa a linha de fora com o motivo (item 6).
+1. Find the patron by the `borrowernumber` saved in part 1. Find the item by the `itemnumber` saved during import (952$9). When zero or multiple items have that number, use the barcode that `items.barcode` gives for that `itemnumber`. Find the Instance by the `biblionumber` (999$c) saved during import. Find the branch by code. A missing or ambiguous match excludes the row, with the reason recorded (item 6).
 
-### Empréstimos
+### Checkouts
 
-2. Cada linha de `issues` vira um empréstimo em curso: `issuedate` como saída, `date_due` como vencimento, os dois no fuso da biblioteca; `branchcode` como unidade do empréstimo; `renewals_count` e `lastreneweddate` como renovações; `onsite_checkout` como empréstimo local. Linha sem `issue_id`, leitor, exemplar, saída, vencimento ou unidade fica de fora como incompleta.
-3. O empréstimo é gravado como o Koha o tinha, sem passar pelas regras de circulação (limite, bloqueio, vencimento calculado): a regra vale para os empréstimos novos, e o que o Koha já emprestou continua emprestado. O exemplar sobe de versão, para o OPAC mostrá-lo emprestado. Exemplar que já tem empréstimo no Elzevir não recebe outro: se é do mesmo leitor, a linha conta como já migrada; se é de outro, fica de fora.
+2. Each `issues` row becomes an active checkout. Use `issuedate` as the checkout time and `date_due` as the due time, both in the library time zone. Use `branchcode` as the checkout branch, `renewals_count` and `lastreneweddate` for renewal details, and `onsite_checkout` for on-site checkout. A row missing an `issue_id`, patron, item, checkout time, due time, or branch is excluded as incomplete.
+3. The checkout is written as it was in Koha, bypassing circulation rules such as limits, blocks, and due-date calculation. Those rules apply to new checkouts. An item checked out in Koha stays checked out. The item version is incremented so the OPAC shows it as on loan. An item with an existing Elzevir checkout cannot receive a second one. If the patron matches, the row counts as already migrated. If the patron differs, the row is excluded.
 
-### Reservas
+### Holds
 
-4. Cada linha de `reserves` vira uma reserva, conforme `found`:
+4. Each `reserves` row becomes a hold according to `found`.
 
    | Koha | Elzevir |
    |---|---|
-   | vazio | na fila da Instância, na posição de `priority` |
-   | `W`, `P` | separada e esperando na unidade de retirada desde `waitingdate` (sem ela, `reservedate`), até `expirationdate` |
-   | `T` | separada e em trânsito para a unidade de retirada |
+   | empty | queued for the Instance, at the `priority` position |
+   | `W`, `P` | captured and waiting at the pickup branch from `waitingdate` (or `reservedate` if absent) through `expirationdate` |
+   | `T` | captured and in transit to the pickup branch |
 
-   `reservedate` é o dia da reserva (meia-noite no fuso da biblioteca como hora de criação), `branchcode` a unidade de retirada, `item_level_hold` se o leitor pediu aquele exemplar, `itemnumber` o exemplar pedido ou separado. Reserva separada sem exemplar fica de fora como incompleta.
-5. As reservas são gravadas na ordem do Koha: por registro, primeiro as separadas, depois pela posição na fila, depois pelo número da reserva; cada uma da fila entra no fim da fila da Instância, e a fila é renumerada como numa reserva nova. A reserva em trânsito abre a transferência do exemplar, de onde ele está para a unidade de retirada, como ao separar no balcão. Leitor que já tem reserva da Instância não recebe outra: a linha conta como já migrada.
-6. A reserva da fila suspensa no Koha (`suspend`) chega suspensa, até o dia de `suspend_until` (a hora é descartada, como o Koha a corta) ou sem data ([reservas.md](../circulation/holds.md), item 19), e o relatório a conta. Desvios conscientes, contados no relatório: a data final de uma reserva na fila (`expirationdate` sem `found`) é descartada, porque a reserva do Elzevir na fila não expira. Transferências que não são de reserva não são migradas.
+   `reservedate` is the date the hold was placed (creation time is midnight in the library time zone), `branchcode` is the pickup branch, `item_level_hold` indicates whether the patron requested that item, and `itemnumber` is the requested or captured item. A captured hold without an item is excluded as incomplete.
+5. The migration writes holds in Koha order for each record. It writes captured holds first, then orders by queue position and then by hold number. It appends each queued hold to the Instance's queue, which it renumbers as for a new hold. A hold in transit opens an item transfer from its current branch to the pickup branch, as when staff capture it at the desk. If the patron already has a hold on the Instance, the row counts as already migrated.
+6. A queued hold suspended in Koha (`suspend`) arrives suspended through the date in `suspend_until` (the time is discarded, as in Koha) or indefinitely ([holds.md](../circulation/holds.md), item 19). The report counts it. The report also counts deliberate deviations. The end date of a queued hold (`expirationdate` without `found`) is discarded because queued holds in Elzevir do not expire. Transfers unrelated to holds are excluded.
 
-### Escrita e relatório
+### Writing and reporting
 
-7. São no máximo 500 empréstimos e 500 reservas por comando de escrita (`patrons.migrate_koha_circulation`, com registro no `audit_log`). Rodar de novo não duplica nada (itens 3 e 5).
-8. O relatório segue o da parte 1, só com contagens e números do Koha: empréstimos migrados e deixados de fora, com o `issue_id` e o motivo; reservas migradas e deixadas de fora, com o `reserve_id` e o motivo, e as contagens do item 6; quantos já estavam migrados.
+7. Each write command (`patrons.migrate_koha_circulation`, recorded in `audit_log`) handles at most 500 checkouts and 500 holds. Rerunning does not create duplicates (items 3 and 5).
+8. The report follows part 1 and contains only counts and Koha numbers. It lists checkouts migrated and excluded, with their `issue_id` and reason, and holds migrated and excluded, with their `reserve_id` and reason. It includes the item 6 counts and the number of rows already migrated.
 
-### Contas
+### Accounts
 
-9. A conta inteira de cada leitor vem, linha a linha, paga ou não (decisão de Paulo, 2026-11-26): cada `accountlines` vira um lançamento com o tipo (`debit_type_code` ou `credit_type_code`, exatamente um), `status`, `amount` e `amountoutstanding` em centavos (arredondados à metade para longe do zero, contados no relatório), `date` como dia do lançamento (sem ela, `timestamp`) e `timestamp` como última mudança, no fuso da biblioteca. Linha sem número, leitor, tipo, valor ou data fica de fora.
-10. O tipo é um dos que todo Koha instala ([conta.md](../circulation/account.md), item 27). Um tipo criado pela biblioteca no Koha chega como `MANUAL` (débito) ou `CREDIT` (crédito), e o relatório conta cada código; o código local não entra no Elzevir. O exemplar (`itemnumber`) e a unidade (`branchcode`) vêm quando estão no Elzevir; senão o lançamento vem sem eles. A multa ligada a um empréstimo em curso (`issue_id`) fica ligada ao empréstimo migrado, para a multa diária continuar a mesma multa em vez de abrir outra.
-11. Os movimentos (`account_offsets`) vêm com a conta, ligando os mesmos lançamentos: `CREATE`, `APPLY`, `OVERDUE_INCREASE`, `OVERDUE_DECREASE` e `VOID`, com o valor e o momento. Movimento que não liga nenhum lançamento migrado fica de fora, contado. O saldo de cada lançamento é o do Koha; os movimentos são o histórico dele.
-12. A conta de um leitor vai inteira num só comando (`patrons.migrate_koha_accounts`, cerca de 500 lançamentos por comando). Leitor que não veio deixa a conta de fora. Leitor que já tem algum lançamento no Elzevir conta como já migrado e não recebe nada: a migração roda com o servidor parado, logo depois dos leitores, e uma conta só começa com ela.
-13. O relatório diz quantas contas, lançamentos e movimentos vieram, quantas já estavam migradas, os leitores cujas contas ficaram de fora, os lançamentos de fora com o `accountlines_id`, os movimentos de fora, os valores arredondados e os tipos locais trazidos como `MANUAL` ou `CREDIT`, com o código e a contagem.
+9. The migration brings over every line of each patron's account, whether paid or unpaid (Paulo's decision, 2026-11-26). Each `accountlines` row becomes an entry with its type (exactly one of `debit_type_code` and `credit_type_code`), `status`, `amount` and `amountoutstanding` in cents (rounded half away from zero and counted in the report), `date` as the entry date (or `timestamp` if absent), and `timestamp` as the last change in the library time zone. A row missing a number, patron, type, amount, or date is excluded.
+10. The type is one of the types installed by every Koha installation ([account.md](../circulation/account.md), item 27). A type created locally in Koha arrives as `MANUAL` (debit) or `CREDIT` (credit). The report counts each local code, and Elzevir does not store it. The item (`itemnumber`) and branch (`branchcode`) carry over if they exist in Elzevir. Otherwise the entry arrives without them. A fine tied to an active checkout (`issue_id`) stays linked to the migrated checkout so the daily fine keeps accruing on the same entry.
+11. Account movements (`account_offsets`) come with the account and link the same entries. They include `CREATE`, `APPLY`, `OVERDUE_INCREASE`, `OVERDUE_DECREASE`, and `VOID`, with their amount and time. Movements that link to no migrated entry are excluded and counted. Each entry keeps its Koha balance. The movements provide its history.
+12. A patron's account is written in full in one command (`patrons.migrate_koha_accounts`, about 500 entries per command). The migration excludes accounts of patrons it did not migrate. A patron who already has an entry in Elzevir counts as already migrated and receives no entries. The migration runs with the server stopped, immediately after migrating patrons, and creates each account from scratch.
+13. The report lists counts of migrated accounts, entries, and movements, accounts already migrated, patrons whose accounts were excluded, excluded entries with their `accountlines_id`, excluded movements, rounded amounts, and local types brought over as `MANUAL` or `CREDIT` with their code and count.
 
-### Empréstimos devolvidos
+### Returned checkouts
 
-14. Cada linha de `old_issues` vira um empréstimo devolvido: `issuedate`, `date_due` e `returndate` no fuso da biblioteca, `branchcode` como unidade do empréstimo, `checkin_library` como unidade da devolução (sem ela, a do empréstimo), `renewals_count` e `onsite_checkout`. Linha sem `issue_id`, exemplar, unidade, saída, vencimento ou devolução fica de fora como incompleta; exemplar ou unidade que não está no Elzevir também.
-15. O leitor fica no empréstimo devolvido só quando veio na migração e guarda o histórico de leitura (`privacy` do Koha, [parte 1](koha-patrons.md), item 8), como numa devolução feita no Elzevir ([devolução](../circulation/check-in.md)). Os outros, e os que o Koha já tinha anonimizado, vêm sem leitor: contam para o exemplar, nunca para uma pessoa.
-16. Cada `issue_id` trazido fica na tabela de borda `koha_keys` (tipo 3, migração 65). Rodar de novo não traz o mesmo empréstimo duas vezes. São no máximo 500 por comando de escrita (`patrons.migrate_koha_history`).
-17. O relatório diz quantos vieram, quantos guardam o leitor, quantos já estavam migrados e os de fora, com o `issue_id` e o motivo.
+14. Each `old_issues` row becomes a returned checkout. Use `issuedate`, `date_due`, and `returndate` in the library time zone, `branchcode` as the checkout branch, `checkin_library` as the return branch (or the checkout branch if absent), and `renewals_count` and `onsite_checkout`. A row missing an `issue_id`, item, branch, checkout time, due time, or return time is excluded as incomplete. A row whose item or branch does not exist in Elzevir is also excluded.
+15. The returned checkout retains the patron only if they were migrated and have chosen to keep their reading history (Koha's `privacy`, [part 1](koha-patrons.md), item 8), as on a return in Elzevir ([check-in](../circulation/check-in.md)). The others, including those Koha already anonymized, arrive without patrons and count only toward the item's history.
+16. Each imported `issue_id` is stored in the `koha_keys` boundary table (kind 3, migration 65). Rerunning does not import the same checkout twice. Each write command (`patrons.migrate_koha_history`) handles at most 500.
+17. The report gives the number imported, the number retaining a patron, the number already migrated, and the exclusions with their `issue_id` and reason.
 
-## 2. Testes
+## 2. Tests
 
-- `crates/elzevir-app/tests/koha_migration.rs`: leitura de `issues`, `reserves`, `accountlines`, `account_offsets` e `old_issues` do dump fictício, fuso, ordem da fila, tipos locais, centavos e lotes.
-- `crates/elzevir-store/tests/koha_migration.rs`: com o acervo fictício importado, empréstimos (por `itemnumber` e por código de barras), reservas na fila, esperando e em trânsito com a transferência, as contas com os movimentos e a multa ligada ao empréstimo, os devolvidos com leitor só para quem consentiu, cada motivo de fora e a segunda execução sem duplicar.
-- `crates/elzevir/tests/cli.rs`: o relatório do comando, sem dados pessoais.
+- `crates/elzevir-app/tests/koha_migration.rs` covers reading `issues`, `reserves`, `accountlines`, `account_offsets`, and `old_issues` from the synthetic dump, time zones, queue order, local types, amounts in cents, and batching.
+- `crates/elzevir-store/tests/koha_migration.rs` covers, after importing the synthetic collection, checkouts matched by `itemnumber` and by barcode, queued, waiting, and in-transit holds (including the transfer), accounts with their movements and the fine linked to the checkout, returns retaining patrons only with consent, every reason for exclusion, and a second run without duplicates.
+- `crates/elzevir/tests/cli.rs` covers the command report without personal data.
