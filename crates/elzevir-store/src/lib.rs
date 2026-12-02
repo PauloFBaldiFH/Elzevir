@@ -16,6 +16,8 @@
 mod accounts;
 mod authorities;
 mod authority_import;
+mod joint_catalog;
+pub use joint_catalog::review_joint_catalog;
 mod authority_matching;
 mod authority_occurrences;
 mod backup;
