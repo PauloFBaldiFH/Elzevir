@@ -318,7 +318,7 @@ fn scoped_marc_patron_and_unimarc_authority_replay_after_staff_confirmation() {
     }
 }
 
-fn add_patron_registries(path: &std::path::Path) {
+fn add_patron_registries(path: &Path) {
     let store = ElzevirStore::open(path, &StoreConfig::default(), ElzevirHandler).unwrap();
     for c in [
         WriteCommand::Catalog(CatalogCommand::CreateBranch {
