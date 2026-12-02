@@ -1129,9 +1129,16 @@ fn mixed_dependency_review_replays_the_same_private_member_in_cli_and_staff() {
             .args(["--operator", "2"]);
         command
     };
+    let movements = dir.path().join("other.sql");
+    std::fs::write(
+        &movements,
+        "COPY movements (id,registration,unit,returned) FROM stdin;\nM4\t01\t01\t\\N\n\\.\n",
+    )
+    .unwrap();
     let staged = import("stage-set")
         .args(["--origin", "synthetic"])
         .arg(fixture.join("mixed.sql"))
+        .arg(&movements)
         .output()
         .unwrap();
     assert!(staged.status.success());
@@ -1139,7 +1146,12 @@ fn mixed_dependency_review_replays_the_same_private_member_in_cli_and_staff() {
     let id = text.split_whitespace().nth(1).unwrap();
     let manifest: serde_json::Value = serde_json::from_str(text.lines().nth(1).unwrap()).unwrap();
     let digest = manifest["members"][0]["sha256"].as_str().unwrap();
-    let plan = fixture.join("mixed-plan.json");
+    let second = manifest["members"][1]["sha256"].as_str().unwrap();
+    let mut recipe: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(fixture.join("mixed-plan.json")).unwrap()).unwrap();
+    recipe["members"] = serde_json::json!({"movements":second});
+    let plan = dir.path().join("bound.json");
+    std::fs::write(&plan, recipe.to_string()).unwrap();
     let output = import("mixed-review")
         .args([
             id,
@@ -1164,8 +1176,8 @@ fn mixed_dependency_review_replays_the_same_private_member_in_cli_and_staff() {
         String::from_utf8_lossy(&output.stderr)
     );
     let json: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert_eq!(json["report"]["movements"]["ready"], 2);
-    assert_eq!(json["report"]["movements"]["pending"], 1);
+    assert_eq!(json["report"]["movements"]["ready"], 1);
+    assert_eq!(json["report"]["movements"]["pending"], 0);
     let (_server, address) = start(dir.path());
     let bia = sign_in(address, "bia");
     let batch = format!("{IMPORT}/{id}");
@@ -1192,6 +1204,6 @@ fn mixed_dependency_review_replays_the_same_private_member_in_cli_and_staff() {
     let report = post(&bia, token, 1);
     assert_status(&report, 200);
     assert_eq!(header(&report, "cache-control"), "no-store");
-    assert!(report.contains(digest));
+    assert!(report.contains(digest) && report.contains(second));
     assert!(!report.contains("Nome de teste"));
 }
