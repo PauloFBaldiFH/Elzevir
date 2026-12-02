@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 mod comments;
+mod english;
 mod fluent;
 mod markdown;
 
+pub(super) use english::run as check_english;
 pub(crate) use fluent::run as check_fluent;
 pub(crate) use markdown::check_links;
 
