@@ -2,12 +2,11 @@
 //! Private, source-independent authority candidates and reconciliation evidence.
 use crate::catalog::NewSubject;
 use crate::marc_mapping::authority_import;
-use elzevir_marc::{
-    Limits, MarcReader, MarcTextReader, MarcXmlReader, MrkLimits, Record, XmlLimits,
-};
-use serde::{Deserialize, Serialize};
+use elzevir_marc::Record;
+use serde::Serialize;
 mod document;
 mod table;
+mod unimarc;
 pub use document::{Command, Document, Plan, digest, document};
 use std::{collections::BTreeMap, io::BufRead};
 
@@ -145,18 +144,7 @@ impl Prepared {
     }
 }
 
-/// MARC21 transport explicitly chosen for this member.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Transport {
-    /// MARCXML, UTF-8.
-    Xml,
-    /// ISO 2709, with per-record decoding.
-    Iso,
-    /// `MarcEdit` mnemonic text, UTF-8.
-    Mnemonic,
-}
-
+pub use super::marc_input::Transport;
 /// Read a complete authority member. Partial reads never yield a prepared result.
 /// # Errors
 /// Refuses records of the wrong class, ambiguous families, structural failures and limits.
@@ -176,68 +164,6 @@ pub fn read(input: impl BufRead, transport: Transport) -> Result<Prepared, Strin
         );
         Ok(())
     };
-    match transport {
-        Transport::Xml => {
-            let mut reader = MarcXmlReader::new(
-                input,
-                XmlLimits {
-                    authorities: true,
-                    max_input_bytes: MAX_BYTES,
-                    max_records: MAX_RECORDS,
-                    ..XmlLimits::default()
-                },
-            );
-            while let Some(record) = reader.next() {
-                append(
-                    record.map_err(|e| e.to_string())?,
-                    reader.take_record_bytes(),
-                    reader.record_offset(),
-                    "UTF-8".into(),
-                )?;
-            }
-        }
-        Transport::Mnemonic => {
-            let mut reader = MarcTextReader::new(
-                input,
-                MrkLimits {
-                    max_input_bytes: MAX_BYTES,
-                    max_records: MAX_RECORDS,
-                    ..MrkLimits::default()
-                },
-            )
-            .with_authorities();
-            while let Some(record) = reader.next() {
-                append(
-                    record.map_err(|e| e.to_string())?,
-                    reader.take_record_bytes(),
-                    reader.record_offset(),
-                    "UTF-8".into(),
-                )?;
-            }
-        }
-        Transport::Iso => {
-            let mut input = input.take(MAX_BYTES as u64 + 1);
-            let mut reader = MarcReader::new(&mut input, Limits::default());
-            loop {
-                let offset = reader.offset();
-                let Some(result) = reader.next_record() else {
-                    break;
-                };
-                let raw =
-                    result.map_err(|_| format!("invalid authority ISO record at byte {offset}"))?;
-                let mut record = Record::from_ref(&raw);
-                let encoding = record.marc21_to_utf8();
-                append(
-                    record,
-                    raw.as_bytes().to_vec(),
-                    offset,
-                    format!("{encoding:?}"),
-                )?;
-            }
-            if input.limit() == 0 {
-                return Err("authority input limit exceeded".into());
-            }
-        }
-    }
+    super::marc_input::visit(input, transport, MAX_BYTES, MAX_RECORDS, false, &mut append)?;
     Ok(batch)
 }
