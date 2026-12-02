@@ -95,6 +95,11 @@ pub(crate) fn draw(
             state.institution.language.as_deref().map(text),
         ));
         rows.push(Line::from(messages.get("settings-edit-help")));
+        if let Some(key @ ("account-created" | "account-refused")) =
+            snapshot.and_then(|s| s.operations.result)
+        {
+            rows.push(Line::from(messages.get(key)));
+        }
     } else if panel.section == Section::Restart {
         // The service view draws its state and buttons over this block.
         rows.clear();

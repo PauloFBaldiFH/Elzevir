@@ -62,3 +62,6 @@ The wizard suspends editing and confirmation when the terminal is smaller than 3
 On first use, the operator chooses the language and reviews the institution name, login, profile, data and configuration paths, and listening address before creating the library. Back allows corrections. The password stays hidden. The initializer checks the destination again and publishes the configuration only after successful creation.
 
 After a personal installation the operator can start the service or open the dashboard. Managed installations return to the dashboard and keep service control with the host. For an incomplete installation the diagnosis explains what to check based on the observed files.
+
+
+With the local service running, Settings offers Create administrator. The operator enters a login and confirms a masked password. The private administrative channel submits the account through the institution's existing writer with the same permissions as the first administrator. Cancelling discards the draft. A duplicate login leaves the existing account intact.
