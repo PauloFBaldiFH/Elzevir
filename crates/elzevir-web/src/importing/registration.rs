@@ -123,6 +123,7 @@ pub(super) struct CombinedRequest {
     revision: u64,
     patron_plan: String,
     authority_plan: String,
+    catalog_sha256: Option<String>,
     confirm: Option<String>,
 }
 
@@ -147,7 +148,11 @@ pub(super) async fn both(
         .run(BatchCommand::RegisterBoth(
             id.clone(),
             form.revision,
-            Box::new(plans),
+            Box::new(elzevir_app::import::independent::RegistrationPlans {
+                patrons: plans.0,
+                authorities: plans.1,
+                catalog: form.catalog_sha256.clone().filter(|s| !s.is_empty()),
+            }),
             form.confirm,
         ))
         .await
@@ -159,6 +164,7 @@ pub(super) async fn both(
                 revision: form.revision,
                 patron_plan: form.patron_plan,
                 authority_plan: form.authority_plan,
+                catalog_sha256: form.catalog_sha256.unwrap_or_default(),
                 stamp: r.stamp,
                 confirmed,
                 counts: vec![
@@ -171,7 +177,17 @@ pub(super) async fn both(
                         "import-authority-unprojected",
                         r.authorities.unprojected_fields,
                     ),
-                ],
+                ]
+                .into_iter()
+                .chain(r.catalog.into_iter().flat_map(|c| {
+                    [
+                        ("import-joint-create", c.create),
+                        ("import-joint-existing", c.previously_imported),
+                        ("import-joint-items", c.items),
+                        ("import-joint-pending", c.pending_headings),
+                    ]
+                }))
+                .collect(),
             },
             StatusCode::OK,
             None,

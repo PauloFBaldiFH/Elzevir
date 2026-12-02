@@ -175,17 +175,33 @@ impl Batches {
         })
     }
 
-    pub(crate) fn review_pair<T>(
+    pub(crate) fn review_registration_members<T>(
         self,
         batch: Batch,
         first: &str,
         second: &str,
-        analyze: impl FnOnce(&mut dyn io::BufRead, &mut dyn io::BufRead) -> Result<T, String>,
+        catalog: Option<&str>,
+        analyze: impl FnOnce(
+            &mut dyn io::BufRead,
+            &mut dyn io::BufRead,
+            Option<Vec<u8>>,
+        ) -> Result<T, String>,
     ) -> Result<Box<SourceReview<T>>, String> {
         self.review_sources(batch, |directory, sources| {
             let open =
                 |sha| member_bytes(directory, sources, unique_member(sources, sha)?.position);
-            analyze(&mut open(first)?, &mut open(second)?)
+            let bytes = catalog
+                .map(|sha| {
+                    let member = unique_member(sources, sha)?;
+                    if member.bytes > elzevir_app::import::joint_catalog::MAX_BYTES as u64 {
+                        return Err("joint catalog byte limit exceeded".to_string());
+                    }
+                    let mut bytes = Vec::new();
+                    open(sha)?.read_to_end(&mut bytes).map_err(io_error)?;
+                    Ok(bytes)
+                })
+                .transpose()?;
+            analyze(&mut open(first)?, &mut open(second)?, bytes)
         })
     }
 

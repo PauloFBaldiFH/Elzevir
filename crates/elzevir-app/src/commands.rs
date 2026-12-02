@@ -32,12 +32,7 @@ pub enum WriteCommand {
     ImportPatrons(Box<crate::import::patron::Command>),
     /// Confirm both independent entity classes in one writer transaction.
     #[serde(skip)]
-    ImportRegistrations(
-        Box<(
-            crate::import::patron::Command,
-            crate::import::authority::Command,
-        )>,
-    ),
+    ImportRegistrations(Box<crate::import::independent::RegistrationCommand>),
     /// Staff account management.
     Staff(StaffCommand),
     /// Catalog: records, items and their vocabularies.
@@ -170,8 +165,10 @@ impl WriteCommand {
                 report_id: draft.id,
                 previous_revision: draft.revision,
             },
-            Self::ImportRegistrations(pair) => AuditPayload::Registration {
-                rows: pair.0.rows.len() + pair.1.document.prepared().units.len(),
+            Self::ImportRegistrations(cmd) => AuditPayload::Registration {
+                rows: cmd.patrons.rows.len()
+                    + cmd.authorities.document.prepared().units.len()
+                    + cmd.catalog.as_ref().map_or(0, |c| c.records.len()),
             },
             Self::ImportAuthorities(cmd) => AuditPayload::Registration {
                 rows: cmd.document.prepared().units.len(),
