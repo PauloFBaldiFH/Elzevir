@@ -1022,6 +1022,7 @@ mod tests {
                 directory,
                 "[::]:9099".parse().unwrap(),
                 false,
+                None,
             )
             .unwrap(),
         )
