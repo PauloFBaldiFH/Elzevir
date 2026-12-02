@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The notice board of the homes and its form (docs/specs/interface/mural.md).
+//! The notice board of the homes and its form (docs/specs/interface/noticeboard.md).
 
 use askama::Template;
 

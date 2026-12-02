@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Classes, content, media, carrier and issuance (docs/specs/catalogo/bibframe-completo.md,
+//! Classes, content, media, carrier and issuance (docs/specs/catalog/complete-bibframe.md,
 //! item 10h), after the Library of Congress conversion (`marc2bibframe2`:
 //! `ConvSpec-LDR.xsl` and `conf/codeMaps.xml`, `contentTypes`).
 

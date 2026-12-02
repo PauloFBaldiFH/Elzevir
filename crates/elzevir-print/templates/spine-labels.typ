@@ -1,4 +1,4 @@
-// Elzevir spine labels (docs/specs/catalogo/etiquetas.md).
+// Elzevir spine labels (docs/specs/catalog/labels.md).
 //
 // To fit another sheet, copy this file into the data directory, change the measures
 // below and name the copy in elzevir.toml:

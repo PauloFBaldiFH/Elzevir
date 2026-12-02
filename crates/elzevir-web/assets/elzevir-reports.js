@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Native form controls expose the same expression tree to pointer and keyboard.
+(() => {
+  "use strict";
+  const form = document.getElementById("report-editor");
+  if (!form) return;
+  const fields = new Map(Array.from(form.querySelectorAll("[data-field]"), el => [el.dataset.field, el.textContent]));
+  const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
+  const labels = document.querySelector("#studio-labels").content;
+  const label = key => labels.querySelector('[data-label="' + key + '"]').textContent;
+  const past = [], future = [];
+  let selected = "equal";
+  let model;
+  const node = (tag, text) => {
+    const el = document.createElement(tag);
+    if (text !== undefined) el.textContent = text;
+    return el;
+  };
+  const button = (text, act) => {
+    const el = node("button", text);
+    el.type = "button";
+    el.addEventListener("click", act);
+    return el;
+  };
+  function paint(focus) {
+    form.elements.definition.value = JSON.stringify(model);
+    const columns = document.getElementById("studio-columns");
+    columns.replaceChildren();
+    for (const field of [...model.columns, ...Array.from(fields.keys()).filter(f => !model.columns.includes(f))]) {
+      const row = node("div");
+      row.className = "studio-column";
+      const fieldLabel = node("label");
+      const input = node("input");
+      input.type = "checkbox";
+      const at = model.columns.indexOf(field);
+      input.checked = at >= 0;
+      input.disabled = at >= 0 && model.columns.length === 1;
+      input.id = "column-" + field;
+      input.addEventListener("change", () => change(() => {
+        if (at < 0) model.columns.push(field);
+        else model.columns.splice(at, 1);
+      }, input.id));
+      fieldLabel.append(input, " " + fields.get(field));
+      row.append(fieldLabel);
+      for (const [offset, key] of [[-1,"up"],[1,"down"]]) {
+        const dest = at + offset;
+        const control = button(label(key), () => change(() => {
+          model.columns.splice(dest, 0, model.columns.splice(at, 1)[0]);
+        }, "column-" + field));
+        control.disabled = at < 0 || dest < 0 || dest >= model.columns.length;
+        control.setAttribute("aria-label", label(key) + " · " + fields.get(field));
+        row.append(control);
+      }
+      columns.append(row);
+    }
+    document.getElementById("studio-tree").replaceChildren(socket(model.filter, [], v => {model.filter = v;}, () => {model.filter = null;}));
+    document.getElementById("studio-undo").disabled = !past.length;
+    document.getElementById("studio-redo").disabled = !future.length;
+    if (focus) document.getElementById(focus)?.focus();
+  }
+  function valid(tree, depth, count) {
+    if (depth > 8 || ++count.n > 32 || !tree || typeof tree !== "object" || Object.keys(tree).length !== 1) return false;
+    const [[op, arg]] = Object.entries(tree);
+    if (op === "equal" || op === "greater") return fields.has(arg);
+    if (op === "not") return valid(arg, depth + 1, count);
+    return (op === "and" || op === "or") && Array.isArray(arg) && arg.length === 2 && arg.every(p => valid(p, depth + 1, count));
+  }
+  function change(edit, focus) {
+    const before = JSON.stringify(model);
+    edit();
+    if (model.filter && !valid(model.filter, 1, {n:0})) {
+      model = JSON.parse(before);
+      document.getElementById("studio-status").textContent = label("invalid");
+      return;
+    }
+    document.getElementById("studio-status").textContent = "";
+    past.push(before);
+    if (past.length > 40) past.shift();
+    future.length = 0;
+    paint(focus);
+  }
+  function socket(tree, path, set, remove) {
+    const region = node("div");
+    region.className = "studio-condition";
+    region.setAttribute("role", "group");
+    const position = [1, ...path.map(n => n + 1)].join(".");
+    const name = label("socket") + " " + position;
+    region.setAttribute("aria-label", name);
+    const [op, arg] = tree ? Object.entries(tree)[0] : ["", null];
+    region.append(node("strong", name + " · " + (ops.get(op)?.textContent || label("empty"))));
+    const controls = node("div");
+    controls.className = "studio-socket-tools";
+    const focusId = "socket-" + position;
+    const apply = operator => change(() => {
+      const leaf = () => ({equal:"withdrawn"});
+      if (operator === "not") set({not:tree || leaf()});
+      else if (operator === "and" || operator === "or") set({[operator]:[tree || leaf(), leaf()]});
+      else set({[operator]:fields.has(arg) ? arg : "withdrawn"});
+    }, focusId);
+    const insert = button(label("apply"), () => apply(selected));
+    insert.id = focusId;
+    insert.setAttribute("aria-label", label("apply") + " · " + name);
+    controls.append(insert);
+    if (tree) controls.append(button(label("remove"), () => change(remove, path.length ? "socket-" + position.substring(0, position.lastIndexOf(".")) : focusId)));
+    region.append(controls);
+    if (op === "equal" || op === "greater") {
+      const select = node("select");
+      select.setAttribute("aria-label", label("field") + " · " + name);
+      select.id = "field-" + position;
+      for (const [f, title] of fields) select.add(new Option(title, f, false, f === arg));
+      select.addEventListener("change", () => change(() => set({[op]:select.value}), select.id));
+      region.append(select, op === "equal" ? " = :value" : " > :value");
+    } else if (op === "not") region.append(socket(arg, [...path, 0], v => {tree.not = v;}, remove));
+    else if (op === "and" || op === "or") arg.forEach((p, i) => region.append(socket(p, [...path, i], v => {arg[i] = v;}, () => set(arg[1 - i]))));
+    region.addEventListener("dragover", e => {e.preventDefault(); e.stopPropagation();});
+    region.addEventListener("drop", e => {
+      e.preventDefault(); e.stopPropagation();
+      const operator = e.dataTransfer.getData("application/x-elzevir-predicate");
+      if (ops.has(operator)) apply(operator);
+    });
+    return region;
+  }
+  function choose(op) {
+    selected = op;
+    for (const [key, el] of ops) el.setAttribute("aria-pressed", String(key === op));
+  }
+  for (const [op, el] of ops) {
+    el.addEventListener("click", () => choose(op));
+    el.addEventListener("dragstart", e => {choose(op); e.dataTransfer.setData("application/x-elzevir-predicate", op);});
+  }
+  function restore(from, to) {
+    if (!from.length) return;
+    to.push(JSON.stringify(model));
+    model = JSON.parse(from.pop());
+    paint("socket-1");
+  }
+  document.getElementById("studio-undo").onclick = () => restore(past, future);
+  document.getElementById("studio-redo").onclick = () => restore(future, past);
+  function mode() {
+    form.querySelector("[data-blocks]").hidden = form.elements.mode.value !== "blocks";
+    const sql = form.querySelector("[data-sql]");
+    if (sql) sql.hidden = form.elements.mode.value !== "sql";
+  }
+  form.elements.mode.addEventListener("change", mode);
+  mode();
+  try {
+    model = JSON.parse(form.elements.definition.value);
+    if (model.version !== 1 || !Array.isArray(model.columns) || !model.columns.length || new Set(model.columns).size !== model.columns.length ||
+        !model.columns.every(f => fields.has(f)) || (model.filter !== null && !valid(model.filter, 1, {n:0}))) throw new Error();
+    choose(selected); paint();
+    document.getElementById("studio-blocks").hidden = false;
+  } catch {
+    document.getElementById("studio-status").textContent = label("invalid");
+  }
+})();

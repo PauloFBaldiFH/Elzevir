@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Z39.50 messages a draft search needs: Init, Search, Present and Close
-//! (docs/specs/catalogo/cliente-z3950.md, items 4 to 13), encoded and read with [`crate::ber`].
+//! (docs/specs/catalog/z3950-client.md, items 4 to 13), encoded and read with [`crate::ber`].
 
 use elzevir_app::drafts::{DRAFTS_PER_PAGE, DraftField, DraftQuery};
 

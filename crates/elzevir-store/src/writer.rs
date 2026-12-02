@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The single writer thread (docs/arquitetura/05-definicoes-de-implementacao.md, §1).
+//! The single writer thread (docs/architecture/05-implementation-decisions.md, §1).
 
 use std::sync::mpsc::{self, Receiver, SyncSender, TrySendError};
 use std::thread::JoinHandle;

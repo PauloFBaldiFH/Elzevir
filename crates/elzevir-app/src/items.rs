@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Items of an Instance as a grid saved in one batch
-//! (docs/specs/catalogo/exemplares.md): the batch, its refusals by cell, and the
+//! (docs/specs/catalog/items.md): the batch, its refusals by cell, and the
 //! validation that runs before the command.
 
 use std::collections::HashMap;

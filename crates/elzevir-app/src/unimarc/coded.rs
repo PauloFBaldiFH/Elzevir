@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The coded data (docs/specs/catalogo/unimarc.md, items 3 to 5): what MARC21 spreads
+//! The coded data (docs/specs/catalog/unimarc.md, items 3 to 5): what MARC21 spreads
 //! over the Leader, `003`, `008` and `040`, UNIMARC spreads over the Leader, `100`, `101`,
 //! `102`, `105`, `106` and `801`. Each code table is a list of `(MARC21, UNIMARC)` pairs,
 //! read one way to write and the other way to read.

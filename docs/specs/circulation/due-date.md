@@ -1,0 +1,65 @@
+# Loan due date
+
+> Status: task 1.12 (formerly v0 of task 1.0). Based on Koha 26.05.05. Covers periods in days and hours, renewal, hard due date, and `ReturnBeforeExpiry`. The remainder is in "Out of scope."
+
+## 1. Behavior
+
+1. The period comes from the effective circulation rule for library × patron category × item type: `issuelength`, or `renewalperiod` on renewal if defined and nonempty (`0` is valid, due on the same day), and `lengthunit` (`days` or `hours`).
+2. The counting mode comes from `daysmode` in the same context. If missing or empty, use `useDaysMode` (Koha default: `Calendar`). An unknown value (for example `noDays`) adds calendar days like `Days` but is treated as "non-`Days`" in the calendar checks in items 9 and 10.
+3. Start from the checkout instant in the library time zone. Checkout stores the due date without seconds (`AddIssue`). Renewal from "now" retains seconds.
+4. Period in **days**: the due time is **23:59** on the calculated day. Modes:
+   - `Days`: add calendar days and ignore the calendar.
+   - `Calendar`: advance one open day at a time, skipping closed days.
+   - `Datedue`: add calendar days. If the resulting day is closed, advance one day at a time to an open day.
+   - `Dayweek`: add calendar days. If the resulting day is closed, the first step is 7 days when the period is a multiple of 7 and the day is not a weekly closure, and 1 day otherwise. Later steps are 7 days whenever the current day is not a weekly closure, regardless of period.
+5. Period in **hours**, `Days`: add hours. With `ConsiderLibraryHoursInCirculation` set to `close` or `open`, if the loan would go past today's closing time, it is due at today's closing time (`close`) or tomorrow's opening time (`open`).
+6. Period in hours, other modes: same as item 5 for `close`. With `open`, start from today's opening time and add 24 hours. With no conflict, add the hours. If the result falls on a closed day, move to the next open day at **10:00** (retaining minutes).
+7. Library hours apply only when rows exist for today and tomorrow, with closing today and opening tomorrow. Otherwise use `ignore`.
+8. **Hard due date** (`hardduedate`, at 23:59 that day): `hardduedatecompare` of `-1` caps it (only when earlier), `0` fixes it, and `1` sets a floor (only when later).
+9. **`ReturnBeforeExpiry`**: if the due date exceeds 23:59 on the account expiry date (wall-clock comparison, without time zone), it is capped at that time.
+10. After item 9, in a mode other than `Days`, if the due date falls on a closed day, move back to the previous open day.
+11. A day is closed according to the following precedence:
+    1. one-off entry for the date: holiday (closed) or exception (open even if the weekly rule says closed);
+    2. weekday closed every week;
+    3. day and month are a fixed annual holiday.
+12. Searching forward or backward for an open day stops after 5,000 steps and fails with "no open day."
+
+## 2. Origin in Koha
+
+- `C4::Circulation::CalcDateDue` and `AddIssue` (`reference/koha/C4/Circulation.pm`).
+- `Koha::Calendar::addDuration`, `addDays`, `addHours`, `is_holiday`, `next_open_days`, `prev_open_days`, `get_push_amt` (`reference/koha/Koha/Calendar.pm`).
+- `Koha::CirculationRules::get_effective_daysmode`.
+- Tests: `reference/koha/t/db_dependent/Circulation/CalcDateDue.t`, `t/db_dependent/Koha/Calendar.t`.
+- Screens: Tools > Calendar (`tools/holidays.pl`); Administration > Libraries (hours).
+
+## 3. Parity
+
+`exigida`. Scenarios:
+
+- `scenarios/circulacao/vencimento-emprestimo-padrao.yaml`: checkout with the library's actual rule and calendar (14 days, `Datedue`), recorded in the oracle.
+- `scenarios/circulacao/calcdatedue.t.yaml`: the 22 assertions from `CalcDateDue.t` (format in doc 05, §4).
+
+## 4. Edge cases
+
+1. Period of 0 days: due the same day at 23:59.
+2. `Datedue` falling on a Saturday with the library closed Saturdays and Sundays: move to Monday.
+3. `Datedue` falling on a fixed holiday (20/11): advance to the next open day.
+4. Exception on a date closed under the weekly rule: the day counts as open.
+5. `Calendar` with a weekend partway through the period: the due date moves forward two days.
+6. `Dayweek`, 14 days, due on a one-off Thursday holiday: move to the next Thursday.
+7. `Dayweek`, 14 days, due on a Saturday closed weekly: advance 1 day instead of 7.
+8. `Dayweek`, 10 days, due on a Sunday closed weekly with a one-off holiday on Monday: move 1 day to Monday and then 7 to the following Monday.
+9. Library closed every day: fail with "no open day."
+10. Empty `renewalperiod` at renewal: use `issuelength`.
+11. `ReturnBeforeExpiry` when the expiry date and the preceding day are closed, mode `noDays`: move back two days.
+12. 3-hour loan at 14:00, library closes at 16:00: `close` gives 16:00. `open` gives 10:00 the following day, or the next open day in `Calendar` mode.
+13. Hard due date before, equal to, and after the calculated due date, for each `hardduedatecompare`.
+
+## 5. Deviations
+
+None. The 7-day step in item 4 for periods that are not multiples of 7 is Koha behavior (`get_push_amt` ignores the period) and is reproduced.
+
+## 6. Out of scope
+
+- Due date chosen manually at the desk.
+- ILL loans (`ill_request->due_date`) and `decreaseLoanHighHolds`.

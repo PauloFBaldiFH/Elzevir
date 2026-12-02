@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Patron pages: the search, the record behind the wall and the categories
-//! (docs/specs/circulacao/leitores.md, items 10 to 14).
+//! (docs/specs/circulation/patrons.md, items 10 to 14).
 
 use askama::Template;
 
@@ -131,7 +131,7 @@ pub struct PatronHeader {
     /// The CPF is masked, so "Show CPF" is offered (interface §18.4).
     pub cpf_hidden: bool,
     /// The additional fields: name and value, a list value by its label
-    /// (docs/specs/circulacao/patron-attributes.md, item 12).
+    /// (docs/specs/circulation/patron-attributes.md, item 12).
     pub extra: Vec<(String, String)>,
 }
 
@@ -216,7 +216,7 @@ pub struct HoldRow {
     pub suspension: HoldSuspensionAction,
 }
 
-/// The suspension button a hold shows (docs/specs/circulacao/reservas.md, item 19).
+/// The suspension button a hold shows (docs/specs/circulation/holds.md, item 19).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum HoldSuspensionAction {
     /// Set aside: it cannot be suspended.
@@ -307,7 +307,7 @@ pub struct CategoryLine {
     pub patrons: String,
 }
 
-/// The additional patron fields (docs/specs/circulacao/patron-attributes.md, item 3).
+/// The additional patron fields (docs/specs/circulation/patron-attributes.md, item 3).
 #[derive(Template)]
 #[template(path = "staff_patron_fields.html")]
 pub struct StaffPatronFields<'a> {
@@ -388,7 +388,7 @@ pub struct StaffPatronForm<'a> {
     pub anonymize: Option<AnonymizeSection>,
 }
 
-/// The OPAC password part of the patron form (docs/specs/opac/conta-do-leitor.md, item 2).
+/// The OPAC password part of the patron form (docs/specs/opac/patron-account.md, item 2).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PasswordSection {
     /// Where its form posts.
@@ -402,7 +402,7 @@ pub struct PasswordSection {
 }
 
 /// The privacy part of the patron form: the copy of the patron's data and the
-/// anonymization (docs/specs/circulacao/lgpd.md, items 6 and 11).
+/// anonymization (docs/specs/circulation/lgpd.md, items 6 and 11).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AnonymizeSection {
     /// Where the export form posts.
@@ -449,7 +449,7 @@ pub struct PatronFormValues {
     pub refused_field: i64,
 }
 
-/// One additional field on the patron form (docs/specs/circulacao/patron-attributes.md,
+/// One additional field on the patron form (docs/specs/circulation/patron-attributes.md,
 /// item 8).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtraInput {
@@ -474,7 +474,7 @@ pub struct ExtraInput {
     pub invalid: bool,
 }
 
-/// The checkout slip of a patron, to print (docs/specs/circulacao/avisos.md, items 38 to
+/// The checkout slip of a patron, to print (docs/specs/circulation/notices.md, items 38 to
 /// 40).
 #[derive(Template)]
 #[template(path = "staff_checkout_slip.html")]

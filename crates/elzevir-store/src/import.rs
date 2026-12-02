@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The writer queue as the import's record sink (docs/specs/catalogo/importacao.md).
+//! The writer queue as the import's record sink (docs/specs/catalog/import.md).
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, ImportRecord, NewRecord};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};

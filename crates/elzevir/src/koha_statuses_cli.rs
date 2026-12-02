@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The item statuses of `migrate-koha` and `switch-from-koha`: the names of Koha's status
-//! numbers and the moment each Item took its status (docs/specs/circulacao/lost-items.md,
+//! numbers and the moment each Item took its status (docs/specs/circulation/lost-items.md,
 //! item 17).
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};

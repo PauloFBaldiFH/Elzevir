@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `catalog.change_registry`: branches, shelving places, collections and circulation
 //! policies created, renamed and deleted by the library
-//! (docs/specs/catalogo/bibframe-completo.md, items 23d and 23f).
+//! (docs/specs/catalog/complete-bibframe.md, items 23d and 23f).
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;

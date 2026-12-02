@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The icon and label of each categorical value (docs/specs/catalogo/bibframe-completo.md,
+//! The icon and label of each categorical value (docs/specs/catalog/complete-bibframe.md,
 //! item 15): symbols of `assets/elzevir-icons.svg`, message keys of the Fluent files.
 
 use elzevir_app::catalog::ShelfSignal;

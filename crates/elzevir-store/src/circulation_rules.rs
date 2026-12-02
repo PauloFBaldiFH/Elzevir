@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `circ.set_rules` and the rule book (docs/specs/circulacao/regras.md).
+//! `circ.set_rules` and the rule book (docs/specs/circulation/rules.md).
 
 use elzevir_app::circulation_rules::{
     CirculationCommand, CirculationDeskError, CirculationOutput, CirculationRefusal, NoticeChange,

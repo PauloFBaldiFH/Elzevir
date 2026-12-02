@@ -68,6 +68,8 @@ jobs:
         run: |
           mkdir -p package dist
           cp "target/$RELEASE_TARGET/release/elzevir" README.md LICENSE package/
+          printf '\nThird-party notice for x25519-dalek\n\n' >> package/LICENSE
+          cat vendor/x25519-dalek/LICENSE >> package/LICENSE
           archive="dist/elzevir-$RELEASE_TAG-$RELEASE_TARGET.tar.gz"
           if [[ "$RELEASE_TARGET" == x86_64-unknown-linux-gnu ]]; then
             archive=dist/elzevir-linux-x86_64.tar.gz
@@ -85,6 +87,8 @@ jobs:
         run: |
           New-Item -ItemType Directory package, dist | Out-Null
           Copy-Item "target/$env:RELEASE_TARGET/release/elzevir.exe", README.md, LICENSE package/
+          Add-Content -LiteralPath package/LICENSE -Value "`nThird-party notice for x25519-dalek`n"
+          Get-Content -Raw vendor/x25519-dalek/LICENSE | Add-Content -LiteralPath package/LICENSE
           $archive = "dist/elzevir-$env:RELEASE_TAG-$env:RELEASE_TARGET.zip"
           Compress-Archive -Path package/* -DestinationPath $archive
           if ($env:RELEASE_TARGET -eq 'x86_64-pc-windows-msvc') {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `circ.set_item_status` and `circ.change_status_name`: the lost, damaged and withdrawn
 //! statuses of an Item, changed at the desk, and the names of their numbers
-//! (docs/specs/circulacao/lost-items.md, part a).
+//! (docs/specs/circulation/lost-items.md, part a).
 
 use elzevir_app::circulation_rules::{CirculationDeskError, CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};

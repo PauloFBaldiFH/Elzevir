@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The rule Elzevir resolves is the one the Koha oracle resolved, for every kind and every
 //! combination of branch, patron category and item type recorded
-//! (docs/specs/circulacao/regras.md; `scenarios/circulacao/regras-efetivas.koha.json`).
+//! (docs/specs/circulation/rules.md; `scenarios/circulacao/regras-efetivas.koha.json`).
 //!
 //! The recording names Koha's codes; here they become generic ids, as the MARC edge does:
 //! no Koha code reaches the domain.

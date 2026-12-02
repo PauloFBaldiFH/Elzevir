@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! MARC-8 and ISO 5426 conversion (docs/specs/marc/conversao-de-caracteres.md). The MARC-8
+//! MARC-8 and ISO 5426 conversion (docs/specs/marc/character-conversion.md). The MARC-8
 //! cases citing `MARC::Charset` tests (`t/…`) are the expectations of that library's own tests.
 
 use std::borrow::Cow;

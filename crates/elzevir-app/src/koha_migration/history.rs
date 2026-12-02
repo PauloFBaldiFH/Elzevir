@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's returned loans (`old_issues`), read for the migration
-//! (docs/specs/migracao/circulacao-do-koha.md, items 14 to 17).
+//! (docs/specs/migration/koha-circulation.md, items 14 to 17).
 
 use std::collections::BTreeMap;
 

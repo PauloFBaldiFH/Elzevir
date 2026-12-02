@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A self-check conversation through the SIP2 server on the real store
-//! (docs/specs/circulacao/sip2.md, items 16 to 30).
+//! (docs/specs/circulation/sip2.md, items 16 to 30).
 
 #![expect(
     clippy::unwrap_used,

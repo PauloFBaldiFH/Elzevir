@@ -2,7 +2,7 @@
 //! Askama templates for the OPAC and the staff interface, kept in their own crate to bound rebuild time.
 //!
 //! Templates never contain interface text: every string comes from Fluent through [`I18n`]
-//! (English first, then Brazilian Portuguese; docs/arquitetura/04-decisoes.md, §1 item 7).
+//! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
 /// One authorized public result with navigable collection identities.
 pub struct DiscoveryResult {
@@ -112,7 +112,9 @@ pub use staff_record_form::{
     FormPart, FormSection, History, HistoryLine, IdentifierChip, NewRecordForm, RecordForm,
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
-pub use staff_reports::{ReportTable, StaffReports};
+pub use staff_reports::{
+    ReportChart, ReportHistory, ReportStudio, ReportTable, StaffReports, StudioResult, StudioScope,
+};
 
 use askama::Template;
 use fluent_bundle::concurrent::FluentBundle;
@@ -275,7 +277,7 @@ pub struct RecentCard {
     pub call_number: Option<String>,
 }
 
-/// A categorical value with its icon (docs/specs/catalogo/bibframe-completo.md, items 15
+/// A categorical value with its icon (docs/specs/catalog/complete-bibframe.md, items 15
 /// and 16): the icon never stands alone, the label goes with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Badge {
@@ -399,7 +401,7 @@ pub struct ItemLine {
 }
 
 /// The body of a record page. It depends only on the record, so it is rendered once per
-/// record version and kept (docs/specs/opac/busca-e-registro.md).
+/// record version and kept (docs/specs/opac/search-and-record.md).
 #[derive(Template)]
 #[template(path = "opac_record_body.html")]
 pub struct OpacRecordBody<'a> {

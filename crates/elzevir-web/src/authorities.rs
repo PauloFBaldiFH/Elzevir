@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The focused block of an authority, an agent or a subject: its form, which says how
-//! many records saving it changes, and its edit (docs/specs/catalogo/autoridades.md).
+//! many records saving it changes, and its edit (docs/specs/catalog/authorities.md).
 
 use std::sync::Arc;
 

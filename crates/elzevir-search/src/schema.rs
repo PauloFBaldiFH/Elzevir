@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The index schema: one document per Instance (docs/specs/catalogo/busca.md, §1).
+//! The index schema: one document per Instance (docs/specs/catalog/search.md, §1).
 
 use elzevir_app::search::Facet;
 use tantivy::Index;
@@ -60,7 +60,7 @@ pub(crate) struct Fields {
 /// different families.
 pub(crate) const HUB_FAMILY: u64 = 1 << 63;
 
-/// The fast field each facet is counted on (docs/specs/catalogo/facetas.md, item 1).
+/// The fast field each facet is counted on (docs/specs/catalog/facets.md, item 1).
 pub(crate) const fn facet_field(facet: Facet) -> &'static str {
     match facet {
         Facet::Branch => "branch",

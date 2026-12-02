@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The focused block as a form, every field in its section (docs/specs/catalogo/edicao.md,
+//! The focused block as a form, every field in its section (docs/specs/catalog/editing.md,
 //! items 25 to 32; bibframe-completo.md, items 24 to 26).
 
 use askama::Template;
@@ -19,10 +19,10 @@ pub struct RecordForm<'a> {
     /// Every field, by section, filled or not.
     pub sections: Vec<FormSection>,
     /// Where the block's history is read, for a Work or an Instance
-    /// (docs/specs/catalogo/historico.md).
+    /// (docs/specs/catalog/history.md).
     pub history: Option<String>,
     /// For an authority's block, what saving changes and where else it is identified
-    /// (docs/specs/catalogo/autoridades.md).
+    /// (docs/specs/catalog/authorities.md).
     pub authority: Option<AuthorityNote>,
 }
 
@@ -46,7 +46,7 @@ pub struct IdentifierChip {
     pub href: Option<String>,
 }
 
-/// The history of a Work or an Instance (docs/specs/catalogo/historico.md).
+/// The history of a Work or an Instance (docs/specs/catalog/history.md).
 #[derive(Template)]
 #[template(path = "staff_history.html")]
 pub struct History<'a> {
@@ -94,7 +94,7 @@ pub struct FormField {
     /// The property's label in the ontology, shown in place of `label_key`'s message.
     pub ontology_label: &'static str,
     /// Whether the value came from the previous record and is not confirmed yet
-    /// (docs/specs/catalogo/criacao.md, item 17).
+    /// (docs/specs/catalog/record-creation.md, item 17).
     pub inherited: bool,
 }
 
@@ -111,7 +111,7 @@ impl FormField {
 }
 
 /// A form that creates: a new family (Work and Instance) or a new Instance of a Work
-/// (docs/specs/catalogo/criacao.md, items 13 to 18).
+/// (docs/specs/catalog/record-creation.md, items 13 to 18).
 #[derive(Template)]
 #[template(path = "staff_new_record.html")]
 pub struct NewRecordForm<'a> {
@@ -128,12 +128,12 @@ pub struct NewRecordForm<'a> {
     /// The blocks being created, in order.
     pub parts: Vec<FormPart>,
     /// The capture station, when draft sources are configured
-    /// (docs/specs/catalogo/estacao-de-captura.md, items 1 to 6).
+    /// (docs/specs/catalog/capture-station.md, items 1 to 6).
     pub station: Option<DraftStation>,
     /// The approved draft the form was filled from (items 11 and 12).
     pub draft: Option<DraftNote>,
     /// The search of authority sources in the "+ Authority" form, when authority sources
-    /// are configured (docs/specs/catalogo/fontes-de-autoridade.md, items 16 to 19).
+    /// are configured (docs/specs/catalog/authority-sources.md, items 16 to 19).
     pub authority_station: Option<AuthorityStation>,
 }
 
@@ -352,6 +352,6 @@ pub struct FormOption {
     /// The label shown, in the interface language.
     pub label: String,
     /// The symbol of its icon in `/static/elzevir-icons.svg`, shown beside the select
-    /// while it is chosen (docs/specs/catalogo/bibframe-completo.md, item 14).
+    /// while it is chosen (docs/specs/catalog/complete-bibframe.md, item 14).
     pub icon: Option<&'static str>,
 }

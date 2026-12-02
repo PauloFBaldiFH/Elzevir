@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! MARC reading and writing (ISO 2709, MARCXML and `MarcEdit`) with explicit input limits.
 //!
-//! Reading borrows instead of copying (docs/arquitetura/03-estrategia-reconstrucao.md, §2.2):
+//! Reading borrows instead of copying (docs/architecture/03-reconstruction-strategy.md, §2.2):
 //! [`MarcReader`] reads one record at a time into a reused buffer, and the [`RecordRef`] it
 //! hands out holds only slices of that buffer, valid until the next record is read. A record
 //! is validated once, when it is read; after that, walking its fields cannot fail.

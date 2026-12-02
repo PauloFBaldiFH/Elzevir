@@ -1,0 +1,77 @@
+# Item grid (v0)
+
+> Status: v0, task 2.7. Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §5 and §9, the [bibliographic model](bibliographic-model.md), [MARC21 mapping](marc21-mapping.md) §1.4, and [editing](editing.md). Task criterion: **50 items scanned in a row without losing a scan, with per-cell rejections**.
+
+Task 2.7 has two parts, each in its own PR:
+
+- **2.7a, writes:** the `catalog.save_items` command, per-row validation, and the route that writes a batch (items 1 to 11 and 13 to 16).
+- **2.7b, screen:** grid reading (item 12) and the `<elz-item-grid>` grid in the items column, with keyboard navigation, barcode scans, `Ctrl+D`, and "+N rows" (items 17 to 29).
+
+Deferred: in-grid filtering and sorting, rendering only visible rows (item 27), visible columns and widths saved per user (§5), quick circulation (Phase 3), and deleting items (which has its own rules in Koha: loans, holds, last item).
+
+## 1. Behavior
+
+### What the grid edits
+
+1. Each row is an item of the Instance. Editable columns are those in the item record: barcode, accession number, call number, home branch, current branch, location, collection, item type, item number, and price. Status (available, checked out, lost, and so on) appears as an indicator and **cannot** be edited in the grid. Circulation owns it (Phase 3).
+2. Replacement price, acquisition date, and status numbers for an existing item stay as they are. New items start with normal status (zeros) and without these fields.
+
+### Command
+
+3. `catalog.save_items` (`CatalogCommand::SaveItems`) writes the batch for one Instance. Rows with an `id` update that item. Rows without an `id` create new items in the order supplied.
+4. The batch supplies the Instance `row_version` read when the grid opened, as with editing ([editing](editing.md), item 6). Different version: `CatalogRefusal::Stale`, no writes.
+5. **Atomic:** every row goes in or none does. Rejections come back together, one per cell in `CatalogRefusal::ItemRows`, with the row position in the batch, column, and reason:
+   - unknown branch (home or current);
+   - unknown item type;
+   - barcode already used by another item (from the database or another row in the same batch);
+   - item (`id`) missing or belonging to another Instance.
+6. Swapping barcodes between two items in the same batch is allowed. Uniqueness applies to the batch result instead of row order.
+7. Location and collection are vocabulary terms, as in import. A new code creates the term.
+8. An accepted batch increments the Instance `row_version` once and reindexes it (the index shows items). The response includes the new version and IDs of all rows in batch order, so the grid can continue editing without rereading.
+9. An empty batch is accepted if the version matches, with no writes.
+
+### Validation before the command
+
+10. A pure app-layer function (`items.rs`) checks and normalizes rows before the command. It also rejects per cell, all together:
+    - trim spaces at the ends; empty text becomes an empty field;
+    - home branch and item type are required; a blank current branch defaults to home;
+    - price accepts `12,50`, `12.50`, or `12` and becomes cents; other formats are rejected;
+    - a duplicate barcode within the batch is rejected on both rows.
+11. A batch has at most 500 rows (explicit input limit).
+
+### Routes
+
+12. `GET /equipe/acervo/instancia/{id}/exemplares` returns the grid (HTML fragment) with saved rows, version, and lists of branches and item types for selection cells. It requires a session and the `cataloguing` permission (without it: 403. Items can still be read without editing in the block, listing item 42).
+13. `POST /equipe/acervo/instancia/{id}/exemplares` writes the batch. Body: `{"version": n, "rows": [{"id": 12 | null, "barcode": "...", ...}]}`. Same security as editing: session (401), CSRF and permission (403), and who wrote it in `audit_log`.
+14. Accepted: 200 with `{"version": n, "ids": [...]}`. Rejected in validation or by the command: 422 with `{"errors": [{"row": 3, "field": "barcode", "message": "..."}]}`. Old version: 409 with `{"current": n}`.
+15. Rejection messages come from Fluent, as in editing.
+16. MARC export already handles items. An edited row retains Koha subfields from `952` with the same barcode. A new row becomes a new `952` ([mapping](marc21-mapping.md), §1.4).
+
+### Screen (2.7b)
+
+17. Catalogers see "Edit items" in the focused Instance block. The grid opens in the items column, anchored to the Instance, which stays visible at a glance on the left (§5).
+18. The grid follows the WAI-ARIA *grid* pattern with roving `tabindex`. Arrows move between cells, `Tab`/`Shift+Tab` move along the row, `Enter` confirms and moves down, `F2` or typing edits, `Esc` cancels the cell, and a second `Esc` closes the grid (prompting if there are unsaved changes).
+19. **Barcode scanning:** the barcode reader acts as a keyboard. In the "barcode" column, `Enter` confirms and moves down. On the last row it creates a new row inheriting home branch, current branch, location, collection, item type, and call number from the previous row, with the cursor already at the barcode. This makes 50 successive scans into 50 rows without missing a scan. If scanning ends and the user presses `Esc` on the row awaiting the next scan, that row disappears. A row that was waiting for a scan and received nothing is not written.
+20. Keystrokes never go to the server. The grid saves only on `Ctrl+Enter` or the "Save" button.
+21. `Ctrl+D` copies the value from the cell above.
+22. "+N rows" adds N rows inheriting from the last, with optional starting accession number and increment (`2026/0001` with increment 1 generates `2026/0001` to `2026/00NN`: the final number in the text increases and keeps its leading zeros).
+23. A new or changed row stays marked until saved. Rejection appears in the cell (item 5) with a message, and focus moves to the first rejection.
+24. A successful save updates the version and IDs and clears the marks. The family is reread so the badges show its items.
+25. Leaving the grid, shifting focus, or closing the family with unsaved changes prompts first ([editing](editing.md), item 32).
+26. Branch and item type are chosen from a list of known names. Location and collection are free text with suggestions from names already in use. Typing the name or code (case-insensitively) selects that code. Other text stays as typed and is checked by the command (item 5).
+27. The grid renders all rows. Rendering only visible rows above 200 (§11) is deferred until measurement shows it is needed. Measured in Chromium (local server, 2026-11-14): adding 250 rows takes 89 ms, saving them 113 ms, reopening the grid with 252 rows 128 ms, and pressing arrow keys 100 times in a row 614 ms (about 6 ms per keystroke, including Playwright itself).
+28. The grid is a *Web Component* (`<elz-item-grid>`) in dependency-free JavaScript, in the same module as the listing.
+29. **Display names in place of codes.** Branch, location, collection, and circulation policy are stored by registry ID. Every screen displays names (`branches.name`, `sublocations.name`, `collections.name`, `circulation_policies.name`): the grid, listing badges, field sheet, and OPAC. In the grid, the cell shows the name and stores the ID, which the batch sends. The location and collection list shows "branch · name." Names come from Koha and are edited in a dedicated screen (next task). Since the OPAC caches pages by record version, renaming a code will need to invalidate those pages.
+
+## 2. Origin in Koha
+
+- Adding and editing items: `cataloguing/additem.pl` (`C4::Items::AddItemFromMarc`, `ModItemFromMarc`; `Koha::Item->store`).
+- Batch: `tools/batchMod.pl` (batch editing) and "Add multiple copies" in `additem.pl`, which increments the barcode (`C4::Barcodes`).
+- Unique barcode: `itembarcodeidx` constraint on `items.barcode`.
+- Permission: `editcatalogue` (`edit_items`).
+
+## 3. Parity
+
+`livre`: the grid is interface. Required parity remains MARC export (`952`), which item 16 preserves. Intentional difference: Koha saves one item at a time. Elzevir saves the whole batch or nothing.
+
+Tests: `crates/elzevir-app/src/items.rs` (validation), `crates/elzevir-store/tests/items.rs` (command, atomicity, barcode swap, version, export), and `crates/elzevir-web/tests/staff_catalog.rs` (routes).

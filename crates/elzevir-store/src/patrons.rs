@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `patrons.*`: patrons and patron categories (docs/specs/circulacao/leitores.md).
+//! `patrons.*`: patrons and patron categories (docs/specs/circulation/patrons.md).
 
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::patrons::{

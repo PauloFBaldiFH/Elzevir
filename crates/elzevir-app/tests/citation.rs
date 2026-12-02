@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The four citation formats over records of the oracle's staff export
-//! (docs/specs/catalogo/citacao-e-intercambio.md).
+//! (docs/specs/catalog/citation-and-interchange.md).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"

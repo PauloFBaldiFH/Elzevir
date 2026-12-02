@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Placing and cancelling holds at the desk (docs/specs/circulacao/reservas.md).
+//! Placing and cancelling holds at the desk (docs/specs/circulation/holds.md).
 
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::{Found, HoldMatch, HoldRefusal};
@@ -33,7 +33,7 @@ pub struct HoldRequest {
     /// When, in the library's time zone.
     pub at: Zoned,
     /// The patron asks on the OPAC or the API, where a debt over `maxoutstanding` refuses
-    /// the hold; the staff desk places it anyway (docs/specs/circulacao/reservas.md,
+    /// the hold; the staff desk places it anyway (docs/specs/circulation/holds.md,
     /// item 3).
     #[serde(default)]
     pub by_patron: bool,

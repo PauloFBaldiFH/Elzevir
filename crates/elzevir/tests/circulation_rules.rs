@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The circulation rules and notices screens, through the running server
-//! (docs/specs/circulacao/regras.md, items 8 to 13; avisos.md, items 28 to 30).
+//! (docs/specs/circulation/rules.md, items 8 to 13; avisos.md, items 28 to 30).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

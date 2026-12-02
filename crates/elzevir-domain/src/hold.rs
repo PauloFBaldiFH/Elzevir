@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Whether a patron may place a hold, and where it may be picked up
-//! (docs/specs/circulacao/reservas.md).
+//! (docs/specs/circulation/holds.md).
 
 use elzevir_data::RuleKind;
 use jiff::civil::Date;
