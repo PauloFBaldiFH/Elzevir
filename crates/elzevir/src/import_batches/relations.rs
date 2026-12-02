@@ -98,7 +98,40 @@ fn member_bytes<'a>(
     }))
 }
 
+fn unique_member<'a>(
+    sources: &'a SourceSet,
+    digest: &str,
+) -> Result<&'a elzevir_app::import::batches::SourceMember, String> {
+    let mut candidates = sources.members.iter().filter(|m| m.sha256 == digest);
+    let member = candidates.next().ok_or("selected digest absent")?;
+    if candidates.next().is_some() {
+        return Err("ambiguous source digest".into());
+    }
+    Ok(member)
+}
+
 impl Batches {
+    pub(crate) fn mixed_review(
+        self,
+        batch: Batch,
+        digest: &str,
+        plan: &elzevir_app::import::mixed::Plan,
+        classes: &[elzevir_app::import::mixed::Class],
+        movements: bool,
+    ) -> Result<Box<SourceReview<elzevir_app::import::batches::MixedMember>>, String> {
+        self.review_sources(batch, |directory, sources| {
+            let dependencies =
+                elzevir_app::import::mixed::review_set(digest, plan, classes, movements, |sha| {
+                    let position = unique_member(sources, sha)?.position;
+                    member_bytes(directory, sources, position)
+                })?;
+            Ok(elzevir_app::import::batches::MixedMember {
+                member_sha256: digest.to_owned(),
+                dependencies,
+            })
+        })
+    }
+
     pub(crate) fn stop_source_review(&self, batch: &Batch) -> Result<(), String> {
         if batch.is_source_set() {
             let dir = self.batch_dir(&batch.id)?;
@@ -152,11 +185,7 @@ impl Batches {
         ) -> Result<T, String>,
     ) -> Result<Box<SourceReview<T>>, String> {
         self.review_sources(batch, |directory, sources| {
-            let mut candidates = sources.members.iter().filter(|m| m.sha256 == digest);
-            let member = candidates.next().ok_or("selected digest absent")?;
-            if candidates.next().is_some() {
-                return Err("ambiguous source digest".into());
-            }
+            let member = unique_member(sources, digest)?;
             analyze(
                 member,
                 &mut member_bytes(directory, sources, member.position)?,
