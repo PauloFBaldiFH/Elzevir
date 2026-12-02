@@ -48,6 +48,8 @@ pub(crate) struct Batch {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     selected: Option<ImportFormat>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) class: Option<elzevir_app::import::independent::Class>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     table_separator: Option<Delimiter>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) archive: Option<Inventory>,
@@ -126,7 +128,7 @@ impl Batches {
     }
 
     pub(crate) fn stage_set(&self, origin: String, inputs: SourceInputs) -> Result<Batch, String> {
-        self.stage_sources(origin, inputs, None)
+        self.stage_sources(origin, inputs, None, None)
     }
 
     pub(crate) fn stage_archive_set(
@@ -174,14 +176,16 @@ impl Batches {
             origin,
             Box::new(inputs.into_iter()),
             Some((&batch.sha256, paths)),
+            None,
         )
     }
 
-    fn stage_sources(
+    pub(crate) fn stage_sources(
         &self,
         origin: String,
         inputs: SourceInputs,
         archive: Option<(&str, Vec<Vec<String>>)>,
+        class: Option<elzevir_app::import::independent::Class>,
     ) -> Result<Batch, String> {
         self.stage_with("SourceSet", |batch, dir, available| {
             let mut file = create_file(dir, SOURCE)?;
@@ -195,6 +199,7 @@ impl Batches {
             file.sync_all().map_err(io_error)?;
             batch.sha256 = source_set::stamp(&set)?;
             batch.sources = Some(set);
+            batch.class = class;
             Ok(())
         })
     }
@@ -244,6 +249,7 @@ impl Batches {
             id: id.into(),
             format: format.to_owned(),
             sources: None,
+            class: None,
             selected: None,
             table_separator: None,
             archive: None,

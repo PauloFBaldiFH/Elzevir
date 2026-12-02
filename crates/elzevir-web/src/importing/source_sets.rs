@@ -54,9 +54,22 @@ pub(super) async fn archive_set(
 pub(super) async fn upload_set(
     State(state): State<AppState>,
     session: ImportSession,
-    mut form: Multipart,
+    form: Multipart,
 ) -> Response {
-    if !session.can_inventory_sources() || !upload_token(&mut form, &session.active.csrf).await {
+    capture(state, session, form, None).await
+}
+
+pub(super) async fn capture(
+    state: AppState,
+    session: ImportSession,
+    mut form: Multipart,
+    class: Option<elzevir_app::import::independent::Class>,
+) -> Response {
+    if !class.map_or_else(
+        || session.can_inventory_sources(),
+        |c| session.active.identity.can(c.permission()),
+    ) || !upload_token(&mut form, &session.active.csrf).await
+    {
         return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
     }
     let invalid = || {
@@ -83,7 +96,7 @@ pub(super) async fn upload_set(
         Some(member) => member.map(Ok),
         None => Some(Err("source upload interrupted".into())),
     });
-    let job = session.start(BatchCommand::StageSet(origin, Box::new(inputs)));
+    let job = session.start(BatchCommand::StageSet(origin, Box::new(inputs), class));
     loop {
         let field = match form.next_field().await {
             Ok(Some(field)) if field.name() == Some("file") => field,
@@ -113,7 +126,8 @@ pub(super) async fn upload_set(
     drop(send);
     match join(job).await {
         Ok(BatchReply::Batch(view)) => {
-            Redirect::to(&format!("{ROOT}/{}", view.batch.id)).into_response()
+            let root = class.map_or(ROOT, super::scoped::root);
+            Redirect::to(&format!("{root}/{}", view.batch.id)).into_response()
         }
         Err(error) => session.failure(&state, error),
         Ok(_) => invalid(),
