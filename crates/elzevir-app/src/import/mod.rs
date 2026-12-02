@@ -12,6 +12,7 @@ pub mod containers;
 pub mod edits;
 pub mod independent;
 pub mod inspection;
+pub mod joint_catalog;
 pub mod koha_sql;
 mod marc_input;
 pub mod mixed;

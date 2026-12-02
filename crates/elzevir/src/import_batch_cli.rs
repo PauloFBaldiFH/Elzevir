@@ -479,6 +479,9 @@ struct CombinedRegistration {
     /// Authority recipe. The --plan option supplies the patron recipe.
     #[arg(long)]
     authority_plan: PathBuf,
+    /// Include this bibliographic source-set member in the transaction.
+    #[arg(long)]
+    catalog_sha256: Option<String>,
 }
 impl CombinedRegistration {
     fn command(self) -> Result<(Owner, BatchCommand), String> {
@@ -486,12 +489,14 @@ impl CombinedRegistration {
         let Self {
             member,
             authority_plan,
+            catalog_sha256,
         } = self;
         let read = |p: &Path| crate::import_batches::read_manifest_bytes(open_path(p)?);
-        let plans = (
-            patron::Plan::parse(&read(&member.plan)?)?,
-            authority::Plan::parse(&read(&authority_plan)?)?,
-        );
+        let plans = elzevir_app::import::independent::RegistrationPlans {
+            patrons: patron::Plan::parse(&read(&member.plan)?)?,
+            authorities: authority::Plan::parse(&read(&authority_plan)?)?,
+            catalog: catalog_sha256,
+        };
         Ok((
             member.owner,
             BatchCommand::RegisterBoth(member.id, member.revision, Box::new(plans), member.confirm),
