@@ -101,7 +101,12 @@
 </form>
 {% if let Some(key) = message %}<p role="alert">{{ t.get(key) }}</p>{% endif %}
 {% if let Some(query) = generated %}<details><summary>{{ t.get("studio-generated") }}</summary><pre>{{ query }}</pre></details>{% endif %}
-{% if let Some(total) = matching_items %}<p role="status">{{ t.get("studio-matching-items") }} <strong>{{ total }}</strong></p>{% endif %}
+{% if let Some(counts) = matching_items %}
+<p role="status">{{ t.get("studio-matching-items") }} <strong>{{ counts.total() }}</strong></p>
+<figure class="report-chart"><figcaption>{{ t.get("studio-withdrawal-chart") }}</figcaption>
+<ul>{% for (key, value) in counts.categories() %}
+<li><span>{{ t.get(key) }}</span> <meter aria-label="{{ t.get(key) }}" min="0" max="{{ counts.meter_maximum() }}" value="{{ value }}">{{ value }}</meter> <strong>{{ value }}</strong></li>
+{% endfor %}</ul></figure>{% endif %}
 {% if let Some(data) = result %}
 <section aria-labelledby="preview-title"><h2 id="preview-title">{% if scope.live() %}{{ t.get("studio-browse") }}{% else %}{{ t.get("studio-preview") }}{% endif %}</h2>
 {% if scope.live() %}<p>{{ t.get("studio-browse-hint") }}</p>{% endif %}
