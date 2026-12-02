@@ -105,3 +105,22 @@ fn same_table_name_in_two_members_is_scoped_before_resolving_item_parents() {
     assert_eq!(report.items.pending, 1);
     assert!(run(false).is_err());
 }
+
+#[test]
+fn conflicting_open_loans_block_each_other_even_if_one_patron_is_absent() {
+    let source = std::str::from_utf8(SOURCE)
+        .unwrap()
+        .replace("M3\t99\t03", "M3\t99\t02");
+    let plan = serde_json::from_str(PLAN).unwrap();
+    let report = review(
+        source.as_bytes(),
+        &plan,
+        &[Class::Patrons, Class::Catalog],
+        true,
+    )
+    .unwrap();
+    assert_eq!(report.movements.ready, 1);
+    assert_eq!(report.movements.pending, 2);
+    assert_eq!(report.open, 0);
+    assert_eq!(report.returned, 1);
+}
