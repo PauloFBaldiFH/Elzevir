@@ -31,6 +31,20 @@ pub struct StaffReports<'a> {
     pub csv_url: Option<String>,
 }
 
+/// Check-ins on a local calendar day at assigned receiving desks.
+#[derive(Template)]
+#[template(path = "daily_returns.html")]
+pub struct DailyReturns<'a> {
+    /// Interface language.
+    pub t: &'a I18n,
+    /// Requested day in ISO format.
+    pub day: String,
+    /// Receiving branch name, item ID and recorded return timestamp.
+    pub rows: Vec<(String, i64, String)>,
+    /// Exclusive cursor for the next page.
+    pub next: Option<i64>,
+}
+
 /// Open loans at assigned desks, in loan ID order.
 #[derive(Template)]
 #[template(path = "open_loans.html")]

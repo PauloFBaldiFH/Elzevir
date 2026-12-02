@@ -52,7 +52,7 @@ pub enum StaffCommand {
     SetReportBranch {
         /// Target staff login in this institution.
         login: String,
-        /// Lending desk branch ID.
+        /// Branch ID for checkouts issued and returns received here.
         branch: i64,
         /// Whether to grant or revoke this assignment.
         grant: bool,

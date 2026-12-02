@@ -1,0 +1,18 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("reports-daily-returns") }}{% endblock %}
+{% block content %}
+<div class="reports">
+<nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
+<h1>{{ t.get("reports-daily-returns") }}</h1>
+<form method="get">
+<label>{{ t.get("reports-return-date") }} <input type="date" name="day" value="{{ day }}" required></label>
+<button>{{ t.get("reports-show") }}</button>
+</form>
+{% if rows.is_empty() %}<p>{{ t.get("reports-returns-empty") }}</p>
+{% else %}<table class="report-lines">
+<thead><tr><th scope="col">{{ t.get("reports-receiving-branch") }}</th><th scope="col">{{ t.get("studio-item") }}</th><th scope="col">{{ t.get("reports-return-time") }}</th></tr></thead>
+<tbody>{% for (branch,item,at) in rows %}<tr><td>{{ branch }}</td><td>{{ item }}</td><td>{{ at }}</td></tr>{% endfor %}</tbody>
+</table>{% endif %}
+{% if let Some(id) = next %}<a href="?day={{ day }}&amp;after={{ id }}">{{ t.get("studio-next") }}</a>{% endif %}
+</div>
+{% endblock %}

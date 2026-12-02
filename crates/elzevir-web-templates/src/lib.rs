@@ -113,8 +113,8 @@ pub use staff_record_form::{
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
-    OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable, ReportTemplates,
-    StaffReports, StudioResult, StudioScope,
+    DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
+    ReportTemplates, StaffReports, StudioResult, StudioScope,
 };
 
 use askama::Template;
@@ -561,6 +561,7 @@ mod tests {
             include_str!("../templates/staff_reports.html"),
             include_str!("../templates/report_templates.html"),
             include_str!("../templates/open_loans.html"),
+            include_str!("../templates/daily_returns.html"),
             include_str!("../templates/staff_patrons.html"),
             include_str!("../templates/staff_patron.html"),
             include_str!("../templates/staff_checkout_slip.html"),

@@ -77,6 +77,18 @@ pub struct OpenLoanLine {
     pub days_overdue: Option<i64>,
 }
 
+/// A check-in at one of the operator's assigned receiving branches.
+pub struct ReturnLine {
+    /// Return record ID used for pagination, including migrated returns.
+    pub id: i64,
+    /// Branch where the item was checked in.
+    pub branch: String,
+    /// Catalog item ID.
+    pub item: i64,
+    /// Timestamp recorded at check-in.
+    pub returned_at: String,
+}
+
 /// Why a report could not be read.
 #[derive(Debug, thiserror::Error)]
 #[error("the reports could not be read: {0}")]
@@ -94,6 +106,17 @@ pub trait ReportReader: Send + Sync {
         after: i64,
         due_before: Option<Date>,
     ) -> Result<Vec<OpenLoanLine>, ReportError>;
+
+    /// Reads up to 51 check-ins on the given local day, after the exclusive return ID.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn daily_returns(
+        &self,
+        operator: crate::staff::StaffId,
+        day: Date,
+        after: i64,
+    ) -> Result<Vec<ReturnLine>, ReportError>;
 
     /// Lists definitions belonging to this authenticated owner.
     ///
