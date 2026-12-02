@@ -22,6 +22,9 @@ jobs:
   checks:
     name: fmt, clippy, layers, file size, deny
     runs-on: ubuntu-24.04
+    env:
+      # Keep doctest builds within the same disk budget as the test matrix.
+      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
       - uses: actions/checkout@v4
       - name: Install the pinned toolchain (rust-toolchain.toml)
@@ -50,9 +53,19 @@ jobs:
       - name: LC vocabulary extraction is up to date
         run: perl tools/bibframe-extractor/vocabularies.pl --check
       - run: cargo test --doc --workspace --locked
-      - uses: EmbarkStudios/cargo-deny-action@v2
+      - uses: taiki-e/install-action@v2
         with:
-          command: check
+          tool: cargo-deny@0.22.2
+      - name: Check dependency policy
+        run: |
+          log="$RUNNER_TEMP/cargo-deny.log"
+          if ! cargo deny --color never check >"$log" 2>&1; then
+            cat "$log"
+            message=$(grep -m 1 '^error' "$log" || tail -n 1 "$log")
+            printf '::error title=cargo deny::%s\n' "${message//%/%25}"
+            exit 1
+          fi
+          cat "$log"
 
   koha-reference:
     name: Koha extraction is up to date
