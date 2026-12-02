@@ -30,6 +30,14 @@ pub enum WriteCommand {
     /// Atomic import of private registration fields.
     #[serde(skip)]
     ImportPatrons(Box<crate::import::patron::Command>),
+    /// Confirm both independent entity classes in one writer transaction.
+    #[serde(skip)]
+    ImportRegistrations(
+        Box<(
+            crate::import::patron::Command,
+            crate::import::authority::Command,
+        )>,
+    ),
     /// Staff account management.
     Staff(StaffCommand),
     /// Catalog: records, items and their vocabularies.
@@ -97,6 +105,8 @@ pub enum WriteOutput {
     AuthoritiesImported(crate::import::independent::Review),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
+    /// Both reviewed class imports committed.
+    RegistrationsImported,
     /// A report branch assignment was applied.
     ReportBranchUpdated,
     /// A staff account was created.
@@ -160,6 +170,9 @@ impl WriteCommand {
                 report_id: draft.id,
                 previous_revision: draft.revision,
             },
+            Self::ImportRegistrations(pair) => AuditPayload::Registration {
+                rows: pair.0.rows.len() + pair.1.document.prepared().units.len(),
+            },
             Self::ImportAuthorities(cmd) => AuditPayload::Registration {
                 rows: cmd.document.prepared().units.len(),
             },
@@ -186,6 +199,7 @@ impl WriteCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::SaveReport(_, _) => "reports.save",
+            Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::ImportPatrons(_) => "patrons.import",
             Self::Repository(cmd) => cmd.kind(),
@@ -314,9 +328,10 @@ impl WriteCommand {
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::SaveReport(_, _) => Permission::ReportStudio,
             Self::Staff(_) | Self::Circulation(_) | Self::Board(_) => Permission::Administration,
-            Self::Catalog(_) | Self::Repository(_) | Self::ImportAuthorities(_) => {
-                Permission::Cataloguing
-            }
+            Self::Catalog(_)
+            | Self::Repository(_)
+            | Self::ImportAuthorities(_)
+            | Self::ImportRegistrations(_) => Permission::Cataloguing,
             Self::Patrons(_) | Self::ImportPatrons(_) => Permission::Patrons,
         }
     }

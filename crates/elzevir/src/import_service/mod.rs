@@ -80,7 +80,11 @@ pub(crate) fn execute(
     }
     let batches = open_batches(data_dir, operator, &command)?;
     let copy_registration = matches!(&command, BatchCommand::Register(_, _, elzevir_app::import::independent::Plan::Patrons(plan), _) if plan.is_mixed_source());
-    if (copy_registration || matches!(command, BatchCommand::MixedReview(..)))
+    if (copy_registration
+        || matches!(
+            command,
+            BatchCommand::MixedReview(..) | BatchCommand::RegisterBoth(..)
+        ))
         && (!mixed_access
             || !elzevir_store::can_review_mixed_import(&data_dir.join("elzevir.db"), operator)
                 .map_err(|e| BatchError::Unavailable(e.to_string()))?)
@@ -101,6 +105,11 @@ fn execute_batch(
     let load = |id: &str| load_for_access(&batches, id, mixed_access);
     let load_revision = |id: &str, revision| current_batch(load(id)?, revision);
     match command {
+        BatchCommand::RegisterBoth(id, revision, plans, approval) => {
+            let batch = load_revision(&id, revision)?;
+            let selection = (&*plans, approval.as_deref());
+            registration::both(data_dir, operator, live, batches, batch, selection)
+        }
         BatchCommand::MixedReview(id, revision, digest, plan, classes, movements) => {
             let batch = load_revision(&id, revision)?;
             if batch.class.is_some() {
@@ -128,11 +137,7 @@ fn execute_batch(
             )
         }
         BatchCommand::List => list(&batches, mixed_access),
-        BatchCommand::ClassList(class) => {
-            let mut owned = batches.list().map_err(BatchError::Unavailable)?;
-            owned.retain(|b| b.class == Some(class));
-            Ok(BatchReply::List(owned))
-        }
+        BatchCommand::ClassList(class) => class_list(&batches, class),
         BatchCommand::ClassView(id, class) => {
             let batch = class_batch(&batches, &id, class)?;
             Ok(view(&batches, batch, None))
@@ -907,4 +912,13 @@ fn native_detail(refusal: &CatalogRefusal) -> Option<(usize, String)> {
     } else {
         None
     }
+}
+
+fn class_list(
+    batches: &Batches,
+    class: elzevir_app::import::independent::Class,
+) -> Result<BatchReply, BatchError> {
+    let mut owned = batches.list().map_err(BatchError::Unavailable)?;
+    owned.retain(|b| b.class == Some(class));
+    Ok(BatchReply::List(owned))
 }
