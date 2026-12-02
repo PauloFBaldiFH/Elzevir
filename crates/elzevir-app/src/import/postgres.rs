@@ -45,8 +45,16 @@ pub fn inventory(input: impl BufRead) -> Result<BTreeMap<String, TableInventory>
 }
 
 fn read_inventory(
+    input: impl BufRead,
+    byte_limit: usize,
+) -> Result<BTreeMap<String, TableInventory>, InventoryError> {
+    scan(input, byte_limit, |_, _, _| Ok(()))
+}
+
+pub(super) fn scan(
     mut input: impl BufRead,
     byte_limit: usize,
+    mut row: impl FnMut(&str, &[String], &[u8]) -> Result<(), &'static str>,
 ) -> Result<BTreeMap<String, TableInventory>, InventoryError> {
     let mut tables = BTreeMap::new();
     let mut active: Option<(String, TableInventory)> = None;
@@ -86,6 +94,7 @@ fn read_inventory(
                 tables.insert(name, table);
             } else {
                 count_row(&mut table, content).map_err(error)?;
+                row(&name, &table.columns, content).map_err(error)?;
                 active = Some((name, table));
             }
             continue;

@@ -91,6 +91,8 @@ enum Step {
     },
     /// Inventory a textual `PostgreSQL` COPY dump locally and print aggregate counts as JSON.
     Inventory { file: PathBuf },
+    /// Review source-local dependencies in a mixed text COPY dump.
+    MixedReview(MixedReview),
     /// Capture the original file into a new private batch.
     Stage {
         #[command(flatten)]
@@ -237,6 +239,7 @@ fn run_step(step: Step) -> Result<(), String> {
                 elzevir_app::import::inspection::Reader::parse(&reader)?,
             ),
         ),
+        Step::MixedReview(args) => args.command()?,
         Step::Inventory { file } => return inventory(&file),
         Step::Stage {
             owner,
@@ -285,6 +288,40 @@ fn run_step(step: Step) -> Result<(), String> {
     print_reply(reply)
 }
 
+#[derive(Args)]
+struct MixedReview {
+    #[command(flatten)]
+    owner: Owner,
+    id: String,
+    revision: u64,
+    #[arg(long)]
+    sha256: String,
+    #[arg(long)]
+    plan: PathBuf,
+    #[arg(long = "class", required = true)]
+    classes: Vec<elzevir_app::import::mixed::Class>,
+    #[arg(long)]
+    movements: bool,
+}
+
+impl MixedReview {
+    fn command(self) -> Result<(Owner, BatchCommand), String> {
+        let bytes = crate::import_batches::read_manifest_bytes(open_path(&self.plan)?)?;
+        let plan = serde_json::from_slice(&bytes).map_err(|_| "invalid mixed plan")?;
+        Ok((
+            self.owner,
+            BatchCommand::MixedReview(
+                self.id,
+                self.revision,
+                self.sha256,
+                plan,
+                self.classes,
+                self.movements,
+            ),
+        ))
+    }
+}
+
 fn inventory(file: &Path) -> Result<(), String> {
     let reader = std::io::BufReader::new(open_path(file)?);
     let tables =
@@ -321,6 +358,9 @@ fn print_reply(reply: BatchReply) -> Result<(), String> {
     match reply {
         BatchReply::Registration(review) => {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
+        }
+        BatchReply::MixedReview(preview) => {
+            serde_json::to_writer(std::io::stdout().lock(), &preview).map_err(|e| e.to_string())
         }
         BatchReply::Inspection(preview) => {
             serde_json::to_writer(std::io::stdout().lock(), &preview).map_err(|e| e.to_string())
