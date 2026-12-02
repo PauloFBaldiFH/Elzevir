@@ -42,6 +42,14 @@ pub enum Predicate {
     Equal(Field),
     /// Field exceeds the parameter.
     Greater(Field),
+    /// Field differs from the parameter.
+    NotEqual(Field),
+    /// Field is less than the parameter.
+    Less(Field),
+    /// Field is at most the parameter.
+    LessOrEqual(Field),
+    /// Field is at least the parameter.
+    GreaterOrEqual(Field),
     /// Both children are true.
     And(Box<[Self; 2]>),
     /// At least one child is true.
@@ -59,6 +67,10 @@ impl Predicate {
         Some(match self {
             Self::Equal(field) => format!("{} = :value", field.name()),
             Self::Greater(field) => format!("{} > :value", field.name()),
+            Self::NotEqual(field) => format!("{} <> :value", field.name()),
+            Self::Less(field) => format!("{} < :value", field.name()),
+            Self::LessOrEqual(field) => format!("{} <= :value", field.name()),
+            Self::GreaterOrEqual(field) => format!("{} >= :value", field.name()),
             Self::Not(child) => format!("NOT ({})", child.emit(depth + 1, nodes)?),
             Self::And(pair) | Self::Or(pair) => {
                 let op = if matches!(self, Self::And(_)) {

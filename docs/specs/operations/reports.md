@@ -96,6 +96,11 @@ at most the first 1,000 items in ID order. The page reports when the collection
 extends beyond the sample. A run returns up to 100 rows and indicates
 truncation. Aggregates count only the sample.
 
+In the block editor, each integer field can be compared with the run parameter
+using `=`, `<>`, `<`, `<=`, `>`, or `>=`. For example, choose **At most the parameter**
+on **Item ID** to include the item at the cutoff. Converting SQL to blocks also
+accepts `!=` for inequality.
+
 Institutional access to the preview requires an explicit grant. A written
 query also requires the SQL grant. Every run checks the account again.
 Blocks and SQL use the same isolated projection, keeping operator SQL away

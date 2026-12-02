@@ -36,6 +36,9 @@ try {
   await page.click("#studio-redo");
   await page.locator('[id="field-1.2.1"]').selectOption("item_id");
   await page.locator('[id="socket-1.2"]').scrollIntoViewIfNeeded();
+  await page.locator('[data-op="less_or_equal"]').click();
+  await page.locator('[id="socket-1.2.1"]').click();
+  assert.deepEqual(JSON.parse(await definition.inputValue()).filter.and[1].not, {less_or_equal:"item_id"});
   await shot("blocks");
   await page.locator('input[name="name"]').fill(title);
   await page.locator('button[value="save"]').click();
@@ -43,6 +46,7 @@ try {
   assert.ok(JSON.parse(await definition.inputValue()).filter.and[1].not);
   await page.locator('button[value="to_sql"]').click();
   const generated = await page.locator("#studio-sql").inputValue();
+  assert.match(generated, /item_id <= :value/);
   assert.match(generated, /ORDER BY item_id$/);
   await page.locator('button[value="to_blocks"]').click();
   assert.ok(JSON.parse(await definition.inputValue()).filter.and[1].not);
