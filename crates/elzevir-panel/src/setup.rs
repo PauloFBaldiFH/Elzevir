@@ -30,8 +30,24 @@ pub enum SetupProfile {
     University,
 }
 
+/// Proposed destination supplied by the initializer for operator review.
+pub struct SetupDestination {
+    /// Data directory selected for this institution.
+    pub directory: std::path::PathBuf,
+    /// Configuration to publish.
+    pub config: std::path::PathBuf,
+    /// Selected server listener.
+    pub listen: std::net::SocketAddr,
+    /// Available bytes measured on the nearest existing ancestor.
+    pub available: Option<u64>,
+    /// Initial registries explicitly selected on the command line.
+    pub fixed_profile: Option<SetupProfile>,
+}
+
 /// Input for the first administrator and institution.
 pub struct Setup {
+    /// Language selected by the operator.
+    pub language: &'static str,
     /// Institution name.
     pub name: String,
     /// Login chosen for the initial administrator.
@@ -44,14 +60,19 @@ pub struct Setup {
 
 #[derive(Clone, Copy)]
 enum Step {
+    Language,
     Name,
     Login,
     Password,
     Confirm,
     Profile,
+    Review,
 }
 
 struct Wizard {
+    language: &'static str,
+    destination: Option<SetupDestination>,
+    offset: u16,
     login: String,
     step: Step,
     name: String,
@@ -78,46 +99,65 @@ pub fn setup_with_login(
     login: &str,
     ascii: bool,
 ) -> Result<Option<Setup>, PanelError> {
-    let messages = runtime::prepare(language)?;
+    setup_at(language, login, ascii, None)
+}
+
+/// Collects first-use choices and reviews the selected installation paths.
+///
+/// # Errors
+/// Reports terminal and localization failures.
+pub fn setup_at(
+    language: &str,
+    login: &str,
+    ascii: bool,
+    destination: Option<SetupDestination>,
+) -> Result<Option<Setup>, PanelError> {
+    let initial = runtime::prepare(language)?;
+    let other = Messages::new(if language == "en" { "pt-BR" } else { "en" })?;
     runtime::with_terminal(|mut terminal| {
+        let initial_profile = destination
+            .as_ref()
+            .and_then(|d| d.fixed_profile)
+            .unwrap_or_default() as usize;
         let mut wizard = Wizard {
-            step: Step::Name,
+            step: Step::Language,
+            language: if language == "en" { "en" } else { "pt-BR" },
+            offset: 0,
+            destination,
             login: login.to_owned(),
             name: String::new(),
             password: Zeroizing::new(String::new()),
             confirm: Zeroizing::new(String::new()),
-            profile: 0,
+            profile: initial_profile,
             error: None,
         };
         let mut scene = Scene::default();
         loop {
-            let drawn = terminal
-                .draw(|frame| wizard.draw(frame, &messages, &mut scene, ascii))?
-                .area;
-            let key = match event::read()? {
-                Event::Key(key) if key.kind != KeyEventKind::Release => Some(key),
-                Event::Mouse(mouse) => {
-                    let point = (mouse.column, mouse.row).into();
-                    scene.pointer = Some(point);
-                    match mouse.kind {
-                        MouseEventKind::Down(MouseButton::Left) => {
-                            scene.press(point);
-                            None
-                        }
-                        MouseEventKind::Up(MouseButton::Left) => match scene.release(point) {
-                            Some(Action::Key(key)) => Some(KeyEvent::new(key, KeyModifiers::NONE)),
-                            _ => None,
-                        },
-                        _ => None,
-                    }
-                }
-                Event::Resize(_, _) => {
-                    scene.reset_input();
-                    None
-                }
-                _ => None,
+            let messages = if wizard.language == language {
+                &initial
+            } else {
+                &other
             };
+            let drawn = terminal
+                .draw(|frame| wizard.draw(frame, messages, &mut scene, ascii))?
+                .area;
+            scene.reconcile();
+            let input = event::read()?;
+            if let Event::Paste(value) = input {
+                let value = Zeroizing::new(value);
+                if fits(terminal.size()?)
+                    && !value.chars().any(char::is_control)
+                    && let Some(field) = wizard.field()
+                    && field.len() + value.len() <= 1024
+                {
+                    field.push_str(&value);
+                    wizard.error = None;
+                }
+                continue;
+            }
+            let key = control(&input, &mut scene);
             if let Some(key) = key {
+                scene.reset_input();
                 if key.code == KeyCode::Esc
                     || (key.code == KeyCode::Char('c')
                         && key.modifiers.contains(KeyModifiers::CONTROL))
@@ -130,6 +170,7 @@ pub fn setup_with_login(
                     && wizard.handle(key, size)
                 {
                     return Ok(Some(Setup {
+                        language: wizard.language,
                         name: wizard.name,
                         login: wizard.login,
                         password: wizard.password,
@@ -149,46 +190,172 @@ pub fn setup_with_login(
     })
 }
 
+/// Offers the dashboard and, on personal installations, an explicit service start.
+///
+/// # Errors
+/// Returns terminal or localization failures.
+pub fn setup_complete(
+    language: &str,
+    name: &str,
+    personal: bool,
+    ascii: bool,
+) -> Result<bool, PanelError> {
+    let messages = runtime::prepare(language)?;
+    runtime::with_terminal(|mut terminal| {
+        let mut scene = Scene::default();
+        loop {
+            let drawn = terminal
+                .draw(|frame| {
+                    scene.clear();
+                    let screen = frame.area();
+                    ui::fill(frame, screen, theme::muted());
+                    if !fits(Size::new(screen.width, screen.height)) {
+                        frame.render_widget(
+                            Paragraph::new(messages.get("setup-small")).wrap(Wrap { trim: true }),
+                            screen,
+                        );
+                        return;
+                    }
+                    let area = screen.centered(Constraint::Length(82), Constraint::Length(13));
+                    frame.render_widget(
+                        crate::view::block(messages.get("setup-created"), ascii),
+                        area,
+                    );
+                    let inner = area.inner(ratatui::layout::Margin::new(2, 1));
+                    let text = vec![
+                        ratatui::text::Line::from(crate::dashboard::text(name))
+                            .style(theme::surface().fg(theme::ACCENT)),
+                        ratatui::text::Line::from(messages.get("setup-created-help")),
+                    ];
+                    frame.render_widget(Paragraph::new(text).wrap(Wrap { trim: true }), inner);
+                    let mut choices = Vec::new();
+                    if personal {
+                        choices.push((
+                            messages.get("setup-start"),
+                            Action::Key(KeyCode::Char('s')),
+                            true,
+                        ));
+                    }
+                    choices.push((
+                        messages.get("setup-dashboard"),
+                        Action::Key(KeyCode::Enter),
+                        !personal,
+                    ));
+                    scene.buttons(
+                        frame,
+                        Rect::new(inner.x, inner.bottom() - 2, inner.width, 2),
+                        choices,
+                    );
+                })?
+                .area;
+            scene.reconcile();
+            if let Some(key) = control(&event::read()?, &mut scene) {
+                let size = terminal.size()?;
+                if size != Size::new(drawn.width, drawn.height) {
+                    scene.reset_input();
+                    continue;
+                }
+                match key.code {
+                    KeyCode::Esc => return Ok(false),
+                    KeyCode::Enter if fits(size) => return Ok(false),
+                    KeyCode::Char('s') if personal && fits(size) => return Ok(true),
+                    _ => {}
+                }
+            }
+        }
+    })
+}
+
+fn control(input: &Event, scene: &mut Scene) -> Option<KeyEvent> {
+    match input {
+        Event::Key(key)
+            if key.kind == KeyEventKind::Press
+                && matches!(key.code, KeyCode::Tab | KeyCode::BackTab) =>
+        {
+            scene.focus_next(key.code == KeyCode::Tab);
+            None
+        }
+        Event::Key(key)
+            if key.kind == KeyEventKind::Press
+                && key.code == KeyCode::Enter
+                && scene.focus().is_some() =>
+        {
+            match scene.focus() {
+                Some(Action::Key(code)) => Some(KeyEvent::new(code, KeyModifiers::NONE)),
+                _ => None,
+            }
+        }
+        Event::Key(key) if key.kind != KeyEventKind::Press => None,
+        Event::Key(key) => Some(*key),
+        Event::Mouse(mouse) => {
+            let point = (mouse.column, mouse.row).into();
+            scene.pointer = Some(point);
+            match mouse.kind {
+                MouseEventKind::Down(MouseButton::Left) => {
+                    scene.press(point);
+                    None
+                }
+                MouseEventKind::Up(MouseButton::Left) => match scene.release(point) {
+                    Some(Action::Key(key)) => Some(KeyEvent::new(key, KeyModifiers::NONE)),
+                    _ => None,
+                },
+                _ => None,
+            }
+        }
+        Event::Resize(_, _) | Event::FocusLost => {
+            scene.reset_input();
+            None
+        }
+        _ => None,
+    }
+}
+
 impl Wizard {
     fn handle(&mut self, key: KeyEvent, size: Size) -> bool {
         if !fits(size) {
             return false;
         }
-        if key.code == KeyCode::Enter {
+        if key.code == KeyCode::F(3) {
             self.step = match self.step {
-                Step::Name if self.name.trim().is_empty() || self.name.chars().count() > 200 => {
-                    self.error = Some("setup-invalid-name");
-                    return false;
-                }
-                Step::Name => Step::Login,
-                Step::Login
-                    if self.login.is_empty()
-                        || self.login.len() > 64
-                        || !self.login.bytes().all(|b| {
-                            b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-')
-                        }) =>
-                {
-                    self.error = Some("setup-invalid-login");
-                    return false;
-                }
-                Step::Login => Step::Password,
-                Step::Password if self.password.chars().count() < 8 => {
-                    self.error = Some("setup-short");
-                    return false;
-                }
-                Step::Password => Step::Confirm,
-                Step::Confirm if self.password.as_str() == self.confirm.as_str() => Step::Profile,
-                Step::Confirm => {
-                    self.confirm = Zeroizing::new(String::new());
-                    self.password = Zeroizing::new(String::new());
-                    self.error = Some("setup-mismatch");
-                    Step::Password
-                }
-                Step::Profile => return true,
+                Step::Language | Step::Name => Step::Language,
+                Step::Login => Step::Name,
+                Step::Password => Step::Login,
+                Step::Confirm => Step::Password,
+                Step::Profile => Step::Confirm,
+                Step::Review => Step::Profile,
             };
+            self.error = None;
+            self.offset = 0;
+            return false;
+        }
+        if key.code == KeyCode::Enter {
+            return self.advance();
+        }
+        if matches!(self.step, Step::Language) {
+            match key.code {
+                KeyCode::Left | KeyCode::Char('1') => self.language = "en",
+                KeyCode::Right | KeyCode::Char('2') => self.language = "pt-BR",
+                _ => {}
+            }
+            return false;
+        }
+        if matches!(self.step, Step::Review) {
+            match key.code {
+                KeyCode::PageDown | KeyCode::Down => self.offset = self.offset.saturating_add(1),
+                KeyCode::PageUp | KeyCode::Up => self.offset = self.offset.saturating_sub(1),
+                _ => {}
+            }
             return false;
         }
         if matches!(self.step, Step::Profile) {
+            if self
+                .destination
+                .as_ref()
+                .and_then(|d| d.fixed_profile)
+                .is_some()
+            {
+                return false;
+            }
             match key.code {
                 KeyCode::Left | KeyCode::Up => self.profile = (self.profile + 3) % 4,
                 KeyCode::Right | KeyCode::Down => self.profile = (self.profile + 1) % 4,
@@ -200,12 +367,8 @@ impl Wizard {
             return false;
         }
         self.error = None;
-        let field = match self.step {
-            Step::Name => &mut self.name,
-            Step::Login => &mut self.login,
-            Step::Password => &mut *self.password,
-            Step::Confirm => &mut *self.confirm,
-            Step::Profile => return false,
+        let Some(field) = self.field() else {
+            return false;
         };
         match key.code {
             KeyCode::Backspace => {
@@ -225,7 +388,53 @@ impl Wizard {
         false
     }
 
-    fn draw(&self, frame: &mut Frame, messages: &Messages, scene: &mut Scene, ascii: bool) {
+    fn field(&mut self) -> Option<&mut String> {
+        Some(match self.step {
+            Step::Name => &mut self.name,
+            Step::Login => &mut self.login,
+            Step::Password => &mut *self.password,
+            Step::Confirm => &mut *self.confirm,
+            Step::Language | Step::Profile | Step::Review => return None,
+        })
+    }
+    fn advance(&mut self) -> bool {
+        self.step = match self.step {
+            Step::Language => Step::Name,
+            Step::Name if self.name.trim().is_empty() || self.name.chars().count() > 200 => {
+                self.error = Some("setup-invalid-name");
+                return false;
+            }
+            Step::Name => Step::Login,
+            Step::Login
+                if self.login.is_empty()
+                    || self.login.len() > 64
+                    || !self
+                        .login
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'.' | b'-')) =>
+            {
+                self.error = Some("setup-invalid-login");
+                return false;
+            }
+            Step::Login => Step::Password,
+            Step::Password if self.password.chars().count() < 8 => {
+                self.error = Some("setup-short");
+                return false;
+            }
+            Step::Password => Step::Confirm,
+            Step::Confirm if self.password.as_str() == self.confirm.as_str() => Step::Profile,
+            Step::Confirm => {
+                self.confirm = Zeroizing::new(String::new());
+                self.password = Zeroizing::new(String::new());
+                self.error = Some("setup-mismatch");
+                Step::Password
+            }
+            Step::Profile => Step::Review,
+            Step::Review => return true,
+        };
+        false
+    }
+    fn draw(&mut self, frame: &mut Frame, messages: &Messages, scene: &mut Scene, ascii: bool) {
         scene.clear();
         let screen = frame.area();
         ui::fill(frame, screen, theme::muted());
@@ -236,9 +445,15 @@ impl Wizard {
             );
             return;
         }
-        let area = screen.centered(Constraint::Length(76), Constraint::Length(12));
+        let area = screen.centered(Constraint::Length(86), Constraint::Length(18));
+        if matches!(self.step, Step::Review) {
+            self.review(frame, messages, area, scene, ascii);
+            return;
+        }
         frame.render_widget(Clear, area);
         let (key, value) = match self.step {
+            Step::Language => ("setup-language", String::new()),
+            Step::Review => return,
             Step::Name => ("setup-name", crate::dashboard::text(&self.name)),
             Step::Login => ("setup-login", crate::dashboard::text(&self.login)),
             Step::Password => (
@@ -270,6 +485,8 @@ impl Wizard {
             inner(1, 1),
         );
         let hint = match self.step {
+            Step::Language => "setup-language-help",
+            Step::Review => return,
             Step::Name => "setup-name-help",
             Step::Login => "setup-login-help",
             Step::Password | Step::Confirm => "setup-password-help",
@@ -279,7 +496,21 @@ impl Wizard {
             Paragraph::new(messages.get(hint)).wrap(Wrap { trim: true }),
             inner(2, 2),
         );
-        if !matches!(self.step, Step::Profile) {
+        if matches!(self.step, Step::Language) {
+            scene.buttons(
+                frame,
+                inner(4, 2),
+                [("en", "language-en", '1'), ("pt-BR", "language-pt-BR", '2')].map(
+                    |(lang, label, key)| {
+                        (
+                            messages.get(label),
+                            Action::Key(KeyCode::Char(key)),
+                            self.language == lang,
+                        )
+                    },
+                ),
+            );
+        } else if !matches!(self.step, Step::Profile) {
             let cursor = if ascii { "_" } else { "▏" };
             let field = inner(4, 3);
             let line = ratatui::text::Line::from(format!("{value}{cursor}"));
@@ -303,21 +534,84 @@ impl Wizard {
             );
         }
         self.profile_choices(frame, scene, area, messages);
-        ui::modal_buttons(
-            frame,
-            area,
-            messages,
-            ascii,
-            scene,
-            Some((
-                if matches!(self.step, Step::Profile) {
-                    "setup-finish"
-                } else {
-                    "ui-next"
-                },
-                KeyCode::Enter,
-            )),
-        );
+        self.controls(frame, messages, scene, area);
+    }
+
+    fn controls(&self, frame: &mut Frame, m: &Messages, scene: &mut Scene, area: Rect) {
+        let buttons = Rect::new(area.x + 1, area.bottom() - 2, area.width - 2, 1);
+        let primary = match self.step {
+            Step::Profile => "setup-review",
+            Step::Review => "setup-create",
+            _ => "setup-next",
+        };
+        let mut actions = vec![(m.get(primary), Action::Key(KeyCode::Enter), true)];
+        if !matches!(self.step, Step::Language) {
+            actions.push((m.get("ac-back"), Action::Key(KeyCode::F(3)), false));
+        }
+        actions.push((m.get("desk-cancel"), Action::Key(KeyCode::Esc), false));
+        scene.buttons(frame, buttons, actions);
+    }
+
+    fn review(
+        &mut self,
+        frame: &mut Frame,
+        m: &Messages,
+        area: Rect,
+        scene: &mut Scene,
+        ascii: bool,
+    ) {
+        use crate::dashboard::{row, safe_text};
+        frame.render_widget(crate::view::block(m.get("setup-review"), ascii), area);
+        let mut rows = vec![
+            row(
+                m,
+                "setup-library-value",
+                Some(crate::dashboard::text(&self.name)),
+            ),
+            row(m, "setup-login-value", Some(self.login.clone())),
+            row(
+                m,
+                "setup-profile-value",
+                Some(m.get(PROFILES.get(self.profile).unwrap_or(&"setup-empty"))),
+            ),
+        ];
+        if let Some(d) = &self.destination {
+            rows.extend([
+                row(
+                    m,
+                    "setup-data-value",
+                    Some(safe_text(&d.directory.to_string_lossy(), 4096)),
+                ),
+                row(
+                    m,
+                    "setup-config-value",
+                    Some(safe_text(&d.config.to_string_lossy(), 4096)),
+                ),
+                row(m, "setup-listen-value", Some(d.listen.to_string())),
+                row(
+                    m,
+                    "setup-space-value",
+                    d.available.map(crate::backup_center::bytes),
+                ),
+            ]);
+        }
+        rows.push(m.get("setup-review-help").into());
+        let body = Rect::new(area.x + 2, area.y + 1, area.width - 4, area.height - 5);
+        let para = Paragraph::new(rows).wrap(Wrap { trim: false });
+        let limit = u16::try_from(para.line_count(body.width))
+            .unwrap_or(u16::MAX)
+            .saturating_sub(body.height);
+        self.offset = self.offset.min(limit);
+        frame.render_widget(para.scroll((self.offset, 0)), body);
+        if limit > 0 {
+            scene.buttons(
+                frame,
+                Rect::new(area.x + 1, area.bottom() - 4, area.width - 2, 1),
+                [("bc-prev", KeyCode::PageUp), ("bc-next", KeyCode::PageDown)]
+                    .map(|(k, c)| (m.get(k), Action::Key(c), false)),
+            );
+        }
+        self.controls(frame, m, scene, area);
     }
     fn profile_choices(
         &self,
@@ -327,12 +621,7 @@ impl Wizard {
         messages: &Messages,
     ) {
         if matches!(self.step, Step::Profile) && area.height >= 8 {
-            let choices = [
-                "setup-empty",
-                "setup-public",
-                "setup-school",
-                "setup-university",
-            ];
+            let choices = PROFILES;
             scene.buttons(
                 frame,
                 Rect::new(
@@ -345,6 +634,13 @@ impl Wizard {
                     .into_iter()
                     .zip('0'..='3')
                     .enumerate()
+                    .filter(|(index, _)| {
+                        self.destination
+                            .as_ref()
+                            .and_then(|d| d.fixed_profile)
+                            .is_none()
+                            || self.profile == *index
+                    })
                     .map(|(index, (label, key))| {
                         (
                             messages.get(label),
@@ -356,6 +652,13 @@ impl Wizard {
         }
     }
 }
+
+const PROFILES: [&str; 4] = [
+    "setup-empty",
+    "setup-public",
+    "setup-school",
+    "setup-university",
+];
 
 fn fits(size: Size) -> bool {
     size.width >= 38 && size.height >= 10
@@ -369,6 +672,9 @@ mod tests {
         let mut wizard = Wizard {
             login: "admin".into(),
             step: Step::Profile,
+            language: "en",
+            destination: None,
+            offset: 0,
             name: "Library".into(),
             password: Zeroizing::new(String::new()),
             confirm: Zeroizing::new(String::new()),
@@ -378,6 +684,7 @@ mod tests {
         let enter = KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE);
         assert!(!wizard.handle(enter, Size::new(37, 10)));
         assert!(!wizard.handle(enter, Size::new(80, 9)));
+        assert!(!wizard.handle(enter, Size::new(38, 10)));
         assert!(wizard.handle(enter, Size::new(38, 10)));
     }
 }
