@@ -11,6 +11,7 @@ use std::collections::{BTreeMap, HashMap};
 use elzevir_app::material::ContentKind;
 use elzevir_app::reports::{
     CirculationLine, CollectionLine, OpenLoanLine, PatronsLine, Period, ReportError, ReportReader,
+    ReturnLine,
 };
 use elzevir_domain::labels::dewey_main_class;
 use jiff::civil::Date;
@@ -92,6 +93,37 @@ impl ReportReader for ElzevirStore {
                         })
                     },
                 )?;
+                rows.collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .map_err(failed)
+    }
+
+    fn daily_returns(
+        &self,
+        operator: StaffId,
+        day: Date,
+        after: i64,
+    ) -> Result<Vec<ReturnLine>, ReportError> {
+        const QUERY: &str = "SELECT r.id, b.name, r.item_id, r.returned_at
+            FROM returned_loans r
+            JOIN report_branch_grants g ON g.branch_id=r.return_branch_id AND g.staff_id=?1
+            JOIN branches b ON b.id=r.return_branch_id
+            WHERE substr(r.returned_at,1,10)=?2 AND r.id>?3
+              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='circulation')
+              AND EXISTS (SELECT 1 FROM staff_permissions WHERE staff_id=?1 AND permission='staff_interface')
+            ORDER BY r.id LIMIT 51";
+        self.readers()
+            .read(|db| {
+                let mut statement = db.prepare_cached(QUERY)?;
+                let rows =
+                    statement.query_map(params![operator.0, day.to_string(), after], |row| {
+                        Ok(ReturnLine {
+                            id: row.get(0)?,
+                            branch: row.get(1)?,
+                            item: row.get(2)?,
+                            returned_at: row.get(3)?,
+                        })
+                    })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()
             })
             .map_err(failed)

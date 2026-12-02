@@ -5,7 +5,8 @@
 <h1>{{ t.get("reports-title") }}</h1>
 <p class="form-hint">{{ t.get("reports-intro") }}</p>
 {% if studio %}<p><a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a></p>{% endif %}
-{% if circulation %}<p><a href="/equipe/relatorios/emprestimos">{{ t.get("reports-open-loans") }}</a></p>{% endif %}
+{% if circulation %}<p><a href="/equipe/relatorios/emprestimos">{{ t.get("reports-open-loans") }}</a></p>
+<p><a href="/equipe/relatorios/devolucoes">{{ t.get("reports-daily-returns") }}</a></p>{% endif %}
 <div class="ready-reports">
 <form method="get" action="/equipe/relatorios" class="report-form">
   <h2>{{ t.get("reports-circulation") }}</h2>

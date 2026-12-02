@@ -62,6 +62,16 @@ elzevir staff report-branch --data-dir ./data --login ana --branch 2 --revoke
 Repeat the grant command for each authorized branch. Assignments apply only to
 individual loan reports. The existing aggregate reports retain their institution-wide scope.
 
+### Daily returns
+
+Under **Reports**, circulation staff can choose **Daily returns at assigned branches**.
+The selected day defaults to today in the institution’s time zone. The report uses
+the local date recorded at check-in and lists the item ID, receiving branch and
+timestamp for each return. For a cross-branch return, access follows the receiving
+desk. Each page checks current permissions and branch assignments, and displays
+up to 50 returns in return-record ID order. Returns remain countable after
+anonymization. The report never reads the patron ID.
+
 ## 2. Koha origins
 
 - `reports/issues_stats.pl` (circulation by branch and category over a period), `reports/catalogue_stats.pl` and `reports/catalog_by_itemtype.pl` (collection by call number and type), and `reports/borrowers_stats.pl` (patrons by category and branch, active with a checkout since a date).
