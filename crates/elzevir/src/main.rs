@@ -206,6 +206,21 @@ enum Command {
 
 #[derive(Subcommand)]
 enum StaffAction {
+    /// Assign a branch for individual loan reports, or remove it with --revoke.
+    ReportBranch {
+        /// Institution data directory.
+        #[arg(long)]
+        data_dir: PathBuf,
+        /// Existing staff login.
+        #[arg(long)]
+        login: String,
+        /// Lending desk branch ID.
+        #[arg(long)]
+        branch: i64,
+        /// Remove the assignment.
+        #[arg(long)]
+        revoke: bool,
+    },
     /// Creates a staff account. The password is read from `ELZEVIR_STAFF_PASSWORD` or, if
     /// unset, from the first line of standard input.
     Add {
@@ -271,6 +286,12 @@ fn main() -> ExitCode {
         Command::Backup(args) => backup_cli::run(args),
         Command::Repository(args) => repository_cli::run(args),
         Command::Operations(args) => operations_cli::run(args),
+        Command::Staff(StaffAction::ReportBranch {
+            data_dir,
+            login,
+            branch,
+            revoke,
+        }) => set_report_branch(&data_dir, login, branch, !revoke),
         Command::Staff(StaffAction::Add {
             data_dir,
             login,
@@ -905,6 +926,28 @@ async fn bind_staff(
 
 async fn wait_shutdown(receiver: tokio::sync::watch::Receiver<bool>) {
     shutdown::wait(receiver).await;
+}
+
+fn set_report_branch(
+    data_dir: &Path,
+    login: String,
+    branch: i64,
+    grant: bool,
+) -> Result<(), String> {
+    if !data_dir.join("elzevir.db").is_file() {
+        return Err("institution database not found".into());
+    }
+    let data = open_store(data_dir)?;
+    data.store
+        .submit(WriteCommand::Staff(StaffCommand::SetReportBranch {
+            login,
+            branch,
+            grant,
+        }))
+        .map_err(|e| e.to_string())?
+        .wait()
+        .map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 fn add_staff(data_dir: &Path, login: &str, granted: [(bool, Permission); 7]) -> Result<(), String> {
