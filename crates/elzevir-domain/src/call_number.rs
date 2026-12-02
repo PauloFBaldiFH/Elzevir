@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The author notation of a call number from the library's own author table, such as
-//! the Tabela PHA or a Cutter-Sanborn table (docs/specs/catalogo/numero-de-chamada.md).
+//! the Tabela PHA or a Cutter-Sanborn table (docs/specs/catalog/call-number.md).
 //!
 //! The tables are copyrighted and never ship with Elzevir: the library gives its copy as
 //! text, one row per line, and [`AuthorTable::parse`] reads it. The rules follow the

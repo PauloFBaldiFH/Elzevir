@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir draft-search`: asks the configured draft sources from the command line, so a
-//! library can check its servers before cataloguing (docs/specs/catalogo/fontes-de-rascunho.md,
+//! library can check its servers before cataloguing (docs/specs/catalog/draft-sources.md,
 //! item 23), and the HTTP transport and TCP connections the sources talk through.
 
 use std::io::{self, Read, Write};
@@ -276,7 +276,7 @@ impl Write for DeadlineStream {
 }
 
 /// The sources the staff screen asks, each answer logged with the source's position,
-/// outcome and time, never the query (docs/specs/catalogo/estacao-de-captura.md, item 15,
+/// outcome and time, never the query (docs/specs/catalog/capture-station.md, item 15,
 /// and fontes-de-autoridade.md, item 24).
 pub(crate) struct LoggedSources {
     sources: DraftSources<HttpTransport, TcpDialer>,

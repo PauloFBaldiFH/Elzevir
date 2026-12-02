@@ -2,7 +2,7 @@
 //! HTTP layer: axum routes for the OPAC and the staff interface, HTMX fragments.
 //!
 //! OPAC at `/`, staff interface at `/equipe` on the same listener by default
-//! (docs/arquitetura/04-decisoes.md, §5). The web layer reaches data only through
+//! (docs/architecture/04-decisions.md, §5). The web layer reaches data only through
 //! `elzevir-app` ports; it never opens the database.
 
 mod access;
@@ -31,6 +31,7 @@ mod import_rules;
 mod import_sheets;
 mod importing;
 mod inventory;
+mod inventory_export;
 mod item_status;
 mod items;
 mod new_record;
@@ -54,6 +55,8 @@ mod print_notices;
 mod record_fields;
 mod record_form;
 mod registries;
+mod report_download;
+mod report_studio;
 mod reports;
 mod repository;
 mod repository_discovery;
@@ -96,15 +99,15 @@ pub struct WebConfig {
     /// `None` (bibframe-completo.md, item 28b).
     pub iri_base: Option<String>,
     /// The library's author table, which the item grid's suggested call number reads
-    /// (docs/specs/catalogo/numero-de-chamada.md); no suggestion without one.
+    /// (docs/specs/catalog/call-number.md); no suggestion without one.
     pub author_table: Option<Arc<AuthorTable>>,
     /// The library's time zone, where "today" of a work list begins
-    /// (docs/specs/catalogo/facetas.md, item 16).
+    /// (docs/specs/catalog/facets.md, item 16).
     pub time_zone: jiff::tz::TimeZone,
     /// Whether patrons suspend and resume their own holds on the OPAC and the API
-    /// (docs/specs/opac/conta-do-leitor.md, item 25a; Koha: `SuspendHoldsOpac`).
+    /// (docs/specs/opac/patron-account.md, item 25a; Koha: `SuspendHoldsOpac`).
     pub patrons_suspend_holds: bool,
-    /// Where a renewal's new period starts (docs/specs/circulacao/renovacao.md, item 5;
+    /// Where a renewal's new period starts (docs/specs/circulation/renewal.md, item 5;
     /// Koha: `ManualRenewalPeriodBase`).
     pub renewal_base: elzevir_domain::circulation::RenewalBase,
 }
@@ -157,6 +160,7 @@ struct Inner {
     patron_sessions: session::SessionStore<elzevir_app::patron_account::PatronIdentity>,
     /// The API's patron tokens, apart from the OPAC's cookie sessions (api.md, item 9).
     api_tokens: session::SessionStore<elzevir_app::patron_account::PatronIdentity>,
+    report_slots: Arc<tokio::sync::Semaphore>,
     attempts: patron_login::Attempts,
     i18n: I18n,
     config: WebConfig,
@@ -207,6 +211,7 @@ impl AppState {
                 sessions: Sessions::new(config.session_idle),
                 patron_sessions: session::SessionStore::new(patron_login::PATRON_IDLE),
                 api_tokens: session::SessionStore::new(patron_login::PATRON_IDLE),
+                report_slots: Arc::new(tokio::sync::Semaphore::new(2)),
                 attempts: patron_login::Attempts::default(),
                 i18n,
                 config,
@@ -244,7 +249,7 @@ impl AppState {
         Ok(self)
     }
 
-    /// Connects the patrons behind the wall (docs/specs/circulacao/leitores.md). Without
+    /// Connects the patrons behind the wall (docs/specs/circulation/patrons.md). Without
     /// them the patron pages answer 404.
     #[must_use]
     pub fn with_patrons(mut self, desk: Arc<dyn elzevir_app::patrons::PatronDesk>) -> Self {
@@ -260,7 +265,7 @@ impl AppState {
         self
     }
 
-    /// Connects the status of Items at the desk (docs/specs/circulacao/lost-items.md).
+    /// Connects the status of Items at the desk (docs/specs/circulation/lost-items.md).
     /// Without it, or without the circulation desk, the status pages answer 404.
     #[must_use]
     pub fn with_item_statuses(
@@ -271,7 +276,7 @@ impl AppState {
         self
     }
 
-    /// Connects the circulation rules (docs/specs/circulacao/regras.md). Without them the
+    /// Connects the circulation rules (docs/specs/circulation/rules.md). Without them the
     /// rules screen answers 404.
     #[must_use]
     pub fn with_rules(mut self, book: Arc<dyn elzevir_app::circulation_rules::RuleBook>) -> Self {
@@ -279,7 +284,7 @@ impl AppState {
         self
     }
 
-    /// Connects the branch calendars (docs/specs/circulacao/calendario.md). Without them
+    /// Connects the branch calendars (docs/specs/circulation/calendar.md). Without them
     /// the calendar screen answers 404.
     #[must_use]
     pub fn with_calendar(mut self, book: Arc<dyn elzevir_app::calendar::CalendarBook>) -> Self {
@@ -287,7 +292,7 @@ impl AppState {
         self
     }
 
-    /// Connects the queue of notices (docs/specs/circulacao/avisos.md). Without it the
+    /// Connects the queue of notices (docs/specs/circulation/notices.md). Without it the
     /// printed notices screen answers 404.
     #[must_use]
     pub fn with_notices(mut self, queue: Arc<dyn elzevir_app::notices::NoticeQueue>) -> Self {
@@ -295,7 +300,7 @@ impl AppState {
         self
     }
 
-    /// Connects the notice board (docs/specs/interface/mural.md). Without it both homes
+    /// Connects the notice board (docs/specs/interface/noticeboard.md). Without it both homes
     /// show their welcome note and the note pages answer 404.
     #[must_use]
     pub fn with_board(mut self, board: Arc<dyn elzevir_app::board::NoticeBoard>) -> Self {
@@ -311,7 +316,7 @@ impl AppState {
         self
     }
 
-    /// Connects the patron accounts of the OPAC (docs/specs/opac/conta-do-leitor.md).
+    /// Connects the patron accounts of the OPAC (docs/specs/opac/patron-account.md).
     /// Without them the sign-in panel stays a placeholder and `/conta` answers 404.
     #[must_use]
     pub fn with_patron_accounts(
@@ -324,7 +329,7 @@ impl AppState {
 }
 
 impl AppState {
-    /// Connects the institution's draft sources (docs/specs/catalogo/estacao-de-captura.md).
+    /// Connects the institution's draft sources (docs/specs/catalog/capture-station.md).
     /// Without them the new family's form has no capture station and its routes answer 404.
     #[must_use]
     pub fn with_draft_sources(mut self, source: Arc<dyn elzevir_app::drafts::DraftSource>) -> Self {
@@ -333,7 +338,7 @@ impl AppState {
     }
 
     /// Connects the institution's authority sources
-    /// (docs/specs/catalogo/fontes-de-autoridade.md, items 16 to 19). Without them the
+    /// (docs/specs/catalog/authority-sources.md, items 16 to 19). Without them the
     /// "+ Authority" form has no search and its route answers 404.
     #[must_use]
     pub fn with_authority_sources(
@@ -351,15 +356,15 @@ impl AppState {
         self
     }
 
-    /// Connects the printer of spine labels and patron cards (docs/specs/catalogo/etiquetas.md,
-    /// docs/specs/circulacao/carteirinhas.md). Without it both answer 404.
+    /// Connects the printer of spine labels and patron cards (docs/specs/catalog/labels.md,
+    /// docs/specs/circulation/patron-cards.md). Without it both answer 404.
     #[must_use]
     pub fn with_printer(mut self, printer: Arc<dyn elzevir_app::printing::Printer>) -> Self {
         self.printer = Some(printer);
         self
     }
 
-    /// Connects the reports (docs/specs/operacao/relatorios.md). Without them the reports
+    /// Connects the reports (docs/specs/operations/reports.md). Without them the reports
     /// page answers 404.
     #[must_use]
     pub fn with_reports(mut self, reader: Arc<dyn elzevir_app::reports::ReportReader>) -> Self {
@@ -389,7 +394,7 @@ pub fn router(state: AppState) -> Router {
         .route("/equipe/busca", get(staff_bar::search))
         .route("/equipe", get(staff::home))
         .route("/equipe/acervo", get(catalog::catalog))
-        .route("/equipe/relatorios", get(reports::page))
+        .merge(report_studio::routes())
         .route("/equipe/leitores", get(patrons::search))
         .route("/equipe/leitores/carteirinhas", get(patron_cards::print))
         .route(
@@ -479,7 +484,7 @@ pub fn router(state: AppState) -> Router {
 }
 
 /// The patron's side of the OPAC and the staff setting their password
-/// (docs/specs/opac/conta-do-leitor.md).
+/// (docs/specs/opac/patron-account.md).
 fn patron_routes() -> Router<AppState> {
     Router::new()
         .route(
@@ -524,7 +529,7 @@ fn patron_routes() -> Router<AppState> {
         )
 }
 
-/// The notice board's form (docs/specs/interface/mural.md, item 7).
+/// The notice board's form (docs/specs/interface/noticeboard.md, item 7).
 fn board_routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/mural", post(board::add_note))
@@ -563,6 +568,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir.css", get(assets::stylesheet))
         .route("/static/htmx.min.js", get(assets::htmx))
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
+        .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
@@ -599,7 +605,7 @@ fn admin_routes() -> Router<AppState> {
 }
 
 /// The authorities column: agents and subjects edited once for every record, and linked
-/// to Works by role (docs/specs/catalogo/autoridades.md).
+/// to Works by role (docs/specs/catalog/authorities.md).
 fn authority_routes() -> Router<AppState> {
     Router::new()
         .route(

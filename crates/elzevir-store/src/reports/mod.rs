@@ -1,0 +1,296 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The fixed reports, read from the pool (docs/specs/operations/reports.md).
+
+pub(crate) mod library;
+mod studio;
+use elzevir_app::reports::studio::{Definition, Draft, History, Library, Preview, PreviewError};
+use elzevir_app::staff::StaffId;
+
+use std::collections::{BTreeMap, HashMap};
+
+use elzevir_app::material::ContentKind;
+use elzevir_app::reports::{
+    CirculationLine, CollectionLine, PatronsLine, Period, ReportError, ReportReader,
+};
+use elzevir_domain::labels::dewey_main_class;
+use jiff::civil::Date;
+use rusqlite::{Connection, params};
+
+use crate::{ElzevirStore, StoreError};
+
+/// Items 2 to 4: every loan issued or returned in the period, by branch and by the category
+/// the loan was made under (the patron's for an open loan, the one kept for an ended one).
+/// A moment is stored with the library's offset, so its first ten characters are its day.
+const CIRCULATION: &str = "WITH counted (branch, category, issued, returned) AS (
+         SELECT l.branch_id, p.category_id, 1, 0
+         FROM loans l JOIN patrons p ON p.id = l.patron_id
+         WHERE substr(l.issued_at, 1, 10) BETWEEN ?1 AND ?2
+         UNION ALL
+         SELECT branch_id, category_id, 1, 0 FROM returned_loans
+         WHERE substr(issued_at, 1, 10) BETWEEN ?1 AND ?2
+         UNION ALL
+         SELECT return_branch_id, category_id, 0, 1 FROM returned_loans
+         WHERE substr(returned_at, 1, 10) BETWEEN ?1 AND ?2)
+     SELECT b.name, c.name, sum(issued), sum(returned)
+     FROM counted
+     JOIN branches b ON b.id = counted.branch
+     LEFT JOIN patron_categories c ON c.id = counted.category
+     GROUP BY counted.branch, counted.category
+     ORDER BY b.name, b.id, c.name IS NULL, c.name, c.id";
+
+/// Items 8 and 9: the patrons, and the ones whose latest checkout is on the day or after.
+const PATRONS: &str =
+    "SELECT b.name, c.name, count(*), count(*) FILTER (WHERE p.last_issued_on >= ?1)
+     FROM patrons p
+     JOIN branches b ON b.id = p.branch_id
+     JOIN patron_categories c ON c.id = p.category_id
+     WHERE p.anonymized_at IS NULL
+     GROUP BY p.branch_id, p.category_id
+     ORDER BY b.name, b.id, c.name, c.id";
+
+/// Items 5 to 7: every Item not withdrawn, with its Instance and Work.
+const ITEMS: &str = "SELECT i.instance_id, n.work_id, i.call_number
+     FROM items i JOIN instances n ON n.id = i.instance_id
+     WHERE i.withdrawn = 0";
+
+fn failed(error: impl std::fmt::Display) -> ReportError {
+    ReportError(error.to_string())
+}
+
+fn count(value: i64) -> u64 {
+    u64::try_from(value).unwrap_or_default()
+}
+
+impl ReportReader for ElzevirStore {
+    fn library(&self, owner: StaffId, sql: bool) -> Result<Library, ReportError> {
+        self.readers()
+            .read(|db| library::list(db, owner, sql))
+            .map_err(failed)
+    }
+    fn draft(&self, owner: StaffId, id: i64, sql: bool) -> Result<Option<Draft>, ReportError> {
+        self.readers()
+            .read(|db| library::load(db, owner, id, None, sql))
+            .map_err(failed)
+    }
+    fn history(
+        &self,
+        owner: StaffId,
+        id: i64,
+        revision: Option<i64>,
+        sql: bool,
+    ) -> Result<Option<History>, ReportError> {
+        self.readers()
+            .read_with_hooks(|db| library::history(db, owner, id, revision, sql))
+            .map_err(failed)
+    }
+
+    fn accepts_inventory_sql(&self, sql: &str) -> bool {
+        studio::accepts_sql(sql)
+    }
+
+    fn save_draft(&self, owner: StaffId, draft: Draft) -> Result<i64, PreviewError> {
+        use elzevir_app::commands::{WriteCommand, WriteOutput};
+        match self
+            .submit_as(owner.0, WriteCommand::SaveReport(owner, draft))
+            .map_err(|_| PreviewError::Unavailable)?
+            .wait()
+        {
+            Ok(WriteOutput::ReportSaved(id)) => Ok(id),
+            Err(crate::CommandFailed::Rejected(_)) => Err(PreviewError::Refused),
+            _ => Err(PreviewError::Unavailable),
+        }
+    }
+
+    fn inventory_page(
+        &self,
+        definition: Definition,
+        value: i64,
+        after: Option<i64>,
+    ) -> Result<(Preview, Option<i64>), PreviewError> {
+        let items = self
+            .readers()
+            .read(|db| studio::sample_after(db, after))
+            .map_err(|_| PreviewError::Unavailable)?;
+        studio::block_page(&items, definition, value)
+    }
+
+    fn visit_inventory_snapshot(
+        &self,
+        definition: &Definition,
+        value: i64,
+        visit: &mut dyn FnMut(&Preview, bool) -> Result<(), PreviewError>,
+    ) -> Result<(), PreviewError> {
+        let mut reader = self
+            .readers()
+            .export_reader()
+            .map_err(|_| PreviewError::Unavailable)?;
+        studio::visit_snapshot(&mut reader, definition, value, visit)
+    }
+
+    fn inventory_preview(&self, sql: &str, value: i64) -> Result<Preview, PreviewError> {
+        let sample = self
+            .readers()
+            .read(studio::sample)
+            .map_err(|_| PreviewError::Unavailable)?;
+        studio::preview(&sample, sql, value).map_err(|_| PreviewError::Refused)
+    }
+
+    fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError> {
+        let (from, to) = (period.from.to_string(), period.to.to_string());
+        self.readers()
+            .read(|c| {
+                let mut statement = c.prepare_cached(CIRCULATION)?;
+                let rows = statement.query_map(params![from, to], |row| {
+                    Ok(CirculationLine {
+                        branch: row.get(0)?,
+                        category: row.get(1)?,
+                        checkouts: count(row.get(2)?),
+                        returns: count(row.get(3)?),
+                    })
+                })?;
+                rows.collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .map_err(failed)
+    }
+
+    fn collection(&self) -> Result<Vec<CollectionLine>, ReportError> {
+        self.readers().read(collection).map_err(failed)
+    }
+
+    fn patrons(&self, since: Date) -> Result<Vec<PatronsLine>, ReportError> {
+        let since = since.to_string();
+        self.readers()
+            .read(|c| {
+                let mut statement = c.prepare_cached(PATRONS)?;
+                let rows = statement.query_map([since], |row| {
+                    Ok(PatronsLine {
+                        branch: row.get(0)?,
+                        category: row.get(1)?,
+                        patrons: count(row.get(2)?),
+                        active: count(row.get(3)?),
+                    })
+                })?;
+                rows.collect::<rusqlite::Result<Vec<_>>>()
+            })
+            .map_err(failed)
+    }
+}
+
+/// Items 5 to 7: the Items by main class and content; the content is read once per
+/// Instance.
+fn collection(c: &Connection) -> Result<Vec<CollectionLine>, StoreError> {
+    let mut statement = c.prepare_cached(ITEMS)?;
+    let items = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, i64>(0)?,
+                row.get::<_, i64>(1)?,
+                row.get::<_, Option<String>>(2)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    let mut contents: HashMap<i64, Option<ContentKind>> = HashMap::new();
+    // Classes in order, none last; contents in the order of their list, none last.
+    let rank = |content: Option<ContentKind>| {
+        content.map_or(usize::MAX, |kind| {
+            ContentKind::all()
+                .iter()
+                .position(|known| *known == kind)
+                .unwrap_or(usize::MAX)
+        })
+    };
+    let mut counts: BTreeMap<(u16, usize), (Option<ContentKind>, u64)> = BTreeMap::new();
+    for (instance, work, call_number) in items {
+        let content = if let Some(content) = contents.get(&instance) {
+            *content
+        } else {
+            let content = crate::catalog::material(c, work, instance)?.content;
+            contents.insert(instance, content);
+            content
+        };
+        let class = call_number.as_deref().and_then(dewey_main_class);
+        let key = (class.unwrap_or(u16::MAX), rank(content));
+        counts.entry(key).or_insert((content, 0)).1 += 1;
+    }
+    Ok(counts
+        .into_iter()
+        .map(|((class, _), (content, items))| CollectionLine {
+            class: (class != u16::MAX).then_some(class),
+            content,
+            items,
+        })
+        .collect())
+}
+
+#[cfg(test)]
+mod studio_tests {
+    use super::*;
+    use elzevir_app::reports::studio::Cell;
+
+    #[test]
+    fn preview_groups_only_the_copied_items_and_binds_the_threshold() {
+        let source = Connection::open_in_memory().unwrap();
+        source
+            .execute_batch(
+                "CREATE TABLE items(id, instance_id, home_branch, holding_branch, withdrawn);
+            INSERT INTO items VALUES (1, 30, 4, 4, 0), (2, 30, 4, 7, 0), (3, 32, 7, 7, 1);
+            CREATE TABLE private_notes(note);",
+            )
+            .unwrap();
+        let sample = studio::sample(&source).unwrap();
+        let result = studio::preview(&sample, "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id", 0).unwrap();
+        assert_eq!(
+            result.rows,
+            vec![vec![Some(Cell::Integer(4)), Some(Cell::Integer(2))]]
+        );
+        for sql in [
+            "SELECT note FROM private_notes",
+            "SELECT sql FROM sqlite_schema",
+            "PRAGMA user_version",
+            "DELETE FROM inventory_v1",
+            "SELECT 1; SELECT 2",
+            "SELECT randomblob(4)",
+            "SELECT :unknown",
+        ] {
+            assert!(studio::preview(&sample, sql, 0).is_err(), "{sql}");
+        }
+    }
+    #[test]
+    fn converted_nested_filters_preserve_results_and_order() {
+        use elzevir_app::reports::studio::Definition;
+        let sample = [[1, 8, 2, 2, 0], [2, 9, 3, 3, 1], [3, 8, 2, 2, 1]];
+        let sql = "SELECT instance_id,item_id FROM inventory_v1 WHERE (withdrawn = :value) AND (NOT (home_branch_id = :value)) ORDER BY item_id";
+        let generated = Definition::from_sql(sql).unwrap().sql().unwrap();
+        let expected = vec![
+            vec![Some(Cell::Integer(9)), Some(Cell::Integer(2))],
+            vec![Some(Cell::Integer(8)), Some(Cell::Integer(3))],
+        ];
+        for query in [sql, &generated] {
+            assert_eq!(studio::preview(&sample, query, 1).unwrap().rows, expected);
+        }
+        assert!(Definition::from_sql("SELECT count(*) FROM inventory_v1").is_none());
+        assert!(
+            Definition::from_sql(
+                "SELECT item_id FROM inventory_v1 WHERE item_id = :VALUE ORDER BY item_id"
+            )
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn preview_limits_separate_the_source_from_the_output() {
+        let items: Vec<_> = (1..=1001).map(|id| [id, 1, 1, 1, 0]).collect();
+        let result = studio::preview(
+            &items,
+            "SELECT item_id FROM inventory_v1 ORDER BY item_id",
+            0,
+        )
+        .unwrap();
+        assert_eq!(result.sampled, 1000);
+        assert!(result.partial_source && result.partial_result);
+        assert_eq!(result.rows.len(), 100);
+        let count = studio::preview(&items, "SELECT count(*) FROM inventory_v1", 0).unwrap();
+        assert_eq!(count.rows, vec![vec![Some(Cell::Integer(1000))]]);
+        assert!(!count.partial_result);
+    }
+}

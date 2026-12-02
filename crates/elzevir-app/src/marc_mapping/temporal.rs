@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The time period of the content (`045 $a`, docs/specs/catalogo/bibframe-completo.md,
+//! The time period of the content (`045 $a`, docs/specs/catalog/complete-bibframe.md,
 //! item 29, part 5f), after the Library of Congress conversions (`marc2bibframe2`:
 //! `ConvSpec-010-048.xsl`; `bibframe2marc`: `02-010-048.xml`).
 //!

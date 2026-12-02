@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Fuzz target: a Z39.50 message from any server must be read or refused, never crash,
 //! and its stream framing must agree with the reader
-//! (docs/specs/catalogo/cliente-z3950.md, items 2 and 14).
+//! (docs/specs/catalog/z3950-client.md, items 2 and 14).
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;

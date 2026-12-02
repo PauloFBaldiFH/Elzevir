@@ -7,8 +7,9 @@
 //! - `check-file-size`: no hand-written Rust file exceeds [`file_size::MAX_LINES`] lines.
 //! - `codegen [--check]`: writes (or checks) `crates/elzevir-data/src/generated/` from
 //!   `koha-lock.json` and `data/koha-<series>/`.
-//! - `check-deviations`: validates `docs/desvios-conhecidos.md`.
+//! - `check-deviations`: validates `docs/known-deviations.md`.
 //! - `check-sysprefs`: every Koha preference has a destination in `tools/sysprefs-triage.json`.
+//! - `check-english`: flags likely Portuguese prose in Markdown and Rust comments.
 //! - `ledger [where <name>]`: port ledger, Koha subs cited with `/// Koha:` (needs
 //!   `reference/koha`).
 //! - `ci`: runs every check above, with `codegen` in check mode.
@@ -22,6 +23,7 @@ mod charsets;
 mod codegen;
 mod deviations;
 mod file_size;
+mod i18n;
 mod layers;
 mod ledger;
 mod marc_framework;
@@ -42,13 +44,22 @@ fn main() -> ExitCode {
         "check-deviations" => deviations::run(&root),
         "check-sysprefs" => sysprefs::run(&root),
         "ledger" => ledger::run(&root, &std::env::args().skip(2).collect::<Vec<_>>()),
+        "check-links" => i18n::check_links(&root),
+        "check-english" => i18n::check_english(&root),
+        "check-fluent" => i18n::check_fluent(&root),
+        "check-comments-only" | "check-translation" => {
+            i18n::compare(&root, &command, std::env::args().skip(2))
+        }
         "ci" => layers::run(&root)
             .and_then(|()| file_size::run(&root))
             .and_then(|()| codegen::run(&root, codegen::Mode::Check))
             .and_then(|()| deviations::run(&root))
-            .and_then(|()| sysprefs::run(&root)),
+            .and_then(|()| sysprefs::run(&root))
+            .and_then(|()| i18n::check_links(&root))
+            .and_then(|()| i18n::check_fluent(&root))
+            .and_then(|()| i18n::check_english(&root)),
         _ => Err(format!(
-            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, ledger, ci"
+            "unknown command `{command}`; expected one of: check-layers, check-file-size, codegen [--check], check-deviations, check-sysprefs, check-links, check-fluent, check-english, check-comments-only, check-translation, ledger, ci"
         )),
     };
     match result {

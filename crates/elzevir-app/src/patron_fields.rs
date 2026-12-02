@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Additional patron fields the library defines, and the values patrons hold
-//! (docs/specs/circulacao/patron-attributes.md).
+//! (docs/specs/circulation/patron-attributes.md).
 
 use elzevir_domain::patron::{PatronCategoryId, PatronFieldId, PatronFieldOptionId};
 use jiff::civil::Date;

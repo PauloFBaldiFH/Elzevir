@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* Design tokens: the only place colours, spacing and type are defined. Institutions will
-   override these (docs/arquitetura/04-decisoes.md, §8). */
+   override these (docs/architecture/04-decisions.md, §8). */
 :root {
   --elzevir-color-bg: #ffffff;
   --elzevir-color-text: #0f172a;
@@ -310,7 +310,7 @@ button {
 .items th, .items td { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--elzevir-color-border); }
 @media (max-width: 30rem) { .record-fields { grid-template-columns: 1fr; } }
 
-/* Staff catalog listing (docs/specs/catalogo/listagem.md, sketch v9): one five-track grid
+/* Staff catalog listing (docs/specs/catalog/listing.md, sketch v9): one five-track grid
    per family (authorities, hub, work, instance, items); cords are drawn over it by
    elzevir-catalog.js. Sizes and colours follow the sketch. */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -691,7 +691,7 @@ a.chip-identifier:hover { text-decoration: underline; }
 .dimmed { opacity: 0.35; transition: opacity 0.25s ease; }
 @media (prefers-reduced-motion: reduce) { .family-grid, .dimmed { transition: none; } }
 
-/* Creating (docs/specs/catalogo/criacao.md, items 13 to 18). Outside a card, the panel
+/* Creating (docs/specs/catalog/record-creation.md, items 13 to 18). Outside a card, the panel
    and the button take the Work's colours, as a new record starts from its Work. */
 .new-family, .new-record-panel { --card-border: var(--work-border); --pill-text: var(--work-accent); }
 .new-family {
@@ -715,7 +715,7 @@ a.chip-identifier:hover { text-decoration: underline; }
 }
 .new-record-panel .record-form { margin-top: 0; border-top: 0; padding-top: 0; }
 .new-record-heading { margin: 0 0 10px; font-size: 1rem; }
-/* Capture station (docs/specs/catalogo/estacao-de-captura.md). */
+/* Capture station (docs/specs/catalog/capture-station.md). */
 .draft-tools { margin: 0 0 10px; }
 .draft-tools button, .draft-query button, .draft-source button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }
 .draft-query { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
@@ -746,7 +746,7 @@ a.chip-identifier:hover { text-decoration: underline; }
 .form-field[data-inherited] input, .form-field[data-inherited] select, .form-field[data-inherited] textarea { border-style: dashed; background: var(--elzevir-color-hub-bg); }
 .inherited-mark { position: absolute; right: 0; top: 0; font-size: 0.66rem; font-style: italic; color: var(--text-muted); }
 
-/* Item grid (docs/specs/catalogo/exemplares.md, items 17 to 28). */
+/* Item grid (docs/specs/catalog/items.md, items 17 to 28). */
 .items-stack.editing > .item-pill { display: none; }
 .grid-slot { list-style: none; min-width: 0; }
 .item-grid {
@@ -1029,7 +1029,7 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
 .lend-box input { font: inherit; padding: 2px 6px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
 .lend-refused { flex: 1 0 100%; margin: 0; color: var(--elzevir-color-out-text); }
 
-/* Printed notices (docs/specs/circulacao/avisos.md, items 31 to 33): one per page. */
+/* Printed notices (docs/specs/circulation/notices.md, items 31 to 33): one per page. */
 .printed-notice { border-top: 1px solid var(--elzevir-color-border); padding: 1rem 0; }
 .printed-notice-text { white-space: pre-line; }
 @media print {
@@ -1085,7 +1085,7 @@ a.module-card:hover, a.module-card:focus-visible { transform: translateY(-2px); 
 .login-placeholder input { min-height: 42px; border-color: var(--elzevir-color-border-strong); border-radius: 9px; }
 .login-placeholder button { min-height: 42px; border-radius: 9px; font-weight: 700; }
 .login-placeholder :disabled { cursor: not-allowed; opacity: 0.6; }
-/* Patron sign-in and account (docs/specs/opac/conta-do-leitor.md). */
+/* Patron sign-in and account (docs/specs/opac/patron-account.md). */
 .patron-login-form { display: grid; gap: 12px; margin-top: 16px; }
 .patron-login-form input { min-height: 42px; border-color: var(--elzevir-color-border-strong); border-radius: 9px; }
 .patron-login-form select { min-height: 42px; padding: 0.5rem 0.75rem; font: inherit; color: inherit; background: var(--elzevir-color-surface); border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; }
@@ -1136,7 +1136,7 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 @media (max-width: 64rem) { .opac-home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .opac-home .recent { grid-column: 1 / -1; grid-row: 1; } }
 @media (max-width: 46rem) { .opac-home { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .recent-card a { transition: none; } .recent-card a:hover { transform: none; } }
-/* Notice board (docs/specs/interface/mural.md): the draft's colours in turn. */
+/* Notice board (docs/specs/interface/noticeboard.md): the draft's colours in turn. */
 .note-stack { display: grid; gap: 14px; }
 .note-text { white-space: pre-line; }
 .note-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-right: 20px; }
@@ -1157,3 +1157,31 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .board-form button.danger, .patron-anonymize button.danger { background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); }
 /* Pending work on a module card (interface spec, §22 item 14). */
 .module-name .pending-chip { justify-self: start; margin-top: 4px; padding: 1px 8px; border-radius: 999px; background: var(--tone-soft); color: var(--tone); font-size: 11px; font-weight: 700; }
+
+.ready-reports {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:1rem}
+.report-studio {max-width:76rem; margin:auto}
+.report-studio section, .report-studio details, .report-studio fieldset {margin-block:1rem}
+.report-studio fieldset {min-width:0; padding:1rem; border:1px solid var(--elzevir-color-border)}
+.studio-bar, .studio-palette, .studio-column, .studio-socket-tools {display:flex; flex-wrap:wrap; align-items:center; gap:.5rem}
+.studio-column {margin:.35rem 0}
+.studio-column label {min-width:14rem}
+.report-studio textarea, .report-studio pre {width:100%; box-sizing:border-box; font:1rem/1.5 monospace; overflow:auto}
+.report-studio textarea {padding:.75rem}
+.studio-palette button[aria-pressed=true], .studio-condition {border-inline-start:4px solid var(--elzevir-color-primary)}
+.studio-condition {padding:.6rem; margin:.5rem 0; background:var(--elzevir-color-canvas)}
+.studio-condition .studio-condition {margin-inline-start:min(2vw,1rem)}
+.studio-condition select {border-radius:1rem; padding:.25rem .65rem}
+.studio-table {overflow-x:auto}
+.studio-table th {position:sticky; top:0; background:var(--elzevir-color-bg)}
+.report-studio button:focus-visible, .report-studio select:focus-visible {outline:2px solid var(--elzevir-color-primary); outline-offset:2px}
+main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
+.ready-reports form {align-content:start; padding:1rem; border:1px solid var(--elzevir-color-border); border-radius:.5rem}
+#studio-blocks:not([hidden]) {display:grid; grid-template-columns:minmax(16rem,2fr) minmax(26rem,3fr); gap:1rem; align-items:start}
+#studio-blocks fieldset {margin:0}
+.studio-table table {width:100%; border-collapse:collapse}
+.studio-table th, .studio-table td {padding:.35rem .6rem; border-bottom:1px solid var(--elzevir-color-border); text-align:start; font-variant-numeric:tabular-nums}
+.report-studio button:disabled {opacity:.55; cursor:default}
+@media (max-width:48rem) {#studio-blocks:not([hidden]) {grid-template-columns:minmax(0,1fr)}}
+.report-chart {margin-block:.8rem}
+.report-chart li {display:grid; grid-template-columns:minmax(7rem,1fr) minmax(5rem,2fr) 5ch; align-items:center; gap:.6rem; margin:.4rem 0}
+.report-chart meter {width:100%}

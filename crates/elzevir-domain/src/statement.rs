@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! BIBFRAME statements: the properties of Hubs, Works, Instances and Items that have no
-//! column of their own (docs/specs/catalogo/bibframe-completo.md, items 10a to 10g).
+//! column of their own (docs/specs/catalog/complete-bibframe.md, items 10a to 10g).
 
 use elzevir_data::bibframe::{self, Entity, PropertyKind};
 use elzevir_data::vocabulary;

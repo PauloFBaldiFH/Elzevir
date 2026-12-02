@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! RIS (docs/specs/catalogo/citacao-e-intercambio.md, items 6 and 7).
+//! RIS (docs/specs/catalog/citation-and-interchange.md, items 6 and 7).
 //!
 //! Koha: `C4::Ris::marc2ris`, MARC21 branch, without `RisExportAdditionalFields`.
 

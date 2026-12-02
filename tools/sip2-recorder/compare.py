@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Compares two recordings of the same SIP2 conversation, one against Koha's server and
-one against the Elzevir's on the same copy of the library (docs/specs/migracao/desk-day.md,
+one against the Elzevir's on the same copy of the library (docs/specs/migration/desk-day.md,
 part b).
 
     python3 -I tools/sip2-recorder/compare.py koha.json elzevir.json \\

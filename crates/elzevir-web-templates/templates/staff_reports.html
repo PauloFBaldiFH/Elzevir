@@ -4,6 +4,8 @@
 <div class="reports">
 <h1>{{ t.get("reports-title") }}</h1>
 <p class="form-hint">{{ t.get("reports-intro") }}</p>
+{% if studio %}<p><a href="/equipe/relatorios/estudio">{{ t.get("studio-title") }}</a></p>{% endif %}
+<div class="ready-reports">
 <form method="get" action="/equipe/relatorios" class="report-form">
   <h2>{{ t.get("reports-circulation") }}</h2>
   <p class="form-hint">{{ t.get("reports-circulation-hint") }}</p>
@@ -28,11 +30,17 @@
   <input type="date" id="report-since" name="desde" value="{{ since }}" required>
   <button type="submit">{{ t.get("reports-show") }}</button>
 </form>
+</div>
 {% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
 {% if let Some(table) = table %}
 <section class="report-result" aria-labelledby="report-result-title">
   <h2 id="report-result-title">{% if report == "circulacao" %}{{ t.get("reports-circulation") }}{% else if report == "acervo" %}{{ t.get("reports-collection") }}{% else %}{{ t.get("reports-patrons") }}{% endif %}</h2>
   {% if let Some(url) = csv_url %}<p><a href="{{ url }}" download>{{ t.get("reports-csv") }}</a></p>{% endif %}
+  {% for chart in table.charts %}{% if !chart.points.is_empty() %}
+  <details class="report-chart"><summary>{{ t.get("reports-chart") }} · {{ chart.measure }}</summary>
+    <p>{{ t.get("reports-chart-scope") }}{% if chart.omitted > 0 %} {{ t.get("reports-chart-omitted") }} {{ chart.omitted }}{% endif %}</p>
+    <ol>{% for (group,value) in chart.points %}<li><span>{{ group }}</span> <meter min="0" max="{{ chart.maximum }}" value="{{ value }}" aria-label="{{ group }} · {{ chart.measure }}">{{ value }}</meter> <strong>{{ value }}</strong></li>{% endfor %}</ol>
+  </details>{% endif %}{% endfor %}
   <table class="report-lines">
     <thead><tr>{% for header in table.headers %}<th scope="col">{{ header }}</th>{% endfor %}</tr></thead>
     <tbody>

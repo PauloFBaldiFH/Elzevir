@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The notices screen (docs/specs/circulacao/avisos.md, items 28 to 30).
+//! The notices screen (docs/specs/circulation/notices.md, items 28 to 30).
 
 use askama::Template;
 
@@ -91,7 +91,7 @@ pub struct HoldNoticeRow {
     pub print: bool,
 }
 
-/// The printed notices pending, ready to print (docs/specs/circulacao/avisos.md, items 31
+/// The printed notices pending, ready to print (docs/specs/circulation/notices.md, items 31
 /// to 33).
 #[derive(Template)]
 #[template(path = "staff_print_notices.html")]

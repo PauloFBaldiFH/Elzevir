@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -31,6 +32,19 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo xtask ci
+      - run: 'cargo test --locked -p xtask --features i18n-gate-tests i18n::'
+      - name: Check English migration changes
+        if: github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'english-migration')
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          git fetch --no-tags --depth=1 origin "refs/heads/$BASE_REF"
+          git cat-file -e "$BASE_SHA^{commit}" || git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          map=tools/i18n/rename-map.tsv
+          if [ ! -f "$map" ]; then map=/dev/null; fi
+          cargo xtask check-comments-only --base "$BASE_SHA"
+          cargo xtask check-translation --base "$BASE_SHA" --map "$map"
       - name: BIBFRAME extraction is up to date
         run: perl tools/bibframe-extractor/extract.pl --check
       - name: LC vocabulary extraction is up to date

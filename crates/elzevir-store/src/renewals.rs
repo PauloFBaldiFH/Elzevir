@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `circ.renew`: renewing a loan (docs/specs/circulacao/renovacao.md).
+//! `circ.renew`: renewing a loan (docs/specs/circulation/renewal.md).
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};

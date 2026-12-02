@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 const ENTRY: &str = "elzevir.desktop";
 const AUTOSTART: &str = "elzevir-background.desktop";
-const ICON: &str = include_str!("../../../docs/marca/elzevir-logo.svg");
+const ICON: &str = include_str!("../../elzevir-web/assets/elzevir-mark.svg");
 
 /// Arguments of `elzevir desktop`.
 #[derive(clap::Args)]

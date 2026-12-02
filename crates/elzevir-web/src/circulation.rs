@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron's side of the wall: loans, lending by barcode, renewing and returning, and
-//! the checkin desk (interface §18.3; docs/specs/circulacao/emprestimo.md,
+//! the checkin desk (interface §18.3; docs/specs/circulation/checkout.md,
 //! devolucao.md, renovacao.md and suspensao.md).
 
 use std::sync::Arc;
@@ -163,7 +163,7 @@ pub(crate) fn refusal_notices(t: &I18n, refusal: &CirculationRefusal) -> Vec<Not
 }
 
 /// What finding a lost Item did to its charges
-/// (docs/specs/circulacao/lost-items.md, item 15).
+/// (docs/specs/circulation/lost-items.md, item 15).
 pub(crate) fn found_notices(t: &I18n, found: &LostFound) -> Vec<Notice> {
     let mut notices = Vec::new();
     if let Some(amount) = found.lost_refunded {

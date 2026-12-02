@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The comparison of a Koha dump with what the Elzevir holds from it, by Koha's numbers
-//! (docs/specs/migracao/verificacao-do-koha.md). Pure: the dump is read by the migration's
+//! (docs/specs/migration/koha-verification.md). Pure: the dump is read by the migration's
 //! readers and the database by the store, and this module only compares.
 
 use std::collections::{BTreeMap, BTreeSet};

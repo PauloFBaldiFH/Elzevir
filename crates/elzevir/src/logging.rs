@@ -33,7 +33,7 @@ pub(crate) enum Event {
         cancelled: u64,
     },
     HoldsExpiryFailed,
-    /// Suspended holds came back to the queue (docs/specs/circulacao/reservas.md, item 19).
+    /// Suspended holds came back to the queue (docs/specs/circulation/holds.md, item 19).
     SuspendedHoldsResumed {
         resumed: u64,
     },
@@ -42,7 +42,7 @@ pub(crate) enum Event {
         queued: u64,
     },
     OverdueNoticesFailed,
-    /// The retention periods ran (docs/specs/circulacao/lgpd.md, item 15).
+    /// The retention periods ran (docs/specs/circulation/lgpd.md, item 15).
     RetentionApplied {
         history: u64,
         anonymized: u64,
@@ -70,7 +70,7 @@ pub(crate) enum Event {
     },
 }
 
-/// Records a message a SIP2 terminal sent (docs/specs/circulacao/sip2.md, item 30): no
+/// Records a message a SIP2 terminal sent (docs/specs/circulation/sip2.md, item 30): no
 /// password, card or barcode.
 pub(crate) fn sip2_message(instance: &str, terminal: &str, message: &str, outcome: &str) {
     tracing::info!(target: TARGET, institution = "local", instance, event = "sip2.message", terminal, message, outcome, "SIP2 message");

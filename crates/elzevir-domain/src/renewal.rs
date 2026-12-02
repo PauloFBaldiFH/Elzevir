@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Whether a loan may be renewed (docs/specs/circulacao/renovacao.md).
+//! Whether a loan may be renewed (docs/specs/circulation/renewal.md).
 //!
 //! Restrictions do not block a renewal (`RestrictionBlockRenewing` is off by default); the
-//! OPAC refuses a restricted patron before asking (docs/specs/opac/conta-do-leitor.md).
+//! OPAC refuses a restricted patron before asking (docs/specs/opac/patron-account.md).
 
 use elzevir_data::RuleKind;
 use jiff::{Span, Zoned};

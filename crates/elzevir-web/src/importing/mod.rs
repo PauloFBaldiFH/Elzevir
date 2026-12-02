@@ -494,7 +494,7 @@ async fn postgres_inventory(
     }
 }
 
-async fn upload_token(form: &mut Multipart, expected: &str) -> bool {
+pub(crate) async fn upload_token(form: &mut Multipart, expected: &str) -> bool {
     let Ok(Some(field)) = form.next_field().await else {
         return false;
     };

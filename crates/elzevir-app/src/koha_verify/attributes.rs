@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron attributes: each type of the dump is a field, holding as many values as the
-//! migration's rules let come (docs/specs/circulacao/patron-attributes.md, item 19).
+//! migration's rules let come (docs/specs/circulation/patron-attributes.md, item 19).
 
 use std::collections::{BTreeMap, BTreeSet};
 

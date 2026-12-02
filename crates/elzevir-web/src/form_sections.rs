@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The form of a Work or an Instance as every property the ontology gives it, always, in
-//! fixed sections (docs/specs/catalogo/bibframe-completo.md, items 24 to 26): no field is
+//! fixed sections (docs/specs/catalog/complete-bibframe.md, items 24 to 26): no field is
 //! hidden behind "expand" and none depends on the category of material.
 //!
 //! A property with a typed part of the model has that part's fields; every other one, and

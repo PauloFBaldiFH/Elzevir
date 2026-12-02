@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The fixed reports, on the page or as CSV (docs/specs/operacao/relatorios.md, items 10
+//! The fixed reports, on the page or as CSV (docs/specs/operations/reports.md, items 10
 //! to 13).
 
 use std::sync::Arc;
@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::{
     CirculationLine, CollectionLine, PatronsLine, Period, ReportError, ReportReader,
 };
-use elzevir_web_templates::{I18n, ReportTable, StaffReports};
+use elzevir_web_templates::{I18n, ReportChart, ReportTable, StaffReports};
 use jiff::ToSpan;
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -18,8 +18,10 @@ use serde::Deserialize;
 use crate::icons::content_badge;
 use crate::inventory::cell;
 use crate::patrons::today;
+use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
+use elzevir_app::staff::{Permission, StaffAccount};
 
 /// Query string of `/equipe/relatorios`.
 #[derive(Debug, Default, Deserialize)]
@@ -39,6 +41,26 @@ enum Asked {
     Patrons(Date),
 }
 
+pub(super) async fn staff_access(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<(ActiveSession, StaffAccount), Box<Response>> {
+    let session = current_session(state, headers)
+        .ok_or_else(|| Box::new(Redirect::to("/equipe/login").into_response()))?;
+    let directory = Arc::clone(&state.inner.staff);
+    let login = session.identity.login.clone();
+    let account = tokio::task::spawn_blocking(move || directory.by_login(&login))
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .ok_or_else(|| Box::new(StatusCode::SERVICE_UNAVAILABLE.into_response()))?
+        .filter(|a| {
+            a.id == session.identity.id && a.permissions.contains(&Permission::StaffInterface)
+        })
+        .ok_or_else(|| Box::new(StatusCode::FORBIDDEN.into_response()))?;
+    Ok((session, account))
+}
+
 /// `GET /equipe/relatorios`: the forms, and the report asked for, on the page or as CSV
 /// (items 10 to 13).
 pub(crate) async fn page(
@@ -46,9 +68,11 @@ pub(crate) async fn page(
     headers: HeaderMap,
     Query(params): Query<ReportParams>,
 ) -> Response {
-    if current_session(&state, &headers).is_none() {
-        return Redirect::to("/equipe/login").into_response();
-    }
+    let (_, account) = match staff_access(&state, &headers).await {
+        Ok(pair) => pair,
+        Err(response) => return *response,
+    };
+    let studio = account.permissions.contains(&Permission::ReportStudio);
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -61,6 +85,7 @@ pub(crate) async fn page(
         Ok(asked) => asked,
         Err(refused) => {
             let page = StaffReports {
+                studio,
                 t,
                 report: &params.relatorio,
                 from: &from,
@@ -88,6 +113,7 @@ pub(crate) async fn page(
     }
     let csv_url = table.as_ref().map(|_| csv_url(&params));
     render(&StaffReports {
+        studio,
         t,
         report: &params.relatorio,
         from: &from,
@@ -139,96 +165,171 @@ async fn read(reader: Arc<dyn ReportReader>, asked: Asked) -> Result<Lines, Repo
     .map_err(|error| ReportError(error.to_string()))?
 }
 
+/// Rank the full set of grouped counts. The synthetic total is added later and cannot
+/// become a category, even when a real branch happens to share its display name.
+fn chart(
+    t: &I18n,
+    measure: &str,
+    rows: &[Vec<String>],
+    values: impl Iterator<Item = u64>,
+) -> ReportChart {
+    let mut points: Vec<_> = rows
+        .iter()
+        .zip(values)
+        .map(|(row, n)| {
+            let group = row
+                .iter()
+                .take(2)
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join(" · ");
+            (group, n)
+        })
+        .collect();
+    points.sort_by(|(an, a), (bn, b)| b.cmp(a).then_with(|| an.cmp(bn)));
+    let omitted = points.len().saturating_sub(12);
+    points.truncate(12);
+    ReportChart {
+        measure: t.get(measure),
+        maximum: points.first().map_or(1, |(_, n)| (*n).max(1)),
+        omitted,
+        points,
+    }
+}
+
 /// Item 12: each report as headers and rows, with a last row of totals.
 fn table(t: &I18n, lines: &Lines) -> ReportTable {
-    let headers = |keys: &[&str]| keys.iter().map(|key| t.get(key)).collect::<Vec<_>>();
-    let no_category = || t.get("reports-no-category");
     match lines {
-        Lines::Circulation(lines) => {
-            let mut rows: Vec<Vec<String>> = lines
-                .iter()
-                .map(|line| {
-                    vec![
-                        line.branch.clone(),
-                        line.category.clone().unwrap_or_else(no_category),
-                        line.checkouts.to_string(),
-                        line.returns.to_string(),
-                    ]
-                })
-                .collect();
-            let sum = |pick: fn(&CirculationLine) -> u64| lines.iter().map(pick).sum::<u64>();
-            rows.push(vec![
-                t.get("reports-total"),
-                String::new(),
-                sum(|line| line.checkouts).to_string(),
-                sum(|line| line.returns).to_string(),
-            ]);
-            ReportTable {
-                headers: headers(&[
-                    "reports-branch",
-                    "reports-category",
-                    "reports-checkouts",
-                    "reports-returns",
-                ]),
-                rows,
-            }
-        }
-        Lines::Collection(lines) => {
-            let mut rows: Vec<Vec<String>> = lines
-                .iter()
-                .map(|line| {
-                    vec![
-                        line.class.map_or_else(
-                            || t.get("reports-no-class"),
-                            |class| format!("{class:03}–{:03}", class + 99),
-                        ),
-                        line.content.map_or_else(
-                            || t.get("reports-no-content"),
-                            |kind| t.get(content_badge(kind).label_key),
-                        ),
-                        line.items.to_string(),
-                    ]
-                })
-                .collect();
-            rows.push(vec![
-                t.get("reports-total"),
-                String::new(),
-                lines.iter().map(|line| line.items).sum::<u64>().to_string(),
-            ]);
-            ReportTable {
-                headers: headers(&["reports-class", "reports-content", "reports-items"]),
-                rows,
-            }
-        }
-        Lines::Patrons(lines) => {
-            let mut rows: Vec<Vec<String>> = lines
-                .iter()
-                .map(|line| {
-                    vec![
-                        line.branch.clone(),
-                        line.category.clone(),
-                        line.patrons.to_string(),
-                        line.active.to_string(),
-                    ]
-                })
-                .collect();
-            let sum = |pick: fn(&PatronsLine) -> u64| lines.iter().map(pick).sum::<u64>();
-            rows.push(vec![
-                t.get("reports-total"),
-                String::new(),
-                sum(|line| line.patrons).to_string(),
-                sum(|line| line.active).to_string(),
-            ]);
-            ReportTable {
-                headers: headers(&[
-                    "reports-branch",
-                    "reports-category",
-                    "reports-patron-count",
-                    "reports-active",
-                ]),
-                rows,
-            }
-        }
+        Lines::Circulation(lines) => circulation_table(t, lines),
+        Lines::Collection(lines) => collection_table(t, lines),
+        Lines::Patrons(lines) => patrons_table(t, lines),
+    }
+}
+
+fn headers(t: &I18n, keys: &[&str]) -> Vec<String> {
+    keys.iter().map(|key| t.get(key)).collect()
+}
+
+fn circulation_table(t: &I18n, lines: &[CirculationLine]) -> ReportTable {
+    let mut rows: Vec<Vec<String>> = lines
+        .iter()
+        .map(|line| {
+            vec![
+                line.branch.clone(),
+                line.category
+                    .clone()
+                    .unwrap_or_else(|| t.get("reports-no-category")),
+                line.checkouts.to_string(),
+                line.returns.to_string(),
+            ]
+        })
+        .collect();
+    let charts = vec![
+        chart(
+            t,
+            "reports-checkouts",
+            &rows,
+            lines.iter().map(|l| l.checkouts),
+        ),
+        chart(t, "reports-returns", &rows, lines.iter().map(|l| l.returns)),
+    ];
+    let sum = |pick: fn(&CirculationLine) -> u64| lines.iter().map(pick).sum::<u64>();
+    rows.push(vec![
+        t.get("reports-total"),
+        String::new(),
+        sum(|line| line.checkouts).to_string(),
+        sum(|line| line.returns).to_string(),
+    ]);
+    ReportTable {
+        charts,
+        headers: headers(
+            t,
+            &[
+                "reports-branch",
+                "reports-category",
+                "reports-checkouts",
+                "reports-returns",
+            ],
+        ),
+        rows,
+    }
+}
+
+fn collection_table(t: &I18n, lines: &[CollectionLine]) -> ReportTable {
+    let mut rows: Vec<Vec<String>> = lines
+        .iter()
+        .map(|line| {
+            vec![
+                line.class.map_or_else(
+                    || t.get("reports-no-class"),
+                    |class| format!("{class:03}–{:03}", class + 99),
+                ),
+                line.content.map_or_else(
+                    || t.get("reports-no-content"),
+                    |kind| t.get(content_badge(kind).label_key),
+                ),
+                line.items.to_string(),
+            ]
+        })
+        .collect();
+    let charts = vec![chart(
+        t,
+        "reports-items",
+        &rows,
+        lines.iter().map(|l| l.items),
+    )];
+    rows.push(vec![
+        t.get("reports-total"),
+        String::new(),
+        lines.iter().map(|line| line.items).sum::<u64>().to_string(),
+    ]);
+    ReportTable {
+        charts,
+        headers: headers(t, &["reports-class", "reports-content", "reports-items"]),
+        rows,
+    }
+}
+
+fn patrons_table(t: &I18n, lines: &[PatronsLine]) -> ReportTable {
+    let mut rows: Vec<Vec<String>> = lines
+        .iter()
+        .map(|line| {
+            vec![
+                line.branch.clone(),
+                line.category.clone(),
+                line.patrons.to_string(),
+                line.active.to_string(),
+            ]
+        })
+        .collect();
+    let charts = vec![
+        chart(
+            t,
+            "reports-patron-count",
+            &rows,
+            lines.iter().map(|l| l.patrons),
+        ),
+        chart(t, "reports-active", &rows, lines.iter().map(|l| l.active)),
+    ];
+    let sum = |pick: fn(&PatronsLine) -> u64| lines.iter().map(pick).sum::<u64>();
+    rows.push(vec![
+        t.get("reports-total"),
+        String::new(),
+        sum(|line| line.patrons).to_string(),
+        sum(|line| line.active).to_string(),
+    ]);
+    ReportTable {
+        charts,
+        headers: headers(
+            t,
+            &[
+                "reports-branch",
+                "reports-category",
+                "reports-patron-count",
+                "reports-active",
+            ],
+        ),
+        rows,
     }
 }
 
@@ -284,4 +385,34 @@ fn csv(report: &str, table: &ReportTable) -> Response {
         body,
     )
         .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chart_ranks_all_real_groups_before_adding_the_total() {
+        let i18n = I18n::english().unwrap();
+        let groups = (1..=15)
+            .map(|count| PatronsLine {
+                branch: if count == 15 {
+                    "Total".into()
+                } else {
+                    format!("Branch {count}")
+                },
+                category: "Adults".into(),
+                patrons: count,
+                active: 1,
+            })
+            .collect();
+        let table = table(&i18n, &Lines::Patrons(groups));
+        let chart = table.charts.first().unwrap();
+        assert_eq!(chart.points.first(), Some(&("Total · Adults".into(), 15)));
+        assert_eq!(
+            (chart.points.len(), chart.maximum, chart.omitted),
+            (12, 15, 3)
+        );
+        assert_eq!(table.rows.last().unwrap().get(2).unwrap(), "120");
+    }
 }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The staff catalog listing: family rows (docs/specs/catalogo/listagem.md).
+//! The staff catalog listing: family rows (docs/specs/catalog/listing.md).
 
 use askama::Template;
 
@@ -22,17 +22,17 @@ pub struct StaffCatalog<'a> {
     /// Records found, for a search.
     pub total: Option<usize>,
     /// What a scanned code was, for the page's script to open
-    /// (docs/specs/catalogo/bipe.md, item 8).
+    /// (docs/specs/catalog/barcode-scan.md, item 8).
     pub scan: Option<ScanLine>,
     /// The rows of this page.
     pub rows: Vec<FamilyLine>,
     /// Where the next page is, when there is one.
     pub next_url: Option<String>,
-    /// The facets and filters strip (docs/specs/catalogo/facetas.md, part b), absent on a
+    /// The facets and filters strip (docs/specs/catalog/facets.md, part b), absent on a
     /// scanned code's page.
     pub strip: Option<FacetStrip>,
     /// What the batch change of Items offers, for a viewer who may catalogue
-    /// (docs/specs/catalogo/lote.md, item 9).
+    /// (docs/specs/catalog/batch.md, item 9).
     pub batch: Option<BatchChoices>,
     /// `compact` or `full`: in the full view every family of the page opens with its
     /// blocks, read only (interface §24.5).
@@ -73,7 +73,7 @@ pub struct FacetStrip {
     pub clear_url: Option<String>,
     /// One menu per facet that has values.
     pub menus: Vec<FacetMenu>,
-    /// The lists the team saved, in name order (docs/specs/catalogo/lote.md, item 18).
+    /// The lists the team saved, in name order (docs/specs/catalog/batch.md, item 18).
     pub saved: Vec<SavedListLink>,
     /// The saved list shown, which a cataloguer may delete (lote.md, item 20).
     pub deletable: Option<i64>,
@@ -178,7 +178,7 @@ impl StaffCatalog<'_> {
 }
 
 /// One family: a compact row that opens into its blocks
-/// (docs/specs/catalogo/listagem.md, items 27 to 32).
+/// (docs/specs/catalog/listing.md, items 27 to 32).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FamilyLine {
     /// Its head, `h<id>` or `w<id>`: the element id and the URL fragment of its focus.
@@ -244,7 +244,7 @@ pub struct AuthorityLine {
     pub key: usize,
     /// Heading.
     pub name: String,
-    /// Where its focused block is read (docs/specs/catalogo/autoridades.md).
+    /// Where its focused block is read (docs/specs/catalog/authorities.md).
     pub fields: Option<String>,
     /// Message key of its pill: agent or subject.
     pub pill_key: &'static str,

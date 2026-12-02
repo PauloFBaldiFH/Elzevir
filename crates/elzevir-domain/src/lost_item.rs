@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What finding a lost Item does to the charges of its loss
-//! (docs/specs/circulacao/lost-items.md, items 10 to 14).
+//! (docs/specs/circulation/lost-items.md, items 10 to 14).
 
 use serde::{Deserialize, Serialize};
 

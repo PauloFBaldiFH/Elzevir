@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Work lists of the staff listing (docs/specs/catalogo/facetas.md, part c): views of
+//! Work lists of the staff listing (docs/specs/catalog/facets.md, part c): views of
 //! the families a person touched or a file brought today, read from the `audit_log`.
 
 use std::num::NonZeroUsize;
@@ -14,7 +14,7 @@ use crate::staff::StaffId;
 /// Most recent qualifying commands a list reads (facetas.md, items 15 and 16).
 pub const LIST_COMMANDS: usize = 2_000;
 
-/// Longest name of a saved list, in characters (docs/specs/catalogo/lote.md, item 17).
+/// Longest name of a saved list, in characters (docs/specs/catalog/batch.md, item 17).
 pub const MAX_LIST_NAME: usize = 100;
 
 /// Most families a saved list holds (lote.md, item 17).

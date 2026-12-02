@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! BibTeX (docs/specs/catalogo/citacao-e-intercambio.md, items 8 and 9).
+//! BibTeX (docs/specs/catalog/citation-and-interchange.md, items 8 and 9).
 //!
 //! Koha: `C4::Record::marc2bibtex`, MARC21 branch, without
 //! `BibtexExportAdditionalFields`.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The page of the registries: branches with their contact data, shelving places and
-//! collections, and circulation policies (docs/specs/catalogo/bibframe-completo.md,
+//! collections, and circulation policies (docs/specs/catalog/complete-bibframe.md,
 //! items 23d and 23f).
 
 use std::sync::Arc;

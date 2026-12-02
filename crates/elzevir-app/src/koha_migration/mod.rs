@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The migration of branches, patron categories, patrons and their restrictions from a
-//! whole Koha database dump (docs/specs/migracao/leitores-do-koha.md). Koha's codes stay
+//! whole Koha database dump (docs/specs/migration/koha-patrons.md). Koha's codes stay
 //! at this edge: the writer keeps them in its edge tables, never in the core.
 
 use std::collections::BTreeMap;

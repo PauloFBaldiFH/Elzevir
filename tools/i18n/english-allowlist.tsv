@@ -1,0 +1,14 @@
+# Path (trailing slash matches a directory)	Reason
+reference/	Pinned upstream source and documentation.
+vendor/	Third-party sources and the retained local provenance note for the vendored patch.
+tools/panel/	Exercises the Brazilian Portuguese locale and terminal UI.
+crates/elzevir-panel/locales/pt-BR.ftl	Brazilian Portuguese translation pack.
+crates/elzevir-web-templates/locales/pt-BR/	Brazilian Portuguese translation pack.
+crates/elzevir-search/src/schema.rs	Portuguese stemmer examples and their in-module tests.
+crates/elzevir-app/tests/data/	Fictional test data.
+crates/elzevir-marc/tests/data/	Fictional test data.
+crates/elzevir-sources/tests/data/	Fictional test data.
+crates/elzevir-store/tests/data/	Fictional test data.
+crates/elzevir/tests/data/	Fictional test data.
+samples-import-tool/PROMPT-MESTRE-IMPORTACAO-UNIVERSAL-ELZEVIR-v4.md	Historical source brief for the universal import evidence.
+assets/assets/elzevir_assets_rust/	Original supplied asset generator, illustrations, and documentation.

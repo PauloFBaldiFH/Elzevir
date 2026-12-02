@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The texts of the notices a library writes in place of the built-in ones, with
-//! placeholders filled in when the notice goes out (docs/specs/circulacao/avisos.md,
+//! placeholders filled in when the notice goes out (docs/specs/circulation/notices.md,
 //! items 34 to 37).
 
 use serde::{Deserialize, Serialize};

@@ -1,0 +1,100 @@
+# Known deviations
+
+**Intentional** differences between Elzevir and Koha 26.05.05 in areas requiring parity (dates and calendars, fines, the hold queue, MARC export, SIP2, Z39.50. See [doc 04](architecture/04-decisions.md), §2).
+
+The rule is exact parity by default. A differential scenario may diverge from the Koha oracle only if the deviation is listed here. The scenario runner (task 1.0) reads this file, accepts a listed scenario's difference, and rejects all others. `cargo xtask check-deviations` validates the format in CI.
+
+## Format
+
+Each deviation is a `## DEV-NNNN: título` section with **one** `deviation` block of simple keys, followed by the reason in prose:
+
+````text
+## DEV-0001: Vencimento não cai em feriado cadastrado depois do empréstimo
+
+```deviation
+id: DEV-0001
+area: circulacao
+koha: C4::Circulation::CalcDateDue
+scenarios: scenarios/circulacao/vencimento-feriado-posterior.yaml
+decided_by: Paulo
+date: 2026-11-12
+```
+
+Por que divergimos, o que o Koha faz, o que o Elzevir faz e como isso aparece para a biblioteca.
+````
+
+| Key | Required | Contents |
+|---|---|---|
+| `id` | yes | `DEV-` + 4 digits, matching the title, in ascending order |
+| `area` | yes | `circulacao`, `multas`, `reservas`, `marc`, `sip2`, or `z3950` |
+| `koha` | yes | Affected Koha subs, separated by commas |
+| `scenarios` | yes | Diverging scenarios, separated by commas |
+| `decided_by` | yes | Who approved it |
+| `date` | yes | `AAAA-MM-DD` |
+
+## Deviations
+
+## DEV-0001: Deleting a weekly or annual closure keeps open exceptions
+
+```deviation
+id: DEV-0001
+area: circulacao
+koha: C4::Calendar::delete_holiday
+scenarios: crates/elzevir-store/tests/calendar.rs
+decided_by: Paulo
+date: 2026-11-19
+```
+
+When deleting a weekly closure, Koha marks as closed (`isexception = 0`) the branch's exceptions whose MySQL `WEEKDAY()` equals the stored day. Because `WEEKDAY()` counts from Monday and the stored day from Sunday, the dates affected are those on the following day. When deleting an annual closure, it does the same with exceptions for that day and month. In both cases, dates the library intentionally opened become closed. Elzevir deletes only the closure and keeps the exceptions as they are. Due date and fine calculations for a given calendar match Koha. The difference appears only after this edit ([calendar](specs/circulation/calendar.md), §5).
+
+## DEV-0002: A new closure on an already closed day replaces the title
+
+```deviation
+id: DEV-0002
+area: circulacao
+koha: C4::Calendar::insert_single_holiday, C4::Calendar::insert_week_day_holiday, C4::Calendar::insert_day_month_holiday
+scenarios: crates/elzevir-store/tests/calendar.rs
+decided_by: Paulo
+date: 2026-11-19
+```
+
+Koha's `tools/newHolidays.pl` does not save an entry on an existing holiday (`isHoliday`). Elzevir saves it and replaces the title of the entry of the same type. The closed days are the same, and only the displayed name changes ([calendar](specs/circulation/calendar.md), §5).
+
+## DEV-0003: The SIP2 v0 server returns `96` for unsupported messages
+
+```deviation
+id: DEV-0003
+area: sip2
+koha: C4::SIP::Sip::MsgType::handle_block_patron, C4::SIP::Sip::MsgType::handle_hold, C4::SIP::Sip::MsgType::handle_item_status_update, C4::SIP::Sip::MsgType::handle_patron_enable, C4::SIP::Sip::MsgType::handle_fee_paid, C4::SIP::Sip::MsgType::handle_renew_all
+scenarios: crates/elzevir-sip2/tests/codec.rs, crates/elzevir/tests/sip2_oracle.rs
+decided_by: Paulo
+date: 2026-11-26
+```
+
+Koha handles blocking patrons (`01`), holds (`15`), item updates (`19`), enabling patrons (`25`), payment (`37`), and renewing all (`65`), and accepts transactions queued offline (`BI` and `98` with `offline_ok`). Elzevir v0 handles login, terminal status, patron, item, checkout, check-in, renewal, and end of session. Other messages receive `96`, are not advertised in `BX`, and `offline_ok` says `N`. A terminal that follows `BX` does not send them ([SIP2](specs/circulation/sip2.md), items 13 and 29).
+
+## DEV-0004: SIP2 uses the Elzevir name in its greeting and branch names for branches
+
+```deviation
+id: DEV-0004
+area: sip2
+koha: C4::SIP::ILS::Patron::new, C4::SIP::ILS::Item::new
+scenarios: crates/elzevir/tests/sip2_server.rs, crates/elzevir/tests/sip2_oracle.rs
+decided_by: Paulo
+date: 2026-11-26
+```
+
+Koha starts the patron screen message with `Greetings from Koha. ` and writes branches (`AO`, `AQ`, `AP`, `BG`, `CT`) by `branchcode` and patron category (`PC`) by `categorycode`. Elzevir writes `Greetings from Elzevir. ` and uses names for branches and categories because the core has no branch or category codes ([architectural boundary](../CLAUDE.md)). A terminal configured with a Koha branch code switches to the name registered in Elzevir ([SIP2](specs/circulation/sip2.md), items 16 and 30).
+
+## DEV-0005: SIP2 charges no checkout or renewal fees
+
+```deviation
+id: DEV-0005
+area: sip2
+koha: C4::SIP::ILS::Transaction::Checkout::do_checkout, C4::SIP::ILS::Transaction::Renew::do_renew
+scenarios: crates/elzevir/tests/sip2_server.rs
+decided_by: Paulo
+date: 2026-11-26
+```
+
+Koha reports the item type's rental fee in `12` and `30` (`BV`, `BH`, `BT`). Elzevir has no item types or checkout fees, so `BV` is omitted from those responses ([SIP2](specs/circulation/sip2.md), item 30).

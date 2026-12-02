@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The SRU client against recorded answers (docs/specs/catalogo/fontes-de-rascunho.md).
+//! The SRU client against recorded answers (docs/specs/catalog/draft-sources.md).
 //! No test touches the network: the transport is a table of answers.
 #![expect(
     clippy::unwrap_used,

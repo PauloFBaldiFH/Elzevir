@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The staff listing read from SQLite (docs/specs/catalogo/listagem.md).
+//! The staff listing read from SQLite (docs/specs/catalog/listing.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,

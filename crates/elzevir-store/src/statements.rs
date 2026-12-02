@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `catalog.set_statements` and the reading of BIBFRAME statements
-//! (docs/specs/catalogo/bibframe-completo.md, items 10a to 10g).
+//! (docs/specs/catalog/complete-bibframe.md, items 10a to 10g).
 
 use elzevir_app::catalog::{
     CatalogOutput, CatalogReadError, CatalogRefusal, ClassChoice, PropertyEdit, StatementReader,

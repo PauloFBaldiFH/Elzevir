@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Import → export round trips over the oracle's staff export
-//! (docs/specs/catalogo/mapeamento-marc21.md, §7; vision A.4, item 3).
+//! (docs/specs/catalog/marc21-mapping.md, §7; vision A.4, item 3).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -207,7 +207,7 @@ fn notes_map_both_ways_and_an_edited_note_touches_only_its_field() {
         .filter(|(_, record)| !model(record).instance.notes.is_empty())
         .count();
     assert!(with_notes > 0, "the staff export has notes");
-    // Record 147 has a contents note with "Karl Marx" (docs/specs/catalogo/busca.md, §4).
+    // Record 147 has a contents note with "Karl Marx" (docs/specs/catalog/search.md, §4).
     let (_, record) = &records[146];
     let mut edited = model(record);
     let contents = edited

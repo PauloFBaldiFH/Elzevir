@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir switch-from-koha`: preferences, patrons, catalog, circulation and the search
 //! index from one whole Koha database dump, in one order
-//! (docs/specs/migracao/troca-do-koha.md).
+//! (docs/specs/migration/koha-cutover.md).
 
 use std::collections::BTreeMap;
 use std::fs::OpenOptions;

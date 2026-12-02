@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The names of Koha's status numbers (the authorised values `LOST`, `DAMAGED`,
 //! `WITHDRAWN` and `NOT_LOAN`) and the moment each Item took its status, read for the
-//! migration (docs/specs/circulacao/lost-items.md, items 17 and 18). Koha's category
+//! migration (docs/specs/circulation/lost-items.md, items 17 and 18). Koha's category
 //! codes stay at this edge.
 
 use std::collections::BTreeMap;

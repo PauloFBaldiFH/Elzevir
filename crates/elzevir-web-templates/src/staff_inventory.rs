@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The inventory screen: the form of a reading of the shelf and its report
-//! (docs/specs/catalogo/inventario.md, items 10 to 13).
+//! (docs/specs/catalog/inventory.md, items 10 to 13).
 
 use askama::Template;
 

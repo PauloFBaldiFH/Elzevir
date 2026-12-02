@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `circ.checkin`: taking an Item back (docs/specs/circulacao/devolucao.md).
+//! `circ.checkin`: taking an Item back (docs/specs/circulation/check-in.md).
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, RuleKind};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
@@ -386,7 +386,7 @@ fn record_transfer(
 }
 
 /// Keeps the day of the patron's latest checkout, from the moment it was issued
-/// (docs/specs/operacao/relatorios.md, item 9).
+/// (docs/specs/operations/reports.md, item 9).
 pub(crate) fn note_checkout(
     connection: &Connection,
     patron: i64,

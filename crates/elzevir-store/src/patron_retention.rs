@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `patrons.apply_retention` (docs/specs/circulacao/lgpd.md, items 12 to 16): the history
+//! `patrons.apply_retention` (docs/specs/circulation/lgpd.md, items 12 to 16): the history
 //! older than the library keeps it loses its patron, and patrons expired long ago are
 //! anonymized.
 
