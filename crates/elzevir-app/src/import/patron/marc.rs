@@ -18,11 +18,20 @@ pub(super) struct Mapping {
 impl Mapping {
     pub(super) fn validate(&self, width: usize) -> Result<(), String> {
         let mut seen = BTreeSet::new();
-        if self.selectors.len()!=width || !self.selectors.iter().all(|s|{
-            let bytes=s.as_bytes();
-            matches!(bytes,[a,b,c] if a==&b'0' && b==&b'0' && c.is_ascii_digit()) && seen.insert(s)
-            || matches!(bytes,[a,b,c,b'$',code] if a.is_ascii_digit() && b.is_ascii_digit() && c.is_ascii_digit() && code.is_ascii_alphanumeric() && (a!=&b'0' || b!=&b'0')) && seen.insert(s)
-        }){return Err("invalid or repeated MARC registration selector".into());}
+        let valid = |selector: &str| match selector.as_bytes() {
+            [b'0', b'0', digit] => digit.is_ascii_digit(),
+            [a, b, c, b'$', code] => {
+                [a, b, c].into_iter().all(u8::is_ascii_digit)
+                    && (*a != b'0' || *b != b'0')
+                    && code.is_ascii_alphanumeric()
+            }
+            _ => false,
+        };
+        if self.selectors.len() != width
+            || !self.selectors.iter().all(|s| valid(s) && seen.insert(s))
+        {
+            return Err("invalid or repeated MARC registration selector".into());
+        }
         Ok(())
     }
     pub(super) fn read(
