@@ -1,60 +1,60 @@
-# Calendário das unidades
+# Branch calendars
 
-> Status: tarefa 3.3, partes a (gravação e leitura) e b (tela e cópia). Base: Koha 26.05.05. O cálculo com o calendário (dia fechado, busca de dia aberto) está em [vencimento.md](due-date.md), itens 11 e 12.
+> Status: task 3.3, parts a (writes and reads) and b (screen and copying). Based on Koha 26.05.05. Calculations using the calendar (closed days, finding open days) are in [due dates](due-date.md), items 11 and 12.
 
-## 1. Comportamento
+## 1. Behavior
 
-1. Cada unidade tem o seu calendário. Uma unidade sem nenhuma entrada fica aberta todos os dias.
-2. Há três tipos de entrada, cada uma com um título (1 a 50 caracteres, sem espaços nas pontas) e uma descrição opcional (até 2.000 caracteres):
-   - **semanal**: fechado toda semana num dia da semana (0 = domingo, como no Koha);
-   - **anual**: fechado todo ano num dia e mês (29 de fevereiro vale; 31 de abril é recusado);
-   - **avulsa**: uma data fechada, ou aberta como exceção a uma entrada semanal ou anual.
-3. O comando `circ.change_calendar`, com a permissão de administração (Koha: `tools.edit_calendar`), faz uma destas coisas numa unidade:
-   - fecha um dia da semana;
-   - fecha um dia do ano;
-   - marca um intervalo de datas, do primeiro ao último dia, como fechado ou como exceção aberta (um dia só é o intervalo de um dia; no máximo 366 dias);
-   - reabre um dia da semana, tira um dia do ano ou tira as datas avulsas de um intervalo;
-   - copia o calendário para outra unidade (Koha: `C4::Calendar::copy_to_branch`): a outra unidade recebe cada entrada semanal e anual e cada data avulsa depois de hoje que ela ainda não tem; o que ela já tem fica como está.
-4. Gravar uma entrada que já existe troca o título e, nas avulsas, fechado por aberto ou o contrário. Cada dia tem no máximo uma entrada de cada tipo.
-5. São recusados, sem gravar nada: unidade inexistente, dia da semana depois de sábado, título vazio ou longo, dia do ano que não existe, intervalo de trás para frente ou maior que 366 dias.
-6. A leitura devolve o calendário do domínio (`Calendar`) para o vencimento e as multas, e a lista das entradas com título para a tela: semanais, anuais e avulsas, cada grupo em ordem.
-7. Apagar uma unidade apaga o calendário dela, como no Koha.
-8. O calendário não entra no resumo da importação.
+1. Each branch has its own calendar. A branch without any entries is open every day.
+2. There are three types of entry, each with a title (1 to 50 characters, without surrounding spaces) and optional description (up to 2,000 characters):
+   - **weekly**: closed every week on a given weekday (0 = Sunday, as in Koha);
+   - **annual**: closed every year on a given day and month (February 29 is accepted and April 31 is rejected);
+   - **one-off**: one closed date or a date open as an exception to a weekly or annual entry.
+3. The `circ.change_calendar` command requires administration permission (Koha: `tools.edit_calendar`) and performs one of the following for a branch:
+   - closes a weekday;
+   - closes a day of the year;
+   - marks a date range from first through last day as closed or open by exception (a single day is a one-day range, with a maximum of 366 days);
+   - reopens a weekday, removes a day of the year, or removes one-off dates in a range;
+   - copies the calendar to another branch (Koha: `C4::Calendar::copy_to_branch`). The destination receives each weekly and annual entry and each future one-off date it does not already have. Its existing entries stay as they are.
+4. Saving an existing entry replaces its title and, for one-off entries, can switch it from closed to open or vice versa. Each day has at most one entry of each type.
+5. Rejections with no writes: unknown branch, weekday after Saturday, empty or overly long title, nonexistent day of the year, reversed range, or range longer than 366 days.
+6. Reads return the domain calendar (`Calendar`) for due dates and fines and the titled entry list for the screen: weekly, annual, and one-off, each group in order.
+7. Deleting a branch also deletes its calendar, as in Koha.
+8. The calendar is excluded from the import summary.
 
-### Tela (`/equipe/admin/calendario`)
+### Screen (`/equipe/admin/calendario`)
 
-9. Pede a permissão de administração, a mesma do comando. Sem ela, 403.
-10. Escolhe-se a unidade e o mês (o mês de hoje no fuso da biblioteca, por padrão), com setas para o mês anterior e o seguinte.
-11. A grade do mês começa no domingo. Cada dia mostra se está fechado ou aberto por exceção, com o título da entrada que decide o dia: a avulsa, senão a semanal, senão a anual. O estado vem de `Calendar::is_closed`, a mesma função do vencimento.
-12. Três formulários acrescentam: datas (de, até, aberto por exceção), dia da semana e dia do ano, cada um com título e descrição. "Até" vazio é o mesmo dia de "de".
-13. As entradas aparecem em três listas (semanais, anuais e avulsas do mês mostrado em diante), cada uma com o botão de tirar.
-14. Com mais de uma unidade, um formulário copia o calendário para outra. Uma recusa mostra a mensagem do Fluent e a tela de novo, sem gravar nada.
+9. Requires administration permission, as does the command. Without it, return 403.
+10. Select the branch and month (the current month in the library time zone by default), with arrows for the previous and next months.
+11. The monthly grid starts on Sunday. Each day shows whether it is closed or open by exception, with the title of the determining entry: one-off, otherwise weekly, otherwise annual. Status comes from `Calendar::is_closed`, the same function used for due dates.
+12. Three forms add dates (from, to, open by exception), weekday, and day of the year, each with title and description. A blank "To" means the same date as "From."
+13. Entries appear in three lists (weekly, annual, and one-off from the displayed month onward), each with a remove button.
+14. When there is more than one branch, a form copies the calendar to another. A rejection shows the Fluent message and redisplays the screen without writing anything.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- Tabelas `repeatable_holidays` (semanal com `weekday`, anual com `day` e `month`) e `special_holidays` (data com `isexception`).
+- Tables `repeatable_holidays` (weekly with `weekday`, annual with `day` and `month`) and `special_holidays` (date with `isexception`).
 - `C4::Calendar::insert_week_day_holiday`, `insert_day_month_holiday`, `insert_single_holiday`, `insert_exception_holiday`, `delete_holiday`, `delete_holiday_range`.
-- `tools/newHolidays.pl` (intervalos `holidayrange` e `holidayrangerepeat`) e `tools/exceptionHolidays.pl`.
-- `Koha::Calendar::is_holiday` lê as três: a data avulsa vence, depois a semanal, depois a anual.
+- `tools/newHolidays.pl` (ranges `holidayrange` and `holidayrangerepeat`) and `tools/exceptionHolidays.pl`.
+- `Koha::Calendar::is_holiday` reads all three: one-off takes precedence, then weekly, then annual.
 
-## 3. Paridade
+## 3. Parity
 
-`exigida` no efeito do calendário sobre vencimento e multa. Prova:
+`exigida` for the effect of the calendar on due dates and fines. Evidence:
 
-- `crates/elzevir/tests/calendar.rs`: cada caso de `scenarios/circulacao/calcdatedue.t.yaml` e `calcfine.t.yaml` roda com o calendário gravado numa unidade pelo comando e relido do banco, e o calendário relido é igual ao original.
-- `crates/elzevir-store/tests/calendar.rs`: gravar, trocar o título, exceção, tirar intervalo, reabrir dia da semana, tirar dia do ano, unidade apagada, recusas sem gravar nada, cópia que guarda o que a outra unidade já tinha.
-- `crates/elzevir/tests/calendar_screen.rs`, contra o servidor real: permissão, acrescentar e tirar pela tela, grade do mês, cópia.
+- `crates/elzevir/tests/calendar.rs`: each case in `scenarios/circulacao/calcdatedue.t.yaml` and `calcfine.t.yaml` runs with a branch calendar written by the command and read back from the database. The reread calendar equals the original.
+- `crates/elzevir-store/tests/calendar.rs`: save, replace title, exception, remove range, reopen weekday, remove day of year, deleted branch, rejection without writes, and copying while preserving existing entries at the other branch.
+- `crates/elzevir/tests/calendar_screen.rs` against the actual server: permission, add and remove through the screen, month grid, and copy.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Exceção aberta num sábado fechado toda semana: o sábado conta como aberto.
-2. Intervalo que já tinha uma data avulsa: a data fica com o título novo.
-3. Tirar um intervalo sem datas avulsas: nada muda, e o comando diz que tirou zero.
-4. 29 de fevereiro anual: fecha só nos anos bissextos.
+1. An open exception on a Saturday closed every week: Saturday counts as open.
+2. A range already containing a one-off date: the date takes the new title.
+3. Removing a range with no one-off dates: nothing changes, and the command reports removing zero.
+4. Annual February 29: closed only in leap years.
 
-## 5. Desvios
+## 5. Deviations
 
-Na edição, não no cálculo, aprovados por Paulo em 2026-11-19 (DEV-0001 e DEV-0002 em [desvios-conhecidos.md](../../known-deviations.md)):
+Editing deviations, with calculation unaffected, approved by Paulo on 2026-11-19 (DEV-0001 and DEV-0002 in [known deviations](../../known-deviations.md)):
 
-1. O Koha não grava uma entrada num dia que já é feriado (`isHoliday`); o Elzevir troca o título da entrada daquele tipo. O efeito no cálculo é o mesmo.
-2. Ao apagar uma entrada semanal, o Koha transforma as exceções da unidade em datas fechadas, e escolhe as datas por `WEEKDAY()` do MySQL, que conta a partir de segunda-feira, enquanto o dia guardado conta a partir de domingo. Ao apagar uma entrada anual, faz o mesmo com as exceções daquele dia e mês. Isso fecha datas que a biblioteca tinha aberto. O Elzevir deixa as exceções como estão.
+1. Koha does not add an entry on a day already marked as a holiday (`isHoliday`). Elzevir replaces the title of the entry of that type. The effect on calculation is the same.
+2. On deleting a weekly entry, Koha turns branch exceptions into closed dates and selects dates using MySQL `WEEKDAY()`, which counts from Monday while the stored day counts from Sunday. On deleting an annual entry, it does the same with exceptions for that day and month. This closes dates the library had opened. Elzevir keeps the exceptions as they are.

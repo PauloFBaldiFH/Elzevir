@@ -1,42 +1,42 @@
-# Devolução
+# Check-in
 
-> Status: tarefa 3.5, partes a, c e d; a suspensão está em [suspensao.md](suspension.md) e a multa em [conta.md](account.md) (3.7). A reserva encontrada na devolução está em [reservas.md](holds.md), itens 13 a 15 (3.8b). Base: Koha 26.05.05.
+> Status: task 3.5, parts a, c, and d. Suspension is in [suspension](suspension.md) and fines in [the patron account](account.md) (3.7). Holds found at check-in are in [holds](holds.md), items 13 to 15 (3.8b). Based on Koha 26.05.05.
 
-## 1. Comportamento
+## 1. Behavior
 
-1. O comando `circ.checkin`, com a permissão de circulação, recebe o código de barras, a unidade do balcão e o momento, no fuso da biblioteca. O código é lido sem espaços nas pontas.
-2. São recusados, sem gravar nada: código desconhecido (Koha: `BadBarcode`) e exemplar retirado (`withdrawn` diferente de 0, com `BlockReturnOfWithdrawnItems` ligado, o padrão).
-3. Com empréstimo, ele termina e passa para os empréstimos encerrados com a data da devolução e a unidade do balcão. O leitor fica gravado só quando o histórico de leitura dele é guardado ([leitores.md](patrons.md), §5). A resposta diz quem tinha o exemplar e se ele estava atrasado (vencimento antes do momento da devolução, Koha: `is_overdue`). Um atraso pode suspender o leitor ([suspensao.md](suspension.md)).
-4. Sem empréstimo, a devolução ainda acontece (Koha: `NotIssued`): o exemplar vai para a unidade do balcão e segue as regras de transferência.
-5. Um exemplar perdido é encontrado (perdido volta a 0, Koha: `WasLost`). Com `BlockReturnOfLostItems` ligado (padrão desligado), ele continua perdido, o empréstimo continua e não há transferência.
-6. O exemplar passa a estar na unidade do balcão.
-7. Para onde ele volta vem da regra `returnbranch` da unidade de origem do exemplar e da política dele (Koha: `CircControlReturnsBranch` = `ItemHomeLibrary`, o padrão):
-   - sem regra, ou `homebranch`: a unidade de origem;
-   - `holdingbranch`: a unidade em que estava antes da devolução;
-   - `noreturn`: fica onde foi devolvido;
-   - `returnbylibrarygroup`: a unidade de origem, porque o Elzevir não tem grupos de bibliotecas.
-8. Transferências:
-   - uma transferência aberta para a unidade do balcão chega (Koha: `TransferArrived`);
-   - uma transferência aberta para outra unidade continua, e a resposta avisa para onde o exemplar deve ir (`WrongTransfer`);
-   - sem transferência aberta, se a unidade de volta é outra, o exemplar é enviado a ela (`AutomaticItemReturn` ligado, o padrão); com ele desligado, a resposta só avisa (`NeedsTransfer`). O motivo é `ReturnToHome` ou `ReturnToHolding`.
-   - o exemplar que atende a uma reserva não é enviado nem avisado (Koha: `ResFound`); o que fazer com ele vem da reserva.
-9. Os empréstimos encerrados e as transferências não entram no resumo da importação.
+1. The `circ.checkin` command requires circulation permission and receives the barcode, desk branch, and time in the library's time zone. Trim spaces from the barcode.
+2. Rejections with no writes: unknown barcode (Koha: `BadBarcode`) and withdrawn item (`withdrawn` differs from 0 with `BlockReturnOfWithdrawnItems` enabled, the default).
+3. If there is a loan, it ends and moves to closed loans with the check-in date and desk branch. The patron remains recorded only when their reading history is retained ([patrons](patrons.md), §5). The response identifies who had the item and whether it was overdue (due date before check-in, Koha: `is_overdue`). Overdue check-in can suspend the patron ([suspension](suspension.md)).
+4. Check-in still happens without a loan (Koha: `NotIssued`). The item goes to the desk branch and follows the transfer rules.
+5. A lost item is found (lost returns to 0, Koha: `WasLost`). With `BlockReturnOfLostItems` enabled (off by default), it remains lost, the loan continues, and there is no transfer.
+6. The item is now at the desk branch.
+7. Its return destination comes from the `returnbranch` rule for the item's home branch and policy (Koha: `CircControlReturnsBranch` = `ItemHomeLibrary`, the default):
+   - no rule, or `homebranch`: the home branch;
+   - `holdingbranch`: the branch where it was before check-in;
+   - `noreturn`: stays where it was checked in;
+   - `returnbylibrarygroup`: the home branch, because Elzevir has no library groups.
+8. Transfers:
+   - an open transfer to the desk branch arrives (Koha: `TransferArrived`);
+   - an open transfer to another branch continues, and the response says where the item should go (`WrongTransfer`);
+   - with no open transfer and a different return branch, send the item there (`AutomaticItemReturn` enabled, the default). If disabled, the response only reports the need (`NeedsTransfer`). The reason is `ReturnToHome` or `ReturnToHolding`.
+   - an item filling a hold is neither sent nor flagged (Koha: `ResFound`). The hold determines what to do with it.
+9. Closed loans and transfers are excluded from the import summary.
 
-## 2. Origem no Koha
+## 2. Origin in Koha
 
-- `C4::Circulation::AddReturn`, `MarkIssueReturned`, `CanBookBeReturned` (`AllowReturnToBranch` = `anywhere`, o padrão, aceita qualquer unidade).
+- `C4::Circulation::AddReturn`, `MarkIssueReturned`, `CanBookBeReturned` (`AllowReturnToBranch` = `anywhere`, the default, accepts any branch).
 - `Koha::CirculationRules::get_return_branch_policy`, `Koha::Item::Transfer::receive`, `ModItemTransfer`.
 
-## 3. Paridade
+## 3. Parity
 
-`exigida`. Prova, por enquanto: `crates/elzevir-domain/src/checkin.rs` (decisão pura) e `crates/elzevir-store/tests/checkout.rs` (devolução pelo comando: volta para a origem, chegada da transferência, regra `noreturn`, atraso, retirado, perdido). A gravação do oráculo (`scenarios/circulacao/devolucao-renovacao.koha.json`) cobre a devolução atrasada na própria unidade e a suspensão que ela dá; as transferências entre unidades ainda não foram gravadas.
+`exigida`. Evidence so far: `crates/elzevir-domain/src/checkin.rs` (pure decision) and `crates/elzevir-store/tests/checkout.rs` (check-in through the command: return to home branch, transfer arrival, `noreturn` rule, overdue, withdrawn, lost). The oracle recording (`scenarios/circulacao/devolucao-renovacao.koha.json`) covers overdue check-in at the same branch and the resulting suspension. Interbranch transfers have yet to be recorded.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-1. Devolver na própria unidade de origem: fica, sem transferência.
-2. Devolver um exemplar em trânsito para outra unidade: a transferência continua.
-3. Devolver um exemplar perdido sem empréstimo: ele é encontrado e volta para a origem.
+1. Check in at the home branch: stays there without a transfer.
+2. Check in an item in transit to another branch: the transfer continues.
+3. Check in a lost item without a loan: the item is found and returns to the home branch.
 
-## 5. Desvios
+## 5. Deviations
 
-Nenhum.
+None.
