@@ -1,46 +1,31 @@
-# Operação do Elzevir
+# Elzevir operations
 
-O servidor, o painel e os comandos administrativos pertencem ao mesmo
-executável. Cada instituição tem configuração, dados, trava e canal local
-próprios. O catálogo continua funcionando quando o painel é fechado.
+The server, panel and administrative commands belong to the same executable. Each institution has its own configuration, data, lock and local channel. The catalog continues to work when the panel is closed.
 
-## Instalação gerenciada
+## Managed installation
 
-Linux x86_64/ARM64 exige systemd ou OpenRC para registrar o serviço. Windows
-x64/ARM64 exige Windows 10 1809+ ou Server 2019+. O banco deve ficar em disco
-local. Para instalar no PATH do usuário e rodar pelo terminal, siga a
-[instalação rápida](../README.md#quick-installation).
+Linux x86_64/ARM64 requires systemd or OpenRC to register the service. Windows x64/ARM64 requires Windows 10 1809+ or Server 2019+. The database must stay on local disk. To install on the user's PATH and run through the terminal, follow the
+[Quick installation](../README.md#quick-installation).
 
-Com os scripts e uma release disponíveis:
+With the scripts and a release available:
 
 ```sh
 sudo bash install.sh --name "Minha biblioteca" --dry-run
 sudo bash install.sh --name "Minha biblioteca"
 ```
 
-No PowerShell elevado:
+In elevated PowerShell:
 
 ```powershell
 .\install.ps1 -Name 'Minha biblioteca' -Plan
 .\install.ps1 -Name 'Minha biblioteca'
 ```
 
-A senha do administrador é pedida pelo próprio Elzevir. Não a coloque em
-argumentos. Os instaladores verificam a release antes de executar o binário,
-criam conta limitada para o serviço e preservam instalações existentes.
-A primeira criação verifica se a porta está disponível. Firewall é opção
-explícita. O instalador não cria exclusão do Defender; o atalho do painel no
-menu Iniciar precisa ser aberto com "Executar como administrador" para
-controlar o serviço. Reexecutar o instalador usa o fluxo de
-atualização com backup; não recria o banco ou o administrador.
+Elzevir prompts for the administrator password. Keep it out of arguments. The installers verify the release before running the binary, create a restricted service account, and preserve existing installations. Initial setup checks port availability. Firewall setup is opt-in. The installer creates no Defender exclusion. To control the service, open the Start menu panel shortcut with "Run as administrator." Rerunning the installer uses the update flow with a backup and preserves the existing database and administrator.
 
-Na instituição padrão, Linux usa /etc/elzevir/library.toml e
-/var/lib/elzevir/library; Windows usa ProgramData\Elzevir\library.
-Instituições adicionais usam --id/-Id, diretórios e executáveis separados.
-Escolha portas diferentes para serviços que compartilham a máquina. O plano
-mostra os caminhos finais sem baixar nem instalar.
+In the default institution, Linux uses /etc/elzevir/library.toml and /var/lib/elzevir/library; Windows uses ProgramData\Elzevir\library. Additional institutions use --id/-Id, separate directories and executables. Choose different ports for services that share the host. The plan shows the final paths without downloading or installing.
 
-## Painel e estado
+## Panel and status
 
 ```sh
 elzevir panel --demo --lang pt-BR
@@ -48,52 +33,30 @@ elzevir panel --config CAMINHO/server.toml --lang pt-BR
 elzevir status --config CAMINHO/server.toml --json
 ```
 
-Ao abrir `elzevir` em uma instalação pessoal nova, use **Ajustes → Configurar biblioteca** quando estiver pronto. Ao terminar, o painel volta à biblioteca criada. **Serviço → Iniciar** coloca o catálogo no ar. Se o painel indicar uma configuração inválida ou dados existentes, confira o caminho exibido. Em um banco legado parado, a inspeção tenta identificar se já há administrador.
+When opening `elzevir` in a new personal installation, use **Settings → Configure library** when ready. When finished, the panel returns to the created library. **Service → Start** brings the catalog online. If the panel indicates an invalid configuration or existing data, check the path displayed. For a stopped legacy database, inspection tries to identify an existing administrator.
 
-Em **Backup → Transferir**, informe o endereço ou alias que usa para entrar no servidor por SSH. Clique em **Copiar comando** e execute-o em uma pasta vazia no seu computador, usando Bash ou PowerShell com OpenSSH 9 ou posterior. A cópia é o arquivo cifrado da biblioteca. Guarde a chave de recuperação separadamente. Em um desktop local, **Abrir pasta** leva ao diretório de backups.
+In **Backup → Transfer**, enter the address or alias you use to enter the server by SSH. Click **Copy command** and run it in an empty folder on your computer, using Bash or PowerShell with OpenSSH 9 or later. The copy is the encrypted file from the library. Save the recovery key separately. On a local desktop, **Open folder** leads to the backup directory.
 
-O idioma padrão é inglês; --lang pt-BR seleciona português. --ascii permite
-bordas simples em terminais sem os caracteres usados pelo painel.
+The default language is English; --lang pt-BR selects Portuguese. --ascii allows simple borders in terminals without the characters used by the panel.
 
-O painel separa configurações de observações e de testes públicos. A ajuda
-de cada seção mostra suas teclas. Operações de escrita têm confirmação;
-Esc cancela o formulário antes do envio. Restaurar, atualizar e controlar o
-serviço exigem o operador elevado. Tarefas aceitas continuam fora da UI.
-O histórico mostra falhas/interrupções, sem conteúdo de senhas ou tokens.
+The panel separates settings from observations and public tests. Each section lists its shortcuts in Help. Write operations require confirmation. Esc cancels a form before submission. Restore, updates, and service control require an elevated operator. Accepted tasks keep running outside the UI. History shows failures and interruptions without passwords or tokens.
 
-## Escolha do fluxo de importação
+## Choice of import flow
 
-Para preparar registros de catálogo, use o importador da equipe ou
-`elzevir import stage`, confira a prévia e confirme a revisão. O perfil
-Biblivre 949 exige a interpretação dos campos locais e a seleção dos
-cadastros da instituição. Uma migração operacional de instalação Koha
-tem comandos, pré-requisitos e verificação próprios. A seleção combinada
-de acervo, leitores e autoridades está em estudo. Consulte a compatibilidade
-por classe antes de oferecer uma migração à biblioteca.
-[Importação de catálogo](specs/catalog/universal-import.md) ·
-[Troca do Koha](specs/migration/koha-cutover.md) ·
-[Inventário e limites da v4](evidence/import-v4/README.md)
+To prepare catalog records, use the staff importer or `elzevir import stage`, check the preview and confirm the review. The Biblivre 949 profile requires the interpretation of the local fields and the selection of the institution's records. An operational migration of Koha installation has own commands, prerequisites and verification. The combined selection of collection, patrons, and authorities is under study. Please refer to class compatibility before offering a migration to the library.
+[Catalog import](specs/catalog/universal-import.md) ·
+[Koha cutover](specs/migration/koha-cutover.md) ·
+[Inventory and limits of v4](evidence/import-v4/README.md)
 
-Para conferir um dump PostgreSQL textual antes da migração, execute
-`elzevir import inventory "arquivo.backup"` ou abra **Inventariar tabelas
-PostgreSQL** na área de importação da equipe. A tabela mostra linhas, nulos
-e vazios por tabela de origem. Reenvie o arquivo para atualizar o inventário.
-A conta da equipe precisa de catalogação, leitores e circulação.
+To check a textual PostgreSQL dump before migration, run `elzevir import inventory "arquivo.backup"` or open **Inventory PostgreSQL tables** in the staff import area. The table shows rows, null and empty per source table. Resend the file to update the inventory. The staff account needs cataloging, patrons, and circulation permissions.
 
-Para conferir um grupo de arquivos da mesma instalação, informe uma origem
-estável, selecione os arquivos e clique em **Preparar conjunto de fontes**.
-Para extrair arquivos de um ZIP ou gzip, envie o contêiner primeiro e abra
-seu inventário para escolher os membros. **Conferir integridade das fontes**
-relê os bytes privados e verifica cada SHA-256. Cancelar o conjunto remove
-as cópias selecionadas. Se o contêiner também foi preparado, cancele seu
-rascunho separadamente quando terminar. O conjunto serve para conferência
-antes da migração. [Comandos da CLI e limites](specs/catalog/universal-import-v4.md#private-source-set-1b)
+To check a group of files from the same installation, enter a stable source, select the files and click **Prepare source set**. To extract files from a ZIP or gzip, send the container first and open its inventory to choose its members. **Verify source integrity** rereads the private bytes and checks each SHA-256. Cancel the set removes the selected copies. If you also staged the container, cancel its draft separately when finished. Use the set for verification before migration. [CLI commands and limits](specs/catalog/universal-import-v4.md#private-source-set-1b)
 
-No conjunto privado, **Conferir relações** permite examinar chaves, referências pendentes e a hierarquia de registros antes da migração. A CLI oferece `elzevir import relations` para a mesma revisão. Salve `report.plan` para repetir as relações após renomear ou reordenar os arquivos. Para conteúdo novo, confira os papéis e atualize os digests pelo inventário. [Exemplo de receita e leitura do relatório](specs/catalog/cross-source-relationships.md)
+In the private set, **Check relationships** allows you to examine keys, pending references and the log hierarchy before migration. CLI offers `elzevir import relations` for the same review. Save `report.plan` to repeat relationships after renaming or reordering files. For new content, check the roles and update digests through inventory. [Example recipe and how to read the report](specs/catalog/cross-source-relationships.md)
 
-No conjunto privado, selecione o arquivo e o leitor em **Inspecionar fonte**. A CLI oferece a mesma conferência com `elzevir import inspect`. No SQL, confira a tabela e o total de tuplas. No relatório MARCXML, confira propostas de exemplar e abra os detalhes para localizar cada descrição no original. [Comandos, limites e decisões](specs/catalog/structural-inventory.md)
+In the private set, select the file and the reader in **Inspect source**. CLI offers the same check with `elzevir import inspect`. In SQL, check the table and total of tuples. In the MARCXML report, check item proposals and open details to locate each description in the original. [Commands, limits and decisions](specs/catalog/structural-inventory.md)
 
-## Backups e recuperação
+## Backups and Recovery
 
 ```sh
 elzevir backup now --config CAMINHO/server.toml
@@ -101,77 +64,29 @@ elzevir operations --config CAMINHO/server.toml list
 elzevir backup key --data-dir CAMINHO/data --output DESTINO-NOVO/backup.key
 ```
 
-A cópia completa contém uma imagem SQLite consistente, configurações e segredos
-cifrados com age. A chave de recuperação fica fora do arquivo. Exporte-a
-explicitamente para um destino privado separado: o arquivo cifrado sozinho
-não permite restauração. Índice, logs e certificado mestre Cloudflare não
-entram no backup. O índice é reconstruído ao restaurar.
+The full copy contains a consistent SQLite image, settings and secrets encrypted with age. The recovery key stays out of the file. Export it explicitly to a separate private destination: the encrypted file alone does not allow restoration. Index, logs and Cloudflare account management certificate do not enter the backup. The index is rebuilt when restoring.
 
-A seção Backup permite criar, verificar, exportar, restaurar e definir
-retenção/agenda local e de nuvem. No painel, a restauração gerenciada para o
-serviço, preserva os arquivos anteriores e verifica saúde após reiniciar.
-Em **Backup**, pressione `o` e use `F2` no campo da cópia ou da chave.
-`F4` lista as cópias gerenciadas da instituição. `F3` abre a pasta pessoal
-no host do painel. Use `F5` para incluir arquivos com outras extensões.
-Em SSH, os dois caminhos devem existir no servidor. Colar um caminho só
-preenche o campo. F7 escolhe a forma literal e F8 a interpretada quando
-ambas identificam arquivos. **Validar cópia** autentica o pacote e verifica
-o banco antes de abrir a revisão. O foco começa em **Voltar**. Para aplicar,
-selecione **Restaurar** com a seta e confirme com Enter.
-**Somente banco** preserva as configurações e credenciais da instalação e
-reconstrói o índice. O histórico distingue falha antes da troca, retorno à
-instalação anterior e recuperação pendente.
-Falha de saúde provoca tentativa de retorno à instalação anterior. O comando
-backup restore é offline e exige servidor parado e --confirm-restore.
+The Backup section allows you to create, verify, export, restore and set local and cloud retention/scheduling. Managed restore in the panel stops the service, preserves the previous files, and checks health after restart. In **Backup**, press `o` and use `F2` in the copy or key field. `F4` lists managed copies of the institution. `F3` opens the home folder in the panel host. Use `F5` to include files with other extensions. In SSH, both paths must exist on the server. Pasting a path only fills the field. F7 chooses the literal form and F8 the interpreted when both identify files. **Verify copy** authenticates the package and check the database before opening the review. The focus begins at **Back**. To apply, select **Restore** with the arrow and confirm with Enter. **Database only** preserves the installation settings and credentials and rebuilds the index. History distinguishes failure before replacement, return to previous installation and pending recovery. Failure of health causes an attempt to return to the previous installation. The backup restore command is offline and requires stopped server and --confirm-restore.
 
-Se uma troca de arquivos for interrompida, o servidor recusa abrir um diário
-pendente. Com a instituição parada, a recuperação explícita é:
+If a file exchange is interrupted, the server refuses to open a pending journal. With the institution stopped, explicit recovery is:
 
 ```sh
 elzevir backup recover-restore --data-dir CAMINHO/data --config CAMINHO/server.toml --confirm-restore
 ```
 
-## Nuvem e endereços públicos
+## Public cloud and addresses
 
-Os instaladores não instalam ferramentas opcionais nem autorizam contas.
-No painel, instale rclone para conexões/planos e cloudflared para túneis.
-A configuração rclone roda na conta limitada do servidor; mantenha o serviço
-em execução para responder aos formulários pelo canal administrativo local.
-Transferências usam nomes próprios e retenção de artefatos reconhecidos, sem
-sync/purge sobre o remoto. Falha de envio preserva a cópia local.
+The installers do not install optional tools or authorize accounts. In the panel, install rclone for connections/plans and cloudflared for tunnels. The rclone configuration runs on the server's limited account; keep the service running to respond to forms via the local administrative channel. Transfers use their own names and retention of recognized artifacts without sync/purge over the remote. Upload failure preserves the local copy.
 
-Em **Backup**, `[` e `]` alternam entre **Conexões**, **Planos**, **Na nuvem**
-e **Histórico**. Use `<` e `>` para selecionar o plano. A confirmação mostra
-a conexão e a pasta. Em **Planos**, `u` cria uma cópia nova e `U` envia ou
-confere uma cópia local por ID. Para usar o mesmo arquivo em vários planos,
-marque cada destino com `+` e pressione `M`. PgUp/PgDn percorrem os destinos na confirmação.
+In **Backup**, `[` and `]` alternate between **Connections**, **Plans**, **In the cloud** and **History**. Use `<` and `>` to select the plan. Confirmation shows connection and folder. In **Plans**, `u` creates a new copy and `U` uploads or checks a local copy by ID. To use the same file in multiple plans, mark each destination with `+` and press `M`. PgUp/PgDn traverse the destinations in confirmation.
 
-**Envio a confirmar** registra uma transferência cujo resultado ainda precisa
-ser conferido. Use `U` com o mesmo ID. O serviço compara o SHA-256 remoto
-e mantém a cópia local disponível para nova tentativa. A retenção só remove
-objetos registrados e com conteúdo conferido. Registros antigos sem SHA-256
-permanecem no remoto.
+**Upload to confirm** records a transfer whose result still needs to be checked. Use `U` with the same ID. The service compares the remote SHA-256 and keeps the local copy available for retry. The retention only removes registered objects with verified content. Old records without SHA-256 remain in the remote.
 
-Em **Na nuvem**, use `l` para consultar uma página de até 20 arquivos, `,` e
-`.` para selecionar e `D` para baixar. A consulta admite até 8.192 entradas e
-2 MiB de metadados por pasta. O painel mostra **Indisponível** se o provedor
-omitir a quota. O arquivo baixado fica em `DATA_DIR/cloud-downloads` após
-verificação de tamanho e SHA-256. Use `O` para informar a chave e iniciar
-**Validar cópia**. O serviço continua ativo até a confirmação de restauração.
+In **In the cloud**, use `l` to view a page of up to 20 files, `,` and `.` to select and `D` to download. The query allows up to 8,192 entries and 2 MiB metadata per folder. The panel shows **Unavailable** if the provider omits the quota. The downloaded file is in `DATA_DIR/cloud-downloads` after size and SHA-256 verification. Use `O` to enter the key and start **Verify copy**. The service remains active until confirmation of restoration.
 
-Domínio é opcional e pode ser escolhido posteriormente, sem recompilar.
-Domínio próprio requer autorização da conta Cloudflare e dois hostnames
-distintos para catálogo/equipe. Para endereço gratuito, abra **Endereços e acesso**
-e pressione **g** no fluxo **Domínio & Túnel (*.elzevir.app)**. O padrão é
-https://broker.elzevir.app; deixe o campo de URL vazio para usar esse padrão ou
-ELZEVIR_BROKER_URL. Informe biblioteca, contato e slug opcional. Confirme o
-cadastro e, se houver revisão pendente, use o link de autorização apresentado.
-O painel retoma o provisionamento e mostra os endereços atribuídos e o estado
-local do cloudflared. Use **c** para atualizar o estado remoto, **w/W** para
-configurar/desativar acesso da equipe, **n** para rotacionar o token e **z**
-para desvincular. Testes HTTPS continuam disponíveis em **t**.
+Domain is optional and can be chosen later, without recompiling. A custom domain requires Cloudflare account authorization and two separate hosts for catalog and staff. For free address, open **Addresses and access** and press **g** in **Domain & Tunnel (*.elzevir.app)**. The default is https://broker.elzevir.app; leave the URL field empty to use this default or ELZEVIR_BROKER_URL. Enter the optional library, contact, and slug fields. Confirm the registration and, if there is pending review, use the authorization link shown. The panel resumes provisioning and shows the assigned addresses and local cloudflared status. Use **c** to update the remote state, **w/W** to configure or disable staff access, **n** to rotate the token and **z** to unlink. HTTPS tests remain available on **t**.
 
-A CLI oferece o mesmo fluxo (terminal de administrador/operador):
+CLI offers the same flow (administrator/operator terminal):
 
 ```sh
 elzevir address --config /caminho/server.toml --confirm --wait enroll --institution 'Fictional library' --email contato@example.org --name minha-biblioteca
@@ -181,52 +96,34 @@ elzevir address --config /caminho/server.toml --confirm --wait staff --username 
 elzevir address --config /caminho/server.toml --confirm --wait renew
 ```
 
-A inscrição aceita `--broker` ou `--broker-url` para override da URL HTTPS.
-A senha remota é lida de forma mascarada, sem argumento de linha de comando.
-A identidade Ed25519 fica no arquivo privado `DATA_DIR/secrets/broker.json`.
-Instalar/iniciar o programa não registra domínio nem DNS automaticamente;
-esses efeitos só ocorrem após o cadastro confirmado pelo operador. O contrato
-é validado com respostas simuladas; a validação pública real exige executar
-o fluxo contra o serviço e testar DNS/HTTPS.
+The registration accepts `--broker` or `--broker-url` for override of the HTTPS URL. The remote password is read through a masked prompt and stays out of command-line arguments. The Ed25519 identity is in the private file `DATA_DIR/secrets/broker.json`. Installing/starting the program does not automatically register the domain or DNS; these effects only occur after registration confirmed by the operator. The contract is validated with simulated responses; real public validation requires running the flow against the service and testing DNS/HTTPS.
 
-## Atualizações
+## Updates
 
-A seção Atualizações consulta releases e atualiza Elzevir e ferramentas. O
-Elzevir fixa a versão, verifica o pacote, faz backup, para o serviço e verifica
-a nova saúde. O executável e o banco anteriores são preservados para rollback.
-Atualização de rclone recusa ferramenta em uso. Atualizar cloudflared mantém a
-intenção anterior do conector selecionado, sem parar outras instituições.
+The Updates section checks releases and updates Elzevir and its tools. Elzevir pins the version, verifies the package, backs up the service data, and checks health after updating. The previous executable and database are preserved for rollback. Rclone update refuses tool in use. Updating cloudflared preserves the selected connector’s prior running state, without stopping other institutions.
 
-Após interrupção de atualização, use r na seção Atualizações ou outro binário
-Elzevir disponível para revisar/recuperar o executável instalado:
+After an interrupted update, use r in Updates or another available Elzevir binary to review or recover the installed executable:
 
 ```sh
 elzevir recover-update --executable CAMINHO/elzevir --dry-run
 elzevir recover-update --executable CAMINHO/elzevir --confirm-recovery --wait
 ```
 
-O diário privado identifica a instituição. A recuperação recusa outro config
-ou arquivos divergentes. Uma versão nova já saudável apenas conclui o diário,
-preservando suas escritas. Uma recuperação incompleta mantém os arquivos de
-segurança para nova tentativa.
+The private journal identifies the institution. Recovery refuses another config or divergent files. An already healthy new version only completes the journal, preserving its writes. An incomplete recovery keeps the backup files for a retry.
 
-## Situação do roadmap operacional
+## Status of the operational roadmap
 
-| Etapas | Código entregue | Validação externa posterior |
+| Steps | Code delivered | Later external validation |
 |---|---|---|
-| A1–A4 | Configuração, init, saúde/logs/status e IPC local | Uso na instalação real |
-| A5–A6 | Backup cifrado, verificação, restauração, retenção e agendas | Recuperação com cópias reais do operador |
-| A7 | systemd, OpenRC e SCM Windows, parada com checkpoint | Registro/início em cada sistema nativo |
-| A8–A9 | Workflow de quatro alvos, checksums e instaladores | Executar/publicar uma release validada |
-| P1–P4 | Painel, observações, diagnóstico e modos de acesso | Avaliação de uso |
-| P5 | Túnel de domínio próprio e teste público | Conta Cloudflare, DNS e domínio escolhido |
-| P6–P7 | Device Flow do kei-broker, domínio gratuito elzevir.app, equipe remota, recuperação e QR | Validar inscrição, DNS/HTTPS e túnel no serviço público |
-| P8–P10 | Central de backup, rclone, crypt e planos de nuvem | Autorizar/testar provedores escolhidos |
-| P11 | Atualizações e recuperação do Elzevir e das ferramentas | Pacotes oficiais e execução nativa |
-| P12 | Contagem de sessões, reinício de serviço e máquina | Controle nativo na máquina do operador |
+| A1–A4 | Configuration, init, health/logs/status and local IPC | Use in actual installation |
+| A5–A6 | Encrypted backup, verification, restoration, retention and schedules | Recovery with actual copies of the operator |
+| A7 | systemd, OpenRC and SCM Windows, shutdown with checkpoint | Registration/starting of each native system |
+| A8–A9 | Workflow of four targets, checksums and installers | Run or publish a validated release |
+| P1–P4 | Panel, observations, diagnosis and access modes | Evaluation of use |
+| P5 | A custom domain tunnel and public testing | Cloudflare account, DNS and domain chosen |
+| P6–P7 | Kei-broker Device Flow, elzevir.app free domain, remote team, recovery and QR | Validate registration, DNS/HTTPS and tunnel in public service |
+| P8–P10 | Central backup, rclone, crypt and cloud plans | Authorize/test chosen providers |
+| P11 | Updates and recovery of Elzevir and tools | Official packages and native execution |
+| P12 | Session count, service restart, and machine restart | Native control on operator machine |
 
-Testes locais usam instituições fictícias e adaptadores simulados para
-serviços, downloads e nuvem. Compilação de adaptadores para Windows verifica
-tipos/APIs, sem executar SCM, ACLs ou processos Windows. O CI possui testes
-Windows e verificações do PowerShell 5.1; publicar o PR permite validá-los na
-plataforma. macOS/launchd não faz parte dos quatro alvos desta distribuição.
+Local testing uses simulated fictional institutions and adapters for services, downloads and cloud. Compilation of Windows adapters checks types/APIs, without running SCM, ACLs or Windows processes. CI has Windows tests and PowerShell checks 5.1; publishing PR allows you to validate them on the platform. macOS/launchd is not part of the four targets of this distribution.

@@ -1,162 +1,60 @@
-# Inicialização da instituição — A2
+# Institution initialization — A2
 
-## 1. Comportamento
+## 1. Behavior
 
-1. `elzevir init --name "Minha biblioteca"` cria o primeiro administrador
-   (`admin`), o banco, o índice e a configuração no diretório do usuário.
-   `--config`, `--data-dir`, `--login`, `--listen` e `--insecure-cookies`
-   selecionam destinos e preferências. Com diretório explícito, o arquivo
-   de configuração padrão é `elzevir.toml` no diretório atual.
-2. Destinos explícitos exigem pais existentes e o caminho final novo. O
-   caminho padrão aceita a pasta vazia criada pelo instalador. Configuração,
-   dados existentes e links são preservados em todas as tentativas.
-3. O nome tem 1 a 200 caracteres após remover espaços nas extremidades e
-   não contém controles. O login tem 1 a 64 caracteres ASCII: letras, dígitos,
-   `_`, `-` ou `.`. O nome fica em `[institution].name`; a pasta de dados é
-   gravada como caminho absoluto no TOML, usando o serializador da A1.
-4. A senha tem ao menos 8 caracteres (mesma regra de `staff add`) e no máximo
-   1.024 bytes. Em terminal interativo, é digitada sem eco e confirmada.
-   `--password-stdin` lê uma linha sem prompt e tem precedência sobre
-   `ELZEVIR_STAFF_PASSWORD`; sem esse sinalizador, a variável é usada quando
-   presente. Sem terminal e sem essas fontes, o comando falha. O sinalizador
-   de stdin é recusado em terminal interativo para não ecoar a senha.
-5. Senha inválida, confirmação diferente, caminhos inválidos ou configuração
-   não serializável falham antes de criar dados. Não há senha por argumento.
-   Senhas e hashes não aparecem nas mensagens ou no TOML.
-6. O administrador tem permissões de equipe, administração e catalogação.
-   Sua criação passa pelo comando `StaffCommand::Create` e pela escritora,
-   com Argon2id e auditoria existentes. Perfis são opcionais.
-7. No Linux, o tipo de filesystem é consultado via `statfs`; somente tipos
-   locais reconhecidos são aceitos. No macOS, `statfs` exige a marca de volume
-   local; no Windows, o destino precisa corresponder a um volume local reconhecido.
-   Rede e resultados desconhecidos
-   são recusados; não há opção para ignorar a verificação.
-8. Em Unix, a pasta nasce com modo 0700 e o TOML temporário com 0600. Em
-   Windows, as permissões são herdadas; ACLs específicas de serviço ficam para etapa própria.
-9. A escritora termina e o checkpoint do banco é confirmado após criar o
-   administrador, antes de publicar o TOML. Uma falha nessa etapa impede
-   a publicação da configuração.
-   O arquivo é preparado no seu diretório, sincronizado e publicado sem
-   sobrescrever destino existente, inclusive em uma corrida entre processos.
-   Em falha normal, somente a pasta recém-criada por esta execução é removida;
-   falha na limpeza é informada. Arquivos preexistentes nunca são removidos.
-10. A configuração operacional permanece separada do arquivo de domínio
-    `DATA_DIR/elzevir.toml` usado pela tabela de autores. `init` não grava
-    configuração de domínio nem altera `--iri-base` da A1.
-11. Após sucesso, o comando informa o caminho da configuração. O usuário pode
-    executar `elzevir serve --config CAMINHO`; não instala nem inicia serviços.
+1. `elzevir init --name "Minha biblioteca"` creates the first administrator (`admin`), the database, index and configuration in the user directory. `--config`, `--data-dir`, `--login`, `--listen` and `--insecure-cookies` select destinations and preferences. With explicit directory, the default configuration file is `elzevir.toml` in the current directory.
+2. Explicit destinations require an existing parent directory and a new final path. The default path accepts the empty folder created by the installer. Configuration, existing data and links are preserved in all attempts.
+3. The name has 1 to 200 characters after removing spaces at the ends and does not contain controls. The login has 1 to 64 characters ASCII: letters, digits, `_`, `-` or `.`. The name is `[institution].name`; the data folder is saved as absolute path in TOML, using the A1 serializer.
+4. The password has at least 8 characters (the same rule as `staff add`) and at most 1,024 bytes. In an interactive terminal, it is typed without echo and confirmed. `--password-stdin` reads a line without prompt and takes precedence over `ELZEVIR_STAFF_PASSWORD`; without this flag, the variable is used when present. Without terminal and without these sources, the command fails. The stdin flag is refused in an interactive terminal to not echo the password.
+5. Invalid password, different confirmation, invalid paths or non-serializable configuration fail before creating data. There is no password by argument. Passwords and hashes do not appear in messages or in TOML.
+6. The administrator has staff interface, administration, and cataloging permissions. Its creation goes through the `StaffCommand::Create` command and the writer, with Argon2id and existing audit. Profiles are optional.
+7. In Linux, the filesystem type is consulted via `statfs`; only recognized local types are accepted. In macOS, `statfs` requires the local volume mark; in Windows, the destination needs to match a recognized local volume. Network volumes and unknown results are rejected; there is no option to ignore the verification.
+8. In Unix, the directory is created with mode 0700 and temporary TOML with 0600. In Windows, permissions are inherited; service-specific ACLs stay for their own step.
+9. After creating the administrator, the writer shuts down and confirms the database checkpoint before publishing the TOML. A failure in this step prevents the publication of the configuration. The file is staged in its own directory, synchronized and published without overwriting existing destination, including in a race between processes. On an ordinary failure, cleanup removes only the directory newly created by this run and reports any cleanup failure. Preexisting files are never removed.
+10. The operating configuration remains separate from the `DATA_DIR/elzevir.toml` domain file used by the author table. `init` does not save domain configuration or change `--iri-base` from A1.
+11. On success, the command reports the configuration path. The user can run `elzevir serve --config CAMINHO`. The command installs and starts no services.
 
-## 2. Origem no Koha
+## 2. Koha origins
 
-Não porta comportamento do Koha. Base: doc 04, §6/§7 e etapa A2 da análise
-do painel fornecida por Paulo.
+There is no Koha behavior to port. This follows doc 04, §6/§7 and stage A2 of panel analysis provided by Paulo.
 
-## 3. Paridade
+## 3. Parity
 
-Livre. `rpassword` (Apache-2.0) lê a senha sem eco. `tempfile`, já usado pelo
-workspace, publica o arquivo sem sobrescrita; `toml` também escreve a configuração.
-`rustix` (já transitivo; MIT/Apache-2.0) oferece statfs seguro no Linux/macOS;
-`sysinfo` (MIT, recurso disk) inspeciona os volumes no Windows.
+Free. `rpassword` (Apache-2.0) reads the password without echo. `tempfile`, already used by workspace, publishes the file without overwriting; `toml` also writes the configuration. `rustix` (already transitive; MIT/Apache-2.0) offers safe statfs on Linux/macOS; `sysinfo` (MIT, disk feature) inspects the volumes on Windows.
 
-## 4. Casos de borda
+## 4. Edge cases
 
-- O administrador autentica com a senha escolhida e tem as três permissões.
-- A configuração gerada é lida pela A1 e inicia o catálogo.
-- Repetição, arquivo, pasta ou link preexistentes preservam conteúdo e senha.
-- Nome, login, senha e tamanho de entrada inválidos não criam instalação.
-- Publicação concorrente do TOML falha sem sobrescrever e desfaz os dados novos.
-- UTF-8, espaços e aspas nos caminhos são serializados corretamente.
-- Entrada interativa oculta ambas as digitações; Ctrl+C não cria instalação.
+- The administrator authenticates with the chosen password and has all three permissions.
+- The configuration generated is read by A1 and starts the catalog.
+- Repeating initialization or finding a preexisting file, directory, or link preserves contents and password.
+- Invalid name, login, password and entry size do not create installation.
+- Competing publication of TOML fails without overwriting and undoes new data.
+- UTF-8, spaces and quotation marks on the paths are serialized correctly.
+- Interactive input hides both password entries; Ctrl+C does not create installation.
 
-## 5. Desvios
+## 5. Deviation
 
-Nenhum: não há área de paridade.
+None: there is no parity area.
 
-## 6. Fora do escopo
+## 6. Out of scope
 
-Instalação de serviços do sistema, edição de instalação
-existente e recuperação automática após queda de energia. Banco e TOML em
-destinos separados não são uma única transação de filesystem: se o processo
-for encerrado abruptamente, pode restar uma pasta incompleta, que a próxima
-execução preserva e recusa. A verificação de volume não identifica toda camada
-de armazenamento por baixo de overlay nem pastas sincronizadas na nuvem;
-não use NFS/SMB, OneDrive ou equivalentes para os dados SQLite.
-## Pré-verificação de porta pelo instalador
+Installation of system services, existing installation editing and automatic recovery after power loss. The database and TOML in separate destinations are not a single filesystem transaction: if the process is closed abruptly, an incomplete folder may remain, which the next execution preserves and refuses. Volume checking does not identify every storage layer under overlay or folders synchronized in the cloud; do not use NFS/SMB, OneDrive or equivalent for SQLite data.
+## Installer port preflight
 
-`init --check-port` verifica se o endereço solicitado pode ser vinculado antes
-de pedir a senha ou criar dados. Mantém a porta reservada durante a criação e
-a libera ao terminar. A verificação é opcional para usos offline de init;
-os instaladores a solicitam na primeira instalação.
+`init --check-port` checks if the requested address can be bound before requesting the password or creating data. Keeps the port reserved during creation and releases it upon completion. Verification is optional for offline init usages; installers request it at the first installation.
 
-## Primeiro uso
+## First use
 
-O modo padrão usa `$XDG_DATA_HOME/elzevir` ou `~/.local/share/elzevir`
-no Linux e macOS e `%LOCALAPPDATA%\Elzevir\data` no Windows. A
-configuração operacional padrão fica em `server.toml` nessa pasta.
-As opções explícitas continuam atendendo às instalações personalizadas.
+Standard mode uses `$XDG_DATA_HOME/elzevir` or `~/.local/share/elzevir` on Linux and macOS and `%LOCALAPPDATA%\Elzevir\data` on Windows. The default operating configuration is `server.toml` in this folder. Explicit options continue to meet custom installations.
 
-`init` em terminal pede o nome da biblioteca, o login, a senha oculta com confirmação e, se
-desejado, um perfil inicial público, escolar ou universitário. O perfil
-usa os comandos existentes de unidade e política de circulação. O
-vocabulário de materiais continua vindo das listas oficiais de BIBFRAME.
-A instalação prepara SQLite e Tantivy antes de publicar a configuração.
+`init` in terminal prompts for the library name, login, password with confirmation and, if desired, an initial public, school, or university profile. The profile uses the existing unit commands and circulation policy. The material vocabulary continues coming from the official BIBFRAME lists. The installation prepares SQLite and Tantivy before publishing the configuration.
 
-`panel` e `start` abrem a visão geral. Na pasta pessoal nova, o operador
-inicia o assistente em Configurações. O comando explícito `serve` mantém
-o percurso interativo próprio. Em instituição pessoal saudável, `start`
-inicia o processo separado `elzevir background` e abre o painel ligado a
-ele. Fechar o painel preserva o servidor.
-`elzevir background` inicia o servidor da instituição padrão sem abrir
-nada e não faz nada se ele já estiver rodando. No login, o servidor sobe
-pela bandeja: no Linux, pela entrada em `~/.config/autostart` criada por
-`elzevir desktop install`; no Windows, pelo atalho na pasta Inicializar
-para `elzevir-tray.exe`. Instalações sem esse programa usam o atalho para
-`elzevir background`.
-`elzevir stop` pede pelo canal administrativo local a parada ordenada.
+`panel` and `start` open the overview. In the new home folder, the operator starts the wizard in Settings. The explicit command `serve` maintains its own interactive path. In a healthy personal institution, `start` starts the separate process `elzevir background` and opens the panel attached to it. Closing the panel leaves the server running. `elzevir background` starts the default institution server without opening anything and does nothing if it is already running. At login, the tray program starts the server: on Linux, by the entry in `~/.config/autostart` created by `elzevir desktop install`; on Windows, by the shortcut in the Startup folder to `elzevir-tray.exe`. Installations without this program use the shortcut to `elzevir background`. `elzevir stop` requests shutdown through the local administrative channel.
 
-`elzevir tray` é o ícone de bandeja. Ao abrir, inicia o servidor se ele
-estiver parado (mesmo onde não há bandeja) e mostra o estado: rodando,
-rodando com problemas, parado, iniciando, parando, sem resposta ou ainda
-não configurado. O menu oferece só o que o estado permite: abrir o painel
-(também com clique simples), abrir o catálogo e a interface da equipe no
-navegador, iniciar ou parar o servidor e fechar o ícone. No Linux usa o
-protocolo StatusNotifierItem (KDE, XFCE, Cinnamon, MATE, LXQt; GNOME só
-com a extensão AppIndicator). Sem bandeja, o comando sai com aviso
-depois de iniciar o servidor. O painel abre pelo atalho do menu
-(`gio launch`), que usa o terminal preferido do desktop, ou pelo primeiro
-terminal conhecido encontrado. No login do Linux, a entrada de autoinício
-roda `elzevir tray`.
-No Windows o ícone fica na área de notificação (Win32, via `tray-icon` e
-`winit`). Todo programa de console ganha uma janela preta no Windows, por
-isso o login abre `elzevir-tray.exe`: um programa sem console que só
-inicia `elzevir.exe tray` com o console oculto. O painel abre num console
-novo (no Windows Terminal, quando ele é o terminal padrão); catálogo e
-equipe abrem no navegador padrão.
-A bandeja nunca roda o assistente de primeiro uso. Se a instituição ainda
-não existe, mostra "não configurado" e passa a mostrar o servidor assim que
-o painel a cria.
-A atualização pessoal para o servidor em segundo plano antes de trocar o
-executável e o inicia de novo depois, mesmo se a atualização falhar. No
-Windows, um programa em execução (a bandeja, ou o painel que pediu a
-atualização) não pode ser substituído, mas pode ser renomeado: a
-atualização move o executável para `elzevir.old`, coloca o novo no lugar e
-volta o antigo se isso falhar. A bandeja aberta continua na versão antiga
-até o próximo login. O `elzevir.old` da atualização anterior é apagado na
-seguinte; se ainda estiver em uso, a atualização recusa e pede para fechar
-a bandeja e o painel.
-`elzevir` sem subcomando equivale a `elzevir start`, para que o uso diário
-não exija lembrar comandos.
-Se a porta configurada estiver ocupada, `start` (e o primeiro uso) abre
-na TUI o aviso "Porta em uso" com a próxima porta livre já preenchida.
-Enter aceita; outra porta pode ser digitada (1024 a 65535). A porta
-escolhida é testada antes de fechar o aviso e gravada no `server.toml`,
-exceto quando veio de `--listen`, que nunca reescreve o arquivo. Esc
-cancela. Sem terminal interativo, o erro pede `--listen`.
-`--lang` seleciona o idioma explicitamente. Locales em português selecionam
-pt-BR por padrão.
+`elzevir tray` is the tray icon. When opening, it starts the server if it is stopped (even where there is no tray) and shows the state: running, running with problems, stopped, starting, stopping, no response or not yet configured. The menu offers only what the state allows: open the panel (also with a single click), open the catalog and the staff interface in the browser, start or stop the server and close the icon. On Linux it uses the StatusNotifierItem protocol (KDE, XFCE, Cinnamon, MATE, LXQt; GNOME only with the AppIndicator extension). Without tray, the command exits with warning after starting the server. The panel opens via the menu shortcut (`gio launch`), which uses the preferred desktop terminal, or the first recognized terminal found. In the Linux login, the autostart input runs `elzevir tray`. On Windows the icon is in the system tray (Win32, via `tray-icon` and `winit`). Every console application gets a console window on Windows, so login opens `elzevir-tray.exe`: a consoleless program that only starts `elzevir.exe tray` with the hidden console. The panel opens on a new console (in Windows Terminal, when it is the default terminal); catalog and staff open in the default browser. The tray never runs the first-use wizard. If the institution does not exist yet, it shows "not configured" and then shows the server as soon as the panel creates it. The personal update stops the background server before replacing the executable and starts it again afterward, even if the update fails. On Windows, a running program (the tray, or the panel that requested the update) cannot be replaced, but can be renamed: the update moves the executable to `elzevir.old`, puts the new executable in place and restores the old one on failure. The open tray continues in the old version until the next login. The `elzevir.old` from the previous update is deleted during the next update; if it is still in use, the update refuses and asks to close the tray and panel. `elzevir` without subcommand equals `elzevir start`, so that daily use does not require remembering commands. If the configured port is occupied, `start` (and the first use) opens in the TUI the "Port in use" warning with the next free port already filled. Enter accepts it. You can type another port (1024 to 65535). The chosen port is tested before closing the notice and recorded in `server.toml`, except when it came from `--listen`, which never rewrites the file. Esc cancels. Without interactive terminal, the error asks for `--listen`. `--lang` selects the language explicitly. Portuguese locales select pt-BR by default.
 
-## Entrada pelo painel
+## Entering the panel
 
-O lançamento interativo abre o painel na instalação nova ou incompleta. A inspeção distingue destino novo, dados preexistentes sem configuração, configuração ilegível ou inválida e configuração sem banco. Abrir, navegar e sair nessa situação não cria dados e não inicia o servidor. Configurações abre o assistente por escolha explícita apenas em destino novo compatível com o inicializador. Cancelar volta ao painel. Em banco parado, a consulta à permissão de administração exige a trava existente e uma base sem diário pendente. Uma leitura imutável do SQLite preserva os arquivos da instituição. Para dados legados com servidor ativo identificado, Configurações oferece abrir a sessão operacional existente. Instalações pessoais configuradas preservam o início automático quando a parada está confirmada. A edição de instalações existentes e a recuperação de um administrador exigem autoridade e verificação próprias; ausência de TOML não prova ausência de administrador.
+The interactive launch opens the panel for a new or incomplete installation. The inspection distinguishes new destination, preexisting data without configuration, unreadable or invalid configuration, and configuration without a database. Opening, browsing, and exiting in this situation creates no data and starts no server. Settings opens the wizard by explicit choice only in new destination compatible with initialization. Canceling returns to the panel. When stopped, checking administration permission requires the existing lock and a database with no pending journal. An immutable SQLite read preserves the institution's files. For legacy data with identified active server, Settings offers to open the active operations session. Configured personal installations preserve automatic start when the stop is confirmed. Editing existing installations and recovering an administrator require their own authorization and checks; absence of TOML does not prove absence of administrator.
 
-O assistente suspende a edição e a confirmação quando o terminal fica menor que 38 colunas ou dez linhas. Ampliar a janela recupera os valores digitados. O operador pode cancelar também na tela de tamanho insuficiente.
+The wizard suspends editing and confirmation when the terminal is smaller than 38 columns or ten lines. Enlarging the window restores the entered values. The operator can also cancel on the screen of insufficient size.

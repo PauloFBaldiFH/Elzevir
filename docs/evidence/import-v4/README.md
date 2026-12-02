@@ -1,109 +1,63 @@
-# Estudo de decisão da importação universal
+# Universal import decision study
 
-**Revisão de 28 de novembro de 2026.** Base `be79b410` da main, PR #304.
-A identidade de origem e a preservação do PR #228 (`9b330865`) e o perfil
-de exemplares 949 do #229 (`369d6a48`) já pertencem à base. A investigação
-0A e o contrato 0B separam resultados reproduzidos nesta revisão das
-capacidades futuras. [Contrato e oráculos](../../specs/catalog/universal-import-v4.md) ·
-[Ordem de implementação](../../architecture/03-reconstruction-strategy.md)
+**Revision of 28 November 2026.** Base `be79b410` of main, PR #304. Source identity and preservation from PR #228 (`9b330865`) and the 949 item profile from #229 (`369d6a48`) are already in the base. Investigation 0A and contract 0B distinguish the results reproduced in this revision from future capabilities. [Contract and oracles](../../specs/catalog/universal-import-v4.md) ·
+[Implementation order](../../architecture/03-reconstruction-strategy.md)
 
-## Decisão
+## Decision
 
-Começar por **inventário privado em fluxo e vínculos com evidência**. Uma
-coluna que contém todos os IDs de outra pode representar um leitor, um operador
-ou uma Instância. No ensaio abaixo, aceitar inclusão isolada sugeriu três
-relações falsas em sete propostas. O operador deve poder consultar qual
-evidência sustenta o papel, quantos vínculos fecham e quais ficam pendentes.
-O primeiro resultado de produto proposto é uma prévia de tabelas PostgreSQL
-COPY na CLI e no Staff. A amostra com 11.561 descrições permite conferir
-também a diferença entre linhas lidas e descrições catalogáveis.
+Start with **private streaming inventory and evidence-backed relationships**. A column containing all the IDs of another can represent a patron, an operator, or an Instance. In the trial below, accepting inclusion as the sole criterion suggested three false relationships in seven proposals. The operator should be able to consult which evidence supports the role, how many links resolve and which are pending. The first proposed product result is a preview of PostgreSQL COPY tables in the CLI and staff interface. The sample with 11,561 descriptions also allows you to check the difference between read lines and catalogable descriptions.
 
-## Anatomia do corpus e qualificação
+## Anatomy of the corpus and qualification
 
-O [manifesto](corpus.tsv) identifica os 32 arquivos rastreados por caminho,
-SHA-256, tamanho e medida. Dois são auxiliares (mandato e imagem). O
-[inventário Evergreen](evergreen.tsv) identifica cada um dos 96 membros
-regulares, e o [inventário SQL](tables.tsv) registra declarações e contagens
-por tabela e conjunto. A unidade de versão de todo arquivo sem identificação
-de release comprovada é seu digest nesta revisão. As versões do projeto
-produtor não se deduzem de nomes de diretório.
+[manifest](corpus.tsv) identifies the 32 files tracked by path, SHA-256, size and measurement. Two are auxiliary (mandate and image).
+[Evergreen inventory](evergreen.tsv) identifies each of the 96 members
+regular, and [SQL inventory](tables.tsv) records statements and counts per table and set. For files without a verified release, this revision identifies each version by its digest. Producer project versions are never inferred from directory names.
 
-As contagens SQL são leituras lexicais de DDL, listas VALUES e linhas COPY,
-sem conexão com banco. Expressões e instruções geradoras ficam sem avaliação.
-Um zero com DDL indica ausência de linhas nas formas contadas. Em scripts
-com SELECT, funções ou criação dinâmica, zero pode significar que a quantidade
-gerada é desconhecida. A coluna final conta INSERTs reconhecidos que ficaram
-sem cardinalidade. Os dados do PGDMP foram contados pela saída textual de
-`pg_restore` 17.12, sem servidor nem restauração. Para ISO 2709 mediram-se
-comprimento, terminador e tipo de líder por registro. Para XML contou-se por
-elemento. Isso deixa validação de conteúdo e equivalência de projeção para
-testes específicos.
+SQL counts are lexical readings of DDL, VALUES lists and COPY lines, without database connection. Expressions and row-generating statements are left unevaluated. A zero with DDL indicates no rows in the forms counted. In SELECT scripts, functions or dynamic creation, zero may mean that the amount generated is unknown. The final column counts recognized INSERTs whose cardinality could not be determined. PGDMP data were counted by textual output of `pg_restore` 17.12, without server or restoration. For ISO 2709, length, terminator and type of leader per record were measured. For XML it was counted by element. This leaves content validation and projection equivalence for specific tests.
 
-**Níveis.** 1 reconhece transporte, 2 inventaria estrutura, 3 extrai unidades,
-4 explica a semântica na prévia, 5 grava e reapresenta com integridade,
-6 qualifica operação numa versão determinada. A coluna de produto abaixo
-registra o que se pode sustentar para o caminho indicado. “Estudo” identifica
-a leitura local realizada aqui, independente da disponibilidade no produto.
-“Em aberto” exige teste do caminho ou oráculo semântico. As classes omitidas
-não tiveram migração demonstrada. Nenhuma destas medições concede nível 6. O [catálogo por classe](profiles.tsv)
-usa P para produto comprovado, E para estudo offline, travessão para classe
-sem evidência no conjunto e interrogação para papel indeterminado.
+**Levels.** 1 recognizes transport, 2 inventories structure, 3 extracts units, 4 explains semantics in the preview, 5 writes and presents the result again with integrity, 6 qualifies operation for a particular version. The product column below records what can be sustained for the indicated path. “Study” identifies the local reading performed here, regardless of the availability in the product. “Open” requires testing of the semantic path or oracle. The omitted classes had no migration demonstrated. None of these measurements grants level 6. [catalogue by class](profiles.tsv) uses P for proven product behavior, E for offline study, a dash for a class without evidence in the set, and a question mark for an undetermined role.
 
-| Fonte e natureza | Anatomia verificada e risco decisivo | Fronteira do produto e próximo oráculo |
+| Source and nature | Verified anatomy and decisive risk | Product frontier and next oracle |
 |---|---|---|
-| Koha SQL/gzip, dump misto | 149.654.596 bytes expandidos, 297 tabelas. 18.919 `biblio`, 18.919 `biblio_metadata`, 30.034 `items`, 1 `borrowers`, **1 `auth_header`**, 10 `old_issues`, 0 `issues`. Contagem igual entre tabelas ainda requer junção por chave. | Universal reconhece e recusa backup completo, nível 1 para esta entrada. SQL **parcial** bibliográfico tem testes no store. CLI dedicada migra leitores/circulação Koha com outro contrato. Conciliar IDs, MARC embutido e itens externos, comparar históricos e autoridade com oráculo local. |
-| MRK Koha / Biblivre / Pergamum, exportações | Cada qual tem dez bibliográficos. Koha tem 18 campos 952, Biblivre tem 18 campos 949. Pergamum não apresenta nenhum deles. Todos têm dez 001 e sete 035. | Biblivre acervo/itens 5 na amostra, inclusive reapresentação e recusa de tombo ambíguo. Koha 4 ou superior nos casos cobertos de matching. No Pergamum exigir zero itens inventados. Não transferir o sentido de uma tag local entre origens. |
-| Relatório `MARCXML-sample.sql` | Cada uma de 30 linhas tem um XML de registro, zero 952 interno e sufixo com sete separadores verticais. | Estudo 3 para o bloco XML. Criar leitor de envelope que conserve prefixo, XML e sufixo. Validar significado/identidade física do sufixo antes de somar itens. A extensão não autoriza tratá-lo como dump. |
-| CSV fictício de leitores | 100 linhas, 84 colunas, 100 cartões distintos, 100 IDs distintos, quatro unidades, cinco categorias, um `flags=1`. | Transporte tabular existente. Leitores no importador universal em aberto. Oráculo de 100 destinos ou pendências explícitas, zero contas de equipe. Resolver unidade e categoria na prévia. |
-| XLSX sem cabeçalho | 56 linhas, A–L, 672 células. A tem 53 e J tem 56 valores distintos. L usa strings. | Leitura de planilha existe. Agrupar usando A ou J muda a cardinalidade. Testar incluir a primeira linha como dado, mostrar os dois resultados, distinguir texto, formato de exibição e números já privados dos zeros. |
-| `BKP_BIBLIOTECA (2).backup`, pg_dump 10.20 | COPY textual. 11.561 MFNs distintos em acervo, 18 registros locais e 72 títulos nulos/vazios. Das cinco ocorrências, três têm código de livro vazio/nulo. | Estudo 3. Fase 1a mede as duas tabelas. Futura projeção deve reter MFN com procedência, distinguir autoria pessoal/coletiva e deixar título e movimento incompletos para revisão. |
-| Biblioteca Fácil `.bkp`, legado binário | 30 nomes distintos DAT/IDX e 33 fluxos zlib com final verificável sob limite de 4 MiB por fluxo. As duas quantidades medem coisas diferentes. | Estudo 1 com inventário parcial de rótulos. Faltam framing, layout, versão e relatórios do sistema para chaves, encoding, leitores, eventos e itens. Pedir cópia demonstrativa autorizada com totais e vínculos ou exportação intermediária. |
-| FOLIO Cornell | TSV sem cabeçalho, UUID no envelope e objeto JSON. 62 Instâncias, 107 holdings e 536 itens. 107/107 holdings apontam para Instância do conjunto, 536/536 itens para holding. MARC separado tem 62 bibliográficos e 107 registros de holdings. | Produto 4 para a prévia da hierarquia no TSV/JSON da 1c. A combinação com o MARC e a projeção catalográfica ainda exigem provas próprias. |
-| FOLIO 5kItems | 47.745 Instâncias e 49.580 holdings, todos os pais encontrados. Nenhum arquivo de itens neste conjunto. | Produto 4 para relações holding → Instância no TSV/JSON. O relatório distingue o membro de itens ausente. |
-| SLiMS | DDL/seed em `senayan.sql`, dados em `sampledata.sql`. 15 bibliográficos, 10 itens, 24 linhas de autoria, 29 atribuições de tópicos, 24 autores e 17 tópicos. | Estudo 3. Os papéis das tabelas de ligação explicam N:N. Verificar compatibilidade de colunas com o DDL. Autor nomeado numa lista e autoridade controlada exigem evidência distinta. |
-| OpenBiblio | Quatro fragmentos. 22 registros, 93 cópias, 604 campos e 1.299 subcampos. Todas as cópias e campos têm pai por bibid, todos os subcampos têm pai por (bibid, fieldid). | Estudo 3. Reconstituir por sequência, tag e ocorrência, inclusive 001 com zeros. Sem amostra elegível de leitores ou histórico. |
-| SQL de instalação Biblivre | Os dois `biblivre4.sql` são idênticos. A variante pg17 tem outro digest. Os scripts incluem schemas, traduções, configuração e autocomplete. Tabelas centrais declaradas aparecem sem dados de acervo. | Estudo 2 para as classes declaradas. Separar schema `global` de `bib4template`. Preservar conjuntos independentes e contar a cópia idêntica só uma vez por seleção. |
-| Biblivre PGDMP de laboratório | Arquivo 1.16.0. 61 entradas TABLE DATA. Em `single`, 10 bibliográficos distintos, 20 holdings distintos com zero pais faltantes, 10 `users`, zero `authorities_records` e zero `lendings`. | Estudo 3 via utilitário PostgreSQL. Especificar significado dos cadastros e comparar ISO/identificadores e vínculos com relatório independente. Qualificação do runtime Rust permanece em aberto. |
-| PMB | `minimum.sql` é seed. 913 INSERTs de parâmetros observados. Uma linha em `users` requer verificar papel; o corpus não comprova leitores catalogáveis. | Estudo 2 para estrutura observada. Obter exportação demonstrativa com registros, exemplares e leitores identificados. |
-| SQLite sintético compactado | SQL textual, 30 tabelas. 12 livros, 40 cópias, 1.000 movimentos, 30 `users`, 35 matrículas, 10 perfis de equipe. Inclui pagamentos, papéis e auditoria. | Estudo 3. Teste negativo para `users = leitores` e para excluir lookups necessários junto com tabelas administrativas. A extensão gzip também aparece em Koha. |
-| Autoridades em texto etiquetado | 12 líderes 000, 12 controles 001, doze 035, 22 campos 670. Há nome pessoal/coletivo, título, tópicos, lugares, gênero, subdivisão e campo local 199. Variantes 4XX e remissivas 5XX têm papéis diferentes. | Estudo 3. Preservar indicadores, notas, origem do termo, local 199 e subcampos. O caminho MARCXML bibliográfico recusa o primeiro líder de autoridade. Essa recusa é coberta com XML sintético. |
-| Evergreen, ZIP | 43 arquivos Concerto Enhanced, 26 Concerto, 25 MARC e dois auxiliares. Commit indicado no pacote `2187620a632961edfa2780585b538f70bb8360d0`. Enhanced contém 344 `biblio.record_entry`, 195 `authority.record_entry`, 245 `authority.bib_linking` nas formas contadas. O arquivo chamado `auth-subset100.mrc` tem 17 registros e `auth-1066.mrc` tem 1.066 líderes z. O XML de holdings tem sete registros. | Inventário ZIP no produto, estudo 2–3 por membro. Concerto inclui INSERTs geradores com cardinalidade desconhecida. Não somar variantes, scripts de instalação, MARC e SQL como se fossem entidades de uma única biblioteca. A contagem de `actor.usr` inclui papéis a confirmar. |
-| ABCD/ISIS, DSpace-CRIS, zstd de uma biblioteca | Ausentes neste corpus. A presença de zstd na função de backup operacional do Elzevir não qualifica importação bibliográfica. | Pedir exportação demonstrativa e oráculo de uma versão identificada. Para ISIS exigir MST/XRF e repetições, para DSpace distinguir metadados, autoridades, contas e objetos digitais. |
+| Koha SQL/gzip, mixed dump | 149,654,596 expanded bytes, 297 tables. 18,919  `biblio`, 18,919  `biblio_metadata`, 30,034  `items`, 1  `borrowers`, **1  `auth_header`**, 10  `old_issues`, 0  `issues`. Matching counts across tables still require a join on keys. | Universal import recognizes and rejects the full backup, level 1 for this input. The store tests the **partial** bibliographic SQL path. A dedicated CLI migrates Koha patrons and circulation under a separate contract. Reconcile IDs, embedded MARC, and external items, then compare history and authorities against the local oracle. |
+| MRK Koha / Biblivre / Pergamum, exports | Each has ten bibliographic records. Koha has 18 fields 952, Biblivre has 18 fields 949. Pergamum does not present any of them. All have ten 001 and seven 035. | Biblivre reaches level 5 for the sample catalog and items, including redisplay and rejection of an ambiguous accession number. Koha 4 or higher in cases covered by matching. For Pergamum require zero fabricated items. Do not transfer the meaning of a local tag between origins. |
+| Report `MARCXML-sample.sql` | Each of 30 lines has an XML record, zero 952 internal and suffix with seven vertical separators. | Study 3 for XML block. Create envelope reader that holds prefix, XML and suffix. Validate physical suffix meaning/identity before adding items. The extension does not authorize treating it as dump. |
+| Fictional patron CSV | 100 rows, 84 columns, 100 distinct cards, 100 distinct IDs, four units, five categories, one `flags=1`. | Existing tabular transport. Patron support in universal import remains open. Oracle of 100 explicit destinations or to-dos, zero staff accounts. Solve unit and category in advance. |
+| XLSX without header | 56 lines, A–L, 672 cells. A has 53 and J has 56 distinct values. L uses strings. | Spreadsheet reading exists. Grouping using A or J changes cardinality. Test including the first line as given, show both results, and distinguish text, display formatting, and numbers that have already lost their leading zeros. |
+| `BKP_BIBLIOTECA (2).backup`, pg_dump 10.20 | COPY text. 11,561 MFNs distinct in collection, 18 local records and 72 null/empty titles. Of the five occurrences, three have empty/null book code. | Study 3. Phase 1a measures both tables. Future projection must retain MFN with origin, distinguish personal/collective authorship and leave incomplete title and movement for review. |
+| Biblioteca Fácil `.bkp`, binary legacy | 30 distinct names DAT/IDX and 33 streams zlib with verifiable end under limit of 4 MiB per flow. The two quantities measure different things. | Level 1 study with a partial label inventory. Framing, layout, version, and system reports for keys, encoding, patrons, events, and items are missing. Request authorized demonstrative copy with totals and links or intermediate export. |
+| FOLIO Cornell | TSV without header, UUID in envelope and object JSON. 62 Instances, 107 Holdings and 536 items. 107/107 holdings point to an Instance in the set, and 536/536 items point to a holding. Separate MARC has 62 bibliographic and 107 holding records. | Product level 4 for the hierarchy preview in 1c's TSV/JSON. The combination with MARC and the cataloging projection still require own evidence. |
+| FOLIO 5kItems | 47,745 Instances and 49,580 Holdings, all parents found. No item files in this set. | Product 4 for holding relations → Instance on the TSV/JSON. The report identifies the missing item member separately. |
+| SLiMS | DDL/seed in `senayan.sql`, data on `sampledata.sql`. 15 bibliographic, 10 items, 24 lines of authorship, 29 topics assignments, 24 authors and 17 topics. | Study 3. The roles of the binding tables explain N:N. Verify column compatibility with the DDL. Author named on a list and controlled authority require distinct evidence. |
+| OpenBiblio | Four fragments. 22 records, 93 copies, 604 fields and 1,299 subfields. All items and fields have a parent by bibid. All subfields have a parent by (bibid, fieldid). | Study 3. Reconstitute by sequence, tag and occurrence, including 001 with zeros. No eligible sample of readers or history. |
+| Biblivre installation SQL | The two `biblivre4.sql`s are identical. The pg17 variant has another digest. The scripts include schemas, translations, configuration and autocomplete. Declared central tables appear without collection data. | Study 2 for declared classes. Separate schema `global` from `bib4template`. Preserve independent sets and count the identical copy only once per selection. |
+| Biblivre laboratory PGDMP | 1.16.0 file. 61 entries TABLE DATA. In `single`, 10 distinct bibliographic records, 20 different holdings with zero missing parents, 10 `users`, zero `authorities_records` and zero `lendings`. | Study 3 via PostgreSQL utility. Specify meaning of registrations and compare ISO, identifiers, and links against an independent report. Qualification of the Rust runtime remains open. |
+| PMB | `minimum.sql` is seed. 913 INSERTs of observed parameters. A line in `users` requires role verification; the corpus does not prove catalogable readers. | Study 2 for observed structure. Get demonstrative export with identified records, copies and readers. |
+| Compacted synthetic SQLite | SQL textual, 30 tables. 12 books, 40 copies, 1,000 movements, 30 `users`, 35 enrollments, 10 staff profiles. Includes payments, roles, and audit. | Study 3. Negative test for `users = leitores` and to exclude necessary lookups along with administrative tables. The gzip extension also appears in Koha. |
+| Authorities in tagged text | 12 leaders 000, 12 controls 001, twelve 035, 22 fields 670. There is personal/collective name, title, topics, places, gender, subdivision and local field 199. 4XX variants and 5XX cross-references have different roles. | Study 3. Preserve indicators, notes, origin of the term, local 199 and subfields. The bibliographic MARCXML path refuses the first leader of authority. This refusal is covered with synthetic XML. |
+| Evergreen, ZIP | 43 files Concerto Enhanced, 26 Concerto, 25 MARC and two auxiliary files. Commit indicated in the package `2187620a632961edfa2780585b538f70bb8360d0`. Enhanced contains 344 `biblio.record_entry`, 195 `authority.record_entry`, 245 `authority.bib_linking` in the forms counted. The file called `auth-subset100.mrc` has 17 records and `auth-1066.mrc` has 1,066 leaders z. XML holding has seven records. | ZIP inventory in the product, study 2–3 per member. Concerto includes row-generating INSERTs with unknown cardinality. Do not add variants, installation scripts, MARC and SQL as if they were entities of a single library. `actor.usr` count includes roles to confirm. |
+| ABCD/ISIS, DSpace-CRIS, zstd of a library | Absent in this corpus. The presence of zstd in Elzevir's operational backup function does not qualify bibliographic import. | Request demonstrative export and oracle of an identified version. For ISIS require MST/XRF and repetitions, for DSpace distinguish metadata, authorities, accounts and digital objects. |
 
-O manifesto registra somente estatísticas estruturais e digests. A pasta
-original inclui tabelas de autenticação, cadastro e circulação. Direitos
-de redistribuição e caráter fictício de todos os registros desses dumps não
-estão comprovados. A análise ficou local, com resultados agregados. A
-planilha de leitores identificada como fictícia e as duas fixtures autorais
-têm finalidade de teste. Manter os originais nas condições de acesso do
-mantenedor. O README de procedência de Evergreen distingue inclusive as
-origens de seus arquivos MARC. Nenhuma informação pessoal foi necessária
-para calcular as métricas.
+The manifest records only structural statistics and digests. The original folder includes authentication tables, registration and circulation. Redistribution rights and the fictional nature of all dump records are unverified. The analysis has been local, with aggregated results. The patron spreadsheet identified as fictional and the two authority fixtures are for testing. Keep the originals under the maintainer's access conditions. The upstream Evergreen README also distinguishes the sources of its MARC files. No personal information was necessary to calculate the metrics.
 
-## Código, lacunas e rastreabilidade
+## Code, gaps and traceability
 
-| Requisito | Caminho efetivo e limite observado | Prova existente ou próxima prova delimitada |
+| Request | Effective path and observed limit | Existing evidence or next delimited proof |
 |---|---|---|
-| Entrada, limites, neutralidade | `elzevir-app/src/import_detection` examina até 8 KiB. `import/containers` limita membros a 1.000, expansão a 512 MiB, razão a 100 e profundidade a 2. A API de contêiner recebe um slice e seleciona um membro. O limite do arquivo preparado é 512 MiB, com 100.000 registros. | `elzevir-app/tests/import_{detection,containers,table}.rs` e alvos de fuzz. Próxima prova COPY: terminador ausente, nulo versus literal, escapes, cancelamento, limites cumulativos, sem escrita. Dataset FOLIO dividido e ZIP com classes independentes em 1b. |
-| Bibliográfico e itens | `import/koha_sql/{lexer,parser,assemble}`, `import/biblivre.rs`, `marc_mapping/items.rs` e `import/sheet.rs` produzem entrada para o catálogo. ISO original e projeção UNIMARC ficam na borda. `marc_mapping/export` é sensível a alterações catalográficas. | `elzevir-store/tests/{import_digest,import_preview,unimarc}.rs`; `elzevir/tests/import_batch.rs::biblivre_profile_reviews_commits_and_replays_the_eighteen_holdings`. Conservar digest, visibilidade de notas, bytes, 245, origens, titularidade e reimportação. |
-| Identidade e confirmação | `elzevir-app/src/matching.rs` separa ausência, único, ambiguidade e conflito. `elzevir-store/src/matching.rs` consulta `import_identities` com origem, tipo, sistema e valor. `HoldingScope` inclui biblioteca, versão e empréstimo. O recibo do lote privado não equivale a um checkpoint multi-entidade. | `import_preview.rs` cobre rollback no último item e preservação local. `import_batch.rs` cobre mudança entre prévia e confirmação. Acrescentar reinício após commit antes do recibo e conflito cruzado entre origens na fase 3. |
-| Autoridades | `elzevir-app/src/authorities.rs` e `elzevir-store/src/authorities.rs` oferecem atualização, vínculo por papel e alcance. A ligação assistida da spec v0 admite achar/criar por classe e nome, inadequado para consolidar duas autoridades desconhecidas. A borda `elzevir-marc/src/marcxml_reader/state.rs` interrompe bibliográficos ao ler líder de autoridade. | Novo teste `standalone_authorities_never_create_bibliographic_records` comprova recusa tipada no primeiro registro e digest estável. Fase 2 precisa de leitura por classe, equivalência MARC21/UNIMARC, registro independente, variantes, 5XX recíprocos, homônimos e reindexação da Obra ligada. |
-| Leitores e circulação | `elzevir-app/src/koha_migration/{dump,accounts,circulation,history}.rs` e store dedicado tratam migração Koha. `koha_keys` usa (kind, koha_key) no contexto dessa operação. Reaproveitar validação de cadastro, restrições e regras de privacidade. O contrato de migração dedicada prevê senha do OPAC e tem pressupostos diferentes do importador universal. | `elzevir-store/tests/koha_migration.rs`, specs de `verify-koha`, circulação e LGPD. Exigir duas instalações com número repetido, leitor isolado, seleção mista, órfão, histórico consentido e zero privilégios. |
-| Revisão, indexação e acesso | `import/{batches,preview,edits}.rs`, `elzevir/src/{import_service,import_batches,import_batch_cli}.rs` coordenam revisão e confirmação. Template Staff e CLI têm a mesma preparação. Comandos existentes deixam efeitos de reindexação na escritora. As permissões de catalogação e leitores têm fronteiras diferentes. | `elzevir/tests/{staff_import,import_batch}.rs` em servidor real, testes de OPAC/RDF e busca. Acrescentar matriz de acesso por classe, nota restrita e ausência de PII em diagnósticos, índice público, exportação e receitas. |
+| Entry, limits, neutrality | `elzevir-app/src/import_detection` scans up to 8 KiB. `import/containers` limits members to 1,000, expansion to 512 MiB, reason 100 and depth to 2. The container API receives a slice and selects a member. The limit of the prepared file is 512 MiB, with 100.000 records. | `elzevir-app/tests/import_{detection,containers,table}.rs` and fuzz targets. Next COPY proof: absent terminator, null versus literal, escapes, cancellation, cumulative, unwritten limits. Dataset FOLIO divided and ZIP with independent classes in 1b. |
+| Bibliographic and items | `import/koha_sql/{lexer,parser,assemble}`, `import/biblivre.rs`, `marc_mapping/items.rs` and `import/sheet.rs` produce entry for the catalog. Original ISO and UNIMARC projection are on the edge. `marc_mapping/export` is sensitive to cataloging changes. | `elzevir-store/tests/{import_digest,import_preview,unimarc}.rs`; `elzevir/tests/import_batch.rs::biblivre_profile_reviews_commits_and_replays_the_eighteen_holdings`. Store digest, note visibility, bytes, 245, origins, ownership and reimportation. |
+| Identity and confirmation | `elzevir-app/src/matching.rs` separates absence, unique, ambiguity and conflict. `elzevir-store/src/matching.rs` consultation `import_identities` with origin, type, system and value. `HoldingScope` includes library, version and loan. The private batch receipt does not equal a multi-entity checkpoint. | `import_preview.rs` covers rollback in the last item and local preservation. `import_batch.rs` covers change between preview and confirmation. Add restart after commit before receipt and cross conflict between origins in the 3 phase. |
+| Authorities | `elzevir-app/src/authorities.rs` and `elzevir-store/src/authorities.rs` offer update, bond by paper and reach. The assisted connection of spec v0 admits to find/create by class and name, inadequate to consolidate two unknown authorities. The `elzevir-marc/src/marcxml_reader/state.rs` border interrupts bibliographic reading when reading authority leader. | New `standalone_authorities_never_create_bibliographic_records` test proves typed refusal in the first record and stable digest. Phase 2 needs reading by class, equivalence MARC21/UNIMARC, independent record, variants, reciprocal 5XX, homonymous and reindexed work linked. |
+| Readers and circulation | `elzevir-app/src/koha_migration/{dump,accounts,circulation,history}.rs` and dedicated store deal with Koha migration. `koha_keys` uses (kind, koha_key) in the context of this operation. Reuse registration validation, restrictions and privacy rules. The dedicated migration contract provides for OPAC password and has different assumptions from the universal importer. | `elzevir-store/tests/koha_migration.rs`, `verify-koha` specs, circulation and LGPD. Require two installations with repeated number, isolated reader, mixed selection, orphan, consented history and zero privileges. |
+| Review, indexing and access | `import/{batches,preview,edits}.rs`, `elzevir/src/{import_service,import_batches,import_batch_cli}.rs` coordinate review and confirmation. Template Staff and CLI have the same preparation. Existing commands leave reindexing effects on the writer. Cataloging permissions and readers have different borders. | `elzevir/tests/{staff_import,import_batch}.rs` on real server, OPAC/RDF tests and search. Add access matrix by class, restricted note and absence of PII on diagnoses, public index, export and recipes. |
 
-O doc 04 e o ADR 0003 definem BIBFRAME relacional e preservação do original.
-O doc 05 reserva escritas a comandos tipados por instituição. A visão
-histórica menciona categorias que o ADR 0003 substituiu. A proposta segue o
-ADR vigente. A projeção tabular nativa continua usando o modelo bibliográfico,
-sem fabricar um MARC intermediário. [Decisões](../../architecture/04-decisions.md) ·
-[Contratos da escritora](../../architecture/05-implementation-decisions.md) ·
+Doc 04 and ADR 0003 define relational BIBFRAME and preservation of the original. Doc 05 reserves written to typed commands per institution. The historical view mentions categories that ADR 0003 replaced. The proposal follows the current ADR. The native tabular projection continues using the bibliographic model without manufacturing an intermediate MARC. [Decisions](../../architecture/04-decisions.md) ·
+[Contracts of the writer](../../architecture/05-implementation-decisions.md) ·
 [ADR BIBFRAME](../../adr/0003-complete-bibframe.md)
 
-## Experimento de relação e alternativas de arquitetura
+## Relationship experiment and architecture alternatives
 
-O [verificador local](verify.py) usa apenas a biblioteca padrão de Python
-para conferir digests e oráculos de desenvolvimento. O executável e o caminho
-de importação continuam em Rust. Para reproduzir no checkout desta revisão:
+[local verifier](verify.py) only uses the default Python library to check digests and development oracles. The executable and import path continue in Rust. To play in the checkout of this review:
 
 ```sh
 python3 docs/evidence/import-v4/verify.py
@@ -111,341 +65,176 @@ cargo test --locked -p elzevir-store --test import_marcxml
 cargo test --locked -p elzevir --test staff_import
 ```
 
-O primeiro comando lê os digests dos 32 arquivos e de cada membro Evergreen,
-confere a contagem Koha por uma segunda leitura independente do contador SQL
-geral, percorre o COPY 10.20, confere os pais em OpenBiblio e compara as fixtures autorais com chaves e
-relações escritas à mão. Com um cliente PostgreSQL 17 disponível, passar
-`--pg-restore /caminho/para/pg_restore` ao verificador reproduz a contagem
-das cinco tabelas do PGDMP e verifica o pai de cada holding. No experimento, a saída por linha é inclusão,
-proposta após restrições e verdade esperada. Cada linha é **uma hipótese
-sobre uma relação completa**, independentemente do número de registros.
+The first command reads the digests of the 32 files and each Evergreen member, confers the Koha count for a second independent reading of the overall SQL counter, runs through the COPY 10.20, confers the parents in OpenBiblio and compares the copyright fixtures with keys and handwritten relationships. With a PostgreSQL 17 client available, pass `--pg-restore /caminho/para/pg_restore` to the verifier reproduces the count of the five PGDMP tables and checks the father of each holding. In the experiment, the exit by line is inclusion, proposed after restrictions and expected truth. Each line is **a hypothesis about a full relationship**, regardless of the number of records.
 
-| Método | Propostas corretas | Propostas falsas | Relações corretas omitidas | Abstenções corretas |
+| Method | Correct proposals | Fake proposals | Correct relationships omitted | Correct Abstentions |
 |---|---:|---:|---:|---:|
-| Inclusão dos valores filhos nos valores pais | 4 | 3 | 0 | 1 |
-| Inclusão + origem comum + pai único + papel corroborado | 3 | 0 | 1 | 4 |
+| Inclusion of child values in parental values | 4 | 3 | 0 | 1 |
+| Inclusion + common origin + single parent + corroborated paper | 3 | 0 | 1 | 4 |
 
-Os casos positivos usam os vínculos de Cornell e a FK da fixture. Pares
-de números locais iguais entre sistemas, IDs de operadores coincidentes e
-chave-pai duplicada explicam as três propostas falsas. Um leitor órfão afeta
-um movimento na fixture. A relação verdadeira omitida é o mesmo vínculo do
-FOLIO com a evidência de papel retirada. O papel corroborado foi fornecido
-pelo ensaio (FK ou semântica conhecida da fonte). O ensaio mede o efeito de
-exigir essa evidência, e não a capacidade de descobri-la automaticamente.
-O executor futuro deve mostrar também as linhas resolvíveis e o órfão, para
-que a equipe possa agir por unidade.
+Positive cases use Cornell's links and fixture's FK. Pairs of equal local numbers between systems, matching operator IDs and duplicate parent key explain the three false proposals. An orphan reader affects a fixture movement. The omitted true relationship is the same link of FOLIO with the withdrawn paper evidence. The corroborated role was provided by the test (FK or known source semantics). The test measures the effect of requiring this evidence, and not the ability to discover it automatically. The future executioner should also show the resolvable lines and the orphan, so that the team can act per unit.
 
-Nesta máquina (Linux x86-64, EPYC 9V74, cgroup 4 CPUs e 32 GiB), uma execução
-com cache aquecido do verificador incluindo os digests levou 0,82 s e 34.468
-KiB de RSS máximo do processo filho, medida com `perf_counter` e
-`getrusage(RUSAGE_CHILDREN)`. Estes números descrevem a leitura offline.
-Tempo de confirmação, reindexação, concorrência e retomada do motor multi-origem
-ficam por medir. As fases 1 e 6 devem separar leitura/staging/confirmação,
-pico de RSS, disco, fila do writer, p95 da UI e efeitos de cancelamento em
-1 mil, 100 mil e 1 milhão de registros, com repetição e cache declarados.
-Usar o benchmark existente do store e a [spec de desempenho](../../specs/migration/performance.md)
-para a parte já implementada.
+In this machine (Linux x86-64, EPYC 9V74, cgroup 4 CPUs and 32 GiB), a heated verifier cache execution including digests led 0.82 s and 34,468 KiB of maximum child RSS process, measured with `perf_counter` and `getrusage(RUSAGE_CHILDREN)`. These numbers describe offline reading. Confirmation time, reindexation, competition and resumption of the multi-origin engine remain unmeasured. The 1 and 6 phases must separate reading/staging/confirmation, RSS peak, disk, writer queue, UI p95 and cancellation effects on 1 thousand, 100 thousand and 1 million records, with repeated and declared cache. Use the existing store benchmark and [performance spec](../../specs/migration/performance.md) for the already implemented part.
 
-| Alternativa | Custo, explicabilidade e risco | Decisão |
+| Alternative | Cost, Explanability and Risk | Decision |
 |---|---|---|
-| Ampliar cada importador dedicado com leitores e autoridades próprios | Baixo custo no primeiro perfil. Duplica confirmação, exclusão de privilégios e tratamento de órfãos. A troca dedicada já pressupõe uma instalação Koha. | Preservar os caminhos existentes e extrair operações comuns aos poucos. |
-| Achatar todas as fontes em uma tabela | Barato para CSV. Perde ocorrência, ordem, vínculos N:N e distinção entre holding e peça. A planilha sem cabeçalho demonstra que um único eixo de agrupamento é insuficiente. | Oferecer grade como apresentação. Conservar endereçamento de registro, caminho e ocorrência sob a grade. |
-| Grafo genérico persistente e solver global | Expressa relações concorrentes. Exige lifecycle, índices extras, explicação das escolhas e cópia persistente de PII. Não há evidência de que compense no primeiro leitor COPY. | Adiar. Relações candidatas com chave composta e contadores resolvem o primeiro ensaio sem infraestrutura nova. |
-| Receita tipada com releitura do original e índice de chaves só onde necessário | Reusa revisão do lote e writer. Uma passagem caracteriza, outra executa o plano aprovado. Índice exato por chave tem custo de memória proporcional às chaves distintas; uma junção grande pode exigir armazenamento privado com expiração. | Escolhida para o primeiro incremento. Manter exemplos limitados por estrutura e por anomalia, medir cardinalidade e paginar. Qualquer aproximação serve para propor candidatos, toda confirmação exige checagem exata. |
+| Extend each dedicated importer with its own patron and authority handling | Low cost in the first profile. Duplicates confirmation, exclusion of privileges and treatment of orphans. Dedicated exchange already presupposes a Koha facility. | Preserve existing paths and gradually extract common operations. |
+| Flatten all sources in a table | Cheap for CSV. Lose occurrence, order, links N:N and distinction between holding and piece. The spreadsheet without header shows that a single cluster axis is insufficient. | Offer grid as presentation. Store registration address, path and occurrence under the grid. |
+| Persistent generic graph and global solver | Expresses competing relationships. Requires lifecycle, extra indexes, explanation of choices and persistent copy of PII. There is no evidence that it compensates in the first COPY reader. | Defer. Candidate relationships with composite key and counters solve the first trial without new infrastructure. |
+| Typed recipe with rereading of the original and key index only where needed | Refuses batch revision and writer. One pass characterizes, another executes the approved plan. Exact index by key has memory cost proportional to the different keys; a large junction may require private storage with expiration. | Selected for the first increment. Maintaining limited examples by structure and anomaly, measuring cardinality and pagination. Any approach serves to propose candidates, any confirmation requires exact checking. |
 
-**Mudança em relação ao desenho inicial.** Separar formalmente “há cobertura
-de chave” de “há evidência do papel”. A interface pode perguntar uma vez pelo
-papel e pela instituição para toda a relação compatível e ainda mostrar
-exceções por linha. Essa economia de perguntas é uma hipótese a medir com
-catalogadores. O plano mantém três projeções, seleção combinada, evidência,
-prévia, preservação e um único writer. Adia grafo persistente, treino de pesos,
-framework externo, novas dependências e IA até haver ganho mensurável.
+**Change in relation to the initial design.** formally separate “there is key cover” from “there is paper evidence”. The interface can ask once for the paper and the institution for the entire compatible relationship and still show exceptions per line. This question economy is a hypothesis to be measured with catalogers. The plan maintains three projections, combined selection, evidence, prior, preservation and a single writer. It postpones persistent graph, weight training, external framework, new dependencies and AI until measurable gain.
 
-## Comparação com referências
+## Comparison with references
 
-- **Cerulean Next.** O README público na revisão `246437a2` descreve treze
-  etapas, snapshots, comparação, qualidade, sugestões de mapeamento e
-  reconciliação. Declara licença proprietária da ByWater Solutions. A análise
-  se limitou às funcionalidades declaradas no README. Aproveitar a pergunta ao
-  operador sobre o que mudou entre revisões. Operações de desligar daemons e
-  ajustar o banco do SIGB não cabem na prévia do Elzevir. [README](https://github.com/brendan1226/Cerulean-Next/blob/246437a2dcb0a513ef024de3f6a17370dd22dd09/README.md)
-- **FOLIO Migration Tools.** A descrição da distribuição 1.14.0 documenta
-  transformação, carga e relatórios para correção. Aproveitar separação entre
-  configuração de mapeamentos e tarefa de carga. As chaves e a hierarquia de
-  Cornell foram conferidas localmente. O Elzevir deverá distinguir pendência
-  resolvível de falha da unidade. [Distribuição 1.14.0](https://pypi.org/project/folio-migration-tools/1.14.0/)
-- **MarcEdit.** O material da Library Carpentry mostra profiling de campos,
-  operações em lote e tarefas ordenadas reutilizáveis. Uma sequência que se
-  reaplica pode duplicar uma adição de campo. Preservar original imutável,
-  gerar diff a partir dele e separar editar receita de confirmar dados. A
-  página de produto não estava acessível nesta sessão. [Tarefas e automação](https://github.com/LibraryCarpentry/lc-marcedit/blob/9df4a60266a792f3a7077bb18a4d45ff11d0e606/episodes/08-tasks-and-automation.md)
-- **OpenRefine.** Facetas permitem delimitar problemas e reconciliação requer
-  revisão humana de candidatos. Usar facetas de conflitos, valores ausentes
-  e referências órfãs. A aprovação de agrupamento textual não autoriza fusão
-  permanente de duas autoridades. [Manual de reconciliação](https://github.com/OpenRefine/openrefine.org/blob/9cbe4f396b95ef6037676815c11a2a717d56eee4/docs/manual/reconciling.md)
-- **Library of Congress.** O conversor documenta entrada MARCXML, RDF/XML de
-  saída e comparação com descrições BIBFRAME/MADS. Serve como referência
-  externa para casos catalográficos pontuais. Guardar os bytes e o contexto
-  local continua necessário para round-trip. Evitar recuperação de termos por
-  rede durante a confirmação. [marc2bibframe2](https://github.com/lcnetdev/marc2bibframe2/blob/b099392b1bbe5caf34eacf522c4244a114216e4d/README.md)
+- **Cerulean Next.** The public README in the review `246437a2` describes thirteen steps, snapshots, comparison, quality, mapping and reconciliation suggestions. Declares proprietary license of ByWater Solutions. The analysis was limited to the features declared in the README. Take advantage of the question to the operator about what changed between revisions. Offloading operations and adjusting the SIGB database do not fit in the preview of Elzevir. [README](https://github.com/brendan1226/Cerulean-Next/blob/246437a2dcb0a513ef024de3f6a17370dd22dd09/README.md)
+- **FOLIO Migration Tools.** The description of the 1.14.0 distribution documents transformation, load and reports for correction. Separate mapping configuration and load task. Cornell keys and hierarchy have been checked locally. Elzevir should distinguish resolvable pending failure of the unit. [Distribution 1.14.0](https://pypi.org/project/folio-migration-tools/1.14.0/)
+- **MarcEdit.** Library Carpentry material shows profiling of fields, batch operations and reusable ordered tasks. A sequence that reapplies can duplicate a field addition. Preserve unchangeable original, generate diff from it and separate edit recipe from confirming data. The product page was not accessible in this session. [Tasks and automation](https://github.com/LibraryCarpentry/lc-marcedit/blob/9df4a60266a792f3a7077bb18a4d45ff11d0e606/episodes/08-tasks-and-automation.md)
+- **OpenRefine.** Facetas allow delimiting problems and reconciliation requires human review of candidates. Using conflict facets, missing values and orphaned references. Textual grouping approval does not allow permanent merger of two authorities. [Reconciliation Manual](https://github.com/OpenRefine/openrefine.org/blob/9cbe4f396b95ef6037676815c11a2a717d56eee4/docs/manual/reconciling.md)
+- **Library of Congress.** The converter documents MARCXML input, RDF/XML output and comparison with BIBFRAME/MADS descriptions. It serves as external reference for specific cataloging cases. Save bytes and local context remains required for round-trip. Avoid recovering terms by network during confirmation. [marc2bibframe2](https://github.com/lcnetdev/marc2bibframe2/blob/b099392b1bbe5caf34eacf522c4244a114216e4d/README.md)
 
-## Auditoria da interface de equipe
+## Audit of the staff interface
 
-No Chromium de sistema, com instituição descartável e conta sintética de
-catalogação, o percurso login → Acervo/importar → upload do MRK Biblivre →
-prever abriu a revisão 1 pronta para confirmação. O DOM exibiu `import-preview`
-e `import-rules`. A captura local foi comparada com o PNG do mantenedor.
-Os testes HTTP de Staff também exercitaram os envios de regras e a
-confirmação de 949. Os dois procedimentos cobrem interação e persistência em
-profundidades diferentes.
+In the system Chromium, with disposable institution and cataloging synthetic account, the route login → Catalog/import → upload of the MRK Biblivre → preview opened revision 1 ready for confirmation. DOM exhibited `import-preview` and `import-rules`. Local capture was compared with the PNG of the maintainer. HTTP Staff tests also exercised rules submissions and confirmation of 949. The two procedures cover interaction and persistence at different depths.
 
-| Recurso na referência visual | Estado na interface de hoje | Mudança verificável |
+| Appraisal in visual reference | Status in today's interface | Verifiable change |
 |---|---|---|
-| Fonte, formato, amostras e navegação | **Funcional** para upload, prévia, contagens e páginas. Estado e revisão aparecem no topo. | Incluir origem, membro, classes com permissões próprias e contagem por seleção. |
-| Grade redimensionável e seleção de ocorrência | **Parcial.** Existem mapeamento de colunas, exemplos e edição. A tela MARC renderizada abre no formulário vertical de regras. | Manter estrutura repetível sob a grade, navegação por teclado, seleção explícita de campo/ocorrência e legenda para nulo/vazio. |
-| Editar e restaurar receita | **Funcional** para adicionar, remover e aplicar regras de campo/subcampo por registro ou lote, alterar mapeamento de planilha e comparar prévia. **Parcial** para reuso entre origens. | Vincular receita redigida à versão e fingerprint estrutural, permitir reverter e comparar resultados. O original permanece inspecionável conforme permissão. |
-| Destino pesquisável e ajuda contextual | **Parcial.** Há lista de destinos e formulários de cadastro, sem painel de evidências de vínculo ou campos normativos do mockup. | Mostrar papel, norma, alternativas, confiança fundamentada e impacto, em português e inglês. |
-| Barra de ações, leitor e autoridade | **Funcional** para separar prévia, confirmação e cancelamento; controles de seleção das três classes estão **apenas na referência**. | Expressar seleção múltipla, erros por unidade e progresso com cancelamento. Testar foco após troca, leitor de tela e paridade com a CLI. |
-| Correção inteligente e associação de exemplares | **Parcial.** Existe perfil 949 com confirmação de cadastros e tombo. Não há prova de correção ortográfica/associação genérica segura. | Toda sugestão precisa de diff, revisão e recusa possível. Exclusões de dados pessoais continuam ativas mesmo com IA desligada. |
+| Source, format, samples and navigation | **Functional** for upload, preview, counts and pages. Status and review appear at the top. | Include origin, member, classes with their own permissions and count by selection. |
+| Resizeable grid and occurrence selection | **Partial.** There are mapping columns, examples and editing. The rendered MARC screen opens in the vertical form of rules. | Maintain repeatable structure under grid, keyboard navigation, explicit field selection/occurrence and caption to null/empty. |
+| Edit and Restore Recipe | **Functional** to add, remove and apply field/subfield rules per record or batch, change spreadsheet mapping and compare prior. **Partial** for reuse between sources. | Link revenue written to the version and structural fingerprint, allow to reverse and compare results. The original remains inspectable as per permission. |
+| Searchable destination and contextual help | **Partial.** There is a list of destinations and registration forms, without link evidence panel or mockup normative fields. | Show paper, norm, alternatives, grounded trust and impact, in Portuguese and English. |
+| Action bar, reader and authority | **Functional** to separate preview, confirmation, and cancellation; selection controls of the three classes are **only in the reference**. | Express multiple selection, errors per drive and progress with cancellation. Test focus after exchange, screen reader and parity with CLI. |
+| Smart correction and copy association | **Partial.** There is a 949 profile with confirmation of registrations and tumble. There is no proof of orthographic correction/safe generic association. | Every suggestion needs diff, revision and refusal possible. Personal data deletions remain active even with AI turned off. |
 
-Referências do fluxo: [template Staff](../../../crates/elzevir-web-templates/templates/staff_import.html),
-[teste no servidor](../../../crates/elzevir/tests/staff_import.rs) e
-[spec de interação](../../UI_BIBFRAME_INTERACTION_SPEC.md).
+Flow references: [template Staff](../../../crates/elzevir-web-templates/templates/staff_import.html),
+[server test](../../../crates/elzevir/tests/staff_import.rs) and
+[interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md).
 
-## Validação independente e bloqueios
+## Independent validation and blockage
 
-1. **Desenvolvimento congelado por digest.** Todo `samples-import-tool`,
-   as fixtures autorais e os oito casos estudados pertencem a desenvolvimento.
-   Os subgrupos do mesmo ZIP, variantes SQL ou linhas de uma mesma tabela
-   não constituem famílias independentes.
-2. **Validação.** Preparar variantes rotuladas separadamente por família.
-   Traduzir e permutar colunas, separar matrícula de pessoa, mover holding
-   para tabela ponte, introduzir chaves compostas, falsos cognatos, homônimos,
-   ausência de classe, dados sujos e colisões entre sistemas. Validar tanto
-   acerto quanto abstenção. Comparar o mesmo plano com perfil, sem perfil e
-   com receita reaproveitada. IA só entra como quarto braço quando existir.
-3. **Holdout.** Um mantenedor ou avaliador separado guarda uma família de
-   esquema desconhecida e o oráculo assinado com chaves/relações. Fixar
-   commit do motor, orçamento e regras de aceite antes da revelação. Se não
-   houver fonte independente autorizada, outro avaliador gera esquema e
-   valores sintéticos e lacra seed e gabarito antes da rodada. Depois de
-   corrigir código usando esse caso, ele passa para regressão. O corpus
-   disponível ainda não permite alegar aprovação desse teste.
-4. **Aceite.** Para relações de risco, zero fusões, substituições, vínculos
-   físicos ou privilégios incorretos nos casos rotulados. Exigir que todas as
-   unidades e relações estejam contabilizadas; uma família inédita deve ir
-   de inventário a gravação revisada com a mesma aplicação e sem patch por
-   origem. Medir precisão e cobertura de classe, campo e relação, abstenção
-   correta, órfãos, decisões manuais, tempo e RSS por classe. Calibrar metas
-   adicionais com validação rotulada antes de abrir o holdout. As 3/3
-   sugestões corretas do ensaio local não estimam precisão fora do ensaio.
+1. **Development frozen by digest.** All `samples-import-tool`, the copyright fixtures and the eight cases studied belong to development.The subgroups of the same ZIP, SQL variants or lines of the same table do not constitute independent families.
+2. **Validation.** Prepare variants labeled separately by family. Translate and exchange columns, separate person registration, move holding to bridge table, introduce composite keys, false cognates, homonyms, absence of class, dirty data and collisions between systems. Validate both correctness and abstention. Compare the same plan with profile, no profile and with reused recipe. AI only enters as fourth arm when it exists.
+3. **Holdout.** A separate maintainer or appraiser holds a family of unknown schema and the oracle signed with keys/relations. Fix engine commit, budget and acceptance rules before revelation. If there is no independent source authorized, another appraiser generates schema and synthetic values and seal seed and jig before the round. After correcting code using this case, it passes for regression. The corpus available still does not allow claiming approval of this test.
+4. **Acceptance.** For risk relationships, zero mergers, substitutions, physical links or incorrect privileges in labeled cases. Require all units and relationships to be accounted for; an unheard family must go from inventory to revised recording with the same application and no patch by origin. Measure accuracy and class coverage, field and relationship, correct abstention, orphans, manual decisions, time and RSS by class. Calibrate additional goals with labeled validation before opening the holdout. The 3/3 correct suggestions of the local test do not estimate accuracy outside the test.
 
-Para bibliotecas com dados reais, a verificação da troca Koha exige oráculo
-sob controle do mantenedor e relatórios agregados. Antes de liberar binários
-exigir decodificador seguro e relatório do sistema por versão. Antes de
-liberar seleção mista exigir as sete combinações e a matriz de vínculos da
-spec contra SQLite WAL. Escala, acessibilidade completa, holdout e migração
-operacional permanecem sem qualificação.
+For libraries with real data, the Koha exchange check requires oracle under maintainer control and aggregated reports. Before releasing binaries require secure decoder and system report per version. Before releasing mixed selection require the seven combinations and the spec link matrix against SQLite WAL. Scale, complete accessibility, holdout and operational migration remain unqualified.
 
-## Baseline e verificação local
+## Baseline and local verification
 
-| Verificação | Resultado |
+| Verification | Result |
 |---|---|
-| `cargo fmt --all --check` | Passou. |
-| `cargo clippy --workspace --all-targets --locked -- -D warnings` | Passou. Cargo avisou sobre incompatibilidade futura de `proc-macro-error2 2.0.1`. |
-| `cargo xtask ci` | Passou. Camadas, tamanho, codegen, desvios e preferências verificados. |
-| `cargo test --workspace --all-targets --locked --no-fail-fast` | Alternativa local a nextest, ausente no ambiente. Antes: 1.385 aprovados, dois ignorados. Depois do teste de proteção: 1.386 aprovados, zero falhas, os mesmos dois ignorados. |
-| `cargo test --doc --workspace --locked` | Um doctest aprovado nas duas execuções. |
-| `cargo test --locked -p elzevir --bin elzevir -- --ignored` | Os dois testes ignorados de integração local com /usr/bin/rclone passaram separadamente. |
-| `cargo deny check` | Passou com cargo-deny 0.22.2 e configuração do projeto. 45 avisos de versões duplicadas e 11 de exceções a advisories não encontrados. A versão 0.18.5 não interpretava CVSS 4.0 da base RustSec atual. |
-| Verificador de evidências e fluxo Chromium | Oito casos de vínculo, contagens/identidades verificadas e prévia Staff renderizada. O teste Rust adicional cobre recusa e integridade do catálogo. |
+| `cargo fmt --all --check` | It's over. |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | Posto warned about future incompatibility of `proc-macro-error2 2.0.1`. |
+| `cargo xtask ci` | Layers, size, codegen, deviations and preferences checked. |
+| `cargo test --workspace --all-targets --locked --no-fail-fast` | Local alternative to nextest, absent in the environment. Before: 1,385 approved, two ignored. After the protection test: 1,386 approved, zero failures, the same two ignored. |
+| `cargo test --doc --workspace --locked` | A doctest approved in both executions. |
+| `cargo test --locked -p elzevir --bin elzevir -- --ignored` | The two ignored local integration tests with /usr/bin/rclone passed separately. |
+| `cargo deny check` | He passed with cargo-deny 0.22.2 and project configuration. 45 warnings of duplicate versions and 11 of exceptions to unfound advisories. 0.18.5 version did not interpret CVSS 4.0 from the current RustSec base. |
+| Chromium flow and evidence checker | Eight bond cases, verified counts/identities and previous rendered Staff. The additional Rust test covers refusal and catalog integrity. |
 
-O banco operacional, schema, dependências de runtime e implementação de
-produção conservam a revisão-base. Os testes locais não executaram piloto com
-dados reais, benchmark de escrita a 1 milhão ou CI remota. O próximo ponto
-de aprovação é o incremento 1a no doc 03.
+The operating database, schema, runtime dependencies and production implementation preserve the base review. Local tests did not run pilot with actual data, write benchmark to 1 million or remote CI. The next approval point is the 1a increment in doc 03.
 
-## Entrega 1a sobre a main a0be08ba (PR #305)
+## 1a delivery on main a0be08ba (PR #305)
 
-A primeira implementação leva o dump textual PostgreSQL 10.20 a **nível 2
-no produto**. A CLI e o Staff conferiram as linhas e os totais de campos da
-mesma amostra identificada no manifesto. A interface não expõe valores nem
-tem ação de confirmação para este relatório.
+The first implementation takes the textual dump PostgreSQL 10.20 to ** level 2 in the product**. CLI and Staff checked the lines and totals of fields of the same sample identified in the manifest. The interface does not expose values nor has confirmation action for this report.
 
-| Tabela | Linhas | Campos nulos | Campos vazios |
+| Table | Lines | Null fields | Empty fields |
 |---|---:|---:|---:|
-| public.acervo | 11.561 | 196.081 | 13.319 |
-| public.ocorrencias | 5 | 0 | 6 |
+| public.collection | 11,561 | 196.081 | 13,319 |
+| public.recurrences | 5 | 0 | 6 |
 
-O teste `pg_dump_10_fixture_reconciles_both_tables` fixa os totais. O teste
-`postgres_inventory_agrees_with_cli_and_cannot_confirm_a_stale_report` compara
-a CLI com a resposta HTTP autenticada e verifica recusa de acesso, token,
-truncamento e tentativa de confirmação. O fluxo de upload também foi
-percorrido em Chromium. O inventário usa o fluxo de bytes privado sem escrita
-no catálogo. [Contrato, limites e integração futura](../../specs/catalog/universal-import-v4.md)
+The `pg_dump_10_fixture_reconciles_both_tables` test fixes the totals. The `postgres_inventory_agrees_with_cli_and_cannot_confirm_a_stale_report` test compares the CLI with the authenticated HTTP response and verifies refusal of access, token, truncation and attempt to confirm. The upload flow was also covered in Chromium. The inventory uses the flow of private bytes without writing in the catalog. [Contract, limits and future integration](../../specs/catalog/universal-import-v4.md)
 
-Medição exploratória de uma execução de `elzevir import inventory` por arquivo
-na build de teste local Linux x86-64, CPU EPYC 9V74, cgroup de quatro CPUs e
-32 GiB. Os arquivos sintéticos recém-escritos continham um único bloco COPY
-com três campos por linha (inteiro sequencial a partir de zero, nulo e vazio).
-Tempo de parede inclui inicialização e saída JSON. RSS obtido por
-`wait4.ru_maxrss`. Cache do sistema ativo, sem limpeza entre execuções e
-com a suíte rodando na mesma máquina.
+Exploratory measurement of an execution of `elzevir import inventory` per file in the local test build Linux x86-64, CPU EPYC 9V74, cgroup of four CPUs and 32 GiB. The newly written synthetic files contained a single COPY block with three fields per line (sequential integer from zero, null and empty). Wall time includes JSON startup and output. RSS obtained by `wait4.ru_maxrss`. Active system cache, no cleaning between executions and with the suite running on the same machine.
 
-| Fonte | Linhas | Bytes | Segundos | Pico de RSS (KiB) |
+| Source | Lines | Bytes | Seconds | RSS Peak (KiB) |
 |---|---:|---:|---:|---:|
-| Sintética | 1.000 | 7.941 | 0,0804 | 52.408 |
-| Sintética | 100.000 | 988.941 | 0,0475 | 51.364 |
-| Sintética | 1.000.000 | 10.888.941 | 0,4549 | 52.248 |
-| Dump 10.20 | 11.566 | 2.182.920 | 0,0438 | 51.064 |
+| Synthetic | 1,000 | 7,941 | 0,0804 | 52,408 |
+| Synthetic | 100.000 | 988.941 | 0,0475 | 51,364 |
+| Synthetic | 1,000,000 | 10,888,941 | 0,4549 | 52,248 |
+| Dump 10.20 | 11,566 | 2,182,920 | 0,0438 | 51,064 |
 
-Esta medição abrange inspeção de estrutura. Carga no writer, indexação e
-projeção das classes continuam com seus próprios critérios de aceite.
+This measurement covers structure inspection. Load in the writer, indexing and projection of the classes continue with their own acceptance criteria.
 
-## Entrega 1b sobre a main 280ad9f5 e a fase 1a em 80bf1422
+## 1b delivery on main 280ad9f5 and 1a phase on 80bf1422
 
-A prova desta etapa é o **inventário privado dos membros selecionados**
-(nível 2 para a estrutura do conjunto). Cada linha da prévia representa um
-arquivo, inclusive quando seu conteúdo inclui muitos registros. As contagens
-de entidades no estudo de referência continuam sendo oráculos para os leitores
-das próximas etapas.
+This step demonstrates **private inventory of the selected members** (level 2 for the structure of the set). Each line of the preview represents a file, including when its content includes many records. The entity counts in the reference study remain oracles for readers of the next steps.
 
-| Seleção | Evidência conferida com o produto | Oráculo |
+| Selection | Evidence conferred on the product | Oracle |
 |---|---|---|
-| FOLIO Cornell, `instances.tsv`, `recordholdings.tsv`, `items.tsv` | Três membros, respectivamente 115.610, 28.462 e 460.749 bytes. O mesmo trio em duas origens gerou lotes distintos. Os três SHA-256 se conservaram na reabertura pela CLI. | [Por arquivo](corpus.tsv) |
-| Evergreen, posições 3 e 1 do ZIP | O conjunto selecionado conservou `auth-1066.mrc` (293.410 bytes) seguido de `oss.marc` (58.820 bytes), com os caminhos e SHA-256 da origem. A verificação funcionou depois de remover o lote do ZIP. | [Contêiner](corpus.tsv) e [membros](evergreen.tsv) |
-| Arquivos sintéticos | Uma cópia idêntica permaneceu como terceiro membro com referência ao primeiro. Alteração de bytes, truncamento, bytes extras ou troca da origem do manifesto invalidam a verificação. | Testes `source_set_*` em `elzevir/tests/import_batch.rs` |
-| Staff | Acesso autenticado, permissões atuais, dono do lote, CSRF e revisão. Um envio interrompido ou um campo inesperado depois de dois arquivos deixa a contagem de lotes inalterada. A tentativa de confirmar o conjunto é recusada. | Testes `staff_source_sets_*` e `staff_groups_archive_members_*` em `elzevir/tests/staff_import.rs` |
+| FOLIO Cornell, `instances.tsv`, `recordholdings.tsv`, `items.tsv` | Three members, respectively 115.610, 28,462 and 460.749 bytes. The same trio in two origins generated distinct batches. The three SHA-256 remained in the reopening by CLI. | [Per file](corpus.tsv) |
+| 3 and ZIP 1 | The selected set saved `auth-1066.mrc` (293.410 bytes) followed by `oss.marc` (58,820 bytes), with the paths and SHA-256 of the origin. The verification worked after removing the batch from ZIP. | [Container](corpus.tsv) and [members](evergreen.tsv) |
+| Synthetic files | An identical copy remained as a third member with reference to the first. Byte modification, truncation, extra bytes or exchange of the origin of the manifest invalidate the verification. | `source_set_*` Tests on `elzevir/tests/import_batch.rs` |
+| Staff | Authenticated access, current permissions, batch owner, CSRF and revision. A aborted shipment or unexpected field after two files leaves batch count unchanged. The attempt to confirm the set is refused. | `staff_source_sets_*` and `staff_groups_archive_members_*` tests on `elzevir/tests/staff_import.rs` |
 
-Em Chromium, um operador enviou os três TSV, verificou a integridade e cancelou
-o conjunto. No mesmo fluxo, selecionou dois membros do ZIP e conferiu seus
-nomes na tabela. O teste de integração da CLI confere o digest e a ordem pedida
-para os mesmos membros. O arquivo MARC de autoridades é preservado como
-original privado. A projeção futura depende dos contratos do módulo nativo.
+In Chromium, one operator uploaded the three TSVs, checked the integrity and cancelled the set. In the same stream, selected two ZIP members and checked their names in the table. The CLI integration test confers the digest and order requested for the same members. The MARC file of authorities is preserved as a private original. The future projection depends on the contracts of the native module.
 
-Uma execução exploratória por comando, em Linux x86-64, com a build de teste,
-cache ativo e outras verificações em andamento, produziu as medidas abaixo.
-O tempo inclui a inicialização da CLI e o pico de RSS é o do processo inteiro,
-medido por `wait4`. A seleção no ZIP valida seus 96 membros antes de publicar
-o lote com as duas folhas. Essa leitura usa buffers de expansão limitados.
-Os valores medem estas amostras e este ambiente.
+An exploratory command execution, on Linux x86-64, with the test build, active cache and other ongoing checks, produced the measurements below. Time includes CLI startup and RSS peak is the whole process, measured by `wait4`. The selection in ZIP validates its 96 members before publishing the batch with both sheets. This read uses limited expansion buffers. The values measure these samples and this environment.
 
-| Operação | Tempo de parede | Pico de RSS |
+| Operation | Wall time | RSS Peak |
 |---|---:|---:|
-| Preparar três TSV Cornell | 0,076 s | 51.428 KiB |
-| Conferir o conjunto Cornell | 0,043 s | 50.196 KiB |
-| Preparar o ZIP Evergreen | 0,324 s | 71.708 KiB |
-| Criar o conjunto com as posições 3 e 1 | 0,345 s | 79.288 KiB |
-| Conferir o conjunto Evergreen | 0,024 s | 51.132 KiB |
+| Prepare three TSV Cornell | 0.076 s | 51,428 KiB |
+| Check Cornell Set | 0.043 s | 50,196 KiB |
+| Prepare Evergreen ZIP | 0.324 s | 71,708 KiB |
+| Create the set with 3 and 1 positions | 0.345 s | 79,288 KiB |
+| Check the Evergreen set | 0.024 s | 51,132 KiB |
 
-A validação local da 1b passou em `cargo fmt --all --check`,
-`cargo clippy --workspace --all-targets --locked -- -D warnings` e
-`cargo xtask ci`. O runner disponível foi
-`cargo test --workspace --all-targets --locked --no-fail-fast`, com
-1.402 testes aprovados. Os dois testes de rclone marcados como ignorados
-também passaram quando executados com `--ignored`, usando o binário instalado.
-A execução separada de doctests passou em um exemplo. A suíte inclui as
-regressões de matching, reimportação Biblivre, leitura e exportação MARC e
-BIBFRAME, privacidade e confirmação transacional do fluxo de catálogo.
+The local validation of 1b passed `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo xtask ci`. The available runner was `cargo test --workspace --all-targets --locked --no-fail-fast`, with 1,402 approved tests. The two rclone tests marked as ignored also passed when executed with `--ignored`, using installed binary. The separate execution of doctests passed in an example. The suite includes matching regressions, Biblivre reimportation, reading and export MARC and BIBFRAME, privacy and transactional confirmation of the catalog stream.
 
-O verificador de oráculos da fase 0 passou. O cargo-deny 0.22.2 aprovou
-advisories, dependências, licenças e fontes, com 45 avisos de versões duplicadas
-e 11 exceções sem advisory aplicável. O Cargo também reportou incompatibilidade
-futura em `proc-macro-error2` 2.0.1. A prova 1b mede preservação por membro.
-Junções FOLIO, reconhecimento de classes e generalização em bases desconhecidas
-exigem evidência própria nas próximas etapas.
+The 0 phase oracle verifier has passed. The 0.22.2 cargo-deny approved advisories, dependencies, licenses and sources, with 45 duplicate version notices and 11 exceptions without applicable advisory. Cargo also reported future incompatibility in `proc-macro-error2` 2.0.1. The 1b proof measures limb preservation. FOLIO junctions, class recognition and generalization on unknown bases require own evidence in the next steps.
 
-## Entrega 1c sobre a fase 1b publicada em 2abbfb79
+## 1c delivery on the 1b phase published in 2abbfb79
 
-A CLI e o Staff passaram a conferir relações entre **registros de origem**
-(nível 4 para as relações qualificadas). O teste Cornell renomeia os três
-arquivos para `a`, `b` e `c` e os apresenta fora da ordem da hierarquia.
-O perfil identifica seus papéis por propriedades tipadas. A reapresentação
-da receita explícita, com reconhecimento desligado, reproduz as decisões.
-O teste independente usa JSON por linha, campos aninhados e uma chave de
-dois componentes. Uma tabela de associação usa duas regras sobre a mesma
-linha. Isso demonstra reutilização do executor. A capacidade de descobrir
-sozinho a semântica de um esquema desconhecido requer os ensaios da fase 4.
+CLI and Staff started to link ** registers of origin** (level 4 for qualified relationships). The Cornell test renames the three files to `a`, `b` and `c` and presents them outside the order of the hierarchy. The profile identifies their roles by typed properties. The re-presentation of explicit revenue, with recognition off, reproduces the decisions. The independent test uses JSON per line, nested fields and a two-component key. An association table uses two rules on the same line. This demonstrates re-use of the executioner. The ability to discover the semantics of an unknown scheme alone requires the 4 phase trials.
 
-| Fixture e relação | Linhas filhas | Resolvidas | Pais distintos com filhos | Máximo de filhos por pai |
+| Fixture and relationship | Daughter lines | Resolved | Different parents with children | Maximum of children per parent |
 |---|---:|---:|---:|---:|
-| Cornell, holding → Instância | 107 | 107 | 62 | 20 |
+| Cornell, holding → Instance | 107 | 107 | 62 | 20 |
 | Cornell, Item → holding | 536 | 536 | 38 | 132 |
-| 5kItems, holding → Instância | 49.580 | 49.580 | 47.745 | 23 |
-| 5kItems, Item → holding | Membro ausente | 0 | 0 | 0 |
+| 5kItems, holding → Instance | 49,580 | 49,580 | 47,745 | 23 |
+| 5kItems, Item → holding | Absent member | 0 | 0 | 0 |
 
-Uma contagem independente dos campos estrangeiros nos TSV confirmou os quatro
-valores de Cornell e os dois de 5kItems nas colunas de multiplicidade. No
-Cornell, a linha 100 do arquivo de itens (byte 54.370) leva ao holding da
-linha 5 (byte 1.044), que leva à Instância da linha 2 (byte 1.298). O teste
-fixa os três endereços. O Chromium reproduziu a cadeia e o relatório de
-junções por receita explícita. Os SHA-256 das cinco entradas estão no
-[manifesto do corpus](corpus.tsv). A prévia inclui instalação, lote, revisão,
-digest do manifesto e os digests por membro.
+An independent count of foreign fields in the TSV confirmed the four values of Cornell and the two of 5kItems in multiplicity columns. In Cornell, the 100 line of the item file (byte 54,370) leads to the holding of the 5 line (byte 1,044), which leads to the 2 line (byte 1,298). The test fixes the three addresses. Chromium reproduced the chain and the junction report by explicit recipe. The SHA-256 of the five entries are in the
+[corpus manifest](corpus.tsv). Prior includes installation, batch, review,
+Digest of the manifest and digests per member.
 
-Medição local exploratória de uma execução da CLI por conjunto, em Linux
-x86-64, build de testes, cache ativo e outras verificações em execução.
-O cronômetro de parede cobriu a verificação dos originais, reconhecimento,
-índices, junções e emissão do JSON do relatório. O pico de RSS do processo
-inteiro foi obtido por `wait4`. O tempo de preparar o lote foi medido na 1b.
+Exploratory local measurement of an execution of CLI by set, on Linux x86-64, test build, active cache and other checks running. The wall stopwatch covered the verification of the originals, recognition, indexes, junctions and emission of JSON from the report. The RSS peak of the entire process was obtained by `wait4`. The time to prepare the batch was measured on 1b.
 
-| Conjunto | Linhas de origem | Tempo da prévia | Pico de RSS |
+| Set | Lines of origin | Time of preview | RSS Peak |
 |---|---:|---:|---:|
-| Cornell | 705 | 0,204 s | 57.852 KiB |
-| 5kItems | 97.325 | 13,378 s | 76.652 KiB |
+| Cornell | 705 | 0.204 s | 57,852 KiB |
+| 5kItems | 97,325 | 13.378 s | 76,652 KiB |
 
-O índice guarda chaves e posições sob orçamento explícito. Os valores
-catalográficos continuam nos originais privados. A análise tem uma trava
-própria para permitir o cancelamento do lote enquanto limita o trabalho
-concorrente por instituição. O catálogo, a busca e o RDF só participarão
-da futura projeção transacional. Durante a entrega, a `main` avançou de
-`280ad9f5` para `7b36fd19` com o merge da 1b pelo PR #307. A 1c acompanha
-essa base. A revisão dos arquivos nativos de autoridades nesse ponto
-identificou `AuthorityReader` e o histórico de edição e vínculo na aplicação
-e no store. O próximo checkpoint de integração continua sendo a reavaliação
-da `main` antes de projetar autoridades. [Receita, limites e interpretação](../../specs/catalog/cross-source-relationships.md)
+The index holds keys and positions under explicit budget. The cataloging values continue in the private originals. The analysis has its own lock to allow the cancellation of the lot while limiting concurrent work by institution. The catalog, the search and the RDF will only participate in the future transactional projection. During delivery, `main` advanced from `280ad9f5` to `7b36fd19` with the merge of 1b by PR #307. 1c follows this base. The review of the native files of authorities at this point identified `AuthorityReader` and the history of editing and binding in the application and store. The next integration checkpoint remains the re-evaluation of `main` before designing authorities. [Revenue, limits and interpretation](../../specs/catalog/cross-source-relationships.md)
 
-Validação local em Linux sobre a árvore da 1c:
+Local Linux validation on the 1c tree:
 
-| Verificação | Resultado |
+| Verification | Result |
 |---|---|
-| `cargo fmt --all --check`, Clippy em todos os alvos com `--locked -- -D warnings`, `cargo xtask ci` | Aprovados, incluindo camadas, tamanho dos arquivos e codegen. |
-| `cargo test --workspace --all-targets --locked --no-fail-fast` | 1.412 aprovados. Os dois casos de rclone marcados como ignorados passaram na execução separada com `--ignored`. O runner disponível foi o Cargo. |
-| `cargo test --doc --workspace --locked` | Um doctest aprovado. |
-| `cargo deny check` 0.22.2 | Advisories, bans, licenças e fontes aprovados. Houve 45 avisos de versões duplicadas e 11 exceções sem advisory aplicável. O Cargo sinalizou incompatibilidade futura de `proc-macro-error2` 2.0.1. |
-| `import_relations` com libFuzzer | 20.000 execuções, quatro sementes iniciais, seed 7431. Instrumentação LLVM de cobertura na biblioteca de aplicação e no alvo. Nenhuma falha. O ambiente usou cobertura sem ASan. |
-| Oráculo offline e Chromium | Manifesto e oráculos verificados. No navegador, upload de Cornell, revisão da linha 100 e repetição do relatório por receita explícita passaram. |
+| `cargo fmt --all --check`, Clippy on all targets with `--locked -- -D warnings`, `cargo xtask ci` | Approved, including layers, file size and codegen. |
+| `cargo test --workspace --all-targets --locked --no-fail-fast` | 1,412 approved. The two cases of rclone marked as ignored passed in separate execution with `--ignored`. The runner available was the Cargo. |
+| `cargo test --doc --workspace --locked` | A doctest approved. |
+| `cargo deny check` 0.22.2 | Advisories, bans, licenses and approved sources. There were 45 warnings of duplicate versions and 11 exceptions without applicable advisory. Cargo signaled future incompatibility of `proc-macro-error2` 2.0.1. |
+| `import_relations` with libFuzzer | 20,000 plays, four initial seeds, seed 7431. Coverage LLVM Instrumentation in the application library and target. No faults. The environment used coverage without ASan. |
+| Offline Oracle and Chromium | Verified Manifesto and oracles. In the browser, Cornell upload, 100 line revision and repeat report by explicit recipe passed. |
 
-O teste de cancelamento mantém a leitura aberta enquanto outra operação
-remove o lote e comprova a interrupção no leitor. O teste do Staff cobre
-titularidade/permissões em conjunto com as provas da 1b, CSRF, revisão e
-alteração dos bytes. As regressões do workspace exercitam também matching,
-Biblivre 949, ida e volta MARC/BIBFRAME e circulação. A prova de integridade
-refere-se aos originais recebidos. Uma exportação que já chega incompleta,
-terminando em um registro válido, exige um total independente da origem para
-detectar a omissão.
+The cancel test keeps the reading open while another operation removes the batch and proves the interruption in the reader. The Staff test covers ownership/permissions together with the 1b, CSRF, review and change of the bytes. Workspace regressions also exercise matching, Biblivre 949, MARC/BIBFRAME round-trip and circulation. The integrity proof refers to the originals received. An export that already arrives incomplete, ending in a valid record, requires a total regardless of the origin to detect the omission.
 
-### Reaplicação da receita após renomear e reordenar os originais
+### Recipe replication after renaming and reordering the originals
 
-Na revisão do commit `8020478e`, duas fontes JSONL com os mesmos campos
-`id` e `ref` expuseram uma associação silenciosa. O membro pai continha
-`P → C` e o membro filho continha `C → P` e `D → P`. Reaplicar a receita
-posicional v1 depois de inverter os membros reduziu os vínculos de dois
-para um. Ambos os resultados pareciam válidos ao operador.
+In the review of the commit `8020478e`, two JSONL sources with the same fields `id` and `ref` exposed a silent association. The parent member contained `P → C` and the child member contained `C → P` and `D → P`. Reapplying the positional recipe v1 after inverting the members reduced the bonds from two to one. Both results seemed valid to the operator.
 
-Na receita v2 cada papel declara o SHA-256 do original conferido, ou
-`null` para um papel ausente. A prévia publica as posições da execução
-em `report.identities[].member`. Os testes verificam os seguintes resultados.
+In the recipe v2 each paper declares the SHA-256 of the original conferred, or `null` for a missing role. The preview publishes the execution positions in `report.identities[].member`. The tests check the following results.
 
-| Execução | Resultado esperado |
+| Implementation | Expected result |
 |---|---|
-| Mesmos campos em dois JSONL independentes, arquivos renomeados e ordem invertida | A receita salva permanece idêntica e resolve os mesmos dois vínculos. As posições de pai e filho passam a 2 e 1. |
-| Mesmo conteúdo em dois membros candidatos | Recusa por ambiguidade, com as posições dos candidatos. |
-| Novo conteúdo na posição antes ocupada pelo filho | Recusa por digest ausente. Depois que o operador vincula expressamente o novo digest ao filho, a mesma regra encontra um vínculo. |
-| Papel omitido, apenas posicional ou dois papéis atribuídos ao mesmo original | Recusa. Um papel declarado com `null` permanece ausente, mesmo havendo outro membro disponível. |
-| Cornell em Chromium, primeiro com perfil e depois com receita explícita | Três arquivos renomeados e invertidos. Mantêm-se a receita, as 107 e 536 relações, as evidências por linha e a cadeia do Item da linha 100. |
+| Same fields in two independent JSONL, renamed files and reverse order | The saved recipe remains identical and solves the same two bonds. The father and son positions pass to 2 and 1. |
+| Same content in two candidate members | Refuses by ambiguity, with the positions of the candidates. |
+| New content in the position previously occupied by the child | Refusal for missing digest. After the operator expressly binds the new digest to the child, the same rule finds a bond. |
+| Paper omitted, only positional or two roles assigned to the same original | Refusal. A paper declared with `null` remains absent, even if there is another member available. |
+| Cornell in Chromium, first with profile and then with explicit recipe | Three renamed and inverted files. The recipe, the 107 and 536 relationships, the evidence by line and the Item chain of the line 100 are maintained. |
 
-Para reproduzir as regressões com o workspace e o corpus versionados:
+To play the regressions with the workspace and corpus versioned:
 
 ```sh
 cargo test --locked -p elzevir-app --test import_relations
@@ -453,12 +242,7 @@ cargo test --locked -p elzevir --test import_batch explicit_recipe_replays_by_co
 cargo test --locked -p elzevir --test staff_import staff_private_relation_review
 ```
 
-O job de navegador inicia um servidor descartável com as permissões de
-catalogação, leitores e circulação. Após instalar o Playwright da pasta
-`e2e`, o teste também pode ser repetido com `npm --prefix e2e run import-relations`
-apontando `ELZEVIR_URL`, `ELZEVIR_LOGIN` e `ELZEVIR_PASSWORD` para essa
-instância. As quatro sementes de fuzzing acompanham a evidência. Para repetir
-com cargo-fuzz em nightly a partir da raiz:
+The browser job starts a disposable server with cataloging permissions, readers, and circulation. After installing Playwright from the `e2e` folder, the test can also be repeated with `npm --prefix e2e run import-relations` pointing `ELZEVIR_URL`, `ELZEVIR_LOGIN`, and `ELZEVIR_PASSWORD` for that instance. The four fuzzing seeds follow the evidence. To replay with post-fuzz in nightly from the root:
 
 ```sh
 corpus=$(mktemp -d)
@@ -466,37 +250,20 @@ cp docs/evidence/import-v4/relationship-seeds/* "$corpus/"
 cargo +nightly fuzz run import_relations "$corpus" -- -runs=20000 -seed=7431
 ```
 
-O SHA-256 atesta a identidade dos bytes. A semântica do papel vem da atribuição
-explícita ou das evidências estruturais do perfil. Exports posteriores com
-conteúdo alterado exigem nova conferência. A avaliação de inferência sobre
-esquemas desconhecidos permanece reservada aos testes cegos do plano v4.
+SHA-256 testifies to the identity of the bytes. The meaning of the role comes from explicit attribution or structural evidence of the profile. Subsequent exports with altered content require a new verification. Inference evaluation of unknown schemes remains reserved for blind tests of the v4 plan.
 
-A árvore corrigida, baseada no merge `61d14370` do PR #308, passou em
-1.414 testes do workspace no Linux x86-64. Os dois testes de rclone passaram
-na execução separada, além de um doctest. Também passaram formatação, Clippy
-com avisos tratados como erro, `cargo xtask ci`, cargo-deny, 25 testes das
-ferramentas, conferências de extração de Koha e BIBFRAME, o oráculo do corpus,
-o cenário Chromium acima e 20.000 execuções de libFuzzer com seed 7431.
-A instrumentação de cobertura local usou LLVM sem ASan. O exemplo JSONL da
-especificação foi executado pela CLI com os membros em ordem inversa e
-produziu um vínculo e as posições 2 e 1.
+The corrected tree, based on PR #`61d14370` merge #308, passed 1,414 workspace tests on Linux x86-64. The two rclone tests passed in the separate execution, in addition to a doctest. They also passed formatting, Clippy with warnings treated as error, `cargo xtask ci`, cargo-deny, 25 testing tools, Koha extraction checks and BIBFRAME, the corpus oracle, the Chromium scenario above and 20,000 executions of libFuzzer with seed 7431. The local coverage instrumentation used LLVM without ASan. The JSONL example of the specification was executed by CLI with members in reverse order and produced a link and positions 2 and 1.
 
-Nos jobs Windows x64 e ARM64, 1.396 de 1.397 testes passaram. O teste
-`cancelled_set_interrupts_an_open_reader_while_analysis_lock_is_held` encontrou
-o erro de compartilhamento 32 ao cancelar com arquivos abertos. O cenário de
-regressão agora mantém o leitor aberto enquanto outra thread pede o
-cancelamento. Verifica que o original ainda existe quando o leitor recebe o
-sinal e que o diretório é removido após o fechamento. Pode ser executado com
-`cargo test --locked -p elzevir --bin elzevir cancelled_set_interrupts`.
+In the Windows x64 and ARM64 jobs, 1,396 of 1,397 tests passed. The `cancelled_set_interrupts_an_open_reader_while_analysis_lock_is_held` test found the 32 sharing error when canceling with open files. The regression scenario now keeps the reader open while another thread asks for cancellation. Verifies that the original still exists when the reader receives the signal and that the directory is removed after closing. It can be run with `cargo test --locked -p elzevir --bin elzevir cancelled_set_interrupts`.
 
-## Inventários estruturais da fase 1d
+## Structural inventory of phase 1d
 
-| Fonte preservada | Resultado da leitura nativa |
+| Preserved source | Result of native reading |
 |---|---|
-| OpenBiblio em quatro membros | 22 tuplas em `biblio`, 93 em `biblio_copy`, 604 em `biblio_field` e 1.299 em `biblio_subfield` |
-| SLiMS, `install/senayan.sql` | 61 tabelas declaradas. A tabela bibliográfica tem zero tuplas |
-| SLiMS, `install/sampledata.sql` | Oito tabelas com inserções, 15 tuplas bibliográficas, dez de exemplar e duas expressões pendentes em `biblio` |
-| Relatório híbrido | 30 descrições, zero 952 internos e 30 propostas externas com intervalos no original |
+| OpenBiblio in four members | 22 tuples in `biblio`, 93 in `biblio_copy`, 604 in `biblio_field` and 1,299 in `biblio_subfield` |
+| SLiMS, `install/senayan.sql` | 61 tables declared. The bibliographic table has zero tuples |
+| SLiMS, `install/sampledata.sql` | Eight tables with inserts, 15 bibliographic tuples, ten copies and two expressions pending in `biblio` |
+| Hybrid report | 30 descriptions, zero internal 952 and 30 external proposals with intervals in the original |
 
 ```sh
 cargo test --locked -p elzevir-app --test source_inspection
@@ -505,14 +272,9 @@ cargo test --locked -p elzevir --bin elzevir cancelled_set_interrupts
 python3 docs/evidence/import-v4/verify.py
 ```
 
-O teste de integração cria duas fontes com tabela homônima, compara o JSON
-da CLI com a resposta da sessão Staff autorizada e tenta revisar com outra
-permissão, token inválido, revisão antiga, digest ambíguo e original alterado.
-O cenário Chromium de `npm --prefix e2e run import-relations` inspeciona os
-dois formatos após renomear os membros. As instruções para iniciar o servidor
-de teste constam no cenário da fase 1c acima.
+The integration test creates two sources with identically named tables, compares the JSON of CLI with the response of the authorized Staff session and tries to review with another permission, invalid token, old revision, ambiguous and original digest changed. The Chromium scenario of `npm --prefix e2e run import-relations` inspects the two formats after renaming the members. The instructions for starting the test server are in the scenario of the 1c phase above.
 
-Para repetir o fuzzing de ambos os leitores, execute na raiz do repositório.
+To repeat the fuzzing of both readers, run at the root of the repository.
 
 ```sh
 corpus=$(mktemp -d)
@@ -521,57 +283,33 @@ printf '%s' "CREATE TABLE q (code TEXT,n INT); INSERT INTO q VALUES ('001',NULL)
 cargo +nightly fuzz run source_inspection "$corpus" -- -runs=20000 -seed=7431 -max_len=8192
 ```
 
-Em Linux x86-64, com o executável de teste sem otimizações, uma leitura da CLI
-contou 100.000 tuplas em 1.164.000 bytes (2.000 instruções de 50 tuplas) em
-0,41 s e usou 53 MiB de RSS de pico. Outra leu 100 repetições do relatório
-híbrido (3.000 linhas, 10.077.100 bytes) em 3,79 s e usou 54 MiB. As 3.000
-linhas ficaram com a decisão de código de barras repetido. O tempo inclui a
-revalidação dos originais privados. A medição usa o relógio monotônico e
-`wait4` do processo de `elzevir import inspect`, sem incluir o staging.
+On Linux x86-64, with the test executable without optimizations, a CLI reading counted 100.000 tuples on 1,164,000 bytes (2,000 instructions of 50 tuples) on 0.41 s and used 53 MiB of peak RSS. Another read 100 repetitions of the hybrid report (3,000 lines, 10,077,100 bytes) in 3.79 s and used 54 MiB. The 3,000 lines were left with the repeated barcode decision. Time includes the revalidation of private originals. The measurement uses the monotonic clock and `wait4` of the `elzevir import inspect` process, without including staging.
 
-A validação local em Linux x86-64 passou em 1.422 testes do workspace, nos
-dois testes de rclone executados separadamente, em um doctest e nos 25 testes
-das ferramentas. Passaram também o cenário Chromium, Clippy com avisos como
-erro, formatação, `cargo xtask ci`, cargo-deny e as extrações Koha e BIBFRAME.
-A regressão de cancelamento passou em 30 execuções consecutivas. O alvo
-`source_inspection` completou 20.000 entradas de libFuzzer com a seed 7431 e
-instrumentação de cobertura LLVM sem ASan.
+Local validation on Linux x86-64 passed 1,422 workspace tests, in the two rclone tests performed separately, in a doctest and in the 25 tool tests. They also passed the Chromium scenario, Clippy with warnings such as error, formatting, `cargo xtask ci`, cargo-deny and extractions Koha and BIBFRAME. The cancellation regression passed on 30 consecutive runs. Target `source_inspection` completed 20,000 libFuzzer entries with 7431 seed and LLVM coverage instrumentation without ASan.
 
-### Formas e referências de autoridade em MARC21
+### Forms and references of authority in MARC21
 
-A revisão no conjunto privado usa o digest do membro e a revisão do lote.
-Para reproduzir a prova com a fixture sintética, execute na raiz:
+The revision in the private set uses the member digest and batch revision. To play the proof with the synthetic fixture, run at the root:
 
 ```sh
 cargo test --locked -p elzevir-app --test import_authorities
 cargo test --locked -p elzevir --test staff_import inspected_source_is_private_scoped_and_identical_in_cli_and_staff
 ```
 
-Em `authorities.xml`, os dois registros têm controles distintos, uma variante ao
-todo e duas referências recíprocas. O teste de transporte compara as formas
-nativas em ISO 2709, MARCXML e MRK e confere as posições nos bytes originais.
-A prova de interface compara o JSON da CLI com o do Staff autenticado.
+In `authorities.xml`, the two records have distinct controls, a variant in all and two reciprocal references. The transport test compares the native forms in ISO 2709, MARCXML and MRK and confers the positions in the original bytes. The interface proof compares the JSON of CLI with that of the authenticated Staff.
 
-### Cadastro independente de leitores
+### Independent patron records
 
 ```sh
 cargo test --locked -p elzevir-app -p elzevir-store --test import_patrons
 cargo test --locked -p elzevir --test staff_import patron_review_commits
 ```
 
-O oráculo de projeção usa identificadores fictícios com zeros iniciais e uma
-coluna de senha explicitamente omitida. O teste do writer altera a categoria
-entre a prévia e a confirmação. O teste de interface confirma no Staff e
-repete pela CLI, comparando o número de leitores no banco após as duas ações.
+The projection oracle uses fictitious identifiers with initial zeros and an explicitly omitted password column. The writer test changes the category between the preview and confirmation. The interface test confirms in the Staff and repeats by CLI, comparing the number of readers in the database after the two actions.
 
-### Autoridades independentes, procedência e reconciliação
+### Independent authorities, origin and reconciliation
 
-A fixture sintética `crates/elzevir-store/tests/data/import-v4/authorities.xml`
-contém duas pessoas homônimas, uma variante, uma fonte e duas referências
-recíprocas. O teste de integração cria duas autoridades, descarta o lote e
-confere o documento original na instituição. O teste da Obra importa uma
-contribuição antes da autoridade e outra depois, preserva o papel de
-ilustrador, recusa uma confirmação obsoleta e verifica a separação por origem.
+The synthetic fixture `crates/elzevir-store/tests/data/import-v4/authorities.xml` contains two homonymous persons, one variant, one source and two reciprocal references. The integration test creates two authorities, discards the batch and confers the original document at the institution. The Work test imports a contribution before the authority and another later, preserves the role of illustrator, refuses an obsolete confirmation and verifies the separation by origin.
 
 ```sh
 cargo test --locked -p elzevir-app --test import_authorities
@@ -579,12 +317,4 @@ cargo test --locked -p elzevir-store --test import_authorities
 cargo test --locked -p elzevir --test staff_import registration::
 ```
 
-Uma receita de autoridade MARCXML leva `version` igual a 1, `reader`
-igual a `marcxml` e `source_sha256` igual ao digest integral do membro
-exibido na captura. `iso` e `mrk` selecionam os outros transportes MARC21.
-A opção `table` acrescenta `delimiter`, `encoding` e `columns`.
-Cada posição tem destino explícito. Posições `omit` com valor entram na
-contagem de informação conservada apenas no original. O teste tabular usa
-cabeçalhos repetidos e duas colunas de variantes. Na CLI, executar
-`elzevir import authorities --data-dir DIR --operator N LOTE REV --plan plano.json`
-e repetir com `--confirm STAMP` após revisar as contagens.
+A MARCXML authority recipe takes `version` equal to 1, `reader` equal to `marcxml` and `source_sha256` equal to the integral digest of the member displayed in the capture. `iso` and `mrk` select the other MARC21 transports. The `table` option adds `delimiter`, `encoding` and `columns`. Each position has an explicit destination. Positions `omit` with value enter the information count kept only in the original. The tabular test uses repeated headers and two columns of variants. At CLI, run `elzevir import authorities --data-dir DIR --operator N LOTE REV --plan plano.json` and repeat with `--confirm STAMP` after reviewing the counts.

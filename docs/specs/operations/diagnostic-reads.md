@@ -1,23 +1,25 @@
-# Leituras com hooks de diagnóstico — base da P3
+# Reads with diagnostic hooks — foundation for P3
 
-## Comportamento
+## Behavior
 
-`ReadPool::read_with_hooks` empresta uma conexão existente do pool com acesso
-mutável aos hooks locais da conexão. A abertura SQLite permanece somente de
-leitura: o acesso mutável não permite criar tabelas nem gravar dados.
+`ReadPool::read_with_hooks` borrows an existing connection from the pool
+with mutable access to its connection-local hooks. SQLite still opens in
+read-only mode, so mutable access cannot create tables or write data.
 
-O chamador pode instalar um progress handler para interromper uma consulta de
-diagnóstico. Deve retirar o handler antes de devolver a conexão; a próxima
-leitura usa a mesma conexão normalmente. A API `read` continua disponível e
-delega ao mesmo mecanismo de empréstimo, sem abrir conexões adicionais.
+The caller may install a progress handler to interrupt a diagnostic query.
+It must remove the handler before returning the connection. The next read
+uses the same connection normally. The `read` API remains available and
+delegates to the same borrowing mechanism without opening extra connections.
 
-## Origem e paridade
+## Origin and parity
 
-Não porta comportamento do Koha. É a base de leitura necessária ao diagnóstico
-P3, mantendo a escritora única do doc 04. A integração com IPC e painel fica
-nos recortes seguintes. Habilita apenas a feature hooks do rusqlite existente.
+This is the read foundation for P3 diagnostics and retains the single writer
+from doc 04. There is no Koha behavior to port. IPC and panel integration
+follow in later slices. This enables only the hooks feature of the existing
+rusqlite dependency.
 
-## Verificação
+## Verification
 
-Um pool de uma conexão cancela uma consulta pelo progress handler, retira o
-handler, recusa CREATE TABLE com SQLITE_READONLY e permite a leitura seguinte.
+A pool with one connection cancels a query through the progress handler,
+removes the handler, rejects CREATE TABLE with SQLITE_READONLY, and allows
+the next read.

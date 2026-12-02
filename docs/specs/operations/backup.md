@@ -1,129 +1,141 @@
-# Backup, verificação e restauração — A5/P8
+# Backup, verification, and restore — A5/P8
 
-O backup é uma imagem SQLite consistente obtida pela API online a partir de
-uma conexão de leitura existente. A conexão gravável do destino pertence
-somente ao novo artefato temporário; nenhuma segunda escritora abre o banco
-ativo. A cópia inclui o manifesto SHA-256 e versão de esquema, configuração
-operacional, configuração local da biblioteca, operações e segredos conhecidos.
-O índice é excluído e reconstruído na restauração.
+The backup is a consistent SQLite image obtained by the online API from an
+existing read connection. The writable destination connection belongs only to
+the new temporary artifact. No second writer opens the live database. The
+copy includes the SHA-256 manifest and schema version, operational
+configuration, local library configuration, operations, and known secrets.
+Restore rebuilds the index, which is excluded from the backup.
 
-O pacote tar comprimido inteiro é cifrado no formato age, por biblioteca, com uma
-chave de recuperação aleatória de 256 bits em arquivo privado `backup.key`.
-A chave nunca é incluída no pacote, em argumentos ou logs. O comando de
-exportação grava somente um arquivo novo privado. Sem essa chave não é
-possível recuperar a cópia; o painel oferece exportação explícita.
+The entire compressed tar package is encrypted in age format, per library,
+with a random 256-bit recovery key in the private `backup.key` file.
+The key never appears in the package, arguments, or logs. The export command
+writes only to a new private file. Recovery requires this key, which the
+panel can export on request.
 
-A publicação usa arquivo temporário e persistência sem sobrescrita. Diretórios,
-links e arquivos preexistentes são recusados quando um destino novo é exigido.
-O verificador autentica a cifra, limita entradas e tamanhos, rejeita nomes
-arbitrários, links e travessia de diretórios no tar, compara hashes e executa
-integrity_check no banco extraído. Esquemas mais novos são recusados.
+Publication uses a temporary file and persists it without overwriting.
+Directories, links, and existing files are rejected when a new destination
+is required. The verifier authenticates encryption, enforces entry and size
+limits, rejects arbitrary names, links, and directory traversal in the tar
+archive, compares hashes, and runs integrity_check on the extracted database.
+Newer schemas are rejected.
 
-Uma restauração exige a trava exclusiva da instituição e servidor parado.
-Preserva a trava existente enquanto troca o banco e configurações, mantém
-cópias de segurança para desfazer erros e reconstrói o índice antes de concluir.
-Em uma instalação gerenciada, o cliente para/inicia o serviço e verifica a
-saúde, retornando à cópia anterior se a inicialização falhar. Nenhum teste
-opera o serviço real ou dados de uma instituição de produção.
+Restore requires the institution's exclusive lock and a stopped server. It
+preserves the existing lock while swapping the database and configuration,
+keeps backups for rollback, and rebuilds the index before finishing. In a
+managed installation, the client stops and starts the service, checks its
+health, and reverts to the previous copy if startup fails. Tests use neither
+the real service nor production institution data.
 
-Trabalhos do servidor são assíncronos, limitados a uma operação por instituição,
-e o IPC aceita identificadores e opções tipadas, sem caminhos arbitrários de
-destino. CLI/painel acompanham o mesmo trabalho. Fechar o painel não cancela
-uma cópia iniciada. A parada do servidor interrompe trabalhos em pontos seguros.
-Retenção remove apenas artefatos regulares reconhecidos e concluídos; mantém
-pelo menos a cópia mais nova. Falhas são códigos estáticos sem conteúdo privado.
+Server jobs run asynchronously, limited to one operation per institution.
+IPC accepts identifiers and typed options, without arbitrary destination
+paths. The CLI and panel track the same job. Closing the panel leaves an
+ongoing backup running. Server shutdown interrupts jobs at safe points.
+Retention removes only recognized, completed regular artifacts and keeps
+at least the newest copy. Failures use static codes with no private content.
 
-Origem: A5/P8 da análise do painel de Paulo; liberdade de implementação,
-sem regra de paridade com Koha. Dependências novas de arquivo/cifra precisam
-passar cargo-deny. Testes usam diretórios temporários e banco fictício.
+This follows A5/P8 of Paulo's panel assessment and leaves implementation
+choices open. There is no Koha parity rule. New archive and encryption
+dependencies must pass cargo-deny. Tests use temporary directories and a
+fictional database.
 
-O certificado de gestão da conta Cloudflare (`cf-cert.pem`) é uma exceção:
-pertence ao operador elevado, fica inacessível ao daemon e não entra nos backups
-da instituição. A recuperação inclui as credenciais limitadas do conector; para
-administrar a conta/DNS depois de recuperar, o operador entra novamente na
-Cloudflare. O manifesto recusa esse nome reservado, inclusive variações de caixa.
+The Cloudflare account management certificate (`cf-cert.pem`) belongs
+to the elevated operator. The daemon cannot access it, and it is excluded
+from institution backups. Recovery includes the limited connector credentials.
+To manage the account or DNS after recovery, the operator signs in to
+Cloudflare again. The manifest rejects the reserved filename, including
+case variants.
 
-O preparo de arquivos usa diretório temporário privado do processo, fora do
-diretório gravável pelo serviço. Arquivos auxiliares são abertos por capacidade
-relativa à instituição: links não podem escapar desse diretório. Uma tabela de
-autores externa deve ser movida para a instituição para participar do backup.
-A verificação precisa de espaço temporário para a imagem SQLite descomprimida
-e os auxiliares. Ela calcula os hashes dos objetos digitais durante a leitura.
-Na restauração, o volume temporário também deve comportar os objetos
-descompactados. O operador pode selecionar um volume privado maior por
-`TMPDIR` (ou `TEMP` no Windows) para a restauração.
+File staging uses a private process temporary directory outside the
+service-writable directory. Auxiliary files are opened using capabilities
+relative to the institution. Links cannot escape that directory. Move an
+external author table into the institution directory to include it in the
+backup. Verification needs temporary space for the decompressed SQLite image
+and auxiliary files. It computes digital object hashes while reading. For
+restore, the temporary volume must also hold the decompressed objects. The
+operator can select a larger private volume for restore through `TMPDIR`
+(or `TEMP` on Windows).
 
-O catálogo de artefatos locais é separado do histórico de 64 trabalhos. Assim,
-a retenção de até 365 cópias não perde a propriedade de arquivos antigos ao
-truncar a tela de histórico. Arquivos sem registro permanecem intocados. Planos
-de nuvem e seu catálogo de propriedade remota são transportados dentro da cifra;
-após restauração, as agendas de nuvem ficam desativadas até revisão explícita.
+The local artifact catalog is separate from the history of 64 jobs. This
+allows retention of up to 365 copies to retain ownership of older files when
+the history screen is truncated. Unregistered files are left alone. Cloud
+plans and their remote ownership catalog travel inside the encrypted package.
+After restore, cloud schedules remain disabled until explicitly reviewed.
 
-Em restauração elevada, o pai dos dados deve ser controlado pelo administrador.
-O preparo e os originais ficam em pasta privada irmã da instituição, fora de
-sua árvore gravável pelo serviço. A configuração externa conserva seu original
-no próprio diretório, para permitir volumes diferentes. A recuperação confere
-uma cópia privada do diário antes de aceitar o marcador nos dados.
+During an elevated restore, the administrator must control the data
+directory's parent. Staging and originals stay in a private sibling folder
+outside the service-writable tree. External configuration keeps its original
+in its own directory to support different volumes. Recovery checks a private
+copy of the journal before accepting the marker in the data.
 
-## Restauração pelo serviço gerenciado
+## Restore through the managed service
 
-O painel valida arquivo/chave antes de parar o serviço da instituição vinculada
-ao executável. Depois restaura, reinicia e exige saúde. Se a restauração ou
-a saúde falhar, para o serviço, repõe os arquivos originais preservados no
-diário privado e reinicia a instalação anterior. Recusa vínculo com outra
-instituição. Falha ao parar impede qualquer troca de dados. O comando offline
-continua exigindo servidor parado e não controla o gerenciador de serviços.
+The panel validates the file and key before stopping the institution service
+bound to the executable. It then restores, restarts, and requires a healthy
+service. If restore or the health check fails, it stops the service, replaces
+the originals from the private journal, and restarts the previous installation.
+It rejects a binding to another institution. Failure to stop prevents any
+data swap. The offline command still requires a stopped server and does not
+control the service manager.
 
-## ACLs de segurança no Windows
+## Security ACLs on Windows
 
-Diretórios de preparo/recuperação do operador removem herança e concedem
-controle total somente a SYSTEM e Administradores. A troca de proprietário
-para Administradores usa uma chamada separada de `icacls /setowner`: o utilitário
-não aceita combinar essa forma com as alterações `/grant` da DACL. Cada etapa
-deve concluir com sucesso antes de mover qualquer arquivo da instituição.
-Falha em uma etapa aborta a operação, sem fallback para permissões amplas.
-Testes Windows verificam proprietário, herança e permissões de arquivos e pastas
-temporários, além da restauração e rollback do banco fictício.
+Operator staging and recovery directories remove inheritance and grant full
+control only to SYSTEM and Administrators. Changing ownership to
+Administrators uses a separate `icacls /setowner` call because the tool
+cannot combine that form with DACL `/grant` changes. Each step must
+succeed before moving any institution file. A failed step aborts the
+operation without falling back to broad permissions. Windows tests verify
+ownership, inheritance, and permissions for temporary files and directories,
+plus restore and rollback of the fictional database.
 
-Antes de comparar destinos declarados, a restauração resolve o diretório da
-instituição e o pai do alvo. Caminhos comuns, caminhos canônicos do Windows
-(com prefixo verbatim) e aliases que resolvem para o mesmo diretório identificam
-a mesma instituição. Alvos de outra instituição ou não declarados continuam
-recusados antes de mover arquivos. A configuração restaurada aponta ao caminho
-canônico do diretório de destino.
+Before comparing declared destinations, restore resolves the institution
+directory and the target parent. Ordinary paths, canonical Windows paths
+(with the verbatim prefix), and aliases resolving to the same directory
+identify the same institution. Undeclared targets or targets of another
+institution are rejected before files move. Restored configuration points
+to the canonical destination directory path.
 
-A proteção Windows substitui primeiro as permissões explícitas pela herança
-padrão do pai (`icacls /reset`) e depois remove essa herança e aplica a lista
-restrita. Remover somente a herança não elimina grants explícitos do criador
-ou de contas anteriores. O proprietário é alterado apenas após proteger a DACL.
+Windows protection first replaces explicit permissions with the parent's
+default inheritance (`icacls /reset`), then removes inheritance and
+applies the restricted list. Removing inheritance alone leaves explicit
+grants from the creator or previous accounts. Ownership changes only after
+the DACL is secured.
 
-## Backup local com Zstandard
+## Local backup with Zstandard
 
-Novos pacotes mantêm o nome gerenciado `elzevir-<id>.age`. O escritor
-comprime o tar com Zstandard antes de cifrar. O leitor identifica gzip ou
-Zstandard dentro da cifra e autentica o final do fluxo. A janela máxima de
-descompressão Zstandard é de 8 MiB. O manifesto v2 registra o escopo.
-O manifesto v3 do backup completo inclui uma entrada por objeto digital
-referenciado pela imagem SQLite. O leitor interpreta o manifesto v1 dos
-arquivos históricos como instituição completa. A restauração completa exige
-o escopo completo antes de parar o serviço.
+New archives keep the managed name `elzevir-<id>.age`. The writer
+compresses the tar with Zstandard before encrypting it. The reader detects
+gzip or Zstandard inside the encrypted data and authenticates the end of
+the stream. Zstandard decompression has a maximum window of 8 MiB. The v2
+manifest records scope. A full backup's v3 manifest includes one entry per
+digital object referenced by the SQLite image. The reader interprets the v1
+manifest in historical archives as a full institution backup. A full restore
+requires full scope before the service stops.
 
-No painel, N abre as opções de escopo e compressão. Instituição completa e
-nível 3 são os padrões. Os níveis 1 e 7 priorizam velocidade e compactação,
-respectivamente. Somente banco inclui o manifesto e a imagem SQLite.
-O serviço verifica a cópia cifrada antes da publicação. O histórico identifica
-o arquivo e a fase da execução. A estimativa de trabalho usa os tamanhos
-observados do banco e WAL. O uso efetivo também depende do volume dos objetos
-digitais, dos arquivos auxiliares e do volume escolhido para os temporários.
-Os limites do manifesto e o procedimento de recuperação dos objetos estão na
-[especificação do repositório](../repository/deposit.md#backup-completo-portátil-etapa-3).
+In the panel, N opens scope and compression options. Full institution and
+level 3 are the defaults. Levels 1 and 7 favor speed and compression,
+respectively. Database-only includes the manifest and SQLite image.
+The service verifies the encrypted copy before publication. History
+identifies the file and execution phase. The work estimate uses observed
+database and WAL sizes. Actual usage also depends on the size of digital
+objects and auxiliary files, and the volume chosen for temporary data.
+Manifest limits and object recovery are in the
+[repository specification](../repository/deposit.md#portable-full-backup-stage-3).
 
-Em Criar ou Exportar, F2 abre o seletor de pasta no host do operador.
-F3 abre a pasta pessoal e F4 a pasta gerenciada. Use Tab entre lista, caminho
-e ação. A confirmação da exportação cria a pasta informada quando necessário.
-O serviço grava na pasta gerenciada e a exportação para o destino escolhido
-é feita sob a identidade do operador, sem sobrescrever arquivo existente.
+In Create or Export, F2 opens the folder picker on the operator host.
+F3 opens the personal folder and F4 opens the managed folder. Use Tab to
+move between the list, path, and action. Confirming export creates the
+specified folder when necessary. The service writes to the managed folder.
+Export to the chosen destination uses the operator's identity and never
+overwrites an existing file.
 
-### Levar a cópia ao computador
+### Taking the copy to your computer
 
-Em Backups, Transferir parte da última cópia gerenciada que o catálogo identifica como verificada na criação. O operador informa o usuário e o endereço ou alias SSH que utiliza no próprio computador. O painel mostra o comando SCP para OpenSSH 9 ou posterior e só solicita a cópia para a área de transferência mediante ação explícita. O destino é a pasta atual do computador do operador, que deve estar vazia. Em um desktop local, Abrir pasta usa o gerenciador de arquivos. Arquivo cifrado e chave de recuperação seguem percursos separados.
+In Backups, Transfer starts with the most recent managed copy that the
+catalog identifies as verified at creation. Enter the SSH user and address
+or alias you use on your computer. The panel shows the SCP command for
+OpenSSH 9 or later and requests a clipboard copy only after an explicit
+action. The destination is the current folder on your computer, which must
+be empty. On a local desktop, Open folder uses the file manager. The encrypted
+archive and recovery key travel separately.
