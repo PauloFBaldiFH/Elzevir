@@ -86,3 +86,73 @@ fn online_snapshot_reads_committed_data_during_a_wal_write() {
     );
     store.shutdown().unwrap();
 }
+
+#[test]
+fn inventory_report_migration_and_snapshot_keep_private_revisions() {
+    use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+    use elzevir_app::reports::{ReportReader, studio::Draft};
+    use elzevir_app::staff::Permission;
+
+    let root = tempfile::tempdir().unwrap();
+    let path = root.path().join("library.db");
+    let open = |p: &std::path::Path| {
+        ElzevirStore::open(p, &StoreConfig::default(), ElzevirHandler).unwrap()
+    };
+    let store = open(&path);
+    let WriteOutput::StaffCreated(owner) = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "synthetic".into(),
+            password_hash: "unused-test-hash".into(),
+            permissions: [Permission::StaffInterface, Permission::ReportStudio].into(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap()
+    else {
+        panic!("expected owner")
+    };
+    let fixed = store.collection().unwrap();
+    store.shutdown().unwrap();
+    {
+        let db = rusqlite::Connection::open(&path).unwrap();
+        db.execute_batch(
+            "DROP TABLE report_revisions; DROP TABLE report_definitions; PRAGMA user_version=76",
+        )
+        .unwrap();
+    }
+    let store = open(&path);
+    assert_eq!(store.collection().unwrap(), fixed);
+    let mut draft = Draft {
+        id: 0,
+        revision: 0,
+        name: "Inventory".into(),
+        mode: "blocks".into(),
+        body: r#"{"version":1,"columns":["item_id"],"filter":null}"#.into(),
+    };
+    let id = store.save_draft(owner, draft.clone()).unwrap();
+    draft.id = id;
+    draft.revision = 1;
+    draft.name = "Inventory v2".into();
+    store.save_draft(owner, draft.clone()).unwrap();
+    assert!(store.save_draft(owner, draft).is_err());
+    let snapshot = root.path().join("copy.db");
+    store.readers().snapshot(&snapshot).unwrap();
+    store.shutdown().unwrap();
+    let restored = open(&snapshot);
+    let reopened = restored.draft(owner, id, false).unwrap().unwrap();
+    assert_eq!(
+        (reopened.name.as_str(), reopened.revision),
+        ("Inventory v2", 2)
+    );
+    let revs = restored
+        .readers()
+        .read(|db| {
+            db.query_row(
+                "SELECT count(*) FROM report_revisions WHERE report_id=?1",
+                [id],
+                |r| r.get::<_, i64>(0),
+            )
+        })
+        .unwrap();
+    assert_eq!(revs, 2);
+}

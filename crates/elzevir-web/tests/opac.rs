@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! HTTP-level tests of the OPAC search and record pages over fakes
-//! (docs/specs/opac/busca-e-registro.md).
+//! (docs/specs/opac/search-and-record.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -251,7 +251,7 @@ async fn a_record_shows_its_items_and_is_rendered_once_per_version() {
     assert!(html.contains("Editora, 1995"));
     assert!(html.contains("Available"));
     assert!(html.contains("Lost"));
-    // Names in place of codes (docs/specs/catalogo/exemplares.md, item 29).
+    // Names in place of codes (docs/specs/catalog/items.md, item 29).
     assert!(html.contains("<td>Main Library</td>"));
     assert!(html.contains("General stacks"));
     assert!(!html.contains(">1<"));
@@ -268,7 +268,7 @@ async fn a_record_shows_its_items_and_is_rendered_once_per_version() {
     assert!(html.contains("elzevir-icons.svg#status-unavailable"));
     assert!(html.contains("<dt>Notes</dt>\n    <dd>Inclui índice.</dd>"));
     assert!(!html.contains("<Anuário>"));
-    // The four citation formats (docs/specs/catalogo/citacao-e-intercambio.md, item 2).
+    // The four citation formats (docs/specs/catalog/citation-and-interchange.md, item 2).
     assert!(html.contains("<summary>Save record</summary>"));
     for format in ["ris", "bibtex", "mods", "dc"] {
         assert!(html.contains(&format!(r#"href="/record/1/export?format={format}""#)));

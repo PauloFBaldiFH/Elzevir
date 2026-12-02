@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The patron attributes of `migrate-koha` and `switch-from-koha`: Koha's types become
 //! additional fields and their values come to the migrated patrons
-//! (docs/specs/circulacao/patron-attributes.md, items 16 to 18).
+//! (docs/specs/circulation/patron-attributes.md, items 16 to 18).
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{KohaAttributesMigrated, KohaPlan, ValueLeftover};

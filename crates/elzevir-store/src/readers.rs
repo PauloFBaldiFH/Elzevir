@@ -2,7 +2,7 @@
 //! Pool of read-only connections.
 
 use std::num::NonZeroUsize;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Condvar, Mutex, PoisonError};
 
 use rusqlite::Connection;
@@ -14,19 +14,27 @@ use crate::{StoreError, schema};
 ///
 /// Blocking: call it from a blocking context (`spawn_blocking` in async code).
 pub struct ReadPool {
+    path: PathBuf,
     idle: Mutex<Vec<Connection>>,
     returned: Condvar,
 }
 
 impl ReadPool {
     pub(crate) fn open(path: &Path, size: NonZeroUsize) -> Result<Self, StoreError> {
+        let path = std::path::absolute(path).map_err(|err| StoreError::Sqlite(err.to_string()))?;
         let connections = (0..size.get())
-            .map(|_| schema::open_reader(path))
+            .map(|_| schema::open_reader(&path))
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
+            path,
             idle: Mutex::new(connections),
             returned: Condvar::new(),
         })
+    }
+
+    /// Opens a separate reader for a bounded export so ordinary reads retain pool capacity.
+    pub(crate) fn export_reader(&self) -> Result<Connection, StoreError> {
+        schema::open_reader(&self.path)
     }
 
     /// Runs `read` with a pooled read-only connection.

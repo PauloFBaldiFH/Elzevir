@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.migrate_koha_rules`: Koha's circulation rules, each set as `circ.set_rules`
-//! sets it, with its scope found by Koha's codes (docs/specs/migracao/troca-do-koha.md,
+//! sets it, with its scope found by Koha's codes (docs/specs/migration/koha-cutover.md,
 //! item 7a).
 
 use elzevir_app::circulation_rules::RuleChange;

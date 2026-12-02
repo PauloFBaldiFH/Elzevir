@@ -1,0 +1,119 @@
+# Staff listing (v0)
+
+> Status: v1. Task 2.3. The compact list and focus (items 27 through 32), record export (items 33 through 36), and 80/20 focus (items 37 through 41) belong to task 2.4, parts 1 through 3. Previously: v0, task 2.3 (part 1: reading families; part 2: staff screen and search). Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §2, §8, and §11 and the [bibliographic model](bibliographic-model.md). The measurement with 1 million records (part 3) comes later.
+
+## 1. Behavior
+
+### Families
+
+1. The listing shows **families**. A family is a Hub with all its Works or a Work outside any Hub. A Work in a Hub appears only within the Hub's family.
+2. Each family includes:
+   - the Hub title, when it is a Hub;
+   - each Work by ID, with preferred title, primary contributor (main entry, or first contributor if absent), classification, languages, and subjects;
+   - the Instances of each Work by ID, with record version, title, edition, publisher, date, first ISBN, and category;
+   - the Items of each Instance.
+3. The row shows up to 3 subjects per Work and counts the rest ("+N"). It shows up to 4 item badges per Instance and counts the rest ("+N items"). It also shows the total number of items and how many are available.
+4. Badge: branch, location, call number, and accession number, with the desk indicator. Order: available first, then by accession number, with ties kept in creation order.
+
+### Desk indicator
+
+5. Each item's indicator comes from `ItemStatus::signal`, never from the screen:
+   - **out of circulation** (red): `withdrawn`, `lost`, or `damaged` differs from 0;
+   - otherwise, **not for loan** (gray): `not_for_loan` or `restricted` differs from 0;
+   - otherwise, **available** (green).
+6. Out of circulation takes precedence over not for loan. A lost reference book is off the shelf. Checked out (yellow) and in transit or on hold (blue) come with circulation (Phase 3).
+
+### Order and pages
+
+7. Families are sorted by the **sort key** of the Hub or Work title: lowercase, without accents or punctuation, and with single spaces. This keeps "Ética," "ética," and "[Ética]" together.
+8. Sort key ties put Hubs before Works, then sort by ID. The ordering is total, so a page can start after any family.
+9. Pagination uses a **cursor** (key and family), with 30 families per page and no `OFFSET`. The page reads one extra family to find out whether there is a next page, without counting the total.
+10. The key is stored in `works.sort_key` and `hubs.sort_key` (migration 8, with partial indexes by key and ID). It is recalculated when creating a Hub, adding a record, replacing the description, or editing the Work title. Older databases are backfilled by the migration.
+11. Each page is read in a fixed number of queries to the read pool: one for families and one for each part (Hub titles, Works, languages, subjects, Instances, and Items), regardless of page size.
+
+### Search on the same screen
+
+12. Search filters the same list. With text, families come from the Instances found by the index (text, ISBN, DDC, call number, barcode, and accession number searches, as in the OPAC). Without text, it lists by title.
+13. Results are grouped by family (the Hub when the Work has one, otherwise the Work), and families appear in order of their best result. Within a family, matched Instances appear first in their Work and are highlighted.
+14. The search page reads 60 results and stops before the result that would open the 31st family. The next page starts at that result (`from`), so no result is skipped. A family with results across two pages appears on both.
+15. Search uses at most 256 characters. `from` above 10,000 is read as 10,000.
+
+### Screen
+
+16. `GET /equipe/acervo` requires a staff session. The staff home page links to it.
+17. Parameters: `q` (search), `after` (listing cursor), and `from` (first search result). A malformed cursor or one longer than 2,048 characters is read as the first page.
+18. The last row of a page loads the next one with HTMX when it becomes visible (`hx-trigger="intersect once"`), and the server returns only the rows. Without JavaScript, the same row is a link to the next page.
+19. The search form replaces the entire list with HTMX and changes the URL. Without JavaScript, it is a regular GET.
+20. The badge spells out the indicator as well as using color. Offscreen rows are not rendered (`content-visibility: auto`).
+21. The screen follows the v9 sketch: a fixed bar with search and column buttons and a dotted background. Each family is a grid with five tracks (Authorities, Hub, Work, Instance, Items), each with its own heading. The Hub track disappears when the family has no Hub. Instance and Items share rows (`subgrid`), so items sit beside their Instance.
+21a. The "Authorities" and "Hub" buttons hide and show those columns across all families (`aria-pressed`). The choice is per user and stays in the browser (`localStorage`). Without JavaScript, the buttons are hidden and all columns stay visible. Hiding a column also hides its connectors.
+22. Each block is a card with a badge and color for its type ("Agent," "Work • por," "Instance • 2nd ed.") and labeled fields: authorized name on Agent; uniform title on Hub; work title, agents, classification, and subjects on Work; cover, title, imprint, ISBN, and material on Instance. An Instance found by search has a highlighted outline. The Authorities column is read-only for now and shows each Work's primary contributor, once per family. The cover is still a colored placeholder with title and ISBN (real covers: §6.4).
+23. Items are strips stacked next to their Instance, one per item, with a background and border in the indicator's color. Each strip starts with the Instance's material type icon (book, serial, map, score, sound, video, digital, visual material, mixed), in the indicator's color, followed by its name in full, so the bar has no legend. Icons come from `/static/elzevir-icons.svg`. A final "+N items — view all" item leads to the record.
+24. Each card and strip declares its parents (`data-node`, `data-parent` with space-separated parents) and the label for each connection in the same order and separated by `|`, written by the server from Fluent ("written by," "work," "edition," "items"). The `elzevir-catalog.js` module draws a Bézier curve from each parent's right edge to each child in an overlaid `<svg>` that does not intercept clicks. The curve is dashed and purple for authority parents, solid elsewhere. A connector never goes behind a block. Between adjacent columns it stays in the gap, and when it skips a column (authority directly to Work, skipping Hub), it crosses that column through an open band above, between, or below blocks, closest to the destination. The label appears once per parent over a background, in the middle of the curve or in the section that crosses the column, when space permits. Curves are redrawn by `ResizeObserver` and for rows HTMX adds, and all positions are read before any writes.
+25. On narrow screens, columns stack, the heading disappears, and curves are not drawn. There is no inline `<script>` or `style` because CSP forbids it. The 80/20 focus and breadcrumb belong to task 2.4, authority creation and linking to 2.9, and covers (§6.4), "+ New" (2.6), and circulation states come later.
+
+### Performance
+
+26. Measured with `cargo bench -p elzevir --bench opac`, which builds 1 million records (repeating the staff export) and goes through the full router, with session and rendering. On a 4-core machine on 2026-11-14, with 2,000 pages each:
+    - listing from cursors spread across the catalog: p50 1.56 ms, p95 2.41 ms, p99 2.85 ms;
+    - search: p50 2.37 ms, p95 6.42 ms, p99 8.61 ms.
+
+    The task criterion is p95 below 50 ms on the server. On 2026-11-19, with the facet strip, saved lists, and page selection already in place, browsing gave p95 18.4 ms and search 21.7 ms ([facets](facets.md), performance).
+
+### Compact list and focus (task 2.4, part 1)
+
+27. Each family appears as a **compact row** (UI spec §20 item 2): first Instance's material icon, title (Hub or Work), "Hub" badge if a Hub, number of Works and Instances, agents as chips (each name once), first Work's classification, and "N of M available" across its Instances. With no items it says there are none.
+28. The row is the `<summary>` of a `<details>`, and the blocks with connectors (items 21 to 25) are its content. Opening the row **focuses the family**. Without JavaScript, the browser opens and closes it with a click, `Enter`, or space, and more than one may be open.
+29. With the `elzevir-catalog.js` module, only one family is focused: opening one closes the previous one. The URL keeps focus in the fragment (`#f-w40`, `#f-h3`, the same token as the cursor without the key), so reloading or sending the link reopens the family if it is on the page. The breadcrumb at the top shows "Catalog › family title" while a family is focused.
+30. Keyboard outside text fields: `↑` and `↓` move between rows, `Enter` opens or closes, `Esc` closes the focused family and returns the cursor to its row, and `/` goes to search.
+31. Connectors are drawn when the family opens and redrawn when it changes size. A closed family has none.
+32. Search automatically opens the first family with a matched Instance.
+
+### Exporting the record (task 2.4, part 2)
+
+33. The Instance card has "Export," a menu (`<details>`, no JavaScript) with MARC21, MARCXML, UNIMARC, UNIMARC XML, BIBFRAME (Turtle and RDF/XML), and citation formats RIS, BibTeX, MODS, and Dublin Core (UI spec §20 item 11; [citation and interchange](citation-and-interchange.md)).
+34. `GET /equipe/acervo/instancia/{id}/marc?format=marc21|marcxml|unimarc|unimarcxml` requires a staff session and returns the record as an attachment: `elzevir-{id}.mrc` (`application/marc`) or `elzevir-{id}.xml` (`application/marcxml+xml`), and for UNIMARC `elzevir-{id}-unimarc.mrc` or `.xml` ([UNIMARC](unimarc.md), item 16). Without `format`, it is MARC21. An unknown format gives 400 and an unknown Instance 404.
+35. Records are exported by the same rule as batch export (`docs/specs/catalog/command-line.md`). An unedited record is exported with the stored bytes, and an edited record goes through `bibframe_to_marc` starting from its original. MARCXML is that same record written as a MARCXML document, as in Koha (`MARC::File::XML::record`).
+36. A record that does not fit in ISO 2709, or an unreadable stored source, returns 500 with the reason in the response body (the route is staff-only, and the reason tells users what to correct in the record).
+
+### 80/20 focus within the family (task 2.4, part 3)
+
+37. Within the open family, each card can receive focus (`tabindex="0"`) and declares its level (`data-level`: `auth`, `hub`, `work`, `instance`). Clicking a card, or pressing `Enter` with the cursor on it, **focuses the level**. Its column takes most of the width (about 80% of the column space), and the others stay visible and connected (UI spec §3). Clicking the same card again restores the normal split.
+38. Other columns change shape according to distance. A **neighboring** column of the focused level becomes an 8.5 rem **glance**: the badge and first field of the card (title or name) in up to three lines, or the icon and indicator for items. **Distant** columns become 2.5 rem **strips** with a vertical badge and, for items, just the icon. With an Instance focused, items are always a glance because they belong to it. Clicking a glance or a strip focuses that column. Its links work only after it gets focus. Columns hidden by the buttons do not count. The gap between columns drops from 56 px to 40 px. The change is animated (`grid-template-columns`, 0.3 s, none with `prefers-reduced-motion`), and the connectors follow it. On narrow screens (up to 60 rem), the columns are already stacked, and focus does not change width.
+39. When an Instance is focused, other Instances in the family and their items are dimmed (opacity 0.35) and `inert`, to prevent users from acting on the wrong item.
+40. The breadcrumb adds the focused level ("Catalog › title › Work"). `←` and `→` move the cursor to the first card of the preceding or following column. `Esc` goes straight back to the overview: it closes the family and clears level focus (UI spec §3, "layered `Esc`").
+41. Level focus lives only on the page. It does not change the URL, and reloading opens the family in its normal split.
+
+### All fields of the focused block (task 2.4, part 3)
+
+42. On focus, a Work or Instance card loads **all populated fields** of the record, read-only, through `GET /equipe/acervo/instancia/{id}/campos?level=work|instance` (HTML fragment, staff session only, a Work uses its first Instance). It loads once and stays on the card. The short listing fields other than the title disappear while the card is focused. For users who can catalog, the fragment is the edit form ([editing](editing.md), items 25 through 32).
+43. Work: preferred title, content, contributions (name, agent type, role, and "main entry"), classification with scheme, subjects with type and thesaurus, languages, summary, audience, and related Works with relationship type. Instance: title, edition, place, publisher, date, extent, series, carrier, identifiers with type and qualifier, and notes by type (general, contents, local).
+44. The Instance also shows the **items table**: status (same indicator as the badge), barcode, accession number, call number, library (with holding library when different), location, collection, item type, copy, and acquisition date. Price is left to acquisitions.
+45. Empty fields are hidden. A value type unknown to this version (a code stored by another version) rejects the read with 503, as in the rest of the catalog. An unknown Instance returns 404 and an unknown `level` returns 400. Editing these fields in the same block is task 2.5.
+
+### Full mode (pending from Phase 3, interface §24.5)
+
+46. The listing has the **Zoom** button from interface §24.1 (magnifying glass, `Alt+Z`, `aria-pressed`), to the right of the column buttons. The mode stays in the `elzevir_zoom_catalog` cookie (path `/equipe`), read by the server only to open the page in the correct mode. An unknown value uses the initial mode, **compact**. Without JavaScript, the page stays in the cookie's mode.
+47. **Compact** is the unchanged family row from items 27 to 32. **Full** opens all families on the page with blocks and connectors, read-only. The server sends each `<details>` already open, including rows fetched by the next-page loader. Page size stays the same.
+48. In full mode, focus still works by family and level (items 37 to 45). Clicking or pressing `Enter` on a block focuses that level, and only that block loads the fields and edit form. Opening a family does not close the others, and the URL does not change on opening. `Esc` clears level focus and returns the cursor to the first block of the family without closing anything. A pending edit prompts first, as in item 40.
+49. Returning to compact closes all families except the one with a focused level, which becomes the focused family (item 29). Connectors are drawn only in visible families and redrawn when others enter view (item 31).
+50. Both modes retain batch selection checkboxes, the availability indicator, the item grid, "Check out" on the available badge, and export.
+
+## 2. Origin in Koha
+
+There is no direct equivalent. Koha's staff results list (`catalogue/search.pl`) is per record (`biblio`), rather than per family, and has no listing without a search.
+
+## 3. Parity
+
+`livre`: this is interface.
+
+Tests:
+- `crates/elzevir-app/src/listing.rs`: sort key, indicator, badges, and pages;
+- `crates/elzevir-store/tests/listing.rs`: 200 oracle records in order, Hub and Work with the same key, families by head, renaming a Work, migration 8;
+- `crates/elzevir-web/tests/staff_catalog.rs`: session, pages, HTMX rows, search, malformed cursor, compact row, and focus.
+
+## 4. Outside this part
+
+- Other sort orders (DDC, call number, newest).
+- Barcode scanning that opens the grid for that item: task 2.7.
+- Leading articles ("O," "A," "The") still count in sorting. MARC specifies how many characters to skip (second indicator of 245), but the model does not yet store it.

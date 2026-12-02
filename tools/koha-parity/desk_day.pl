@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Does a staged desk day on a COPY of a library, with Koha's own functions, for
-# `elzevir desk-day` (docs/specs/migracao/desk-day.md). It WRITES to the database: back the
+# `elzevir desk-day` (docs/specs/migration/desk-day.md). It WRITES to the database: back the
 # copy up before and restore it after.
 #
 #     sudo koha-shell INSTANCE -c 'perl desk_day.pl --on-a-copy /tmp/plan.json' > day.json

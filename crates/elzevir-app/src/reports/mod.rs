@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Fixed reports, each also as CSV (docs/specs/operations/reports.md).
+
+mod conversion;
+pub mod spreadsheet;
+pub mod studio;
+
+use jiff::civil::Date;
+
+use crate::material::ContentKind;
+
+/// The days a report counts, both included (item 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Period {
+    /// The first day.
+    pub from: Date,
+    /// The last day.
+    pub to: Date,
+}
+
+impl Period {
+    /// The period from `from` to `to`; `None` when it ends before it starts.
+    #[must_use]
+    pub fn new(from: Date, to: Date) -> Option<Self> {
+        (from <= to).then_some(Self { from, to })
+    }
+}
+
+/// One line of the circulation report: a branch and a patron category (item 2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CirculationLine {
+    /// The branch's name.
+    pub branch: String,
+    /// The category's name; `None` for loans whose category is no longer known.
+    pub category: Option<String>,
+    /// Loans issued at the branch in the period.
+    pub checkouts: u64,
+    /// Loans returned at the branch in the period.
+    pub returns: u64,
+}
+
+/// One line of the collection report: a Dewey main class and a kind of content (item 5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollectionLine {
+    /// The hundreds of the class (0 to 900); `None` for a call number without one.
+    pub class: Option<u16>,
+    /// The content of the Item's Instance, when its description gives it.
+    pub content: Option<ContentKind>,
+    /// Items, withdrawn ones left out.
+    pub items: u64,
+}
+
+/// One line of the patrons report: a branch and a category (item 8).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatronsLine {
+    /// The home branch's name.
+    pub branch: String,
+    /// The category's name.
+    pub category: String,
+    /// Patrons, anonymized ones left out.
+    pub patrons: u64,
+    /// Of those, the ones who borrowed on the day asked or after it.
+    pub active: u64,
+}
+
+/// Why a report could not be read.
+#[derive(Debug, thiserror::Error)]
+#[error("the reports could not be read: {0}")]
+pub struct ReportError(pub String);
+
+/// Port: reading the reports. The store implements it from the read pool.
+pub trait ReportReader: Send + Sync {
+    /// Lists definitions belonging to this authenticated owner.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn library(
+        &self,
+        owner: crate::staff::StaffId,
+        sql: bool,
+    ) -> Result<studio::Library, ReportError>;
+
+    /// Reads a private definition at its current revision.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn draft(
+        &self,
+        owner: crate::staff::StaffId,
+        id: i64,
+        sql: bool,
+    ) -> Result<Option<studio::Draft>, ReportError>;
+
+    /// Opens revision history for a private report. No revision selects the current one.
+    ///
+    /// # Errors
+    /// On storage failure.
+    fn history(
+        &self,
+        owner: crate::staff::StaffId,
+        id: i64,
+        revision: Option<i64>,
+        sql: bool,
+    ) -> Result<Option<studio::History>, ReportError>;
+
+    /// Checks a SQL definition against an empty isolated inventory before import.
+    fn accepts_inventory_sql(&self, sql: &str) -> bool;
+
+    /// Saves a checked private definition through the institution writer.
+    ///
+    /// # Errors
+    /// On conflicts, access changes, invalid definitions or storage failure.
+    fn save_draft(
+        &self,
+        owner: crate::staff::StaffId,
+        draft: studio::Draft,
+    ) -> Result<i64, studio::PreviewError>;
+
+    /// Reads the next live page of an institution-wide block report.
+    /// The continuation is the exclusive Item ID for the next call.
+    ///
+    /// # Errors
+    /// Returns a validation or storage failure.
+    fn inventory_page(
+        &self,
+        definition: studio::Definition,
+        value: i64,
+        after: Option<i64>,
+    ) -> Result<(studio::Preview, Option<i64>), studio::PreviewError>;
+
+    /// Visits bounded pages of a block report from one consistent inventory snapshot.
+    /// The flag is true on the final page, including for an empty inventory.
+    ///
+    /// # Errors
+    /// Stops on validation, storage or visitor failure.
+    fn visit_inventory_snapshot(
+        &self,
+        definition: &studio::Definition,
+        value: i64,
+        visit: &mut dyn FnMut(&studio::Preview, bool) -> Result<(), studio::PreviewError>,
+    ) -> Result<(), studio::PreviewError>;
+
+    /// Runs one statement on an isolated, bounded inventory projection.
+    ///
+    /// # Errors
+    ///
+    /// Refuses statements outside the analytical policy and reports snapshot failures.
+    fn inventory_preview(
+        &self,
+        sql: &str,
+        value: i64,
+    ) -> Result<studio::Preview, studio::PreviewError>;
+
+    /// Loans issued and returned in `period`, by branch and category, in name order.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn circulation(&self, period: Period) -> Result<Vec<CirculationLine>, ReportError>;
+
+    /// The Items of the collection, by main class and content, classes in order.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn collection(&self) -> Result<Vec<CollectionLine>, ReportError>;
+
+    /// Patrons, and the ones who borrowed on `since` or after it, by home branch and
+    /// category, in name order.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn patrons(&self, since: Date) -> Result<Vec<PatronsLine>, ReportError>;
+}
+
+#[cfg(test)]
+mod tests {
+    use jiff::civil::date;
+
+    use super::*;
+
+    #[test]
+    fn a_period_does_not_end_before_it_starts() {
+        assert!(Period::new(date(2026, 1, 1), date(2026, 1, 1)).is_some());
+        assert!(Period::new(date(2026, 1, 2), date(2026, 1, 1)).is_none());
+    }
+}

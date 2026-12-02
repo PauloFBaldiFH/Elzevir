@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The catalogue as BIBFRAME RDF (docs/specs/catalogo/bibframe-completo.md, item 28): a
+//! The catalogue as BIBFRAME RDF (docs/specs/catalog/complete-bibframe.md, item 28): a
 //! record becomes a few named resources, each a tree of blank nodes, written as Turtle.
 //!
 //! The trees are built from the model alone, never from the stored MARC record: what the

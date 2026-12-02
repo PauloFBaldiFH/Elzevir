@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The performance measures of the switch rehearsal (docs/specs/migracao/performance.md)."""
+"""The performance measures of the switch rehearsal (docs/specs/migration/performance.md)."""
 import importlib.util
 import io
 from contextlib import redirect_stdout

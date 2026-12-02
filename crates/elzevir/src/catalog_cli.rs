@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `import` and `export` roles (docs/specs/catalogo/linha-de-comando.md).
+//! The `import` and `export` roles (docs/specs/catalog/command-line.md).
 
 use elzevir_app::codes::{CodeTable, NamedCode};
 use std::fs::File;
@@ -312,7 +312,7 @@ pub(crate) struct KohaTypesArgs {
     #[arg(long)]
     data_dir: PathBuf,
     /// Tab-separated translation of this library's Koha item types into BIBFRAME classes
-    /// and statements (docs/specs/catalogo/bibframe-completo.md, item 23e).
+    /// and statements (docs/specs/catalog/complete-bibframe.md, item 23e).
     file: PathBuf,
 }
 

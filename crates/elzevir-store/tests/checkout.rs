@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Checkouts and checkins through the real store (docs/specs/circulacao/emprestimo.md,
-//! docs/specs/circulacao/devolucao.md, docs/specs/circulacao/suspensao.md).
+//! Checkouts and checkins through the real store (docs/specs/circulation/checkout.md,
+//! docs/specs/circulation/check-in.md, docs/specs/circulation/suspension.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -2080,6 +2080,12 @@ fn the_reports_match_the_counts_read_from_the_tables() {
         returns,
     };
     assert_eq!(circulation, [line("Anexo", 2, 0), line("Central", 0, 1)]);
+    // The same closed loan has two events, each at its own desk on its own day.
+    for (day, expected) in [(2, line("Anexo", 1, 0)), (10, line("Central", 0, 1))] {
+        let day = date(2026, 3, day);
+        let period = Period::new(day, day).unwrap();
+        assert_eq!(library.store.circulation(period).unwrap(), [expected]);
+    }
     // The same counts straight from the tables.
     let issued: i64 = library.read(
         "SELECT (SELECT count(*) FROM loans WHERE issued_at LIKE '2026-03-%')

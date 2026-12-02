@@ -41,7 +41,7 @@ pub struct XmlLimits {
     /// Maximum records.
     pub max_records: usize,
     /// Whether authority records (leader 06 `z`) are read; the catalogue import refuses
-    /// them, the authority sources take them (docs/specs/catalogo/fontes-de-autoridade.md).
+    /// them, the authority sources take them (docs/specs/catalog/authority-sources.md).
     pub authorities: bool,
 }
 

@@ -42,6 +42,12 @@ pub enum Permission {
     ///
     /// Koha: the `borrowers` permission.
     Patrons,
+    /// May design and preview reports on the institution-wide inventory projection.
+    ReportStudio,
+    /// May enter analytical SQL in the inventory studio.
+    ReportSql,
+    /// May download inventory preview rows.
+    ReportExport,
 }
 
 impl Permission {
@@ -54,6 +60,9 @@ impl Permission {
             Self::Cataloguing => "cataloguing",
             Self::Circulation => "circulation",
             Self::Patrons => "patrons",
+            Self::ReportStudio => "report_studio",
+            Self::ReportSql => "report_sql",
+            Self::ReportExport => "report_export",
         }
     }
 
@@ -66,6 +75,9 @@ impl Permission {
             "cataloguing" => Some(Self::Cataloguing),
             "circulation" => Some(Self::Circulation),
             "patrons" => Some(Self::Patrons),
+            "report_studio" => Some(Self::ReportStudio),
+            "report_sql" => Some(Self::ReportSql),
+            "report_export" => Some(Self::ReportExport),
             _ => None,
         }
     }

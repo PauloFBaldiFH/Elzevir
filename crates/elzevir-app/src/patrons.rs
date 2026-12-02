@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Patron and patron category commands (docs/specs/circulacao/leitores.md).
+//! Patron and patron category commands (docs/specs/circulation/patrons.md).
 
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::{Cpf, Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId, PatronId};
@@ -28,7 +28,7 @@ pub enum PatronCommand {
     /// Creates, changes or deletes a category.
     ChangeCategory(CategoryChange),
     /// Creates, changes or deletes an additional patron field
-    /// (docs/specs/circulacao/patron-attributes.md, items 1 to 7).
+    /// (docs/specs/circulation/patron-attributes.md, items 1 to 7).
     ChangeField(Box<crate::patron_fields::FieldChange>),
     /// Enrols a new patron.
     Add(Box<PatronFields>),
@@ -40,7 +40,7 @@ pub enum PatronCommand {
     /// Records that a staff member asked to see the patron's whole CPF; changes nothing
     /// else (interface §18.4: the whole CPF only by an explicit, logged action).
     RevealCpf(PatronId),
-    /// Sets the patron's OPAC password, or takes it away (docs/specs/opac/conta-do-leitor.md,
+    /// Sets the patron's OPAC password, or takes it away (docs/specs/opac/patron-account.md,
     /// items 1 to 4). Carries only the hash, never the password.
     SetPassword {
         /// The patron.
@@ -49,7 +49,7 @@ pub enum PatronCommand {
         password_hash: Option<String>,
     },
     /// The patron gives or takes back their consent to keep the reading history, on the
-    /// OPAC (docs/specs/opac/conta-do-leitor.md). Only the loans returned afterwards follow it.
+    /// OPAC (docs/specs/opac/patron-account.md). Only the loans returned afterwards follow it.
     SetReadingHistory {
         /// The patron.
         patron: PatronId,
@@ -58,12 +58,12 @@ pub enum PatronCommand {
     },
     /// Anonymizes the patron for good: personal data leaves the record, the reading
     /// history and the audit log; what was lent and owed stays, without a name
-    /// (docs/specs/circulacao/lgpd.md, items 1 to 7).
+    /// (docs/specs/circulation/lgpd.md, items 1 to 7).
     Anonymize(PatronId),
     /// Records that a staff member took a copy of everything kept about the patron; changes
-    /// nothing else (docs/specs/circulacao/lgpd.md, items 8 to 11).
+    /// nothing else (docs/specs/circulation/lgpd.md, items 8 to 11).
     Export(PatronId),
-    /// Applies the library's retention periods, once a day (docs/specs/circulacao/lgpd.md,
+    /// Applies the library's retention periods, once a day (docs/specs/circulation/lgpd.md,
     /// items 12 to 16).
     ApplyRetention {
         /// The library's day.
@@ -72,27 +72,27 @@ pub enum PatronCommand {
         retention: Retention,
     },
     /// Brings branches, categories and patrons from a Koha dump
-    /// (docs/specs/migracao/leitores-do-koha.md, item 16).
+    /// (docs/specs/migration/koha-patrons.md, item 16).
     MigrateKoha(Box<crate::koha_migration::KohaBatch>),
     /// Brings Koha's current loans and holds, after the patrons
-    /// (docs/specs/migracao/circulacao-do-koha.md).
+    /// (docs/specs/migration/koha-circulation.md).
     MigrateKohaCirculation(Box<crate::koha_migration::KohaCirculationBatch>),
     /// Brings Koha's patron accounts, after the loans
-    /// (docs/specs/migracao/circulacao-do-koha.md).
+    /// (docs/specs/migration/koha-circulation.md).
     MigrateKohaAccounts(Box<crate::koha_migration::KohaAccountBatch>),
     /// Brings Koha's returned loans, after the accounts
-    /// (docs/specs/migracao/circulacao-do-koha.md).
+    /// (docs/specs/migration/koha-circulation.md).
     MigrateKohaHistory(Box<crate::koha_migration::KohaHistoryBatch>),
     /// Brings Koha's circulation rules, after the branches, categories and policies
-    /// (docs/specs/migracao/troca-do-koha.md, item 7a).
+    /// (docs/specs/migration/koha-cutover.md, item 7a).
     MigrateKohaRules(Box<crate::koha_migration::KohaRulesBatch>),
     /// Brings part of Koha's calendar, after the branches (troca-do-koha.md, item 7b).
     MigrateKohaCalendar(Box<crate::koha_migration::KohaCalendarBatch>),
     /// Brings Koha's patron attribute types and values, after the patrons
-    /// (docs/specs/circulacao/patron-attributes.md, items 16 and 17).
+    /// (docs/specs/circulation/patron-attributes.md, items 16 and 17).
     MigrateKohaAttributes(Box<crate::koha_migration::KohaAttributesBatch>),
     /// Brings the names of Koha's status numbers and the Items' status dates, after the
-    /// catalog (docs/specs/circulacao/lost-items.md, item 17).
+    /// catalog (docs/specs/circulation/lost-items.md, item 17).
     MigrateKohaStatuses(Box<crate::koha_migration::KohaStatusesBatch>),
 }
 
@@ -161,7 +161,7 @@ pub struct PatronFields {
     /// Whether the reading history is kept.
     pub reading_history: ReadingHistory,
     /// The values of the additional fields; saving replaces them all
-    /// (docs/specs/circulacao/patron-attributes.md, item 9).
+    /// (docs/specs/circulation/patron-attributes.md, item 9).
     #[serde(default)]
     pub extra: Vec<crate::patron_fields::PatronExtra>,
 }
@@ -178,7 +178,7 @@ pub struct PatronUpdate {
 }
 
 /// How long the library keeps a patron's history and an expired patron
-/// (docs/specs/circulacao/lgpd.md, item 12); each period is off when `None`.
+/// (docs/specs/circulation/lgpd.md, item 12); each period is off when `None`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Retention {
     /// Days after which a returned loan or an ended hold loses its patron, even one who
@@ -488,7 +488,7 @@ pub struct Patron {
     pub extra_lines: Vec<crate::patron_fields::ExtraLine>,
 }
 
-/// Shortest OPAC password (docs/specs/opac/conta-do-leitor.md, item 3).
+/// Shortest OPAC password (docs/specs/opac/patron-account.md, item 3).
 pub const MIN_PASSWORD_CHARS: usize = 8;
 
 /// Longest OPAC password; bounds the work of hashing.
@@ -646,7 +646,7 @@ pub trait PatronDesk: Send + Sync {
     fn search(&self, query: &PatronQuery) -> Result<Vec<PatronRow>, PatronDeskError>;
 
     /// Everything kept about the patron, as one JSON document
-    /// (docs/specs/circulacao/lgpd.md, item 9); `None` when there is no such patron.
+    /// (docs/specs/circulation/lgpd.md, item 9); `None` when there is no such patron.
     ///
     /// # Errors
     ///

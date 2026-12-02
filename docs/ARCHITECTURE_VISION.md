@@ -1,131 +1,131 @@
-# Visão de arquitetura: núcleo BIBFRAME 2.0, borda MARC21/Koha e frontend
+# Architecture vision: BIBFRAME 2.0 core, MARC21/Koha boundary, and frontend
 
-> **Atenção (2026-11-14):** a diretriz de BIBFRAME completo ([ADR 0003](adr/0003-bibframe-completo.md), [spec](specs/catalogo/bibframe-completo.md)) substitui o que este documento diz sobre categoria de material, perfil de campos e subconjunto de propriedades: o núcleo implementa a ontologia inteira.
+> **Notice (2026-11-14):** the complete BIBFRAME directive ([ADR 0003](adr/0003-complete-bibframe.md), [spec](specs/catalog/complete-bibframe.md)) supersedes this document's material category, field profile, and property subset. The core implements the entire ontology.
 >
-> Status: aprovada por Paulo como direção em 2026-11-12 (21:59 BRT), junto com o novo nome do projeto, **Elzevir**. A parte A é a especificação dele, sem cortes de conteúdo. A parte B é o plano de integração com o código existente. Onde B diverge de A, a divergência está dita e justificada; Paulo aprovou o plano na íntegra, com as escolhas de B.2, em 2026-11-12 (22:07 BRT).
+> Status: Paulo approved this direction on 2026-11-12 (21:59 BRT), along with the new project name, **Elzevir**. Part A is his specification with all of its content retained. Part B is the plan for integration with the existing code. Where B differs from A, it states the difference and explains the reason. Paulo approved the full plan, including the choices in B.2, on 2026-11-12 (22:07 BRT).
 >
-> Quando aplicar: na tarefa 1.5 (parte 3) e 1.6 (núcleo e mapeamento), 1.8 e 1.9 (busca e listagem), 1.11 (round-trip), Fase 2 (Onda 1) e depois dela (Onda 2). Nada aqui interrompe a tarefa em andamento.
+> When to apply it: task 1.5 (part 3) and 1.6 (core and mapping), 1.8 and 1.9 (search and listing), 1.11 (round trip), Phase 2 (Wave 1), and after it (Wave 2). The current task can proceed uninterrupted.
 
-## Parte A. Especificação (Paulo, 2026-11-12)
+## Part A. Specification (Paulo, 2026-11-12)
 
-### Ordem obrigatória antes de implementar BIBFRAME 2.0, borda MARC21/Koha ou frontend
+### Required order before implementing BIBFRAME 2.0, the MARC21/Koha boundary, or the frontend
 
-1. **Planejamento integrado:** ler o estado do repositório e fazer um plano técnico que conecte esta especificação às peças existentes, sem quebrar o que funciona e sem duplicar lógica (parte B).
-2. **Memória persistente:** guardar esta especificação e o plano na memória do projeto e ligá-los no `CLAUDE.md`.
-3. **Execução na etapa correta:** aplicar o plano quando chegarmos ao núcleo BIBFRAME 2.0, à conversão MARC21/Koha e às Ondas 1 e 2 do frontend.
+1. **Integrated planning:** review the repository's current state and develop a technical plan that connects this specification to the existing pieces while preserving working behavior and avoiding duplicate logic (part B).
+2. **Persistent project memory:** store this specification and the plan in the project's memory and link to them in `CLAUDE.md`.
+3. **Implementation at the appropriate stage:** apply the plan when we reach the BIBFRAME 2.0 core, MARC21/Koha conversion, and frontend Waves 1 and 2.
 
-### A.1 Regra de ouro do modelo de dados: núcleo BIBFRAME 2.0 puro, MARC21 só na borda
+### A.1 Golden rule of the data model: pure BIBFRAME 2.0 core, MARC21 only at the boundary
 
-- **Núcleo 100% BIBFRAME 2.0 no SQLite.** Nenhuma tabela principal tem nome de etiqueta MARC (proibido `marc_245`, `tag_952`). A cadeia é **Hub** (opcional: traduções, adaptações, títulos uniformes) → **Work** (obra) → **Instance** (edição) → **Item** (exemplar físico ou digital).
-- **Entidades normalizadas.** Agentes (autores, tradutores, ilustradores, entidades), assuntos e identificadores (ISBN, ISSN, DOI) em tabelas próprias, ligados por tabelas de relacionamento com papéis semânticos (`written_by`, `translated_by`, `has_edition`, `exemplar_at`, `translation_of`).
-- **Categoria do material (`material_type`).** Cada Work/Instance registra a categoria (livro, mapa, partitura, audiovisual, digital, periódico). Ela define o ícone e o **perfil de campos** da catalogação: 12 a 20 campos relevantes por perfil, nunca formulários de 300 campos.
-- **MARC21 e Koha só na fronteira, com importação e exportação sem perdas.**
-  - O MARC21 existe só no parser e no serializador (`marc_to_bibframe` e `bibframe_to_marc`).
-  - Convenções do Koha mapeadas explicitamente:
-    - número de chamada: `082$a` / `090$a` e `952$o` → `call_number`;
-    - exemplares (`952`): `$p` → código de barras, `$a`/`$b` → unidade e localização (ver B.2, correção), `$y` → tipo de item, `$t` → número do exemplar;
-    - autoria (`100`/`110`/`700`/`710` com relator `$e`/`$4`), títulos (`245`, `240`, `130`), publicação (`260`/`264`), idioma (`008`/`041`), ISBN (`020$a`) e assuntos (`650`/`651`).
-  - Campos MARC sem mapeamento ficam preservados (`raw_marc_extra`, JSON ou MARCXML) para ida e volta sem perda.
+- **A 100% BIBFRAME 2.0 core in SQLite.** Keep MARC tag names out of all main tables (prohibit `marc_245` and `tag_952`). The chain is **Hub** (optional, for translations, adaptations, and uniform titles) → **Work** (work) → **Instance** (edition) → **Item** (physical or digital copy).
+- **Normalized entities.** Agents (authors, translators, illustrators, and organizations), subjects, and identifiers (ISBN, ISSN, DOI) have their own tables. Relationship tables link them by semantic role (`written_by`, `translated_by`, `has_edition`, `exemplar_at`, `translation_of`).
+- **Material category (`material_type`).** Each Work/Instance records a category (book, map, score, audiovisual, digital, serial). It determines the icon and cataloging **field profile**, with 12 to 20 relevant fields per profile and no forms with 300 fields.
+- **MARC21 and Koha stay at the boundary, with lossless import and export.**
+  - MARC21 exists only in the parser and serializer (`marc_to_bibframe` and `bibframe_to_marc`).
+  - Map Koha conventions explicitly:
+    - call number: `082$a` / `090$a` and `952$o` → `call_number`;
+    - items (`952`): `$p` → barcode, `$a`/`$b` → branch and location (see B.2 for the correction), `$y` → item type, `$t` → copy number;
+    - authorship (`100`/`110`/`700`/`710` with relator `$e`/`$4`), titles (`245`, `240`, `130`), publication (`260`/`264`), language (`008`/`041`), ISBN (`020$a`), and subjects (`650`/`651`).
+  - Preserve unmapped MARC fields (`raw_marc_extra`, JSON or MARCXML) for a lossless round trip.
 
-### A.2 API, busca e circulação
+### A.2 API, search, and circulation
 
-- **Respostas abaixo de 1 ms:** JSON enxuto para navegação em grafo sob demanda (só a vizinhança imediata do nó, nunca o acervo inteiro).
-- **Listagem de balcão:** a busca (Tantivy) devolve já na primeira linha título, autor principal, **número de chamada**, categoria do material, localização e exemplares disponíveis/emprestados.
-- **Circulação só no Item:** empréstimos, reservas e leitores se ligam ao Item, nunca à Work ou Instance.
-- **Privacidade (LGPD):** o OPAC nunca expõe leitores nem empréstimos nos endpoints do grafo. Na equipe, a camada Item → Empréstimo → Leitor fica oculta por padrão e só aparece com filtro autorizado.
+- **Responses under 1 ms:** compact JSON for on-demand graph navigation (only the node's immediate neighbors, with the full collection excluded).
+- **Circulation-desk listing:** the search engine (Tantivy) returns the title, primary author, **call number**, material category, location, and copies available or on loan in the first row.
+- **Circulation at the Item level only:** loans, holds, and patrons are linked exclusively to the Item.
+- **Privacy (LGPD):** OPAC graph endpoints never expose patrons or loans. In staff, the Item → Loan → Patron layer is hidden by default and appears only with an authorized filter.
 
-### A.3 Frontend (sem frameworks pesados: HTML semântico, CSS moderno, View Transitions API, SVG nativo, JS modular; 60–120 FPS)
+### A.3 Frontend (without heavy frameworks: semantic HTML, modern CSS, View Transitions API, native SVG, modular JS, 60–120 FPS)
 
-**Onda 1: balcão, listagem e grade de exemplares**
+**Wave 1: circulation desk, listing, and item grid**
 
-1. Listagem com número de chamada em destaque, ícone da categoria e expansão dos exemplares na própria linha.
-2. Ficha que mostra **só os campos preenchidos** no modo leitura.
-3. Edição **no lugar**: o bloco se expande, sem modal nem troca de página, mostrando os campos do perfil intercalados com os preenchidos. Fluxo de teclado (Ctrl+N) para catalogação contínua em lote.
-4. **Grade de exemplares estilo planilha** na Instance: tombo, código de barras, número de chamada, localização, situação; ver, filtrar, cadastrar e editar dezenas de uma vez.
+1. Listing with a prominent call number, a category icon, and inline expansion of items.
+2. A record view that shows **only populated fields** in read mode.
+3. **In-place** editing: the block expands without a modal or page change, interleaving profile fields with the populated fields. A keyboard workflow (Ctrl+N) supports continuous batch cataloging.
+4. **Spreadsheet-style item grid** on the Instance: inventory number, barcode, call number, location, and status. View, filter, add, and edit dozens at a time.
 
-**Onda 2: canvas horizontal de nós ("cordinhas")**
+**Wave 2: horizontal node canvas ("connecting lines")**
 
-1. Colunas da esquerda para a direita: Autoridades/Assuntos → Hub → Work → Instance → grade de Items, com rolagem e arraste horizontal.
-2. Ligações em SVG com curvas Bézier e rótulos em português simples ("escrito por", "tradução de", "edição", "exemplares").
-3. Ao clicar num nó, os blocos seguintes deslizam e as cordinhas acompanham, sem recarregar a página.
+1. Columns from left to right: Authorities/Subjects → Hub → Work → Instance → Item grid, with horizontal scrolling and dragging.
+2. SVG connections with Bézier curves and labels in plain Portuguese, corresponding to "written by," "translation of," "edition," and "items."
+3. Clicking a node slides the following blocks and moves the connecting lines with them without reloading the page.
 
-### A.4 Critério de validação
+### A.4 Validation criteria
 
-1. Plano de integração apresentado e salvo (este documento e o `CLAUDE.md`).
-2. Esquema SQLite e parsers MARC21 auditados contra A.1.
-3. `cargo test` com testes obrigatórios de ida e volta: exemplares `952`, números de chamada `082`/`090` e acentuação UTF-8.
-4. A Onda 1 só começa com o núcleo BIBFRAME 2.0 e os testes em Rust 100% verdes.
+1. Present and save the integration plan (this document and `CLAUDE.md`).
+2. Audit the SQLite schema and MARC21 parsers against A.1.
+3. Run `cargo test` with mandatory round-trip tests for `952` items, `082`/`090` call numbers, and UTF-8 accents.
+4. Wave 1 starts only once the BIBFRAME 2.0 core is in place and the Rust tests are 100% green.
 
-## Parte B. Plano de integração com o repositório
+## Part B. Repository integration plan
 
-### B.1 O que já existe e já obedece à regra de ouro
+### B.1 What already exists and follows the golden rule
 
-Auditoria feita em 2026-11-12 sobre `main` + PR #21 + a parte 2 da tarefa 1.5 (local):
+Audit conducted on 2026-11-12 against `main` + PR #21 + part 2 of task 1.5 (local):
 
-| Peça | Onde | Situação diante de A.1 |
+| Component | Location | Status against A.1 |
 |---|---|---|
-| Work, Instance, Item, Agente, Assunto, identificadores | `crates/elzevir-store/src/schema.rs` (migração 3), `crates/elzevir-domain/src/catalog.rs` | Já são tabelas tipadas sem nome de etiqueta MARC. Item tem `call_number`, `copy_number`, unidades, tipo, localização, coleção, situação, preços. |
-| Papéis das contribuições | `contributions.role` → `terms` (vocabulário relator) | Já semântico: guarda o código de relator (`aut`, `trl`, `ill`); o rótulo "escrito por" vem da tradução do código. |
-| MARC só na borda | `crates/elzevir-marc` (leitor ISO 2709, escrita ISO 2709/MARCXML, MARC-8/ISO 5426) | Já isolado: só `elzevir-store` e `elzevir-app` podem depender dele (`tools/layers.json`); o domínio não conhece MARC. |
-| Registro preservado | `source_records` (MARC original, byte a byte, por Instância) | Cobre o objetivo de `raw_marc_extra` com folga (ver B.2). |
-| Escrita única e leitura em pool | `elzevir-store` (thread escritora + `ReadPool`) | Base das respostas rápidas do grafo. |
-| Circulação no Item | `due_date.rs`, `calendar.rs` (domínio puro) | Ainda sem tabela de empréstimo; quando vier (Fase 3), referencia `items.id`. |
+| Work, Instance, Item, Agent, Subject, identifiers | `crates/elzevir-store/src/schema.rs` (migration 3), `crates/elzevir-domain/src/catalog.rs` | Already typed tables without MARC tag names. Item has `call_number`, `copy_number`, branches, type, location, collection, status, and prices. |
+| Contribution roles | `contributions.role` → `terms` (relator vocabulary) | Already semantic. It stores the relator code (`aut`, `trl`, `ill`). The label meaning "written by" comes from translating the code. |
+| MARC only at the boundary | `crates/elzevir-marc` (ISO 2709 reading, ISO 2709/MARCXML writing, MARC-8/ISO 5426) | Already isolated. Only `elzevir-store` and `elzevir-app` can depend on it (`tools/layers.json`). The domain is unaware of MARC. |
+| Preserved record | `source_records` (original MARC, byte for byte, per Instance) | More than meets the purpose of `raw_marc_extra` (see B.2). |
+| Single writer and pooled reads | `elzevir-store` (writer thread + `ReadPool`) | Basis for fast graph responses. |
+| Circulation on the Item | `due_date.rs`, `calendar.rs` (pure domain) | Loan table pending. When added (Phase 3), it references `items.id`. |
 
-Nada do que existe precisa ser desfeito. O plano **acrescenta**.
+The plan **adds** to the existing work, which remains in place.
 
-### B.2 Divergências e correções (para Paulo confirmar)
+### B.2 Differences and corrections (for Paulo to confirm)
 
-1. **`raw_marc_extra`.** Em vez de uma coluna nova com os campos não mapeados, o Elzevir mantém o MARC original inteiro em `source_records` e, na exportação de um registro editado, regenera os campos mapeados a partir do modelo e copia os demais do original. O conjunto de etiquetas mapeadas fica num só lugar no código (o mapeamento da tarefa 1.6). Motivo: uma coluna separada duplicaria dados e teria de ser mantida em sincronia; o original inteiro também permite exportar sem nenhuma diferença o registro que não foi editado. Se Paulo preferir a coluna explícita, ela é derivável a qualquer momento.
-2. **`952$a`/`$b`.** No Koha, `952$a` é a unidade de origem (`homebranch`), `952$b` a unidade atual (`holdingbranch`) e `952$c` a localização na estante (`location`). O mapeamento segue o Koha: `$a` → `home_branch`, `$b` → `holding_branch`, `$c` → `location`.
-3. **Tombo.** No Koha o tombo costuma ir em `952$i` (`stocknumber`, "número de inventário"). Entra como coluna `inventory_number` em `items`.
-4. **Nomes dos papéis.** Os relacionamentos usam códigos estáveis em inglês no banco (`translation_of`, relator `trl`); a interface mostra "tradução de", "traduzido por" pelo Fluent, como manda o `CLAUDE.md`.
+1. **`raw_marc_extra`.** Elzevir keeps the entire original MARC in `source_records`. Exporting an edited record regenerates mapped fields from the model and copies the others from the original. The set of mapped tags lives in a single place in the code (the mapping from task 1.6). A separate column would duplicate data and require synchronization. Keeping the entire original also lets us export an unedited record with no differences. If Paulo prefers an explicit column, it can be derived at any time.
+2. **`952$a`/`$b`.** In Koha, `952$a` is the home branch (`homebranch`), `952$b` is the current branch (`holdingbranch`), and `952$c` is the shelving location (`location`). The mapping follows Koha: `$a` → `home_branch`, `$b` → `holding_branch`, `$c` → `location`.
+3. **Inventory number.** In Koha the inventory number usually goes in `952$i` (`stocknumber`, "inventory number"). It is added as the `inventory_number` column in `items`.
+4. **Role names.** Relationships use stable English codes in the database (`translation_of`, relator `trl`). The interface displays the labels for "translation of" and "translated by" through Fluent, as required by `CLAUDE.md`.
 
-### B.3 Mudanças no núcleo (tarefa 1.5, parte 3: migração 4, antes da 1.6; feita em 2026-11-12, [ADR 0002](adr/0002-hub-relacoes-e-categoria.md))
+### B.3 Core changes (task 1.5, part 3: migration 4, before 1.6, completed on 2026-11-12, [ADR 0002](adr/0002-hub-relationships-and-category.md))
 
-1. **`hubs`**: `id`, `title`, `extra`, `row_version`; `works.hub_id` opcional (`REFERENCES hubs`). Na v1 nenhum registro importado cria Hub sozinho; Hub nasce de título uniforme (`130`/`240`) só quando a 1.6 decidir com teste, ou à mão.
-2. **`work_relations`**: `(work_id, kind, related_work_id, position)` com `kind` como `enum` estável no domínio (`TranslationOf`, `AdaptationOf`, `HasPart`...).
-3. **`material_type`** como `enum` estável no domínio (`Book`, `Map`, `Score`, `Audiovisual`, `Digital`, `Periodical`, ...) em `works` e `instances`. Na importação vem do líder 6/7 e do `008`/`007` (tarefa 1.6), não do tipo de item do Koha.
-4. **`IdentifierKind::Doi`** (e o que mais a 1.6 encontrar, como `ISMN`).
-5. **`items.inventory_number`** (tombo).
-6. Comandos de escrita e leitura da parte 2 ganham esses campos; testes de esquema como os de `catalog_tests`.
+1. **`hubs`**: `id`, `title`, `extra`, `row_version`, and optional `works.hub_id` (`REFERENCES hubs`). In v1, imported records never create a Hub on their own. A Hub is created from a uniform title (`130`/`240`) only when 1.6 makes that decision with a test, or manually.
+2. **`work_relations`**: `(work_id, kind, related_work_id, position)` with `kind` as a stable domain `enum` (`TranslationOf`, `AdaptationOf`, `HasPart`...).
+3. **`material_type`** as a stable domain `enum` (`Book`, `Map`, `Score`, `Audiovisual`, `Digital`, `Periodical`, ...) in `works` and `instances`. During import, it comes from leader positions 6/7 and `008`/`007` (task 1.6), with Koha item type excluded.
+4. **`IdentifierKind::Doi`** (and whatever else 1.6 identifies, such as `ISMN`).
+5. **`items.inventory_number`** (inventory number).
+6. Part 2 write and read commands gain these fields, with schema tests like those in `catalog_tests`.
 
-Spec afetada: `docs/specs/catalogo/modelo-bibliografico.md`; decisão: novo ADR 0002 (Hub, relações entre obras e categoria de material).
+Affected spec: `docs/specs/catalog/bibliographic-model.md`. Decision: new ADR 0002 (Hub, Work relationships, and material category).
 
-### B.4 Borda MARC21/Koha (tarefas 1.6, 1.10 e 1.11)
+### B.4 MARC21/Koha boundary (tasks 1.6, 1.10, and 1.11)
 
-- **Onde mora:** módulo de mapeamento em `elzevir-app` (função pura `marc_to_bibframe(&Record) -> NewRecord + Vec<NewItem>`) e o inverso `bibframe_to_marc`. O nome segue a especificação; nenhuma outra crate lê etiqueta MARC.
-- **Tabela de mapeamento** explícita, testada com snapshots `insta` (já previsto na 1.6), cobrindo a lista de A.1 e as correções de B.2.
-- **Testes de ida e volta obrigatórios** (A.4 item 3), em `cargo test`:
-  - registro com `952` repetido (vários exemplares), `082` e `090`, acentuação UTF-8 (`ç`, `ã`, `é`) e registro MARC-8 convertido;
-  - importar → exportar sem editar: igual byte a byte ao original;
-  - importar → editar um campo mapeado → exportar: só aquele campo muda.
-  - A fixture com `952` vem da exportação da equipe do oráculo (precisa da VM de volta), com leitor fictício.
+- **Location:** mapping module in `elzevir-app` (pure function `marc_to_bibframe(&Record) -> NewRecord + Vec<NewItem>`) and the inverse `bibframe_to_marc`. The name follows the specification. This crate alone reads MARC tags.
+- **Explicit mapping table**, tested with `insta` snapshots (already planned in 1.6), covering the list in A.1 and corrections in B.2.
+- **Mandatory round-trip tests** (A.4 item 3) in `cargo test`:
+  - a record with repeated `952` (multiple items), `082` and `090`, UTF-8 accents (`ç`, `ã`, `é`), and a converted MARC-8 record;
+  - import → export without edits: byte-for-byte identical to the original;
+  - import → edit a mapped field → export: only that field changes.
+  - The `952` fixture comes from a staff export on the oracle (requires the VM to be back) with a fictional patron.
 
-### B.5 API, busca e circulação
+### B.5 API, search, and circulation
 
-- **Grafo (JSON):** rotas em `elzevir-web` (`/api/v1/nodes/{tipo}/{id}` devolve o nó e a vizinhança imediata), lendo por uma porta nova em `elzevir-app` (`GraphReader`) implementada em `elzevir-store`. Respeita as camadas: a web não toca o banco.
-  - Meta de desempenho: < 1 ms no servidor para a vizinhança de um nó, medida com `criterion`, conforme a regra de otimizar só com benchmark.
-- **Listagem de balcão (1.8/1.9):** o esquema Tantivy guarda título, autor principal, número de chamada, categoria e localização; a contagem disponível/emprestado vem do SQLite numa consulta por página (já previsto na 1.9). Tela de balcão na Fase 2.
-- **Circulação (Fase 3):** `loans` e `holds` referenciam `items.id`. Nenhuma coluna de circulação em `works`/`instances`.
-- **LGPD:** a porta do grafo para o OPAC não tem método que alcance leitor ou empréstimo (o tipo não deixa); na equipe, a camada de circulação é uma porta separada exigindo a permissão de circulação.
+- **Graph (JSON):** routes in `elzevir-web` (`/api/v1/nodes/{tipo}/{id}` returns the node and its immediate neighbors), read through a new port in `elzevir-app` (`GraphReader`) implemented in `elzevir-store`. This respects the layers by keeping database access out of the web layer.
+  - Performance target: < 1 ms on the server for a node's neighbors, measured with `criterion` under the rule that optimization requires a benchmark.
+- **Circulation-desk listing (1.8/1.9):** the Tantivy schema stores the title, primary author, call number, category, and location. SQLite provides the available and on-loan counts in one query per page (already planned in 1.9). The circulation-desk screen is in Phase 2.
+- **Circulation (Phase 3):** `loans` and `holds` reference `items.id`. Circulation columns are excluded from `works`/`instances`.
+- **LGPD:** the OPAC graph port has no method that reaches patrons or loans (the type prevents it). For staff, circulation is a separate port requiring circulation permission.
 
 ### B.6 Frontend
 
-- **Coerente com a decisão atual** (doc 01 §2.3, doc 04): renderização no servidor com Askama + HTMX e "ilhas" pequenas de JS puro. A especificação acrescenta View Transitions, SVG nativo e JS modular, todos sem framework. Nenhuma mudança de stack.
-- **Onda 1 = Fase 2** (catálogo e editor). Perfis de campos por `material_type` como dados tipados (um arquivo por perfil, 12–20 campos), lidos pelo editor. Grade de exemplares como Web Component em JS puro, salvando por comandos `catalog.*` em lote.
-- **Onda 2:** depois da Onda 1, sobre a API do grafo (B.5).
-- **Pré-condição** (A.4 item 4): só começa com a parte 3 da 1.5, a 1.6 e os testes de ida e volta verdes.
+- **Consistent with the current decision** (doc 01 §2.3, doc 04): server-side rendering with Askama + HTMX and small "islands" of vanilla JS. The specification adds View Transitions, native SVG, and modular JS, all without a framework. The stack stays the same.
+- **Wave 1 = Phase 2** (catalog and editor). The editor reads field profiles by `material_type` as typed data (one file per profile, 12–20 fields). The item grid is a vanilla JS Web Component that saves through batch `catalog.*` commands.
+- **Wave 2:** after Wave 1, built on the graph API (B.5).
+- **Prerequisite** (A.4 item 4): starts only when part 3 of 1.5, 1.6, and the round-trip tests are green.
 
-A interação detalhada das Ondas 1 e 2 (listagem, foco 80/20, edição no lugar, grade, mesclagem e quarentena) está em [`UI_BIBFRAME_INTERACTION_SPEC.md`](UI_BIBFRAME_INTERACTION_SPEC.md).
+The detailed interaction for Waves 1 and 2 (listing, 80/20 focus, in-place editing, grid, merging, and quarantine) is in [`UI_BIBFRAME_INTERACTION_SPEC.md`](UI_BIBFRAME_INTERACTION_SPEC.md).
 
-### B.7 Renomear para Elzevir
+### B.7 Rename to Elzevir
 
-Feito em 2026-11-12, depois da parte 2 da tarefa 1.5: crates `atrium-*` → `elzevir-*`, binário `elzevir`, `atrium.toml` → `elzevir.toml`, variáveis `ATRIUM_*` → `ELZEVIR_*`, textos e documentação. Paulo renomeou o repositório no GitHub para `Elzevir`.
+Completed on 2026-11-12 after part 2 of task 1.5: crates `atrium-*` → `elzevir-*`, binary `elzevir`, `atrium.toml` → `elzevir.toml`, variables `ATRIUM_*` → `ELZEVIR_*`, text, and documentation. Paulo renamed the GitHub repository to `Elzevir`.
 
-### B.8 Ordem
+### B.8 Order
 
-1. PR #21 (modelo, parte 1) → parte 2 (comandos e leitura) → **renomear para Elzevir**.
-2. Tarefa 1.5 parte 3 (B.3) com ADR 0002.
-3. Tarefa 1.6 com o mapeamento de B.4, já com os testes de ida e volta.
-4. Segue a Fase 1 (1.7 a 1.12) com B.5 aplicado em 1.8/1.9.
-5. Fase 2 com a Onda 1; Onda 2 em seguida.
+1. PR #21 (model, part 1) → part 2 (commands and reads) → **rename to Elzevir**.
+2. Task 1.5 part 3 (B.3) with ADR 0002.
+3. Task 1.6 with the mapping in B.4, including the round-trip tests.
+4. Continue Phase 1 (1.7 through 1.12), applying B.5 in 1.8/1.9.
+5. Phase 2 with Wave 1, followed by Wave 2.

@@ -1,0 +1,98 @@
+# Editing Works and Instances (v0)
+
+> Status: v0, task 2.2. Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §9, the [bibliographic model](bibliographic-model.md), and [MARC21 mapping](marc21-mapping.md). Task criterion: **editing and exporting changes MARC only in the edited fields. Concurrent editing is rejected**.
+
+## 1. Behavior
+
+### Commands
+
+1. `catalog.update_work` (`CatalogCommand::UpdateWork`) changes parts of a Work. `catalog.update_instance` (`CatalogCommand::UpdateInstance`) changes parts of an Instance. Both go through the writer thread like any `WriteCommand::Catalog` and are recorded in `audit_log` with that `kind`.
+2. Each edit carries a list of changes, one per part, as an `enum` with data:
+   - Work (`WorkChange`): preferred title, classes, classification (number and scheme together), summary, target audience, languages, contributions, and subjects.
+   - Instance (`InstanceChange`): title, classes, edition, place, publisher, date, physical description, series, identifiers, notes, and the flag hiding it from the OPAC ([OPAC visibility](opac-visibility.md)).
+3. Lists (languages, contributions, subjects, identifiers, notes) are replaced in full in the new order. Existing Agents, Subjects, and vocabulary terms are reused, as when adding a record.
+4. If the same part appears twice in the list, the last one wins.
+5. Parts omitted by the edit stay as they are: Hub, relationships between Works, Items, and the source record.
+
+### Version and concurrency
+
+6. A Work edit specifies the Work's `row_version` (`InstanceView::work_version`) and an Instance edit specifies the Instance's `row_version` (`InstanceView::version`), read when the screen opened.
+7. If the stored version differs, the command is rejected with `CatalogRefusal::Stale { read, current }` and nothing is written: the change, `audit_log`, and effects are all omitted. The screen shows "Changed by someone else. Reload."
+8. The Instance version is the version of the whole record. It increases when the Instance, its Work, or one of its Items changes (the OPAC cache uses the same version). Therefore, an Instance edit opened before any of those changes is rejected. The Work version only increases when the Work itself changes.
+9. An accepted edit increments the version of what was edited and returns the new version (`CatalogOutput::WorkUpdated` or `InstanceUpdated`), so the screen can continue editing without rereading.
+10. Editing the Work also increments the version of **all** its Instances and queues `catalog.reindex_instance` for each one, because their page and MARC show the Work. Editing an Instance does the same just for that Instance.
+11. Empty change list: accepted if the version matches, without writing anything or incrementing the version.
+12. Unknown Work or Instance: `UnknownWork` or `UnknownInstance`.
+
+### Export and matching
+
+13. The source record stays the same. Export starts from that record and rewrites only the fields the model maps ([mapping](marc21-mapping.md) §1.5), so an unedited field is exported as received and other records are exported byte for byte.
+14. Changing identifiers rebuilds the ISBN and ISSN matching keys for that Instance. Koha's `biblionumber` key comes from the source record and is retained.
+
+### Permission
+
+15. All catalog commands require the `cataloguing` permission (`WriteCommand::permission`). Staff accounts require `administration`. The check happens where the person's request becomes a command (staff routes, task 2.5). The writer trusts what it receives. `elzevir staff add --cataloguing` grants the permission (and `--circulation` and `--patrons` grant the patron permissions, [patrons](../circulation/patrons.md)).
+
+### Editing from the screen (task 2.5)
+
+Task 2.5 has three parts, each in its own PR:
+
+- **2.5a, writes:** staff routes that become commands, with who edited in `audit_log`, validation, and per-field rejections (items 16 through 24).
+- **2.5b, form:** the focused block becomes an inline form with book and serial profiles and "Fields not yet filled in" (UI spec §4.1 and §4.2).
+- **2.5c, lists:** agents, subjects, languages, and identifiers as *chips*, with autocomplete from existing entities (UI spec §4.1, items 5 and 6).
+
+16. `POST /equipe/acervo/obra/{id}` edits the Work and `POST /equipe/acervo/instancia/{id}` edits the Instance. The body is JSON: `{"version": n, "changes": [...]}`, with a change per part in the same format as the command stored in `audit_log` (`{"Title": "..."}`, `{"Languages": ["por"]}`, `{"Summary": null}` to clear). What the screen sends is what is recorded.
+17. The route requires a staff session (missing: 401), an `X-Elzevir-Csrf` header matching the session token (mismatch: 403), and the `cataloguing` permission (missing: 403). This is the check from item 15.
+18. `audit_log` stores the account that made the edit (`audit_log.actor`, migration 9). Commands from outside a staff session (import, command line) have an empty `actor`.
+19. Before the command, validation checks the contents and rejects everything at once without writing anything, with a message per field (422 response, `{"errors": [{"field": "...", "message": "..."}]}`):
+    - the Work and Instance titles cannot be empty (spaces at the ends are trimmed);
+    - ISBN has 10 or 13 digits with a valid check digit (hyphens and spaces are ignored and discarded);
+    - ISSN has 8 characters with a valid check digit and is stored as `NNNN-NNNC`;
+    - a language code has three lowercase letters (MARC/ISO 639-2);
+    - empty text in an optional field clears it.
+20. `Stale` returns 409 with `{"current": n}`, and the screen shows "Changed by someone else. Reload" without closing the form. A missing Work or Instance returns 404.
+21. An accepted edit returns 200 with `{"version": n}` (the new version of what was edited), and the block rereads its fields.
+22. Message text comes from Fluent. The JSON includes the message key and text already in the interface language.
+23. Validation is a pure app-layer function (`validate_work_changes`, `validate_instance_changes`), tested on its own. The route just calls it.
+24. Editing the same part twice in a list follows item 4. The last one wins.
+
+#### Form in the focused block (2.5b)
+
+25. For users with the `cataloguing` permission, the focused Work or Instance block displays its fields as an **inline form**, in profile order. For other users, it continues to display only populated fields for reading (listing, item 42).
+26. There is no profile by category ([complete BIBFRAME](complete-bibframe.md), items 24 and 25). A new identifier starts as ISSN if the Work has the `bf:Serial` class, and as ISBN otherwise.
+27. All fields are always shown, filled or empty, with no collapsible section (complete-bibframe.md, items 24 and 25). The Work and Instance show each ontology property in fixed sections (stages 6a and 6b).
+28. Lists (contributions, subjects, identifiers, notes, languages) are rows with "+" to add and "×" to remove. Autocomplete *chips* are part 2.5c.
+29. **Done** (button or `Ctrl+Enter`) sends only changed parts in one edit, with the version read when the form opened. With no changes, nothing is sent.
+30. A rejection appears beside the field (item 19) or at the top of the block ("Changed by someone else. Reload," item 20). The form stays open with the person's entries.
+31. An accepted edit returns the block to the saved values (reread from the server) and updates the card title.
+32. A pending edit is never discarded silently. Pressing `Esc`, clicking another block, or closing the family with unsubmitted changes shows "Discard changes?" in the block with **Discard** and **Keep editing**. Nothing disappears without that choice.
+
+#### Lists with autocomplete (2.5c)
+
+33. When typing the name of an agent (contributions) or a subject, after two characters the screen suggests up to 10 **existing entities** whose names begin with the text entered, case-insensitively (ASCII only, accents count as typed). Source: `GET /equipe/acervo/sugestoes/agentes?q=` and `.../assuntos?q=`, with a staff session only, in alphabetical order.
+34. Choosing a suggestion (click, or `↓`/`↑` and `Enter`) fills the name and type (and the thesaurus for a subject), and the command links the row to the existing entity (item 3).
+35. A name that matches no existing entity gains the **"new"** marker next to the field, so creating an agent or subject is visible instead of a typing accident (UI spec §4.1, item 6).
+36. `Alt+↑` and `Alt+↓` move the row under the cursor. List order is saved order (item 3).
+37. A migration (10) creates `NOCASE` indexes on agent and subject names, so suggestions do not scan the table.
+
+
+#### ISBN in the field (2.12)
+
+38. On leaving the value field of an ISBN identifier, the screen asks the server (`GET /equipe/acervo/isbn?q=`, staff session only), which checks the same rule as the edit command: hyphens and spaces do not count, digits only except for `X` as the last ISBN-10 character, valid check digit, and `978` or `979` prefix for ISBN-13 (the `isbn13` rule, the same as matching. Previously the command accepted an ISBN-13 with a different prefix). The response says what the field stores and what to show, already in the display language. JavaScript just applies it.
+39. An invalid ISBN is marked in the field before saving, with "This ISBN is invalid." The edit command still rejects it (item 19). A valid ISBN-10 becomes an ISBN-13 in the field with the note "Converted from ISBN-10 …," and is stored and matched in that form. A valid `978` ISBN-13 shows its corresponding ISBN-10 as a note. `979` has no ISBN-10.
+40. Without the script, the command stores the ISBN as typed, without separators. Matching already compares it as ISBN-13. Imported records keep the ISBN as it came in the MARC record. Only the field the cataloger visited changes.
+
+## 2. Origin in Koha
+
+- Editing: `C4::Biblio::ModBiblio` (called by the `cataloguing/addbiblio.pl` editor), which rewrites the whole MARC record from the form.
+- Permission: `editcatalogue` (`installer/data/mysql/mandatory/userflags.sql`, flag 9).
+
+## 3. Parity
+
+`livre`: editing is interface and internal model. Elzevir intentionally differs from Koha in two ways: it writes only the edited parts (Koha rewrites the entire MARC record from the form) and rejects concurrent editing based on version. Required parity remains MARC export, preserved by item 13.
+
+Tests: `crates/elzevir-store/tests/editing.rs` (commands, version, export, keys) and `crates/elzevir-app/src/commands.rs` (permission).
+
+## 4. Outside this part
+
+- Editing the Hub, relationships between Works, and Items (2.7, item grid).

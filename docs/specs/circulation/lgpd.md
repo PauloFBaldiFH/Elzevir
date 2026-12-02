@@ -1,0 +1,74 @@
+# LGPD: patron privacy tools
+
+> Status: task 5.4 complete, parts a (anonymize a patron), b (export patron data), and c (retention periods for history and expired patrons). Based on Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 5 table, row 5.4), and [patrons](patrons.md) §6.
+
+## 1. Behavior
+
+### Anonymizing a patron
+
+1. The `patrons.anonymize` command takes a patron ID. It is irreversible, and the command itself in `audit_log` stores only the ID.
+2. It is rejected for patrons with an open loan (`patron-error-has-loans`) or active hold (`patron-error-has-holds`), and for missing or already anonymized patrons. On success, the record loses card number, surname, given name, CPF, date of birth, email, phone, address, staff note, and OPAC password. Card number becomes `anon-` followed by the ID (it is unique and required), surname becomes empty, reading history is turned off, and `anonymized_at` stores the time. Branch, category, enrollment, and expiry remain for statistics.
+3. Returned loans (`returned_loans`) and ended holds (`ended_holds`) remain without the patron. The account (debits, credits, and amounts paid) stays linked to the anonymized record because it is a library financial record.
+4. Notices already generated remain (what was notified and when), without their destination address.
+5. **`audit_log`.** Every logged command carrying the patron's card number or CPF loses personal fields from the object representing that patron (the fields in item 2 and the password hash from Koha migration). The rest of the command remains, and a namesake with a different card number and a different CPF is untouched. Identifiers come from the current record and logged edits (`patrons.update`). If an object for the patron carries another of their identifiers (old card number alongside CPF), that identifier is searched too, until no new ones appear.
+6. **On screen.** The edit form (`/equipe/leitores/{id}/editar`, patron permission) has an "Anonymize" section explaining what will be erased and a checkbox "I understand this cannot be undone." Submission goes to `POST /equipe/leitores/{id}/anonimizar`. An unchecked box returns 422 with the notice. A rejection redisplays the form with its message (422). On success, redirect (303) to patron search with "The patron has been anonymized."
+7. An anonymized patron disappears from search, the record page (404), the form, OPAC login, and SIP2. Rerunning Koha migration does not restore loans or holds for that patron.
+
+### Exporting a patron's data
+
+8. The `patrons.export` command receives the patron ID and only records in `audit_log` that staff made a copy (who and when), as with opening the record. A missing or anonymized patron is rejected.
+9. The copy is a JSON document (`"format": "elzevir-patron-export/1"`) containing everything Elzevir stores about the patron:
+   - `patron`: the whole record, with full CPF and branch and category names. The OPAC password appears only as `opac_password` (yes or no), never as the hash;
+   - `loans`, `returned_loans`, `holds`, `ended_holds`: open and returned loans, active and ended holds, each item with barcode and title;
+   - `account_lines` and `account_offsets`: the account line by line and movements between lines;
+   - `restrictions`, `notices`, and `notice_items`: suspensions and blocks, generated notices, and the items in each notice;
+   - `record_access`: when the record was opened, the CPF shown, or a copy made, without identifying who did it (the login is staff data, not patron data).
+   Each list includes every table column, so a new column appears automatically.
+10. Audit entries appear only as `record_access`. Registration and edit commands are represented by the record itself.
+11. **On screen.** The edit form (patron permission) has a "Patron data" section with a "Download data" button submitting to `POST /equipe/leitores/{id}/exportar`. The response is `leitor-{id}.json` for download (`Content-Disposition: attachment`, `Cache-Control: no-store`). The `audit_log` write happens before data leaves the server. The library is responsible for delivering the file to the requesting patron (LGPD, art. 18, II, and art. 19).
+
+### Retention periods
+
+12. Two periods in `[privacy]` in `elzevir.toml`, in days, both off by default:
+
+    ```toml
+    [privacy]
+    reading_history_days = 730      # histórico com leitor por até 2 anos
+    anonymize_expired_days = 1095   # leitor vencido há 3 anos é anonimizado
+    ```
+
+    An unknown key in the section is a server startup error.
+13. **History.** With `reading_history_days`, a returned loan or ended hold dated (in the library time zone) before today minus the period loses its patron link, even for a patron who consented to retention. The record stays without the patron, as in item 3.
+14. **Expired patrons.** With `anonymize_expired_days`, a patron whose expiry is today minus the period or earlier is anonymized as in item 2, with `audit_log` cleanup (item 5). A patron with an open loan, active hold, or outstanding debt on the account stays as is and is counted separately. Staff resolve the outstanding issue and the next run anonymizes the patron.
+15. **When it runs.** The server applies retention on startup and then hourly, alongside fines and notices, via `patrons.apply_retention`. The command only acts on the first run each day (`daily_runs`). The operational log records `patrons.retention_applied` with counts of history entries that lost their patron links, patrons anonymized, and patrons skipped for outstanding issues, or `patrons.retention_failed`.
+16. An anonymized patron is never deleted. The record stays for statistics and the account.
+
+## 2. Origin in Koha
+
+- `Koha::Patron::anonymize` (`reference/koha/Koha/Patron.pm`): rejects patrons with loans, clears personal columns, and marks `anonymized`. Koha fills required fields with random text. Here the card number becomes `anon-{id}` and the other fields become empty.
+- Koha has no patron data copy. The `GDPR_Policy` preference only requests consent to the privacy policy in OPAC.
+- `Koha::Old::Checkouts::anonymize` and `misc/cronjobs/batch_anonymise.pl --days`: history remains without the patron (item 13).
+- `misc/cronjobs/cleanup_database.pl` with `PatronAnonymizeDelay` (`Koha::Patrons::search_anonymize_candidates`): anonymizes those whose expiry was more days ago than the period (item 14). `LockExpiredDelay` and `PatronRemovalDelay` have no equivalents (item 16 and deviations).
+
+## 3. Parity
+
+`livre`. Evidence: `crates/elzevir-store/tests/patrons.rs` (changed card number and namesake spared in `audit_log`, second anonymization rejected), `crates/elzevir-store/tests/koha_migration.rs` (rejection with loans, history and account preserved without the patron, migration `audit_log` cleaned only for the patron, another migration run, export with record without hash, loans, holds, account and `record_access`, no other patron's data, copy rejected after anonymization), `patron_privacy` unit test, and `crates/elzevir/tests/patrons.rs` (permission, download with attachment header, confirmation, redirect, record 404, empty search). Periods: `crates/elzevir-store/tests/patrons.rs` (old history without the patron and recent history with them, only expired patron without outstanding issues anonymized, debt and loans spare patrons, same date does not repeat and the next day runs), `patron_retention` unit test (day count), and `crates/elzevir/src/config.rs` (`[privacy]` section).
+
+## 4. Edge cases
+
+1. Patron changed card number and kept CPF: original registration with old card number is found by CPF.
+2. Patron changed card number and removed CPF in the same edit: the logged edit has the new card number, and the old one is found only if another entry links it to that patron (item 5).
+3. Patron with outstanding debt: staff anonymization succeeds and debt stays on the anonymized record's account. Item 14 retention does not anonymize them while they owe.
+4. History period of 1 day: a loan returned yesterday retains the patron. One returned the day before yesterday loses the patron.
+
+## 5. Deviations
+
+- Koha anonymizes patron and history in separate steps (`anonymize` and `batch_anonymise.pl`). Here one command does both for the patron.
+- Koha leaves `action_logs` untouched. Elzevir cleans `audit_log` (item 5).
+- In Koha, `batch_anonymise.pl` spares patrons who chose to keep history "forever" (`privacy = 0`). In Elzevir the patron only chooses whether to keep history, and the library's period applies to everyone (item 13).
+- Koha anonymizes expired patrons only if they are also blocked (`LockExpiredDelay`) and does not check debt. Elzevir does not block accounts and spares patrons with debt (item 14).
+- Koha can delete anonymized patrons (`PatronRemovalDelay`). Elzevir keeps them (item 16).
+
+## 6. Limits
+
+Outside the command's reach: server logs on disk, earlier backups, and printed copies of notices and receipts. The library manages them under its retention policy.

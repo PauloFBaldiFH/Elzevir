@@ -1,0 +1,85 @@
+# Listing facets and filters
+
+> Status: task 2.10, parts a (index and application), b (listing strip), and c (worklists). Based on [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 2 table, row 2.10), [interface](../../UI_BIBFRAME_INTERACTION_SPEC.md) §20 item 8, [search](search.md), and [listing](listing.md).
+
+## 1. Behavior
+
+### Facets
+
+1. Eight facets, each with a stable name in the URL:
+
+   | Facet | Name | Value in the index |
+   |---|---|---|
+   | Branch | `branch` | home branch number for each item of the Instance, with no duplicates |
+   | Content | `content` | content name (`bf:content`) given by the description |
+   | Carrier | `carrier` | carrier name (`bf:carrier`) |
+   | Genre | `genre` | label of each `bf:genreForm` of the Work (LCGFT label for an IRI, complete BIBFRAME item 12) |
+   | Audience | `audience` | target audience as written (`521`), in full |
+   | Language | `language` | code of each language of the Work |
+   | Subject | `subject` | heading of each Work subject, in full |
+   | Year | `year` | first four consecutive digits in the publication date, from `1000` to `2999` |
+
+   There is no item type facet because Elzevir has no item type (Paulo, 2026-11-15).
+2. **Each facet counts families rather than records.** A family is a Hub with its Works or a Work without a Hub, as in the listing. A family with three Instances in Portuguese counts as 1 for `language=por`. The total of matching families is also returned.
+3. Each facet returns up to 20 values, highest count first, breaking ties alphabetically by value. An active filter value is always included, even if outside the top 20.
+
+### Filters
+
+4. A filter is a facet and a value, matched in full. Filters on different facets are combined with AND. Two values of the same facet are also combined with AND: `language=por` and `language=eng` ask for families with an Instance in both languages. Up to 16 filters per request apply. Extra filters and values longer than 200 characters are ignored.
+5. Search with text and filters uses text matching as before ([search](search.md)), with filters narrowing the results. With no text and with filters, listing comes from the index: all Instances that pass the filters, grouped by family as in search. Without text or filters, listing follows the database's alphabetical order ([listing](listing.md)).
+6. The OPAC does not use filters in this part.
+
+### Listing strip (part b)
+
+7. Each filter in the listing URL appears as `f=faceta:valor` (`/equipe/acervo?q=&f=language%3Apor`), repeated alongside `q`, `after`, and `from`. An `f` parameter without `:`, an unknown facet, or a value outside the bounds in item 4 is ignored.
+8. A strip directly below search, with no sidebar (interface §20, item 8), contains:
+   - the number of matching families;
+   - a menu for each facet with values (`<details>`, with no script), each value with its name and family count. Clicking adds the filter, while a value already active is highlighted with no link. With 16 filters, no value can add another;
+   - each active filter as a chip that removes only itself on click, and "Clear filters."
+9. Names for each value: the registered branch name, interface labels for content and carrier, the LC name for language, and genre, audience, subject, and year as they are in the index.
+10. The search form carries filters as hidden fields, so a new search keeps them. With filters, an entered code is just text (barcode scanning item 8 in [barcode scanning](barcode-scan.md) applies without filters).
+11. The strip appears in listing, search, and filtered search. It does not appear on the page for a scanned code (the family alone) or among the next page's rows. The next page carries the same filters.
+12. Facets for the whole catalog (no text and no filters), shown on every browse page, are cached by index reader generation and recalculated after each commit.
+
+### Worklists (part c)
+
+13. The strip starts with worklists as segmented buttons (interface §20, item 8): **Entire catalog**, **My recent**, and **Imported today**. The chosen list is marked (`aria-current`). Outside a list, "Entire catalog" is marked.
+14. Each list is a view of the listing with its own address: `/equipe/acervo?list=recent` and `?list=imported-today`. Unknown list names are ignored. Lists do not combine with text or filters. With `q` or `f`, search applies. Searching through the form leaves the list, and the buttons lead to the list without text or filters.
+15. **My recent**: families the signed-in user touched (created, edited, linked an authority to, or saved items for), read from `audit_log` through the entities of each command (the same source as [history](history.md)): a Work through its family, an Instance through its Work's family. Most recently touched family first. Families touched by the user's 2,000 latest commands are included.
+16. **Imported today**: families of Instances from a file (`catalog.import_record` and `catalog.add_record` with a source record) since today's midnight in the library's time zone, most recent first, among the day's 2,000 latest import commands. The time zone is `[library] time_zone` in `elzevir.toml` (IANA name such as `America/Sao_Paulo`), otherwise the system time zone.
+17. Families that no longer exist are removed from the list. The page has 30 families, as in the listing. The next page loads the same way (`from=`), without the strip. In a list, the strip has only the buttons, with no count or facet menus.
+18. Deferred because they depend on functionality that does not yet exist: **Quarantined** (quarantine comes with Wave 2 merging, interface §7) and **Incomplete for profile** (category-based profiles were removed with complete BIBFRAME, [ADR 0003](../../adr/0003-complete-bibframe.md). What "incomplete" means without a profile remains undecided).
+
+## 2. Origin in Koha
+
+Koha shows facets in OPAC and staff search (`C4::Search::getRecords` with `Koha::SearchEngine::Elasticsearch::QueryBuilder::build_query`, which requests aggregations; configurable facets in `admin/searchengine/elasticsearch/mappings.yaml` with `facet: 1`: author, subject, geographic subject, series, item type, home branch, current branch, location, language). It counts bibliographic records, and a new filter narrows the search (`limit=`). Elzevir counts families, has no item type, and adds content, carrier, genre, audience, and year.
+
+## 3. Parity
+
+`livre` (search and interface). Evidence:
+
+- `elzevir-search` (unit): documents with and without Hubs count per family, one-facet and two-facet filters, two values of one facet, active value outside the top 20 appears, year extracted from date, filters without text.
+- `elzevir-app::listing`: search with filters produces a page of families. Excess filters and overlong values are omitted.
+- `crates/elzevir/tests/search.rs`: counts match a count made directly in the database over its 200 test records.
+- `elzevir-web` (unit): URL filters and URLs for adding and removing, value names. `crates/elzevir-web/tests/staff_catalog.rs`: browse strip, filter alone triggers a search, chip, hidden field, active value with no link, unknown filter ignored, next-page rows have no strip.
+- `elzevir-search`: cached whole-catalog counts change after a commit.
+- `elzevir-store` (unit): "My recent" groups by family in most-recently-touched order, limited to the user. "Imported today" includes file imports after the supplied instant and excludes records created on screen. `elzevir-app::worklist`: pages without gaps or duplicates. `crates/elzevir-web/tests/staff_catalog.rs`: list buttons, selected list, list for the signed-in user, next page with `list=`.
+
+Performance (2.10 criterion: p95 < 50 ms on 1 million records): `cargo bench -p elzevir --bench opac` measures the browse and search pages with the strip, a filtered page (just `language:por`, and words with `language:por`), and the first through tenth pages of "Imported today." `ELZEVIR_BENCH_DIR` keeps the built catalog and runs the measurement again without importing.
+
+Measurement from 2026-11-19, on a 4-core machine, 1 million records, 2,000 pages each, with a warm system cache:
+
+| Page | p50 | p95 | p99 |
+|---|---|---|---|
+| Browse | 12.6 ms | **18.4 ms** | 31.4 ms |
+| Search | 13.5 ms | **21.7 ms** | 115.0 ms |
+| Filtered | 30.8 ms | **48.0 ms** | 54.7 ms |
+| "Imported today" | 15.0 ms | **19.8 ms** | 24.8 ms |
+
+Before this measurement, the filtered page reached a p95 of 120 ms and "Imported today" reached 78 ms. Three changes brought both below the criterion:
+
+- **Segments of up to 64 thousand documents.** Facets for a filter matching almost the whole catalog (985 thousand families) count each document. The executor spreads index segments across cores, but Tantivy's merge policy made a segment of 800 thousand, which one core had to handle. Elzevir uses the same policy with each merge capped at 64 thousand documents. Counting dropped from 90 ms to 43 ms, and word searches did not slow down. An existing index only gets smaller segments when rebuilt.
+- **Facets counted while the page loads.** Counting runs in its own thread while the search and the families for the page are read.
+- **Partial index of imports** (`audit_imports`, migration 43). "Imported today" used to read the JSON for each of the latest 2,000 commands to see if it had a source record: 50 ms. The index stores that condition, and the query dropped to 0.6 ms.
+
+The filtered page is 2 ms from the limit. A cold index, immediately after startup, is slower on the first requests.

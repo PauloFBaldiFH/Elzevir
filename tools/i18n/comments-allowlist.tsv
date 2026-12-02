@@ -1,0 +1,4 @@
+crates/elzevir-app/src/koha_prefs.rs	Update the reference in generated configuration guidance to the relocated sysprefs page.
+xtask/src/deviations.rs	Read the relocated deviations registry and its translated section heading while preserving machine-readable deviation records.
+xtask/src/i18n/markdown.rs	Validate rename map destinations and allow only verified path moves in fenced examples during this rename.
+xtask/src/sysprefs.rs	Generate the preferences page at its relocated path and translate the Markdown presentation strings while preserving preference mappings and defaults.

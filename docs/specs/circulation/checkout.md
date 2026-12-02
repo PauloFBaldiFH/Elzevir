@@ -1,0 +1,80 @@
+# Checkout
+
+> Status: task 3.4, parts a (pure domain decision) and b (the `circ.checkout` command and loans table), with the oracle recording. Based on Koha 26.05.05.
+
+## 1. Behavior
+
+### Checkout limit (`too_many`)
+
+1. The limit applies to the branch controlling checkout, the patron category, and the item policy. The caller resolves the branch (Koha: `CircControl`, the item's home branch by default) and identifies the branch for each current loan.
+2. The effective `maxissueqty` rule (or `maxonsiteissueqty` for on-site checkout) comes from `effective_rule` ([rules](rules.md), item 3). The following count against it:
+   - loans from the rule's branch when it names one;
+   - if the rule names a policy, only loans under that policy;
+   - if it applies to any policy, loans under policies with no `maxissueqty` rule of their own at the same branch for the rule's category or the patron's category.
+3. Next, all loans at the controlling branch count against `patron_maxissueqty` (and `patron_maxonsiteissueqty`), the branch and category rule.
+4. Comparison (Koha: `_check_max_qty`):
+   - an on-site loan counts as a regular loan when `ConsiderOnSiteCheckoutsAsNormalCheckouts` is enabled (default) and then counts against both limits;
+   - without an on-site limit, only the regular limit applies. A blank limit means unlimited;
+   - the rule value is read as a Perl number: the decimal number at the start of the text, rounded up, or 0 if none;
+   - a patron already holding as many loans as the limit allows is over the limit. Switching a loan of the same item between regular and on-site adds no loan.
+5. When no limit rule covers the request, nothing can be checked out (Koha: `NO_RULE_DEFINED`, maximum 0).
+6. The result gives the reason (regular, on-site, no rule), count, maximum as written in the rule, and rule scope.
+
+### Check (`check_checkout`)
+
+7. The check returns three lists, each in Koha order: blockers, confirmations, and warnings. Checkout is possible when the first list is empty.
+8. Order and effect:
+   - suspended patron: blocks ([suspension](suspension.md));
+   - patron with expired account: blocks;
+   - item checked out to the same patron: asks for renewal confirmation, and limits do not count;
+   - item checked out to someone else: asks for confirmation, or only warns that it will be checked in when `AutoReturnCheckedOutItems` is enabled (off by default);
+   - limit reached: asks for confirmation with `AllowTooManyOverride` enabled (default), otherwise blocks. With a limit of 0, first asks for confirmation that the patron cannot borrow;
+   - item not for loan (`notforloan` differs from 0): blocks, or asks for confirmation with `AllowNotForLoanOverride` enabled (off by default);
+   - withdrawn item (`withdrawn` greater than 0): blocks;
+   - restricted item (`restricted` equals 1): blocks;
+   - lost item: according to `IssueLostItem`, asks for confirmation, warns (default), or does nothing.
+9. Koha preferences are passed as `CheckoutSettings` with Koha defaults.
+
+### Loan period (`loan_rule`)
+
+10. The loan period comes from the effective branch, category, and policy rules, as in Koha:
+    - missing `issuelength` means 0 days. Missing `renewalperiod` means 0, and blank means "use `issuelength`";
+    - any `lengthunit` other than `hours` means days;
+    - blank or missing `daysmode` falls back to `useDaysMode` (default `Calendar`);
+    - `hardduedate` with no `hardduedatecompare` uses 0: every return is due on the fixed date. A `hardduedatecompare` outside -1, 0, and 1 never applies.
+
+### Command (`circ.checkout`)
+
+11. Requires circulation permission. Receives the patron, barcode, desk branch, whether the checkout is on-site, whether staff already confirmed, and time in the library time zone.
+12. Trim surrounding spaces from the barcode (Koha: `barcodedecode` without a filter). Unknown barcode, unknown patron, or unknown desk branch is rejected.
+13. The controlling branch is the branch where the item is (Koha: `CircControl` = `ItemHomeLibrary` with `HomeOrHoldingBranch` = `holdingbranch`, the defaults). The patron's current loans count by each item's branch. The due date uses that branch's rules and calendar, without opening hours or `ReturnBeforeExpiry` (the defaults), and is truncated to the minute.
+14. Blockers reject with their list. Required confirmations reject with their list until staff confirm. Warnings are returned with checkout.
+15. An already checked-out item is rejected even with confirmation. Staff check it in first ([check-in](check-in.md)), and renewal is added in task 3.5.
+16. Checkout stores patron, item, desk branch, time, due date, and whether it is on-site. The item moves to the desk branch and ceases to be lost (Koha: `AddIssue`).
+17. Loans are excluded from the import summary.
+
+### Outside this part
+
+18. Debt is covered by [patron accounts](account.md). Manual restrictions and current overdue loans come with the patron record. Holds the item fills are in [holds](holds.md), items 16 and 17. Lost card and invalid address (`GNA`, `LOST`) come with patron registration that records them. Elzevir has no parent item types, so Koha's parent-type limit rule does not apply here.
+
+## 2. Origin in Koha
+
+- `C4::Circulation::CanBookBeIssued` (order of rejections, preferences).
+- `C4::Circulation::TooMany` and `_check_max_qty`.
+- `C4::Circulation::GetBranchBorrowerCircRule` (`patron_maxissueqty`).
+- `C4::Circulation::AddIssue`, `GetLoanLength`, `GetHardDueDate`, `_GetCircControlBranch`; `Koha::CirculationRules::get_effective_daysmode`.
+- Tests: `t/db_dependent/Circulation/TooMany.t`.
+
+## 3. Parity
+
+`exigida`. Evidence: `crates/elzevir-domain/src/checkout.rs` tests port cases from `TooMany.t` (no rules, limits of 0, no on-site limit, on-site checkout filling that limit, blank limit, general and specific rules, patron limit, Perl numbers) and the order of `CanBookBeIssued`. `crates/elzevir-store/tests/checkout.rs` checks out through the command against the database: due date with calendar, renewal requested, limit, no rule, patron and item rejections, lost item. `crates/elzevir/tests/checkout_oracle.rs` replays each oracle response through the command in `scenarios/circulacao/emprestimo.koha.json` (no loans, limit 0, withdrawn item, policy limit, policy with its own limit not counting against the general limit, renewal, patron limit, general limit) and compares `blockers`, `confirms`, and `warnings` keys, count, maximum, and rule. `tools/checkout-recorder/record.py` records by checking out to the example patron in the disposable VM, querying `GET /api/v1/checkouts/availability`, checking everything back in, and verifying that rules and loans returned to their original state.
+
+## 4. Edge cases
+
+1. Rule text `"4 books"` means 4. Text `"many"` means 0, and nothing can be checked out.
+2. An all-policy rule with a limit of 3 and a rule specific to the DVD policy: DVD loans do not count against the 3.
+3. Renewal while at the limit: asks for no limit confirmation.
+
+## 5. Deviations
+
+None.

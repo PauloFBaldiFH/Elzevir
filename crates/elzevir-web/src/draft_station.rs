@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The capture station of a new family (docs/specs/catalogo/estacao-de-captura.md): each
+//! The capture station of a new family (docs/specs/catalog/capture-station.md): each
 //! draft source asked on its own, and the drafts it found kept in memory until approved.
 
 use std::collections::VecDeque;

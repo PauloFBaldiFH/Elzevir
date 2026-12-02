@@ -1,6 +1,6 @@
 {
  "koha_version": "26.05.05.000",
- "spec": "docs/specs/circulacao/emprestimo.md",
+ "spec": "docs/specs/circulation/checkout.md",
  "recorder": "tools/checkout-recorder/record.py",
  "patron": {
   "category": "B",

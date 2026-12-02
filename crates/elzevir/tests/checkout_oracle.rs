@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Each checkout the Koha oracle answered is answered the same by `circ.checkout`
-//! (docs/specs/circulacao/emprestimo.md; `scenarios/circulacao/emprestimo.koha.json`).
+//! (docs/specs/circulation/checkout.md; `scenarios/circulacao/emprestimo.koha.json`).
 
 #![expect(
     clippy::unwrap_used,

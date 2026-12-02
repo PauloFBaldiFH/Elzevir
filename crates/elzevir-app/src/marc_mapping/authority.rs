@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The heading of a MARC21 authority record (docs/specs/catalogo/fontes-de-autoridade.md,
+//! The heading of a MARC21 authority record (docs/specs/catalog/authority-sources.md,
 //! items 9 to 14), read by the same rules as the subject fields of a bibliographic record.
 
 use elzevir_domain::catalog::SubjectKind;

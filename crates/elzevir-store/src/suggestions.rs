@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Agents and subjects by the start of their name (docs/specs/catalogo/edicao.md, items 33
+//! Agents and subjects by the start of their name (docs/specs/catalog/editing.md, items 33
 //! to 37).
 
 use elzevir_app::catalog::CatalogReadError;

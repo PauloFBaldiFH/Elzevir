@@ -1,0 +1,38 @@
+# Renewal
+
+> Status: task 3.5, parts b and d. Holds and outstanding debt were added in task 3.10c. Suspension does not block desk renewal (`RestrictionBlockRenewing` off). Based on Koha 26.05.05.
+
+## 1. Behavior
+
+1. The `circ.renew` command requires circulation permission and takes the barcode, time (in the library's time zone), and whether staff override limits (Koha: `override_limit`).
+2. Rejections, in this order, with no writes:
+   - unknown barcode, then item not checked out (Koha: `no_checkout`);
+   - on-site checkout (`onsite_checkout`), even with a limit override;
+   - no renewals remaining (`too_many`): `renewalsallowed` is absent, empty, zero, or no greater than renewals already made, read as a Perl number;
+   - overdue (`overdue`), according to `OverduesBlockRenewing`: `allow` (default) never blocks, `block` blocks if any of the patron's loans is overdue, and `blockitem` only if this loan is overdue;
+   - outstanding debt (`too_much_owing`): the patron's balance, debits minus unused credits (`FineNoRenewalsIncludeCredits` enabled), exceeds 100 in the currency (`FineNoRenewals`, fixed to Koha's default);
+   - hold (`on_reserve`): an unfilled hold on this item, or a hold the item would fill under the same rules as check-in (`CheckReserves`). Any such hold blocks renewal even if another item of the record is available (`AllowRenewalIfOtherItemsAvailable` off);
+   - too soon (`too_soon`): with `norenewalbefore`, renewal is valid only from the due date minus that many days (or hours if `lengthunit` is `hours`). With `NoRenewalBeforePrecision` = `date` and a loan in days, start at the beginning of that date. The default `exact_time` uses the exact time. The rejection includes the earliest date.
+3. A limit override bypasses counts, overdue status, outstanding debt, and the earliest date. The hold still blocks renewal. In Koha, renewing an item on hold requires a different permission (`AllowRenewalOnHoldOverride`), which Elzevir does not have yet.
+4. Rules and calendar use the branch where the item is, the patron category, and item policy, as for [checkout](checkout.md), item 13.
+5. The new due date starts from the current due date (`ManualRenewalPeriodBase` = `date_due`, the default) or time of renewal (`now`), according to `[circulation] renewal_base` in `elzevir.toml` (`due_date` by default, or `now`. Koha cutover imports `now` through `import-koha-prefs`). This applies at the desk, in OPAC, in the API, and in SIP2. Calculation uses `renewalperiod` (or `issuelength` when `renewalperiod` is empty; absent counts as 0, as in Koha). The result is truncated to the minute, as Koha stores it.
+6. Renewal stores the new due date, increments the renewal count by one, and records the time. The closed loan carries the count.
+7. Renewing through checkout (the item is already with the same patron) is still rejected. Staff use renewal. The desk (3.6) brings both together.
+
+## 2. Origin in Koha
+
+- `C4::Circulation::CanBookBeRenewed`, `GetSoonestRenewDate`, `AddRenewal`, `GetRenewCount` (remaining renewals).
+
+## 3. Parity
+
+`exigida`. Evidence so far: `crates/elzevir-domain/src/renewal.rs` (pure decision), `crates/elzevir-store/tests/checkout.rs` (renewal through the command: too soon, renewal from the due date and from renewal time, count, override, no loan, closed loan count), and `crates/elzevir/tests/checkin_oracle.rs`, which replays `scenarios/circulacao/devolucao-renovacao.koha.json` (recorded by `tools/checkin-recorder/record.py`): too soon (`too_soon`), renewal with the branch calendar (same new date as Koha), and renewal limit (`too_many`). Debt and holds (`crates/elzevir-store/tests/checkout.rs`, tests for fines above the limit and for holds) were not recorded in the oracle, which has only one patron and does not allow a hold for someone else.
+
+## 4. Edge cases
+
+1. `renewalsallowed` = `"many"`: read as 0, no renewals.
+2. Empty `norenewalbefore`: no earliest date.
+3. Renewing an overdue loan with `allow`: renewal succeeds and the new due date starts from the old due date. With `renewal_base = "now"`, the period starts at renewal time.
+
+## 5. Deviations
+
+None.

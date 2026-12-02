@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The form of a focused Work or Instance, built from its profile
-//! (docs/specs/catalogo/edicao.md, items 25 to 32). Each field's `change` and each
+//! (docs/specs/catalog/editing.md, items 25 to 32). Each field's `change` and each
 //! column's `name` are the edit's own JSON names, so the script sends what the route reads.
 
 use elzevir_app::catalog::NewRecord;
@@ -182,7 +182,7 @@ fn field(
     }
 }
 
-/// The one field of the "+ Authority" form (docs/specs/catalogo/autoridades.md): the
+/// The one field of the "+ Authority" form (docs/specs/catalog/authorities.md): the
 /// class, the heading the suggestions complete, the role, and the role's details.
 pub(crate) fn link_field(t: &I18n) -> FormField {
     let roles = [

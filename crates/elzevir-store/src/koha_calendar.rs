@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.migrate_koha_calendar`: each row of Koha's calendar set in the same branch's
-//! calendar as `circ.change_calendar` sets it (docs/specs/migracao/troca-do-koha.md,
+//! calendar as `circ.change_calendar` sets it (docs/specs/migration/koha-cutover.md,
 //! item 7b).
 
 use std::collections::BTreeMap;

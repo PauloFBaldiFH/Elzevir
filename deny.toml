@@ -21,7 +21,7 @@ ignore = [
     "RUSTSEC-2026-0370",
     "RUSTSEC-2026-0371",
     "RUSTSEC-2026-0372",
-    # Typst 0.15.1 (elzevir-print, docs/specs/catalogo/etiquetas.md), its latest release,
+    # Typst 0.15.1 (elzevir-print, docs/specs/catalog/labels.md), its latest release,
     # accepted by Paulo on 2026-11-26. Six are maintenance notices: bincode and yaml-rust
     # (syntect), unsafe-libyaml (serde_yaml), paste (biblatex), rustybuzz and ttf-parser
     # (text shaping). The two quick-xml 0.38 advisories need untrusted XML; there

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `elzevir parity-koha`: Koha's own answers on a copy of the library against the
-//! Elzevir's on the same copy after the switch (docs/specs/migracao/koha-parity.md).
+//! Elzevir's on the same copy after the switch (docs/specs/migration/koha-parity.md).
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;

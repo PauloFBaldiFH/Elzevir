@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `catalog.change_items`: every Item of some Instances changed in one transaction, all
-//! or nothing (docs/specs/catalogo/lote.md, items 10 to 13).
+//! or nothing (docs/specs/catalog/batch.md, items 10 to 13).
 
 use elzevir_app::batch::{ItemRefusal, ItemsChange, MAX_BATCH_ITEMS};
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};

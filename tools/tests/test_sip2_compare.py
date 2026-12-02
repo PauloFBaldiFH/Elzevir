@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""The SIP2 comparison of part b of the desk day (docs/specs/migracao/desk-day.md)."""
+"""The SIP2 comparison of part b of the desk day (docs/specs/migration/desk-day.md)."""
 import importlib.util
 import io
 from contextlib import redirect_stdout

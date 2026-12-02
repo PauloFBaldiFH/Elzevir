@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Each branch's opening calendar: closed weekdays, annual holidays and dated entries
-//! (docs/specs/circulacao/calendario.md).
+//! (docs/specs/circulation/calendar.md).
 
 use elzevir_domain::calendar::{AnnualHoliday, Calendar, DatedEntry};
 use elzevir_domain::catalog::BranchId;

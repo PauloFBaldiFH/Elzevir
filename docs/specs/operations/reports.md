@@ -1,0 +1,145 @@
+# Fixed reports
+
+> Status: task 5.7. Basis: Koha 26.05.05, [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 5 table, row 5.7): predefined reports without free-form SQL.
+
+## 1. Behavior
+
+### Circulation
+
+1. A period includes its first and last days. A period that ends before it starts is rejected. A stored timestamp includes the library time zone, so its date is the date in that zone.
+2. **Checkout category.** An open checkout counts under the patron's current category. A closed checkout counts under the category the patron had at check-in, stored on the checkout (`returned_loans.category_id`, migration 68). It stays there even if the patron opts out of history, is anonymized, or leaves, as in Koha's `statistics` table. The migration fills in closed checkouts that still had a patron. Koha migration stores the migrated patron's category. Deleting a category moves its closed checkouts to "no category."
+3. **Circulation by branch and category.** For each branch and category, count checkouts during the period at the lending desk's branch and returns during the period at the receiving branch. Rows are ordered by branch name and category ("no category" last), followed by a total row.
+4. A checkout and return in the same period each count separately.
+
+### Collection
+
+5. **Collection by class and content.** Count active items by DDC main class and content type. The main class is the hundreds range (000 to 900) of the first spine label line (split as in [labels](../catalog/labels.md), item 4) that starts with three digits or more. `869.3 A474d` is 800–899, and `J 028.5 L732m` is 000–099. A call number without a class goes to "no class."
+6. Content comes from the Instance icon (Work and Instance, [complete BIBFRAME](../catalog/complete-bibframe.md), item 15). Use "not described" when there is no content description.
+7. Rows are ordered by class (no class last) and then by content type, followed by the total.
+
+### Patrons
+
+8. **Active patrons.** For each home branch and category, count non-anonymized patrons and, within that group, active patrons who checked out an item on or after the given date.
+9. Each patron stores the date of their last checkout (`patrons.last_issued_on`, migration 68, as a checkout marks Koha's `borrowers.lastseen`). Each checkout updates it, including desk, self-checkout, and Koha migration. Migration fills the date from checkouts that still had a patron. "Active since a date" means the last checkout occurred on or after that date, so the count is exact without retaining history.
+
+### Screen
+
+10. **Reports** at `/equipe/relatorios` are available to any signed-in staff member and contain only counts, without patron data. The link is in the Reports module in the navigation bar.
+11. The page has a form for each report. Circulation asks for a period (the first day of the month through today by default). Collection asks for nothing. Patrons asks for the start date (one year before today by default). The requested report appears in a table below the forms.
+12. Each table has a "Download CSV" link for the same report: `relatorio-circulacao.csv`, `relatorio-acervo.csv`, or `relatorio-leitores.csv`. It includes headers and text in the page language, the total row, and the inventory CSV cell rules (quoting and an `'` before values a spreadsheet would read as formulas).
+13. An invalid date, reversed period, or unknown report returns to the page with a message (422).
+
+### Institutional scope
+
+The three fixed reports aggregate data from all branches in the institution.
+The branch selected at the desk identifies where the circulation operation
+occurred. A staff account has institution-wide permissions and no list of
+authorized branches. The page and CSV check current `staff_interface`
+permission on each request. The studio also requires `report_studio`.
+Access to fixed totals grants no access to individual circulation records.
+
+## 2. Koha origins
+
+- `reports/issues_stats.pl` (circulation by branch and category over a period), `reports/catalogue_stats.pl` and `reports/catalog_by_itemtype.pl` (collection by call number and type), and `reports/borrowers_stats.pl` (patrons by category and branch, active with a checkout since a date).
+- The `statistics` table (category stored on each transaction) and `borrowers.lastseen`.
+
+## 3. Parity
+
+`livre` (reports are outside the areas requiring parity). Evidence includes:
+
+- **Unit.** Tests in `elzevir-domain::labels` (main class) and `elzevir-app::reports` (period).
+- **Store.** `crates/elzevir-store/tests/checkout.rs` performs checkouts and check-ins and compares each report with direct table counts (monthly checkouts and returns and items that have not been withdrawn). It also checks a return without history still counts under its category and checks active patrons since April and since March.
+- **Server.** `crates/elzevir/tests/patrons.rs` checks the page, navigation link, patrons, collection CSV, circulation total, and rejection of a reversed period.
+
+## 4. Edge cases
+
+1. A patron who does not retain history checks an item in. The closed checkout loses its patron and still counts under the category and branch.
+2. A period with no activity shows only a zero total row.
+3. An item without a call number goes to "no class."
+
+## 5. Deviations
+
+- Koha's `borrowers_stats.pl` counts only patrons with a closed checkout (`old_issues`) since the date as active. Elzevir also counts open checkouts.
+- Koha builds reports with free-form filters and cross-tabs (row × column). Elzevir supplies these three predefined reports. They exclude free-form SQL.
+
+## Reporting Studio • first analytical surface
+
+The item preview uses the `inventory_v1` relation. Each row corresponds
+to one institution item, including withdrawn items. The required integer
+fields are `item_id`, `instance_id`, `home_branch_id`,
+`holding_branch_id`, and `withdrawn` (0 or 1). The sample contains
+at most the first 1,000 items in ID order. The page reports when the collection
+extends beyond the sample. A run returns up to 100 rows and indicates
+truncation. Aggregates count only the sample.
+
+Institutional access to the preview requires an explicit grant. A written
+query also requires the SQL grant. Every run checks the account again.
+Blocks and SQL use the same isolated projection, keeping operator SQL away
+from the library database. No patron data is copied. See ADR 0009 and the
+matrix in `docs/evidence/reports-studio/` for coverage and remaining milestones.
+
+Saved definitions are private to the account and institution. Each save
+records a revision with the mode and original text or validated tree. The
+parameter value is excluded. Editing an existing definition requires the
+expected revision. Opening and saving revalidate access. Initial limits are
+100 reports per account and 100 revisions per report. The audit records the
+operation without its text.
+
+On a saved report, **Revision history** opens the current definition and
+lists accessible revisions newest first with their mode and date in UTC.
+Selecting a revision shows the SQL or block JSON as it was saved. The title
+shown is the current one. This is a private read-only view. History requires
+access to the current report, and each SQL revision also requires SQL
+permission. **Open current report** returns to the editor.
+
+In the library, **Make a copy** opens a new draft from the revision shown
+in the list. In history, it uses the selected revision. The draft carries
+that revision's mode and definition. The operator chooses a new name and
+saves a private report with its own history at revision 1. Opening
+revalidates access to the report and revision. Saving uses the same
+permission, unique-name, and report limit rules as manual creation.
+
+**Download definition** in history exports the selected revision to
+`report-definition.json`. This requires export permission and access
+to the revision. The JSON includes the format version (1), current name,
+and block or SQL definition. It contains operator-written text, which
+should be reviewed before sharing. Results, execution parameters,
+identities, and history are excluded. For example, a definition listing
+IDs in order can be transferred in this format.
+
+```json
+{"version":1,"name":"IDs dos exemplares","definition":{"blocks":{"version":1,"columns":["item_id"],"filter":null}}}
+```
+
+Under **New report / My reports**, **Import definition** accepts a JSON
+file of up to 32 KiB. The studio validates its version, fields, and
+definition. SQL requires the corresponding local permission and is
+validated against an empty projection. Import opens an editable private
+draft. Only **Save as private** creates the report, subject to local
+name and quota rules.
+
+In all three fixed reports, each measure can open as a bar chart. The
+ranking uses all groups in the query and shows up to 12 per measure in
+descending order, with an indication of the remaining groups. It is
+computed before creating the synthetic total row. The table and chart use
+the same read.
+
+The blocks' **Browse full inventory** mode can advance beyond the
+sample. Each page reads up to the next 1,000 items in ID order and
+shows up to 100 matches. An empty page may have a continuation if items
+remain. This is a live read, so changes between pages may affect results.
+Operator SQL and preview downloads use the sample.
+
+In **Download all matches**, choose CSV, TSV, or JSON. The export uses the
+current blocks and parameter value, starts at the first item, and traverses
+pages in ID order. It requires studio and export permissions. Each download
+uses the collection state observed on the first page. Changes committed
+during generation appear in the next export. Preparation allows 60 seconds
+and 32 MiB per file, including headers and delimiters. If it reaches a limit,
+the request reports rejection before the download starts.
+
+CSV and TSV use CRLF and separate fields with a comma and tab, respectively.
+A search with no matches produces only a header in those formats. The
+UTF-8 JSON has `version: 1`, `scope: "full_inventory"`,
+`columns` (names in projection order), and `rows` (rows in ID
+order with typed values). With no matches, `rows` is an empty list.
