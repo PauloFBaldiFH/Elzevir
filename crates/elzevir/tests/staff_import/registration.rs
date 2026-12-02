@@ -356,6 +356,13 @@ fn add_patron_registries(path: &Path) {
 
 #[test]
 fn combined_registration_rolls_back_both_classes_and_replays_across_staff_and_cli() {
+    joint_registration(false);
+}
+#[test]
+fn joint_catalog_rolls_back_on_second_item_then_links_authority_and_replays() {
+    joint_registration(true);
+}
+fn joint_registration(with_catalog: bool) {
     use elzevir_app::import::authority::digest;
     use serde_json::{Value, json};
     let dir = tempfile::tempdir().unwrap();
@@ -377,12 +384,10 @@ fn combined_registration_rolls_back_both_classes_and_replays_across_staff_and_cl
             .args(["--operator", "2"]);
         cmd
     };
-    let staged = command("stage-set")
-        .args(["--origin", "combined"])
-        .arg(p)
-        .arg(a)
-        .output()
-        .unwrap();
+    let mut stage = command("stage-set");
+    stage.args(["--origin", "combined"]).arg(p).arg(a);
+    let catalog = with_catalog.then(|| stage_catalog(data, &db, &mut stage));
+    let staged = stage.output().unwrap();
     assert!(staged.status.success(), "{staged:?}");
     let output = String::from_utf8(staged.stdout).unwrap();
     let id = output.split_whitespace().nth(1).unwrap();
@@ -398,6 +403,9 @@ fn combined_registration_rolls_back_both_classes_and_replays_across_staff_and_cl
             .arg(&p)
             .arg("--authority-plan")
             .arg(&a);
+        if let Some(sha) = &catalog {
+            cmd.args(["--catalog-sha256", sha]);
+        }
         if let Some(s) = stamp {
             cmd.args(["--confirm", s]);
         }
@@ -409,27 +417,45 @@ fn combined_registration_rolls_back_both_classes_and_replays_across_staff_and_cl
         serde_json::from_slice::<Value>(&output.stdout).unwrap()
     };
     let r = review();
-    assert_eq!(r["patrons"]["create"], 1);
-    assert_eq!(r["authorities"]["create"], 2);
-    let stamp = r["stamp"].as_str().unwrap();
-    db.execute_batch("CREATE TRIGGER fail_authority BEFORE INSERT ON authority_documents BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    assert_eq!(*r.pointer("/patrons/create").unwrap(), 1);
+    assert_eq!(*r.pointer("/authorities/create").unwrap(), 2);
+    let stamp = r.get("stamp").unwrap().as_str().unwrap();
+    if with_catalog {
+        assert_eq!(*r.pointer("/catalog/create").unwrap(), 1);
+        assert_eq!(*r.pointer("/catalog/items").unwrap(), 2);
+        assert_eq!(*r.pointer("/catalog/pending_headings").unwrap(), 1);
+        db.execute_batch("CREATE TRIGGER injected BEFORE INSERT ON items WHEN NEW.barcode='copy2' BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    } else {
+        db.execute_batch("CREATE TRIGGER injected BEFORE INSERT ON authority_documents BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    }
     assert!(!cli(Some(stamp)).status.success());
     let count = |sql| db.query_row(sql, [], |row| row.get::<_, i64>(0)).unwrap();
-    for sql in [
-        "SELECT count(*) FROM patrons",
-        "SELECT count(*) FROM patron_origins",
-        "SELECT count(*) FROM authority_documents",
-        "SELECT count(*) FROM audit_log WHERE kind='registrations.import'",
-    ] {
-        assert_eq!(count(sql), 0);
-    }
-    db.execute_batch("DROP TRIGGER fail_authority").unwrap();
-    confirm_registrations_on_staff(data, id, &patron, &authority, stamp);
+    assert_rolled_back(&db);
+    db.execute_batch("DROP TRIGGER injected").unwrap();
+    confirm_registrations_on_staff(
+        data,
+        id,
+        &patron,
+        &authority,
+        stamp,
+        catalog.as_deref().unwrap_or_default(),
+    );
     assert!(!cli(Some(stamp)).status.success());
     let again = review();
-    assert_eq!(again["patrons"]["unchanged"], 1);
-    assert_eq!(again["authorities"]["unchanged"], 2);
-    assert!(cli(again["stamp"].as_str()).status.success());
+    assert_eq!(*again.pointer("/patrons/unchanged").unwrap(), 1);
+    assert_eq!(*again.pointer("/authorities/unchanged").unwrap(), 2);
+    if with_catalog {
+        assert_eq!(*again.pointer("/catalog/previously_imported").unwrap(), 1);
+        assert_eq!(*again.pointer("/catalog/items").unwrap(), 0);
+        assert_eq!(count("SELECT count(*) FROM items"), 2);
+        assert_eq!(
+            count(
+                "SELECT count(*) FROM contributions c JOIN authority_nodes n ON n.agent_id=c.agent_id WHERE n.external_id='A1'"
+            ),
+            1
+        );
+    }
+    assert!(cli(again.get("stamp").unwrap().as_str()).status.success());
     assert_eq!(count("SELECT count(*) FROM patrons"), 1);
     assert_eq!(count("SELECT count(*) FROM authority_documents"), 1);
 }
@@ -440,6 +466,7 @@ fn confirm_registrations_on_staff(
     patron: &str,
     authority: &str,
     stamp: &str,
+    catalog: &str,
 ) {
     let (_server, addr) = start(data);
     let cookie = sign_in(addr, "bia");
@@ -453,7 +480,7 @@ fn confirm_registrations_on_staff(
     ))
     .to_owned();
     let args = format!(
-        "csrf={token}&revision=1&patron_plan={}&authority_plan={}",
+        "csrf={token}&revision=1&catalog_sha256={catalog}&patron_plan={}&authority_plan={}",
         elzevir_web_templates::url_encode(patron),
         elzevir_web_templates::url_encode(authority)
     );
@@ -469,4 +496,28 @@ fn confirm_registrations_on_staff(
         ),
         200,
     );
+}
+
+fn stage_catalog(data: &Path, db: &rusqlite::Connection, stage: &mut Command) -> String {
+    db.execute_batch("INSERT INTO circulation_policies(id,name) VALUES(1,'Book'); INSERT INTO koha_codes VALUES(1,1,'B'),(4,1,'BK');").unwrap();
+    let bytes = include_bytes!("../../../elzevir-store/tests/data/import-v4/joint-catalog.xml");
+    let path = data.join("catalog.xml");
+    std::fs::write(&path, bytes).unwrap();
+    stage.arg(path);
+    elzevir_app::import::authority::digest(bytes)
+}
+
+fn assert_rolled_back(db: &rusqlite::Connection) {
+    for sql in [
+        "SELECT count(*) FROM works",
+        "SELECT count(*) FROM instances",
+        "SELECT count(*) FROM items",
+        "SELECT count(*) FROM import_identities",
+        "SELECT count(*) FROM patrons",
+        "SELECT count(*) FROM patron_origins",
+        "SELECT count(*) FROM authority_documents",
+        "SELECT count(*) FROM audit_log WHERE kind='registrations.import'",
+    ] {
+        assert_eq!(db.query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+    }
 }

@@ -324,11 +324,39 @@ It binds both mappings, the private manifest, the revision and both native
 observations. One writer transaction applies both selections, including
 authority provenance and native links. A refusal in either class rolls back
 the transaction. After a lost reply, review again to distinguish previously
-committed identities from new ones. This selection covers patron registrations
-and authorities. Catalog objects and circulation require their own review.
+committed identities from new ones. The two required recipes cover patron registrations and authorities. The
+optional catalog member is described below. Circulation requires its own review.
 
 Reproduce the rollback and replay evidence with
 `cargo test --locked -p elzevir --test staff_import combined_registration`.
 The test stages a synthetic CSV and a MARCXML authority document, injects
 a database refusal during authority persistence and queries the database
 before retrying through Staff and the CLI.
+
+### Including a bibliographic member in the same confirmation
+
+The optional catalog selector on the Staff joint registration form identifies
+one more member of the same verified source set. In the CLI, pass its digest
+with `--catalog-sha256 SHA256` to both the review and confirmation invocations
+of `import register-both`. Omitting it retains the two-class operation and its
+approval contract. Select the source explicitly and inspect the catalog counts
+before confirming the top-level stamp.
+
+This adapter uses the existing bibliographic readers and the institution's
+type translations. It accepts up to 8 MiB of source, 1,024 bibliographic units
+and 64 MiB of serialized projection in a single transaction. Each unit needs
+a unique control number within its origin, format and assigning agency.
+Items need distinct barcodes and known branches and policies. An already
+imported source identity can be skipped only with identical original evidence
+and the expected item ownership. Changed originals require reconciliation.
+
+The review counts new instances, new items, previously imported sources and
+identified headings with pending targets. Native typed identifiers link new
+bibliographic occurrences to existing or newly imported authorities. Unresolved
+identifiers remain on the occurrence. A conflicting identifier, stale
+observation or writer failure refuses the transaction for all selected classes.
+The fixture `joint-catalog.xml` contains two items, a qualified contributor and
+a subject with an unresolved identifier.
+
+Run `cargo test --locked -p elzevir --test staff_import joint_catalog` to
+exercise failure at the second item, rollback, Staff confirmation and CLI replay.
