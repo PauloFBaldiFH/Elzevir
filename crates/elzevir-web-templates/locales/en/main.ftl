@@ -1774,4 +1774,3 @@ studio-import-definition = Import definition
 studio-definition-file = Report definition (JSON, up to 32 KiB)
 studio-open-draft = Open as draft
 studio-import-invalid = Choose a valid version 1 report definition, up to 32 KiB.
-import-authority-unprojected = Fields with information retained in the private original only

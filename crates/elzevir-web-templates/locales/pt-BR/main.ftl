@@ -1742,4 +1742,3 @@ registries-error-name = Informe um nome de até 256 caracteres. Os campos de con
 registries-error-taken = Outra linha desta lista já tem esse nome.
 registries-error-in-use = Este cadastro está em uso. Mova primeiro o que faz referência a ele.
 registries-error-unknown = Essa linha não existe mais.
-import-authority-unprojected = Campos com informação preservada apenas no original privado
