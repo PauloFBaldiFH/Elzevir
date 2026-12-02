@@ -1,25 +1,27 @@
-# Encerramento explícito do store — base da A7
+# Explicit store shutdown — foundation for A7
 
-## Comportamento
+## Behavior
 
-`Store::shutdown(self)` consome o store, fecha o pool de leitura, encerra a
-fila escritora e espera a conclusão dos comandos já aceitos. Na conexão da
-própria escritora, executa `PRAGMA optimize` e `wal_checkpoint(TRUNCATE)`.
-Não abre outra conexão de escrita e não perde respostas de comandos aceitos.
+`Store::shutdown(self)` consumes the store, closes the read pool, shuts
+down the writer queue, and waits for accepted commands to finish. It runs
+`PRAGMA optimize` and `wal_checkpoint(TRUNCATE)` on the writer's
+own connection. It opens no other write connection and preserves replies to
+accepted commands.
 
-O encerramento retorna erro de SQLite, pânico da escritora ou
-`StoreError::CheckpointBusy` se um leitor externo impedir o checkpoint.
-Assim, o servidor poderá distinguir uma parada limpa de manutenção incompleta.
-`Drop` mantém a limpeza de melhor esforço quando não há como retornar o erro.
+Shutdown returns an SQLite error, writer panic, or
+`StoreError::CheckpointBusy` if an external reader prevents the checkpoint.
+The server can then distinguish clean shutdown from incomplete maintenance.
+`Drop` retains best-effort cleanup when it cannot return an error.
 
-## Origem e paridade
+## Origin and parity
 
-Não porta comportamento do Koha. Concretiza a parada com checkpoint da A7 do
-roadmap operacional, preservando a escritora única do doc 04. É a base de
-armazenamento; este PR não registra serviços nem muda sinais do processo.
+This implements the checkpoint shutdown in A7 of the operational roadmap
+and retains the single writer from doc 04. There is no Koha behavior to
+port. This PR provides the storage foundation, with service registration
+and process signals outside its scope.
 
-## Verificação
+## Verification
 
-- Comando enfileirado é confirmado antes do retorno; WAL fica ausente ou vazio.
-- A base pode ser reaberta com o dado confirmado.
-- Leitor externo com snapshot ativo produz erro explícito de checkpoint.
+- A queued command is acknowledged before return and the WAL is absent or empty.
+- The database can be reopened with the committed data.
+- An external reader with an active snapshot causes an explicit checkpoint error.

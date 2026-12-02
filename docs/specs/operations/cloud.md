@@ -1,45 +1,52 @@
-# Conexões e planos de nuvem — P9/P10
+# Cloud connections and plans — P9/P10
 
-Conexões são institucionais, identificadas por ID aleatório, com um arquivo
-rclone privado por conexão. Não importam nem sobrescrevem a configuração global
-do usuário. A lista de providers e os formulários vêm de `config providers` e
-da máquina de estados `config update --all --non-interactive` do executável
-verificado. Campos sensíveis são mascarados; o estado completo e tokens ficam
-somente em arquivos privados. Não mostra ajuda dinâmica que possa incluir
-segredos em comandos de autorização. Perguntas opcionais aceitam o padrão.
+Connections belong to an institution, have random IDs, and each get a private
+rclone file. They neither import nor overwrite the user's global configuration.
+The provider list and forms come from the verified executable's
+`config providers` and `config update --all --non-interactive`
+state machine. Sensitive fields are masked. Full state and tokens stay in
+private files. Dynamic help is omitted because authorization commands may
+contain secrets. Optional questions accept the default.
 
-Respostas usam ambiente privado do subprocesso (`RCLONE_STATE`/`RCLONE_RESULT`),
-com limpeza de variáveis rclone herdadas e nível NOTICE para permitir o endereço de autorização, sem ativar debug. Nunca argumentos nem
-shell. Senhas de opções `IsPassword` são obscurecidas via stdin antes de
-responder, como o configurador nativo. Obscure não substitui permissões privadas
-nem a cifra age do backup. OAuth usa o callback local do rclone; o painel mostra
-somente o link local `/auth` na porta 53682. Tokens recebidos não entram no
-histórico. Fluxos interrompidos preservam estado para repetir a resposta.
+Replies use the subprocess's private environment
+(`RCLONE_STATE`/`RCLONE_RESULT`). The server clears inherited rclone
+variables and sets NOTICE to allow the authorization address without enabling
+debug. It never uses arguments or a shell for replies. Passwords for
+`IsPassword` options are obscured through stdin before replying, as in
+the native configurator. Obscure still requires private permissions and
+backup age encryption. OAuth uses rclone's local callback. The panel shows
+only the local `/auth` link on port 53682. Received tokens stay out of
+history. Interrupted flows keep the state needed to retry a reply.
 
-Crypt é outra conexão gerenciada usando o provider `crypt` e referência a uma
-conexão pronta. Segredos seguem o mesmo formulário. Um teste envia um arquivo
-fictício com nome aleatório para subdiretório específico e só remove o próprio
-arquivo de teste depois de verificar o envio. Nunca usa sync nem purge.
+Crypt is a separate managed connection using the `crypt` provider and
+a reference to a ready connection. Secrets use the same form. A test sends a
+fictional file with a random name to a specific subdirectory and removes
+only its own test file after verifying the upload. It never uses sync or purge.
 
-Planos definem ID, conexão pronta, subdiretório relativo sem travessia, retenção
-de 1 a 365, horário diário e fuso IANA. Agendas desativadas não executam nada.
-O trabalhador faz snapshot cifrado, envia por copyto e verifica com check
-(download em streaming quando necessário). Só então registra o artefato remoto
-como concluído e aplica retenção dos IDs pertencentes ao plano. Falha remota
-não remove a cópia local nem promove sucesso no histórico. Arquivos estranhos
-no remoto não são candidatos a retenção. Um mesmo plano nunca executa duas
-vezes por data civil, inclusive em mudança de fuso/relógio ou reinício.
+Plans specify an ID, a ready connection, a relative subdirectory without
+traversal, retention from 1 to 365, a daily time, and an IANA time zone.
+Disabled schedules do not run. The worker creates an encrypted snapshot,
+sends it with copyto, and verifies it with check (streaming the download if
+needed). Only then does it record the remote artifact as complete and apply
+retention to IDs belonging to the plan. Remote failure keeps the local copy
+and records no success in history. Unrecognized remote files are ineligible
+for retention. A plan runs at most once per calendar date, even after a
+clock or time zone change or restart.
 
-O configurador e as transferências rodam exclusivamente na conta limitada do
-servidor. O cliente elevado instala o executável e envia intenções pelo IPC;
-não executa rclone sobre configurações graváveis pelo daemon. O IPC admite
-frames de até 32 KiB e respostas de 64 KiB. Respostas privadas ficam em arquivo
-0600 até o trabalho começar, são consumidas antes da execução e nunca entram no
-histórico. Uma interrupção descarta entradas pendentes e pede nova resposta.
-## Ambiente herdado no Windows
+Configuration and transfers run only under the restricted server account.
+The elevated client installs the executable and sends requests over IPC.
+It never runs rclone against daemon-writable configuration. IPC allows
+frames up to 32 KiB and responses up to 64 KiB. Private replies stay in a
+0600 file until the job starts, are consumed before execution, and never
+enter history. An interruption discards pending inputs and asks for a new reply.
+## Inherited environment on Windows
 
-A limpeza de variáveis herdadas de rclone ignora maiúsculas/minúsculas no
-prefixo RCLONE_, pois o Windows trata nomes de ambiente dessa forma. Assim,
-flags de depuração ou configuração com grafia mista não contornam a limpeza.
+Inherited rclone variable cleanup treats the RCLONE_ prefix as case-insensitive
+because Windows environment names are case-insensitive. Mixed-case debug or
+configuration flags therefore cannot bypass cleanup.
 
-A descoberta admite nomes técnicos compostos como `google cloud storage` quando constam do catálogo do binário rclone. O nome tem até 64 bytes e cada palavra contém apenas letras ASCII minúsculas, números e sublinhado. Um espaço separa cada palavra. A configuração envia o nome como um único argumento ao executável. Nomes de opções continuam sujeitos à validação mais restrita.
+Discovery accepts compound technical names such as `google cloud storage`
+when listed by the rclone binary. A name is at most 64 bytes and each word
+contains only lowercase ASCII letters, numbers, and underscores. One space
+separates each word. Configuration sends the name as a single executable
+argument. Option names still use stricter validation.

@@ -1,49 +1,53 @@
-# Logs operacionais estruturados — A3.3
+# Structured operational logs — A3.3
 
-## Comportamento
+## Behavior
 
-1. `serve` inicia logs depois de adquirir a trava e abrir a pasta de dados.
-   Grava uma linha JSON por evento em `logs/elzevir.DATA.jsonl`, com data UTC,
-   rotação diária e retenção de no máximo sete arquivos do namespace reservado
-   ao appender (prefixo `elzevir`, sufixo `jsonl`). Arquivos de outros nomes
-   são preservados. A retenção ocorre na abertura e na rotação.
-2. A API de emissão aceita apenas eventos conhecidos: `server.started`,
-   `server.stopped`, `server.failed`, `indexer.committed`, `indexer.failed`,
-   `indexer.panicked` e `runtime.cleanup_failed`. O contexto é `institution = local`
-   (uma instituição por processo) e a identidade aleatória da execução. Início
-   inclui PID; commits incluem apenas a contagem numérica de efeitos.
-3. Ciclos vazios não geram eventos; falhas de indexação registram código e
-   mensagem estáticos, mantendo a tentativa no ciclo seguinte. Não registram
-   o erro bruto da dependência. Falhas após configurar a execução produzem
-   `server.failed`; erros anteriores à criação do contexto continuam no terminal.
-4. Somente o alvo exato `elzevir::ops` e níveis INFO/WARN/ERROR são habilitados.
-   Não inclui spans nem aceita configuração de filtro pelo ambiente. URLs,
-   consultas, headers, corpos, credenciais, leitores, caminhos de dados e
-   mensagens brutas de dependências não entram nos eventos.
-5. A fila tem capacidade de 1.024 linhas e aplica contrapressão ao produtor
-   quando cheia, sem descartar eventos por saturação. Na parada normal, encerra
-   e aguarda o indexador antes do evento final e da descarga da fila.
-   `server.stopped` descreve a parada dos listeners/indexador; confirmação
-   explícita do checkpoint no `serve` e prazos de serviço ficam para a A7.
-6. `logs` precisa ser um diretório regular, sem link simbólico. Links no namespace
-   de arquivos do appender são recusados antes da abertura. Falha ao configurar
-   a gravação impede o início. As permissões dos logs são herdadas da pasta;
-   `init` já cria a pasta de dados privada em Unix.
+1. `serve` starts logging after acquiring the lock and opening the data
+   directory. It writes one JSON line per event to `logs/elzevir.DATA.jsonl`,
+   with a UTC date, daily rotation, and retention of at most seven files under
+   the appender's reserved naming pattern (prefix `elzevir`, suffix
+   `jsonl`). Other file names are preserved. Retention runs at open and
+   rotation.
+2. The event API accepts only known events: `server.started`,
+   `server.stopped`, `server.failed`, `indexer.committed`,
+   `indexer.failed`, `indexer.panicked`, and `runtime.cleanup_failed`.
+   The context is `institution = local` (one institution per process)
+   and the random run identity. Startup includes the PID. Commits include
+   only the numeric effect count.
+3. Empty cycles generate no events. Indexing failures record a static code and
+   message and retry on the next cycle. They omit the raw dependency error.
+   Failures after the run is configured produce `server.failed`. Errors
+   before the context is created still go to the terminal.
+4. Only the exact `elzevir::ops` target and INFO/WARN/ERROR levels are
+   enabled. Spans and environment filter configuration are excluded. Events
+   omit URLs, queries, headers, bodies, credentials, patrons, data paths, and
+   raw dependency messages.
+5. The queue holds 1,024 lines and applies backpressure to the producer when
+   full. Saturation does not drop events. Normal shutdown stops and waits for
+   the indexer before the final event and queue flush. `server.stopped`
+   describes shutdown of the listeners and indexer. Explicit checkpoint
+   confirmation in `serve` and service timeouts come in A7.
+6. `logs` must be a regular directory and cannot be a symlink. Links in
+   the appender's file namespace are rejected before open. Logging setup
+   failure prevents startup. Logs inherit the directory permissions.
+   `init` already creates a private data directory on Unix.
 
-## Origem e escopo
+## Origin and scope
 
-Melhoria operacional sem paridade com Koha, baseada na A3 da análise do painel
-fornecida por Paulo. `tracing`, `tracing-subscriber` e `tracing-appender` fornecem
-os eventos, formato JSON e rotação; passam pelas verificações de licença do projeto.
-A consulta `status` continua sem criar logs ou abrir SQLite. Esta entrega conclui
-os recortes de saúde, estado e logs da A3; IPC administrativo e painel seguem depois.
+An operational improvement without Koha parity, based on A3 of the panel
+assessment provided by Paulo. `tracing`, `tracing-subscriber`, and
+`tracing-appender` provide events, JSON formatting, and rotation. They
+pass the project license checks. The `status` query still creates no
+logs and does not open SQLite. This delivery completes the health, status,
+and logging slices of A3. Administrative IPC and the panel follow.
 
-Queda abrupta, disco cheio, erro de escrita ou esgotamento do prazo de descarga
-podem impedir persistência e retenção; não se trata de um log de auditoria transacional.
-Visualização/exportação, métricas e níveis configuráveis ficam para etapas próprias.
+An abrupt exit, a full disk, write errors, or an expired flush deadline can
+prevent persistence and retention. This log has no transactional audit
+guarantee. Viewing and exporting, metrics, and configurable levels are
+separate stages.
 
-## Verificação
+## Verification
 
-Testes cobrem JSON, contexto, retenção, arquivos alheios, isolamento de spans e
-alvos, requisições com marcadores secretos, falha de inicialização, links e
-parada com eventos finais descarregados em Unix.
+Tests cover JSON, context, retention, unrelated files, isolation of spans and
+targets, requests with secret markers, startup failure, links, and shutdown
+with final events flushed on Unix.
