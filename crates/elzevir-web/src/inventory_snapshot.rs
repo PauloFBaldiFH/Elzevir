@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Generate the complete inventory export privately before advertising a successful download.
+//! Count or export matching inventory items in a single bounded read transaction.
 
 use std::fs::File;
 use std::io::{Read, Seek, Write};
@@ -23,16 +23,30 @@ pub(super) enum Format {
     Json,
 }
 
-impl Format {
+#[derive(Clone, Copy)]
+pub(super) enum Action {
+    Count,
+    Download(Format),
+}
+
+pub(super) enum Prepared {
+    Count(u64),
+    Download(Export),
+}
+
+impl Action {
     pub(super) fn from_action(action: &str) -> Option<Self> {
         match action {
-            "full_csv" => Some(Self::Csv),
-            "full_tsv" => Some(Self::Tsv),
-            "full_json" => Some(Self::Json),
+            "count" => Some(Self::Count),
+            "full_csv" => Some(Self::Download(Format::Csv)),
+            "full_tsv" => Some(Self::Download(Format::Tsv)),
+            "full_json" => Some(Self::Download(Format::Json)),
             _ => None,
         }
     }
+}
 
+impl Format {
     fn attachment(self) -> (&'static str, &'static str) {
         match self {
             Self::Csv => ("text/csv; charset=utf-8", "inventory-full.csv"),
@@ -121,8 +135,8 @@ pub(super) async fn prepare(
     state: &AppState,
     definition: Definition,
     value: i64,
-    format: Format,
-) -> Result<Export, StatusCode> {
+    action: Action,
+) -> Result<Prepared, StatusCode> {
     let reader = state.reports.clone().ok_or(StatusCode::NOT_FOUND)?;
     let slot = Arc::clone(&state.inner.report_slots)
         .try_acquire_owned()
@@ -139,24 +153,34 @@ pub(super) async fn prepare(
             Ok(())
         };
         check_request()?;
-        let file = tempfile::tempfile().map_err(|_| PreviewError::Unavailable)?;
-        let mut export = Export {
-            format,
-            wrote_rows: false,
-            file,
-            bytes: 0,
-            slot,
+        let mut result = match action {
+            Action::Count => Prepared::Count(0),
+            Action::Download(format) => Prepared::Download(Export {
+                format,
+                wrote_rows: false,
+                file: tempfile::tempfile().map_err(|_| PreviewError::Unavailable)?,
+                bytes: 0,
+                slot,
+            }),
         };
         reader.visit_inventory_snapshot(&definition, value, &mut |page, last| {
             check_request()?;
-            export.append(page, last)
+            match &mut result {
+                Prepared::Count(count) => {
+                    *count += page.rows.len() as u64;
+                    Ok(())
+                }
+                Prepared::Download(export) => export.append(page, last),
+            }
         })?;
-        export
-            .file
-            .rewind()
-            .map_err(|_| PreviewError::Unavailable)?;
+        if let Prepared::Download(export) = &mut result {
+            export
+                .file
+                .rewind()
+                .map_err(|_| PreviewError::Unavailable)?;
+        }
         check_request()?;
-        Ok(export)
+        Ok(result)
     })
     .await
     .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
