@@ -301,3 +301,8 @@ other roles use the member selected on the form. Table names are local to
 each member. The reader verifies each selected original to completion before
 combining keys. The row limit applies to the entire review. A missing or
 ambiguous member or a failed read discards all counts.
+
+Two distinct open loan rows for one item are conflicting claims. Mark both
+pending even if one has an unknown patron. Returned loans for the same item
+may coexist. A later transaction review also needs to validate native loan
+dates, policy and existing loans in the institution.

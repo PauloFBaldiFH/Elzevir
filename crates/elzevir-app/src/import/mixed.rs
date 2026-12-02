@@ -411,8 +411,21 @@ fn reconcile(
         .filter(|row| titles.contains(row[0].as_str()) && names.contains(row[1].as_str()))
         .count();
     let contributions = counts(links.rows.len(), ready);
+    let mut active_claims = HashMap::new();
+    for row in loans
+        .rows
+        .iter()
+        .filter(|row| row[3] == "open" && !row[2].is_empty())
+    {
+        *active_claims.entry(row[2].as_str()).or_insert(0usize) += 1;
+    }
     let (movements, resolved) = loans.identities(|row| {
-        !row[3].is_empty() && cards.contains(row[1].as_str()) && copies.contains(row[2].as_str())
+        let status_resolved = match row[3].as_str() {
+            "open" => active_claims.get(row[2].as_str()) == Some(&1),
+            "returned" => true,
+            _ => false,
+        };
+        status_resolved && cards.contains(row[1].as_str()) && copies.contains(row[2].as_str())
     });
     let open = loans
         .rows
