@@ -8,7 +8,8 @@ use std::time::{Duration, Instant};
 
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::studio::{Definition, Preview, PreviewError};
+use elzevir_app::reports::studio::{Cell, Definition, Field, Preview, PreviewError};
+use elzevir_web_templates::WithdrawalCounts;
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::AppState;
@@ -30,7 +31,7 @@ pub(super) enum Action {
 }
 
 pub(super) enum Prepared {
-    Count(u64),
+    Count(WithdrawalCounts),
     Download(Export),
 }
 
@@ -133,7 +134,7 @@ impl Export {
 
 pub(super) async fn prepare(
     state: &AppState,
-    definition: Definition,
+    mut definition: Definition,
     value: i64,
     action: Action,
 ) -> Result<Prepared, StatusCode> {
@@ -154,7 +155,14 @@ pub(super) async fn prepare(
         };
         check_request()?;
         let mut result = match action {
-            Action::Count => Prepared::Count(0),
+            Action::Count => {
+                // Validate the submitted columns before substituting the chart dimension.
+                if definition.sql().is_none() {
+                    return Err(PreviewError::Refused);
+                }
+                definition.columns = vec![Field::Withdrawn];
+                Prepared::Count(WithdrawalCounts::default())
+            }
             Action::Download(format) => Prepared::Download(Export {
                 format,
                 wrote_rows: false,
@@ -167,7 +175,13 @@ pub(super) async fn prepare(
             check_request()?;
             match &mut result {
                 Prepared::Count(count) => {
-                    *count += page.rows.len() as u64;
+                    for row in &page.rows {
+                        match row.as_slice() {
+                            [Some(Cell::Integer(0))] => count.retained += 1,
+                            [Some(Cell::Integer(1))] => count.withdrawn += 1,
+                            _ => return Err(PreviewError::Unavailable),
+                        }
+                    }
                     Ok(())
                 }
                 Prepared::Download(export) => export.append(page, last),
