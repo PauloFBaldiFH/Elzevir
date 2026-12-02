@@ -134,6 +134,8 @@ pub struct ReportStudio<'a> {
     pub generated: Option<&'a str>,
     /// Navigation for the displayed inventory result.
     pub scope: StudioScope,
+    /// Exact number of items matching the blocks in one full inventory snapshot.
+    pub matching_items: Option<u64>,
     /// Rendered preview, preserving SQL NULL as a separate value.
     pub result: Option<StudioResult>,
 }

@@ -35,6 +35,11 @@ try {
   for (const branch of await page.locator(".studio-table tbody td:nth-child(3)").allTextContents()) {
     assert.equal(branch, "1");
   }
+  await page.locator('input[name="value"]').fill("-1");
+  await page.getByRole("button", {name:"Count all matching items"}).click();
+  assert.equal(await page.getByRole("status").filter({hasText:"Matching items:"}).innerText(), "Matching items: 0");
+  assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"home_branch_id"});
+  assert.equal(await page.locator('input[name="value"]').inputValue(), "-1");
   await newReport.click();
   await templates.click();
   await page.getByRole("combobox", {name:"Branch", exact:true}).selectOption("1");
@@ -101,6 +106,7 @@ try {
   await page.getByRole("link", {name:"Revision history"}).click();
   assert.equal(await page.locator("main pre code").textContent(), savedSql);
   await page.getByRole("link", {name:"1", exact:true}).click();
+  await page.waitForURL(/\?revision=1$/);
   const oldBlocks = JSON.parse(await page.locator("main pre code").textContent());
   assert.ok(oldBlocks.filter.and[1].not);
   const definitionDownload = page.waitForEvent("download");
