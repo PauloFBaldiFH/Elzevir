@@ -1,104 +1,25 @@
-# Distribuição e instalação — A8/A9
+# Distribution and installation — A8/A9
 
-Uma tag SemVer, inclusive de pré-lançamento, deve coincidir com a versão do
-workspace. A tag dispara a compilação nativa otimizada para Linux x86_64 GNU,
-Linux musl x86_64 e AArch64 e Windows MSVC x86_64 e ARM64. Os arquivos
-`elzevir-linux-x86_64.tar.gz` e `elzevir-windows-x86_64.zip` são os pacotes
-de instalação rápida para x86_64. Os pacotes com nome versionado atendem
-à instalação gerenciada e às atualizações.
+A SemVer tag, including pre-release tag, should match the workspace version. The tag triggers the native compilation optimized for Linux x86_64 GNU, Linux musl x86_64 and AArch64 and Windows MSVC x86_64 and ARM64. The `elzevir-linux-x86_64.tar.gz` and `elzevir-windows-x86_64.zip` files are quick-install packages for x86_64. Versioned-name packages meet the managed installation and updates.
 
-Cada pacote contém licença, leia-me e o executável `elzevir`, que inclui o
-servidor, a TUI `panel`, as migrações SQLite e os assets web. A validação
-executa o binário extraído fora do checkout e verifica o catálogo, a busca
-e a saúde do banco e do indexador. O job de publicação calcula `SHA256SUMS`
-dos pacotes e dos instaladores, anexa os arquivos ao release e publica.
-Tags com sufixo de pré-lançamento são publicadas como pré-releases.
-A release também pode ser publicada pela interface web do GitHub, que cria a
-tag: o job encontra a release publicada sem `SHA256SUMS` e anexa os pacotes.
-Uma release que já tem `SHA256SUMS` nunca é alterada.
+Each package contains license, README and the `elzevir` executable, which includes the server, TUI `panel`, SQLite migrations and web assets. Validation runs the extracted binary outside the checkout and checks the catalog, search and health of the database and indexer. The publishing job calculates `SHA256SUMS` of packages and installers, appends the files to the release and publishes. Tags with pre-release suffix are published as pre-releases. The release can also be published by the GitHub web interface, which creates the tag: the job finds the release published without `SHA256SUMS` and appends the packages. A release that already has `SHA256SUMS` is never changed.
 
-Os instaladores Linux e PowerShell consultam `releases/latest` e fixam a tag
-resolvida antes de baixar pacote e somas por HTTPS. Como `releases/latest`
-ignora pré-releases, enquanto o repositório não tiver uma release estável os
-instaladores pedem à API do GitHub a release publicada mais nova
-(`releases?per_page=1`), sem tag fixa no script.
-`--version`/`-Version` permite fixar outra tag. O SHA-256 é verificado
-antes da extração segura e da execução.
+Linux and PowerShell installers consult `releases/latest` and fix the resolved tag before downloading package and sums by HTTPS. As `releases/latest` ignores pre-releases, while the repository does not have a stable release installers ask the GitHub API for the newest published release (`releases?per_page=1`), without a fixed tag in the script. `--version`/`-Version` allows you to fix another tag. SHA-256 is checked before safe extraction and execution.
 
-O executável (`elzevir update` e a seção Atualizações do painel) lê a lista
-de releases (`releases?per_page=30`), descarta rascunhos e tags fora do
-SemVer e escolhe a de maior precedência. Pré-releases só entram quando a
-versão em execução já é um pré-lançamento: uma instalação alfa recebe a
-alfa seguinte ou a estável, e uma instalação estável nunca é levada a uma
-pré-release.
+The executable (`elzevir update` and the Panel Updates section) reads the list of releases (`releases?per_page=30`), discards drafts and tags outside the SemVer and chooses the top priority. Pre-releases only enter when the running version is already a pre-release: an alpha installation receives the next or stable alpha, and a stable installation is never taken to a pre-release.
 
-Sem opções de serviço, a instalação rápida grava o binário no PATH do
-usuário, cria o diretório de dados local, verifica a versão e o subcomando
-`panel` e exibe os caminhos e o comando para abrir o painel depois
-(`elzevir`). Em seguida cria o atalho "Elzevir", que abre o painel
-(`elzevir start`): no Linux com sessão gráfica, `elzevir desktop install`
-grava `elzevir.desktop` com `Terminal=true` no menu de aplicativos e na
-pasta da área de trabalho indicada por `user-dirs.dirs`, com o ícone SVG
-da marca; no Windows, o instalador cria `Elzevir.lnk` no menu Iniciar e na
-área de trabalho. No Windows, quando a release traz `elzevir-tray.exe`
-(asset separado do ZIP, com SHA-256 no `SHA256SUMS`, porque os
-atualizadores anteriores aceitam só os três arquivos do pacote), o
-instalador o grava ao lado de `elzevir.exe`, cria na pasta Inicializar o
-atalho "Elzevir (server)" para ele e já abre o ícone. Sem esse asset, o
-atalho roda `elzevir background` com o console minimizado. A atualização
-pelo próprio executável ainda não troca `elzevir-tray.exe`, que só repassa
-para `elzevir.exe tray`. Falha no atalho só gera aviso. Por fim, se houver
-terminal, o instalador abre o painel, que no primeiro uso mostra o
-assistente da biblioteca e do administrador; `--no-launch`/`-NoLaunch`
-evita isso. `elzevir desktop remove` apaga o atalho e o ícone. No
-Linux, o script executado por `curl | bash` não altera o PATH do terminal
-que o chamou; a mensagem final diz isso e mostra o caminho completo. Reinstalar preserva os dados da instituição.
-Com as opções de serviço, o fluxo gerenciado exige o gerenciador suportado
-e recusa destinos ambíguos e configurações incompletas. O administrador
-informa nome e login. A senha é solicitada pelo próprio `elzevir init`.
-`--dry-run`/`-Plan` apresentam o plano sem baixar nem alterar arquivos.
+Without service options, the quick installation saves the binary in the user's PATH, creates the local data directory, checks the version and subcommand `panel` and displays the paths and command to open the panel afterwards (`elzevir`). It then creates the "Elzevir" shortcut, which opens the panel (`elzevir start`): on Linux with graphical session, `elzevir desktop install` saves `elzevir.desktop` with `Terminal=true` in the application menu and in the desktop folder indicated by `user-dirs.dirs`, with the brand SVG icon; on Windows, the installer creates `Elzevir.lnk` in the Start menu and on the desktop. On Windows, when the release brings `elzevir-tray.exe` (asset separate from ZIP, with SHA-256 in `SHA256SUMS`, because previous updaters accept only the three files in the package), the installer saves it next to `elzevir.exe`, creates a Startup shortcut "Elzevir (server)" for it and opens the icon immediately. Without this asset, the shortcut runs `elzevir background` with the console minimized. The update by the executable itself still does not replace `elzevir-tray.exe`, which only launches `elzevir.exe tray`. Shortcut failure only generates warning. Finally, if there is a terminal, the installer opens the panel, which in the first use shows the library and administrator wizard; `--no-launch`/`-NoLaunch` prevents this. `elzevir desktop remove` deletes the shortcut and icon. On Linux, the script executed by `curl | bash` does not change the PATH of the terminal that called it; the final message says that and shows the full path. Reinstall preserves the institution's data. With the service options, the managed flow requires the supported manager and rejects ambiguous destinations and incomplete settings. The administrator informs name and login. The password is requested by `elzevir init` itself. `--dry-run`/`-Plan` present the plan without downloading or changing files.
 
-Linux usa conta dedicada não-root e diretório local privado; Windows usa a
-conta virtual do serviço com ACL explícita. A segunda execução preserva banco
-e configuração, faz backup antes de substituir o binário e restaura o anterior
-se o serviço novo não ficar saudável. Firewall é opção explícita, nunca
-padrão. O instalador PowerShell não cria exclusão do Defender nem altera
-atalhos para elevação: são comportamentos típicos de malware e levam o
-antivírus a bloquear o script. Quem quiser excluir o diretório de dados da
-varredura faz isso manualmente. Dependências cloudflared/rclone são instaladas
-somente por ação correspondente do painel. Nenhum teste instala serviço real.
+Linux uses dedicated non-root account and private local directory; Windows uses the service virtual account with explicit ACL. A second run preserves the database and configuration, backs up before replacing the binary, and restores the previous one if the new service fails health checks. Firewall is explicit, never default option. The PowerShell installer does not create a Defender exclusion or alter shortcuts for elevation: they are typical malware behaviors and cause the antivirus to block the script. Anyone who wants to exclude the data directory from scanning does so manually. Cloudflared/rclone dependencies are installed only by corresponding panel action. No test installs real service.
 
-Cada executável instalado fica vinculado a uma instituição e serviço por
-registro privado no diretório de programas. Reutilizar o mesmo executável para
-outra instituição é recusado; instalações adicionais usam diretório de programas
-próprio. A atualização confere essa associação antes de parar o serviço, para
-não migrar um banco ou substituir o binário de outra instituição.
+Each installed executable is linked to an institution and service by private registration in the program directory. Reusing the same executable for another institution is rejected; additional installations use own program directory. The update checks this association before stopping the service, so as not to migrate a database or replace the binary of another institution.
 
-A atualização mantém diário privado no diretório de programas antes de trocar
-o executável. A última cópia fria fica em pasta privada do operador, fora dos
-dados graváveis pelo serviço, e seu hash fica no diário. Uma recuperação
-explícita conclui uma versão já saudável ou repõe o executável anterior e seu
-banco. Arquivos divergentes dos hashes registrados são preservados e recusados.
+The update keeps private journal in the program directory before changing the executable. The last cold copy is in the operator's private folder, outside data writable by the service, and its hash stays in the journal. An explicit recovery concludes an already healthy version or restores the previous executable and its database. Diverging files from the registered hashes are preserved and rejected.
 
-Recuperação antes da troca do executável reinicia a versão anterior sem exigir
-uma cópia fria ainda não criada. Depois de iniciada a troca, valida a cópia
-privada antes de parar o serviço e registra a restauração do banco antes do
-reinício. Repetir uma recuperação já restaurada não reaplica o backup sobre
-escritas posteriores. Uma versão nova já saudável apenas conclui o diário;
-uma versão anterior saudável durante rollback só conclui depois da fase de
-restauração. Configuração explícita inválida ou de outra instituição é recusada.
+Recovery before switching the executable restarts the previous version without requiring a cold copy not yet created. After starting the exchange, validates the private copy before stopping the service and records the restore of the database before restarting. Repeating an already restored recovery does not reapply the backup on subsequent writes. An already healthy new version only completes the journal; a healthy previous version during rollback only completes after the restoration phase. Invalid explicit configuration or from another institution is refused.
 
-Instâncias adicionais (`--id`/`-Id` diferente de `library`) usam executável em
-diretório de programas próprio. A primeira instalação recusa sobrescrever um
-executável existente sem configuração correspondente. Reexecução com banco e
-configuração válidos, mas serviço ainda ausente, registra e inicia o serviço
-antes de seguir pelo fluxo de atualização; não recria banco nem administrador.
+Additional instances (`--id`/`-Id` other than `library`) use executable in their own program directory. The first installation refuses to overwrite an existing executable without corresponding configuration. A rerun with valid database and configuration, but still missing service, records and starts the service before going through the update stream; it does not recreate database or administrator.
 
-## Atualização de instalação pessoal
+## Personal installation update
 
-`elzevir update` seleciona a release oficial, verifica o SHA-256 e
-confirma a versão do executável. Com a instituição parada, mantém uma
-cópia preventiva do SQLite pelo serviço de backup antes de publicar o
-executável no mesmo volume. Instalações gerenciadas continuam usando
-o fluxo de serviço. `--no-self-update` e instalações do WinGet delegam
-a atualização ao instalador ou ao gerenciador de pacotes.
+`elzevir update` selects the official release, checks the SHA-256 and confirms the version of the executable. With the institution stopped, creates a precautionary copy of SQLite by the backup service before publishing the executable in the same volume. Managed installations continue using the managed service flow. `--no-self-update` and WinGet installations delegate the upgrade to the installer or package manager.

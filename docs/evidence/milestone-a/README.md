@@ -1,44 +1,44 @@
-# Marco A — revisão visual do painel Elzevir
+# Milestone A — visual review of the Elzevir panel
 
-A visão geral executável reúne estado do serviço, proteção das cópias, acesso e atualizações. A decisão visual pendente é a aprovação deste dashboard e de seus controles antes de iniciar o Marco B.
+The executable overview brings together service status, copy protection, access and updates. The pending visual decision is the approval of this dashboard and its controls before starting Milestone B.
 
-## Capturas da execução
+## Screenshots of the running panel
 
-| O que revisar | Abrir imagem |
+| What to review | Open Image |
 | --- | --- |
-| Dashboard completo e comparação com a proposta principal | [Execução em 160×45](dashboard-160x45.png) · [Proposta e execução lado a lado](proposal-comparison.png) |
-| Densidade e hierarquia frente às duas pranchas conceituais e às três telas rejeitadas | [Comparação visual](reference-comparison.png) |
-| Leitura em janela intermediária | [120×30](dashboard-120x30.png) |
-| Ações fixas, rolagem e endereços na janela compacta | [80×24 ao abrir](dashboard-80x24.png) · [Após rolar](dashboard-80x24-access.png) |
-| Abertura da instalação vazia e confirmação de backup | [Instalação nova](fresh-installation.png) · [Diálogo aberto pelo mouse](backup-dialog.png) |
-| Estados do componente usado nas telas, na galeria de demonstração | [Foco e hover](gallery-focus-hover.png) · [Botão pressionado](gallery-pressed.png) · [Resultado de erro simulado](gallery-release.png) |
+| Dashboard complete and comparison with the main proposal | [Execution in 160×45](dashboard-160x45.png) · [Proposal and implementation side by side](proposal-comparison.png) |
+| Density and hierarchy against the two conceptual boards and the three rejected screens | [Visual comparison](reference-comparison.png) |
+| Reading in intermediate window | [120×30](dashboard-120x30.png) |
+| Fixed actions, scrolling and addresses in the compact window | [80×24 when opening](dashboard-80x24.png) · [♪ After you roll ♪](dashboard-80x24-access.png) |
+| Empty installation opening and backup confirmation | [New installation](fresh-installation.png) · [Mouse Open Dialog](backup-dialog.png) |
+| States of the component used on the screens, in the demonstration gallery | [Focus and hover](gallery-focus-hover.png) · [Pressed button](gallery-pressed.png) · [Simulated error result](gallery-release.png) |
 
-As capturas foram obtidas do binário Linux com uma biblioteca temporária. O ensaio abriu um pseudoterminal, enviou eventos de mouse SGR ao Crossterm, leu a saída ANSI e rasterizou as células com pyte, Pillow e DejaVu Sans Mono. As imagens identificadas como proposta, inspiração e resultado anterior nas comparações vieram do anexo. As cores e a proporção das células podem variar no emulador de terminal do operador.
+Captures were obtained from Linux binary with a temporary library. The test opened a pseudoterminal, sent SGR mouse events to Crossterm, read ANSI output, and rastered cells with pyte, Pillow and DejaVu Sans Mono. Images identified as proposed, inspiration and previous result in comparisons came from the attachment. Colors and the ratio of cells may vary in the operator terminal emulator.
 
-A grade larga mantém os quatro cartões de estado no topo, as métricas e ações de serviço no centro e os acessos logo abaixo. A tabela inclui seis destinos para distinguir catálogo e equipe no computador, na rede e na internet. Em 120×30 a roda ou o botão **Descer** revela o restante da tabela. Em 80×24 os cartões passam a duas colunas, os painéis centrais se empilham e os atalhos permanecem visíveis.
+The wide grid keeps the four status cards at the top, the metrics and service actions in the center and the accesses just below. The table includes six destinations to distinguish catalog and staff on the computer, network and internet. In 120×30 the wheel or button **Scroll down** reveals the rest of the table. In 80×24 the cards pass to two columns, the central panels pile up and the shortcuts remain visible.
 
-## O que mudou
+## What's changed?
 
-| Área | Implementação e evidência |
+| Area | Implementation and evidence |
 | --- | --- |
-| Contratos reutilizados | `Snapshot`, `Operations`, `Form` e `Worker` continuam responsáveis por observações, confirmação e entrega ao canal administrativo. O teste `dashboard_reports_a_published_backup_even_after_an_export_failure` verifica os estados independentes de cópia local, pedido, exportação e nuvem. |
-| Controle compartilhado | `ui::Button` desenha e registra a mesma superfície. `ui::Scene` captura pressionamento, confere a soltura, gerencia foco e invalida alvos que saem da tela. O diálogo usa o mesmo botão nas opções, na confirmação e no cancelamento. Os testes de interação ficam em `ui/mod.rs` e `runtime.rs`. |
-| Dashboard | `overview.rs` organiza as medidas e as ações usando a geometria visível. A única nova medida do coletor é a capacidade do sistema de arquivos. A cor de proteção depende da cópia catalogada. A cor de HTTPS depende do teste da rota pública. |
-| Operações seguintes | Os atalhos abrem os fluxos vigentes. A central de backups, o explorador, os assistentes de restauração e Cloudflare e a reformulação completa do primeiro acesso seguem nos respectivos marcos. |
+| Reused contracts | `Snapshot`, `Operations`, `Form` and `Worker` remain responsible for observations, confirmation and delivery to the administrative channel. The `dashboard_reports_a_published_backup_even_after_an_export_failure` test verifies the independent states of local copy, order, export and cloud. |
+| Shared control | `ui::Button` draws and records the same surface. `ui::Scene` captures press, gives release, manages focus and invalidates targets that leave the screen. The dialog uses the same button in the options, confirmation and cancellation. The interaction tests are in `ui/mod.rs` and `runtime.rs`. |
+| Dashboard | `overview.rs` organizes measurements and actions using visible geometry. The only new measure of the collector is the ability of the file system. The protection color depends on the cataloged copy. HTTPS color depends on the public route test. |
+| Next operations | The shortcuts open current flows. The backup center, the explorer, the restore assistants and Cloudflate and the complete recast of the first access follow in their respective milestones. |
 
-## Percurso verificado
+## Checked journey
 
-1. Abrir e sair de uma instalação nova preservou a ausência do banco. O ensaio criou então uma instituição fictícia e iniciou um servidor em loopback com porta dinâmica.
-2. Pressionar **Criar backup** e soltar fora cancelou o gesto. Um clique completo abriu o diálogo. O clique na área de fundo ficou contido pelo modal. Depois de reduzir de 160×45 para 80×24, **Cancelar** fechou o diálogo e o histórico continuou vazio.
-3. Dois cliques, um para abrir e outro para confirmar, produziram um único trabalho concluído. A CLI verificou o arquivo cifrado com a chave de recuperação exportada para fora da pasta da instituição.
-4. Em 80×24, a roda e **Descer** alcançaram os endereços. **Copiar** emitiu OSC 52 com a URL observada. **Testar acessos locais** confirmou catálogo e equipe por HTTP. O navegador estava indisponível nesse ambiente. A gravação efetiva na área de transferência depende de o terminal aceitar OSC 52.
-5. No painel em inglês e modo ASCII, o ensaio colou uma entrada longa com acento, verificou seu sufixo, reduziu o terminal abaixo do mínimo com o diálogo aberto e cancelou ao voltar a 80×24. Na galeria, conferiu bloqueio dos controles indisponível e ocupado, ativação por Tab e Espaço e retorno de uma ação simulada.
+1. Opening and leaving a new installation preserved the absence of the database. The test then created a fictional institution and started a loopback server on a dynamically assigned port.
+2. Press **Create backup** and release out cancelled the gesture. A full click opened the dialogue. Click on the background was contained by the modal. After reducing from 160×45 to 80×24, **Cancelar** closed the dialogue and the history remained empty.
+3. Two clicks, one to open and one to confirm, produced a single completed work. CLI checked the encrypted file with the recovery key exported out of the institution folder.
+4. In 80×24, the wheel and **Scroll down** reached the addresses. **Copy** issued OSC 52 with the URL observed. **Test local accesses** confirmed catalog and staff by HTTP. The browser was unavailable in this environment. Effective recording in the clipboard depends on the terminal accepting OSC 52.
+5. In the English panel and ASCII mode, the test glued a long entry with accent, checked its suffix, reduced the terminal below the minimum with the dialogue open and cancelled when returning to 80×24. In the gallery, checked block of the controls unavailable and occupied, activation by Tab and Space and return of a simulated action.
 
-O ensaio foi local em Linux. Abertura de navegador gráfico, interação nativa no Windows e validação pública por DNS/HTTPS ficam fora dessas evidências. As medições vêm do host visível ao processo. O painel indica o tamanho observado do banco. O coletor atual não fornece tamanhos separados do índice e dos objetos digitais.
+The test was local on Linux. Opening a graphical browser, native Windows interaction and public DNS/HTTPS validation are out of this evidence. Measurements come from the host visible to the process. The panel indicates the observed database size. The current collector does not provide separate sizes from the index and digital objects.
 
-## Reprodução
+## Reproduction
 
-Na raiz do repositório, com a toolchain do projeto e um terminal interativo, estes comandos abrem o painel da instalação escolhida e a galeria. Substitua o caminho da configuração pela instalação que deseja observar.
+At the root of the repository, with the project toolchain and an interactive terminal, these commands open the selected installation panel and the gallery. Replace the configuration path for the installation you want to observe.
 
 ```sh
 cargo build -p elzevir --locked
@@ -46,7 +46,7 @@ target/debug/elzevir panel --config /caminho/da/biblioteca/server.toml --lang pt
 target/debug/elzevir panel --demo --lang pt-BR
 ```
 
-Na demonstração, clique em **Galeria de controles**. Para repetir a prova automatizada em Linux, use um Python com os pacotes `pyte` e `Pillow` e a fonte DejaVu Sans Mono. O script cria a própria instalação temporária e aceita um diretório de saída para as capturas.
+In the demo, click **Control Gallery**. To repeat the automated proof on Linux, use a Python with the `pyte` and `Pillow` packages and the DejaVu Sans Mono font. The script creates its own temporary installation and accepts an output directory for the captures.
 
 ```sh
 python3 tools/panel/capture_dashboard.py --output /tmp/elzevir-marco-a
@@ -57,8 +57,8 @@ cargo nextest run --workspace --locked --run-ignored all
 cargo deny check
 ```
 
-## Resultado desta execução
+## Result of this implementation
 
-O Nextest executou **1.085 testes**, todos aprovados, incluindo os marcados como opcionais. O ensaio PTY passou nas duas traduções. A regressão `public_staff_uses_the_advertised_staff_path_and_respects_remote_opt_out` cobre a URL pública com o caminho `/equipe` e o bloqueio dos controles quando o broker informa acesso remoto da equipe desativado.
+Nextest ran **1,085 tests**, all passed, including those marked as optional. The PTY trial passed in both translations. `public_staff_uses_the_advertised_staff_path_and_respects_remote_opt_out` covers the public URL with path `/equipe` and the lock of the controls when the broker informs remote access of the disabled team.
 
-Formatação, Clippy e `xtask ci` passaram. As verificações de dependências do `cargo deny` passaram para advisories, versões proibidas, licenças e origens. A ferramenta reportou avisos de versões transitivas duplicadas e exceções de advisories sem correspondência. O Cargo também registrou um aviso de compatibilidade futura da dependência transitiva `proc-macro-error2`.
+Formatting, Clippy, and `xtask ci` have passed. `cargo deny` dependencies checks have gone on advisories, prohibited versions, licenses, and origins. The tool has reported warnings of duplicate transitive versions and unmatched advisories exceptions. Cargo has also registered a notice of future compatibility of `proc-macro-error2` transitive dependency.
