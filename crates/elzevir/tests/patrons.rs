@@ -2497,25 +2497,45 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     assert_status(&library("method=sql", &design), 403);
     assert_status(&library("method=unknown", &other), 400);
     check_portable_reports(addr, path, &other, csrf(&page), &design, token);
+    check_library_pagination(post, |query| library(query, &design), data.path());
+    check_full_inventory_exports(addr, path, &form, csrf(&page), data.path());
+    check_revoked_report_grants(addr, path, &other, &form, csrf(&page), data.path());
+}
+
+fn check_library_pagination(
+    post: impl Fn(&str) -> String,
+    library: impl Fn(&str) -> String,
+    data: &Path,
+) {
     for i in 0..11 {
         assert_status(&post(&format!("format=save&name=Shelf-{i:02}")), 303);
     }
-    let second = request(
-        addr,
-        "GET",
-        &format!("{path}?q=Shelf-&page_size=10&page=2"),
-        &design,
-        "",
-    );
+    let second = library("q=Shelf-&page_size=10&page=2");
     assert_status(&second, 200);
     assert!(second.contains(">Shelf-10</a>") && !second.contains(">Shelf-09</a>"));
     assert!(second.contains(r#"<option value="10" selected>"#));
-    assert_status(
-        &request(addr, "GET", &format!("{path}?page_size=0"), &design, ""),
-        400,
-    );
-    check_full_inventory_exports(addr, path, &form, csrf(&page), data.path());
-    check_revoked_report_grants(addr, path, &other, &form, csrf(&page), data.path());
+    let db = rusqlite::Connection::open(data.join("elzevir.db")).unwrap();
+    db.execute(
+        "UPDATE report_revisions SET saved_at='2026-01-01 12:00:00'
+                WHERE report_id IN (SELECT id FROM report_definitions WHERE name LIKE 'Shelf-%')",
+        [],
+    )
+    .unwrap();
+    db.execute(
+        "UPDATE report_revisions SET saved_at='2026-01-02 12:00:00'
+                WHERE report_id=(SELECT id FROM report_definitions WHERE name='Shelf-10')",
+        [],
+    )
+    .unwrap();
+    let recent = library("q=Shelf-&method=blocks&order=recent&page_size=10");
+    assert_status(&recent, 200);
+    assert!(recent.contains(r#"<option value="recent" selected>"#));
+    assert!(recent.contains("<td>2026-01-02 12:00:00</td>"));
+    assert!(recent.find(">Shelf-10</a>").unwrap() < recent.find(">Shelf-00</a>").unwrap());
+    assert!(!recent.contains(">Shelf-09</a>"));
+    let next = library("q=Shelf-&method=blocks&order=recent&page_size=10&page=2");
+    assert!(next.contains(">Shelf-09</a>") && !next.contains(">Shelf-10</a>"));
+    assert_status(&library("page_size=0"), 400);
 }
 
 fn check_revoked_report_grants(
