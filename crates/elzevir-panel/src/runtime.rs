@@ -222,6 +222,26 @@ fn poll_explorers(
     }
 }
 
+fn account_dialog(
+    panel: &mut Panel,
+    terminal: &mut ratatui::DefaultTerminal,
+    messages: &Messages,
+    ascii: bool,
+) -> io::Result<()> {
+    if std::mem::take(&mut panel.diagnostics.account_requested)
+        && let Some(account) = crate::setup::administrator(terminal, messages, ascii)?
+    {
+        panel.diagnostics.requested = Some(ObservationRequest::Administrator(
+            account.login,
+            crate::AccountPassword(account.password),
+        ));
+        panel.diagnostics.pending = true;
+    }
+    Ok(())
+}
+
+const TICK: Duration = Duration::from_millis(150);
+
 fn interact(
     mut terminal: ratatui::DefaultTerminal,
     messages: &Messages,
@@ -241,7 +261,6 @@ fn interact(
     let mut observed_at: Option<Instant> = None;
     let mut action_sequence = None;
     let mut path_probe = crate::restore_paths::Probe::default();
-    let tick = Duration::from_millis(150);
     let mut last_tick = Instant::now();
     while !panel.quit && !stopping() {
         if let Some(worker) = worker {
@@ -286,7 +305,7 @@ fn interact(
             })?
             .area;
         scene.reconcile();
-        if event::poll(tick.saturating_sub(last_tick.elapsed()))? {
+        if event::poll(TICK.saturating_sub(last_tick.elapsed()))? {
             let input = event::read()?;
             let size = terminal.size()?;
             if size != ratatui::layout::Size::new(drawn.width, drawn.height) {
@@ -324,7 +343,8 @@ fn interact(
                 panel.scroll = panel.scroll.min(scene.scroll_limit);
             }
         }
-        if last_tick.elapsed() >= tick {
+        account_dialog(panel, &mut terminal, messages, ascii)?;
+        if last_tick.elapsed() >= TICK {
             panel.tick = panel.tick.wrapping_add(1) % 4;
             last_tick = Instant::now();
         }
