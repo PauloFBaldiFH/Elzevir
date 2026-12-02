@@ -132,6 +132,7 @@ pub(crate) async fn page(
 pub(crate) struct LoanCursor {
     #[serde(default)]
     after: i64,
+    due_before: Option<Date>,
 }
 
 pub(crate) async fn open_loans(
@@ -149,8 +150,10 @@ pub(crate) async fn open_loans(
     let Some(reader) = state.reports.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let Ok(Ok(mut loans)) =
-        tokio::task::spawn_blocking(move || reader.open_loans(account.id, cursor.after)).await
+    let Ok(Ok(mut loans)) = tokio::task::spawn_blocking(move || {
+        reader.open_loans(account.id, cursor.after, cursor.due_before)
+    })
+    .await
     else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
@@ -162,9 +165,14 @@ pub(crate) async fn open_loans(
     };
     let page = elzevir_web_templates::OpenLoans {
         t: &state.inner.i18n,
+        due_before: cursor
+            .due_before
+            .unwrap_or_else(|| today(&state))
+            .to_string(),
+        filtered: cursor.due_before.is_some(),
         rows: loans
             .into_iter()
-            .map(|l| (l.branch, l.item, l.due))
+            .map(|l| (l.branch, l.item, l.due, l.days_overdue))
             .collect(),
         next,
     };
