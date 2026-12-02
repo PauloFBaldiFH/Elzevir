@@ -277,3 +277,20 @@ identifying authorities first and linking qualified targets second. A matching
 name never authorizes a merge. An ambiguous or stale review must be repeated.
 A tabular row receives targets by position and can supply multiple variants
 and references without adopting one installation's header or file names.
+
+### Combined source dependency review
+
+Before submitting any native commands, an operator can inspect a mixed text
+COPY source from the Staff source-set screen or the CLI.
+
+```sh
+elzevir import mixed-review --data-dir DIR --operator N BATCH REV \
+  --sha256 DIGEST --plan PLAN --class catalog --class authorities
+```
+Repeat the class option for catalog, patrons or authorities. The version 1
+JSON plan binds source tables and key columns to descriptions, items, patrons,
+authorities, contributions and optional movements. Bindings refer to exact
+inventory names. Keys are scoped by entity kind and retain leading zeros.
+Only aggregate counts leave the reader. Missing or repeated parent keys keep
+dependent rows pending. The review examines dependencies within this source.
+A later review against the institution is required to resolve external links.
