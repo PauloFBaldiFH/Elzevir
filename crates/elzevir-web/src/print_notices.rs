@@ -27,9 +27,14 @@ const PAGE: usize = 200;
 /// The subject and the text of a notice, in the language of `t`.
 #[must_use]
 pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (String, String) {
+    // An overdue Item "was due"; one due soon or today "is due".
+    let due_key = match notice.about {
+        NoticeAbout::Advance | NoticeAbout::Due => "notice-due-item",
+        NoticeAbout::Overdue(_) | NoticeAbout::HoldWaiting(_) => "notice-overdue-item",
+    };
     let item_line = |item: &NoticeItem| match &item.due {
         Some(due) => t.get_texts(
-            "notice-overdue-item",
+            due_key,
             &[
                 ("title", &item.title),
                 ("barcode", &item.barcode),
@@ -53,6 +58,8 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
     let (kind, until) = match notice.about {
         NoticeAbout::Overdue(level) => (NoticeTextKind::Overdue(level), None),
         NoticeAbout::HoldWaiting(until) => (NoticeTextKind::Hold, Some(shown(t, until))),
+        NoticeAbout::Advance => (NoticeTextKind::Advance, None),
+        NoticeAbout::Due => (NoticeTextKind::Due, None),
     };
     let text = notice
         .text
@@ -82,6 +89,8 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
             ("notice-overdue-subject-3", "notice-overdue-body")
         }
         NoticeTextKind::Hold => ("notice-hold-subject", "notice-hold-body"),
+        NoticeTextKind::Advance => ("notice-advance-subject", "notice-advance-body"),
+        NoticeTextKind::Due => ("notice-due-subject", "notice-due-body"),
     };
     let placeholders =
         ["name", "library", "items", "date"].map(|name| (name, format!("{{{name}}}")));

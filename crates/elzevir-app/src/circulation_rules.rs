@@ -6,6 +6,7 @@ use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleScopeKey, RuleValueError, checked_value,
 };
+use elzevir_domain::due_notice::{DueNotices, DueNoticesError};
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::notice::{LevelsError, OverdueLevel, Transports};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
@@ -124,6 +125,62 @@ pub enum CirculationCommand {
         /// When, in the library's time zone.
         at: Zoned,
     },
+    /// Replaces the notices before and on the due date a patron or a category wants
+    /// (docs/specs/circulation/due-notices.md).
+    SetDueNotices {
+        /// Whose preferences.
+        owner: DueNoticeOwner,
+        /// The preferences; none is no notice.
+        notices: DueNotices,
+    },
+    /// Queues the notices before and on the due date: the daily run
+    /// (docs/specs/circulation/due-notices.md).
+    QueueDueNotices {
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
+}
+
+impl CirculationCommand {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::SetRules(_) => "circ.set_rules",
+            Self::ChangeCalendar(_) => "circ.change_calendar",
+            Self::Checkout(_) => "circ.checkout",
+            Self::Checkin(_) => "circ.checkin",
+            Self::Renew(_) => "circ.renew",
+            Self::Pay(_) => "circ.pay",
+            Self::SetItemStatus(_) => "circ.set_item_status",
+            Self::ChangeStatusName(_) => "circ.change_status_name",
+            Self::PlaceHold(_) => "circ.place_hold",
+            Self::CancelHold(_) => "circ.cancel_hold",
+            Self::SetHoldAside(_) => "circ.set_hold_aside",
+            Self::ChargeOverdues { .. } => "circ.charge_overdues",
+            Self::MarkLongOverdue { .. } => "circ.mark_long_overdue",
+            Self::ExpireHolds { .. } => "circ.expire_holds",
+            Self::SuspendHold(_) => "circ.suspend_hold",
+            Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
+            Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
+            Self::MarkNotice { .. } => "circ.mark_notice",
+            Self::SetHoldNotice { .. } => "circ.set_hold_notice",
+            Self::SetNoticeText { .. } => "circ.set_notice_text",
+            Self::LiftRestriction { .. } => "circ.lift_restriction",
+            Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
+            Self::SetDueNotices { .. } => "circ.set_due_notices",
+            Self::QueueDueNotices { .. } => "circ.queue_due_notices",
+        }
+    }
+}
+
+/// Whose notices before and on the due date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DueNoticeOwner {
+    /// A patron's own.
+    Patron(PatronId),
+    /// A category's, which its new patrons start from.
+    Category(PatronCategoryId),
 }
 
 /// The overdue notice levels of a branch, or of any branch, for a patron category.
@@ -260,6 +317,13 @@ pub enum CirculationOutput {
         /// Notices queued.
         queued: usize,
     },
+    /// A patron's or a category's notices before and on the due date were set.
+    DueNoticesSet,
+    /// How many notices before and on the due date the daily run queued.
+    DueNoticesQueued {
+        /// Notices queued.
+        queued: usize,
+    },
 }
 
 /// What the run of long overdue Items did.
@@ -342,6 +406,12 @@ pub enum CirculationRefusal {
     /// A notice text was refused.
     #[error(transparent)]
     NoticeText(#[from] NoticeTextError),
+    /// The notices before and on the due date were refused.
+    #[error(transparent)]
+    DueNotices(#[from] DueNoticesError),
+    /// No patron has this id.
+    #[error("no such patron")]
+    UnknownPatron,
 }
 
 impl CirculationRefusal {
@@ -380,6 +450,8 @@ impl CirculationRefusal {
             Self::NoticeText(NoticeTextError::UnknownPlaceholder(_)) => {
                 "notices-error-text-placeholder"
             }
+            Self::DueNotices(DueNoticesError::Days) => "due-notices-error-days",
+            Self::UnknownPatron => "checkout-error-unknown-patron",
             Self::NoRestriction => "restriction-error-none",
             Self::ItemStatus(refusal) => refusal.message_key(),
         }

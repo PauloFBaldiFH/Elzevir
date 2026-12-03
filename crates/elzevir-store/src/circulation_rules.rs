@@ -89,6 +89,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::QueueOverdueNotices { at } => {
             crate::notices::queue_overdue_notices(tx.connection(), at)
         }
+        CirculationCommand::SetDueNotices { owner, notices } => {
+            crate::due_notices::set_due_notices(tx.connection(), *owner, *notices)
+        }
+        CirculationCommand::QueueDueNotices { at } => {
+            crate::due_notices::queue_due_notices(tx.connection(), at)
+        }
     }
 }
 
