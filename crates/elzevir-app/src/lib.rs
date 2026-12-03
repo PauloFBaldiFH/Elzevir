@@ -21,6 +21,7 @@ pub mod editing;
 pub mod export;
 pub mod field_search;
 pub mod history;
+pub mod hold_reasons;
 pub mod holds;
 pub mod holds_to_pull;
 pub mod import;

@@ -5,6 +5,7 @@
 use elzevir_app::accounts::{AccountLine, AccountLineId, CreditReceipt};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::hold_reasons::CancellationReason;
 use elzevir_app::holds::PatronHold;
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest, Renewed, ScheduledRenewal};
 use elzevir_app::staff::StaffId;
@@ -132,6 +133,12 @@ impl LoanDesk for ElzevirStore {
     fn account(&self, patron: PatronId) -> Result<Vec<AccountLine>, CirculationDeskError> {
         self.readers()
             .read(|c| crate::accounts::lines(c, patron))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn cancellation_reasons(&self) -> Result<Vec<CancellationReason>, CirculationDeskError> {
+        self.readers()
+            .read(crate::hold_reasons::reasons)
             .map_err(|error| unavailable(&error))
     }
 

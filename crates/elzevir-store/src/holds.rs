@@ -243,11 +243,19 @@ pub(crate) fn cancel_hold(connection: &Connection, request: &HoldCancellation) -
     if request.by_patron && set_aside {
         return Err(refused(HoldRefused::SetAside));
     }
+    let reason = match request.reason {
+        Some(reason) => Some(
+            crate::hold_reasons::name(connection, reason)
+                .map_err(storage)?
+                .ok_or_else(|| refused(HoldRefused::UnknownReason))?,
+        ),
+        None => None,
+    };
     end_hold(
         connection,
         request.hold.0,
         &request.at.to_string(),
-        "CANCELLED",
+        ("CANCELLED", reason.as_deref()),
     )
     .map_err(storage)?;
     fix_priority(connection, instance).map_err(storage)?;
@@ -661,7 +669,7 @@ pub(crate) fn expire_holds(connection: &Connection, at: &jiff::Zoned) -> Applied
     };
     let ended_at = at.to_string();
     for (hold, instance) in &expired {
-        end_hold(connection, *hold, &ended_at, "CANCELLED").map_err(storage)?;
+        end_hold(connection, *hold, &ended_at, ("CANCELLED", None)).map_err(storage)?;
         fix_priority(connection, *instance).map_err(storage)?;
     }
     Ok(WriteOutput::Circulation(CirculationOutput::HoldsExpired {
@@ -669,17 +677,22 @@ pub(crate) fn expire_holds(connection: &Connection, at: &jiff::Zoned) -> Applied
     }))
 }
 
-/// Moves a hold to the ended holds with `outcome`, without its patron unless the patron
-/// keeps a reading history.
-fn end_hold(connection: &Connection, hold: i64, at: &str, outcome: &str) -> rusqlite::Result<()> {
+/// Moves a hold to the ended holds with `outcome` and the name of its cancellation reason,
+/// without its patron unless the patron keeps a reading history.
+fn end_hold(
+    connection: &Connection,
+    hold: i64,
+    at: &str,
+    (outcome, reason): (&str, Option<&str>),
+) -> rusqlite::Result<()> {
     connection.execute(
         "INSERT INTO ended_holds (patron_id, instance_id, item_id, pickup_id, placed_on,
-                                  ended_at, outcome)
+                                  ended_at, outcome, cancellation_reason)
          SELECT CASE WHEN p.reading_history = 1 THEN h.patron_id END,
-                h.instance_id, h.item_id, h.pickup_id, h.placed_on, ?2, ?3
+                h.instance_id, h.item_id, h.pickup_id, h.placed_on, ?2, ?3, ?4
          FROM holds h JOIN patrons p ON p.id = h.patron_id
          WHERE h.id = ?1",
-        params![hold, at, outcome],
+        params![hold, at, outcome, reason],
     )?;
     connection.execute("DELETE FROM holds WHERE id = ?1", [hold])?;
     Ok(())
