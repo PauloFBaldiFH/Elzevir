@@ -96,7 +96,8 @@ pub use staff_item_grid::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
 pub use staff_item_status::{
-    ItemStatusView, StaffItemStatus, StaffStatusNames, StatusForm, StatusKindNames,
+    ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
+    StatusKindNames,
 };
 pub use staff_notice_rules::{
     HoldNoticeRow, NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
