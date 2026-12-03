@@ -9,13 +9,15 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::accounts::{
-    AccountLine, AccountLineId, LineKind, MAX_LINES_PER_PAYMENT, PaymentRequest,
+    AccountLine, AccountLineId, LineKind, MAX_LINES_PER_PAYMENT, PaymentRequest, VoidRequest,
 };
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
+use elzevir_app::loans::LoanDesk;
+use elzevir_app::staff::StaffId;
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::{AccountRow, I18n};
+use elzevir_web_templates::{AccountRow, I18n, Notice};
 
 use crate::AppState;
 use crate::circulation::{Outcome, money, now, ok, open, page, refusal_notices, refused};
@@ -40,7 +42,10 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
     lines
         .iter()
         .map(|line| {
-            let what = t.get(&label_key(line.kind));
+            let mut what = t.get(&label_key(line.kind));
+            if line.void {
+                what = t.get_texts("account-voided", &[("what", &what)]);
+            }
             AccountRow {
                 id: line.id.0,
                 day: shown(t, line.day),
@@ -51,6 +56,7 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
                 amount: money(t, line.amount),
                 outstanding: money(t, line.outstanding),
                 payable: matches!(line.kind, LineKind::Debit(_)) && line.outstanding.0 > 0,
+                voidable: matches!(line.kind, LineKind::Credit(_)) && !line.void,
             }
         })
         .collect()
@@ -80,6 +86,8 @@ pub(crate) fn typed_amount(text: &str) -> Option<Money> {
 struct PayForm {
     csrf: String,
     kind: Option<PaymentKind>,
+    void: Option<AccountLineId>,
+    note: String,
     amount: String,
     desk: Option<i64>,
     lines: Vec<AccountLineId>,
@@ -89,6 +97,8 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
     let mut form = PayForm {
         csrf: String::new(),
         kind: None,
+        void: None,
+        note: String::new(),
         amount: String::new(),
         desk: None,
         lines: Vec::new(),
@@ -99,6 +109,8 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
             "op" if value == "pay" => form.kind = Some(PaymentKind::Payment),
             "op" if value == "writeoff" => form.kind = Some(PaymentKind::Writeoff),
             "amount" => form.amount = value,
+            "void" => form.void = Some(AccountLineId(value.parse().ok()?)),
+            "note" => form.note = value,
             "desk" => form.desk = value.parse().ok(),
             "line" if form.lines.len() < MAX_LINES_PER_PAYMENT => {
                 form.lines.push(AccountLineId(value.parse().ok()?));
@@ -107,6 +119,45 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
         }
     }
     Some(form)
+}
+
+/// Runs `command` at the writer: its output, the notices of its refusal, or the response
+/// when the writer cannot answer.
+async fn circulate(
+    loans: &Arc<dyn LoanDesk>,
+    actor: StaffId,
+    command: CirculationCommand,
+    t: &I18n,
+) -> Result<Result<CirculationOutput, Vec<Notice>>, Response> {
+    let writer = Arc::clone(loans);
+    match tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await {
+        Ok(Ok(output)) => Ok(Ok(output)),
+        Ok(Err(CirculationDeskError::Refused(refusal))) => Ok(Err(refusal_notices(t, &refusal))),
+        Ok(Err(CirculationDeskError::Busy)) => Ok(Err(vec![refused(t.get("circulation-busy"))])),
+        Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
+            Err(StatusCode::SERVICE_UNAVAILABLE.into_response())
+        }
+    }
+}
+
+/// The notices of a void (account.md, items 28 to 31).
+async fn void_notices(
+    loans: &Arc<dyn LoanDesk>,
+    actor: StaffId,
+    command: CirculationCommand,
+    t: &I18n,
+) -> Result<Vec<Notice>, Response> {
+    Ok(match circulate(loans, actor, command, t).await? {
+        Ok(CirculationOutput::Voided(voided)) => vec![ok(t.get_texts(
+            "account-void-done",
+            &[
+                ("amount", &money(t, voided.amount)),
+                ("owed", &money(t, voided.owed)),
+            ],
+        ))],
+        Ok(_) => Vec::new(),
+        Err(notices) => notices,
+    })
 }
 
 /// `POST /equipe/leitores/{id}/conta`: pays or writes off, and shows the record again.
@@ -126,7 +177,7 @@ pub(crate) async fn pay(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let (Some(kind), Some(desk)) = (form.kind, form.desk) else {
+    let Some(desk) = form.desk else {
         return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
     let t = &state.inner.i18n;
@@ -135,6 +186,32 @@ pub(crate) async fn pay(
     let mut outcome = Outcome {
         desk: Some(desk),
         ..Outcome::default()
+    };
+    if let Some(line) = form.void {
+        let note = form.note.trim();
+        let command = CirculationCommand::VoidCredit(VoidRequest {
+            patron,
+            line,
+            note: (!note.is_empty()).then(|| note.to_owned()),
+            desk,
+            at: now(&state),
+        });
+        match void_notices(&loans, session.identity.id, command, t).await {
+            Ok(notices) => outcome.notices = notices,
+            Err(response) => return response,
+        }
+        return page(
+            &state,
+            &session,
+            &headers,
+            (patrons, loans),
+            patron,
+            outcome,
+        )
+        .await;
+    }
+    let Some(kind) = form.kind else {
+        return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
     let Some(amount) = typed_amount(&form.amount) else {
         outcome.notices.push(refused(t.get("account-error-amount")));
@@ -156,9 +233,7 @@ pub(crate) async fn pay(
         desk,
         at: now(&state),
     });
-    let actor = session.identity.id;
-    let writer = Arc::clone(&loans);
-    match tokio::task::spawn_blocking(move || writer.circulate(actor, command)).await {
+    match circulate(&loans, session.identity.id, command, t).await {
         Ok(Ok(CirculationOutput::Paid(paid))) => {
             let key = match kind {
                 PaymentKind::Payment => "account-paid",
@@ -173,15 +248,8 @@ pub(crate) async fn pay(
             )));
         }
         Ok(Ok(_)) => {}
-        Ok(Err(CirculationDeskError::Refused(refusal))) => {
-            outcome.notices = refusal_notices(t, &refusal);
-        }
-        Ok(Err(CirculationDeskError::Busy)) => {
-            outcome.notices.push(refused(t.get("circulation-busy")));
-        }
-        Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
-        }
+        Ok(Err(notices)) => outcome.notices = notices,
+        Err(response) => return response,
     }
     page(
         &state,

@@ -32,6 +32,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::Checkin(request) => crate::returns::checkin(tx.connection(), request),
         CirculationCommand::Renew(request) => crate::renewals::renew(tx.connection(), request),
         CirculationCommand::Pay(request) => crate::accounts::pay(tx.connection(), request),
+        CirculationCommand::VoidCredit(request) => crate::accounts::void(tx.connection(), request),
         CirculationCommand::SetItemStatus(change) => {
             crate::item_status::set_status(tx.connection(), change)
         }

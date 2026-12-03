@@ -2,7 +2,8 @@
 //! `account_lines` and `account_offsets`: what a patron owes (docs/specs/circulation/account.md).
 
 use elzevir_app::accounts::{
-    AccountLine, AccountLineId, LineKind, MAX_LINES_PER_PAYMENT, Paid, PayRefusal, PaymentRequest,
+    AccountLine, AccountLineId, LineKind, MAX_LINES_PER_PAYMENT, MAX_VOID_NOTE_CHARS, Paid,
+    PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided,
 };
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
@@ -343,6 +344,128 @@ pub(crate) fn pay(connection: &Connection, request: &PaymentRequest) -> Applied 
     })))
 }
 
+/// The amount of the credit `request` may void, or why it may not (items 28 and 31).
+fn voidable(
+    connection: &Connection,
+    request: &VoidRequest,
+) -> Result<i64, CommandFailed<WriteRefusal>> {
+    let refused = |refusal: VoidRefusal| {
+        CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Void(refusal)))
+    };
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    if !exists(
+        connection,
+        "SELECT 1 FROM patrons WHERE id = ?1",
+        request.patron.0,
+    )? {
+        return Err(refused(VoidRefusal::UnknownPatron));
+    }
+    if request
+        .note
+        .as_deref()
+        .is_some_and(|note| note.chars().count() > MAX_VOID_NOTE_CHARS)
+    {
+        return Err(refused(VoidRefusal::NoteTooLong));
+    }
+    let line: Option<(Option<String>, Option<String>, i64)> = connection
+        .query_row(
+            "SELECT credit_type, status, amount FROM account_lines
+             WHERE id = ?1 AND patron_id = ?2",
+            params![request.line.0, request.patron.0],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .optional()
+        .map_err(storage)?;
+    match line {
+        None => Err(refused(VoidRefusal::UnknownLine)),
+        Some((None, _, _)) => Err(refused(VoidRefusal::NotACredit)),
+        Some((Some(_), Some(status), _)) if status == "VOID" => {
+            Err(refused(VoidRefusal::AlreadyVoid))
+        }
+        Some((Some(_), _, amount)) => Ok(amount),
+    }
+}
+
+/// Applies `circ.void`: a `VOID` debit for the credit's amount, which the credit, now
+/// `VOID`, pays whole; every debit the credit had paid owes that again
+/// (docs/specs/circulation/account.md, items 28 to 33).
+///
+/// Koha: `Koha::Account::Line::void`.
+pub(crate) fn void(connection: &Connection, request: &VoidRequest) -> Applied {
+    let storage = |error: rusqlite::Error| CommandFailed::from(StoreError::from(error));
+    let credit_amount = voidable(connection, request)?;
+    let credit = request.line.0;
+    // What the credit paid, read before the void adds its own movements.
+    let paid: Vec<(i64, i64)> = connection
+        .prepare(
+            "SELECT o.debit_id, o.amount FROM account_offsets o
+             JOIN account_lines d ON d.id = o.debit_id
+             WHERE o.credit_id = ?1 AND o.amount < 0 ORDER BY o.id",
+        )
+        .and_then(|mut statement| {
+            statement
+                .query_map([credit], |row| Ok((row.get(0)?, row.get(1)?)))?
+                .collect::<rusqlite::Result<_>>()
+        })
+        .map_err(storage)?;
+    let at = request.at.to_string();
+    let amount = -credit_amount;
+    connection
+        .execute(
+            "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, branch_id,
+                                        note, created_at, updated_at)
+             VALUES (?1, ?2, ?3, 0, ?4, ?5, ?6, ?6)",
+            params![
+                request.patron.0,
+                DebitType::Void.code(),
+                amount,
+                request.desk.0,
+                request.note,
+                at
+            ],
+        )
+        .map_err(storage)?;
+    let void = connection.last_insert_rowid();
+    offset(connection, void, "CREATE", amount, &at).map_err(storage)?;
+    connection
+        .execute(
+            "UPDATE account_lines SET status = 'VOID', outstanding = 0, updated_at = ?2
+             WHERE id = ?1",
+            params![credit, at],
+        )
+        .map_err(storage)?;
+    connection
+        .execute(
+            "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+             VALUES (?1, ?2, 'APPLY', ?3, ?4)",
+            params![credit, void, -amount, at],
+        )
+        .map_err(storage)?;
+    for (debit, applied) in paid {
+        connection
+            .execute(
+                "UPDATE account_lines SET outstanding = outstanding + ?2, updated_at = ?3
+                 WHERE id = ?1",
+                params![debit, -applied, at],
+            )
+            .map_err(storage)?;
+        connection
+            .execute(
+                "INSERT INTO account_offsets (credit_id, debit_id, kind, amount, created_at)
+                 VALUES (?1, ?2, 'VOID', ?3, ?4)",
+                params![credit, debit, -applied, at],
+            )
+            .map_err(storage)?;
+    }
+    Ok(WriteOutput::Circulation(CirculationOutput::Voided(
+        Voided {
+            void: AccountLineId(void),
+            amount: Money(amount),
+            owed: owed(connection, request.patron).map_err(storage)?,
+        },
+    )))
+}
+
 /// The patron's account, newest first.
 pub(crate) fn lines(
     connection: &Connection,
@@ -350,7 +473,7 @@ pub(crate) fn lines(
 ) -> rusqlite::Result<Vec<AccountLine>> {
     let mut statement = connection.prepare_cached(
         "SELECT a.id, a.debit_type, a.credit_type, a.created_at, a.amount, a.outstanding,
-                i.barcode
+                i.barcode, a.status = 'VOID'
          FROM account_lines a LEFT JOIN items i ON i.id = a.item_id
          WHERE a.patron_id = ?1
          ORDER BY a.created_at DESC, a.id DESC",
@@ -366,11 +489,12 @@ pub(crate) fn lines(
             created,
             (row.get::<_, i64>(4)?, row.get::<_, i64>(5)?),
             row.get::<_, Option<String>>(6)?,
+            row.get::<_, Option<bool>>(7)?.unwrap_or(false),
         ))
     })?;
     let mut lines = Vec::new();
     for row in rows {
-        let (id, debit, credit, created, (amount, outstanding), barcode) = row?;
+        let (id, debit, credit, created, (amount, outstanding), barcode, void) = row?;
         let kind = match (debit.as_deref(), credit.as_deref()) {
             (Some(code), _) => DebitType::from_code(code).map(LineKind::Debit),
             (None, Some(code)) => CreditType::from_code(code).map(LineKind::Credit),
@@ -391,6 +515,7 @@ pub(crate) fn lines(
             amount: Money(amount),
             outstanding: Money(outstanding),
             barcode,
+            void,
         });
     }
     Ok(lines)

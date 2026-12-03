@@ -68,6 +68,68 @@ impl PayRefusal {
     }
 }
 
+/// Most characters of the note of a void (account.md, item 28).
+pub const MAX_VOID_NOTE_CHARS: usize = 1_000;
+
+/// A credit to void, asked for at the desk (account.md, items 28 to 33).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct VoidRequest {
+    /// Whose credit.
+    pub patron: PatronId,
+    /// The credit.
+    pub line: AccountLineId,
+    /// Why, when the staff say.
+    pub note: Option<String>,
+    /// The branch of the desk.
+    pub desk: BranchId,
+    /// When, in the library's time zone.
+    pub at: Zoned,
+}
+
+/// A void that happened.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Voided {
+    /// The `VOID` debit it made.
+    pub void: AccountLineId,
+    /// The credit's amount, positive.
+    pub amount: Money,
+    /// What the patron owes now.
+    pub owed: Money,
+}
+
+/// Why a credit was not voided.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum VoidRefusal {
+    /// No patron has this id.
+    #[error("no such patron")]
+    UnknownPatron,
+    /// The line is not one of the patron's.
+    #[error("no such line")]
+    UnknownLine,
+    /// The line is a debit (Koha: `IsNotCredit`).
+    #[error("only a credit is voided")]
+    NotACredit,
+    /// The credit is void already.
+    #[error("the credit is void already")]
+    AlreadyVoid,
+    /// The note is longer than [`MAX_VOID_NOTE_CHARS`].
+    #[error("the note is too long")]
+    NoteTooLong,
+}
+
+impl VoidRefusal {
+    /// Fluent key of the message.
+    #[must_use]
+    pub const fn message_key(self) -> &'static str {
+        match self {
+            Self::UnknownPatron => "checkout-error-unknown-patron",
+            Self::UnknownLine | Self::NotACredit => "account-error-not-voidable",
+            Self::AlreadyVoid => "account-error-already-void",
+            Self::NoteTooLong => "account-error-note-too-long",
+        }
+    }
+}
+
 /// What a line of the account is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum LineKind {
@@ -92,4 +154,6 @@ pub struct AccountLine {
     pub outstanding: Money,
     /// The Item's barcode, when the line is about an Item.
     pub barcode: Option<String>,
+    /// Whether the line has the status `VOID`: a credit voided (item 32).
+    pub void: bool,
 }
