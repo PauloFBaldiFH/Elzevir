@@ -356,7 +356,7 @@ pub(crate) fn queue_renewal_notices(
 }
 
 /// The Koha key `sql` finds, or an error naming `what` when it did not come from Koha.
-fn koha_key<P: rusqlite::Params>(
+pub(crate) fn koha_key<P: rusqlite::Params>(
     connection: &Connection,
     sql: &str,
     keys: P,
@@ -376,7 +376,7 @@ fn koha_key<P: rusqlite::Params>(
 }
 
 /// A Koha number, or an error naming `what`.
-fn koha_number(text: &str, what: &str) -> rusqlite::Result<u64> {
+pub(crate) fn koha_number(text: &str, what: &str) -> rusqlite::Result<u64> {
     text.parse().map_err(|_| {
         rusqlite::Error::FromSqlConversionFailure(
             0,
