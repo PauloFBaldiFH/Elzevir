@@ -92,6 +92,14 @@ impl Class {
 }
 
 impl Plan {
+    /// Whether the source can contain several classes and private administrative tables.
+    #[must_use]
+    pub fn is_mixed_source(&self) -> bool {
+        match self {
+            Self::Patrons(p) => p.is_mixed_source(),
+            Self::Authorities(a) => a.is_mixed_source(),
+        }
+    }
     /// Digest identifying the sole member that can be processed by this recipe.
     #[must_use]
     pub fn digest(&self) -> &str {
@@ -133,6 +141,58 @@ impl Plan {
     }
 }
 
+/// Bibliographic selection bound to the staged member and optional SQL mapping.
+#[derive(Serialize)]
+#[serde(untagged)]
+pub enum CatalogMember {
+    /// Standalone bibliographic member.
+    Direct(String),
+    /// MARCXML cells in a text COPY table.
+    Copy {
+        /// Digest of the entire dump.
+        source_sha256: String,
+        /// Operator-selected record column.
+        copy: super::postgres::RecordColumn,
+    },
+}
+
+impl CatalogMember {
+    /// Bind an optional mapping to the selected source.
+    /// # Errors
+    /// Rejects incomplete selections and invalid column mappings.
+    pub fn select(digest: Option<String>, mapping: Option<&[u8]>) -> Result<Option<Self>, String> {
+        Ok(match (digest, mapping) {
+            (Some(source_sha256), Some(bytes)) => Some(Self::Copy {
+                source_sha256,
+                copy: super::postgres::RecordColumn::parse(bytes)?,
+            }),
+            (Some(sha), None) => Some(Self::Direct(sha)),
+            (None, None) => None,
+            (None, Some(_)) => return Err("catalog COPY mapping requires a source".into()),
+        })
+    }
+
+    /// Digest of the staged member.
+    #[must_use]
+    pub fn digest(&self) -> &str {
+        match self {
+            Self::Direct(sha)
+            | Self::Copy {
+                source_sha256: sha, ..
+            } => sha,
+        }
+    }
+
+    /// Column to extract from a SQL member.
+    #[must_use]
+    pub fn column(&self) -> Option<&super::postgres::RecordColumn> {
+        match self {
+            Self::Direct(_) => None,
+            Self::Copy { copy, .. } => Some(copy),
+        }
+    }
+}
+
 /// Independent native mappings and an optional bibliographic member.
 #[derive(Serialize)]
 pub struct RegistrationPlans {
@@ -140,8 +200,8 @@ pub struct RegistrationPlans {
     pub patrons: Option<patron::Plan>,
     /// Verified authority recipe.
     pub authorities: Option<authority::Plan>,
-    /// Exact digest of the bibliographic member.
-    pub catalog: Option<String>,
+    /// Bibliographic member and optional record binding.
+    pub catalog: Option<CatalogMember>,
 }
 
 impl RegistrationPlans {

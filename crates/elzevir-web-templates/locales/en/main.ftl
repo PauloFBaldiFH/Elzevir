@@ -1868,6 +1868,7 @@ import-selected-help = Choose at least one class. Supply a mapping for each regi
 import-combined-review = Review selected records
 import-combined-confirm = Confirm selected records
 import-combined-done = Selected records imported
+import-joint-copy = Optional PostgreSQL COPY table and MARCXML column (JSON)
 import-joint-member = Optional catalog member
 import-joint-create = Bibliographic records to create
 import-joint-existing = Records previously imported

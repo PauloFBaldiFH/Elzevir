@@ -6,7 +6,7 @@ use elzevir_app::{
     commands::WriteRefusal,
     import::{
         independent::fingerprint,
-        joint_catalog::{Command, Review, project},
+        joint_catalog::{Command, Review, project_member},
     },
     matching::source_control_number,
 };
@@ -27,6 +27,20 @@ pub fn review_joint_catalog(
     bytes: &[u8],
     authorities: Option<&Document>,
 ) -> Result<(Review, Command), String> {
+    review_joint_catalog_member(path, actor, origin, bytes, None, authorities)
+}
+
+/// Observe a standalone record source or one MARCXML column of a staged dump.
+/// # Errors
+/// Refuses invalid projections and conflicting identities before any native write.
+pub fn review_joint_catalog_member(
+    path: &Path,
+    actor: i64,
+    origin: &str,
+    bytes: &[u8],
+    copy: Option<&elzevir_app::import::postgres::RecordColumn>,
+    authorities: Option<&Document>,
+) -> Result<(Review, Command), String> {
     ReadPool::open(path, NonZeroUsize::MIN)
         .map_err(|_| UNAVAILABLE)?
         .read(|c| {
@@ -35,7 +49,7 @@ pub fn review_joint_catalog(
                 return Err("inaccessible batch".into());
             }
             let translations = crate::koha_types::read(&tx).map_err(|_| UNAVAILABLE)?;
-            let records = project(bytes, origin, translations)?;
+            let records = project_member(bytes, copy, origin, translations)?;
             let (stamp, create, pending) = observe(&tx, origin, &records, authorities)?;
             let count = create.iter().filter(|v| **v).count();
             let items = records

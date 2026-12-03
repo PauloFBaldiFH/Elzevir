@@ -1836,6 +1836,7 @@ import-selected-help = Selecione ao menos uma classe. Informe o mapeamento de le
 import-combined-review = Revisar registros selecionados
 import-combined-confirm = Confirmar registros selecionados
 import-combined-done = Registros selecionados importados
+import-joint-copy = Tabela COPY do PostgreSQL e coluna MARCXML opcionais (JSON)
 import-joint-member = Fonte bibliográfica opcional
 import-joint-create = Registros bibliográficos a criar
 import-joint-existing = Registros importados anteriormente
