@@ -3,6 +3,7 @@
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios/estudio?id={{ id }}">{{ t.get("studio-open-current") }}</a>
+{% if revision < latest_revision %}<a href="?revision={{ revision }}&amp;edit=true">{{ t.get("studio-edit-revision") }}</a>{% endif %}
 <a href="/equipe/relatorios/estudio?id={{ id }}&amp;copy_revision={{ revision }}">{{ t.get("studio-copy") }}</a>
 {% if can_export %}<a href="/equipe/relatorios/estudio/{{ id }}/definicao?revision={{ revision }}">{{ t.get("studio-definition-download") }}</a>{% endif %}</nav>
 <h1>{{ t.get("studio-history") }} · {{ name }}</h1>
