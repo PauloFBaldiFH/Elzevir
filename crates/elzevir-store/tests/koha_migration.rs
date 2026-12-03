@@ -40,6 +40,8 @@ use jiff::tz::TimeZone;
 const DUMP: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-patrons.sql");
 /// The ended holds and cancellation reasons, read after [`DUMP`].
 const ENDED_HOLDS: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-ended-holds.sql");
+/// The in-house uses, read after [`DUMP`].
+const LOCAL_USES: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-local-uses.sql");
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
     ElzevirStore::open(
@@ -64,7 +66,7 @@ fn run(store: &ElzevirStore, command: PatronCommand) -> PatronOutput {
 
 fn the_plan() -> KohaPlan {
     plan(
-        &[DUMP, ENDED_HOLDS].concat()[..],
+        &[DUMP, ENDED_HOLDS, LOCAL_USES].concat()[..],
         date(2026, 11, 26),
         &TimeZone::get("America/Sao_Paulo").unwrap(),
     )
@@ -554,6 +556,10 @@ fn history_keeps_only_consenting_patrons(store: &ElzevirStore, plan: &KohaPlan) 
             ],
             reasons: 3,
             reasons_existing: 0,
+            // Item 999 did not come, nor did the branch ZZZ.
+            local_uses: 3,
+            local_uses_existing: 0,
+            local_uses_left: 2,
         }
     );
     assert_eq!(
@@ -575,14 +581,32 @@ fn history_keeps_only_consenting_patrons(store: &ElzevirStore, plan: &KohaPlan) 
         ]
     );
     ended_holds_keep_their_reasons(store, plan);
+    // Items 22 and 23: the uses without a patron; the same moment twice stays twice.
+    assert_eq!(plan.local_uses_left, 1);
+    assert_eq!(
+        rows(
+            store,
+            "SELECT i.barcode || '|' || k.code || '|' || u.used_at
+             FROM local_uses u JOIN items i ON i.id = u.item_id
+             JOIN koha_codes k ON k.kind = 1 AND k.local_id = u.branch_id
+             ORDER BY u.used_at, u.id"
+        ),
+        [
+            "B100|CTR|2026-10-01T10:00:00-03:00[America/Sao_Paulo]",
+            "B100|CTR|2026-10-01T10:00:00-03:00[America/Sao_Paulo]",
+            "B110|NRT|2026-10-02T14:30:00-03:00[America/Sao_Paulo]",
+        ]
+    );
     let again = history(store, plan);
     assert_eq!(
         (
             again.already_migrated,
             again.ended_already_migrated,
-            again.reasons_existing
+            again.reasons_existing,
+            again.local_uses,
+            again.local_uses_existing
         ),
-        (4, 4, 3)
+        (4, 4, 3, 0, 3)
     );
 }
 
