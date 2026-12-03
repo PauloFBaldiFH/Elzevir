@@ -106,6 +106,11 @@ at most the first 1,000 items in ID order. The page reports when the collection
 extends beyond the sample. A run returns up to 100 rows and indicates
 truncation. Aggregates count only the sample.
 
+**Find an operator** filters the block palette by its displayed name (ignoring
+case and accents) or by an exact comparison symbol such as `<=`. Press Enter
+to focus the first match. Selecting an operator and applying it to a condition
+are separate actions. Clearing the search restores the full palette.
+
 In the block editor, each integer field can be compared with the run parameter
 using `=`, `<>`, `<`, `<=`, `>`, or `>=`. For example, choose **At most the parameter**
 on **Item ID** to include the item at the cutoff. Converting SQL to blocks also
