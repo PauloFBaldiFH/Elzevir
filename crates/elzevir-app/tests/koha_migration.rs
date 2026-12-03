@@ -447,7 +447,7 @@ fn ended_holds_come_with_how_they_ended() {
             Some(1),
             Some(100),
             date(2026, 10, 1),
-            "2026-10-05T10:00:00-03:00[America/Sao_Paulo]"
+            "2026-10-05T07:00:00-03:00[America/Sao_Paulo]"
         )
     );
     assert_eq!(plan.ended_holds[3].borrowernumber, None);

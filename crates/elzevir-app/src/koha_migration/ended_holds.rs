@@ -9,7 +9,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
-use super::circulation::{barcodes, row_item, zoned};
+use super::circulation::{barcodes, row_item, zoned_from_utc};
 use super::dump::{Row, Table};
 use super::{CirculationLeftover, KohaItem, KohaPlan, date, number, text};
 use crate::hold_reasons::MAX_REASON_CHARS;
@@ -44,7 +44,7 @@ pub struct KohaEndedHold {
     pub pickup: String,
     /// `reservedate`.
     pub placed_on: Date,
-    /// `timestamp`, when it ended, in the library's zone.
+    /// `timestamp`, when it ended, from UTC to the library's zone.
     pub ended_at: String,
     /// How it ended.
     pub end: KohaHoldEnd,
@@ -106,7 +106,7 @@ fn ended(
         item,
         pickup: text(row, "branchcode")?,
         placed_on: date(text(row, "reservedate").as_deref())?,
-        ended_at: zoned(text(row, "timestamp").as_deref(), zone)?,
+        ended_at: zoned_from_utc(text(row, "timestamp").as_deref(), zone)?,
         end,
     })
 }

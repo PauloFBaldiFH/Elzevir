@@ -156,6 +156,18 @@ pub(super) fn zoned(value: Option<&str>, zone: &TimeZone) -> Option<String> {
     Some(at.to_zoned(zone.clone()).ok()?.to_string())
 }
 
+/// A Koha `TIMESTAMP`, which `mysqldump` writes in UTC by default (`--tz-utc`, as
+/// `koha-dump` runs it), in the library's zone.
+pub(super) fn zoned_from_utc(value: Option<&str>, zone: &TimeZone) -> Option<String> {
+    let at: DateTime = value?.parse().ok()?;
+    Some(
+        at.to_zoned(TimeZone::UTC)
+            .ok()?
+            .with_time_zone(zone.clone())
+            .to_string(),
+    )
+}
+
 /// Each Item's barcode, by `itemnumber`.
 pub(super) fn barcodes(tables: &BTreeMap<Table, Vec<Row>>) -> BTreeMap<u64, String> {
     tables
