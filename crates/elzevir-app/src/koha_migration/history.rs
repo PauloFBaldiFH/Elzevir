@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's returned loans (`old_issues`), read for the migration
-//! (docs/specs/migration/koha-circulation.md, items 14 to 17).
+//! Koha's returned loans (`old_issues`), read for the migration, and the writes of the
+//! history (docs/specs/migration/koha-circulation.md, items 14 to 21).
 
 use std::collections::BTreeMap;
 
@@ -9,9 +9,10 @@ use serde::{Deserialize, Serialize};
 
 use super::circulation::{barcodes, row_item, zoned};
 use super::dump::{Row, Table};
+use super::ended_holds::KohaEndedHold;
 use super::{CirculationLeftover, KohaItem, KohaPlan, number, text};
 
-/// Most returned loans in one write command.
+/// Most returned loans, or ended holds, in one write command.
 pub const RETURNED_PER_COMMAND: usize = 500;
 
 /// A returned loan (`old_issues`).
@@ -39,14 +40,20 @@ pub struct KohaReturnedLoan {
     pub on_site: bool,
 }
 
-/// One write of returned loans.
+/// One write of returned loans, ended holds and cancellation reasons.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct KohaHistoryBatch {
     /// The returned loans to add.
     pub returned: Vec<KohaReturnedLoan>,
+    /// The cancellation reasons to add, by name (item 20).
+    #[serde(default)]
+    pub reasons: Vec<String>,
+    /// The ended holds to add (item 18).
+    #[serde(default)]
+    pub ended_holds: Vec<KohaEndedHold>,
 }
 
-/// What a write of returned loans did.
+/// What a write of returned loans, ended holds and reasons did.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct KohaHistoryMigrated {
     /// Returned loans added.
@@ -57,6 +64,18 @@ pub struct KohaHistoryMigrated {
     pub already_migrated: usize,
     /// Returned loans left out, by `issue_id`.
     pub left: Vec<(u64, CirculationLeftover)>,
+    /// Ended holds added.
+    pub ended_holds: usize,
+    /// Of those, the ones that kept their patron.
+    pub ended_with_patron: usize,
+    /// Ended holds a former run already added.
+    pub ended_already_migrated: usize,
+    /// Ended holds left out, by `reserve_id`.
+    pub ended_left: Vec<(u64, CirculationLeftover)>,
+    /// Cancellation reasons added.
+    pub reasons: usize,
+    /// Cancellation reasons the library already had, ignoring case.
+    pub reasons_existing: usize,
 }
 
 impl KohaHistoryMigrated {
@@ -66,6 +85,12 @@ impl KohaHistoryMigrated {
         self.with_patron += other.with_patron;
         self.already_migrated += other.already_migrated;
         self.left.extend(other.left);
+        self.ended_holds += other.ended_holds;
+        self.ended_with_patron += other.ended_with_patron;
+        self.ended_already_migrated += other.ended_already_migrated;
+        self.ended_left.extend(other.ended_left);
+        self.reasons += other.reasons;
+        self.reasons_existing += other.reasons_existing;
     }
 }
 
@@ -108,14 +133,32 @@ fn returned(
 }
 
 impl KohaPlan {
-    /// The writes of returned loans, at most [`RETURNED_PER_COMMAND`] each.
+    /// The writes of returned loans, then of ended holds, at most
+    /// [`RETURNED_PER_COMMAND`] each; the first carries the cancellation reasons.
     #[must_use]
     pub fn history_batches(&self) -> Vec<KohaHistoryBatch> {
-        self.returned
-            .chunks(RETURNED_PER_COMMAND)
-            .map(|returned| KohaHistoryBatch {
-                returned: returned.to_vec(),
-            })
-            .collect()
+        let mut batches: Vec<KohaHistoryBatch> =
+            self.returned
+                .chunks(RETURNED_PER_COMMAND)
+                .map(|returned| KohaHistoryBatch {
+                    returned: returned.to_vec(),
+                    ..KohaHistoryBatch::default()
+                })
+                .chain(self.ended_holds.chunks(RETURNED_PER_COMMAND).map(|ended| {
+                    KohaHistoryBatch {
+                        ended_holds: ended.to_vec(),
+                        ..KohaHistoryBatch::default()
+                    }
+                }))
+                .collect();
+        if !self.cancellation_reasons.is_empty() {
+            if batches.is_empty() {
+                batches.push(KohaHistoryBatch::default());
+            }
+            if let Some(first) = batches.first_mut() {
+                first.reasons.clone_from(&self.cancellation_reasons);
+            }
+        }
+        batches
     }
 }

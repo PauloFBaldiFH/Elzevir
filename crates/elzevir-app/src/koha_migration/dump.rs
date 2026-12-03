@@ -29,6 +29,20 @@ const RESERVES: &[&str] = &[
     "timestamp",
 ];
 
+/// The columns kept of `old_reserves` (koha-circulation.md, item 18).
+const OLD_RESERVES: &[&str] = &[
+    "reserve_id",
+    "borrowernumber",
+    "reservedate",
+    "biblionumber",
+    "branchcode",
+    "found",
+    "itemnumber",
+    "cancellationdate",
+    "cancellation_reason",
+    "timestamp",
+];
+
 /// The columns kept of `accountlines`.
 const ACCOUNT_LINES: &[&str] = &[
     "accountlines_id",
@@ -141,6 +155,8 @@ pub(super) enum Table {
     AccountLines,
     AccountOffsets,
     OldIssues,
+    /// `old_reserves` (koha-circulation.md, item 18).
+    OldReserves,
     /// `circulation_rules` (troca-do-koha.md, item 7a).
     Rules,
     /// `repeatable_holidays` (troca-do-koha.md, item 7b).
@@ -233,6 +249,7 @@ impl Table {
             Self::Reserves => RESERVES,
             Self::AccountLines => ACCOUNT_LINES,
             Self::OldIssues => OLD_ISSUES,
+            Self::OldReserves => OLD_RESERVES,
             Self::Rules => &[
                 "id",
                 "branchcode",
@@ -272,7 +289,7 @@ impl Table {
             Self::Borrowers | Self::Debarments => "borrowernumber",
             Self::Items => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
-            Self::Reserves => "reserve_id",
+            Self::Reserves | Self::OldReserves => "reserve_id",
             Self::AccountLines => "accountlines_id",
             Self::AttributeTypes => "code",
             Self::AttributeTypeBranches => "bat_code",
@@ -365,6 +382,7 @@ impl Target for KohaTables {
             "accountlines" => Some(Table::AccountLines),
             "account_offsets" => Some(Table::AccountOffsets),
             "old_issues" => Some(Table::OldIssues),
+            "old_reserves" => Some(Table::OldReserves),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),

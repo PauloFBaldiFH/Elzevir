@@ -7,7 +7,8 @@
 use elzevir_app::accounts::LineKind;
 use elzevir_app::import::koha_sql::DumpProblem;
 use elzevir_app::koha_migration::{
-    CirculationLeftover, KohaHoldState, KohaItem, KohaPlan, Leftover, PatronFieldName, plan,
+    CirculationLeftover, KohaHoldEnd, KohaHoldState, KohaItem, KohaPlan, Leftover, PatronFieldName,
+    RETURNED_PER_COMMAND, plan,
 };
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_domain::account::{CreditType, DebitType};
@@ -18,6 +19,7 @@ use jiff::civil::date;
 use jiff::tz::TimeZone;
 
 const DUMP: &[u8] = include_bytes!("data/koha-patrons.sql");
+const ENDED_HOLDS: &[u8] = include_bytes!("data/koha-ended-holds.sql");
 
 fn read(dump: &[u8]) -> KohaPlan {
     plan(
@@ -402,5 +404,77 @@ fn returned_loans_keep_where_they_came_back() {
         (None, "CTR")
     );
     assert_eq!(plan.returned_left, [(15, CirculationLeftover::Incomplete)]);
+    assert_eq!(plan.history_batches().len(), 1);
+}
+
+/// koha-circulation.md, items 18 to 20.
+#[test]
+fn ended_holds_come_with_how_they_ended() {
+    let mut plan = read(&[DUMP, ENDED_HOLDS].concat());
+    let numbers: Vec<u64> = plan
+        .ended_holds
+        .iter()
+        .map(|hold| hold.reserve_id)
+        .collect();
+    assert_eq!(numbers, [20, 21, 22, 23, 24, 26, 27]);
+    let ends: Vec<&KohaHoldEnd> = plan
+        .ended_holds
+        .iter()
+        .map(|hold| &hold.end)
+        .take(4)
+        .collect();
+    let cancelled = |reason: Option<&str>| KohaHoldEnd::Cancelled {
+        reason: reason.map(str::to_owned),
+    };
+    assert_eq!(
+        ends,
+        [
+            &KohaHoldEnd::Filled,
+            &cancelled(Some("Exemplar danificado")),
+            &cancelled(Some("OLD")),
+            &cancelled(None),
+        ]
+    );
+    let filled = &plan.ended_holds[0];
+    assert_eq!(
+        (
+            filled.borrowernumber,
+            filled.item.as_ref().map(|item| item.itemnumber),
+            filled.placed_on,
+            filled.ended_at.as_str()
+        ),
+        (
+            Some(1),
+            Some(100),
+            date(2026, 10, 1),
+            "2026-10-05T07:00:00-03:00[America/Sao_Paulo]"
+        )
+    );
+    assert_eq!(plan.ended_holds[3].borrowernumber, None);
+    assert_eq!(
+        plan.ended_holds_left,
+        [(25, CirculationLeftover::Incomplete)]
+    );
+    // A value without `lib` is named by its code; a name repeated ignoring case stays out.
+    assert_eq!(
+        plan.cancellation_reasons,
+        ["Exemplar danificado", "Não encontrado", "PATRON"]
+    );
+    assert_eq!(plan.cancellation_reasons_left, 1);
+
+    // The returned loans first, then the ended holds; the first write carries the reasons.
+    let batches = plan.history_batches();
+    assert_eq!(batches.len(), 2);
+    assert_eq!(batches[0].reasons.len(), 3);
+    assert_eq!(
+        (batches[1].ended_holds.len(), batches[1].reasons.len()),
+        (7, 0)
+    );
+    plan.returned.clear();
+    plan.ended_holds = vec![plan.ended_holds[0].clone(); RETURNED_PER_COMMAND + 1];
+    let batches = plan.history_batches();
+    assert_eq!(batches.len(), 2);
+    assert_eq!(batches[0].reasons.len(), 3);
+    plan.ended_holds.clear();
     assert_eq!(plan.history_batches().len(), 1);
 }

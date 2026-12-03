@@ -36,6 +36,8 @@ use jiff::civil::date;
 use jiff::tz::TimeZone;
 
 const DUMP: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-patrons.sql");
+/// The ended holds and cancellation reasons, read after [`DUMP`].
+const ENDED_HOLDS: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-ended-holds.sql");
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
     ElzevirStore::open(
@@ -60,7 +62,7 @@ fn run(store: &ElzevirStore, command: PatronCommand) -> PatronOutput {
 
 fn the_plan() -> KohaPlan {
     plan(
-        DUMP,
+        &[DUMP, ENDED_HOLDS].concat()[..],
         date(2026, 11, 26),
         &TimeZone::get("America/Sao_Paulo").unwrap(),
     )
@@ -540,6 +542,16 @@ fn history_keeps_only_consenting_patrons(store: &ElzevirStore, plan: &KohaPlan) 
             with_patron: 1,
             already_migrated: 0,
             left: vec![(14, CirculationLeftover::Item)],
+            ended_holds: 4,
+            ended_with_patron: 2,
+            ended_already_migrated: 0,
+            ended_left: vec![
+                (24, CirculationLeftover::Record),
+                (26, CirculationLeftover::Item),
+                (27, CirculationLeftover::Branch),
+            ],
+            reasons: 3,
+            reasons_existing: 0,
         }
     );
     assert_eq!(
@@ -560,7 +572,52 @@ fn history_keeps_only_consenting_patrons(store: &ElzevirStore, plan: &KohaPlan) 
             "B110|-|2026-10-20T10:00:00-03:00[America/Sao_Paulo]|CTR|0",
         ]
     );
-    assert_eq!(history(store, plan).already_migrated, 4);
+    ended_holds_keep_their_reasons(store, plan);
+    let again = history(store, plan);
+    assert_eq!(
+        (
+            again.already_migrated,
+            again.ended_already_migrated,
+            again.reasons_existing
+        ),
+        (4, 4, 3)
+    );
+}
+
+/// The ended holds and reasons (koha-circulation.md, items 18 to 20).
+fn ended_holds_keep_their_reasons(store: &ElzevirStore, plan: &KohaPlan) {
+    // A row with neither ending, and a name repeated ignoring case, are left out.
+    assert_eq!(
+        plan.ended_holds_left,
+        [(25, CirculationLeftover::Incomplete)]
+    );
+    assert_eq!(plan.cancellation_reasons_left, 1);
+    assert_eq!(
+        rows(
+            store,
+            "SELECT coalesce(p.cardnumber, '-') || '|' || h.outcome || '|'
+                 || coalesce(h.cancellation_reason, '-') || '|' || coalesce(i.barcode, '-')
+                 || '|' || k.code || '|' || h.placed_on || '|' || h.ended_at
+             FROM ended_holds h LEFT JOIN patrons p ON p.id = h.patron_id
+             LEFT JOIN items i ON i.id = h.item_id
+             JOIN koha_codes k ON k.kind = 1 AND k.local_id = h.pickup_id
+             ORDER BY h.placed_on"
+        ),
+        [
+            "A0001|FILLED|-|B100|CTR|2026-10-01|2026-10-05T07:00:00-03:00[America/Sao_Paulo]",
+            "A0001|CANCELLED|Exemplar danificado|-|NRT|2026-10-02|2026-10-06T12:30:00-03:00[America/Sao_Paulo]",
+            // A code no value names comes as it is; the school keeps no history.
+            "-|CANCELLED|OLD|-|CTR|2026-10-03|2026-10-07T06:00:00-03:00[America/Sao_Paulo]",
+            "-|CANCELLED|-|B110|CTR|2026-10-04|2026-10-08T08:00:00-03:00[America/Sao_Paulo]",
+        ]
+    );
+    assert_eq!(
+        rows(
+            store,
+            "SELECT name FROM hold_cancellation_reasons ORDER BY id"
+        ),
+        ["Exemplar danificado", "Não encontrado", "PATRON"]
+    );
 }
 
 /// docs/specs/circulation/lgpd.md, items 8 to 11: the copy of what is kept about the patron
