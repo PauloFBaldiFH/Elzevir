@@ -220,7 +220,7 @@ fn a_koha_dump_brings_its_patrons_once() {
         "  borrowernumber 3: patron not migrated",
         "account lines left out: 1; offsets left out: 1; amounts rounded to cents: 1",
         "  accountlines_id 6: a number, patron, type, amount or date missing",
-        "  DOACAO: 1",
+        "  REPLACEMENT: 1",
         "  MULTA_LOCAL: 1",
         "returned loans: 0 migrated (0 in a reading history, the others without patron), 0 already migrated, 6 left out",
         "  issue_id 15: a number, patron, Item or date missing",

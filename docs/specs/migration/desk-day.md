@@ -14,7 +14,7 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
    - `lose`: `itemnumber`, and `lost` (default 1): the Item is marked lost from its page.
    - `renew`: `itemnumber`.
    - `hold`: `borrowernumber`, `itemnumber`, and `level`, `record` (the default) or `item`. A record hold names its record through one of its Items.
-   - `pay`: `borrowernumber` and `amount_cents`.
+   - `pay`: `borrowernumber`, `amount_cents`, and `credit` (default `Payment`): `Payment`, `Writeoff`, `Replacement` or `Compensation` ([account](../circulation/account.md), item 34).
    - `void`: `borrowernumber`: the patron's newest credit that is not void yet is voided ([account](../circulation/account.md), item 28).
 
    At most 10,000 steps.
@@ -28,7 +28,7 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
    - `checkin`: `C4::Circulation::AddReturn` at the desk. The answer is `ok`, or `not_on_loan` (`NotIssued`), with the hold the Item found (`ResFound`, by status and `borrowernumber`), or `none`.
    - `renew`: `CanBookBeRenewed` as the staff desk asks it; when it allows, `AddRenewal`, and the answer is `ok` with the new due date; otherwise Koha's reason.
    - `hold`: `CanBookBeReserved` for a record hold, `CanItemBeReserved` for an item hold, with the patron's branch for pickup. When the status is `OK`, `AddReserve`, and the answer is `ok` with the hold's priority; otherwise the status.
-   - `pay`: `Koha::Account::pay` of the amount, a payment at the desk. The answer is `ok`.
+   - `pay`: `Koha::Account::pay` of the amount at the desk, with the credit type of `credit` in capitals (`PAYMENT`, `WRITEOFF`, `REPLACEMENT`, `COMPENSATION`). Koha installs no `REPLACEMENT` or `COMPENSATION`; the script adds the missing one as a credit type the staff may add by hand, as a library would in its settings. The answer is `ok`.
    - `void`: `Koha::Account::Line::void` of the patron's newest credit whose status is not `VOID`, with no staff member (`commandline`). The answer is `ok`, or `none` when the patron has no such credit.
    - `lose`: as `catalogue/updateitem.pl` with `cud-set_lost`: the Item's `itemlost` is set and stored, then `C4::Circulation::LostItem` with `moredetail`. The answer is `ok`, or `unchanged` when the Item already had that number.
 5. After each step it writes the **balance** of the step's patron: the total of the patron's outstanding debits (`outstanding_debits->total_outstanding`), in cents. For a checkin, a renewal and a loss, the patron is the one who had the loan; a checkin of an Item not on loan reads the patron the step names. It also writes the patron's **account lines**, oldest first, each as the debit or credit type, the status (`-` for none), the amount and the outstanding amount in cents, credits negative: `LOST FOUND 4500 0`. A step whose numbers do not exist in the copy is answered `unknown` and changes nothing.
