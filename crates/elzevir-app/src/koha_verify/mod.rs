@@ -32,8 +32,8 @@ pub struct Footprint {
     pub categories: BTreeSet<String>,
     /// Patrons, by `borrowernumber`.
     pub patrons: BTreeMap<String, FoundPatron>,
-    /// How many Instances each `biblionumber` names.
-    pub records: BTreeMap<String, usize>,
+    /// One retained MARCXML digest per distinct Instance for each `biblionumber`.
+    pub records: BTreeMap<String, Vec<Option<String>>>,
     /// Items, by `itemnumber`; more than one is a difference.
     pub items: BTreeMap<String, Vec<FoundItem>>,
     /// Current loans, by the `itemnumber` of the Item lent.
@@ -397,13 +397,20 @@ fn records(catalog: &[KohaCatalogRecord], found: &Footprint) -> TableCheck {
             check.differ(number, Unexplained::Repeated);
             continue;
         }
-        match found.records.get(number).copied().unwrap_or(0) {
-            0 if record.unreadable => check.explain(Cause::UnreadableRecord, number),
-            0 => match unknown_branch(record, found) {
+        match found.records.get(number).map_or(&[][..], Vec::as_slice) {
+            [] if record.original_sha256.is_none() => {
+                check.explain(Cause::UnreadableRecord, number);
+            }
+            [] => match unknown_branch(record, found) {
                 Some(code) => check.explain(Cause::UnknownBranch(code), number),
                 None => check.differ(number, Unexplained::Missing),
             },
-            1 => check.arrived += 1,
+            [original] => {
+                check.arrived += 1;
+                if original.is_none() || original != &record.original_sha256 {
+                    check.differ(number, Unexplained::Field("metadata"));
+                }
+            }
             _ => {
                 check.arrived += 1;
                 check.differ(number, Unexplained::Repeated);
@@ -427,7 +434,7 @@ fn items(catalog: &[KohaCatalogRecord], found: &Footprint) -> TableCheck {
         let record_in = record
             .biblionumber
             .as_ref()
-            .is_some_and(|number| found.records.get(number).copied().unwrap_or(0) > 0);
+            .is_some_and(|number| found.records.contains_key(number));
         // `itemnumber` is the key of `items`: every Item of the dump has one.
         for item in &record.items {
             let Some(number) = &item.itemnumber else {
@@ -521,7 +528,9 @@ mod tests {
         };
         for record in catalog {
             let number = record.biblionumber.clone().unwrap();
-            found.records.insert(number.clone(), 1);
+            found
+                .records
+                .insert(number.clone(), vec![record.original_sha256.clone()]);
             for item in &record.items {
                 let stored = FoundItem {
                     biblionumber: Some(number.clone()),
@@ -842,12 +851,12 @@ mod tests {
         vec![
             KohaCatalogRecord {
                 biblionumber: Some("10".to_owned()),
-                unreadable: false,
+                original_sha256: Some("digest".to_owned()),
                 items: vec![item("100", "B100", "CTR"), item("101", "B101", "CTR")],
             },
             KohaCatalogRecord {
                 biblionumber: Some("11".to_owned()),
-                unreadable: false,
+                original_sha256: Some("digest".to_owned()),
                 items: vec![item("110", "B110", "NRT")],
             },
         ]
@@ -1017,12 +1026,12 @@ mod tests {
         let mut catalog = catalog();
         catalog.push(KohaCatalogRecord {
             biblionumber: Some("12".to_owned()),
-            unreadable: false,
+            original_sha256: Some("digest".to_owned()),
             items: vec![item("120", "B120", "LUA")],
         });
         catalog.push(KohaCatalogRecord {
             biblionumber: Some("13".to_owned()),
-            unreadable: false,
+            original_sha256: Some("digest".to_owned()),
             items: vec![item("130", "B100", "CTR")],
         });
         let mut found = faithful(&plan, &catalog);
@@ -1058,7 +1067,7 @@ mod tests {
         let mut catalog = catalog();
         catalog.push(KohaCatalogRecord {
             biblionumber: Some("12".to_owned()),
-            unreadable: true,
+            original_sha256: None,
             items: vec![KohaCatalogItem {
                 itemnumber: Some("120".to_owned()),
                 ..KohaCatalogItem::default()
@@ -1081,7 +1090,7 @@ mod tests {
             Some(&vec!["120".to_owned()])
         );
         // A readable record that is missing is still a difference.
-        catalog[2].unreadable = false;
+        catalog[2].original_sha256 = Some("digest".to_owned());
         let checks = verify(&plan, &catalog, &found);
         assert!(!check(&checks, Table::Records).unexplained.is_empty());
     }
@@ -1092,7 +1101,7 @@ mod tests {
         let catalog = catalog();
         let mut found = faithful(&plan, &catalog);
         found.records.remove("11");
-        found.records.insert("12".to_owned(), 2);
+        found.records.insert("12".to_owned(), vec![None, None]);
         let stored = &mut found.items.get_mut("100").unwrap()[0];
         stored.barcode = Some("other".to_owned());
         stored.holding = Some("NRT".to_owned());

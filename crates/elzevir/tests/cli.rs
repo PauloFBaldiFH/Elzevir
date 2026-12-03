@@ -361,6 +361,8 @@ fn switch_dump() -> (String, String) {
             &format!(
                 "CREATE TABLE `itemtypes` (`itemtype` varchar(10) NOT NULL, `description` longtext);\n\
                  INSERT INTO `itemtypes` VALUES ('LIV','Livros'),('REV','Revistas');\n\
+                 INSERT INTO `auth_header` (`id`, `marcxml`) VALUES (1,'private heading'),(2,NULL);\n\
+                 INSERT INTO `AUTH_HEADER` (`id`, `marcxml`) VALUES (3,'private third');\n\
                  CREATE TABLE `biblio_metadata` (`id` int(11) NOT NULL, `biblionumber` int(11) NOT NULL, \
                  `format` varchar(16) NOT NULL, `schema` varchar(16) NOT NULL, `metadata` longtext NOT NULL);\n\
                  INSERT INTO `biblio_metadata` VALUES (1,10,'marcxml','MARC21','{}'),(2,11,'marcxml','MARC21','{}'),\
@@ -421,6 +423,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         "records: 3 read, 2 stored, 1 refused",
         "  biblionumber 12: unknown branch `LUA`",
         "Items: 4 stored, 0 refused",
+        "standalone authorities: 3 auth_header rows outside the Koha cutover",
         "loans: 2 migrated, 4 left out",
         "loans and holds already migrated: 0",
         "search index: 2 documents",
@@ -735,6 +738,7 @@ fn verify_after_the_switch(dir: &Path, data: &str, sql: &str) {
         "  branchcode not in branches: 1 (borrowernumber 4)",
         "records: 3 in the dump, 2 in the Elzevir, 1 left out with a cause, 0 differences without a cause",
         "  a branch the Elzevir lacks (LUA): 1 (biblionumber 12)",
+        "standalone authorities: 3 auth_header rows outside the Koha cutover",
         "Items: 5 in the dump, 4 in the Elzevir, 1 left out with a cause, 0 differences without a cause",
         "  its record did not come: 1 (itemnumber 130)",
         "loans: 6 in the dump, 2 in the Elzevir, 4 left out with a cause, 0 differences without a cause",
@@ -757,6 +761,30 @@ fn verify_after_the_switch(dir: &Path, data: &str, sql: &str) {
     for private in ["Silva", "A0001", "B100", "ana@example.org"] {
         assert!(!report.contains(private), "{private} in the report");
     }
+    let altered = dir.join("altered-originals");
+    copy_dir(Path::new(data), &altered);
+    let database = rusqlite::Connection::open(altered.join("elzevir.db")).unwrap();
+    for (number, mutation) in [
+        (
+            "10",
+            "UPDATE original_records SET original = CAST(original || ' ' AS BLOB)",
+        ),
+        ("11", "DELETE FROM original_records"),
+    ] {
+        let sql = format!("{mutation} WHERE instance_id IN
+            (SELECT instance_id FROM import_identities WHERE system='koha.biblionumber' AND external_id=?1)");
+        assert_eq!(database.execute(&sql, [number]).unwrap(), 1);
+    }
+    drop(database);
+    let changed = elzevir(&["verify-koha", "--data-dir", altered.to_str().unwrap(), sql]);
+    assert!(!changed.status.success());
+    for number in ["10", "11"] {
+        assert!(text(&changed.stdout).contains(&format!(
+            "WITHOUT A CAUSE biblionumber {number}: metadata differs"
+        )));
+    }
+    assert!(text(&changed.stderr).contains("2 differences without a cause"));
+    assert!(!text(&changed.stdout).contains("private heading"));
     let empty = elzevir(&["verify-koha", "--data-dir", &path(dir, "empty"), sql]);
     assert!(!empty.status.success());
     assert!(text(&empty.stdout).contains("WITHOUT A CAUSE borrowernumber 1: not in the Elzevir"));
