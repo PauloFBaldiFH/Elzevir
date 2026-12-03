@@ -866,6 +866,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("koha_hold_keys.sql"),
     // 87: a patron's ended holds, the latest first (docs/specs/circulation/holds.md, item 25).
     "CREATE INDEX ended_holds_by_patron ON ended_holds(patron_id, ended_at);",
+    include_str!("local_uses.sql"),
 ];
 
 /// The migration that creates `match_keys`.

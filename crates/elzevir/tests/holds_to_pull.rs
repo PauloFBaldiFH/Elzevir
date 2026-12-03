@@ -2,7 +2,8 @@
 //! Holds through the running server: the list of holds to pull
 //! (docs/specs/circulation/holds-to-pull.md, items 7 and 8) and cancelling with a reason
 //! (docs/specs/circulation/holds.md, items 20 to 22), and on-site checkout at the desk
-//! (docs/specs/circulation/checkout.md, items 19 to 22).
+//! (docs/specs/circulation/checkout.md, items 19 to 22), and in-house use
+//! (docs/specs/circulation/check-in.md, items 10 to 13).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -564,4 +565,49 @@ fn the_desk_lends_on_site_when_the_library_turns_it_on() {
     assert!(lent.contains("On site: due today, not renewed"), "{lent}");
     drop(server);
     assert_eq!(on_site("0001"), (1, true));
+}
+
+/// docs/specs/circulation/check-in.md, items 10 to 13: with `record_local_use` on, a
+/// check-in of an Item not on loan is an in-house use the circulation report counts.
+#[test]
+fn a_checkin_without_a_loan_is_an_in_house_use_in_the_report() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[circulation]\nrecord_local_use = true\n",
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let desk_page = request(address, "GET", "/equipe/circulacao/devolucao", &cir, "");
+    assert_status(&desk_page, 200);
+    let desks = desk_page.split_once("name=\"desk\"").unwrap().1;
+    let desk = after(desks, "value=\"");
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let used = request(
+        address,
+        "POST",
+        "/equipe/circulacao/devolucao",
+        &form,
+        &format!("csrf={}&barcode=0002&desk={desk}", csrf(&desk_page)),
+    );
+    assert!(used.contains("Recorded as in-house use."), "{used}");
+    let report = request(
+        address,
+        "GET",
+        "/equipe/relatorios?relatorio=circulacao&de=2000-01-01&ate=2100-12-31",
+        &cir,
+        "",
+    );
+    let cells: String = report.split_whitespace().collect();
+    assert!(
+        cells.contains("<thscope=\"col\">In-houseuses</th>"),
+        "{report}"
+    );
+    assert!(
+        cells.contains("<td>Central</td><td>Nocategory</td><td>0</td><td>0</td><td>1</td>"),
+        "{report}"
+    );
+    drop(server);
 }

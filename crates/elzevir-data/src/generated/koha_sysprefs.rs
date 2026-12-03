@@ -3850,7 +3850,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "RecordLocalUseOnReturn",
         default: "0",
-        field: None,
+        field: Some("[circulation] record_local_use"),
         secret: false,
     },
     KohaSyspref {

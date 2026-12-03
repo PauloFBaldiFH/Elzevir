@@ -315,6 +315,10 @@ pub fn prefs_config(preferences: &[KohaPreference]) -> PrefsConfig {
         values.place("OnSiteCheckouts");
         circulation.push(("on_site_checkouts", Setting::Boolean(true)));
     }
+    if is_on(values.get("RecordLocalUseOnReturn")) {
+        values.place("RecordLocalUseOnReturn");
+        circulation.push(("record_local_use", Setting::Boolean(true)));
+    }
     if !circulation.is_empty() {
         sections.push(Section::new("circulation", circulation));
     }
@@ -512,6 +516,7 @@ mod tests {
             ("AutoRenewalNotices", "preferences"),
             ("AllowPatronToControlAutorenewal", "0"),
             ("OnSiteCheckouts", "0"),
+            ("RecordLocalUseOnReturn", "0"),
             ("QueryAutoTruncate", "1"),
             ("OAI-PMH", "0"),
             ("OAI-PMH:archiveID", "KOHA-OAI-TEST"),
@@ -520,7 +525,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 11);
+        assert_eq!(config.report.at_default, 12);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -538,6 +543,7 @@ mod tests {
             ("AutoRenewalNotices", "never"),
             ("AllowPatronToControlAutorenewal", "1"),
             ("OnSiteCheckouts", "1"),
+            ("RecordLocalUseOnReturn", "1"),
             ("PatronAnonymizeDelay", "365"),
             ("QueryAutoTruncate", "0"),
         ]));
@@ -564,7 +570,8 @@ mod tests {
         );
         assert_eq!(toml["search"]["complete_words"], false.into());
         assert_eq!(toml["circulation"]["on_site_checkouts"], true.into());
-        assert_eq!(config.report.placed.len(), 12);
+        assert_eq!(toml["circulation"]["record_local_use"], true.into());
+        assert_eq!(config.report.placed.len(), 13);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

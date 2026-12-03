@@ -317,6 +317,7 @@ fn a_renewed_late_loan_is_answered_as_the_oracle_answered() {
             barcode: item.clone(),
             desk: library.branches[desk],
             at: zoned(&recording.checkin.at),
+            record_local_use: false,
         }),
     ) else {
         panic!("the checkin failed");
@@ -491,6 +492,7 @@ fn late_returns_are_fined_and_settled_as_the_oracle_did() {
                 barcode: item.barcode.clone(),
                 desk: library.branches[desk],
                 at: zoned(&loan.returned),
+                record_local_use: false,
             }),
         ) else {
             panic!("the checkin failed");

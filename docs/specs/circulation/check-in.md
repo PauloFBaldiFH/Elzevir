@@ -22,20 +22,29 @@
    - an item filling a hold is neither sent nor flagged (Koha: `ResFound`). The hold determines what to do with it.
 9. Closed loans and transfers are excluded from the import summary.
 
+### In-house use (task 7.8)
+
+10. A check-in of an Item that is not on loan records an **in-house use** when `[circulation] record_local_use = true` in `elzevir.toml` (Koha: `RecordLocalUseOnReturn`, off by default). `import-koha-prefs` writes the setting when Koha has it on. The setting applies at the staff desk, at the patron record, and to SIP2 terminals (Koha's SIP check-in calls `AddReturn` too).
+11. The use is an event without a patron: the Item, the desk branch, and the time (migration 88, `local_uses`; Koha: a `statistics` row of type `localuse` and `items.localuse` plus one). Nothing else of the check-in changes: the Item still moves to the desk branch, follows the transfer rules, is found when lost, and answers a hold.
+12. The desk says "Recorded as in-house use." with the check-in. A check-in that ends a loan, or that keeps a lost Item's loan, records no use. A refused check-in (unknown barcode, withdrawn Item that may not be returned) records none.
+13. The [circulation report](../operations/reports.md), item 4a, counts the uses. Out of scope: a statistical patron category (Koha `category_type` `X`, whose checkouts are recorded as local use), the count on the Item's page, and the Koha migration of past uses, which comes next in task 7.8.
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::AddReturn`, `MarkIssueReturned`, `CanBookBeReturned` (`AllowReturnToBranch` = `anywhere`, the default, accepts any branch).
+- `C4::Circulation::AddReturn` with `RecordLocalUseOnReturn` (`LocalUse` message, `statistics` type `localuse`).
 - `Koha::CirculationRules::get_return_branch_policy`, `Koha::Item::Transfer::receive`, `ModItemTransfer`.
 
 ## 3. Parity
 
-`exigida`. Evidence so far: `crates/elzevir-domain/src/checkin.rs` (pure decision) and `crates/elzevir-store/tests/checkout.rs` (check-in through the command: return to home branch, transfer arrival, `noreturn` rule, overdue, withdrawn, lost). The oracle recording (`scenarios/circulacao/devolucao-renovacao.koha.json`) covers overdue check-in at the same branch and the resulting suspension. Interbranch transfers have yet to be recorded.
+`exigida`. Evidence so far: `crates/elzevir-domain/src/checkin.rs` (pure decision) and `crates/elzevir-store/tests/checkout.rs` (check-in through the command: return to home branch, transfer arrival, `noreturn` rule, overdue, withdrawn, lost). The oracle recording (`scenarios/circulacao/devolucao-renovacao.koha.json`) covers overdue check-in at the same branch and the resulting suspension. Interbranch transfers have yet to be recorded. In-house use (items 10 to 13): `crates/elzevir-store/tests/in_library.rs` and `crates/elzevir/tests/holds_to_pull.rs`, and a [desk day](../migration/desk-day.md) on a copy of the oracle with `RecordLocalUseOnReturn` on (2026-12-03): check-ins without a loan, after a loan and after an on-site loan gave 6 of 6 steps the same as Koha, and 2 in-house uses on each side (Koha's `statistics` `localuse` rows). `switch-from-koha` carried the setting into `elzevir.toml`.
 
 ## 4. Edge cases
 
 1. Check in at the home branch: stays there without a transfer.
 2. Check in an item in transit to another branch: the transfer continues.
 3. Check in a lost item without a loan: the item is found and returns to the home branch.
+4. A withdrawn Item with `BlockReturnOfWithdrawnItems` on: Koha adds one to `items.localuse` before it refuses, but writes no `statistics` row. The Elzevir records no use, so its count matches Koha's statistics and the circulation report.
 
 ## 5. Deviations
 

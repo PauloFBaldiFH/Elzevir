@@ -78,7 +78,7 @@
 
 `exigida`. Evidence: `crates/elzevir-domain/src/checkout.rs` tests port cases from `TooMany.t` (no rules, limits of 0, no on-site limit, on-site checkout filling that limit, blank limit, general and specific rules, patron limit, Perl numbers) and the order of `CanBookBeIssued`. `crates/elzevir-store/tests/checkout.rs` checks out through the command against the database: due date with calendar, renewal requested, limit, no rule, patron and item rejections, lost item. `crates/elzevir/tests/checkout_oracle.rs` replays each oracle response through the command in `scenarios/circulacao/emprestimo.koha.json` (no loans, limit 0, withdrawn item, policy limit, policy with its own limit not counting against the general limit, renewal, patron limit, general limit) and compares `blockers`, `confirms`, and `warnings` keys, count, maximum, and rule. `tools/checkout-recorder/record.py` records by checking out to the example patron in the disposable VM, querying `GET /api/v1/checkouts/availability`, checking everything back in, and verifying that rules and loans returned to their original state.
 
-On-site checkout (items 19 to 22): `crates/elzevir-store/tests/on_site.rs` and `crates/elzevir/tests/holds_to_pull.rs`, and a [desk day](../migration/desk-day.md) on a copy of the oracle (2026-12-03) with an on-site checkout, its refused renewal, a regular checkout and its renewal gave 6 of 6 steps the same as Koha.
+On-site checkout (items 19 to 22): `crates/elzevir-store/tests/in_library.rs` and `crates/elzevir/tests/holds_to_pull.rs`, and a [desk day](../migration/desk-day.md) on a copy of the oracle (2026-12-03) with an on-site checkout, its refused renewal, a regular checkout and its renewal gave 6 of 6 steps the same as Koha.
 
 ## 4. Edge cases
 

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! On-site checkout through the real store
-//! (docs/specs/circulation/checkout.md, items 19 to 23).
+//! Loans and uses inside the library through the real store: on-site checkout
+//! (docs/specs/circulation/checkout.md, items 19 to 23) and in-house use
+//! (docs/specs/circulation/check-in.md, items 10 to 13).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -17,11 +18,13 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loans::{
-    CheckedOut, CheckoutRefusal, CheckoutRequest, RenewRefusal, RenewRequest,
+    CheckedIn, CheckedOut, CheckinRequest, CheckoutRefusal, CheckoutRequest, RenewRefusal,
+    RenewRequest,
 };
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
+use elzevir_app::reports::{CirculationLine, Period, ReportReader};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -208,6 +211,23 @@ impl Library {
         }
     }
 
+    fn give_back(&self, barcode: &str, record_local_use: bool) -> CheckedIn {
+        match submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+                barcode: barcode.to_owned(),
+                desk: self.central,
+                at: "2026-11-20T16:00:00-03:00[America/Sao_Paulo]"
+                    .parse()
+                    .unwrap(),
+                record_local_use,
+            })),
+        ) {
+            Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done,
+            other => panic!("{other:?}"),
+        }
+    }
+
     fn renew(&self, barcode: &str) -> Result<(), RenewRefusal> {
         match submit(
             &self.store,
@@ -270,4 +290,45 @@ fn on_site_loans_count_against_their_own_limit() {
         "{refusal:?}"
     );
     library.lend(patron, "0002", false).unwrap();
+}
+
+#[test]
+fn a_checkin_of_an_item_not_on_loan_records_an_in_house_use() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    for barcode in ["0001", "0002"] {
+        library.item(barcode, "B1", "869.3 A474d", ItemStatus::default());
+    }
+    let patron = library.patron("000123", "Silva");
+    library.lend(patron, "0002", false).unwrap();
+
+    assert!(!library.give_back("0001", false).local_use);
+    assert!(library.give_back("0001", true).local_use);
+    // Ending a loan is a return, not a use, even with the setting on.
+    let back = library.give_back("0002", true);
+    assert!(!back.local_use);
+    assert_eq!(back.patron, Some(patron));
+
+    let day = Period::new(date(2026, 11, 20), date(2026, 11, 20)).unwrap();
+    assert_eq!(
+        library.store.circulation(day).unwrap(),
+        [
+            CirculationLine {
+                branch: "Central".to_owned(),
+                category: Some("Adulto".to_owned()),
+                checkouts: 1,
+                returns: 1,
+                local_uses: 0,
+            },
+            CirculationLine {
+                branch: "Central".to_owned(),
+                category: None,
+                checkouts: 0,
+                returns: 0,
+                local_uses: 1,
+            },
+        ]
+    );
+    let next = Period::new(date(2026, 11, 21), date(2026, 11, 30)).unwrap();
+    assert_eq!(library.store.circulation(next).unwrap(), []);
 }
