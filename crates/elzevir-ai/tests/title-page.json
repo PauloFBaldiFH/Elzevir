@@ -1,0 +1,12 @@
+{
+  "Work": {
+    "title": "The Library of Tides",
+    "contribution": [
+      {"Person": "Aster Vale"},
+      {"Organization": "Tide Atlas Collective"}
+    ]
+  },
+  "Instance": {
+    "identifiedBy": [{"Isbn": "0-306-40615-2"}]
+  }
+}

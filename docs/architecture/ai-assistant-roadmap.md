@@ -30,6 +30,16 @@ These observations are dated 3 December 2026. They describe visible branches and
 
 Before each PR, fetch main, record its SHA and CI result, check all open PRs and recent branch activity, and compare affected paths and symbols. Record an actual overlap here with its owner/PR, release condition and available independent task. Start a dependent increment from the merged predecessor. Keep one reviewable delivery per PR. Recheck main and integration tests after concurrent changes. A regression introduced by a PR keeps it open.
 
+### IA1 implementation review
+
+IA0 merged in `c69a4bce` after the circulation changes from #402. The
+[proposal contract](../specs/catalog/ai-proposals.md) covers a Work title,
+ordered agent headings and Instance ISBNs. The new workspace member uses
+existing dependency versions. Its generated lockfile entry is independent
+of the panel packages in #399. Public draft consumers, binary composition
+and staff screens are outside this increment. IA2 depends on the IA1 merge
+and a fresh review of the server configuration and transport owners.
+
 ## Draft compatibility decision
 
 Inventory every consumer with a reference search before proposing a public API change. At this baseline that includes the source clients and query translators, the binary CLI and logged source wrapper, the web state and staff capture station, the authority source's shared query/outcome types, and their integration tests. Also check protocol server uses of shared draft fields. The manual CLI and web searches must retain per-source paging, partial failure, timeouts, labels and original MARC approval. Capture their existing outputs before modifying a boundary. [Draft port](../../crates/elzevir-app/src/drafts.rs) · [Source adapter](../../crates/elzevir-sources/src/lib.rs) · [Capture station](../specs/catalog/capture-station.md)
