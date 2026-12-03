@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Holds through the running server: the list of holds to pull
 //! (docs/specs/circulation/holds-to-pull.md, items 7 and 8) and cancelling with a reason
-//! (docs/specs/circulation/holds.md, items 20 to 22).
+//! (docs/specs/circulation/holds.md, items 20 to 22), and on-site checkout at the desk
+//! (docs/specs/circulation/checkout.md, items 19 to 22).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -481,4 +482,86 @@ fn the_patron_record_shows_the_ended_holds() {
     assert!(!ended.contains("No ended holds"), "{ended}");
     assert_eq!(views(), before + 1);
     drop(server);
+}
+
+/// docs/specs/circulation/checkout.md, items 19 to 22: the on-site box shows only when
+/// `elzevir.toml` turns it on, and the loan it makes is due at 23:59 and marked on site.
+#[test]
+fn the_desk_lends_on_site_when_the_library_turns_it_on() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    {
+        let store = ElzevirStore::open(
+            &data.path().join("elzevir.db"),
+            &StoreConfig::default(),
+            ElzevirHandler,
+        )
+        .unwrap();
+        let values = [
+            ("maxissueqty", "5"),
+            ("maxonsiteissueqty", "5"),
+            ("issuelength", "14"),
+        ]
+        .iter()
+        .map(|(rule, value)| ((*rule).to_owned(), Some((*value).to_owned())))
+        .collect();
+        submit(
+            &store,
+            WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+                scope: RuleScopeKey::default(),
+                values,
+            })),
+        );
+        store.shutdown().unwrap();
+    }
+    let record = format!("/equipe/leitores/{ana}");
+    let checkout = |address: SocketAddr, barcode: &str| {
+        let cir = sign_in(address, "cir");
+        let page = request(address, "GET", &record, &cir, "");
+        let desks = page.split_once("id=\"checkout-desk\"").unwrap().1;
+        let desk = after(desks, "value=\"").to_owned();
+        let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+        let lent = request(
+            address,
+            "POST",
+            &format!("{record}/circulacao"),
+            &form,
+            &format!(
+                "csrf={}&op=lend&barcode={barcode}&desk={desk}&on_site=1",
+                csrf(&page)
+            ),
+        );
+        (page, lent)
+    };
+    // Whether the loan is on site, and whether it is due at 23:59 of its own day.
+    let on_site = |barcode: &str| -> (i64, bool) {
+        let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+        db.query_row(
+            "SELECT loans.on_site, substr(loans.due, 1, 16) = \
+             substr(loans.issued_at, 1, 10) || 'T23:59' FROM loans JOIN items ON items.id = loans.item_id \
+             WHERE items.barcode = ?1",
+            [barcode],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap()
+    };
+
+    let (server, address) = start(data.path());
+    let (page, lent) = checkout(address, "0002");
+    assert!(!page.contains("name=\"on_site\""), "{page}");
+    assert!(!lent.contains("On site: due today"), "{lent}");
+    drop(server);
+    assert_eq!(on_site("0002"), (0, false));
+
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[circulation]\non_site_checkouts = true\n",
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let (page, lent) = checkout(address, "0001");
+    assert!(page.contains("name=\"on_site\" value=\"1\""), "{page}");
+    assert!(lent.contains("On site: due today, not renewed"), "{lent}");
+    drop(server);
+    assert_eq!(on_site("0001"), (1, true));
 }

@@ -1972,8 +1972,9 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "OnSiteCheckouts": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "config",
+      "campo": "[circulation] on_site_checkouts",
+      "nota": "See docs/specs/circulation/checkout.md, item 19."
     },
     "OnSiteCheckoutsForce": {
       "destino": "revisar",

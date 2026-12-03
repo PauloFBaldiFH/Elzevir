@@ -43,6 +43,9 @@ pub enum Step {
         /// The staff confirm what the check asks to confirm.
         #[serde(default)]
         confirm: bool,
+        /// A loan to be used inside the library, due the same day (checkout.md, item 19).
+        #[serde(default)]
+        on_site: bool,
     },
     /// Return the Item.
     Checkin {
@@ -374,7 +377,8 @@ mod tests {
             Step::Checkout {
                 borrowernumber: 2,
                 itemnumber: 7,
-                confirm: false
+                confirm: false,
+                on_site: false
             }
         );
         assert_eq!(

@@ -95,6 +95,10 @@ pub use sru::{SruEvent, SruServer};
 
 /// Web settings.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent switches of elzevir.toml, each one Koha preference"
+)]
 pub struct WebConfig {
     /// Mark cookies `Secure`. Off only for plain-HTTP development and tests.
     pub secure_cookies: bool,
@@ -119,6 +123,9 @@ pub struct WebConfig {
     /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
     /// `AllowPatronToControlAutorenewal`).
     pub patrons_control_auto_renewal: bool,
+    /// Whether the desk lends Items to be used inside the library, due the same day
+    /// (docs/specs/circulation/checkout.md, item 19; Koha: `OnSiteCheckouts`).
+    pub on_site_checkouts: bool,
 }
 
 impl Default for WebConfig {
@@ -132,6 +139,7 @@ impl Default for WebConfig {
             patrons_suspend_holds: true,
             renewal_base: elzevir_domain::circulation::RenewalBase::DueDate,
             patrons_control_auto_renewal: false,
+            on_site_checkouts: false,
         }
     }
 }

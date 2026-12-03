@@ -242,10 +242,15 @@ pub(crate) fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned, lent: Option<&
         },
         renewals: (loan.renewals > 0)
             .then(|| t.get_numbers("loans-renewals", &[("count", u64::from(loan.renewals))])),
-        renewals_left: t.get_numbers(
-            "opac-renewals-left",
-            &[("count", u64::from(loan.renewals_left))],
-        ),
+        // An on-site loan is never renewed (renewal.md, item 2).
+        renewals_left: if loan.on_site {
+            t.get("loan-on-site")
+        } else {
+            t.get_numbers(
+                "opac-renewals-left",
+                &[("count", u64::from(loan.renewals_left))],
+            )
+        },
         auto_renewal: loan
             .auto_renewal
             .map(|scheduled| crate::print_notices::scheduled_text(t, scheduled)),

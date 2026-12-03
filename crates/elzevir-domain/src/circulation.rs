@@ -147,6 +147,26 @@ pub fn checkout_due(at: &Zoned, context: &DueDateContext<'_>) -> Result<Zoned, D
     to_minute(&calc_date_due(at, false, context)?)
 }
 
+/// When an on-site loan made at `at` is due: 23:59 of the same day, in `at`'s time zone,
+/// without the loan rules, the calendar or the patron's expiry
+/// (docs/specs/circulation/checkout.md, item 20).
+///
+/// # Errors
+///
+/// [`DueDateError::OutOfRange`] when the time does not exist that day.
+///
+/// Koha: `circ/circulation.pl` (`today_due_date_and_time`, given to `AddIssue`, which then
+/// skips `CalcDateDue`)
+pub fn on_site_due(at: &Zoned) -> Result<Zoned, DueDateError> {
+    at.with()
+        .hour(23)
+        .minute(59)
+        .second(0)
+        .subsec_nanosecond(0)
+        .build()
+        .map_err(|_| DueDateError::OutOfRange)
+}
+
 /// When a loan due at `due` and renewed at `now` is due again, from the base the library
 /// chose, to the minute.
 ///
@@ -189,6 +209,24 @@ mod tests {
     use crate::due_date::{ConsiderLibraryHours, DaysMode, LengthUnit, LibraryHours, LoanRule};
     use crate::fine::{FineRule, FinesCalendar};
     use jiff::civil::date;
+
+    #[test]
+    fn an_on_site_loan_is_due_at_the_end_of_its_day() {
+        let lent = date(2026, 12, 6)
+            .at(9, 41, 17, 5)
+            .in_tz("America/Sao_Paulo")
+            .unwrap();
+        assert_eq!(
+            on_site_due(&lent).unwrap().to_string(),
+            "2026-12-06T23:59:00-03:00[America/Sao_Paulo]"
+        );
+        // Lent after 23:59, it is due the same minute, already past.
+        let late = date(2026, 12, 6)
+            .at(23, 59, 30, 0)
+            .in_tz("America/Sao_Paulo")
+            .unwrap();
+        assert!(on_site_due(&late).unwrap() <= late);
+    }
 
     fn at(day: i8, hour: i8, second: i8) -> Zoned {
         date(2026, 11, day)
