@@ -2,6 +2,7 @@
 //! What the Elzevir holds under Koha's numbers, read from the edge tables for
 //! `elzevir verify-koha` (docs/specs/migration/koha-verification.md, item 2).
 
+use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::holds::Suspension;
 use elzevir_app::item_status::StatusKind;
 use elzevir_app::koha_verify::{
@@ -9,6 +10,7 @@ use elzevir_app::koha_verify::{
 };
 use std::collections::BTreeMap;
 
+use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, params};
 
 use crate::StoreError;
@@ -73,7 +75,7 @@ fn patrons(connection: &Connection) -> Result<BTreeMap<String, FoundPatron>, Sto
                 (SELECT code FROM koha_codes WHERE kind = ?2 AND local_id = p.branch_id),
                 (SELECT koha_key FROM koha_keys WHERE kind = ?3 AND local_id = p.category_id
                  ORDER BY koha_key LIMIT 1),
-                p.anonymized_at IS NOT NULL
+                p.anonymized_at IS NOT NULL, p.id
          FROM koha_keys k JOIN patrons p ON p.id = k.local_id WHERE k.kind = ?1",
     )?;
     let rows = statement
@@ -91,6 +93,10 @@ fn patrons(connection: &Connection) -> Result<BTreeMap<String, FoundPatron>, Sto
                         branch: row.get(2)?,
                         category: row.get(3)?,
                         anonymized: row.get(4)?,
+                        due_notices: crate::due_notices::read(
+                            connection,
+                            DueNoticeOwner::Patron(PatronId(row.get(5)?)),
+                        )?,
                     },
                 ))
             },
