@@ -190,6 +190,8 @@ pub struct AccountRow {
     pub payable: bool,
     /// Whether it is a credit that may be voided (account.md, item 32).
     pub voidable: bool,
+    /// Whether it is a credit, which has a receipt (receipts.md, item 6).
+    pub receipt: bool,
 }
 
 /// One of the patron's restrictions as shown.

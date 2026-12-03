@@ -39,7 +39,7 @@
 32. The record shows a void credit with "(void)" after its type, and offers to void only credits that are not void.
 33. Voiding is a write of its own (`circ.void`) and goes to the audit log like a payment.
 34. **Settlement without money.** Beside payment and write-off, the patron record offers two settlements for the amount typed, with or without selected debits: **replacement** (`REPLACEMENT`, the patron brought a copy in place of the material owed) and **compensation** (`COMPENSATION`, the patron settled with something other than money, such as work for the library). Each is a credit of its own type, with the same limits as a payment (item 11) and applied the same way (item 12), through the same write (`circ.pay`).
-35. A settlement is not money received: it is neither a payment nor a write-off, and the receipt (task 7.6c) counts only payments as money. The record shows it as "Settled by replacement" or "Settled by compensation", and it can be voided like any credit (item 28).
+35. A settlement is not money received: it is neither a payment nor a write-off, and the [receipt](receipts.md) says money was received only for a payment. The record shows it as "Settled by replacement" or "Settled by compensation", and it can be voided like any credit (item 28).
 36. Koha installs no such types. A library makes them in Koha as credit types (`account_credit_types`) and uses them with a manual credit; the Elzevir has them from the start and does not take them from Koha: on the switch, a credit of a type Koha did not install, even named `REPLACEMENT` or `COMPENSATION`, still arrives as `CREDIT` ([migration](../migration/koha-circulation.md), item 10).
 
 ## 2. Origin in Koha
@@ -92,7 +92,7 @@ The categories, branches, and types filtered by `longoverdue.pl` options do not 
 
 ## 6. Outside this part
 
-- Payment type, cash register, and receipt (`RequirePaymentType`, `UseCashRegisters`, `AutomaticEmailReceipts`), change, and credit payout (`payout`, `OVERPAYMENT`). The receipt is task 7.6c.
+- Payment type, cash register, and receipt by e-mail (`RequirePaymentType`, `UseCashRegisters`, `AutomaticEmailReceipts`), change, and credit payout (`payout`, `OVERPAYMENT`). The printed receipt is in [receipts](receipts.md).
 - Cancelling a charge (`CANCELLATION`), refunds (`REFUND`), and discounts (`DISCOUNT`).
 - The note of a line coming from Koha: the switch does not bring notes.
 - A note on a payment or settlement (only a void takes one), and the Item a replacement brought.
