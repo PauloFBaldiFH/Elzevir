@@ -1,6 +1,6 @@
 # Automatic renewal (v0)
 
-> Status: v0, task 7.5 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [renewal](renewal.md). Part a covers the loan and patron flags, the daily run and the result on the loan. Part b covers the result notice (items 9 to 14). Part c covers the screens. Part d covers the migration from Koha and the proof on the oracle. Criterion: **renewed, refused for a hold, refused for debt and refused for the time limit, as Koha decides**. Based on Koha 26.05.05.
+> Status: v0, task 7.5 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [renewal](renewal.md). Part a covers the loan and patron flags, the daily run and the result on the loan. Part b covers the result notice (items 9 to 14). Part c covers the screens (items 15 to 17). Part d covers the migration from Koha and the proof on the oracle. Criterion: **renewed, refused for a hold, refused for debt and refused for the time limit, as Koha decides**. Based on Koha 26.05.05.
 
 A loan the rules mark for automatic renewal is renewed by the library's daily run, without the patron asking, as long as it could be renewed at the desk. The patron learns the result by e-mail.
 
@@ -36,6 +36,12 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 13. **Turning it off.** `[circulation] automatic_renewal_notices` in `elzevir.toml` (on by default) is Koha's `AutoRenewalNotices` = `preferences`, the default. Off is `never`; `cron` is off as well, because it follows the cron's `--send-notices`, which Koha's `koha-common.cron.daily` does not pass. The switch from Koha brings it through `import-koha-prefs`.
 14. **Text.** The notice is sent like the other e-mail notices ([notices](notices.md), items 18 to 21). Its built-in text, in the server language, has one line per Item: the title and barcode, and "renewed until" the new due date, the same with "the last automatic renewal" for `auto_renew_final`, or "not renewed" with the reason. The library can change the text on the "Notices" screen ([notices](notices.md), items 34 to 37), with the placeholders `{name}`, `{library}` and `{items}`.
 
+### Screens
+
+15. **The patron's choice, at the desk.** The "Notices about loans" section of the patron's edit form has "renew the loans automatically" (item 2), which the patrons permission changes (Koha: `autorenew_checkouts` on the patron form). `patrons.set_auto_renew` writes it; an unknown patron is refused.
+16. **On the OPAC.** The patron changes it on the account only when `[circulation] patrons_control_automatic_renewal` is on; it is off by default (Koha: `AllowPatronToControlAutorenewal`, 0 by default, and the switch brings it through `import-koha-prefs`). Off, the account neither shows it nor accepts it.
+17. **The loans.** The patron's loans at the desk and on the OPAC mark each loan with the flag, while the patron has automatic renewal on, as renewed automatically (Koha's OPAC: "scheduled for auto renewal"). After a run, a refusal other than `auto_too_soon` adds its reason (item 14's), as Koha's checkouts table shows `auto_renew_error`.
+
 ## 2. Edge cases
 
 1. A loan due in 3 days with `noautorenewalbefore` empty: not renewed, `auto_too_soon`. On the run after the due date, it is renewed.
@@ -50,6 +56,9 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 10. A patron with the digest and three loans, one renewed, one too soon, one refused again for the same hold: one notice with the renewed loan and the held one.
 11. A digest patron whose only change is `auto_too_soon`: no notice.
 12. `automatic_renewal_notices = false`: the run renews and queues nothing.
+13. The patron turns automatic renewal off at the desk: the loans lose the mark, and the run does not look at them (item 4).
+14. `patrons_control_automatic_renewal` off: the OPAC has no choice, and a post of it is refused.
+15. A loan refused for a hold shows the reason; one too soon shows only the mark.
 
 ## 3. Origin in Koha
 
@@ -61,7 +70,7 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 
 ## 4. Parity
 
-`exigida` for the decision and the new due date (items 5 to 8). Evidence in part a: `crates/elzevir-domain/src/auto_renewal.rs` (the decision in Koha's order, the stored and changed results, the flag of the rule) and `crates/elzevir-store/tests/auto_renewal.rs` (the run on the database: edge cases 1 to 8, the base `now`, and a rule changed after the checkout). `crates/elzevir/src/config.rs` tests `automatic_renewal_base`, and `crates/elzevir-app/src/koha_prefs.rs` its import. Part b: `renewal_notices` in `crates/elzevir-domain/src/auto_renewal.rs` (items 10 and 11), `crates/elzevir-store/tests/auto_renewal.rs` (the queue, edge cases 9 to 12), `crates/elzevir/src/notice_mail.rs` (the text, item 14) and `crates/elzevir/tests/patron_login.rs` (the preference on the three screens, item 9).
+`exigida` for the decision and the new due date (items 5 to 8). Evidence in part a: `crates/elzevir-domain/src/auto_renewal.rs` (the decision in Koha's order, the stored and changed results, the flag of the rule) and `crates/elzevir-store/tests/auto_renewal.rs` (the run on the database: edge cases 1 to 8, the base `now`, and a rule changed after the checkout). `crates/elzevir/src/config.rs` tests `automatic_renewal_base`, and `crates/elzevir-app/src/koha_prefs.rs` its import. Part b: `renewal_notices` in `crates/elzevir-domain/src/auto_renewal.rs` (items 10 and 11), `crates/elzevir-store/tests/auto_renewal.rs` (the queue, edge cases 9 to 12), `crates/elzevir/src/notice_mail.rs` (the text, item 14) and `crates/elzevir/tests/patron_login.rs` (the preference on the three screens, item 9). Part c: `crates/elzevir/tests/patron_login.rs` (the patron's choice at the desk and on the OPAC, with and without the library's leave, items 15 and 16, edge cases 13 and 14), `crates/elzevir-store/tests/auto_renewal.rs` (the loans' mark and the command, edge cases 13 and 15) and `crates/elzevir-web/src/print_notices.rs` (the mark as shown, item 17).
 
 ## 5. Deviations and choices
 
@@ -70,5 +79,5 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 ## 6. Out of this version
 
 - `--digest-per-branch` and the parallel loops of the cron.
-- The staff checkbox that marks a loan at checkout regardless of the rule, and the patron's choice on the OPAC (part c decides).
+- The staff checkbox that marks a loan at checkout regardless of the rule (Koha: `auto_renew` on the checkout form).
 - SMS and phone for the result notice, as for the other notices.

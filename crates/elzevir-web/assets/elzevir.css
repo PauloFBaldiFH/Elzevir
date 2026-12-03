@@ -1201,6 +1201,11 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .due-notice-days input { width: 4.5rem; font: inherit; padding: 4px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; }
 .due-notice-category { display: grid; gap: 8px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; padding: .5rem .75rem; margin: 0; min-width: 0; }
 .due-notice-category legend { font-weight: 600; padding: 0 4px; }
+/* The automatic renewal of the patron's loans, under the notices (docs/specs/circulation/automatic-renewal.md, items 15 to 17). */
+.due-notices form.auto-renew { padding-top: 12px; border-top: 1px dashed var(--elzevir-color-border); }
+.auto-renew label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.auto-renew p { margin: 0; }
+.loan-auto-renew { font-style: italic; }
 @media (max-width: 64rem) { .opac-home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .opac-home .recent { grid-column: 1 / -1; grid-row: 1; } }
 @media (max-width: 46rem) { .opac-home { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .recent-card a { transition: none; } .recent-card a:hover { transform: none; } }

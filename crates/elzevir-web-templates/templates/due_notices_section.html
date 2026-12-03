@@ -9,4 +9,10 @@
     {% let due = section.form.clone() %}{% include "due_notices_fields.html" %}
     <button type="submit">{{ t.get("registries-save") }}</button>
   </form>
+  <form method="post" action="{{ section.auto_renew.0 }}" class="auto-renew">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="checkbox" name="renovar" value="1"{% if section.auto_renew.1 %} checked{% endif %}> {{ t.get("auto-renew-patron") }}</label>
+    <p class="form-hint">{{ t.get("auto-renew-hint") }}</p>
+    <button type="submit">{{ t.get("registries-save") }}</button>
+  </form>
 </section>

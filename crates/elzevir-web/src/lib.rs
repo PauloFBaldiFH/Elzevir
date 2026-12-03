@@ -112,6 +112,10 @@ pub struct WebConfig {
     /// Where a renewal's new period starts (docs/specs/circulation/renewal.md, item 5;
     /// Koha: `ManualRenewalPeriodBase`).
     pub renewal_base: elzevir_domain::circulation::RenewalBase,
+    /// Whether patrons turn the automatic renewal of their loans on and off on the OPAC
+    /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
+    /// `AllowPatronToControlAutorenewal`).
+    pub patrons_control_auto_renewal: bool,
 }
 
 impl Default for WebConfig {
@@ -124,6 +128,7 @@ impl Default for WebConfig {
             time_zone: jiff::tz::TimeZone::UTC,
             patrons_suspend_holds: true,
             renewal_base: elzevir_domain::circulation::RenewalBase::DueDate,
+            patrons_control_auto_renewal: false,
         }
     }
 }
@@ -513,6 +518,7 @@ fn patron_routes() -> Router<AppState> {
         )
         .route("/conta/historico", post(opac_holds::set_history))
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
+        .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),
@@ -525,6 +531,10 @@ fn patron_routes() -> Router<AppState> {
         .route(
             "/equipe/leitores/{id}/avisos",
             post(due_notices::set_due_notices),
+        )
+        .route(
+            "/equipe/leitores/{id}/renovacao",
+            post(due_notices::set_auto_renew),
         )
         .route(
             "/equipe/leitores/{id}/anonimizar",

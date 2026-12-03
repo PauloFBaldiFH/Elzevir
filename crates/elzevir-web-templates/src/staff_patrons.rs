@@ -167,6 +167,8 @@ pub struct LoanLine {
     pub renewals: Option<String>,
     /// How many renewals are left, as shown.
     pub renewals_left: String,
+    /// The automatic renewal, as shown, while it is on.
+    pub auto_renewal: Option<String>,
     /// Whether it was just lent, so its cord is drawn.
     pub new: bool,
 }

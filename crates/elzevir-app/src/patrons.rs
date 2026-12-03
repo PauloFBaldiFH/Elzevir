@@ -64,6 +64,15 @@ pub enum PatronCommand {
         /// The preferences; none is no notice.
         notices: elzevir_domain::due_notice::DueNotices,
     },
+    /// Turns the automatic renewal of the patron's loans on or off
+    /// (docs/specs/circulation/automatic-renewal.md, items 15 and 16; Koha:
+    /// `borrowers.autorenew_checkouts`).
+    SetAutoRenew {
+        /// The patron.
+        patron: PatronId,
+        /// Whether the loans are renewed automatically.
+        on: bool,
+    },
     /// Anonymizes the patron for good: personal data leaves the record, the reading
     /// history and the audit log; what was lent and owed stays, without a name
     /// (docs/specs/circulation/lgpd.md, items 1 to 7).
@@ -229,6 +238,8 @@ pub enum PatronOutput {
     ReadingHistorySet(PatronId),
     /// The patron's notices before and on the due date were set.
     DueNoticesSet(PatronId),
+    /// The patron's automatic renewal was turned on or off.
+    AutoRenewSet(PatronId),
     /// The patron was anonymized.
     Anonymized(PatronId),
     /// The export of the patron's data was logged.
@@ -503,6 +514,9 @@ pub struct Patron {
     /// The notices before and on the due date the patron wants
     /// (docs/specs/circulation/due-notices.md).
     pub due_notices: elzevir_domain::due_notice::DueNotices,
+    /// Whether the patron's loans are renewed automatically
+    /// (docs/specs/circulation/automatic-renewal.md, item 2).
+    pub auto_renew: bool,
 }
 
 /// Shortest OPAC password (docs/specs/opac/patron-account.md, item 3).

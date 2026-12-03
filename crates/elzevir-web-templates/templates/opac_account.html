@@ -25,6 +25,7 @@
     <li{% if loan.overdue %} class="overdue"{% endif %}>
       <span class="loan-title">{{ loan.title }}</span>
       <span class="loan-meta"><code>{{ loan.barcode }}</code> · {{ t.get_with("loans-due", "date", loan.due) }}{% if loan.overdue %} <strong>{{ t.get("loans-overdue") }}</strong>{% endif %} · {{ loan.renewals_left }}</span>
+      {% if let Some(auto) = loan.auto_renewal %}<span class="loan-meta loan-auto-renew">{{ auto }}</span>{% endif %}
       {% if can_renew && loan.renewable %}<form method="post" action="/conta/renovar" class="loan-renew"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="barcode" value="{{ loan.barcode }}"><button type="submit" class="quiet">{{ t.get("loans-renew") }}</button></form>{% endif %}
     </li>
   {% endfor %}
@@ -79,6 +80,14 @@
     {% include "due_notices_fields.html" %}
     <button type="submit" class="quiet">{{ t.get("registries-save") }}</button>
   </form>
+  {% if let Some(on) = auto_renew %}
+  <form method="post" action="/conta/renovacao" class="auto-renew">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <label><input type="checkbox" name="renovar" value="1"{% if on %} checked{% endif %}> {{ t.get("auto-renew-own") }}</label>
+    <p class="muted">{{ t.get("auto-renew-hint") }}</p>
+    <button type="submit" class="quiet">{{ t.get("registries-save") }}</button>
+  </form>
+  {% endif %}
 </section>
 <section class="panel" aria-labelledby="history-title">
   <h2 id="history-title">{{ t.get("opac-history-title") }}</h2>
