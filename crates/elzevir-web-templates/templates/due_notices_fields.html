@@ -11,3 +11,9 @@
     <label><input type="checkbox" name="no_dia_resumo{{ due.suffix }}" value="1"{% if due.due.digest %} checked{% endif %}> {{ t.get("due-notices-digest") }}</label>
   </div>
 </div>
+<div class="due-notice">
+  <label class="due-notice-main"><input type="checkbox" name="renovacao{{ due.suffix }}" value="1"{% if due.renewal.chosen %} checked{% endif %}> {{ t.get("due-notices-renewal") }}</label>
+  <div class="due-notice-options">
+    <label><input type="checkbox" name="renovacao_resumo{{ due.suffix }}" value="1"{% if due.renewal.digest %} checked{% endif %}> {{ t.get("due-notices-renewal-digest") }}</label>
+  </div>
+</div>

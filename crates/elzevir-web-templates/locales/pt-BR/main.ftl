@@ -541,6 +541,7 @@ notices-text-overdue2 = Segundo aviso de atraso
 notices-text-overdue3 = Terceiro aviso de atraso
 notices-text-advance = Aviso antes do vencimento
 notices-text-due = Aviso no dia do vencimento
+notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
@@ -939,12 +940,33 @@ notice-due-body =
 
     { $library }
 notice-due-item = - { $title } ({ $barcode }), vence em { $date }
-due-notices-title = Avisos antes e no dia do vencimento
-due-notices-hint = E-mails sobre empréstimos perto de vencer e que vencem hoje. "Um e-mail para todos" manda um só e-mail com todos os empréstimos que vencem no dia, em vez de um por empréstimo.
+notice-renewal-subject = Renovação automática na { $library }
+notice-renewal-body =
+    Olá, { $name }.
+
+    A { $library } tentou renovar estes empréstimos para você:
+
+    { $items }
+
+    { $library }
+notice-renewal-renewed = - { $title } ({ $barcode }), renovado até { $date }
+notice-renewal-last = - { $title } ({ $barcode }), renovado até { $date }. Esta foi a última renovação automática.
+notice-renewal-refused = - { $title } ({ $barcode }), vence em { $date }, não renovado: { $reason }
+notice-renewal-on-site = é um empréstimo para uso local.
+notice-renewal-too-late = passou do prazo permitido para a renovação automática.
+notice-renewal-too-soon = ainda é cedo para renová-lo.
+notice-renewal-too-many = você atingiu o número máximo de renovações.
+notice-renewal-overdue = você tem empréstimos em atraso.
+notice-renewal-owing = você deve mais do que a biblioteca permite.
+notice-renewal-on-hold = outro leitor tem uma reserva para ele.
+due-notices-title = Avisos sobre empréstimos
+due-notices-hint = E-mails sobre empréstimos perto de vencer, que vencem hoje e o resultado das renovações automáticas. "Um e-mail para todos" manda um só e-mail com todos os empréstimos do dia, em vez de um por empréstimo.
 due-notices-advance = E-mail antes do vencimento
 due-notices-days = Dias antes
 due-notices-digest = Um e-mail para todos os empréstimos do dia
 due-notices-due = E-mail no dia do vencimento
+due-notices-renewal = E-mail com o resultado das renovações automáticas
+due-notices-renewal-digest = Um e-mail para todos os empréstimos do dia
 due-notices-no-email = Este leitor não tem e-mail, então estes avisos não saem.
 due-notices-no-email-own = Você não tem e-mail cadastrado na biblioteca, então estes avisos não saem. Peça no balcão para incluir um.
 due-notices-saved = Avisos salvos.

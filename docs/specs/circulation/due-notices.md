@@ -89,4 +89,4 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 - SMS, phone and other channels.
 - `--digest-per-branch`, `--frombranch item-homebranch` and `--library`.
 - Applying a category's preferences to its existing patrons (Koha: `borrowers-force-messaging-defaults.pl`).
-- The other messages of Koha's table (check-in, checkout, hold reminder, expiry, auto renewal), which come with their own tasks.
+- The other messages of Koha's table (check-in, checkout, hold reminder, expiry), which come with their own tasks. The automatic renewal notice shares these preferences and screens ([automatic renewal](automatic-renewal.md), item 9).

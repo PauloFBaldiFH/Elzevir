@@ -78,7 +78,7 @@ fn count(value: usize) -> u64 {
 async fn auto_renew(
     store: &Arc<ElzevirStore>,
     at: &jiff::Zoned,
-    base: RenewalBase,
+    (base, notices): (RenewalBase, bool),
     instance: &str,
 ) {
     let event = match submit(
@@ -86,6 +86,7 @@ async fn auto_renew(
         CirculationCommand::AutoRenew {
             at: at.clone(),
             base,
+            notices,
         },
     )
     .await
@@ -133,11 +134,11 @@ async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &s
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
     time_zone: TimeZone,
-    (long_overdue, expire_holds, retention, auto_renewal_base): (
+    (long_overdue, expire_holds, retention, auto_renewal): (
         Option<LongOverdueSettings>,
         bool,
         Retention,
-        RenewalBase,
+        (RenewalBase, bool),
     ),
     instance: String,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
@@ -182,7 +183,7 @@ pub(crate) async fn run(
             _ => Event::SuspendedHoldsFailed,
         };
         logging::emit(&instance, event);
-        auto_renew(&store, &at, auto_renewal_base, &instance).await;
+        auto_renew(&store, &at, auto_renewal, &instance).await;
         queue_notices(&store, &at, &instance).await;
         if retention != Retention::default() {
             match retain(&store, at.date(), retention).await {
