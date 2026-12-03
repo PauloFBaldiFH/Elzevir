@@ -25,15 +25,6 @@ pub(crate) enum Task {
         name: String,
     },
     Reboot,
-    CloudflareLogin,
-    Broker {
-        setup: crate::broker::Setup,
-    },
-    TestTunnel,
-    TestStaff,
-    CloudflareSetup {
-        setup: crate::cloudflare::Setup,
-    },
     InstallTool {
         tool: crate::managed_tools::Tool,
     },
@@ -97,13 +88,7 @@ fn action(task: &Task) -> &'static str {
         Task::Restore { .. } => "restore",
         Task::Restart { .. } => "restart",
         Task::Reboot => "reboot",
-        Task::CloudflareLogin => "cloudflare_login",
-        Task::Broker { .. } => "broker",
-        Task::TestTunnel => "tunnel_test",
-        Task::TestStaff => "staff_test",
-        Task::CloudflareSetup { .. } => "cloudflare_setup",
         Task::InstallTool { tool } => match tool {
-            crate::managed_tools::Tool::Cloudflared => "install_cloudflared",
             crate::managed_tools::Tool::Rclone => "install_rclone",
         },
         Task::Update { .. } | Task::PersonalUpdate { .. } => "update",
@@ -350,24 +335,7 @@ pub(crate) fn run(args: &Args) -> Result<(), String> {
     }
     receipt.lease = true;
     save(&ticket.directory, &receipt)?;
-    let shared = std::sync::Arc::new(std::sync::Mutex::new(receipt.clone()));
-    let directory = ticket.directory.clone();
-    let progress: crate::process_runner::Progress = std::sync::Arc::new(move |bytes| {
-        if bytes.is_empty() {
-            return Ok(());
-        }
-        if let Some(uri) = crate::cloudflare::authorization_url(bytes)
-            .or_else(|| crate::broker::authorization_url(&directory, bytes))
-        {
-            let mut receipt = shared.lock().map_err(|_| "host progress unavailable")?;
-            if receipt.authorization_uri.as_ref() != Some(&uri) {
-                receipt.authorization_uri = Some(uri);
-                save(&directory, &receipt)?;
-            }
-        }
-        Ok(())
-    });
-    let result = execute(&ticket.directory, ticket.task, Some(progress));
+    let result = execute(&ticket.directory, ticket.task);
     if let Err(error) = &result
         && matches!(
             error.as_str(),
@@ -457,11 +425,7 @@ fn await_publication(directory: &Path, id: &str) -> Result<(), String> {
     }
 }
 
-fn execute(
-    directory: &Path,
-    task: Task,
-    progress: Option<crate::process_runner::Progress>,
-) -> Result<(), String> {
+fn execute(directory: &Path, task: Task) -> Result<(), String> {
     match task {
         Task::ExportBackup { id, folder } => {
             await_publication(directory, &id)?;
@@ -483,12 +447,10 @@ fn execute(
             wait_healthy(directory)
         }
         Task::Reboot => reboot(),
-        Task::CloudflareLogin => crate::cloudflare::login(directory, progress),
-        Task::Broker { setup } => crate::broker::execute(directory, &setup, progress.as_ref()),
-        Task::TestStaff => crate::tunnel_observe::test_staff(directory),
-        Task::TestTunnel => crate::tunnel_observe::test(directory),
-        Task::CloudflareSetup { setup } => crate::cloudflare::configure(directory, &setup),
-        Task::InstallTool { tool } => crate::managed_tool_update::execute(directory, tool),
+        Task::InstallTool { tool } => {
+            crate::service::require_operator()?;
+            crate::managed_tools::install(tool).map(drop)
+        }
         Task::RecoverUpdate { executable, config } => {
             crate::update_recovery::execute(directory, &executable, &config)
         }
@@ -656,17 +618,7 @@ fn receipts_all(directory: &Path) -> Result<Vec<Receipt>, String> {
             "interrupted".clone_into(&mut receipt.state);
             receipt.authorization_uri = None;
         }
-        if !matches!(receipt.state.as_str(), "queued" | "running") {
-            receipt.authorization_uri = None;
-        }
-        if receipt.authorization_uri.as_ref().is_some_and(|uri| {
-            crate::cloudflare::authorization_url(uri.as_bytes())
-                .or_else(|| crate::broker::authorization_url(directory, uri.as_bytes()))
-                .as_deref()
-                != Some(uri.as_str())
-        }) {
-            return Err("invalid host authorization URI".to_owned());
-        }
+        receipt.authorization_uri = None;
         receipts.push(receipt);
     }
     Ok(receipts)

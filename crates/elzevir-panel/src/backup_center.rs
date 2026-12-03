@@ -69,6 +69,7 @@ pub(crate) enum Command {
     Copy(u128),
     OpenFolder(u128),
     Cloud(u128),
+    StoreObject(u128),
     Plan(bool),
     Scroll(bool),
 }
@@ -207,6 +208,7 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         | Command::RestoreArchive(id)
         | Command::Export(id)
         | Command::Cloud(id)
+        | Command::StoreObject(id)
         | Command::Copy(id)
         | Command::OpenFolder(id) => artifact_action(cmd, id, panel, access),
     }
@@ -241,6 +243,16 @@ fn artifact_action(cmd: Command, id: u128, panel: &mut Panel, access: &mut Actio
                 input: input.to_owned(),
                 key: String::new(),
             }
+        }
+        Command::StoreObject(_) => {
+            let Some((destination, binding)) = ops.object_destination.clone() else {
+                return;
+            };
+            Operation::Cloud(crate::CloudOperation::StoreObject {
+                id,
+                destination,
+                binding,
+            })
         }
         Command::Cloud(_) => {
             let Some(plan) = ops
@@ -1075,6 +1087,31 @@ fn transfer_options(
         ],
     );
     let mut y = 2 + 2 * h;
+    if ops.is_some_and(|o| o.object_destination.is_some()) {
+        let fits = artifact
+            .and_then(|a| a.bytes)
+            .is_some_and(|n| n <= 8 * 1024 * 1024);
+        ui.buttons(
+            row(d, y, 1),
+            &[(
+                "storage-copy",
+                Action::Backup(Command::StoreObject(id)),
+                Variant::Secondary,
+                verified && dormant && fits,
+            )],
+        );
+        y += 1;
+        if artifact.and_then(|a| a.bytes).is_some() && !fits {
+            line(
+                ui.f,
+                row(d, y, 1),
+                m.get("storage-large"),
+                theme::MUTED,
+                false,
+            );
+            y += 1;
+        }
+    }
     if matches!(export, "op-failed" | "op-interrupted") {
         ui.f.render_widget(
             Paragraph::new(m.get("bc-retry-help"))

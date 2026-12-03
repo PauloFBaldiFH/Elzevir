@@ -23,7 +23,6 @@ pub(crate) enum Intent {
     Stop,
     Restart,
     TestLocal,
-    TestPublic,
     Setup,
 }
 impl Intent {
@@ -35,7 +34,6 @@ impl Intent {
             Self::Stop => (Section::Restart, 'p'),
             Self::Restart => (Section::Restart, 't'),
             Self::TestLocal => (Section::Addresses, 'v'),
-            Self::TestPublic => (Section::Addresses, 't'),
             Self::Setup => (Section::Settings, 'c'),
         }
     }
@@ -45,7 +43,6 @@ impl Intent {
 pub(crate) enum Action {
     Section(Section),
     Backup(crate::backup_center::Command),
-    AccessPage(crate::TunnelTab),
     File(crate::manual_backup::Control),
     PickerEntry(usize),
     Launch(Intent),
@@ -185,12 +182,6 @@ impl Action {
         access: &mut crate::access_actions::Actions,
     ) {
         match self {
-            Self::AccessPage(tab) => {
-                panel.tunnel_tab = tab;
-                panel.scroll = 0;
-                panel.access_notice = None;
-                scene.reset_input();
-            }
             Self::Backup(command) => {
                 crate::backup_center::apply(command, panel, access, scene.scroll_limit);
             }
@@ -335,7 +326,7 @@ pub(crate) fn action_bar(
         Section::Settings if panel.settings().is_some() => &[("ui-settings", 'c')],
         Section::Dashboard => &[("panel-backup", 'b'), ("section-settings", 'g')],
         Section::Diagnostics => &[("ui-verify", 'v'), ("ui-export", 'e')],
-        Section::Addresses => &[("ui-test", 't'), ("ui-share", 'Q'), ("ui-config", 'm')],
+        Section::Addresses => &[("desk-test-local", 'v')],
         Section::Backup => &[
             ("ui-new", 'n'),
             ("ui-verify", 'v'),

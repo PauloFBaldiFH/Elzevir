@@ -94,7 +94,7 @@ pub(crate) fn panel_history(
 }
 
 fn save(directory: &Path, catalog: &Catalog) -> Result<(), String> {
-    crate::broker::publish(
+    crate::private_record::publish(
         directory,
         &directory.join("backup-artifacts.json"),
         &serde_json::to_vec(catalog).map_err(|_| "cannot encode backup artifact catalog")?,

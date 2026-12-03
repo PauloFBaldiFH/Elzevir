@@ -347,66 +347,6 @@ fn run_service(entry: &Entry) -> Result<(), String> {
     }
 }
 
-/// A tunnel identity only reads the connector config/credential and executes the tool.
-pub(super) fn grant_tunnel_access(plan: &Plan) -> Result<(), String> {
-    use crate::process_runner::{Native, Request, Runner as _};
-    let program = PathBuf::from(
-        std::env::var_os("SystemRoot").ok_or("Windows system directory unavailable")?,
-    )
-    .join("System32")
-    .join("icacls.exe");
-    let mut paths = vec![
-        plan.executable.clone(),
-        plan.data_dir.clone(),
-        plan.data_dir.join("secrets"),
-        plan.data_dir.join("logs"),
-        plan.config.clone(),
-    ];
-    for name in ["cf-credentials.json", "cf-token.txt"] {
-        let path = plan.data_dir.join("secrets").join(name);
-        if path.exists() {
-            crate::backup_archive::regular(&path)?;
-            paths.push(path);
-        }
-    }
-    let logs = plan.data_dir.join("logs/cloudflared");
-    let output = Native.run(Request {
-        environment: None,
-        program: program.clone(),
-        args: vec![
-            logs.into_os_string(),
-            "/grant".into(),
-            format!("{}:(OI)(CI)M", plan.account).into(),
-        ],
-        input: None,
-        progress: None,
-        timeout: Duration::from_secs(10),
-        limit: 4096,
-    })?;
-    if !output.success {
-        return Err("cannot grant tunnel log directory access".to_owned());
-    }
-    for path in paths {
-        let output = Native.run(Request {
-            environment: None,
-            program: program.clone(),
-            args: vec![
-                path.into_os_string(),
-                "/grant".into(),
-                format!("{}:RX", plan.account).into(),
-            ],
-            input: None,
-            progress: None,
-            timeout: Duration::from_secs(10),
-            limit: 4096,
-        })?;
-        if !output.success {
-            return Err("cannot grant tunnel service access".to_owned());
-        }
-    }
-    Ok(())
-}
-
 /// Opening the SCM with create rights checks elevation without registering anything.
 pub(super) fn require_operator() -> Result<(), String> {
     manager(true).map(drop)
