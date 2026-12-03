@@ -116,7 +116,8 @@ fn inventory_report_migration_and_snapshot_keep_private_revisions() {
     {
         let db = rusqlite::Connection::open(&path).unwrap();
         db.execute_batch(
-            "DROP TABLE hold_cancellation_reasons;
+            "DROP INDEX ended_holds_by_patron;
+             DROP TABLE hold_cancellation_reasons;
              ALTER TABLE ended_holds DROP COLUMN cancellation_reason;
              ALTER TABLE account_lines DROP COLUMN note;
              ALTER TABLE notice_items DROP COLUMN renewal;
