@@ -50,6 +50,21 @@ pub enum ImportView {
         /// Whether both writes committed.
         confirmed: bool,
     },
+    /// Reviewed movement selection or committed receipt.
+    Movements {
+        /// Batch whose private bytes were verified.
+        id: String,
+        /// Current revision.
+        revision: u64,
+        /// Reviewed column bindings.
+        plan: String,
+        /// Stamp that binds staging and native observations.
+        stamp: String,
+        /// Whether confirmation succeeded.
+        confirmed: bool,
+        /// Translated labels and value-free counts.
+        counts: Vec<(&'static str, usize)>,
+    },
     /// Single-class capture and previously staged batches.
     ClassHome(String, Vec<String>),
     /// Selected members and their digests for an independent review.

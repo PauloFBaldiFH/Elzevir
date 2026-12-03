@@ -30,6 +30,56 @@ pub(super) async fn register(
     submit(state, session, id, form, Class::Patrons, None).await
 }
 
+pub(super) async fn movements(
+    State(state): State<AppState>,
+    session: ImportSession,
+    Path(id): Path<String>,
+    Form(form): Form<Request>,
+) -> Response {
+    if !session.can_inventory_sources() || !tokens_match(&session.active.csrf, &form.csrf) {
+        return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
+    }
+    let plan = match elzevir_app::import::movements::Plan::parse(form.plan.as_bytes()) {
+        Ok(plan) => plan,
+        Err(e) => return session.failure(&state, BatchError::Invalid(e)),
+    };
+    let confirmed = form.confirm.is_some();
+    match session
+        .run(BatchCommand::Movements(
+            id.clone(),
+            form.revision,
+            Box::new(plan),
+            form.confirm,
+        ))
+        .await
+    {
+        Ok(BatchReply::Movements(r)) => session.page(
+            &state,
+            ImportView::Movements {
+                id,
+                revision: form.revision,
+                plan: form.plan,
+                stamp: r.stamp,
+                confirmed,
+                counts: vec![
+                    ("import-movement-open", r.open),
+                    ("import-movement-identified", r.identified),
+                    ("import-movement-anonymous", r.anonymous),
+                    ("import-movement-existing", r.already_imported),
+                ],
+            },
+            StatusCode::OK,
+            None,
+            None,
+        ),
+        Err(e) => session.failure(&state, e),
+        Ok(_) => session.failure(
+            &state,
+            BatchError::Unavailable("unexpected movement reply".into()),
+        ),
+    }
+}
+
 pub(super) async fn authorities(
     State(state): State<AppState>,
     session: ImportSession,

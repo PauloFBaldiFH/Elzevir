@@ -495,7 +495,7 @@ fn web_app(
     store: &Arc<ElzevirStore>,
     index: Arc<TantivyIndex>,
     data_dir: &Path,
-    config: WebConfig,
+    (config, history_days): (WebConfig, Option<u32>),
     language: &str,
     (sources, oai, sru, printer): (
         draft_search::ScreenSources,
@@ -520,6 +520,7 @@ fn web_app(
         authorities: Arc::clone(store) as _,
         work_lists: Arc::clone(store) as _,
     };
+    let zone = config.time_zone.clone();
     let state = AppState::new(
         Arc::clone(store) as _,
         Arc::new(memory::AllocatorProbe),
@@ -531,6 +532,8 @@ fn web_app(
     .with_imports(Arc::new(import_service::WebImports {
         data_dir: data_dir.to_owned(),
         store: Arc::clone(store),
+        zone,
+        history_days,
     }))
     .map_err(|error| error.to_string())?
     .with_repository_desk(Arc::new(institution_repository::ServerDesk(
@@ -641,6 +644,18 @@ struct Background {
     mail: Option<notice_mail::MailSettings>,
 }
 
+impl From<&config::Loaded> for Background {
+    fn from(loaded: &config::Loaded) -> Self {
+        Self {
+            time_zone: loaded.time_zone.clone(),
+            long_overdue: loaded.long_overdue,
+            expire_holds: loaded.expire_waiting_holds,
+            retention: loaded.retention,
+            mail: loaded.mail.clone(),
+        }
+    }
+}
+
 impl Background {
     /// Starts the runs; each ends when the server stops, or is aborted with the runtime.
     fn spawn(
@@ -728,13 +743,7 @@ fn serve_controlled(
         )?;
         let drafts = loaded.draft_sources.clone();
         let authorities = loaded.authority_sources.clone();
-        let background = Background {
-            time_zone: loaded.time_zone.clone(),
-            long_overdue: loaded.long_overdue,
-            expire_holds: loaded.expire_waiting_holds,
-            retention: loaded.retention,
-            mail: loaded.mail.clone(),
-        };
+        let background = Background::from(&loaded);
         let (oai, sru) = public_services(&loaded, &store, &index, &instance);
         let listeners = Listeners::open(&loaded, &store, &index, &instance)?;
         let app = web_app(
@@ -742,15 +751,18 @@ fn serve_controlled(
             &store,
             index,
             data_dir,
-            WebConfig {
-                secure_cookies: !settings.insecure_cookies,
-                iri_base: settings.iri_base.clone(),
-                author_table: loaded.author_table,
-                time_zone: loaded.time_zone,
-                patrons_suspend_holds: loaded.patrons_suspend_holds,
-                renewal_base: loaded.renewal_base,
-                ..WebConfig::default()
-            },
+            (
+                WebConfig {
+                    secure_cookies: !settings.insecure_cookies,
+                    iri_base: settings.iri_base.clone(),
+                    author_table: loaded.author_table,
+                    time_zone: loaded.time_zone,
+                    patrons_suspend_holds: loaded.patrons_suspend_holds,
+                    renewal_base: loaded.renewal_base,
+                    ..WebConfig::default()
+                },
+                loaded.retention.reading_history_days,
+            ),
             &settings.lang,
             (
                 draft_search::ScreenSources::new(drafts, authorities, &instance)?,

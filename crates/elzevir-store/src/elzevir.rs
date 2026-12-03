@@ -75,6 +75,7 @@ impl CommandHandler for ElzevirHandler {
             WriteCommand::SaveReport(owner, draft) => {
                 crate::reports::library::save(tx, *owner, draft)
             }
+            WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
             WriteCommand::ImportRegistrations(command) => {
                 let elzevir_app::import::independent::RegistrationCommand {
                     patrons,

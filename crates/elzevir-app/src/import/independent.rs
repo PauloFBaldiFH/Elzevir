@@ -30,6 +30,13 @@ pub struct CombinedReview {
     pub stamp: String,
 }
 
+/// Hash exact original bytes.
+#[must_use]
+pub fn source_digest(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    format!("{:x}", Sha256::digest(bytes))
+}
+
 /// Hash a typed, versioned private observation without putting its content in a report.
 /// # Errors
 /// Serialization failure.

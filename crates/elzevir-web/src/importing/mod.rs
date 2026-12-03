@@ -316,6 +316,10 @@ pub(crate) fn routes() -> Router<AppState> {
             "/equipe/acervo/importar/{id}/cadastros",
             post(registration::both).layer(DefaultBodyLimit::max(512 * 1024)),
         )
+        .route(
+            "/equipe/acervo/importar/{id}/circulacao",
+            post(registration::movements).layer(DefaultBodyLimit::max(256 * 1024)),
+        )
         .route("/equipe/acervo/importar/{id}/planilha", post(sheet))
         .route(
             "/equipe/acervo/importar/{id}/conjunto",
@@ -705,6 +709,7 @@ async fn change(
             | BatchReply::Completed(_)
             | BatchReply::Relations(_)
             | BatchReply::Registrations(_)
+            | BatchReply::Movements(_)
             | BatchReply::Registration(_)
             | BatchReply::MixedReview(_)
             | BatchReply::Inspection(_),
