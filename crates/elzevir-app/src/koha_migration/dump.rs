@@ -204,6 +204,7 @@ impl Table {
                 "privacy",
                 "flags",
                 "password",
+                "autorenew_checkouts",
             ],
             Self::Debarments => &["borrowernumber", "type", "expiration", "created"],
             Self::Items => &[
@@ -226,6 +227,8 @@ impl Table {
                 "lastreneweddate",
                 "renewals_count",
                 "onsite_checkout",
+                "auto_renew",
+                "auto_renew_error",
             ],
             Self::Reserves => RESERVES,
             Self::AccountLines => ACCOUNT_LINES,
