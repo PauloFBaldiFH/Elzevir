@@ -18,8 +18,8 @@ pub(super) struct Claims<'a> {
 }
 
 impl<'a> Claims<'a> {
-    pub(super) fn new(doc: &'a Document) -> Result<Self, String> {
-        let units = &doc.prepared().units;
+    pub(super) fn new(doc: Option<&'a Document>) -> Result<Self, String> {
+        let units = doc.map_or(&[][..], |doc| doc.prepared().units.as_slice());
         let mut by_identifier = BTreeMap::new();
         for (index, unit) in units.iter().enumerate() {
             let key = unit.key.as_ref().ok_or("missing authority identity")?;
