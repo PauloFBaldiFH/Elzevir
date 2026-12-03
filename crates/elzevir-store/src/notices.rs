@@ -159,6 +159,7 @@ pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRu
         overdue,
         holds,
         texts,
+        due: crate::due_notices::of_categories(connection)?,
     })
 }
 

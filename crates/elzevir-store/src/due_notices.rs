@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, DueNoticeOwner};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::patrons::{PatronOutput, PatronRefusal};
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_notice::{
@@ -97,50 +98,72 @@ pub(crate) fn read(connection: &Connection, owner: DueNoticeOwner) -> rusqlite::
     Ok(notices)
 }
 
-/// Applies `circ.set_due_notices`: the preferences of the patron or the category are
-/// replaced.
+/// Applies `circ.set_due_notices`: the preferences a category's new patrons start from
+/// are replaced.
 ///
-/// Koha: `C4::Members::Messaging::SetMessagingPreference` for `Advance_Notice` and
-/// `Item_Due`.
-pub(crate) fn set_due_notices(
+/// Koha: `C4::Members::Messaging::SetMessagingPreference` with a `categorycode`, for
+/// `Advance_Notice` and `Item_Due`.
+pub(crate) fn set_category(
     connection: &Connection,
-    owner: DueNoticeOwner,
+    category: PatronCategoryId,
     notices: DueNotices,
 ) -> Applied {
     let notices = checked(notices).map_err(|error| {
         CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::from(error)))
     })?;
-    match owner {
-        DueNoticeOwner::Patron(patron) => {
-            let found = connection
-                .query_row(
-                    "SELECT 1 FROM patrons WHERE id = ?1",
-                    [patron.0],
-                    |_| Ok(()),
-                )
-                .map(|()| true)
-                .or_else(|error| match error {
-                    rusqlite::Error::QueryReturnedNoRows => Ok(false),
-                    other => Err(other),
-                })
-                .map_err(storage)?;
-            if !found {
-                return Err(CommandFailed::Rejected(WriteRefusal::Circulation(
-                    CirculationRefusal::UnknownPatron,
-                )));
-            }
-        }
-        DueNoticeOwner::Category(category) => scope_exists(
-            connection,
-            &RuleScopeKey {
-                branch: None,
-                category: Some(category),
-                policy: None,
-            },
-        )?,
-    }
-    write(connection, owner, notices).map_err(storage)?;
+    scope_exists(
+        connection,
+        &RuleScopeKey {
+            branch: None,
+            category: Some(category),
+            policy: None,
+        },
+    )?;
+    write(connection, DueNoticeOwner::Category(category), notices).map_err(storage)?;
     Ok(WriteOutput::Circulation(CirculationOutput::DueNoticesSet))
+}
+
+/// Applies `patrons.set_due_notices`: the patron's preferences are replaced.
+///
+/// Koha: `C4::Members::Messaging::SetMessagingPreference` with a `borrowernumber`.
+pub(crate) fn set_patron(
+    connection: &Connection,
+    patron: PatronId,
+    notices: DueNotices,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let refused = |refusal| CommandFailed::Rejected(WriteRefusal::Patrons(refusal));
+    let notices = checked(notices).map_err(|_| refused(PatronRefusal::DueNoticeDays))?;
+    if !crate::catalog::exists(
+        connection,
+        "SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
+        patron.0,
+    )? {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    write(connection, DueNoticeOwner::Patron(patron), notices).map_err(storage)?;
+    Ok(PatronOutput::DueNoticesSet(patron))
+}
+
+/// The preferences of every category with any, by category.
+pub(crate) fn of_categories(
+    connection: &Connection,
+) -> rusqlite::Result<Vec<(PatronCategoryId, DueNotices)>> {
+    let mut statement = connection.prepare(
+        "SELECT DISTINCT category_id FROM due_notice_preferences
+         WHERE category_id IS NOT NULL ORDER BY category_id",
+    )?;
+    let categories = statement
+        .query_map([], |row| row.get(0).map(PatronCategoryId))?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+    categories
+        .into_iter()
+        .map(|category| {
+            Ok((
+                category,
+                read(connection, DueNoticeOwner::Category(category))?,
+            ))
+        })
+        .collect()
 }
 
 /// Gives a new patron the preferences of the patron's category.

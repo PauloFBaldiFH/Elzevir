@@ -257,6 +257,7 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::RevealCpf(_)) => "patrons.reveal_cpf",
             Self::Patrons(PatronCommand::SetPassword { .. }) => "patrons.set_password",
             Self::Patrons(PatronCommand::SetReadingHistory { .. }) => "patrons.set_reading_history",
+            Self::Patrons(PatronCommand::SetDueNotices { .. }) => "patrons.set_due_notices",
             Self::Patrons(PatronCommand::Anonymize(_)) => "patrons.anonymize",
             Self::Patrons(PatronCommand::Export(_)) => "patrons.export",
             Self::Patrons(PatronCommand::ApplyRetention { .. }) => "patrons.apply_retention",
@@ -303,14 +304,7 @@ impl WriteCommand {
             | Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
                 Permission::Circulation
             }
-            // A patron's own preferences are part of the patron's record (Koha:
-            // `borrowers.edit_borrowers`); a category's are the administrators'.
-            Self::Circulation(CirculationCommand::SetDueNotices {
-                owner: crate::circulation_rules::DueNoticeOwner::Patron(_),
-                ..
-            })
-            | Self::Patrons(_)
-            | Self::ImportPatrons(_) => Permission::Patrons,
+            Self::Patrons(_) | Self::ImportPatrons(_) => Permission::Patrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
