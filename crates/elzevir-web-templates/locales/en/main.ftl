@@ -54,6 +54,7 @@ module-reports = Reports
 module-tools = Tools
 module-administration = Administration
 tool-import = Import records
+tool-holds-to-pull = Holds to pull
 tool-printed-notices = Printed notices
 tool-registries = Branches and policies
 tool-rules = Circulation rules
@@ -994,6 +995,40 @@ notices-error-text-empty = A notice needs a subject and a text.
 notices-error-text-long = The subject takes at most 200 characters and the text at most 8,000.
 notices-error-text-subject = The subject is a single line.
 notices-error-text-placeholder = { $placeholder } is not a placeholder of this notice.
+pull-title = Holds to pull
+pull-first = Placed from
+pull-last = to
+pull-branch = Shelves of
+pull-every-branch = Every branch
+pull-show = Show
+pull-hint = Items on the shelves that fill a hold in the queue. Bring each one to the check-in desk, which sets it aside for the hold. Print this page with the browser.
+pull-swapped = The first day comes after the last day. Swap the dates to see the list.
+pull-empty = No Item on the shelves fills a hold placed in these days.
+pull-to-pull = to pull
+pull-pulled = Pulled
+pull-call-number = Call number
+pull-barcode = Barcode
+pull-place = Where
+pull-copy = Copy
+pull-no-barcode = no barcode
+pull-summary-every = Holds placed from { $first } to { $last }, on the shelves of every branch.
+pull-summary-branch = Holds placed from { $first } to { $last }, on the shelves of { $branch }.
+pull-totals = { $titles ->
+    [one] { $titles } title
+   *[other] { $titles } titles
+}, { $items ->
+    [one] { $items } Item to pull
+   *[other] { $items } Items to pull
+}
+pull-counts = { $patrons ->
+    [one] { $patrons } patron waiting
+   *[other] { $patrons } patrons waiting
+}, { $available ->
+    [one] { $available } on the shelf
+   *[other] { $available } on the shelf
+}
+pull-hold-line = first hold placed { $date }, pickup at { $pickup }
+pull-only-item = for Item { $barcode } only
 print-notices-title = Printed notices
 print-notices-empty = No printed notice is waiting.
 print-notices-hint = Print this page with the browser (one notice per page), then mark the notices as sent. Only the notices shown here are marked.

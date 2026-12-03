@@ -34,7 +34,7 @@ fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     CommandFailed::from(StoreError::from(error))
 }
 
-fn date(text: &str, column: usize) -> rusqlite::Result<Date> {
+pub(crate) fn date(text: &str, column: usize) -> rusqlite::Result<Date> {
     text.parse().map_err(|error: jiff::Error| {
         rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())
     })

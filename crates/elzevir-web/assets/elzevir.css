@@ -1036,6 +1036,59 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
   .topbar, .print-hide { display: none; }
   .printed-notice { border: 0; break-after: page; }
 }
+/* Holds to pull (docs/specs/circulation/holds-to-pull.md, items 7 and 8). */
+main:has(.pull-list) { max-width: 68rem; }
+.pull-list { padding: 8px 0 64px; }
+.pull-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 24px; }
+.pull-head h1 { margin: 0; }
+.pull-summary { margin: 4px 0 0; color: var(--elzevir-color-muted); }
+.pull-totals { margin: 0; font-weight: 700; color: var(--elzevir-tone-circulation); }
+.pull-filter { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; margin: 18px 0 6px; }
+.pull-filter label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 700; color: var(--elzevir-color-muted); }
+.pull-filter input, .pull-filter select { height: 40px; padding: 0 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-size: 15px; font-weight: 400; }
+.pull-filter button { height: 40px; border-radius: 10px; font-weight: 700; }
+.pull-empty { margin: 24px 0; padding: 18px 20px; border: 1.5px dashed var(--elzevir-color-border-strong); border-radius: 12px; color: var(--elzevir-color-muted); }
+.pull-rows { list-style: none; margin: 18px 0 0; padding: 0; display: grid; gap: 12px; }
+.pull-row { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 16px; padding: 14px 18px; border: 1.5px solid var(--elzevir-color-border); border-left: 4px solid var(--elzevir-tone-circulation); border-radius: 12px; background: var(--elzevir-color-surface); break-inside: avoid; }
+.pull-count { display: grid; justify-items: center; align-content: start; margin: 2px 0 0; color: var(--elzevir-tone-circulation); text-align: center; line-height: 1.1; }
+.pull-count strong { font-size: 2rem; font-variant-numeric: tabular-nums; }
+.pull-count span { font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.pull-main { min-width: 0; }
+.pull-title { margin: 0; font-size: 1.05rem; line-height: 1.35; overflow-wrap: anywhere; }
+.pull-byline, .pull-counts { margin: 2px 0 0; color: var(--elzevir-color-muted); font-size: 14px; overflow-wrap: anywhere; }
+.pull-hold { margin: 6px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.pull-hold a { font-weight: 700; }
+.pull-items { width: 100%; margin-top: 10px; border-collapse: collapse; font-size: 14px; }
+.pull-items th { padding: 4px 8px 4px 0; border-bottom: 1px solid var(--elzevir-color-border); color: var(--elzevir-color-muted); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-align: left; text-transform: uppercase; }
+.pull-items td { padding: 6px 8px 6px 0; border-bottom: 1px solid var(--elzevir-color-border); vertical-align: top; overflow-wrap: anywhere; }
+.pull-items tr:last-child td { border-bottom: 0; }
+.pull-call { font-weight: 700; }
+.pull-barcode { font-family: var(--elzevir-font-mono, ui-monospace, monospace); font-size: 13px; }
+.pull-check { display: none; }
+@media (max-width: 45rem) {
+  .pull-row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px 14px; }
+  .pull-count { display: flex; gap: 6px; align-items: baseline; justify-items: start; }
+  .pull-count strong { font-size: 1.5rem; }
+  .pull-filter label { flex: 1 1 9rem; }
+  .pull-filter button { flex: 1 1 100%; }
+  .pull-items thead { display: none; }
+  .pull-items tr { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; padding: 7px 0; border-bottom: 1px solid var(--elzevir-color-border); }
+  .pull-items tr:last-child { border-bottom: 0; }
+  .pull-items td { padding: 0; border: 0; }
+  .pull-items td.pull-check { display: none; }
+  .pull-items .pull-place, .pull-items .pull-copy { grid-column: 1 / -1; color: var(--elzevir-color-muted); }
+  .pull-items .pull-copy:empty { display: none; }
+}
+@media print {
+  .pull-list { padding: 0; }
+  .pull-filter { display: none; }
+  .pull-head h1 { font-size: 18pt; }
+  .pull-row { border: 1px solid #999; border-left-width: 4px; border-left-color: #000; border-radius: 0; padding: 8px 10px; }
+  .pull-count, .pull-totals { color: #000; }
+  .pull-hold a { color: inherit; text-decoration: none; }
+  .pull-check { display: table-cell; width: 18px; }
+  td.pull-check::before { content: ""; display: inline-block; width: 12px; height: 12px; border: 1.5px solid #000; }
+}
 /* Staff home (spec de UI §22 item 11), after home-v11: notice board beside the modules. */
 .staff-home { display: grid; grid-template-columns: clamp(255px, 21vw, 350px) minmax(0, 1fr); gap: clamp(16px, 1.75vw, 32px); align-items: start; padding: 24px clamp(14px, 1.75vw, 38px) 100px; }
 .heading-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
