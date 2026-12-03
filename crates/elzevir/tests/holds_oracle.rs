@@ -213,6 +213,7 @@ fn holds_are_placed_and_refused_as_the_oracle_did() {
                         hold: placed[*cancelled].unwrap(),
                         at: at(),
                         by_patron: false,
+                        reason: None,
                     })),
                 )
                 .unwrap();

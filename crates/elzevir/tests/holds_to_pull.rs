@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The list of holds to pull through the running server
-//! (docs/specs/circulation/holds-to-pull.md, items 7 and 8).
+//! Holds through the running server: the list of holds to pull
+//! (docs/specs/circulation/holds-to-pull.md, items 7 and 8) and cancelling with a reason
+//! (docs/specs/circulation/holds.md, items 20 to 22).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -359,4 +360,62 @@ fn the_list_shows_the_items_to_pull_to_the_circulation_staff() {
         404,
     );
     drop(server);
+}
+
+/// The value after the first `marker` on the page, up to the closing quote.
+fn after<'a>(page: &'a str, marker: &str) -> &'a str {
+    page.split_once(marker)
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+}
+
+#[test]
+fn the_desk_cancels_a_hold_with_a_reason_of_the_library() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let cat = sign_in(address, "cat");
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let reasons = "/equipe/circulacao/motivos";
+    assert_status(&request(address, "GET", reasons, &cat, ""), 403);
+    let empty = request(address, "GET", reasons, &cir, "");
+    assert_status(&empty, 200);
+    let token = csrf(&empty).to_owned();
+    let post = |path: &str, body: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &form,
+            &format!("csrf={token}&{body}"),
+        )
+    };
+    let added = post(reasons, "name=Exemplar+danificado");
+    assert!(added.contains("value=\"Exemplar danificado\""), "{added}");
+    assert_status(&post(reasons, "name=exemplar+DANIFICADO"), 422);
+    let reason = after(&added, "name=\"id\" value=\"").to_owned();
+
+    let record = format!("/equipe/leitores/{ana}");
+    let page = request(address, "GET", &record, &cir, "");
+    assert!(page.contains(&format!(
+        "<option value=\"{reason}\">Exemplar danificado</option>"
+    )));
+    let hold = after(&page, "value=\"cancel:").to_owned();
+    let cancelled = post(
+        &format!("{record}/reservas"),
+        &format!("op=cancel:{hold}&reason={reason}"),
+    );
+    assert!(cancelled.contains("Hold cancelled."), "{cancelled}");
+    drop(server);
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let kept: String = db
+        .query_row("SELECT cancellation_reason FROM ended_holds", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(kept, "Exemplar danificado");
 }

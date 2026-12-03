@@ -340,6 +340,15 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn account(&self, patron: PatronId) -> Result<Vec<AccountLine>, CirculationDeskError>;
 
+    /// The reasons for cancelling a hold, by name (holds.md, item 20).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn cancellation_reasons(
+        &self,
+    ) -> Result<Vec<crate::hold_reasons::CancellationReason>, CirculationDeskError>;
+
     /// The receipt of the patron's credit `line`; `None` when the line is not a credit of
     /// that patron (docs/specs/circulation/receipts.md).
     ///

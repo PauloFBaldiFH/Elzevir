@@ -27,6 +27,7 @@ mod editing;
 mod facets;
 mod form_sections;
 mod history;
+mod hold_reasons;
 mod holds_to_pull;
 mod icons;
 mod import_cells;
