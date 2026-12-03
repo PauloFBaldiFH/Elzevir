@@ -634,6 +634,13 @@ impl elzevir_app::printing::Printer for Labels {
     ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
         Ok(b"%PDF-".to_vec())
     }
+
+    fn receipt(
+        &self,
+        _: &elzevir_app::printing::Receipt,
+    ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
+        Ok(b"%PDF-".to_vec())
+    }
 }
 
 #[tokio::test]

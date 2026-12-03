@@ -8,7 +8,7 @@
 )]
 
 use elzevir_app::accounts::{
-    AccountLineId, Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided,
+    AccountLineId, LineKind, Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided,
 };
 use elzevir_app::calendar::{CalendarAction, CalendarChange, HolidayText};
 use elzevir_app::catalog::{
@@ -1136,6 +1136,36 @@ fn a_void_credit_makes_its_debits_owe_again_and_is_not_voided_twice() {
         void(&library, voided.void.0, None),
         Err(VoidRefusal::NotACredit)
     );
+    // The receipt of the void payment: what it paid, then the void it went to
+    // (receipts.md, items 3 and 4, edge case 2).
+    let receipt = library
+        .store
+        .receipt(library.patron, paid.credit)
+        .unwrap()
+        .unwrap();
+    assert!(receipt.credit.void);
+    assert_eq!(receipt.branch.as_deref(), Some("Central"));
+    assert_eq!(
+        receipt
+            .paid
+            .iter()
+            .map(|debit| (debit.kind, debit.title.is_some(), debit.amount.0))
+            .collect::<Vec<_>>(),
+        [
+            (LineKind::Debit(DebitType::Overdue), true, 200),
+            (LineKind::Debit(DebitType::Overdue), true, 100),
+            (LineKind::Debit(DebitType::Void), false, 300),
+        ]
+    );
+    assert_eq!(receipt.owed, Money(700));
+    // A debit, a line of no one and another patron's credit have no receipt.
+    for (patron, line) in [
+        (library.patron, AccountLineId(1)),
+        (library.patron, AccountLineId(99)),
+        (PatronId(library.patron.0 + 1), written.credit),
+    ] {
+        assert_eq!(library.store.receipt(patron, line).unwrap(), None);
+    }
     // A write-off is voided the same way.
     let again = void(&library, written.credit.0, None).unwrap();
     assert_eq!(again.owed, Money(800));
