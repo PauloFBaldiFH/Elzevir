@@ -8,10 +8,12 @@
 )]
 
 use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::import::{ImportOptions, import_marc_text};
+use elzevir_app::koha_auto_renewals::KohaRenewedLoan;
 use elzevir_app::koha_due_notices::KohaDueNotice;
 use elzevir_app::koha_migration::{
     CirculationLeftover, KohaAccountsMigrated, KohaCirculationMigrated, KohaHistoryMigrated,
@@ -24,7 +26,8 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::MatchRule;
-use elzevir_domain::due_notice::{AdvanceNotice, DueNotices};
+use elzevir_domain::circulation::RenewalBase;
+use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices};
 use elzevir_domain::patron::Enrolment;
 use elzevir_domain::patron::PatronId;
 use elzevir_store::CommandFailed;
@@ -281,6 +284,67 @@ fn due_notices_by_koha_numbers(store: &ElzevirStore) {
     assert!(rows(store, "SELECT CAST(id AS TEXT) FROM notices").is_empty());
 }
 
+/// docs/specs/circulation/automatic-renewal.md, item 22: the loans marked for automatic
+/// renewal and the result notices of the day, by Koha's numbers, after a run.
+fn auto_renewals_by_koha_numbers(store: &ElzevirStore) {
+    let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+    let id: i64 = rows(
+        store,
+        "SELECT CAST(id AS TEXT) FROM patrons WHERE cardnumber = 'A0001'",
+    )
+    .first()
+    .unwrap()
+    .parse()
+    .unwrap();
+    run(
+        store,
+        PatronCommand::SetDueNotices {
+            patron: PatronId(id),
+            notices: DueNotices {
+                renewal: Some(DueNotice { digest: true }),
+                ..DueNotices::default()
+            },
+        },
+    );
+    let at = date(2026, 12, 11)
+        .at(10, 0, 0, 0)
+        .to_zoned(zone.clone())
+        .unwrap();
+    let answer = store
+        .submit(WriteCommand::Circulation(CirculationCommand::AutoRenew {
+            at: at.clone(),
+            base: RenewalBase::Now,
+            notices: true,
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert!(matches!(answer, WriteOutput::Circulation(_)), "{answer:?}");
+    let (loans, notices) = store.koha_auto_renewals(at.date(), &zone).unwrap();
+    // No renewals left in the fixture's rules: `too_many`, which changes Koha's
+    // `on_reserve` and goes in the digest. The loan found by its barcode has no Koha
+    // number to be compared by.
+    assert_eq!(
+        loans,
+        [KohaRenewedLoan {
+            itemnumber: 100,
+            borrowernumber: 1,
+            result: Some("too_many".to_owned()),
+            due: "2026-12-10 23:59:00".to_owned(),
+            renewals: 1,
+        }]
+    );
+    assert_eq!(
+        notices,
+        [KohaDueNotice {
+            borrowernumber: 1,
+            letter_code: "AUTO_RENEWALS_DGST".to_owned(),
+            branchcode: "CTR".to_owned(),
+            itemnumbers: vec![100],
+        }]
+    );
+}
+
 fn accounts(store: &ElzevirStore, plan: &KohaPlan) -> KohaAccountsMigrated {
     let mut done = KohaAccountsMigrated::default();
     for batch in plan.account_batches() {
@@ -392,6 +456,7 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
 
     accounts_come_whole(&store, &plan);
     history_keeps_only_consenting_patrons(&store, &plan);
+    auto_renewals_by_koha_numbers(&store);
 
     // A second run adds nothing.
     assert_eq!(accounts(&store, &plan).already_migrated, 2);
