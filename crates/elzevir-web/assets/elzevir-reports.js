@@ -4,6 +4,22 @@
   "use strict";
   const form = document.getElementById("report-editor");
   if (!form) return;
+  const copySql = document.getElementById("studio-copy-sql");
+  if (copySql) {
+    const query = document.getElementById("studio-generated-sql");
+    const status = document.getElementById("studio-copy-status");
+    copySql.hidden = false;
+    copySql.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(query.value);
+        status.textContent = status.dataset.copied;
+      } catch {
+        query.focus();
+        query.select();
+        status.textContent = status.dataset.selected;
+      }
+    });
+  }
   const fields = new Map(Array.from(form.querySelectorAll("[data-field]"), el => [el.dataset.field, el.textContent]));
   const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
   const comparisons = new Map([["equal", "="], ["not_equal", "<>"], ["less", "<"],

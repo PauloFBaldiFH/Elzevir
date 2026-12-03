@@ -1404,6 +1404,9 @@ studio-holding = ID da unidade atual
 studio-withdrawn = Baixado (0 = não, 1 = sim)
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
+studio-copy-sql = Copiar SQL
+studio-sql-copied = SQL copiado.
+studio-sql-selected = SQL selecionado. Use o comando Copiar do seu dispositivo.
 studio-generated = SQL gerado a partir destes blocos
 studio-sampled = Exemplares na amostra
 studio-returned = Linhas de resultado exibidas
