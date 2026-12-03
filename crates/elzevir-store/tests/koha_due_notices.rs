@@ -87,6 +87,7 @@ fn preferences_by_e_mail_come_and_replace_the_category_copy() {
             digest: false,
         }),
         due: Some(DueNotice { digest: true }),
+        renewal: None,
     };
     let categories = store.notice_rules().unwrap().due;
     assert_eq!(categories.len(), 2, "{categories:?}");
@@ -100,6 +101,7 @@ fn preferences_by_e_mail_come_and_replace_the_category_copy() {
                 digest: true,
             }),
             due: None,
+            renewal: None,
         }
     );
     // SMS only, or nothing Koha sends: no notice, though the category has some.
@@ -119,6 +121,7 @@ fn preferences_by_e_mail_come_and_replace_the_category_copy() {
     let chosen = DueNotices {
         advance: None,
         due: Some(DueNotice { digest: false }),
+        renewal: None,
     };
     let patron = patron_id(&store, "A0006");
     store

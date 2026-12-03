@@ -237,6 +237,7 @@ mod tests {
                         .parse()
                         .unwrap(),
                 ),
+                renewal: None,
             }],
             text: None,
         }
@@ -314,6 +315,35 @@ mod tests {
         let (subject, body) = notice_text(&I18n::portuguese().unwrap(), &soon, &zone);
         assert_eq!(subject, "Empréstimos que vencem hoje na Central");
         assert!(body.contains("vencem hoje:"), "{body}");
+    }
+
+    #[test]
+    fn the_renewal_notice_gives_each_result() {
+        use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let mut renewal = notice();
+        renewal.about = NoticeAbout::AutoRenewal;
+        renewal.items[0].renewal = Some(AutoRenewal::Renewed { last: false });
+        let mut held = renewal.items[0].clone();
+        held.barcode = "0002".to_owned();
+        held.renewal = Some(AutoRenewal::Refused(AutoRenewalRefusal::OnHold));
+        renewal.items.push(held);
+        let (subject, body) = notice_text(&I18n::english().unwrap(), &renewal, &zone);
+        assert_eq!(subject, "Automatic renewal at Central");
+        assert!(
+            body.contains("- Dom Casmurro (0001), renewed until 2026-11-16\n")
+                && body.contains(
+                    "- Dom Casmurro (0002), due 2026-11-16, not renewed: another patron has a hold on it."
+                ),
+            "{body}"
+        );
+        renewal.items[0].renewal = Some(AutoRenewal::Renewed { last: true });
+        let (subject, body) = notice_text(&I18n::portuguese().unwrap(), &renewal, &zone);
+        assert_eq!(subject, "Renovação automática na Central");
+        assert!(
+            body.contains("renovado até 16/11/2026. Esta foi a última renovação automática."),
+            "{body}"
+        );
     }
 
     /// A mail server that answers one session, refusing the recipient when `refuse` is set,

@@ -451,8 +451,9 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "AutoRenewalNotices": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "campo": "[circulation] automatic_renewal_notices",
+      "nota": "See docs/specs/circulation/automatic-renewal.md, item 13."
     },
     "AutoResumeSuspendedHolds": {
       "destino": "fixo",

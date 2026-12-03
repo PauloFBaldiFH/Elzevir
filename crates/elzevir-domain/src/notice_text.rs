@@ -24,13 +24,16 @@ pub enum NoticeTextKind {
     Advance,
     /// Loans due today (Koha: `DUE`, `DUEDGST`).
     Due,
+    /// The result of the automatic renewals (Koha: `AUTO_RENEWALS`, `AUTO_RENEWALS_DGST`).
+    AutoRenewal,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Advance,
         Self::Due,
+        Self::AutoRenewal,
         Self::Overdue(NoticeLevel::First),
         Self::Overdue(NoticeLevel::Second),
         Self::Overdue(NoticeLevel::Third),
@@ -47,6 +50,7 @@ impl NoticeTextKind {
             Self::Hold => "HOLD",
             Self::Advance => "ADVANCE",
             Self::Due => "DUE",
+            Self::AutoRenewal => "RENEWAL",
         }
     }
 
@@ -60,7 +64,9 @@ impl NoticeTextKind {
     #[must_use]
     pub const fn placeholders(self) -> &'static [&'static str] {
         match self {
-            Self::Overdue(_) | Self::Advance | Self::Due => &["name", "library", "items"],
+            Self::Overdue(_) | Self::Advance | Self::Due | Self::AutoRenewal => {
+                &["name", "library", "items"]
+            }
             Self::Hold => &["name", "library", "items", "date"],
         }
     }

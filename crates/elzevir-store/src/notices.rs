@@ -10,6 +10,7 @@ use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notices::{
     NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue, NoticeQueueError, PendingNotice,
 };
+use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -474,13 +475,14 @@ fn about(kind: &str, level: Option<i64>, hold_until: Option<String>) -> Option<N
         ("HOLD", None, Some(until)) => until.parse().ok().map(NoticeAbout::HoldWaiting),
         ("ADVANCE", None, None) => Some(NoticeAbout::Advance),
         ("DUE", None, None) => Some(NoticeAbout::Due),
+        ("RENEWAL", None, None) => Some(NoticeAbout::AutoRenewal),
         _ => None,
     }
 }
 
 fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<Vec<NoticeItem>> {
     let mut statement = connection.prepare_cached(
-        "SELECT coalesce(i.barcode, ''), n.title, x.due
+        "SELECT coalesce(i.barcode, ''), n.title, x.due, x.renewal
          FROM notice_items x
          JOIN items i ON i.id = x.item_id
          JOIN instances n ON n.id = i.instance_id
@@ -496,10 +498,23 @@ fn notice_items(connection: &Connection, notice: NoticeId) -> rusqlite::Result<V
                 .map_err(|error: jiff::Error| {
                     rusqlite::Error::FromSqlConversionFailure(2, Type::Text, error.into())
                 })?;
+            let renewal: Option<String> = row.get(3)?;
+            let renewal = renewal
+                .map(|code| {
+                    AutoRenewal::from_code(&code).ok_or_else(|| {
+                        rusqlite::Error::FromSqlConversionFailure(
+                            3,
+                            Type::Text,
+                            format!("no such renewal result: {code}").into(),
+                        )
+                    })
+                })
+                .transpose()?;
             Ok(NoticeItem {
                 barcode: row.get(0)?,
                 title: row.get(1)?,
                 due,
+                renewal,
             })
         })?
         .collect()

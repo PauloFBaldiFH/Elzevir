@@ -651,7 +651,8 @@ struct Background {
     long_overdue: Option<elzevir_domain::long_overdue::LongOverdueSettings>,
     expire_holds: bool,
     retention: elzevir_app::patrons::Retention,
-    auto_renewal_base: elzevir_domain::circulation::RenewalBase,
+    /// Where an automatic renewal's period starts, and whether it sends its notices.
+    auto_renewal: (elzevir_domain::circulation::RenewalBase, bool),
     mail: Option<notice_mail::MailSettings>,
 }
 
@@ -662,7 +663,10 @@ impl From<&config::Loaded> for Background {
             long_overdue: loaded.long_overdue,
             expire_holds: loaded.expire_waiting_holds,
             retention: loaded.retention,
-            auto_renewal_base: loaded.automatic_renewal_base,
+            auto_renewal: (
+                loaded.automatic_renewal.base,
+                loaded.automatic_renewal.notices,
+            ),
             mail: loaded.mail.clone(),
         }
     }
@@ -684,7 +688,7 @@ impl Background {
                 self.long_overdue,
                 self.expire_holds,
                 self.retention,
-                self.auto_renewal_base,
+                self.auto_renewal,
             ),
             instance.to_owned(),
             control.receiver(),

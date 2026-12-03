@@ -22,6 +22,7 @@ use elzevir_app::patrons::{
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::due_notice::{DueNotice, DueNotices};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
@@ -219,9 +220,17 @@ impl Library {
 
     /// The run on `day` with the period from `base`: how many renewed and refused.
     fn run(&self, day: &str, base: RenewalBase) -> (usize, usize) {
+        self.run_with(day, base, true)
+    }
+
+    fn run_with(&self, day: &str, base: RenewalBase, notices: bool) -> (usize, usize) {
         match submit(
             &self.store,
-            WriteCommand::Circulation(CirculationCommand::AutoRenew { at: at(day), base }),
+            WriteCommand::Circulation(CirculationCommand::AutoRenew {
+                at: at(day),
+                base,
+                notices,
+            }),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::AutoRenewed { renewed, refused })) => {
                 (renewed, refused)
@@ -243,6 +252,67 @@ impl Library {
                 [barcode],
                 |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
+            .unwrap()
+    }
+}
+
+impl Library {
+    /// The patron wants the result notice, as a digest or not.
+    fn wants_notice(&self, patron: PatronId, digest: bool) {
+        submit(
+            &self.store,
+            WriteCommand::Patrons(PatronCommand::SetDueNotices {
+                patron,
+                notices: DueNotices {
+                    advance: None,
+                    due: None,
+                    renewal: Some(DueNotice { digest }),
+                },
+            }),
+        )
+        .unwrap();
+    }
+
+    /// The patron holds the Item.
+    fn hold(&self, patron: PatronId, barcode: &str) {
+        let placed = submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+                patron,
+                barcode: barcode.to_owned(),
+                level: HoldLevel::Item,
+                pickup: self.central,
+                at: at("2026-11-22"),
+                by_patron: false,
+            })),
+        );
+        assert!(
+            matches!(
+                placed,
+                Ok(WriteOutput::Circulation(CirculationOutput::HoldPlaced(_)))
+            ),
+            "{placed:?}"
+        );
+    }
+
+    /// Each result notice: patron, branch, status and its Items with their results.
+    fn notices(&self) -> Vec<(i64, i64, String, String)> {
+        let connection = self.database();
+        let mut statement = connection
+            .prepare(
+                "SELECT n.patron_id, n.branch_id, n.status,
+                        group_concat(i.barcode || ' ' || x.renewal, ',')
+                 FROM notices n JOIN notice_items x ON x.notice_id = n.id
+                 JOIN items i ON i.id = x.item_id
+                 WHERE n.kind = 'RENEWAL' GROUP BY n.id ORDER BY n.id",
+            )
+            .unwrap();
+        statement
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
             .unwrap()
     }
 }
@@ -379,4 +449,93 @@ fn a_rule_without_automatic_renewal_leaves_the_loan_unmarked() {
     library.rule("auto_renew", "1");
     assert_eq!(library.run("2026-12-07", RenewalBase::DueDate), (0, 0));
     assert_eq!(library.loan("0001"), result("2026-12-05", 0, None));
+}
+
+#[test]
+fn a_notice_per_loan_for_a_renewal_or_a_changed_refusal_the_cron_names() {
+    let library = library();
+    let (ana, bia, cora) = (
+        library.patron("1", Some(" ana@example.org ")),
+        library.patron("2", None),
+        library.patron("3", None),
+    );
+    library.wants_notice(ana, false);
+    library.wants_notice(cora, false);
+    library.lend("0001", ana, "2026-11-21");
+    library.lend("0002", ana, "2026-11-21");
+    library.hold(bia, "0002");
+    // Cora owes 180.00: refused, but Koha's cron sends no notice for it.
+    library.lend("0003", cora, "2026-11-19");
+    library.lend("0004", cora, "2026-11-21");
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+            barcode: "0003".to_owned(),
+            desk: library.central,
+            at: at("2026-12-06"),
+        })),
+    )
+    .unwrap();
+    assert_eq!(library.run("2026-12-06", RenewalBase::DueDate), (1, 2));
+    let central = library.central.0;
+    let sent = vec![
+        (
+            ana.0,
+            central,
+            "pending".to_owned(),
+            "0001 auto_renew".to_owned(),
+        ),
+        (
+            ana.0,
+            central,
+            "pending".to_owned(),
+            "0002 on_reserve".to_owned(),
+        ),
+    ];
+    assert_eq!(library.notices(), sent);
+    // The same hold again, and a renewed loan too soon: nothing new.
+    assert_eq!(library.run("2026-12-07", RenewalBase::DueDate), (0, 3));
+    assert_eq!(library.notices(), sent);
+}
+
+#[test]
+fn a_digest_lists_the_patrons_loans_but_those_too_soon() {
+    let library = library();
+    let (dan, bia, eva) = (
+        library.patron("1", None),
+        library.patron("2", None),
+        library.patron("3", Some("eva@example.org")),
+    );
+    library.wants_notice(dan, true);
+    library.wants_notice(eva, true);
+    library.lend("0001", dan, "2026-11-21");
+    library.lend("0002", dan, "2026-11-25");
+    library.lend("0003", dan, "2026-11-21");
+    library.hold(bia, "0003");
+    // Eva's only loan is too soon: no notice.
+    library.lend("0004", eva, "2026-11-25");
+    assert_eq!(library.run("2026-12-06", RenewalBase::DueDate), (1, 3));
+    // Dan has no e-mail address: the notice is failed, as Koha's queue ends.
+    assert_eq!(
+        library.notices(),
+        [(
+            dan.0,
+            library.central.0,
+            "failed".to_owned(),
+            "0001 auto_renew,0003 on_reserve".to_owned(),
+        )]
+    );
+}
+
+#[test]
+fn with_the_notices_off_the_run_queues_nothing() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"));
+    library.wants_notice(ana, false);
+    library.lend("0001", ana, "2026-11-21");
+    assert_eq!(
+        library.run_with("2026-12-06", RenewalBase::DueDate, false),
+        (1, 0)
+    );
+    assert!(library.notices().is_empty());
 }

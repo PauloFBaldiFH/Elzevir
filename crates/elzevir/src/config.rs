@@ -428,6 +428,9 @@ struct Circulation {
     /// absent (docs/specs/circulation/automatic-renewal.md, item 6; Koha:
     /// `AutomaticRenewalPeriodBase`).
     automatic_renewal_base: Option<elzevir_domain::circulation::RenewalBase>,
+    /// Whether the automatic renewals send their result notices; on when absent
+    /// (docs/specs/circulation/automatic-renewal.md, item 13; Koha: `AutoRenewalNotices`).
+    automatic_renewal_notices: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -517,6 +520,15 @@ struct CallNumber {
     author_table: Option<PathBuf>,
 }
 
+/// How the daily run renews loans (docs/specs/circulation/automatic-renewal.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct AutomaticRenewal {
+    /// Where the new period starts.
+    pub(crate) base: elzevir_domain::circulation::RenewalBase,
+    /// Whether the run sends the result notices.
+    pub(crate) notices: bool,
+}
+
 /// The configuration as the server uses it.
 #[derive(Debug)]
 pub(crate) struct Loaded {
@@ -534,8 +546,8 @@ pub(crate) struct Loaded {
     pub(crate) patrons_suspend_holds: bool,
     /// Where a renewal's new period starts.
     pub(crate) renewal_base: elzevir_domain::circulation::RenewalBase,
-    /// Where an automatic renewal's new period starts.
-    pub(crate) automatic_renewal_base: elzevir_domain::circulation::RenewalBase,
+    /// The automatic renewals.
+    pub(crate) automatic_renewal: AutomaticRenewal,
     /// Whether the search box completes each word.
     pub(crate) complete_words: bool,
     /// How long history and expired patrons are kept.
@@ -647,10 +659,13 @@ pub(crate) fn from_text(
         expire_waiting_holds: config.circulation.holds.expire_waiting.unwrap_or(false),
         patrons_suspend_holds: config.circulation.holds.patrons_suspend.unwrap_or(true),
         renewal_base: config.circulation.renewal_base.unwrap_or_default(),
-        automatic_renewal_base: config
-            .circulation
-            .automatic_renewal_base
-            .unwrap_or_default(),
+        automatic_renewal: AutomaticRenewal {
+            base: config
+                .circulation
+                .automatic_renewal_base
+                .unwrap_or_default(),
+            notices: config.circulation.automatic_renewal_notices.unwrap_or(true),
+        },
         complete_words: config.search.complete_words.unwrap_or(true),
         retention,
         mail,
@@ -893,10 +908,16 @@ mod tests {
         let path = dir.path().join("elzevir.toml");
         std::fs::write(&path, "[circulation]\nrenewal_base = \"now\"\n").unwrap();
         let loaded = load(dir.path()).unwrap();
-        assert_eq!(loaded.automatic_renewal_base, RenewalBase::DueDate);
-        std::fs::write(&path, "[circulation]\nautomatic_renewal_base = \"now\"\n").unwrap();
+        assert_eq!(loaded.automatic_renewal.base, RenewalBase::DueDate);
+        assert!(loaded.automatic_renewal.notices);
+        std::fs::write(
+            &path,
+            "[circulation]\nautomatic_renewal_base = \"now\"\nautomatic_renewal_notices = false\n",
+        )
+        .unwrap();
         let loaded = load(dir.path()).unwrap();
-        assert_eq!(loaded.automatic_renewal_base, RenewalBase::Now);
+        assert_eq!(loaded.automatic_renewal.base, RenewalBase::Now);
+        assert!(!loaded.automatic_renewal.notices);
         assert_eq!(loaded.renewal_base, RenewalBase::DueDate);
     }
 

@@ -3,11 +3,13 @@
 //! daily run that queues them (docs/specs/circulation/due-notices.md).
 
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, DueNoticeOwner};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::koha_due_notices::{KohaDueNotice, letter_code};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
+use elzevir_domain::auto_renewal::{RunResult, renewal_notices};
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_notice::{
@@ -37,6 +39,9 @@ const fn kind_name(kind: DueNoticeKind) -> &'static str {
     }
 }
 
+/// The kind of the automatic renewal notice, in preferences and in the queue.
+const RENEWAL: &str = "RENEWAL";
+
 /// The owner's columns: the patron's id or the category's.
 const fn columns(owner: DueNoticeOwner) -> (Option<i64>, Option<i64>) {
     match owner {
@@ -59,16 +64,17 @@ pub(crate) fn write(
     let rows = [
         notices
             .advance
-            .map(|advance| (DueNoticeKind::Advance, Some(advance.days), advance.digest)),
+            .map(|advance| ("ADVANCE", Some(advance.days), advance.digest)),
+        notices.due.map(|due| ("DUE", None, due.digest)),
         notices
-            .due
-            .map(|due| (DueNoticeKind::Due, None, due.digest)),
+            .renewal
+            .map(|renewal| (RENEWAL, None, renewal.digest)),
     ];
     for (kind, days, digest) in rows.into_iter().flatten() {
         connection.execute(
             "INSERT INTO due_notice_preferences (patron_id, category_id, kind, days, digest)
              VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![patron, category, kind_name(kind), days, digest],
+            params![patron, category, kind, days, digest],
         )?;
     }
     Ok(())
@@ -89,6 +95,7 @@ pub(crate) fn read(connection: &Connection, owner: DueNoticeOwner) -> rusqlite::
         match (kind.as_str(), row.get::<_, Option<u8>>(1)?) {
             ("ADVANCE", Some(days)) => notices.advance = Some(AdvanceNotice { days, digest }),
             ("DUE", None) => notices.due = Some(DueNotice { digest }),
+            (RENEWAL, None) => notices.renewal = Some(DueNotice { digest }),
             _ => {
                 return Err(rusqlite::Error::FromSqlConversionFailure(
                     0,
@@ -193,7 +200,7 @@ fn loans_and_patrons(
     let mut patrons = HashMap::new();
     let mut statement = connection.prepare(
         "SELECT DISTINCT p.id, p.branch_id, p.email FROM patrons p
-         JOIN due_notice_preferences d ON d.patron_id = p.id",
+         JOIN due_notice_preferences d ON d.patron_id = p.id AND d.kind <> 'RENEWAL'",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
@@ -207,7 +214,7 @@ fn loans_and_patrons(
     }
     let mut statement = connection.prepare(
         "SELECT l.patron_id, l.branch_id, l.item_id, l.due FROM loans l
-         JOIN due_notice_preferences d ON d.patron_id = l.patron_id
+         JOIN due_notice_preferences d ON d.patron_id = l.patron_id AND d.kind <> 'RENEWAL'
          GROUP BY l.id ORDER BY l.patron_id, l.id",
     )?;
     let loans = statement
@@ -288,6 +295,64 @@ pub(crate) fn queue_due_notices(connection: &Connection, at: &Zoned) -> Applied 
     Ok(WriteOutput::Circulation(
         CirculationOutput::DueNoticesQueued { queued },
     ))
+}
+
+/// Queues the result notices of an automatic renewal run, by e-mail from each patron's
+/// home branch, for the patrons who want them; a patron without an address gets the notice
+/// as failed (docs/specs/circulation/automatic-renewal.md, items 10 to 12).
+///
+/// Koha: `_ProcessRenewals` and `send_digests` of `misc/cronjobs/automatic_renewals.pl`.
+pub(crate) fn queue_renewal_notices(
+    connection: &Connection,
+    results: &[RunResult],
+    at: &Zoned,
+) -> rusqlite::Result<()> {
+    let mut wanted = HashMap::new();
+    for run in results {
+        if let Entry::Vacant(entry) = wanted.entry(run.patron)
+            && let Some(renewal) = read(connection, DueNoticeOwner::Patron(run.patron))?.renewal
+        {
+            entry.insert(renewal);
+        }
+    }
+    for notice in renewal_notices(results, &wanted) {
+        let (home, email): (i64, Option<String>) = connection.query_row(
+            "SELECT branch_id, email FROM patrons WHERE id = ?1",
+            [notice.patron.0],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )?;
+        let address = email
+            .as_deref()
+            .map(str::trim)
+            .filter(|email| !email.is_empty());
+        connection.execute(
+            "INSERT INTO notices (patron_id, kind, branch_id, transport, to_address, status,
+                                  day, created_at)
+             VALUES (?1, ?2, ?3, 'email', ?4, ?5, ?6, ?7)",
+            params![
+                notice.patron.0,
+                RENEWAL,
+                home,
+                address,
+                if address.is_some() {
+                    "pending"
+                } else {
+                    "failed"
+                },
+                at.date().to_string(),
+                at.to_string()
+            ],
+        )?;
+        let id = connection.last_insert_rowid();
+        for (item, result) in &notice.items {
+            connection.execute(
+                "INSERT INTO notice_items (notice_id, item_id, due, renewal)
+                 SELECT ?1, item_id, due, ?3 FROM loans WHERE item_id = ?2",
+                params![id, item.0, result.code()],
+            )?;
+        }
+    }
+    Ok(())
 }
 
 /// The Koha key `sql` finds, or an error naming `what` when it did not come from Koha.
