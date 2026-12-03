@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's returned loans (`old_issues`), read for the migration, and the writes of the
-//! history (docs/specs/migration/koha-circulation.md, items 14 to 21).
+//! history (docs/specs/migration/koha-circulation.md, items 14 to 23).
 
 use std::collections::BTreeMap;
 
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use super::circulation::{barcodes, row_item, zoned};
 use super::dump::{Row, Table};
 use super::ended_holds::KohaEndedHold;
+use super::local_uses::KohaLocalUse;
 use super::{CirculationLeftover, KohaItem, KohaPlan, number, text};
 
 /// Most returned loans, or ended holds, in one write command.
@@ -51,6 +52,9 @@ pub struct KohaHistoryBatch {
     /// The ended holds to add (item 18).
     #[serde(default)]
     pub ended_holds: Vec<KohaEndedHold>,
+    /// The in-house uses to add (item 22).
+    #[serde(default)]
+    pub local_uses: Vec<KohaLocalUse>,
 }
 
 /// What a write of returned loans, ended holds and reasons did.
@@ -76,6 +80,12 @@ pub struct KohaHistoryMigrated {
     pub reasons: usize,
     /// Cancellation reasons the library already had, ignoring case.
     pub reasons_existing: usize,
+    /// In-house uses added.
+    pub local_uses: u64,
+    /// In-house uses a former run already added.
+    pub local_uses_existing: u64,
+    /// In-house uses left out because their Item or branch did not come.
+    pub local_uses_left: u64,
 }
 
 impl KohaHistoryMigrated {
@@ -91,6 +101,9 @@ impl KohaHistoryMigrated {
         self.ended_left.extend(other.ended_left);
         self.reasons += other.reasons;
         self.reasons_existing += other.reasons_existing;
+        self.local_uses += other.local_uses;
+        self.local_uses_existing += other.local_uses_existing;
+        self.local_uses_left += other.local_uses_left;
     }
 }
 
@@ -133,7 +146,7 @@ fn returned(
 }
 
 impl KohaPlan {
-    /// The writes of returned loans, then of ended holds, at most
+    /// The writes of returned loans, then of ended holds, then of in-house uses, at most
     /// [`RETURNED_PER_COMMAND`] each; the first carries the cancellation reasons.
     #[must_use]
     pub fn history_batches(&self) -> Vec<KohaHistoryBatch> {
@@ -150,6 +163,14 @@ impl KohaPlan {
                         ..KohaHistoryBatch::default()
                     }
                 }))
+                .chain(
+                    self.local_uses
+                        .chunks(RETURNED_PER_COMMAND)
+                        .map(|uses| KohaHistoryBatch {
+                            local_uses: uses.to_vec(),
+                            ..KohaHistoryBatch::default()
+                        }),
+                )
                 .collect();
         if !self.cancellation_reasons.is_empty() {
             if batches.is_empty() {
