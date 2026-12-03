@@ -2,6 +2,7 @@
 //! Fixed reports, each also as CSV (docs/specs/operations/reports.md).
 
 mod conversion;
+pub use conversion::ConversionError;
 pub mod spreadsheet;
 pub mod studio;
 

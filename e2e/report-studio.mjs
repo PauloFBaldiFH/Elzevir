@@ -143,9 +143,12 @@ try {
   await page.locator("#studio-sql").scrollIntoViewIfNeeded();
   await page.emulateMedia({ colorScheme:"dark" });
   await page.locator("#studio-sql").fill("SELECT home_branch_id, count(*) FROM inventory_v1 GROUP BY home_branch_id ORDER BY home_branch_id");
+  const originalSql = await page.locator("#studio-sql").inputValue();
+  const originalBlocks = await definition.inputValue();
   await page.locator('button[value="to_blocks"]').click();
-  assert.match(await page.getByRole("alert").innerText(), /cannot be represented/);
-  assert.match(await page.locator("#studio-sql").inputValue(), /count/);
+  assert.match(await page.getByRole("alert").innerText(), /aggregate/i);
+  assert.equal(await page.locator("#studio-sql").inputValue(), originalSql);
+  assert.equal(await definition.inputValue(), originalBlocks);
   await shot("sql");
   await page.locator('button[value="html"]').click();
   await page.waitForSelector("#preview-title");
