@@ -257,6 +257,7 @@ fn due_notices_by_koha_numbers(store: &ElzevirStore) {
             digest: false,
         }),
         due: None,
+        renewal: None,
     };
     run(
         store,

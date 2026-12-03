@@ -299,6 +299,12 @@ pub fn prefs_config(preferences: &[KohaPreference]) -> PrefsConfig {
             circulation.push((key, Setting::Text("now".to_owned())));
         }
     }
+    // `preferences` is the Elzevir's default; `never` is off, and so is `cron`, whose
+    // `--send-notices` Koha's daily cron does not pass.
+    if matches!(values.get("AutoRenewalNotices").trim(), "never" | "cron") {
+        values.place("AutoRenewalNotices");
+        circulation.push(("automatic_renewal_notices", Setting::Boolean(false)));
+    }
     if !circulation.is_empty() {
         sections.push(Section::new("circulation", circulation));
     }
@@ -493,6 +499,7 @@ mod tests {
             ("SuspendHoldsOpac", "1"),
             ("ManualRenewalPeriodBase", "date_due"),
             ("AutomaticRenewalPeriodBase", "date_due"),
+            ("AutoRenewalNotices", "preferences"),
             ("QueryAutoTruncate", "1"),
             ("OAI-PMH", "0"),
             ("OAI-PMH:archiveID", "KOHA-OAI-TEST"),
@@ -501,7 +508,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 8);
+        assert_eq!(config.report.at_default, 9);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -516,6 +523,7 @@ mod tests {
             ("SuspendHoldsOpac", "0"),
             ("ManualRenewalPeriodBase", "now"),
             ("AutomaticRenewalPeriodBase", "now"),
+            ("AutoRenewalNotices", "never"),
             ("PatronAnonymizeDelay", "365"),
             ("QueryAutoTruncate", "0"),
         ]));
@@ -532,8 +540,12 @@ mod tests {
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
         assert_eq!(toml["circulation"]["renewal_base"], "now".into());
         assert_eq!(toml["circulation"]["automatic_renewal_base"], "now".into());
+        assert_eq!(
+            toml["circulation"]["automatic_renewal_notices"],
+            false.into()
+        );
         assert_eq!(toml["search"]["complete_words"], false.into());
-        assert_eq!(config.report.placed.len(), 9);
+        assert_eq!(config.report.placed.len(), 10);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

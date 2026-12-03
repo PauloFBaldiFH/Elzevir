@@ -46,6 +46,7 @@ const fn before(days: u8, digest: bool) -> DueNotices {
     DueNotices {
         advance: Some(AdvanceNotice { days, digest }),
         due: None,
+        renewal: None,
     }
 }
 
@@ -322,6 +323,7 @@ fn a_digest_comes_from_home_and_the_due_day_has_its_own_notice() {
                     digest: true,
                 }),
                 due: Some(DueNotice { digest: false }),
+                renewal: None,
             },
         )
         .unwrap();
@@ -359,6 +361,7 @@ fn a_patron_without_an_address_gets_a_failed_notice() {
             DueNotices {
                 advance: None,
                 due: Some(DueNotice { digest: true }),
+                renewal: None,
             },
         )
         .unwrap();

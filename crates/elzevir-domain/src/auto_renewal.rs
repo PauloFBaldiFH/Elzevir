@@ -2,12 +2,18 @@
 //! Whether the daily run renews a loan marked for automatic renewal
 //! (docs/specs/circulation/automatic-renewal.md, items 5 to 8).
 
+use std::collections::HashMap;
+use std::hash::BuildHasher;
+
 use elzevir_data::RuleKind;
 use jiff::civil::Date;
 use jiff::{Span, Zoned};
 
+use crate::catalog::ItemId;
 use crate::checkout::perl_whole;
 use crate::circulation_rules::{CirculationRule, RuleScopeKey, effective_rule};
+use crate::due_notice::DueNotice;
+use crate::patron::PatronId;
 use crate::renewal::{
     NoRenewalBeforePrecision, RenewalFacts, RenewalRefusal, RenewalSettings, limits,
     renewals_allowed, soonest,
@@ -33,6 +39,17 @@ pub enum AutoRenewalRefusal {
 }
 
 impl AutoRenewalRefusal {
+    /// Every refusal.
+    pub const ALL: [Self; 7] = [
+        Self::OnSite,
+        Self::TooLate,
+        Self::TooSoon,
+        Self::TooMany,
+        Self::Overdue,
+        Self::TooMuchOwing,
+        Self::OnHold,
+    ];
+
     /// Koha's name, which the loan stores.
     #[must_use]
     pub const fn code(self) -> &'static str {
@@ -63,6 +80,9 @@ pub enum AutoRenewal {
 /// The result a renewal that is the last stores on the loan.
 pub const LAST_RENEWAL: &str = "auto_renew_final";
 
+/// Koha's name of a renewal that is not the last, which a notice lists.
+const RENEWAL: &str = "auto_renew";
+
 impl AutoRenewal {
     /// What the loan stores (Koha: `issues.auto_renew_error`): nothing for a renewal that is
     /// not the last.
@@ -73,6 +93,45 @@ impl AutoRenewal {
             Self::Renewed { last: true } => Some(LAST_RENEWAL),
             Self::Refused(refusal) => Some(refusal.code()),
         }
+    }
+
+    /// Koha's name of the result, which a notice lists: `auto_renew` for a renewal that is
+    /// not the last.
+    #[must_use]
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::Renewed { last: false } => RENEWAL,
+            Self::Renewed { last: true } => LAST_RENEWAL,
+            Self::Refused(refusal) => refusal.code(),
+        }
+    }
+
+    /// The result with Koha's name `code`, if any.
+    #[must_use]
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code {
+            RENEWAL => Some(Self::Renewed { last: false }),
+            LAST_RENEWAL => Some(Self::Renewed { last: true }),
+            _ => AutoRenewalRefusal::ALL
+                .into_iter()
+                .find(|refusal| refusal.code() == code)
+                .map(Self::Refused),
+        }
+    }
+
+    /// Whether the result, changed, gives a notice of its own: a renewal, or a refusal
+    /// Koha's cron names; `too_much_owing`, `onsite_checkout` and `auto_too_soon` give none.
+    const fn notified_alone(self) -> bool {
+        matches!(
+            self,
+            Self::Renewed { .. }
+                | Self::Refused(
+                    AutoRenewalRefusal::TooMany
+                        | AutoRenewalRefusal::OnHold
+                        | AutoRenewalRefusal::Overdue
+                        | AutoRenewalRefusal::TooLate
+                )
+        )
     }
 
     /// Whether the result changed from `previous`, the stored one: a renewal always does; a
@@ -180,6 +239,90 @@ pub fn auto_renewal(
     AutoRenewal::Renewed {
         last: allowed == u64::from(facts.renewals) + 1,
     }
+}
+
+/// One loan the run looked at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RunResult {
+    /// Whose loan.
+    pub patron: PatronId,
+    /// The Item lent.
+    pub item: ItemId,
+    /// What the run did.
+    pub result: AutoRenewal,
+    /// Whether the result changed from the one stored ([`AutoRenewal::changed`]).
+    pub changed: bool,
+}
+
+/// One result notice the run queues, from the patron's home branch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RenewalNoticeOut {
+    /// To whom.
+    pub patron: PatronId,
+    /// One notice for all the loans of the run.
+    pub digest: bool,
+    /// The Items with their results, in the order of the loans.
+    pub items: Vec<(ItemId, AutoRenewal)>,
+}
+
+/// The result notices of a run, for the patrons who want them: without digest, one per
+/// loan renewed or refused with a changed result the cron names; with digest, one per
+/// patron with a change other than `auto_too_soon`, listing every loan but those too soon
+/// (docs/specs/circulation/automatic-renewal.md, items 10 and 11).
+///
+/// Koha: `_ProcessRenewals` and `send_digests` of `misc/cronjobs/automatic_renewals.pl`,
+/// with `AutoRenewalNotices` = `preferences`.
+#[must_use]
+pub fn renewal_notices<S: BuildHasher>(
+    results: &[RunResult],
+    wanted: &HashMap<PatronId, DueNotice, S>,
+) -> Vec<RenewalNoticeOut> {
+    let too_soon =
+        |result: AutoRenewal| result == AutoRenewal::Refused(AutoRenewalRefusal::TooSoon);
+    let mut notices: Vec<RenewalNoticeOut> = Vec::new();
+    let mut digests: Vec<(RenewalNoticeOut, bool)> = Vec::new();
+    for run in results {
+        let Some(notice) = wanted.get(&run.patron) else {
+            continue;
+        };
+        if !notice.digest {
+            if run.changed && run.result.notified_alone() {
+                notices.push(RenewalNoticeOut {
+                    patron: run.patron,
+                    digest: false,
+                    items: vec![(run.item, run.result)],
+                });
+            }
+            continue;
+        }
+        let at = digests
+            .iter()
+            .position(|(out, _)| out.patron == run.patron)
+            .unwrap_or_else(|| {
+                digests.push((
+                    RenewalNoticeOut {
+                        patron: run.patron,
+                        digest: true,
+                        items: Vec::new(),
+                    },
+                    false,
+                ));
+                digests.len() - 1
+            });
+        if let Some((out, updated)) = digests.get_mut(at)
+            && !too_soon(run.result)
+        {
+            out.items.push((run.item, run.result));
+            *updated |= run.changed;
+        }
+    }
+    notices.extend(
+        digests
+            .into_iter()
+            .filter(|(_, updated)| *updated)
+            .map(|(out, _)| out),
+    );
+    notices
 }
 
 #[cfg(test)]
@@ -330,5 +473,90 @@ mod tests {
         assert!(next.changed(Some("on_reserve")));
         assert!(AutoRenewal::Renewed { last: false }.changed(Some("on_reserve")));
         assert_eq!(AutoRenewal::Renewed { last: false }.stored(), None);
+    }
+
+    fn ran(patron: i64, item: i64, result: AutoRenewal, changed: bool) -> RunResult {
+        RunResult {
+            patron: PatronId(patron),
+            item: ItemId(item),
+            result,
+            changed,
+        }
+    }
+
+    const RENEWED: AutoRenewal = AutoRenewal::Renewed { last: false };
+    const fn refused(why: AutoRenewalRefusal) -> AutoRenewal {
+        AutoRenewal::Refused(why)
+    }
+
+    #[test]
+    fn codes_go_both_ways() {
+        for result in [RENEWED, AutoRenewal::Renewed { last: true }]
+            .into_iter()
+            .chain(AutoRenewalRefusal::ALL.map(AutoRenewal::Refused))
+        {
+            assert_eq!(AutoRenewal::from_code(result.code()), Some(result));
+        }
+        assert_eq!(AutoRenewal::from_code("restriction"), None);
+    }
+
+    #[test]
+    fn one_notice_per_loan_for_a_renewal_or_a_changed_refusal_the_cron_names() {
+        use AutoRenewalRefusal as Why;
+        let wanted = HashMap::from([(PatronId(1), DueNotice { digest: false })]);
+        let results = [
+            ran(1, 1, RENEWED, true),
+            ran(1, 2, refused(Why::OnHold), true),
+            ran(1, 3, refused(Why::OnHold), false),
+            ran(1, 4, refused(Why::TooMuchOwing), true),
+            ran(1, 5, refused(Why::TooSoon), true),
+            ran(1, 6, refused(Why::OnSite), true),
+            ran(2, 7, RENEWED, true),
+        ];
+        let out = renewal_notices(&results, &wanted);
+        assert_eq!(
+            out.iter()
+                .map(|notice| notice.items.clone())
+                .collect::<Vec<_>>(),
+            [
+                vec![(ItemId(1), RENEWED)],
+                vec![(ItemId(2), refused(Why::OnHold))]
+            ]
+        );
+        assert!(out.iter().all(|notice| !notice.digest));
+    }
+
+    #[test]
+    fn a_digest_lists_every_loan_but_those_too_soon_when_one_changed() {
+        use AutoRenewalRefusal as Why;
+        let wanted = HashMap::from([
+            (PatronId(1), DueNotice { digest: true }),
+            (PatronId(2), DueNotice { digest: true }),
+            (PatronId(3), DueNotice { digest: true }),
+        ]);
+        let results = [
+            ran(1, 1, RENEWED, true),
+            ran(1, 2, refused(Why::TooSoon), true),
+            ran(1, 3, refused(Why::OnHold), false),
+            ran(2, 4, refused(Why::TooSoon), true),
+            ran(2, 5, refused(Why::OnHold), false),
+            ran(3, 6, refused(Why::TooMuchOwing), true),
+        ];
+        let out = renewal_notices(&results, &wanted);
+        assert_eq!(
+            out,
+            [
+                RenewalNoticeOut {
+                    patron: PatronId(1),
+                    digest: true,
+                    items: vec![(ItemId(1), RENEWED), (ItemId(3), refused(Why::OnHold))],
+                },
+                RenewalNoticeOut {
+                    patron: PatronId(3),
+                    digest: true,
+                    items: vec![(ItemId(6), refused(Why::TooMuchOwing))],
+                },
+            ]
+        );
     }
 }

@@ -778,7 +778,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AnonymizeLastBorrowerDays` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AutoApprovePatronProfileSettings` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AutoEmailNewUser` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `AutoRenewalNotices` | `preferences` | To be decided: Decide in the patron spec (Phase 2). |
+| `AutoRenewalNotices` | `preferences` | **`[circulation] automatic_renewal_notices`**. See docs/specs/circulation/automatic-renewal.md, item 13. |
 | `AutomaticEmailReceipts` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `BorrowerMandatoryField` | `surname\|cardnumber` | To be decided: Decide in the patron spec (Phase 2). |
 | `BorrowerRenewalPeriodBase` | `now` | To be decided: Decide in the patron spec (Phase 2). |

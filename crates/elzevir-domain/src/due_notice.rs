@@ -33,13 +33,18 @@ pub struct DueNotice {
 
 /// A patron's or a category's preferences; `None` is no notice.
 ///
-/// Koha: `borrower_message_preferences` for `Advance_Notice` and `Item_Due`.
+/// Koha: `borrower_message_preferences` for `Advance_Notice`, `Item_Due` and
+/// `Auto_Renewals`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DueNotices {
     /// Before the due date.
     pub advance: Option<AdvanceNotice>,
     /// On the due date.
     pub due: Option<DueNotice>,
+    /// The result of the automatic renewals (docs/specs/circulation/automatic-renewal.md,
+    /// item 9).
+    #[serde(default)]
+    pub renewal: Option<DueNotice>,
 }
 
 /// Why preferences are refused.
@@ -206,6 +211,7 @@ mod tests {
         DueNotices {
             advance: Some(AdvanceNotice { days, digest }),
             due: None,
+            renewal: None,
         }
     }
 
@@ -236,6 +242,7 @@ mod tests {
         let on_the_day = DueNotices {
             advance: None,
             due: Some(DueNotice { digest: false }),
+            renewal: None,
         };
         let out = due_notices(&loans, &ana(on_the_day), TODAY);
         assert_eq!(out.len(), 1);
@@ -269,6 +276,7 @@ mod tests {
                 digest: false,
             }),
             due: Some(DueNotice { digest: true }),
+            renewal: None,
         };
         assert!(due_notices(&[loan(1, HOME, -1)], &ana(both), TODAY).is_empty());
         assert!(due_notices(&[loan(1, HOME, 1)], &HashMap::new(), TODAY).is_empty());

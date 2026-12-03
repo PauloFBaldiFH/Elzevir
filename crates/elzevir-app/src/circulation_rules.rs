@@ -147,6 +147,8 @@ pub enum CirculationCommand {
         at: Zoned,
         /// Where a renewal's new period starts (Koha: `AutomaticRenewalPeriodBase`).
         base: RenewalBase,
+        /// Whether the result notices are queued (Koha: `AutoRenewalNotices`).
+        notices: bool,
     },
 }
 

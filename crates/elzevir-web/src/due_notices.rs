@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The notices before and on the due date on the patron's form: the fields, read and
-//! written (docs/specs/circulation/due-notices.md, items 1 to 3).
+//! The notices before and on the due date, and of the automatic renewals, on the patron's
+//! form: the fields, read and written (docs/specs/circulation/due-notices.md, items 1 to 3;
+//! docs/specs/circulation/automatic-renewal.md, item 9).
 
 use std::sync::Arc;
 
@@ -35,6 +36,10 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String) -> DueNoticesForm {
             chosen: notices.due.is_some(),
             digest: notices.due.is_some_and(|due| due.digest),
         },
+        renewal: DueNoticeChoice {
+            chosen: notices.renewal.is_some(),
+            digest: notices.renewal.is_some_and(|renewal| renewal.digest),
+        },
     }
 }
 
@@ -64,7 +69,14 @@ pub(crate) fn read_fields(fields: &[(String, String)], suffix: &str) -> Option<D
     let due = ticked("no_dia").then(|| DueNotice {
         digest: ticked("no_dia_resumo"),
     });
-    Some(DueNotices { advance, due })
+    let renewal = ticked("renovacao").then(|| DueNotice {
+        digest: ticked("renovacao_resumo"),
+    });
+    Some(DueNotices {
+        advance,
+        due,
+        renewal,
+    })
 }
 
 /// The notice of `?avisos=1` after a change.
@@ -214,6 +226,7 @@ mod tests {
                     digest: false
                 }),
                 due: Some(DueNotice { digest: true }),
+                renewal: None,
             }
         );
         let form = form_of(read, ".4".to_owned());
