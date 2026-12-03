@@ -50,7 +50,7 @@ The repository fixes the Koha 26.05.05, commit `4f25ee4`. The submodule was not 
 | 100.000 | 1,000 | 625 | 695 |
 | 1,000,000 | 1,000 | 652 | 761 |
 
-Editor JavaScript has 8,694 bytes without compression and uses only browser APIs. There is still a lack of baseline before/after boot and RSS, latency under concurrent circulation, export flow and full disk testing.
+Editor JavaScript has 9,245 bytes without compression and uses only browser APIs. There is still a lack of baseline before/after boot and RSS, latency under concurrent circulation, export flow and full disk testing.
 
 ## Continuation
 
