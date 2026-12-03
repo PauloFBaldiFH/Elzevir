@@ -7,6 +7,8 @@ use elzevir_domain::catalog::{AgentKind, isbn13};
 use serde_json::Deserializer;
 use thiserror::Error;
 
+pub mod provider;
+
 mod wire;
 
 /// Maximum number of bytes in the entire JSON document, including whitespace.

@@ -40,6 +40,16 @@ of the panel packages in #399. Public draft consumers, binary composition
 and staff screens are outside this increment. IA2 depends on the IA1 merge
 and a fresh review of the server configuration and transport owners.
 
+### IA2 provider increments
+
+At `6cbce1ed`, IA1 is on main and #399 still edits the server configuration
+and binary manifest. IA2a implements the independent [text wire formats](../specs/catalog/ai-provider-formats.md)
+for Chat Completions and Messages, including bounded replies and usage.
+IA2b can test a real HTTPS transport against simulated servers after IA2a
+merges. Recheck #399 before wiring credentials or administrative settings.
+Image capabilities and measured photo budgets require a subsequent multimodal
+exchange before integrating the catalog pipeline.
+
 ## Draft compatibility decision
 
 Inventory every consumer with a reference search before proposing a public API change. At this baseline that includes the source clients and query translators, the binary CLI and logged source wrapper, the web state and staff capture station, the authority source's shared query/outcome types, and their integration tests. Also check protocol server uses of shared draft fields. The manual CLI and web searches must retain per-source paging, partial failure, timeouts, labels and original MARC approval. Capture their existing outputs before modifying a boundary. [Draft port](../../crates/elzevir-app/src/drafts.rs) · [Source adapter](../../crates/elzevir-sources/src/lib.rs) · [Capture station](../specs/catalog/capture-station.md)
