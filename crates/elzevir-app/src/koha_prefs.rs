@@ -289,10 +289,18 @@ pub fn prefs_config(preferences: &[KohaPreference]) -> PrefsConfig {
     let mut values = Values::new(preferences);
     let mut sections = Vec::new();
     // `date_due` is the Elzevir's default too; only `now` is written.
-    if values.get("ManualRenewalPeriodBase").trim() == "now" {
-        values.place("ManualRenewalPeriodBase");
-        let settings = vec![("renewal_base", Setting::Text("now".to_owned()))];
-        sections.push(Section::new("circulation", settings));
+    let mut circulation = Vec::new();
+    for (preference, key) in [
+        ("ManualRenewalPeriodBase", "renewal_base"),
+        ("AutomaticRenewalPeriodBase", "automatic_renewal_base"),
+    ] {
+        if values.get(preference).trim() == "now" {
+            values.place(preference);
+            circulation.push((key, Setting::Text("now".to_owned())));
+        }
+    }
+    if !circulation.is_empty() {
+        sections.push(Section::new("circulation", circulation));
     }
     if let Some(settings) = long_overdue(&mut values) {
         sections.push(Section::new("circulation.long_overdue", settings));
@@ -484,6 +492,7 @@ mod tests {
             ("ExpireReservesMaxPickUpDelay", "0"),
             ("SuspendHoldsOpac", "1"),
             ("ManualRenewalPeriodBase", "date_due"),
+            ("AutomaticRenewalPeriodBase", "date_due"),
             ("QueryAutoTruncate", "1"),
             ("OAI-PMH", "0"),
             ("OAI-PMH:archiveID", "KOHA-OAI-TEST"),
@@ -492,7 +501,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 7);
+        assert_eq!(config.report.at_default, 8);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -506,6 +515,7 @@ mod tests {
             ("ExpireReservesMaxPickUpDelay", "1"),
             ("SuspendHoldsOpac", "0"),
             ("ManualRenewalPeriodBase", "now"),
+            ("AutomaticRenewalPeriodBase", "now"),
             ("PatronAnonymizeDelay", "365"),
             ("QueryAutoTruncate", "0"),
         ]));
@@ -521,8 +531,9 @@ mod tests {
         );
         assert_eq!(toml["privacy"]["anonymize_expired_days"], 365.into());
         assert_eq!(toml["circulation"]["renewal_base"], "now".into());
+        assert_eq!(toml["circulation"]["automatic_renewal_base"], "now".into());
         assert_eq!(toml["search"]["complete_words"], false.into());
-        assert_eq!(config.report.placed.len(), 8);
+        assert_eq!(config.report.placed.len(), 9);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

@@ -3,6 +3,7 @@
 
 pub use elzevir_data::RuleKind;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleScopeKey, RuleValueError, checked_value,
 };
@@ -139,6 +140,14 @@ pub enum CirculationCommand {
         /// When, in the library's time zone.
         at: Zoned,
     },
+    /// Renews the loans marked for automatic renewal: the daily run
+    /// (docs/specs/circulation/automatic-renewal.md).
+    AutoRenew {
+        /// When, in the library's time zone.
+        at: Zoned,
+        /// Where a renewal's new period starts (Koha: `AutomaticRenewalPeriodBase`).
+        base: RenewalBase,
+    },
 }
 
 impl CirculationCommand {
@@ -170,6 +179,7 @@ impl CirculationCommand {
             Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
             Self::SetDueNotices { .. } => "circ.set_due_notices",
             Self::QueueDueNotices { .. } => "circ.queue_due_notices",
+            Self::AutoRenew { .. } => "circ.auto_renew",
         }
     }
 }
@@ -335,6 +345,13 @@ pub enum CirculationOutput {
     DueNoticesQueued {
         /// Notices queued.
         queued: usize,
+    },
+    /// What the daily run of automatic renewals did.
+    AutoRenewed {
+        /// Loans renewed.
+        renewed: usize,
+        /// Loans looked at and not renewed.
+        refused: usize,
     },
 }
 

@@ -424,6 +424,10 @@ struct Circulation {
     /// Where a renewal's new period starts, `due_date` or `now`; `due_date` when absent
     /// (docs/specs/circulation/renewal.md, item 5; Koha: `ManualRenewalPeriodBase`).
     renewal_base: Option<elzevir_domain::circulation::RenewalBase>,
+    /// Where an automatic renewal's new period starts, `due_date` or `now`; `due_date` when
+    /// absent (docs/specs/circulation/automatic-renewal.md, item 6; Koha:
+    /// `AutomaticRenewalPeriodBase`).
+    automatic_renewal_base: Option<elzevir_domain::circulation::RenewalBase>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -530,6 +534,8 @@ pub(crate) struct Loaded {
     pub(crate) patrons_suspend_holds: bool,
     /// Where a renewal's new period starts.
     pub(crate) renewal_base: elzevir_domain::circulation::RenewalBase,
+    /// Where an automatic renewal's new period starts.
+    pub(crate) automatic_renewal_base: elzevir_domain::circulation::RenewalBase,
     /// Whether the search box completes each word.
     pub(crate) complete_words: bool,
     /// How long history and expired patrons are kept.
@@ -641,6 +647,10 @@ pub(crate) fn from_text(
         expire_waiting_holds: config.circulation.holds.expire_waiting.unwrap_or(false),
         patrons_suspend_holds: config.circulation.holds.patrons_suspend.unwrap_or(true),
         renewal_base: config.circulation.renewal_base.unwrap_or_default(),
+        automatic_renewal_base: config
+            .circulation
+            .automatic_renewal_base
+            .unwrap_or_default(),
         complete_words: config.search.complete_words.unwrap_or(true),
         retention,
         mail,
@@ -874,6 +884,20 @@ mod tests {
         assert_eq!(load(dir.path()).unwrap().renewal_base, RenewalBase::Now);
         std::fs::write(&path, "[circulation]\nrenewal_base = \"today\"\n").unwrap();
         assert!(load(dir.path()).is_err());
+    }
+
+    #[test]
+    fn an_automatic_renewal_has_its_own_base() {
+        use elzevir_domain::circulation::RenewalBase;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("elzevir.toml");
+        std::fs::write(&path, "[circulation]\nrenewal_base = \"now\"\n").unwrap();
+        let loaded = load(dir.path()).unwrap();
+        assert_eq!(loaded.automatic_renewal_base, RenewalBase::DueDate);
+        std::fs::write(&path, "[circulation]\nautomatic_renewal_base = \"now\"\n").unwrap();
+        let loaded = load(dir.path()).unwrap();
+        assert_eq!(loaded.automatic_renewal_base, RenewalBase::Now);
+        assert_eq!(loaded.renewal_base, RenewalBase::DueDate);
     }
 
     #[test]
