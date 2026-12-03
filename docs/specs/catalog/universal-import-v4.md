@@ -324,8 +324,8 @@ It binds both mappings, the private manifest, the revision and both native
 observations. One writer transaction applies both selections, including
 authority provenance and native links. A refusal in either class rolls back
 the transaction. After a lost reply, review again to distinguish previously
-committed identities from new ones. The two required recipes cover patron registrations and authorities. The
-optional catalog member is described below. Circulation requires its own review.
+committed identities from new ones. The optional catalog member is described
+below. Circulation requires its own review.
 
 Reproduce the rollback and replay evidence with
 `cargo test --locked -p elzevir --test staff_import combined_registration`.
@@ -360,6 +360,37 @@ a subject with an unresolved identifier.
 
 Run `cargo test --locked -p elzevir --test staff_import joint_catalog` to
 exercise failure at the second item, rollback, Staff confirmation and CLI replay.
+
+### Selecting native classes from a staged source set
+
+Use `import register-selected` with any nonempty combination of the following
+options in one review and confirmation. The Staff joint form uses the same
+selection. Blank recipe fields omit those classes.
+
+| Option | Selected class |
+| --- | --- |
+| `--catalog-sha256 SHA256` | The bibliographic member and its items |
+| `--plan patrons.json` | Registrations bound to the patron recipe |
+| `--authority-plan authorities.json` | Authorities bound to the authority recipe |
+
+For example, to import catalog and authorities from the same installation:
+
+```sh
+elzevir import register-selected --data-dir DIR --operator N BATCH REV \
+  --catalog-sha256 SHA256 --authority-plan authorities.json
+```
+
+Repeat the same selection with `--confirm STAMP` after review. The stamp
+covers the selected classes. Catalog-only review can resolve qualified
+identifiers to existing native authorities. Unresolved identifiers remain on
+their bibliographic occurrences and contribute to the pending count.
+
+Run `cargo test --locked -p elzevir --test staff_import all_seven_native_selections`.
+Each case stages the same three members in a fresh institution, confirms
+through Staff, and reopens the batch through the CLI. The oracle checks the
+native items, patron provenance, authority nodes, contributor link and replay.
+This matrix exercises a staged CSV and two MARCXML members. The single
+PostgreSQL COPY fixture above tests source-local dependency review.
 
 ### Confirming circulation against the institution
 

@@ -99,8 +99,9 @@
     </form>
     <form method="post" action="/equipe/acervo/importar/{{ id }}/cadastros">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="revision" value="{{ revision }}">
-      <label>{{ t.get("import-patron-plan") }} <textarea name="patron_plan" required></textarea></label>
-      <label>{{ t.get("import-authority-plan") }} <textarea name="authority_plan" required></textarea></label>
+      <p>{{ t.get("import-selected-help") }}</p>
+      <label>{{ t.get("import-patron-plan") }} <textarea name="patron_plan"></textarea></label>
+      <label>{{ t.get("import-authority-plan") }} <textarea name="authority_plan"></textarea></label>
       <label>{{ t.get("import-joint-member") }} <select name="catalog_sha256"><option value="">—</option>{% for member in members %}<option value="{{ member.sha256 }}">{{ member.position }} · {{ member.name }}</option>{% endfor %}</select></label>
       <button>{{ t.get("import-combined-review") }}</button>
     </form>
