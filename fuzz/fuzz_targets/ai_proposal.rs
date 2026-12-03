@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #![no_main]
 
+use elzevir_ai::provider::Protocol;
 use elzevir_ai::{MAX_PROPOSAL_BYTES, validate_proposal};
 use libfuzzer_sys::fuzz_target;
 
 fuzz_target!(|bytes: &[u8]| {
+    for protocol in [Protocol::ChatCompletions, Protocol::AnthropicMessages] {
+        if let Ok(reply) = protocol.text_reply(200, bytes) {
+            assert!(!reply.text.trim().is_empty());
+            let _proposal = validate_proposal(reply.text.as_bytes());
+        }
+    }
     if let Ok(proposal) = validate_proposal(bytes) {
         assert!(bytes.len() <= MAX_PROPOSAL_BYTES);
         assert!(
