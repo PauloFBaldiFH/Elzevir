@@ -6,6 +6,7 @@ use std::collections::HashMap;
 
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal, DueNoticeOwner};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::koha_due_notices::{KohaDueNotice, letter_code};
 use elzevir_app::patrons::{PatronOutput, PatronRefusal};
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -15,10 +16,12 @@ use elzevir_domain::due_notice::{
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Zoned;
 use rusqlite::types::Type;
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::circulation_rules::scope_exists;
+use crate::koha_migration::Keyed;
 use crate::notices::first_run_today;
+use crate::places::Coded;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -287,7 +290,93 @@ pub(crate) fn queue_due_notices(connection: &Connection, at: &Zoned) -> Applied 
     ))
 }
 
+/// The Koha key `sql` finds, or an error naming `what` when it did not come from Koha.
+fn koha_key<P: rusqlite::Params>(
+    connection: &Connection,
+    sql: &str,
+    keys: P,
+    what: &str,
+) -> rusqlite::Result<String> {
+    let missing = || {
+        rusqlite::Error::FromSqlConversionFailure(
+            0,
+            Type::Null,
+            format!("a {what} of a notice did not come from Koha").into(),
+        )
+    };
+    connection
+        .query_row(sql, keys, |row| row.get(0))
+        .optional()?
+        .ok_or_else(missing)
+}
+
+/// A Koha number, or an error naming `what`.
+fn koha_number(text: &str, what: &str) -> rusqlite::Result<u64> {
+    text.parse().map_err(|_| {
+        rusqlite::Error::FromSqlConversionFailure(
+            0,
+            Type::Text,
+            format!("the Koha number of a {what} is not a number").into(),
+        )
+    })
+}
+
+/// The notices the run would queue at `at`, by Koha's numbers, without writing.
+fn in_koha_keys(connection: &Connection, at: &Zoned) -> rusqlite::Result<Vec<KohaDueNotice>> {
+    let (loans, patrons) = loans_and_patrons(connection, at)?;
+    let wanted: HashMap<PatronId, DuePatron> = patrons
+        .iter()
+        .map(|(patron, (wanted, _))| (*patron, *wanted))
+        .collect();
+    let mut notices = Vec::new();
+    for notice in due_notices(&loans, &wanted, at.date()) {
+        let patron = koha_key(
+            connection,
+            "SELECT koha_key FROM koha_keys WHERE kind = ?1 AND local_id = ?2",
+            params![Keyed::Patron as i64, notice.patron.0],
+            "patron",
+        )?;
+        let branchcode = koha_key(
+            connection,
+            "SELECT code FROM koha_codes WHERE kind = ?1 AND local_id = ?2",
+            params![Coded::Branch as i64, notice.branch.0],
+            "branch",
+        )?;
+        let mut itemnumbers = Vec::new();
+        for (item, _) in &notice.items {
+            let number = koha_key(
+                connection,
+                "SELECT external_id FROM item_origins
+                 WHERE system = 'koha.itemnumber' AND item_id = ?1",
+                [item.0],
+                "Item",
+            )?;
+            itemnumbers.push(koha_number(&number, "Item")?);
+        }
+        itemnumbers.sort_unstable();
+        notices.push(KohaDueNotice {
+            borrowernumber: koha_number(&patron, "patron")?,
+            letter_code: letter_code(notice.kind, notice.digest).to_owned(),
+            branchcode,
+            itemnumbers,
+        });
+    }
+    Ok(notices)
+}
+
 impl ElzevirStore {
+    /// The e-mail notices the daily run would queue at `at`, by Koha's numbers, without
+    /// writing (docs/specs/circulation/due-notices.md, item 19).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails, or a patron, branch or Item of a notice did not come from Koha.
+    pub fn koha_due_notices(&self, at: &Zoned) -> Result<Vec<KohaDueNotice>, StoreError> {
+        self.readers()
+            .read(|c| in_koha_keys(c, at))
+            .map_err(StoreError::from)
+    }
+
     /// The notices before and on the due date a patron or a category wants.
     ///
     /// # Errors
