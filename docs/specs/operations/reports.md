@@ -113,7 +113,9 @@ are separate actions. Clearing the search restores the full palette.
 
 When a SQL draft cannot be converted to blocks, the editor identifies a
 part the converter cannot represent, such as aggregation, the source,
-the filter or the ordering. Both drafts remain available for editing.
+the filter or the ordering. For a specific token or missing input, the message
+links to its one-based line and column in the SQL draft. With JavaScript enabled,
+following the link places the caret there. Both drafts remain available for editing.
 
 After running a block preview, expand **SQL generated from these blocks** to
 inspect the query. Each clause starts on its own line. **Copy SQL** copies

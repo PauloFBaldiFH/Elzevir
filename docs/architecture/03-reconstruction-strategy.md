@@ -575,3 +575,5 @@ Small PRs (up to ~500 lines, Horizon's rule), each with its own completion crite
 Library of Congress: [MARC-8 code tables](https://www.loc.gov/marc/specifications/codetables.xml). Koha: cited files verified on 26.06 and now in `reference/koha/` (26.05.05).
 
 The historical exclusion of free-form SQL still applies to the operational database. The report studio introduces analytical SQL over a private item projection, with dedicated permission and execution limits. [ADR 0009](../adr/0009-report-studio.md)
+
+The next reporting increments extend the native BIBFRAME and operational analytical catalog. Their delivery order, compatibility requirements and acceptance fixtures are in the [Report Studio expansion plan](report-studio-expansion.md).

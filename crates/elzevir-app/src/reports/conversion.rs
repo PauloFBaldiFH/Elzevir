@@ -36,6 +36,38 @@ pub enum ConversionError {
     ExtraClause,
 }
 
+/// Position in the displayed SQL draft, after normalizing line endings.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SqlPosition {
+    /// One-based line number.
+    pub line: usize,
+    /// One-based column number.
+    pub column: usize,
+    /// Caret offset from the start of the draft. The preceding text is ASCII.
+    pub offset: usize,
+}
+
+/// Block conversion refusal and, when applicable, its source location.
+#[derive(Debug, PartialEq, Eq, thiserror::Error)]
+#[error("{reason}")]
+pub struct ConversionDiagnostic {
+    /// Reason the block editor cannot represent the draft.
+    pub reason: ConversionError,
+    /// Location of the reported construct, or the insertion point for missing input.
+    pub position: Option<SqlPosition>,
+}
+
+impl ConversionDiagnostic {
+    fn new(reason: ConversionError, prefix: Option<&str>) -> Self {
+        let position = prefix.map(|prefix| SqlPosition {
+            line: prefix.bytes().filter(|&byte| byte == b'\n').count() + 1,
+            column: prefix.rsplit('\n').next().unwrap_or_default().len() + 1,
+            offset: prefix.len(),
+        });
+        Self { reason, position }
+    }
+}
+
 impl Definition {
     /// Recognizes the projected fields, parameter predicates and deterministic order
     /// that version one blocks can reproduce. Rejects the entire input on mismatch.
@@ -50,54 +82,68 @@ impl Definition {
     /// # Errors
     /// Returns the reason the editor cannot reproduce the entire query.
     pub fn try_from_sql(sql: &str) -> Result<Self, ConversionError> {
+        Self::diagnose_sql(sql).map_err(|diagnostic| diagnostic.reason)
+    }
+
+    /// Converts SQL to blocks, retaining a source location for editor diagnostics.
+    ///
+    /// # Errors
+    /// Returns a diagnostic at the unsupported token, at end of input for an
+    /// incomplete query, or without a position for whole-draft size limits.
+    pub fn diagnose_sql(sql: &str) -> Result<Self, ConversionDiagnostic> {
         if sql.len() > 4096 {
-            return Err(ConversionError::Limit);
+            return Err(ConversionDiagnostic::new(ConversionError::Limit, None));
         }
-        if !sql.is_ascii() {
-            return Err(ConversionError::Statement);
+        // HTML form submissions use CRLF, while textarea caret offsets use LF.
+        let sql = sql.replace("\r\n", "\n").replace('\r', "\n");
+        if let Some(offset) = sql.find(|ch: char| !ch.is_ascii()) {
+            return Err(ConversionDiagnostic::new(
+                ConversionError::Statement,
+                sql.get(..offset),
+            ));
         }
-        if sql
-            .split(':')
-            .skip(1)
-            .any(|tail| !tail.starts_with("value"))
-        {
-            return Err(ConversionError::Parameter);
+        if let Some((offset, _)) = sql.match_indices(':').find(|(offset, _)| {
+            sql.get(*offset..)
+                .is_some_and(|tail| !tail.starts_with(":value"))
+        }) {
+            return Err(ConversionDiagnostic::new(
+                ConversionError::Parameter,
+                sql.get(..offset),
+            ));
         }
-        let mut normalized = String::new();
-        let mut chars = sql.chars().peekable();
-        while let Some(ch) = chars.next() {
-            if ",()=><!;".contains(ch) {
-                normalized.push(' ');
-                normalized.push(ch);
-                if let Some(second) =
-                    chars.next_if(|&next| matches!((ch, next), ('<' | '>' | '!', '=') | ('<', '>')))
-                {
-                    normalized.push(second);
-                }
-                normalized.push(' ');
+        let sql = sql.to_ascii_lowercase();
+        let mut tokens = Tokens(&sql);
+        Self::parse_tokens(&mut tokens).map_err(|reason| {
+            let offset = sql.len() - tokens.0.trim_ascii_start().len();
+            let prefix = if reason == ConversionError::Limit {
+                None
             } else {
-                normalized.push(ch.to_ascii_lowercase());
-            }
-        }
-        let mut tokens = Tokens(normalized.split_ascii_whitespace().collect());
-        tokens.0.reverse();
+                sql.get(..offset)
+            };
+            ConversionDiagnostic::new(reason, prefix)
+        })
+    }
+
+    fn parse_tokens(tokens: &mut Tokens<'_>) -> Result<Self, ConversionError> {
         tokens.require("select", ConversionError::Statement)?;
         let mut columns = Vec::new();
         loop {
-            if matches!(
-                tokens.0.as_slice(),
-                [
-                    ..,
-                    "(",
-                    "count" | "sum" | "avg" | "min" | "max" | "total" | "group_concat"
-                ]
-            ) {
-                return Err(ConversionError::Aggregation);
-            }
-            let field = tokens.field().ok_or(ConversionError::Columns)?;
+            let field = tokens.peek_field().ok_or_else(|| {
+                let mut lookahead = *tokens;
+                if matches!(
+                    lookahead.next(),
+                    Some("count" | "sum" | "avg" | "min" | "max" | "total" | "group_concat")
+                ) && lookahead.peek() == Some("(")
+                {
+                    ConversionError::Aggregation
+                } else {
+                    ConversionError::Columns
+                }
+            })?;
             if columns.contains(&field) {
                 return Err(ConversionError::Columns);
             }
+            tokens.next();
             columns.push(field);
             if !tokens.consume(",") {
                 break;
@@ -132,7 +178,7 @@ impl Definition {
             return Err(ConversionError::Order);
         }
         tokens.consume(";");
-        if !tokens.0.is_empty() {
+        if tokens.peek().is_some() {
             return Err(ConversionError::ExtraClause);
         }
         let definition = Self {
@@ -145,20 +191,45 @@ impl Definition {
     }
 }
 
-struct Tokens<'a>(Vec<&'a str>);
+// Keep the unconsumed suffix of the ASCII query so refusals point into the draft.
+#[derive(Clone, Copy)]
+struct Tokens<'a>(&'a str);
 
 impl<'a> Tokens<'a> {
-    fn peek(&self) -> Option<&'a str> {
-        self.0.last().copied()
+    fn next(&mut self) -> Option<&'a str> {
+        let rest = self.0.trim_ascii_start();
+        let first = *rest.as_bytes().first()?;
+        let punctuation = |byte: u8| b",()=><!;".contains(&byte);
+        let len = if punctuation(first) {
+            match rest.as_bytes() {
+                [b'<' | b'>' | b'!', b'=', ..] | [b'<', b'>', ..] => 2,
+                _ => 1,
+            }
+        } else {
+            rest.bytes()
+                .position(|b| b.is_ascii_whitespace() || punctuation(b))
+                .unwrap_or(rest.len())
+        };
+        let (token, remaining) = rest.split_at(len);
+        self.0 = remaining;
+        Some(token)
+    }
+    fn peek(mut self) -> Option<&'a str> {
+        self.next()
     }
     fn consume(&mut self, word: &str) -> bool {
-        self.0.pop_if(|token| *token == word).is_some()
+        let mut copy = *self;
+        if copy.next() != Some(word) {
+            return false;
+        }
+        *self = copy;
+        true
     }
     fn require(&mut self, word: &str, error: ConversionError) -> Result<(), ConversionError> {
         self.consume(word).then_some(()).ok_or(error)
     }
-    fn field(&mut self) -> Option<Field> {
-        let name = self.0.pop()?;
+    fn peek_field(self) -> Option<Field> {
+        let name = self.peek()?;
         [
             Field::ItemId,
             Field::InstanceId,
@@ -199,8 +270,9 @@ impl<'a> Tokens<'a> {
             self.require(")", ConversionError::Filter)?;
             return Ok(child);
         }
-        let field = self.field().ok_or(ConversionError::Filter)?;
-        let op = self.0.pop().ok_or(ConversionError::Filter)?;
+        let field = self.peek_field().ok_or(ConversionError::Filter)?;
+        self.next();
+        let op = self.peek().ok_or(ConversionError::Filter)?;
         let predicate = match op {
             "=" => Predicate::Equal(field),
             ">" => Predicate::Greater(field),
@@ -210,6 +282,7 @@ impl<'a> Tokens<'a> {
             ">=" => Predicate::GreaterOrEqual(field),
             _ => return Err(ConversionError::Filter),
         };
+        self.next();
         self.require(":value", ConversionError::Parameter)?;
         Ok(predicate)
     }
@@ -218,6 +291,59 @@ impl<'a> Tokens<'a> {
 #[cfg(test)]
 mod tests {
     use super::{ConversionError, Definition};
+
+    #[test]
+    fn points_into_the_original_draft() {
+        for (sql, reason, line, column, offset) in [
+            (
+                "SELECT item_id,\r\n  item_id FROM inventory_v1",
+                ConversionError::Columns,
+                2,
+                3,
+                18,
+            ),
+            (
+                "SELECT item_id FROM inventory_v1\rWHERE withdrawn LIKE :value",
+                ConversionError::Filter,
+                2,
+                17,
+                49,
+            ),
+            (
+                "\nSELECT item_id FROM inventory_v1\nORDER BY ",
+                ConversionError::Order,
+                3,
+                10,
+                43,
+            ),
+            (
+                "SELECT item_id\r\nFROM inventory_v1 WHERE item_id=:VALUE",
+                ConversionError::Parameter,
+                2,
+                33,
+                47,
+            ),
+            ("SELECT\n  é", ConversionError::Statement, 2, 3, 9),
+        ] {
+            let error = Definition::diagnose_sql(sql).unwrap_err();
+            assert_eq!(error.reason, reason);
+            assert_eq!(
+                error.position,
+                Some(super::SqlPosition {
+                    line,
+                    column,
+                    offset
+                }),
+                "{sql}"
+            );
+        }
+        assert!(
+            Definition::diagnose_sql(&"a".repeat(4097))
+                .unwrap_err()
+                .position
+                .is_none()
+        );
+    }
 
     #[test]
     fn identifies_the_construct_that_prevents_conversion() {
