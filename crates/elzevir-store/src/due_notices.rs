@@ -43,7 +43,7 @@ const fn columns(owner: DueNoticeOwner) -> (Option<i64>, Option<i64>) {
 }
 
 /// Replaces the owner's preferences with `notices`.
-fn write(
+pub(crate) fn write(
     connection: &Connection,
     owner: DueNoticeOwner,
     notices: DueNotices,
