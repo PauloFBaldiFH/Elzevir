@@ -75,7 +75,7 @@ fn patrons(connection: &Connection) -> Result<BTreeMap<String, FoundPatron>, Sto
                 (SELECT code FROM koha_codes WHERE kind = ?2 AND local_id = p.branch_id),
                 (SELECT koha_key FROM koha_keys WHERE kind = ?3 AND local_id = p.category_id
                  ORDER BY koha_key LIMIT 1),
-                p.anonymized_at IS NOT NULL, p.id
+                p.anonymized_at IS NOT NULL, p.id, p.auto_renew
          FROM koha_keys k JOIN patrons p ON p.id = k.local_id WHERE k.kind = ?1",
     )?;
     let rows = statement
@@ -97,6 +97,7 @@ fn patrons(connection: &Connection) -> Result<BTreeMap<String, FoundPatron>, Sto
                             connection,
                             DueNoticeOwner::Patron(PatronId(row.get(5)?)),
                         )?,
+                        auto_renew: row.get(6)?,
                     },
                 ))
             },
@@ -163,7 +164,7 @@ fn loans(connection: &Connection) -> Result<BTreeMap<String, Vec<FoundLoan>>, St
     let mut statement = connection.prepare(
         "SELECT DISTINCT o.external_id,
                 (SELECT koha_key FROM koha_keys WHERE kind = ?1 AND local_id = l.patron_id),
-                l.due, l.id
+                l.due, l.id, l.auto_renew, l.auto_renew_result
          FROM loans l JOIN item_origins o ON o.item_id = l.item_id
          WHERE o.system = 'koha.itemnumber'
          ORDER BY 1",
@@ -174,6 +175,8 @@ fn loans(connection: &Connection) -> Result<BTreeMap<String, Vec<FoundLoan>>, St
         found.entry(row.get(0)?).or_default().push(FoundLoan {
             borrowernumber: row.get(1)?,
             due: row.get(2)?,
+            auto_renew: row.get(4)?,
+            auto_renew_result: row.get(5)?,
         });
     }
     Ok(found)

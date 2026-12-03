@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's preferences for the notices before and on the due date
+//! Koha's preferences for the notices before and on the due date, and of the automatic
+//! renewals,
 //! (`borrower_message_preferences`, `borrower_message_transport_preferences` and
 //! `message_attributes`) for the migration (docs/specs/circulation/due-notices.md,
-//! item 16).
+//! item 16; docs/specs/circulation/automatic-renewal.md, item 18).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,6 +33,7 @@ pub struct DueNoticesRead {
 enum Message {
     Advance,
     Due,
+    Renewal,
 }
 
 /// The owner of a preference row.
@@ -53,6 +55,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             let message = match text(row, "message_name")?.as_str() {
                 "Advance_Notice" => Message::Advance,
                 "Item_Due" => Message::Due,
+                "Auto_Renewals" => Message::Renewal,
                 _ => return None,
             };
             Some((text(row, "message_attribute_id")?, message))
@@ -107,6 +110,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                 notices.advance = Some(AdvanceNotice { days, digest });
             }
             (Message::Due, _) => notices.due = Some(DueNotice { digest }),
+            (Message::Renewal, _) => notices.renewal = Some(DueNotice { digest }),
             (Message::Advance, None) => {}
         }
     }
