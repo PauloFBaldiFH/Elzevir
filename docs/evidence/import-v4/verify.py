@@ -57,6 +57,20 @@ def copy_rows(lines):
     assert table is None
 
 
+# The pinned fixture writes exactly one tuple per physical line. Match its
+# full metadata row, validating the trailing columns and all escape sequences.
+KOHA_METADATA = re.compile(
+    rb"^\(\d+,(\d+),'marcxml','MARC21','((?:[^'\\]++|\\.)*+)','[^']+',(?:NULL|\d+)\)[,;]$")
+KOHA_ESCAPES = {b'"': b'"', b"'": b"'", b"\\": b"\\", b"n": b"\n", b"r": b"\r"}
+
+
+def metadata_digest(row):
+    match = KOHA_METADATA.fullmatch(row)
+    assert match is not None, "unexpected metadata tuple"
+    xml = re.sub(rb"\\(.)", lambda escape: KOHA_ESCAPES[escape[1]], match[2])
+    return match[1], hashlib.sha256(xml).digest()
+
+
 def verify_source_oracles(native_koha=None):
     counts = Counter()
     keys = set()
@@ -87,6 +101,7 @@ def verify_source_oracles(native_koha=None):
     prefix = {name: re.compile(rb"^\(" + rb",".join([rb"(\d+|NULL)"] * (max(fields) + 1)) + rb",")
               for name, fields in positions.items()}
     keys = {name: [] for name in positions}
+    originals = {}
     declaration = None
     declared_columns = {}
     declarations = set()
@@ -102,6 +117,9 @@ def verify_source_oracles(native_koha=None):
                 match = prefix[table].match(value)
                 assert match is not None, "unexpected numeric key layout"
                 keys[table].append(tuple(match.group(index + 1) for index in positions[table]))
+                if native_koha and table == "biblio_metadata":
+                    number, digest = metadata_digest(value)
+                    originals[number] = digest
                 rows[table] += 1
                 if value.endswith(b";"):
                     table = None
@@ -139,11 +157,13 @@ def verify_source_oracles(native_koha=None):
         print("Koha", name, "with item and patron", resolved, "of", len(keys[name]))
 
     if native_koha:
-        verify_native_koha(native_koha, keys)
+        assert declared_columns["biblio_metadata"] == [
+            "id", "biblionumber", "format", "schema", "metadata", "timestamp", "record_source_id"]
+        verify_native_koha(native_koha, keys, originals)
 
 
-def verify_native_koha(binary, keys):
-    """Compare a fresh cutover against the independently read fixed numeric keys."""
+def verify_native_koha(binary, keys, originals):
+    """Compare the native catalog with source keys and independently decoded XML."""
     dump = CORPUS / "koha sql sample.gz"
     binary = Path(binary).resolve(strict=True)
     with tempfile.TemporaryDirectory(prefix="elzevir-koha-") as directory:
@@ -156,17 +176,25 @@ def verify_native_koha(binary, keys):
             assert f"standalone authorities: {authorities} auth_header rows outside the Koha cutover" in lines
             if command == "switch-from-koha":
                 assert f"search index: {len(keys['biblio'])} documents" in lines
+            else:
+                total = len(keys["old_issues"])
+                assert (f"returned loans: {total} in the dump, {total} in the Elzevir, "
+                        "0 left out with a cause, 0 differences without a cause") in lines
         database = (data / "elzevir.db").as_uri() + "?mode=ro"
         with closing(sqlite3.connect(database, uri=True)) as catalog:
             descriptions = catalog.execute("""
-                SELECT k.external_id FROM import_identities k
+                SELECT k.external_id, o.original FROM import_identities k
                 JOIN original_records o ON o.instance_id = k.instance_id
                 WHERE k.system = 'koha.biblionumber' AND k.entity = 'instance'
                   AND k.origin = 'koha-dump' AND o.serialization = 'MARCXML'
                   AND o.origin = k.origin
             """)
-            assert Counter(row[0].encode("ascii") for row in descriptions) == Counter(
-                number for number, in keys["biblio_metadata"])
+            retained = {}
+            for number, xml in descriptions:
+                key = number.encode("ascii")
+                assert key not in retained, "more than one retained original for one source key"
+                retained[key] = hashlib.sha256(xml).digest()
+            assert retained == originals, "retained MARCXML differs from the pinned dump"
             pairs = catalog.execute("""
                 SELECT o.external_id, k.external_id FROM item_origins o
                 JOIN items i ON i.id = o.item_id

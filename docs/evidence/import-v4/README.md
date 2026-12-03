@@ -410,9 +410,9 @@ tuple prefixes after checking the column positions against the dump DDL.
 | Standalone authority rows outside cutover | 1 |
 
 `verify-koha` checks original bytes, item fields, and circulation by source
-key. The script also queries SQLite read-only and compares the multisets of
-bibliographic keys and item–parent pairs with its independent reading of the
-dump. The small CLI regression changes one retained original by one byte and
+key. The script also queries SQLite read-only and independently decodes the SQL escapes in every metadata cell, compares
+the original SHA-256 by bibliographic key, and checks the complete multiset
+of item–parent pairs. The small CLI regression changes one retained original by one byte and
 deletes another. It requires a failing verification and a difference for each
 affected number.
 
