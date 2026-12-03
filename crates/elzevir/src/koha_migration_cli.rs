@@ -303,8 +303,8 @@ pub(crate) fn accounts_report(plan: &KohaPlan, done: &KohaAccountsMigrated) -> S
     text
 }
 
-/// The report of the returned loans, by Koha's numbers only (circulacao-do-koha.md,
-/// item 17).
+/// The report of the returned loans, ended holds and cancellation reasons, by Koha's
+/// numbers only (koha-circulation.md, items 17 and 21).
 pub(crate) fn history_report(plan: &KohaPlan, done: &KohaHistoryMigrated) -> String {
     let mut left = plan.returned_left.clone();
     left.extend(done.left.iter().copied());
@@ -321,6 +321,25 @@ pub(crate) fn history_report(plan: &KohaPlan, done: &KohaHistoryMigrated) -> Str
             circulation_leftover(*why)
         ));
     }
+    let mut ended_left = plan.ended_holds_left.clone();
+    ended_left.extend(done.ended_left.iter().copied());
+    lines.push(format!(
+        "ended holds: {} migrated ({} in a reading history, the others without patron), {} already migrated, {} left out",
+        done.ended_holds,
+        done.ended_with_patron,
+        done.ended_already_migrated,
+        ended_left.len()
+    ));
+    for (number, why) in &ended_left {
+        lines.push(format!(
+            "  reserve_id {number}: {}",
+            circulation_leftover(*why)
+        ));
+    }
+    lines.push(format!(
+        "hold cancellation reasons: {} added, {} already there, {} left out (a name repeated or over 100 characters)",
+        done.reasons, done.reasons_existing, plan.cancellation_reasons_left
+    ));
     let mut text = lines.join("\n");
     text.push('\n');
     text

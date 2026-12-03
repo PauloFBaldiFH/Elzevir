@@ -92,7 +92,10 @@ pub(crate) fn item(connection: &Connection, item: &KohaItem) -> Result<Found<i64
 }
 
 /// The Instance imported with Koha's `biblionumber`.
-fn instance(connection: &Connection, biblionumber: u64) -> Result<Found<i64>, StoreError> {
+pub(crate) fn instance(
+    connection: &Connection,
+    biblionumber: u64,
+) -> Result<Found<i64>, StoreError> {
     let key = biblionumber.to_string();
     let mut statement = connection.prepare_cached(
         "SELECT instance_id FROM match_keys WHERE rule = ?1 AND key = ?2
