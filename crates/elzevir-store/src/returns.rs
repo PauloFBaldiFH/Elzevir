@@ -242,11 +242,11 @@ pub(crate) fn close_loan(
     connection.execute(
         "INSERT INTO returned_loans (item_id, patron_id, branch_id, issued_at, due, on_site,
                                      returned_at, return_branch_id, renewals, category_id,
-                                     loan_id)
+                                     loan_id, renewed_at)
          SELECT l.item_id,
                 CASE WHEN p.reading_history = 1 THEN l.patron_id END,
                 l.branch_id, l.issued_at, l.due, l.on_site, ?2, ?3, l.renewals, p.category_id,
-                l.id
+                l.id, l.renewed_at
          FROM loans l JOIN patrons p ON p.id = l.patron_id
          WHERE l.id = ?1",
         params![loan, at, branch.0],

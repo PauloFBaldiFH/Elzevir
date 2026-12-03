@@ -1,4 +1,7 @@
 -- Undo migrations 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+DROP TABLE movement_receipts;
+DROP INDEX returned_loans_by_item;
+ALTER TABLE returned_loans DROP COLUMN renewed_at;
 DROP TABLE IF EXISTS authority_evidence;
 DROP TABLE IF EXISTS authority_identifiers;
 DROP TABLE IF EXISTS authority_variants;
