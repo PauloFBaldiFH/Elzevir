@@ -1,0 +1,165 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Acceptance tests for the native proposal boundary.
+
+use elzevir_ai::{MAX_PROPOSAL_BYTES, ProposalError, validate_proposal};
+use elzevir_data::bibframe::{Entity, is_a, property};
+use elzevir_domain::catalog::AgentKind;
+use serde_json::json;
+
+#[test]
+fn fictional_title_page_preserves_entities_and_order() -> Result<(), ProposalError> {
+    let proposal = validate_proposal(include_bytes!("title-page.json"))?;
+    assert_eq!(proposal.work_title(), Some("The Library of Tides"));
+    let headings: Vec<_> = proposal
+        .contributions()
+        .iter()
+        .map(|v| (v.kind, v.heading.as_str()))
+        .collect();
+    assert_eq!(
+        headings,
+        [
+            (AgentKind::Person, "Aster Vale"),
+            (AgentKind::Organization, "Tide Atlas Collective")
+        ]
+    );
+    assert_eq!(proposal.isbns(), ["9780306406157"]);
+    Ok(())
+}
+
+#[test]
+fn accepted_property_paths_belong_to_the_pinned_ontology() {
+    for (entity, key, range) in [
+        (Entity::Work, "title", "Title"),
+        (Entity::Work, "contribution", "Contribution"),
+        (Entity::Instance, "identifiedBy", "Identifier"),
+    ] {
+        assert!(property(key).is_some_and(|p| p.applies_to(entity) && p.ranges.contains(&range)));
+    }
+    assert!(is_a("Isbn", "Identifier") && is_a("Person", "Agent") && is_a("Organization", "Agent"));
+}
+
+#[test]
+fn a_gap_can_be_proposed_without_a_complete_record() -> Result<(), ProposalError> {
+    let p = validate_proposal(br#"{"Instance":{"identifiedBy":[{"Isbn":"0-8044-2957-x"}]}}"#)?;
+    assert_eq!(p.isbns(), ["9780804429573"]);
+    assert_eq!(p.work_title(), None);
+    assert!(p.contributions().is_empty());
+    Ok(())
+}
+
+#[test]
+fn structural_errors_are_atomic_and_do_not_echo_input() {
+    for wire in [
+        "{}",
+        r#"{"Instance":{"identifiedBy":[]}}"#,
+        r#"{"Work":{"title":"OK","title":"other"}}"#,
+        r#"{"Work":{"title":"a"},"Work":{}}"#,
+        r#"{"Work":{"title":null}}"#,
+        r#"{"Work":null}"#,
+        r#"{"Work":{"title": ["a","b"]}}"#,
+        r#"{"Work":{"identifiedBy":[]}}"#,
+        r#"{"Work":{"contribution":[{"Isbn":"123"}]}}"#,
+        r#"{"Instance":{"title":"x"}}"#,
+        r#"{"Work":{"title":"OK","origin":"ReadFromPhoto"}}"#,
+        r#"{"Item":{"barcode":"123"}}"#,
+        r#"{"Work":{"title":"OK","summary":"unsupported"}}"#,
+        r#"{"Work":{"title":"OK"}}"x"#,
+        r#"[{"title":"x"}]"#,
+        r#"{"Work":["x",[]]}"#,
+        r#"{"Instance":[[]]}"#,
+        r#"{"Work":{"title":" OK "},"Instance":{"identifiedBy":[{"Isbn":"incomplete"}"#,
+        r#"{"Work":{"contribution":[{"Person":"first","Organization":"second"}]}}"#,
+    ] {
+        assert!(
+            validate_proposal(wire.as_bytes()).is_err(),
+            "accepted {wire}"
+        );
+    }
+    let private = "confidential-marker";
+    let error = validate_proposal(json!({private: "value"}).to_string().as_bytes()).unwrap_err();
+    assert!(!format!("{error:?} {error}").contains(private));
+}
+
+#[test]
+fn text_and_isbn_validation_preserve_meaning() {
+    for input in ["", "  ", "a\nb"] {
+        assert!(validate_proposal(json!({"Work":{"title":input}}).to_string().as_bytes()).is_err());
+        assert!(
+            validate_proposal(
+                json!({"Work":{"contribution":[{"Person":input}]}})
+                    .to_string()
+                    .as_bytes()
+            )
+            .is_err()
+        );
+    }
+    for input in ["9780306406158", "prefix 9780306406157", "03064061X2"] {
+        assert_eq!(
+            validate_proposal(
+                json!({"Instance":{"identifiedBy":[{"Isbn":input}]}})
+                    .to_string()
+                    .as_bytes()
+            ),
+            Err(ProposalError::InvalidIsbn)
+        );
+    }
+    let duplicates =
+        br#"{"Instance":{"identifiedBy":[{"Isbn":"0306406152"},{"Isbn":"9780306406157"}]}}"#;
+    assert_eq!(
+        validate_proposal(duplicates),
+        Err(ProposalError::DuplicateIsbn)
+    );
+}
+
+#[test]
+fn byte_count_text_cardinality_and_depth_limits() {
+    let mut wire = br#"{"Work":{"title":" T "}}"#.to_vec();
+    wire.resize(MAX_PROPOSAL_BYTES, b' ');
+    assert_eq!(validate_proposal(&wire).unwrap().work_title(), Some(" T "));
+    wire.push(b' ');
+    assert_eq!(validate_proposal(&wire), Err(ProposalError::TooLarge));
+    for (count, valid) in [(256, true), (257, false)] {
+        let input = json!({"Work":{"title":"é".repeat(count)}});
+        assert_eq!(
+            validate_proposal(input.to_string().as_bytes()).is_ok(),
+            valid
+        );
+    }
+    for (count, valid) in [(32, true), (33, false)] {
+        let input = json!({"Work":{"contribution":vec![json!({"Person":"A"}); count]}});
+        assert_eq!(
+            validate_proposal(input.to_string().as_bytes()).is_ok(),
+            valid
+        );
+    }
+    assert!(
+        validate_proposal(
+            format!(
+                r#"{{"Work":{{"title":{}0{}}}}}"#,
+                "[".repeat(512),
+                "]".repeat(512)
+            )
+            .as_bytes()
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn malformed_bytes_and_partial_documents_fail_closed() {
+    let valid = include_bytes!("title-page.json").trim_ascii_end();
+    for split in 0..valid.len() {
+        assert_eq!(
+            validate_proposal(&valid[..split]),
+            Err(ProposalError::InvalidStructure)
+        );
+    }
+    assert_eq!(
+        validate_proposal(b"{\"Work\":{\"title\":\"\xff\"}}"),
+        Err(ProposalError::InvalidStructure)
+    );
+    assert_eq!(
+        validate_proposal(br#"{"Work":{"title":"read","tit\u006ce":"other"}}"#),
+        Err(ProposalError::InvalidStructure)
+    );
+}
