@@ -82,6 +82,11 @@ pub enum Step {
         /// How much, in cents.
         amount_cents: i64,
     },
+    /// The staff void the patron's newest credit that is not void yet.
+    Void {
+        /// The patron.
+        borrowernumber: u64,
+    },
 }
 
 impl Step {
@@ -95,6 +100,7 @@ impl Step {
             Self::Renew { .. } => "renew",
             Self::Hold { .. } => "hold",
             Self::Pay { .. } => "pay",
+            Self::Void { .. } => "void",
         }
     }
 }
@@ -369,6 +375,9 @@ mod tests {
                 amount_cents: 150
             }
         );
+        let void: Step = serde_json::from_str(r#"{"op": "void", "borrowernumber": 2}"#).unwrap();
+        assert_eq!(void, Step::Void { borrowernumber: 2 });
+        assert_eq!(void.name(), "void");
         let hold: Step =
             serde_json::from_str(r#"{"op": "hold", "borrowernumber": 3, "itemnumber": 8}"#)
                 .unwrap();

@@ -1,4 +1,5 @@
--- Undo migrations 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+-- Undo migrations 84, 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+ALTER TABLE account_lines DROP COLUMN note;
 ALTER TABLE notice_items DROP COLUMN renewal;
 ALTER TABLE loans DROP COLUMN auto_renew;
 ALTER TABLE loans DROP COLUMN auto_renew_result;

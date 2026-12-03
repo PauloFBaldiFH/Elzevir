@@ -164,6 +164,23 @@ sub pay {
     return 'ok';
 }
 
+# Voids the patron's newest credit that is not void yet (item 4); with no staff member, as
+# `commandline`, so that `manager_id` and the branch stay empty.
+sub void_credit {
+    my ($patron) = @_;
+    my $credit = Koha::Account::Lines->search(
+        {
+            borrowernumber => $patron->borrowernumber,
+            credit_type_code => { '!=' => undef },
+            -or => [ status => undef, status => { '!=' => 'VOID' } ],
+        },
+        { order_by => { -desc => 'accountlines_id' }, rows => 1 }
+    )->next;
+    return 'none' unless $credit;
+    $credit->void( { interface => 'commandline' } );
+    return 'ok';
+}
+
 my @steps;
 for my $step (@$plan) {
     my $op     = $step->{op} // '';
@@ -178,6 +195,8 @@ for my $step (@$plan) {
     my $answer;
     if ( $op eq 'pay' ) {
         $answer = $patron ? pay( $step, $patron ) : 'unknown';
+    } elsif ( $op eq 'void' ) {
+        $answer = $patron ? void_credit($patron) : 'unknown';
     } elsif ( !$item ) {
         $answer = 'unknown';
     } elsif ( $op eq 'checkout' ) {

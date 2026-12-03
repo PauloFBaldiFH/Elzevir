@@ -16,7 +16,7 @@ use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 
-use crate::accounts::{Paid, PayRefusal, PaymentRequest};
+use crate::accounts::{Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided};
 use crate::calendar::CalendarChange;
 use crate::holds::{
     HoldAside, HoldCancellation, HoldPlaced, HoldRefused, HoldRequest, HoldSuspensionRequest,
@@ -47,6 +47,8 @@ pub enum CirculationCommand {
     Renew(RenewRequest),
     /// Pays or writes off what a patron owes (docs/specs/circulation/account.md).
     Pay(PaymentRequest),
+    /// Voids a credit (docs/specs/circulation/account.md, items 28 to 33).
+    VoidCredit(VoidRequest),
     /// Changes the lost, damaged or withdrawn status of an Item
     /// (docs/specs/circulation/lost-items.md).
     SetItemStatus(crate::item_status::ItemStatusChange),
@@ -163,6 +165,7 @@ impl CirculationCommand {
             Self::Checkin(_) => "circ.checkin",
             Self::Renew(_) => "circ.renew",
             Self::Pay(_) => "circ.pay",
+            Self::VoidCredit(_) => "circ.void",
             Self::SetItemStatus(_) => "circ.set_item_status",
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
@@ -300,6 +303,8 @@ pub enum CirculationOutput {
     Renewed(Renewed),
     /// A payment or write-off was made.
     Paid(Paid),
+    /// A credit was voided.
+    Voided(Voided),
     /// The daily run went through the overdue loans.
     OverduesCharged(OverduesCharged),
     /// What the run of long overdue Items did.
@@ -422,6 +427,9 @@ pub enum CirculationRefusal {
     /// A payment or write-off was refused.
     #[error(transparent)]
     Pay(#[from] PayRefusal),
+    /// A void was refused.
+    #[error(transparent)]
+    Void(#[from] VoidRefusal),
     /// A hold was refused, or could not be cancelled.
     #[error(transparent)]
     Hold(#[from] HoldRefused),
@@ -470,6 +478,7 @@ impl CirculationRefusal {
             Self::Checkin(refusal) => refusal.message_key(),
             Self::Renew(refusal) => refusal.message_key(),
             Self::Pay(refusal) => refusal.message_key(),
+            Self::Void(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
             Self::NoticeLevels(_) => "notices-error-levels",
             Self::NoticeText(NoticeTextError::Empty) => "notices-error-text-empty",

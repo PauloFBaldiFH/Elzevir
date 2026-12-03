@@ -861,6 +861,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("due_notices.sql"),
     include_str!("auto_renewal.sql"),
     include_str!("renewal_notices.sql"),
+    include_str!("account_notes.sql"),
 ];
 
 /// The migration that creates `match_keys`.
