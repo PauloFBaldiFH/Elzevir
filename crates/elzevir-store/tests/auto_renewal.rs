@@ -1,0 +1,382 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The daily run of automatic renewals through the real store
+//! (docs/specs/circulation/automatic-renewal.md).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::catalog::{
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
+    NewRecord, RecordItems,
+};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, RuleChange};
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::holds::{HoldLevel, HoldRequest};
+use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::circulation::RenewalBase;
+use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::Zoned;
+use jiff::civil::date;
+
+fn submit(
+    store: &ElzevirStore,
+    command: WriteCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    store.submit(command).unwrap().wait()
+}
+
+fn at(day: &str) -> Zoned {
+    format!("{day}T10:00:00-03:00[America/Sao_Paulo]")
+        .parse()
+        .unwrap()
+}
+
+struct Library {
+    dir: tempfile::TempDir,
+    store: ElzevirStore,
+    central: BranchId,
+    category: PatronCategoryId,
+    instance: InstanceId,
+}
+
+fn named(store: &ElzevirStore, table: CodeTable, code: &str, name: &str) {
+    submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+            table,
+            code: code.to_owned(),
+            name: name.to_owned(),
+        }])),
+    )
+    .unwrap();
+}
+
+fn library() -> Library {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    named(&store, CodeTable::Branch, "B1", "Central");
+    named(&store, CodeTable::ItemType, "P1", "Livros");
+    let codes = store.codes().unwrap();
+    let branch = |name: &str| codes.branches.iter().find(|b| b.name == name).unwrap().id;
+    let central = branch("Central");
+    let Ok(WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category)))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Adulto".to_owned(),
+            enrolment: Enrolment::Until(date(2027, 12, 31)),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: "Dom Casmurro".to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: "Dom Casmurro".to_owned(),
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: vec![
+                ("maxissueqty".to_owned(), Some("9".to_owned())),
+                ("issuelength".to_owned(), Some("14".to_owned())),
+                ("renewalperiod".to_owned(), Some("14".to_owned())),
+                ("renewalsallowed".to_owned(), Some("2".to_owned())),
+                ("auto_renew".to_owned(), Some("1".to_owned())),
+                ("reservesallowed".to_owned(), Some("5".to_owned())),
+                ("fine".to_owned(), Some("60".to_owned())),
+                ("chargeperiod".to_owned(), Some("1".to_owned())),
+            ],
+        })),
+    )
+    .unwrap();
+    Library {
+        dir,
+        store,
+        central,
+        category,
+        instance,
+    }
+}
+
+impl Library {
+    fn patron(&self, cardnumber: &str, email: Option<&str>) -> PatronId {
+        let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
+            &self.store,
+            WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                cardnumber: cardnumber.to_owned(),
+                surname: "Silva".to_owned(),
+                first_name: Some("Ana".to_owned()),
+                cpf: None,
+                date_of_birth: None,
+                email: email.map(str::to_owned),
+                phone: None,
+                address: None,
+                branch: self.central,
+                category: self.category,
+                enrolled: date(2026, 1, 31),
+                expires: None,
+                staff_note: None,
+                reading_history: ReadingHistory::NotKept,
+                extra: Vec::new(),
+            }))),
+        ) else {
+            panic!("no patron");
+        };
+        patron
+    }
+
+    /// Lends a new Item to the patron at the central desk on `day`: due 14 days later.
+    fn lend(&self, barcode: &str, patron: PatronId, day: &str) {
+        submit(
+            &self.store,
+            WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
+                instance: self.instance,
+                item: ItemData {
+                    issue_statement: None,
+                    enumeration: None,
+                    chronology: None,
+                    barcode: Some(barcode.to_owned()),
+                    inventory_number: None,
+                    home_branch: "B1".to_owned(),
+                    holding_branch: "B1".to_owned(),
+                    item_type: "P1".to_owned(),
+                    call_number: None,
+                    location: None,
+                    collection: None,
+                    price: None,
+                    replacement_price: None,
+                    copy_number: None,
+                    status: ItemStatus::default(),
+                    acquired_on: None,
+                },
+            }))),
+        )
+        .unwrap();
+        let done = submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+                patron,
+                barcode: barcode.to_owned(),
+                desk: self.central,
+                on_site: false,
+                confirmed: false,
+                at: at(day),
+            })),
+        );
+        assert!(
+            matches!(
+                done,
+                Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(_)))
+            ),
+            "{done:?}"
+        );
+    }
+
+    fn rule(&self, kind: &str, value: &str) {
+        submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+                scope: RuleScopeKey::default(),
+                values: vec![(kind.to_owned(), Some(value.to_owned()))],
+            })),
+        )
+        .unwrap();
+    }
+
+    /// The run on `day` with the period from `base`: how many renewed and refused.
+    fn run(&self, day: &str, base: RenewalBase) -> (usize, usize) {
+        match submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::AutoRenew { at: at(day), base }),
+        ) {
+            Ok(WriteOutput::Circulation(CirculationOutput::AutoRenewed { renewed, refused })) => {
+                (renewed, refused)
+            }
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn database(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.dir.path().join("elzevir.db")).unwrap()
+    }
+
+    /// The loan of the barcode: its due day, renewals and stored result.
+    fn loan(&self, barcode: &str) -> (String, u32, Option<String>) {
+        self.database()
+            .query_row(
+                "SELECT substr(l.due, 1, 10), l.renewals, l.auto_renew_result
+                 FROM loans l JOIN items i ON i.id = l.item_id WHERE i.barcode = ?1",
+                [barcode],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .unwrap()
+    }
+}
+
+fn result(due: &str, renewals: u32, stored: Option<&str>) -> (String, u32, Option<String>) {
+    (due.to_owned(), renewals, stored.map(str::to_owned))
+}
+
+#[test]
+fn a_loan_is_renewed_once_due_until_its_last_renewal() {
+    let library = library();
+    let ana = library.patron("1", None);
+    // Due on 12-05 at the end of the day.
+    library.lend("0001", ana, "2026-11-21");
+    assert_eq!(library.run("2026-12-02", RenewalBase::DueDate), (0, 1));
+    assert_eq!(
+        library.loan("0001"),
+        result("2026-12-05", 0, Some("auto_too_soon"))
+    );
+    assert_eq!(
+        library.run("2026-12-02", RenewalBase::DueDate),
+        (0, 0),
+        "once a day"
+    );
+    // Without `noautorenewalbefore`, the soonest moment is the due date itself.
+    assert_eq!(library.run("2026-12-05", RenewalBase::DueDate), (0, 1));
+    assert_eq!(library.run("2026-12-06", RenewalBase::DueDate), (1, 0));
+    assert_eq!(library.loan("0001"), result("2026-12-19", 1, None));
+    // Two allowed, one made: the next is the last.
+    assert_eq!(library.run("2026-12-20", RenewalBase::DueDate), (1, 0));
+    assert_eq!(
+        library.loan("0001"),
+        result("2027-01-02", 2, Some("auto_renew_final"))
+    );
+    assert_eq!(library.run("2027-01-03", RenewalBase::DueDate), (0, 1));
+    assert_eq!(
+        library.loan("0001"),
+        result("2027-01-02", 2, Some("too_many"))
+    );
+}
+
+#[test]
+fn noautorenewalbefore_opens_the_days_before_and_the_base_can_be_now() {
+    let library = library();
+    library.rule("noautorenewalbefore", "3");
+    let ana = library.patron("1", None);
+    library.lend("0001", ana, "2026-11-21");
+    // Three days before 12-05 at the end of the day: 12-02 at the end of the day.
+    assert_eq!(library.run("2026-12-02", RenewalBase::Now), (0, 1));
+    assert_eq!(library.run("2026-12-03", RenewalBase::Now), (1, 0));
+    assert_eq!(library.loan("0001"), result("2026-12-17", 1, None));
+}
+
+#[test]
+fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
+    let library = library();
+    let (ana, bia, cora, dan) = (
+        library.patron("1", None),
+        library.patron("2", None),
+        library.patron("3", None),
+        library.patron("4", None),
+    );
+    library.lend("0001", ana, "2026-11-21");
+    let placed = submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            patron: bia,
+            barcode: "0001".to_owned(),
+            level: HoldLevel::Item,
+            pickup: library.central,
+            at: at("2026-11-22"),
+            by_patron: false,
+        })),
+    );
+    assert!(
+        matches!(
+            placed,
+            Ok(WriteOutput::Circulation(CirculationOutput::HoldPlaced(_)))
+        ),
+        "{placed:?}"
+    );
+    // Cora returns one loan three days late: 180.00, over the limit of 100.
+    library.lend("0002", cora, "2026-11-19");
+    library.lend("0003", cora, "2026-11-21");
+    let returned = submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+            barcode: "0002".to_owned(),
+            desk: library.central,
+            at: at("2026-12-06"),
+        })),
+    );
+    assert!(
+        matches!(
+            returned,
+            Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(_)))
+        ),
+        "{returned:?}"
+    );
+    library.lend("0004", dan, "2026-11-21");
+    // Dan does not want automatic renewals: the run does not look at the loan.
+    library
+        .database()
+        .execute("UPDATE patrons SET auto_renew = 0 WHERE id = ?1", [dan.0])
+        .unwrap();
+    assert_eq!(library.run("2026-12-06", RenewalBase::DueDate), (0, 2));
+    assert_eq!(
+        library.loan("0001"),
+        result("2026-12-05", 0, Some("on_reserve"))
+    );
+    assert_eq!(
+        library.loan("0003"),
+        result("2026-12-05", 0, Some("too_much_owing"))
+    );
+    assert_eq!(library.loan("0004"), result("2026-12-05", 0, None));
+
+    // Fourteen days after the loan was made, too late comes before the hold.
+    library.rule("no_auto_renewal_after", "14");
+    assert_eq!(library.run("2026-12-07", RenewalBase::DueDate), (0, 2));
+    assert_eq!(
+        library.loan("0001"),
+        result("2026-12-05", 0, Some("auto_too_late"))
+    );
+}
+
+#[test]
+fn a_rule_without_automatic_renewal_leaves_the_loan_unmarked() {
+    let library = library();
+    library.rule("auto_renew", "0");
+    let ana = library.patron("1", None);
+    library.lend("0001", ana, "2026-11-21");
+    assert_eq!(library.run("2026-12-06", RenewalBase::DueDate), (0, 0));
+    // A later change of the rule does not mark the loan already made.
+    library.rule("auto_renew", "1");
+    assert_eq!(library.run("2026-12-07", RenewalBase::DueDate), (0, 0));
+    assert_eq!(library.loan("0001"), result("2026-12-05", 0, None));
+}

@@ -266,7 +266,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AutomaticCheckinAutoFill` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AutomaticConfirmTransfer` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AutomaticItemReturn` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutomaticRenewalPeriodBase` | `date_due` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `AutomaticRenewalPeriodBase` | `date_due` | **`[circulation] automatic_renewal_base`**. See docs/specs/circulation/automatic-renewal.md, item 6. |
 | `BatchCheckouts` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `BatchCheckoutsValidCategories` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `BlockReturnOfLostItems` | `0` | Fixed behavior: Koha default (0): check-in marks the lost item as found (lost-items.md, item 9). |

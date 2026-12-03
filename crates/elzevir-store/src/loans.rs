@@ -178,17 +178,19 @@ fn record_loan(
     item: i64,
     request: &CheckoutRequest,
     due: &impl std::fmt::Display,
+    auto_renew: bool,
 ) -> rusqlite::Result<LoanId> {
     connection.execute(
-        "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site, auto_renew)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
         params![
             item,
             request.patron.0,
             request.desk.0,
             request.at.to_string(),
             due.to_string(),
-            request.on_site
+            request.on_site,
+            auto_renew
         ],
     )?;
     let loan = LoanId(connection.last_insert_rowid());
@@ -292,7 +294,8 @@ pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Ap
         },
     )
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
-    let loan = record_loan(connection, item.id, request, &due).map_err(storage)?;
+    let auto_renew = elzevir_domain::auto_renewal::marks_loan(&rules, &scope);
+    let loan = record_loan(connection, item.id, request, &due, auto_renew).map_err(storage)?;
     fill_at_checkout(
         connection,
         &rules,
