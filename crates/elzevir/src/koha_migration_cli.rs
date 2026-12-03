@@ -303,8 +303,8 @@ pub(crate) fn accounts_report(plan: &KohaPlan, done: &KohaAccountsMigrated) -> S
     text
 }
 
-/// The report of the returned loans, ended holds and cancellation reasons, by Koha's
-/// numbers only (koha-circulation.md, items 17 and 21).
+/// The report of the returned loans, ended holds, cancellation reasons and in-house uses,
+/// by Koha's numbers only (koha-circulation.md, items 17, 21 and 23).
 pub(crate) fn history_report(plan: &KohaPlan, done: &KohaHistoryMigrated) -> String {
     let mut left = plan.returned_left.clone();
     left.extend(done.left.iter().copied());
@@ -339,6 +339,14 @@ pub(crate) fn history_report(plan: &KohaPlan, done: &KohaHistoryMigrated) -> Str
     lines.push(format!(
         "hold cancellation reasons: {} added, {} already there, {} left out (a name repeated or over 100 characters)",
         done.reasons, done.reasons_existing, plan.cancellation_reasons_left
+    ));
+    lines.push(format!(
+        "in-house uses: {} migrated, {} already migrated, {} left out (Item or branch not migrated), {} incomplete; {} more counted on the Items without a dated row, which do not come",
+        done.local_uses,
+        done.local_uses_existing,
+        done.local_uses_left,
+        plan.local_uses_left,
+        plan.local_uses_undated
     ));
     let mut text = lines.join("\n");
     text.push('\n');

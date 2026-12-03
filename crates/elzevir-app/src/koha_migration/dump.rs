@@ -157,6 +157,8 @@ pub(super) enum Table {
     OldIssues,
     /// `old_reserves` (koha-circulation.md, item 18).
     OldReserves,
+    /// `statistics`, only its `localuse` rows (koha-circulation.md, item 22).
+    Statistics,
     /// `circulation_rules` (troca-do-koha.md, item 7a).
     Rules,
     /// `repeatable_holidays` (troca-do-koha.md, item 7b).
@@ -232,6 +234,7 @@ impl Table {
                 "damaged_on",
                 "withdrawn",
                 "withdrawn_on",
+                "localuse",
             ],
             Self::Issues => &[
                 "issue_id",
@@ -250,6 +253,7 @@ impl Table {
             Self::AccountLines => ACCOUNT_LINES,
             Self::OldIssues => OLD_ISSUES,
             Self::OldReserves => OLD_RESERVES,
+            Self::Statistics => &["datetime", "branch", "type", "itemnumber"],
             Self::Rules => &[
                 "id",
                 "branchcode",
@@ -290,6 +294,7 @@ impl Table {
             Self::Items => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
+            Self::Statistics => "type",
             Self::AccountLines => "accountlines_id",
             Self::AttributeTypes => "code",
             Self::AttributeTypeBranches => "bat_code",
@@ -383,6 +388,7 @@ impl Target for KohaTables {
             "account_offsets" => Some(Table::AccountOffsets),
             "old_issues" => Some(Table::OldIssues),
             "old_reserves" => Some(Table::OldReserves),
+            "statistics" => Some(Table::Statistics),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
@@ -417,6 +423,14 @@ impl Target for KohaTables {
     }
 
     fn push(&mut self, table: Table, offset: u64, cells: Row) -> Result<(), DumpError> {
+        // Of `statistics` only the in-house uses come; the rest never counts to the limit.
+        if table == Table::Statistics
+            && !cells
+                .iter()
+                .any(|(column, value)| *column == "type" && value.as_deref() == Some(b"localuse"))
+        {
+            return Ok(());
+        }
         let rows = self.rows.entry(table).or_default();
         let most = if matches!(
             table,

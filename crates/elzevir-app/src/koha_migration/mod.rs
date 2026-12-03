@@ -29,6 +29,7 @@ mod dump;
 mod ended_holds;
 mod history;
 mod item_statuses;
+mod local_uses;
 mod rules;
 
 pub use accounts::{
@@ -60,6 +61,7 @@ pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,
     STATUS_DATES_PER_COMMAND, numbered_label,
 };
+pub use local_uses::KohaLocalUse;
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
 };
@@ -308,6 +310,12 @@ pub struct KohaPlan {
     pub cancellation_reasons: Vec<String>,
     /// `HOLD_CANCELLATION` values left out: a name repeated or too long.
     pub cancellation_reasons_left: usize,
+    /// The in-house uses, by Item, branch and moment (koha-circulation.md, item 22).
+    pub local_uses: Vec<KohaLocalUse>,
+    /// `localuse` rows without an Item, branch or moment.
+    pub local_uses_left: usize,
+    /// Uses the Items count (`items.localuse`) beyond their rows, which do not come.
+    pub local_uses_undated: u64,
     /// Circulation rules that come, by `id` (troca-do-koha.md, item 7a).
     pub rules: Vec<KohaRule>,
     /// Circulation rules left out, by `id`.
@@ -415,6 +423,7 @@ pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPla
     accounts::read(&tables.rows, zone, &mut plan);
     history::read(&tables.rows, zone, &mut plan);
     ended_holds::read(&tables.rows, zone, &mut plan);
+    local_uses::read(&tables.rows, zone, &mut plan);
     rules::read(&tables.rows, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);

@@ -27,7 +27,7 @@
 10. A check-in of an Item that is not on loan records an **in-house use** when `[circulation] record_local_use = true` in `elzevir.toml` (Koha: `RecordLocalUseOnReturn`, off by default). `import-koha-prefs` writes the setting when Koha has it on. The setting applies at the staff desk, at the patron record, and to SIP2 terminals (Koha's SIP check-in calls `AddReturn` too).
 11. The use is an event without a patron: the Item, the desk branch, and the time (migration 88, `local_uses`; Koha: a `statistics` row of type `localuse` and `items.localuse` plus one). Nothing else of the check-in changes: the Item still moves to the desk branch, follows the transfer rules, is found when lost, and answers a hold.
 12. The desk says "Recorded as in-house use." with the check-in. A check-in that ends a loan, or that keeps a lost Item's loan, records no use. A refused check-in (unknown barcode, withdrawn Item that may not be returned) records none.
-13. The [circulation report](../operations/reports.md), item 4a, counts the uses. Out of scope: a statistical patron category (Koha `category_type` `X`, whose checkouts are recorded as local use), the count on the Item's page, and the Koha migration of past uses, which comes next in task 7.8.
+13. The [circulation report](../operations/reports.md), item 4a, counts the uses. Out of scope: a statistical patron category (Koha `category_type` `X`, whose checkouts are recorded as local use), the count on the Item's page, and the count on Koha's Items without a dated row. The Koha migration of past uses is in [Koha circulation](../migration/koha-circulation.md), items 22 and 23.
 
 ## 2. Origin in Koha
 
