@@ -25,7 +25,7 @@ pub fn review_joint_catalog(
     actor: i64,
     origin: &str,
     bytes: &[u8],
-    authorities: &Document,
+    authorities: Option<&Document>,
 ) -> Result<(Review, Command), String> {
     ReadPool::open(path, NonZeroUsize::MIN)
         .map_err(|_| UNAVAILABLE)?
@@ -93,7 +93,7 @@ fn observe(
     c: &Connection,
     origin: &str,
     records: &[NewRecord],
-    authorities: &Document,
+    authorities: Option<&Document>,
 ) -> Result<(String, Vec<bool>, usize), String> {
     let claims = headings::Claims::new(authorities)?;
     let mut pending = 0;
@@ -175,7 +175,7 @@ pub(crate) fn revalidate(
     tx: &WriteTx<'_>,
     origin: &str,
     command: &Command,
-    authorities: &Document,
+    authorities: Option<&Document>,
 ) -> Result<Vec<bool>, CommandFailed<WriteRefusal>> {
     let refused = || {
         catalog::refused(elzevir_app::catalog::CatalogRefusal::ImportConflict(

@@ -177,8 +177,11 @@ impl WriteCommand {
                 rows: cmd.document.rows().len(),
             },
             Self::ImportRegistrations(cmd) => AuditPayload::Registration {
-                rows: cmd.patrons.rows.len()
-                    + cmd.authorities.document.prepared().units.len()
+                rows: cmd.patrons.as_ref().map_or(0, |p| p.rows.len())
+                    + cmd
+                        .authorities
+                        .as_ref()
+                        .map_or(0, |a| a.document.prepared().units.len())
                     + cmd.catalog.as_ref().map_or(0, |c| c.records.len()),
             },
             Self::ImportAuthorities(cmd) => AuditPayload::Registration {

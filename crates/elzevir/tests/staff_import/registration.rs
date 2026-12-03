@@ -460,7 +460,7 @@ fn joint_registration(with_catalog: bool) {
     assert_eq!(count("SELECT count(*) FROM authority_documents"), 1);
 }
 
-fn confirm_registrations_on_staff(
+pub(super) fn confirm_registrations_on_staff(
     data: &Path,
     id: &str,
     patron: &str,
@@ -498,7 +498,7 @@ fn confirm_registrations_on_staff(
     );
 }
 
-fn stage_catalog(data: &Path, db: &rusqlite::Connection, stage: &mut Command) -> String {
+pub(super) fn stage_catalog(data: &Path, db: &rusqlite::Connection, stage: &mut Command) -> String {
     db.execute_batch("INSERT INTO circulation_policies(id,name) VALUES(1,'Book'); INSERT INTO koha_codes VALUES(1,1,'B'),(4,1,'BK');").unwrap();
     let bytes = include_bytes!("../../../elzevir-store/tests/data/import-v4/joint-catalog.xml");
     let path = data.join("catalog.xml");

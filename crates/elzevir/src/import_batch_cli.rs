@@ -95,6 +95,8 @@ enum Step {
     MixedReview(MixedReview),
     /// Review or confirm patrons and authorities together.
     RegisterBoth(CombinedRegistration),
+    /// Select the native classes to review or confirm in one transaction.
+    RegisterSelected(CombinedRegistration),
     /// Review or confirm loans and returns from one explicitly mapped private source.
     Movements(MappedMember),
     /// Capture the original file into a new private batch.
@@ -250,7 +252,8 @@ fn run_step(step: Step) -> Result<(), String> {
             ),
         ),
         Step::Movements(m) => m.movements()?,
-        Step::RegisterBoth(args) => args.command()?,
+        Step::RegisterBoth(args) => args.command(true)?,
+        Step::RegisterSelected(args) => args.command(false)?,
         Step::MixedReview(args) => args.command()?,
         Step::Inventory { file } => return inventory(&file),
         Step::Stage {
@@ -487,31 +490,45 @@ fn print_preview(
 #[derive(Args)]
 struct CombinedRegistration {
     #[command(flatten)]
-    member: MappedMember,
-    /// Authority recipe. The --plan option supplies the patron recipe.
+    owner: Owner,
+    id: String,
+    revision: u64,
+    /// Select patrons with this mapping.
     #[arg(long)]
-    authority_plan: PathBuf,
+    plan: Option<PathBuf>,
+    /// Select authorities with this mapping.
+    #[arg(long)]
+    authority_plan: Option<PathBuf>,
     /// Include this bibliographic source-set member in the transaction.
     #[arg(long)]
     catalog_sha256: Option<String>,
+    /// Stamp of the reviewed selection.
+    #[arg(long)]
+    confirm: Option<String>,
 }
 impl CombinedRegistration {
-    fn command(self) -> Result<(Owner, BatchCommand), String> {
+    fn command(self, require_both: bool) -> Result<(Owner, BatchCommand), String> {
         use elzevir_app::import::{authority, patron};
-        let Self {
-            member,
-            authority_plan,
-            catalog_sha256,
-        } = self;
+        if require_both && (self.plan.is_none() || self.authority_plan.is_none()) {
+            return Err("register-both requires --plan and --authority-plan".into());
+        }
         let read = |p: &Path| crate::import_batches::read_manifest_bytes(open_path(p)?);
         let plans = elzevir_app::import::independent::RegistrationPlans {
-            patrons: patron::Plan::parse(&read(&member.plan)?)?,
-            authorities: authority::Plan::parse(&read(&authority_plan)?)?,
-            catalog: catalog_sha256,
+            patrons: self
+                .plan
+                .as_deref()
+                .map(|p| patron::Plan::parse(&read(p)?))
+                .transpose()?,
+            authorities: self
+                .authority_plan
+                .as_deref()
+                .map(|p| authority::Plan::parse(&read(p)?))
+                .transpose()?,
+            catalog: self.catalog_sha256,
         };
         Ok((
-            member.owner,
-            BatchCommand::RegisterBoth(member.id, member.revision, Box::new(plans), member.confirm),
+            self.owner,
+            BatchCommand::RegisterBoth(self.id, self.revision, Box::new(plans), self.confirm),
         ))
     }
 }
