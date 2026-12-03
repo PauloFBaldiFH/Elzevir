@@ -2642,6 +2642,9 @@ fn check_revoked_report_grants(
     assert_status(&history("2/definicao?revision=1"), 403);
     assert_status(&history("2/historico?revision=2"), 404);
     assert_status(&history("3/historico?revision=1"), 404);
+    assert_status(&history("2/historico?revision=1&edit=true"), 200);
+    assert_status(&history("2/historico?revision=2&edit=true"), 404);
+    assert_status(&history("3/historico?revision=1&edit=true"), 404);
     let copy = |id, rev| {
         request(
             addr,
@@ -2719,6 +2722,13 @@ fn check_report_history(
     assert!(old.contains("<h2>Revision 2</h2>"));
     assert!(old.contains("<code>SELECT item_id FROM inventory_v1 ORDER BY item_id</code>"));
     assert!(!old.contains("id=\"report-editor\""));
+    let edit = get("?revision=2&edit=true", form);
+    assert_status(&edit, 200);
+    assert!(edit.contains("name=\"revision\" value=\"3\""));
+    assert!(edit.contains("name=\"id\" value=\"2\""));
+    assert!(edit.contains("name=\"name\" maxlength=\"100\" value=\"Renamed\""));
+    assert!(edit.contains("SELECT item_id FROM inventory_v1 ORDER BY item_id</textarea>"));
+    assert_status(&get("?revision=2&edit=true", other), 404);
     let copy_url = format!("{path}?id=2&copy_revision=2");
     let copy = request(addr, "GET", &copy_url, form, "");
     assert_status(&copy, 200);

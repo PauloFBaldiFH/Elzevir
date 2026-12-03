@@ -26,6 +26,7 @@ const DEFAULT_BLOCKS: &str = r#"{"version":1,"columns":["item_id","instance_id",
 #[serde(default)]
 pub(crate) struct Input {
     after: Option<i64>,
+    source_revision: Option<i64>,
     id: i64,
     revision: i64,
     name: String,
@@ -43,6 +44,7 @@ impl Default for Input {
     fn default() -> Self {
         Self {
             after: None,
+            source_revision: None,
             id: 0,
             revision: 0,
             name: String::new(),
@@ -55,6 +57,24 @@ impl Default for Input {
             csv_semicolon: false,
             csv_bom: false,
         }
+    }
+}
+
+impl From<Draft> for Input {
+    fn from(draft: Draft) -> Self {
+        let mut input = Self {
+            id: draft.id,
+            revision: draft.revision,
+            name: draft.name,
+            mode: draft.mode,
+            ..Self::default()
+        };
+        if input.mode == "sql" {
+            input.sql = draft.body;
+        } else {
+            input.definition = draft.body;
+        }
+        input
     }
 }
 
@@ -83,6 +103,7 @@ fn screen<'a>(
         library: Vec::new(),
         show_library: false,
         copy_source: None,
+        source_revision: input.source_revision,
         search: String::new(),
         method: String::new(),
         order: String::new(),
@@ -157,19 +178,12 @@ pub(crate) async fn page(
     let mut input = Input::default();
     let mut copy_source = None;
     if let Some(d) = draft {
+        input = d.into();
         if open.copy_revision.is_some() {
-            copy_source = Some((d.name, d.revision));
-        } else {
-            input.id = d.id;
-            input.revision = d.revision;
-            input.name = d.name;
+            copy_source = Some((std::mem::take(&mut input.name), input.revision));
+            input.id = 0;
+            input.revision = 0;
         }
-        if d.mode == "sql" {
-            input.sql = d.body;
-        } else {
-            input.definition = d.body;
-        }
-        input.mode = d.mode;
     } else if open.id != 0 {
         return StatusCode::NOT_FOUND.into_response();
     }
@@ -217,6 +231,8 @@ pub(crate) async fn page(
 #[derive(Deserialize)]
 struct HistoryQuery {
     revision: Option<i64>,
+    #[serde(default)]
+    edit: bool,
 }
 
 async fn history(
@@ -225,7 +241,7 @@ async fn history(
     Path(id): Path<i64>,
     Query(query): Query<HistoryQuery>,
 ) -> Response {
-    let (_, account) = match access(&state, &headers).await {
+    let (session, account) = match access(&state, &headers).await {
         Ok(access) => access,
         Err(response) => return *response,
     };
@@ -238,12 +254,28 @@ async fn history(
             .await;
     match history {
         Ok(Ok(Some(history))) => {
+            let Some(&(latest_revision, _, _)) = history.revisions.first() else {
+                return StatusCode::SERVICE_UNAVAILABLE.into_response();
+            };
             let selected = history.selected;
+            if query.edit {
+                if selected.revision == latest_revision {
+                    return Redirect::to(&format!("/equipe/relatorios/estudio?id={id}"))
+                        .into_response();
+                }
+                let mut input = Input::from(selected);
+                input.source_revision = Some(input.revision);
+                // Save against the head observed in the same snapshot as the source.
+                input.revision = latest_revision;
+                let page = screen(&state, &session, &account, &input);
+                return ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response();
+            }
             let page = ReportHistory {
                 t: &state.inner.i18n,
                 id,
                 name: &selected.name,
                 revision: selected.revision,
+                latest_revision,
                 body: &selected.body,
                 revisions: &history.revisions,
                 can_export: account.permissions.contains(&Permission::ReportExport),
