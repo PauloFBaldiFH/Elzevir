@@ -110,6 +110,15 @@
     </li>
   {% endfor %}
   </ol>
+  {% if !cancel_reasons.is_empty() %}
+  <p class="hold-cancel-reason">
+    <label for="hold-reason">{{ t.get("holds-cancel-reason") }}</label>
+    <select id="hold-reason" name="reason"><option value="">{{ t.get("holds-cancel-no-reason") }}</option>{% for (reason, name) in cancel_reasons %}<option value="{{ reason }}">{{ name }}</option>{% endfor %}</select>
+    <a href="/equipe/circulacao/motivos">{{ t.get("holds-reasons-link") }}</a>
+  </p>
+  {% else %}
+  <p class="hold-cancel-reason"><a href="/equipe/circulacao/motivos">{{ t.get("holds-reasons-link") }}</a></p>
+  {% endif %}
   {% endif %}
   <fieldset class="hold-place">
     <legend>{{ t.get("holds-place-title") }}</legend>

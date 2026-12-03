@@ -93,6 +93,8 @@ pub struct StaffPatron<'a> {
     pub account: Vec<AccountRow>,
     /// The patron's holds, oldest first.
     pub holds: Vec<HoldRow>,
+    /// The reasons a cancellation may give, by id and name (holds.md, item 21).
+    pub cancel_reasons: Vec<(i64, String)>,
     /// The patron's loans, the first due first.
     pub loans: Vec<LoanLine>,
     /// The branches the desk may be at, and the one it is at.

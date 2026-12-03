@@ -21,6 +21,7 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::hold_reasons::{CancellationReasonId, ReasonChange, ReasonRefusal};
 use elzevir_app::holds::{
     CheckinHold, HoldAside, HoldCancellation, HoldId, HoldLevel, HoldPlaced, HoldRefused,
     HoldRequest, HoldSuspensionRequest, SetAside, Suspension, SuspensionChange,
@@ -1415,6 +1416,7 @@ fn holds_queue_up_per_record_and_close_up_when_one_is_cancelled() {
                     .parse()
                     .unwrap(),
                 by_patron: false,
+                reason: None,
             })),
         )
     };
@@ -1442,6 +1444,109 @@ fn holds_queue_up_per_record_and_close_up_when_one_is_cancelled() {
     assert_eq!(
         (holds.len(), holds[0].barcode.as_deref(), holds[0].priority),
         (1, Some("0002"), 1)
+    );
+}
+
+fn change_reason(library: &Library, change: ReasonChange) -> Result<(), ReasonRefusal> {
+    match submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::ChangeCancellationReason(change)),
+    ) {
+        Ok(WriteOutput::Circulation(CirculationOutput::CancellationReasonChanged)) => Ok(()),
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Reason(
+            refusal,
+        )))) => Err(refusal),
+        other => panic!("{other:?}"),
+    }
+}
+
+/// holds.md, items 20 to 23.
+#[test]
+fn a_hold_cancelled_with_a_reason_keeps_its_name_in_the_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", ItemStatus::default());
+    library.item("0002", ItemStatus::default());
+    library.rules(&[("reservesallowed", "5"), ("holds_per_record", "2")]);
+    let add = |name: &str| {
+        change_reason(
+            &library,
+            ReasonChange::Add {
+                name: name.to_owned(),
+            },
+        )
+    };
+    add(" Exemplar danificado ").unwrap();
+    add("Não localizado").unwrap();
+    assert_eq!(add("exemplar DANIFICADO"), Err(ReasonRefusal::Taken));
+    assert_eq!(add(" "), Err(ReasonRefusal::BadName));
+    let reasons = library.store.cancellation_reasons().unwrap();
+    assert_eq!(
+        reasons.iter().map(|r| r.name.as_str()).collect::<Vec<_>>(),
+        ["Exemplar danificado", "Não localizado"]
+    );
+    let (damaged, missing) = (reasons[0].id, reasons[1].id);
+    let rename = |id, name: &str| {
+        change_reason(
+            &library,
+            ReasonChange::Rename {
+                id,
+                name: name.to_owned(),
+            },
+        )
+    };
+    assert_eq!(
+        rename(missing, "Exemplar danificado"),
+        Err(ReasonRefusal::Taken)
+    );
+    assert_eq!(
+        rename(CancellationReasonId(99), "Outro"),
+        Err(ReasonRefusal::Unknown)
+    );
+    let ana = library.patron;
+    let first = library
+        .hold(ana, "0001", HoldLevel::Item, library.central)
+        .unwrap();
+    let second = library
+        .hold(ana, "0002", HoldLevel::Item, library.central)
+        .unwrap();
+    let cancel = |hold: HoldPlaced, reason| {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::CancelHold(HoldCancellation {
+                patron: ana,
+                hold: hold.hold,
+                at: "2026-11-21T09:00:00-03:00[America/Sao_Paulo]"
+                    .parse()
+                    .unwrap(),
+                by_patron: false,
+                reason,
+            })),
+        )
+    };
+    cancel(first, Some(damaged)).unwrap();
+    // The history keeps the name it had; a removed reason refuses and the hold stays.
+    rename(damaged, "Danificado").unwrap();
+    change_reason(&library, ReasonChange::Remove { id: missing }).unwrap();
+    assert!(matches!(
+        cancel(second, Some(missing)),
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::Hold(HoldRefused::UnknownReason)
+        )))
+    ));
+    assert_eq!(library.store.holds(ana).unwrap().len(), 1);
+    cancel(second, None).unwrap();
+    assert_eq!(
+        change_reason(&library, ReasonChange::Remove { id: missing }),
+        Err(ReasonRefusal::Unknown)
+    );
+    assert_eq!(
+        library.read::<String>(
+            "SELECT group_concat(coalesce(patron_id, '-') || ' ' || outcome || ' '
+                 || coalesce(cancellation_reason, '-'), ', ')
+             FROM (SELECT * FROM ended_holds ORDER BY id)"
+        ),
+        "- CANCELLED Exemplar danificado, - CANCELLED -"
     );
 }
 
@@ -1758,6 +1863,7 @@ fn a_suspended_hold_keeps_its_place_and_the_returned_item_goes_to_the_next() {
                 .parse()
                 .unwrap(),
             by_patron: false,
+            reason: None,
         })),
     )
     .unwrap();
@@ -1925,6 +2031,7 @@ fn a_patron_cancels_only_a_hold_not_yet_set_aside() {
                     .parse()
                     .unwrap(),
                 by_patron,
+                reason: None,
             })),
         )
     };

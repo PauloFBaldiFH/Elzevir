@@ -76,7 +76,8 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         HoldRefused::UnknownBranch | HoldRefused::Rules(HoldRefusal::PickupNotValid) => {
             "opac-hold-pickup"
         }
-        HoldRefused::UnknownHold => "opac-hold-unknown",
+        // A patron gives no reason; a reason that is gone reads as the hold being gone.
+        HoldRefused::UnknownHold | HoldRefused::UnknownReason => "opac-hold-unknown",
         HoldRefused::SetAside | HoldRefused::SuspendSetAside => "opac-hold-set-aside",
         HoldRefused::Rules(refusal) => match refusal {
             HoldRefusal::Restricted => "opac-hold-restricted",
@@ -271,6 +272,7 @@ pub(crate) async fn cancel_hold(
         hold: HoldId(hold),
         at: now(&state),
         by_patron: true,
+        reason: None,
     });
     let code = match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
         Ok(Ok(_)) => "reserva_cancelada",

@@ -58,6 +58,9 @@ pub enum CirculationCommand {
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
     CancelHold(HoldCancellation),
+    /// Adds, renames or removes a reason for cancelling holds
+    /// (docs/specs/circulation/holds.md, items 20 to 24).
+    ChangeCancellationReason(crate::hold_reasons::ReasonChange),
     /// Sets a checked-in Item aside for the hold it answers (docs/specs/circulation/holds.md).
     SetHoldAside(HoldAside),
     /// Suspends or resumes a hold (docs/specs/circulation/holds.md, item 19).
@@ -170,6 +173,7 @@ impl CirculationCommand {
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
             Self::CancelHold(_) => "circ.cancel_hold",
+            Self::ChangeCancellationReason(_) => "circ.change_cancellation_reason",
             Self::SetHoldAside(_) => "circ.set_hold_aside",
             Self::ChargeOverdues { .. } => "circ.charge_overdues",
             Self::MarkLongOverdue { .. } => "circ.mark_long_overdue",
@@ -313,6 +317,8 @@ pub enum CirculationOutput {
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.
     HoldCancelled,
+    /// A cancellation reason was added, renamed or removed.
+    CancellationReasonChanged,
     /// An Item was set aside for a hold.
     HoldSetAside(SetAside),
     /// How many waiting holds were cancelled for being past their last day.
@@ -433,6 +439,9 @@ pub enum CirculationRefusal {
     /// A hold was refused, or could not be cancelled.
     #[error(transparent)]
     Hold(#[from] HoldRefused),
+    /// A change to the cancellation reasons was refused.
+    #[error(transparent)]
+    Reason(#[from] crate::hold_reasons::ReasonRefusal),
     /// The patron has no restriction of that kind.
     #[error("the patron has no such restriction")]
     NoRestriction,
@@ -480,6 +489,7 @@ impl CirculationRefusal {
             Self::Pay(refusal) => refusal.message_key(),
             Self::Void(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
+            Self::Reason(refusal) => refusal.message_key(),
             Self::NoticeLevels(_) => "notices-error-levels",
             Self::NoticeText(NoticeTextError::Empty) => "notices-error-text-empty",
             Self::NoticeText(NoticeTextError::TooLong) => "notices-error-text-long",

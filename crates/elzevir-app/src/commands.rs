@@ -296,8 +296,10 @@ impl WriteCommand {
                 | CirculationCommand::Checkin(_)
                 | CirculationCommand::Renew(_)
                 | CirculationCommand::Pay(_)
+                | CirculationCommand::VoidCredit(_)
                 | CirculationCommand::PlaceHold(_)
                 | CirculationCommand::CancelHold(_)
+                | CirculationCommand::ChangeCancellationReason(_)
                 | CirculationCommand::SetHoldAside(_)
                 | CirculationCommand::LiftRestriction { .. }
                 | CirculationCommand::MarkNotice { .. },
