@@ -26,6 +26,7 @@ mod calendar;
 mod circulation;
 mod due_notices;
 mod dump;
+mod ended_holds;
 mod history;
 mod item_statuses;
 mod rules;
@@ -53,6 +54,7 @@ pub use circulation::{
 pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
 pub use dump::{LEFT_OUT_COLUMNS, MAX_KOHA_ROWS};
+pub use ended_holds::{KohaEndedHold, KohaHoldEnd};
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
 pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,
@@ -298,6 +300,14 @@ pub struct KohaPlan {
     pub returned: Vec<KohaReturnedLoan>,
     /// Returned loans the dump does not describe well enough, by `issue_id`.
     pub returned_left: Vec<(u64, CirculationLeftover)>,
+    /// The ended holds, by `reserve_id` (koha-circulation.md, item 18).
+    pub ended_holds: Vec<KohaEndedHold>,
+    /// Ended holds the dump does not describe well enough, by `reserve_id`.
+    pub ended_holds_left: Vec<(u64, CirculationLeftover)>,
+    /// The names of the `HOLD_CANCELLATION` values (item 20).
+    pub cancellation_reasons: Vec<String>,
+    /// `HOLD_CANCELLATION` values left out: a name repeated or too long.
+    pub cancellation_reasons_left: usize,
     /// Circulation rules that come, by `id` (troca-do-koha.md, item 7a).
     pub rules: Vec<KohaRule>,
     /// Circulation rules left out, by `id`.
@@ -404,6 +414,7 @@ pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPla
     circulation::read(&tables.rows, zone, &mut plan);
     accounts::read(&tables.rows, zone, &mut plan);
     history::read(&tables.rows, zone, &mut plan);
+    ended_holds::read(&tables.rows, zone, &mut plan);
     rules::read(&tables.rows, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);

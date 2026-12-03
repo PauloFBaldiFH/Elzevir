@@ -26,6 +26,8 @@ pub(crate) enum Keyed {
     AttributeType = 4,
     /// An option of an attribute type, by `code` and `authorised_value`.
     AttributeOption = 5,
+    /// An ended hold, by `reserve_id` (koha-circulation.md, item 20).
+    EndedHold = 6,
 }
 
 pub(crate) fn key(
