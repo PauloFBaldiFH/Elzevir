@@ -18,7 +18,8 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Cpf, PatronCategoryId, PatronFieldOptionId, PatronId};
 use elzevir_web_templates::{
-    AnonymizeSection, ExtraInput, PasswordSection, PatronFormValues, StaffPatronForm,
+    AnonymizeSection, DueNoticesSection, ExtraInput, PasswordSection, PatronFormValues,
+    StaffPatronForm,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -245,6 +246,7 @@ pub(crate) struct FormPage {
     pub(crate) status: StatusCode,
     pub(crate) password: Option<PasswordSection>,
     pub(crate) anonymize: Option<AnonymizeSection>,
+    pub(crate) due_notices: Option<DueNoticesSection>,
 }
 
 pub(crate) async fn form_page(
@@ -291,6 +293,7 @@ pub(crate) async fn form_page(
         refused,
         password: page.password,
         anonymize: page.anonymize,
+        due_notices: page.due_notices,
     });
     *response.status_mut() = page.status;
     response
@@ -401,6 +404,7 @@ pub(crate) async fn new_patron(State(state): State<AppState>, headers: HeaderMap
         status: StatusCode::OK,
         password: None,
         anonymize: None,
+        due_notices: None,
     };
     form_page(&state, &session, desk, page).await
 }
@@ -432,6 +436,7 @@ pub(crate) async fn add_patron(
         status: status_of(refusal),
         password: None,
         anonymize: None,
+        due_notices: None,
     };
     let kinds = match field_kinds(&desk).await {
         Ok(kinds) => kinds,
@@ -466,6 +471,8 @@ pub(crate) struct EditParams {
     saved: Option<String>,
     /// `1` after a password was set, `0` after it was taken away.
     senha: Option<String>,
+    /// `1` after the notices before and on the due date were saved.
+    avisos: Option<String>,
 }
 
 /// Logs the opening, then reads the patron (the form shows the whole CPF).
@@ -519,6 +526,11 @@ pub(crate) async fn edit_patron(
             None,
         )),
         anonymize: Some(crate::patron_privacy::section(id, None)),
+        due_notices: Some(crate::due_notices::section(
+            &patron,
+            crate::due_notices::notice(params.avisos.as_deref()),
+            None,
+        )),
     };
     form_page(&state, &session, desk, page).await
 }
@@ -564,6 +576,7 @@ pub(crate) async fn update_patron(
             None,
         )),
         anonymize: Some(crate::patron_privacy::section(id, None)),
+        due_notices: Some(crate::due_notices::section(&stored, None, None)),
     };
     let kinds = match field_kinds(&desk).await {
         Ok(kinds) => kinds,

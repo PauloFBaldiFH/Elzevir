@@ -1,0 +1,13 @@
+<div class="due-notice">
+  <label class="due-notice-main"><input type="checkbox" name="antes{{ due.suffix }}" value="1"{% if due.advance.chosen %} checked{% endif %}> {{ t.get("due-notices-advance") }}</label>
+  <div class="due-notice-options">
+    <label class="due-notice-days">{{ t.get("due-notices-days") }} <input type="number" name="dias{{ due.suffix }}" value="{{ due.days }}" min="1" max="30" step="1" inputmode="numeric"></label>
+    <label><input type="checkbox" name="antes_resumo{{ due.suffix }}" value="1"{% if due.advance.digest %} checked{% endif %}> {{ t.get("due-notices-digest") }}</label>
+  </div>
+</div>
+<div class="due-notice">
+  <label class="due-notice-main"><input type="checkbox" name="no_dia{{ due.suffix }}" value="1"{% if due.due.chosen %} checked{% endif %}> {{ t.get("due-notices-due") }}</label>
+  <div class="due-notice-options">
+    <label><input type="checkbox" name="no_dia_resumo{{ due.suffix }}" value="1"{% if due.due.digest %} checked{% endif %}> {{ t.get("due-notices-digest") }}</label>
+  </div>
+</div>

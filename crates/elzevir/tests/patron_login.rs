@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A patron's OPAC password and sign-in, through the running server
-//! (docs/specs/opac/patron-account.md).
+//! (docs/specs/opac/patron-account.md), and the notices before and on the due date the
+//! staff and the patron set (docs/specs/circulation/due-notices.md, items 1 to 3).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -89,7 +90,7 @@ fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
 }
 
-/// Three accounts (circulation, patrons, cataloguing only), a branch, a category and Ana.
+/// Four accounts (circulation, patrons, cataloguing, administration only), a branch, a category and Ana.
 /// Returns Ana's id.
 fn library(data: &Path) -> i64 {
     let store = open(data);
@@ -97,6 +98,7 @@ fn library(data: &Path) -> i64 {
         ("cir", Permission::Circulation),
         ("lei", Permission::Patrons),
         ("cat", Permission::Cataloguing),
+        ("adm", Permission::Administration),
     ] {
         submit(
             &store,
@@ -432,5 +434,157 @@ fn five_refusals_lock_the_card() {
             "csrf=wrong&card=000123&password=x",
         ),
         403,
+    );
+}
+
+/// The fields of the notices on the page, as `name=value` for the boxes ticked and days.
+fn due_fields(page: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for input in page.split("<input ").skip(1) {
+        let tag = input.split_once('>').unwrap().0;
+        let attribute = |name: &str| {
+            tag.split_once(&format!("{name}=\""))
+                .map(|(_, rest)| rest.split_once('"').unwrap().0.to_owned())
+        };
+        let Some(name) = attribute("name") else {
+            continue;
+        };
+        if !["antes", "dias", "antes_resumo", "no_dia", "no_dia_resumo"]
+            .iter()
+            .any(|field| name == *field || name.starts_with(&format!("{field}.")))
+        {
+            continue;
+        }
+        if name.starts_with("dias") {
+            found.push(format!("{name}={}", attribute("value").unwrap()));
+        } else if tag.contains(" checked") {
+            found.push(name);
+        }
+    }
+    found
+}
+
+#[test]
+fn the_staff_the_patron_and_the_category_set_the_due_notices() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    let (_server, address) = start(data.path());
+    let lei = sign_in(address, "lei");
+    let cir = sign_in(address, "cir");
+    let adm = sign_in(address, "adm");
+    let edit = format!("/equipe/leitores/{ana}/editar");
+    let path = format!("/equipe/leitores/{ana}/avisos");
+
+    let form = request(address, "GET", &edit, &lei, "");
+    assert!(
+        form.contains("Notices before and on the due date"),
+        "{form}"
+    );
+    assert_eq!(due_fields(&form), ["dias=3"]);
+    let token = csrf(&form).to_owned();
+    // The patrons permission sets them; the desk alone does not.
+    assert_status(
+        &post(
+            address,
+            &path,
+            &cir,
+            &format!("csrf={token}&antes=1&dias=4"),
+        ),
+        403,
+    );
+    let saved = post(
+        address,
+        &path,
+        &lei,
+        &format!("csrf={token}&antes=1&dias=4&no_dia=1&no_dia_resumo=1"),
+    );
+    assert_status(&saved, 303);
+    let form = request(
+        address,
+        "GET",
+        &location(&saved).replace("#due-notices-title", ""),
+        &lei,
+        "",
+    );
+    assert!(form.contains("Notices saved."), "{form}");
+    assert_eq!(
+        due_fields(&form),
+        ["antes", "dias=4", "no_dia", "no_dia_resumo"]
+    );
+    let refused = post(
+        address,
+        &path,
+        &lei,
+        &format!("csrf={token}&antes=1&dias=31"),
+    );
+    assert_status(&refused, 422);
+    assert!(refused.contains("1 to 30 days before"), "{refused}");
+
+    // The patron changes them on the OPAC.
+    give_password(address, &lei, ana);
+    let signed = patron_sign_in(address, "000123", "leitura-segura");
+    let patron = format!("Cookie: {}\r\n", session_cookie(&signed, "elzevir_patron"));
+    let account = request(address, "GET", "/conta", &patron, "");
+    assert_eq!(
+        due_fields(&account),
+        ["antes", "dias=4", "no_dia", "no_dia_resumo"]
+    );
+    let own = post(
+        address,
+        "/conta/avisos",
+        &patron,
+        &format!("csrf={}&antes=1&dias=2&antes_resumo=1", csrf(&account)),
+    );
+    assert_eq!(location(&own), "/conta?aviso=avisos#due-notices-title");
+    let account = request(address, "GET", "/conta?aviso=avisos", &patron, "");
+    assert!(account.contains("Notices saved."), "{account}");
+    assert_eq!(due_fields(&account), ["antes", "dias=2", "antes_resumo"]);
+    let bad = post(
+        address,
+        "/conta/avisos",
+        &patron,
+        &format!("csrf={}&antes=1&dias=0", csrf(&account)),
+    );
+    assert_eq!(location(&bad), "/conta?aviso=avisos_dias#due-notices-title");
+
+    the_category_sets_the_due_notices(address, &lei, &adm);
+}
+
+/// The category's, on the notices screen, only for the administration.
+fn the_category_sets_the_due_notices(address: SocketAddr, lei: &str, adm: &str) {
+    let screen = request(address, "GET", "/equipe/admin/avisos", adm, "");
+    assert_status(&screen, 200);
+    let category = due_fields(&screen)
+        .into_iter()
+        .find_map(|field| {
+            field
+                .strip_prefix("dias.")
+                .map(|rest| rest.split_once('=').unwrap().0.to_owned())
+        })
+        .unwrap();
+    let body = format!(
+        "csrf={}&antes.{category}=1&dias.{category}=5",
+        csrf(&screen)
+    );
+    assert_status(
+        &post(address, "/equipe/admin/avisos/vencimento", lei, &body),
+        403,
+    );
+    assert_status(
+        &post(address, "/equipe/admin/avisos/vencimento", adm, &body),
+        303,
+    );
+    let screen = request(address, "GET", "/equipe/admin/avisos", adm, "");
+    assert_eq!(
+        due_fields(&screen),
+        [format!("antes.{category}"), format!("dias.{category}=5")]
+    );
+    let bad = format!(
+        "csrf={}&antes.{category}=1&dias.{category}=40",
+        csrf(&screen)
+    );
+    assert_status(
+        &post(address, "/equipe/admin/avisos/vencimento", adm, &bad),
+        422,
     );
 }

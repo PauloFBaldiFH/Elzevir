@@ -979,6 +979,7 @@ notices-no-categories = Create a patron category first.
 notices-holds = Hold waiting notice
 notices-holds-hint = How patrons of each category hear that a hold is waiting for them. E-mail to a patron without an address goes on paper.
 notices-error-days = Days overdue are a whole number above zero.
+notices-due-hint = What a new patron of each category starts with. A patron, or the staff on the patron's record, can change it afterwards; a change here does not reach patrons already enrolled.
 notices-texts = Notice texts
 notices-texts-hint = Each notice starts from the built-in text in the server's language. Change it here to use the library's own; placeholders between braces are filled in when the notice goes out, and {"{items}"} becomes one line per item.
 notices-text-overdue1 = First overdue notice
@@ -1381,6 +1382,15 @@ notice-due-body =
 
     { $library }
 notice-due-item = - { $title } ({ $barcode }), due { $date }
+due-notices-title = Notices before and on the due date
+due-notices-hint = E-mails about loans due soon and loans due today. "One e-mail for all" sends a single e-mail with every loan due that day instead of one per loan.
+due-notices-advance = E-mail before the due date
+due-notices-days = Days before
+due-notices-digest = One e-mail for all loans due that day
+due-notices-due = E-mail on the due date
+due-notices-no-email = This patron has no e-mail address, so these notices do not go out.
+due-notices-no-email-own = You have no e-mail address with the library, so these notices do not go out. Ask at the desk to add one.
+due-notices-saved = Notices saved.
 due-notices-error-days = The notice before the due date goes out 1 to 30 days before.
 board-new-title = New note
 board-edit-title = Edit note
