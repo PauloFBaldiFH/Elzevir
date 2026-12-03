@@ -38,7 +38,9 @@
 </details>{% endif %}
 <p>{{ t.get("studio-scope") }}</p>
 {% if let Some((title, rev)) = copy_source %}<p>{{ t.get("studio-copy-source") }} <strong>{{ title }}</strong> · {{ t.get("studio-revision") }} {{ rev }}. {{ t.get("studio-copy-name") }}</p>{% endif %}
+{% if let Some(source) = source_revision %}<p>{{ t.get("studio-edit-source") }} <strong>{{ source }}</strong>. {{ t.get("studio-edit-append") }}</p>{% endif %}
 <form method="post" id="report-editor" action="/equipe/relatorios/estudio">
+{% if let Some(source) = source_revision %}<input type="hidden" name="source_revision" value="{{ source }}">{% endif %}
 <input type="hidden" name="id" value="{{ id }}"><input type="hidden" name="revision" value="{{ revision }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="definition" value="{{ definition }}">
@@ -128,6 +130,7 @@
 <input type="hidden" name="after" value="{{ cursor }}"><input type="hidden" name="mode" value="blocks">
 <input type="hidden" name="definition" value="{{ definition }}"><input type="hidden" name="value" value="{{ value }}">
 <input type="hidden" name="sql" value="{{ sql }}"><input type="hidden" name="name" value="{{ name }}">
+{% if let Some(source) = source_revision %}<input type="hidden" name="source_revision" value="{{ source }}">{% endif %}
 <input type="hidden" name="id" value="{{ id }}"><input type="hidden" name="revision" value="{{ revision }}">
 <button>{{ t.get("studio-next") }}</button></form>
 {% else if scope.live() %}<p>{{ t.get("studio-browse-end") }}</p>{% endif %}
