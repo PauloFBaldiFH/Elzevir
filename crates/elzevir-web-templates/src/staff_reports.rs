@@ -98,6 +98,8 @@ pub struct ReportStudio<'a> {
     pub show_library: bool,
     /// Title and revision used to start a new, unsaved copy.
     pub copy_source: Option<(String, i64)>,
+    /// Historical revision used as the starting point for this edit.
+    pub source_revision: Option<i64>,
     /// Previous search.
     pub search: String,
     /// Authoring method selected in the library filter.
@@ -156,6 +158,8 @@ pub struct ReportHistory<'a> {
     pub name: &'a str,
     /// Selected revision.
     pub revision: i64,
+    /// Current revision of the report.
+    pub latest_revision: i64,
     /// Saved definition at this revision.
     pub body: &'a str,
     /// Revision number, mode and UTC save time.

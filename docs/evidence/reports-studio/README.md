@@ -18,7 +18,7 @@ The repository fixes the Koha 26.05.05, commit `4f25ee4`. The submodule was not 
 | Observed or required capacity | Situation in this branch | Evidence or next dependency |
 |---|---|---|
 | Ready and total consultations | Three existing reports and ranking by measure | HTTP test `the_reports_are_shown_and_downloaded_as_csv` and `chart_ranks_all_real_groups_before_adding_the_total` |
-| Reporting library | Private by account, title, search, order, pagination, recording with review control, history query, copy of a revision and transfer of the definition by JSON file | `inventory_studio_checks_each_route_and_reopens_private_revisions` |
+| Reporting library | Private by account, title, search, order, pagination, recording with review control, revision history, editing from an earlier revision, copying a revision and transferring definitions by JSON file | `inventory_studio_checks_each_route_and_reopens_private_revisions` |
 | Categories, bookmarks, sharing | Pending | Metadata and concessions are missing by definition |
 | Saved SQL and parameters | A SELECT, projection of five whole fields, comparisons, CASE and aggregations, an entire parameter per execution | `reports::studio_tests` Tests and Screen Dictionary |
 | Visual programming | Orderable projection, six integer comparisons, predicate sockets, AND/OR/NOT, operator search by translated label or comparison symbol, drag or use keyboard, undo/redo, subset conversion | `e2e/report-studio.mjs`; relational operators, sub-consultations, more types and parameters remain pending |

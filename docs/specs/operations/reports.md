@@ -153,6 +153,12 @@ shown is the current one. This is a private read-only view. History requires
 access to the current report, and each SQL revision also requires SQL
 permission. **Open current report** returns to the editor.
 
+On an older revision, **Edit from this revision** opens its blocks or SQL
+under the current report title. Staff can preview, edit, or leave the draft.
+Saving appends a revision to that same report and preserves its history.
+If someone saves a newer revision after the editor opens, saving the
+older draft reports a conflict.
+
 In the library, **Make a copy** opens a new draft from the revision shown
 in the list. In history, it uses the selected revision. The draft carries
 that revision's mode and definition. The operator chooses a new name and
