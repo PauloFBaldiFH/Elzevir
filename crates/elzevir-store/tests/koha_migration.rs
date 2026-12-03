@@ -12,6 +12,7 @@ use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::import::{ImportOptions, import_marc_text};
+use elzevir_app::koha_due_notices::KohaDueNotice;
 use elzevir_app::koha_migration::{
     CirculationLeftover, KohaAccountsMigrated, KohaCirculationMigrated, KohaHistoryMigrated,
     KohaMigrated, KohaPlan, plan,
@@ -23,6 +24,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::MatchRule;
+use elzevir_domain::due_notice::{AdvanceNotice, DueNotices};
 use elzevir_domain::patron::Enrolment;
 use elzevir_domain::patron::PatronId;
 use elzevir_store::CommandFailed;
@@ -238,6 +240,46 @@ fn circulate(store: &ElzevirStore, plan: &KohaPlan) -> KohaCirculationMigrated {
     done
 }
 
+/// The notices the run would give, by Koha's numbers (due-notices.md, item 19): 5 days
+/// before B100 is due, for the patron who wants that.
+fn due_notices_by_koha_numbers(store: &ElzevirStore) {
+    let id: i64 = rows(
+        store,
+        "SELECT CAST(id AS TEXT) FROM patrons WHERE cardnumber = 'A0001'",
+    )
+    .first()
+    .unwrap()
+    .parse()
+    .unwrap();
+    let notices = DueNotices {
+        advance: Some(AdvanceNotice {
+            days: 5,
+            digest: false,
+        }),
+        due: None,
+    };
+    run(
+        store,
+        PatronCommand::SetDueNotices {
+            patron: PatronId(id),
+            notices,
+        },
+    );
+    let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+    let at = date(2026, 12, 5).at(9, 0, 0, 0).to_zoned(zone).unwrap();
+    assert_eq!(
+        store.koha_due_notices(&at).unwrap(),
+        [KohaDueNotice {
+            borrowernumber: 1,
+            letter_code: "PREDUE".to_owned(),
+            branchcode: "CTR".to_owned(),
+            itemnumbers: vec![100],
+        }]
+    );
+    // Nothing is queued.
+    assert!(rows(store, "SELECT CAST(id AS TEXT) FROM notices").is_empty());
+}
+
 fn accounts(store: &ElzevirStore, plan: &KohaPlan) -> KohaAccountsMigrated {
     let mut done = KohaAccountsMigrated::default();
     for batch in plan.account_batches() {
@@ -308,6 +350,7 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
             "B120|A0006|2026-11-27T18:00:00-03:00[America/Sao_Paulo]|0|1",
         ]
     );
+    due_notices_by_koha_numbers(&store);
     assert_eq!(
         rows(
             &store,
