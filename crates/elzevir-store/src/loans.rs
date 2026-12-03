@@ -9,7 +9,7 @@ use elzevir_domain::checkout::{
     CheckoutFacts, CheckoutSettings, CurrentLoan, HeldFor, ItemFacts, LimitQuery, LoanHolder,
     check_checkout, loan_rule, too_many,
 };
-use elzevir_domain::circulation::checkout_due;
+use elzevir_domain::circulation::{checkout_due, on_site_due};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::due_date::{ConsiderLibraryHours, DueDateContext, LibraryHours};
 use elzevir_domain::hold::{HoldItem, HoldMatch};
@@ -282,17 +282,21 @@ pub(crate) fn checkout(connection: &Connection, request: &CheckoutRequest) -> Ap
     };
     let calendar = read_calendar(connection, item.holding_branch.0).map_err(storage)?;
     let rule = loan_rule(&rules, &scope, USE_DAYS_MODE);
-    let due = checkout_due(
-        &request.at,
-        &DueDateContext {
-            rule: &rule,
-            calendar: &calendar,
-            hours: &LibraryHours::default(),
-            consider_hours: ConsiderLibraryHours::Ignore,
-            return_before_expiry: false,
-            patron_expiry: Some(expires),
-        },
-    )
+    let due = if request.on_site {
+        on_site_due(&request.at)
+    } else {
+        checkout_due(
+            &request.at,
+            &DueDateContext {
+                rule: &rule,
+                calendar: &calendar,
+                hours: &LibraryHours::default(),
+                consider_hours: ConsiderLibraryHours::Ignore,
+                return_before_expiry: false,
+                patron_expiry: Some(expires),
+            },
+        )
+    }
     .map_err(|_| refused(CheckoutRefusal::NoDueDate))?;
     let auto_renew = elzevir_domain::auto_renewal::marks_loan(&rules, &scope);
     let loan = record_loan(connection, item.id, request, &due, auto_renew).map_err(storage)?;

@@ -3070,7 +3070,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OnSiteCheckouts",
         default: "0",
-        field: None,
+        field: Some("[circulation] on_site_checkouts"),
         secret: false,
     },
     KohaSyspref {
