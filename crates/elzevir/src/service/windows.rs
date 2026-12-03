@@ -2,7 +2,6 @@
 //! Native Windows SCM registration, control and process entry.
 
 use super::{Backend, Entry, Plan};
-use std::path::PathBuf;
 use std::{
     ffi::OsString,
     sync::{
