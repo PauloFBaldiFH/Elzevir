@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=2" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=3" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -108,7 +108,12 @@
 </fieldset>{% endif %}
 </form>
 {% if let Some(key) = message %}<p role="alert">{{ t.get(key) }}</p>{% endif %}
-{% if let Some(query) = generated %}<details><summary>{{ t.get("studio-generated") }}</summary><pre>{{ query }}</pre></details>{% endif %}
+{% if let Some(query) = generated %}<details>
+<summary id="studio-generated-label">{{ t.get("studio-generated") }}</summary>
+<textarea id="studio-generated-sql" aria-labelledby="studio-generated-label" rows="5" readonly spellcheck="false">{{ query }}</textarea>
+<button type="button" id="studio-copy-sql" hidden>{{ t.get("studio-copy-sql") }}</button>
+<span id="studio-copy-status" role="status" data-copied="{{ t.get("studio-sql-copied") }}" data-selected="{{ t.get("studio-sql-selected") }}"></span>
+</details>{% endif %}
 {% if let Some(counts) = matching_items %}
 <p role="status">{{ t.get("studio-matching-items") }} <strong>{{ counts.total() }}</strong></p>
 <figure class="report-chart"><figcaption>{{ t.get("studio-withdrawal-chart") }}</figcaption>

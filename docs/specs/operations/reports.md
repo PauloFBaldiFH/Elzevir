@@ -111,6 +111,11 @@ case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition
 are separate actions. Clearing the search restores the full palette.
 
+After running a block preview, expand **SQL generated from these blocks** to
+inspect the query. Each clause starts on its own line. **Copy SQL** copies
+the displayed query with its bound `:value` placeholder. If the browser
+cannot write to the clipboard, it selects the query for manual copying.
+
 In the block editor, each integer field can be compared with the run parameter
 using `=`, `<>`, `<`, `<=`, `>`, or `>=`. For example, choose **At most the parameter**
 on **Item ID** to include the item at the cutoff. Converting SQL to blocks also

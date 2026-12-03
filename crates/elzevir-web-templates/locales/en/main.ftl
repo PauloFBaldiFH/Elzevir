@@ -1813,6 +1813,9 @@ studio-holding = Holding branch ID
 studio-withdrawn = Withdrawn (0 = no, 1 = yes)
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
+studio-copy-sql = Copy SQL
+studio-sql-copied = SQL copied.
+studio-sql-selected = SQL selected. Use your device’s Copy command.
 studio-generated = SQL generated from these blocks
 studio-sampled = Source Items in sample
 studio-returned = Result rows shown
