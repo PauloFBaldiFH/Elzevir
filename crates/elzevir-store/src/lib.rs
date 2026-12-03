@@ -49,6 +49,7 @@ mod item_status;
 mod items;
 mod koha_accounts;
 mod koha_attributes;
+mod koha_auto_renewals;
 mod koha_calendar;
 mod koha_circulation;
 mod koha_history;
