@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Class-specific mapping bound to an immutable complete original.
 use super::{MAX_BYTES, Prepared, Transport};
+pub use crate::import::independent::source_digest as digest;
 use crate::import::table::{Delimiter, Encoding};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -119,12 +119,6 @@ pub struct Command {
     pub document: Document,
     /// Approved catalog observation.
     pub stamp: String,
-}
-
-/// Hash exact original bytes.
-#[must_use]
-pub fn digest(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
 }
 
 /// Prepare all records before starting a write transaction.

@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "source_sha256": "33fb5025c241b961b6401ba1f72bfb558bdbb8864ca92ec10f581f24d8b4f8a3",
+  "loan_agency": "desk",
+  "patron_agency": "reader-register",
+  "item_system": "accession",
+  "branch": 1,
+  "return_branch": 1,
+  "open_status": "lent",
+  "returned_status": "back",
+  "delimiter": "comma",
+  "encoding": "utf8",
+  "columns": [
+    "loan",
+    "patron",
+    "item",
+    "status",
+    "issued",
+    "due",
+    "returned",
+    "renewals",
+    "renewed",
+    "on_site",
+    "omit"
+  ]
+}
