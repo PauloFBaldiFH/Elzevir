@@ -1,0 +1,311 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The list of holds to pull read from the real store
+//! (docs/specs/circulation/holds-to-pull.md).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::catalog::{
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
+    NewRecord, RecordItems,
+};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationOutput, CirculationRefusal, RuleChange,
+};
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::holds::{HoldAside, HoldId, HoldLevel, HoldRequest};
+use elzevir_app::holds_to_pull::{PullFilter, PullListRow};
+use elzevir_app::loans::{CheckoutRequest, LoanDesk};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+
+const AT: &str = "2026-11-20T10:00:00-03:00[America/Sao_Paulo]";
+
+fn submit(
+    store: &ElzevirStore,
+    command: WriteCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    store.submit(command).unwrap().wait()
+}
+
+struct Library {
+    store: ElzevirStore,
+    central: BranchId,
+    annex: BranchId,
+    category: PatronCategoryId,
+    instance: InstanceId,
+}
+
+fn library(dir: &tempfile::TempDir) -> Library {
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for (table, code, name) in [
+        (CodeTable::Branch, "B1", "Central"),
+        (CodeTable::Branch, "B2", "Anexo"),
+        (CodeTable::ItemType, "P1", "Livros"),
+    ] {
+        submit(
+            &store,
+            WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+                table,
+                code: code.to_owned(),
+                name: name.to_owned(),
+            }])),
+        )
+        .unwrap();
+    }
+    let codes = store.codes().unwrap();
+    let branch = |name: &str| codes.branches.iter().find(|b| b.name == name).unwrap().id;
+    let Ok(WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category)))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Adulto".to_owned(),
+            enrolment: Enrolment::Until(date(2026, 12, 31)),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: "Dom Casmurro".to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: "Dom Casmurro".to_owned(),
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    let library = Library {
+        central: branch("Central"),
+        annex: branch("Anexo"),
+        store,
+        category,
+        instance,
+    };
+    let values = [
+        ("reservesallowed", "5"),
+        ("maxissueqty", "5"),
+        ("issuelength", "14"),
+    ]
+    .iter()
+    .map(|(rule, value)| ((*rule).to_owned(), Some((*value).to_owned())))
+    .collect();
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values,
+        })),
+    )
+    .unwrap();
+    library
+}
+
+impl Library {
+    fn item(&self, barcode: &str, branch: &str, call_number: &str, status: ItemStatus) {
+        submit(
+            &self.store,
+            WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
+                instance: self.instance,
+                item: ItemData {
+                    issue_statement: None,
+                    enumeration: None,
+                    chronology: None,
+                    barcode: Some(barcode.to_owned()),
+                    inventory_number: None,
+                    home_branch: branch.to_owned(),
+                    holding_branch: branch.to_owned(),
+                    item_type: "P1".to_owned(),
+                    call_number: Some(call_number.to_owned()),
+                    location: None,
+                    collection: None,
+                    price: None,
+                    replacement_price: None,
+                    copy_number: None,
+                    status,
+                    acquired_on: None,
+                },
+            }))),
+        )
+        .unwrap();
+    }
+
+    fn patron(&self, cardnumber: &str, surname: &str) -> PatronId {
+        let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
+            &self.store,
+            WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                cardnumber: cardnumber.to_owned(),
+                surname: surname.to_owned(),
+                first_name: Some("Ana".to_owned()),
+                cpf: None,
+                date_of_birth: None,
+                email: None,
+                phone: None,
+                address: None,
+                branch: self.central,
+                category: self.category,
+                enrolled: date(2026, 1, 31),
+                expires: None,
+                staff_note: None,
+                reading_history: ReadingHistory::NotKept,
+                extra: Vec::new(),
+            }))),
+        ) else {
+            panic!("no patron");
+        };
+        patron
+    }
+
+    fn hold(&self, patron: PatronId, barcode: &str, level: HoldLevel) -> HoldId {
+        match submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+                patron,
+                barcode: barcode.to_owned(),
+                level,
+                pickup: self.central,
+                at: AT.parse().unwrap(),
+                by_patron: false,
+            })),
+        ) {
+            Ok(WriteOutput::Circulation(CirculationOutput::HoldPlaced(placed))) => placed.hold,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn lend(&self, patron: PatronId, barcode: &str) {
+        match submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+                patron,
+                barcode: barcode.to_owned(),
+                desk: self.central,
+                on_site: false,
+                confirmed: true,
+                at: AT.parse().unwrap(),
+            })),
+        ) {
+            Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(_))) => {}
+            Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+                CirculationRefusal::Checkout(refusal),
+            ))) => panic!("{refusal:?}"),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn list(&self, first: (i16, i8, i8), branch: Option<BranchId>) -> Vec<PullListRow> {
+        self.store
+            .holds_to_pull(PullFilter {
+                first: date(first.0, first.1, first.2),
+                last: date(2026, 11, 20),
+                branch,
+            })
+            .unwrap()
+    }
+}
+
+fn barcodes(row: &PullListRow) -> Vec<(&str, &str)> {
+    row.items
+        .iter()
+        .map(|item| (item.barcode.as_str(), item.branch.as_str()))
+        .collect()
+}
+
+#[test]
+fn the_list_counts_shelf_items_patrons_and_the_first_hold() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", "B1", "869 A1", ItemStatus::default());
+    library.item("0002", "B2", "869 A1", ItemStatus::default());
+    library.item("0003", "B1", "869 A1", ItemStatus::default());
+    let withdrawn = ItemStatus {
+        withdrawn: 1,
+        ..ItemStatus::default()
+    };
+    library.item("0004", "B1", "869 A1", withdrawn);
+    let silva = library.patron("1", "Silva");
+    let souza = library.patron("2", "Souza");
+    let lima = library.patron("3", "Lima");
+    library.lend(lima, "0003");
+    assert!(library.list((2026, 11, 18), None).is_empty());
+    let first = library.hold(silva, "0001", HoldLevel::Record);
+    library.hold(souza, "0003", HoldLevel::Item);
+
+    let list = library.list((2026, 11, 18), None);
+    assert_eq!(list.len(), 1);
+    let row = &list[0];
+    assert_eq!(row.title, "Dom Casmurro");
+    // The Item on loan and the withdrawn one are not on the shelf; the branches sort by name.
+    assert_eq!(barcodes(row), vec![("0002", "Anexo"), ("0001", "Central")]);
+    assert_eq!((row.patrons, row.to_pull), (2, 2));
+    assert_eq!(row.first_hold.patron, silva);
+    assert_eq!(row.first_hold.surname, "Silva");
+    assert_eq!(row.first_hold.pickup, "Central");
+    assert_eq!(row.first_hold.only_item, None);
+    assert_eq!(row.first_hold.placed_on, date(2026, 11, 20));
+
+    // One branch counts only its own shelf.
+    let central = library.list((2026, 11, 18), Some(library.central));
+    assert_eq!(barcodes(&central[0]), vec![("0001", "Central")]);
+    assert_eq!(central[0].to_pull, 1);
+    let annex = library.list((2026, 11, 18), Some(library.annex));
+    assert_eq!(barcodes(&annex[0]), vec![("0002", "Anexo")]);
+    // Holds placed before the first day do not count.
+    assert!(library.list((2026, 11, 21), None).is_empty());
+
+    // Set aside, the hold leaves the list and its Item waits for pickup; the other hold
+    // asks only for the Item on loan.
+    match submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::SetHoldAside(HoldAside {
+            hold: first,
+            barcode: "0001".to_owned(),
+            desk: library.central,
+            at: AT.parse().unwrap(),
+        })),
+    ) {
+        Ok(WriteOutput::Circulation(CirculationOutput::HoldSetAside(_))) => {}
+        other => panic!("{other:?}"),
+    }
+    assert!(library.list((2026, 11, 18), None).is_empty());
+}
+
+#[test]
+fn a_hold_for_one_item_on_the_shelf_names_that_item() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", "B1", "869 A1", ItemStatus::default());
+    library.item("0002", "B1", "869 A1", ItemStatus::default());
+    let silva = library.patron("1", "Silva");
+    library.hold(silva, "0002", HoldLevel::Item);
+    let list = library.list((2026, 11, 18), None);
+    assert_eq!(barcodes(&list[0]), vec![("0002", "Central")]);
+    assert_eq!(list[0].first_hold.only_item.as_deref(), Some("0002"));
+}

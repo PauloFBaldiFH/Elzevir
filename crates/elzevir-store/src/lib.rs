@@ -41,6 +41,7 @@ mod export;
 mod history;
 mod hold_suspension;
 mod holds;
+mod holds_to_pull;
 mod import;
 mod inventory;
 mod item_status;

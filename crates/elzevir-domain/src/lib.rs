@@ -14,6 +14,7 @@ pub mod circulation_rules;
 pub mod due_date;
 pub mod fine;
 pub mod hold;
+pub mod holds_to_pull;
 pub mod inventory;
 pub mod labels;
 pub mod long_overdue;

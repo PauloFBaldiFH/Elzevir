@@ -118,6 +118,15 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn holds_to_pull(
+        &self,
+        filter: elzevir_app::holds_to_pull::PullFilter,
+    ) -> Result<Vec<elzevir_app::holds_to_pull::PullListRow>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::holds_to_pull::pull_list(c, filter))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn holding_branch(&self, item: ItemId) -> Result<Option<BranchId>, CirculationDeskError> {
         self.readers()
             .read(|c| {
