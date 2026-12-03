@@ -289,6 +289,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             post(crate::patron_account::pay),
         )
         .route(
+            "/equipe/leitores/{id}/conta/{line}/recibo",
+            get(crate::credit_receipt::print),
+        )
+        .route(
             "/equipe/leitores/{id}/reservas",
             post(crate::patron_holds::change),
         )

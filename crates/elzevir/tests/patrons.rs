@@ -921,14 +921,7 @@ fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
         page.contains("Owes 5.00.") && page.contains("Overdue fine · 0001"),
         "{page}"
     );
-    let line = page
-        .split_once("name=\"line\" value=\"")
-        .unwrap()
-        .1
-        .split_once('"')
-        .unwrap()
-        .0
-        .to_owned();
+    let line = value_of(&page, "line");
     let (token, desk) = (csrf(&page).to_owned(), selected_desk(&page).to_owned());
     let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
     let action = format!("{record}/conta");
@@ -954,14 +947,7 @@ fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
     assert!(!written.contains("Owes ") && !written.contains("name=\"amount\""));
     // The newest credit, the write-off, is voided with a note, and only once
     // (account.md, items 28 to 32).
-    let credit = written
-        .split_once("name=\"void\" value=\"")
-        .unwrap()
-        .1
-        .split_once('"')
-        .unwrap()
-        .0
-        .to_owned();
+    let credit = value_of(&written, "void");
     let voided = post(&format!("void={credit}&note=Engano"));
     assert_status(&voided, 200);
     assert!(
@@ -981,6 +967,14 @@ fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
     );
     let compensated = post("op=compensation&amount=0.50");
     assert!(compensated.contains("Settled 0.50 by compensation. The patron owes 0.00."));
+    // Each credit has a receipt (receipts.md, items 1 and 6); a debit has none.
+    let receipt = format!("{record}/conta/{credit}/recibo");
+    assert!(compensated.contains(&format!("href=\"{receipt}\" target=\"_blank\"")));
+    let pdf = request_bytes(address, &receipt, &cir);
+    assert!(String::from_utf8_lossy(&pdf).starts_with("HTTP/1.0 200"));
+    assert!(pdf.windows(5).any(|w| w == b"%PDF-"));
+    let debit = request_bytes(address, &format!("{record}/conta/{line}/recibo"), &cir);
+    assert!(String::from_utf8_lossy(&debit).starts_with("HTTP/1.0 404"));
     // The token and the circulation permission are needed.
     assert_status(
         &request(
@@ -993,6 +987,15 @@ fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
         403,
     );
     drop(server);
+}
+
+/// The value of the first `name` button or box on the page.
+fn value_of(page: &str, name: &str) -> String {
+    let after = page
+        .split_once(&format!("name=\"{name}\" value=\""))
+        .unwrap()
+        .1;
+    after.split_once('"').unwrap().0.to_owned()
 }
 
 /// Lends 0001 to Ana and runs the overdue notices with a level that restricts her and

@@ -19,6 +19,7 @@ mod circulation;
 mod circulation_rules;
 mod citation;
 mod creating;
+mod credit_receipt;
 mod described;
 mod draft_station;
 mod due_notices;

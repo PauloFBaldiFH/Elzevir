@@ -157,3 +157,27 @@ pub struct AccountLine {
     /// Whether the line has the status `VOID`: a credit voided (item 32).
     pub void: bool,
 }
+
+/// A debit a credit paid, as its receipt lists it (receipts.md, item 3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PaidDebit {
+    /// Why the patron owed it.
+    pub kind: LineKind,
+    /// The title of the Item's Instance, when the debit is about an Item.
+    pub title: Option<String>,
+    /// How much of it the credit paid, positive.
+    pub amount: Money,
+}
+
+/// A credit with what its receipt prints (docs/specs/circulation/receipts.md).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CreditReceipt {
+    /// The credit.
+    pub credit: AccountLine,
+    /// The name of the branch where it was made, when known.
+    pub branch: Option<String>,
+    /// The debits it paid, in the order it paid them.
+    pub paid: Vec<PaidDebit>,
+    /// What the patron owes now (item 8 of account.md).
+    pub owed: Money,
+}

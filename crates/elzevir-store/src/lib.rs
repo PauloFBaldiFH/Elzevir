@@ -84,6 +84,7 @@ mod pending;
 mod places;
 mod preview;
 mod readers;
+mod receipts;
 mod registries;
 mod renewals;
 mod reports;

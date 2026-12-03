@@ -489,6 +489,8 @@ struct Printing {
     spine_labels: Option<PathBuf>,
     /// The patron card template, likewise (carteirinhas.md, item 4).
     patron_cards: Option<PathBuf>,
+    /// The receipt template, likewise (receipts.md, item 5).
+    receipts: Option<PathBuf>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -627,6 +629,7 @@ pub(crate) fn from_text(
     let templates = elzevir_print::Templates {
         spine_labels: template(data_dir, config.printing.spine_labels.as_deref())?,
         patron_cards: template(data_dir, config.printing.patron_cards.as_deref())?,
+        receipts: template(data_dir, config.printing.receipts.as_deref())?,
     };
     let (draft_sources, authority_sources) =
         draft_servers(&config.draft_sources).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -864,15 +867,18 @@ mod tests {
         let config = dir.path().join("elzevir.toml");
         std::fs::write(
             &config,
-            "[printing]\nspine_labels = \"etiquetas.typ\"\npatron_cards = \"cartoes.typ\"\n",
+            "[printing]\nspine_labels = \"etiquetas.typ\"\npatron_cards = \"cartoes.typ\"\n\
+             receipts = \"recibo.typ\"\n",
         )
         .unwrap();
         assert!(load(dir.path()).unwrap_err().contains("does not exist"));
         std::fs::write(dir.path().join("etiquetas.typ"), "#let x = 1").unwrap();
         std::fs::write(dir.path().join("cartoes.typ"), "#let y = 2").unwrap();
+        std::fs::write(dir.path().join("recibo.typ"), "#let z = 3").unwrap();
         let templates = load(dir.path()).unwrap().templates;
         assert_eq!(templates.spine_labels.as_deref(), Some("#let x = 1"));
         assert_eq!(templates.patron_cards.as_deref(), Some("#let y = 2"));
+        assert_eq!(templates.receipts.as_deref(), Some("#let z = 3"));
     }
 
     #[test]
