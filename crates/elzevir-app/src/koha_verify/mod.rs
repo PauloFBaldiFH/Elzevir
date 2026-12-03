@@ -5,6 +5,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use elzevir_domain::due_notice::DueNotices;
+
 use crate::calendar::Holiday;
 use crate::import::koha_sql::KohaCatalogRecord;
 use crate::item_status::StatusKind;
@@ -69,6 +71,8 @@ pub struct FoundPatron {
     pub category: Option<String>,
     /// Anonymized after the migration (item 6).
     pub anonymized: bool,
+    /// The notices before and on the due date (due-notices.md, item 17).
+    pub due_notices: DueNotices,
 }
 
 /// An Item as the Elzevir holds it, with its places as Koha codes.
@@ -365,6 +369,9 @@ fn patrons(plan: &KohaPlan, found: &Footprint) -> TableCheck {
         if stored.category.as_deref() != Some(patron.category.as_str()) {
             check.differ(number, Unexplained::Field("categorycode"));
         }
+        if stored.due_notices != patron.due_notices {
+            check.differ(number, Unexplained::Field("borrower_message_preferences"));
+        }
     }
     extras(&mut check, found.patrons.iter(), &seen);
     sorted(check)
@@ -520,6 +527,7 @@ mod tests {
                         branch: Some(p.branch.clone()),
                         category: Some(p.category.clone()),
                         anonymized: false,
+                        due_notices: p.due_notices,
                     };
                     (p.borrowernumber.to_string(), patron)
                 })

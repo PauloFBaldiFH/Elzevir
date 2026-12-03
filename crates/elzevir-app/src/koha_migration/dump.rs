@@ -102,6 +102,32 @@ const ATTRIBUTE_TYPES: &[&str] = &[
     "opac_mandatory",
 ];
 
+/// The columns kept of `branches`.
+const BRANCHES: &[&str] = &[
+    "branchcode",
+    "branchname",
+    "branchaddress1",
+    "branchaddress2",
+    "branchaddress3",
+    "branchcity",
+    "branchstate",
+    "branchzip",
+    "branchcountry",
+    "branchphone",
+    "branchemail",
+    "branchurl",
+];
+
+/// The columns kept of `borrower_message_preferences`.
+const MESSAGE_PREFERENCES: &[&str] = &[
+    "borrower_message_preference_id",
+    "borrowernumber",
+    "categorycode",
+    "message_attribute_id",
+    "days_in_advance",
+    "wants_digest",
+];
+
 /// The table a kept row came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Table {
@@ -132,26 +158,19 @@ pub(super) enum Table {
     AuthorisedValues,
     /// `currency`, for the SIP2 currency (patron-attributes.md, item 20).
     Currencies,
+    /// `message_attributes`, for the names of the messages (due-notices.md, item 16).
+    MessageAttributes,
+    /// `borrower_message_preferences`.
+    MessagePreferences,
+    /// `borrower_message_transport_preferences`.
+    MessageTransports,
 }
 
 impl Table {
     /// The columns kept, lowercase as the grammar reads them.
     const fn columns(self) -> &'static [&'static str] {
         match self {
-            Self::Branches => &[
-                "branchcode",
-                "branchname",
-                "branchaddress1",
-                "branchaddress2",
-                "branchaddress3",
-                "branchcity",
-                "branchstate",
-                "branchzip",
-                "branchcountry",
-                "branchphone",
-                "branchemail",
-                "branchurl",
-            ],
+            Self::Branches => BRANCHES,
             Self::Categories => &[
                 "categorycode",
                 "description",
@@ -225,6 +244,11 @@ impl Table {
             Self::Attributes => &["id", "borrowernumber", "code", "attribute"],
             Self::AuthorisedValues => &["id", "category", "authorised_value", "lib"],
             Self::Currencies => &["currency", "active"],
+            Self::MessageAttributes => &["message_attribute_id", "message_name"],
+            Self::MessagePreferences => MESSAGE_PREFERENCES,
+            Self::MessageTransports => {
+                &["borrower_message_preference_id", "message_transport_type"]
+            }
             Self::SpecialHolidays => SPECIAL_HOLIDAYS,
             Self::AccountOffsets => &[
                 "id",
@@ -250,6 +274,8 @@ impl Table {
             Self::AttributeTypes => "code",
             Self::AttributeTypeBranches => "bat_code",
             Self::Currencies => "currency",
+            Self::MessageAttributes => "message_attribute_id",
+            Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::Attributes
             | Self::AuthorisedValues
@@ -344,6 +370,9 @@ impl Target for KohaTables {
             "borrower_attributes" => Some(Table::Attributes),
             "authorised_values" => Some(Table::AuthorisedValues),
             "currency" => Some(Table::Currencies),
+            "message_attributes" => Some(Table::MessageAttributes),
+            "borrower_message_preferences" => Some(Table::MessagePreferences),
+            "borrower_message_transport_preferences" => Some(Table::MessageTransports),
             _ => None,
         })
     }
@@ -378,6 +407,7 @@ impl Target for KohaTables {
                 | Table::AttributeTypeBranches
                 | Table::AuthorisedValues
                 | Table::Currencies
+                | Table::MessageAttributes
         ) {
             MAX_SMALL_ROWS
         } else {

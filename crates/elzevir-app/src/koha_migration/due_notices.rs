@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Koha's preferences for the notices before and on the due date
+//! (`borrower_message_preferences`, `borrower_message_transport_preferences` and
+//! `message_attributes`) for the migration (docs/specs/circulation/due-notices.md,
+//! item 16).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices, MAX_DAYS_BEFORE};
+use serde::{Deserialize, Serialize};
+
+use super::dump::{Row, Table};
+use super::{KohaPlan, number, text};
+
+/// What reading the preferences left out; counts only.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DueNoticesRead {
+    /// Patrons with a preference that came.
+    pub patrons: usize,
+    /// Categories with a preference that came.
+    pub categories: usize,
+    /// Preferences only by SMS or phone, which the Elzevir does not send yet.
+    pub not_by_email: usize,
+    /// Patrons among them, who get none of these notices after the switch.
+    pub patrons_not_by_email: usize,
+    /// Preferences Koha never sends: no transport, or days before outside 1 to 30.
+    pub never_sent: usize,
+}
+
+/// Which of the two notices a `message_name` is.
+#[derive(Clone, Copy)]
+enum Message {
+    Advance,
+    Due,
+}
+
+/// The owner of a preference row.
+#[derive(Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum Owner {
+    Patron(u64),
+    Category(String),
+}
+
+/// Gives each migrated patron and category Koha's preferences, by e-mail only: a preference
+/// without e-mail among its transports is counted, not brought.
+///
+/// Koha: `C4::Members::Messaging::GetMessagingPreferences`, as `advance_notices.pl` reads it.
+pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
+    let messages: BTreeMap<String, Message> = rows(Table::MessageAttributes)
+        .iter()
+        .filter_map(|row| {
+            let message = match text(row, "message_name")?.as_str() {
+                "Advance_Notice" => Message::Advance,
+                "Item_Due" => Message::Due,
+                _ => return None,
+            };
+            Some((text(row, "message_attribute_id")?, message))
+        })
+        .collect();
+    let mut transports: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    for row in rows(Table::MessageTransports) {
+        if let (Some(id), Some(transport)) = (
+            text(row, "borrower_message_preference_id"),
+            text(row, "message_transport_type"),
+        ) {
+            transports.entry(id).or_default().insert(transport);
+        }
+    }
+    let mut wanted: BTreeMap<Owner, DueNotices> = BTreeMap::new();
+    let mut not_by_email = BTreeSet::new();
+    for row in rows(Table::MessagePreferences) {
+        let Some(message) = text(row, "message_attribute_id").and_then(|id| messages.get(&id))
+        else {
+            continue;
+        };
+        let owner = match (
+            number(text(row, "borrowernumber").as_deref()),
+            text(row, "categorycode"),
+        ) {
+            (Some(patron), _) => Owner::Patron(patron),
+            (None, Some(category)) => Owner::Category(category),
+            (None, None) => continue,
+        };
+        let by = text(row, "borrower_message_preference_id")
+            .and_then(|id| transports.get(&id))
+            .cloned()
+            .unwrap_or_default();
+        let digest = text(row, "wants_digest").as_deref() == Some("1");
+        let days = text(row, "days_in_advance")
+            .and_then(|days| days.parse::<u8>().ok())
+            .filter(|days| (1..=MAX_DAYS_BEFORE).contains(days));
+        // Koha sends nothing without a transport, and `advance_notices.pl -m 30` reaches
+        // no further than 30 days; day 0 is the due notice's.
+        if by.is_empty() || matches!((message, days), (Message::Advance, None)) {
+            plan.due_notices_read.never_sent += 1;
+            continue;
+        }
+        if !by.contains("email") {
+            plan.due_notices_read.not_by_email += 1;
+            not_by_email.insert(owner);
+            continue;
+        }
+        let notices = wanted.entry(owner).or_default();
+        match (message, days) {
+            (Message::Advance, Some(days)) => {
+                notices.advance = Some(AdvanceNotice { days, digest });
+            }
+            (Message::Due, _) => notices.due = Some(DueNotice { digest }),
+            (Message::Advance, None) => {}
+        }
+    }
+    for category in &mut plan.categories {
+        if let Some(notices) = wanted.get(&Owner::Category(category.code.clone())) {
+            category.due_notices = *notices;
+            plan.due_notices_read.categories += 1;
+        }
+    }
+    for patron in &mut plan.patrons {
+        let owner = Owner::Patron(patron.borrowernumber);
+        if let Some(notices) = wanted.get(&owner) {
+            patron.due_notices = *notices;
+            plan.due_notices_read.patrons += 1;
+        } else if not_by_email.contains(&owner) {
+            plan.due_notices_read.patrons_not_by_email += 1;
+        }
+    }
+}

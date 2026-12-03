@@ -190,6 +190,11 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaMigrated) -> String {
         "OPAC passwords: {} migrated, {} in a format older than bcrypt left out",
         done.passwords, plan.old_passwords
     ));
+    let due = &plan.due_notices_read;
+    lines.push(format!(
+        "notices before and on the due date: {} patrons and {} categories by e-mail; {} preferences only by SMS or phone not migrated ({} patrons get none), {} Koha never sends",
+        due.patrons, due.categories, due.not_by_email, due.patrons_not_by_email, due.never_sent
+    ));
     if !plan.cleared.is_empty() {
         lines.push("fields emptied for breaking a rule:".to_owned());
         for (field, count) in &plan.cleared {
