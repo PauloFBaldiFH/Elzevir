@@ -217,3 +217,43 @@ pub struct PatronHold {
     /// Whether it is suspended, and until when.
     pub suspended: Option<Suspension>,
 }
+
+/// How a hold ended (holds.md, item 25).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum HoldEnding {
+    /// The patron borrowed what was held.
+    Filled,
+    /// Cancelled at the desk, by the patron, or past its pickup day.
+    Cancelled,
+}
+
+/// One of a patron's ended holds (holds.md, item 25).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct EndedHold {
+    /// The Instance's title.
+    pub title: String,
+    /// The Item's barcode, when the hold had one.
+    pub barcode: Option<String>,
+    /// The pickup branch's name.
+    pub pickup: String,
+    /// The day it was placed.
+    pub placed_on: Date,
+    /// When it ended.
+    pub ended_at: Zoned,
+    /// How it ended.
+    pub ending: HoldEnding,
+    /// The cancellation reason's name as it was then.
+    pub reason: Option<String>,
+}
+
+/// Most ended holds a patron's history shows, the latest first.
+pub const HOLD_HISTORY_LIMIT: usize = 500;
+
+/// A patron's ended holds, the latest first, and how many there are in all.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct HoldHistory {
+    /// At most [`HOLD_HISTORY_LIMIT`] ended holds, the latest first.
+    pub holds: Vec<EndedHold>,
+    /// How many ended holds the patron has.
+    pub total: usize,
+}

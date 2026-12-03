@@ -88,6 +88,7 @@
 </form>
 <section class="patron-holds z-full" aria-labelledby="holds-title">
   <h2 id="holds-title">{{ t.get_numbers("holds-title", [("count", holds.len() as u64)]) }}</h2>
+  <p class="hold-history-link"><a href="/equipe/leitores/{{ id }}/reservas/historico">{{ t.get("hold-history-link") }}</a></p>
   <form method="post" action="/equipe/leitores/{{ id }}/reservas">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}

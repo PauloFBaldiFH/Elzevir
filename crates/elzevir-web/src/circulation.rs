@@ -301,6 +301,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             post(crate::patron_holds::change),
         )
         .route(
+            "/equipe/leitores/{id}/reservas/historico",
+            get(crate::hold_history::history),
+        )
+        .route(
             "/equipe/leitores/{id}/recibo",
             get(crate::checkout_slip::slip),
         )
