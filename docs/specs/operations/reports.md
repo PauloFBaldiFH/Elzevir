@@ -111,6 +111,10 @@ case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition
 are separate actions. Clearing the search restores the full palette.
 
+When a SQL draft cannot be converted to blocks, the editor identifies a
+part the converter cannot represent, such as aggregation, the source,
+the filter or the ordering. Both drafts remain available for editing.
+
 After running a block preview, expand **SQL generated from these blocks** to
 inspect the query. Each clause starts on its own line. **Copy SQL** copies
 the displayed query with its bound `:value` placeholder. If the browser

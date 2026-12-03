@@ -1902,7 +1902,15 @@ studio-mine = My reports
 studio-save-refused = Save refused. Check the title, SQL or definition limits. If another revision was saved, reopen it before editing.
 studio-to-sql = Replace SQL draft with these blocks
 studio-to-blocks = Replace block draft with this SQL
-studio-unconvertible = This SQL cannot be represented by inventory blocks. Conversion requires unique inventory fields, an optional parameter filter using = or > with AND, OR or NOT, and ORDER BY item_id. Your SQL draft is intact.
+studio-convert-statement = To convert this draft, use one SELECT statement written in ASCII.
+studio-convert-limit = The draft exceeds the block editor’s size limit. Shorten the SQL or simplify the filter.
+studio-convert-columns = Select inventory fields by name and list each field only once.
+studio-convert-aggregation = Use the SQL editor for aggregate functions, GROUP BY, or HAVING.
+studio-convert-source = Blocks read from inventory_v1. Use FROM inventory_v1 without aliases or joins.
+studio-convert-filter = Block filters compare fields using =, <>, !=, <, <=, >, or >=. Use parentheses to group conditions joined by AND, OR, or NOT.
+studio-convert-parameter = Use the lowercase parameter :value on the right side of each comparison.
+studio-convert-order = To convert this draft, sort by item ID with ORDER BY item_id or ORDER BY item_id ASC.
+studio-convert-extra = This draft contains an additional clause or statement. Blocks support a single query ending in ORDER BY item_id or ORDER BY item_id ASC.
 reports-chart = Chart
 reports-chart-scope = Largest groups in the full report, ranked by count. Totals are excluded.
 reports-chart-omitted = Additional groups in the table:
