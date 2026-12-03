@@ -99,6 +99,7 @@ pub(crate) async fn set_password(
                 Some(refusal_key(refusal)),
             )),
             anonymize: Some(crate::patron_privacy::section(id, None)),
+            due_notices: Some(crate::due_notices::section(&stored, None, None)),
         };
         return form_page(&state, &session, desk, page).await;
     }

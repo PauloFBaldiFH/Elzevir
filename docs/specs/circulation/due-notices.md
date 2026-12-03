@@ -1,6 +1,6 @@
 # Notices before and on the due date (v0)
 
-> Status: v0, task 7.4 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [notices](notices.md). Part a: the preferences, the daily run, the text and their tests. Part b: the screens of the preferences. Part c: the migration of Koha's preferences and the proof on the oracle. Criterion: **the same set of notices Koha generates for the same day**. Based on Koha 26.05.05.
+> Status: v0, task 7.4 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [notices](notices.md). Part a: the preferences, the daily run, the text and their tests. Part b: the screens of the preferences (item 5). Part c: the migration of Koha's preferences and the proof on the oracle. Criterion: **the same set of notices Koha generates for the same day**. Based on Koha 26.05.05.
 
 A patron who chooses so gets an e-mail some days before a loan is due (Koha: the advance notice, letter `PREDUE`) and on the day it is due (Koha: the due notice, letter `DUE`). Each patron chooses, and a new patron starts from the choices of the patron's category.
 
@@ -16,22 +16,23 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 2. **The category's preferences** (Koha: the same tables with a `categorycode`): each patron category has preferences of the same shape. A patron added to the category, by hand, by import or by the switch from Koha, starts with a copy of them (Koha: `SetMessagingPreferencesFromDefaults`, called when a patron is created). A later change to the category does not change its patrons, and moving a patron to another category does not change the patron's preferences.
 3. **Writes.** `patrons.set_due_notices` replaces both preferences of a patron, with the patrons permission (Koha: `edit_borrowers`) or by the patron on the OPAC (Koha: `EnhancedMessagingPreferencesOPAC`, on by default). `circ.set_due_notices` replaces those of a category, with administration permission. Days outside 1 to 30, or an unknown patron or category, are refused without any writes.
 4. A patron category with preferences cannot be deleted.
+5. **Screens.** The same fields appear in three places: the patron's edit form (`/equipe/leitores/{id}/avisos`), the patron's OPAC account (`/conta/avisos`) and, for each category, the "Notices" screen (`/equipe/admin/avisos/vencimento`). Each notice is a box, with its days and digest under it, faded while the box is off. The patron's form and the OPAC say when the library has no e-mail address of the patron. Days outside 1 to 30 redisplay the form with the reason, without writes.
 
 ### The daily run
 
-5. The daily run, `circ.queue_due_notices`, which the server attempts every hour with the overdue notices, runs once a day like Koha's cron (`advance_notices.pl -c` in `koha-common.cron.daily`). The first attempt of the day takes effect.
-6. **The loans it looks at** (Koha: `C4::Circulation::GetUpcomingDueIssues`, `-m` 30 by default). Every loan out, with or without a lost Item, whose due date is from today to 30 days after today. The days until the due date are calendar days between today and the due date in the library time zone, without the calendar (Koha: `TO_DAYS(date_due) - TO_DAYS(NOW())`).
-7. **On the due date.** A loan due today gives a due notice when its patron has the "on the due date" preference.
-8. **Before the due date.** A loan due in exactly as many days as the patron's "before" preference gives an advance notice. A loan due in another number of days gives none.
-9. **One per loan.** Without digest, each loan gives its own notice, from the branch where the loan was made (Koha: `--frombranch item-issuebranch`, the default), with that one Item.
-10. **Digest.** With digest, the patron gets one notice of each kind for the day, from the patron's home branch, with every loan of the patron due in that number of days, at any branch (Koha: `send_digests` without `--digest-per-branch`, letters `PREDUEDGST` and `DUEDGST`).
-11. **Address.** The notice goes to the patron's e-mail address. A patron without one still gets the notice in the queue, as failed, which is how Koha's queue ends after its sender finds no address (`NO_EMAIL`). There is no printed notice: Koha has no print for these notices.
-12. The run's response gives how many notices entered the queue.
+6. The daily run, `circ.queue_due_notices`, which the server attempts every hour with the overdue notices, runs once a day like Koha's cron (`advance_notices.pl -c` in `koha-common.cron.daily`). The first attempt of the day takes effect.
+7. **The loans it looks at** (Koha: `C4::Circulation::GetUpcomingDueIssues`, `-m` 30 by default). Every loan out, with or without a lost Item, whose due date is from today to 30 days after today. The days until the due date are calendar days between today and the due date in the library time zone, without the calendar (Koha: `TO_DAYS(date_due) - TO_DAYS(NOW())`).
+8. **On the due date.** A loan due today gives a due notice when its patron has the "on the due date" preference.
+9. **Before the due date.** A loan due in exactly as many days as the patron's "before" preference gives an advance notice. A loan due in another number of days gives none.
+10. **One per loan.** Without digest, each loan gives its own notice, from the branch where the loan was made (Koha: `--frombranch item-issuebranch`, the default), with that one Item.
+11. **Digest.** With digest, the patron gets one notice of each kind for the day, from the patron's home branch, with every loan of the patron due in that number of days, at any branch (Koha: `send_digests` without `--digest-per-branch`, letters `PREDUEDGST` and `DUEDGST`).
+12. **Address.** The notice goes to the patron's e-mail address. A patron without one still gets the notice in the queue, as failed, which is how Koha's queue ends after its sender finds no address (`NO_EMAIL`). There is no printed notice: Koha has no print for these notices.
+13. The run's response gives how many notices entered the queue.
 
 ### Text
 
-13. The notice is sent like the other e-mail notices ([notices](notices.md), items 18 to 21). Its built-in text, in the server language, says that the Items are due soon (before) or today (on the date), with one line per Item (title, barcode, due date).
-14. Both notices have a text the library can change on the "Notices" screen ([notices](notices.md), items 34 to 37), with the placeholders `{name}`, `{library}` and `{items}`. The same text serves one loan and a digest.
+14. The notice is sent like the other e-mail notices ([notices](notices.md), items 18 to 21). Its built-in text, in the server language, says that the Items are due soon (before) or today (on the date), with one line per Item (title, barcode, due date).
+15. Both notices have a text the library can change on the "Notices" screen ([notices](notices.md), items 34 to 37), with the placeholders `{name}`, `{library}` and `{items}`. The same text serves one loan and a digest.
 
 ## 2. Edge cases
 
@@ -55,12 +56,12 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 
 ## 4. Parity
 
-`exigida` for the notices generated: patron, kind, branch and Items (items 5 to 11). Evidence in part a: `crates/elzevir-domain/src/due_notice.rs` (each rule and edge cases 1 to 5 and 9) and `crates/elzevir-store/tests/due_notices.rs` (the run on the database, edge cases 6 to 8, category in use). Part c adds the proof on the oracle.
+`exigida` for the notices generated: patron, kind, branch and Items (items 6 to 12). Evidence in part a: `crates/elzevir-domain/src/due_notice.rs` (each rule and edge cases 1 to 5 and 9) and `crates/elzevir-store/tests/due_notices.rs` (the run on the database, edge cases 6 to 8, category in use). Part b: `crates/elzevir/tests/patron_login.rs` (the three screens, permissions, refused days) and `crates/elzevir-web/src/due_notices.rs` (the fields), checked in a browser at 1280 and 390 px, light and dark. Part c adds the proof on the oracle.
 
 ## 5. Deviations and choices
 
 - **E-mail only.** SMS and phone come with the other channels (doc 03, row 3.9); the switch from Koha reports the patrons whose preferences had only those.
-- **Koha sends twice when its cron runs twice a day.** The Elzevir runs once a day (item 5), like the overdue notices.
+- **Koha sends twice when its cron runs twice a day.** The Elzevir runs once a day (item 6), like the overdue notices.
 - **Address.** Koha reads the address when it sends; the Elzevir stores it when it queues, like the other notices.
 
 ## 6. Out of this version

@@ -533,6 +533,7 @@ notices-no-categories = Crie antes uma categoria de leitor.
 notices-holds = Aviso de reserva disponível
 notices-holds-hint = Como os leitores de cada categoria ficam sabendo da reserva que os aguarda. E-mail para leitor sem endereço vira impresso.
 notices-error-days = Os dias de atraso são um número inteiro maior que zero.
+notices-due-hint = O que um leitor novo de cada categoria recebe de início. O leitor, ou a equipe na ficha do leitor, pode mudar depois; uma mudança aqui não alcança os leitores já cadastrados.
 notices-texts = Textos dos avisos
 notices-texts-hint = Cada aviso começa com o texto padrão, na língua do servidor. Mude aqui para usar o texto da biblioteca; os marcadores entre chaves são preenchidos quando o aviso sai, e {"{items}"} vira uma linha por exemplar.
 notices-text-overdue1 = Primeiro aviso de atraso
@@ -938,6 +939,15 @@ notice-due-body =
 
     { $library }
 notice-due-item = - { $title } ({ $barcode }), vence em { $date }
+due-notices-title = Avisos antes e no dia do vencimento
+due-notices-hint = E-mails sobre empréstimos perto de vencer e que vencem hoje. "Um e-mail para todos" manda um só e-mail com todos os empréstimos que vencem no dia, em vez de um por empréstimo.
+due-notices-advance = E-mail antes do vencimento
+due-notices-days = Dias antes
+due-notices-digest = Um e-mail para todos os empréstimos do dia
+due-notices-due = E-mail no dia do vencimento
+due-notices-no-email = Este leitor não tem e-mail, então estes avisos não saem.
+due-notices-no-email-own = Você não tem e-mail cadastrado na biblioteca, então estes avisos não saem. Peça no balcão para incluir um.
+due-notices-saved = Avisos salvos.
 due-notices-error-days = O aviso antes do vencimento sai de 1 a 30 dias antes.
 board-new-title = Novo recado
 board-edit-title = Editar recado

@@ -48,6 +48,7 @@ pub struct RepositoryPage<'a> {
 mod staff_repository;
 pub use staff_repository::{StaffDeposit, StaffDepositFile};
 mod board;
+mod due_notices;
 mod opac_account;
 mod staff_bar;
 mod staff_calendar;
@@ -66,6 +67,7 @@ mod staff_registries;
 mod staff_reports;
 
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
+pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use opac_account::{
     OpacAccount, OpacHoldForm, OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, PatronPanel,
     PickupChoice,

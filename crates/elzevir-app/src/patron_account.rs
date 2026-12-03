@@ -78,6 +78,8 @@ pub struct PatronAccount {
     /// The notices before and on the due date the patron wants
     /// (docs/specs/circulation/due-notices.md).
     pub due_notices: elzevir_domain::due_notice::DueNotices,
+    /// Whether the library has an e-mail address of the patron, where those notices go.
+    pub has_email: bool,
 }
 
 /// Reading patron accounts failed.

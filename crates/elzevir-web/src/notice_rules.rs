@@ -13,6 +13,7 @@ use elzevir_app::circulation_rules::{
     RuleBook,
 };
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::notice::{NoticeLevel, OverdueLevel, Transports};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
 use elzevir_domain::patron::PatronCategoryId;
@@ -252,6 +253,73 @@ pub(crate) async fn set_hold_notices(
     Redirect::to(&format!("{PATH}?saved=1#notice-holds")).into_response()
 }
 
+fn due_notices_of(stored: &NoticeRules, category: PatronCategoryId) -> DueNotices {
+    stored
+        .due
+        .iter()
+        .find(|(id, _)| *id == category)
+        .map(|(_, notices)| *notices)
+        .unwrap_or_default()
+}
+
+/// `POST /equipe/admin/avisos/vencimento`: the notices before and on the due date of each
+/// category, in fields ending with `.<category>`; only the categories that changed are
+/// sent (docs/specs/circulation/due-notices.md, item 2).
+pub(crate) async fn set_due_notices(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let (session, book) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let csrf = fields
+        .iter()
+        .find(|(name, _)| name == "csrf")
+        .map_or("", |(_, value)| value.as_str());
+    if !tokens_match(&session.csrf, csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let (Some(names), Some(stored)) = (names(&state).await, stored(&book).await) else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let mut changes = Vec::new();
+    for (category, _) in &names.categories {
+        let Some(wanted) = crate::due_notices::read_fields(&fields, &format!(".{}", category.0))
+        else {
+            let shown = Shown {
+                branch: None,
+                category: None,
+                typed: None,
+                typed_text: None,
+                saved: false,
+                refused: Some(state.inner.i18n.get("due-notices-error-days")),
+            };
+            return page(
+                &state,
+                &session,
+                book,
+                shown,
+                StatusCode::UNPROCESSABLE_ENTITY,
+            )
+            .await;
+        };
+        if wanted != due_notices_of(&stored, *category) {
+            changes.push(NoticeChange::Due {
+                category: *category,
+                notices: wanted,
+            });
+        }
+    }
+    for change in changes {
+        if apply(&book, &session, change).await.is_err() {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
+    }
+    Redirect::to(&format!("{PATH}?saved=1#notice-due")).into_response()
+}
+
 fn hold_transports(stored: &NoticeRules, category: PatronCategoryId) -> Transports {
     stored
         .holds
@@ -327,6 +395,17 @@ async fn page(
                 email: fields.transports.email,
                 print: fields.transports.print,
                 restrict: fields.restrict,
+            })
+            .collect(),
+        due: names
+            .categories
+            .iter()
+            .map(|(id, name)| {
+                let notices = due_notices_of(&stored, *id);
+                (
+                    name.clone(),
+                    crate::due_notices::form_of(notices, format!(".{}", id.0)),
+                )
             })
             .collect(),
         holds: names
