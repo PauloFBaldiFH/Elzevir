@@ -118,10 +118,8 @@ pub struct ReportStudio<'a> {
     pub csrf: &'a str,
     /// Current authorization for SQL input.
     pub can_sql: bool,
-    /// Use semicolon field separators for CSV downloads.
-    pub csv_semicolon: bool,
-    /// Include the UTF-8 byte order mark in CSV downloads.
-    pub csv_bom: bool,
+    /// Current CSV download options in the report editor.
+    pub csv: CsvOptions,
     /// Current authorization for preview downloads.
     pub can_export: bool,
     /// Serialization of the edited blocks.
@@ -162,6 +160,14 @@ pub struct ReportHistory<'a> {
     pub body: &'a str,
     /// Revision number, mode and UTC save time.
     pub revisions: &'a [(i64, String, String)],
+}
+
+/// Encoding choices shared by the preview and full CSV downloads.
+pub struct CsvOptions {
+    /// Use semicolon field separators for CSV downloads.
+    pub semicolon: bool,
+    /// Include the UTF-8 byte order mark in CSV downloads.
+    pub bom: bool,
 }
 
 /// Item counts by withdrawal status for a complete inventory block report.
