@@ -155,7 +155,10 @@ pub fn can_renew(
 }
 
 /// The count, the overdue block and the fine block, which the staff may override.
-fn limits(facts: &RenewalFacts<'_>, settings: &RenewalSettings) -> Result<(), RenewalRefusal> {
+pub(crate) fn limits(
+    facts: &RenewalFacts<'_>,
+    settings: &RenewalSettings,
+) -> Result<(), RenewalRefusal> {
     if u64::from(facts.renewals) >= renewals_allowed(facts.rules, &facts.at) {
         return Err(RenewalRefusal::TooMany);
     }
@@ -180,7 +183,7 @@ fn limits(facts: &RenewalFacts<'_>, settings: &RenewalSettings) -> Result<(), Re
 }
 
 /// The soonest the loan may be renewed, when `norenewalbefore` is set.
-fn soonest(
+pub(crate) fn soonest(
     facts: &RenewalFacts<'_>,
     settings: RenewalSettings,
     before: Option<&str>,

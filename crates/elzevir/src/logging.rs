@@ -47,6 +47,12 @@ pub(crate) enum Event {
         queued: u64,
     },
     DueNoticesFailed,
+    /// The automatic renewals ran (docs/specs/circulation/automatic-renewal.md).
+    AutoRenewed {
+        renewed: u64,
+        refused: u64,
+    },
+    AutoRenewFailed,
     /// The retention periods ran (docs/specs/circulation/lgpd.md, item 15).
     RetentionApplied {
         history: u64,
@@ -150,6 +156,12 @@ pub(crate) fn emit(instance: &str, event: Event) {
         }
         Event::DueNoticesFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.due_failed", "due notices run failed; retried next hour");
+        }
+        Event::AutoRenewed { renewed, refused } => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "loans.auto_renewed", renewed, refused, "automatic renewals ran");
+        }
+        Event::AutoRenewFailed => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "loans.auto_renew_failed", "automatic renewals run failed; retried next hour");
         }
         Event::RetentionApplied {
             history,

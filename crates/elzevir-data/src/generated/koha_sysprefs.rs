@@ -688,7 +688,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AutomaticRenewalPeriodBase",
         default: "date_due",
-        field: None,
+        field: Some("[circulation] automatic_renewal_base"),
         secret: false,
     },
     KohaSyspref {

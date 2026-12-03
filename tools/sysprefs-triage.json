@@ -434,8 +434,9 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "AutomaticRenewalPeriodBase": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "config",
+      "campo": "[circulation] automatic_renewal_base",
+      "nota": "See docs/specs/circulation/automatic-renewal.md, item 6."
     },
     "autoMemberNum": {
       "destino": "revisar",
