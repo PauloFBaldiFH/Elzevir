@@ -27,6 +27,9 @@ pub enum WriteCommand {
     /// Atomic import of independently identified semantic authorities.
     #[serde(skip)]
     ImportAuthorities(Box<crate::import::authority::Command>),
+    /// Reviewed circulation import submitted by a private batch owner.
+    #[serde(skip)]
+    ImportMovements(Box<crate::import::movements::Command>),
     /// Atomic import of private registration fields.
     #[serde(skip)]
     ImportPatrons(Box<crate::import::patron::Command>),
@@ -100,6 +103,8 @@ pub enum WriteOutput {
     AuthoritiesImported(crate::import::independent::Review),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
+    /// Reviewed circulation events committed.
+    MovementsImported,
     /// Both reviewed class imports committed.
     RegistrationsImported,
     /// A report branch assignment was applied.
@@ -134,6 +139,9 @@ pub enum WriteRefusal {
     /// Private registration plan is stale, unauthorized or conflicts with a native patron.
     #[error("registration import requires a new authorized review")]
     PatronImport,
+    /// Circulation evidence or authorization changed.
+    #[error("movement import requires a new authorized review")]
+    MovementImport,
     /// Assignment requires an existing operator and branch.
     #[error("unknown staff login or branch")]
     UnknownReportAssignment,
@@ -164,6 +172,9 @@ impl WriteCommand {
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
                 previous_revision: draft.revision,
+            },
+            Self::ImportMovements(cmd) => AuditPayload::Registration {
+                rows: cmd.document.rows().len(),
             },
             Self::ImportRegistrations(cmd) => AuditPayload::Registration {
                 rows: cmd.patrons.rows.len()
@@ -196,6 +207,7 @@ impl WriteCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::SaveReport(_, _) => "reports.save",
+            Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::ImportPatrons(_) => "patrons.import",
@@ -323,6 +335,7 @@ impl WriteCommand {
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
+            Self::ImportMovements(_) => Permission::Circulation,
             Self::SaveReport(_, _) => Permission::ReportStudio,
             Self::Staff(_) | Self::Circulation(_) | Self::Board(_) => Permission::Administration,
             Self::Catalog(_)

@@ -360,3 +360,66 @@ a subject with an unresolved identifier.
 
 Run `cargo test --locked -p elzevir --test staff_import joint_catalog` to
 exercise failure at the second item, rollback, Staff confirmation and CLI replay.
+
+### Confirming circulation against the institution
+
+Stage the circulation member with the installation origin used for its patrons
+and items. Select the circulation form on the Staff source-set page, or run
+the two CLI invocations below with the same plan. Use the stamp returned by
+the first invocation to approve its counts.
+
+```sh
+elzevir import movements --data-dir DIR --operator N BATCH REV --plan movement-plan.json
+elzevir import movements --data-dir DIR --operator N BATCH REV --plan movement-plan.json --confirm STAMP
+```
+
+The version 1 delimited adapter binds the original member digest, encoding,
+delimiter, positional columns, explicit status vocabulary and native issuing
+and return branch IDs. Each extra column needs an explicit omission. The loan,
+patron and item each have an identifier namespace within the installation.
+Preserve leading zeros. The native adapter resolves patrons through
+`patron_origins` and items through `item_origins`. An item with only a barcode
+and no matching provenance requires reconciliation. The delimited reader
+produces typed events independently of SQLite and the Staff interface.
+
+The issued, due and returned times carry an explicit UTC offset and may also
+carry a zone name. Open status requires an empty return time. Returned status
+requires a return time on or after checkout. A renewal count above zero on an
+open loan requires the latest renewal time. A returned loan can carry a known
+count with an unknown renewal time. Both the native return and the import
+preserve the latest renewal time when available. The on-site flag accepts
+`true` and `false`. The original private member remains available until the
+operator discards staging.
+
+Review checks the institution's current loans and returned intervals, source
+intervals for each resolved item, and the holding branch and availability of
+items proposed for open loans. A shared endpoint requires reconciliation
+because the source does not establish event order within that instant.
+A refusal anywhere prevents the whole write. Each selection is bounded to
+8 MiB, 4,096 movements and 100,000 existing return intervals for the affected
+items.
+
+The review shows counts for new open loans, identified returns, anonymous
+returns and previously imported events. Identifying a return requires both
+native consent and a return date inside the library's retention period in its
+time zone. The running server uses the active configuration. Confirmation
+rechecks permissions, identities, ledger conflicts and privacy on the writer.
+The import writes the ledger directly, without executing desk workflows for
+notices, charges or holds. Subsequent desk operations handle the open loans
+normally.
+
+A durable receipt binds a digest of the scoped loan key to the digest of the
+approved mapping and original. It contains no patron or item reference.
+Reviewing and confirming the identical source after a native checkin skips
+the original event. Reusing a loan key with changed bytes or mapping requires
+reconciliation, including when the newer extract has additional rows.
+
+The fixtures `movements.csv` and `movement-plan.json` in
+`crates/elzevir-store/tests/data/import-v4/` describe one open loan and two
+returns. Reproduce the reader checks, native privacy decisions, transaction
+rollback, and replay after a desk checkin with the following commands.
+
+```sh
+cargo test --locked -p elzevir-app --test import_movements
+cargo test --locked -p elzevir --test staff_import movements_
+```

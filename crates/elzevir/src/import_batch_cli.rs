@@ -95,6 +95,8 @@ enum Step {
     MixedReview(MixedReview),
     /// Review or confirm patrons and authorities together.
     RegisterBoth(CombinedRegistration),
+    /// Review or confirm loans and returns from one explicitly mapped private source.
+    Movements(MappedMember),
     /// Capture the original file into a new private batch.
     Stage {
         #[command(flatten)]
@@ -154,6 +156,15 @@ struct MappedMember {
 }
 
 impl MappedMember {
+    fn movements(self) -> Result<(Owner, BatchCommand), String> {
+        let bytes = crate::import_batches::read_manifest_bytes(open_path(&self.plan)?)?;
+        let plan = elzevir_app::import::movements::Plan::parse(&bytes)?;
+        Ok((
+            self.owner,
+            BatchCommand::Movements(self.id, self.revision, Box::new(plan), self.confirm),
+        ))
+    }
+
     fn registration(
         self,
         class: elzevir_app::import::independent::Class,
@@ -189,6 +200,7 @@ fn stage_files(
 }
 
 fn run_step(step: Step) -> Result<(), String> {
+    use elzevir_app::import::independent::Class;
     let (owner, command) = match step {
         Step::StageSet {
             owner,
@@ -220,12 +232,8 @@ fn run_step(step: Step) -> Result<(), String> {
                 BatchCommand::Relations(id, revision, selection, from),
             )
         }
-        Step::Register(member) => {
-            member.registration(elzevir_app::import::independent::Class::Patrons)?
-        }
-        Step::Authorities(member) => {
-            member.registration(elzevir_app::import::independent::Class::Authorities)?
-        }
+        Step::Register(member) => member.registration(Class::Patrons)?,
+        Step::Authorities(member) => member.registration(Class::Authorities)?,
         Step::Inspect {
             owner,
             id,
@@ -241,6 +249,7 @@ fn run_step(step: Step) -> Result<(), String> {
                 elzevir_app::import::inspection::Reader::parse(&reader)?,
             ),
         ),
+        Step::Movements(m) => m.movements()?,
         Step::RegisterBoth(args) => args.command()?,
         Step::MixedReview(args) => args.command()?,
         Step::Inventory { file } => return inventory(&file),
@@ -359,6 +368,9 @@ fn relation_selection(
 
 fn print_reply(reply: BatchReply) -> Result<(), String> {
     match reply {
+        BatchReply::Movements(review) => {
+            serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
+        }
         BatchReply::Registrations(review) => {
             serde_json::to_writer(std::io::stdout().lock(), &review).map_err(|e| e.to_string())
         }

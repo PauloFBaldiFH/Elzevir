@@ -17,9 +17,9 @@ pub(super) fn run(
     live: LiveStore<'_>,
     batches: Batches,
     batch: Batch,
-    plan: &Plan,
-    approval: Option<&str>,
+    selection: (&Plan, Option<&str>),
 ) -> Result<BatchReply, BatchError> {
+    let (plan, approval) = selection;
     let actor =
         i64::try_from(operator).map_err(|_| BatchError::Missing("invalid operator".into()))?;
     let mixed = matches!(plan, Plan::Patrons(p) if p.is_mixed_source());
@@ -123,7 +123,7 @@ fn document(
         .map_err(|_| "authority source unavailable")?;
     authority::document(bytes, p.clone())
 }
-fn checked_batch(
+pub(super) fn checked_batch(
     data: &Path,
     operator: u64,
     id: &str,
@@ -263,7 +263,10 @@ fn review_patrons(
     rows: &[patron::Row],
 ) -> Result<Review, String> {
     match live {
-        Some((store, _)) => store.readers().review_patrons(actor, origin, agency, rows),
+        Some((imports, _)) => imports
+            .store
+            .readers()
+            .review_patrons(actor, origin, agency, rows),
         None => {
             elzevir_store::review_patrons(&data.join("elzevir.db"), actor, origin, agency, rows)
         }
@@ -277,20 +280,23 @@ fn review_authorities(
     doc: &authority::Document,
 ) -> Result<Review, String> {
     match live {
-        Some((store, _)) => store.readers().review_authorities(actor, origin, doc),
+        Some((imports, _)) => imports
+            .store
+            .readers()
+            .review_authorities(actor, origin, doc),
         None => elzevir_store::review_authorities(&data.join("elzevir.db"), actor, origin, doc),
     }
 }
 
-fn submit(
+pub(super) fn submit(
     data: &Path,
     live: LiveStore<'_>,
     actor: i64,
     command: WriteCommand,
 ) -> Result<(), BatchError> {
     let local;
-    let store = if let Some((store, _)) = live {
-        store
+    let store = if let Some((imports, _)) = live {
+        imports.store.as_ref()
     } else {
         local = crate::open_store(data).map_err(BatchError::Unavailable)?;
         &local.store
@@ -303,7 +309,8 @@ fn submit(
         Ok(
             WriteOutput::PatronsImported(_)
             | WriteOutput::AuthoritiesImported(_)
-            | WriteOutput::RegistrationsImported,
+            | WriteOutput::RegistrationsImported
+            | WriteOutput::MovementsImported,
         ) => Ok(()),
         _ => Err(BatchError::Conflict("entities require a new review".into())),
     }

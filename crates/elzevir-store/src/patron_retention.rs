@@ -26,7 +26,7 @@ const EXPIRED: &str = "SELECT p.id,
      ORDER BY p.id";
 
 /// The day `days` before `today`; `None` when the period reaches before the calendar.
-fn before(today: Date, days: u32) -> Option<String> {
+pub(crate) fn before(today: Date, days: u32) -> Option<String> {
     let span = Span::new().try_days(i64::from(days)).ok()?;
     today.checked_sub(span).ok().map(|day| day.to_string())
 }
