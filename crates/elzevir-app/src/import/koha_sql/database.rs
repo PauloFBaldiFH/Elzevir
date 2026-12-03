@@ -7,6 +7,8 @@ use std::io::BufRead;
 
 use elzevir_marc::{Field, Tag};
 
+use crate::import::independent::source_digest;
+
 use super::{
     CatalogRows, Cells, Column, DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, MetadataRecord,
     Table, Target, UnreadableRecord,
@@ -24,6 +26,8 @@ pub struct DatabaseCatalog {
     pub(in crate::import) records: Vec<MetadataRecord>,
     /// Records whose MARCXML cannot be read, set aside with their Items.
     pub unreadable: Vec<UnreadableRecord>,
+    /// Standalone authority rows outside the catalog cutover.
+    pub skipped_authorities: u64,
     /// `itemtypes`: each code and its description.
     pub item_types: BTreeMap<String, String>,
 }
@@ -32,6 +36,7 @@ impl std::fmt::Debug for DatabaseCatalog {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DatabaseCatalog")
             .field("records", &self.records.len())
+            .field("skipped_authorities", &self.skipped_authorities)
             .field("unreadable", &self.unreadable)
             .field("item_types", &self.item_types)
             .finish()
@@ -75,6 +80,11 @@ impl DatabaseCatalog {
         codes
     }
 
+    /// SQL keys of the readable records in writer order, for the cutover receipt.
+    pub fn biblionumbers(&self) -> impl Iterator<Item = u64> + '_ {
+        self.records.iter().map(|record| record.biblionumber)
+    }
+
     /// Each record's Koha numbers and the Item values the verifier compares, in import
     /// order and then the records set aside as unreadable: the `biblionumber` (first
     /// `999 $c`) and, for each `952`, `$9`, `$p`, `$a`, `$b` and `$y`
@@ -84,7 +94,10 @@ impl DatabaseCatalog {
         self.records
             .iter()
             .map(|record| {
-                let mut entry = KohaCatalogRecord::default();
+                let mut entry = KohaCatalogRecord {
+                    original_sha256: Some(source_digest(&record.xml)),
+                    ..KohaCatalogRecord::default()
+                };
                 for field in &record.record.fields {
                     let Field::Data { tag, subfields, .. } = field else {
                         continue;
@@ -115,7 +128,7 @@ impl DatabaseCatalog {
             .chain(self.unreadable.iter().map(|record| {
                 KohaCatalogRecord {
                     biblionumber: Some(record.biblionumber.to_string()),
-                    unreadable: true,
+                    original_sha256: None,
                     items: record
                         .itemnumbers
                         .iter()
@@ -135,9 +148,8 @@ impl DatabaseCatalog {
 pub struct KohaCatalogRecord {
     /// `biblionumber`, as `999 $c` carries it.
     pub biblionumber: Option<String>,
-    /// Its MARCXML cannot be read, so the switch set it aside; its Items carry only their
-    /// `itemnumber`.
-    pub unreadable: bool,
+    /// SHA-256 of the original MARCXML cell. Absent for records set aside as unreadable.
+    pub original_sha256: Option<String>,
     /// Its Items, in `952` order.
     pub items: Vec<KohaCatalogItem>,
 }
@@ -174,6 +186,7 @@ pub fn read_database_catalog(input: impl BufRead) -> Result<DatabaseCatalog, Dum
         records,
         unreadable,
         item_types: target.item_types,
+        skipped_authorities: target.skipped_authorities,
     })
 }
 
@@ -182,6 +195,7 @@ struct DatabaseTarget {
     rows: CatalogRows,
     item_types: BTreeMap<String, String>,
     declares_metadata: bool,
+    skipped_authorities: u64,
 }
 
 impl Target for DatabaseTarget {
@@ -243,6 +257,12 @@ impl Target for DatabaseTarget {
         Ok(())
     }
 
+    fn skipped_insert(&mut self, table: &str, rows: u64) {
+        if table == "auth_header" {
+            self.skipped_authorities += rows;
+        }
+    }
+
     fn finish(&self, _any: bool) -> Result<(), DumpProblem> {
         if self.declares_metadata {
             Ok(())
@@ -293,7 +313,7 @@ mod tests {
             catalog.koha_records(),
             vec![KohaCatalogRecord {
                 biblionumber: Some("1".to_owned()),
-                unreadable: false,
+                original_sha256: Some(source_digest(XML.as_bytes())),
                 items: vec![KohaCatalogItem {
                     itemnumber: Some("10".to_owned()),
                     barcode: Some("0001".to_owned()),
@@ -373,7 +393,7 @@ mod tests {
             .map(|record| {
                 (
                     record.biblionumber.as_deref(),
-                    record.unreadable,
+                    record.original_sha256.is_none(),
                     record.items.len(),
                 )
             })

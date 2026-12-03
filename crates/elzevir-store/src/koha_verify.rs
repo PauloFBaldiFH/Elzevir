@@ -99,18 +99,26 @@ fn patrons(connection: &Connection) -> Result<BTreeMap<String, FoundPatron>, Sto
     Ok(rows)
 }
 
-fn records(connection: &Connection) -> Result<BTreeMap<String, usize>, StoreError> {
+fn records(connection: &Connection) -> Result<BTreeMap<String, Vec<Option<String>>>, StoreError> {
+    use elzevir_app::import::{independent::source_digest, koha_sql::MAX_SQL_VALUE_BYTES};
+
     let mut statement = connection.prepare(
-        "SELECT external_id, count(DISTINCT instance_id) FROM import_identities
-         WHERE entity = 'instance' AND system = 'koha.biblionumber' GROUP BY external_id",
+        "SELECT k.external_id, o.original FROM
+            (SELECT DISTINCT external_id, instance_id FROM import_identities
+             WHERE entity = 'instance' AND system = 'koha.biblionumber') k
+         LEFT JOIN original_records o ON o.instance_id = k.instance_id
+             AND o.serialization = 'MARCXML' AND length(o.original) <= ?1",
     )?;
-    let rows = statement
-        .query_map([], |row| {
-            let count: i64 = row.get(1)?;
-            Ok((row.get(0)?, usize::try_from(count).unwrap_or(usize::MAX)))
-        })?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(rows)
+    let mut records: BTreeMap<String, Vec<Option<String>>> = BTreeMap::new();
+    let mut rows = statement.query([i64::try_from(MAX_SQL_VALUE_BYTES).unwrap_or(i64::MAX)])?;
+    while let Some(row) = rows.next()? {
+        let original: Option<Vec<u8>> = row.get(1)?;
+        records
+            .entry(row.get(0)?)
+            .or_default()
+            .push(original.as_deref().map(source_digest));
+    }
+    Ok(records)
 }
 
 fn items(connection: &Connection) -> Result<BTreeMap<String, Vec<FoundItem>>, StoreError> {

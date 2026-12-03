@@ -65,7 +65,7 @@ fn item_in(found: &Footprint, number: u64) -> bool {
 }
 
 fn record_in(found: &Footprint, number: &str) -> bool {
-    found.records.get(number).copied().unwrap_or(0) > 0
+    found.records.contains_key(number)
 }
 
 pub(super) fn loans(plan: &KohaPlan, found: &Footprint) -> TableCheck {
