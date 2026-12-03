@@ -523,9 +523,11 @@ fn restrictions(
             plan.ended_restrictions += 1;
             continue;
         }
+        // A `TIMESTAMP`, in UTC in the dump (circulation::zoned_from_utc).
         let created = text(row, "created")
             .and_then(|at| at.parse::<DateTime>().ok())
-            .unwrap_or(midnight);
+            .and_then(|at| at.to_zoned(TimeZone::UTC).ok())
+            .map_or(midnight, |at| at.with_time_zone(zone.clone()).datetime());
         found
             .entry((patron, kind.as_str()))
             .and_modify(|(_, end, earliest)| {

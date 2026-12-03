@@ -9,7 +9,7 @@ use elzevir_domain::catalog::Money;
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
-use super::circulation::{barcodes, row_item, zoned};
+use super::circulation::{barcodes, row_item, zoned_from_utc};
 use super::dump::{Row, Table};
 use super::{KohaItem, KohaPlan, number, text};
 use crate::accounts::LineKind;
@@ -214,7 +214,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
                 debit: debit.filter(|id| owners.contains_key(id)),
                 kind: text(row, "type")?,
                 amount,
-                created_at: zoned(text(row, "created_on").as_deref(), zone)?,
+                created_at: zoned_from_utc(text(row, "created_on").as_deref(), zone)?,
             })
         });
         match (owner.and_then(|owner| accounts.get_mut(owner)), offset) {
@@ -240,8 +240,9 @@ fn line(
     let (amount, amount_rounded) = cents(text(row, "amount").as_deref())?;
     let (outstanding, outstanding_rounded) =
         cents(text(row, "amountoutstanding").as_deref()).unwrap_or((Money(0), false));
-    let updated_at = zoned(text(row, "timestamp").as_deref(), zone);
-    let created_at = zoned(text(row, "date").as_deref(), zone).or_else(|| updated_at.clone())?;
+    let updated_at = zoned_from_utc(text(row, "timestamp").as_deref(), zone);
+    let created_at =
+        zoned_from_utc(text(row, "date").as_deref(), zone).or_else(|| updated_at.clone())?;
     let kind = kind(row, &mut read.other_types)?;
     read.rounded += usize::from(amount_rounded || outstanding_rounded);
     Some((
