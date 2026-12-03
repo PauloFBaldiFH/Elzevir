@@ -2790,8 +2790,9 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "RecordLocalUseOnReturn": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "config",
+      "campo": "[circulation] record_local_use",
+      "nota": "See docs/specs/circulation/check-in.md, item 10."
     },
     "RecordStaffUserOnCheckout": {
       "destino": "revisar",

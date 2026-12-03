@@ -216,6 +216,9 @@ fn checkin_notices(
             ok(t.get_with("checkin-done", "barcode", barcode))
         }
     }];
+    if done.local_use {
+        notices.push(ok(t.get("checkin-local-use")));
+    }
     if done.loan == (LoanOutcome::Ended { overdue: true }) {
         notices.push(refused(t.get("checkin-overdue")));
     }
@@ -591,6 +594,7 @@ fn desk_command(
             barcode: barcode.to_owned(),
             desk,
             at,
+            record_local_use: state.inner.config.record_local_use,
         }),
         _ => return None,
     })
@@ -776,6 +780,7 @@ pub(crate) async fn check_in(
         barcode: form.barcode.clone(),
         desk,
         at: now(&state),
+        record_local_use: state.inner.config.record_local_use,
     });
     let actor = session.identity.id;
     let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;

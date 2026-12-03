@@ -240,6 +240,7 @@ fn every_recorded_message_is_answered_as_koha_answered_it() {
         self_check: Arc::clone(&store) as _,
         debt: DebtSettings::default(),
         renewal_base: elzevir_domain::circulation::RenewalBase::DueDate,
+        record_local_use: false,
         currency: Some("REA".to_owned()),
         terminals: vec![Terminal {
             login: "LOGIN".to_owned(),

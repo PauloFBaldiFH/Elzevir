@@ -10,6 +10,7 @@
 2. **Checkout category.** An open checkout counts under the patron's current category. A closed checkout counts under the category the patron had at check-in, stored on the checkout (`returned_loans.category_id`, migration 68). It stays there even if the patron opts out of history, is anonymized, or leaves, as in Koha's `statistics` table. The migration fills in closed checkouts that still had a patron. Koha migration stores the migrated patron's category. Deleting a category moves its closed checkouts to "no category."
 3. **Circulation by branch and category.** For each branch and category, count checkouts during the period at the lending desk's branch and returns during the period at the receiving branch. Rows are ordered by branch name and category ("no category" last), followed by a total row.
 4. A checkout and return in the same period each count separately.
+4a. **In-house uses** ([check-in](../circulation/check-in.md), items 10 to 13) count at the branch of the desk where they were recorded, in their own column. They have no patron, so they count under "no category" (Koha's `statistics` `localuse` rows from a check-in have no `categorycode`).
 
 ### Collection
 
