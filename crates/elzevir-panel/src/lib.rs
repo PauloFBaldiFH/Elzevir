@@ -2,10 +2,8 @@
 //! Terminal administration interface.
 
 mod access_actions;
-mod address_operations;
-mod address_view;
-pub use address_operations::AddressOperation;
 mod access_center;
+mod address_view;
 mod addresses;
 mod backup_center;
 mod backup_options;
@@ -15,13 +13,11 @@ pub use backup_center::{BackupCenter, BackupPage};
 mod cloud;
 mod cloud_view;
 mod dashboard;
-mod domain;
 pub use backup_options::{BackupOptions, BackupProfile, BackupScope};
 pub use cloud::{
     CloudConnection, CloudOperation, CloudPlan, CloudQuestion, CloudTarget, CloudView,
     RemoteCommand, RemotePage,
 };
-pub use domain::{ConnectorState, DomainPhase, DomainStatus};
 mod diagnostic_view;
 mod diagnostics;
 mod live;
@@ -43,16 +39,12 @@ pub use inspection::{Inspection, InspectionAction, InstallationIssue};
 pub use setup::{
     Setup, SetupDestination, SetupProfile, setup, setup_at, setup_complete, setup_with_login,
 };
-mod sharing;
 mod transfer;
-mod tunnel_view;
 mod ui;
 mod view;
 mod worker;
 
-pub use addresses::{
-    AddressBook, PublicCheck, RemoteAddress, StaffAccess, Tunnel, TunnelLog, TunnelState, TunnelTab,
-};
+pub use addresses::{AddressBook, StaffAccess};
 pub use diagnostics::{
     AccountPassword, CheckResult, DiagnosticAction, Diagnostics, ExportState, LogEntry, LogEvent,
     LogFeed, LogState, ObservationRequest,
@@ -185,8 +177,6 @@ pub struct Panel {
     pub access_notice: Option<&'static str>,
     /// Available terminal-host actions.
     pub access_help: Option<&'static str>,
-    /// Selected public tunnel detail tab.
-    pub tunnel_tab: TunnelTab,
     /// Vertical dashboard scroll offset.
     pub scroll: u16,
     /// Currently selected section.
@@ -212,26 +202,12 @@ impl Panel {
             ..Self::default()
         }
     }
-    fn sharing_catalog(&self) -> bool {
-        self.section == Section::Addresses
-            && self.tunnel_tab == TunnelTab::Share
-            && self.form.is_none()
-            && matches!(self.mode, Mode::Live(_))
-    }
-
-    fn size_warning(&self, width: u16, height: u16) -> bool {
-        view::too_small(width, height) && !self.sharing_catalog()
-    }
-
     fn handle_size_warning(&mut self, event: &Event) {
         if let Event::Key(key) = event
             && key.kind == KeyEventKind::Press
         {
             match key.code {
                 KeyCode::Char('q') => self.quit = true,
-                KeyCode::Char('Q') if self.live_addresses() => {
-                    self.tunnel_tab = TunnelTab::Share;
-                }
                 KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
                     self.quit = true;
                 }
@@ -242,7 +218,7 @@ impl Panel {
 
     /// Applies an input event using the same geometry as the renderer.
     pub fn handle(&mut self, event: &Event, width: u16, height: u16) {
-        if self.size_warning(width, height) {
+        if view::too_small(width, height) {
             if self.form.is_none() {
                 self.handle_size_warning(event);
             }
@@ -251,22 +227,6 @@ impl Panel {
         if (self.form.is_some() && self.handle_form(event)) || provider_picker::input(self, event) {
             return;
         }
-        if self.section == Section::Addresses && self.tunnel_tab == TunnelTab::Share {
-            if let Event::Key(key) = event
-                && key.kind != KeyEventKind::Release
-            {
-                match key.code {
-                    KeyCode::Char('Q') | KeyCode::Esc => self.tunnel_tab = TunnelTab::Addresses,
-                    KeyCode::Char('q') => self.quit = true,
-                    KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                        self.quit = true;
-                    }
-                    _ => {}
-                }
-            }
-            return;
-        }
-
         let previous = self.section;
         match event {
             Event::Key(key) if key.kind != KeyEventKind::Release => {
@@ -586,54 +546,6 @@ impl Panel {
         self.scroll = 0;
         true
     }
-    fn connector_action_available(&self, key: char) -> bool {
-        if !matches!(key, 'P' | 'S') {
-            return true;
-        }
-        let Mode::Live(state) = &self.mode else {
-            return false;
-        };
-        let observed = state
-            .snapshot
-            .as_ref()
-            .filter(|_| state.age_seconds <= 5)
-            .and_then(|s| s.operations.domain.as_ref())
-            .map(|d| d.connector);
-        matches!(
-            (key, observed),
-            ('P', Some(ConnectorState::Running)) | ('S', Some(ConnectorState::Stopped))
-        )
-    }
-    fn address_navigation(&mut self, key: char) -> bool {
-        match key {
-            key @ ('[' | ']') => {
-                let tabs = access_center::PAGES;
-                let i = tabs
-                    .iter()
-                    .position(|tab| *tab == self.tunnel_tab)
-                    .unwrap_or(0);
-                self.tunnel_tab = tabs
-                    .get(cycle(i, tabs.len(), key == ']'))
-                    .copied()
-                    .unwrap_or(TunnelTab::Addresses);
-            }
-            'Q' => {
-                self.access_notice = None;
-                self.tunnel_tab = if self.tunnel_tab == TunnelTab::Share {
-                    TunnelTab::Addresses
-                } else {
-                    TunnelTab::Share
-                };
-            }
-            'm' => self.tunnel_tab = TunnelTab::Manage,
-            'h' => {
-                self.tunnel_tab = TunnelTab::Log;
-            }
-            _ => return false,
-        }
-        self.scroll = 0;
-        true
-    }
     fn inspection_shortcut(&mut self, key: char) -> bool {
         let Some(inspection) = &self.inspection else {
             return false;
@@ -655,20 +567,6 @@ impl Panel {
         }
         true
     }
-    fn own_domain_operation(&mut self, key: char) -> Operation {
-        self.tunnel_tab = TunnelTab::OwnDomain;
-        if key == 'l' {
-            Operation::CloudflareLogin
-        } else {
-            Operation::CloudflareSetup {
-                catalog: String::new(),
-                staff: String::new(),
-                name: String::new(),
-                service: "elzevir".to_owned(),
-                protocol: "auto".to_owned(),
-            }
-        }
-    }
     fn begin_operation(&mut self, key: char) -> bool {
         if self.inspection.is_some() {
             return self.inspection_shortcut(key);
@@ -679,32 +577,10 @@ impl Panel {
         if self.section == Section::Backup && self.backups.page == BackupPage::PlanConnection {
             return false;
         }
-        if (self.section == Section::Addresses && self.address_navigation(key))
-            || (self.section == Section::Backup && self.cloud_navigation(key))
-        {
+        if self.section == Section::Backup && self.cloud_navigation(key) {
             return true;
         }
         let operation = match (self.section, key) {
-            (Section::Addresses, 'T') => {
-                self.tunnel_tab = TunnelTab::Test;
-                Operation::TestStaff
-            }
-            (Section::Addresses, 't') => {
-                self.tunnel_tab = TunnelTab::Test;
-                Operation::TestTunnel
-            }
-            (Section::Addresses, key) if address_operations::shortcut(key).is_some() => {
-                if !self.connector_action_available(key) {
-                    self.access_notice = Some("address-connector-unavailable");
-                    self.scroll = 0;
-                    return true;
-                }
-                self.tunnel_tab = TunnelTab::Manage;
-                Operation::Address(
-                    address_operations::shortcut(key).unwrap_or(AddressOperation::Refresh),
-                )
-            }
-            (Section::Addresses, 'l' | 's') => self.own_domain_operation(key),
             (Section::Backup, 'R') => {
                 let Some(review) =
                     backup_center::sample(self).and_then(|s| s.operations.review.clone())
@@ -751,7 +627,6 @@ impl Panel {
             (Section::Updates, 'r') => Operation::RecoverUpdate {
                 executable: String::new(),
             },
-            (Section::Updates, 'g') => Operation::InstallCloudflared,
             (Section::Updates, 'l') => Operation::InstallRclone,
             (Section::Updates, 'i') => Operation::Update {
                 version: "latest".to_owned(),
@@ -759,12 +634,7 @@ impl Panel {
             },
             _ => return false,
         };
-        if matches!(operation, Operation::TestTunnel | Operation::TestStaff) {
-            self.diagnostics.requested = Some(ObservationRequest::Operate(operation));
-            self.diagnostics.pending = true;
-        } else {
-            self.form = Some(Form::new(operation));
-        }
+        self.form = Some(Form::new(operation));
         true
     }
 
@@ -801,9 +671,7 @@ impl Panel {
                 form.notice = Some("restore-check-paths");
                 return;
             }
-            if form.needs_distinct_hosts() {
-                return;
-            }
+
             form.field = form.labels.len();
         }
         if self
@@ -856,9 +724,7 @@ impl Panel {
         let Some(form) = &mut self.form else {
             return false;
         };
-        if key.code == KeyCode::F(2) && form.open_broker_settings() {
-            return true;
-        }
+
         if let Operation::Cloud(CloudOperation::SendGroup(targets, _)) = &form.operation
             && matches!(key.code, KeyCode::PageUp | KeyCode::PageDown)
         {

@@ -2,7 +2,7 @@
 //! The operator's overview of observed health, retained backups and listeners.
 use crate::{
     Inspection, LiveState, LocalBackup, Messages, Mode, Operations, Panel, Section, ServerStatus,
-    Snapshot, TunnelState,
+    Snapshot,
     dashboard::{row, text},
     ui::{self, Action, Availability, Button, Intent, Scene, Variant, theme},
 };
@@ -83,62 +83,21 @@ fn protection(ops: Option<&Operations>, m: &Messages) -> Vec<Line<'static>> {
 pub(crate) enum Endpoint {
     Catalog,
     Staff,
-    LanCatalog,
-    LanStaff,
-    PublicCatalog,
-    PublicStaff,
 }
 
 impl Endpoint {
-    const ALL: [Self; 6] = [
-        Self::Catalog,
-        Self::Staff,
-        Self::LanCatalog,
-        Self::LanStaff,
-        Self::PublicCatalog,
-        Self::PublicStaff,
-    ];
+    const ALL: [Self; 2] = [Self::Catalog, Self::Staff];
     fn key(self) -> &'static str {
         match self {
             Self::Catalog => "desk-local-catalog",
             Self::Staff => "desk-local-staff",
-            Self::LanCatalog => "desk-lan-catalog",
-            Self::LanStaff => "desk-lan-staff",
-            Self::PublicCatalog => "desk-internet-catalog",
-            Self::PublicStaff => "desk-internet-staff",
         }
-    }
-    fn staff_disabled(self, sample: &Snapshot) -> bool {
-        self == Self::PublicStaff
-            && sample
-                .operations
-                .remote_address
-                .as_ref()
-                .is_some_and(|r| !r.staff_remote)
     }
     pub(crate) fn url(self, sample: &Snapshot) -> Option<&str> {
-        if self.staff_disabled(sample) {
-            return None;
+        match self {
+            Self::Catalog => sample.addresses.catalog.as_deref(),
+            Self::Staff => sample.addresses.staff.as_deref(),
         }
-        let book = &sample.addresses;
-        let url = match self {
-            Self::Catalog => book.catalog.as_deref(),
-            Self::Staff => book.staff.as_deref(),
-            Self::LanCatalog => book.catalog_lan.first().map(String::as_str),
-            Self::LanStaff => book.staff_lan.first().map(String::as_str),
-            Self::PublicCatalog | Self::PublicStaff => {
-                let TunnelState::Configured(t) = &sample.operations.tunnel else {
-                    return None;
-                };
-                return if self == Self::PublicCatalog {
-                    crate::sharing::public_url(&t.catalog)
-                } else {
-                    crate::sharing::public_route(&t.staff, "/equipe")
-                };
-            }
-        }?;
-        (url.starts_with("http://") && url.len() <= 2048 && !url.chars().any(char::is_control))
-            .then_some(url)
     }
 }
 
@@ -525,21 +484,10 @@ fn tiles(page: &mut Page<'_, '_>, slots: &[Rect], state: &LiveState, sample: Opt
         LocalBackup::Empty => ("desk-empty", theme::WARNING),
         LocalBackup::Unknown => ("panel-unknown", theme::MUTED),
     };
-    let internet = match ops.map(|o| &o.tunnel) {
-        Some(TunnelState::Configured(t)) if t.catalog_check == crate::PublicCheck::Ok => {
-            ("desk-tested", theme::SUCCESS)
-        }
-        Some(TunnelState::Configured(t)) if t.catalog_check == crate::PublicCheck::Failed => {
-            ("desk-test-failed", theme::WARNING)
-        }
-        Some(TunnelState::Configured(_)) => ("desk-configured", theme::ACCENT),
-        _ if ops
-            .and_then(|o| o.domain.as_ref())
-            .is_some_and(|d| d.catalog.is_some()) =>
-        {
-            ("desk-assigned", theme::ACCENT)
-        }
-        Some(TunnelState::NotConfigured) => ("desk-unpublished", theme::MUTED),
+    let http = match sample.map(|s| s.addresses.catalog_test) {
+        Some(crate::CheckResult::Ok) => ("desk-tested", theme::SUCCESS),
+        Some(crate::CheckResult::Failed) => ("desk-test-failed", theme::WARNING),
+        Some(crate::CheckResult::NotRun) => ("desk-unchecked", theme::MUTED),
         _ => ("panel-unknown", theme::MUTED),
     };
     let release = if ops.is_some_and(|o| o.update_available) {
@@ -560,7 +508,7 @@ fn tiles(page: &mut Page<'_, '_>, slots: &[Rect], state: &LiveState, sample: Opt
             },
         ),
         ("home-protection", backup, "desk-local-copy"),
-        ("desk-internet", internet, "desk-public-endpoint"),
+        ("desk-local-catalog", http, "desk-local-http"),
         ("panel-updates", release, "desk-release"),
     ];
     for ((key, (status, color), hint), r) in cards.into_iter().zip(slots.iter().copied()) {
@@ -752,10 +700,6 @@ fn addresses(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>, panel:
     page.block(r, "desk-addresses");
     let m = page.m;
     let inner = inset(r, 1);
-    let tunnel = sample.and_then(|s| match &s.operations.tunnel {
-        TunnelState::Configured(t) => Some(t),
-        _ => None,
-    });
     let local = sample
         .filter(|s| s.addresses.tested_at.is_some())
         .map_or_else(
@@ -776,26 +720,9 @@ fn addresses(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>, panel:
                 )
             },
         );
-    let public = row(
-        m,
-        "home-https",
-        tunnel.map(|t| crate::tunnel_view::check(m, t.catalog_check)),
-    )
-    .to_string();
     let compact = r.width < 95;
     let detail = theme::surface().fg(theme::MUTED);
-    page.line(
-        slice(inner, 1, 1),
-        Line::from(if compact {
-            local
-        } else {
-            format!("{local}   |   {public}")
-        })
-        .style(detail),
-    );
-    if compact {
-        page.line(slice(inner, 2, 1), Line::from(public).style(detail));
-    }
+    page.line(slice(inner, 1, 1), Line::from(local).style(detail));
     let bound = sample.and_then(|s| match &s.status {
         ServerStatus::Running(d) | ServerStatus::Degraded(d) => d.listen,
         _ => None,
@@ -818,22 +745,10 @@ fn addresses(page: &mut Page<'_, '_>, r: Rect, sample: Option<&Snapshot>, panel:
         }
     }
     address_rows(page, inner, sample, if compact { 5 } else { 3 });
-    address_tests(
-        page,
-        inner,
-        sample,
-        tunnel.is_some(),
-        panel.diagnostics.pending,
-    );
+    address_tests(page, inner, sample, panel.diagnostics.pending);
 }
 
-fn address_tests(
-    page: &mut Page<'_, '_>,
-    inner: Rect,
-    sample: Option<&Snapshot>,
-    configured: bool,
-    pending: bool,
-) {
+fn address_tests(page: &mut Page<'_, '_>, inner: Rect, sample: Option<&Snapshot>, pending: bool) {
     let m = page.m;
     let y = inner.height - 1;
     let local = slice(Rect { width: 21, ..inner }, y, 1);
@@ -844,19 +759,11 @@ fn address_tests(
         Variant::Secondary,
         ready(sample.is_some(), pending),
     );
-    let external = Rect::new(local.right() + 1, local.y, 19, 1);
-    page.button(
-        external,
-        "desk-test-public",
-        Action::Launch(Intent::TestPublic),
-        Variant::Secondary,
-        ready(configured, pending),
-    );
     page.line(
         Rect::new(
-            external.right() + 1,
-            external.y,
-            inner.right().saturating_sub(external.right() + 1),
+            local.right() + 1,
+            local.y,
+            inner.right().saturating_sub(local.right() + 1),
             1,
         ),
         Line::from(m.get(if page.scene.desktop {
@@ -909,42 +816,15 @@ fn address_rows(page: &mut Page<'_, '_>, inner: Rect, sample: Option<&Snapshot>,
             endpoint.key(),
             theme::surface().fg(theme::TEXT),
         );
-        let empty = match (endpoint, sample.map(|s| &s.operations.tunnel)) {
-            _ if sample.is_some_and(|s| endpoint.staff_disabled(s)) => "desk-staff-disabled",
-            (Endpoint::PublicCatalog | Endpoint::PublicStaff, Some(TunnelState::NotConfigured)) => {
-                "desk-unpublished"
-            }
-            (Endpoint::LanCatalog | Endpoint::LanStaff, _) => "desk-no-lan",
-            _ => "panel-unknown",
-        };
         page.line(
             address_area,
-            Line::from(url.map_or_else(
-                || {
-                    let assignment =
-                        sample
-                            .and_then(|s| s.operations.domain.as_ref())
-                            .and_then(|d| match endpoint {
-                                Endpoint::PublicCatalog => d.catalog.as_deref(),
-                                Endpoint::PublicStaff
-                                    if !sample.is_some_and(|s| endpoint.staff_disabled(s)) =>
-                                {
-                                    d.staff.as_deref()
-                                }
-                                _ => None,
-                            });
-                    assignment.map_or_else(
-                        || m.get(empty),
-                        |host| m.values("desk-assigned-host", &[("value", text(host))]),
-                    )
-                },
-                text,
-            ))
-            .style(theme::surface().fg(if url.is_some() {
-                theme::ACCENT
-            } else {
-                theme::MUTED
-            })),
+            Line::from(url.map_or_else(|| m.get("panel-unknown"), text)).style(
+                theme::surface().fg(if url.is_some() {
+                    theme::ACCENT
+                } else {
+                    theme::MUTED
+                }),
+            ),
         );
         for (j, open, key) in [(0, false, "desk-copy"), (1, true, "desk-open")] {
             page.button(
@@ -1075,38 +955,4 @@ pub(crate) fn gallery(frame: &mut Frame, m: &Messages, scene: &mut Scene) {
         slice(inner, 15, 1),
         scene,
     );
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{Endpoint, Snapshot, TunnelState};
-    use crate::{PublicCheck, RemoteAddress, Tunnel, TunnelLog};
-
-    #[test]
-    fn public_staff_uses_the_advertised_staff_path_and_respects_remote_opt_out() {
-        let mut sample = Snapshot::default();
-        sample.operations.tunnel = TunnelState::Configured(Tunnel {
-            catalog: "https://catalog.example/".into(),
-            staff: "https://staff.example/equipe".into(),
-            catalog_check: PublicCheck::NotRun,
-            staff_check: PublicCheck::NotRun,
-            tested_at: None,
-            staff_tested_at: None,
-            logs: TunnelLog::Unavailable,
-        });
-        assert_eq!(
-            Endpoint::PublicStaff.url(&sample),
-            Some("https://staff.example/equipe")
-        );
-        sample.operations.remote_address = Some(RemoteAddress {
-            at: String::new(),
-            listed: false,
-            staff_remote: false,
-        });
-        assert_eq!(Endpoint::PublicStaff.url(&sample), None);
-        assert_eq!(
-            Endpoint::PublicCatalog.url(&sample),
-            Some("https://catalog.example/")
-        );
-    }
 }

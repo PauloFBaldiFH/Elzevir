@@ -1,0 +1,440 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Manual `WebDAV` copies. An object name is its SHA-256; every successful transfer verifies it.
+use futures_util::io::AsyncReadExt as _;
+use opendal::{ErrorKind, HttpTransporter, Operator, services::Webdav};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest as _, Sha256};
+use std::{
+    fs::File,
+    io::{Read, Write},
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+pub(crate) const LIMIT: u64 = 8 * 1024 * 1024;
+const PUBLIC: &str = "object-storage.json";
+const CREDENTIALS: &str = "webdav-credentials";
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Target {
+    endpoint: String,
+    username: String,
+}
+impl Target {
+    fn validate(&self) -> Result<(), String> {
+        let u = url::Url::parse(&self.endpoint).map_err(|_| "Enter an HTTPS folder address.")?;
+        if u.scheme() != "https"
+            || u.host().is_none()
+            || !u.username().is_empty()
+            || u.password().is_some()
+            || u.query().is_some()
+            || u.fragment().is_some()
+            || self.endpoint.chars().any(char::is_whitespace)
+            || self.endpoint.chars().any(char::is_control)
+            || self.endpoint.len() > 1024
+            || self.username.contains(':')
+            || self.username.is_empty()
+            || self.username.len() > 256
+            || self.username.chars().any(char::is_control)
+        {
+            return Err("Use an HTTPS folder and a separate account name.".into());
+        }
+        Ok(())
+    }
+    fn binding(&self) -> String {
+        format!(
+            "{:x}",
+            Sha256::digest(format!("{}\n{}", self.endpoint, self.username))
+        )
+    }
+}
+fn target(dir: &Path) -> Result<Target, String> {
+    let scope = cap_std::fs::Dir::open_ambient_dir(dir, cap_std::ambient_authority())
+        .map_err(|_| "Institution unavailable.")?;
+    let mut bytes = Vec::new();
+    crate::backup_archive::scoped_file(&scope, Path::new(PUBLIC))?
+        .into_std()
+        .take(4097)
+        .read_to_end(&mut bytes)
+        .map_err(|_| "Cannot read storage settings.")?;
+    if bytes.len() > 4096 {
+        return Err("Storage settings exceed the size limit.".into());
+    }
+    let t: Target =
+        serde_json::from_slice(&bytes).map_err(|_| "Configure the storage folder first.")?;
+    t.validate()?;
+    Ok(t)
+}
+pub(crate) fn descriptor(dir: &Path) -> Option<(String, String)> {
+    let t = target(dir).ok()?;
+    Some((format!("{} · {}", t.username, t.endpoint), t.binding()))
+}
+
+#[derive(clap::Args)]
+pub(crate) struct Args {
+    #[arg(long)]
+    data_dir: PathBuf,
+    #[command(subcommand)]
+    action: Action,
+}
+#[derive(clap::Subcommand)]
+enum Action {
+    /// Authorize a `WebDAV` folder. The password is requested privately.
+    Configure {
+        #[arg(long)]
+        endpoint: String,
+        #[arg(long)]
+        username: String,
+    },
+    /// Send a file of up to 8 MiB and verify the stored bytes.
+    Put { input: PathBuf },
+    /// Retrieve an object by its SHA-256 into a new local file.
+    Get { digest: String, output: PathBuf },
+    /// Recover a panel copy using its backup ID and the original destination.
+    Recover { id: String, output: PathBuf },
+}
+fn runtime() -> Result<tokio::runtime::Runtime, String> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|_| "Cannot start storage transfer.".into())
+}
+pub(crate) fn run(args: Args) -> Result<(), String> {
+    crate::cloud::require_limited_account()?;
+    let dir = &args.data_dir;
+    match args.action {
+        Action::Configure { endpoint, username } => {
+            let t = Target { endpoint, username };
+            t.validate()?;
+            crate::backup_archive::regular(&dir.join("elzevir.db"))?;
+            let password = zeroize::Zeroizing::new(
+                rpassword::prompt_password("WebDAV password: ")
+                    .map_err(|_| "Cannot read password.")?,
+            );
+            if password.is_empty() || password.len() > 4096 {
+                return Err("Enter a password of 1 to 4096 bytes.".into());
+            }
+            save_target(dir, &t, password.as_bytes())
+        }
+        Action::Put { input } => {
+            crate::backup_archive::regular(&input)?;
+            let data = bounded(File::open(input).map_err(|_| "Cannot open selected file.")?)?;
+            let digest = hash(&data);
+            println!("SHA-256: {digest}");
+            runtime()?
+                .block_on(async { put(&operator(dir, &target(dir)?)?, data, &digest).await })?;
+            println!("Remote copy verified.");
+            Ok(())
+        }
+        Action::Recover { id, output } => {
+            let t = target(dir)?;
+            let digest = recovery_digest(dir, &id, &t.binding())?;
+            runtime()?.block_on(async { get(&operator(dir, &t)?, &digest, &output).await })
+        }
+        Action::Get { digest, output } => {
+            validate_digest(&digest)?;
+            runtime()?
+                .block_on(async { get(&operator(dir, &target(dir)?)?, &digest, &output).await })
+        }
+    }
+}
+fn save_target(dir: &Path, t: &Target, password: &[u8]) -> Result<(), String> {
+    let secret_dir = dir.join(CREDENTIALS);
+    crate::backup_cli::make_directory(&secret_dir)?;
+    crate::private_record::publish(
+        dir,
+        &secret_dir.join(format!("webdav-{}", t.binding())),
+        password,
+    )?;
+    crate::private_record::publish(
+        dir,
+        &dir.join(PUBLIC),
+        &serde_json::to_vec(t).map_err(|_| "Cannot save folder.")?,
+    )
+}
+fn operator(dir: &Path, t: &Target) -> Result<Operator, String> {
+    let password = zeroize::Zeroizing::new(crate::installation::read_private(
+        &dir.join(CREDENTIALS)
+            .join(format!("webdav-{}", t.binding())),
+        4096,
+    )?);
+    let password = std::str::from_utf8(&password).map_err(|_| "Authorize the folder again.")?;
+    drop(rustls::crypto::ring::default_provider().install_default());
+    let client = reqwest::Client::builder()
+        .https_only(true)
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_mins(1))
+        .build()
+        .map_err(|_| "Cannot initialize secure storage.")?;
+    let op = Operator::new(
+        Webdav::default()
+            .endpoint(t.endpoint.trim_end_matches('/'))
+            .disable_create_dir(true)
+            .username(&t.username)
+            .password(password),
+    )
+    .map_err(|_| "Check the WebDAV folder settings.")?;
+    let ctx = op.context().with_http_transport(HttpTransporter::new(
+        opendal_http_transport_reqwest::ReqwestTransport::new(client),
+    ));
+    Ok(op.with_context(ctx))
+}
+fn validate_digest(s: &str) -> Result<(), String> {
+    if s.len() == 64
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    {
+        Ok(())
+    } else {
+        Err("Enter the 64-character SHA-256 from the upload.".into())
+    }
+}
+fn hash(data: &[u8]) -> String {
+    format!("{:x}", Sha256::digest(data))
+}
+fn bounded(file: File) -> Result<Vec<u8>, String> {
+    let mut data = Vec::new();
+    file.take(LIMIT + 1)
+        .read_to_end(&mut data)
+        .map_err(|_| "Cannot read selected file.")?;
+    if data.len() as u64 > LIMIT {
+        return Err("For files larger than 8 MiB, use the existing backup destination.".into());
+    }
+    Ok(data)
+}
+fn message(kind: ErrorKind) -> String {
+    match kind {
+        ErrorKind::PermissionDenied => "Check the account and its folder permissions.",
+        ErrorKind::NotFound => "The object or folder was not found.",
+        _ => "Cannot confirm the remote copy. Check the connection and try the same file again.",
+    }
+    .into()
+}
+async fn verify(op: &Operator, digest: &str, mut output: impl Write) -> Result<(), String> {
+    let mut reader = op
+        .reader(digest)
+        .await
+        .map_err(|e| message(e.kind()))?
+        .into_futures_async_read(..)
+        .await
+        .map_err(|e| message(e.kind()))?;
+    let mut sum = Sha256::new();
+    let mut buf = vec![0; 65536];
+    let mut total = 0u64;
+    loop {
+        let n = reader
+            .read(&mut buf)
+            .await
+            .map_err(|_| "Reading the remote file was interrupted.")?;
+        if n == 0 {
+            break;
+        }
+        total += n as u64;
+        if total > LIMIT {
+            return Err("Remote object exceeds the transfer limit.".into());
+        }
+        let bytes = buf.get(..n).ok_or("Invalid remote read length.")?;
+        sum.update(bytes);
+        output
+            .write_all(bytes)
+            .map_err(|_| "Cannot save file. Check free space.")?;
+    }
+    if format!("{:x}", sum.finalize()) != digest {
+        return Err("The remote contents differ from the selected file.".into());
+    }
+    Ok(())
+}
+async fn put(op: &Operator, data: Vec<u8>, digest: &str) -> Result<(), String> {
+    match op.stat(digest).await {
+        Ok(_) => {}
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            op.write(digest, data)
+                .await
+                .map_err(|e| message(e.kind()))?;
+        }
+        Err(e) => return Err(message(e.kind())),
+    }
+    verify(op, digest, std::io::sink()).await
+}
+async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
+    let parent = output
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or(Path::new("."));
+    let mut stage = tempfile::NamedTempFile::new_in(parent)
+        .map_err(|_| "Choose a writable destination folder.")?;
+    verify(op, digest, stage.as_file_mut()).await?;
+    stage
+        .as_file()
+        .sync_all()
+        .map_err(|_| "Cannot finish saving the file.")?;
+    stage
+        .persist_noclobber(output)
+        .map_err(|_| "Choose a new filename in a writable folder.")?;
+    crate::installation::sync_directory(parent)
+}
+
+#[derive(Serialize, Deserialize)]
+struct Receipt {
+    binding: String,
+    sha256: String,
+}
+
+fn recovery_digest(dir: &Path, id: &str, binding: &str) -> Result<String, String> {
+    if !crate::cloud::valid_id(id) {
+        return Err("Enter a valid backup ID.".into());
+    }
+    let bytes =
+        crate::installation::read_private(&dir.join(format!("webdav-copy-{id}.json")), 4096)?;
+    let receipt: Receipt =
+        serde_json::from_slice(&bytes).map_err(|_| "Cannot read the backup receipt.")?;
+    if receipt.binding != binding {
+        return Err("Select the original account and folder to recover this backup.".into());
+    }
+    validate_digest(&receipt.sha256)?;
+    Ok(receipt.sha256)
+}
+
+pub(crate) fn send_backup(
+    dir: &Path,
+    id: &str,
+    binding: &str,
+    progress: Option<&crate::process_runner::Progress>,
+) -> Result<(), String> {
+    let t = target(dir)?;
+    if t.binding() != binding {
+        return Err("The destination changed. Select the backup and folder again.".into());
+    }
+    if !crate::local_artifacts::ids(dir)?.iter().any(|v| v == id) {
+        return Err("The selected backup is no longer available.".into());
+    }
+    let relative = PathBuf::from("backups").join(format!("elzevir-{id}.age"));
+    let scope = cap_std::fs::Dir::open_ambient_dir(dir, cap_std::ambient_authority())
+        .map_err(|_| "Institution unavailable.")?;
+    let data = bounded(crate::backup_archive::scoped_file(&scope, &relative)?.into_std())?;
+    // Verify the same bytes that will be uploaded even if the source is replaced.
+    let stage = crate::private_temp::directory_in(dir)
+        .map_err(|_| "Cannot prepare a private backup check.")?;
+    let staged_file = stage.path().join("backup.age");
+    crate::backup_archive::write_new(&staged_file, &data)?;
+    let cancelled = progress.cloned();
+    let control = std::sync::Arc::new(move || cancelled.as_ref().is_some_and(|p| p(&[]).is_err()));
+    let manifest = crate::backup_archive::verify_controlled(
+        &staged_file,
+        &dir.join("backup.key"),
+        control,
+        Some(dir),
+    )?;
+    if manifest.id != id {
+        return Err("The selected backup no longer matches its record.".into());
+    }
+    drop(stage);
+    let digest = hash(&data);
+    runtime()?.block_on(async {
+        let op = operator(dir, &t)?;
+        let transfer = put(&op, data, &digest);
+        let Some(progress) = progress else {
+            return transfer.await;
+        };
+        progress(&[])?;
+        tokio::pin!(transfer);
+        loop {
+            tokio::select! {
+                result = &mut transfer => return result,
+                () = tokio::time::sleep(Duration::from_millis(250)) => progress(&[])?,
+            }
+        }
+    })?;
+    crate::private_record::publish(
+        dir,
+        &dir.join(format!("webdav-copy-{id}.json")),
+        &serde_json::to_vec(&Receipt {
+            binding: binding.to_owned(),
+            sha256: digest,
+        })
+        .map_err(|_| "Cannot encode transfer receipt.")?,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn copy_retry_download_and_corruption_are_checked() {
+        let op = Operator::new(opendal::services::Memory::default()).unwrap();
+        let data = b"institution archive".to_vec();
+        let digest = hash(&data);
+        put(&op, data.clone(), &digest).await.unwrap();
+        put(&op, data.clone(), &digest).await.unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("Bibliothèque São José");
+        std::fs::create_dir(&folder).unwrap();
+        let path = folder.join("Cópia recuperada.age");
+        get(&op, &digest, &path).await.unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), data);
+        let mut permissions = std::fs::metadata(&path).unwrap().permissions();
+        let original_permissions = permissions.clone();
+        permissions.set_readonly(true);
+        std::fs::set_permissions(&path, permissions).unwrap();
+        assert!(get(&op, &digest, &path).await.is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), data);
+        std::fs::set_permissions(&path, original_permissions).unwrap();
+        op.write(&digest, "different contents").await.unwrap();
+        let second = dir.path().join("second.age");
+        assert!(get(&op, &digest, &second).await.is_err());
+        assert!(!second.exists());
+        assert!(put(&op, data, &digest).await.is_err());
+    }
+
+    #[test]
+    fn authorizing_a_folder_preserves_full_backup_creation() {
+        let dir = tempfile::tempdir().unwrap();
+        let store = crate::open_store(dir.path()).unwrap();
+        let target = Target {
+            endpoint: "https://example.org/dav".into(),
+            username: "library".into(),
+        };
+        save_target(dir.path(), &target, b"local-only").unwrap();
+        let manifest = crate::backup_archive::create(
+            dir.path(),
+            "",
+            &dir.path().join("snapshot.age"),
+            Some(store.store.readers()),
+        )
+        .unwrap();
+        assert!(manifest.entries.iter().all(|e| !e.name.contains("webdav")));
+    }
+
+    #[test]
+    fn recovery_uses_the_reviewed_account_and_folder() {
+        let dir = tempfile::tempdir().unwrap();
+        let id = "f".repeat(32);
+        let digest = hash(b"backup");
+        let receipt = Receipt {
+            binding: "first".into(),
+            sha256: digest.clone(),
+        };
+        std::fs::write(
+            dir.path().join(format!("webdav-copy-{id}.json")),
+            serde_json::to_vec(&receipt).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(recovery_digest(dir.path(), &id, "first").unwrap(), digest);
+        assert!(recovery_digest(dir.path(), &id, "second").is_err());
+        assert!(recovery_digest(dir.path(), "../escaped", "first").is_err());
+    }
+
+    #[test]
+    fn folder_and_size_limits_are_checked_before_transfer() {
+        let t = Target {
+            endpoint: "https://user:secret@example.org/files".into(),
+            username: "library".into(),
+        };
+        assert!(t.validate().is_err());
+        let f = tempfile::tempfile().unwrap();
+        f.set_len(LIMIT + 1).unwrap();
+        assert!(bounded(f).is_err());
+        assert!(validate_digest("../backup").is_err());
+    }
+}

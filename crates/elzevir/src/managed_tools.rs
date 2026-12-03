@@ -15,19 +15,16 @@ const MAX_TOOL: u64 = 256 * 1024 * 1024;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, clap::ValueEnum)]
 #[serde(rename_all = "snake_case")]
 pub(crate) enum Tool {
-    Cloudflared,
     Rclone,
 }
 impl Tool {
     pub(crate) const fn name(self) -> &'static str {
         match self {
-            Self::Cloudflared => "cloudflared",
             Self::Rclone => "rclone",
         }
     }
     fn repository(self) -> &'static str {
         match self {
-            Self::Cloudflared => "cloudflare/cloudflared",
             Self::Rclone => "rclone/rclone",
         }
     }
@@ -74,10 +71,6 @@ fn asset_name(tool: Tool, version: &str) -> Result<String, String> {
         _ => return Err("tool platform unsupported".to_owned()),
     };
     Ok(match tool {
-        Tool::Cloudflared => format!(
-            "cloudflared-{platform}-{architecture}{}",
-            if cfg!(windows) { ".exe" } else { "" }
-        ),
         Tool::Rclone => format!("rclone-{version}-{platform}-{architecture}.zip"),
     })
 }
@@ -193,14 +186,6 @@ pub(crate) fn install(tool: Tool) -> Result<Installed, String> {
     )
 }
 
-pub(crate) fn ensure(tool: Tool) -> Result<PathBuf, String> {
-    if let Ok(path) = binary(tool) {
-        return Ok(path);
-    }
-    install(tool)?;
-    binary(tool)
-}
-
 fn installation_lock(tool: Tool, directory: &Path) -> Result<std::fs::File, String> {
     let lock_path = directory.join(format!(".{}.lock", tool.name()));
     if std::fs::symlink_metadata(&lock_path).is_ok() {
@@ -293,7 +278,6 @@ fn install_at(
         return Err("official tool checksum mismatch".to_owned());
     }
     let staged = match tool {
-        Tool::Cloudflared => package,
         Tool::Rclone => extract_rclone(&package, scratch.path(), &release.tag_name)?,
     };
     #[cfg(unix)]
@@ -335,7 +319,6 @@ fn check_version(
     let output = std::str::from_utf8(&checked.stdout).map_err(|_| "invalid tool version output")?;
     let first = output.lines().next().ok_or("tool version output absent")?;
     let expected_version = match tool {
-        Tool::Cloudflared => format!("cloudflared version {version}"),
         Tool::Rclone => format!("rclone {version}"),
     };
     if !checked.success
@@ -553,19 +536,32 @@ mod tests {
     }
     impl Download for Fake {
         fn fetch(&self, url: &str, output: &mut dyn Write, _limit: u64) -> Result<(), String> {
-            let binary = b"fictional executable";
+            let asset = asset_name(Tool::Rclone, "2026.11.0")?;
+            let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+            zip.start_file(
+                format!(
+                    "{}/{}",
+                    asset.trim_end_matches(".zip"),
+                    Tool::Rclone.filename()
+                ),
+                zip::write::SimpleFileOptions::default()
+                    .last_modified_time(zip::DateTime::default()),
+            )
+            .unwrap();
+            zip.write_all(b"fictional executable").unwrap();
+            let binary = zip.finish().unwrap().into_inner();
             if url.ends_with("/latest") {
                 let digest = if self.bad_hash {
                     "0".repeat(64)
                 } else {
-                    format!("{:x}", sha2::Sha256::digest(binary))
+                    format!("{:x}", sha2::Sha256::digest(&binary))
                 };
-                let document = serde_json::json!({"tag_name":"2026.11.0","assets":[{"name":asset_name(Tool::Cloudflared,"2026.11.0")?,"digest":format!("sha256:{digest}"),"size":binary.len()}]});
+                let document = serde_json::json!({"tag_name":"2026.11.0","assets":[{"name":asset_name(Tool::Rclone,"2026.11.0")?,"digest":format!("sha256:{digest}"),"size":binary.len()}]});
                 output
                     .write_all(&serde_json::to_vec(&document).unwrap())
                     .unwrap();
             } else {
-                output.write_all(binary).unwrap();
+                output.write_all(&binary).unwrap();
             }
             Ok(())
         }
@@ -575,7 +571,7 @@ mod tests {
             self.runs.set(self.runs.get() + 1);
             Ok(Output {
                 success: true,
-                stdout: b"cloudflared version 2026.11.0".to_vec(),
+                stdout: b"rclone 2026.11.0".to_vec(),
             })
         }
     }
@@ -586,10 +582,10 @@ mod tests {
             bad_hash: false,
             runs: Cell::new(0),
         };
-        install_at(Tool::Cloudflared, directory.path(), &source, &source).unwrap();
-        let binary = binary_at(Tool::Cloudflared, directory.path()).unwrap();
+        install_at(Tool::Rclone, directory.path(), &source, &source).unwrap();
+        let binary = binary_at(Tool::Rclone, directory.path()).unwrap();
         std::fs::write(&binary, b"tampered").unwrap();
-        assert!(binary_at(Tool::Cloudflared, directory.path()).is_err());
+        assert!(binary_at(Tool::Rclone, directory.path()).is_err());
         assert_eq!(source.runs.get(), 1);
     }
     #[test]
@@ -599,9 +595,9 @@ mod tests {
             bad_hash: true,
             runs: Cell::new(0),
         };
-        assert!(install_at(Tool::Cloudflared, directory.path(), &source, &source).is_err());
+        assert!(install_at(Tool::Rclone, directory.path(), &source, &source).is_err());
         assert_eq!(source.runs.get(), 0);
-        assert!(!directory.path().join(Tool::Cloudflared.filename()).exists());
+        assert!(!directory.path().join(Tool::Rclone.filename()).exists());
     }
     #[test]
     fn concurrent_readers_prevent_replacement_until_both_release_the_tool() {
@@ -610,14 +606,14 @@ mod tests {
             bad_hash: false,
             runs: Cell::new(0),
         };
-        install_at(Tool::Cloudflared, directory.path(), &source, &source).unwrap();
-        let first = lease_at(Tool::Cloudflared, directory.path()).unwrap();
-        let second = lease_at(Tool::Cloudflared, directory.path()).unwrap();
-        assert!(install_at(Tool::Cloudflared, directory.path(), &source, &source).is_err());
+        install_at(Tool::Rclone, directory.path(), &source, &source).unwrap();
+        let first = lease_at(Tool::Rclone, directory.path()).unwrap();
+        let second = lease_at(Tool::Rclone, directory.path()).unwrap();
+        assert!(install_at(Tool::Rclone, directory.path(), &source, &source).is_err());
         drop(first);
-        assert!(install_at(Tool::Cloudflared, directory.path(), &source, &source).is_err());
+        assert!(install_at(Tool::Rclone, directory.path(), &source, &source).is_err());
         drop(second);
-        install_at(Tool::Cloudflared, directory.path(), &source, &source).unwrap();
+        install_at(Tool::Rclone, directory.path(), &source, &source).unwrap();
     }
     struct MutatingRunner;
     impl Runner for MutatingRunner {
@@ -625,7 +621,7 @@ mod tests {
             std::fs::write(request.program, b"changed during version check").unwrap();
             Ok(Output {
                 success: true,
-                stdout: b"cloudflared version 2026.11.0".to_vec(),
+                stdout: b"rclone 2026.11.0".to_vec(),
             })
         }
     }
@@ -636,22 +632,14 @@ mod tests {
             bad_hash: false,
             runs: Cell::new(0),
         };
-        assert!(
-            install_at(
-                Tool::Cloudflared,
-                directory.path(),
-                &source,
-                &MutatingRunner
-            )
-            .is_err()
-        );
-        assert!(!directory.path().join(Tool::Cloudflared.filename()).exists());
+        assert!(install_at(Tool::Rclone, directory.path(), &source, &MutatingRunner).is_err());
+        assert!(!directory.path().join(Tool::Rclone.filename()).exists());
     }
     #[test]
     fn interrupted_tool_publication_recovers_old_or_finishes_new_without_network() {
         for new_published in [false, true] {
             let directory = tempfile::tempdir().unwrap();
-            let tool = Tool::Cloudflared;
+            let tool = Tool::Rclone;
             let source = Fake {
                 bad_hash: false,
                 runs: Cell::new(0),
@@ -700,15 +688,15 @@ mod tests {
             }
         }
         for (output, accepted) in [
-            ("cloudflared version 2026.11.0", true),
-            ("cloudflared version 2026.11.0 (built for fixture)", true),
-            ("cloudflared version 2026.11.01", false),
+            ("rclone 2026.11.0", true),
+            ("rclone 2026.11.0 (built for fixture)", true),
+            ("rclone 2026.11.01", false),
         ] {
             assert_eq!(
                 check_version(
                     &Probe(output),
                     Path::new("fictional"),
-                    Tool::Cloudflared,
+                    Tool::Rclone,
                     "2026.11.0"
                 )
                 .is_ok(),

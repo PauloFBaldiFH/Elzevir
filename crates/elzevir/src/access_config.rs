@@ -77,3 +77,110 @@ impl StaffMode {
         }
     }
 }
+
+/// Preserve host isolation for installations that still have a provisioned proxy.
+pub(crate) fn check_previous_hosts(
+    directory: &std::path::Path,
+    current: &StaffMode,
+) -> Result<(), String> {
+    #[derive(Deserialize)]
+    struct Intent {
+        schema: u8,
+        enforce_hosts: bool,
+        catalog: String,
+        staff: String,
+    }
+    #[derive(Deserialize)]
+    struct Identity {
+        schema: u8,
+        ready: bool,
+        #[serde(alias = "hosts")]
+        hostnames: Option<Hosts>,
+    }
+    #[derive(Deserialize)]
+    struct Hosts {
+        opac: String,
+        staff: String,
+    }
+    for (name, broker) in [
+        ("secrets/cf-intent.json", false),
+        ("secrets/broker.json", true),
+    ] {
+        let path = directory.join(name);
+        match std::fs::symlink_metadata(&path) {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(_) => return Err("Cannot read previous host policy.".into()),
+            Ok(_) => {}
+        }
+        let bytes = zeroize::Zeroizing::new(crate::installation::read_private(&path, 16384)?);
+        let invalid = "Invalid previous host policy.";
+        let hosts = if broker {
+            let identity: Identity = serde_json::from_slice(&bytes).map_err(|_| invalid)?;
+            if identity.schema != 1 {
+                return Err(invalid.into());
+            }
+            if !identity.ready {
+                continue;
+            }
+            identity.hostnames.ok_or(invalid)?
+        } else {
+            let intent: Intent = serde_json::from_slice(&bytes).map_err(|_| invalid)?;
+            if intent.schema != 1 {
+                return Err(invalid.into());
+            }
+            if !intent.enforce_hosts {
+                continue;
+            }
+            Hosts {
+                opac: intent.catalog,
+                staff: intent.staff,
+            }
+        };
+        let mut expected = StaffMode::Hostname {
+            catalog_host: hosts.opac,
+            staff_host: hosts.staff,
+        };
+        expected.validate(None).map_err(|_| invalid)?;
+        if *current != expected {
+            return Err(
+                "The configured catalog and staff hostnames must match the previous proxy policy."
+                    .into(),
+            );
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod previous_policy_tests {
+    use super::*;
+
+    #[test]
+    fn previous_host_policy_is_checked_before_local_http_starts() {
+        let dir = tempfile::tempdir().unwrap();
+        let secrets = dir.path().join("secrets");
+        std::fs::create_dir(&secrets).unwrap();
+        let current = StaffMode::Hostname {
+            catalog_host: "library.example".into(),
+            staff_host: "staff.example".into(),
+        };
+        for (name, json) in [
+            (
+                "cf-intent.json",
+                r#"{"schema":1,"enforce_hosts":true,"catalog":"library.example","staff":"staff.example"}"#,
+            ),
+            (
+                "broker.json",
+                r#"{"schema":1,"ready":true,"hostnames":{"opac":"library.example","staff":"staff.example"}}"#,
+            ),
+        ] {
+            let path = secrets.join(name);
+            std::fs::write(&path, json).unwrap();
+            check_previous_hosts(dir.path(), &current).unwrap();
+            assert!(check_previous_hosts(dir.path(), &StaffMode::default()).is_err());
+            std::fs::write(&path, "{}").unwrap();
+            assert!(check_previous_hosts(dir.path(), &current).is_err());
+            std::fs::remove_file(path).unwrap();
+        }
+    }
+}

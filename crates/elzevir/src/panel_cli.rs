@@ -250,6 +250,7 @@ impl Collector {
             manual_job: self.manual_job.clone(),
             manual_export_refused: self.manual_export_refused,
             review: self.restore.as_ref().map(|r| r.review.clone()),
+            object_destination: crate::object_storage::descriptor(&self.directory),
             backup_folder: Some(self.directory.join("backups")),
             latest: self.latest.as_ref().map(|release| release.tag_name.clone()),
             update_available: self.latest.as_ref().is_some_and(|release| {
@@ -268,14 +269,6 @@ impl Collector {
         }
         // Unreadable cloud or broker state is shown as unknown in the panel, not as an error.
         result.cloud = crate::cloud::view(&self.directory).ok();
-        result.remote_address = crate::broker::observe(&self.directory).ok().flatten();
-        // Invalid private configuration becomes unavailable, never a successful registration.
-        result.domain = crate::broker::domain_status(&self.directory).ok();
-        result.tunnel = match crate::tunnel_observe::observe(&self.directory) {
-            Ok(Some(tunnel)) => elzevir_panel::TunnelState::Configured(tunnel),
-            Ok(None) => elzevir_panel::TunnelState::NotConfigured,
-            Err(_) => elzevir_panel::TunnelState::Unavailable,
-        };
         // Client-side jobs are separate from the daemon that they may need to stop.
         self.host_history(&mut result);
         // Observation failure is represented as missing policy/history, never fake success.
@@ -365,16 +358,6 @@ impl Collector {
                     }
                 }
             }
-            result.authorization_uris = receipts
-                .iter()
-                .filter(|receipt| receipt.action == "cloudflare_login")
-                .filter_map(|receipt| receipt.authorization_uri.clone())
-                .collect();
-            result.broker_authorization_uris = receipts
-                .iter()
-                .filter(|receipt| receipt.action == "broker")
-                .filter_map(|receipt| receipt.authorization_uri.clone())
-                .collect();
             result.jobs.extend(
                 receipts
                     .into_iter()
@@ -644,8 +627,7 @@ impl Collector {
                 };
                 crate::admin::backup_policy(&info, policy)?;
             }
-            Operation::Address(_)
-            | Operation::Cloud(_)
+            Operation::Cloud(_)
             | Operation::Server(_)
             | Operation::Settings { .. }
             | Operation::ApplyRestore(_)
@@ -655,12 +637,7 @@ impl Collector {
             | Operation::Update { .. }
             | Operation::RecoverUpdate { .. }
             | Operation::CheckUpdates
-            | Operation::InstallCloudflared
-            | Operation::InstallRclone
-            | Operation::TestStaff
-            | Operation::TestTunnel
-            | Operation::CloudflareLogin
-            | Operation::CloudflareSetup { .. } => {
+            | Operation::InstallRclone => {
                 return Err("invalid host operation dispatch".to_owned());
             }
             Operation::ExportKey { .. } | Operation::ExportArtifact { .. } => {
@@ -756,40 +733,6 @@ impl Collector {
             Operation::ExportArtifact { id, folder } => {
                 Some(self.export_task(id, Path::new(folder))?)
             }
-            Operation::Address(action) => Some(crate::host_jobs::Task::Broker {
-                setup: crate::broker::panel_setup(
-                    self.config
-                        .as_deref()
-                        .ok_or("address requires a configuration file")?,
-                    action,
-                )?,
-            }),
-            Operation::CloudflareSetup {
-                catalog,
-                staff,
-                name,
-                service,
-                protocol,
-            } => Some(crate::host_jobs::Task::CloudflareSetup {
-                setup: crate::cloudflare::Setup {
-                    config: self
-                        .config
-                        .as_ref()
-                        .ok_or("tunnel setup requires a configuration file")?
-                        .clone(),
-                    catalog: catalog.clone(),
-                    staff: staff.clone(),
-                    name: name.clone(),
-                    service: service.clone(),
-                    protocol: protocol.clone(),
-                },
-            }),
-            Operation::CloudflareLogin => Some(crate::host_jobs::Task::CloudflareLogin),
-            Operation::TestStaff => Some(crate::host_jobs::Task::TestStaff),
-            Operation::TestTunnel => Some(crate::host_jobs::Task::TestTunnel),
-            Operation::InstallCloudflared => Some(crate::host_jobs::Task::InstallTool {
-                tool: crate::managed_tools::Tool::Cloudflared,
-            }),
             Operation::InstallRclone => Some(crate::host_jobs::Task::InstallTool {
                 tool: crate::managed_tools::Tool::Rclone,
             }),

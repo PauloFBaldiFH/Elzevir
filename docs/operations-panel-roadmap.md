@@ -121,3 +121,10 @@ The PR #304 integrated Milestone D into `be79b410`. Milestone E meets the 08 opp
 ## Milestone F and the next review
 
 The first-use wizard now ends with a review and an explicit service decision. The terminal exercise follows the operator into the live staff site and checks how an invalid installation is diagnosed. The next architecture study covers storage and tunnel adapters independently. Its acceptance criteria and the remaining cross-platform checks are recorded with the [Milestone F evidence](evidence/milestone-f/README.md).
+
+
+## Current acceptance scope
+
+The panel shows the configured and observed HTTP listener, local URLs and local HTTP checks. The institution manages any reverse proxy and its credentials separately. Existing installations should preserve their catalog and staff host rules during migration. Previously installed proxy services remain under operator control.
+
+Manual OpenDAL WebDAV copies are limited to 8 MiB. Legacy plans default to preserving remote archives, including after restoration. Remaining storage acceptance covers native Windows permissions, large transfers interrupted around the receipt boundary and guided recovery before migration of scheduled destinations.

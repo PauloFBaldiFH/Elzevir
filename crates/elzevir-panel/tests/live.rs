@@ -178,7 +178,7 @@ fn wildcard_binding_is_rendered_as_a_local_address_not_a_publication_claim() {
         let text = screen(&panel, "en");
         assert!(text.contains(local));
         assert!(text.contains("HTTP not tested"));
-        assert!(text.contains("Public HTTPS test: Not read"));
+        assert!(!text.contains("Public HTTPS"));
     }
 }
 
@@ -321,7 +321,6 @@ fn addresses_separate_loaded_configuration_observation_and_local_tests() {
             };
         }
     }
-    panel.tunnel_tab = elzevir_panel::TunnelTab::Test;
     for lang in ["en", "pt-BR"] {
         let text = screen(&panel, lang);
         assert!(text.contains("http://staff.example:8080/equipe"));
@@ -347,104 +346,6 @@ fn addresses_separate_loaded_configuration_observation_and_local_tests() {
         panel.diagnostics.requested,
         Some(elzevir_panel::ObservationRequest::TestAddresses)
     );
-}
-
-#[test]
-fn interactive_cloudflare_sign_in_displays_only_the_projected_browser_link() {
-    let mut panel = connected();
-    panel.section = elzevir_panel::Section::Addresses;
-    if let Mode::Live(state) = &mut panel.mode {
-        let sample = state.snapshot.as_mut().unwrap();
-        sample
-            .operations
-            .authorization_uris
-            .push("https://dash.cloudflare.com/argotunnel?callback=fictional".to_owned());
-        sample
-            .operations
-            .broker_authorization_uris
-            .push("https://broker.example.org/device".into());
-    }
-    for language in ["en", "pt-BR"] {
-        panel.tunnel_tab = elzevir_panel::TunnelTab::Manage;
-        let free = screen(&panel, language);
-        assert!(
-            free.contains("broker.example.org/device") && !free.contains("dash.cloudflare.com")
-        );
-        panel.tunnel_tab = elzevir_panel::TunnelTab::OwnDomain;
-        let rendered = screen(&panel, language);
-        assert!(!rendered.contains("broker.example.org/device"));
-        assert!(rendered.contains("dash.cloudflare.com/argotunnel?callback=fictional"));
-        assert!(!rendered.contains("op-authorize-uri"));
-        assert!(!rendered.contains("PRIVATE KEY"));
-    }
-}
-
-#[test]
-fn public_tunnel_test_and_log_tabs_never_conflate_a_gate_with_a_failure() {
-    let mut panel = connected();
-    panel.section = elzevir_panel::Section::Addresses;
-    if let Mode::Live(state) = &mut panel.mode {
-        state.snapshot.as_mut().unwrap().operations.tunnel =
-            elzevir_panel::TunnelState::Configured(elzevir_panel::Tunnel {
-                catalog: "https://catalog.example.org/".to_owned(),
-                staff: "https://staff.example.org/equipe".to_owned(),
-                staff_tested_at: None,
-                catalog_check: elzevir_panel::PublicCheck::Ok,
-                staff_check: elzevir_panel::PublicCheck::Protected,
-                tested_at: Some("2026-11-17T00:00:00Z".to_owned()),
-                logs: elzevir_panel::TunnelLog::Ready {
-                    events: vec!["tunnel-event-connected"],
-                    omitted: 1,
-                },
-            });
-    }
-    for (language, gate, event) in [
-        (
-            "en",
-            "Access restricted (HTTP 401/403)",
-            "Connector registered",
-        ),
-        (
-            "pt-BR",
-            "Acesso restrito (HTTP 401/403)",
-            "Conector registrou",
-        ),
-    ] {
-        panel.tunnel_tab = elzevir_panel::TunnelTab::Test;
-        let tested = screen(&panel, language);
-        assert!(tested.contains(gate));
-        assert!(tested.contains("catalog.example.org"));
-        panel.tunnel_tab = elzevir_panel::TunnelTab::Log;
-        let logged = screen(&panel, language);
-        assert!(logged.contains(event));
-        assert!(!logged.contains("tunnel-event-connected"));
-    }
-}
-
-#[test]
-fn remote_staff_password_is_masked_while_editing_and_confirming_in_both_languages() {
-    use elzevir_panel::{AddressOperation, Form, Operation, Section};
-    let mut panel = connected();
-    panel.section = Section::Addresses;
-    let mut form = Form::new(Operation::Address(AddressOperation::Staff {
-        username: "operator".to_owned(),
-        password: "fictional-private-password".to_owned(),
-        cidrs: String::new(),
-    }));
-    form.field = 1;
-    panel.form = Some(form);
-    for language in ["en", "pt-BR"] {
-        let editing = screen(&panel, language);
-        assert!(!editing.contains("fictional-private-password"));
-        assert!(editing.contains("********"));
-    }
-    panel.form.as_mut().unwrap().field = 3;
-    for language in ["en", "pt-BR"] {
-        let confirmed = screen(&panel, language);
-        assert!(!confirmed.contains("fictional-private-password"));
-        assert!(confirmed.contains("********"));
-    }
-    assert!(!format!("{panel:?}").contains("fictional-private-password"));
 }
 
 #[test]
@@ -496,62 +397,6 @@ fn cloud_provider_answers_are_masked_and_bound_to_the_current_question_revision(
     assert!(
         matches!(&panel.diagnostics.requested,Some(ObservationRequest::Operate(Operation::Cloud(CloudOperation::Answer {revision,..}))) if *revision=="b".repeat(32))
     );
-}
-
-#[test]
-fn domain_flow_distinguishes_registration_connector_and_public_test_results() {
-    use elzevir_panel::{ConnectorState, DomainPhase, DomainStatus, Section};
-    let mut panel = connected();
-    panel.section = Section::Addresses;
-    if let Mode::Live(state) = &mut panel.mode {
-        state.snapshot.as_mut().unwrap().operations.domain = Some(DomainStatus {
-            broker_url: "https://broker.elzevir.app".to_owned(),
-            domain: "elzevir.app".to_owned(),
-            phase: DomainPhase::Provisioning,
-            catalog: Some("fictional.elzevir.app".to_owned()),
-            staff: Some("fictional-admin.elzevir.app".to_owned()),
-            failure: None,
-            registration_at: None,
-            connector_at: "2026-11-17T00:00:00Z".into(),
-            poll_seconds: None,
-            connector: ConnectorState::Stopped,
-            staff_allow_cidrs: vec!["192.0.2.0/24".to_owned()],
-            remote_status: None,
-        });
-    }
-    panel.tunnel_tab = elzevir_panel::TunnelTab::Manage;
-    for (language, phase, connector) in [
-        ("en", "Provisioning DNS and tunnel", "Stopped"),
-        ("pt-BR", "Provisionando DNS e túnel", "Parado"),
-    ] {
-        let rendered = screen(&panel, language);
-        assert!(rendered.contains(phase));
-        assert!(rendered.contains(connector));
-        assert!(rendered.contains("https://fictional.elzevir.app"));
-        assert!(rendered.contains("fictional-admin.elzevir.app"));
-        assert!(rendered.contains("192.0.2.0/24"));
-        assert!(!rendered.contains("domain-"));
-        assert!(!rendered.contains("device_code"));
-    }
-}
-
-#[test]
-fn registration_form_explains_the_default_broker_in_both_languages() {
-    use elzevir_panel::{AddressOperation, Form, Operation, Section};
-    let mut panel = connected();
-    panel.section = Section::Addresses;
-    panel.form = Some(Form::new(Operation::Address(AddressOperation::Enroll {
-        base: String::new(),
-        institution: "Fictional library".to_owned(),
-        email: "fictional@example.org".to_owned(),
-        name: "fictional".to_owned(),
-        service: "elzevir".to_owned(),
-    })));
-    for language in ["en", "pt-BR"] {
-        let rendered = screen(&panel, language);
-        assert!(rendered.contains("broker.elzevir.app"), "{rendered}");
-        assert!(!rendered.contains("broker-url"));
-    }
 }
 
 #[test]
@@ -870,107 +715,6 @@ fn cloud_tabs_show_destination_quota_pending_status_and_bound_actions() {
 }
 
 #[test]
-fn narrow_and_ascii_sharing_show_only_the_catalog_and_escape_returns_to_addresses() {
-    use elzevir_panel::{PublicCheck, Section, Tunnel, TunnelState, TunnelTab};
-    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-    let mut panel = connected();
-    panel.section = Section::Addresses;
-    panel.tunnel_tab = TunnelTab::Share;
-    if let Mode::Live(state) = &mut panel.mode {
-        state.snapshot.as_mut().unwrap().operations.tunnel = TunnelState::Configured(Tunnel {
-            catalog: "https://public.elzevir.app/".into(),
-            staff: "https://staff.elzevir.app/equipe".into(),
-            catalog_check: PublicCheck::NotRun,
-            staff_check: PublicCheck::NotRun,
-            tested_at: None,
-            staff_tested_at: None,
-            logs: elzevir_panel::TunnelLog::default(),
-        });
-    }
-    for (width, ascii) in [(52, false), (120, true)] {
-        let mut terminal = Terminal::new(TestBackend::new(width, 24)).unwrap();
-        terminal
-            .draw(|frame| draw(frame, &panel, &Messages::new("pt-BR").unwrap(), ascii))
-            .unwrap();
-        let buffer = terminal
-            .backend()
-            .buffer()
-            .content
-            .iter()
-            .map(ratatui::buffer::Cell::symbol)
-            .collect::<String>();
-        assert!(buffer.contains("https://public.elzevir.app/"));
-        assert!(!buffer.contains("staff.elzevir.app"));
-        assert!(!buffer.contains(['▀', '▄', '█']));
-    }
-    panel.handle(
-        &Event::Key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE)),
-        52,
-        24,
-    );
-    assert_eq!(panel.tunnel_tab, TunnelTab::Addresses);
-}
-
-#[test]
-fn managing_addresses_exposes_saved_enrollment_and_reports_disabled_staff() {
-    use elzevir_panel::{AddressOperation, Operation, RemoteAddress, Section, TunnelTab};
-    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-    let mut panel = connected();
-    panel.section = Section::Addresses;
-    if let Mode::Live(state) = &mut panel.mode {
-        state.snapshot.as_mut().unwrap().operations.remote_address = Some(RemoteAddress {
-            at: "2026-11-20T12:00:00Z".into(),
-            listed: false,
-            staff_remote: false,
-        });
-    }
-    let press = |panel: &mut Panel, code| {
-        panel.handle(
-            &Event::Key(KeyEvent::new(code, KeyModifiers::NONE)),
-            140,
-            30,
-        );
-    };
-    press(&mut panel, KeyCode::Char(']'));
-    assert_eq!(panel.tunnel_tab, TunnelTab::Manage);
-    let rendered = screen(&panel, "en");
-    assert!(rendered.contains("Remote staff access: disabled"));
-    insta::assert_snapshot!("manage_addresses", rendered);
-    press(&mut panel, KeyCode::Char('S'));
-    assert!(panel.form.is_none());
-    press(&mut panel, KeyCode::Char('G'));
-    assert!(matches!(
-        panel.form.as_ref().unwrap().operation,
-        Operation::Address(AddressOperation::Resume { .. })
-    ));
-    press(&mut panel, KeyCode::Esc);
-    press(&mut panel, KeyCode::Char('g'));
-    assert!(!panel.form.as_ref().unwrap().labels.contains(&"broker-url"));
-    press(&mut panel, KeyCode::F(2));
-    assert_eq!(
-        panel.form.as_ref().unwrap().labels.last(),
-        Some(&"broker-url")
-    );
-}
-
-#[test]
-fn advanced_broker_field_stays_visible_at_compact_sizes() {
-    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-    let mut panel = connected();
-    panel.section = elzevir_panel::Section::Addresses;
-    for code in [KeyCode::Char('g'), KeyCode::F(2), KeyCode::Char('Z')] {
-        panel.handle(&Event::Key(KeyEvent::new(code, KeyModifiers::NONE)), 80, 18);
-    }
-    for height in [18, 24] {
-        for lang in ["en", "pt-BR"] {
-            let shown = sized_screen(&panel, lang, 80, height);
-            assert!(shown.contains("Broker HTTPS"), "{shown}");
-            assert!(shown.contains("Z▏"), "{shown}");
-        }
-    }
-}
-
-#[test]
 fn dashboard_reports_a_published_backup_even_after_an_export_failure() {
     let mut panel = connected();
     if let Mode::Live(state) = &mut panel.mode {
@@ -1095,7 +839,6 @@ fn cloud_connections_route_browser_guidance_to_the_active_worker_sign_in() {
     if let Mode::Live(state) = &mut panel.mode {
         let ops = &mut state.snapshot.as_mut().unwrap().operations;
         ops.cloud = Some(elzevir_panel::CloudView::default());
-        ops.authorization_uris.push(public_login.into());
         ops.cloud_authorization_uri = Some(worker_login.into());
     }
     panel.access_help = Some("address-terminal");
@@ -1107,7 +850,7 @@ fn cloud_connections_route_browser_guidance_to_the_active_worker_sign_in() {
     assert!(desktop.contains(worker_login) && desktop.contains("browser on this computer"));
     panel.section = elzevir_panel::Section::Addresses;
     let addresses = screen(&panel, "en");
-    assert!(addresses.contains(public_login) && !addresses.contains(worker_login));
+    assert!(!addresses.contains(public_login) && !addresses.contains(worker_login));
     if let Mode::Live(state) = &mut panel.mode {
         state
             .snapshot
@@ -1213,52 +956,19 @@ fn restore_from_a_download_is_only_offered_for_the_observed_destination() {
 }
 
 #[test]
-fn choosing_an_address_route_in_a_compact_terminal_starts_no_job() {
+fn compact_addresses_only_offers_local_checks() {
     use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
     let mut panel = connected();
     panel.section = elzevir_panel::Section::Addresses;
-    let press = |panel: &mut Panel, code| {
-        panel.handle(&Event::Key(KeyEvent::new(code, KeyModifiers::NONE)), 80, 24);
-    };
-    for label in ["Endereço gratuito", "Domínio próprio"] {
-        assert!(sized_screen(&panel, "pt-BR", 80, 24).contains(label));
+    let render = sized_screen(&panel, "pt-BR", 80, 24);
+    assert!(render.contains("127.0.0.1:8080"));
+    assert!(render.contains("Testar acessos locais"));
+    for key in ['t', 'T', 'Q', 'g', 'l', 's', 'm', 'w'] {
+        panel.handle(
+            &Event::Key(KeyEvent::new(KeyCode::Char(key), KeyModifiers::NONE)),
+            80,
+            24,
+        );
+        assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
     }
-    press(&mut panel, KeyCode::Char(']'));
-    assert!(sized_screen(&panel, "pt-BR", 80, 24).contains("Recuperar endereço"));
-    press(&mut panel, KeyCode::Char(']'));
-    assert!(sized_screen(&panel, "pt-BR", 80, 24).contains("Autorizar Cloudflare"));
-    assert!(panel.diagnostics.requested.is_none() && panel.form.is_none());
-    press(&mut panel, KeyCode::Char('s'));
-    assert!(matches!(
-        panel.form.as_ref().unwrap().operation,
-        elzevir_panel::Operation::CloudflareSetup { .. }
-    ));
-    press(&mut panel, KeyCode::Esc);
-    assert!(panel.diagnostics.requested.is_none() && panel.form.is_none());
-}
-
-#[test]
-fn publication_keeps_the_review_open_until_catalog_and_staff_names_differ() {
-    use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyModifiers};
-    let mut panel = connected();
-    panel.section = elzevir_panel::Section::Addresses;
-    panel.handle(
-        &Event::Key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::NONE)),
-        80,
-        24,
-    );
-    for staff in ["", "Catalog.example."] {
-        let form = panel.form.as_mut().unwrap();
-        form.values[0] = "catalog.example".to_owned();
-        form.values[1] = staff.to_owned();
-        panel.submit_form();
-        assert!(panel.form.is_some() && panel.diagnostics.requested.is_none());
-    }
-    panel.form.as_mut().unwrap().values[1] = "staff.example".to_owned();
-    panel.submit_form();
-    assert!(
-        matches!(panel.diagnostics.requested, Some(elzevir_panel::ObservationRequest::Operate(
-        elzevir_panel::Operation::CloudflareSetup { ref catalog, ref staff, .. }
-    )) if catalog == "catalog.example" && staff == "staff.example")
-    );
 }

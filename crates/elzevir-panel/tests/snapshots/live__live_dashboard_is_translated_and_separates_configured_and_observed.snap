@@ -6,8 +6,8 @@ expression: "screen(&panel, \"en\")"
        Overview             Backup             Access              Service            Updates             Health            Settings
   Installation overview
 
-   Server                            Data protection                   Internet access                  Updates
-   * Running                         * Not read                        * Not read                       * No release check
+   Server                            Data protection                   Local catalog                    Updates
+   * Running                         * Not read                        * No release check               * No release check
 
 
    Computer resources                                                  Protection and service
@@ -21,11 +21,11 @@ expression: "screen(&panel, \"en\")"
    Database: 4.0 MiB
 
    Addresses and access
-   Local HTTP not tested   |   Public HTTPS test: Not read
+   Local HTTP not tested
    Configured listener: 127.0.0.1:0   |   Active listener: 127.0.0.1:8080
    Local catalog         http://127.0.0.1:8080/                                                                   Copy        - Open
    Local staff           http://127.0.0.1:8080/equipe                                                             Copy        - Open
-   LAN catalog           No address observed                                                                     - Copy       - Open
+
 
 
             Backup center                      Restore data                  Addresses and access                    Settings

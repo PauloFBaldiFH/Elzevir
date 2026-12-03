@@ -9,6 +9,8 @@ use std::{
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Plan {
+    #[serde(default)]
+    pub delete_expired: bool,
     pub id: String,
     pub name: String,
     pub connection: String,
@@ -111,7 +113,7 @@ pub(crate) fn load(directory: &Path) -> Result<Vec<Plan>, String> {
     Ok(catalog.plans)
 }
 fn save(directory: &Path, plans: Vec<Plan>) -> Result<(), String> {
-    crate::broker::publish(
+    crate::private_record::publish(
         directory,
         &directory.join("cloud-plans.json"),
         &serde_json::to_vec(&Catalog { plans }).map_err(|_| "cannot encode cloud plans")?,
@@ -142,6 +144,7 @@ pub(crate) fn upsert(directory: &Path, definition: Definition) -> Result<Plan, S
         return Err("existing cloud plan not found".to_owned());
     }
     let plan = Plan {
+        delete_expired: false,
         id: id.clone(),
         name: definition.name,
         connection: definition.connection,
@@ -240,7 +243,7 @@ fn save_ledger(directory: &Path, ledger: &Ledger) -> Result<(), String> {
     if bytes.len() > 4 * 1024 * 1024 || ledger.artifacts.len() > 8192 {
         return Err("remote artifact ownership limit exceeded".to_owned());
     }
-    crate::broker::publish(directory, &directory.join("cloud-artifacts.json"), &bytes)?;
+    crate::private_record::publish(directory, &directory.join("cloud-artifacts.json"), &bytes)?;
     #[cfg(unix)]
     std::fs::File::open(directory)
         .and_then(|f| f.sync_all())
@@ -512,7 +515,7 @@ fn send(
     };
     save_ledger(directory, &ledger)?;
     result?;
-    if retain(directory, plan, &mut ledger, backend).is_err() {
+    if plan.delete_expired && retain(directory, plan, &mut ledger, backend).is_err() {
         tracing::warn!(event = "cloud.retention_failed");
     }
     Ok(())
@@ -527,7 +530,13 @@ fn retain(
         .artifacts
         .iter()
         .rev()
-        .filter(|a| a.plan == plan.id && a.state == TransferState::Verified && a.digest.is_some())
+        .filter(|a| {
+            a.plan == plan.id
+                && a.connection == plan.connection
+                && a.folder == plan.folder
+                && a.state == TransferState::Verified
+                && a.digest.is_some()
+        })
         .skip(usize::from(plan.keep.max(1)))
         .cloned()
         .collect::<Vec<_>>();
@@ -592,6 +601,7 @@ pub(crate) fn restored(directory: &Path) -> Result<(), String> {
     let mut plans = load(directory)?;
     for plan in &mut plans {
         plan.daily = None;
+        plan.delete_expired = false;
     }
     save(directory, plans)
 }
@@ -619,7 +629,7 @@ pub(crate) fn summaries(directory: &Path) -> Result<Vec<elzevir_panel::CloudPlan
                 daily: plan.daily.map(|daily| {
                     format!("{:02}:{:02} {}", daily.hour, daily.minute, daily.time_zone)
                 }),
-                retention_pending: count > usize::from(plan.keep),
+                retention_pending: plan.delete_expired && count > usize::from(plan.keep),
             }
         })
         .collect())
@@ -861,9 +871,24 @@ mod tests {
             &backend,
         )
         .unwrap();
+        assert_eq!(backend.events.borrow().as_slice(), ["upload"]);
+        assert_eq!(ledger(directory.path()).unwrap().artifacts.len(), 4);
+        let mut plans = load(directory.path()).unwrap();
+        plans.first_mut().unwrap().delete_expired = true;
+        save(directory.path(), plans).unwrap();
+        backend.events.borrow_mut().clear();
+        execute_with(
+            directory.path(),
+            &plan.id,
+            &"a".repeat(32),
+            "config",
+            data.store.readers(),
+            &backend,
+        )
+        .unwrap();
         assert_eq!(
             *backend.events.borrow(),
-            ["upload".to_owned(), "b".repeat(32)]
+            ["upload".to_owned(), "c".repeat(32), "b".repeat(32)]
         );
         let after = ledger(directory.path()).unwrap();
         assert!(after.artifacts.iter().any(|artifact| artifact.id == other));

@@ -5,30 +5,15 @@ expression: text
 Elzevir TUI  0.0.0  |  Online  |  SQLite OK  |  Tantivy OK  |  http://catalog.example:8080/
      1 Início             2 Saúde            3 Acesso             4 Backup            5 Versões           6 Serviço           7 Ajustes
 
- Endereços e acesso pela internet
+Endereço configurado: 127.0.0.1:0
+Endereço em uso: 127.0.0.1:8080
 
-                Meus endereços                                Endereço gratuito                              Domínio próprio
+Catálogo local        http://catalog.example:8080/                                                                    Copiar       - Abrir
+Equipe local          http://staff.example:8080/equipe                                                                Copiar       - Abrir
 
+Teste HTTP do catálogo: OK
+Teste HTTP do formulário de login: Falha
+Início dos testes (UTC): 2026-11-16T12:00:00Z
+Testes feitos nesta máquina; DNS, TLS e acesso remoto não foram testados.
 
-  Testes                                                 Resultados observados neste computador
-     Testar acessos locais   - Testar ambos por HTTPS    O teste local consulta o catálogo e o login neste computador. Os testes públicos
-                  - HTTPS só da equipe                   consultam cada endereço HTTPS a partir deste host.
-                                                         Não foi possível observar a configuração do túnel público.
-
-                                                         Modo no arquivo carregado: Mesmo endereço
-                                                         Modo em execução: Nomes de host separados
-                                                         Nome de host do catálogo: catalog.example
-                                                         Nome de host da equipe: staff.example
-                                                         Catálogo (neste computador): http://catalog.example:8080/
-                                                         Equipe (neste computador): http://staff.example:8080/equipe
-                                                         Teste HTTP do catálogo: OK
-                                                         Teste HTTP do formulário de login: Falha
-                                                         Início dos testes (UTC): 2026-11-16T12:00:00Z
-                                                         v: testar catálogo e formulário de login | f: atualizar observações
-                                                         Testes feitos nesta máquina; DNS, TLS e acesso remoto não foram testados.
-
-                                                         Alternativas nas interfaces locais (sem teste de outro computador)
-                                                         Sem alternativas IP para este bind; nomes exigem DNS/hosts no cliente.
-           Testes                      Eventos                  - QR catálogo               - Anterior                    Próximo
-
- Tab foco   Enter selecionar   [ / ] telas   PgUp / PgDn detalhes
+                                                            Testar acessos locais
