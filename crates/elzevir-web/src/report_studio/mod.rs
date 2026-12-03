@@ -9,6 +9,7 @@ use std::sync::Arc;
 use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::reports::ConversionError;
 use elzevir_app::reports::studio::{Definition, Draft, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
@@ -294,15 +295,26 @@ fn convert(
     input: &mut Input,
 ) -> Response {
     let error = if input.format == "to_blocks" {
-        if let Some(definition) = Definition::from_sql(&input.sql) {
-            let Ok(json) = serde_json::to_string(&definition) else {
-                return StatusCode::INTERNAL_SERVER_ERROR.into_response();
-            };
-            input.definition = json;
-            input.mode = "blocks".into();
-            None
-        } else {
-            Some("studio-unconvertible")
+        match Definition::try_from_sql(&input.sql) {
+            Ok(definition) => {
+                let Ok(json) = serde_json::to_string(&definition) else {
+                    return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+                };
+                input.definition = json;
+                input.mode = "blocks".into();
+                None
+            }
+            Err(reason) => Some(match reason {
+                ConversionError::Statement => "studio-convert-statement",
+                ConversionError::Limit => "studio-convert-limit",
+                ConversionError::Columns => "studio-convert-columns",
+                ConversionError::Aggregation => "studio-convert-aggregation",
+                ConversionError::Source => "studio-convert-source",
+                ConversionError::Filter => "studio-convert-filter",
+                ConversionError::Parameter => "studio-convert-parameter",
+                ConversionError::Order => "studio-convert-order",
+                ConversionError::ExtraClause => "studio-convert-extra",
+            }),
         }
     } else if let Some(sql) = serde_json::from_str::<Definition>(&input.definition)
         .ok()

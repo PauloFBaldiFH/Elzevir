@@ -1493,7 +1493,15 @@ studio-mine = Meus relatórios
 studio-save-refused = Não foi possível salvar. Confira o título, o SQL e os limites da definição. Se outra revisão foi salva, reabra o relatório antes de editar.
 studio-to-sql = Substituir rascunho SQL por estes blocos
 studio-to-blocks = Substituir rascunho de blocos por este SQL
-studio-unconvertible = Os blocos não representam este SQL. A conversão exige campos únicos, filtro opcional com parâmetro usando = ou > com AND, OR ou NOT e ORDER BY item_id. Seu rascunho SQL foi preservado.
+studio-convert-statement = Para converter este rascunho, use uma única instrução SELECT escrita em ASCII.
+studio-convert-limit = O rascunho excede o limite de tamanho do editor de blocos. Encurte o SQL ou simplifique o filtro.
+studio-convert-columns = Selecione os campos do inventário pelo nome, sem repetir nenhum campo.
+studio-convert-aggregation = Use o editor SQL para funções de agregação e para as cláusulas GROUP BY e HAVING.
+studio-convert-source = Os blocos consultam a fonte inventory_v1. Use FROM inventory_v1 sem aliases ou junções.
+studio-convert-filter = Os filtros em blocos comparam campos usando =, <>, !=, <, <=, > ou >=. Use parênteses para agrupar condições com AND, OR ou NOT.
+studio-convert-parameter = Use o parâmetro :value em letras minúsculas à direita de cada comparação.
+studio-convert-order = Para converter este rascunho, ordene por identificador do exemplar com ORDER BY item_id ou ORDER BY item_id ASC.
+studio-convert-extra = O rascunho contém uma cláusula ou instrução adicional. Os blocos aceitam uma única consulta que termine em ORDER BY item_id ou ORDER BY item_id ASC.
 reports-chart = Gráfico
 reports-chart-scope = Maiores grupos do relatório completo, em ordem de contagem. O total é excluído.
 reports-chart-omitted = Outros grupos na tabela:
