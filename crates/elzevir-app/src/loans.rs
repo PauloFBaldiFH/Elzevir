@@ -110,6 +110,10 @@ pub struct CheckinRequest {
     pub desk: BranchId,
     /// When, in the library's time zone.
     pub at: Zoned,
+    /// A check-in of an Item not on loan records an in-house use:
+    /// `[circulation] record_local_use` of `elzevir.toml` (Koha: `RecordLocalUseOnReturn`).
+    #[serde(default)]
+    pub record_local_use: bool,
 }
 
 /// A checkin that happened.
@@ -132,6 +136,8 @@ pub struct CheckedIn {
     pub fine: Option<Money>,
     /// The hold the Item answers, if any (docs/specs/circulation/holds.md).
     pub hold: Option<CheckinHold>,
+    /// The check-in was recorded as an in-house use (Koha: `LocalUse`).
+    pub local_use: bool,
 }
 
 /// Why a checkin did not happen.

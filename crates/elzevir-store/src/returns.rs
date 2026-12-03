@@ -334,6 +334,15 @@ pub(crate) fn checkin(connection: &Connection, request: &CheckinRequest) -> Appl
         LostFound::default()
     };
     record_transfer(connection, done.destination, transfer, item.id, request).map_err(storage)?;
+    let local_use = done.loan == LoanOutcome::NotOnLoan && request.record_local_use;
+    if local_use {
+        connection
+            .execute(
+                "INSERT INTO local_uses (item_id, branch_id, used_at) VALUES (?1, ?2, ?3)",
+                params![item.id, request.desk.0, request.at.to_string()],
+            )
+            .map_err(storage)?;
+    }
     let hold = hold
         .map(|found| revert_waiting(connection, found, request.desk, item.instance))
         .transpose()
@@ -348,6 +357,7 @@ pub(crate) fn checkin(connection: &Connection, request: &CheckinRequest) -> Appl
             suspended_until,
             fine,
             hold,
+            local_use,
         },
     )))
 }

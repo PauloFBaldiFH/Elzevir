@@ -322,6 +322,7 @@ fn circulation_table(t: &I18n, lines: &[CirculationLine]) -> ReportTable {
                     .unwrap_or_else(|| t.get("reports-no-category")),
                 line.checkouts.to_string(),
                 line.returns.to_string(),
+                line.local_uses.to_string(),
             ]
         })
         .collect();
@@ -333,6 +334,12 @@ fn circulation_table(t: &I18n, lines: &[CirculationLine]) -> ReportTable {
             lines.iter().map(|l| l.checkouts),
         ),
         chart(t, "reports-returns", &rows, lines.iter().map(|l| l.returns)),
+        chart(
+            t,
+            "reports-local-uses",
+            &rows,
+            lines.iter().map(|l| l.local_uses),
+        ),
     ];
     let sum = |pick: fn(&CirculationLine) -> u64| lines.iter().map(pick).sum::<u64>();
     rows.push(vec![
@@ -340,6 +347,7 @@ fn circulation_table(t: &I18n, lines: &[CirculationLine]) -> ReportTable {
         String::new(),
         sum(|line| line.checkouts).to_string(),
         sum(|line| line.returns).to_string(),
+        sum(|line| line.local_uses).to_string(),
     ]);
     ReportTable {
         charts,
@@ -350,6 +358,7 @@ fn circulation_table(t: &I18n, lines: &[CirculationLine]) -> ReportTable {
                 "reports-category",
                 "reports-checkouts",
                 "reports-returns",
+                "reports-local-uses",
             ],
         ),
         rows,

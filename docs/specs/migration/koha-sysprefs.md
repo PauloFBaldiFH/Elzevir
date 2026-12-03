@@ -377,7 +377,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RandomizeHoldsQueueWeight` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `RealTimeHoldsQueue` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `RecallsMaxPickUpDelay` | `7` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `RecordLocalUseOnReturn` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `RecordLocalUseOnReturn` | `0` | **`[circulation] record_local_use`**. See docs/specs/circulation/check-in.md, item 10. |
 | `RecordStaffUserOnCheckout` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `RefundLostOnReturnControl` | `CheckinLibrary` | Fixed behavior: Koha default (CheckinLibrary): the rule comes from the branch that finds the item (lost-items.md, item 10). |
 | `RenewAccruingItemInOpac` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |

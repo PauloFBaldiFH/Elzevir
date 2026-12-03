@@ -91,7 +91,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
            AND name NOT IN ('report_definitions', 'report_revisions', 'report_branch_grants', 'saved_lists', 'saved_list_families', 'patrons',
                             'patron_categories', 'patron_origins', 'circulation_rules',
                             'calendar_weekly', 'calendar_annual', 'calendar_dates',
-                            'loans', 'returned_loans', 'movement_receipts', 'transfers',
+                            'loans', 'returned_loans', 'local_uses', 'movement_receipts', 'transfers',
                             'patron_restrictions', 'account_lines', 'account_offsets',
                             'holds', 'ended_holds', 'overdue_notice_rules',
                             'notices', 'notice_items', 'daily_runs',

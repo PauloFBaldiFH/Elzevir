@@ -261,6 +261,7 @@ impl Library {
                 barcode: barcode.to_owned(),
                 desk,
                 at,
+                record_local_use: false,
             })),
         ) {
             Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => Ok(done),
@@ -583,6 +584,7 @@ fn a_returned_item_goes_home_and_its_transfer_arrives() {
             fine: None,
             hold: None,
             found: LostFound::default(),
+            local_use: false,
         }
     );
     assert_eq!(library.read::<i64>("SELECT count(*) FROM loans"), 0);
@@ -790,8 +792,7 @@ fn a_late_return_suspends_the_patron_from_borrowing() {
     library
         .lend("0003", "2026-12-10T10:00:00-03:00", false)
         .unwrap();
-    // Five days late: ten days. Then three days late: six days, which do not shorten the
-    // suspension the patron already has.
+    // Five days late: ten days; then three days late: six, which keep the longer suspension.
     let first = library
         .give_back("0002", library.central, "2026-12-20T10:00:00-03:00")
         .unwrap();
@@ -1137,8 +1138,7 @@ fn a_void_credit_makes_its_debits_owe_again_and_is_not_voided_twice() {
         void(&library, voided.void.0, None),
         Err(VoidRefusal::NotACredit)
     );
-    // The receipt of the void payment: what it paid, then the void it went to
-    // (receipts.md, items 3 and 4, edge case 2).
+    // Receipt of the void payment, then its void (receipts.md, items 3 and 4, edge case 2).
     let receipt = library
         .store
         .receipt(library.patron, paid.credit)
@@ -1333,8 +1333,7 @@ fn long_overdue_items_are_declared_lost_and_charged_once() {
         charge_overdues(&library, "2026-12-28T10:00:00-03:00"),
         OverduesCharged::default()
     );
-    // Charging with another lost status: the fines stop as LOST, the fee and the
-    // replacement price are charged, and the loans end.
+    // Another lost status: fines stop as LOST, fee and replacement price charged, loans end.
     let charged = LongOverdueSettings {
         lost_status: 1,
         charge: true,
@@ -2381,6 +2380,7 @@ fn the_reports_match_the_counts_read_from_the_tables() {
         category: Some("Adulto".to_owned()),
         checkouts,
         returns,
+        local_uses: 0,
     };
     assert_eq!(circulation, [line("Anexo", 2, 0), line("Central", 0, 1)]);
     // The same closed loan has two events, each at its own desk on its own day.
@@ -2473,6 +2473,7 @@ fn circulation_keeps_the_category_at_return_after_patron_changes() {
         category: category.map(str::to_owned),
         checkouts,
         returns,
+        local_uses: 0,
     };
     assert_eq!(
         march(),
@@ -2577,8 +2578,7 @@ fn an_item_lost_on_loan_is_charged_once_its_loan_ends_and_its_transfer_is_cancel
                      FROM account_lines ORDER BY id)",
         )
     };
-    // The fine stops as LOST, the fee and the replacement price are charged, the loan ends
-    // where the Item is, and the moment of the loss is kept.
+    // Fine stops as LOST, fee and replacement price charged, loan ends there, loss time kept.
     assert_eq!(
         state(),
         "1 2026-11-30T10:00:00-03:00[America/Sao_Paulo] | 0 out | OVERDUE LOST 100, \

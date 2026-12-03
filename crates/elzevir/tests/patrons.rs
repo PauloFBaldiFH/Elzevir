@@ -901,6 +901,7 @@ fn late_return(data: &Path, ana: i64) {
             barcode: "0001".to_owned(),
             desk: BranchId(1),
             at: at("2026-11-19T10:00:00-03:00"),
+            record_local_use: false,
         })),
     );
     store.shutdown().unwrap();

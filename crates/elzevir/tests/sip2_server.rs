@@ -169,6 +169,7 @@ fn converse(setup: &Setup, messages: &[&str]) -> (Vec<String>, Vec<SipEvent>) {
         self_check: Arc::clone(store) as _,
         debt: DebtSettings::default(),
         renewal_base: RenewalBase::DueDate,
+        record_local_use: false,
         currency: Some("BRL".to_owned()),
         terminals: ["term1", "reader"]
             .into_iter()
