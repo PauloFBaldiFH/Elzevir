@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `patrons.migrate_koha_history`: one write of Koha's returned loans
-//! (docs/specs/migration/koha-circulation.md, items 14 to 17).
+//! `patrons.migrate_koha_history`: one write of Koha's returned loans, ended holds and
+//! cancellation reasons (docs/specs/migration/koha-circulation.md, items 14 to 21).
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan};
@@ -32,6 +32,8 @@ pub(crate) fn apply(
             Err(why) => done.left.push((loan.issue_id, why)),
         }
     }
+    crate::koha_ended_holds::add_reasons(connection, &batch.reasons, &mut done)?;
+    crate::koha_ended_holds::add_ended_holds(connection, &batch.ended_holds, &mut done)?;
     Ok(PatronOutput::KohaHistoryMigrated(done))
 }
 
