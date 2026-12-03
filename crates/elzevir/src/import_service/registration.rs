@@ -22,7 +22,7 @@ pub(super) fn run(
     let (plan, approval) = selection;
     let actor =
         i64::try_from(operator).map_err(|_| BatchError::Missing("invalid operator".into()))?;
-    let mixed = matches!(plan, Plan::Patrons(p) if p.is_mixed_source());
+    let mixed = plan.is_mixed_source();
     if mixed && batch.class.is_some() {
         return Err(BatchError::Missing("mixed source set required".into()));
     }
@@ -151,8 +151,8 @@ pub(super) fn both(
                 .transpose()?;
             let catalog = plans
                 .catalog
-                .as_deref()
-                .map(|sha| members.catalog(sha))
+                .as_ref()
+                .map(|catalog| members.catalog(catalog.digest()))
                 .transpose()?;
             Ok((patrons, authorities, catalog))
         })
@@ -161,11 +161,12 @@ pub(super) fn both(
     let (patron_rows, document, bytes) = prepared.report;
     let (catalog_review, catalog_command) = bytes
         .map(|bytes| {
-            elzevir_store::review_joint_catalog(
+            elzevir_store::review_joint_catalog_member(
                 &data.join("elzevir.db"),
                 actor,
                 origin,
                 &bytes,
+                plans.catalog.as_ref().and_then(|c| c.column()),
                 document.as_ref(),
             )
         })

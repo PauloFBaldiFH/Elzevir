@@ -43,6 +43,8 @@ pub enum ImportView {
         authority_plan: String,
         /// Optional bibliographic member digest.
         catalog_sha256: String,
+        /// Operator-provided table and column binding.
+        catalog_copy: String,
         /// Joint review stamp.
         stamp: String,
         /// Translated count keys and observed totals.

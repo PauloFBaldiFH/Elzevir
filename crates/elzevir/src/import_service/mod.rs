@@ -82,7 +82,8 @@ pub(crate) fn execute(
         ));
     }
     let batches = open_batches(data_dir, operator, &command)?;
-    let copy_registration = matches!(&command, BatchCommand::Register(_, _, elzevir_app::import::independent::Plan::Patrons(plan), _) if plan.is_mixed_source());
+    let copy_registration =
+        matches!(&command, BatchCommand::Register(_, _, plan, _) if plan.is_mixed_source());
     if (copy_registration
         || matches!(
             command,

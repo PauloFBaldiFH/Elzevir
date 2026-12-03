@@ -502,6 +502,9 @@ struct CombinedRegistration {
     /// Include this bibliographic source-set member in the transaction.
     #[arg(long)]
     catalog_sha256: Option<String>,
+    /// JSON mapping of the table and MARCXML column in a `PostgreSQL` text COPY dump.
+    #[arg(long, requires = "catalog_sha256")]
+    catalog_copy: Option<PathBuf>,
     /// Stamp of the reviewed selection.
     #[arg(long)]
     confirm: Option<String>,
@@ -524,7 +527,14 @@ impl CombinedRegistration {
                 .as_deref()
                 .map(|p| authority::Plan::parse(&read(p)?))
                 .transpose()?,
-            catalog: self.catalog_sha256,
+            catalog: elzevir_app::import::independent::CatalogMember::select(
+                self.catalog_sha256,
+                self.catalog_copy
+                    .as_deref()
+                    .map(read)
+                    .transpose()?
+                    .as_deref(),
+            )?,
         };
         Ok((
             self.owner,

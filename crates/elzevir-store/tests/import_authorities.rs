@@ -149,3 +149,53 @@ fn qualified_occurrences_reconcile_before_and_after_with_their_roles_and_origins
         4
     );
 }
+
+#[test]
+fn mixed_dump_authority_review_and_writer_recheck_full_source_permissions() {
+    let dump = include_bytes!("data/import-v4/native-mixed.sql");
+    let plan = serde_json::json!({"version":1,"reader":"copy_marcxml","source_sha256":authority::digest(dump),
+        "copy":{"table":"headings","column":"payload"}});
+    let document = authority::document(
+        dump.to_vec(),
+        Plan::parse(plan.to_string().as_bytes()).unwrap(),
+    )
+    .unwrap();
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let db = rusqlite::Connection::open(path).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts(id,login,password_hash) VALUES(2,'operator','disabled');
+        INSERT INTO staff_permissions VALUES(2,'cataloguing'),(2,'staff_interface');",
+    )
+    .unwrap();
+    let review = || {
+        store
+            .readers()
+            .review_authorities(2, "installation", &document)
+    };
+    assert!(review().is_err());
+    db.execute_batch("INSERT INTO staff_permissions VALUES(2,'patrons'),(2,'circulation');")
+        .unwrap();
+    let stamp = review().unwrap().stamp;
+    db.execute_batch("DELETE FROM staff_permissions WHERE staff_id=2 AND permission='patrons'")
+        .unwrap();
+    let cmd = authority::Command {
+        origin: "installation".into(),
+        document,
+        stamp,
+    };
+    assert!(
+        store
+            .submit_as(2, WriteCommand::ImportAuthorities(Box::new(cmd)))
+            .unwrap()
+            .wait()
+            .is_err()
+    );
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM authority_documents", [], |row| row
+            .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+}
