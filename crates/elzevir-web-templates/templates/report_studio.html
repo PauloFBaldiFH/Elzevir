@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=2" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -76,10 +76,12 @@
 </fieldset>
 <fieldset><legend>{{ t.get("studio-filter") }}</legend>
 <p class="form-hint">{{ t.get("studio-sockets") }}</p>
-<div class="studio-palette">
+<label>{{ t.get("studio-find-operator") }} <input id="studio-operator-search" type="search" aria-controls="studio-palette" autocomplete="off"></label>
+<div class="studio-palette" id="studio-palette">
 {% for (value, key) in [("equal","studio-equal"),("greater","studio-greater"),("not_equal","studio-not-equal"),("less","studio-less"),("less_or_equal","studio-less-or-equal"),("greater_or_equal","studio-greater-or-equal"),("and","studio-and"),("or","studio-or"),("not","studio-not")] %}
 <button type="button" draggable="true" data-op="{{ value }}">{{ t.get(key) }}</button>{% endfor %}
 </div>
+<p role="status" id="studio-search-status" data-empty="{{ t.get("studio-no-operators") }}"></p>
 <div id="studio-tree"></div>
 <button type="button" id="studio-undo">{{ t.get("studio-undo") }}</button>
 <button type="button" id="studio-redo">{{ t.get("studio-redo") }}</button>
