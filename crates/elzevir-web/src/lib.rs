@@ -21,6 +21,7 @@ mod citation;
 mod creating;
 mod described;
 mod draft_station;
+mod due_notices;
 mod editing;
 mod facets;
 mod form_sections;
@@ -511,6 +512,7 @@ fn patron_routes() -> Router<AppState> {
             post(opac_holds::resume_hold),
         )
         .route("/conta/historico", post(opac_holds::set_history))
+        .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),
@@ -519,6 +521,10 @@ fn patron_routes() -> Router<AppState> {
         .route(
             "/equipe/leitores/{id}/senha",
             post(patron_password::set_password),
+        )
+        .route(
+            "/equipe/leitores/{id}/avisos",
+            post(due_notices::set_due_notices),
         )
         .route(
             "/equipe/leitores/{id}/anonimizar",
@@ -600,6 +606,10 @@ fn admin_routes() -> Router<AppState> {
             post(notice_rules::set_hold_notices),
         )
         .route("/equipe/admin/avisos/textos", post(notice_rules::set_text))
+        .route(
+            "/equipe/admin/avisos/vencimento",
+            post(notice_rules::set_due_notices),
+        )
         .route(
             "/equipe/admin/cadastros",
             get(registries::registries).post(registries::change_registry),

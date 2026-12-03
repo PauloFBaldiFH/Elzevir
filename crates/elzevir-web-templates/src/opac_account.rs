@@ -76,6 +76,10 @@ pub struct OpacAccount<'a> {
     pub holds: Vec<OpacHoldRow>,
     /// Whether the patron agreed to keep the reading history.
     pub keeps_history: bool,
+    /// The notices before and on the due date the patron wants.
+    pub due: crate::DueNoticesForm,
+    /// Whether the library has the patron's e-mail address.
+    pub has_email: bool,
 }
 
 /// A loan on the patron's account page.

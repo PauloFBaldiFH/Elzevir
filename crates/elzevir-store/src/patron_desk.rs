@@ -308,6 +308,11 @@ impl PatronAccounts for ElzevirStore {
                     reading_history: patron.fields.reading_history,
                     extra_lines: patron.extra_lines,
                     due_notices: patron.due_notices,
+                    has_email: patron
+                        .fields
+                        .email
+                        .as_deref()
+                        .is_some_and(|email| !email.trim().is_empty()),
                 })
             })
     }
