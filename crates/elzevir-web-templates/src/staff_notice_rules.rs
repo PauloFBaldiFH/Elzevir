@@ -23,6 +23,9 @@ pub struct StaffNoticeRules<'a> {
     pub levels: Vec<NoticeLevelRow>,
     /// One row per patron category for the hold notice.
     pub holds: Vec<HoldNoticeRow>,
+    /// Each patron category's name and the notices before and on the due date its new
+    /// patrons start from.
+    pub due: Vec<(String, crate::DueNoticesForm)>,
     /// The text of each notice.
     pub texts: Vec<NoticeTextForm>,
     /// Whether the last change was stored.

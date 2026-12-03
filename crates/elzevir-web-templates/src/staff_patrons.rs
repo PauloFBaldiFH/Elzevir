@@ -386,6 +386,8 @@ pub struct StaffPatronForm<'a> {
     pub password: Option<PasswordSection>,
     /// The anonymization part, on the edit form.
     pub anonymize: Option<AnonymizeSection>,
+    /// The notices before and on the due date, on the edit form.
+    pub due_notices: Option<crate::DueNoticesSection>,
 }
 
 /// The OPAC password part of the patron form (docs/specs/opac/patron-account.md, item 2).

@@ -138,6 +138,8 @@ pub(crate) async fn account(
             state.inner.config.patrons_suspend_holds,
         ),
         keeps_history: account.reading_history == ReadingHistory::Kept,
+        due: crate::due_notices::form_of(account.due_notices, String::new()),
+        has_email: account.has_email,
     }))
 }
 
@@ -205,6 +207,8 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "suspensao_separada" => (true, "opac-hold-suspend-set-aside"),
         "historico_sim" => (false, "opac-history-started"),
         "historico_nao" => (false, "opac-history-stopped"),
+        "avisos" => (false, "due-notices-saved"),
+        "avisos_dias" => (true, "due-notices-error-days"),
         _ => return None,
     })
 }
