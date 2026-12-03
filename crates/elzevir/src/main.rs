@@ -651,6 +651,7 @@ struct Background {
     long_overdue: Option<elzevir_domain::long_overdue::LongOverdueSettings>,
     expire_holds: bool,
     retention: elzevir_app::patrons::Retention,
+    auto_renewal_base: elzevir_domain::circulation::RenewalBase,
     mail: Option<notice_mail::MailSettings>,
 }
 
@@ -661,6 +662,7 @@ impl From<&config::Loaded> for Background {
             long_overdue: loaded.long_overdue,
             expire_holds: loaded.expire_waiting_holds,
             retention: loaded.retention,
+            auto_renewal_base: loaded.automatic_renewal_base,
             mail: loaded.mail.clone(),
         }
     }
@@ -678,7 +680,12 @@ impl Background {
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
             self.time_zone.clone(),
-            (self.long_overdue, self.expire_holds, self.retention),
+            (
+                self.long_overdue,
+                self.expire_holds,
+                self.retention,
+                self.auto_renewal_base,
+            ),
             instance.to_owned(),
             control.receiver(),
         ))];
