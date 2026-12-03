@@ -392,6 +392,44 @@ native items, patron provenance, authority nodes, contributor link and replay.
 This matrix exercises a staged CSV and two MARCXML members. The single
 PostgreSQL COPY fixture above tests source-local dependency review.
 
+### Confirming a mixed text COPY dump
+
+Stage a single PostgreSQL text COPY dump under its installation origin. The
+patron recipe selects a COPY table with the existing positional mapping.
+For bibliographic records and authorities, select a table and column holding
+MARCXML. Each selected cell must contain exactly one record of its class.
+The catalog projection includes items present in that record. A separate item
+inventory needs its own reconciliation before it can be treated as imported.
+
+Supply the dump's digest with `--catalog-sha256` and add `--catalog-copy FILE`
+where FILE contains e.g. `{"table":"editions","column":"payload"}`. The
+authority recipe uses `"reader":"copy_marcxml"`, the same source digest and
+a `"copy":{"table":"headings","column":"payload"}` binding. The Staff
+confirmation form accepts the same catalog binding. Review and confirmation
+use the existing joint selection stamp.
+
+COPY text decoding accepts escaped backslashes, tabs, newlines and carriage
+returns. Unsupported escapes, NULL or empty payloads, an absent table or
+column, repeated record identities and truncated dumps refuse the selection.
+Empty selected authority tables may contribute zero rows. A dump supplied
+to this bounded joint adapter may occupy up to 8 MiB. After staging is
+discarded, authority evidence retains the selected XML cells and the mapping
+to their source. Each decoded XML cell in the evidence document is preceded
+by its four-byte big-endian length. Offsets address the original record within
+that document. The plan retains the SHA-256 of the complete dump.
+
+The synthetic fixture `native-mixed.sql` uses repeated COPY blocks, a private
+table and two equivalent catalog columns. Reproduce the seven selections,
+late rollback and replay with the following commands.
+
+```sh
+cargo test --locked -p elzevir-app --test import_copy_xml
+cargo test --locked -p elzevir --test staff_import seven_native_selections_from_one_copy_dump
+```
+
+The Koha reference uses MariaDB INSERT statements and external holdings.
+Its independent source counts are verified by `python3 docs/evidence/import-v4/verify.py`.
+
 ### Confirming circulation against the institution
 
 Stage the circulation member with the installation origin used for its patrons

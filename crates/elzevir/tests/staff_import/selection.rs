@@ -7,6 +7,21 @@ use serde_json::{Value, json};
 
 #[test]
 fn all_seven_native_selections_write_only_approved_classes_and_replay() {
+    run_selections(Source::Members);
+}
+
+#[test]
+fn seven_native_selections_from_one_copy_dump_preserve_links_evidence_and_replay() {
+    run_selections(Source::Dump);
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Source {
+    Members,
+    Dump,
+}
+
+fn run_selections(source: Source) {
     for (catalog, patrons, authorities) in [
         (true, false, false),
         (false, true, false),
@@ -16,7 +31,7 @@ fn all_seven_native_selections_write_only_approved_classes_and_replay() {
         (false, true, true),
         (true, true, true),
     ] {
-        verify_selection(catalog, patrons, authorities);
+        verify_selection(source, catalog, patrons, authorities);
     }
 }
 
@@ -28,44 +43,96 @@ fn command(data: &Path, step: &str) -> Command {
     cmd
 }
 
-fn verify_selection(catalog: bool, patrons: bool, authorities: bool) {
+const CATALOG_COPY: &str = r#"{"table":"editions","column":"payload"}"#;
+const DUMP: &[u8] = include_bytes!("../../../elzevir-store/tests/data/import-v4/native-mixed.sql");
+
+struct Sources {
+    id: String,
+    catalog_digest: String,
+    patron_plan: String,
+    authority_plan: String,
+}
+
+fn stage_sources(source: Source, data: &Path, db: &Connection) -> Sources {
+    let mut stage = command(data, "stage-set");
+    stage.args(["--origin", "matrix"]);
+    let mut patron = json!({"version":1,"agency":"legacy","enrolled":"2026-01-01","branch":1,"category":1,
+        "columns":["external_id","cardnumber","surname"]});
+    let fields = patron.as_object_mut().unwrap();
+    let (catalog_digest, authority) = match source {
+        Source::Dump => {
+            add_catalog_registries(db);
+            let path = data.join("one.sql");
+            std::fs::write(&path, DUMP).unwrap();
+            stage.arg(path);
+            let sha = digest(DUMP);
+            fields.insert("source_sha256".into(), json!(sha));
+            fields.insert(
+                "copy".into(),
+                json!({"table":"registrations","columns":["id","card","name"]}),
+            );
+            let authority = json!({"version":1,"reader":"copy_marcxml","source_sha256":sha,
+                "copy":{"table":"headings","column":"payload"}});
+            (sha, authority)
+        }
+        Source::Members => {
+            let csv = b"id,card,name\n001,9001,PrivateSurname\n";
+            let xml = include_bytes!("../../../elzevir-store/tests/data/import-v4/authorities.xml");
+            for (name, bytes) in [
+                ("patrons.csv", csv.as_slice()),
+                ("authorities.xml", xml.as_slice()),
+            ] {
+                let path = data.join(name);
+                std::fs::write(&path, bytes).unwrap();
+                stage.arg(path);
+            }
+            fields.insert("source_sha256".into(), json!(digest(csv)));
+            fields.insert("encoding".into(), json!("utf8"));
+            fields.insert("delimiter".into(), json!("comma"));
+            (
+                stage_catalog(data, db, &mut stage),
+                json!({"version":1,"reader":"marcxml","source_sha256":digest(xml)}),
+            )
+        }
+    };
+    let staged = stage.output().unwrap();
+    assert!(staged.status.success(), "{staged:?}");
+    let stdout = String::from_utf8(staged.stdout).unwrap();
+    Sources {
+        id: stdout.split_whitespace().nth(1).unwrap().to_owned(),
+        catalog_digest,
+        patron_plan: patron.to_string(),
+        authority_plan: authority.to_string(),
+    }
+}
+
+fn verify_selection(source: Source, catalog: bool, patrons: bool, authorities: bool) {
     let dir = tempfile::tempdir().unwrap();
     let data = dir.path();
     account(data);
     let path = data.join("elzevir.db");
     add_patron_registries(&path);
     let db = Connection::open(path).unwrap();
-    let csv = b"id,card,name\n001,9001,PrivateSurname\n";
-    let xml = include_bytes!("../../../elzevir-store/tests/data/import-v4/authorities.xml");
-    let patron_file = data.join("patrons.csv");
-    let authority_file = data.join("authorities.xml");
-    std::fs::write(&patron_file, csv).unwrap();
-    std::fs::write(&authority_file, xml).unwrap();
-    let mut stage = command(data, "stage-set");
-    stage
-        .args(["--origin", "matrix"])
-        .arg(patron_file)
-        .arg(authority_file);
-    let catalog_digest = stage_catalog(data, &db, &mut stage);
-    let staged = stage.output().unwrap();
-    assert!(staged.status.success(), "{staged:?}");
-    let stdout = String::from_utf8(staged.stdout).unwrap();
-    let id = stdout.split_whitespace().nth(1).unwrap();
-    let patron_plan = json!({"version":1,"agency":"legacy","source_sha256":digest(csv),
-        "delimiter":"comma","encoding":"utf8","enrolled":"2026-01-01","branch":1,"category":1,
-        "columns":["external_id","cardnumber","surname"]})
-    .to_string();
-    let authority_plan =
-        json!({"version":1,"reader":"marcxml","source_sha256":digest(xml)}).to_string();
+    let Sources {
+        id,
+        catalog_digest,
+        patron_plan,
+        authority_plan,
+    } = stage_sources(source, data, &db);
+    let mapping = data.join("catalog-copy.json");
+    std::fs::write(&mapping, CATALOG_COPY).unwrap();
     let p = data.join("p.json");
     let a = data.join("a.json");
     std::fs::write(&p, &patron_plan).unwrap();
     std::fs::write(&a, &authority_plan).unwrap();
     let cli = |c: bool, p_selected: bool, a_selected: bool, stamp: Option<&str>| {
         let mut cmd = command(data, "register-selected");
-        cmd.args([id, "1"]);
+        cmd.args([id.as_str(), "1"]);
         if c {
             cmd.args(["--catalog-sha256", &catalog_digest]);
+            if source == Source::Dump {
+                cmd.arg("--catalog-copy").arg(&mapping);
+            }
         }
         if p_selected {
             cmd.arg("--plan").arg(&p);
@@ -94,15 +161,28 @@ fn verify_selection(catalog: bool, patrons: bool, authorities: bool) {
             .success()
     );
     verify_native_rows(&db, false, false, false);
+    if source == Source::Dump && catalog && patrons && authorities {
+        verify_copy_rollback(&db, &mapping, || cli(true, true, true, Some(stamp)));
+    }
     confirm_registrations_on_staff(
         data,
-        id,
+        &id,
         if patrons { &patron_plan } else { "" },
         if authorities { &authority_plan } else { "" },
         stamp,
-        if catalog { &catalog_digest } else { "" },
+        (
+            if catalog { &catalog_digest } else { "" },
+            if catalog && source == Source::Dump {
+                CATALOG_COPY
+            } else {
+                ""
+            },
+        ),
     );
     verify_native_rows(&db, catalog, patrons, authorities);
+    if authorities && source == Source::Dump {
+        verify_copy_evidence(&db);
+    }
     let replay = review();
     verify_replay(&replay, catalog, patrons, authorities);
     let result = cli(
@@ -126,6 +206,62 @@ fn verify_selection(catalog: bool, patrons: bool, authorities: bool) {
         );
         verify_native_rows(&db, true, false, true);
     }
+}
+
+fn verify_copy_rollback(
+    db: &Connection,
+    mapping: &Path,
+    confirm: impl Fn() -> std::process::Output,
+) {
+    // Both columns contain identical XML. Approval still binds the operator's selected column.
+    std::fs::write(mapping, CATALOG_COPY.replace("payload", "mirror")).unwrap();
+    assert!(!confirm().status.success());
+    assert_rolled_back(db);
+    std::fs::write(mapping, CATALOG_COPY).unwrap();
+    db.execute_batch("CREATE TRIGGER injected BEFORE INSERT ON items WHEN NEW.barcode='copy2' BEGIN SELECT RAISE(ABORT,'injected'); END;").unwrap();
+    assert!(!confirm().status.success());
+    assert_rolled_back(db);
+    db.execute_batch("DROP TRIGGER injected").unwrap();
+}
+
+fn verify_copy_evidence(db: &Connection) {
+    let (sha, bytes): (String, Vec<u8>) = db
+        .query_row(
+            "SELECT sha256,original FROM authority_documents",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(sha, digest(&bytes));
+    let expected: Vec<_> = std::str::from_utf8(DUMP)
+        .unwrap()
+        .lines()
+        .filter(|line| line.starts_with("<record"))
+        .map(|line| line.split_once('\t').unwrap().0.replace(r"\n", "\n"))
+        .collect();
+    assert_eq!(expected.len(), 2);
+    let mut framed = Vec::new();
+    for (index, xml) in expected.iter().enumerate() {
+        framed.extend_from_slice(&u32::try_from(xml.len()).unwrap().to_be_bytes());
+        let (offset, length, recipe): (i64,i64,String) = db.query_row(
+            "SELECT e.offset,e.original_length,e.mapping FROM authority_evidence e JOIN authority_nodes n ON n.id=e.node_id WHERE n.external_id=?1 AND e.document=?2",
+            rusqlite::params![format!("A{}",index+1),sha], |row|Ok((row.get(0)?,row.get(1)?,row.get(2)?))).unwrap();
+        assert_eq!(
+            (offset, length),
+            (
+                i64::try_from(framed.len()).unwrap(),
+                i64::try_from(xml.len()).unwrap()
+            )
+        );
+        let plan: Value = serde_json::from_str(&recipe).unwrap();
+        assert_eq!(*plan.get("source_sha256").unwrap(), digest(DUMP));
+        assert_eq!(
+            *plan.get("copy").unwrap(),
+            json!({"table":"headings","column":"payload"})
+        );
+        framed.extend_from_slice(xml.as_bytes());
+    }
+    assert_eq!(bytes, framed);
 }
 
 fn verify_native_rows(db: &Connection, catalog: bool, patrons: bool, authorities: bool) {

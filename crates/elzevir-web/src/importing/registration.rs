@@ -176,6 +176,8 @@ pub(super) struct CombinedRequest {
     #[serde(default)]
     authority_plan: String,
     catalog_sha256: Option<String>,
+    #[serde(default)]
+    catalog_copy: String,
     confirm: Option<String>,
 }
 
@@ -195,9 +197,15 @@ pub(super) async fn both(
     let authorities = (!form.authority_plan.trim().is_empty())
         .then(|| authority::Plan::parse(form.authority_plan.as_bytes()))
         .transpose();
-    let (patrons, authorities) = match (patrons, authorities) {
-        (Ok(p), Ok(a)) => (p, a),
-        (Err(e), _) | (_, Err(e)) => return session.failure(&state, BatchError::Invalid(e)),
+    let catalog = elzevir_app::import::independent::CatalogMember::select(
+        form.catalog_sha256.clone().filter(|s| !s.is_empty()),
+        (!form.catalog_copy.trim().is_empty()).then_some(form.catalog_copy.as_bytes()),
+    );
+    let (patrons, authorities, catalog) = match (patrons, authorities, catalog) {
+        (Ok(p), Ok(a), Ok(c)) => (p, a, c),
+        (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => {
+            return session.failure(&state, BatchError::Invalid(e));
+        }
     };
     let confirmed = form.confirm.is_some();
     match session
@@ -207,7 +215,7 @@ pub(super) async fn both(
             Box::new(elzevir_app::import::independent::RegistrationPlans {
                 patrons,
                 authorities,
-                catalog: form.catalog_sha256.clone().filter(|s| !s.is_empty()),
+                catalog,
             }),
             form.confirm,
         ))
@@ -221,6 +229,7 @@ pub(super) async fn both(
                 patron_plan: form.patron_plan,
                 authority_plan: form.authority_plan,
                 catalog_sha256: form.catalog_sha256.unwrap_or_default(),
+                catalog_copy: form.catalog_copy,
                 stamp: r.stamp,
                 confirmed,
                 counts: r

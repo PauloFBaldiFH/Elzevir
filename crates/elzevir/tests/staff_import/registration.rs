@@ -438,7 +438,7 @@ fn joint_registration(with_catalog: bool) {
         &patron,
         &authority,
         stamp,
-        catalog.as_deref().unwrap_or_default(),
+        (catalog.as_deref().unwrap_or_default(), ""),
     );
     assert!(!cli(Some(stamp)).status.success());
     let again = review();
@@ -466,7 +466,7 @@ pub(super) fn confirm_registrations_on_staff(
     patron: &str,
     authority: &str,
     stamp: &str,
-    catalog: &str,
+    (catalog, copy): (&str, &str),
 ) {
     let (_server, addr) = start(data);
     let cookie = sign_in(addr, "bia");
@@ -480,7 +480,8 @@ pub(super) fn confirm_registrations_on_staff(
     ))
     .to_owned();
     let args = format!(
-        "csrf={token}&revision=1&catalog_sha256={catalog}&patron_plan={}&authority_plan={}",
+        "csrf={token}&revision=1&catalog_sha256={catalog}&catalog_copy={}&patron_plan={}&authority_plan={}",
+        elzevir_web_templates::url_encode(copy),
         elzevir_web_templates::url_encode(patron),
         elzevir_web_templates::url_encode(authority)
     );
@@ -499,7 +500,7 @@ pub(super) fn confirm_registrations_on_staff(
 }
 
 pub(super) fn stage_catalog(data: &Path, db: &rusqlite::Connection, stage: &mut Command) -> String {
-    db.execute_batch("INSERT INTO circulation_policies(id,name) VALUES(1,'Book'); INSERT INTO koha_codes VALUES(1,1,'B'),(4,1,'BK');").unwrap();
+    add_catalog_registries(db);
     let bytes = include_bytes!("../../../elzevir-store/tests/data/import-v4/joint-catalog.xml");
     let path = data.join("catalog.xml");
     std::fs::write(&path, bytes).unwrap();
@@ -507,7 +508,11 @@ pub(super) fn stage_catalog(data: &Path, db: &rusqlite::Connection, stage: &mut 
     elzevir_app::import::authority::digest(bytes)
 }
 
-fn assert_rolled_back(db: &rusqlite::Connection) {
+pub(super) fn add_catalog_registries(db: &rusqlite::Connection) {
+    db.execute_batch("INSERT INTO circulation_policies(id,name) VALUES(1,'Book'); INSERT INTO koha_codes VALUES(1,1,'B'),(4,1,'BK');").unwrap();
+}
+
+pub(super) fn assert_rolled_back(db: &rusqlite::Connection) {
     for sql in [
         "SELECT count(*) FROM works",
         "SELECT count(*) FROM instances",

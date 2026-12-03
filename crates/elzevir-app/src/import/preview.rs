@@ -334,7 +334,7 @@ pub(super) fn scan_as(
     Ok(detection)
 }
 
-fn scan_text(
+pub(super) fn scan_text(
     records: impl Iterator<Item = Result<(Record, u64, super::TextOriginal), ImportError>>,
     visit: &mut impl FnMut(u64, Result<RawRecord, FailedRecord>) -> Result<(), PreviewError>,
 ) -> Result<(), PreviewError> {
