@@ -20,11 +20,17 @@ pub enum NoticeTextKind {
     Overdue(NoticeLevel),
     /// A hold waiting to be picked up (Koha: `HOLD`).
     Hold,
+    /// Loans due soon (Koha: `PREDUE`, `PREDUEDGST`).
+    Advance,
+    /// Loans due today (Koha: `DUE`, `DUEDGST`).
+    Due,
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 6] = [
+        Self::Advance,
+        Self::Due,
         Self::Overdue(NoticeLevel::First),
         Self::Overdue(NoticeLevel::Second),
         Self::Overdue(NoticeLevel::Third),
@@ -39,6 +45,8 @@ impl NoticeTextKind {
             Self::Overdue(NoticeLevel::Second) => "OVERDUE2",
             Self::Overdue(NoticeLevel::Third) => "OVERDUE3",
             Self::Hold => "HOLD",
+            Self::Advance => "ADVANCE",
+            Self::Due => "DUE",
         }
     }
 
@@ -52,7 +60,7 @@ impl NoticeTextKind {
     #[must_use]
     pub const fn placeholders(self) -> &'static [&'static str] {
         match self {
-            Self::Overdue(_) => &["name", "library", "items"],
+            Self::Overdue(_) | Self::Advance | Self::Due => &["name", "library", "items"],
             Self::Hold => &["name", "library", "items", "date"],
         }
     }

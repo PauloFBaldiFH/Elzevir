@@ -2,6 +2,7 @@
 //! The patron port on SQLite: commands through the writer, reads through the pool
 //! (docs/specs/circulation/patrons.md, items 10 to 14).
 
+use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_account::{
     PatronAccount, PatronAccountError, PatronAccounts, PatronCredentials,
@@ -12,6 +13,7 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, Money};
+use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -75,6 +77,7 @@ fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
         category_name: row.get(17)?,
         has_password: row.get(18)?,
         extra_lines: Vec::new(),
+        due_notices: DueNotices::default(),
     })
 }
 
@@ -172,6 +175,7 @@ impl PatronDesk for ElzevirStore {
                 };
                 patron.fields.extra = crate::patron_fields::values_of(c, id.0)?;
                 patron.extra_lines = crate::patron_fields::lines_of(c, id.0, false)?;
+                patron.due_notices = crate::due_notices::read(c, DueNoticeOwner::Patron(id))?;
                 Ok(Some(patron))
             })
             .map_err(unavailable)
@@ -286,6 +290,7 @@ impl PatronAccounts for ElzevirStore {
                     return Ok(None);
                 };
                 patron.extra_lines = crate::patron_fields::lines_of(c, id.0, true)?;
+                patron.due_notices = crate::due_notices::read(c, DueNoticeOwner::Patron(id))?;
                 Ok(Some(patron))
             })
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
@@ -302,6 +307,7 @@ impl PatronAccounts for ElzevirStore {
                     expires: patron.fields.expires.unwrap_or(patron.fields.enrolled),
                     reading_history: patron.fields.reading_history,
                     extra_lines: patron.extra_lines,
+                    due_notices: patron.due_notices,
                 })
             })
     }
@@ -314,6 +320,21 @@ impl PatronAccounts for ElzevirStore {
         let command = WriteCommand::Patrons(PatronCommand::SetReadingHistory {
             patron: id,
             reading_history: choice,
+        });
+        // No staff member acts: the audit log keeps the patron inside the command.
+        let pending = self
+            .submit(command)
+            .map_err(|error| PatronAccountError(error.to_string()))?;
+        match pending.wait() {
+            Ok(_) => Ok(()),
+            Err(failure) => Err(PatronAccountError(failure.to_string())),
+        }
+    }
+
+    fn set_due_notices(&self, id: PatronId, notices: DueNotices) -> Result<(), PatronAccountError> {
+        let command = WriteCommand::Patrons(PatronCommand::SetDueNotices {
+            patron: id,
+            notices,
         });
         // No staff member acts: the audit log keeps the patron inside the command.
         let pending = self

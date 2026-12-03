@@ -293,6 +293,29 @@ mod tests {
         assert!(body.contains("até 27/11/2026"), "{body}");
     }
 
+    #[test]
+    fn the_notices_before_and_on_the_due_date_say_the_items_are_due() {
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let mut soon = notice();
+        soon.about = NoticeAbout::Advance;
+        let (subject, body) = notice_text(&I18n::english().unwrap(), &soon, &zone);
+        assert_eq!(subject, "Items due soon at Central");
+        assert!(
+            body.contains("are due soon:\n\n- Dom Casmurro (0001), due 2026-11-16\n"),
+            "{body}"
+        );
+        let (subject, body) = notice_text(&I18n::portuguese().unwrap(), &soon, &zone);
+        assert_eq!(subject, "Empréstimos a vencer na Central");
+        assert!(
+            body.contains("- Dom Casmurro (0001), vence em 16/11/2026"),
+            "{body}"
+        );
+        soon.about = NoticeAbout::Due;
+        let (subject, body) = notice_text(&I18n::portuguese().unwrap(), &soon, &zone);
+        assert_eq!(subject, "Empréstimos que vencem hoje na Central");
+        assert!(body.contains("vencem hoje:"), "{body}");
+    }
+
     /// A mail server that answers one session, refusing the recipient when `refuse` is set,
     /// and hands back what it was given.
     fn mail_server(refuse: bool) -> (u16, std::thread::JoinHandle<String>) {

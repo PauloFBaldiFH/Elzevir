@@ -75,6 +75,9 @@ pub struct PatronAccount {
     /// The additional fields shown on the OPAC, read only
     /// (docs/specs/circulation/patron-attributes.md, item 13).
     pub extra_lines: Vec<crate::patron_fields::ExtraLine>,
+    /// The notices before and on the due date the patron wants
+    /// (docs/specs/circulation/due-notices.md).
+    pub due_notices: elzevir_domain::due_notice::DueNotices,
 }
 
 /// Reading patron accounts failed.
@@ -107,6 +110,18 @@ pub trait PatronAccounts: Send + Sync {
         &self,
         id: PatronId,
         choice: ReadingHistory,
+    ) -> Result<(), PatronAccountError>;
+
+    /// Records the patron's own choice of notices before and on the due date; no staff
+    /// member acts.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails, the patron is gone or the days are out of
+    /// range.
+    fn set_due_notices(
+        &self,
+        id: PatronId,
+        notices: elzevir_domain::due_notice::DueNotices,
     ) -> Result<(), PatronAccountError>;
 
     /// Replaces a password hash brought from Koha by the Argon2id hash of the same password,
@@ -195,6 +210,14 @@ mod tests {
             &self,
             _: PatronId,
             _: ReadingHistory,
+        ) -> Result<(), PatronAccountError> {
+            Ok(())
+        }
+
+        fn set_due_notices(
+            &self,
+            _: PatronId,
+            _: elzevir_domain::due_notice::DueNotices,
         ) -> Result<(), PatronAccountError> {
             Ok(())
         }
