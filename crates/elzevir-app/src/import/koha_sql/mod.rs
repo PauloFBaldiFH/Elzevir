@@ -96,6 +96,7 @@ pub fn prepare(input: impl BufRead) -> Result<Vec<(Record, u64)>, DumpError> {
 pub use database::{DatabaseCatalog, KohaCatalogItem, KohaCatalogRecord, read_database_catalog};
 
 pub(super) struct MetadataRecord {
+    pub biblionumber: u64,
     pub declares_utf8: bool,
     pub record: Record,
     pub offset: u64,
@@ -156,6 +157,9 @@ pub(crate) trait Target {
         offset: u64,
         cells: Vec<(Self::Column, Option<Vec<u8>>)>,
     ) -> Result<(), DumpError>;
+
+    /// Observe the row count of a skipped INSERT without retaining its cells.
+    fn skipped_insert(&mut self, _table: &str, _rows: u64) {}
 
     /// Checks the whole dump once read; `any` when it had a statement.
     ///

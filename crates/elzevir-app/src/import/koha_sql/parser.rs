@@ -90,7 +90,11 @@ impl<R: BufRead, T: Target> Parser<R, T> {
         }
     }
 
-    fn table(&mut self, name: String, declared: bool) -> Result<Option<T::Table>, DumpError> {
+    fn table(
+        &mut self,
+        name: String,
+        declared: bool,
+    ) -> Result<(String, Option<T::Table>), DumpError> {
         let name = if self.lexer.accept(b'.')? {
             if self.schema.as_ref().is_some_and(|schema| *schema != name) {
                 return Err(self.lexer.syntax("tables from multiple schemas"));
@@ -100,9 +104,12 @@ impl<R: BufRead, T: Target> Parser<R, T> {
         } else {
             name
         };
-        self.target
-            .table(&name.to_ascii_lowercase(), declared)
-            .map_err(|problem| self.lexer.error(problem))
+        let name = name.to_ascii_lowercase();
+        let table = self
+            .target
+            .table(&name, declared)
+            .map_err(|problem| self.lexer.error(problem))?;
+        Ok((name, table))
     }
 
     fn create(&mut self) -> Result<(), DumpError> {
@@ -113,7 +120,7 @@ impl<R: BufRead, T: Target> Parser<R, T> {
             self.lexer.word("exists")?;
             name = self.lexer.name(true)?;
         }
-        let table = self.table(name, true)?;
+        let (_, table) = self.table(name, true)?;
         self.lexer.expect(b'(', "expected table columns")?;
         let columns = self.lexer.column_names(true)?;
         self.lexer.options(false)?;
@@ -130,7 +137,7 @@ impl<R: BufRead, T: Target> Parser<R, T> {
     fn insert(&mut self) -> Result<(), DumpError> {
         self.lexer.word("into")?;
         let name = self.lexer.name(true)?;
-        let table = self.table(name, true)?;
+        let (name, table) = self.table(name, true)?;
         let explicit = if self.lexer.accept(b'(')? {
             Some(self.lexer.column_names(false)?)
         } else {
@@ -163,6 +170,7 @@ impl<R: BufRead, T: Target> Parser<R, T> {
         }
         self.lexer.word("values")?;
         let mut width = layout.as_ref().map(Vec::len);
+        let mut skipped = 0;
         loop {
             self.lexer.head()?;
             let offset = self.lexer.offset;
@@ -170,8 +178,13 @@ impl<R: BufRead, T: Target> Parser<R, T> {
             width = Some(count);
             if let Some(table) = table {
                 self.target.push(table, offset, values)?;
+            } else {
+                skipped += 1;
             }
             if !self.lexer.accept(b',')? {
+                if skipped > 0 {
+                    self.target.skipped_insert(&name, skipped);
+                }
                 return Ok(());
             }
         }

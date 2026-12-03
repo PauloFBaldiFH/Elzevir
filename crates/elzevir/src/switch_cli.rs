@@ -117,16 +117,15 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(calendar_report(&read.plan, &calendar));
 
     let started = Instant::now();
-    let biblionumbers: Vec<Option<String>> = read
-        .catalog
-        .koha_records()
-        .into_iter()
-        .map(|record| record.biblionumber)
-        .collect();
+    let biblionumbers: Vec<u64> = read.catalog.biblionumbers().collect();
     let unreadable = std::mem::take(&mut read.catalog.unreadable);
+    let skipped_authorities = read.catalog.skipped_authorities;
     let imported = import_catalog(store, read.catalog).map_err(|e| format!("catalog: {e}"))?;
     report.push(step("catalog", started.elapsed()));
     report.push(catalog_report(&imported, &biblionumbers, &unreadable));
+    if let Some(notice) = authority_notice(skipped_authorities) {
+        report.push(notice);
+    }
 
     let started = Instant::now();
     let (circulation, accounts, history) =
@@ -365,18 +364,23 @@ fn import_catalog(store: &ElzevirStore, catalog: DatabaseCatalog) -> Result<Impo
     import_koha_database(catalog, store, &options).map_err(|e| e.to_string())
 }
 
+pub(crate) fn authority_notice(rows: u64) -> Option<String> {
+    (rows > 0).then(|| {
+        format!("standalone authorities: {rows} auth_header rows outside the Koha cutover\n")
+    })
+}
+
 /// The catalog counts, naming refused records and Items by Koha's `biblionumber` (item 11),
 /// and the records set aside because their MARCXML cannot be read (item 8).
 fn catalog_report(
     report: &ImportReport,
-    biblionumbers: &[Option<String>],
+    biblionumbers: &[u64],
     unreadable: &[UnreadableRecord],
 ) -> String {
     let number = |index: u64| {
         usize::try_from(index)
             .ok()
             .and_then(|index| biblionumbers.get(index))
-            .and_then(Option::as_deref)
             .map_or_else(
                 || format!("record {}", index.saturating_add(1)),
                 |number| format!("biblionumber {number}"),

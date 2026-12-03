@@ -17,7 +17,7 @@ Cutover and migration report what they excluded according to the migrator's own 
 4. **Branches.** Every `branchcode` in `branches` must exist in Elzevir with the same name (`branchname`).
 5. **Categories.** Every `categorycode` in `categories` must exist in Elzevir.
 6. **Patrons.** Every `borrowernumber` in `borrowers` must occur once in Elzevir with the same card number, branch, and category. The comparison uses values after migration cleaning (items 9 and 10 in [patron migration](koha-patrons.md)). A patron anonymized in Elzevir after cutover is only counted.
-7. **Records.** Every `biblionumber` in `biblio_metadata` must exist in exactly one Elzevir Instance.
+7. **Records.** Every `biblionumber` in `biblio_metadata` must exist in exactly one Elzevir Instance. For a readable record the verifier compares the SHA-256 of the decoded SQL metadata cell with the SHA-256 of the retained MARCXML original on that Instance. Missing evidence (including in older catalogs), a different serialization, or different bytes produces an unexplained `metadata` difference. Reports identify the record by number and omit the bytes and digests.
 8. **Items.** Every `itemnumber` in `items` must occur once in Elzevir, attached to the Instance for its `biblionumber`, with the same barcode, home branch, and current branch. If the item has a type (`itype`), the type must also match.
 9. **Extra numbers.** A Koha number in Elzevir that is missing from the dump is an unexplained difference.
 
