@@ -104,6 +104,8 @@ pub struct DueNoticeOut {
     pub kind: DueNoticeKind,
     /// The branch it comes from.
     pub branch: BranchId,
+    /// One notice for all the patron's loans due that day.
+    pub digest: bool,
     /// The Items, with their due day, in the order of the loans.
     pub items: Vec<(ItemId, Date)>,
 }
@@ -152,6 +154,7 @@ pub fn due_notices<S: BuildHasher>(
                     patron: loan.patron,
                     kind,
                     branch: patron.home,
+                    digest: true,
                     items: Vec::new(),
                 })
                 .items
@@ -161,6 +164,7 @@ pub fn due_notices<S: BuildHasher>(
                 patron: loan.patron,
                 kind,
                 branch: loan.branch,
+                digest: false,
                 items: vec![(loan.item, loan.due)],
             });
         }

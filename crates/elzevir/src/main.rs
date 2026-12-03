@@ -27,6 +27,7 @@ mod desktop;
 mod diagnostic_logs;
 mod diagnostics;
 mod draft_search;
+mod due_notices_koha_cli;
 mod file_owner;
 mod first_use;
 mod health;
@@ -206,6 +207,9 @@ enum Command {
     /// Compares Koha's list of holds to pull on a copy of the library with the Elzevir's on
     /// the same copy after the switch.
     PullKoha(pull_koha_cli::PullKohaArgs),
+    /// Compares the notices before and on the due date Koha queued on a copy of the library
+    /// with those the Elzevir gives on the same copy after the switch.
+    DueNoticesKoha(due_notices_koha_cli::DueNoticesKohaArgs),
 }
 
 #[derive(Subcommand)]
@@ -333,6 +337,7 @@ fn main() -> ExitCode {
         Command::ParityKoha(args) => parity_cli::run(&args),
         Command::DeskDay(args) => desk_day_cli::run(&args),
         Command::PullKoha(args) => pull_koha_cli::run(&args),
+        Command::DueNoticesKoha(args) => due_notices_koha_cli::run(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
