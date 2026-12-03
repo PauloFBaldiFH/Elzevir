@@ -63,3 +63,143 @@ pub struct PullListRow {
     /// The Items that can fill the holds, in shelf order.
     pub items: Vec<PullListItem>,
 }
+
+/// One row of Koha's list of holds to pull, as `tools/holds-recorder/pull.py` records it
+/// from `circ/pendingreserves.pl`, or one of the Elzevir's put in Koha's keys.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct KohaPullRow {
+    /// The record.
+    pub biblionumber: u64,
+    /// How many Items to pull.
+    pub pull: u32,
+    /// How many Items can fill the holds.
+    pub available: u32,
+    /// Distinct patrons with holds in the queue.
+    pub patrons: u32,
+    /// The patron of the first hold.
+    pub borrowernumber: u64,
+    /// The day the first hold was placed, `YYYY-MM-DD`.
+    pub placed_on: String,
+    /// The name of the first hold's pickup branch.
+    pub pickup: String,
+}
+
+/// Koha's recorded list: its days and rows.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+pub struct KohaPullList {
+    /// The first day, `YYYY-MM-DD`.
+    pub first: String,
+    /// The last day, `YYYY-MM-DD`.
+    pub last: String,
+    /// The rows, one per record.
+    pub rows: Vec<KohaPullRow>,
+}
+
+/// How one record's row compares.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PullCheck {
+    /// Both lists have the same row.
+    Same(KohaPullRow),
+    /// Both have a row for the record, with other numbers or first hold.
+    Differs {
+        /// Koha's row.
+        koha: KohaPullRow,
+        /// The Elzevir's row.
+        elzevir: KohaPullRow,
+    },
+    /// Only Koha lists the record.
+    OnlyKoha(KohaPullRow),
+    /// Only the Elzevir lists the record.
+    OnlyElzevir(KohaPullRow),
+}
+
+impl PullCheck {
+    /// Whether the record's rows agree.
+    #[must_use]
+    pub const fn agrees(&self) -> bool {
+        matches!(self, Self::Same(_))
+    }
+}
+
+/// Compares the two lists record by record, in `biblionumber` order
+/// (docs/specs/circulation/holds-to-pull.md, section 4).
+#[must_use]
+pub fn compare_pull_lists(koha: &[KohaPullRow], elzevir: &[KohaPullRow]) -> Vec<PullCheck> {
+    let mut by_record: std::collections::BTreeMap<
+        u64,
+        (Option<&KohaPullRow>, Option<&KohaPullRow>),
+    > = std::collections::BTreeMap::new();
+    for row in koha {
+        by_record.entry(row.biblionumber).or_default().0 = Some(row);
+    }
+    for row in elzevir {
+        by_record.entry(row.biblionumber).or_default().1 = Some(row);
+    }
+    by_record
+        .into_values()
+        .filter_map(|pair| match pair {
+            (Some(koha), Some(ours)) if koha == ours => Some(PullCheck::Same(koha.clone())),
+            (Some(koha), Some(ours)) => Some(PullCheck::Differs {
+                koha: koha.clone(),
+                elzevir: ours.clone(),
+            }),
+            (Some(koha), None) => Some(PullCheck::OnlyKoha(koha.clone())),
+            (None, Some(ours)) => Some(PullCheck::OnlyElzevir(ours.clone())),
+            (None, None) => None,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(biblionumber: u64, pull: u32) -> KohaPullRow {
+        KohaPullRow {
+            biblionumber,
+            pull,
+            available: 2,
+            patrons: 1,
+            borrowernumber: 5034,
+            placed_on: "2026-12-03".to_owned(),
+            pickup: "Central".to_owned(),
+        }
+    }
+
+    #[test]
+    fn rows_pair_by_record_and_each_side_alone_is_a_difference() {
+        let checks = compare_pull_lists(
+            &[row(3, 1), row(1, 1), row(2, 1)],
+            &[row(1, 1), row(2, 2), row(4, 1)],
+        );
+        assert_eq!(
+            checks,
+            vec![
+                PullCheck::Same(row(1, 1)),
+                PullCheck::Differs {
+                    koha: row(2, 1),
+                    elzevir: row(2, 2)
+                },
+                PullCheck::OnlyKoha(row(3, 1)),
+                PullCheck::OnlyElzevir(row(4, 1)),
+            ]
+        );
+        assert!(checks[0].agrees() && !checks[1].agrees());
+        assert!(compare_pull_lists(&[], &[]).is_empty());
+    }
+
+    #[test]
+    fn the_recording_of_the_oracle_reads_as_a_list() {
+        let text = include_str!("../../../scenarios/circulacao/holds-to-pull-wide.koha.json");
+        let list: KohaPullList = serde_json::from_str(text).unwrap();
+        assert_eq!(
+            (list.first.as_str(), list.last.as_str()),
+            ("2026-11-23", "2026-12-03")
+        );
+        assert_eq!(list.rows.len(), 6);
+        assert_eq!(
+            list.rows.first().map(|row| (row.biblionumber, row.pull)),
+            Some((16, 1))
+        );
+    }
+}
