@@ -5,6 +5,7 @@
 
 use std::collections::BTreeMap;
 
+use elzevir_domain::auto_renewal::AutoRenewal;
 use jiff::civil::{Date, DateTime, Time};
 use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
@@ -46,6 +47,12 @@ pub struct KohaLoan {
     pub renewed_at: Option<String>,
     /// `onsite_checkout`.
     pub on_site: bool,
+    /// `auto_renew`, marked for automatic renewal (automatic-renewal.md, item 18).
+    #[serde(default)]
+    pub auto_renew: bool,
+    /// `auto_renew_error`, when the Elzevir has that result (item 19).
+    #[serde(default)]
+    pub auto_renew_result: Option<String>,
 }
 
 /// Where a hold stands (`reserves.found`).
@@ -180,7 +187,12 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, zone: &TimeZone, plan: &m
     for row in rows(Table::Issues) {
         let issue_id = number(text(row, "issue_id").as_deref()).unwrap_or(0);
         match loan(row, issue_id, item(row), zone) {
-            Some(loan) => plan.loans.push(loan),
+            Some(loan) => {
+                if loan.auto_renew_result.is_none() && text(row, "auto_renew_error").is_some() {
+                    plan.auto_renew_results_left += 1;
+                }
+                plan.loans.push(loan);
+            }
             None => plan
                 .loans_left
                 .push((issue_id, CirculationLeftover::Incomplete)),
@@ -220,6 +232,9 @@ fn loan(row: &Row, issue_id: u64, item: Option<KohaItem>, zone: &TimeZone) -> Op
             .unwrap_or(0),
         renewed_at: zoned(text(row, "lastreneweddate").as_deref(), zone),
         on_site: text(row, "onsite_checkout").as_deref() == Some("1"),
+        auto_renew: text(row, "auto_renew").as_deref() == Some("1"),
+        auto_renew_result: text(row, "auto_renew_error")
+            .filter(|code| AutoRenewal::from_code(code).is_some()),
         issued_at,
     })
 }

@@ -3,10 +3,12 @@
 //! (docs/specs/migration/koha-patrons.md). Koha's codes go only to the edge tables
 //! `koha_codes` (branches) and `koha_keys` (categories, patrons).
 
+use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{KohaBatch, KohaBranch, KohaCategory, KohaMigrated, KohaPatron};
 use elzevir_app::patrons::{CategoryChange, PatronOutput, checked_category};
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::patron::PatronCategoryId;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -156,6 +158,13 @@ fn save_category(
         connection.last_insert_rowid()
     };
     set_key(connection, Keyed::Category, &category.code, id)?;
+    // A category found by name keeps its own notices unless Koha's has some (due-notices.md,
+    // item 16).
+    if category.due_notices != DueNotices::default() {
+        let owner = DueNoticeOwner::Category(PatronCategoryId(id));
+        crate::due_notices::write(connection, owner, category.due_notices)
+            .map_err(StoreError::from)?;
+    }
     Ok(())
 }
 
@@ -194,6 +203,15 @@ fn add_patron(
         return Err(StoreError::Sqlite("adding a patron answered otherwise".to_owned()).into());
     };
     set_key(connection, Keyed::Patron, &number, id.0)?;
+    // Koha's own preferences replace the copy of the category's that adding made.
+    crate::due_notices::write(connection, DueNoticeOwner::Patron(id), patron.due_notices)
+        .map_err(StoreError::from)?;
+    connection
+        .execute(
+            "UPDATE patrons SET auto_renew = ?2 WHERE id = ?1",
+            params![id.0, patron.auto_renew],
+        )
+        .map_err(StoreError::from)?;
     done.passwords += set_password(connection, id.0, patron, "1")?;
     for restriction in &patron.restrictions {
         connection

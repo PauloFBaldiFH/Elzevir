@@ -259,6 +259,8 @@ pub enum BatchCommand {
         Vec<super::mixed::Class>,
         bool,
     ),
+    /// Review or confirm an explicitly selected circulation member.
+    Movements(String, u64, Box<super::movements::Plan>, Option<String>),
     /// Review or atomically confirm patrons and authorities in one source set.
     RegisterBoth(
         String,
@@ -290,6 +292,8 @@ pub enum BatchReply {
     MixedReview(Box<SourceReview<MixedMember>>),
     /// Value-free patron registration counts and confirmation token.
     Registration(super::patron::Review),
+    /// Open loans, private return dispositions and replays.
+    Movements(super::movements::Review),
     /// Separate class counts and the stamp for the entire selection.
     Registrations(super::independent::CombinedReview),
     /// Read-only relation evidence.

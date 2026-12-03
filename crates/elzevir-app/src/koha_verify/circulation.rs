@@ -17,6 +17,10 @@ pub struct FoundLoan {
     pub borrowernumber: Option<String>,
     /// Due date and time, as stored.
     pub due: String,
+    /// Marked for automatic renewal (automatic-renewal.md, item 20).
+    pub auto_renew: bool,
+    /// The automatic renewal's stored result, by Koha's name.
+    pub auto_renew_result: Option<String>,
 }
 
 /// Where a hold of the Elzevir stands.
@@ -65,7 +69,7 @@ fn item_in(found: &Footprint, number: u64) -> bool {
 }
 
 fn record_in(found: &Footprint, number: &str) -> bool {
-    found.records.get(number).copied().unwrap_or(0) > 0
+    found.records.contains_key(number)
 }
 
 pub(super) fn loans(plan: &KohaPlan, found: &Footprint) -> TableCheck {
@@ -96,6 +100,12 @@ pub(super) fn loans(plan: &KohaPlan, found: &Footprint) -> TableCheck {
             check.arrived += 1;
             if stored.due != loan.due {
                 check.differ(&number, Unexplained::Field("date_due"));
+            }
+            if stored.auto_renew != loan.auto_renew {
+                check.differ(&number, Unexplained::Field("auto_renew"));
+            }
+            if stored.auto_renew_result != loan.auto_renew_result {
+                check.differ(&number, Unexplained::Field("auto_renew_error"));
             }
         } else if !patron_in(found, loan.borrowernumber) {
             check.explain(Cause::PatronLeftOut, &number);

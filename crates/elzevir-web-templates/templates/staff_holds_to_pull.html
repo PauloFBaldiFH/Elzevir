@@ -1,0 +1,38 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("pull-title") }}{% endblock %}
+{% block content %}
+<div class="pull-list">
+<header class="pull-head">
+  <div>
+    <h1>{{ t.get("pull-title") }}</h1>
+    <p class="pull-summary">{{ summary }}</p>
+  </div>
+  {% if !rows.is_empty() %}<p class="pull-totals">{{ totals }}</p>{% endif %}
+</header>
+<form method="get" action="/equipe/circulacao/separar" class="pull-filter print-hide">
+  <label>{{ t.get("pull-first") }} <input type="date" name="de" value="{{ first }}" required></label>
+  <label>{{ t.get("pull-last") }} <input type="date" name="ate" value="{{ last }}" required></label>
+  <label>{{ t.get("pull-branch") }} <select name="biblioteca"><option value="">{{ t.get("pull-every-branch") }}</option>{% for branch in branches %}<option value="{{ branch.id }}"{% if branch.selected %} selected{% endif %}>{{ branch.name }}</option>{% endfor %}</select></label>
+  <button type="submit">{{ t.get("pull-show") }}</button>
+</form>
+<p class="form-hint print-hide">{{ t.get("pull-hint") }}</p>
+{% if swapped %}<p class="codes-alert codes-refused" role="alert">{{ t.get("pull-swapped") }}</p>
+{% else if rows.is_empty() %}<p class="pull-empty" role="status">{{ t.get("pull-empty") }}</p>
+{% else %}<ol class="pull-rows">
+{% for row in rows %}<li class="pull-row">
+  <p class="pull-count"><strong>{{ row.to_pull }}</strong> <span>{{ t.get("pull-to-pull") }}</span></p>
+  <div class="pull-main">
+    <h2 class="pull-title">{{ row.title }}</h2>
+    {% if let Some(byline) = row.byline %}<p class="pull-byline">{{ byline }}</p>{% endif %}
+    <p class="pull-hold"><a href="{{ row.patron_url }}">{{ row.patron }}</a>, {{ row.hold_line }}{% if let Some(only) = row.only_item %}, <strong>{{ only }}</strong>{% endif %}</p>
+    <p class="pull-counts">{{ row.counts }}</p>
+    <table class="pull-items">
+      <thead><tr><th scope="col" class="pull-check"><span class="visually-hidden">{{ t.get("pull-pulled") }}</span></th><th scope="col">{{ t.get("pull-call-number") }}</th><th scope="col">{{ t.get("pull-barcode") }}</th><th scope="col">{{ t.get("pull-place") }}</th>{% if row.has_copy %}<th scope="col">{{ t.get("pull-copy") }}</th>{% endif %}</tr></thead>
+      <tbody>{% for item in row.items %}<tr><td class="pull-check"></td><td class="pull-call">{{ item.call_number }}</td><td class="pull-barcode">{{ item.barcode }}</td><td class="pull-place">{{ item.place }}</td>{% if row.has_copy %}<td class="pull-copy">{% if let Some(copy) = item.copy %}{{ copy }}{% endif %}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table>
+  </div>
+</li>
+{% endfor %}</ol>
+{% endif %}
+</div>
+{% endblock %}

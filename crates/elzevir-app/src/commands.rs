@@ -27,6 +27,9 @@ pub enum WriteCommand {
     /// Atomic import of independently identified semantic authorities.
     #[serde(skip)]
     ImportAuthorities(Box<crate::import::authority::Command>),
+    /// Reviewed circulation import submitted by a private batch owner.
+    #[serde(skip)]
+    ImportMovements(Box<crate::import::movements::Command>),
     /// Atomic import of private registration fields.
     #[serde(skip)]
     ImportPatrons(Box<crate::import::patron::Command>),
@@ -100,6 +103,8 @@ pub enum WriteOutput {
     AuthoritiesImported(crate::import::independent::Review),
     /// Only aggregate private registration counts leave the writer.
     PatronsImported(crate::import::patron::Review),
+    /// Reviewed circulation events committed.
+    MovementsImported,
     /// Both reviewed class imports committed.
     RegistrationsImported,
     /// A report branch assignment was applied.
@@ -134,6 +139,9 @@ pub enum WriteRefusal {
     /// Private registration plan is stale, unauthorized or conflicts with a native patron.
     #[error("registration import requires a new authorized review")]
     PatronImport,
+    /// Circulation evidence or authorization changed.
+    #[error("movement import requires a new authorized review")]
+    MovementImport,
     /// Assignment requires an existing operator and branch.
     #[error("unknown staff login or branch")]
     UnknownReportAssignment,
@@ -165,9 +173,15 @@ impl WriteCommand {
                 report_id: draft.id,
                 previous_revision: draft.revision,
             },
+            Self::ImportMovements(cmd) => AuditPayload::Registration {
+                rows: cmd.document.rows().len(),
+            },
             Self::ImportRegistrations(cmd) => AuditPayload::Registration {
-                rows: cmd.patrons.rows.len()
-                    + cmd.authorities.document.prepared().units.len()
+                rows: cmd.patrons.as_ref().map_or(0, |p| p.rows.len())
+                    + cmd
+                        .authorities
+                        .as_ref()
+                        .map_or(0, |a| a.document.prepared().units.len())
                     + cmd.catalog.as_ref().map_or(0, |c| c.records.len()),
             },
             Self::ImportAuthorities(cmd) => AuditPayload::Registration {
@@ -196,6 +210,7 @@ impl WriteCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::SaveReport(_, _) => "reports.save",
+            Self::ImportMovements(_) => "movements.import",
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::ImportPatrons(_) => "patrons.import",
@@ -242,6 +257,8 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::RevealCpf(_)) => "patrons.reveal_cpf",
             Self::Patrons(PatronCommand::SetPassword { .. }) => "patrons.set_password",
             Self::Patrons(PatronCommand::SetReadingHistory { .. }) => "patrons.set_reading_history",
+            Self::Patrons(PatronCommand::SetDueNotices { .. }) => "patrons.set_due_notices",
+            Self::Patrons(PatronCommand::SetAutoRenew { .. }) => "patrons.set_auto_renew",
             Self::Patrons(PatronCommand::Anonymize(_)) => "patrons.anonymize",
             Self::Patrons(PatronCommand::Export(_)) => "patrons.export",
             Self::Patrons(PatronCommand::ApplyRetention { .. }) => "patrons.apply_retention",
@@ -257,38 +274,7 @@ impl WriteCommand {
                 "patrons.migrate_koha_attributes"
             }
             Self::Patrons(PatronCommand::MigrateKohaStatuses(_)) => "patrons.migrate_koha_statuses",
-            Self::Circulation(CirculationCommand::SetRules(_)) => "circ.set_rules",
-            Self::Circulation(CirculationCommand::ChangeCalendar(_)) => "circ.change_calendar",
-            Self::Circulation(CirculationCommand::Checkout(_)) => "circ.checkout",
-            Self::Circulation(CirculationCommand::Checkin(_)) => "circ.checkin",
-            Self::Circulation(CirculationCommand::Renew(_)) => "circ.renew",
-            Self::Circulation(CirculationCommand::Pay(_)) => "circ.pay",
-            Self::Circulation(CirculationCommand::SetItemStatus(_)) => "circ.set_item_status",
-            Self::Circulation(CirculationCommand::ChangeStatusName(_)) => "circ.change_status_name",
-            Self::Circulation(CirculationCommand::PlaceHold(_)) => "circ.place_hold",
-            Self::Circulation(CirculationCommand::CancelHold(_)) => "circ.cancel_hold",
-            Self::Circulation(CirculationCommand::SetHoldAside(_)) => "circ.set_hold_aside",
-            Self::Circulation(CirculationCommand::ChargeOverdues { .. }) => "circ.charge_overdues",
-            Self::Circulation(CirculationCommand::MarkLongOverdue { .. }) => {
-                "circ.mark_long_overdue"
-            }
-            Self::Circulation(CirculationCommand::ExpireHolds { .. }) => "circ.expire_holds",
-            Self::Circulation(CirculationCommand::SuspendHold(_)) => "circ.suspend_hold",
-            Self::Circulation(CirculationCommand::ResumeSuspendedHolds { .. }) => {
-                "circ.resume_suspended_holds"
-            }
-            Self::Circulation(CirculationCommand::SetOverdueNoticeRule(_)) => {
-                "circ.set_overdue_notice_rules"
-            }
-            Self::Circulation(CirculationCommand::MarkNotice { .. }) => "circ.mark_notice",
-            Self::Circulation(CirculationCommand::SetHoldNotice { .. }) => "circ.set_hold_notice",
-            Self::Circulation(CirculationCommand::SetNoticeText { .. }) => "circ.set_notice_text",
-            Self::Circulation(CirculationCommand::LiftRestriction { .. }) => {
-                "circ.lift_restriction"
-            }
-            Self::Circulation(CirculationCommand::QueueOverdueNotices { .. }) => {
-                "circ.queue_overdue_notices"
-            }
+            Self::Circulation(command) => command.kind(),
             Self::Board(BoardCommand::Add(_)) => "board.add",
             Self::Board(BoardCommand::Update { .. }) => "board.update",
             Self::Board(BoardCommand::Remove { .. }) => "board.remove",
@@ -310,8 +296,10 @@ impl WriteCommand {
                 | CirculationCommand::Checkin(_)
                 | CirculationCommand::Renew(_)
                 | CirculationCommand::Pay(_)
+                | CirculationCommand::VoidCredit(_)
                 | CirculationCommand::PlaceHold(_)
                 | CirculationCommand::CancelHold(_)
+                | CirculationCommand::ChangeCancellationReason(_)
                 | CirculationCommand::SetHoldAside(_)
                 | CirculationCommand::LiftRestriction { .. }
                 | CirculationCommand::MarkNotice { .. },
@@ -319,17 +307,18 @@ impl WriteCommand {
             | Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
                 Permission::Circulation
             }
+            Self::Patrons(_) | Self::ImportPatrons(_) => Permission::Patrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
+            Self::ImportMovements(_) => Permission::Circulation,
             Self::SaveReport(_, _) => Permission::ReportStudio,
             Self::Staff(_) | Self::Circulation(_) | Self::Board(_) => Permission::Administration,
             Self::Catalog(_)
             | Self::Repository(_)
             | Self::ImportAuthorities(_)
             | Self::ImportRegistrations(_) => Permission::Cataloguing,
-            Self::Patrons(_) | Self::ImportPatrons(_) => Permission::Patrons,
         }
     }
 }

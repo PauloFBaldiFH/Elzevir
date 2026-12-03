@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod account;
+pub mod auto_renewal;
 pub mod calendar;
 pub mod call_number;
 pub mod catalog;
@@ -12,8 +13,10 @@ pub mod checkout;
 pub mod circulation;
 pub mod circulation_rules;
 pub mod due_date;
+pub mod due_notice;
 pub mod fine;
 pub mod hold;
+pub mod holds_to_pull;
 pub mod inventory;
 pub mod labels;
 pub mod long_overdue;

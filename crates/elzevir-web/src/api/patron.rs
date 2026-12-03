@@ -413,7 +413,8 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
             "unavailable"
         }
         HoldRefused::UnknownBranch | HoldRefused::Rules(HoldRefusal::PickupNotValid) => "pickup",
-        HoldRefused::UnknownHold => "unknown_hold",
+        // A patron gives no reason; a reason that is gone reads as the hold being gone.
+        HoldRefused::UnknownHold | HoldRefused::UnknownReason => "unknown_hold",
         HoldRefused::SetAside | HoldRefused::SuspendSetAside => "set_aside",
         HoldRefused::Rules(refusal) => match refusal {
             HoldRefusal::Restricted => "restricted",
@@ -507,6 +508,7 @@ pub(crate) async fn cancel_hold(
         hold: HoldId(hold),
         at: now(&state),
         by_patron: true,
+        reason: None,
     });
     match tokio::task::spawn_blocking(move || desk.patron_hold(command)).await {
         Ok(Ok(_)) => no_content(),

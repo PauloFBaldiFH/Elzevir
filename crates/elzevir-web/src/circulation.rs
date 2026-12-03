@@ -289,6 +289,14 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             post(crate::patron_account::pay),
         )
         .route(
+            "/equipe/leitores/{id}/conta/{line}/recibo",
+            get(crate::credit_receipt::print),
+        )
+        .route(
+            "/equipe/circulacao/motivos",
+            get(crate::hold_reasons::reasons).post(crate::hold_reasons::change),
+        )
+        .route(
             "/equipe/leitores/{id}/reservas",
             post(crate::patron_holds::change),
         )
@@ -311,6 +319,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/situacoes",
             get(crate::item_status::status_names).post(crate::item_status::change_name),
+        )
+        .route(
+            "/equipe/circulacao/separar",
+            get(crate::holds_to_pull::holds_to_pull),
         )
         .route(
             "/equipe/circulacao/avisos",
@@ -386,10 +398,20 @@ pub(crate) async fn page(
         let owed = loans.owed(id).map_err(unavailable)?;
         let account = loans.account(id).map_err(unavailable)?;
         let holds = loans.holds(id).map_err(unavailable)?;
-        Ok(Some((patron, current, suspended, (owed, account, holds))))
+        let reasons = if holds.is_empty() {
+            Vec::new()
+        } else {
+            loans.cancellation_reasons().map_err(unavailable)?
+        };
+        Ok(Some((
+            patron,
+            current,
+            suspended,
+            (owed, account, holds, reasons),
+        )))
     })
     .await;
-    let (patron, current, suspended, (owed, account, holds)) = match read {
+    let (patron, current, suspended, (owed, account, holds, reasons)) = match read {
         Ok(Ok(Some(read))) => read,
         Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
         Ok(Err(error)) => return failed(&error),
@@ -435,6 +457,10 @@ pub(crate) async fn page(
         confirm: outcome.confirm,
         account: account_rows(t, &account),
         holds: crate::patron_holds::hold_rows(t, &holds),
+        cancel_reasons: reasons
+            .into_iter()
+            .map(|reason| (reason.id.0, reason.name))
+            .collect(),
     });
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;

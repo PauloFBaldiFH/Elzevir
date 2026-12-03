@@ -2,6 +2,7 @@
 //! What the Elzevir holds under Koha's numbers, read from the edge tables for
 //! `elzevir verify-koha` (docs/specs/migration/koha-verification.md, item 2).
 
+use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::holds::Suspension;
 use elzevir_app::item_status::StatusKind;
 use elzevir_app::koha_verify::{
@@ -9,6 +10,7 @@ use elzevir_app::koha_verify::{
 };
 use std::collections::BTreeMap;
 
+use elzevir_domain::patron::PatronId;
 use rusqlite::{Connection, params};
 
 use crate::StoreError;
@@ -73,7 +75,7 @@ fn patrons(connection: &Connection) -> Result<BTreeMap<String, FoundPatron>, Sto
                 (SELECT code FROM koha_codes WHERE kind = ?2 AND local_id = p.branch_id),
                 (SELECT koha_key FROM koha_keys WHERE kind = ?3 AND local_id = p.category_id
                  ORDER BY koha_key LIMIT 1),
-                p.anonymized_at IS NOT NULL
+                p.anonymized_at IS NOT NULL, p.id, p.auto_renew
          FROM koha_keys k JOIN patrons p ON p.id = k.local_id WHERE k.kind = ?1",
     )?;
     let rows = statement
@@ -91,6 +93,11 @@ fn patrons(connection: &Connection) -> Result<BTreeMap<String, FoundPatron>, Sto
                         branch: row.get(2)?,
                         category: row.get(3)?,
                         anonymized: row.get(4)?,
+                        due_notices: crate::due_notices::read(
+                            connection,
+                            DueNoticeOwner::Patron(PatronId(row.get(5)?)),
+                        )?,
+                        auto_renew: row.get(6)?,
                     },
                 ))
             },
@@ -99,18 +106,26 @@ fn patrons(connection: &Connection) -> Result<BTreeMap<String, FoundPatron>, Sto
     Ok(rows)
 }
 
-fn records(connection: &Connection) -> Result<BTreeMap<String, usize>, StoreError> {
+fn records(connection: &Connection) -> Result<BTreeMap<String, Vec<Option<String>>>, StoreError> {
+    use elzevir_app::import::{independent::source_digest, koha_sql::MAX_SQL_VALUE_BYTES};
+
     let mut statement = connection.prepare(
-        "SELECT external_id, count(DISTINCT instance_id) FROM import_identities
-         WHERE entity = 'instance' AND system = 'koha.biblionumber' GROUP BY external_id",
+        "SELECT k.external_id, o.original FROM
+            (SELECT DISTINCT external_id, instance_id FROM import_identities
+             WHERE entity = 'instance' AND system = 'koha.biblionumber') k
+         LEFT JOIN original_records o ON o.instance_id = k.instance_id
+             AND o.serialization = 'MARCXML' AND length(o.original) <= ?1",
     )?;
-    let rows = statement
-        .query_map([], |row| {
-            let count: i64 = row.get(1)?;
-            Ok((row.get(0)?, usize::try_from(count).unwrap_or(usize::MAX)))
-        })?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(rows)
+    let mut records: BTreeMap<String, Vec<Option<String>>> = BTreeMap::new();
+    let mut rows = statement.query([i64::try_from(MAX_SQL_VALUE_BYTES).unwrap_or(i64::MAX)])?;
+    while let Some(row) = rows.next()? {
+        let original: Option<Vec<u8>> = row.get(1)?;
+        records
+            .entry(row.get(0)?)
+            .or_default()
+            .push(original.as_deref().map(source_digest));
+    }
+    Ok(records)
 }
 
 fn items(connection: &Connection) -> Result<BTreeMap<String, Vec<FoundItem>>, StoreError> {
@@ -149,7 +164,7 @@ fn loans(connection: &Connection) -> Result<BTreeMap<String, Vec<FoundLoan>>, St
     let mut statement = connection.prepare(
         "SELECT DISTINCT o.external_id,
                 (SELECT koha_key FROM koha_keys WHERE kind = ?1 AND local_id = l.patron_id),
-                l.due, l.id
+                l.due, l.id, l.auto_renew, l.auto_renew_result
          FROM loans l JOIN item_origins o ON o.item_id = l.item_id
          WHERE o.system = 'koha.itemnumber'
          ORDER BY 1",
@@ -160,6 +175,8 @@ fn loans(connection: &Connection) -> Result<BTreeMap<String, Vec<FoundLoan>>, St
         found.entry(row.get(0)?).or_default().push(FoundLoan {
             borrowernumber: row.get(1)?,
             due: row.get(2)?,
+            auto_renew: row.get(4)?,
+            auto_renew_result: row.get(5)?,
         });
     }
     Ok(found)

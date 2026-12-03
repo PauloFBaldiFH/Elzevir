@@ -65,6 +65,18 @@ pub fn project(
     origin: &str,
     translations: TypeTranslations,
 ) -> Result<Vec<NewRecord>, String> {
+    project_member(bytes, None, origin, translations)
+}
+
+/// Project records from the whole member or from one explicitly mapped COPY column.
+/// # Errors
+/// Rejects incomplete input, ambiguous cells and excessive aggregate projection size.
+pub fn project_member(
+    bytes: &[u8],
+    copy: Option<&super::postgres::RecordColumn>,
+    origin: &str,
+    translations: TypeTranslations,
+) -> Result<Vec<NewRecord>, String> {
     if bytes.len() > MAX_BYTES {
         return Err("joint catalog byte limit exceeded".into());
     }
@@ -75,7 +87,7 @@ pub fn project(
     };
     let mut records = Vec::new();
     let mut budget = Budget(64 * 1024 * 1024);
-    preview::scan(bytes, options.limits, |raw| {
+    let mut visit = |raw: Result<super::RawRecord, super::FailedRecord>| {
         if records.len() >= MAX_RECORDS {
             return Err(PreviewError::Limit("joint catalog record count"));
         }
@@ -103,14 +115,38 @@ pub fn project(
             .map_err(|_| PreviewError::Limit("joint catalog projection bytes"))?;
         records.push(record);
         Ok(())
-    })
-    .map_err(|e| match e {
-        PreviewError::Edit(s) => s,
-        PreviewError::Limit(l) => format!("limit exceeded: {l}"),
-        _ => "invalid joint catalog member".into(),
-    })?;
+    };
+    if let Some(copy) = copy {
+        for (index, cell) in copy.read(bytes, MAX_RECORDS)?.into_iter().enumerate() {
+            let row = index + 1;
+            let mut seen = false;
+            preview::scan_text(super::xml_records(cell.as_slice()), &mut |_, record| {
+                if seen {
+                    return Err(PreviewError::Edit(
+                        "multiple bibliographic records in COPY cell".into(),
+                    ));
+                }
+                seen = true;
+                visit(record)
+            })
+            .map_err(|e| format!("bibliographic COPY row {row}: {}", projection_error(e)))?;
+            if !seen {
+                return Err(format!("empty bibliographic COPY cell at row {row}"));
+            }
+        }
+    } else {
+        preview::scan(bytes, options.limits, visit).map_err(projection_error)?;
+    }
     if records.is_empty() {
         return Err("empty joint catalog member".into());
     }
     Ok(records)
+}
+
+fn projection_error(error: PreviewError) -> String {
+    match error {
+        PreviewError::Edit(s) => s,
+        PreviewError::Limit(l) => format!("limit exceeded: {l}"),
+        _ => "invalid joint catalog member".into(),
+    }
 }

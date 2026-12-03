@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Class-specific mapping bound to an immutable complete original.
 use super::{MAX_BYTES, Prepared, Transport};
+pub use crate::import::independent::source_digest as digest;
 use crate::import::table::{Delimiter, Encoding};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "reader", rename_all = "snake_case", deny_unknown_fields)]
 enum Reader {
     Marcxml,
+    CopyMarcxml {
+        copy: crate::import::postgres::RecordColumn,
+    },
     Iso,
     Mrk,
     Unimarc {
@@ -34,6 +37,12 @@ pub struct Plan {
 }
 
 impl Plan {
+    /// Reading a SQL container requires mixed-source permissions.
+    #[must_use]
+    pub fn is_mixed_source(&self) -> bool {
+        matches!(self.reader, Reader::CopyMarcxml { .. })
+    }
+
     /// Decode the versioned mapping. Diagnostics omit all source values.
     /// # Errors
     /// Unknown versions, invalid bindings and malformed plans.
@@ -57,6 +66,9 @@ impl Plan {
         {
             return Err("invalid authority plan version or digest".into());
         }
+        if let Reader::CopyMarcxml { copy } = &plan.reader {
+            copy.validate()?;
+        }
         if let Reader::Table { columns, .. } = &plan.reader {
             super::table::check(columns)?;
         }
@@ -78,7 +90,7 @@ impl Plan {
 pub struct Document {
     /// Typed mapping.
     plan: Plan,
-    /// Exact complete bytes.
+    /// Exact authority evidence for this reader.
     original: Arc<[u8]>,
     /// Ordered native candidates and locations.
     prepared: Prepared,
@@ -90,7 +102,7 @@ impl Document {
     pub fn plan(&self) -> &Plan {
         &self.plan
     }
-    /// Complete, unmodified source.
+    /// Exact authority member, or length-prefixed XML cells for a mixed COPY source.
     #[must_use]
     pub fn original(&self) -> &[u8] {
         &self.original
@@ -115,31 +127,31 @@ impl std::fmt::Debug for Document {
 pub struct Command {
     /// Source installation.
     pub origin: String,
-    /// Complete private source and projections.
+    /// Private authority evidence and projections.
     pub document: Document,
     /// Approved catalog observation.
     pub stamp: String,
 }
 
-/// Hash exact original bytes.
-#[must_use]
-pub fn digest(bytes: &[u8]) -> String {
-    format!("{:x}", Sha256::digest(bytes))
-}
-
 /// Prepare all records before starting a write transaction.
 /// # Errors
 /// Digest mismatch, size, wrong record class or structural/semantic error.
-pub fn document(bytes: Vec<u8>, plan: Plan) -> Result<Document, String> {
+pub fn document(mut bytes: Vec<u8>, plan: Plan) -> Result<Document, String> {
     if bytes.len() > MAX_BYTES || digest(&bytes) != plan.source_sha256 {
         return Err("authority source size or digest changed".into());
     }
     let prepared = match &plan.reader {
+        Reader::CopyMarcxml { copy } => {
+            let (archive, prepared) =
+                copy_authorities(copy.read(bytes.as_slice(), super::MAX_RECORDS)?)?;
+            bytes = archive;
+            prepared
+        }
         Reader::Table {
             delimiter,
             encoding,
             columns,
-        } => super::table::read(&bytes, *delimiter, *encoding, columns)?,
+        } => super::table::read(bytes.as_slice(), *delimiter, *encoding, columns)?,
         Reader::Unimarc { transport, agency } => {
             super::unimarc::read(bytes.as_slice(), *transport, agency)?
         }
@@ -174,4 +186,26 @@ pub fn document(bytes: Vec<u8>, plan: Plan) -> Result<Document, String> {
         original: bytes.into(),
         prepared,
     })
+}
+
+/// Frame exact decoded XML cells so every evidence offset addresses the retained bytes.
+/// The parent dump digest and the COPY binding remain in the authority plan.
+fn copy_authorities(cells: Vec<Vec<u8>>) -> Result<(Vec<u8>, Prepared), String> {
+    let mut archive = Vec::new();
+    let mut prepared = Prepared::default();
+    for (index, cell) in cells.into_iter().enumerate() {
+        let row = index + 1;
+        let records = super::read(cell.as_slice(), Transport::Xml)
+            .map_err(|e| format!("authority COPY row {row}: {e}"))?;
+        let [mut unit] = records
+            .units
+            .try_into()
+            .map_err(|_| format!("expected one authority record at COPY row {row}"))?;
+        let length = u32::try_from(cell.len()).map_err(|_| "COPY record too large")?;
+        archive.extend_from_slice(&length.to_be_bytes());
+        unit.offset += archive.len() as u64;
+        archive.extend_from_slice(&cell);
+        prepared.units.push(unit);
+    }
+    Ok((archive, prepared))
 }

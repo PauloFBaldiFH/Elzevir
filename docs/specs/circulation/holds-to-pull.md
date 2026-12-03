@@ -1,0 +1,90 @@
+# Holds to pull (v0)
+
+> Status: v0, task 7.3 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27), gap G3 of the [migration gaps](../migration/gaps.md). Base: [holds](holds.md). Part a (#379): the rule, the screen and its tests. Part b: the proof on the oracle. Criterion: **the same list as Koha for the same state**. Based on Koha 26.05.05.
+
+A hold placed on an Instance whose Item stands on the shelf waits until someone brings the Item to the check-in desk, where check-in finds the hold ([holds](holds.md), item 14). The list of holds to pull tells the staff which Items to fetch from the shelves each morning. It reads the holds and the Items and adds no table.
+
+## 1. Behaviour
+
+1. **The holds the list looks at** (Koha: `circ/pendingreserves.pl`). A hold counts when it is in the queue (not set aside), not suspended, and placed between the first and the last day of the list, both included. The first day is 2 days before today and the last day is today, in the library time zone (`HoldsToPullStartDate` empty and `ConfirmFutureHolds` 0, Koha's defaults); the staff can change both on the page.
+2. **Items that can fill them** (Koha: `Koha::Holds::get_items_that_can_fill`, `Koha::Items::filter_by_for_hold`). An Item of a counted hold's Instance can fill it when the hold asks for any Item of the Instance, or the hold asks for this Item, and the Item:
+   1. is not on loan;
+   2. is not lost, not withdrawn, and has "not for loan" 0 (a negative value, "ordered", does not count either);
+   3. has no open transfer, so an Item in transit for a hold or back to its home branch does not count;
+   4. is not the Item of a hold waiting for pickup;
+   5. has a policy whose `holdallowed` rule for any branch and any patron category is not "not allowed". As in Koha, only the rule set for every branch and category counts here: a rule for one branch does not take the Item out of the list.
+
+   A damaged Item counts (`AllowHoldsOnDamagedItems` on, Koha's default). An Item counts once even when several holds can use it.
+3. **One row per Instance.** For each Instance with at least one Item from item 2:
+   - **patrons with holds**: the number of distinct patrons with a hold on the Instance that is neither set aside nor suspended, whatever its date (Koha counts these without the dates of item 1);
+   - **Items available**: the number of Items from item 2;
+   - **to pull**: the smaller of the two. An Instance with nothing to pull has no row;
+   - **the first hold**: among the counted holds of the Instance, the one with the lowest queue position. The row shows its patron, the day it was placed and its pickup branch. When it asks for one Item, the row says that only that Item fills it.
+4. **The Items of a row.** Each Item from item 2 shows its barcode, branch, shelving location, collection, call number and copy number, sorted by branch, location and call number, so the person pulling walks the shelves in order.
+5. **Order of the rows.** Rows follow the first Item of each row (item 4), then the title. Koha sorts the table in the browser; the set of rows and their numbers are the parity.
+6. **Branch.** The page lists every branch, as Koha does without `IndependentBranches`. The staff can choose one branch: the list then keeps only the Items at that branch (item 4), and "Items available" and "to pull" count only those, so each branch prints what is on its own shelves. Rows without Items at that branch leave the list.
+7. **Screen.** The page is at `/equipe/circulacao/separar`, with the circulation permission, and in the drawer under the circulation tools. The patron's name links to the patron's record, which logs its opening ([patrons](patrons.md)). The page does not log the list, which shows only the first patron of each row, like the check-in screen shows the hold's patron to the staff.
+8. **Printing.** The page prints the filter, the date, the rows and their Items, without the bar, the filter form or the links' colours, with each row kept on one page when it fits.
+
+## 2. Edge cases
+
+1. A hold asking for one Item that is on loan, while another Item of the Instance stands on the shelf: no row for that hold alone, because only the asked Item fills it (Koha's test `get_items_that_can_fill`, "Item level hold can only be filled by the specific item").
+2. An Instance with a hold for any Item and a hold for one Item: the Items are all the Instance's available Items, counted once.
+3. Two Items on the shelf and one patron: "to pull" is 1, "Items available" is 2.
+4. One Item on the shelf and three patrons: "to pull" is 1.
+5. A hold placed 3 days ago, with the default dates: not counted. With the first day moved back, it is.
+6. A suspended hold: not counted, and its patron does not count among the patrons with holds.
+7. A hold set aside (waiting or in transit): not counted, and its Item does not count (items 2.3 and 2.4).
+8. A first day after the last day: the list is empty and says that the dates are swapped.
+9. An Item whose policy refuses holds for every branch (`holdallowed` "not allowed" without branch or category): not counted. A default "not allowed" with "allowed" for one policy keeps only that policy's Items.
+
+## 3. Origin in Koha
+
+- `circ/pendingreserves.pl` and `koha-tmpl/intranet-tmpl/prog/en/modules/circ/pendingreserves.tt`.
+- `Koha::Holds::get_items_that_can_fill`, `Koha::Items::filter_by_for_hold`, `Koha::Item::Transfers::filter_by_current`.
+- Tests: `t/db_dependent/Koha/Holds.t` (`get_items_that_can_fill`).
+
+## 4. Parity
+
+`exigida` for the set of rows and their numbers (items 1 to 3, without the branch of item 6). Evidence in part a (#379): `crates/elzevir-domain/src/holds_to_pull.rs` (each rule of items 1 to 3 and edge cases 1 to 9), `crates/elzevir-store/tests/holds_to_pull.rs` (the list read from the database) and `crates/elzevir/tests/holds_to_pull.rs` (the page, permission and printing).
+
+Part b, on the oracle on 2026-12-03:
+
+1. The database was backed up (`mysqldump`), and `tools/holds-recorder/pull-setup.sql` set up ten cases with the sample patron and two fictional patrons:
+   - a hold for any Item;
+   - three patrons for two Items;
+   - a hold for an Item on loan, beside a hold placed 5 days before;
+   - a suspended hold;
+   - Items withdrawn and ordered;
+   - a waiting hold beside a queued one;
+   - a hold for one Item on the shelf;
+   - an item type refused by `holdallowed` for every branch;
+   - a damaged Item;
+   - a hold placed for the next day.
+2. `tools/holds-recorder/pull.py` recorded Koha's own page `circ/pendingreserves.pl` for the default days (2026-12-01 to 2026-12-03) and for wider days (from 2026-11-23): `scenarios/circulacao/holds-to-pull-default.koha.json` and `holds-to-pull-wide.koha.json`. Then the backup was restored.
+3. `elzevir switch-from-koha` brought the prepared dump into a new data directory, and `elzevir pull-koha` compared the Elzevir's list in Koha's keys: biblionumber, to pull, available, patrons, `borrowernumber` and day of the first hold, and pickup branch. The default days gave **5 of 5** records the same, and the wider days **6 of 6**.
+
+These cases include Koha's quirk of a first hold for an Item on loan, which the Elzevir shows as Koha does.
+
+Open transfers were left out of the proof: the switch does not bring `branchtransfers` yet. The transfers come with task 7.9, which will add that case.
+
+## 5. Deviations and choices
+
+- **Columns.** Koha shows 17 columns, each a list of values (libraries, barcodes, call numbers, copy numbers, enumerations, item types, locations, collections). The Elzevir shows each Item on its own line with its branch, location, call number and barcode, which is what the person at the shelf reads together. Item types are not shown: in the Elzevir they are circulation policies, which do not help find an Item.
+- **Branch filter.** Koha filters a column in the browser and keeps every value of the row. The Elzevir filters on the server and counts only the chosen branch's Items (item 6).
+- **Hold notes and hold groups** are not shown: the Elzevir has neither.
+- **Item types not for loan** (Koha: `itemtypes.notforloan`) do not exist in the Elzevir: an Item is not for loan by its own status.
+
+## 6. Out of this version
+
+- Cancelling a hold from the list with a reason (task 7.7) and marking an Item lost from it (`CanMarkHoldsToPullAsLost`, off by default in Koha).
+- `IndependentBranches` (`only_my_library`), recalls, item groups and hold groups, which the Elzevir does not have.
+- Changing the default first and last days in `elzevir.toml`.
+
+## 7. Acceptance criteria of the screen
+
+1. With realistic data (titles of 80 characters, 5 Items in a row, 3 branches), at 1280 px and at 390 px wide, in light and dark: no horizontal scroll of the page, no text cut off, the numbers to pull stand out in each row, and the Items read as a list under the title.
+2. The filter is one line on a computer and wraps on a phone, with labels on each field.
+3. Empty list, swapped dates and a branch without rows each say so in one sentence, without a table.
+4. The print preview fits A4 portrait without the bar or the form, and shows the dates and branch of the list.
+5. Every text goes through Fluent, in English and pt-BR.

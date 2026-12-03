@@ -338,7 +338,7 @@ fn scoped_marc_patron_and_unimarc_authority_replay_after_staff_confirmation() {
     }
 }
 
-fn add_patron_registries(path: &Path) {
+pub(super) fn add_patron_registries(path: &Path) {
     let store = ElzevirStore::open(path, &StoreConfig::default(), ElzevirHandler).unwrap();
     for c in [
         WriteCommand::Catalog(CatalogCommand::CreateBranch {
@@ -438,7 +438,7 @@ fn joint_registration(with_catalog: bool) {
         &patron,
         &authority,
         stamp,
-        catalog.as_deref().unwrap_or_default(),
+        (catalog.as_deref().unwrap_or_default(), ""),
     );
     assert!(!cli(Some(stamp)).status.success());
     let again = review();
@@ -460,13 +460,13 @@ fn joint_registration(with_catalog: bool) {
     assert_eq!(count("SELECT count(*) FROM authority_documents"), 1);
 }
 
-fn confirm_registrations_on_staff(
+pub(super) fn confirm_registrations_on_staff(
     data: &Path,
     id: &str,
     patron: &str,
     authority: &str,
     stamp: &str,
-    catalog: &str,
+    (catalog, copy): (&str, &str),
 ) {
     let (_server, addr) = start(data);
     let cookie = sign_in(addr, "bia");
@@ -480,7 +480,8 @@ fn confirm_registrations_on_staff(
     ))
     .to_owned();
     let args = format!(
-        "csrf={token}&revision=1&catalog_sha256={catalog}&patron_plan={}&authority_plan={}",
+        "csrf={token}&revision=1&catalog_sha256={catalog}&catalog_copy={}&patron_plan={}&authority_plan={}",
+        elzevir_web_templates::url_encode(copy),
         elzevir_web_templates::url_encode(patron),
         elzevir_web_templates::url_encode(authority)
     );
@@ -498,8 +499,8 @@ fn confirm_registrations_on_staff(
     );
 }
 
-fn stage_catalog(data: &Path, db: &rusqlite::Connection, stage: &mut Command) -> String {
-    db.execute_batch("INSERT INTO circulation_policies(id,name) VALUES(1,'Book'); INSERT INTO koha_codes VALUES(1,1,'B'),(4,1,'BK');").unwrap();
+pub(super) fn stage_catalog(data: &Path, db: &rusqlite::Connection, stage: &mut Command) -> String {
+    add_catalog_registries(db);
     let bytes = include_bytes!("../../../elzevir-store/tests/data/import-v4/joint-catalog.xml");
     let path = data.join("catalog.xml");
     std::fs::write(&path, bytes).unwrap();
@@ -507,7 +508,11 @@ fn stage_catalog(data: &Path, db: &rusqlite::Connection, stage: &mut Command) ->
     elzevir_app::import::authority::digest(bytes)
 }
 
-fn assert_rolled_back(db: &rusqlite::Connection) {
+pub(super) fn add_catalog_registries(db: &rusqlite::Connection) {
+    db.execute_batch("INSERT INTO circulation_policies(id,name) VALUES(1,'Book'); INSERT INTO koha_codes VALUES(1,1,'B'),(4,1,'BK');").unwrap();
+}
+
+pub(super) fn assert_rolled_back(db: &rusqlite::Connection) {
     for sql in [
         "SELECT count(*) FROM works",
         "SELECT count(*) FROM instances",

@@ -907,7 +907,7 @@ fn late_return(data: &Path, ana: i64) {
 }
 
 #[test]
-fn the_account_shows_the_fine_and_takes_payments_and_write_offs() {
+fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
     stock(data.path());
@@ -921,14 +921,7 @@ fn the_account_shows_the_fine_and_takes_payments_and_write_offs() {
         page.contains("Owes 5.00.") && page.contains("Overdue fine · 0001"),
         "{page}"
     );
-    let line = page
-        .split_once("name=\"line\" value=\"")
-        .unwrap()
-        .1
-        .split_once('"')
-        .unwrap()
-        .0
-        .to_owned();
+    let line = value_of(&page, "line");
     let (token, desk) = (csrf(&page).to_owned(), selected_desk(&page).to_owned());
     let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
     let action = format!("{record}/conta");
@@ -952,6 +945,36 @@ fn the_account_shows_the_fine_and_takes_payments_and_write_offs() {
     assert_status(&written, 200);
     assert!(written.contains("Wrote off 2.50. The patron owes 0.00."));
     assert!(!written.contains("Owes ") && !written.contains("name=\"amount\""));
+    // The newest credit, the write-off, is voided with a note, and only once
+    // (account.md, items 28 to 32).
+    let credit = value_of(&written, "void");
+    let voided = post(&format!("void={credit}&note=Engano"));
+    assert_status(&voided, 200);
+    assert!(
+        voided.contains("Voided 2.50. The patron owes 2.50.") && voided.contains("(void)"),
+        "{voided}"
+    );
+    assert!(!voided.contains(&format!("name=\"void\" value=\"{credit}\"")));
+    let twice = post(&format!("void={credit}"));
+    assert_status(&twice, 422);
+    assert!(twice.contains("void already"), "{twice}");
+    // The fine owes again; it is settled by replacement, then compensation (item 34).
+    let replaced = post("op=replacement&amount=2");
+    assert!(replaced.contains("Settled 2.00 by replacement. The patron owes 0.50."));
+    assert!(
+        replaced.contains("<td>Settled by replacement</td>"),
+        "{replaced}"
+    );
+    let compensated = post("op=compensation&amount=0.50");
+    assert!(compensated.contains("Settled 0.50 by compensation. The patron owes 0.00."));
+    // Each credit has a receipt (receipts.md, items 1 and 6); a debit has none.
+    let receipt = format!("{record}/conta/{credit}/recibo");
+    assert!(compensated.contains(&format!("href=\"{receipt}\" target=\"_blank\"")));
+    let pdf = request_bytes(address, &receipt, &cir);
+    assert!(String::from_utf8_lossy(&pdf).starts_with("HTTP/1.0 200"));
+    assert!(pdf.windows(5).any(|w| w == b"%PDF-"));
+    let debit = request_bytes(address, &format!("{record}/conta/{line}/recibo"), &cir);
+    assert!(String::from_utf8_lossy(&debit).starts_with("HTTP/1.0 404"));
     // The token and the circulation permission are needed.
     assert_status(
         &request(
@@ -964,6 +987,15 @@ fn the_account_shows_the_fine_and_takes_payments_and_write_offs() {
         403,
     );
     drop(server);
+}
+
+/// The value of the first `name` button or box on the page.
+fn value_of(page: &str, name: &str) -> String {
+    let after = page
+        .split_once(&format!("name=\"{name}\" value=\""))
+        .unwrap()
+        .1;
+    after.split_once('"').unwrap().0.to_owned()
 }
 
 /// Lends 0001 to Ana and runs the overdue notices with a level that restricts her and
@@ -2530,6 +2562,7 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     );
     assert_status(&export, 200);
     assert!(export.contains("\"rows\":[[2,1]]"), "{export}");
+    check_preview_csv_options(addr, path, &form, csrf(&page));
     check_report_history(addr, path, &form, csrf(&page), &design, &cat);
     let library =
         |query: &str, cookie: &str| request(addr, "GET", &format!("{path}?{query}"), cookie, "");
@@ -2641,6 +2674,9 @@ fn check_revoked_report_grants(
     assert_status(&history("2/definicao?revision=1"), 403);
     assert_status(&history("2/historico?revision=2"), 404);
     assert_status(&history("3/historico?revision=1"), 404);
+    assert_status(&history("2/historico?revision=1&edit=true"), 200);
+    assert_status(&history("2/historico?revision=2&edit=true"), 404);
+    assert_status(&history("3/historico?revision=1&edit=true"), 404);
     let copy = |id, rev| {
         request(
             addr,
@@ -2718,6 +2754,13 @@ fn check_report_history(
     assert!(old.contains("<h2>Revision 2</h2>"));
     assert!(old.contains("<code>SELECT item_id FROM inventory_v1 ORDER BY item_id</code>"));
     assert!(!old.contains("id=\"report-editor\""));
+    let edit = get("?revision=2&edit=true", form);
+    assert_status(&edit, 200);
+    assert!(edit.contains("name=\"revision\" value=\"3\""));
+    assert!(edit.contains("name=\"id\" value=\"2\""));
+    assert!(edit.contains("name=\"name\" maxlength=\"100\" value=\"Renamed\""));
+    assert!(edit.contains("SELECT item_id FROM inventory_v1 ORDER BY item_id</textarea>"));
+    assert_status(&get("?revision=2&edit=true", other), 404);
     let copy_url = format!("{path}?id=2&copy_revision=2");
     let copy = request(addr, "GET", &copy_url, form, "");
     assert_status(&copy, 200);
@@ -2833,6 +2876,28 @@ fn check_portable_reports(
     );
 }
 
+fn check_preview_csv_options(addr: SocketAddr, path: &str, form: &str, token: &str) {
+    for (options, header) in [
+        ("", "item_id,instance_id,home_branch_id"),
+        ("&csv_semicolon=true", "item_id;instance_id;home_branch_id"),
+        (
+            "&csv_bom=true",
+            "\u{feff}item_id,instance_id,home_branch_id",
+        ),
+    ] {
+        let response = request(
+            addr,
+            "POST",
+            path,
+            form,
+            &format!("csrf={token}&format=csv{options}"),
+        );
+        assert_status(&response, 200);
+        let (_, body) = response.split_once("\r\n\r\n").unwrap();
+        assert_eq!(body.lines().next(), Some(header));
+    }
+}
+
 fn check_full_inventory_exports(
     addr: SocketAddr,
     path: &str,
@@ -2883,14 +2948,18 @@ fn check_full_inventory_exports(
             &format!("csrf={token}&format=full_{format}&{extras}"),
         )
     };
-    for (format, separator) in [("csv", ','), ("tsv", '\t')] {
-        let response = run(format, "after=1200");
+    for (format, separator, options, prefix) in [
+        ("csv", ',', "", ""),
+        ("csv", ';', "&csv_semicolon=true&csv_bom=true", "\u{feff}"),
+        ("tsv", '\t', "&csv_semicolon=true&csv_bom=true", ""),
+    ] {
+        let response = run(format, &format!("after=1200{options}"));
         assert_status(&response, 200);
         let (headers, body) = response.split_once("\r\n\r\n").unwrap();
         assert!(headers.contains(&format!("inventory-full.{format}")));
         let mut lines = body.split_terminator("\r\n");
         let headings = ["item_id", "instance_id", "home_branch_id"].join(&separator.to_string());
-        assert_eq!(lines.next(), Some(headings.as_str()));
+        assert_eq!(lines.next().unwrap(), format!("{prefix}{headings}"));
         for id in 1001..=1250 {
             assert_eq!(
                 lines.next().unwrap(),
@@ -2898,9 +2967,9 @@ fn check_full_inventory_exports(
             );
         }
         assert_eq!(lines.next(), None);
-        let empty = run(format, "value=42");
+        let empty = run(format, &format!("value=42{options}"));
         assert_status(&empty, 200);
-        assert!(empty.ends_with(&format!("\r\n\r\n{headings}\r\n")));
+        assert!(empty.ends_with(&format!("\r\n\r\n{prefix}{headings}\r\n")));
     }
     for (params, expected) in [
         (

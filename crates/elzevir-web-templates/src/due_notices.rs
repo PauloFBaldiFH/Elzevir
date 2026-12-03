@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The fields of the notices before and on the due date, the same on the patron's form, the
+//! OPAC account and each category of the notices screen
+//! (docs/specs/circulation/due-notices.md, items 1 to 3).
+
+/// Whether one of the two notices is wanted, and as a digest.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DueNoticeChoice {
+    /// The notice is wanted.
+    pub chosen: bool,
+    /// One notice for all the loans due that day.
+    pub digest: bool,
+}
+
+/// What the fields show.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DueNoticesForm {
+    /// Added to each field's name: empty, or `.` and the category's id.
+    pub suffix: String,
+    /// The notice before the due date.
+    pub advance: DueNoticeChoice,
+    /// Its days before the due date.
+    pub days: u8,
+    /// The notice on the due date.
+    pub due: DueNoticeChoice,
+    /// The result notice of the automatic renewals.
+    pub renewal: DueNoticeChoice,
+}
+
+/// The part of a page that sets a patron's notices before and on the due date.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DueNoticesSection {
+    /// Where its form posts.
+    pub action: String,
+    /// The fields.
+    pub form: DueNoticesForm,
+    /// Whether the patron has no e-mail address, so no notice goes out.
+    pub no_email: bool,
+    /// Where the automatic renewal form posts, and whether it is on.
+    pub auto_renew: (String, bool),
+    /// Message key of what the last change did.
+    pub notice: Option<&'static str>,
+    /// Message key of why the last change was refused.
+    pub error: Option<&'static str>,
+}

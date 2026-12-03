@@ -6,7 +6,7 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 
 use clap::Args;
-use elzevir_app::accounts::PaymentRequest;
+use elzevir_app::accounts::{LineKind, PaymentRequest, VoidRequest};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::desk_day::{
@@ -16,7 +16,7 @@ use elzevir_app::desk_day::{
 use elzevir_app::holds::{HoldLevel, HoldRequest};
 use elzevir_app::item_status::{ItemStatusChange, ItemStatusDesk, StatusKind};
 use elzevir_app::koha_parity::{ReturnHold, hold_answer};
-use elzevir_app::loans::{CheckinRequest, CheckoutRequest, RenewRequest};
+use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk, RenewRequest};
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::checkin::LoanOutcome;
@@ -157,7 +157,9 @@ fn replay(store: &ElzevirStore, step: &KohaStep, at: Zoned, base: RenewalBase) -
         Step::Pay {
             borrowernumber,
             amount_cents,
-        } => pay(store, borrowernumber, Money(amount_cents), at),
+            credit,
+        } => pay(store, borrowernumber, (credit, Money(amount_cents)), at),
+        Step::Void { borrowernumber } => void(store, borrowernumber, at),
     }
 }
 
@@ -333,7 +335,12 @@ fn hold(
     answered(store, answer, Some(patron))
 }
 
-fn pay(store: &ElzevirStore, borrowernumber: u64, amount: Money, at: Zoned) -> Replayed {
+fn pay(
+    store: &ElzevirStore,
+    borrowernumber: u64,
+    (kind, amount): (PaymentKind, Money),
+    at: Zoned,
+) -> Replayed {
     let (patron, branch) = match patron(store, borrowernumber)? {
         Ok(patron) => patron,
         Err(gap) => return Ok(Err(gap)),
@@ -342,7 +349,7 @@ fn pay(store: &ElzevirStore, borrowernumber: u64, amount: Money, at: Zoned) -> R
         store,
         CirculationCommand::Pay(PaymentRequest {
             patron,
-            kind: PaymentKind::Payment,
+            kind,
             amount,
             lines: Vec::new(),
             desk: branch,
@@ -353,6 +360,37 @@ fn pay(store: &ElzevirStore, borrowernumber: u64, amount: Money, at: Zoned) -> R
         Ok(CirculationOutput::Paid(_)) => "ok".to_owned(),
         Err(CirculationRefusal::Pay(_)) => "refused".to_owned(),
         other => return Err(format!("unexpected payment answer: {other:?}")),
+    };
+    answered(store, answer, Some(patron))
+}
+
+/// Voids the patron's newest credit that is not void yet (desk-day.md, item 4).
+fn void(store: &ElzevirStore, borrowernumber: u64, at: Zoned) -> Replayed {
+    let (patron, branch) = match patron(store, borrowernumber)? {
+        Ok(patron) => patron,
+        Err(gap) => return Ok(Err(gap)),
+    };
+    let newest = store
+        .account(patron)
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .find(|line| matches!(line.kind, LineKind::Credit(_)) && !line.void);
+    let Some(credit) = newest else {
+        return answered(store, "none".to_owned(), Some(patron));
+    };
+    let done = submit(
+        store,
+        CirculationCommand::VoidCredit(VoidRequest {
+            patron,
+            line: credit.id,
+            note: None,
+            desk: branch,
+            at,
+        }),
+    )?;
+    let answer = match done {
+        Ok(CirculationOutput::Voided(_)) => "ok".to_owned(),
+        other => return Err(format!("unexpected void answer: {other:?}")),
     };
     answered(store, answer, Some(patron))
 }

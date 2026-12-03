@@ -30,6 +30,56 @@ pub(super) async fn register(
     submit(state, session, id, form, Class::Patrons, None).await
 }
 
+pub(super) async fn movements(
+    State(state): State<AppState>,
+    session: ImportSession,
+    Path(id): Path<String>,
+    Form(form): Form<Request>,
+) -> Response {
+    if !session.can_inventory_sources() || !tokens_match(&session.active.csrf, &form.csrf) {
+        return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
+    }
+    let plan = match elzevir_app::import::movements::Plan::parse(form.plan.as_bytes()) {
+        Ok(plan) => plan,
+        Err(e) => return session.failure(&state, BatchError::Invalid(e)),
+    };
+    let confirmed = form.confirm.is_some();
+    match session
+        .run(BatchCommand::Movements(
+            id.clone(),
+            form.revision,
+            Box::new(plan),
+            form.confirm,
+        ))
+        .await
+    {
+        Ok(BatchReply::Movements(r)) => session.page(
+            &state,
+            ImportView::Movements {
+                id,
+                revision: form.revision,
+                plan: form.plan,
+                stamp: r.stamp,
+                confirmed,
+                counts: vec![
+                    ("import-movement-open", r.open),
+                    ("import-movement-identified", r.identified),
+                    ("import-movement-anonymous", r.anonymous),
+                    ("import-movement-existing", r.already_imported),
+                ],
+            },
+            StatusCode::OK,
+            None,
+            None,
+        ),
+        Err(e) => session.failure(&state, e),
+        Ok(_) => session.failure(
+            &state,
+            BatchError::Unavailable("unexpected movement reply".into()),
+        ),
+    }
+}
+
 pub(super) async fn authorities(
     State(state): State<AppState>,
     session: ImportSession,
@@ -121,9 +171,13 @@ pub(super) async fn submit(
 pub(super) struct CombinedRequest {
     csrf: String,
     revision: u64,
+    #[serde(default)]
     patron_plan: String,
+    #[serde(default)]
     authority_plan: String,
     catalog_sha256: Option<String>,
+    #[serde(default)]
+    catalog_copy: String,
     confirm: Option<String>,
 }
 
@@ -137,11 +191,21 @@ pub(super) async fn both(
     if !session.can_inventory_sources() || !tokens_match(&session.active.csrf, &form.csrf) {
         return session.error(&state, StatusCode::FORBIDDEN, "import-forbidden", None);
     }
-    let plans = patron::Plan::parse(form.patron_plan.as_bytes())
-        .and_then(|p| authority::Plan::parse(form.authority_plan.as_bytes()).map(|a| (p, a)));
-    let plans = match plans {
-        Ok(plans) => plans,
-        Err(e) => return session.failure(&state, BatchError::Invalid(e)),
+    let patrons = (!form.patron_plan.trim().is_empty())
+        .then(|| patron::Plan::parse(form.patron_plan.as_bytes()))
+        .transpose();
+    let authorities = (!form.authority_plan.trim().is_empty())
+        .then(|| authority::Plan::parse(form.authority_plan.as_bytes()))
+        .transpose();
+    let catalog = elzevir_app::import::independent::CatalogMember::select(
+        form.catalog_sha256.clone().filter(|s| !s.is_empty()),
+        (!form.catalog_copy.trim().is_empty()).then_some(form.catalog_copy.as_bytes()),
+    );
+    let (patrons, authorities, catalog) = match (patrons, authorities, catalog) {
+        (Ok(p), Ok(a), Ok(c)) => (p, a, c),
+        (Err(e), _, _) | (_, Err(e), _) | (_, _, Err(e)) => {
+            return session.failure(&state, BatchError::Invalid(e));
+        }
     };
     let confirmed = form.confirm.is_some();
     match session
@@ -149,9 +213,9 @@ pub(super) async fn both(
             id.clone(),
             form.revision,
             Box::new(elzevir_app::import::independent::RegistrationPlans {
-                patrons: plans.0,
-                authorities: plans.1,
-                catalog: form.catalog_sha256.clone().filter(|s| !s.is_empty()),
+                patrons,
+                authorities,
+                catalog,
             }),
             form.confirm,
         ))
@@ -165,29 +229,35 @@ pub(super) async fn both(
                 patron_plan: form.patron_plan,
                 authority_plan: form.authority_plan,
                 catalog_sha256: form.catalog_sha256.unwrap_or_default(),
+                catalog_copy: form.catalog_copy,
                 stamp: r.stamp,
                 confirmed,
-                counts: vec![
-                    ("import-patron-create", r.patrons.create),
-                    ("import-patron-unchanged", r.patrons.unchanged),
-                    ("import-authority-create", r.authorities.create),
-                    ("import-authority-unchanged", r.authorities.unchanged),
-                    ("import-authority-linked", r.authorities.linked),
-                    (
-                        "import-authority-unprojected",
-                        r.authorities.unprojected_fields,
-                    ),
-                ]
-                .into_iter()
-                .chain(r.catalog.into_iter().flat_map(|c| {
-                    [
-                        ("import-joint-create", c.create),
-                        ("import-joint-existing", c.previously_imported),
-                        ("import-joint-items", c.items),
-                        ("import-joint-pending", c.pending_headings),
-                    ]
-                }))
-                .collect(),
+                counts: r
+                    .patrons
+                    .into_iter()
+                    .flat_map(|p| {
+                        [
+                            ("import-patron-create", p.create),
+                            ("import-patron-unchanged", p.unchanged),
+                        ]
+                    })
+                    .chain(r.authorities.into_iter().flat_map(|a| {
+                        [
+                            ("import-authority-create", a.create),
+                            ("import-authority-unchanged", a.unchanged),
+                            ("import-authority-linked", a.linked),
+                            ("import-authority-unprojected", a.unprojected_fields),
+                        ]
+                    }))
+                    .chain(r.catalog.into_iter().flat_map(|c| {
+                        [
+                            ("import-joint-create", c.create),
+                            ("import-joint-existing", c.previously_imported),
+                            ("import-joint-items", c.items),
+                            ("import-joint-pending", c.pending_headings),
+                        ]
+                    }))
+                    .collect(),
             },
             StatusCode::OK,
             None,

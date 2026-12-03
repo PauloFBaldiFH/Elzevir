@@ -138,6 +138,13 @@ pub(crate) async fn account(
             state.inner.config.patrons_suspend_holds,
         ),
         keeps_history: account.reading_history == ReadingHistory::Kept,
+        due: crate::due_notices::form_of(account.due_notices, String::new()),
+        has_email: account.has_email,
+        auto_renew: state
+            .inner
+            .config
+            .patrons_control_auto_renewal
+            .then_some(account.auto_renew),
     }))
 }
 
@@ -162,6 +169,9 @@ fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned) -> OpacLoan {
             &[("count", u64::from(loan.renewals_left))],
         ),
         renewable: !loan.on_site && loan.renewals_left > 0,
+        auto_renewal: loan
+            .auto_renewal
+            .map(|scheduled| crate::print_notices::scheduled_text(t, scheduled)),
     }
 }
 
@@ -205,6 +215,8 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "suspensao_separada" => (true, "opac-hold-suspend-set-aside"),
         "historico_sim" => (false, "opac-history-started"),
         "historico_nao" => (false, "opac-history-stopped"),
+        "avisos" => (false, "due-notices-saved"),
+        "avisos_dias" => (true, "due-notices-error-days"),
         _ => return None,
     })
 }

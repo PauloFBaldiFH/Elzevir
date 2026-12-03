@@ -266,7 +266,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AutomaticCheckinAutoFill` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AutomaticConfirmTransfer` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `AutomaticItemReturn` | `1` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `AutomaticRenewalPeriodBase` | `date_due` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `AutomaticRenewalPeriodBase` | `date_due` | **`[circulation] automatic_renewal_base`**. See docs/specs/circulation/automatic-renewal.md, item 6. |
 | `BatchCheckouts` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `BatchCheckoutsValidCategories` | (empty) | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `BlockReturnOfLostItems` | `0` | Fixed behavior: Koha default (0): check-in marks the lost item as found (lost-items.md, item 9). |
@@ -771,14 +771,14 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AllowPatronToControlAutorenewal` | `0` | To be decided: Decide in the patron spec (Phase 2). |
+| `AllowPatronToControlAutorenewal` | `0` | **`[circulation] patrons_control_automatic_renewal`**. See docs/specs/circulation/automatic-renewal.md, item 16. |
 | `AllowStaffToSetCheckoutsVisibilityForGuarantor` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AllowStaffToSetFinesVisibilityForGuarantor` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AnonymizeLastBorrower` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AnonymizeLastBorrowerDays` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AutoApprovePatronProfileSettings` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AutoEmailNewUser` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `AutoRenewalNotices` | `preferences` | To be decided: Decide in the patron spec (Phase 2). |
+| `AutoRenewalNotices` | `preferences` | **`[circulation] automatic_renewal_notices`**. See docs/specs/circulation/automatic-renewal.md, item 13. |
 | `AutomaticEmailReceipts` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `BorrowerMandatoryField` | `surname\|cardnumber` | To be decided: Decide in the patron spec (Phase 2). |
 | `BorrowerRenewalPeriodBase` | `now` | To be decided: Decide in the patron spec (Phase 2). |

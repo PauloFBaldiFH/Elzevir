@@ -48,11 +48,13 @@ pub struct RepositoryPage<'a> {
 mod staff_repository;
 pub use staff_repository::{StaffDeposit, StaffDepositFile};
 mod board;
+mod due_notices;
 mod opac_account;
 mod staff_bar;
 mod staff_calendar;
 mod staff_catalog;
 mod staff_circulation_rules;
+mod staff_holds_to_pull;
 mod staff_import;
 mod staff_inventory;
 mod staff_item_grid;
@@ -65,6 +67,7 @@ mod staff_registries;
 mod staff_reports;
 
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
+pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use opac_account::{
     OpacAccount, OpacHoldForm, OpacHoldRow, OpacLoan, OpacLogin, OpacNotice, PatronPanel,
     PickupChoice,
@@ -79,6 +82,7 @@ pub use staff_catalog::{
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
+pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_import::{
     BiblivreForm, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail,
     ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt, ImportRule,
@@ -92,7 +96,8 @@ pub use staff_item_grid::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
 pub use staff_item_status::{
-    ItemStatusView, StaffItemStatus, StaffStatusNames, StatusForm, StatusKindNames,
+    ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
+    StatusKindNames,
 };
 pub use staff_notice_rules::{
     HoldNoticeRow, NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
@@ -113,7 +118,7 @@ pub use staff_record_form::{
 };
 pub use staff_registries::{BranchPart, RegistryRow, StaffRegistries};
 pub use staff_reports::{
-    DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
+    CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
     ReportTemplates, StaffReports, StudioResult, StudioScope, WithdrawalCounts,
 };
 

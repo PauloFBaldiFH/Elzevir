@@ -110,6 +110,30 @@ fn unique_member<'a>(
     Ok(member)
 }
 
+pub(crate) struct RegistrationMembers<'a> {
+    directory: &'a Dir,
+    sources: &'a SourceSet,
+}
+
+impl RegistrationMembers<'_> {
+    pub(crate) fn open(&self, digest: &str) -> Result<impl io::BufRead + '_, String> {
+        let member = unique_member(self.sources, digest)?;
+        member_bytes(self.directory, self.sources, member.position)
+    }
+
+    pub(crate) fn catalog(&self, digest: &str) -> Result<Vec<u8>, String> {
+        let member = unique_member(self.sources, digest)?;
+        if member.bytes > elzevir_app::import::joint_catalog::MAX_BYTES as u64 {
+            return Err("joint catalog byte limit exceeded".into());
+        }
+        let mut bytes = Vec::new();
+        member_bytes(self.directory, self.sources, member.position)?
+            .read_to_end(&mut bytes)
+            .map_err(io_error)?;
+        Ok(bytes)
+    }
+}
+
 impl Batches {
     pub(crate) fn mixed_review(
         self,
@@ -178,30 +202,10 @@ impl Batches {
     pub(crate) fn review_registration_members<T>(
         self,
         batch: Batch,
-        first: &str,
-        second: &str,
-        catalog: Option<&str>,
-        analyze: impl FnOnce(
-            &mut dyn io::BufRead,
-            &mut dyn io::BufRead,
-            Option<Vec<u8>>,
-        ) -> Result<T, String>,
+        analyze: impl FnOnce(RegistrationMembers<'_>) -> Result<T, String>,
     ) -> Result<Box<SourceReview<T>>, String> {
         self.review_sources(batch, |directory, sources| {
-            let open =
-                |sha| member_bytes(directory, sources, unique_member(sources, sha)?.position);
-            let bytes = catalog
-                .map(|sha| {
-                    let member = unique_member(sources, sha)?;
-                    if member.bytes > elzevir_app::import::joint_catalog::MAX_BYTES as u64 {
-                        return Err("joint catalog byte limit exceeded".to_string());
-                    }
-                    let mut bytes = Vec::new();
-                    open(sha)?.read_to_end(&mut bytes).map_err(io_error)?;
-                    Ok(bytes)
-                })
-                .transpose()?;
-            analyze(&mut open(first)?, &mut open(second)?, bytes)
+            analyze(RegistrationMembers { directory, sources })
         })
     }
 

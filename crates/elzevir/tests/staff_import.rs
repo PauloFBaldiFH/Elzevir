@@ -5,8 +5,12 @@
     reason = "integration helpers fail the test on error"
 )]
 
+#[path = "staff_import/movements.rs"]
+mod movements;
 #[path = "staff_import/registration.rs"]
 mod registration;
+#[path = "staff_import/selection.rs"]
+mod selection;
 use std::io::{Read, Write};
 use std::net::{SocketAddr, TcpStream};
 use std::path::Path;

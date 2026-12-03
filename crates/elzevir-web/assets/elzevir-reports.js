@@ -4,6 +4,22 @@
   "use strict";
   const form = document.getElementById("report-editor");
   if (!form) return;
+  const copySql = document.getElementById("studio-copy-sql");
+  if (copySql) {
+    const query = document.getElementById("studio-generated-sql");
+    const status = document.getElementById("studio-copy-status");
+    copySql.hidden = false;
+    copySql.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(query.value);
+        status.textContent = status.dataset.copied;
+      } catch {
+        query.focus();
+        query.select();
+        status.textContent = status.dataset.selected;
+      }
+    });
+  }
   const fields = new Map(Array.from(form.querySelectorAll("[data-field]"), el => [el.dataset.field, el.textContent]));
   const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
   const comparisons = new Map([["equal", "="], ["not_equal", "<>"], ["less", "<"],
@@ -101,6 +117,8 @@
     }, focusId);
     const insert = button(label("apply"), () => apply(selected));
     insert.id = focusId;
+    insert.dataset.applyOperator = "";
+    insert.disabled = ops.get(selected).hidden;
     insert.setAttribute("aria-label", label("apply") + " · " + name);
     controls.append(insert);
     if (tree) controls.append(button(label("remove"), () => change(remove, path.length ? "socket-" + position.substring(0, position.lastIndexOf(".")) : focusId)));
@@ -125,7 +143,30 @@
   function choose(op) {
     selected = op;
     for (const [key, el] of ops) el.setAttribute("aria-pressed", String(key === op));
+    updateApplyButtons();
   }
+  function updateApplyButtons() {
+    for (const control of form.querySelectorAll("[data-apply-operator]")) {
+      control.disabled = ops.get(selected).hidden;
+    }
+  }
+  const search = document.getElementById("studio-operator-search");
+  const searchStatus = document.getElementById("studio-search-status");
+  const normalize = text => text.trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  search.addEventListener("input", () => {
+    const term = normalize(search.value);
+    for (const [op, el] of ops) {
+      el.hidden = !normalize(el.textContent).includes(term) && comparisons.get(op) !== term;
+    }
+    searchStatus.textContent = form.querySelector("[data-op]:not([hidden])") ? "" : searchStatus.dataset.empty;
+    updateApplyButtons();
+  });
+  search.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.isComposing) {
+      event.preventDefault();
+      form.querySelector("[data-op]:not([hidden])")?.focus();
+    }
+  });
   for (const [op, el] of ops) {
     el.addEventListener("click", () => choose(op));
     el.addEventListener("dragstart", e => {choose(op); e.dataTransfer.setData("application/x-elzevir-predicate", op);});

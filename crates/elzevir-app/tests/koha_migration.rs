@@ -120,6 +120,11 @@ fn patrons_follow_the_table() {
         ]
     );
     assert_eq!(plan.staff, 1);
+    // `autorenew_checkouts`: only Elisa turned automatic renewal off.
+    assert_eq!(
+        (ana.auto_renew, school.auto_renew, elisa.auto_renew),
+        (true, true, false)
+    );
     assert!(
         ana.password_hash
             .as_deref()
@@ -244,6 +249,20 @@ fn loans_carry_koha_numbers_and_the_library_zone() {
         )
     );
     assert!(plan.loans[1].on_site);
+    // Marked for automatic renewal; Koha's `restriction` has no Elzevir result.
+    assert_eq!(
+        (first.auto_renew, first.auto_renew_result.as_deref()),
+        (true, Some("on_reserve"))
+    );
+    assert_eq!(
+        (
+            plan.loans[1].auto_renew,
+            plan.loans[1].auto_renew_result.as_deref()
+        ),
+        (true, None)
+    );
+    assert!(!plan.loans[2].auto_renew);
+    assert_eq!(plan.auto_renew_results_left, 1);
     // An Item Koha does not list keeps its number, without a barcode.
     assert_eq!(plan.loans[3].item.barcode, None);
     assert_eq!(plan.loans_left, [(6, CirculationLeftover::Incomplete)]);
@@ -330,7 +349,8 @@ fn accounts_come_whole_by_patron() {
         (apply.credit, apply.debit, apply.kind.as_str(), apply.amount),
         (Some(2), Some(3), "APPLY", Money(-100))
     );
-    // A type of this Koha comes as MANUAL or CREDIT, counted; without `date`, `timestamp`.
+    // A type of this Koha comes as MANUAL or CREDIT, counted, even one named as the
+    // Elzevir's own settlement; without `date`, `timestamp`.
     let local = &plan.accounts[2].lines[0];
     assert_eq!(local.kind, LineKind::Debit(DebitType::Manual));
     assert_eq!(local.amount, Money(33));
@@ -350,7 +370,7 @@ fn accounts_come_whole_by_patron() {
             .iter()
             .map(|(code, n)| (code.as_str(), *n))
             .collect::<Vec<_>>(),
-        [("DOACAO", 1), ("MULTA_LOCAL", 1)]
+        [("MULTA_LOCAL", 1), ("REPLACEMENT", 1)]
     );
     assert_eq!(plan.account_batches().len(), 1);
 }

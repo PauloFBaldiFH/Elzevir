@@ -17,12 +17,12 @@ pub(super) fn run(
     live: LiveStore<'_>,
     batches: Batches,
     batch: Batch,
-    plan: &Plan,
-    approval: Option<&str>,
+    selection: (&Plan, Option<&str>),
 ) -> Result<BatchReply, BatchError> {
+    let (plan, approval) = selection;
     let actor =
         i64::try_from(operator).map_err(|_| BatchError::Missing("invalid operator".into()))?;
-    let mixed = matches!(plan, Plan::Patrons(p) if p.is_mixed_source());
+    let mixed = plan.is_mixed_source();
     if mixed && batch.class.is_some() {
         return Err(BatchError::Missing("mixed source set required".into()));
     }
@@ -37,18 +37,22 @@ pub(super) fn run(
         })
         .map_err(BatchError::Invalid)?;
     let origin = &prepared.sources.origin;
-    let candidates = prepared.report;
-    let mut review = candidates
-        .review(data, actor, origin, live)
-        .map_err(BatchError::Conflict)?;
-    let observed = review.stamp.clone();
+    let (mut review, command) = match prepared.report {
+        Candidates::Patrons(agency, rows) => {
+            review_patrons(data, actor, origin, live, agency, rows, mixed)
+                .map(|(r, c)| (r, WriteCommand::ImportPatrons(Box::new(c))))
+        }
+        Candidates::Authorities(doc) => review_authorities(data, actor, origin, live, doc)
+            .map(|(r, c)| (r, WriteCommand::ImportAuthorities(Box::new(c)))),
+    }
+    .map_err(BatchError::Conflict)?;
     review.stamp = patron::fingerprint(&(
         1,
         &prepared.batch,
         prepared.revision,
         &prepared.manifest_sha256,
         plan,
-        &observed,
+        &review.stamp,
     ))
     .map_err(|_| BatchError::Invalid("invalid entity plan".into()))?;
     let (batches, mut current) = checked_batch(
@@ -61,12 +65,7 @@ pub(super) fn run(
         &review.stamp,
     )?;
     if approval.is_some() {
-        submit(
-            data,
-            live,
-            actor,
-            candidates.command(origin.clone(), observed, mixed),
-        )?;
+        submit(data, live, actor, command)?;
     } else {
         current.preview_sha256 = Some(review.stamp.clone());
         batches.save(&current).map_err(BatchError::Unavailable)?;
@@ -78,39 +77,6 @@ enum Candidates {
     Patrons(String, Vec<patron::Row>),
     Authorities(authority::Document),
 }
-impl Candidates {
-    fn review(
-        &self,
-        data: &Path,
-        actor: i64,
-        origin: &str,
-        live: LiveStore<'_>,
-    ) -> Result<Review, String> {
-        match self {
-            Self::Patrons(agency, rows) => review_patrons(data, actor, origin, live, agency, rows),
-            Self::Authorities(doc) => review_authorities(data, actor, origin, live, doc),
-        }
-    }
-    fn command(self, origin: String, stamp: String, mixed: bool) -> WriteCommand {
-        match self {
-            Self::Patrons(agency, rows) => WriteCommand::ImportPatrons(Box::new(patron::Command {
-                mixed,
-                origin,
-                agency,
-                rows,
-                stamp,
-            })),
-            Self::Authorities(document) => {
-                WriteCommand::ImportAuthorities(Box::new(authority::Command {
-                    origin,
-                    document,
-                    stamp,
-                }))
-            }
-        }
-    }
-}
-
 fn document(
     input: &mut dyn std::io::BufRead,
     p: &authority::Plan,
@@ -123,7 +89,7 @@ fn document(
         .map_err(|_| "authority source unavailable")?;
     authority::document(bytes, p.clone())
 }
-fn checked_batch(
+pub(super) fn checked_batch(
     data: &Path,
     operator: u64,
     id: &str,
@@ -163,54 +129,70 @@ pub(super) fn both(
     }
     let actor =
         i64::try_from(operator).map_err(|_| BatchError::Missing("invalid operator".into()))?;
+    if plans.patrons.is_none() && plans.authorities.is_none() && plans.catalog.is_none() {
+        return Err(BatchError::Invalid(
+            "select at least one import class".into(),
+        ));
+    }
     let prepared = batches
-        .review_registration_members(
-            batch,
-            &plans.patrons.source_sha256,
-            &plans.authorities.source_sha256,
-            plans.catalog.as_deref(),
-            |p, a, bytes| {
-                Ok((
-                    patron::prepare(p, &plans.patrons)?,
-                    document(a, &plans.authorities)?,
-                    bytes,
-                ))
-            },
-        )
+        .review_registration_members(batch, |members| {
+            let patrons = plans
+                .patrons
+                .as_ref()
+                .map(|p| {
+                    patron::prepare(members.open(&p.source_sha256)?, p)
+                        .map(|rows| (p.agency.clone(), rows))
+                })
+                .transpose()?;
+            let authorities = plans
+                .authorities
+                .as_ref()
+                .map(|a| document(&mut members.open(&a.source_sha256)?, a))
+                .transpose()?;
+            let catalog = plans
+                .catalog
+                .as_ref()
+                .map(|catalog| members.catalog(catalog.digest()))
+                .transpose()?;
+            Ok((patrons, authorities, catalog))
+        })
         .map_err(BatchError::Invalid)?;
     let origin = &prepared.sources.origin;
-    let (rows, doc, bytes) = prepared.report;
-    let catalog = bytes
+    let (patron_rows, document, bytes) = prepared.report;
+    let (catalog_review, catalog_command) = bytes
         .map(|bytes| {
-            elzevir_store::review_joint_catalog(
+            elzevir_store::review_joint_catalog_member(
                 &data.join("elzevir.db"),
                 actor,
                 origin,
                 &bytes,
-                &doc,
+                plans.catalog.as_ref().and_then(|c| c.column()),
+                document.as_ref(),
             )
         })
         .transpose()
-        .map_err(BatchError::Conflict)?;
-    let (catalog_review, catalog_command) = catalog.unzip();
-    let patrons = review_patrons(data, actor, origin, live, &plans.patrons.agency, &rows)
-        .map_err(BatchError::Conflict)?;
-    let authorities =
-        review_authorities(data, actor, origin, live, &doc).map_err(BatchError::Conflict)?;
-    let mut stamp = patron::fingerprint(&(
-        "registrations-v1",
-        &prepared.batch,
-        prepared.revision,
-        &prepared.manifest_sha256,
-        (&plans.patrons, &plans.authorities),
-        &patrons.stamp,
-        &authorities.stamp,
-    ))
-    .map_err(|_| BatchError::Invalid("invalid registration plans".into()))?;
-    if let Some(c) = &catalog_command {
-        stamp = patron::fingerprint(&("joint-catalog-v1", stamp, &plans.catalog, &c.stamp))
-            .map_err(|_| BatchError::Invalid("invalid catalog plan".into()))?;
-    }
+        .map_err(BatchError::Conflict)?
+        .unzip();
+    let (patrons, patron_command) = patron_rows
+        .map(|(agency, rows)| review_patrons(data, actor, origin, live, agency, rows, true))
+        .transpose()
+        .map_err(BatchError::Conflict)?
+        .unzip();
+    let (authorities, authority_command) = document
+        .map(|doc| review_authorities(data, actor, origin, live, doc))
+        .transpose()
+        .map_err(BatchError::Conflict)?
+        .unzip();
+    let stamp = plans
+        .stamp(
+            &prepared.batch,
+            prepared.revision,
+            &prepared.manifest_sha256,
+            patrons.as_ref(),
+            authorities.as_ref(),
+            catalog_command.as_ref(),
+        )
+        .map_err(|_| BatchError::Invalid("invalid registration plans".into()))?;
     let (batches, mut current) = checked_batch(
         data,
         operator,
@@ -222,26 +204,13 @@ pub(super) fn both(
     )?;
     if approval.is_some() {
         let command = elzevir_app::import::independent::RegistrationCommand {
-            patrons: patron::Command {
-                origin: origin.clone(),
-                agency: plans.patrons.agency.clone(),
-                rows,
-                stamp: patrons.stamp.clone(),
-                mixed: true,
-            },
-            authorities: authority::Command {
-                origin: origin.clone(),
-                document: doc,
-                stamp: authorities.stamp.clone(),
-            },
+            origin: origin.clone(),
+            patrons: patron_command,
+            authorities: authority_command,
             catalog: catalog_command,
         };
-        submit(
-            data,
-            live,
-            actor,
-            WriteCommand::ImportRegistrations(Box::new(command)),
-        )?;
+        let write = WriteCommand::ImportRegistrations(Box::new(command));
+        submit(data, live, actor, write)?;
     } else {
         current.preview_sha256 = Some(stamp.clone());
         batches.save(&current).map_err(BatchError::Unavailable)?;
@@ -259,38 +228,62 @@ fn review_patrons(
     actor: i64,
     origin: &str,
     live: LiveStore<'_>,
-    agency: &str,
-    rows: &[patron::Row],
-) -> Result<Review, String> {
-    match live {
-        Some((store, _)) => store.readers().review_patrons(actor, origin, agency, rows),
+    agency: String,
+    rows: Vec<patron::Row>,
+    mixed: bool,
+) -> Result<(Review, patron::Command), String> {
+    let review = match live {
+        Some((imports, _)) => imports
+            .store
+            .readers()
+            .review_patrons(actor, origin, &agency, &rows),
         None => {
-            elzevir_store::review_patrons(&data.join("elzevir.db"), actor, origin, agency, rows)
+            elzevir_store::review_patrons(&data.join("elzevir.db"), actor, origin, &agency, &rows)
         }
-    }
+    }?;
+    let command = patron::Command {
+        origin: origin.to_owned(),
+        agency,
+        rows,
+        stamp: review.stamp.clone(),
+        mixed,
+    };
+    Ok((review, command))
 }
+
 fn review_authorities(
     data: &Path,
     actor: i64,
     origin: &str,
     live: LiveStore<'_>,
-    doc: &authority::Document,
-) -> Result<Review, String> {
-    match live {
-        Some((store, _)) => store.readers().review_authorities(actor, origin, doc),
-        None => elzevir_store::review_authorities(&data.join("elzevir.db"), actor, origin, doc),
-    }
+    document: authority::Document,
+) -> Result<(Review, authority::Command), String> {
+    let review = match live {
+        Some((imports, _)) => imports
+            .store
+            .readers()
+            .review_authorities(actor, origin, &document),
+        None => {
+            elzevir_store::review_authorities(&data.join("elzevir.db"), actor, origin, &document)
+        }
+    }?;
+    let command = authority::Command {
+        origin: origin.to_owned(),
+        document,
+        stamp: review.stamp.clone(),
+    };
+    Ok((review, command))
 }
 
-fn submit(
+pub(super) fn submit(
     data: &Path,
     live: LiveStore<'_>,
     actor: i64,
     command: WriteCommand,
 ) -> Result<(), BatchError> {
     let local;
-    let store = if let Some((store, _)) = live {
-        store
+    let store = if let Some((imports, _)) = live {
+        imports.store.as_ref()
     } else {
         local = crate::open_store(data).map_err(BatchError::Unavailable)?;
         &local.store
@@ -303,7 +296,8 @@ fn submit(
         Ok(
             WriteOutput::PatronsImported(_)
             | WriteOutput::AuthoritiesImported(_)
-            | WriteOutput::RegistrationsImported,
+            | WriteOutput::RegistrationsImported
+            | WriteOutput::MovementsImported,
         ) => Ok(()),
         _ => Err(BatchError::Conflict("entities require a new review".into())),
     }

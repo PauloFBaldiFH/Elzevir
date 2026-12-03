@@ -114,12 +114,12 @@ impl Definition {
             }
             columns.push(field.name());
         }
-        let mut sql = format!("SELECT {} FROM inventory_v1", columns.join(", "));
+        let mut sql = format!("SELECT {}\nFROM inventory_v1", columns.join(", "));
         if let Some(filter) = &self.filter {
-            sql.push_str(" WHERE ");
+            sql.push_str("\nWHERE ");
             sql.push_str(&filter.emit(1, &mut 0)?);
         }
-        sql.push_str(" ORDER BY item_id");
+        sql.push_str("\nORDER BY item_id");
         Some(sql)
     }
 }

@@ -116,7 +116,19 @@ fn inventory_report_migration_and_snapshot_keep_private_revisions() {
     {
         let db = rusqlite::Connection::open(&path).unwrap();
         db.execute_batch(
-            "DROP TABLE report_branch_grants; DROP TABLE report_revisions; DROP TABLE report_definitions; PRAGMA user_version=76",
+            "DROP TABLE hold_cancellation_reasons;
+             ALTER TABLE ended_holds DROP COLUMN cancellation_reason;
+             ALTER TABLE account_lines DROP COLUMN note;
+             ALTER TABLE notice_items DROP COLUMN renewal;
+             ALTER TABLE loans DROP COLUMN auto_renew;
+             ALTER TABLE loans DROP COLUMN auto_renew_result;
+             ALTER TABLE patrons DROP COLUMN auto_renew;
+             DROP TABLE due_notice_preferences;
+             DROP TABLE movement_receipts;
+             DROP INDEX returned_loans_by_item;
+             ALTER TABLE returned_loans DROP COLUMN renewed_at;
+             DROP INDEX returned_loans_by_local_day;
+             DROP TABLE report_branch_grants; DROP TABLE report_revisions; DROP TABLE report_definitions; PRAGMA user_version=76",
         )
         .unwrap();
     }

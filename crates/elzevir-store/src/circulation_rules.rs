@@ -32,6 +32,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::Checkin(request) => crate::returns::checkin(tx.connection(), request),
         CirculationCommand::Renew(request) => crate::renewals::renew(tx.connection(), request),
         CirculationCommand::Pay(request) => crate::accounts::pay(tx.connection(), request),
+        CirculationCommand::VoidCredit(request) => crate::accounts::void(tx.connection(), request),
         CirculationCommand::SetItemStatus(change) => {
             crate::item_status::set_status(tx.connection(), change)
         }
@@ -43,6 +44,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::CancelHold(request) => {
             crate::holds::cancel_hold(tx.connection(), request)
+        }
+        CirculationCommand::ChangeCancellationReason(change) => {
+            crate::hold_reasons::change(tx.connection(), change)
         }
         CirculationCommand::SetHoldAside(request) => {
             crate::holds::set_hold_aside(tx.connection(), request)
@@ -88,6 +92,15 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         }
         CirculationCommand::QueueOverdueNotices { at } => {
             crate::notices::queue_overdue_notices(tx.connection(), at)
+        }
+        CirculationCommand::SetDueNotices { category, notices } => {
+            crate::due_notices::set_category(tx.connection(), *category, *notices)
+        }
+        CirculationCommand::QueueDueNotices { at } => {
+            crate::due_notices::queue_due_notices(tx.connection(), at)
+        }
+        CirculationCommand::AutoRenew { at, base, notices } => {
+            crate::renewals::auto_renew(tx.connection(), at, *base, *notices)
         }
     }
 }

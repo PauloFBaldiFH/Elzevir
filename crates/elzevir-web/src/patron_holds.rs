@@ -10,6 +10,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
+use elzevir_app::hold_reasons::CancellationReasonId;
 use elzevir_app::holds::{
     HoldAside, HoldCancellation, HoldId, HoldLevel, HoldRequest, HoldSuspensionRequest, PatronHold,
     Suspension, SuspensionChange,
@@ -151,7 +152,7 @@ enum Asked {
         level: HoldLevel,
         pickup: BranchId,
     },
-    Cancel(HoldId),
+    Cancel(HoldId, Option<CancellationReasonId>),
     Suspension(HoldId, SuspensionChange),
 }
 
@@ -160,6 +161,7 @@ enum Asked {
 fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>, Asked)> {
     let (mut csrf, mut desk, mut op) = (String::new(), None, None);
     let (mut barcode, mut level, mut pickup) = (String::new(), None, None);
+    let mut reason = None;
     let mut until: Vec<(i64, String)> = Vec::new();
     for (name, value) in fields {
         if let Some(hold) = name.strip_prefix("until-") {
@@ -173,6 +175,9 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             "level" if value == "item" => level = Some(HoldLevel::Item),
             "level" if value == "record" => level = Some(HoldLevel::Record),
             "pickup" => pickup = value.parse().ok().map(BranchId),
+            // The empty choice is a cancellation without a reason.
+            "reason" if value.is_empty() => {}
+            "reason" => reason = Some(CancellationReasonId(value.parse().ok()?)),
             "op" => op = Some(value),
             _ => return None,
         }
@@ -184,7 +189,7 @@ fn read_form(fields: Vec<(String, String)>) -> Option<(String, Option<BranchId>,
             pickup: pickup?,
         },
         other => match other.split_once(':')? {
-            ("cancel", hold) => Asked::Cancel(HoldId(hold.parse().ok()?)),
+            ("cancel", hold) => Asked::Cancel(HoldId(hold.parse().ok()?), reason),
             ("resume", hold) => {
                 Asked::Suspension(HoldId(hold.parse().ok()?), SuspensionChange::Resume)
             }
@@ -242,11 +247,12 @@ pub(crate) async fn change(
             at,
             by_patron: false,
         }),
-        Asked::Cancel(hold) => CirculationCommand::CancelHold(HoldCancellation {
+        Asked::Cancel(hold, reason) => CirculationCommand::CancelHold(HoldCancellation {
             patron,
             hold,
             at,
             by_patron: false,
+            reason,
         }),
         Asked::Suspension(hold, change) => CirculationCommand::SuspendHold(HoldSuspensionRequest {
             patron,
@@ -380,9 +386,18 @@ mod tests {
             (Some(BranchId(2)), HoldLevel::Record, BranchId(1))
         );
         assert!(matches!(
-            read_form(fields(&[("op", "cancel:7")])),
-            Some((_, None, Asked::Cancel(HoldId(7))))
+            read_form(fields(&[("op", "cancel:7"), ("reason", "")])),
+            Some((_, None, Asked::Cancel(HoldId(7), None)))
         ));
+        assert!(matches!(
+            read_form(fields(&[("op", "cancel:7"), ("reason", "3")])),
+            Some((
+                _,
+                None,
+                Asked::Cancel(HoldId(7), Some(CancellationReasonId(3)))
+            ))
+        ));
+        assert!(read_form(fields(&[("op", "cancel:7"), ("reason", "x")])).is_none());
         assert!(read_form(fields(&[("op", "place"), ("barcode", "1")])).is_none());
         assert!(read_form(fields(&[("op", "cancel:x")])).is_none());
         assert!(matches!(

@@ -1,0 +1,327 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The notices before and on the due date, and of the automatic renewals, on the patron's
+//! form: the fields, read and written (docs/specs/circulation/due-notices.md, items 1 to 3;
+//! docs/specs/circulation/automatic-renewal.md, item 9).
+
+use std::sync::Arc;
+
+use axum::Form;
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::patrons::{Patron, PatronCommand, PatronRefusal};
+use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices, MAX_DAYS_BEFORE};
+use elzevir_domain::patron::PatronId;
+use elzevir_web_templates::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
+
+use crate::AppState;
+use crate::patron_form::{FormPage, form_page, manages, stored_values};
+use crate::patron_login::current_patron;
+use crate::patrons::{failed, open};
+use crate::security::tokens_match;
+
+/// The days shown for a notice before the due date that is not chosen yet.
+const DEFAULT_DAYS: u8 = 3;
+
+/// The fields showing `notices`, their names ending with `suffix`.
+pub(crate) fn form_of(notices: DueNotices, suffix: String) -> DueNoticesForm {
+    DueNoticesForm {
+        suffix,
+        advance: DueNoticeChoice {
+            chosen: notices.advance.is_some(),
+            digest: notices.advance.is_some_and(|advance| advance.digest),
+        },
+        days: notices.advance.map_or(DEFAULT_DAYS, |advance| advance.days),
+        due: DueNoticeChoice {
+            chosen: notices.due.is_some(),
+            digest: notices.due.is_some_and(|due| due.digest),
+        },
+        renewal: DueNoticeChoice {
+            chosen: notices.renewal.is_some(),
+            digest: notices.renewal.is_some_and(|renewal| renewal.digest),
+        },
+    }
+}
+
+/// The preferences the fields ending with `suffix` hold; `None` when the days are not a
+/// number from 1 to 30 and a notice before the due date is asked for.
+pub(crate) fn read_fields(fields: &[(String, String)], suffix: &str) -> Option<DueNotices> {
+    let value = |name: &str| {
+        let name = format!("{name}{suffix}");
+        fields
+            .iter()
+            .find(|(field, _)| *field == name)
+            .map(|(_, value)| value.trim())
+    };
+    let ticked = |name: &str| value(name).is_some();
+    let advance = if ticked("antes") {
+        let days = value("dias")?.parse::<u8>().ok()?;
+        if days == 0 || days > MAX_DAYS_BEFORE {
+            return None;
+        }
+        Some(AdvanceNotice {
+            days,
+            digest: ticked("antes_resumo"),
+        })
+    } else {
+        None
+    };
+    let due = ticked("no_dia").then(|| DueNotice {
+        digest: ticked("no_dia_resumo"),
+    });
+    let renewal = ticked("renovacao").then(|| DueNotice {
+        digest: ticked("renovacao_resumo"),
+    });
+    Some(DueNotices {
+        advance,
+        due,
+        renewal,
+    })
+}
+
+/// The notice of `?avisos=1` after a change.
+pub(crate) fn notice(avisos: Option<&str>) -> Option<&'static str> {
+    (avisos == Some("1")).then_some("due-notices-saved")
+}
+
+/// The part of the edit form of `patron`.
+pub(crate) fn section(
+    patron: &Patron,
+    notice: Option<&'static str>,
+    error: Option<&'static str>,
+) -> DueNoticesSection {
+    DueNoticesSection {
+        action: format!("/equipe/leitores/{}/avisos", patron.id.0),
+        form: form_of(patron.due_notices, String::new()),
+        auto_renew: (
+            format!("/equipe/leitores/{}/renovacao", patron.id.0),
+            patron.auto_renew,
+        ),
+        no_email: patron
+            .fields
+            .email
+            .as_deref()
+            .is_none_or(|email| email.trim().is_empty()),
+        notice,
+        error,
+    }
+}
+
+/// `POST /equipe/leitores/{id}/avisos`: the patron's notices before and on the due date.
+pub(crate) async fn set_due_notices(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let (session, desk) = match open(&state, &headers, manages) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let csrf = fields
+        .iter()
+        .find(|(name, _)| name == "csrf")
+        .map_or("", |(_, value)| value.as_str());
+    if !tokens_match(&session.csrf, csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let reader = Arc::clone(&desk);
+    let stored = match tokio::task::spawn_blocking(move || reader.patron(PatronId(id))).await {
+        Ok(Ok(Some(patron))) => patron,
+        Ok(Ok(None)) => return StatusCode::NOT_FOUND.into_response(),
+        Ok(Err(error)) => return failed(&error),
+        Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    let Some(notices) = read_fields(&fields, "") else {
+        let refusal = PatronRefusal::DueNoticeDays;
+        let page = FormPage {
+            action: format!("/equipe/leitores/{id}/editar"),
+            title: "patron-edit",
+            row_version: stored.row_version,
+            values: stored_values(&stored),
+            saved: false,
+            refused: None,
+            status: StatusCode::UNPROCESSABLE_ENTITY,
+            password: Some(crate::patron_password::section(
+                id,
+                stored.has_password,
+                None,
+                None,
+            )),
+            anonymize: Some(crate::patron_privacy::section(id, None)),
+            due_notices: Some(section(&stored, None, Some(refusal.message_key()))),
+        };
+        return form_page(&state, &session, desk, page).await;
+    };
+    let actor = session.identity.id;
+    let patron = PatronId(id);
+    let outcome = tokio::task::spawn_blocking(move || {
+        desk.apply(actor, PatronCommand::SetDueNotices { patron, notices })
+    })
+    .await;
+    match outcome {
+        Ok(Ok(_)) => Redirect::to(&format!(
+            "/equipe/leitores/{id}/editar?avisos=1#due-notices-title"
+        ))
+        .into_response(),
+        Ok(Err(error)) => failed(&error),
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// `POST /conta/avisos`: the patron's own choice on the OPAC (Koha:
+/// `EnhancedMessagingPreferencesOPAC`).
+pub(crate) async fn set_own_due_notices(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let Some(accounts) = state.accounts.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(session) = current_patron(&state, &headers) else {
+        return Redirect::to("/conta/entrar").into_response();
+    };
+    let csrf = fields
+        .iter()
+        .find(|(name, _)| name == "csrf")
+        .map_or("", |(_, value)| value.as_str());
+    if !tokens_match(&session.csrf, csrf) {
+        return (StatusCode::FORBIDDEN, "invalid form token").into_response();
+    }
+    let Some(notices) = read_fields(&fields, "") else {
+        return Redirect::to("/conta?aviso=avisos_dias#due-notices-title").into_response();
+    };
+    let patron = session.identity.id;
+    match tokio::task::spawn_blocking(move || accounts.set_due_notices(patron, notices)).await {
+        Ok(Ok(())) => Redirect::to("/conta?aviso=avisos#due-notices-title").into_response(),
+        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// The posted form's token, and whether its automatic renewal box is ticked.
+fn auto_renew_fields(fields: &[(String, String)]) -> (&str, bool) {
+    let csrf = fields
+        .iter()
+        .find(|(name, _)| name == "csrf")
+        .map_or("", |(_, value)| value.as_str());
+    (csrf, fields.iter().any(|(name, _)| name == "renovar"))
+}
+
+/// `POST /equipe/leitores/{id}/renovacao`: whether the patron's loans are renewed
+/// automatically (docs/specs/circulation/automatic-renewal.md, item 15).
+pub(crate) async fn set_auto_renew(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let (session, desk) = match open(&state, &headers, manages) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let (csrf, on) = auto_renew_fields(&fields);
+    if !tokens_match(&session.csrf, csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let actor = session.identity.id;
+    let patron = PatronId(id);
+    let outcome = tokio::task::spawn_blocking(move || {
+        desk.apply(actor, PatronCommand::SetAutoRenew { patron, on })
+    })
+    .await;
+    match outcome {
+        Ok(Ok(_)) => Redirect::to(&format!(
+            "/equipe/leitores/{id}/editar?avisos=1#due-notices-title"
+        ))
+        .into_response(),
+        Ok(Err(error)) => failed(&error),
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// `POST /conta/renovacao`: the patron's own choice, only where the library lets patrons
+/// change it (spec, item 16; Koha: `AllowPatronToControlAutorenewal`).
+pub(crate) async fn set_own_auto_renew(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let Some(accounts) = state.accounts.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if !state.inner.config.patrons_control_auto_renewal {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(session) = current_patron(&state, &headers) else {
+        return Redirect::to("/conta/entrar").into_response();
+    };
+    let (csrf, on) = auto_renew_fields(&fields);
+    if !tokens_match(&session.csrf, csrf) {
+        return (StatusCode::FORBIDDEN, "invalid form token").into_response();
+    }
+    let patron = session.identity.id;
+    match tokio::task::spawn_blocking(move || accounts.set_auto_renew(patron, on)).await {
+        Ok(Ok(())) => Redirect::to("/conta?aviso=avisos#due-notices-title").into_response(),
+        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn fields(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn the_fields_give_the_preferences_and_back() {
+        let read = read_fields(
+            &fields(&[
+                ("antes.4", "1"),
+                ("dias.4", " 5 "),
+                ("no_dia.4", "1"),
+                ("no_dia_resumo.4", "1"),
+            ]),
+            ".4",
+        )
+        .unwrap();
+        assert_eq!(
+            read,
+            DueNotices {
+                advance: Some(AdvanceNotice {
+                    days: 5,
+                    digest: false
+                }),
+                due: Some(DueNotice { digest: true }),
+                renewal: None,
+            }
+        );
+        let form = form_of(read, ".4".to_owned());
+        assert!(form.advance.chosen && form.due.chosen && form.due.digest && !form.advance.digest);
+        assert_eq!(form.days, 5);
+        assert_eq!(read_fields(&fields(&[]), ""), Some(DueNotices::default()));
+        assert_eq!(
+            form_of(DueNotices::default(), String::new()).days,
+            DEFAULT_DAYS
+        );
+    }
+
+    #[test]
+    fn days_out_of_range_are_refused_only_when_asked_for() {
+        for days in ["0", "31", "x", ""] {
+            assert_eq!(
+                read_fields(&fields(&[("antes", "1"), ("dias", days)]), ""),
+                None
+            );
+        }
+        assert_eq!(
+            read_fields(&fields(&[("dias", "x")]), ""),
+            Some(DueNotices::default())
+        );
+    }
+}

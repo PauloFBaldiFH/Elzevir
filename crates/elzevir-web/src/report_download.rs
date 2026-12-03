@@ -8,7 +8,36 @@ use elzevir_app::reports::{
     studio::{Cell, Preview},
 };
 
-pub(crate) fn download(format: &str, preview: &Preview) -> Response {
+#[derive(Clone, Copy)]
+pub(super) struct Delimited {
+    separator: char,
+    bom: bool,
+}
+
+impl Delimited {
+    pub(super) const TSV: Self = Self {
+        separator: '\t',
+        bom: false,
+    };
+
+    pub(super) fn csv(semicolon: bool, bom: bool) -> Self {
+        Self {
+            separator: if semicolon { ';' } else { ',' },
+            bom,
+        }
+    }
+
+    pub(super) fn encode(self, preview: &Preview, include_header: bool) -> Vec<u8> {
+        let mut body = String::new();
+        if include_header && self.bom {
+            body.push('\u{feff}');
+        }
+        append_delimited(&mut body, preview, self.separator, include_header);
+        body.into_bytes()
+    }
+}
+
+pub(super) fn download(format: &str, preview: &Preview, csv: Delimited) -> Response {
     let (mime, body) = match format {
         "ods" | "xlsx" => {
             let (kind, mime) = if format == "ods" { (Format::Ods, "application/vnd.oasis.opendocument.spreadsheet") }
@@ -20,12 +49,8 @@ pub(crate) fn download(format: &str, preview: &Preview) -> Response {
             "version":1, "columns":preview.columns, "rows":preview.rows, "sampled":preview.sampled,
             "partial_source":preview.partial_source, "partial_result":preview.partial_result
         }).to_string().into_bytes()),
-        "csv" | "tsv" => {
-            let separator = if format == "tsv" { '\t' } else { ',' };
-            let mut body = String::new();
-            append_delimited(&mut body, preview, separator, true);
-            (if format == "tsv" { "text/tab-separated-values; charset=utf-8" } else { "text/csv; charset=utf-8" }, body.into_bytes())
-        }
+        "csv" => ("text/csv; charset=utf-8", csv.encode(preview, true)),
+        "tsv" => ("text/tab-separated-values; charset=utf-8", Delimited::TSV.encode(preview, true)),
         _ => return StatusCode::BAD_REQUEST.into_response(),
     };
     (
@@ -42,12 +67,7 @@ pub(crate) fn download(format: &str, preview: &Preview) -> Response {
         .into_response()
 }
 
-pub(super) fn append_delimited(
-    body: &mut String,
-    preview: &Preview,
-    separator: char,
-    include_header: bool,
-) {
+fn append_delimited(body: &mut String, preview: &Preview, separator: char, include_header: bool) {
     if include_header {
         write_line(
             body,
@@ -98,7 +118,7 @@ mod tests {
 
     #[test]
     fn separated_values_quote_controls_and_protect_only_text() {
-        for sep in [',', '\t'] {
+        for sep in [',', ';', '\t'] {
             let mut out = String::new();
             write_line(
                 &mut out,

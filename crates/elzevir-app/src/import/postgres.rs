@@ -8,6 +8,10 @@ use thiserror::Error;
 
 use super::preview::MAX_IMPORT_FILE_BYTES;
 
+#[path = "postgres_records.rs"]
+mod records;
+pub use records::RecordColumn;
+
 const MAX_LINE: usize = 4 * 1024 * 1024;
 const MAX_VALUE: usize = 1024 * 1024;
 const MAX_HEADER: usize = 64 * 1024;

@@ -1,6 +1,6 @@
 # Patron account
 
-> Status: task 3.7, parts a (fine posted at check-in and debt at checkout), b (payment and write-off), c (daily fines), and d (items lost after a long overdue period). Based on Koha 26.05.05.
+> Status: task 3.7, parts a (fine posted at check-in and debt at checkout), b (payment and write-off), c (daily fines), and d (items lost after a long overdue period); task 7.6a, voiding a credit (items 28 to 33). Based on Koha 26.05.05.
 
 ## 1. Behavior
 
@@ -30,7 +30,17 @@
 24. The branch for charges, rules, and recorded return is where the item is (`LostChargesControl` = `ItemHomeLibrary` with `HomeOrHoldingBranch` = `holdingbranch`). The closed loan goes to history as with check-in, dated on the run's day.
 25. The outcome goes to the log (`long_overdue.marked` with how many items were marked lost and how many incurred charges, or `long_overdue.failed` on failure). It runs right after daily fines, as in Koha's cron.
 26. The patron record shows `LOST` ("Lost item") and `PROCESSING` ("Lost item processing fee") debits like the others, and they count toward the debt in item 8.
-27. **Entry types.** The account knows the types installed by every Koha: debits `ACCOUNT`, `ACCOUNT_RENEW`, `ARTICLE_REQUEST`, `LOST`, `MANUAL`, `NEW_CARD`, `OVERDUE`, `PAYOUT`, `PROCESSING`, `RENT`, `RENT_DAILY`, `RENT_DAILY_RENEW`, `RENT_RENEW`, `RESERVE`, `RESERVE_EXPIRED`, and `VOID`, and credits `CANCELLATION`, `CREDIT`, `DISCOUNT`, `FORGIVEN`, `LOST_FOUND`, `OVERPAYMENT`, `PAYMENT`, `PROCESSING_FOUND`, `PURCHASE`, `REFUND`, and `WRITEOFF`. For now, Elzevir posts only those in items 3, 12, and 22. The others arrive through [Koha migration](../migration/koha-circulation.md) and appear in the patron record, OPAC, and API with their respective names. Every debit counts toward the debt in item 8.
+27. **Entry types.** The account knows the types installed by every Koha: debits `ACCOUNT`, `ACCOUNT_RENEW`, `ARTICLE_REQUEST`, `LOST`, `MANUAL`, `NEW_CARD`, `OVERDUE`, `PAYOUT`, `PROCESSING`, `RENT`, `RENT_DAILY`, `RENT_DAILY_RENEW`, `RENT_RENEW`, `RESERVE`, `RESERVE_EXPIRED`, and `VOID`, and credits `CANCELLATION`, `CREDIT`, `DISCOUNT`, `FORGIVEN`, `LOST_FOUND`, `OVERPAYMENT`, `PAYMENT`, `PROCESSING_FOUND`, `PURCHASE`, `REFUND`, and `WRITEOFF`. For now, Elzevir posts only those in items 3, 12, 22 and 29, and its own two settlements (item 34). The others arrive through [Koha migration](../migration/koha-circulation.md) and appear in the patron record, OPAC, and API with their respective names. Every debit counts toward the debt in item 8.
+
+28. **Voiding a credit** (Koha: "Void payment"). On the patron record, staff with circulation permission void a credit that is not void yet: a payment, a write-off, or any other credit, including one that came from Koha. An optional note, of at most 1,000 characters, goes with it.
+29. The void is a `VOID` debit for the credit's amount, made positive, at the desk's branch, with the note and a `CREATE` movement. The credit gets the status `VOID`, its whole amount becomes outstanding again, and it is then applied to the `VOID` debit (an `APPLY` movement), so both end with nothing outstanding.
+30. Every debit the credit had paid (each `APPLY` movement of the credit before the void) owes again what it was paid, with a `VOID` movement of that amount, positive, from the credit to the debit. A debit paid by the credit and since deleted is skipped.
+31. A void credit is not voided twice, and a debit is not voided (Koha: `IsNotCredit` and "already void"). The answer gives what the patron owes now.
+32. The record shows a void credit with "(void)" after its type, and offers to void only credits that are not void.
+33. Voiding is a write of its own (`circ.void`) and goes to the audit log like a payment.
+34. **Settlement without money.** Beside payment and write-off, the patron record offers two settlements for the amount typed, with or without selected debits: **replacement** (`REPLACEMENT`, the patron brought a copy in place of the material owed) and **compensation** (`COMPENSATION`, the patron settled with something other than money, such as work for the library). Each is a credit of its own type, with the same limits as a payment (item 11) and applied the same way (item 12), through the same write (`circ.pay`).
+35. A settlement is not money received: it is neither a payment nor a write-off, and the [receipt](receipts.md) says money was received only for a payment. The record shows it as "Settled by replacement" or "Settled by compensation", and it can be voided like any credit (item 28).
+36. Koha installs no such types. A library makes them in Koha as credit types (`account_credit_types`) and uses them with a manual credit; the Elzevir has them from the start and does not take them from Koha: on the switch, a credit of a type Koha did not install, even named `REPLACEMENT` or `COMPENSATION`, still arrives as `CREDIT` ([migration](../migration/koha-circulation.md), item 10).
 
 ## 2. Origin in Koha
 
@@ -39,12 +49,15 @@
 - `misc/cronjobs/fines.pl`, `C4::Overdues::Getoverdues`.
 - `misc/cronjobs/longoverdue.pl`, `C4::Circulation::LostItem`, `C4::Accounts::chargelostitem`, `Koha::Checkout::branch_for_fee_context`.
 - `Koha::Account::pay`, `add_credit`, `Koha::Account::Line::apply`, `members/paycollect.pl`.
+- `Koha::Account::Line::void`, `members/boraccount.pl` (`cud-void`).
+- `members/mancredit.pl`, `Koha::Account::CreditType` (credit types a library makes), `Koha::Account::pay` with `type`.
+- Test: `reference/koha/t/db_dependent/Koha/Account/Line.t` ("void() tests").
 - `C4::Circulation::CanBookBeIssued` (`DEBT`), `Koha::Patron::is_patron_inside_charge_limits`, `Koha::Account::non_issues_charges`.
 - Test: `reference/koha/t/db_dependent/Overdues.t` ("UpdateFine tests").
 
 ## 3. Parity
 
-`exigida`. Evidence so far: `crates/elzevir-domain/src/account.rs` (the `MaxFine` sequence in `Overdues.t`, rule reading, debt), `crates/elzevir-store/tests/checkout.rs` (fine posted at check-in, confirmation and rejection for debt, oldest-first payment, write-off of selected debits, amount limits, daily fine growing and stopping on a closed day), and `crates/elzevir/tests/patrons.rs` (account on the record, payment and write-off through the form). `crates/elzevir/tests/checkin_oracle.rs` replays `scenarios/circulacao/multa-conta.koha.json` (recorded by `tools/fines-recorder/record.py`): two overdue check-ins spanning a weekend give the same fines as Koha, debt asks for the same confirmation (`DEBT`), payment without selected lines settles in the same order, and writing off the selected line leaves the same balances. `fines.pl` does not run through the web, so daily fines are compared only by the calculation, which is the same as check-in. `longoverdue.pl` does not run by web either. Loss after a long overdue period is verified by store tests against behavior read in Koha's code.
+`exigida`. Evidence so far: `crates/elzevir-domain/src/account.rs` (the `MaxFine` sequence in `Overdues.t`, rule reading, debt), `crates/elzevir-store/tests/checkout.rs` (fine posted at check-in, confirmation and rejection for debt, oldest-first payment, write-off of selected debits, amount limits, daily fine growing and stopping on a closed day), and `crates/elzevir/tests/patrons.rs` (account on the record, payment and write-off through the form). `crates/elzevir/tests/checkin_oracle.rs` replays `scenarios/circulacao/multa-conta.koha.json` (recorded by `tools/fines-recorder/record.py`): two overdue check-ins spanning a weekend give the same fines as Koha, debt asks for the same confirmation (`DEBT`), payment without selected lines settles in the same order, and writing off the selected line leaves the same balances. `fines.pl` does not run through the web, so daily fines are compared only by the calculation, which is the same as check-in. `longoverdue.pl` does not run by web either. Loss after a long overdue period is verified by store tests against behavior read in Koha's code. Voiding (items 28 to 33): `crates/elzevir-store/tests/checkout.rs` (a payment that paid two debits, a write-off, the refusals, edge cases 8 to 10), `crates/elzevir/tests/patrons.rs` (the button and the note on the record) and, on the oracle on 2026-12-03, a [desk day](../migration/desk-day.md) of 10 steps with the `void` step: a write-off and a payment that came from Koha, two payments of a lost Item's charges voided newest first, and a payment that paid three debits, all 10 the same as Koha's, account lines included. Settlements (items 34 to 36): `crates/elzevir-store/tests/checkout.rs` (both types applied as payments, the limit, edge case 11, a void), `crates/elzevir/tests/patrons.rs` (the two buttons), `crates/elzevir-app/tests/koha_migration.rs` (a Koha credit named `REPLACEMENT` arrives as `CREDIT`) and, on the oracle on 2026-12-03, a desk day of 9 steps with `pay` steps of each `credit`: a replacement and a compensation of a lost Item's charges, a write-off, three voids and a compensation of the whole debt, all 9 the same as Koha's with the two credit types made there, account lines included.
 
 ## 4. Edge cases
 
@@ -55,6 +68,10 @@
 5. Amount entered with three decimal places or a thousands separator: rejected before reaching the writer.
 6. Due exactly `days` days earlier at midnight: not marked lost yet (Koha compares with "less than").
 7. Item without replacement price or processing fee: becomes lost and its loan ends, with no debit.
+8. Voiding a payment that paid two debits and left part unused: both debits owe again what it paid them, and the unused part is gone with the rest.
+9. Voiding a write-off: the same as a payment; the debit owes again.
+10. Voiding a credit a second time, voiding a debit, or a line of another patron: refused, nothing changes.
+11. A replacement for more than is owed on the selected debits: refused as a payment would be; a replacement of a lost Item's charge alone leaves its processing fee owed.
 
 ## 5. Configuration
 
@@ -75,7 +92,10 @@ The categories, branches, and types filtered by `longoverdue.pl` options do not 
 
 ## 6. Outside this part
 
-- Payment type, cash register, and receipt (`RequirePaymentType`, `UseCashRegisters`, `AutomaticEmailReceipts`), change, reversal, and credit payout (`payout`, `OVERPAYMENT`).
+- Payment type, cash register, and receipt by e-mail (`RequirePaymentType`, `UseCashRegisters`, `AutomaticEmailReceipts`), change, and credit payout (`payout`, `OVERPAYMENT`). The printed receipt is in [receipts](receipts.md).
+- Cancelling a charge (`CANCELLATION`), refunds (`REFUND`), and discounts (`DISCOUNT`).
+- The note of a line coming from Koha: the switch does not bring notes.
+- A note on a payment or settlement (only a void takes one), and the Item a replacement brought.
 - Manual debits and one-off credits, and the specific payment permission (Koha: `updatecharges`), currently covered by circulation permission.
 - Check-in of a lost item: refunding replacement price (`lostreturn`) and reinstating the fine, forgiving a fine on loss (`WhenLostForgiveFine`), and default item-type replacement cost (`useDefaultReplacementCost`).
 - `fines.pl` options (`--maxdays`, `--verify-issue`, report file).

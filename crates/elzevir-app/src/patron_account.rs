@@ -75,6 +75,14 @@ pub struct PatronAccount {
     /// The additional fields shown on the OPAC, read only
     /// (docs/specs/circulation/patron-attributes.md, item 13).
     pub extra_lines: Vec<crate::patron_fields::ExtraLine>,
+    /// The notices before and on the due date the patron wants
+    /// (docs/specs/circulation/due-notices.md).
+    pub due_notices: elzevir_domain::due_notice::DueNotices,
+    /// Whether the library has an e-mail address of the patron, where those notices go.
+    pub has_email: bool,
+    /// Whether the patron's loans are renewed automatically
+    /// (docs/specs/circulation/automatic-renewal.md, item 16).
+    pub auto_renew: bool,
 }
 
 /// Reading patron accounts failed.
@@ -108,6 +116,24 @@ pub trait PatronAccounts: Send + Sync {
         id: PatronId,
         choice: ReadingHistory,
     ) -> Result<(), PatronAccountError>;
+
+    /// Records the patron's own choice of notices before and on the due date; no staff
+    /// member acts.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails, the patron is gone or the days are out of
+    /// range.
+    fn set_due_notices(
+        &self,
+        id: PatronId,
+        notices: elzevir_domain::due_notice::DueNotices,
+    ) -> Result<(), PatronAccountError>;
+
+    /// Records the patron's own choice of automatic renewal; no staff member acts.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails or the patron is gone.
+    fn set_auto_renew(&self, id: PatronId, on: bool) -> Result<(), PatronAccountError>;
 
     /// Replaces a password hash brought from Koha by the Argon2id hash of the same password,
     /// once the patron signed in with it; no staff member acts.
@@ -196,6 +222,18 @@ mod tests {
             _: PatronId,
             _: ReadingHistory,
         ) -> Result<(), PatronAccountError> {
+            Ok(())
+        }
+
+        fn set_due_notices(
+            &self,
+            _: PatronId,
+            _: elzevir_domain::due_notice::DueNotices,
+        ) -> Result<(), PatronAccountError> {
+            Ok(())
+        }
+
+        fn set_auto_renew(&self, _: PatronId, _: bool) -> Result<(), PatronAccountError> {
             Ok(())
         }
 

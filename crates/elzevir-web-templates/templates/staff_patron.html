@@ -74,6 +74,7 @@
       <span class="loan-top"><a class="loan-title" href="{{ loan.catalog_url }}" data-cross="{{ loan.item }}" title="{{ loan.title }}">{{ loan.title }}</a><span class="due-chip tone-{{ loan.urgency }}">{{ loan.due }}</span></span>
       <span class="loan-meta"><code>{{ loan.barcode }}</code><span class="z-full"> · {{ loan.place }}</span></span>
       <span class="loan-meta z-full">{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}</span>
+      {% if let Some(auto) = loan.auto_renewal %}<span class="loan-meta loan-auto-renew">{{ auto }}</span>{% endif %}
       <span class="loan-actions">
         <button type="submit" name="op" value="renew:{{ loan.barcode }}" title="{{ t.get("loans-renew") }}" aria-label="{{ t.get("loans-renew") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-renew"></use></svg><span class="z-full">{{ t.get("loans-renew") }}</span></button>
         <button type="submit" name="op" value="return:{{ loan.barcode }}" title="{{ t.get("loans-return") }}" aria-label="{{ t.get("loans-return") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-return"></use></svg><span class="z-full">{{ t.get("loans-return") }}</span></button>
@@ -109,6 +110,15 @@
     </li>
   {% endfor %}
   </ol>
+  {% if !cancel_reasons.is_empty() %}
+  <p class="hold-cancel-reason">
+    <label for="hold-reason">{{ t.get("holds-cancel-reason") }}</label>
+    <select id="hold-reason" name="reason"><option value="">{{ t.get("holds-cancel-no-reason") }}</option>{% for (reason, name) in cancel_reasons %}<option value="{{ reason }}">{{ name }}</option>{% endfor %}</select>
+    <a href="/equipe/circulacao/motivos">{{ t.get("holds-reasons-link") }}</a>
+  </p>
+  {% else %}
+  <p class="hold-cancel-reason"><a href="/equipe/circulacao/motivos">{{ t.get("holds-reasons-link") }}</a></p>
+  {% endif %}
   {% endif %}
   <fieldset class="hold-place">
     <legend>{{ t.get("holds-place-title") }}</legend>
@@ -129,10 +139,10 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
   <table class="account-lines">
-    <thead><tr><th scope="col"><span class="visually-hidden">{{ t.get("account-choose") }}</span></th><th scope="col">{{ t.get("account-day") }}</th><th scope="col">{{ t.get("account-description") }}</th><th scope="col">{{ t.get("account-amount") }}</th><th scope="col">{{ t.get("account-outstanding") }}</th></tr></thead>
+    <thead><tr><th scope="col"><span class="visually-hidden">{{ t.get("account-choose") }}</span></th><th scope="col">{{ t.get("account-day") }}</th><th scope="col">{{ t.get("account-description") }}</th><th scope="col">{{ t.get("account-amount") }}</th><th scope="col">{{ t.get("account-outstanding") }}</th><th scope="col"><span class="visually-hidden">{{ t.get("account-void-action") }}</span></th></tr></thead>
     <tbody>
     {% for line in account %}
-      <tr><td>{% if line.payable %}<input type="checkbox" name="line" value="{{ line.id }}" aria-label="{{ t.get("account-choose") }}">{% endif %}</td><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td></tr>
+      <tr><td>{% if line.payable %}<input type="checkbox" name="line" value="{{ line.id }}" aria-label="{{ t.get("account-choose") }}">{% endif %}</td><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td><td>{% if line.voidable %}<button type="submit" name="void" value="{{ line.id }}" class="account-void">{{ t.get("account-void-action") }}</button>{% endif %}{% if line.receipt %} <a href="/equipe/leitores/{{ id }}/conta/{{ line.id }}/recibo" target="_blank" class="account-receipt">{{ t.get("account-receipt-action") }}</a>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -142,9 +152,15 @@
     <input type="text" id="account-amount" name="amount" inputmode="decimal" maxlength="12" autocomplete="off">
     <button type="submit" name="op" value="pay">{{ t.get("account-pay") }}</button>
     <button type="submit" name="op" value="writeoff">{{ t.get("account-write-off") }}</button>
+    <button type="submit" name="op" value="replacement">{{ t.get("account-replace") }}</button>
+    <button type="submit" name="op" value="compensation">{{ t.get("account-compensate") }}</button>
   </p>
   <p class="form-hint">{{ t.get("account-hint") }}</p>
   {% endif %}
+  <p class="account-void-note">
+    <label for="account-note">{{ t.get("account-void-note") }}</label>
+    <input type="text" id="account-note" name="note" maxlength="1000" autocomplete="off">
+  </p>
   </form>
 </section>
 {% endif %}

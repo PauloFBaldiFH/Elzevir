@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=3" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -38,7 +38,9 @@
 </details>{% endif %}
 <p>{{ t.get("studio-scope") }}</p>
 {% if let Some((title, rev)) = copy_source %}<p>{{ t.get("studio-copy-source") }} <strong>{{ title }}</strong> · {{ t.get("studio-revision") }} {{ rev }}. {{ t.get("studio-copy-name") }}</p>{% endif %}
+{% if let Some(source) = source_revision %}<p>{{ t.get("studio-edit-source") }} <strong>{{ source }}</strong>. {{ t.get("studio-edit-append") }}</p>{% endif %}
 <form method="post" id="report-editor" action="/equipe/relatorios/estudio">
+{% if let Some(source) = source_revision %}<input type="hidden" name="source_revision" value="{{ source }}">{% endif %}
 <input type="hidden" name="id" value="{{ id }}"><input type="hidden" name="revision" value="{{ revision }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="definition" value="{{ definition }}">
@@ -56,6 +58,10 @@
 <label>{{ t.get("studio-value") }} <input type="number" required name="value" value="{{ value }}" step="1"></label>
 <button name="format" value="html">{{ t.get("studio-preview") }}</button>
 </div>
+{% if can_export %}<details><summary>{{ t.get("studio-csv-options") }}</summary>
+<label><input type="checkbox" name="csv_semicolon" value="true"{% if csv.semicolon %} checked{% endif %}> {{ t.get("studio-csv-semicolon") }}</label>
+<label><input type="checkbox" name="csv_bom" value="true"{% if csv.bom %} checked{% endif %}> {{ t.get("studio-csv-bom") }}</label>
+</details>{% endif %}
 <section data-blocks aria-label="{{ t.get("studio-blocks") }}">
 <h2>{{ t.get("studio-blocks") }}</h2>
 <button name="format" value="count">{{ t.get("studio-count") }}</button>
@@ -72,10 +78,12 @@
 </fieldset>
 <fieldset><legend>{{ t.get("studio-filter") }}</legend>
 <p class="form-hint">{{ t.get("studio-sockets") }}</p>
-<div class="studio-palette">
+<label>{{ t.get("studio-find-operator") }} <input id="studio-operator-search" type="search" aria-controls="studio-palette" autocomplete="off"></label>
+<div class="studio-palette" id="studio-palette">
 {% for (value, key) in [("equal","studio-equal"),("greater","studio-greater"),("not_equal","studio-not-equal"),("less","studio-less"),("less_or_equal","studio-less-or-equal"),("greater_or_equal","studio-greater-or-equal"),("and","studio-and"),("or","studio-or"),("not","studio-not")] %}
 <button type="button" draggable="true" data-op="{{ value }}">{{ t.get(key) }}</button>{% endfor %}
 </div>
+<p role="status" id="studio-search-status" data-empty="{{ t.get("studio-no-operators") }}"></p>
 <div id="studio-tree"></div>
 <button type="button" id="studio-undo">{{ t.get("studio-undo") }}</button>
 <button type="button" id="studio-redo">{{ t.get("studio-redo") }}</button>
@@ -100,7 +108,12 @@
 </fieldset>{% endif %}
 </form>
 {% if let Some(key) = message %}<p role="alert">{{ t.get(key) }}</p>{% endif %}
-{% if let Some(query) = generated %}<details><summary>{{ t.get("studio-generated") }}</summary><pre>{{ query }}</pre></details>{% endif %}
+{% if let Some(query) = generated %}<details>
+<summary id="studio-generated-label">{{ t.get("studio-generated") }}</summary>
+<textarea id="studio-generated-sql" aria-labelledby="studio-generated-label" rows="5" readonly spellcheck="false">{{ query }}</textarea>
+<button type="button" id="studio-copy-sql" hidden>{{ t.get("studio-copy-sql") }}</button>
+<span id="studio-copy-status" role="status" data-copied="{{ t.get("studio-sql-copied") }}" data-selected="{{ t.get("studio-sql-selected") }}"></span>
+</details>{% endif %}
 {% if let Some(counts) = matching_items %}
 <p role="status">{{ t.get("studio-matching-items") }} <strong>{{ counts.total() }}</strong></p>
 <figure class="report-chart"><figcaption>{{ t.get("studio-withdrawal-chart") }}</figcaption>
@@ -118,9 +131,11 @@
 {% if let Some(cursor) = scope.next_item() %}
 <form method="post" action="/equipe/relatorios/estudio#preview-title">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="format" value="browse">
+<input type="hidden" name="csv_semicolon" value="{{ csv.semicolon }}"><input type="hidden" name="csv_bom" value="{{ csv.bom }}">
 <input type="hidden" name="after" value="{{ cursor }}"><input type="hidden" name="mode" value="blocks">
 <input type="hidden" name="definition" value="{{ definition }}"><input type="hidden" name="value" value="{{ value }}">
 <input type="hidden" name="sql" value="{{ sql }}"><input type="hidden" name="name" value="{{ name }}">
+{% if let Some(source) = source_revision %}<input type="hidden" name="source_revision" value="{{ source }}">{% endif %}
 <input type="hidden" name="id" value="{{ id }}"><input type="hidden" name="revision" value="{{ revision }}">
 <button>{{ t.get("studio-next") }}</button></form>
 {% else if scope.live() %}<p>{{ t.get("studio-browse-end") }}</p>{% endif %}
