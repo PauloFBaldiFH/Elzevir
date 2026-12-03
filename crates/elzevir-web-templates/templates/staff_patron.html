@@ -33,6 +33,7 @@
   <input type="text" id="checkout-barcode" name="barcode" value="{{ barcode }}" maxlength="64" autocomplete="off" autofocus placeholder="{{ t.get("checkout-placeholder") }}">
   <label for="checkout-desk" class="visually-hidden">{{ t.get("circulation-desk") }}</label>
   <select id="checkout-desk" name="desk" title="{{ t.get("circulation-desk") }}">{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select>
+  {% if let Some(ticked) = on_site %}<label class="checkout-on-site"><input type="checkbox" name="on_site" value="1"{% if *ticked %} checked{% endif %}> {{ t.get("checkout-on-site") }}</label>{% endif %}
   <button type="submit" name="op" value="lend">{{ t.get("checkout-lend") }}</button>
   {% if confirm %}<button type="submit" name="op" value="confirm">{{ t.get("checkout-confirm") }}</button>{% endif %}
 </fieldset>

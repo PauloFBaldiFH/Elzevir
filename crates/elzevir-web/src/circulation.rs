@@ -44,6 +44,8 @@ pub(crate) struct Outcome {
     /// The barcode to keep in the box, when a checkout waits for confirmation.
     pub(crate) barcode: String,
     pub(crate) confirm: bool,
+    /// The on-site box stays ticked while a checkout waits for confirmation.
+    pub(crate) on_site: bool,
     pub(crate) desk: Option<BranchId>,
     /// The barcode just lent, whose cord is drawn.
     pub(crate) lent: Option<String>,
@@ -459,6 +461,11 @@ pub(crate) async fn page(
         barcode: outcome.barcode,
         notices: outcome.notices,
         confirm: outcome.confirm,
+        on_site: state
+            .inner
+            .config
+            .on_site_checkouts
+            .then_some(outcome.on_site),
         account: account_rows(t, &account),
         holds: crate::patron_holds::hold_rows(t, &holds),
         cancel_reasons: reasons
@@ -549,6 +556,44 @@ pub(crate) struct CirculationForm {
     #[serde(default)]
     barcode: String,
     desk: i64,
+    /// The on-site box (checkout.md, item 19), honoured only when the library lends on site.
+    #[serde(default)]
+    on_site: Option<String>,
+}
+
+/// The command the desk form asks for: lend, confirm, renew or return.
+fn desk_command(
+    state: &AppState,
+    form: &CirculationForm,
+    (patron, desk): (PatronId, BranchId),
+    at: Zoned,
+    on_site: bool,
+) -> Option<CirculationCommand> {
+    Some(match form.op.split_once(':') {
+        None if form.op == "lend" || form.op == "confirm" => {
+            CirculationCommand::Checkout(CheckoutRequest {
+                patron,
+                barcode: form.barcode.clone(),
+                desk,
+                on_site,
+                confirmed: form.op == "confirm",
+                at,
+            })
+        }
+        Some(("renew", barcode)) => CirculationCommand::Renew(RenewRequest {
+            barcode: barcode.to_owned(),
+            override_limit: false,
+            at,
+            by_patron: None,
+            base: state.inner.config.renewal_base,
+        }),
+        Some(("return", barcode)) => CirculationCommand::Checkin(CheckinRequest {
+            barcode: barcode.to_owned(),
+            desk,
+            at,
+        }),
+        _ => return None,
+    })
 }
 
 /// `POST /equipe/leitores/{id}/circulacao`: lends, confirms, renews or returns, and shows
@@ -569,30 +614,9 @@ pub(crate) async fn circulate(
     let patron = PatronId(id);
     let desk = BranchId(form.desk);
     let at = now(&state);
-    let command = match form.op.split_once(':') {
-        None if form.op == "lend" || form.op == "confirm" => {
-            CirculationCommand::Checkout(CheckoutRequest {
-                patron,
-                barcode: form.barcode.clone(),
-                desk,
-                on_site: false,
-                confirmed: form.op == "confirm",
-                at,
-            })
-        }
-        Some(("renew", barcode)) => CirculationCommand::Renew(RenewRequest {
-            barcode: barcode.to_owned(),
-            override_limit: false,
-            at,
-            by_patron: None,
-            base: state.inner.config.renewal_base,
-        }),
-        Some(("return", barcode)) => CirculationCommand::Checkin(CheckinRequest {
-            barcode: barcode.to_owned(),
-            desk,
-            at,
-        }),
-        _ => return (StatusCode::BAD_REQUEST, "unknown action").into_response(),
+    let on_site = state.inner.config.on_site_checkouts && form.on_site.is_some();
+    let Some(command) = desk_command(&state, &form, (patron, desk), at, on_site) else {
+        return (StatusCode::BAD_REQUEST, "unknown action").into_response();
     };
     let actor = session.identity.id;
     let writer = Arc::clone(&loans);
@@ -638,6 +662,7 @@ pub(crate) async fn circulate(
             if let CirculationRefusal::Checkout(CheckoutRefusal::NeedsConfirmation(_)) = refusal {
                 outcome.confirm = true;
                 outcome.barcode = form.barcode;
+                outcome.on_site = on_site;
             }
         }
         Ok(Err(CirculationDeskError::Busy)) => {

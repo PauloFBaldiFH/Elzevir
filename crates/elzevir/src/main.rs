@@ -786,6 +786,7 @@ fn serve_controlled(
                     patrons_suspend_holds: loaded.patrons_suspend_holds,
                     patrons_control_auto_renewal: loaded.automatic_renewal.patrons_control,
                     renewal_base: loaded.renewal_base,
+                    on_site_checkouts: loaded.on_site_checkouts,
                     ..WebConfig::default()
                 },
                 loaded.retention.reading_history_days,
