@@ -101,7 +101,11 @@ sub checkin {
     my ($item) = @_;
     desk( $item->holdingbranch );
     my ( $returned, $messages ) = AddReturn( $item->barcode, $item->holdingbranch );
-    my $state = $returned ? 'ok' : $messages->{NotIssued} ? 'not_on_loan' : 'refused';
+    my $state =
+          $returned             ? 'ok'
+        : $messages->{LocalUse}  ? 'local_use'
+        : $messages->{NotIssued} ? 'not_on_loan'
+        :                          'refused';
     my $found = $messages->{ResFound};
     my $hold  = $found ? "$found->{ResFound} borrowernumber $found->{borrowernumber}" : 'none';
     return "$state; $hold";

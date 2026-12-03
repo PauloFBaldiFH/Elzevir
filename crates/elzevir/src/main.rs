@@ -642,7 +642,10 @@ impl Listeners {
                 loaded.sip2.as_ref(),
                 store,
                 &loaded.time_zone,
-                loaded.renewal_base,
+                sip2_server::DeskRules {
+                    renewal_base: loaded.renewal_base,
+                    record_local_use: loaded.record_local_use,
+                },
                 instance,
             )?,
             _z3950: z3950_server::open(loaded.z3950.as_ref(), store, index, instance)?,
@@ -787,6 +790,7 @@ fn serve_controlled(
                     patrons_control_auto_renewal: loaded.automatic_renewal.patrons_control,
                     renewal_base: loaded.renewal_base,
                     on_site_checkouts: loaded.on_site_checkouts,
+                    record_local_use: loaded.record_local_use,
                     ..WebConfig::default()
                 },
                 loaded.retention.reading_history_days,

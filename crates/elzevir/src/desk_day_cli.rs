@@ -54,14 +54,18 @@ pub(crate) fn run(args: &DeskDayArgs) -> Result<(), String> {
     }
     let koha = read_day(&args.day)?;
     let loaded = crate::config::load(&args.data_dir)?;
-    let (zone, base) = (loaded.time_zone, loaded.renewal_base);
+    let (zone, base, local_use) = (
+        loaded.time_zone,
+        loaded.renewal_base,
+        loaded.record_local_use,
+    );
     let data = open_store(&args.data_dir)?;
     let mut answers = Vec::with_capacity(koha.steps.len());
     for step in &koha.steps {
         let at = jiff::civil::DateTime::strptime("%Y-%m-%d %H:%M", &step.at)
             .and_then(|moment| moment.to_zoned(zone.clone()))
             .map_err(|e| format!("{}: `at` is not YYYY-MM-DD HH:MM: {e}", args.day.display()))?;
-        answers.push(replay(&data.store, step, at, base)?);
+        answers.push(replay(&data.store, step, at, (base, local_use))?);
     }
     let check = compare(&koha, &answers);
     print!("{}", report(&koha, &check));
@@ -135,8 +139,14 @@ fn owed(store: &ElzevirStore, patron: Option<PatronId>) -> Result<Option<Money>,
 }
 
 /// Does one step at `at` through the desk command (items 7 to 9).
-/// One step at `at`; a renewal's period starts at `base`, as the library set it.
-fn replay(store: &ElzevirStore, step: &KohaStep, at: Zoned, base: RenewalBase) -> Replayed {
+/// One step at `at`; a renewal's period starts at `base` and a check-in of an Item not on
+/// loan records an in-house use when `local_use`, as the library set them.
+fn replay(
+    store: &ElzevirStore,
+    step: &KohaStep,
+    at: Zoned,
+    (base, local_use): (RenewalBase, bool),
+) -> Replayed {
     match step.step {
         Step::Checkout {
             borrowernumber,
@@ -147,7 +157,7 @@ fn replay(store: &ElzevirStore, step: &KohaStep, at: Zoned, base: RenewalBase) -
         Step::Checkin {
             itemnumber,
             borrowernumber,
-        } => checkin(store, (itemnumber, borrowernumber), at),
+        } => checkin(store, (itemnumber, borrowernumber), at, local_use),
         Step::Lose { itemnumber, lost } => lose(store, (itemnumber, lost), at),
         Step::Renew { itemnumber } => renew(store, itemnumber, at, base),
         Step::Hold {
@@ -197,6 +207,7 @@ fn checkin(
     store: &ElzevirStore,
     (itemnumber, borrowernumber): (u64, Option<u64>),
     at: Zoned,
+    record_local_use: bool,
 ) -> Replayed {
     let item = match item(store, itemnumber)? {
         Ok(item) => item,
@@ -217,11 +228,13 @@ fn checkin(
             barcode: item.barcode,
             desk: item.holding,
             at,
+            record_local_use,
         }),
     )?;
     let answer = match done {
         Ok(CirculationOutput::CheckedIn(checked)) => {
             let returned = match checked.loan {
+                LoanOutcome::NotOnLoan if checked.local_use => "local_use",
                 LoanOutcome::NotOnLoan => "not_on_loan",
                 LoanOutcome::Ended { .. } => "ok",
                 LoanOutcome::KeptLost => "kept_lost",

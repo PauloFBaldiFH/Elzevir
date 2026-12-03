@@ -38,6 +38,9 @@ pub struct CirculationLine {
     pub checkouts: u64,
     /// Loans returned at the branch in the period.
     pub returns: u64,
+    /// In-house uses recorded at the branch in the period, without a patron, so under no
+    /// category (item 4a).
+    pub local_uses: u64,
 }
 
 /// One line of the collection report: a Dewey main class and a kind of content (item 5).

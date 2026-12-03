@@ -438,6 +438,9 @@ struct Circulation {
     /// Whether the desk lends Items to be used inside the library, due the same day; off
     /// when absent (docs/specs/circulation/checkout.md, item 19; Koha: `OnSiteCheckouts`).
     on_site_checkouts: Option<bool>,
+    /// Whether a check-in of an Item not on loan records an in-house use; off when absent
+    /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
+    record_local_use: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -563,6 +566,8 @@ pub(crate) struct Loaded {
     pub(crate) renewal_base: elzevir_domain::circulation::RenewalBase,
     /// Whether the desk lends Items to be used inside the library.
     pub(crate) on_site_checkouts: bool,
+    /// Whether a check-in of an Item not on loan records an in-house use.
+    pub(crate) record_local_use: bool,
     /// The automatic renewals.
     pub(crate) automatic_renewal: AutomaticRenewal,
     /// Whether the search box completes each word.
@@ -678,6 +683,7 @@ pub(crate) fn from_text(
         patrons_suspend_holds: config.circulation.holds.patrons_suspend.unwrap_or(true),
         renewal_base: config.circulation.renewal_base.unwrap_or_default(),
         on_site_checkouts: config.circulation.on_site_checkouts.unwrap_or(false),
+        record_local_use: config.circulation.record_local_use.unwrap_or(false),
         automatic_renewal: AutomaticRenewal {
             base: config
                 .circulation
@@ -937,6 +943,18 @@ mod tests {
         )
         .unwrap();
         assert!(load(dir.path()).unwrap().on_site_checkouts);
+    }
+
+    #[test]
+    fn in_house_use_is_not_recorded_unless_turned_on() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!load(dir.path()).unwrap().record_local_use);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[circulation]\nrecord_local_use = true\n",
+        )
+        .unwrap();
+        assert!(load(dir.path()).unwrap().record_local_use);
     }
 
     #[test]

@@ -181,6 +181,7 @@ fn a_returned_item_is_set_aside_as_the_oracle_did() {
                 barcode: item.barcode.clone(),
                 desk: pickup,
                 at: at.clone(),
+                record_local_use: false,
             })),
         ) else {
             panic!("step {number}: no checkin");

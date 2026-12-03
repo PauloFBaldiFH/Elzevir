@@ -22,17 +22,20 @@ use crate::{ElzevirStore, StoreError};
 /// Items 2 to 4: every loan issued or returned in the period, by branch and by the category
 /// the loan was made under (the patron's for an open loan, the one kept for an ended one).
 /// A moment is stored with the library's offset, so its first ten characters are its day.
-const CIRCULATION: &str = "WITH counted (branch, category, issued, returned) AS (
-         SELECT l.branch_id, p.category_id, 1, 0
+const CIRCULATION: &str = "WITH counted (branch, category, issued, returned, used) AS (
+         SELECT l.branch_id, p.category_id, 1, 0, 0
          FROM loans l JOIN patrons p ON p.id = l.patron_id
          WHERE substr(l.issued_at, 1, 10) BETWEEN ?1 AND ?2
          UNION ALL
-         SELECT branch_id, category_id, 1, 0 FROM returned_loans
+         SELECT branch_id, category_id, 1, 0, 0 FROM returned_loans
          WHERE substr(issued_at, 1, 10) BETWEEN ?1 AND ?2
          UNION ALL
-         SELECT return_branch_id, category_id, 0, 1 FROM returned_loans
-         WHERE substr(returned_at, 1, 10) BETWEEN ?1 AND ?2)
-     SELECT b.name, c.name, sum(issued), sum(returned)
+         SELECT return_branch_id, category_id, 0, 1, 0 FROM returned_loans
+         WHERE substr(returned_at, 1, 10) BETWEEN ?1 AND ?2
+         UNION ALL
+         SELECT branch_id, NULL, 0, 0, 1 FROM local_uses
+         WHERE substr(used_at, 1, 10) BETWEEN ?1 AND ?2)
+     SELECT b.name, c.name, sum(issued), sum(returned), sum(used)
      FROM counted
      JOIN branches b ON b.id = counted.branch
      LEFT JOIN patron_categories c ON c.id = counted.category
@@ -213,6 +216,7 @@ impl ReportReader for ElzevirStore {
                         category: row.get(1)?,
                         checkouts: count(row.get(2)?),
                         returns: count(row.get(3)?),
+                        local_uses: count(row.get(4)?),
                     })
                 })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()
