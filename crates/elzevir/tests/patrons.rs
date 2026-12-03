@@ -2530,6 +2530,7 @@ fn inventory_studio_checks_each_route_and_reopens_private_revisions() {
     );
     assert_status(&export, 200);
     assert!(export.contains("\"rows\":[[2,1]]"), "{export}");
+    check_preview_csv_options(addr, path, &form, csrf(&page));
     check_report_history(addr, path, &form, csrf(&page), &design, &cat);
     let library =
         |query: &str, cookie: &str| request(addr, "GET", &format!("{path}?{query}"), cookie, "");
@@ -2833,6 +2834,28 @@ fn check_portable_reports(
     );
 }
 
+fn check_preview_csv_options(addr: SocketAddr, path: &str, form: &str, token: &str) {
+    for (options, header) in [
+        ("", "item_id,instance_id,home_branch_id"),
+        ("&csv_semicolon=true", "item_id;instance_id;home_branch_id"),
+        (
+            "&csv_bom=true",
+            "\u{feff}item_id,instance_id,home_branch_id",
+        ),
+    ] {
+        let response = request(
+            addr,
+            "POST",
+            path,
+            form,
+            &format!("csrf={token}&format=csv{options}"),
+        );
+        assert_status(&response, 200);
+        let (_, body) = response.split_once("\r\n\r\n").unwrap();
+        assert_eq!(body.lines().next(), Some(header));
+    }
+}
+
 fn check_full_inventory_exports(
     addr: SocketAddr,
     path: &str,
@@ -2883,14 +2906,18 @@ fn check_full_inventory_exports(
             &format!("csrf={token}&format=full_{format}&{extras}"),
         )
     };
-    for (format, separator) in [("csv", ','), ("tsv", '\t')] {
-        let response = run(format, "after=1200");
+    for (format, separator, options, prefix) in [
+        ("csv", ',', "", ""),
+        ("csv", ';', "&csv_semicolon=true&csv_bom=true", "\u{feff}"),
+        ("tsv", '\t', "&csv_semicolon=true&csv_bom=true", ""),
+    ] {
+        let response = run(format, &format!("after=1200{options}"));
         assert_status(&response, 200);
         let (headers, body) = response.split_once("\r\n\r\n").unwrap();
         assert!(headers.contains(&format!("inventory-full.{format}")));
         let mut lines = body.split_terminator("\r\n");
         let headings = ["item_id", "instance_id", "home_branch_id"].join(&separator.to_string());
-        assert_eq!(lines.next(), Some(headings.as_str()));
+        assert_eq!(lines.next().unwrap(), format!("{prefix}{headings}"));
         for id in 1001..=1250 {
             assert_eq!(
                 lines.next().unwrap(),
@@ -2898,9 +2925,9 @@ fn check_full_inventory_exports(
             );
         }
         assert_eq!(lines.next(), None);
-        let empty = run(format, "value=42");
+        let empty = run(format, &format!("value=42{options}"));
         assert_status(&empty, 200);
-        assert!(empty.ends_with(&format!("\r\n\r\n{headings}\r\n")));
+        assert!(empty.ends_with(&format!("\r\n\r\n{prefix}{headings}\r\n")));
     }
     for (params, expected) in [
         (

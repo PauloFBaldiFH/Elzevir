@@ -35,6 +35,8 @@ pub(crate) struct Input {
     sql: String,
     value: i64,
     format: String,
+    csv_semicolon: bool,
+    csv_bom: bool,
 }
 
 impl Default for Input {
@@ -50,6 +52,8 @@ impl Default for Input {
             sql: DEFAULT_SQL.into(),
             value: 0,
             format: "html".into(),
+            csv_semicolon: false,
+            csv_bom: false,
         }
     }
 }
@@ -88,6 +92,8 @@ fn screen<'a>(
         csrf: &session.csrf,
         can_sql: account.permissions.contains(&Permission::ReportSql),
         can_export: account.permissions.contains(&Permission::ReportExport),
+        csv_semicolon: input.csv_semicolon,
+        csv_bom: input.csv_bom,
         definition: &input.definition,
         sql: &input.sql,
         mode: &input.mode,
@@ -307,7 +313,8 @@ pub(crate) async fn run(
     if matches!(input.format.as_str(), "to_blocks" | "to_sql") {
         return convert(&state, &session, &account, &mut input);
     }
-    if let Some(action) = Action::from_action(&input.format) {
+    let csv = super::report_download::Delimited::csv(input.csv_semicolon, input.csv_bom);
+    if let Some(action) = Action::from_action(&input.format, csv) {
         return full_inventory(&state, &headers, &account, &input, page, action).await;
     }
     if input.format == "browse" {
@@ -378,7 +385,7 @@ pub(crate) async fn run(
         _ => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     if input.format != "html" {
-        return super::report_download::download(&input.format, &result);
+        return super::report_download::download(&input.format, &result, csv);
     }
     page.result = Some(display(result));
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
