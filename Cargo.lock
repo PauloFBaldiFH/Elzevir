@@ -1570,6 +1570,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "elzevir-ai"
+version = "0.1.0-alpha.2"
+dependencies = [
+ "elzevir-data",
+ "elzevir-domain",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "elzevir-app"
 version = "0.1.0-alpha.2"
 dependencies = [
