@@ -1,6 +1,6 @@
 # Notices before and on the due date (v0)
 
-> Status: v0, task 7.4 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [notices](notices.md). Part a: the preferences, the daily run, the text and their tests. Part b: the screens of the preferences (item 5). Part c: the migration of Koha's preferences and the proof on the oracle. Criterion: **the same set of notices Koha generates for the same day**. Based on Koha 26.05.05.
+> Status: v0, task 7.4 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [notices](notices.md). Part a: the preferences, the daily run, the text and their tests. Part b: the screens of the preferences (item 5). Part c: the migration of Koha's preferences (items 16 and 17). Part d: the proof on the oracle. Criterion: **the same set of notices Koha generates for the same day**. Based on Koha 26.05.05.
 
 A patron who chooses so gets an e-mail some days before a loan is due (Koha: the advance notice, letter `PREDUE`) and on the day it is due (Koha: the due notice, letter `DUE`). Each patron chooses, and a new patron starts from the choices of the patron's category.
 
@@ -34,6 +34,16 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 14. The notice is sent like the other e-mail notices ([notices](notices.md), items 18 to 21). Its built-in text, in the server language, says that the Items are due soon (before) or today (on the date), with one line per Item (title, barcode, due date).
 15. Both notices have a text the library can change on the "Notices" screen ([notices](notices.md), items 34 to 37), with the placeholders `{name}`, `{library}` and `{items}`. The same text serves one loan and a digest.
 
+### Migration from Koha
+
+16. **The switch** (`migrate-koha` and `switch-from-koha`) reads `message_attributes`, `borrower_message_preferences` and `borrower_message_transport_preferences`, and brings the rows of `Advance_Notice` and `Item_Due`. Other messages stay behind.
+    - A row comes when `email` is among its transports, with its `days_in_advance` and `wants_digest`.
+    - A row with transports but no `email` (SMS or phone only) does not come. The report counts it, and counts the patrons left with none of these notices because of it.
+    - A row Koha never sends does not come either, and the report counts it: a row without transports, and an advance row with days outside 1 to 30. Koha sends nothing without a transport; on the due date, the script takes the `Item_Due` path, so an advance at 0 days never goes out; and `advance_notices.pl -m 30` looks no further than 30 days.
+    - A category's rows become its preferences when the switch first takes the category. A category the switch finds by name keeps its own preferences, unless Koha's category has some.
+    - A patron the switch adds gets Koha's own rows, in place of the copy of the category's that adding makes (item 2): in Koha, the patron's rows are what the script reads. A patron a former run added keeps its preferences.
+17. `verify-koha` compares each migrated patron's preferences with those item 16 gives. A patron whose preferences differ is a difference in `borrowers`, field `borrower_message_preferences`.
+
 ## 2. Edge cases
 
 1. "Before" at 3 days: a loan due in 3 days gives a notice; due in 2 or 4 days, none.
@@ -45,6 +55,8 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 7. The run twice on the same day: the second does nothing.
 8. A new patron of a category with "before" at 2 days gets the same; a change to the category afterwards leaves the patron as is.
 9. Days 0 or 31 refused.
+10. In the switch, a patron with an advance by e-mail and SMS gets it by e-mail; a patron with it by SMS only gets nothing, and the report counts the patron.
+11. In the switch, a patron of a category with preferences, without rows of its own in Koha, gets no notice, as in Koha.
 
 ## 3. Origin in Koha
 
@@ -53,10 +65,11 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 - `C4::Members::Messaging::GetMessagingPreferences`, `SetMessagingPreference`, `SetMessagingPreferencesFromDefaults`.
 - `installer/data/mysql/mandatory/sample_notices_message_attributes.sql` and `sample_notices_message_transports.sql` (the messages and their transports: email, sms, phone).
 - `C4::Letters::EnqueueLetter` and `_send_message_by_email` (`NO_EMAIL`).
+- `installer/data/mysql/kohastructure.sql`: `message_attributes`, `borrower_message_preferences`, `borrower_message_transport_preferences`.
 
 ## 4. Parity
 
-`exigida` for the notices generated: patron, kind, branch and Items (items 6 to 12). Evidence in part a: `crates/elzevir-domain/src/due_notice.rs` (each rule and edge cases 1 to 5 and 9) and `crates/elzevir-store/tests/due_notices.rs` (the run on the database, edge cases 6 to 8, category in use). Part b: `crates/elzevir/tests/patron_login.rs` (the three screens, permissions, refused days) and `crates/elzevir-web/src/due_notices.rs` (the fields), checked in a browser at 1280 and 390 px, light and dark. Part c adds the proof on the oracle.
+`exigida` for the notices generated: patron, kind, branch and Items (items 6 to 12). Evidence in part a: `crates/elzevir-domain/src/due_notice.rs` (each rule and edge cases 1 to 5 and 9) and `crates/elzevir-store/tests/due_notices.rs` (the run on the database, edge cases 6 to 8, category in use). Part b: `crates/elzevir/tests/patron_login.rs` (the three screens, permissions, refused days) and `crates/elzevir-web/src/due_notices.rs` (the fields), checked in a browser at 1280 and 390 px, light and dark. Part c: `crates/elzevir-store/tests/koha_due_notices.rs` (item 16, edge cases 10 and 11, a second run, and item 17), with the fictitious rows of `crates/elzevir-app/tests/data/koha-due-notices.sql`. Part d adds the proof on the oracle.
 
 ## 5. Deviations and choices
 

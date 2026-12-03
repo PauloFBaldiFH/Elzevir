@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use std::io::BufRead;
 
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::patron::{Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId};
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::civil::{Date, DateTime};
@@ -23,6 +24,7 @@ mod accounts;
 mod attributes;
 mod calendar;
 mod circulation;
+mod due_notices;
 mod dump;
 mod history;
 mod item_statuses;
@@ -48,6 +50,7 @@ pub use circulation::{
     KohaHold, KohaHoldState, KohaItem, KohaLoan,
 };
 
+pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
 pub use dump::{LEFT_OUT_COLUMNS, MAX_KOHA_ROWS};
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
@@ -91,6 +94,9 @@ pub struct KohaCategory {
     pub name: String,
     /// The period of enrolment.
     pub enrolment: Enrolment,
+    /// The notices before and on the due date its new patrons start from
+    /// (due-notices.md, item 16).
+    pub due_notices: DueNotices,
 }
 
 /// A restriction of a migrated patron, one per kind (item 15).
@@ -137,6 +143,9 @@ pub struct KohaPatron {
     pub reading_history: ReadingHistory,
     /// The restrictions still holding.
     pub restrictions: Vec<KohaRestriction>,
+    /// The notices before and on the due date, in place of the category's
+    /// (due-notices.md, item 16).
+    pub due_notices: DueNotices,
     /// Koha's bcrypt hash of the OPAC password, kept until the patron signs in (item 12).
     pub password_hash: Option<String>,
 }
@@ -303,6 +312,9 @@ pub struct KohaPlan {
     /// The active currency, cut to the three letters SIP2 sends in `BH`
     /// (patron-attributes.md, item 20).
     pub sip2_currency: Option<String>,
+    /// What reading the notices before and on the due date left out (due-notices.md,
+    /// item 16).
+    pub due_notices_read: DueNoticesRead,
     /// The names of the status numbers (lost-items.md, item 17).
     pub status_names: Vec<KohaStatusName>,
     /// Authorised values of the status categories left out: outside 1 to 99, or unnamed.
@@ -389,6 +401,7 @@ pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPla
     rules::read(&tables.rows, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
+    due_notices::read(&tables.rows, &mut plan);
     plan.sip2_currency = attributes::active_currency(&tables.rows);
     item_statuses::read(&tables.rows, zone, &mut plan);
     Ok(plan)
@@ -462,6 +475,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
                 .collect(),
             code,
             enrolment,
+            due_notices: DueNotices::default(),
         },
         default,
     ))
@@ -574,6 +588,7 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
             ReadingHistory::NotKept
         },
         restrictions: Vec::new(),
+        due_notices: DueNotices::default(),
         password_hash: None,
     })
 }
