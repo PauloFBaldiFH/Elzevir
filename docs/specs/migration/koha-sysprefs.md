@@ -771,7 +771,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 
 | Preference | Koha default | In Elzevir |
 |---|---|---|
-| `AllowPatronToControlAutorenewal` | `0` | To be decided: Decide in the patron spec (Phase 2). |
+| `AllowPatronToControlAutorenewal` | `0` | **`[circulation] patrons_control_automatic_renewal`**. See docs/specs/circulation/automatic-renewal.md, item 16. |
 | `AllowStaffToSetCheckoutsVisibilityForGuarantor` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AllowStaffToSetFinesVisibilityForGuarantor` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AnonymizeLastBorrower` | `0` | To be decided: Decide in the patron spec (Phase 2). |

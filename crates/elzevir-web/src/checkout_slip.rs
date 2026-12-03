@@ -131,6 +131,7 @@ mod tests {
             renewals: u32::from(renewed.is_some()),
             renewals_left: 0,
             on_site: false,
+            auto_renewal: None,
         }
     }
 

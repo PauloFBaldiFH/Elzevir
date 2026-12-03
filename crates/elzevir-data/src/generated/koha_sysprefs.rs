@@ -286,7 +286,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AllowPatronToControlAutorenewal",
         default: "0",
-        field: None,
+        field: Some("[circulation] patrons_control_automatic_renewal"),
         secret: false,
     },
     KohaSyspref {

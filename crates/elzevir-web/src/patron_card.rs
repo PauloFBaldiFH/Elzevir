@@ -246,6 +246,9 @@ pub(crate) fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned, lent: Option<&
             "opac-renewals-left",
             &[("count", u64::from(loan.renewals_left))],
         ),
+        auto_renewal: loan
+            .auto_renewal
+            .map(|scheduled| crate::print_notices::scheduled_text(t, scheduled)),
         new: lent == Some(loan.barcode.as_str()),
     }
 }
