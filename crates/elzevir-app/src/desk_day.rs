@@ -2,6 +2,7 @@
 //! A staged desk day on Koha and on the Elzevir: the plan, Koha's answers, each answer in
 //! Koha's words and the comparison (docs/specs/migration/desk-day.md).
 
+use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::checkout::Confirm;
 use elzevir_domain::patron::PatronId;
@@ -75,12 +76,15 @@ pub enum Step {
         #[serde(default)]
         level: StepLevel,
     },
-    /// The patron pays at the desk.
+    /// The patron pays at the desk, or settles in another way.
     Pay {
         /// The patron.
         borrowernumber: u64,
         /// How much, in cents.
         amount_cents: i64,
+        /// The credit it leaves; a payment when the plan names none.
+        #[serde(default = "money_paid")]
+        credit: PaymentKind,
     },
     /// The staff void the patron's newest credit that is not void yet.
     Void {
@@ -103,6 +107,11 @@ impl Step {
             Self::Void { .. } => "void",
         }
     }
+}
+
+/// The credit of a `pay` step that names none.
+const fn money_paid() -> PaymentKind {
+    PaymentKind::Payment
 }
 
 /// The lost number a `lose` step sets when it names none.
@@ -372,7 +381,20 @@ mod tests {
             day.steps[1].step,
             Step::Pay {
                 borrowernumber: 2,
-                amount_cents: 150
+                amount_cents: 150,
+                credit: PaymentKind::Payment
+            }
+        );
+        let replaced: Step = serde_json::from_str(
+            r#"{"op": "pay", "borrowernumber": 2, "amount_cents": 4500, "credit": "Replacement"}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            replaced,
+            Step::Pay {
+                borrowernumber: 2,
+                amount_cents: 4500,
+                credit: PaymentKind::Replacement
             }
         );
         let void: Step = serde_json::from_str(r#"{"op": "void", "borrowernumber": 2}"#).unwrap();

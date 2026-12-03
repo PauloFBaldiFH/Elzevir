@@ -108,6 +108,8 @@ fn read_form(fields: Vec<(String, String)>) -> Option<PayForm> {
             "csrf" => form.csrf = value,
             "op" if value == "pay" => form.kind = Some(PaymentKind::Payment),
             "op" if value == "writeoff" => form.kind = Some(PaymentKind::Writeoff),
+            "op" if value == "replacement" => form.kind = Some(PaymentKind::Replacement),
+            "op" if value == "compensation" => form.kind = Some(PaymentKind::Compensation),
             "amount" => form.amount = value,
             "void" => form.void = Some(AccountLineId(value.parse().ok()?)),
             "note" => form.note = value,
@@ -238,6 +240,8 @@ pub(crate) async fn pay(
             let key = match kind {
                 PaymentKind::Payment => "account-paid",
                 PaymentKind::Writeoff => "account-written-off",
+                PaymentKind::Replacement => "account-replaced",
+                PaymentKind::Compensation => "account-compensated",
             };
             outcome.notices.push(ok(t.get_texts(
                 key,

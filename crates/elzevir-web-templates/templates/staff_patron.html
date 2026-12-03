@@ -143,6 +143,8 @@
     <input type="text" id="account-amount" name="amount" inputmode="decimal" maxlength="12" autocomplete="off">
     <button type="submit" name="op" value="pay">{{ t.get("account-pay") }}</button>
     <button type="submit" name="op" value="writeoff">{{ t.get("account-write-off") }}</button>
+    <button type="submit" name="op" value="replacement">{{ t.get("account-replace") }}</button>
+    <button type="submit" name="op" value="compensation">{{ t.get("account-compensate") }}</button>
   </p>
   <p class="form-hint">{{ t.get("account-hint") }}</p>
   {% endif %}
