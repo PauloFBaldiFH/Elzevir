@@ -340,6 +340,18 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn account(&self, patron: PatronId) -> Result<Vec<AccountLine>, CirculationDeskError>;
 
+    /// The receipt of the patron's credit `line`; `None` when the line is not a credit of
+    /// that patron (docs/specs/circulation/receipts.md).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn receipt(
+        &self,
+        patron: PatronId,
+        line: crate::accounts::AccountLineId,
+    ) -> Result<Option<crate::accounts::CreditReceipt>, CirculationDeskError>;
+
     /// The patron's holds, oldest first.
     ///
     /// # Errors

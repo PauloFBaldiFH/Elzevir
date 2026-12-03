@@ -2,7 +2,7 @@
 //! The circulation desk port: a patron's loans and restrictions, and the circulation
 //! commands (interface §18.3).
 
-use elzevir_app::accounts::AccountLine;
+use elzevir_app::accounts::{AccountLine, AccountLineId, CreditReceipt};
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::PatronHold;
@@ -132,6 +132,16 @@ impl LoanDesk for ElzevirStore {
     fn account(&self, patron: PatronId) -> Result<Vec<AccountLine>, CirculationDeskError> {
         self.readers()
             .read(|c| crate::accounts::lines(c, patron))
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn receipt(
+        &self,
+        patron: PatronId,
+        line: AccountLineId,
+    ) -> Result<Option<CreditReceipt>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::receipts::receipt(c, patron, line))
             .map_err(|error| unavailable(&error))
     }
 

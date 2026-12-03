@@ -57,6 +57,7 @@ pub(crate) fn account_rows(t: &I18n, lines: &[AccountLine]) -> Vec<AccountRow> {
                 outstanding: money(t, line.outstanding),
                 payable: matches!(line.kind, LineKind::Debit(_)) && line.outstanding.0 > 0,
                 voidable: matches!(line.kind, LineKind::Credit(_)) && !line.void,
+                receipt: matches!(line.kind, LineKind::Credit(_)),
             }
         })
         .collect()
