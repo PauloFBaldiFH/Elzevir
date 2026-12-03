@@ -6,8 +6,9 @@ use elzevir_app::accounts::AccountLine;
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::PatronHold;
-use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest, Renewed};
+use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRequest, Renewed, ScheduledRenewal};
 use elzevir_app::staff::StaffId;
+use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
@@ -24,6 +25,26 @@ fn unavailable(error: &dyn std::fmt::Display) -> CirculationDeskError {
     CirculationDeskError::Unavailable(error.to_string())
 }
 
+/// The automatic renewal of a loan as the lists show it: only while the loan and its
+/// patron have it on, with the result the last run stored.
+fn scheduled(on: bool, stored: Option<String>) -> rusqlite::Result<Option<ScheduledRenewal>> {
+    if !on {
+        return Ok(None);
+    }
+    let last = stored
+        .map(|code| {
+            AutoRenewal::from_code(&code).ok_or_else(|| {
+                rusqlite::Error::FromSqlConversionFailure(
+                    14,
+                    rusqlite::types::Type::Text,
+                    format!("no such renewal result: {code}").into(),
+                )
+            })
+        })
+        .transpose()?;
+    Ok(Some(ScheduledRenewal { last }))
+}
+
 impl LoanDesk for ElzevirStore {
     fn loans(&self, patron: PatronId) -> Result<Vec<PatronLoan>, CirculationDeskError> {
         self.readers()
@@ -32,7 +53,8 @@ impl LoanDesk for ElzevirStore {
                 let mut statement = c.prepare_cached(
                     "SELECT coalesce(i.barcode, ''), n.title, l.due, l.renewals, l.on_site,
                             l.issued_at, l.renewed_at, i.holding_branch, p.category_id,
-                            i.policy_id, i.id, i.call_number, b.name
+                            i.policy_id, i.id, i.call_number, b.name,
+                            l.auto_renew = 1 AND p.auto_renew = 1, l.auto_renew_result
                      FROM loans l
                      JOIN items i ON i.id = l.item_id
                      JOIN branches b ON b.id = i.holding_branch
@@ -75,6 +97,7 @@ impl LoanDesk for ElzevirStore {
                         renewals_left: u32::try_from(allowed.saturating_sub(u64::from(renewals)))
                             .unwrap_or(u32::MAX),
                         on_site: row.get(4)?,
+                        auto_renewal: scheduled(row.get(13)?, row.get(14)?)?,
                     })
                 })?;
                 let mut loans = rows.collect::<rusqlite::Result<Vec<_>>>()?;

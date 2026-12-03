@@ -252,6 +252,17 @@ pub struct PatronLoan {
     pub renewals_left: u32,
     /// A loan to be used inside the library.
     pub on_site: bool,
+    /// The automatic renewal, while the loan and its patron have it on
+    /// (docs/specs/circulation/automatic-renewal.md, item 17).
+    pub auto_renewal: Option<ScheduledRenewal>,
+}
+
+/// A loan the daily run renews automatically.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScheduledRenewal {
+    /// What the last run stored (Koha: `issues.auto_renew_error`); `None` before a run or
+    /// after a renewal that was not the last.
+    pub last: Option<elzevir_domain::auto_renewal::AutoRenewal>,
 }
 
 /// How close a loan is to its due date, for the colour of its card (interface §24.3).
@@ -415,6 +426,7 @@ mod tests {
             renewals: 0,
             renewals_left: 0,
             on_site: false,
+            auto_renewal: None,
         }
     }
 

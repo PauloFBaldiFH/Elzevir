@@ -74,6 +74,7 @@
       <span class="loan-top"><a class="loan-title" href="{{ loan.catalog_url }}" data-cross="{{ loan.item }}" title="{{ loan.title }}">{{ loan.title }}</a><span class="due-chip tone-{{ loan.urgency }}">{{ loan.due }}</span></span>
       <span class="loan-meta"><code>{{ loan.barcode }}</code><span class="z-full"> · {{ loan.place }}</span></span>
       <span class="loan-meta z-full">{{ loan.renewals_left }}{% if let Some(renewals) = loan.renewals %} · {{ renewals }}{% endif %}</span>
+      {% if let Some(auto) = loan.auto_renewal %}<span class="loan-meta loan-auto-renew">{{ auto }}</span>{% endif %}
       <span class="loan-actions">
         <button type="submit" name="op" value="renew:{{ loan.barcode }}" title="{{ t.get("loans-renew") }}" aria-label="{{ t.get("loans-renew") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-renew"></use></svg><span class="z-full">{{ t.get("loans-renew") }}</span></button>
         <button type="submit" name="op" value="return:{{ loan.barcode }}" title="{{ t.get("loans-return") }}" aria-label="{{ t.get("loans-return") }}"><svg aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-return"></use></svg><span class="z-full">{{ t.get("loans-return") }}</span></button>

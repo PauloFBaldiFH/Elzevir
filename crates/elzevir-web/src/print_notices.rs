@@ -7,6 +7,7 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::loans::ScheduledRenewal;
 use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, PendingNotice};
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
 use elzevir_domain::notice::NoticeLevel;
@@ -82,22 +83,38 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
 /// The line of an Item in a result notice, and the message of a refusal's reason
 /// (docs/specs/circulation/automatic-renewal.md, item 14).
 const fn renewal_line(result: AutoRenewal) -> (&'static str, Option<&'static str>) {
-    use AutoRenewalRefusal as Why;
     match result {
         AutoRenewal::Renewed { last: false } => ("notice-renewal-renewed", None),
         AutoRenewal::Renewed { last: true } => ("notice-renewal-last", None),
-        AutoRenewal::Refused(why) => (
-            "notice-renewal-refused",
-            Some(match why {
-                Why::OnSite => "notice-renewal-on-site",
-                Why::TooLate => "notice-renewal-too-late",
-                Why::TooSoon => "notice-renewal-too-soon",
-                Why::TooMany => "notice-renewal-too-many",
-                Why::Overdue => "notice-renewal-overdue",
-                Why::TooMuchOwing => "notice-renewal-owing",
-                Why::OnHold => "notice-renewal-on-hold",
-            }),
+        AutoRenewal::Refused(why) => ("notice-renewal-refused", Some(reason_key(why))),
+    }
+}
+
+/// The message of why the run did not renew a loan.
+const fn reason_key(why: AutoRenewalRefusal) -> &'static str {
+    use AutoRenewalRefusal as Why;
+    match why {
+        Why::OnSite => "notice-renewal-on-site",
+        Why::TooLate => "notice-renewal-too-late",
+        Why::TooSoon => "notice-renewal-too-soon",
+        Why::TooMany => "notice-renewal-too-many",
+        Why::Overdue => "notice-renewal-overdue",
+        Why::TooMuchOwing => "notice-renewal-owing",
+        Why::OnHold => "notice-renewal-on-hold",
+    }
+}
+
+/// A loan's automatic renewal as the lists show it: the mark, with the reason of a refusal
+/// other than too soon (docs/specs/circulation/automatic-renewal.md, item 17).
+#[must_use]
+pub(crate) fn scheduled_text(t: &I18n, scheduled: ScheduledRenewal) -> String {
+    match scheduled.last {
+        Some(AutoRenewal::Refused(why)) if why != AutoRenewalRefusal::TooSoon => t.get_with(
+            "loans-auto-renew-refused",
+            "reason",
+            &t.get(reason_key(why)),
         ),
+        _ => t.get("loans-auto-renew"),
     }
 }
 
@@ -225,5 +242,25 @@ pub(crate) async fn mark_printed(
     match marked {
         Ok(Ok(())) => Redirect::to(&format!("{PATH}?marked={count}")).into_response(),
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_loan_shows_the_mark_and_the_reason_of_a_refusal() {
+        let t = I18n::english().unwrap();
+        let shown = |last| scheduled_text(&t, ScheduledRenewal { last });
+        assert_eq!(shown(None), "Automatic renewal");
+        assert_eq!(
+            shown(Some(AutoRenewal::Refused(AutoRenewalRefusal::TooSoon))),
+            "Automatic renewal"
+        );
+        assert_eq!(
+            shown(Some(AutoRenewal::Refused(AutoRenewalRefusal::OnHold))),
+            "Automatic renewal: not renewed, another patron has a hold on it."
+        );
     }
 }

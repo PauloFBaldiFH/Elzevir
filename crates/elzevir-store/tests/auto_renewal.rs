@@ -257,6 +257,17 @@ impl Library {
 }
 
 impl Library {
+    fn set_auto_renew(
+        &self,
+        patron: PatronId,
+        on: bool,
+    ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+        submit(
+            &self.store,
+            WriteCommand::Patrons(PatronCommand::SetAutoRenew { patron, on }),
+        )
+    }
+
     /// The patron wants the result notice, as a digest or not.
     fn wants_notice(&self, patron: PatronId, digest: bool) {
         submit(
@@ -414,10 +425,7 @@ fn a_hold_a_debt_and_age_refuse_and_a_patron_can_turn_it_off() {
     );
     library.lend("0004", dan, "2026-11-21");
     // Dan does not want automatic renewals: the run does not look at the loan.
-    library
-        .database()
-        .execute("UPDATE patrons SET auto_renew = 0 WHERE id = ?1", [dan.0])
-        .unwrap();
+    library.set_auto_renew(dan, false).unwrap();
     assert_eq!(library.run("2026-12-06", RenewalBase::DueDate), (0, 2));
     assert_eq!(
         library.loan("0001"),
@@ -538,4 +546,47 @@ fn with_the_notices_off_the_run_queues_nothing() {
         (1, 0)
     );
     assert!(library.notices().is_empty());
+}
+
+#[test]
+fn the_loans_show_the_automatic_renewal_while_the_patron_has_it_on() {
+    use elzevir_app::loans::{LoanDesk, ScheduledRenewal};
+    use elzevir_app::patrons::{PatronDesk, PatronRefusal};
+    use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
+    let library = library();
+    let (ana, bia) = (library.patron("1", None), library.patron("2", None));
+    library.lend("0001", ana, "2026-11-21");
+    library.lend("0002", ana, "2026-11-21");
+    library.hold(bia, "0002");
+    let shown = |library: &Library| {
+        LoanDesk::loans(&library.store, ana)
+            .unwrap()
+            .into_iter()
+            .map(|loan| loan.auto_renewal)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(shown(&library), [Some(ScheduledRenewal { last: None }); 2]);
+    library.run("2026-12-06", RenewalBase::DueDate);
+    let held = ScheduledRenewal {
+        last: Some(AutoRenewal::Refused(AutoRenewalRefusal::OnHold)),
+    };
+    // The renewed loan is due later, so it comes second.
+    assert_eq!(
+        shown(&library),
+        [Some(held), Some(ScheduledRenewal { last: None })]
+    );
+    library.set_auto_renew(ana, false).unwrap();
+    assert_eq!(shown(&library), [None, None]);
+    assert!(
+        !PatronDesk::patron(&library.store, ana)
+            .unwrap()
+            .unwrap()
+            .auto_renew
+    );
+    assert!(matches!(
+        library.set_auto_renew(PatronId(999), true),
+        Err(CommandFailed::Rejected(WriteRefusal::Patrons(
+            PatronRefusal::UnknownPatron
+        )))
+    ));
 }

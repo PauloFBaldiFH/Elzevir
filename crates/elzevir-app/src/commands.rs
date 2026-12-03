@@ -258,6 +258,7 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::SetPassword { .. }) => "patrons.set_password",
             Self::Patrons(PatronCommand::SetReadingHistory { .. }) => "patrons.set_reading_history",
             Self::Patrons(PatronCommand::SetDueNotices { .. }) => "patrons.set_due_notices",
+            Self::Patrons(PatronCommand::SetAutoRenew { .. }) => "patrons.set_auto_renew",
             Self::Patrons(PatronCommand::Anonymize(_)) => "patrons.anonymize",
             Self::Patrons(PatronCommand::Export(_)) => "patrons.export",
             Self::Patrons(PatronCommand::ApplyRetention { .. }) => "patrons.apply_retention",

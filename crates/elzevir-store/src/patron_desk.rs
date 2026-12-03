@@ -40,7 +40,7 @@ const PATRON: &str = "SELECT p.id, p.row_version, p.cardnumber, p.surname, p.fir
                              p.date_of_birth, p.email, p.phone, p.address, p.branch_id,
                              p.category_id, p.enrolled, p.expires, p.staff_note,
                              p.reading_history, b.name, c.name,
-                             p.password_hash IS NOT NULL
+                             p.password_hash IS NOT NULL, p.auto_renew
                       FROM patrons p
                       JOIN branches b ON b.id = p.branch_id
                       JOIN patron_categories c ON c.id = p.category_id
@@ -78,6 +78,7 @@ fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
         has_password: row.get(18)?,
         extra_lines: Vec::new(),
         due_notices: DueNotices::default(),
+        auto_renew: row.get(19)?,
     })
 }
 
@@ -308,6 +309,7 @@ impl PatronAccounts for ElzevirStore {
                     reading_history: patron.fields.reading_history,
                     extra_lines: patron.extra_lines,
                     due_notices: patron.due_notices,
+                    auto_renew: patron.auto_renew,
                     has_email: patron
                         .fields
                         .email
@@ -341,6 +343,18 @@ impl PatronAccounts for ElzevirStore {
             patron: id,
             notices,
         });
+        // No staff member acts: the audit log keeps the patron inside the command.
+        let pending = self
+            .submit(command)
+            .map_err(|error| PatronAccountError(error.to_string()))?;
+        match pending.wait() {
+            Ok(_) => Ok(()),
+            Err(failure) => Err(PatronAccountError(failure.to_string())),
+        }
+    }
+
+    fn set_auto_renew(&self, id: PatronId, on: bool) -> Result<(), PatronAccountError> {
+        let command = WriteCommand::Patrons(PatronCommand::SetAutoRenew { patron: id, on });
         // No staff member acts: the audit log keeps the patron inside the command.
         let pending = self
             .submit(command)

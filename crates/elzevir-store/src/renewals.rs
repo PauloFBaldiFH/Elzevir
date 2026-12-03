@@ -4,6 +4,7 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{RenewRefusal, RenewRequest, Renewed, checked_barcode};
+use elzevir_app::patrons::{PatronOutput, PatronRefusal};
 use elzevir_domain::auto_renewal::{AutoRenewal, RunResult, auto_renewal};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
@@ -317,6 +318,27 @@ fn apply(
         params![loan.id, due.to_string(), renewals, now.to_string()],
     )?;
     Ok(Some((due, renewals)))
+}
+
+/// Applies `patrons.set_auto_renew`: the patron's loans are renewed automatically or not
+/// (docs/specs/circulation/automatic-renewal.md, items 15 and 16).
+pub(crate) fn set_auto_renew(
+    connection: &Connection,
+    patron: PatronId,
+    on: bool,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE patrons SET auto_renew = ?2 WHERE id = ?1 AND anonymized_at IS NULL",
+            params![patron.0, on],
+        )
+        .map_err(storage)?;
+    if changed == 0 {
+        return Err(CommandFailed::Rejected(WriteRefusal::Patrons(
+            PatronRefusal::UnknownPatron,
+        )));
+    }
+    Ok(PatronOutput::AutoRenewSet(patron))
 }
 
 /// Applies `circ.auto_renew`, once a day: each loan marked for automatic renewal whose
