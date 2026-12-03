@@ -14,7 +14,7 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 
    A preference means a notice by e-mail. No preference is no notice. Koha also offers SMS and phone, which the Elzevir does not have yet (section 6).
 2. **The category's preferences** (Koha: the same tables with a `categorycode`): each patron category has preferences of the same shape. A patron added to the category, by hand, by import or by the switch from Koha, starts with a copy of them (Koha: `SetMessagingPreferencesFromDefaults`, called when a patron is created). A later change to the category does not change its patrons, and moving a patron to another category does not change the patron's preferences.
-3. **Writes** use `circ.set_due_notices` with the patrons permission for a patron (Koha: `edit_borrowers`) and administration permission for a category. It replaces both preferences of the patron or the category. Days outside 1 to 30, or an unknown patron or category, are refused without any writes.
+3. **Writes.** `patrons.set_due_notices` replaces both preferences of a patron, with the patrons permission (Koha: `edit_borrowers`) or by the patron on the OPAC (Koha: `EnhancedMessagingPreferencesOPAC`, on by default). `circ.set_due_notices` replaces those of a category, with administration permission. Days outside 1 to 30, or an unknown patron or category, are refused without any writes.
 4. A patron category with preferences cannot be deleted.
 
 ### The daily run

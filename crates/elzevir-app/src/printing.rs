@@ -248,6 +248,7 @@ mod tests {
             category_name: "Adulto".to_owned(),
             has_password: false,
             extra_lines: Vec::new(),
+            due_notices: elzevir_domain::due_notice::DueNotices::default(),
         };
         let card = PatronCard::new(&patron, Some("19/11/2027".to_owned()));
         assert_eq!(card.name, "Ana Silva");

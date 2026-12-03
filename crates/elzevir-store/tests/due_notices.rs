@@ -217,10 +217,15 @@ impl Library {
         owner: DueNoticeOwner,
         notices: DueNotices,
     ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
-        submit(
-            &self.store,
-            WriteCommand::Circulation(CirculationCommand::SetDueNotices { owner, notices }),
-        )
+        let command = match owner {
+            DueNoticeOwner::Patron(patron) => {
+                WriteCommand::Patrons(PatronCommand::SetDueNotices { patron, notices })
+            }
+            DueNoticeOwner::Category(category) => {
+                WriteCommand::Circulation(CirculationCommand::SetDueNotices { category, notices })
+            }
+        };
+        submit(&self.store, command)
     }
 
     fn run(&self, day: &str) -> usize {
@@ -254,9 +259,9 @@ impl Library {
     }
 }
 
-fn refusal(done: Result<WriteOutput, CommandFailed<WriteRefusal>>) -> CirculationRefusal {
+fn refusal(done: Result<WriteOutput, CommandFailed<WriteRefusal>>) -> WriteRefusal {
     match done {
-        Err(CommandFailed::Rejected(WriteRefusal::Circulation(refusal))) => refusal,
+        Err(CommandFailed::Rejected(refusal)) => refusal,
         other => panic!("{other:?}"),
     }
 }
@@ -407,18 +412,22 @@ fn bad_days_and_unknown_owners_are_refused_and_a_category_in_use_stays() {
     let ana = library.patron("1", None);
     assert_eq!(
         refusal(library.set(DueNoticeOwner::Patron(ana), before(31, false))),
-        CirculationRefusal::DueNotices(DueNoticesError::Days)
+        WriteRefusal::Patrons(PatronRefusal::DueNoticeDays)
+    );
+    assert_eq!(
+        refusal(library.set(DueNoticeOwner::Category(library.category), before(0, false))),
+        WriteRefusal::Circulation(CirculationRefusal::DueNotices(DueNoticesError::Days))
     );
     assert_eq!(
         refusal(library.set(DueNoticeOwner::Patron(PatronId(999)), before(3, false))),
-        CirculationRefusal::UnknownPatron
+        WriteRefusal::Patrons(PatronRefusal::UnknownPatron)
     );
     assert_eq!(
         refusal(library.set(
             DueNoticeOwner::Category(PatronCategoryId(999)),
             before(3, false)
         )),
-        CirculationRefusal::UnknownCategory
+        WriteRefusal::Circulation(CirculationRefusal::UnknownCategory)
     );
     let Ok(WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(empty)))) = submit(
         &library.store,

@@ -125,11 +125,11 @@ pub enum CirculationCommand {
         /// When, in the library's time zone.
         at: Zoned,
     },
-    /// Replaces the notices before and on the due date a patron or a category wants
+    /// Replaces the notices before and on the due date a category's new patrons start from
     /// (docs/specs/circulation/due-notices.md).
     SetDueNotices {
-        /// Whose preferences.
-        owner: DueNoticeOwner,
+        /// The patron category.
+        category: PatronCategoryId,
         /// The preferences; none is no notice.
         notices: DueNotices,
     },
@@ -203,6 +203,8 @@ pub struct NoticeRules {
     pub holds: Vec<(PatronCategoryId, Transports)>,
     /// The texts the library wrote, in place of the built-in ones.
     pub texts: Vec<(NoticeTextKind, NoticeText)>,
+    /// The notices before and on the due date of each category with any.
+    pub due: Vec<(PatronCategoryId, DueNotices)>,
 }
 
 /// A change the notices screen makes.
@@ -216,6 +218,13 @@ pub enum NoticeChange {
         category: PatronCategoryId,
         /// How the notice goes out; neither is no notice.
         transports: Transports,
+    },
+    /// `circ.set_due_notices`.
+    Due {
+        /// The patron category.
+        category: PatronCategoryId,
+        /// The preferences its new patrons start from.
+        notices: DueNotices,
     },
     /// `circ.set_notice_text`.
     Text {
@@ -240,6 +249,9 @@ impl NoticeChange {
                 transports,
             },
             Self::Text { kind, text } => CirculationCommand::SetNoticeText { kind, text },
+            Self::Due { category, notices } => {
+                CirculationCommand::SetDueNotices { category, notices }
+            }
         }
     }
 }
@@ -317,7 +329,7 @@ pub enum CirculationOutput {
         /// Notices queued.
         queued: usize,
     },
-    /// A patron's or a category's notices before and on the due date were set.
+    /// A category's notices before and on the due date were set.
     DueNoticesSet,
     /// How many notices before and on the due date the daily run queued.
     DueNoticesQueued {
@@ -409,9 +421,6 @@ pub enum CirculationRefusal {
     /// The notices before and on the due date were refused.
     #[error(transparent)]
     DueNotices(#[from] DueNoticesError),
-    /// No patron has this id.
-    #[error("no such patron")]
-    UnknownPatron,
 }
 
 impl CirculationRefusal {
@@ -451,7 +460,6 @@ impl CirculationRefusal {
                 "notices-error-text-placeholder"
             }
             Self::DueNotices(DueNoticesError::Days) => "due-notices-error-days",
-            Self::UnknownPatron => "checkout-error-unknown-patron",
             Self::NoRestriction => "restriction-error-none",
             Self::ItemStatus(refusal) => refusal.message_key(),
         }
