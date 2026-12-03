@@ -123,6 +123,7 @@ fn screen<'a>(
         mode: &input.mode,
         value: input.value,
         message: None,
+        sql_position: None,
         generated: None,
         scope: StudioScope::Preview,
         result: None,
@@ -294,8 +295,9 @@ fn convert(
     account: &StaffAccount,
     input: &mut Input,
 ) -> Response {
+    let mut sql_position = None;
     let error = if input.format == "to_blocks" {
-        match Definition::try_from_sql(&input.sql) {
+        match Definition::diagnose_sql(&input.sql) {
             Ok(definition) => {
                 let Ok(json) = serde_json::to_string(&definition) else {
                     return StatusCode::INTERNAL_SERVER_ERROR.into_response();
@@ -304,17 +306,20 @@ fn convert(
                 input.mode = "blocks".into();
                 None
             }
-            Err(reason) => Some(match reason {
-                ConversionError::Statement => "studio-convert-statement",
-                ConversionError::Limit => "studio-convert-limit",
-                ConversionError::Columns => "studio-convert-columns",
-                ConversionError::Aggregation => "studio-convert-aggregation",
-                ConversionError::Source => "studio-convert-source",
-                ConversionError::Filter => "studio-convert-filter",
-                ConversionError::Parameter => "studio-convert-parameter",
-                ConversionError::Order => "studio-convert-order",
-                ConversionError::ExtraClause => "studio-convert-extra",
-            }),
+            Err(diagnostic) => {
+                sql_position = diagnostic.position.map(|p| (p.line, p.column, p.offset));
+                Some(match diagnostic.reason {
+                    ConversionError::Statement => "studio-convert-statement",
+                    ConversionError::Limit => "studio-convert-limit",
+                    ConversionError::Columns => "studio-convert-columns",
+                    ConversionError::Aggregation => "studio-convert-aggregation",
+                    ConversionError::Source => "studio-convert-source",
+                    ConversionError::Filter => "studio-convert-filter",
+                    ConversionError::Parameter => "studio-convert-parameter",
+                    ConversionError::Order => "studio-convert-order",
+                    ConversionError::ExtraClause => "studio-convert-extra",
+                })
+            }
         }
     } else if let Some(sql) = serde_json::from_str::<Definition>(&input.definition)
         .ok()
@@ -328,6 +333,7 @@ fn convert(
     };
     let mut page = screen(state, session, account, input);
     page.message = error;
+    page.sql_position = sql_position;
     let status = if error.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {

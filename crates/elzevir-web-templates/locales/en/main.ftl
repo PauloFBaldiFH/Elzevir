@@ -1909,6 +1909,7 @@ studio-convert-aggregation = Use the SQL editor for aggregate functions, GROUP B
 studio-convert-source = Blocks read from inventory_v1. Use FROM inventory_v1 without aliases or joins.
 studio-convert-filter = Block filters compare fields using =, <>, !=, <, <=, >, or >=. Use parentheses to group conditions joined by AND, OR, or NOT.
 studio-convert-parameter = Use the lowercase parameter :value on the right side of each comparison.
+studio-sql-position = Line { $line }, column { $column }
 studio-convert-order = To convert this draft, sort by item ID with ORDER BY item_id or ORDER BY item_id ASC.
 studio-convert-extra = This draft contains an additional clause or statement. Blocks support a single query ending in ORDER BY item_id or ORDER BY item_id ASC.
 reports-chart = Chart

@@ -4,6 +4,20 @@
   "use strict";
   const form = document.getElementById("report-editor");
   if (!form) return;
+  const locationLink = document.querySelector("[data-sql-offset]");
+  if (locationLink) {
+    const editor = form.elements.sql;
+    const original = editor.value;
+    editor.addEventListener("input", () => { locationLink.hidden = editor.value !== original; });
+    locationLink.addEventListener("click", event => {
+      event.preventDefault();
+      form.elements.mode.value = "sql";
+      mode();
+      editor.focus();
+      const offset = Number(locationLink.dataset.sqlOffset);
+      editor.setSelectionRange(offset, offset);
+    });
+  }
   const copySql = document.getElementById("studio-copy-sql");
   if (copySql) {
     const query = document.getElementById("studio-generated-sql");

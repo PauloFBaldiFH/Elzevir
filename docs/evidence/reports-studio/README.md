@@ -56,7 +56,7 @@ Editor JavaScript has 9,245 bytes without compression and uses only browser APIs
 
 1. Set institutional filter by operator and unit before expanding sources. Create loan fixtures with return in another unit, historical category, anonymization, contributions and repeated subjects. Face counts with independent reference queries.
 2. Extend consistent execution to the saved results and include cancellation in the interface. Use the same revision and parameters for export and graphics of the complete set. Check the charts with the same synthetic sample of 30 thousand matches used for downloads.
-3. Zoom in the IR, dictionary and palette together. Cover NULL, ranges, dates, joins with cardinality, measurements, aliases and conversion by result equivalence. Add error navigation and line diagnosis in SQL.
+3. Zoom in the IR, dictionary and palette together. Cover NULL, ranges, dates, joins with cardinality, measurements, aliases and conversion by result equivalence. SQL-to-block conversion errors link to the relevant line and column. SQL execution errors still need location diagnostics.
 4. Implement bookmarks, share and run/download audit. Schedule only after proving revalidation in delivery, restart, time zone and expiration.
 5. Qualify in Windows and Firefox, screen reader, 200% zoom, operational restoration and pilot. No sensitive data should be part of the samples used to repeat the measurements.
 
