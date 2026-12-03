@@ -130,10 +130,10 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   {% for desk in desks %}{% if desk.selected %}<input type="hidden" name="desk" value="{{ desk.id }}">{% endif %}{% endfor %}
   <table class="account-lines">
-    <thead><tr><th scope="col"><span class="visually-hidden">{{ t.get("account-choose") }}</span></th><th scope="col">{{ t.get("account-day") }}</th><th scope="col">{{ t.get("account-description") }}</th><th scope="col">{{ t.get("account-amount") }}</th><th scope="col">{{ t.get("account-outstanding") }}</th></tr></thead>
+    <thead><tr><th scope="col"><span class="visually-hidden">{{ t.get("account-choose") }}</span></th><th scope="col">{{ t.get("account-day") }}</th><th scope="col">{{ t.get("account-description") }}</th><th scope="col">{{ t.get("account-amount") }}</th><th scope="col">{{ t.get("account-outstanding") }}</th><th scope="col"><span class="visually-hidden">{{ t.get("account-void-action") }}</span></th></tr></thead>
     <tbody>
     {% for line in account %}
-      <tr><td>{% if line.payable %}<input type="checkbox" name="line" value="{{ line.id }}" aria-label="{{ t.get("account-choose") }}">{% endif %}</td><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td></tr>
+      <tr><td>{% if line.payable %}<input type="checkbox" name="line" value="{{ line.id }}" aria-label="{{ t.get("account-choose") }}">{% endif %}</td><td>{{ line.day }}</td><td>{{ line.description }}</td><td class="account-money">{{ line.amount }}</td><td class="account-money">{{ line.outstanding }}</td><td>{% if line.voidable %}<button type="submit" name="void" value="{{ line.id }}" class="account-void">{{ t.get("account-void-action") }}</button>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>
@@ -146,6 +146,10 @@
   </p>
   <p class="form-hint">{{ t.get("account-hint") }}</p>
   {% endif %}
+  <p class="account-void-note">
+    <label for="account-note">{{ t.get("account-void-note") }}</label>
+    <input type="text" id="account-note" name="note" maxlength="1000" autocomplete="off">
+  </p>
   </form>
 </section>
 {% endif %}

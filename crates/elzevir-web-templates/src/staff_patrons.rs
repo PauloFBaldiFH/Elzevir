@@ -188,6 +188,8 @@ pub struct AccountRow {
     pub outstanding: String,
     /// Whether it still owes, so it can be chosen for a payment.
     pub payable: bool,
+    /// Whether it is a credit that may be voided (account.md, item 32).
+    pub voidable: bool,
 }
 
 /// One of the patron's restrictions as shown.
