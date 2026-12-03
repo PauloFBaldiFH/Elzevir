@@ -31,6 +31,7 @@ mod codes;
 mod config;
 mod desk_day;
 mod digest;
+mod due_notices;
 mod editing;
 mod editor;
 mod effects;

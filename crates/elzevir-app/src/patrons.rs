@@ -56,6 +56,14 @@ pub enum PatronCommand {
         /// The choice.
         reading_history: ReadingHistory,
     },
+    /// Replaces the notices before and on the due date the patron wants, from the staff or
+    /// the patron on the OPAC (docs/specs/circulation/due-notices.md).
+    SetDueNotices {
+        /// The patron.
+        patron: PatronId,
+        /// The preferences; none is no notice.
+        notices: elzevir_domain::due_notice::DueNotices,
+    },
     /// Anonymizes the patron for good: personal data leaves the record, the reading
     /// history and the audit log; what was lent and owed stays, without a name
     /// (docs/specs/circulation/lgpd.md, items 1 to 7).
@@ -219,6 +227,8 @@ pub enum PatronOutput {
     PasswordSet(PatronId),
     /// The patron's choice about the reading history was recorded.
     ReadingHistorySet(PatronId),
+    /// The patron's notices before and on the due date were set.
+    DueNoticesSet(PatronId),
     /// The patron was anonymized.
     Anonymized(PatronId),
     /// The export of the patron's data was logged.
@@ -334,6 +344,9 @@ pub enum PatronRefusal {
     /// No such field, or an option of another field.
     #[error("no such patron field")]
     UnknownField,
+    /// Days before the due date outside 1 to 30.
+    #[error("the days before the due date are 1 to 30")]
+    DueNoticeDays,
     /// The values of an additional field break its rule.
     #[error("the values of a patron field are not valid: {1:?}")]
     BadExtra(
@@ -377,6 +390,7 @@ impl PatronRefusal {
             Self::FieldOptionInUse => "patron-field-error-option-in-use",
             Self::FieldInUse => "patron-field-error-in-use",
             Self::UnknownField => "patron-field-error-unknown",
+            Self::DueNoticeDays => "due-notices-error-days",
             Self::BadExtra(_, problem) => problem.message_key(),
         }
     }
@@ -486,6 +500,9 @@ pub struct Patron {
     pub has_password: bool,
     /// The values of the additional fields, by field name, as the record shows them.
     pub extra_lines: Vec<crate::patron_fields::ExtraLine>,
+    /// The notices before and on the due date the patron wants
+    /// (docs/specs/circulation/due-notices.md).
+    pub due_notices: elzevir_domain::due_notice::DueNotices,
 }
 
 /// Shortest OPAC password (docs/specs/opac/patron-account.md, item 3).

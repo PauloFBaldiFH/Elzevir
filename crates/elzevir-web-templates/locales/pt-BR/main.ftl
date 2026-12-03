@@ -538,6 +538,8 @@ notices-texts-hint = Cada aviso começa com o texto padrão, na língua do servi
 notices-text-overdue1 = Primeiro aviso de atraso
 notices-text-overdue2 = Segundo aviso de atraso
 notices-text-overdue3 = Terceiro aviso de atraso
+notices-text-advance = Aviso antes do vencimento
+notices-text-due = Aviso no dia do vencimento
 notices-text-hold = Aviso de reserva disponível
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
@@ -913,6 +915,30 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-advance-subject = Empréstimos a vencer na { $library }
+notice-advance-body =
+    Olá, { $name }.
+
+    Estes exemplares emprestados pela { $library } vencem em breve:
+
+    { $items }
+
+    Devolva ou renove até a data de vencimento.
+
+    { $library }
+notice-due-subject = Empréstimos que vencem hoje na { $library }
+notice-due-body =
+    Olá, { $name }.
+
+    Estes exemplares emprestados pela { $library } vencem hoje:
+
+    { $items }
+
+    Devolva ou renove hoje.
+
+    { $library }
+notice-due-item = - { $title } ({ $barcode }), vence em { $date }
+due-notices-error-days = O aviso antes do vencimento sai de 1 a 30 dias antes.
 board-new-title = Novo recado
 board-edit-title = Editar recado
 board-text = Texto do recado

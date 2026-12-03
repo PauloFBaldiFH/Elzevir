@@ -1,0 +1,457 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The notices before and on the due date through the real store
+//! (docs/specs/circulation/due-notices.md).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::catalog::{
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
+    NewRecord, RecordItems,
+};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationOutput, CirculationRefusal, DueNoticeOwner, RuleChange,
+};
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::loans::CheckoutRequest;
+use elzevir_app::notices::{NoticeAbout, NoticeQueue};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, PatronRefusal, ReadingHistory,
+};
+use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices, DueNoticesError};
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::Zoned;
+use jiff::civil::date;
+
+fn submit(
+    store: &ElzevirStore,
+    command: WriteCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    store.submit(command).unwrap().wait()
+}
+
+fn at(day: &str) -> Zoned {
+    format!("{day}T10:00:00-03:00[America/Sao_Paulo]")
+        .parse()
+        .unwrap()
+}
+
+const fn before(days: u8, digest: bool) -> DueNotices {
+    DueNotices {
+        advance: Some(AdvanceNotice { days, digest }),
+        due: None,
+    }
+}
+
+struct Library {
+    dir: tempfile::TempDir,
+    store: ElzevirStore,
+    central: BranchId,
+    annex: BranchId,
+    category: PatronCategoryId,
+    instance: InstanceId,
+}
+
+fn named(store: &ElzevirStore, table: CodeTable, code: &str, name: &str) {
+    submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+            table,
+            code: code.to_owned(),
+            name: name.to_owned(),
+        }])),
+    )
+    .unwrap();
+}
+
+fn library() -> Library {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    named(&store, CodeTable::Branch, "B1", "Central");
+    named(&store, CodeTable::Branch, "B2", "Anexo");
+    named(&store, CodeTable::ItemType, "P1", "Livros");
+    let codes = store.codes().unwrap();
+    let branch = |name: &str| codes.branches.iter().find(|b| b.name == name).unwrap().id;
+    let (central, annex) = (branch("Central"), branch("Anexo"));
+    let Ok(WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category)))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Adulto".to_owned(),
+            enrolment: Enrolment::Until(date(2027, 12, 31)),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: "Dom Casmurro".to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: "Dom Casmurro".to_owned(),
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: vec![
+                ("maxissueqty".to_owned(), Some("9".to_owned())),
+                ("issuelength".to_owned(), Some("14".to_owned())),
+            ],
+        })),
+    )
+    .unwrap();
+    Library {
+        dir,
+        store,
+        central,
+        annex,
+        category,
+        instance,
+    }
+}
+
+impl Library {
+    fn patron(&self, cardnumber: &str, email: Option<&str>) -> PatronId {
+        let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
+            &self.store,
+            WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                cardnumber: cardnumber.to_owned(),
+                surname: "Silva".to_owned(),
+                first_name: Some("Ana".to_owned()),
+                cpf: None,
+                date_of_birth: None,
+                email: email.map(str::to_owned),
+                phone: None,
+                address: None,
+                branch: self.central,
+                category: self.category,
+                enrolled: date(2026, 1, 31),
+                expires: None,
+                staff_note: None,
+                reading_history: ReadingHistory::NotKept,
+                extra: Vec::new(),
+            }))),
+        ) else {
+            panic!("no patron");
+        };
+        patron
+    }
+
+    /// Lends a new Item to the patron at the desk on `day`: due 14 days later.
+    fn lend(&self, barcode: &str, patron: PatronId, desk: BranchId, day: &str) {
+        submit(
+            &self.store,
+            WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
+                instance: self.instance,
+                item: ItemData {
+                    issue_statement: None,
+                    enumeration: None,
+                    chronology: None,
+                    barcode: Some(barcode.to_owned()),
+                    inventory_number: None,
+                    home_branch: "B1".to_owned(),
+                    holding_branch: "B1".to_owned(),
+                    item_type: "P1".to_owned(),
+                    call_number: None,
+                    location: None,
+                    collection: None,
+                    price: None,
+                    replacement_price: None,
+                    copy_number: None,
+                    status: ItemStatus::default(),
+                    acquired_on: None,
+                },
+            }))),
+        )
+        .unwrap();
+        let done = submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+                patron,
+                barcode: barcode.to_owned(),
+                desk,
+                on_site: false,
+                confirmed: false,
+                at: at(day),
+            })),
+        );
+        assert!(
+            matches!(
+                done,
+                Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(_)))
+            ),
+            "{done:?}"
+        );
+    }
+
+    fn set(
+        &self,
+        owner: DueNoticeOwner,
+        notices: DueNotices,
+    ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+        let command = match owner {
+            DueNoticeOwner::Patron(patron) => {
+                WriteCommand::Patrons(PatronCommand::SetDueNotices { patron, notices })
+            }
+            DueNoticeOwner::Category(category) => {
+                WriteCommand::Circulation(CirculationCommand::SetDueNotices { category, notices })
+            }
+        };
+        submit(&self.store, command)
+    }
+
+    fn run(&self, day: &str) -> usize {
+        match submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::QueueDueNotices { at: at(day) }),
+        ) {
+            Ok(WriteOutput::Circulation(CirculationOutput::DueNoticesQueued { queued })) => queued,
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// Each notice queued: kind, branch, status and its barcodes.
+    fn queued(&self) -> Vec<(String, i64, String, String)> {
+        let connection = rusqlite::Connection::open(self.dir.path().join("elzevir.db")).unwrap();
+        let mut statement = connection
+            .prepare(
+                "SELECT n.kind, n.branch_id, n.status, group_concat(i.barcode, ',')
+                 FROM notices n JOIN notice_items x ON x.notice_id = n.id
+                 JOIN items i ON i.id = x.item_id
+                 GROUP BY n.id ORDER BY n.id",
+            )
+            .unwrap();
+        statement
+            .query_map([], |row| {
+                Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+            })
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    }
+}
+
+fn refusal(done: Result<WriteOutput, CommandFailed<WriteRefusal>>) -> WriteRefusal {
+    match done {
+        Err(CommandFailed::Rejected(refusal)) => refusal,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_loan_due_in_the_patrons_days_gives_one_notice_from_its_branch() {
+    let library = library();
+    let ana = library.patron("1", Some(" ana@example.org "));
+    library
+        .set(DueNoticeOwner::Patron(ana), before(3, false))
+        .unwrap();
+    // Due 14 days later: 12-05 for the first two, 3 days after the run; 12-06 and 12-04
+    // for the others, 4 and 2 days after it.
+    library.lend("0001", ana, library.central, "2026-11-21");
+    library.lend("0002", ana, library.annex, "2026-11-21");
+    library.lend("0003", ana, library.central, "2026-11-22");
+    library.lend("0004", ana, library.central, "2026-11-20");
+    assert_eq!(library.run("2026-12-02"), 2);
+    assert_eq!(library.run("2026-12-02"), 0, "once a day");
+    assert_eq!(
+        library.queued(),
+        [
+            (
+                "ADVANCE".to_owned(),
+                library.central.0,
+                "pending".to_owned(),
+                "0001".to_owned()
+            ),
+            (
+                "ADVANCE".to_owned(),
+                library.annex.0,
+                "pending".to_owned(),
+                "0002".to_owned()
+            ),
+        ]
+    );
+    let pending = library.store.pending_emails(10).unwrap();
+    assert_eq!(pending[0].to.as_deref(), Some("ana@example.org"));
+    assert_eq!(pending[0].about, NoticeAbout::Advance);
+    assert_eq!(pending[0].library, "Central");
+    assert_eq!(pending[0].items[0].barcode, "0001");
+    assert_eq!(
+        pending[0].items[0].due.as_ref().unwrap().date(),
+        date(2026, 12, 5)
+    );
+}
+
+#[test]
+fn a_digest_comes_from_home_and_the_due_day_has_its_own_notice() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"));
+    library
+        .set(
+            DueNoticeOwner::Patron(ana),
+            DueNotices {
+                advance: Some(AdvanceNotice {
+                    days: 2,
+                    digest: true,
+                }),
+                due: Some(DueNotice { digest: false }),
+            },
+        )
+        .unwrap();
+    library.lend("0001", ana, library.annex, "2026-11-21");
+    library.lend("0002", ana, library.annex, "2026-11-21");
+    library.lend("0003", ana, library.annex, "2026-11-19");
+    library.lend("0004", ana, library.annex, "2026-11-18");
+    assert_eq!(library.run("2026-12-03"), 2);
+    assert_eq!(
+        library.queued(),
+        [
+            (
+                "DUE".to_owned(),
+                library.annex.0,
+                "pending".to_owned(),
+                "0003".to_owned()
+            ),
+            (
+                "ADVANCE".to_owned(),
+                library.central.0,
+                "pending".to_owned(),
+                "0001,0002".to_owned()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_patron_without_an_address_gets_a_failed_notice() {
+    let library = library();
+    let ana = library.patron("1", None);
+    library
+        .set(
+            DueNoticeOwner::Patron(ana),
+            DueNotices {
+                advance: None,
+                due: Some(DueNotice { digest: true }),
+            },
+        )
+        .unwrap();
+    library.lend("0001", ana, library.central, "2026-11-19");
+    assert_eq!(library.run("2026-12-03"), 1);
+    assert_eq!(library.queued()[0].2, "failed");
+    assert!(library.store.pending_emails(10).unwrap().is_empty());
+}
+
+#[test]
+fn a_new_patron_starts_from_the_category() {
+    let library = library();
+    let first = library.patron("1", None);
+    library
+        .set(DueNoticeOwner::Category(library.category), before(2, true))
+        .unwrap();
+    let second = library.patron("2", None);
+    assert_eq!(
+        library
+            .store
+            .due_notices(DueNoticeOwner::Patron(first))
+            .unwrap(),
+        DueNotices::default()
+    );
+    assert_eq!(
+        library
+            .store
+            .due_notices(DueNoticeOwner::Patron(second))
+            .unwrap(),
+        before(2, true)
+    );
+    // A later change to the category leaves its patrons as they are.
+    library
+        .set(
+            DueNoticeOwner::Category(library.category),
+            DueNotices::default(),
+        )
+        .unwrap();
+    assert_eq!(
+        library
+            .store
+            .due_notices(DueNoticeOwner::Patron(second))
+            .unwrap(),
+        before(2, true)
+    );
+}
+
+#[test]
+fn bad_days_and_unknown_owners_are_refused_and_a_category_in_use_stays() {
+    let library = library();
+    let ana = library.patron("1", None);
+    assert_eq!(
+        refusal(library.set(DueNoticeOwner::Patron(ana), before(31, false))),
+        WriteRefusal::Patrons(PatronRefusal::DueNoticeDays)
+    );
+    assert_eq!(
+        refusal(library.set(DueNoticeOwner::Category(library.category), before(0, false))),
+        WriteRefusal::Circulation(CirculationRefusal::DueNotices(DueNoticesError::Days))
+    );
+    assert_eq!(
+        refusal(library.set(DueNoticeOwner::Patron(PatronId(999)), before(3, false))),
+        WriteRefusal::Patrons(PatronRefusal::UnknownPatron)
+    );
+    assert_eq!(
+        refusal(library.set(
+            DueNoticeOwner::Category(PatronCategoryId(999)),
+            before(3, false)
+        )),
+        WriteRefusal::Circulation(CirculationRefusal::UnknownCategory)
+    );
+    let Ok(WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(empty)))) = submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Visitante".to_owned(),
+            enrolment: Enrolment::Months(1),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    library
+        .set(DueNoticeOwner::Category(empty), before(3, false))
+        .unwrap();
+    let done = submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Delete(empty))),
+    );
+    assert!(
+        matches!(
+            done,
+            Err(CommandFailed::Rejected(WriteRefusal::Patrons(
+                PatronRefusal::CategoryInUse
+            )))
+        ),
+        "{done:?}"
+    );
+}

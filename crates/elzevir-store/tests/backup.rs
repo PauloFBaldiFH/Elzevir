@@ -116,7 +116,8 @@ fn inventory_report_migration_and_snapshot_keep_private_revisions() {
     {
         let db = rusqlite::Connection::open(&path).unwrap();
         db.execute_batch(
-            "DROP TABLE movement_receipts;
+            "DROP TABLE due_notice_preferences;
+             DROP TABLE movement_receipts;
              DROP INDEX returned_loans_by_item;
              ALTER TABLE returned_loans DROP COLUMN renewed_at;
              DROP INDEX returned_loans_by_local_day;

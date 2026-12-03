@@ -12,6 +12,7 @@ pub mod checkout;
 pub mod circulation;
 pub mod circulation_rules;
 pub mod due_date;
+pub mod due_notice;
 pub mod fine;
 pub mod hold;
 pub mod holds_to_pull;

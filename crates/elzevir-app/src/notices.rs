@@ -38,7 +38,7 @@ pub struct NoticeItem {
     pub title: String,
     /// The Item's barcode.
     pub barcode: String,
-    /// When it was due, in an overdue notice.
+    /// When it is or was due; `None` in a hold notice.
     pub due: Option<Zoned>,
 }
 
@@ -49,6 +49,10 @@ pub enum NoticeAbout {
     Overdue(NoticeLevel),
     /// A hold waiting to be picked up until this day.
     HoldWaiting(Date),
+    /// Loans due soon.
+    Advance,
+    /// Loans due today.
+    Due,
 }
 
 /// A notice waiting to go out, by e-mail or on paper.

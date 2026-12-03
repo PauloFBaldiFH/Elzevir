@@ -60,7 +60,7 @@
 
 ### Notice text
 
-34. Each notice has text (subject and body): first, second, and third overdue notices and hold ready (Koha letters `ODUE`, `ODUE2`, `ODUE3`, and `HOLD`). Without library text, the item 20 default is used in the server language.
+34. Each notice has text (subject and body): first, second, and third overdue notices, hold ready, and the notices before and on the due date (Koha letters `ODUE`, `ODUE2`, `ODUE3`, `HOLD`, `PREDUE`, and `DUE`, [due notices](due-notices.md)). Without library text, the item 20 default is used in the server language.
 35. On the "Notices" screen, each notice shows library text or, if absent, the default with placeholders in place of data. Saving with administration permission stores the library text (`circ.set_notice_text`). Saving text equal to the default or using "Restore default text" deletes the library text.
 36. Placeholders: `{name}` (patron), `{library}` (branch), and `{items}` (one line per item in the item 20 format) for all notices. `{date}` (pickup deadline) only in the hold notice. Subject is a single line up to 200 characters, and body up to 8,000. Empty text, a multiline subject, or a brace that does not open a placeholder for that notice is rejected without writes. The screen redisplays with the reason and entered values.
 37. Text applies on delivery to email and print, including already queued notices. Data is inserted as is, and placeholders inside the data are not expanded again.
