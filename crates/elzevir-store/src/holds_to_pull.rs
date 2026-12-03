@@ -186,3 +186,38 @@ pub(crate) fn pull_list(
     });
     Ok(rows)
 }
+
+impl crate::ElzevirStore {
+    /// Koha's `biblionumber` of an Instance and `borrowernumber` of a patron, as the switch
+    /// kept them; none when they did not come from Koha
+    /// (docs/specs/circulation/holds-to-pull.md, section 4).
+    ///
+    /// # Errors
+    /// The database could not be read.
+    pub fn koha_pull_keys(
+        &self,
+        instance: InstanceId,
+        patron: PatronId,
+    ) -> Result<(Option<String>, Option<String>), crate::StoreError> {
+        use rusqlite::OptionalExtension;
+        self.readers().read(|connection| {
+            let biblionumber = connection
+                .query_row(
+                    "SELECT external_id FROM import_identities
+                     WHERE instance_id = ?1 AND system = 'koha.biblionumber'
+                     ORDER BY external_id LIMIT 1",
+                    [instance.0],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            let borrowernumber = connection
+                .query_row(
+                    "SELECT koha_key FROM koha_keys WHERE kind = ?1 AND local_id = ?2",
+                    rusqlite::params![crate::koha_migration::Keyed::Patron as i64, patron.0],
+                    |row| row.get(0),
+                )
+                .optional()?;
+            Ok((biblionumber, borrowernumber))
+        })
+    }
+}

@@ -63,6 +63,7 @@ mod parity_cli;
 mod personal_update;
 mod private_temp;
 mod process_runner;
+mod pull_koha_cli;
 mod release;
 mod repository_cli;
 mod repository_fs;
@@ -202,6 +203,9 @@ enum Command {
     /// Replays on the switched copy the desk day Koha did on the same copy, and compares
     /// each step. Writes to the data directory.
     DeskDay(desk_day_cli::DeskDayArgs),
+    /// Compares Koha's list of holds to pull on a copy of the library with the Elzevir's on
+    /// the same copy after the switch.
+    PullKoha(pull_koha_cli::PullKohaArgs),
 }
 
 #[derive(Subcommand)]
@@ -328,6 +332,7 @@ fn main() -> ExitCode {
         Command::VerifyKoha(args) => verify_cli::run(&args),
         Command::ParityKoha(args) => parity_cli::run(&args),
         Command::DeskDay(args) => desk_day_cli::run(&args),
+        Command::PullKoha(args) => pull_koha_cli::run(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

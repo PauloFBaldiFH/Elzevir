@@ -1,6 +1,6 @@
 # Holds to pull (v0)
 
-> Status: v0, task 7.3 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27), gap G3 of the [migration gaps](../migration/gaps.md). Base: [holds](holds.md). Part a: the rule, the screen and its tests. Part b: the proof on the oracle. Criterion: **the same list as Koha for the same state**. Based on Koha 26.05.05.
+> Status: v0, task 7.3 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27), gap G3 of the [migration gaps](../migration/gaps.md). Base: [holds](holds.md). Part a (#379): the rule, the screen and its tests. Part b: the proof on the oracle. Criterion: **the same list as Koha for the same state**. Based on Koha 26.05.05.
 
 A hold placed on an Instance whose Item stands on the shelf waits until someone brings the Item to the check-in desk, where check-in finds the hold ([holds](holds.md), item 14). The list of holds to pull tells the staff which Items to fetch from the shelves each morning. It reads the holds and the Items and adds no table.
 
@@ -46,7 +46,27 @@ A hold placed on an Instance whose Item stands on the shelf waits until someone 
 
 ## 4. Parity
 
-`exigida` for the set of rows and their numbers (items 1 to 3, without the branch of item 6). Evidence in part a: `crates/elzevir-domain/src/holds_to_pull.rs` (each rule of items 1 to 3 and edge cases 1 to 9), `crates/elzevir-store/tests/holds_to_pull.rs` (the list read from the database) and `crates/elzevir-web/tests/holds_to_pull.rs` (the page, permission and printing). Part b records the list of Koha's page on the oracle and compares it with the Elzevir's on a copy switched from the same database.
+`exigida` for the set of rows and their numbers (items 1 to 3, without the branch of item 6). Evidence in part a (#379): `crates/elzevir-domain/src/holds_to_pull.rs` (each rule of items 1 to 3 and edge cases 1 to 9), `crates/elzevir-store/tests/holds_to_pull.rs` (the list read from the database) and `crates/elzevir/tests/holds_to_pull.rs` (the page, permission and printing).
+
+Part b, on the oracle on 2026-12-03:
+
+1. The database was backed up (`mysqldump`), and `tools/holds-recorder/pull-setup.sql` set up ten cases with the sample patron and two fictional patrons:
+   - a hold for any Item;
+   - three patrons for two Items;
+   - a hold for an Item on loan, beside a hold placed 5 days before;
+   - a suspended hold;
+   - Items withdrawn and ordered;
+   - a waiting hold beside a queued one;
+   - a hold for one Item on the shelf;
+   - an item type refused by `holdallowed` for every branch;
+   - a damaged Item;
+   - a hold placed for the next day.
+2. `tools/holds-recorder/pull.py` recorded Koha's own page `circ/pendingreserves.pl` for the default days (2026-12-01 to 2026-12-03) and for wider days (from 2026-11-23): `scenarios/circulacao/holds-to-pull-default.koha.json` and `holds-to-pull-wide.koha.json`. Then the backup was restored.
+3. `elzevir switch-from-koha` brought the prepared dump into a new data directory, and `elzevir pull-koha` compared the Elzevir's list in Koha's keys: biblionumber, to pull, available, patrons, `borrowernumber` and day of the first hold, and pickup branch. The default days gave **5 of 5** records the same, and the wider days **6 of 6**.
+
+These cases include Koha's quirk of a first hold for an Item on loan, which the Elzevir shows as Koha does.
+
+Open transfers were left out of the proof: the switch does not bring `branchtransfers` yet. The transfers come with task 7.9, which will add that case.
 
 ## 5. Deviations and choices
 
