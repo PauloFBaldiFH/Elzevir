@@ -140,6 +140,11 @@ pub(crate) async fn account(
         keeps_history: account.reading_history == ReadingHistory::Kept,
         due: crate::due_notices::form_of(account.due_notices, String::new()),
         has_email: account.has_email,
+        auto_renew: state
+            .inner
+            .config
+            .patrons_control_auto_renewal
+            .then_some(account.auto_renew),
     }))
 }
 
@@ -164,6 +169,9 @@ fn loan_line(t: &I18n, loan: &PatronLoan, now: &Zoned) -> OpacLoan {
             &[("count", u64::from(loan.renewals_left))],
         ),
         renewable: !loan.on_site && loan.renewals_left > 0,
+        auto_renewal: loan
+            .auto_renewal
+            .map(|scheduled| crate::print_notices::scheduled_text(t, scheduled)),
     }
 }
 

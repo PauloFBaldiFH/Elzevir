@@ -186,8 +186,9 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "AllowPatronToControlAutorenewal": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "campo": "[circulation] patrons_control_automatic_renewal",
+      "nota": "See docs/specs/circulation/automatic-renewal.md, item 16."
     },
     "AllowPatronToSetCheckoutsVisibilityForGuarantor": {
       "destino": "revisar",

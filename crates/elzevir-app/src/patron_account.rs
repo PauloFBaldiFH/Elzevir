@@ -80,6 +80,9 @@ pub struct PatronAccount {
     pub due_notices: elzevir_domain::due_notice::DueNotices,
     /// Whether the library has an e-mail address of the patron, where those notices go.
     pub has_email: bool,
+    /// Whether the patron's loans are renewed automatically
+    /// (docs/specs/circulation/automatic-renewal.md, item 16).
+    pub auto_renew: bool,
 }
 
 /// Reading patron accounts failed.
@@ -125,6 +128,12 @@ pub trait PatronAccounts: Send + Sync {
         id: PatronId,
         notices: elzevir_domain::due_notice::DueNotices,
     ) -> Result<(), PatronAccountError>;
+
+    /// Records the patron's own choice of automatic renewal; no staff member acts.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails or the patron is gone.
+    fn set_auto_renew(&self, id: PatronId, on: bool) -> Result<(), PatronAccountError>;
 
     /// Replaces a password hash brought from Koha by the Argon2id hash of the same password,
     /// once the patron signed in with it; no staff member acts.
@@ -221,6 +230,10 @@ mod tests {
             _: PatronId,
             _: elzevir_domain::due_notice::DueNotices,
         ) -> Result<(), PatronAccountError> {
+            Ok(())
+        }
+
+        fn set_auto_renew(&self, _: PatronId, _: bool) -> Result<(), PatronAccountError> {
             Ok(())
         }
 

@@ -610,3 +610,58 @@ fn the_category_sets_the_due_notices(address: SocketAddr, lei: &str, adm: &str) 
         422,
     );
 }
+
+/// Whether the automatic renewal box on the page is ticked; `None` without the box.
+fn auto_renew_box(page: &str) -> Option<bool> {
+    page.split("<input ")
+        .skip(1)
+        .map(|input| input.split_once('>').unwrap().0)
+        .find(|tag| tag.contains("name=\"renovar\""))
+        .map(|tag| tag.contains(" checked"))
+}
+
+#[test]
+fn the_staff_set_the_automatic_renewal_and_the_patron_only_when_allowed() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    let (server, address) = start(data.path());
+    let lei = sign_in(address, "lei");
+    let cir = sign_in(address, "cir");
+    let edit = format!("/equipe/leitores/{ana}/editar");
+    let path = format!("/equipe/leitores/{ana}/renovacao");
+    let form = request(address, "GET", &edit, &lei, "");
+    assert_eq!(auto_renew_box(&form), Some(true), "on by default");
+    let token = csrf(&form).to_owned();
+    assert_status(&post(address, &path, &cir, &format!("csrf={token}")), 403);
+    let saved = post(address, &path, &lei, &format!("csrf={token}"));
+    assert_status(&saved, 303);
+    let form = request(address, "GET", &edit, &lei, "");
+    assert_eq!(auto_renew_box(&form), Some(false));
+
+    // By default the patron neither sees nor changes it.
+    give_password(address, &lei, ana);
+    let signed = patron_sign_in(address, "000123", "leitura-segura");
+    let patron = format!("Cookie: {}\r\n", session_cookie(&signed, "elzevir_patron"));
+    let account = request(address, "GET", "/conta", &patron, "");
+    assert_eq!(auto_renew_box(&account), None);
+    let own = format!("csrf={}&renovar=1", csrf(&account));
+    assert_status(&post(address, "/conta/renovacao", &patron, &own), 403);
+    drop(server);
+
+    // With the library's leave, the patron turns it back on.
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        "[circulation]\npatrons_control_automatic_renewal = true\n",
+    )
+    .unwrap();
+    let (_server, address) = start(data.path());
+    let signed = patron_sign_in(address, "000123", "leitura-segura");
+    let patron = format!("Cookie: {}\r\n", session_cookie(&signed, "elzevir_patron"));
+    let account = request(address, "GET", "/conta", &patron, "");
+    assert_eq!(auto_renew_box(&account), Some(false));
+    let own = format!("csrf={}&renovar=1", csrf(&account));
+    let done = post(address, "/conta/renovacao", &patron, &own);
+    assert_eq!(location(&done), "/conta?aviso=avisos#due-notices-title");
+    let account = request(address, "GET", "/conta", &patron, "");
+    assert_eq!(auto_renew_box(&account), Some(true));
+}

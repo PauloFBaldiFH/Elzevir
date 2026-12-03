@@ -779,6 +779,7 @@ fn serve_controlled(
                     author_table: loaded.author_table,
                     time_zone: loaded.time_zone,
                     patrons_suspend_holds: loaded.patrons_suspend_holds,
+                    patrons_control_auto_renewal: loaded.automatic_renewal.patrons_control,
                     renewal_base: loaded.renewal_base,
                     ..WebConfig::default()
                 },

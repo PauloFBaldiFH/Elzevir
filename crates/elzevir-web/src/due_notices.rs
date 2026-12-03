@@ -93,6 +93,10 @@ pub(crate) fn section(
     DueNoticesSection {
         action: format!("/equipe/leitores/{}/avisos", patron.id.0),
         form: form_of(patron.due_notices, String::new()),
+        auto_renew: (
+            format!("/equipe/leitores/{}/renovacao", patron.id.0),
+            patron.auto_renew,
+        ),
         no_email: patron
             .fields
             .email
@@ -190,6 +194,74 @@ pub(crate) async fn set_own_due_notices(
     };
     let patron = session.identity.id;
     match tokio::task::spawn_blocking(move || accounts.set_due_notices(patron, notices)).await {
+        Ok(Ok(())) => Redirect::to("/conta?aviso=avisos#due-notices-title").into_response(),
+        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// The posted form's token, and whether its automatic renewal box is ticked.
+fn auto_renew_fields(fields: &[(String, String)]) -> (&str, bool) {
+    let csrf = fields
+        .iter()
+        .find(|(name, _)| name == "csrf")
+        .map_or("", |(_, value)| value.as_str());
+    (csrf, fields.iter().any(|(name, _)| name == "renovar"))
+}
+
+/// `POST /equipe/leitores/{id}/renovacao`: whether the patron's loans are renewed
+/// automatically (docs/specs/circulation/automatic-renewal.md, item 15).
+pub(crate) async fn set_auto_renew(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let (session, desk) = match open(&state, &headers, manages) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let (csrf, on) = auto_renew_fields(&fields);
+    if !tokens_match(&session.csrf, csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let actor = session.identity.id;
+    let patron = PatronId(id);
+    let outcome = tokio::task::spawn_blocking(move || {
+        desk.apply(actor, PatronCommand::SetAutoRenew { patron, on })
+    })
+    .await;
+    match outcome {
+        Ok(Ok(_)) => Redirect::to(&format!(
+            "/equipe/leitores/{id}/editar?avisos=1#due-notices-title"
+        ))
+        .into_response(),
+        Ok(Err(error)) => failed(&error),
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// `POST /conta/renovacao`: the patron's own choice, only where the library lets patrons
+/// change it (spec, item 16; Koha: `AllowPatronToControlAutorenewal`).
+pub(crate) async fn set_own_auto_renew(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let Some(accounts) = state.accounts.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    if !state.inner.config.patrons_control_auto_renewal {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(session) = current_patron(&state, &headers) else {
+        return Redirect::to("/conta/entrar").into_response();
+    };
+    let (csrf, on) = auto_renew_fields(&fields);
+    if !tokens_match(&session.csrf, csrf) {
+        return (StatusCode::FORBIDDEN, "invalid form token").into_response();
+    }
+    let patron = session.identity.id;
+    match tokio::task::spawn_blocking(move || accounts.set_auto_renew(patron, on)).await {
         Ok(Ok(())) => Redirect::to("/conta?aviso=avisos#due-notices-title").into_response(),
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }

@@ -431,6 +431,10 @@ struct Circulation {
     /// Whether the automatic renewals send their result notices; on when absent
     /// (docs/specs/circulation/automatic-renewal.md, item 13; Koha: `AutoRenewalNotices`).
     automatic_renewal_notices: Option<bool>,
+    /// Whether patrons turn automatic renewal on and off on the OPAC; off when absent
+    /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
+    /// `AllowPatronToControlAutorenewal`).
+    patrons_control_automatic_renewal: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -527,6 +531,8 @@ pub(crate) struct AutomaticRenewal {
     pub(crate) base: elzevir_domain::circulation::RenewalBase,
     /// Whether the run sends the result notices.
     pub(crate) notices: bool,
+    /// Whether patrons turn it on and off on the OPAC.
+    pub(crate) patrons_control: bool,
 }
 
 /// The configuration as the server uses it.
@@ -665,6 +671,10 @@ pub(crate) fn from_text(
                 .automatic_renewal_base
                 .unwrap_or_default(),
             notices: config.circulation.automatic_renewal_notices.unwrap_or(true),
+            patrons_control: config
+                .circulation
+                .patrons_control_automatic_renewal
+                .unwrap_or(false),
         },
         complete_words: config.search.complete_words.unwrap_or(true),
         retention,
@@ -910,14 +920,16 @@ mod tests {
         let loaded = load(dir.path()).unwrap();
         assert_eq!(loaded.automatic_renewal.base, RenewalBase::DueDate);
         assert!(loaded.automatic_renewal.notices);
+        assert!(!loaded.automatic_renewal.patrons_control);
         std::fs::write(
             &path,
-            "[circulation]\nautomatic_renewal_base = \"now\"\nautomatic_renewal_notices = false\n",
+            "[circulation]\nautomatic_renewal_base = \"now\"\nautomatic_renewal_notices = false\npatrons_control_automatic_renewal = true\n",
         )
         .unwrap();
         let loaded = load(dir.path()).unwrap();
         assert_eq!(loaded.automatic_renewal.base, RenewalBase::Now);
         assert!(!loaded.automatic_renewal.notices);
+        assert!(loaded.automatic_renewal.patrons_control);
         assert_eq!(loaded.renewal_base, RenewalBase::DueDate);
     }
 
