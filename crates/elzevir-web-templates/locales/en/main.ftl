@@ -1864,6 +1864,7 @@ import-mixed-ready = Source keys resolved
 import-mixed-outside = Source rows outside the selection
 import-mixed-open = Open loans with resolved keys
 import-mixed-returned = Returned loans with resolved keys
+import-selected-help = Choose at least one class. Supply a mapping for each registration class to include, or select a catalog member.
 import-combined-review = Review selected records
 import-combined-confirm = Confirm selected records
 import-combined-done = Selected records imported

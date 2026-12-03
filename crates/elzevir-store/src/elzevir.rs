@@ -78,26 +78,46 @@ impl CommandHandler for ElzevirHandler {
             WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
             WriteCommand::ImportRegistrations(command) => {
                 let elzevir_app::import::independent::RegistrationCommand {
+                    origin,
                     patrons,
                     authorities,
                     catalog,
                 } = command.as_ref();
-                if !patrons.mixed || patrons.origin != authorities.origin {
-                    return Err(CommandFailed::Rejected(WriteRefusal::AuthorityImport));
+                let actor: Option<i64> = tx
+                    .connection()
+                    .query_row(
+                        "SELECT actor FROM audit_log WHERE seq=?1",
+                        [tx.audit_seq()],
+                        |r| r.get(0),
+                    )
+                    .map_err(StoreError::from)?;
+                let refused = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
+                if !mixed_permissions(tx.connection(), actor.ok_or_else(refused)?)?
+                    || (patrons.is_none() && authorities.is_none() && catalog.is_none())
+                    || patrons
+                        .as_ref()
+                        .is_some_and(|p| !p.mixed || &p.origin != origin)
+                    || authorities.as_ref().is_some_and(|a| &a.origin != origin)
+                {
+                    return Err(refused());
                 }
-                crate::patron_import::apply(tx, patrons)?;
                 let selection = catalog
                     .as_ref()
                     .map(|c| {
                         crate::joint_catalog::revalidate(
                             tx,
-                            &patrons.origin,
+                            origin,
                             c,
-                            &authorities.document,
+                            authorities.as_ref().map(|a| &a.document),
                         )
                     })
                     .transpose()?;
-                crate::authority_import::apply(tx, authorities)?;
+                if let Some(p) = patrons {
+                    crate::patron_import::apply(tx, p)?;
+                }
+                if let Some(a) = authorities {
+                    crate::authority_import::apply(tx, a)?;
+                }
                 if let (Some(command), Some(create)) = (catalog, selection) {
                     crate::joint_catalog::apply(tx, command, create)?;
                 }

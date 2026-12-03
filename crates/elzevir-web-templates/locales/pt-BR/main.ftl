@@ -1832,6 +1832,7 @@ import-mixed-ready = Chaves resolvidas na fonte
 import-mixed-outside = Linhas da fonte fora da seleção
 import-mixed-open = Empréstimos ativos com chaves resolvidas
 import-mixed-returned = Empréstimos devolvidos com chaves resolvidas
+import-selected-help = Selecione ao menos uma classe. Informe o mapeamento de leitores ou de autoridades para incluí-los, ou escolha uma fonte bibliográfica.
 import-combined-review = Revisar registros selecionados
 import-combined-confirm = Confirmar registros selecionados
 import-combined-done = Registros selecionados importados

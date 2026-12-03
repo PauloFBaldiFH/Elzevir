@@ -20,9 +20,11 @@ pub struct Review {
 #[derive(Serialize)]
 pub struct CombinedReview {
     /// Patron projection and native observations.
-    pub patrons: Review,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub patrons: Option<Review>,
     /// Authority projection and native observations.
-    pub authorities: Review,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub authorities: Option<Review>,
     /// Bibliographic records and items selected alongside registrations.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub catalog: Option<super::joint_catalog::Review>,
@@ -135,20 +137,51 @@ impl Plan {
 #[derive(Serialize)]
 pub struct RegistrationPlans {
     /// Verified patron recipe.
-    pub patrons: patron::Plan,
+    pub patrons: Option<patron::Plan>,
     /// Verified authority recipe.
-    pub authorities: authority::Plan,
+    pub authorities: Option<authority::Plan>,
     /// Exact digest of the bibliographic member.
     pub catalog: Option<String>,
+}
+
+impl RegistrationPlans {
+    /// Bind the approved class selection and observations to the immutable source set.
+    /// # Errors
+    /// Returns a serialization error if the evidence cannot be fingerprinted.
+    pub fn stamp(
+        &self,
+        batch: &str,
+        revision: u64,
+        manifest: &str,
+        patrons: Option<&Review>,
+        authorities: Option<&Review>,
+        catalog: Option<&super::joint_catalog::Command>,
+    ) -> Result<String, serde_json::Error> {
+        let stamp = fingerprint(&(
+            "registrations-v1",
+            batch,
+            revision,
+            manifest,
+            (&self.patrons, &self.authorities),
+            patrons.map(|r| &r.stamp),
+            authorities.map(|r| &r.stamp),
+        ))?;
+        match catalog {
+            Some(c) => fingerprint(&("joint-catalog-v1", stamp, &self.catalog, &c.stamp)),
+            None => Ok(stamp),
+        }
+    }
 }
 
 /// All native writes authorized by the joint review.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistrationCommand {
+    /// Installation shared by all selected members.
+    pub origin: String,
     /// Private enrolment candidates.
-    pub patrons: patron::Command,
+    pub patrons: Option<patron::Command>,
     /// Independent semantic authority candidates.
-    pub authorities: authority::Command,
+    pub authorities: Option<authority::Command>,
     /// Optional bibliographic units to write after authority creation.
     pub catalog: Option<super::joint_catalog::Command>,
 }
