@@ -154,8 +154,8 @@ fn migrates_and_runs_again_without_doubling() {
              FROM patron_restrictions ORDER BY kind"
         ),
         [
-            "OVERDUES|-|2024-04-01T08:00:00-03:00[America/Sao_Paulo]",
-            "SUSPENSION|-|2024-02-01T09:30:00-03:00[America/Sao_Paulo]",
+            "OVERDUES|-|2024-04-01T05:00:00-03:00[America/Sao_Paulo]",
+            "SUSPENSION|-|2024-02-01T06:30:00-03:00[America/Sao_Paulo]",
         ]
     );
     assert_eq!(

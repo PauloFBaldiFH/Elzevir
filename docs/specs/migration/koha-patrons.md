@@ -51,7 +51,7 @@ A library switching from Koha to Elzevir first imports its collection (MARC or S
 ### Restrictions
 
 14. Each `borrower_debarments` row for a migrated patron with an `expiration` that is empty or today or later becomes a restriction. `OVERDUES` becomes an overdue restriction. `SUSPENSION`, `MANUAL`, and `DISCHARGE` become suspensions. Elzevir has no separate types for the latter two, and all three prevent checkouts. `9999-12-31` means "until staff lift it."
-15. Elzevir keeps one restriction of each type per patron, so restrictions of the same type merge. An indefinite restriction takes precedence. Otherwise the latest end date wins (Koha: `UpdateBorrowerDebarmentFlags`). Use the earliest `created` as the creation time, in the library time zone.
+15. Elzevir keeps one restriction of each type per patron, so restrictions of the same type merge. An indefinite restriction takes precedence. Otherwise the latest end date wins (Koha: `UpdateBorrowerDebarmentFlags`). Use the earliest `created` as the creation time, in the library time zone. `created` is a `TIMESTAMP`, which `mysqldump` (as `koha-dump` runs it) writes in UTC after `SET TIME_ZONE='+00:00'`, so it is read as UTC.
 
 ### Writing and reporting
 

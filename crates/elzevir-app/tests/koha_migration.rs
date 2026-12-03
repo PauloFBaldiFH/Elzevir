@@ -167,12 +167,12 @@ fn restrictions_join_by_kind() {
             (
                 RestrictionKind::Overdues,
                 None,
-                "2024-04-01T08:00:00-03:00[America/Sao_Paulo]"
+                "2024-04-01T05:00:00-03:00[America/Sao_Paulo]"
             ),
             (
                 RestrictionKind::Suspension,
                 None,
-                "2024-02-01T09:30:00-03:00[America/Sao_Paulo]"
+                "2024-02-01T06:30:00-03:00[America/Sao_Paulo]"
             ),
         ]
     );
@@ -336,9 +336,10 @@ fn accounts_come_whole_by_patron() {
     assert_eq!(fine.status.as_deref(), Some("UNRETURNED"));
     assert_eq!((fine.amount, fine.outstanding), (Money(200), Money(200)));
     assert_eq!(fine.loan.as_ref().map(|item| item.itemnumber), Some(100));
+    // `date` is a `TIMESTAMP`, written in UTC by `mysqldump`.
     assert_eq!(
         fine.created_at,
-        "2026-11-25T23:59:00-03:00[America/Sao_Paulo]"
+        "2026-11-25T20:59:00-03:00[America/Sao_Paulo]"
     );
     let payment = &plan.accounts[0].lines[1];
     assert_eq!(payment.kind, LineKind::Credit(CreditType::Payment));
@@ -358,7 +359,7 @@ fn accounts_come_whole_by_patron() {
     assert_eq!(local.amount, Money(33));
     assert_eq!(
         local.created_at,
-        "2026-11-20T09:00:00-03:00[America/Sao_Paulo]"
+        "2026-11-20T06:00:00-03:00[America/Sao_Paulo]"
     );
     assert_eq!(
         plan.accounts[2].lines[1].kind,
