@@ -203,7 +203,11 @@ during generation appear in the next export. Preparation allows 60 seconds
 and 32 MiB per file, including headers and delimiters. If it reaches a limit,
 the request reports rejection before the download starts.
 
-CSV and TSV use CRLF and separate fields with a comma and tab, respectively.
+CSV defaults to a comma separator and UTF-8 without a byte order mark.
+Under **CSV options**, staff can select a semicolon separator and a UTF-8
+byte order mark independently. These choices apply to both preview and
+full inventory CSV downloads. A mark, when selected, precedes the header
+once per file. TSV always uses tabs. Both formats use CRLF.
 A search with no matches produces only a header in those formats. The
 UTF-8 JSON has `version: 1`, `scope: "full_inventory"`,
 `columns` (names in projection order), and `rows` (rows in ID

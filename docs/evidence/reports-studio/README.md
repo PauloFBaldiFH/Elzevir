@@ -70,6 +70,8 @@ On the same 31,000-item fixture, a Chromium run with only staff interface and Re
 
 For the withdrawal status chart, the same account filtered on `item_id <= 30000`. The chart displayed 29,000 items still in the collection and 1,000 withdrawn items, matching a direct SQLite count grouped by withdrawal status. The selected report columns omitted the withdrawal flag.
 
+With the Brazilian Portuguese interface in Chromium, the full CSV download with a semicolon separator and UTF-8 BOM contained exactly one BOM. Python’s CSV reader decoded all 30,000 data rows and their three columns, matching the SQLite reference query in item ID order.
+
 ## Transfer of definitions
 
 In Chromium, an account with export permission downloaded an old block revision. An account with access to the studio in a second synthetic institution opened the file, checked the filter tree and saved the definition as revision

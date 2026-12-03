@@ -13,13 +13,14 @@ use elzevir_web_templates::WithdrawalCounts;
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::AppState;
+use crate::report_download::Delimited;
 
 const MAX_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_TIME: Duration = Duration::from_mins(1);
 
 #[derive(Clone, Copy)]
 pub(super) enum Format {
-    Csv,
+    Csv(Delimited),
     Tsv,
     Json,
 }
@@ -36,10 +37,10 @@ pub(super) enum Prepared {
 }
 
 impl Action {
-    pub(super) fn from_action(action: &str) -> Option<Self> {
+    pub(super) fn from_action(action: &str, csv: Delimited) -> Option<Self> {
         match action {
             "count" => Some(Self::Count),
-            "full_csv" => Some(Self::Download(Format::Csv)),
+            "full_csv" => Some(Self::Download(Format::Csv(csv))),
             "full_tsv" => Some(Self::Download(Format::Tsv)),
             "full_json" => Some(Self::Download(Format::Json)),
             _ => None,
@@ -50,7 +51,7 @@ impl Action {
 impl Format {
     fn attachment(self) -> (&'static str, &'static str) {
         match self {
-            Self::Csv => ("text/csv; charset=utf-8", "inventory-full.csv"),
+            Self::Csv(_) => ("text/csv; charset=utf-8", "inventory-full.csv"),
             Self::Tsv => (
                 "text/tab-separated-values; charset=utf-8",
                 "inventory-full.tsv",
@@ -72,16 +73,8 @@ impl Export {
     fn append(&mut self, page: &Preview, last: bool) -> Result<(), PreviewError> {
         let first = self.bytes == 0;
         let chunk = match self.format {
-            Format::Csv | Format::Tsv => {
-                let separator = if matches!(self.format, Format::Csv) {
-                    ','
-                } else {
-                    '\t'
-                };
-                let mut text = String::new();
-                crate::report_download::append_delimited(&mut text, page, separator, first);
-                text.into_bytes()
-            }
+            Format::Csv(csv) => csv.encode(page, first),
+            Format::Tsv => Delimited::TSV.encode(page, first),
             Format::Json => {
                 let mut bytes = Vec::new();
                 if first {
