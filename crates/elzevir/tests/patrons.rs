@@ -952,6 +952,26 @@ fn the_account_shows_the_fine_and_takes_payments_and_write_offs() {
     assert_status(&written, 200);
     assert!(written.contains("Wrote off 2.50. The patron owes 0.00."));
     assert!(!written.contains("Owes ") && !written.contains("name=\"amount\""));
+    // The newest credit, the write-off, is voided with a note, and only once
+    // (account.md, items 28 to 32).
+    let credit = written
+        .split_once("name=\"void\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned();
+    let voided = post(&format!("void={credit}&note=Engano"));
+    assert_status(&voided, 200);
+    assert!(
+        voided.contains("Voided 2.50. The patron owes 2.50.") && voided.contains("(void)"),
+        "{voided}"
+    );
+    assert!(!voided.contains(&format!("name=\"void\" value=\"{credit}\"")));
+    let twice = post(&format!("void={credit}"));
+    assert_status(&twice, 422);
+    assert!(twice.contains("void already"), "{twice}");
     // The token and the circulation permission are needed.
     assert_status(
         &request(
