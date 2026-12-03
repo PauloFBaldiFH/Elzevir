@@ -28,6 +28,7 @@ pub mod import_detection;
 pub mod inventory;
 pub mod item_status;
 pub mod items;
+pub mod koha_auto_renewals;
 pub mod koha_due_notices;
 pub mod koha_migration;
 pub mod koha_parity;

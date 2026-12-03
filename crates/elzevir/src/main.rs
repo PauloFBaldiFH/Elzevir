@@ -9,6 +9,7 @@
 mod access_config;
 mod addresses;
 mod admin;
+mod auto_renew_koha_cli;
 mod background;
 mod backup_archive;
 mod backup_cli;
@@ -210,6 +211,9 @@ enum Command {
     /// Compares the notices before and on the due date Koha queued on a copy of the library
     /// with those the Elzevir gives on the same copy after the switch.
     DueNoticesKoha(due_notices_koha_cli::DueNoticesKohaArgs),
+    /// Runs the automatic renewals at the moment of Koha's run on a copy of the library and
+    /// compares the loans and result notices with Koha's. Writes to the data directory.
+    AutoRenewKoha(auto_renew_koha_cli::AutoRenewKohaArgs),
 }
 
 #[derive(Subcommand)]
@@ -338,6 +342,7 @@ fn main() -> ExitCode {
         Command::DeskDay(args) => desk_day_cli::run(&args),
         Command::PullKoha(args) => pull_koha_cli::run(&args),
         Command::DueNoticesKoha(args) => due_notices_koha_cli::run(&args),
+        Command::AutoRenewKoha(args) => auto_renew_koha_cli::run(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
