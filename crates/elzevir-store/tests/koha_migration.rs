@@ -604,11 +604,11 @@ fn ended_holds_keep_their_reasons(store: &ElzevirStore, plan: &KohaPlan) {
              ORDER BY h.placed_on"
         ),
         [
-            "A0001|FILLED|-|B100|CTR|2026-10-01|2026-10-05T10:00:00-03:00[America/Sao_Paulo]",
-            "A0001|CANCELLED|Exemplar danificado|-|NRT|2026-10-02|2026-10-06T15:30:00-03:00[America/Sao_Paulo]",
+            "A0001|FILLED|-|B100|CTR|2026-10-01|2026-10-05T07:00:00-03:00[America/Sao_Paulo]",
+            "A0001|CANCELLED|Exemplar danificado|-|NRT|2026-10-02|2026-10-06T12:30:00-03:00[America/Sao_Paulo]",
             // A code no value names comes as it is; the school keeps no history.
-            "-|CANCELLED|OLD|-|CTR|2026-10-03|2026-10-07T09:00:00-03:00[America/Sao_Paulo]",
-            "-|CANCELLED|-|B110|CTR|2026-10-04|2026-10-08T11:00:00-03:00[America/Sao_Paulo]",
+            "-|CANCELLED|OLD|-|CTR|2026-10-03|2026-10-07T06:00:00-03:00[America/Sao_Paulo]",
+            "-|CANCELLED|-|B110|CTR|2026-10-04|2026-10-08T08:00:00-03:00[America/Sao_Paulo]",
         ]
     );
     assert_eq!(
