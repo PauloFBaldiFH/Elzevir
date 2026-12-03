@@ -349,7 +349,8 @@ fn accounts_come_whole_by_patron() {
         (apply.credit, apply.debit, apply.kind.as_str(), apply.amount),
         (Some(2), Some(3), "APPLY", Money(-100))
     );
-    // A type of this Koha comes as MANUAL or CREDIT, counted; without `date`, `timestamp`.
+    // A type of this Koha comes as MANUAL or CREDIT, counted, even one named as the
+    // Elzevir's own settlement; without `date`, `timestamp`.
     let local = &plan.accounts[2].lines[0];
     assert_eq!(local.kind, LineKind::Debit(DebitType::Manual));
     assert_eq!(local.amount, Money(33));
@@ -369,7 +370,7 @@ fn accounts_come_whole_by_patron() {
             .iter()
             .map(|(code, n)| (code.as_str(), *n))
             .collect::<Vec<_>>(),
-        [("DOACAO", 1), ("MULTA_LOCAL", 1)]
+        [("MULTA_LOCAL", 1), ("REPLACEMENT", 1)]
     );
     assert_eq!(plan.account_batches().len(), 1);
 }

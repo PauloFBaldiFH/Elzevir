@@ -157,7 +157,8 @@ fn replay(store: &ElzevirStore, step: &KohaStep, at: Zoned, base: RenewalBase) -
         Step::Pay {
             borrowernumber,
             amount_cents,
-        } => pay(store, borrowernumber, Money(amount_cents), at),
+            credit,
+        } => pay(store, borrowernumber, (credit, Money(amount_cents)), at),
         Step::Void { borrowernumber } => void(store, borrowernumber, at),
     }
 }
@@ -334,7 +335,12 @@ fn hold(
     answered(store, answer, Some(patron))
 }
 
-fn pay(store: &ElzevirStore, borrowernumber: u64, amount: Money, at: Zoned) -> Replayed {
+fn pay(
+    store: &ElzevirStore,
+    borrowernumber: u64,
+    (kind, amount): (PaymentKind, Money),
+    at: Zoned,
+) -> Replayed {
     let (patron, branch) = match patron(store, borrowernumber)? {
         Ok(patron) => patron,
         Err(gap) => return Ok(Err(gap)),
@@ -343,7 +349,7 @@ fn pay(store: &ElzevirStore, borrowernumber: u64, amount: Money, at: Zoned) -> R
         store,
         CirculationCommand::Pay(PaymentRequest {
             patron,
-            kind: PaymentKind::Payment,
+            kind,
             amount,
             lines: Vec::new(),
             desk: branch,

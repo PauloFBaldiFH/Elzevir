@@ -157,10 +157,12 @@ fn kind(row: &Row, other: &mut BTreeMap<String, usize>) -> Option<LineKind> {
             },
         ))),
         (None, Some(code)) => Some(LineKind::Credit(
-            CreditType::from_code(&code).unwrap_or_else(|| {
-                *other.entry(code).or_default() += 1;
-                CreditType::Credit
-            }),
+            CreditType::from_code(&code)
+                .filter(|kind| kind.installed_by_koha())
+                .unwrap_or_else(|| {
+                    *other.entry(code).or_default() += 1;
+                    CreditType::Credit
+                }),
         )),
         _ => None,
     }

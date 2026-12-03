@@ -907,7 +907,7 @@ fn late_return(data: &Path, ana: i64) {
 }
 
 #[test]
-fn the_account_shows_the_fine_and_takes_payments_and_write_offs() {
+fn the_account_shows_the_fine_and_takes_payments_write_offs_and_settlements() {
     let data = tempfile::tempdir().unwrap();
     let ana = library(data.path());
     stock(data.path());
@@ -972,6 +972,15 @@ fn the_account_shows_the_fine_and_takes_payments_and_write_offs() {
     let twice = post(&format!("void={credit}"));
     assert_status(&twice, 422);
     assert!(twice.contains("void already"), "{twice}");
+    // The fine owes again; it is settled by replacement, then compensation (item 34).
+    let replaced = post("op=replacement&amount=2");
+    assert!(replaced.contains("Settled 2.00 by replacement. The patron owes 0.50."));
+    assert!(
+        replaced.contains("<td>Settled by replacement</td>"),
+        "{replaced}"
+    );
+    let compensated = post("op=compensation&amount=0.50");
+    assert!(compensated.contains("Settled 0.50 by compensation. The patron owes 0.00."));
     // The token and the circulation permission are needed.
     assert_status(
         &request(

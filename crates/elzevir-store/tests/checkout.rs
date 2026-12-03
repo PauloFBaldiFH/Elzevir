@@ -977,6 +977,66 @@ fn payments_settle_the_oldest_debits_first_and_write_offs_the_chosen_ones() {
         .unwrap();
 }
 
+/// Items 34 and 35, edge case 11: a settlement is a typed credit applied as a payment.
+#[test]
+fn a_settlement_is_a_credit_of_its_own_type_applied_as_a_payment() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    for barcode in ["0001", "0002"] {
+        library.item(barcode, ItemStatus::default());
+    }
+    library.rules(&[
+        ("maxissueqty", "5"),
+        ("issuelength", "7"),
+        ("fine", "0.50"),
+        ("chargeperiod", "1"),
+    ]);
+    // Two fines: 2.00 (line 1), then 6.00 (line 2).
+    library
+        .lend("0001", "2026-11-19T10:00:00-03:00", false)
+        .unwrap();
+    library
+        .give_back("0001", library.central, "2026-11-30T10:00:00-03:00")
+        .unwrap();
+    library
+        .lend("0002", "2026-12-01T10:00:00-03:00", true)
+        .unwrap();
+    library
+        .give_back("0002", library.central, "2026-12-20T10:00:00-03:00")
+        .unwrap();
+    assert_eq!(
+        pay(&library, PaymentKind::Replacement, 601, &[2]),
+        Err(PayRefusal::Amount(PaymentRefusal::OverDue {
+            due: Money(600)
+        }))
+    );
+    let replaced = pay(&library, PaymentKind::Replacement, 600, &[2]).unwrap();
+    assert_eq!(replaced.owed, Money(200));
+    let compensated = pay(&library, PaymentKind::Compensation, 200, &[]).unwrap();
+    assert_eq!(compensated.owed, Money(0));
+    assert_eq!(
+        library.read::<String>(
+            "SELECT group_concat(coalesce(debit_type, credit_type) || ' ' || amount || ' '
+                 || outstanding, ', ')
+             FROM (SELECT * FROM account_lines ORDER BY id)"
+        ),
+        "OVERDUE 200 0, OVERDUE 600 0, REPLACEMENT -600 0, COMPENSATION -200 0"
+    );
+    assert_eq!(
+        library.read::<String>(
+            "SELECT group_concat(credit_id || '>' || debit_id || ' ' || amount, ', ')
+             FROM account_offsets WHERE kind = 'APPLY' ORDER BY id"
+        ),
+        format!(
+            "{}>2 -600, {}>1 -200",
+            replaced.credit.0, compensated.credit.0
+        )
+    );
+    // A settlement is voided like any credit: the fine owes again.
+    let voided = void(&library, replaced.credit.0, None).unwrap();
+    assert_eq!(voided.owed, Money(600));
+}
+
 fn void(library: &Library, line: i64, note: Option<&str>) -> Result<Voided, VoidRefusal> {
     let at: Zoned = "2026-12-23T10:00:00-03:00[America/Sao_Paulo]"
         .parse()
