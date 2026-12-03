@@ -93,6 +93,8 @@ pub struct StaffPatron<'a> {
     pub account: Vec<AccountRow>,
     /// The patron's holds, oldest first.
     pub holds: Vec<HoldRow>,
+    /// The reasons a cancellation may give, by id and name (holds.md, item 21).
+    pub cancel_reasons: Vec<(i64, String)>,
     /// The patron's loans, the first due first.
     pub loans: Vec<LoanLine>,
     /// The branches the desk may be at, and the one it is at.
@@ -167,6 +169,8 @@ pub struct LoanLine {
     pub renewals: Option<String>,
     /// How many renewals are left, as shown.
     pub renewals_left: String,
+    /// The automatic renewal, as shown, while it is on.
+    pub auto_renewal: Option<String>,
     /// Whether it was just lent, so its cord is drawn.
     pub new: bool,
 }
@@ -186,6 +190,10 @@ pub struct AccountRow {
     pub outstanding: String,
     /// Whether it still owes, so it can be chosen for a payment.
     pub payable: bool,
+    /// Whether it is a credit that may be voided (account.md, item 32).
+    pub voidable: bool,
+    /// Whether it is a credit, which has a receipt (receipts.md, item 6).
+    pub receipt: bool,
 }
 
 /// One of the patron's restrictions as shown.
@@ -386,6 +394,8 @@ pub struct StaffPatronForm<'a> {
     pub password: Option<PasswordSection>,
     /// The anonymization part, on the edit form.
     pub anonymize: Option<AnonymizeSection>,
+    /// The notices before and on the due date, on the edit form.
+    pub due_notices: Option<crate::DueNoticesSection>,
 }
 
 /// The OPAC password part of the patron form (docs/specs/opac/patron-account.md, item 2).

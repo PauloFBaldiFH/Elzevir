@@ -47,6 +47,7 @@ pub(super) fn records(
         };
         embedded.index(index, at, &record)?;
         records.push(super::MetadataRecord {
+            biblionumber: biblio.number,
             record,
             offset: at,
             xml: biblio.xml,

@@ -54,6 +54,7 @@ module-reports = Reports
 module-tools = Tools
 module-administration = Administration
 tool-import = Import records
+tool-holds-to-pull = Holds to pull
 tool-printed-notices = Printed notices
 tool-registries = Branches and policies
 tool-rules = Circulation rules
@@ -978,11 +979,15 @@ notices-no-categories = Create a patron category first.
 notices-holds = Hold waiting notice
 notices-holds-hint = How patrons of each category hear that a hold is waiting for them. E-mail to a patron without an address goes on paper.
 notices-error-days = Days overdue are a whole number above zero.
+notices-due-hint = What a new patron of each category starts with. A patron, or the staff on the patron's record, can change it afterwards; a change here does not reach patrons already enrolled.
 notices-texts = Notice texts
 notices-texts-hint = Each notice starts from the built-in text in the server's language. Change it here to use the library's own; placeholders between braces are filled in when the notice goes out, and {"{items}"} becomes one line per item.
 notices-text-overdue1 = First overdue notice
 notices-text-overdue2 = Second overdue notice
 notices-text-overdue3 = Third overdue notice
+notices-text-advance = Notice before the due date
+notices-text-due = Notice on the due date
+notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
 notices-text-own = library text
 notices-text-built-in = built-in text
@@ -994,6 +999,40 @@ notices-error-text-empty = A notice needs a subject and a text.
 notices-error-text-long = The subject takes at most 200 characters and the text at most 8,000.
 notices-error-text-subject = The subject is a single line.
 notices-error-text-placeholder = { $placeholder } is not a placeholder of this notice.
+pull-title = Holds to pull
+pull-first = Placed from
+pull-last = to
+pull-branch = Shelves of
+pull-every-branch = Every branch
+pull-show = Show
+pull-hint = Items on the shelves that fill a hold in the queue. Bring each one to the check-in desk, which sets it aside for the hold. Print this page with the browser.
+pull-swapped = The first day comes after the last day. Swap the dates to see the list.
+pull-empty = No Item on the shelves fills a hold placed in these days.
+pull-to-pull = to pull
+pull-pulled = Pulled
+pull-call-number = Call number
+pull-barcode = Barcode
+pull-place = Where
+pull-copy = Copy
+pull-no-barcode = no barcode
+pull-summary-every = Holds placed from { $first } to { $last }, on the shelves of every branch.
+pull-summary-branch = Holds placed from { $first } to { $last }, on the shelves of { $branch }.
+pull-totals = { $titles ->
+    [one] { $titles } title
+   *[other] { $titles } titles
+}, { $items ->
+    [one] { $items } Item to pull
+   *[other] { $items } Items to pull
+}
+pull-counts = { $patrons ->
+    [one] { $patrons } patron waiting
+   *[other] { $patrons } patrons waiting
+}, { $available ->
+    [one] { $available } on the shelf
+   *[other] { $available } on the shelf
+}
+pull-hold-line = first hold placed { $date }, pickup at { $pickup }
+pull-only-item = for Item { $barcode } only
 print-notices-title = Printed notices
 print-notices-empty = No printed notice is waiting.
 print-notices-hint = Print this page with the browser (one notice per page), then mark the notices as sent. Only the notices shown here are marked.
@@ -1226,17 +1265,41 @@ account-lost-found = Lost item found refund
 account-overpayment = Overpayment refund
 account-processing-found = Processing fee refund
 account-purchase = Purchase
+account-compensation = Settled by compensation
 account-refund = Refund
+account-replacement = Settled by replacement
 account-amount-to-pay = Amount
 account-pay = Pay
 account-write-off = Write off
+account-replace = Settle by replacement
+account-compensate = Settle by compensation
 account-hint = The lines chosen are paid first; without any, the oldest are.
 account-paid = Paid { $amount }. The patron owes { $owed }.
 account-written-off = Wrote off { $amount }. The patron owes { $owed }.
+account-replaced = Settled { $amount } by replacement. The patron owes { $owed }.
+account-compensated = Settled { $amount } by compensation. The patron owes { $owed }.
 account-error-amount = Type the amount with up to two decimals, as in 2,50.
 account-error-not-positive = The amount must be more than zero.
 account-error-over-due = The amount is more than what is owed in the lines chosen.
 account-error-unknown-line = One of the lines chosen owes nothing now; reload the record.
+account-voided = { $what } (void)
+account-void-action = Void
+account-void-note = Note for a void
+account-void-done = Voided { $amount }. The patron owes { $owed }.
+account-error-already-void = That credit is void already; reload the record.
+account-error-note-too-long = The note may have up to 1,000 characters.
+account-error-not-voidable = Only a credit of this patron can be voided; reload the record.
+account-receipt-action = Receipt
+receipt-title = { $what } receipt
+receipt-received = Received with thanks from { $name }
+receipt-for = { $what } for { $name }
+receipt-number = Receipt no.
+receipt-cardnumber = Card number:
+receipt-paid = Charges paid
+receipt-available = Left to use
+receipt-total = Total
+receipt-owed = Still owed
+receipt-void = Void
 checkin-found = It was lost; it is found now.
 checkin-kept-lost = It stays lost and on loan.
 checkin-send = Send it to { $branch }.
@@ -1255,6 +1318,19 @@ holds-title = { $count ->
 holds-position = Place { $position } in the queue
 holds-pickup = pick up at { $branch }
 holds-cancel = Cancel
+holds-cancel-reason = Reason for a cancellation
+holds-cancel-no-reason = No reason
+holds-reasons-link = Cancellation reasons
+hold-reasons-title = Reasons for cancelling a hold
+hold-reasons-hint = The desk may give one of these when it cancels a hold; the hold's history keeps the name it had then.
+hold-reasons-name = Name
+hold-reasons-new = New reason
+hold-reasons-add = Add
+hold-reasons-remove = Remove
+hold-reasons-saved = Saved.
+hold-reason-error-name = A reason needs a name of 1 to 100 characters.
+hold-reason-error-taken = Another reason has this name.
+hold-reason-error-unknown = That reason no longer exists; reload the page.
 holds-suspended = Suspended, place { $position } in the queue
 holds-suspended-until = Suspended until { $date }, place { $position } in the queue
 holds-suspend = Suspend
@@ -1321,6 +1397,65 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-advance-subject = Items due soon at { $library }
+notice-advance-body =
+    Dear { $name },
+
+    These items borrowed from { $library } are due soon:
+
+    { $items }
+
+    Please return or renew them by then.
+
+    { $library }
+notice-due-subject = Items due today at { $library }
+notice-due-body =
+    Dear { $name },
+
+    These items borrowed from { $library } are due today:
+
+    { $items }
+
+    Please return or renew them today.
+
+    { $library }
+notice-due-item = - { $title } ({ $barcode }), due { $date }
+notice-renewal-subject = Automatic renewal at { $library }
+notice-renewal-body =
+    Dear { $name },
+
+    { $library } tried to renew these loans for you:
+
+    { $items }
+
+    { $library }
+notice-renewal-renewed = - { $title } ({ $barcode }), renewed until { $date }
+notice-renewal-last = - { $title } ({ $barcode }), renewed until { $date }. This was the last automatic renewal.
+notice-renewal-refused = - { $title } ({ $barcode }), due { $date }, not renewed: { $reason }
+notice-renewal-on-site = it is an on-site loan.
+notice-renewal-too-late = it is past the time allowed for automatic renewal.
+notice-renewal-too-soon = it is too soon to renew it.
+notice-renewal-too-many = you have reached the maximum number of renewals.
+notice-renewal-overdue = you have overdue items.
+notice-renewal-owing = you owe more than the library allows.
+notice-renewal-on-hold = another patron has a hold on it.
+due-notices-title = Notices about loans
+due-notices-hint = E-mails about loans due soon, loans due today and the result of automatic renewals. "One e-mail for all" sends a single e-mail with every loan of that day instead of one per loan.
+due-notices-advance = E-mail before the due date
+due-notices-days = Days before
+due-notices-digest = One e-mail for all loans due that day
+due-notices-due = E-mail on the due date
+due-notices-renewal = E-mail with the result of automatic renewals
+due-notices-renewal-digest = One e-mail for all loans of the day
+auto-renew-patron = Renew this patron's loans automatically
+auto-renew-own = Renew my loans automatically
+auto-renew-hint = Loans the library's rules allow are renewed once a day, when they could be renewed at the desk.
+loans-auto-renew = Automatic renewal
+loans-auto-renew-refused = Automatic renewal: not renewed, { $reason }
+due-notices-no-email = This patron has no e-mail address, so these notices do not go out.
+due-notices-no-email-own = You have no e-mail address with the library, so these notices do not go out. Ask at the desk to add one.
+due-notices-saved = Notices saved.
+due-notices-error-days = The notice before the due date goes out 1 to 30 days before.
 board-new-title = New note
 board-edit-title = Edit note
 board-text = Note text
@@ -1718,6 +1853,8 @@ studio-preview = Run preview
 studio-noscript = Enable JavaScript to edit the blocks. The initial report can be run with this form.
 studio-columns = Columns in display order
 studio-filter = Filter expression
+studio-find-operator = Find an operator
+studio-no-operators = No matching operators.
 studio-sockets = Choose an operator, then apply it to a condition socket. You can also drag the operator into the socket. AND, OR and NOT wrap the current condition.
 studio-equal = Equals parameter
 studio-not-equal = Differs from parameter
@@ -1740,6 +1877,9 @@ studio-holding = Holding branch ID
 studio-withdrawn = Withdrawn (0 = no, 1 = yes)
 studio-export = Download preview
 studio-rerun = Each download runs the current draft again. It includes up to 100 result rows from the current sample.
+studio-copy-sql = Copy SQL
+studio-sql-copied = SQL copied.
+studio-sql-selected = SQL selected. Use your device’s Copy command.
 studio-generated = SQL generated from these blocks
 studio-sampled = Source Items in sample
 studio-returned = Result rows shown
@@ -1782,9 +1922,15 @@ studio-count-refused = Could not complete the count. Check the blocks and try ag
 studio-browse = Browse full inventory
 studio-browse-hint = Each live page checks up to 1,000 Items and shows up to 100 matches in Item ID order. Continue even if a page has no matches. Inventory changes between pages may affect results.
 studio-browse-end = End of inventory.
+studio-csv-options = CSV options
+studio-csv-semicolon = Use a semicolon separator
+studio-csv-bom = Include a UTF-8 byte order mark (BOM)
 studio-full-export = Download all matches
 studio-full-export-hint = Each download shows matching items in ID order. It reflects the inventory at the start of the read. File preparation is limited to 60 seconds and 32 MiB.
 studio-full-export-refused = The export could not complete within its limits or the block definition is invalid.
+studio-edit-revision = Edit from this revision
+studio-edit-source = Editing from revision
+studio-edit-append = Save to add a new revision to this report.
 studio-history = Revision history
 studio-open-current = Open current report
 studio-saved-at = Saved at (UTC)
@@ -1805,6 +1951,14 @@ studio-import-invalid = Choose a valid version 1 report definition, up to 32 KiB
 import-mixed-review = Review source dependencies
 import-mixed-plan = Mixed COPY mapping (JSON)
 import-mixed-catalog = Catalog
+import-movement-plan = Circulation mapping (JSON)
+import-movement-review = Review loans and returns
+import-movement-confirm = Confirm loans and returns
+import-movement-done = Circulation import completed
+import-movement-open = Open loans to add
+import-movement-identified = Returns retaining the reader
+import-movement-anonymous = Returns with anonymous history
+import-movement-existing = Events already imported
 import-mixed-descriptions = Descriptions
 import-mixed-items = Items
 import-mixed-patrons = Patrons
@@ -1816,9 +1970,11 @@ import-mixed-ready = Source keys resolved
 import-mixed-outside = Source rows outside the selection
 import-mixed-open = Open loans with resolved keys
 import-mixed-returned = Returned loans with resolved keys
+import-selected-help = Choose at least one class. Supply a mapping for each registration class to include, or select a catalog member.
 import-combined-review = Review selected records
 import-combined-confirm = Confirm selected records
 import-combined-done = Selected records imported
+import-joint-copy = Optional PostgreSQL COPY table and MARCXML column (JSON)
 import-joint-member = Optional catalog member
 import-joint-create = Bibliographic records to create
 import-joint-existing = Records previously imported

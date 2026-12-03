@@ -9,6 +9,7 @@
 mod access_config;
 mod addresses;
 mod admin;
+mod auto_renew_koha_cli;
 mod background;
 mod backup_archive;
 mod backup_cli;
@@ -23,6 +24,7 @@ mod desktop;
 mod diagnostic_logs;
 mod diagnostics;
 mod draft_search;
+mod due_notices_koha_cli;
 mod file_owner;
 mod first_use;
 mod health;
@@ -60,6 +62,7 @@ mod personal_update;
 mod private_record;
 mod private_temp;
 mod process_runner;
+mod pull_koha_cli;
 mod release;
 mod repository_cli;
 mod repository_fs;
@@ -195,6 +198,15 @@ enum Command {
     /// Replays on the switched copy the desk day Koha did on the same copy, and compares
     /// each step. Writes to the data directory.
     DeskDay(desk_day_cli::DeskDayArgs),
+    /// Compares Koha's list of holds to pull on a copy of the library with the Elzevir's on
+    /// the same copy after the switch.
+    PullKoha(pull_koha_cli::PullKohaArgs),
+    /// Compares the notices before and on the due date Koha queued on a copy of the library
+    /// with those the Elzevir gives on the same copy after the switch.
+    DueNoticesKoha(due_notices_koha_cli::DueNoticesKohaArgs),
+    /// Runs the automatic renewals at the moment of Koha's run on a copy of the library and
+    /// compares the loans and result notices with Koha's. Writes to the data directory.
+    AutoRenewKoha(auto_renew_koha_cli::AutoRenewKohaArgs),
 }
 
 #[derive(Subcommand)]
@@ -320,6 +332,9 @@ fn main() -> ExitCode {
         Command::VerifyKoha(args) => verify_cli::run(&args),
         Command::ParityKoha(args) => parity_cli::run(&args),
         Command::DeskDay(args) => desk_day_cli::run(&args),
+        Command::PullKoha(args) => pull_koha_cli::run(&args),
+        Command::DueNoticesKoha(args) => due_notices_koha_cli::run(&args),
+        Command::AutoRenewKoha(args) => auto_renew_koha_cli::run(&args),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -487,7 +502,7 @@ fn web_app(
     store: &Arc<ElzevirStore>,
     index: Arc<TantivyIndex>,
     data_dir: &Path,
-    config: WebConfig,
+    (config, history_days): (WebConfig, Option<u32>),
     language: &str,
     (sources, oai, sru, printer): (
         draft_search::ScreenSources,
@@ -512,6 +527,7 @@ fn web_app(
         authorities: Arc::clone(store) as _,
         work_lists: Arc::clone(store) as _,
     };
+    let zone = config.time_zone.clone();
     let state = AppState::new(
         Arc::clone(store) as _,
         Arc::new(memory::AllocatorProbe),
@@ -523,6 +539,8 @@ fn web_app(
     .with_imports(Arc::new(import_service::WebImports {
         data_dir: data_dir.to_owned(),
         store: Arc::clone(store),
+        zone,
+        history_days,
     }))
     .map_err(|error| error.to_string())?
     .with_repository_desk(Arc::new(institution_repository::ServerDesk(
@@ -630,7 +648,25 @@ struct Background {
     long_overdue: Option<elzevir_domain::long_overdue::LongOverdueSettings>,
     expire_holds: bool,
     retention: elzevir_app::patrons::Retention,
+    /// Where an automatic renewal's period starts, and whether it sends its notices.
+    auto_renewal: (elzevir_domain::circulation::RenewalBase, bool),
     mail: Option<notice_mail::MailSettings>,
+}
+
+impl From<&config::Loaded> for Background {
+    fn from(loaded: &config::Loaded) -> Self {
+        Self {
+            time_zone: loaded.time_zone.clone(),
+            long_overdue: loaded.long_overdue,
+            expire_holds: loaded.expire_waiting_holds,
+            retention: loaded.retention,
+            auto_renewal: (
+                loaded.automatic_renewal.base,
+                loaded.automatic_renewal.notices,
+            ),
+            mail: loaded.mail.clone(),
+        }
+    }
 }
 
 impl Background {
@@ -645,7 +681,12 @@ impl Background {
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
             self.time_zone.clone(),
-            (self.long_overdue, self.expire_holds, self.retention),
+            (
+                self.long_overdue,
+                self.expire_holds,
+                self.retention,
+                self.auto_renewal,
+            ),
             instance.to_owned(),
             control.receiver(),
         ))];
@@ -719,13 +760,7 @@ fn serve_controlled(
         )?;
         let drafts = loaded.draft_sources.clone();
         let authorities = loaded.authority_sources.clone();
-        let background = Background {
-            time_zone: loaded.time_zone.clone(),
-            long_overdue: loaded.long_overdue,
-            expire_holds: loaded.expire_waiting_holds,
-            retention: loaded.retention,
-            mail: loaded.mail.clone(),
-        };
+        let background = Background::from(&loaded);
         let (oai, sru) = public_services(&loaded, &store, &index, &instance);
         let listeners = Listeners::open(&loaded, &store, &index, &instance)?;
         let app = web_app(
@@ -733,15 +768,19 @@ fn serve_controlled(
             &store,
             index,
             data_dir,
-            WebConfig {
-                secure_cookies: !settings.insecure_cookies,
-                iri_base: settings.iri_base.clone(),
-                author_table: loaded.author_table,
-                time_zone: loaded.time_zone,
-                patrons_suspend_holds: loaded.patrons_suspend_holds,
-                renewal_base: loaded.renewal_base,
-                ..WebConfig::default()
-            },
+            (
+                WebConfig {
+                    secure_cookies: !settings.insecure_cookies,
+                    iri_base: settings.iri_base.clone(),
+                    author_table: loaded.author_table,
+                    time_zone: loaded.time_zone,
+                    patrons_suspend_holds: loaded.patrons_suspend_holds,
+                    patrons_control_auto_renewal: loaded.automatic_renewal.patrons_control,
+                    renewal_base: loaded.renewal_base,
+                    ..WebConfig::default()
+                },
+                loaded.retention.reading_history_days,
+            ),
             &settings.lang,
             (
                 draft_search::ScreenSources::new(drafts, authorities, &instance)?,

@@ -59,15 +59,23 @@ struct Observed<'a> {
     occurrences: BTreeSet<Occurrence>,
 }
 
+fn can_review(c: &Connection, actor: i64, doc: &Document) -> Result<bool, String> {
+    if doc.plan().is_mixed_source() {
+        return crate::elzevir::mixed_permissions(c, actor).map_err(|_| UNAVAILABLE.into());
+    }
+    c.query_row(
+        "SELECT count(*)=2 FROM staff_permissions WHERE staff_id=?1 AND permission IN ('cataloguing','staff_interface')",
+        [actor], |r| r.get(0),
+    ).map_err(|_| UNAVAILABLE.into())
+}
+
 fn observe<'a>(
     c: &Connection,
     actor: i64,
     origin: &str,
     doc: &'a Document,
 ) -> Result<(Review, Vec<Observed<'a>>), String> {
-    let allowed:bool=c.query_row("SELECT count(*)=2 FROM staff_permissions WHERE staff_id=?1 AND permission IN ('cataloguing','staff_interface')",
-        [actor],|r|r.get(0)).map_err(|_|UNAVAILABLE)?;
-    if !allowed || origin.trim().is_empty() {
+    if origin.trim().is_empty() || !can_review(c, actor, doc)? {
         return Err("authority review unavailable for this operator or scope".into());
     }
     let mut seen = BTreeMap::new();
@@ -230,7 +238,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<WriteOutput, Fail
     if cmd.stamp != review.stamp {
         return Err(conflict());
     }
-    let sha = &doc.plan().source_sha256;
+    let sha = if doc.plan().is_mixed_source() {
+        digest(doc.original())
+    } else {
+        doc.plan().source_sha256.clone()
+    };
     let mapping = serde_json::to_string(doc.plan()).map_err(StoreError::from)?;
     c.execute("INSERT INTO authority_documents(sha256,original) VALUES(?1,?2) ON CONFLICT(sha256) DO NOTHING",params![sha,doc.original()]).map_err(StoreError::from)?;
     let mut created = Vec::new();

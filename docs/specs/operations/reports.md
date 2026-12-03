@@ -106,6 +106,16 @@ at most the first 1,000 items in ID order. The page reports when the collection
 extends beyond the sample. A run returns up to 100 rows and indicates
 truncation. Aggregates count only the sample.
 
+**Find an operator** filters the block palette by its displayed name (ignoring
+case and accents) or by an exact comparison symbol such as `<=`. Press Enter
+to focus the first match. Selecting an operator and applying it to a condition
+are separate actions. Clearing the search restores the full palette.
+
+After running a block preview, expand **SQL generated from these blocks** to
+inspect the query. Each clause starts on its own line. **Copy SQL** copies
+the displayed query with its bound `:value` placeholder. If the browser
+cannot write to the clipboard, it selects the query for manual copying.
+
 In the block editor, each integer field can be compared with the run parameter
 using `=`, `<>`, `<`, `<=`, `>`, or `>=`. For example, choose **At most the parameter**
 on **Item ID** to include the item at the cutoff. Converting SQL to blocks also
@@ -147,6 +157,12 @@ Selecting a revision shows the SQL or block JSON as it was saved. The title
 shown is the current one. This is a private read-only view. History requires
 access to the current report, and each SQL revision also requires SQL
 permission. **Open current report** returns to the editor.
+
+On an older revision, **Edit from this revision** opens its blocks or SQL
+under the current report title. Staff can preview, edit, or leave the draft.
+Saving appends a revision to that same report and preserves its history.
+If someone saves a newer revision after the editor opens, saving the
+older draft reports a conflict.
 
 In the library, **Make a copy** opens a new draft from the revision shown
 in the list. In history, it uses the selected revision. The draft carries
@@ -203,7 +219,11 @@ during generation appear in the next export. Preparation allows 60 seconds
 and 32 MiB per file, including headers and delimiters. If it reaches a limit,
 the request reports rejection before the download starts.
 
-CSV and TSV use CRLF and separate fields with a comma and tab, respectively.
+CSV defaults to a comma separator and UTF-8 without a byte order mark.
+Under **CSV options**, staff can select a semicolon separator and a UTF-8
+byte order mark independently. These choices apply to both preview and
+full inventory CSV downloads. A mark, when selected, precedes the header
+once per file. TSV always uses tabs. Both formats use CRLF.
 A search with no matches produces only a header in those formats. The
 UTF-8 JSON has `version: 1`, `scope: "full_inventory"`,
 `columns` (names in projection order), and `rows` (rows in ID

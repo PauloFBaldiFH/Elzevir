@@ -47,6 +47,7 @@
   <label><input type="checkbox" name="history_kept" value="1"{% if values.history_kept %} checked{% endif %}> {{ t.get("patron-history-consent") }}</label>
   <button type="submit">{{ t.get("registries-save") }}</button>
 </form>
+{% if let Some(section) = due_notices %}{% include "due_notices_section.html" %}{% endif %}
 {% if let Some(section) = password %}
 <section class="patron-password" aria-labelledby="password-title">
   <h2 id="password-title">{{ t.get("patron-password-title") }}</h2>

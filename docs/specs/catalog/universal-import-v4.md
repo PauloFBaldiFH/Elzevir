@@ -324,8 +324,8 @@ It binds both mappings, the private manifest, the revision and both native
 observations. One writer transaction applies both selections, including
 authority provenance and native links. A refusal in either class rolls back
 the transaction. After a lost reply, review again to distinguish previously
-committed identities from new ones. The two required recipes cover patron registrations and authorities. The
-optional catalog member is described below. Circulation requires its own review.
+committed identities from new ones. The optional catalog member is described
+below. Circulation requires its own review.
 
 Reproduce the rollback and replay evidence with
 `cargo test --locked -p elzevir --test staff_import combined_registration`.
@@ -360,3 +360,135 @@ a subject with an unresolved identifier.
 
 Run `cargo test --locked -p elzevir --test staff_import joint_catalog` to
 exercise failure at the second item, rollback, Staff confirmation and CLI replay.
+
+### Selecting native classes from a staged source set
+
+Use `import register-selected` with any nonempty combination of the following
+options in one review and confirmation. The Staff joint form uses the same
+selection. Blank recipe fields omit those classes.
+
+| Option | Selected class |
+| --- | --- |
+| `--catalog-sha256 SHA256` | The bibliographic member and its items |
+| `--plan patrons.json` | Registrations bound to the patron recipe |
+| `--authority-plan authorities.json` | Authorities bound to the authority recipe |
+
+For example, to import catalog and authorities from the same installation:
+
+```sh
+elzevir import register-selected --data-dir DIR --operator N BATCH REV \
+  --catalog-sha256 SHA256 --authority-plan authorities.json
+```
+
+Repeat the same selection with `--confirm STAMP` after review. The stamp
+covers the selected classes. Catalog-only review can resolve qualified
+identifiers to existing native authorities. Unresolved identifiers remain on
+their bibliographic occurrences and contribute to the pending count.
+
+Run `cargo test --locked -p elzevir --test staff_import all_seven_native_selections`.
+Each case stages the same three members in a fresh institution, confirms
+through Staff, and reopens the batch through the CLI. The oracle checks the
+native items, patron provenance, authority nodes, contributor link and replay.
+This matrix exercises a staged CSV and two MARCXML members. The single
+PostgreSQL COPY fixture above tests source-local dependency review.
+
+### Confirming a mixed text COPY dump
+
+Stage a single PostgreSQL text COPY dump under its installation origin. The
+patron recipe selects a COPY table with the existing positional mapping.
+For bibliographic records and authorities, select a table and column holding
+MARCXML. Each selected cell must contain exactly one record of its class.
+The catalog projection includes items present in that record. A separate item
+inventory needs its own reconciliation before it can be treated as imported.
+
+Supply the dump's digest with `--catalog-sha256` and add `--catalog-copy FILE`
+where FILE contains e.g. `{"table":"editions","column":"payload"}`. The
+authority recipe uses `"reader":"copy_marcxml"`, the same source digest and
+a `"copy":{"table":"headings","column":"payload"}` binding. The Staff
+confirmation form accepts the same catalog binding. Review and confirmation
+use the existing joint selection stamp.
+
+COPY text decoding accepts escaped backslashes, tabs, newlines and carriage
+returns. Unsupported escapes, NULL or empty payloads, an absent table or
+column, repeated record identities and truncated dumps refuse the selection.
+Empty selected authority tables may contribute zero rows. A dump supplied
+to this bounded joint adapter may occupy up to 8 MiB. After staging is
+discarded, authority evidence retains the selected XML cells and the mapping
+to their source. Each decoded XML cell in the evidence document is preceded
+by its four-byte big-endian length. Offsets address the original record within
+that document. The plan retains the SHA-256 of the complete dump.
+
+The synthetic fixture `native-mixed.sql` uses repeated COPY blocks, a private
+table and two equivalent catalog columns. Reproduce the seven selections,
+late rollback and replay with the following commands.
+
+```sh
+cargo test --locked -p elzevir-app --test import_copy_xml
+cargo test --locked -p elzevir --test staff_import seven_native_selections_from_one_copy_dump
+```
+
+The Koha reference uses MariaDB INSERT statements and external holdings.
+Its independent source counts are verified by `python3 docs/evidence/import-v4/verify.py`.
+
+### Confirming circulation against the institution
+
+Stage the circulation member with the installation origin used for its patrons
+and items. Select the circulation form on the Staff source-set page, or run
+the two CLI invocations below with the same plan. Use the stamp returned by
+the first invocation to approve its counts.
+
+```sh
+elzevir import movements --data-dir DIR --operator N BATCH REV --plan movement-plan.json
+elzevir import movements --data-dir DIR --operator N BATCH REV --plan movement-plan.json --confirm STAMP
+```
+
+The version 1 delimited adapter binds the original member digest, encoding,
+delimiter, positional columns, explicit status vocabulary and native issuing
+and return branch IDs. Each extra column needs an explicit omission. The loan,
+patron and item each have an identifier namespace within the installation.
+Preserve leading zeros. The native adapter resolves patrons through
+`patron_origins` and items through `item_origins`. An item with only a barcode
+and no matching provenance requires reconciliation. The delimited reader
+produces typed events independently of SQLite and the Staff interface.
+
+The issued, due and returned times carry an explicit UTC offset and may also
+carry a zone name. Open status requires an empty return time. Returned status
+requires a return time on or after checkout. A renewal count above zero on an
+open loan requires the latest renewal time. A returned loan can carry a known
+count with an unknown renewal time. Both the native return and the import
+preserve the latest renewal time when available. The on-site flag accepts
+`true` and `false`. The original private member remains available until the
+operator discards staging.
+
+Review checks the institution's current loans and returned intervals, source
+intervals for each resolved item, and the holding branch and availability of
+items proposed for open loans. A shared endpoint requires reconciliation
+because the source does not establish event order within that instant.
+A refusal anywhere prevents the whole write. Each selection is bounded to
+8 MiB, 4,096 movements and 100,000 existing return intervals for the affected
+items.
+
+The review shows counts for new open loans, identified returns, anonymous
+returns and previously imported events. Identifying a return requires both
+native consent and a return date inside the library's retention period in its
+time zone. The running server uses the active configuration. Confirmation
+rechecks permissions, identities, ledger conflicts and privacy on the writer.
+The import writes the ledger directly, without executing desk workflows for
+notices, charges or holds. Subsequent desk operations handle the open loans
+normally.
+
+A durable receipt binds a digest of the scoped loan key to the digest of the
+approved mapping and original. It contains no patron or item reference.
+Reviewing and confirming the identical source after a native checkin skips
+the original event. Reusing a loan key with changed bytes or mapping requires
+reconciliation, including when the newer extract has additional rows.
+
+The fixtures `movements.csv` and `movement-plan.json` in
+`crates/elzevir-store/tests/data/import-v4/` describe one open loan and two
+returns. Reproduce the reader checks, native privacy decisions, transaction
+rollback, and replay after a desk checkin with the following commands.
+
+```sh
+cargo test --locked -p elzevir-app --test import_movements
+cargo test --locked -p elzevir --test staff_import movements_
+```

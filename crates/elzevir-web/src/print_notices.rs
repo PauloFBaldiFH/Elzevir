@@ -7,7 +7,9 @@ use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::loans::ScheduledRenewal;
 use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, PendingNotice};
+use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill};
 use elzevir_web_templates::{I18n, PrintedNotice, StaffPrintNotices};
@@ -27,18 +29,26 @@ const PAGE: usize = 200;
 /// The subject and the text of a notice, in the language of `t`.
 #[must_use]
 pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (String, String) {
+    // An overdue Item "was due"; one due soon or today "is due".
+    let due_key = match notice.about {
+        NoticeAbout::Advance | NoticeAbout::Due | NoticeAbout::AutoRenewal => "notice-due-item",
+        NoticeAbout::Overdue(_) | NoticeAbout::HoldWaiting(_) => "notice-overdue-item",
+    };
     let item_line = |item: &NoticeItem| match &item.due {
-        Some(due) => t.get_texts(
-            "notice-overdue-item",
-            &[
-                ("title", &item.title),
-                ("barcode", &item.barcode),
-                (
-                    "date",
-                    &shown(t, due.with_time_zone(time_zone.clone()).date()),
-                ),
-            ],
-        ),
+        Some(due) => {
+            let date = shown(t, due.with_time_zone(time_zone.clone()).date());
+            let (key, reason) = item.renewal.map_or((due_key, None), renewal_line);
+            let reason = reason.map(|reason| t.get(reason)).unwrap_or_default();
+            t.get_texts(
+                key,
+                &[
+                    ("title", &item.title),
+                    ("barcode", &item.barcode),
+                    ("date", &date),
+                    ("reason", &reason),
+                ],
+            )
+        }
         None => t.get_texts(
             "notice-hold-item",
             &[("title", &item.title), ("barcode", &item.barcode)],
@@ -53,6 +63,9 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
     let (kind, until) = match notice.about {
         NoticeAbout::Overdue(level) => (NoticeTextKind::Overdue(level), None),
         NoticeAbout::HoldWaiting(until) => (NoticeTextKind::Hold, Some(shown(t, until))),
+        NoticeAbout::Advance => (NoticeTextKind::Advance, None),
+        NoticeAbout::Due => (NoticeTextKind::Due, None),
+        NoticeAbout::AutoRenewal => (NoticeTextKind::AutoRenewal, None),
     };
     let text = notice
         .text
@@ -65,6 +78,44 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         ("date", until.as_deref().unwrap_or_default()),
     ];
     (fill(&text.subject, &values), fill(&text.body, &values))
+}
+
+/// The line of an Item in a result notice, and the message of a refusal's reason
+/// (docs/specs/circulation/automatic-renewal.md, item 14).
+const fn renewal_line(result: AutoRenewal) -> (&'static str, Option<&'static str>) {
+    match result {
+        AutoRenewal::Renewed { last: false } => ("notice-renewal-renewed", None),
+        AutoRenewal::Renewed { last: true } => ("notice-renewal-last", None),
+        AutoRenewal::Refused(why) => ("notice-renewal-refused", Some(reason_key(why))),
+    }
+}
+
+/// The message of why the run did not renew a loan.
+const fn reason_key(why: AutoRenewalRefusal) -> &'static str {
+    use AutoRenewalRefusal as Why;
+    match why {
+        Why::OnSite => "notice-renewal-on-site",
+        Why::TooLate => "notice-renewal-too-late",
+        Why::TooSoon => "notice-renewal-too-soon",
+        Why::TooMany => "notice-renewal-too-many",
+        Why::Overdue => "notice-renewal-overdue",
+        Why::TooMuchOwing => "notice-renewal-owing",
+        Why::OnHold => "notice-renewal-on-hold",
+    }
+}
+
+/// A loan's automatic renewal as the lists show it: the mark, with the reason of a refusal
+/// other than too soon (docs/specs/circulation/automatic-renewal.md, item 17).
+#[must_use]
+pub(crate) fn scheduled_text(t: &I18n, scheduled: ScheduledRenewal) -> String {
+    match scheduled.last {
+        Some(AutoRenewal::Refused(why)) if why != AutoRenewalRefusal::TooSoon => t.get_with(
+            "loans-auto-renew-refused",
+            "reason",
+            &t.get(reason_key(why)),
+        ),
+        _ => t.get("loans-auto-renew"),
+    }
 }
 
 /// The built-in text of a notice in the language of `t`, with its placeholders, which a
@@ -82,6 +133,9 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
             ("notice-overdue-subject-3", "notice-overdue-body")
         }
         NoticeTextKind::Hold => ("notice-hold-subject", "notice-hold-body"),
+        NoticeTextKind::Advance => ("notice-advance-subject", "notice-advance-body"),
+        NoticeTextKind::Due => ("notice-due-subject", "notice-due-body"),
+        NoticeTextKind::AutoRenewal => ("notice-renewal-subject", "notice-renewal-body"),
     };
     let placeholders =
         ["name", "library", "items", "date"].map(|name| (name, format!("{{{name}}}")));
@@ -188,5 +242,25 @@ pub(crate) async fn mark_printed(
     match marked {
         Ok(Ok(())) => Redirect::to(&format!("{PATH}?marked={count}")).into_response(),
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_loan_shows_the_mark_and_the_reason_of_a_refusal() {
+        let t = I18n::english().unwrap();
+        let shown = |last| scheduled_text(&t, ScheduledRenewal { last });
+        assert_eq!(shown(None), "Automatic renewal");
+        assert_eq!(
+            shown(Some(AutoRenewal::Refused(AutoRenewalRefusal::TooSoon))),
+            "Automatic renewal"
+        );
+        assert_eq!(
+            shown(Some(AutoRenewal::Refused(AutoRenewalRefusal::OnHold))),
+            "Automatic renewal: not renewed, another patron has a hold on it."
+        );
     }
 }

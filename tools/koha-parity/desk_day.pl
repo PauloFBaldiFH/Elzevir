@@ -18,6 +18,8 @@ use C4::Context;
 use C4::Circulation qw( AddIssue AddRenewal AddReturn CanBookBeIssued CanBookBeRenewed LostItem );
 use C4::Reserves    qw( AddReserve CalculatePriority CanBookBeReserved CanItemBeReserved );
 use Koha::DateUtils qw( dt_from_string );
+use Koha::Account::CreditType;
+use Koha::Account::CreditTypes;
 use Koha::Account::Lines;
 use Koha::Holds;
 use Koha::Items;
@@ -150,17 +152,41 @@ sub hold {
     return $placed ? 'ok priority ' . $placed->priority : 'unknown';
 }
 
+# A payment, or a settlement of the plan's `credit` (item 4): `Replacement` and
+# `Compensation` are credit types the library makes in Koha, made here when missing.
 sub pay {
     my ( $step, $patron ) = @_;
     desk( $patron->branchcode );
+    my $type = uc( $step->{credit} // 'Payment' );
+    unless ( Koha::Account::CreditTypes->find($type) ) {
+        Koha::Account::CreditType->new(
+            { code => $type, description => ucfirst( lc $type ), can_be_added_manually => 1 } )->store;
+    }
     $patron->account->pay(
         {
             amount     => $step->{amount_cents} / 100,
-            type       => 'PAYMENT',
+            type       => $type,
             library_id => $patron->branchcode,
             interface  => 'intranet',
         }
     );
+    return 'ok';
+}
+
+# Voids the patron's newest credit that is not void yet (item 4); with no staff member, as
+# `commandline`, so that `manager_id` and the branch stay empty.
+sub void_credit {
+    my ($patron) = @_;
+    my $credit = Koha::Account::Lines->search(
+        {
+            borrowernumber => $patron->borrowernumber,
+            credit_type_code => { '!=' => undef },
+            -or => [ status => undef, status => { '!=' => 'VOID' } ],
+        },
+        { order_by => { -desc => 'accountlines_id' }, rows => 1 }
+    )->next;
+    return 'none' unless $credit;
+    $credit->void( { interface => 'commandline' } );
     return 'ok';
 }
 
@@ -178,6 +204,8 @@ for my $step (@$plan) {
     my $answer;
     if ( $op eq 'pay' ) {
         $answer = $patron ? pay( $step, $patron ) : 'unknown';
+    } elsif ( $op eq 'void' ) {
+        $answer = $patron ? void_credit($patron) : 'unknown';
     } elsif ( !$item ) {
         $answer = 'unknown';
     } elsif ( $op eq 'checkout' ) {

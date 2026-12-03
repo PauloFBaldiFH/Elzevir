@@ -14,27 +14,29 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
    - `lose`: `itemnumber`, and `lost` (default 1): the Item is marked lost from its page.
    - `renew`: `itemnumber`.
    - `hold`: `borrowernumber`, `itemnumber`, and `level`, `record` (the default) or `item`. A record hold names its record through one of its Items.
-   - `pay`: `borrowernumber` and `amount_cents`.
+   - `pay`: `borrowernumber`, `amount_cents`, and `credit` (default `Payment`): `Payment`, `Writeoff`, `Replacement` or `Compensation` ([account](../circulation/account.md), item 34).
+   - `void`: `borrowernumber`: the patron's newest credit that is not void yet is voided ([account](../circulation/account.md), item 28).
 
    At most 10,000 steps.
 
 ### The day on Koha
 
 2. `tools/koha-parity/desk_day.pl --on-a-copy PLAN.json` runs inside the Koha of the copy (`koha-shell <instance> -c 'perl desk_day.pl ...'`), on the oracle VM or on Paulo's machine, never in the cloud. **It writes to the database**: without `--on-a-copy` it refuses to start. The copy is backed up before and restored after, as in the 6.3 runs.
-3. The desk of each step is the branch where the Item is (`holdingbranch`) for `checkout`, `checkin` and `renew`, and the patron's branch for `hold` and `pay`. Each step runs at Koha's clock, which is written with the step, to the minute.
+3. The desk of each step is the branch where the Item is (`holdingbranch`) for `checkout`, `checkin` and `renew`, and the patron's branch for `hold`, `pay` and `void`. Each step runs at Koha's clock, which is written with the step, to the minute.
 4. What each step does, with Koha's own functions:
    - `checkout`: `C4::Circulation::CanBookBeIssued`. If anything is impossible, the answer is `impossible` with the sorted keys (`DEBT`, `TOO_MANY`, `DEBARRED`, …). If something needs confirming and the step does not confirm, the answer is `confirm` with the sorted keys. Otherwise `AddIssue`, and the answer is `ok` with the due date.
    - `checkin`: `C4::Circulation::AddReturn` at the desk. The answer is `ok`, or `not_on_loan` (`NotIssued`), with the hold the Item found (`ResFound`, by status and `borrowernumber`), or `none`.
    - `renew`: `CanBookBeRenewed` as the staff desk asks it; when it allows, `AddRenewal`, and the answer is `ok` with the new due date; otherwise Koha's reason.
    - `hold`: `CanBookBeReserved` for a record hold, `CanItemBeReserved` for an item hold, with the patron's branch for pickup. When the status is `OK`, `AddReserve`, and the answer is `ok` with the hold's priority; otherwise the status.
-   - `pay`: `Koha::Account::pay` of the amount, a payment at the desk. The answer is `ok`.
+   - `pay`: `Koha::Account::pay` of the amount at the desk, with the credit type of `credit` in capitals (`PAYMENT`, `WRITEOFF`, `REPLACEMENT`, `COMPENSATION`). Koha installs no `REPLACEMENT` or `COMPENSATION`; the script adds the missing one as a credit type the staff may add by hand, as a library would in its settings. The answer is `ok`.
+   - `void`: `Koha::Account::Line::void` of the patron's newest credit whose status is not `VOID`, with no staff member (`commandline`). The answer is `ok`, or `none` when the patron has no such credit.
    - `lose`: as `catalogue/updateitem.pl` with `cud-set_lost`: the Item's `itemlost` is set and stored, then `C4::Circulation::LostItem` with `moredetail`. The answer is `ok`, or `unchanged` when the Item already had that number.
 5. After each step it writes the **balance** of the step's patron: the total of the patron's outstanding debits (`outstanding_debits->total_outstanding`), in cents. For a checkin, a renewal and a loss, the patron is the one who had the loan; a checkin of an Item not on loan reads the patron the step names. It also writes the patron's **account lines**, oldest first, each as the debit or credit type, the status (`-` for none), the amount and the outstanding amount in cents, credits negative: `LOST FOUND 4500 0`. A step whose numbers do not exist in the copy is answered `unknown` and changes nothing.
 6. **Output:** JSON on standard output: the Koha version, and each step as it was given, with `at` (Koha's clock, `YYYY-MM-DD HH:MM`), `answer`, `balance_cents` and `lines`. No name, card number or barcode is written.
 
 ### The day on the Elzevir
 
-7. `elzevir desk-day --data-dir DIR --on-a-copy DAY.json` reads Koha's output and the folder after `switch-from-koha` of the same copy (before Koha's day). **It writes**: each step goes through the writer thread as the desk command (`circ.checkout`, `circ.checkin`, `circ.renew`, `circ.place_hold`, `circ.pay`), at the step's `at`, in the library's time zone. Without `--on-a-copy` it refuses to start.
+7. `elzevir desk-day --data-dir DIR --on-a-copy DAY.json` reads Koha's output and the folder after `switch-from-koha` of the same copy (before Koha's day). **It writes**: each step goes through the writer thread as the desk command (`circ.checkout`, `circ.checkin`, `circ.renew`, `circ.place_hold`, `circ.pay`, `circ.void`), at the step's `at`, in the library's time zone. Without `--on-a-copy` it refuses to start.
 8. The numbers are found through what the switch kept: the Item by `item_origins` (`koha.itemnumber`), the patron by `koha_keys`. The desk is the branch where the Item is, or the patron's branch, as in item 3. The patron of a checkin is the loan's patron before the checkin.
 9. The answers are written with Koha's words:
    - checkout: the reasons a checkout is impossible and the confirmations, with the keys Koha gives them (the same keys the SIP2 server answers with); a checkout confirmed through goes through with `confirmed`; `ok` with the due date.
@@ -42,6 +44,7 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
    - renew: the reasons of [koha-parity.md](koha-parity.md), item 7, or `ok` with the new due date.
    - hold: `ok` with the priority, or the status Koha gives the refusal (`tooManyReserves`, `tooManyHoldsForThisRecord`, `itemAlreadyOnHold`, `notReservable`, `debarred`, …).
    - pay: `ok`.
+   - void: `ok`, or `none`.
    - lose: `ok`, or `unchanged`.
    - balance: what the patron owes after the step, and the account lines written as in item 5. The lines are compared only when Koha's day has them, so a day recorded before they were still compares.
 10. **Report:** how many steps, how many gave the same answer and the same balance, and each divergence by its position in the plan, with the kind of step and both answers. The values are keys, dates, priorities and amounts, never personal data. The command ends with an error when any step differs, so that a script can stop on it. A step that cannot be done on the Elzevir (the Item or the patron did not come) is a divergence, with that cause.

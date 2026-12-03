@@ -1,0 +1,421 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Holds through the running server: the list of holds to pull
+//! (docs/specs/circulation/holds-to-pull.md, items 7 and 8) and cancelling with a reason
+//! (docs/specs/circulation/holds.md, items 20 to 22).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::catalog::{
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
+    NewRecord, RecordItems,
+};
+use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::holds::{HoldLevel, HoldRequest};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_app::staff::{Permission, hash_password};
+use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::patron::Enrolment;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+fn csrf(page: &str) -> &str {
+    page.split_once("name=\"csrf\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+}
+
+fn session_cookie(response: &str, name: &str) -> String {
+    let line = response
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with(&format!("set-cookie: {name}="))
+        })
+        .unwrap();
+    line.split_once(": ")
+        .unwrap()
+        .1
+        .split_once(';')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+/// Signs in and returns the `Cookie:` header line of the session.
+fn sign_in(address: SocketAddr, login: &str) -> String {
+    let page = request(address, "GET", "/equipe/login", "", "");
+    let cookie = session_cookie(&page, "elzevir_login_csrf");
+    let headers =
+        format!("Cookie: {cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n");
+    let signed = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &headers,
+        &format!(
+            "login={login}&password=synthetic-password&csrf={}",
+            csrf(&page)
+        ),
+    );
+    assert!(signed.starts_with("HTTP/1.0 303 "), "{signed}");
+    format!("Cookie: {}\r\n", session_cookie(&signed, "elzevir_session"))
+}
+
+fn assert_status(response: &str, expected: u16) {
+    assert!(
+        response.starts_with(&format!("HTTP/1.0 {expected} ")),
+        "{response}"
+    );
+}
+
+fn item(barcode: &str, call_number: &str) -> ItemData {
+    ItemData {
+        issue_statement: None,
+        enumeration: None,
+        chronology: None,
+        barcode: Some(barcode.to_owned()),
+        inventory_number: None,
+        home_branch: "B1".to_owned(),
+        holding_branch: "B1".to_owned(),
+        item_type: "P1".to_owned(),
+        call_number: Some(call_number.to_owned()),
+        location: None,
+        collection: None,
+        price: None,
+        replacement_price: None,
+        copy_number: None,
+        status: ItemStatus::default(),
+        acquired_on: None,
+    }
+}
+
+/// "Dom Casmurro" with two Items on the shelf at the branch `B1`.
+fn shelve(store: &ElzevirStore) {
+    let WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) = submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: "Dom Casmurro".to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: "Dom Casmurro".to_owned(),
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    for (barcode, call_number) in [("0002", "869.3 A474d"), ("0001", "869.3 A474d ex.2")] {
+        submit(
+            store,
+            WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
+                instance,
+                item: item(barcode, call_number),
+            }))),
+        );
+    }
+}
+
+/// Two staff accounts, a branch, Ana Silva, a record with two Items on the shelf and Ana's
+/// hold on it, placed on 2026-11-20. Returns Ana's id.
+fn library(data: &Path) -> i64 {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for (login, permission) in [
+        ("cir", Permission::Circulation),
+        ("cat", Permission::Cataloguing),
+    ] {
+        submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: [Permission::StaffInterface, permission].into(),
+            }),
+        );
+    }
+    for (table, code, name) in [
+        (CodeTable::Branch, "B1", "Central"),
+        (CodeTable::ItemType, "P1", "Livros"),
+    ] {
+        submit(
+            &store,
+            WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+                table,
+                code: code.to_owned(),
+                name: name.to_owned(),
+            }])),
+        );
+    }
+    let central = store.codes().unwrap().branches.first().unwrap().id;
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Estudante".to_owned(),
+            enrolment: Enrolment::Months(12),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let WriteOutput::Patrons(PatronOutput::Added(ana)) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+            cardnumber: "000123".to_owned(),
+            surname: "Silva".to_owned(),
+            first_name: Some("Ana".to_owned()),
+            cpf: None,
+            date_of_birth: None,
+            email: None,
+            phone: None,
+            address: None,
+            branch: central,
+            category,
+            enrolled: date(2026, 1, 31),
+            expires: None,
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        }))),
+    ) else {
+        panic!("no patron");
+    };
+    shelve(&store);
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values: vec![("reservesallowed".to_owned(), Some("5".to_owned()))],
+        })),
+    );
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+            patron: ana,
+            barcode: "0001".to_owned(),
+            level: HoldLevel::Record,
+            pickup: central,
+            at: "2026-11-20T10:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+            by_patron: false,
+        })),
+    );
+    store.shutdown().unwrap();
+    ana.0
+}
+
+#[test]
+fn the_list_shows_the_items_to_pull_to_the_circulation_staff() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let cat = sign_in(address, "cat");
+    let path = "/equipe/circulacao/separar?de=2026-11-18&ate=2026-11-20&biblioteca=";
+    assert_status(&request(address, "GET", path, &cat, ""), 403);
+    assert!(
+        request(address, "GET", "/equipe/barra", &cir, "").contains("/equipe/circulacao/separar")
+    );
+
+    let page = request(address, "GET", path, &cir, "");
+    assert_status(&page, 200);
+    assert!(
+        page.contains("<h2 class=\"pull-title\">Dom Casmurro</h2>"),
+        "{page}"
+    );
+    assert!(page.contains(&format!(
+        "<a href=\"/equipe/leitores/{ana}\">Silva, Ana</a>"
+    )));
+    assert!(page.contains("1 title, 1 Item to pull"), "{page}");
+    assert!(page.contains("1 patron waiting, 2 on the shelf"), "{page}");
+    assert!(
+        page.contains(
+            "Holds placed from 2026-11-18 to 2026-11-20, on the shelves of every branch."
+        )
+    );
+    // The Items follow the shelf: call number order.
+    let first = page.find("869.3 A474d</td>").unwrap();
+    let second = page.find("869.3 A474d ex.2</td>").unwrap();
+    assert!(first < second);
+    assert!(page.contains("<option value=\"\">Every branch</option>"));
+
+    // The default days end today, long after the hold was placed.
+    let today = request(address, "GET", "/equipe/circulacao/separar", &cir, "");
+    assert_status(&today, 200);
+    assert!(today.contains("No Item on the shelves fills a hold placed in these days."));
+    let swapped = request(
+        address,
+        "GET",
+        "/equipe/circulacao/separar?de=2026-11-21&ate=2026-11-20",
+        &cir,
+        "",
+    );
+    assert!(swapped.contains("The first day comes after the last day."));
+    assert!(!swapped.contains("pull-rows"));
+    assert_status(
+        &request(
+            address,
+            "GET",
+            "/equipe/circulacao/separar?de=20/11/2026",
+            &cir,
+            "",
+        ),
+        400,
+    );
+    assert_status(
+        &request(
+            address,
+            "GET",
+            "/equipe/circulacao/separar?biblioteca=999",
+            &cir,
+            "",
+        ),
+        404,
+    );
+    drop(server);
+}
+
+/// The value after the first `marker` on the page, up to the closing quote.
+fn after<'a>(page: &'a str, marker: &str) -> &'a str {
+    page.split_once(marker)
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+}
+
+#[test]
+fn the_desk_cancels_a_hold_with_a_reason_of_the_library() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let cat = sign_in(address, "cat");
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let reasons = "/equipe/circulacao/motivos";
+    assert_status(&request(address, "GET", reasons, &cat, ""), 403);
+    let empty = request(address, "GET", reasons, &cir, "");
+    assert_status(&empty, 200);
+    let token = csrf(&empty).to_owned();
+    let post = |path: &str, body: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &form,
+            &format!("csrf={token}&{body}"),
+        )
+    };
+    let added = post(reasons, "name=Exemplar+danificado");
+    assert!(added.contains("value=\"Exemplar danificado\""), "{added}");
+    assert_status(&post(reasons, "name=exemplar+DANIFICADO"), 422);
+    let reason = after(&added, "name=\"id\" value=\"").to_owned();
+
+    let record = format!("/equipe/leitores/{ana}");
+    let page = request(address, "GET", &record, &cir, "");
+    assert!(page.contains(&format!(
+        "<option value=\"{reason}\">Exemplar danificado</option>"
+    )));
+    let hold = after(&page, "value=\"cancel:").to_owned();
+    let cancelled = post(
+        &format!("{record}/reservas"),
+        &format!("op=cancel:{hold}&reason={reason}"),
+    );
+    assert!(cancelled.contains("Hold cancelled."), "{cancelled}");
+    drop(server);
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let kept: String = db
+        .query_row("SELECT cancellation_reason FROM ended_holds", [], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(kept, "Exemplar danificado");
+}

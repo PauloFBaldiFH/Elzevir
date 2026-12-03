@@ -10,7 +10,7 @@
 use std::sync::Arc;
 
 use elzevir_app::printing::{
-    CardTexts, MAX_CARDS, MAX_LABELS, PatronCard, PrintError, Printer, SpineLabel,
+    CardTexts, MAX_CARDS, MAX_LABELS, PatronCard, PrintError, Printer, Receipt, SpineLabel,
 };
 use serde_json::json;
 use typst::diag::{FileError, FileResult};
@@ -27,6 +27,9 @@ pub const SPINE_LABELS: &str = include_str!("../templates/spine-labels.typ");
 /// The patron card template built into the binary.
 pub const PATRON_CARDS: &str = include_str!("../templates/patron-cards.typ");
 
+/// The receipt template built into the binary.
+pub const RECEIPTS: &str = include_str!("../templates/receipts.typ");
+
 /// The library's own templates; each one absent is the built-in one.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Templates {
@@ -34,6 +37,8 @@ pub struct Templates {
     pub spine_labels: Option<String>,
     /// Patron cards.
     pub patron_cards: Option<String>,
+    /// Receipts.
+    pub receipts: Option<String>,
 }
 
 /// Typesets the documents with Typst.
@@ -41,6 +46,7 @@ pub struct Templates {
 pub struct TypstPrinter {
     spine_labels: Arc<str>,
     patron_cards: Arc<str>,
+    receipts: Arc<str>,
     fonts: Arc<Fonts>,
 }
 
@@ -54,6 +60,7 @@ impl TypstPrinter {
         Self {
             spine_labels: or(templates.spine_labels, SPINE_LABELS),
             patron_cards: or(templates.patron_cards, PATRON_CARDS),
+            receipts: or(templates.receipts, RECEIPTS),
             fonts: Arc::new(Fonts::embedded()),
         }
     }
@@ -91,6 +98,10 @@ impl Printer for TypstPrinter {
             &self.patron_cards,
             &json!({ "cards": cards, "texts": texts }),
         )
+    }
+
+    fn receipt(&self, receipt: &Receipt) -> Result<Vec<u8>, PrintError> {
+        self.render(&self.receipts, &json!({ "receipt": receipt }))
     }
 }
 
@@ -263,6 +274,39 @@ mod tests {
             expires: Some("19/11/2027".to_owned()),
             bars: elzevir_domain::labels::code39(cardnumber),
         }
+    }
+
+    #[test]
+    fn a_receipt_is_typeset_on_one_page() {
+        let row = |what: &str| elzevir_app::printing::ReceiptRow {
+            what: what.to_owned(),
+            amount: "2,00".to_owned(),
+        };
+        let receipt = Receipt {
+            title: "Recibo de pagamento".to_owned(),
+            branch: Some("Biblioteca Central".to_owned()),
+            day: "03/12/2026".to_owned(),
+            number: 42,
+            patron: "Recebido de Ana Silva".to_owned(),
+            cardnumber: "000123".to_owned(),
+            void: true,
+            paid: vec![row("Multa por atraso · Dom Casmurro"), row("Taxa")],
+            available: Some("1,00".to_owned()),
+            total: "5,00".to_owned(),
+            owed: "0,00".to_owned(),
+            texts: elzevir_app::printing::ReceiptTexts::default(),
+        };
+        let pdf = TypstPrinter::default().receipt(&receipt).unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+        assert!(String::from_utf8_lossy(&pdf).contains("/Count 1"));
+        let bare = Receipt {
+            branch: None,
+            void: false,
+            paid: Vec::new(),
+            available: None,
+            ..receipt
+        };
+        assert!(TypstPrinter::default().receipt(&bare).is_ok());
     }
 
     #[test]

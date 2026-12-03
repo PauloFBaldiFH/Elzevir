@@ -3,9 +3,11 @@
 
 pub use elzevir_data::RuleKind;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::circulation_rules::{
     CirculationRule, RuleScopeKey, RuleValueError, checked_value,
 };
+use elzevir_domain::due_notice::{DueNotices, DueNoticesError};
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_domain::notice::{LevelsError, OverdueLevel, Transports};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
@@ -14,7 +16,7 @@ use elzevir_domain::suspension::RestrictionKind;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
 
-use crate::accounts::{Paid, PayRefusal, PaymentRequest};
+use crate::accounts::{Paid, PayRefusal, PaymentRequest, VoidRefusal, VoidRequest, Voided};
 use crate::calendar::CalendarChange;
 use crate::holds::{
     HoldAside, HoldCancellation, HoldPlaced, HoldRefused, HoldRequest, HoldSuspensionRequest,
@@ -45,6 +47,8 @@ pub enum CirculationCommand {
     Renew(RenewRequest),
     /// Pays or writes off what a patron owes (docs/specs/circulation/account.md).
     Pay(PaymentRequest),
+    /// Voids a credit (docs/specs/circulation/account.md, items 28 to 33).
+    VoidCredit(VoidRequest),
     /// Changes the lost, damaged or withdrawn status of an Item
     /// (docs/specs/circulation/lost-items.md).
     SetItemStatus(crate::item_status::ItemStatusChange),
@@ -54,6 +58,9 @@ pub enum CirculationCommand {
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
     CancelHold(HoldCancellation),
+    /// Adds, renames or removes a reason for cancelling holds
+    /// (docs/specs/circulation/holds.md, items 20 to 24).
+    ChangeCancellationReason(crate::hold_reasons::ReasonChange),
     /// Sets a checked-in Item aside for the hold it answers (docs/specs/circulation/holds.md).
     SetHoldAside(HoldAside),
     /// Suspends or resumes a hold (docs/specs/circulation/holds.md, item 19).
@@ -124,6 +131,75 @@ pub enum CirculationCommand {
         /// When, in the library's time zone.
         at: Zoned,
     },
+    /// Replaces the notices before and on the due date a category's new patrons start from
+    /// (docs/specs/circulation/due-notices.md).
+    SetDueNotices {
+        /// The patron category.
+        category: PatronCategoryId,
+        /// The preferences; none is no notice.
+        notices: DueNotices,
+    },
+    /// Queues the notices before and on the due date: the daily run
+    /// (docs/specs/circulation/due-notices.md).
+    QueueDueNotices {
+        /// When, in the library's time zone.
+        at: Zoned,
+    },
+    /// Renews the loans marked for automatic renewal: the daily run
+    /// (docs/specs/circulation/automatic-renewal.md).
+    AutoRenew {
+        /// When, in the library's time zone.
+        at: Zoned,
+        /// Where a renewal's new period starts (Koha: `AutomaticRenewalPeriodBase`).
+        base: RenewalBase,
+        /// Whether the result notices are queued (Koha: `AutoRenewalNotices`).
+        notices: bool,
+    },
+}
+
+impl CirculationCommand {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::SetRules(_) => "circ.set_rules",
+            Self::ChangeCalendar(_) => "circ.change_calendar",
+            Self::Checkout(_) => "circ.checkout",
+            Self::Checkin(_) => "circ.checkin",
+            Self::Renew(_) => "circ.renew",
+            Self::Pay(_) => "circ.pay",
+            Self::VoidCredit(_) => "circ.void",
+            Self::SetItemStatus(_) => "circ.set_item_status",
+            Self::ChangeStatusName(_) => "circ.change_status_name",
+            Self::PlaceHold(_) => "circ.place_hold",
+            Self::CancelHold(_) => "circ.cancel_hold",
+            Self::ChangeCancellationReason(_) => "circ.change_cancellation_reason",
+            Self::SetHoldAside(_) => "circ.set_hold_aside",
+            Self::ChargeOverdues { .. } => "circ.charge_overdues",
+            Self::MarkLongOverdue { .. } => "circ.mark_long_overdue",
+            Self::ExpireHolds { .. } => "circ.expire_holds",
+            Self::SuspendHold(_) => "circ.suspend_hold",
+            Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
+            Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
+            Self::MarkNotice { .. } => "circ.mark_notice",
+            Self::SetHoldNotice { .. } => "circ.set_hold_notice",
+            Self::SetNoticeText { .. } => "circ.set_notice_text",
+            Self::LiftRestriction { .. } => "circ.lift_restriction",
+            Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
+            Self::SetDueNotices { .. } => "circ.set_due_notices",
+            Self::QueueDueNotices { .. } => "circ.queue_due_notices",
+            Self::AutoRenew { .. } => "circ.auto_renew",
+        }
+    }
+}
+
+/// Whose notices before and on the due date.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum DueNoticeOwner {
+    /// A patron's own.
+    Patron(PatronId),
+    /// A category's, which its new patrons start from.
+    Category(PatronCategoryId),
 }
 
 /// The overdue notice levels of a branch, or of any branch, for a patron category.
@@ -146,6 +222,8 @@ pub struct NoticeRules {
     pub holds: Vec<(PatronCategoryId, Transports)>,
     /// The texts the library wrote, in place of the built-in ones.
     pub texts: Vec<(NoticeTextKind, NoticeText)>,
+    /// The notices before and on the due date of each category with any.
+    pub due: Vec<(PatronCategoryId, DueNotices)>,
 }
 
 /// A change the notices screen makes.
@@ -159,6 +237,13 @@ pub enum NoticeChange {
         category: PatronCategoryId,
         /// How the notice goes out; neither is no notice.
         transports: Transports,
+    },
+    /// `circ.set_due_notices`.
+    Due {
+        /// The patron category.
+        category: PatronCategoryId,
+        /// The preferences its new patrons start from.
+        notices: DueNotices,
     },
     /// `circ.set_notice_text`.
     Text {
@@ -183,6 +268,9 @@ impl NoticeChange {
                 transports,
             },
             Self::Text { kind, text } => CirculationCommand::SetNoticeText { kind, text },
+            Self::Due { category, notices } => {
+                CirculationCommand::SetDueNotices { category, notices }
+            }
         }
     }
 }
@@ -219,6 +307,8 @@ pub enum CirculationOutput {
     Renewed(Renewed),
     /// A payment or write-off was made.
     Paid(Paid),
+    /// A credit was voided.
+    Voided(Voided),
     /// The daily run went through the overdue loans.
     OverduesCharged(OverduesCharged),
     /// What the run of long overdue Items did.
@@ -227,6 +317,8 @@ pub enum CirculationOutput {
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.
     HoldCancelled,
+    /// A cancellation reason was added, renamed or removed.
+    CancellationReasonChanged,
     /// An Item was set aside for a hold.
     HoldSetAside(SetAside),
     /// How many waiting holds were cancelled for being past their last day.
@@ -259,6 +351,20 @@ pub enum CirculationOutput {
     OverdueNoticesQueued {
         /// Notices queued.
         queued: usize,
+    },
+    /// A category's notices before and on the due date were set.
+    DueNoticesSet,
+    /// How many notices before and on the due date the daily run queued.
+    DueNoticesQueued {
+        /// Notices queued.
+        queued: usize,
+    },
+    /// What the daily run of automatic renewals did.
+    AutoRenewed {
+        /// Loans renewed.
+        renewed: usize,
+        /// Loans looked at and not renewed.
+        refused: usize,
     },
 }
 
@@ -327,9 +433,15 @@ pub enum CirculationRefusal {
     /// A payment or write-off was refused.
     #[error(transparent)]
     Pay(#[from] PayRefusal),
+    /// A void was refused.
+    #[error(transparent)]
+    Void(#[from] VoidRefusal),
     /// A hold was refused, or could not be cancelled.
     #[error(transparent)]
     Hold(#[from] HoldRefused),
+    /// A change to the cancellation reasons was refused.
+    #[error(transparent)]
+    Reason(#[from] crate::hold_reasons::ReasonRefusal),
     /// The patron has no restriction of that kind.
     #[error("the patron has no such restriction")]
     NoRestriction,
@@ -342,6 +454,9 @@ pub enum CirculationRefusal {
     /// A notice text was refused.
     #[error(transparent)]
     NoticeText(#[from] NoticeTextError),
+    /// The notices before and on the due date were refused.
+    #[error(transparent)]
+    DueNotices(#[from] DueNoticesError),
 }
 
 impl CirculationRefusal {
@@ -372,7 +487,9 @@ impl CirculationRefusal {
             Self::Checkin(refusal) => refusal.message_key(),
             Self::Renew(refusal) => refusal.message_key(),
             Self::Pay(refusal) => refusal.message_key(),
+            Self::Void(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
+            Self::Reason(refusal) => refusal.message_key(),
             Self::NoticeLevels(_) => "notices-error-levels",
             Self::NoticeText(NoticeTextError::Empty) => "notices-error-text-empty",
             Self::NoticeText(NoticeTextError::TooLong) => "notices-error-text-long",
@@ -380,6 +497,7 @@ impl CirculationRefusal {
             Self::NoticeText(NoticeTextError::UnknownPlaceholder(_)) => {
                 "notices-error-text-placeholder"
             }
+            Self::DueNotices(DueNoticesError::Days) => "due-notices-error-days",
             Self::NoRestriction => "restriction-error-none",
             Self::ItemStatus(refusal) => refusal.message_key(),
         }

@@ -52,6 +52,9 @@ pub struct HoldCancellation {
     /// desk (Koha: `Koha::Hold::is_cancelable_from_opac`).
     #[serde(default)]
     pub by_patron: bool,
+    /// Why the desk cancels it, from the library's reasons (holds.md, item 21).
+    #[serde(default)]
+    pub reason: Option<crate::hold_reasons::CancellationReasonId>,
 }
 
 /// How long a hold stays suspended (Koha: `suspend_until`).
@@ -141,6 +144,9 @@ pub enum HoldRefused {
     /// The patron has no such hold.
     #[error("no such hold")]
     UnknownHold,
+    /// The cancellation reason does not exist, or no longer does (item 21).
+    #[error("no such cancellation reason")]
+    UnknownReason,
     /// The Item cannot fill this hold: it is of another Instance, or the hold asks for
     /// another Item.
     #[error("the item cannot fill this hold")]
@@ -166,6 +172,7 @@ impl HoldRefused {
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
             Self::UnknownBranch => "hold-error-unknown-branch",
             Self::UnknownHold => "hold-error-unknown-hold",
+            Self::UnknownReason => "hold-reason-error-unknown",
             Self::WrongItem => "hold-error-wrong-item",
             Self::SetAside => "hold-error-set-aside",
             Self::SuspendSetAside => "hold-error-suspend-set-aside",

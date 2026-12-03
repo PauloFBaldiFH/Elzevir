@@ -31,12 +31,16 @@ pub(crate) fn run(args: &VerifyKohaArgs) -> Result<(), String> {
     let dumped =
         |e: elzevir_app::import::koha_sql::DumpError| format!("{}: {e}", args.dump.display());
     let plan = plan(open(&args.dump)?, today, &zone).map_err(dumped)?;
-    let catalog = read_database_catalog(open(&args.dump)?)
-        .map_err(dumped)?
-        .koha_records();
+    let dump = read_database_catalog(open(&args.dump)?).map_err(dumped)?;
+    let authority_notice = crate::switch_cli::authority_notice(dump.skipped_authorities);
+    let catalog = dump.koha_records();
+    drop(dump);
     let found = data.store.koha_footprint().map_err(|e| e.to_string())?;
     let checks = verify(&plan, &catalog, &found);
     print!("{}", report(&checks));
+    if let Some(notice) = authority_notice {
+        print!("{notice}");
+    }
     let unexplained: usize = checks.iter().map(|check| check.unexplained.len()).sum();
     if unexplained == 0 {
         Ok(())

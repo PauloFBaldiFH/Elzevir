@@ -1,0 +1,38 @@
+{% extends "staff_base.html" %}
+{% block scope %}devolucao{% endblock %}
+{% block title %}{{ t.get("hold-reasons-title") }}{% endblock %}
+{% block content %}
+<div class="patrons hold-reasons">
+<h1>{{ t.get("hold-reasons-title") }}</h1>
+<p class="form-hint">{{ t.get("hold-reasons-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if !reasons.is_empty() %}
+<table class="registry-table">
+  <thead><tr><th scope="col">{{ t.get("hold-reasons-name") }}</th><th scope="col"></th></tr></thead>
+  <tbody>
+  {% for (id, name) in reasons %}
+  <tr>
+    <td><form method="post" action="/equipe/circulacao/motivos" class="registry-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ id }}">
+      <input type="text" name="name" value="{{ name }}" maxlength="100" required aria-label="{{ t.get("hold-reasons-name") }}">
+      <button type="submit">{{ t.get("registries-save") }}</button>
+    </form></td>
+    <td><form method="post" action="/equipe/circulacao/motivos">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="id" value="{{ id }}">
+      <input type="hidden" name="remove" value="1">
+      <button type="submit" class="quiet">{{ t.get("hold-reasons-remove") }}</button>
+    </form></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+<form method="post" action="/equipe/circulacao/motivos" class="registry-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("hold-reasons-new") }} <input type="text" name="name" maxlength="100" required></label>
+  <button type="submit">{{ t.get("hold-reasons-add") }}</button>
+</form>
+</div>
+{% endblock %}

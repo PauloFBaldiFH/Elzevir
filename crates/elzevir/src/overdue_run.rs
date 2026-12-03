@@ -3,7 +3,9 @@
 //! server is up (docs/specs/circulation/account.md, docs/specs/circulation/notices.md,
 //! docs/specs/circulation/holds.md).
 //!
-//! Koha runs `misc/cronjobs/fines.pl`, `overdue_notices.pl -t`, `longoverdue.pl` and
+//! Koha runs `misc/cronjobs/fines.pl`, `automatic_renewals.pl -c`, `overdue_notices.pl -t`,
+//! `advance_notices.pl -c`,
+//! `longoverdue.pl` and
 //! `holds/cancel_expired_holds.pl` from cron, and `batch_anonymise.pl` and
 //! `cleanup_database.pl` for the retention periods (docs/specs/circulation/lgpd.md); here the
 //! server runs
@@ -17,6 +19,7 @@ use std::time::Duration;
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::patrons::{PatronCommand, PatronOutput, Retention};
+use elzevir_domain::circulation::RenewalBase;
 use elzevir_domain::long_overdue::LongOverdueSettings;
 use elzevir_store::ElzevirStore;
 use jiff::tz::TimeZone;
@@ -70,13 +73,73 @@ fn count(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
 
+/// Renews the loans marked for automatic renewal, once a day, before the notices as in
+/// Koha's `cron.daily`.
+async fn auto_renew(
+    store: &Arc<ElzevirStore>,
+    at: &jiff::Zoned,
+    (base, notices): (RenewalBase, bool),
+    instance: &str,
+) {
+    let event = match submit(
+        store,
+        CirculationCommand::AutoRenew {
+            at: at.clone(),
+            base,
+            notices,
+        },
+    )
+    .await
+    {
+        Some(CirculationOutput::AutoRenewed { renewed, refused }) => Event::AutoRenewed {
+            renewed: count(renewed),
+            refused: count(refused),
+        },
+        _ => Event::AutoRenewFailed,
+    };
+    logging::emit(instance, event);
+}
+
+/// Queues the overdue notices and the notices before and on the due date, each once a day.
+async fn queue_notices(store: &Arc<ElzevirStore>, at: &jiff::Zoned, instance: &str) {
+    let event = match submit(
+        store,
+        CirculationCommand::QueueOverdueNotices { at: at.clone() },
+    )
+    .await
+    {
+        Some(CirculationOutput::OverdueNoticesQueued { queued }) => Event::OverdueNoticesQueued {
+            queued: count(queued),
+        },
+        _ => Event::OverdueNoticesFailed,
+    };
+    logging::emit(instance, event);
+    let event = match submit(
+        store,
+        CirculationCommand::QueueDueNotices { at: at.clone() },
+    )
+    .await
+    {
+        Some(CirculationOutput::DueNoticesQueued { queued }) => Event::DueNoticesQueued {
+            queued: count(queued),
+        },
+        _ => Event::DueNoticesFailed,
+    };
+    logging::emit(instance, event);
+}
+
 /// Runs the overdue fines, resumes the suspended holds whose day came and queues the overdue
 /// notices, and then the expired holds, the retention periods and the long overdue Items
 /// when they are configured, now and then every hour, until `shutdown` turns true.
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
     time_zone: TimeZone,
-    (long_overdue, expire_holds, retention): (Option<LongOverdueSettings>, bool, Retention),
+    (long_overdue, expire_holds, retention, auto_renewal): (
+        Option<LongOverdueSettings>,
+        bool,
+        Retention,
+        (RenewalBase, bool),
+    ),
     instance: String,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
@@ -120,20 +183,8 @@ pub(crate) async fn run(
             _ => Event::SuspendedHoldsFailed,
         };
         logging::emit(&instance, event);
-        let event = match submit(
-            &store,
-            CirculationCommand::QueueOverdueNotices { at: at.clone() },
-        )
-        .await
-        {
-            Some(CirculationOutput::OverdueNoticesQueued { queued }) => {
-                Event::OverdueNoticesQueued {
-                    queued: count(queued),
-                }
-            }
-            _ => Event::OverdueNoticesFailed,
-        };
-        logging::emit(&instance, event);
+        auto_renew(&store, &at, auto_renewal, &instance).await;
+        queue_notices(&store, &at, &instance).await;
         if retention != Retention::default() {
             match retain(&store, at.date(), retention).await {
                 Some(PatronOutput::RetentionApplied(applied)) if applied.ran => {

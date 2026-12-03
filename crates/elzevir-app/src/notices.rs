@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The queue of notices as the sender reads it (docs/specs/circulation/notices.md).
 
+use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::NoticeText;
 use jiff::Zoned;
@@ -38,8 +39,10 @@ pub struct NoticeItem {
     pub title: String,
     /// The Item's barcode.
     pub barcode: String,
-    /// When it was due, in an overdue notice.
+    /// When it is or was due; `None` in a hold notice.
     pub due: Option<Zoned>,
+    /// What the automatic renewal did, in a result notice.
+    pub renewal: Option<AutoRenewal>,
 }
 
 /// What a notice is about.
@@ -49,6 +52,12 @@ pub enum NoticeAbout {
     Overdue(NoticeLevel),
     /// A hold waiting to be picked up until this day.
     HoldWaiting(Date),
+    /// Loans due soon.
+    Advance,
+    /// Loans due today.
+    Due,
+    /// The result of the automatic renewals.
+    AutoRenewal,
 }
 
 /// A notice waiting to go out, by e-mail or on paper.

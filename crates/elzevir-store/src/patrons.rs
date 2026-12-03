@@ -92,6 +92,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             }
             PatronOutput::ReadingHistorySet(*patron)
         }
+        PatronCommand::SetDueNotices { patron, notices } => {
+            crate::due_notices::set_patron(tx.connection(), *patron, *notices)?
+        }
+        PatronCommand::SetAutoRenew { patron, on } => {
+            crate::renewals::set_auto_renew(tx.connection(), *patron, *on)?
+        }
         PatronCommand::MigrateKoha(batch) => crate::koha_migration::apply(tx.connection(), batch)?,
         PatronCommand::MigrateKohaCirculation(batch) => {
             crate::koha_circulation::apply(tx.connection(), batch)?
@@ -177,6 +183,7 @@ fn change_category(
                           + (SELECT count(*) FROM circulation_rules WHERE category_id = ?1)
                           + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
                           + (SELECT count(*) FROM hold_notice_preferences WHERE category_id = ?1)
+                          + (SELECT count(*) FROM due_notice_preferences WHERE category_id = ?1)
                           + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)",
                     [category.0],
                     |row| row.get(0),
@@ -323,6 +330,8 @@ pub(crate) fn add(
         .map_err(StoreError::from)?;
     let patron = connection.last_insert_rowid();
     crate::patron_fields::write_values(connection, patron, &fields)?;
+    crate::due_notices::start_from_category(connection, PatronId(patron), fields.category)
+        .map_err(StoreError::from)?;
     Ok(PatronOutput::Added(PatronId(patron)))
 }
 

@@ -144,6 +144,7 @@ pub(crate) async fn anonymize(
             None,
         )),
         anonymize: Some(section(id, Some(refusal))),
+        due_notices: Some(crate::due_notices::section(&stored, None, None)),
     };
     form_page(&state, &session, desk, page).await
 }

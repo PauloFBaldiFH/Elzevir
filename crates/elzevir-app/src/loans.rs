@@ -252,6 +252,17 @@ pub struct PatronLoan {
     pub renewals_left: u32,
     /// A loan to be used inside the library.
     pub on_site: bool,
+    /// The automatic renewal, while the loan and its patron have it on
+    /// (docs/specs/circulation/automatic-renewal.md, item 17).
+    pub auto_renewal: Option<ScheduledRenewal>,
+}
+
+/// A loan the daily run renews automatically.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScheduledRenewal {
+    /// What the last run stored (Koha: `issues.auto_renew_error`); `None` before a run or
+    /// after a renewal that was not the last.
+    pub last: Option<elzevir_domain::auto_renewal::AutoRenewal>,
 }
 
 /// How close a loan is to its due date, for the colour of its card (interface §24.3).
@@ -329,12 +340,44 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn account(&self, patron: PatronId) -> Result<Vec<AccountLine>, CirculationDeskError>;
 
+    /// The reasons for cancelling a hold, by name (holds.md, item 20).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn cancellation_reasons(
+        &self,
+    ) -> Result<Vec<crate::hold_reasons::CancellationReason>, CirculationDeskError>;
+
+    /// The receipt of the patron's credit `line`; `None` when the line is not a credit of
+    /// that patron (docs/specs/circulation/receipts.md).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn receipt(
+        &self,
+        patron: PatronId,
+        line: crate::accounts::AccountLineId,
+    ) -> Result<Option<crate::accounts::CreditReceipt>, CirculationDeskError>;
+
     /// The patron's holds, oldest first.
     ///
     /// # Errors
     ///
     /// When storage fails.
     fn holds(&self, patron: PatronId) -> Result<Vec<PatronHold>, CirculationDeskError>;
+
+    /// The Items on the shelves that fill holds in the queue
+    /// (docs/specs/circulation/holds-to-pull.md), in shelf order.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn holds_to_pull(
+        &self,
+        filter: crate::holds_to_pull::PullFilter,
+    ) -> Result<Vec<crate::holds_to_pull::PullListRow>, CirculationDeskError>;
 
     /// The branch an Item is at, as the desk of a checkout from its pill.
     ///
@@ -404,6 +447,7 @@ mod tests {
             renewals: 0,
             renewals_left: 0,
             on_site: false,
+            auto_renewal: None,
         }
     }
 

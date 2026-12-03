@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Printed documents: spine labels (docs/specs/catalog/labels.md) and patron cards
-//! (docs/specs/circulation/patron-cards.md).
+//! Printed documents: spine labels (docs/specs/catalog/labels.md), patron cards
+//! (docs/specs/circulation/patron-cards.md) and receipts
+//! (docs/specs/circulation/receipts.md).
 
 use elzevir_domain::labels::{code39, split_dewey_call_number};
 use serde::Serialize;
@@ -112,6 +113,63 @@ pub struct CardTexts {
     pub expires: String,
 }
 
+/// A line of a receipt: what was paid and how much, as printed.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct ReceiptRow {
+    /// The debit's type, and the title of its Item.
+    pub what: String,
+    /// The amount.
+    pub amount: String,
+}
+
+/// The words a receipt template prints around the data, in the interface's language.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct ReceiptTexts {
+    /// Before the credit's number.
+    pub number: String,
+    /// Before the card number.
+    pub cardnumber: String,
+    /// Above the debits paid.
+    pub paid: String,
+    /// Before the part of the credit not used yet.
+    pub available: String,
+    /// Before the credit's whole amount.
+    pub total: String,
+    /// Before what the patron owes now.
+    pub owed: String,
+    /// The mark of a voided credit.
+    pub void: String,
+}
+
+/// One receipt, every value already written out (receipts.md, items 2 to 5).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct Receipt {
+    /// The heading: the credit's type and "receipt".
+    pub title: String,
+    /// The branch where the credit was made.
+    pub branch: Option<String>,
+    /// The day of the credit.
+    pub day: String,
+    /// The credit's number.
+    pub number: i64,
+    /// Who it was for, and whether money was received.
+    pub patron: String,
+    /// The patron's card number.
+    pub cardnumber: String,
+    /// Whether the credit was voided.
+    pub void: bool,
+    /// The debits it paid.
+    pub paid: Vec<ReceiptRow>,
+    /// What is left of it to use, when something is.
+    pub available: Option<String>,
+    /// Its whole amount.
+    pub total: String,
+    /// What the patron owes now.
+    pub owed: String,
+    /// The words around the data.
+    pub texts: ReceiptTexts,
+}
+
 /// Why a document was not printed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum PrintError {
@@ -143,6 +201,13 @@ pub trait Printer: Send + Sync {
     ///
     /// When there are too many cards or the template fails.
     fn patron_cards(&self, cards: &[PatronCard], texts: &CardTexts) -> Result<Vec<u8>, PrintError>;
+
+    /// A PDF with `receipt`, on the receipt template.
+    ///
+    /// # Errors
+    ///
+    /// When the template fails.
+    fn receipt(&self, receipt: &Receipt) -> Result<Vec<u8>, PrintError>;
 }
 
 #[cfg(test)]
@@ -248,6 +313,8 @@ mod tests {
             category_name: "Adulto".to_owned(),
             has_password: false,
             extra_lines: Vec::new(),
+            due_notices: elzevir_domain::due_notice::DueNotices::default(),
+            auto_renew: true,
         };
         let card = PatronCard::new(&patron, Some("19/11/2027".to_owned()));
         assert_eq!(card.name, "Ana Silva");

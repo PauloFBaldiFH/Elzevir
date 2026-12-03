@@ -76,6 +76,12 @@ pub struct OpacAccount<'a> {
     pub holds: Vec<OpacHoldRow>,
     /// Whether the patron agreed to keep the reading history.
     pub keeps_history: bool,
+    /// The notices before and on the due date the patron wants.
+    pub due: crate::DueNoticesForm,
+    /// Whether the library has the patron's e-mail address.
+    pub has_email: bool,
+    /// Whether the patron's loans are renewed automatically, when the patron may change it.
+    pub auto_renew: Option<bool>,
 }
 
 /// A loan on the patron's account page.
@@ -93,6 +99,8 @@ pub struct OpacLoan {
     pub renewals_left: String,
     /// Whether the renewal button is offered.
     pub renewable: bool,
+    /// The automatic renewal, as shown, while it is on.
+    pub auto_renewal: Option<String>,
 }
 
 /// What the account page says after a renewal.

@@ -853,6 +853,16 @@ const MIGRATIONS: &[&str] = &[
     ) STRICT;",
     "CREATE INDEX IF NOT EXISTS returned_loans_by_local_day
         ON returned_loans(substr(returned_at,1,10));",
+    "ALTER TABLE returned_loans ADD COLUMN renewed_at TEXT;
+    CREATE TABLE movement_receipts (
+        source_key TEXT PRIMARY KEY, selection TEXT NOT NULL
+    ) STRICT, WITHOUT ROWID;
+    CREATE INDEX returned_loans_by_item ON returned_loans(item_id);",
+    include_str!("due_notices.sql"),
+    include_str!("auto_renewal.sql"),
+    include_str!("renewal_notices.sql"),
+    include_str!("account_notes.sql"),
+    include_str!("hold_reasons.sql"),
 ];
 
 /// The migration that creates `match_keys`.

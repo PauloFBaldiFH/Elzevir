@@ -47,6 +47,7 @@ module-reports = Relatórios
 module-tools = Ferramentas
 module-administration = Administração
 tool-import = Importar registros
+tool-holds-to-pull = Reservas a separar
 tool-printed-notices = Avisos impressos
 tool-registries = Unidades e políticas
 tool-rules = Regras de circulação
@@ -532,11 +533,15 @@ notices-no-categories = Crie antes uma categoria de leitor.
 notices-holds = Aviso de reserva disponível
 notices-holds-hint = Como os leitores de cada categoria ficam sabendo da reserva que os aguarda. E-mail para leitor sem endereço vira impresso.
 notices-error-days = Os dias de atraso são um número inteiro maior que zero.
+notices-due-hint = O que um leitor novo de cada categoria recebe de início. O leitor, ou a equipe na ficha do leitor, pode mudar depois; uma mudança aqui não alcança os leitores já cadastrados.
 notices-texts = Textos dos avisos
 notices-texts-hint = Cada aviso começa com o texto padrão, na língua do servidor. Mude aqui para usar o texto da biblioteca; os marcadores entre chaves são preenchidos quando o aviso sai, e {"{items}"} vira uma linha por exemplar.
 notices-text-overdue1 = Primeiro aviso de atraso
 notices-text-overdue2 = Segundo aviso de atraso
 notices-text-overdue3 = Terceiro aviso de atraso
+notices-text-advance = Aviso antes do vencimento
+notices-text-due = Aviso no dia do vencimento
+notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
@@ -548,6 +553,40 @@ notices-error-text-empty = Um aviso precisa de assunto e de texto.
 notices-error-text-long = O assunto tem no máximo 200 caracteres e o texto no máximo 8.000.
 notices-error-text-subject = O assunto é uma linha só.
 notices-error-text-placeholder = { $placeholder } não é um marcador deste aviso.
+pull-title = Reservas a separar
+pull-first = Feitas de
+pull-last = até
+pull-branch = Estantes de
+pull-every-branch = Todas as bibliotecas
+pull-show = Mostrar
+pull-hint = Exemplares nas estantes que atendem a uma reserva na fila. Leve cada um ao balcão de devolução, que o separa para a reserva. Imprima esta página pelo navegador.
+pull-swapped = O primeiro dia vem depois do último. Inverta as datas para ver a lista.
+pull-empty = Nenhum exemplar nas estantes atende a uma reserva feita nesses dias.
+pull-to-pull = a separar
+pull-pulled = Separado
+pull-call-number = Número de chamada
+pull-barcode = Código de barras
+pull-place = Onde
+pull-copy = Cópia
+pull-no-barcode = sem código
+pull-summary-every = Reservas feitas de { $first } até { $last }, nas estantes de todas as bibliotecas.
+pull-summary-branch = Reservas feitas de { $first } até { $last }, nas estantes de { $branch }.
+pull-totals = { $titles ->
+    [one] { $titles } título
+   *[other] { $titles } títulos
+}, { $items ->
+    [one] { $items } exemplar a separar
+   *[other] { $items } exemplares a separar
+}
+pull-counts = { $patrons ->
+    [one] { $patrons } leitor esperando
+   *[other] { $patrons } leitores esperando
+}, { $available ->
+    [one] { $available } na estante
+   *[other] { $available } na estante
+}
+pull-hold-line = primeira reserva feita em { $date }, retirada em { $pickup }
+pull-only-item = somente o exemplar { $barcode }
 print-notices-title = Avisos impressos
 print-notices-empty = Nenhum aviso impresso esperando.
 print-notices-hint = Imprima esta página pelo navegador (um aviso por página) e depois marque os avisos como enviados. Só os avisos mostrados aqui são marcados.
@@ -780,17 +819,41 @@ account-lost-found = Reembolso de exemplar perdido encontrado
 account-overpayment = Reembolso de pagamento a mais
 account-processing-found = Reembolso da taxa de processamento
 account-purchase = Compra
+account-compensation = Quitado por compensação
 account-refund = Reembolso
+account-replacement = Quitado por reposição
 account-amount-to-pay = Valor
 account-pay = Pagar
 account-write-off = Abonar
+account-replace = Quitar por reposição
+account-compensate = Quitar por compensação
 account-hint = As linhas marcadas são pagas primeiro; sem marcar, as mais antigas.
 account-paid = Pagamento de { $amount } registrado. O leitor deve { $owed }.
 account-written-off = Abono de { $amount } registrado. O leitor deve { $owed }.
+account-replaced = Quitado { $amount } por reposição. O leitor deve { $owed }.
+account-compensated = Quitado { $amount } por compensação. O leitor deve { $owed }.
 account-error-amount = Digite o valor com até duas casas decimais, como 2,50.
 account-error-not-positive = O valor precisa ser maior que zero.
 account-error-over-due = O valor é maior que o devido nas linhas marcadas.
 account-error-unknown-line = Uma das linhas marcadas não deve mais nada; recarregue a ficha.
+account-voided = { $what } (estornado)
+account-void-action = Estornar
+account-void-note = Motivo do estorno
+account-void-done = Estorno de { $amount } registrado. O leitor deve { $owed }.
+account-error-already-void = Esse crédito já foi estornado; recarregue a ficha.
+account-error-note-too-long = O motivo pode ter até 1.000 caracteres.
+account-error-not-voidable = Só um crédito deste leitor pode ser estornado; recarregue a ficha.
+account-receipt-action = Recibo
+receipt-title = Recibo: { $what }
+receipt-received = Recebemos de { $name }
+receipt-for = { $what } para { $name }
+receipt-number = Recibo nº
+receipt-cardnumber = Cartão:
+receipt-paid = Débitos quitados
+receipt-available = Saldo a usar
+receipt-total = Total
+receipt-owed = Ainda deve
+receipt-void = Estornado
 checkin-found = Estava perdido; agora foi encontrado.
 checkin-kept-lost = Continua perdido e emprestado.
 checkin-send = Envie para { $branch }.
@@ -809,6 +872,19 @@ holds-title = { $count ->
 holds-position = { $position }º na fila
 holds-pickup = retirar em { $branch }
 holds-cancel = Cancelar
+holds-cancel-reason = Motivo do cancelamento
+holds-cancel-no-reason = Sem motivo
+holds-reasons-link = Motivos de cancelamento
+hold-reasons-title = Motivos de cancelamento de reserva
+hold-reasons-hint = O balcão pode escolher um destes ao cancelar uma reserva; o histórico da reserva guarda o nome que ele tinha naquele momento.
+hold-reasons-name = Nome
+hold-reasons-new = Novo motivo
+hold-reasons-add = Adicionar
+hold-reasons-remove = Remover
+hold-reasons-saved = Salvo.
+hold-reason-error-name = O motivo precisa de um nome de 1 a 100 caracteres.
+hold-reason-error-taken = Já existe um motivo com esse nome.
+hold-reason-error-unknown = Esse motivo não existe mais; recarregue a página.
 holds-suspended = Suspensa, { $position }º na fila
 holds-suspended-until = Suspensa até { $date }, { $position }º na fila
 holds-suspend = Suspender
@@ -878,6 +954,65 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-advance-subject = Empréstimos a vencer na { $library }
+notice-advance-body =
+    Olá, { $name }.
+
+    Estes exemplares emprestados pela { $library } vencem em breve:
+
+    { $items }
+
+    Devolva ou renove até a data de vencimento.
+
+    { $library }
+notice-due-subject = Empréstimos que vencem hoje na { $library }
+notice-due-body =
+    Olá, { $name }.
+
+    Estes exemplares emprestados pela { $library } vencem hoje:
+
+    { $items }
+
+    Devolva ou renove hoje.
+
+    { $library }
+notice-due-item = - { $title } ({ $barcode }), vence em { $date }
+notice-renewal-subject = Renovação automática na { $library }
+notice-renewal-body =
+    Olá, { $name }.
+
+    A { $library } tentou renovar estes empréstimos para você:
+
+    { $items }
+
+    { $library }
+notice-renewal-renewed = - { $title } ({ $barcode }), renovado até { $date }
+notice-renewal-last = - { $title } ({ $barcode }), renovado até { $date }. Esta foi a última renovação automática.
+notice-renewal-refused = - { $title } ({ $barcode }), vence em { $date }, não renovado: { $reason }
+notice-renewal-on-site = é um empréstimo para uso local.
+notice-renewal-too-late = passou do prazo permitido para a renovação automática.
+notice-renewal-too-soon = ainda é cedo para renová-lo.
+notice-renewal-too-many = você atingiu o número máximo de renovações.
+notice-renewal-overdue = você tem empréstimos em atraso.
+notice-renewal-owing = você deve mais do que a biblioteca permite.
+notice-renewal-on-hold = outro leitor tem uma reserva para ele.
+due-notices-title = Avisos sobre empréstimos
+due-notices-hint = E-mails sobre empréstimos perto de vencer, que vencem hoje e o resultado das renovações automáticas. "Um e-mail para todos" manda um só e-mail com todos os empréstimos do dia, em vez de um por empréstimo.
+due-notices-advance = E-mail antes do vencimento
+due-notices-days = Dias antes
+due-notices-digest = Um e-mail para todos os empréstimos do dia
+due-notices-due = E-mail no dia do vencimento
+due-notices-renewal = E-mail com o resultado das renovações automáticas
+due-notices-renewal-digest = Um e-mail para todos os empréstimos do dia
+auto-renew-patron = Renovar automaticamente os empréstimos deste leitor
+auto-renew-own = Renovar meus empréstimos automaticamente
+auto-renew-hint = Os empréstimos que as regras da biblioteca permitem são renovados uma vez por dia, quando poderiam ser renovados no balcão.
+loans-auto-renew = Renovação automática
+loans-auto-renew-refused = Renovação automática: não renovado, { $reason }
+due-notices-no-email = Este leitor não tem e-mail, então estes avisos não saem.
+due-notices-no-email-own = Você não tem e-mail cadastrado na biblioteca, então estes avisos não saem. Peça no balcão para incluir um.
+due-notices-saved = Avisos salvos.
+due-notices-error-days = O aviso antes do vencimento sai de 1 a 30 dias antes.
 board-new-title = Novo recado
 board-edit-title = Editar recado
 board-text = Texto do recado
@@ -1309,6 +1444,8 @@ studio-preview = Executar prévia
 studio-noscript = Ative o JavaScript para editar os blocos. O relatório inicial pode ser executado neste formulário.
 studio-columns = Colunas em ordem de exibição
 studio-filter = Expressão de filtro
+studio-find-operator = Buscar operador
+studio-no-operators = Nenhum operador encontrado.
 studio-sockets = Escolha um operador e aplique-o a um encaixe de condição. Também é possível arrastá-lo até o encaixe. E, OU e NÃO envolvem a condição atual.
 studio-equal = Igual ao parâmetro
 studio-not-equal = Diferente do parâmetro
@@ -1331,6 +1468,9 @@ studio-holding = ID da unidade atual
 studio-withdrawn = Baixado (0 = não, 1 = sim)
 studio-export = Baixar prévia
 studio-rerun = Cada download executa novamente o rascunho atual. Inclui até 100 linhas de resultado da amostra atual.
+studio-copy-sql = Copiar SQL
+studio-sql-copied = SQL copiado.
+studio-sql-selected = SQL selecionado. Use o comando Copiar do seu dispositivo.
 studio-generated = SQL gerado a partir destes blocos
 studio-sampled = Exemplares na amostra
 studio-returned = Linhas de resultado exibidas
@@ -1373,9 +1513,15 @@ studio-count-refused = Não foi possível concluir a contagem. Verifique os bloc
 studio-browse = Percorrer acervo completo
 studio-browse-hint = Cada página consulta até 1.000 exemplares e exibe até 100 correspondências em ordem de ID. Continue mesmo se uma página não tiver correspondências. Alterações no acervo entre páginas podem afetar o resultado.
 studio-browse-end = Fim do acervo.
+studio-csv-options = Opções de CSV
+studio-csv-semicolon = Usar ponto e vírgula como separador
+studio-csv-bom = Incluir marca de ordem de bytes UTF-8 (BOM)
 studio-full-export = Baixar todas as correspondências
 studio-full-export-hint = Cada download lista as correspondências em ordem de ID e usa o estado do acervo no início da leitura. A preparação é limitada a 60 segundos e 32 MiB.
 studio-full-export-refused = A exportação excedeu seus limites ou a definição de blocos é inválida.
+studio-edit-revision = Editar a partir desta revisão
+studio-edit-source = Editando a partir da revisão
+studio-edit-append = Salve para adicionar uma nova revisão a este relatório.
 studio-history = Histórico de revisões
 studio-open-current = Abrir relatório atual
 studio-saved-at = Data de gravação (UTC)
@@ -1773,6 +1919,14 @@ registries-error-unknown = Essa linha não existe mais.
 import-mixed-review = Revisar dependências da fonte
 import-mixed-plan = Mapeamento COPY misto (JSON)
 import-mixed-catalog = Catálogo
+import-movement-plan = Mapeamento da circulação (JSON)
+import-movement-review = Revisar empréstimos e devoluções
+import-movement-confirm = Confirmar empréstimos e devoluções
+import-movement-done = Importação da circulação concluída
+import-movement-open = Empréstimos ativos a incluir
+import-movement-identified = Devoluções com identificação do leitor
+import-movement-anonymous = Devoluções com histórico anônimo
+import-movement-existing = Movimentações já importadas
 import-mixed-descriptions = Descrições
 import-mixed-items = Exemplares
 import-mixed-patrons = Leitores
@@ -1784,9 +1938,11 @@ import-mixed-ready = Chaves resolvidas na fonte
 import-mixed-outside = Linhas da fonte fora da seleção
 import-mixed-open = Empréstimos ativos com chaves resolvidas
 import-mixed-returned = Empréstimos devolvidos com chaves resolvidas
+import-selected-help = Selecione ao menos uma classe. Informe o mapeamento de leitores ou de autoridades para incluí-los, ou escolha uma fonte bibliográfica.
 import-combined-review = Revisar registros selecionados
 import-combined-confirm = Confirmar registros selecionados
 import-combined-done = Registros selecionados importados
+import-joint-copy = Tabela COPY do PostgreSQL e coluna MARCXML opcionais (JSON)
 import-joint-member = Fonte bibliográfica opcional
 import-joint-create = Registros bibliográficos a criar
 import-joint-existing = Registros importados anteriormente

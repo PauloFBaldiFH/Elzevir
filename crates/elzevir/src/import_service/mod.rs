@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Shared prepared import operations for the local CLI and the running institution.
 
+mod movements;
 mod registration;
 
 use std::fs::File;
@@ -32,6 +33,8 @@ use crate::import_batches::{Batch, Batches, is_delimited};
 pub(crate) struct WebImports {
     pub(crate) data_dir: PathBuf,
     pub(crate) store: Arc<ElzevirStore>,
+    pub(crate) zone: jiff::tz::TimeZone,
+    pub(crate) history_days: Option<u32>,
 }
 
 impl BatchPort for WebImports {
@@ -57,14 +60,14 @@ impl BatchPort for WebImports {
         execute(
             &self.data_dir,
             id,
-            Some((&self.store, operator)),
+            Some((self, operator)),
             actor.can_inventory_sources(),
             command,
         )
     }
 }
 
-type LiveStore<'a> = Option<(&'a ElzevirStore, StaffId)>;
+type LiveStore<'a> = Option<(&'a WebImports, StaffId)>;
 
 pub(crate) fn execute(
     data_dir: &Path,
@@ -79,11 +82,14 @@ pub(crate) fn execute(
         ));
     }
     let batches = open_batches(data_dir, operator, &command)?;
-    let copy_registration = matches!(&command, BatchCommand::Register(_, _, elzevir_app::import::independent::Plan::Patrons(plan), _) if plan.is_mixed_source());
+    let copy_registration =
+        matches!(&command, BatchCommand::Register(_, _, plan, _) if plan.is_mixed_source());
     if (copy_registration
         || matches!(
             command,
-            BatchCommand::MixedReview(..) | BatchCommand::RegisterBoth(..)
+            BatchCommand::MixedReview(..)
+                | BatchCommand::RegisterBoth(..)
+                | BatchCommand::Movements(..)
         ))
         && (!mixed_access
             || !elzevir_store::can_review_mixed_import(&data_dir.join("elzevir.db"), operator)
@@ -105,6 +111,11 @@ fn execute_batch(
     let load = |id: &str| load_for_access(&batches, id, mixed_access);
     let load_revision = |id: &str, revision| current_batch(load(id)?, revision);
     match command {
+        BatchCommand::Movements(id, revision, plan, approval) => {
+            let batch = load_revision(&id, revision)?;
+            let selection = (*plan, approval.as_deref());
+            movements::run(data_dir, operator, live, batches, batch, selection)
+        }
         BatchCommand::RegisterBoth(id, revision, plans, approval) => {
             let batch = load_revision(&id, revision)?;
             let selection = (&*plans, approval.as_deref());
@@ -126,15 +137,8 @@ fn execute_batch(
                 return Err(BatchError::Missing("inaccessible batch".into()));
             }
             check_revision(&batch, revision)?;
-            registration::run(
-                data_dir,
-                operator,
-                live,
-                batches,
-                batch,
-                &plan,
-                approval.as_deref(),
-            )
+            let selection = (&plan, approval.as_deref());
+            registration::run(data_dir, operator, live, batches, batch, selection)
         }
         BatchCommand::List => list(&batches, mixed_access),
         BatchCommand::ClassList(class) => class_list(&batches, class),
@@ -628,9 +632,12 @@ fn prepare_table(
 ) -> Result<Prepared, BatchError> {
     let first = from.unwrap_or_default();
     let (table, mut report) = match live {
-        Some((store, _)) => store
-            .readers()
-            .preview_table_source(&batch.recipe, first, source),
+        Some((imports, _)) => {
+            imports
+                .store
+                .readers()
+                .preview_table_source(&batch.recipe, first, source)
+        }
         None => elzevir_store::preview_table_source(
             &data_dir.join("elzevir.db"),
             &batch.recipe,
@@ -684,7 +691,7 @@ fn prepare_table(
 /// The registries the review screen shows by name. A failed read only costs the
 /// names: the blocks then show identifiers and edge codes, and the preview stays valid.
 fn registry_names(live: LiveStore<'_>) -> Option<CodeLists> {
-    live.and_then(|(store, _)| store.codes().ok())
+    live.and_then(|(imports, _)| imports.store.codes().ok())
 }
 
 fn prepare_marc(
@@ -696,8 +703,9 @@ fn prepare_marc(
 ) -> Result<Prepared, BatchError> {
     let input = BufReader::new(&mut file);
     let mut report = match live {
-        Some((store, _)) => {
-            store
+        Some((imports, _)) => {
+            imports
+                .store
                 .readers()
                 .preview_import_page(input, options(batch), from.unwrap_or(0))
         }
@@ -763,8 +771,8 @@ fn confirm(
         Ok(ImportReport::default())
     } else {
         let local;
-        let (store, actor) = if let Some((store, actor)) = live {
-            (store, Some(actor))
+        let (store, actor) = if let Some((imports, actor)) = live {
+            (imports.store.as_ref(), Some(actor))
         } else {
             local = crate::open_store(data_dir).map_err(BatchError::Unavailable)?;
             (&local.store, None)

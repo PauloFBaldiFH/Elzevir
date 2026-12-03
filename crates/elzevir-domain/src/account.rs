@@ -98,11 +98,15 @@ impl DebitType {
     }
 }
 
-/// Why a patron owes less: the types Koha installs.
+/// Why a patron owes less: the types Koha installs, and the two settlements the Elzevir
+/// adds (account.md, item 34).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum CreditType {
     /// A charge cancelled (`CANCELLATION`).
     Cancellation,
+    /// The patron settled with something other than money, such as work for the library
+    /// (`COMPENSATION`, the Elzevir's).
+    Compensation,
     /// A credit the staff gave by hand (`CREDIT`).
     Credit,
     /// A discount on a charge (`DISCOUNT`).
@@ -121,14 +125,18 @@ pub enum CreditType {
     Purchase,
     /// A refund (`REFUND`).
     Refund,
+    /// The patron brought a copy in place of the material owed (`REPLACEMENT`, the
+    /// Elzevir's).
+    Replacement,
     /// The library let the debt go (`WRITEOFF`).
     Writeoff,
 }
 
 impl CreditType {
     /// Every type, in the order of the codes.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 13] = [
         Self::Cancellation,
+        Self::Compensation,
         Self::Credit,
         Self::Discount,
         Self::Forgiven,
@@ -138,14 +146,16 @@ impl CreditType {
         Self::ProcessingFound,
         Self::Purchase,
         Self::Refund,
+        Self::Replacement,
         Self::Writeoff,
     ];
 
-    /// The code stored in the account, Koha's.
+    /// The code stored in the account: Koha's, or the Elzevir's for a settlement.
     #[must_use]
     pub const fn code(self) -> &'static str {
         match self {
             Self::Cancellation => "CANCELLATION",
+            Self::Compensation => "COMPENSATION",
             Self::Credit => "CREDIT",
             Self::Discount => "DISCOUNT",
             Self::Forgiven => "FORGIVEN",
@@ -155,6 +165,7 @@ impl CreditType {
             Self::ProcessingFound => "PROCESSING_FOUND",
             Self::Purchase => "PURCHASE",
             Self::Refund => "REFUND",
+            Self::Replacement => "REPLACEMENT",
             Self::Writeoff => "WRITEOFF",
         }
     }
@@ -164,15 +175,26 @@ impl CreditType {
     pub fn from_code(code: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.code() == code)
     }
+
+    /// Whether every Koha installs the type; a Koha line of any other credit code is a
+    /// type the library made (koha-circulation.md, item 10).
+    #[must_use]
+    pub const fn installed_by_koha(self) -> bool {
+        !matches!(self, Self::Compensation | Self::Replacement)
+    }
 }
 
-/// What the staff does at the desk with money owed (conta.md, item 10).
+/// What the staff does at the desk with money owed (account.md, items 10 and 34).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum PaymentKind {
     /// The patron pays.
     Payment,
     /// The library lets the debt go.
     Writeoff,
+    /// The patron brings a copy in place of the material owed.
+    Replacement,
+    /// The patron settles with something other than money.
+    Compensation,
 }
 
 impl PaymentKind {
@@ -182,6 +204,8 @@ impl PaymentKind {
         match self {
             Self::Payment => CreditType::Payment,
             Self::Writeoff => CreditType::Writeoff,
+            Self::Replacement => CreditType::Replacement,
+            Self::Compensation => CreditType::Compensation,
         }
     }
 }

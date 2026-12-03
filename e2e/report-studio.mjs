@@ -3,13 +3,15 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 
 const base = process.env.ELZEVIR_URL;
 const password = process.env.ELZEVIR_PASSWORD;
 assert.ok(base && password);
 const browser = await chromium.launch({executablePath: process.env.CHROMIUM_PATH});
 try {
-  const page = await browser.newPage({ viewport: {width:1366, height:768} });
+  const context = await browser.newContext({ viewport: {width:1366, height:768} });
+  const page = await context.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
   const shot = async name => {
@@ -35,6 +37,9 @@ try {
   for (const branch of await page.locator(".studio-table tbody td:nth-child(3)").allTextContents()) {
     assert.equal(branch, "1");
   }
+  await page.getByText("CSV options", {exact:true}).click();
+  await page.getByLabel("Use a semicolon separator").check();
+  await page.getByLabel("Include a UTF-8 byte order mark (BOM)").check();
   await page.locator('input[name="value"]').fill("-1");
   await page.getByRole("button", {name:"Count all matching items"}).click();
   assert.equal(await page.getByRole("status").filter({hasText:"Matching items:"}).innerText(), "Matching items: 0");
@@ -43,6 +48,12 @@ try {
   }
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"home_branch_id"});
   assert.equal(await page.locator('input[name="value"]').inputValue(), "-1");
+  const expectedCsv = "\uFEFF" + JSON.parse(await definition.inputValue()).columns.join(";") + "\r\n";
+  for (const action of ["csv", "full_csv"]) {
+    const download = page.waitForEvent("download");
+    await page.locator('button[value="' + action + '"]').click();
+    assert.equal(await readFile(await (await download).path(), "utf8"), expectedCsv);
+  }
   await newReport.click();
   await templates.click();
   await page.getByRole("combobox", {name:"Branch", exact:true}).selectOption("1");
@@ -60,12 +71,35 @@ try {
   await page.getByRole("button", {name:"Run preview"}).click();
   await page.waitForSelector("#preview-title");
   await newReport.click();
+  const operatorSearch = page.getByRole("searchbox", {name:"Find an operator"});
+  const visibleOperators = page.locator(".studio-palette button:visible");
+  const beforeSearch = await definition.inputValue();
+  await operatorSearch.fill("<=");
+  assert.deepEqual(await visibleOperators.allTextContents(), ["At most the parameter"]);
+  await operatorSearch.press("Enter");
+  assert.equal(await page.locator(":focus").getAttribute("data-op"), "less_or_equal");
+  await page.keyboard.press("Enter");
+  await page.locator("#socket-1").click();
+  assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {less_or_equal:"withdrawn"});
+  await page.locator("#studio-undo").click();
+  await operatorSearch.fill("no such operator");
+  await operatorSearch.press("Enter");
+  assert.equal(await visibleOperators.count(), 0);
+  assert.ok(await page.getByText("No matching operators.", {exact:true}).isVisible());
+  assert.ok(await page.locator("#socket-1").isDisabled());
+  await operatorSearch.fill("bOtH");
+  assert.deepEqual(await visibleOperators.allTextContents(), ["Both (AND)"]);
+  await operatorSearch.fill("");
+  assert.equal(await visibleOperators.count(), 9);
+  assert.equal(await definition.inputValue(), beforeSearch);
   await page.locator('[data-op="and"]').focus();
   await page.keyboard.press("Enter");
   await page.locator('[id="socket-1"]').focus();
   await page.keyboard.press("Enter");
   assert.equal(JSON.parse(await definition.inputValue()).filter.and.length, 2);
-  await page.locator('[data-op="not"]').dragTo(page.locator('[id="socket-1.2"]'));
+  const secondSocket = page.locator('[id="socket-1.2"]');
+  await secondSocket.scrollIntoViewIfNeeded();
+  await page.locator('[data-op="not"]').dragTo(secondSocket);
   assert.ok(JSON.parse(await definition.inputValue()).filter.and[1].not);
   await page.click("#studio-undo");
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter.and[1], {equal:"withdrawn"});
@@ -91,6 +125,20 @@ try {
   assert.ok(await page.locator(".studio-table tbody tr").count() <= 100);
   await page.locator("#preview-title").scrollIntoViewIfNeeded();
   await shot("preview");
+  await page.getByText("SQL generated from these blocks", {exact:true}).click();
+  const shownSql = page.getByRole("textbox", {name:"SQL generated from these blocks"});
+  assert.equal(await shownSql.inputValue(), generated);
+  assert.match(generated, /\nFROM inventory_v1\nWHERE .*:value.*\nORDER BY item_id$/);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {origin:new URL(base).origin});
+  const copySql = page.getByRole("button", {name:"Copy SQL"});
+  await copySql.click();
+  await page.getByText("SQL copied.", {exact:true}).waitFor();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), generated);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {value:undefined, configurable:true}));
+  await copySql.click();
+  await page.getByText("SQL selected. Use your device’s Copy command.", {exact:true}).waitFor();
+  assert.equal(await shownSql.evaluate(el => el.value.substring(el.selectionStart, el.selectionEnd)), generated);
+  assert.ok(await shownSql.evaluate(el => document.activeElement === el));
   await page.locator('select[name="mode"]').selectOption("sql");
   await page.locator("#studio-sql").scrollIntoViewIfNeeded();
   await page.emulateMedia({ colorScheme:"dark" });
@@ -151,6 +199,31 @@ try {
   await page.locator('button[value="save"]').click();
   await page.waitForURL(/\?id=\d+$/);
   assert.equal(await page.locator('input[name="revision"]').inputValue(), "1");
+  await page.goto(historyUrl);
+  await page.getByRole("link", {name:"Edit from this revision"}).click();
+  await page.waitForURL(/revision=1&edit=true$/);
+  const stale = await context.newPage();
+  await stale.goto(page.url());
+  const reportId = await page.locator('#report-editor [name="id"]').inputValue();
+  assert.equal(await page.locator('#report-editor [name="revision"]').inputValue(), "2");
+  assert.equal(await page.locator('input[name="name"]').inputValue(), title);
+  assert.deepEqual(JSON.parse(await definition.inputValue()), oldBlocks);
+  await page.getByRole("button", {name:"Run preview"}).click();
+  await page.waitForSelector("#preview-title");
+  assert.ok(await page.getByText("Editing from revision", {exact:false}).isVisible());
+  await page.locator('button[value="save"]').click();
+  await page.waitForURL(base + "/equipe/relatorios/estudio?id=" + reportId);
+  assert.equal(await page.locator('#report-editor [name="revision"]').inputValue(), "3");
+  assert.deepEqual(JSON.parse(await definition.inputValue()), oldBlocks);
+  const conflict = stale.waitForResponse(r => r.request().method() === "POST" && r.url().endsWith("/estudio"));
+  await stale.locator('button[value="save"]').click();
+  assert.equal((await conflict).status(), 409);
+  await page.bringToFront();
+  await page.getByRole("link", {name:"Revision history"}).click();
+  assert.equal(await page.getByRole("link", {name:"Edit from this revision"}).count(), 0);
+  await page.getByRole("link", {name:"2",exact:true}).click();
+  await page.waitForURL(/\?revision=2$/);
+  assert.equal(await page.locator("main pre code").textContent(), savedSql);
   await page.goto(base + "/equipe/relatorios?relatorio=acervo");
   await page.locator(".report-chart summary").first().click();
   const bars = page.locator(".report-chart meter");
