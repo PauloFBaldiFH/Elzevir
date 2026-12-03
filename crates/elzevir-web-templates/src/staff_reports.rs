@@ -118,6 +118,10 @@ pub struct ReportStudio<'a> {
     pub csrf: &'a str,
     /// Current authorization for SQL input.
     pub can_sql: bool,
+    /// Use semicolon field separators for CSV downloads.
+    pub csv_semicolon: bool,
+    /// Include the UTF-8 byte order mark in CSV downloads.
+    pub csv_bom: bool,
     /// Current authorization for preview downloads.
     pub can_export: bool,
     /// Serialization of the edited blocks.

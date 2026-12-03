@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { join } from "node:path";
+import { readFile } from "node:fs/promises";
 
 const base = process.env.ELZEVIR_URL;
 const password = process.env.ELZEVIR_PASSWORD;
@@ -35,6 +36,9 @@ try {
   for (const branch of await page.locator(".studio-table tbody td:nth-child(3)").allTextContents()) {
     assert.equal(branch, "1");
   }
+  await page.getByText("CSV options", {exact:true}).click();
+  await page.getByLabel("Use a semicolon separator").check();
+  await page.getByLabel("Include a UTF-8 byte order mark (BOM)").check();
   await page.locator('input[name="value"]').fill("-1");
   await page.getByRole("button", {name:"Count all matching items"}).click();
   assert.equal(await page.getByRole("status").filter({hasText:"Matching items:"}).innerText(), "Matching items: 0");
@@ -43,6 +47,12 @@ try {
   }
   assert.deepEqual(JSON.parse(await definition.inputValue()).filter, {equal:"home_branch_id"});
   assert.equal(await page.locator('input[name="value"]').inputValue(), "-1");
+  const expectedCsv = "\uFEFF" + JSON.parse(await definition.inputValue()).columns.join(";") + "\r\n";
+  for (const action of ["csv", "full_csv"]) {
+    const download = page.waitForEvent("download");
+    await page.locator('button[value="' + action + '"]').click();
+    assert.equal(await readFile(await (await download).path(), "utf8"), expectedCsv);
+  }
   await newReport.click();
   await templates.click();
   await page.getByRole("combobox", {name:"Branch", exact:true}).selectOption("1");
