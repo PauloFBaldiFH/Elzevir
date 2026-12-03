@@ -336,6 +336,17 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn holds(&self, patron: PatronId) -> Result<Vec<PatronHold>, CirculationDeskError>;
 
+    /// The Items on the shelves that fill holds in the queue
+    /// (docs/specs/circulation/holds-to-pull.md), in shelf order.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn holds_to_pull(
+        &self,
+        filter: crate::holds_to_pull::PullFilter,
+    ) -> Result<Vec<crate::holds_to_pull::PullListRow>, CirculationDeskError>;
+
     /// The branch an Item is at, as the desk of a checkout from its pill.
     ///
     /// # Errors

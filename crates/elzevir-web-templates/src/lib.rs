@@ -53,6 +53,7 @@ mod staff_bar;
 mod staff_calendar;
 mod staff_catalog;
 mod staff_circulation_rules;
+mod staff_holds_to_pull;
 mod staff_import;
 mod staff_inventory;
 mod staff_item_grid;
@@ -79,6 +80,7 @@ pub use staff_catalog::{
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
+pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
 pub use staff_import::{
     BiblivreForm, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail,
     ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt, ImportRule,
