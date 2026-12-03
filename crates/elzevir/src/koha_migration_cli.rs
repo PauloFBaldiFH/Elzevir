@@ -192,8 +192,12 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaMigrated) -> String {
     ));
     let due = &plan.due_notices_read;
     lines.push(format!(
-        "notices before and on the due date: {} patrons and {} categories by e-mail; {} preferences only by SMS or phone not migrated ({} patrons get none), {} Koha never sends",
+        "notices before and on the due date, and of the automatic renewals: {} patrons and {} categories by e-mail; {} preferences only by SMS or phone not migrated ({} patrons get none), {} Koha never sends",
         due.patrons, due.categories, due.not_by_email, due.patrons_not_by_email, due.never_sent
+    ));
+    lines.push(format!(
+        "automatic renewal: {} loan results the Elzevir does not have came without a result",
+        plan.auto_renew_results_left
     ));
     if !plan.cleared.is_empty() {
         lines.push("fields emptied for breaking a rule:".to_owned());

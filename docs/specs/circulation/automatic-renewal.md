@@ -1,6 +1,6 @@
 # Automatic renewal (v0)
 
-> Status: v0, task 7.5 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [renewal](renewal.md). Part a covers the loan and patron flags, the daily run and the result on the loan. Part b covers the result notice (items 9 to 14). Part c covers the screens (items 15 to 17). Part d covers the migration from Koha and the proof on the oracle. Criterion: **renewed, refused for a hold, refused for debt and refused for the time limit, as Koha decides**. Based on Koha 26.05.05.
+> Status: v0, task 7.5 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Base: [renewal](renewal.md). Part a covers the loan and patron flags, the daily run and the result on the loan. Part b covers the result notice (items 9 to 14). Part c covers the screens (items 15 to 17). Part d covers the migration from Koha (items 18 to 20). Part e covers the proof on the oracle. Criterion: **renewed, refused for a hold, refused for debt and refused for the time limit, as Koha decides**. Based on Koha 26.05.05.
 
 A loan the rules mark for automatic renewal is renewed by the library's daily run, without the patron asking, as long as it could be renewed at the desk. The patron learns the result by e-mail.
 
@@ -42,6 +42,12 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 16. **On the OPAC.** The patron changes it on the account only when `[circulation] patrons_control_automatic_renewal` is on; it is off by default (Koha: `AllowPatronToControlAutorenewal`, 0 by default, and the switch brings it through `import-koha-prefs`). Off, the account neither shows it nor accepts it.
 17. **The loans.** The patron's loans at the desk and on the OPAC mark each loan with the flag, while the patron has automatic renewal on, as renewed automatically (Koha's OPAC: "scheduled for auto renewal"). After a run, a refusal other than `auto_too_soon` adds its reason (item 14's), as Koha's checkouts table shows `auto_renew_error`.
 
+### Migration from Koha
+
+18. **The switch** (`migrate-koha` and `switch-from-koha`) brings each patron's `borrowers.autorenew_checkouts` (absent or empty is on, Koha's default), each current loan's `issues.auto_renew` and its `issues.auto_renew_error`, and the rows of the message `Auto_Renewals` as the third preference (item 9), with the same rules as the other two ([due notices](due-notices.md), item 16): by e-mail only, SMS or phone only counted, a row without transport counted as never sent.
+19. **A result Koha names but the Elzevir does not have** (`restriction`, `too_unseen`, `auto_unseen_final`, `auto_account_expired`, `auto_too_much_owing`, `item_denied_renewal`, `recalled` and the like, which only preferences left at their defaults here never give) comes as no result, and the report counts it. The next run then counts its result as changed (item 8).
+20. `verify-koha` compares the patron's flag (field `autorenew_checkouts` of `borrowers`) and each loan's flag and result (fields `auto_renew` and `auto_renew_error` of `issues`), and the preferences with the other two (field `borrower_message_preferences`).
+
 ## 2. Edge cases
 
 1. A loan due in 3 days with `noautorenewalbefore` empty: not renewed, `auto_too_soon`. On the run after the due date, it is renewed.
@@ -59,6 +65,8 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 13. The patron turns automatic renewal off at the desk: the loans lose the mark, and the run does not look at them (item 4).
 14. `patrons_control_automatic_renewal` off: the OPAC has no choice, and a post of it is refused.
 15. A loan refused for a hold shows the reason; one too soon shows only the mark.
+16. In the switch, a patron with `autorenew_checkouts` 0 keeps it off; a loan with `auto_renew` 1 and `auto_renew_error` `on_reserve` keeps both, and the next run with the same hold sends no notice.
+17. In the switch, a loan whose `auto_renew_error` is `restriction` comes without a result, and the report counts it.
 
 ## 3. Origin in Koha
 
@@ -70,7 +78,7 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 
 ## 4. Parity
 
-`exigida` for the decision and the new due date (items 5 to 8). Evidence in part a: `crates/elzevir-domain/src/auto_renewal.rs` (the decision in Koha's order, the stored and changed results, the flag of the rule) and `crates/elzevir-store/tests/auto_renewal.rs` (the run on the database: edge cases 1 to 8, the base `now`, and a rule changed after the checkout). `crates/elzevir/src/config.rs` tests `automatic_renewal_base`, and `crates/elzevir-app/src/koha_prefs.rs` its import. Part b: `renewal_notices` in `crates/elzevir-domain/src/auto_renewal.rs` (items 10 and 11), `crates/elzevir-store/tests/auto_renewal.rs` (the queue, edge cases 9 to 12), `crates/elzevir/src/notice_mail.rs` (the text, item 14) and `crates/elzevir/tests/patron_login.rs` (the preference on the three screens, item 9). Part c: `crates/elzevir/tests/patron_login.rs` (the patron's choice at the desk and on the OPAC, with and without the library's leave, items 15 and 16, edge cases 13 and 14), `crates/elzevir-store/tests/auto_renewal.rs` (the loans' mark and the command, edge cases 13 and 15) and `crates/elzevir-web/src/print_notices.rs` (the mark as shown, item 17).
+`exigida` for the decision and the new due date (items 5 to 8). Evidence in part a: `crates/elzevir-domain/src/auto_renewal.rs` (the decision in Koha's order, the stored and changed results, the flag of the rule) and `crates/elzevir-store/tests/auto_renewal.rs` (the run on the database: edge cases 1 to 8, the base `now`, and a rule changed after the checkout). `crates/elzevir/src/config.rs` tests `automatic_renewal_base`, and `crates/elzevir-app/src/koha_prefs.rs` its import. Part b: `renewal_notices` in `crates/elzevir-domain/src/auto_renewal.rs` (items 10 and 11), `crates/elzevir-store/tests/auto_renewal.rs` (the queue, edge cases 9 to 12), `crates/elzevir/src/notice_mail.rs` (the text, item 14) and `crates/elzevir/tests/patron_login.rs` (the preference on the three screens, item 9). Part c: `crates/elzevir/tests/patron_login.rs` (the patron's choice at the desk and on the OPAC, with and without the library's leave, items 15 and 16, edge cases 13 and 14), `crates/elzevir-store/tests/auto_renewal.rs` (the loans' mark and the command, edge cases 13 and 15) and `crates/elzevir-web/src/print_notices.rs` (the mark as shown, item 17). Part d: `crates/elzevir-app/tests/koha_migration.rs` (the flags and results read, the unknown result counted, edge case 17), `crates/elzevir-store/tests/koha_migration.rs` (the flags and results written, edge case 16), `crates/elzevir-store/tests/koha_due_notices.rs` (the `Auto_Renewals` preference, item 18) and `crates/elzevir-app/src/koha_verify/mod.rs` (the fields compared, item 20). The next run without a notice for an unchanged result is edge cases 3 and 9.
 
 ## 5. Deviations and choices
 

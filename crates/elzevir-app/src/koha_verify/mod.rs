@@ -73,6 +73,8 @@ pub struct FoundPatron {
     pub anonymized: bool,
     /// The notices before and on the due date (due-notices.md, item 17).
     pub due_notices: DueNotices,
+    /// Whether the loans are renewed automatically (automatic-renewal.md, item 20).
+    pub auto_renew: bool,
 }
 
 /// An Item as the Elzevir holds it, with its places as Koha codes.
@@ -372,6 +374,9 @@ fn patrons(plan: &KohaPlan, found: &Footprint) -> TableCheck {
         if stored.due_notices != patron.due_notices {
             check.differ(number, Unexplained::Field("borrower_message_preferences"));
         }
+        if stored.auto_renew != patron.auto_renew {
+            check.differ(number, Unexplained::Field("autorenew_checkouts"));
+        }
     }
     extras(&mut check, found.patrons.iter(), &seen);
     sorted(check)
@@ -528,6 +533,7 @@ mod tests {
                         category: Some(p.category.clone()),
                         anonymized: false,
                         due_notices: p.due_notices,
+                        auto_renew: p.auto_renew,
                     };
                     (p.borrowernumber.to_string(), patron)
                 })
@@ -784,6 +790,8 @@ mod tests {
                 let stored = FoundLoan {
                     borrowernumber: Some(loan.borrowernumber.to_string()),
                     due: loan.due.clone(),
+                    auto_renew: loan.auto_renew,
+                    auto_renew_result: loan.auto_renew_result.clone(),
                 };
                 found.loans.insert(item, vec![stored]);
             }
