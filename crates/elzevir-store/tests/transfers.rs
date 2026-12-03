@@ -1,0 +1,375 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Transfers between branches through the real store: sending by hand, a loan ended
+//! first, a hold that holds the Item back, the list to receive and cancelling
+//! (docs/specs/circulation/transfers.md).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::catalog::{
+    CatalogCommand, CatalogOutput, CatalogReader, ItemData, ItemStatus, NewInstance, NewItem,
+    NewRecord, RecordItems,
+};
+use elzevir_app::circulation_rules::{
+    CirculationCommand, CirculationOutput, CirculationRefusal, RuleChange,
+};
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::holds::{HoldLevel, HoldRequest};
+use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_app::transfers::{
+    TransferId, TransferOutcome, TransferRefusal, TransferRequest, Transferred,
+};
+use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
+use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::hold::HoldMatch;
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+
+const AT: &str = "2026-11-20T10:00:00-03:00[America/Sao_Paulo]";
+
+fn submit(
+    store: &ElzevirStore,
+    command: WriteCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    store.submit(command).unwrap().wait()
+}
+
+struct Library {
+    store: ElzevirStore,
+    central: BranchId,
+    north: BranchId,
+    category: PatronCategoryId,
+    instance: InstanceId,
+}
+
+fn library(dir: &tempfile::TempDir) -> Library {
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for (table, code, name) in [
+        (CodeTable::Branch, "B1", "Central"),
+        (CodeTable::Branch, "B2", "Norte"),
+        (CodeTable::ItemType, "P1", "Livros"),
+    ] {
+        submit(
+            &store,
+            WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+                table,
+                code: code.to_owned(),
+                name: name.to_owned(),
+            }])),
+        )
+        .unwrap();
+    }
+    let codes = store.codes().unwrap();
+    let branch = |name: &str| codes.branches.iter().find(|b| b.name == name).unwrap().id;
+    let Ok(WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category)))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Adulto".to_owned(),
+            enrolment: Enrolment::Until(date(2026, 12, 31)),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    let Ok(WriteOutput::Catalog(CatalogOutput::Record { instance, .. })) = submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(NewRecord {
+            work_title: "Dom Casmurro".to_owned(),
+            work_description: elzevir_domain::statement::Description::default(),
+            hub: None,
+            relations: Vec::new(),
+            classification: None,
+            classification_scheme: None,
+            summary: None,
+            audience: None,
+            languages: Vec::new(),
+            contributions: Vec::new(),
+            subjects: Vec::new(),
+            items: RecordItems::default(),
+            source: None,
+            instance: NewInstance {
+                title: "Dom Casmurro".to_owned(),
+                ..NewInstance::default()
+            },
+        }))),
+    ) else {
+        panic!("no record");
+    };
+    let library = Library {
+        central: branch("Central"),
+        north: branch("Norte"),
+        store,
+        category,
+        instance,
+    };
+    let values = [
+        ("reservesallowed", "5"),
+        ("maxissueqty", "5"),
+        ("renewalsallowed", "2"),
+        ("issuelength", "14"),
+    ]
+    .iter()
+    .map(|(rule, value)| ((*rule).to_owned(), Some((*value).to_owned())))
+    .collect();
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::SetRules(RuleChange {
+            scope: RuleScopeKey::default(),
+            values,
+        })),
+    )
+    .unwrap();
+    library
+}
+
+impl Library {
+    fn item(&self, barcode: &str, branch: &str) {
+        submit(
+            &self.store,
+            WriteCommand::Catalog(CatalogCommand::AddItem(Box::new(NewItem {
+                instance: self.instance,
+                item: ItemData {
+                    issue_statement: None,
+                    enumeration: None,
+                    chronology: None,
+                    barcode: Some(barcode.to_owned()),
+                    inventory_number: None,
+                    home_branch: branch.to_owned(),
+                    holding_branch: branch.to_owned(),
+                    item_type: "P1".to_owned(),
+                    call_number: Some("869.3 A474d".to_owned()),
+                    location: None,
+                    collection: None,
+                    price: None,
+                    replacement_price: None,
+                    copy_number: None,
+                    status: ItemStatus::default(),
+                    acquired_on: None,
+                },
+            }))),
+        )
+        .unwrap();
+    }
+
+    fn patron(&self, cardnumber: &str, surname: &str) -> PatronId {
+        let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
+            &self.store,
+            WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                cardnumber: cardnumber.to_owned(),
+                surname: surname.to_owned(),
+                first_name: Some("Ana".to_owned()),
+                cpf: None,
+                date_of_birth: None,
+                email: None,
+                phone: None,
+                address: None,
+                branch: self.central,
+                category: self.category,
+                enrolled: date(2026, 1, 31),
+                expires: None,
+                staff_note: None,
+                reading_history: ReadingHistory::NotKept,
+                extra: Vec::new(),
+            }))),
+        ) else {
+            panic!("no patron");
+        };
+        patron
+    }
+
+    fn lend(&self, patron: PatronId, barcode: &str) {
+        let done = submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::Checkout(CheckoutRequest {
+                patron,
+                barcode: barcode.to_owned(),
+                desk: self.central,
+                on_site: false,
+                confirmed: true,
+                at: AT.parse().unwrap(),
+            })),
+        );
+        assert!(matches!(
+            done,
+            Ok(WriteOutput::Circulation(CirculationOutput::CheckedOut(_)))
+        ));
+    }
+
+    fn hold(&self, patron: PatronId, barcode: &str, pickup: BranchId) {
+        let done = submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
+                patron,
+                barcode: barcode.to_owned(),
+                level: HoldLevel::Record,
+                pickup,
+                at: AT.parse().unwrap(),
+                by_patron: false,
+            })),
+        );
+        assert!(matches!(
+            done,
+            Ok(WriteOutput::Circulation(CirculationOutput::HoldPlaced(_)))
+        ));
+    }
+
+    fn send(
+        &self,
+        barcode: &str,
+        (from, to): (BranchId, BranchId),
+        ignore_hold: bool,
+    ) -> Result<Transferred, TransferRefusal> {
+        match submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::Transfer(TransferRequest {
+                barcode: barcode.to_owned(),
+                from,
+                to,
+                ignore_hold,
+                at: "2026-11-20T15:00:00-03:00[America/Sao_Paulo]"
+                    .parse()
+                    .unwrap(),
+            })),
+        ) {
+            Ok(WriteOutput::Circulation(CirculationOutput::Transferred(done))) => Ok(done),
+            Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+                CirculationRefusal::Transfer(refusal),
+            ))) => Err(refusal),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    fn cancel(&self, transfer: TransferId) -> Result<(), TransferRefusal> {
+        match submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::CancelTransfer(transfer)),
+        ) {
+            Ok(WriteOutput::Circulation(CirculationOutput::TransferCancelled)) => Ok(()),
+            Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+                CirculationRefusal::Transfer(refusal),
+            ))) => Err(refusal),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    /// The barcodes and reasons on their way to `branch`.
+    fn incoming(&self, branch: BranchId) -> Vec<(String, String, String)> {
+        self.store
+            .transfers_to_receive(branch)
+            .unwrap()
+            .into_iter()
+            .map(|t| (t.barcode.unwrap_or_default(), t.from, t.reason))
+            .collect()
+    }
+}
+
+fn row(barcode: &str, from: &str, reason: &str) -> (String, String, String) {
+    (barcode.to_owned(), from.to_owned(), reason.to_owned())
+}
+
+#[test]
+fn a_transfer_refuses_unknown_barcodes_and_branches_and_the_same_branch() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", "B1");
+    let (central, north) = (library.central, library.north);
+    assert_eq!(
+        library.send("9999", (central, north), false),
+        Err(TransferRefusal::UnknownBarcode)
+    );
+    assert_eq!(
+        library.send("0001", (central, BranchId(999)), false),
+        Err(TransferRefusal::UnknownBranch)
+    );
+    assert_eq!(
+        library.send("0001", (central, central), false),
+        Err(TransferRefusal::SameBranch)
+    );
+    assert!(library.incoming(central).is_empty());
+    assert!(library.incoming(north).is_empty());
+    assert_eq!(
+        library.cancel(TransferId(1)),
+        Err(TransferRefusal::NoTransfer)
+    );
+}
+
+#[test]
+fn an_item_leaves_from_the_desk_replaces_an_open_transfer_and_can_be_cancelled() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", "B1");
+    let (central, north) = (library.central, library.north);
+    // Checked in at the north desk, the Item goes back home to the central branch.
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+            barcode: "0001".to_owned(),
+            desk: north,
+            at: AT.parse().unwrap(),
+            record_local_use: false,
+        })),
+    )
+    .unwrap();
+    assert_eq!(
+        library.incoming(central),
+        [row("0001", "Norte", "ReturnToHome")]
+    );
+    // Sent by hand from the central desk: it leaves from there and replaces the other.
+    let done = library.send("0001", (central, north), false).unwrap();
+    assert_eq!(done.outcome, TransferOutcome::Sent { ignored: None });
+    assert_eq!(done.returned_from, None);
+    assert!(library.incoming(central).is_empty());
+    assert_eq!(library.incoming(north), [row("0001", "Central", "Manual")]);
+    let item = ItemId(done.item.0);
+    assert_eq!(library.store.holding_branch(item).unwrap(), Some(central));
+    let open = library.store.transfers_to_receive(north).unwrap();
+    assert_eq!(open.len(), 1);
+    assert_eq!(open[0].sent_at.date(), date(2026, 11, 20));
+    library.cancel(open[0].id).unwrap();
+    assert!(library.incoming(north).is_empty());
+    assert_eq!(library.store.holding_branch(item).unwrap(), Some(central));
+    // Cancelled twice, as by two desks.
+    assert_eq!(library.cancel(open[0].id), Err(TransferRefusal::NoTransfer));
+}
+
+#[test]
+fn a_loan_ends_first_and_a_hold_holds_the_item_back_unless_ignored() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", "B1");
+    let (central, north) = (library.central, library.north);
+    let reader = library.patron("000123", "Silva");
+    let waiting = library.patron("000124", "Souza");
+    library.lend(reader, "0001");
+    library.hold(waiting, "0001", north);
+    let done = library.send("0001", (central, north), false).unwrap();
+    assert_eq!(done.returned_from, Some(reader));
+    let TransferOutcome::HoldFound(hold) = done.outcome else {
+        panic!("{done:?}");
+    };
+    assert_eq!(hold.pickup, north);
+    assert!(matches!(hold.found, HoldMatch::Reserved(_)));
+    // Nothing travels, and the loan stays ended.
+    assert!(library.incoming(north).is_empty());
+    assert!(library.store.loans(reader).unwrap().is_empty());
+    let anyway = library.send("0001", (central, north), true).unwrap();
+    assert_eq!(
+        anyway.outcome,
+        TransferOutcome::Sent {
+            ignored: Some(hold)
+        }
+    );
+    assert_eq!(anyway.returned_from, None);
+    assert_eq!(library.incoming(north), [row("0001", "Central", "Manual")]);
+}

@@ -100,6 +100,7 @@ mod schema;
 mod self_check;
 mod statements;
 mod suggestions;
+mod transfers;
 mod worklist;
 mod writer;
 
