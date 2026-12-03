@@ -858,6 +858,7 @@ const MIGRATIONS: &[&str] = &[
         source_key TEXT PRIMARY KEY, selection TEXT NOT NULL
     ) STRICT, WITHOUT ROWID;
     CREATE INDEX returned_loans_by_item ON returned_loans(item_id);",
+    include_str!("due_notices.sql"),
 ];
 
 /// The migration that creates `match_keys`.

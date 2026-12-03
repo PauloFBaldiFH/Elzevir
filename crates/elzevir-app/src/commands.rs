@@ -272,38 +272,7 @@ impl WriteCommand {
                 "patrons.migrate_koha_attributes"
             }
             Self::Patrons(PatronCommand::MigrateKohaStatuses(_)) => "patrons.migrate_koha_statuses",
-            Self::Circulation(CirculationCommand::SetRules(_)) => "circ.set_rules",
-            Self::Circulation(CirculationCommand::ChangeCalendar(_)) => "circ.change_calendar",
-            Self::Circulation(CirculationCommand::Checkout(_)) => "circ.checkout",
-            Self::Circulation(CirculationCommand::Checkin(_)) => "circ.checkin",
-            Self::Circulation(CirculationCommand::Renew(_)) => "circ.renew",
-            Self::Circulation(CirculationCommand::Pay(_)) => "circ.pay",
-            Self::Circulation(CirculationCommand::SetItemStatus(_)) => "circ.set_item_status",
-            Self::Circulation(CirculationCommand::ChangeStatusName(_)) => "circ.change_status_name",
-            Self::Circulation(CirculationCommand::PlaceHold(_)) => "circ.place_hold",
-            Self::Circulation(CirculationCommand::CancelHold(_)) => "circ.cancel_hold",
-            Self::Circulation(CirculationCommand::SetHoldAside(_)) => "circ.set_hold_aside",
-            Self::Circulation(CirculationCommand::ChargeOverdues { .. }) => "circ.charge_overdues",
-            Self::Circulation(CirculationCommand::MarkLongOverdue { .. }) => {
-                "circ.mark_long_overdue"
-            }
-            Self::Circulation(CirculationCommand::ExpireHolds { .. }) => "circ.expire_holds",
-            Self::Circulation(CirculationCommand::SuspendHold(_)) => "circ.suspend_hold",
-            Self::Circulation(CirculationCommand::ResumeSuspendedHolds { .. }) => {
-                "circ.resume_suspended_holds"
-            }
-            Self::Circulation(CirculationCommand::SetOverdueNoticeRule(_)) => {
-                "circ.set_overdue_notice_rules"
-            }
-            Self::Circulation(CirculationCommand::MarkNotice { .. }) => "circ.mark_notice",
-            Self::Circulation(CirculationCommand::SetHoldNotice { .. }) => "circ.set_hold_notice",
-            Self::Circulation(CirculationCommand::SetNoticeText { .. }) => "circ.set_notice_text",
-            Self::Circulation(CirculationCommand::LiftRestriction { .. }) => {
-                "circ.lift_restriction"
-            }
-            Self::Circulation(CirculationCommand::QueueOverdueNotices { .. }) => {
-                "circ.queue_overdue_notices"
-            }
+            Self::Circulation(command) => command.kind(),
             Self::Board(BoardCommand::Add(_)) => "board.add",
             Self::Board(BoardCommand::Update { .. }) => "board.update",
             Self::Board(BoardCommand::Remove { .. }) => "board.remove",
@@ -334,6 +303,14 @@ impl WriteCommand {
             | Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
                 Permission::Circulation
             }
+            // A patron's own preferences are part of the patron's record (Koha:
+            // `borrowers.edit_borrowers`); a category's are the administrators'.
+            Self::Circulation(CirculationCommand::SetDueNotices {
+                owner: crate::circulation_rules::DueNoticeOwner::Patron(_),
+                ..
+            })
+            | Self::Patrons(_)
+            | Self::ImportPatrons(_) => Permission::Patrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
@@ -345,7 +322,6 @@ impl WriteCommand {
             | Self::Repository(_)
             | Self::ImportAuthorities(_)
             | Self::ImportRegistrations(_) => Permission::Cataloguing,
-            Self::Patrons(_) | Self::ImportPatrons(_) => Permission::Patrons,
         }
     }
 }

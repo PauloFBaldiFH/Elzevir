@@ -417,12 +417,12 @@ fn pending(
 ) -> rusqlite::Result<Vec<PendingNotice>> {
     let mut statement = connection.prepare_cached(
         "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
-                n.hold_until, p.address, t.subject, t.body
+                n.hold_until, p.address, t.subject, t.body, n.kind
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
          LEFT JOIN notice_texts t
-             ON t.kind = CASE n.kind WHEN 'HOLD' THEN 'HOLD' ELSE 'OVERDUE' || n.level END
+             ON t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
          WHERE n.status = 'pending' AND n.transport = ?2
            AND (n.transport <> 'email' OR n.to_address IS NOT NULL)
          ORDER BY n.id LIMIT ?1",
@@ -432,7 +432,8 @@ fn pending(
         .query_map(params![limit, transport.as_str()], |row| {
             let first: Option<String> = row.get(2)?;
             let surname: String = row.get(3)?;
-            let about = about(row.get(6)?, row.get(7)?).ok_or_else(|| {
+            let kind: String = row.get(11)?;
+            let about = about(&kind, row.get(6)?, row.get(7)?).ok_or_else(|| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
             })?;
             Ok(PendingNotice {
@@ -464,11 +465,14 @@ fn pending(
         .collect()
 }
 
-/// What a stored notice is about: an overdue level, or the last day of a waiting hold.
-fn about(level: Option<i64>, hold_until: Option<String>) -> Option<NoticeAbout> {
-    match (level, hold_until) {
-        (Some(level), None) => NoticeLevel::from_number(level).map(NoticeAbout::Overdue),
-        (None, Some(until)) => until.parse().ok().map(NoticeAbout::HoldWaiting),
+/// What a stored notice is about: an overdue level, the last day of a waiting hold, or
+/// loans due soon or today.
+fn about(kind: &str, level: Option<i64>, hold_until: Option<String>) -> Option<NoticeAbout> {
+    match (kind, level, hold_until) {
+        ("OVERDUE", Some(level), None) => NoticeLevel::from_number(level).map(NoticeAbout::Overdue),
+        ("HOLD", None, Some(until)) => until.parse().ok().map(NoticeAbout::HoldWaiting),
+        ("ADVANCE", None, None) => Some(NoticeAbout::Advance),
+        ("DUE", None, None) => Some(NoticeAbout::Due),
         _ => None,
     }
 }

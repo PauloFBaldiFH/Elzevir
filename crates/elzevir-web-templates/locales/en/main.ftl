@@ -984,6 +984,8 @@ notices-texts-hint = Each notice starts from the built-in text in the server's l
 notices-text-overdue1 = First overdue notice
 notices-text-overdue2 = Second overdue notice
 notices-text-overdue3 = Third overdue notice
+notices-text-advance = Notice before the due date
+notices-text-due = Notice on the due date
 notices-text-hold = Hold waiting notice
 notices-text-own = library text
 notices-text-built-in = built-in text
@@ -1356,6 +1358,30 @@ notice-hold-body =
 
     { $library }
 notice-hold-item = - { $title } ({ $barcode })
+notice-advance-subject = Items due soon at { $library }
+notice-advance-body =
+    Dear { $name },
+
+    These items borrowed from { $library } are due soon:
+
+    { $items }
+
+    Please return or renew them by then.
+
+    { $library }
+notice-due-subject = Items due today at { $library }
+notice-due-body =
+    Dear { $name },
+
+    These items borrowed from { $library } are due today:
+
+    { $items }
+
+    Please return or renew them today.
+
+    { $library }
+notice-due-item = - { $title } ({ $barcode }), due { $date }
+due-notices-error-days = The notice before the due date goes out 1 to 30 days before.
 board-new-title = New note
 board-edit-title = Edit note
 board-text = Note text

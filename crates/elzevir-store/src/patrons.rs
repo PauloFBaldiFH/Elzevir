@@ -177,6 +177,7 @@ fn change_category(
                           + (SELECT count(*) FROM circulation_rules WHERE category_id = ?1)
                           + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
                           + (SELECT count(*) FROM hold_notice_preferences WHERE category_id = ?1)
+                          + (SELECT count(*) FROM due_notice_preferences WHERE category_id = ?1)
                           + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)",
                     [category.0],
                     |row| row.get(0),
@@ -323,6 +324,8 @@ pub(crate) fn add(
         .map_err(StoreError::from)?;
     let patron = connection.last_insert_rowid();
     crate::patron_fields::write_values(connection, patron, &fields)?;
+    crate::due_notices::start_from_category(connection, PatronId(patron), fields.category)
+        .map_err(StoreError::from)?;
     Ok(PatronOutput::Added(PatronId(patron)))
 }
 
