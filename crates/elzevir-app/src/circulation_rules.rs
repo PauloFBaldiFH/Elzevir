@@ -54,6 +54,10 @@ pub enum CirculationCommand {
     SetItemStatus(crate::item_status::ItemStatusChange),
     /// Names a status number, or removes its name (docs/specs/circulation/lost-items.md).
     ChangeStatusName(crate::item_status::StatusNameChange),
+    /// Sends an Item to another branch by hand (docs/specs/circulation/transfers.md).
+    Transfer(crate::transfers::TransferRequest),
+    /// Cancels an open transfer (docs/specs/circulation/transfers.md, item 7).
+    CancelTransfer(crate::transfers::TransferId),
     /// Places a hold (docs/specs/circulation/holds.md).
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
@@ -170,6 +174,8 @@ impl CirculationCommand {
             Self::Pay(_) => "circ.pay",
             Self::VoidCredit(_) => "circ.void",
             Self::SetItemStatus(_) => "circ.set_item_status",
+            Self::Transfer(_) => "circ.transfer",
+            Self::CancelTransfer(_) => "circ.cancel_transfer",
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
             Self::CancelHold(_) => "circ.cancel_hold",
@@ -313,6 +319,10 @@ pub enum CirculationOutput {
     OverduesCharged(OverduesCharged),
     /// What the run of long overdue Items did.
     LongOverdueMarked(LongOverdueMarked),
+    /// An Item was sent to another branch, or held back by a hold.
+    Transferred(crate::transfers::Transferred),
+    /// An open transfer was cancelled.
+    TransferCancelled,
     /// A hold was placed.
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.
@@ -439,6 +449,9 @@ pub enum CirculationRefusal {
     /// A hold was refused, or could not be cancelled.
     #[error(transparent)]
     Hold(#[from] HoldRefused),
+    /// A transfer, or its cancelling, was refused.
+    #[error(transparent)]
+    Transfer(#[from] crate::transfers::TransferRefusal),
     /// A change to the cancellation reasons was refused.
     #[error(transparent)]
     Reason(#[from] crate::hold_reasons::ReasonRefusal),
@@ -489,6 +502,7 @@ impl CirculationRefusal {
             Self::Pay(refusal) => refusal.message_key(),
             Self::Void(refusal) => refusal.message_key(),
             Self::Hold(refusal) => refusal.message_key(),
+            Self::Transfer(refusal) => refusal.message_key(),
             Self::Reason(refusal) => refusal.message_key(),
             Self::NoticeLevels(_) => "notices-error-levels",
             Self::NoticeText(NoticeTextError::Empty) => "notices-error-text-empty",

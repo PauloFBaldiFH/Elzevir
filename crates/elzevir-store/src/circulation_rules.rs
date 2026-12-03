@@ -39,6 +39,12 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::ChangeStatusName(change) => {
             crate::item_status::change_name(tx.connection(), change)
         }
+        CirculationCommand::Transfer(request) => {
+            crate::transfers::transfer(tx.connection(), request)
+        }
+        CirculationCommand::CancelTransfer(transfer) => {
+            crate::transfers::cancel(tx.connection(), *transfer)
+        }
         CirculationCommand::PlaceHold(request) => {
             crate::holds::place_hold(tx.connection(), request)
         }
