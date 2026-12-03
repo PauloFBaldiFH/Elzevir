@@ -313,6 +313,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::item_status::status_names).post(crate::item_status::change_name),
         )
         .route(
+            "/equipe/circulacao/separar",
+            get(crate::holds_to_pull::holds_to_pull),
+        )
+        .route(
             "/equipe/circulacao/avisos",
             get(crate::print_notices::print_notices).post(crate::print_notices::mark_printed),
         )

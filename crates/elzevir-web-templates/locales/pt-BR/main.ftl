@@ -47,6 +47,7 @@ module-reports = Relatórios
 module-tools = Ferramentas
 module-administration = Administração
 tool-import = Importar registros
+tool-holds-to-pull = Reservas a separar
 tool-printed-notices = Avisos impressos
 tool-registries = Unidades e políticas
 tool-rules = Regras de circulação
@@ -548,6 +549,40 @@ notices-error-text-empty = Um aviso precisa de assunto e de texto.
 notices-error-text-long = O assunto tem no máximo 200 caracteres e o texto no máximo 8.000.
 notices-error-text-subject = O assunto é uma linha só.
 notices-error-text-placeholder = { $placeholder } não é um marcador deste aviso.
+pull-title = Reservas a separar
+pull-first = Feitas de
+pull-last = até
+pull-branch = Estantes de
+pull-every-branch = Todas as bibliotecas
+pull-show = Mostrar
+pull-hint = Exemplares nas estantes que atendem a uma reserva na fila. Leve cada um ao balcão de devolução, que o separa para a reserva. Imprima esta página pelo navegador.
+pull-swapped = O primeiro dia vem depois do último. Inverta as datas para ver a lista.
+pull-empty = Nenhum exemplar nas estantes atende a uma reserva feita nesses dias.
+pull-to-pull = a separar
+pull-pulled = Separado
+pull-call-number = Número de chamada
+pull-barcode = Código de barras
+pull-place = Onde
+pull-copy = Cópia
+pull-no-barcode = sem código
+pull-summary-every = Reservas feitas de { $first } até { $last }, nas estantes de todas as bibliotecas.
+pull-summary-branch = Reservas feitas de { $first } até { $last }, nas estantes de { $branch }.
+pull-totals = { $titles ->
+    [one] { $titles } título
+   *[other] { $titles } títulos
+}, { $items ->
+    [one] { $items } exemplar a separar
+   *[other] { $items } exemplares a separar
+}
+pull-counts = { $patrons ->
+    [one] { $patrons } leitor esperando
+   *[other] { $patrons } leitores esperando
+}, { $available ->
+    [one] { $available } na estante
+   *[other] { $available } na estante
+}
+pull-hold-line = primeira reserva feita em { $date }, retirada em { $pickup }
+pull-only-item = somente o exemplar { $barcode }
 print-notices-title = Avisos impressos
 print-notices-empty = Nenhum aviso impresso esperando.
 print-notices-hint = Imprima esta página pelo navegador (um aviso por página) e depois marque os avisos como enviados. Só os avisos mostrados aqui são marcados.
