@@ -1,0 +1,36 @@
+{% extends "staff_base.html" %}
+{% block scope %}devolucao{% endblock %}
+{% block title %}{{ t.get("hold-history-title") }}{% endblock %}
+{% block content %}
+<div class="patrons hold-history">
+<p><a href="{{ record }}">{{ t.get("hold-history-back") }}</a></p>
+<h1>{{ t.get("hold-history-title") }}</h1>
+<p>{{ name }} · {{ t.get("patron-cardnumber") }}: {{ cardnumber }}</p>
+<p class="form-hint">{{ t.get("hold-history-hint") }}</p>
+{% if let Some(total) = more_of %}<p class="form-hint">{{ t.get_numbers("hold-history-more", [("shown", rows.len() as u64), ("total", *total)]) }}</p>{% endif %}
+{% if rows.is_empty() %}
+<p>{{ t.get("hold-history-none") }}</p>
+{% else %}
+<table class="registry-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("hold-history-record") }}</th>
+    <th scope="col">{{ t.get("hold-history-placed") }}</th>
+    <th scope="col">{{ t.get("hold-history-ended") }}</th>
+    <th scope="col">{{ t.get("hold-history-ending") }}</th>
+    <th scope="col">{{ t.get("hold-history-reason") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <td>{{ row.title }}{% if let Some(barcode) = row.barcode %} · <code>{{ barcode }}</code>{% endif %}<br><span class="hold-meta">{{ t.get_with("holds-pickup", "branch", row.pickup) }}</span></td>
+    <td>{{ row.placed }}</td>
+    <td>{{ row.ended }}</td>
+    <td>{{ t.get(row.ending_key) }}</td>
+    <td>{% if let Some(reason) = row.reason %}{{ reason }}{% endif %}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>
+{% endblock %}

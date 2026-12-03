@@ -12,6 +12,7 @@ use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::holds::HoldEnding;
 use elzevir_app::import::{ImportOptions, import_marc_text};
 use elzevir_app::koha_auto_renewals::KohaRenewedLoan;
 use elzevir_app::koha_due_notices::KohaDueNotice;
@@ -19,6 +20,7 @@ use elzevir_app::koha_migration::{
     CirculationLeftover, KohaAccountsMigrated, KohaCirculationMigrated, KohaHistoryMigrated,
     KohaMigrated, KohaPlan, plan,
 };
+use elzevir_app::loans::LoanDesk;
 use elzevir_app::matching::Matching;
 use elzevir_app::patron_account::log_in;
 use elzevir_app::patrons::{
@@ -617,6 +619,48 @@ fn ended_holds_keep_their_reasons(store: &ElzevirStore, plan: &KohaPlan) {
             "SELECT name FROM hold_cancellation_reasons ORDER BY id"
         ),
         ["Exemplar danificado", "Não encontrado", "PATRON"]
+    );
+    // holds.md, item 25: the patron's history, the latest first, without the anonymous.
+    let ana = PatronId(
+        rows(
+            store,
+            "SELECT id || '' FROM patrons WHERE cardnumber = 'A0001'",
+        )
+        .first()
+        .unwrap()
+        .parse()
+        .unwrap(),
+    );
+    let history = store.hold_history(ana).unwrap();
+    assert_eq!(history.total, 2);
+    let shown: Vec<(HoldEnding, Option<&str>, Option<&str>, String)> = history
+        .holds
+        .iter()
+        .map(|hold| {
+            (
+                hold.ending,
+                hold.reason.as_deref(),
+                hold.barcode.as_deref(),
+                hold.ended_at.to_string(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (
+                HoldEnding::Cancelled,
+                Some("Exemplar danificado"),
+                None,
+                "2026-10-06T12:30:00-03:00[America/Sao_Paulo]".to_owned()
+            ),
+            (
+                HoldEnding::Filled,
+                None,
+                Some("B100"),
+                "2026-10-05T07:00:00-03:00[America/Sao_Paulo]".to_owned()
+            ),
+        ]
     );
 }
 

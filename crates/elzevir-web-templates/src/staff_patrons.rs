@@ -484,6 +484,42 @@ pub struct ExtraInput {
     pub invalid: bool,
 }
 
+/// A patron's ended holds (docs/specs/circulation/holds.md, item 25).
+#[derive(Template)]
+#[template(path = "staff_hold_history.html")]
+pub struct StaffHoldHistory<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The patron's name.
+    pub name: String,
+    /// The patron's card number.
+    pub cardnumber: String,
+    /// The patron's record, to go back.
+    pub record: String,
+    /// The ended holds shown, the latest first.
+    pub rows: Vec<HoldHistoryRow>,
+    /// How many ended holds the patron has, when more than the rows shown.
+    pub more_of: Option<u64>,
+}
+
+/// One ended hold, as shown.
+pub struct HoldHistoryRow {
+    /// The title.
+    pub title: String,
+    /// The Item's barcode, when the hold had one.
+    pub barcode: Option<String>,
+    /// The pickup branch.
+    pub pickup: String,
+    /// The day it was placed, as shown.
+    pub placed: String,
+    /// When it ended, as shown.
+    pub ended: String,
+    /// Message key of how it ended.
+    pub ending_key: &'static str,
+    /// The cancellation reason, as it was.
+    pub reason: Option<String>,
+}
+
 /// The checkout slip of a patron, to print (docs/specs/circulation/notices.md, items 38 to
 /// 40).
 #[derive(Template)]

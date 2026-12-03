@@ -104,11 +104,11 @@ pub use staff_notice_rules::{
     StaffPrintNotices,
 };
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, HoldRow,
-    HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm, PatronFormValues,
-    PatronHeader, PatronLine, RestrictionRow, SlipLine, SlipSection, StaffCheckin,
-    StaffCheckoutSlip, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
-    StaffPatrons, StatusChip,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, HoldHistoryRow,
+    HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm,
+    PatronFormValues, PatronHeader, PatronLine, RestrictionRow, SlipLine, SlipSection,
+    StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories,
+    StaffPatronFields, StaffPatronForm, StaffPatrons, StatusChip,
 };
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{

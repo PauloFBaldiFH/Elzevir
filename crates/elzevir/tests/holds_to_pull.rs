@@ -419,3 +419,66 @@ fn the_desk_cancels_a_hold_with_a_reason_of_the_library() {
         .unwrap();
     assert_eq!(kept, "Exemplar danificado");
 }
+
+/// docs/specs/circulation/holds.md, item 25: the patron's ended holds, with the circulation
+/// permission, logged as an opening of the record.
+#[test]
+fn the_patron_record_shows_the_ended_holds() {
+    let data = tempfile::tempdir().unwrap();
+    let ana = library(data.path());
+    {
+        let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+        db.execute("UPDATE patrons SET reading_history = 1", [])
+            .unwrap();
+    }
+    let (server, address) = start(data.path());
+    let cir = sign_in(address, "cir");
+    let cat = sign_in(address, "cat");
+    let record = format!("/equipe/leitores/{ana}");
+    let history = format!("{record}/reservas/historico");
+    let none = request(address, "GET", &history, &cir, "");
+    assert_status(&none, 200);
+    assert!(
+        none.contains("No ended holds kept for this patron."),
+        "{none}"
+    );
+    assert_status(&request(address, "GET", &history, &cat, ""), 403);
+    assert_status(
+        &request(
+            address,
+            "GET",
+            "/equipe/leitores/999999/reservas/historico",
+            &cir,
+            "",
+        ),
+        404,
+    );
+
+    let page = request(address, "GET", &record, &cir, "");
+    assert!(page.contains(&format!("href=\"{history}\"")), "{page}");
+    let hold = after(&page, "value=\"cancel:").to_owned();
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let cancelled = request(
+        address,
+        "POST",
+        &format!("{record}/reservas"),
+        &form,
+        &format!("csrf={}&op=cancel:{hold}", csrf(&page)),
+    );
+    assert!(cancelled.contains("Hold cancelled."), "{cancelled}");
+    let db = rusqlite::Connection::open(data.path().join("elzevir.db")).unwrap();
+    let views = || -> i64 {
+        db.query_row(
+            "SELECT count(*) FROM audit_log WHERE kind = 'patrons.view'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap()
+    };
+    let before = views();
+    let ended = request(address, "GET", &history, &cir, "");
+    assert!(ended.contains("<td>Cancelled</td>"), "{ended}");
+    assert!(!ended.contains("No ended holds"), "{ended}");
+    assert_eq!(views(), before + 1);
+    drop(server);
+}
