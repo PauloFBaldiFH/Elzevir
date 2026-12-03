@@ -384,3 +384,40 @@ movements then contribute to the count outside the selection; exactly one
 movement from the other original resolves. The receipt identifies both
 verified members. The model test checks a missing bound member and an orphan
 item when the descriptions and items come from different files.
+
+## Native Koha cutover from the sanitized MariaDB sample
+
+From the repository root, build the binary and run the independent source
+oracle and native cutover together. The rehearsal creates and removes its own
+temporary institution. It needs space for SQLite and the search index.
+
+```sh
+cargo build --locked -p elzevir
+python3 docs/evidence/import-v4/verify.py --native-koha target/debug/elzevir
+```
+
+On Windows, pass `target/debug/elzevir.exe`. The script checks the corpus
+manifest before invoking the binary. It reads source keys from the numeric
+tuple prefixes after checking the column positions against the dump DDL.
+
+| Evidence | Expected result |
+| --- | ---: |
+| Bibliographic source keys with a retained MARCXML original | 18,919 |
+| External item numbers paired with the exact source parent | 30,034 |
+| Search documents after cutover | 18,919 |
+| Patrons | 1 |
+| Returned loans accounted for by native verification | 10 |
+| Standalone authority rows outside cutover | 1 |
+
+`verify-koha` checks original bytes, item fields, and circulation by source
+key. The script also queries SQLite read-only and compares the multisets of
+bibliographic keys and item–parent pairs with its independent reading of the
+dump. The small CLI regression changes one retained original by one byte and
+deletes another. It requires a failing verification and a difference for each
+affected number.
+
+The cutover report accounts separately for unsupported borrower columns and
+8,318 excluded account offsets in this fixture. The ten returned loans are
+retained without patron history. Standalone authority ingestion requires its
+own native authority review. These results cover the dedicated Koha cutover
+command. The reviewed multi-class MariaDB workflow remains a separate milestone.

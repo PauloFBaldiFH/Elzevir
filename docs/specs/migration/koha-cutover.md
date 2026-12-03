@@ -38,6 +38,9 @@ Through Phase 5, switching from Koha required four commands and two files. The c
 
     Past dates also carry over because fines on active overdue checkouts take closed days into account. The calendar is written in batches of up to 5,000 entries (`patrons.migrate_koha_calendar`) after the rules.
 8. **Collection.** `biblio_metadata` and `items` from the full dump go through the Koha SQL import path (universal import, §1.8). It uses the same table reader, `952` construction, MARCXML stored as the source, and writer. For the switch, the reader skips other tables without retaining values. The size limit is the full-dump limit (8 GiB). The source is `koha-dump`. If Elzevir cannot read a record's MARCXML (malformed XML, multiple records in one value, too many fields, or `999 $c` differing from `biblionumber`), the switch skips that record and its items and continues. Universal import still rejects the entire file in this case. An importer can fix and resubmit a file, while the switch lets the library proceed with valid production records.
+
+    When the dump contains standalone authority rows in `auth_header`, cutover and verification report their count as outside this migration. The native authority workflow requires its own review. The SQL reader counts tuples without retaining their column values.
+
 9. **Circulation.** The rest of `migrate-koha` covers checkouts, holds, accounts, and history, which can now find their items and Instances.
 10. **Index.** The command builds the full search index before it exits so the first `serve` does not start with a reindex.
 11. **Report.** Like `migrate-koha` reports, it contains no personal data. It lists each step's elapsed time and counts (preferences, circulation rules, calendar entries, records read and written, items, rejections by Koha number, patrons, checkouts, holds, accounts, history, index documents), followed by the reports for steps 6 and 9 as written by `migrate-koha`.

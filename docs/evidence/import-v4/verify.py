@@ -6,9 +6,12 @@ import gzip
 import hashlib
 import json
 import re
+import sqlite3
 import subprocess
+import tempfile
 import zipfile
 from collections import Counter
+from contextlib import closing
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -54,7 +57,7 @@ def copy_rows(lines):
     assert table is None
 
 
-def verify_source_oracles():
+def verify_source_oracles(native_koha=None):
     counts = Counter()
     keys = set()
     with (CORPUS / "BKP_BIBLIOTECA (2).backup").open(encoding="utf-8") as src:
@@ -134,6 +137,48 @@ def verify_source_oracles():
         resolved = sum(item in items and patron in patrons for _, patron, item in keys[name])
         assert resolved == expected[name], "unresolved circulation dependency"
         print("Koha", name, "with item and patron", resolved, "of", len(keys[name]))
+
+    if native_koha:
+        verify_native_koha(native_koha, keys)
+
+
+def verify_native_koha(binary, keys):
+    """Compare a fresh cutover against the independently read fixed numeric keys."""
+    dump = CORPUS / "koha sql sample.gz"
+    binary = Path(binary).resolve(strict=True)
+    with tempfile.TemporaryDirectory(prefix="elzevir-koha-") as directory:
+        data = Path(directory)
+        for command in ("switch-from-koha", "verify-koha"):
+            run = subprocess.run([binary, command, "--data-dir", data, dump],
+                                 capture_output=True, check=True)
+            lines = run.stdout.decode("utf-8").splitlines()
+            authorities = len(keys["auth_header"])
+            assert f"standalone authorities: {authorities} auth_header rows outside the Koha cutover" in lines
+            if command == "switch-from-koha":
+                assert f"search index: {len(keys['biblio'])} documents" in lines
+        database = (data / "elzevir.db").as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(database, uri=True)) as catalog:
+            descriptions = catalog.execute("""
+                SELECT k.external_id FROM import_identities k
+                JOIN original_records o ON o.instance_id = k.instance_id
+                WHERE k.system = 'koha.biblionumber' AND k.entity = 'instance'
+                  AND k.origin = 'koha-dump' AND o.serialization = 'MARCXML'
+                  AND o.origin = k.origin
+            """)
+            assert Counter(row[0].encode("ascii") for row in descriptions) == Counter(
+                number for number, in keys["biblio_metadata"])
+            pairs = catalog.execute("""
+                SELECT o.external_id, k.external_id FROM item_origins o
+                JOIN items i ON i.id = o.item_id
+                JOIN import_identities k ON k.instance_id = i.instance_id AND k.origin = o.origin
+                WHERE o.system = 'koha.itemnumber' AND o.origin = 'koha-dump'
+                  AND k.system = 'koha.biblionumber' AND k.entity = 'instance'
+            """)
+            assert Counter((item.encode("ascii"), parent.encode("ascii")) for item, parent in pairs) == Counter(keys["items"])
+            for table, source in (("instances", "biblio"), ("items", "items"), ("patrons", "borrowers")):
+                assert catalog.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == len(keys[source])
+        print("Koha native cutover verified", len(keys["biblio"]), "originals,",
+              len(keys["items"]), "item-parent pairs,", authorities, "standalone authority outside cutover")
 
 
 def verify_openbiblio():
@@ -237,10 +282,14 @@ def experiment(tables):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pg-restore", help="also verify the PGDMP using a local PostgreSQL 17 client")
+    parser.add_argument("--native-koha", metavar="BINARY",
+                        help="rehearse the sanitized MariaDB dump in a disposable data directory")
     args = parser.parse_args()
+    if not __debug__:
+        parser.error("run without -O to enable evidence checks")
     verify_manifest()
     verify_openbiblio()
     if args.pg_restore:
         verify_biblivre_archive(args.pg_restore)
-    verify_source_oracles()
+    verify_source_oracles(args.native_koha)
     experiment(verify_fixture())
