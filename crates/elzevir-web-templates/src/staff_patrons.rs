@@ -105,6 +105,9 @@ pub struct StaffPatron<'a> {
     pub notices: Vec<Notice>,
     /// Whether the last checkout waits for the staff's confirmation.
     pub confirm: bool,
+    /// The on-site box and whether it is ticked; `None` when the library does not lend on
+    /// site (docs/specs/circulation/checkout.md, item 19).
+    pub on_site: Option<bool>,
 }
 
 /// The top of the patron's card: who they are and how they stand (interface §24.2).

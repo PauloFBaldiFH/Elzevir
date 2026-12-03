@@ -9,7 +9,7 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
 ### The plan
 
 1. The plan is a JSON file with a list of steps, written by whoever runs the day. A step names patrons and Items only by Koha's numbers (`borrowernumber`, `itemnumber`), never by name, card number or barcode. The kinds of step are:
-   - `checkout`: `borrowernumber`, `itemnumber`, and `confirm` (default `false`): whether the staff confirm what the check asks to confirm.
+   - `checkout`: `borrowernumber`, `itemnumber`, `confirm` (default `false`): whether the staff confirm what the check asks to confirm, and `on_site` (default `false`): a loan inside the library, due at 23:59 of the day ([checkout](../circulation/checkout.md), item 20).
    - `checkin`: `itemnumber`, and optionally `borrowernumber`: whose account to read when the Item is not on loan (a lost Item found at the checkin).
    - `lose`: `itemnumber`, and `lost` (default 1): the Item is marked lost from its page.
    - `renew`: `itemnumber`.
@@ -24,7 +24,7 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
 2. `tools/koha-parity/desk_day.pl --on-a-copy PLAN.json` runs inside the Koha of the copy (`koha-shell <instance> -c 'perl desk_day.pl ...'`), on the oracle VM or on Paulo's machine, never in the cloud. **It writes to the database**: without `--on-a-copy` it refuses to start. The copy is backed up before and restored after, as in the 6.3 runs.
 3. The desk of each step is the branch where the Item is (`holdingbranch`) for `checkout`, `checkin` and `renew`, and the patron's branch for `hold`, `pay` and `void`. Each step runs at Koha's clock, which is written with the step, to the minute.
 4. What each step does, with Koha's own functions:
-   - `checkout`: `C4::Circulation::CanBookBeIssued`. If anything is impossible, the answer is `impossible` with the sorted keys (`DEBT`, `TOO_MANY`, `DEBARRED`, …). If something needs confirming and the step does not confirm, the answer is `confirm` with the sorted keys. Otherwise `AddIssue`, and the answer is `ok` with the due date.
+   - `checkout`: `C4::Circulation::CanBookBeIssued`. If anything is impossible, the answer is `impossible` with the sorted keys (`DEBT`, `TOO_MANY`, `DEBARRED`, …). If something needs confirming and the step does not confirm, the answer is `confirm` with the sorted keys. Otherwise `AddIssue`, and the answer is `ok` with the due date. An `on_site` step passes `onsite_checkout` to both and 23:59 of the day as the due date, as `circ/circulation.pl` does.
    - `checkin`: `C4::Circulation::AddReturn` at the desk. The answer is `ok`, or `not_on_loan` (`NotIssued`), with the hold the Item found (`ResFound`, by status and `borrowernumber`), or `none`.
    - `renew`: `CanBookBeRenewed` as the staff desk asks it; when it allows, `AddRenewal`, and the answer is `ok` with the new due date; otherwise Koha's reason.
    - `hold`: `CanBookBeReserved` for a record hold, `CanItemBeReserved` for an item hold, with the patron's branch for pickup. When the status is `OK`, `AddReserve`, and the answer is `ok` with the hold's priority; otherwise the status.

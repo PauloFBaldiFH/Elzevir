@@ -142,7 +142,8 @@ fn replay(store: &ElzevirStore, step: &KohaStep, at: Zoned, base: RenewalBase) -
             borrowernumber,
             itemnumber,
             confirm,
-        } => checkout(store, (borrowernumber, itemnumber, confirm), at),
+            on_site,
+        } => checkout(store, (borrowernumber, itemnumber), (confirm, on_site), at),
         Step::Checkin {
             itemnumber,
             borrowernumber,
@@ -165,7 +166,8 @@ fn replay(store: &ElzevirStore, step: &KohaStep, at: Zoned, base: RenewalBase) -
 
 fn checkout(
     store: &ElzevirStore,
-    (borrowernumber, itemnumber, confirm): (u64, u64, bool),
+    (borrowernumber, itemnumber): (u64, u64),
+    (confirm, on_site): (bool, bool),
     at: Zoned,
 ) -> Replayed {
     let (item, (patron, _)) = match (item(store, itemnumber)?, patron(store, borrowernumber)?) {
@@ -178,7 +180,7 @@ fn checkout(
             patron,
             barcode: item.barcode,
             desk: item.holding,
-            on_site: false,
+            on_site,
             confirmed: confirm,
             at,
         }),

@@ -57,17 +57,28 @@
 
 18. Debt is covered by [patron accounts](account.md). Manual restrictions and current overdue loans come with the patron record. Holds the item fills are in [holds](holds.md), items 16 and 17. Lost card and invalid address (`GNA`, `LOST`) come with patron registration that records them. Elzevir has no parent item types, so Koha's parent-type limit rule does not apply here.
 
+### On-site checkout (task 7.8)
+
+19. On-site checkout is off unless `[circulation] on_site_checkouts = true` in `elzevir.toml` (Koha: `OnSiteCheckouts`, off by default). When it is off, the desk shows no on-site option and a request for one is treated as a regular checkout. `import-koha-prefs` writes the setting when Koha has it on.
+20. An on-site loan is due at 23:59 of the checkout day in the library time zone. No loan rule, hard due date, calendar, or patron expiry changes that date (Koha: `circ/circulation.pl` passes `today_due_date_and_time` to `AddIssue`, which then skips `CalcDateDue`).
+21. Limits count on-site loans against `maxonsiteissueqty` (item 2). Every other check in item 8 applies as for a regular checkout.
+22. An on-site loan is never renewed (Koha: `CanBookBeRenewed` returns `onsite_checkout`), and the patron record marks it "On site" in place of the renewals left.
+23. Out of scope: `OnSiteCheckoutsForce` (on-site checkout for a blocked patron), `OnSiteCheckoutAutoCheck`, `SwitchOnSiteCheckouts` (turning overdue on-site loans into regular loans), and `SpecifyDueDate`.
+
 ## 2. Origin in Koha
 
 - `C4::Circulation::CanBookBeIssued` (order of rejections, preferences).
 - `C4::Circulation::TooMany` and `_check_max_qty`.
 - `C4::Circulation::GetBranchBorrowerCircRule` (`patron_maxissueqty`).
+- `circ/circulation.pl` (`today_due_date_and_time` for on-site checkout).
 - `C4::Circulation::AddIssue`, `GetLoanLength`, `GetHardDueDate`, `_GetCircControlBranch`; `Koha::CirculationRules::get_effective_daysmode`.
 - Tests: `t/db_dependent/Circulation/TooMany.t`.
 
 ## 3. Parity
 
 `exigida`. Evidence: `crates/elzevir-domain/src/checkout.rs` tests port cases from `TooMany.t` (no rules, limits of 0, no on-site limit, on-site checkout filling that limit, blank limit, general and specific rules, patron limit, Perl numbers) and the order of `CanBookBeIssued`. `crates/elzevir-store/tests/checkout.rs` checks out through the command against the database: due date with calendar, renewal requested, limit, no rule, patron and item rejections, lost item. `crates/elzevir/tests/checkout_oracle.rs` replays each oracle response through the command in `scenarios/circulacao/emprestimo.koha.json` (no loans, limit 0, withdrawn item, policy limit, policy with its own limit not counting against the general limit, renewal, patron limit, general limit) and compares `blockers`, `confirms`, and `warnings` keys, count, maximum, and rule. `tools/checkout-recorder/record.py` records by checking out to the example patron in the disposable VM, querying `GET /api/v1/checkouts/availability`, checking everything back in, and verifying that rules and loans returned to their original state.
+
+On-site checkout (items 19 to 22): `crates/elzevir-store/tests/on_site.rs` and `crates/elzevir/tests/holds_to_pull.rs`, and a [desk day](../migration/desk-day.md) on a copy of the oracle (2026-12-03) with an on-site checkout, its refused renewal, a regular checkout and its renewal gave 6 of 6 steps the same as Koha.
 
 ## 4. Edge cases
 

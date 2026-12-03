@@ -79,15 +79,20 @@ sub keys_of {
     return join ',', sort grep { /^[A-Z_]+$/ } keys %{ $hash // {} };
 }
 
+# An on-site checkout is due at 23:59 of the day, as circ/circulation.pl sets it
+# (`today_due_date_and_time`) and passes it on with `onsite_checkout` (checkout.md, item 20).
 sub checkout {
     my ( $step, $patron, $item ) = @_;
     desk( $item->holdingbranch );
-    my ( $impossible, $confirm ) = CanBookBeIssued( $patron, $item->barcode );
+    my $on_site = $step->{on_site} ? 1 : 0;
+    my $due     = $on_site ? dt_from_string()->set( hour => 23, minute => 59, second => 0 ) : undef;
+    my ( $impossible, $confirm ) =
+        CanBookBeIssued( $patron, $item->barcode, $due, undef, undef, { onsite_checkout => $on_site } );
     my $impossible_keys = keys_of($impossible);
     return "impossible $impossible_keys" if $impossible_keys;
     my $confirm_keys = keys_of($confirm);
     return "confirm $confirm_keys" if $confirm_keys && !$step->{confirm};
-    my $checkout = AddIssue( $patron, $item->barcode );
+    my $checkout = AddIssue( $patron, $item->barcode, $due, undef, undef, undef, { onsite_checkout => $on_site } );
     return 'unknown' unless $checkout;
     return 'ok due ' . $format->( dt_from_string( $checkout->date_due ) );
 }

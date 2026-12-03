@@ -310,6 +310,11 @@ pub fn prefs_config(preferences: &[KohaPreference]) -> PrefsConfig {
         values.place("AllowPatronToControlAutorenewal");
         circulation.push(("patrons_control_automatic_renewal", Setting::Boolean(true)));
     }
+    // Off is the Elzevir's default too; only Koha's 1 is written.
+    if is_on(values.get("OnSiteCheckouts")) {
+        values.place("OnSiteCheckouts");
+        circulation.push(("on_site_checkouts", Setting::Boolean(true)));
+    }
     if !circulation.is_empty() {
         sections.push(Section::new("circulation", circulation));
     }
@@ -506,6 +511,7 @@ mod tests {
             ("AutomaticRenewalPeriodBase", "date_due"),
             ("AutoRenewalNotices", "preferences"),
             ("AllowPatronToControlAutorenewal", "0"),
+            ("OnSiteCheckouts", "0"),
             ("QueryAutoTruncate", "1"),
             ("OAI-PMH", "0"),
             ("OAI-PMH:archiveID", "KOHA-OAI-TEST"),
@@ -514,7 +520,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 10);
+        assert_eq!(config.report.at_default, 11);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -531,6 +537,7 @@ mod tests {
             ("AutomaticRenewalPeriodBase", "now"),
             ("AutoRenewalNotices", "never"),
             ("AllowPatronToControlAutorenewal", "1"),
+            ("OnSiteCheckouts", "1"),
             ("PatronAnonymizeDelay", "365"),
             ("QueryAutoTruncate", "0"),
         ]));
@@ -556,7 +563,8 @@ mod tests {
             true.into()
         );
         assert_eq!(toml["search"]["complete_words"], false.into());
-        assert_eq!(config.report.placed.len(), 11);
+        assert_eq!(toml["circulation"]["on_site_checkouts"], true.into());
+        assert_eq!(config.report.placed.len(), 12);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

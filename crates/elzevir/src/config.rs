@@ -435,6 +435,9 @@ struct Circulation {
     /// (docs/specs/circulation/automatic-renewal.md, item 16; Koha:
     /// `AllowPatronToControlAutorenewal`).
     patrons_control_automatic_renewal: Option<bool>,
+    /// Whether the desk lends Items to be used inside the library, due the same day; off
+    /// when absent (docs/specs/circulation/checkout.md, item 19; Koha: `OnSiteCheckouts`).
+    on_site_checkouts: Option<bool>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -539,6 +542,10 @@ pub(crate) struct AutomaticRenewal {
 
 /// The configuration as the server uses it.
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent switches of elzevir.toml, each one Koha preference"
+)]
 pub(crate) struct Loaded {
     /// The author table, when one is configured.
     pub(crate) author_table: Option<Arc<AuthorTable>>,
@@ -554,6 +561,8 @@ pub(crate) struct Loaded {
     pub(crate) patrons_suspend_holds: bool,
     /// Where a renewal's new period starts.
     pub(crate) renewal_base: elzevir_domain::circulation::RenewalBase,
+    /// Whether the desk lends Items to be used inside the library.
+    pub(crate) on_site_checkouts: bool,
     /// The automatic renewals.
     pub(crate) automatic_renewal: AutomaticRenewal,
     /// Whether the search box completes each word.
@@ -668,6 +677,7 @@ pub(crate) fn from_text(
         expire_waiting_holds: config.circulation.holds.expire_waiting.unwrap_or(false),
         patrons_suspend_holds: config.circulation.holds.patrons_suspend.unwrap_or(true),
         renewal_base: config.circulation.renewal_base.unwrap_or_default(),
+        on_site_checkouts: config.circulation.on_site_checkouts.unwrap_or(false),
         automatic_renewal: AutomaticRenewal {
             base: config
                 .circulation
@@ -915,6 +925,18 @@ mod tests {
         assert_eq!(load(dir.path()).unwrap().renewal_base, RenewalBase::Now);
         std::fs::write(&path, "[circulation]\nrenewal_base = \"today\"\n").unwrap();
         assert!(load(dir.path()).is_err());
+    }
+
+    #[test]
+    fn on_site_checkouts_are_off_unless_turned_on() {
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!load(dir.path()).unwrap().on_site_checkouts);
+        std::fs::write(
+            dir.path().join("elzevir.toml"),
+            "[circulation]\non_site_checkouts = true\n",
+        )
+        .unwrap();
+        assert!(load(dir.path()).unwrap().on_site_checkouts);
     }
 
     #[test]
