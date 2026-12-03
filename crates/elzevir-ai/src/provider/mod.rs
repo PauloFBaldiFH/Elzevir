@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Non-streaming text bodies for the two supported provider protocols.
+
+use serde_json::json;
+use thiserror::Error;
+
+mod response;
+
+/// Maximum encoded request or response body, independent of catalog proposal limits.
+pub const MAX_ENVELOPE_BYTES: usize = 64 * 1024;
+
+/// Wire protocol selected by the institution independently of the model identifier.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Protocol {
+    /// Chat Completions with system and user messages.
+    ChatCompletions,
+    /// Messages API with top-level system instructions.
+    AnthropicMessages,
+}
+
+/// Counters reported by the provider for this request. No pricing is inferred.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Deserialize)]
+pub struct Usage {
+    /// The provider's input counter, whose cache accounting depends on the protocol.
+    pub input_tokens: u64,
+    /// The provider's output counter.
+    pub output_tokens: u64,
+    /// Input tokens written to an Anthropic cache, when reported separately.
+    pub cache_creation_input_tokens: Option<u64>,
+    /// Input tokens read from an Anthropic cache, when reported separately.
+    pub cache_read_input_tokens: Option<u64>,
+}
+
+/// Complete provider text. The calling module must validate it for its purpose.
+/// This type deliberately omits Debug to keep evidence out of diagnostics.
+pub struct TextReply {
+    /// Untrusted model output.
+    pub text: String,
+    /// Usage supplied with the response, if any.
+    pub usage: Option<Usage>,
+}
+
+/// Protocol failures safe to report without disclosing prompts or credentials.
+#[derive(Clone, Copy, Debug, Error, Eq, PartialEq)]
+pub enum ProviderError {
+    /// An input is missing or outside its budget.
+    #[error("invalid provider request")]
+    InvalidRequest,
+    /// The encoded body exceeds the protocol limit.
+    #[error("provider body exceeds its limit")]
+    TooLarge,
+    /// Invalid JSON, a missing required field or the wrong response shape.
+    #[error("invalid provider reply")]
+    InvalidReply,
+    /// A refusal or safety filter prevented completion.
+    #[error("provider declined the request")]
+    Refused,
+    /// The provider stopped early or requested an unsupported continuation.
+    #[error("incomplete provider reply")]
+    Incomplete,
+    /// The provider returned an unsupported content type or requested an action.
+    #[error("unsupported provider content")]
+    UnsupportedContent,
+    /// The credential or its grant was refused.
+    #[error("provider access denied")]
+    Unauthorized,
+    /// The provider throttled this request.
+    #[error("provider rate limit reached")]
+    RateLimited,
+    /// Server-side failure.
+    #[error("provider unavailable")]
+    Unavailable,
+    /// Other unsuccessful HTTP status. No body or headers are retained.
+    #[error("unexpected provider HTTP status {0}")]
+    Http(u16),
+}
+
+impl Protocol {
+    /// Builds a non-streaming request, keeping application instructions separate from user data.
+    ///
+    /// # Errors
+    ///
+    /// Refuses blank fields, excessive inputs, and an encoded body above the byte cap.
+    pub fn text_request(
+        self,
+        model: &str,
+        instructions: &str,
+        evidence: &str,
+        output_tokens: u32,
+    ) -> Result<Vec<u8>, ProviderError> {
+        if model.len() > 256
+            || instructions.len() > 8192
+            || evidence.len() > 16384
+            || !(1..=4096).contains(&output_tokens)
+            || model.chars().any(char::is_control)
+            || [model, instructions, evidence]
+                .iter()
+                .any(|v| v.trim().is_empty())
+        {
+            return Err(ProviderError::InvalidRequest);
+        }
+        let user = json!({"role":"user","content":evidence});
+        let body = match self {
+            Self::ChatCompletions => json!({"model":model,"stream":false,
+                "messages":[{"role":"system","content":instructions},user],"max_completion_tokens":output_tokens}),
+            Self::AnthropicMessages => json!({"model":model,"stream":false,"system":instructions,
+                "messages":[user],"max_tokens":output_tokens}),
+        };
+        let bytes = serde_json::to_vec(&body).map_err(|_| ProviderError::InvalidRequest)?;
+        if bytes.len() > MAX_ENVELOPE_BYTES {
+            return Err(ProviderError::TooLarge);
+        }
+        Ok(bytes)
+    }
+
+    /// Decodes one complete response body received under the transport's byte limit.
+    ///
+    /// # Errors
+    ///
+    /// Classifies HTTP refusals before parsing. Rejects incomplete, tool-bearing,
+    /// malformed, oversized or empty replies. Does not retry a billable request.
+    pub fn text_reply(self, status: u16, body: &[u8]) -> Result<TextReply, ProviderError> {
+        match status {
+            200..=299 => {}
+            401 | 403 => return Err(ProviderError::Unauthorized),
+            429 => return Err(ProviderError::RateLimited),
+            500..=599 => return Err(ProviderError::Unavailable),
+            code => return Err(ProviderError::Http(code)),
+        }
+        if body.len() > MAX_ENVELOPE_BYTES {
+            return Err(ProviderError::TooLarge);
+        }
+        let reply = match self {
+            Self::ChatCompletions => response::chat(body),
+            Self::AnthropicMessages => response::messages(body),
+        }?;
+        if reply.text.trim().is_empty() {
+            return Err(ProviderError::InvalidReply);
+        }
+        Ok(reply)
+    }
+}
