@@ -206,6 +206,12 @@ fn add_patron(
     // Koha's own preferences replace the copy of the category's that adding made.
     crate::due_notices::write(connection, DueNoticeOwner::Patron(id), patron.due_notices)
         .map_err(StoreError::from)?;
+    connection
+        .execute(
+            "UPDATE patrons SET auto_renew = ?2 WHERE id = ?1",
+            params![id.0, patron.auto_renew],
+        )
+        .map_err(StoreError::from)?;
     done.passwords += set_password(connection, id.0, patron, "1")?;
     for restriction in &patron.restrictions {
         connection

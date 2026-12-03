@@ -120,6 +120,11 @@ fn patrons_follow_the_table() {
         ]
     );
     assert_eq!(plan.staff, 1);
+    // `autorenew_checkouts`: only Elisa turned automatic renewal off.
+    assert_eq!(
+        (ana.auto_renew, school.auto_renew, elisa.auto_renew),
+        (true, true, false)
+    );
     assert!(
         ana.password_hash
             .as_deref()
@@ -244,6 +249,20 @@ fn loans_carry_koha_numbers_and_the_library_zone() {
         )
     );
     assert!(plan.loans[1].on_site);
+    // Marked for automatic renewal; Koha's `restriction` has no Elzevir result.
+    assert_eq!(
+        (first.auto_renew, first.auto_renew_result.as_deref()),
+        (true, Some("on_reserve"))
+    );
+    assert_eq!(
+        (
+            plan.loans[1].auto_renew,
+            plan.loans[1].auto_renew_result.as_deref()
+        ),
+        (true, None)
+    );
+    assert!(!plan.loans[2].auto_renew);
+    assert_eq!(plan.auto_renew_results_left, 1);
     // An Item Koha does not list keeps its number, without a barcode.
     assert_eq!(plan.loans[3].item.barcode, None);
     assert_eq!(plan.loans_left, [(6, CirculationLeftover::Incomplete)]);

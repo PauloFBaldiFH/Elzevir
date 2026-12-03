@@ -341,15 +341,26 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
         rows(
             &store,
             "SELECT i.barcode || '|' || p.cardnumber || '|' || l.due || '|' || l.renewals
-                 || '|' || l.on_site
+                 || '|' || l.on_site || '|' || l.auto_renew || '|'
+                 || coalesce(l.auto_renew_result, '-')
              FROM loans l JOIN items i ON i.id = l.item_id JOIN patrons p ON p.id = l.patron_id
              ORDER BY i.barcode"
         ),
         [
-            "B100|A0001|2026-12-10T23:59:00-03:00[America/Sao_Paulo]|1|0",
+            // Marked for automatic renewal, with Koha's last result.
+            "B100|A0001|2026-12-10T23:59:00-03:00[America/Sao_Paulo]|1|0|1|on_reserve",
             // Found by its barcode, lent on site at the other branch.
-            "B120|A0006|2026-11-27T18:00:00-03:00[America/Sao_Paulo]|0|1",
+            // A result the Elzevir does not have comes without one.
+            "B120|A0006|2026-11-27T18:00:00-03:00[America/Sao_Paulo]|0|1|1|-",
         ]
+    );
+    // `autorenew_checkouts` 0 turns the patron's automatic renewal off.
+    assert_eq!(
+        rows(
+            &store,
+            "SELECT cardnumber || '|' || auto_renew FROM patrons ORDER BY cardnumber"
+        ),
+        ["A0001|1", "A0002|1", "A0006|0"]
     );
     due_notices_by_koha_numbers(&store);
     assert_eq!(

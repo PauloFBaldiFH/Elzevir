@@ -148,6 +148,9 @@ pub struct KohaPatron {
     pub due_notices: DueNotices,
     /// Koha's bcrypt hash of the OPAC password, kept until the patron signs in (item 12).
     pub password_hash: Option<String>,
+    /// `autorenew_checkouts`: whether the loans are renewed automatically
+    /// (automatic-renewal.md, item 18).
+    pub auto_renew: bool,
 }
 
 impl KohaPatron {
@@ -315,6 +318,9 @@ pub struct KohaPlan {
     /// What reading the notices before and on the due date left out (due-notices.md,
     /// item 16).
     pub due_notices_read: DueNoticesRead,
+    /// Loans whose `auto_renew_error` the Elzevir does not have, which come without a
+    /// result (automatic-renewal.md, item 19).
+    pub auto_renew_results_left: usize,
     /// The names of the status numbers (lost-items.md, item 17).
     pub status_names: Vec<KohaStatusName>,
     /// Authorised values of the status categories left out: outside 1 to 99, or unnamed.
@@ -590,6 +596,8 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         restrictions: Vec::new(),
         due_notices: DueNotices::default(),
         password_hash: None,
+        // Koha's column is on by default.
+        auto_renew: text(row, "autorenew_checkouts").as_deref() != Some("0"),
     })
 }
 

@@ -144,8 +144,8 @@ fn add_loan(connection: &Connection, loan: &KohaLoan) -> Result<Found<bool>, Sto
     }
     connection.execute(
         "INSERT INTO loans (item_id, patron_id, branch_id, issued_at, due, on_site, renewals,
-                            renewed_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                            renewed_at, auto_renew, auto_renew_result)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
         params![
             item,
             patron,
@@ -154,7 +154,9 @@ fn add_loan(connection: &Connection, loan: &KohaLoan) -> Result<Found<bool>, Sto
             loan.due,
             loan.on_site,
             loan.renewals,
-            loan.renewed_at
+            loan.renewed_at,
+            loan.auto_renew,
+            loan.auto_renew_result
         ],
     )?;
     crate::returns::note_checkout(connection, patron, &loan.issued_at)?;

@@ -101,7 +101,8 @@ fn preferences_by_e_mail_come_and_replace_the_category_copy() {
                 digest: true,
             }),
             due: None,
-            renewal: None,
+            // `Auto_Renewals` by e-mail, as a digest (automatic-renewal.md, item 18).
+            renewal: Some(DueNotice { digest: true }),
         }
     );
     // SMS only, or nothing Koha sends: no notice, though the category has some.
