@@ -987,6 +987,7 @@ notices-text-overdue2 = Second overdue notice
 notices-text-overdue3 = Third overdue notice
 notices-text-advance = Notice before the due date
 notices-text-due = Notice on the due date
+notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
 notices-text-own = library text
 notices-text-built-in = built-in text
@@ -1382,12 +1383,33 @@ notice-due-body =
 
     { $library }
 notice-due-item = - { $title } ({ $barcode }), due { $date }
-due-notices-title = Notices before and on the due date
-due-notices-hint = E-mails about loans due soon and loans due today. "One e-mail for all" sends a single e-mail with every loan due that day instead of one per loan.
+notice-renewal-subject = Automatic renewal at { $library }
+notice-renewal-body =
+    Dear { $name },
+
+    { $library } tried to renew these loans for you:
+
+    { $items }
+
+    { $library }
+notice-renewal-renewed = - { $title } ({ $barcode }), renewed until { $date }
+notice-renewal-last = - { $title } ({ $barcode }), renewed until { $date }. This was the last automatic renewal.
+notice-renewal-refused = - { $title } ({ $barcode }), due { $date }, not renewed: { $reason }
+notice-renewal-on-site = it is an on-site loan.
+notice-renewal-too-late = it is past the time allowed for automatic renewal.
+notice-renewal-too-soon = it is too soon to renew it.
+notice-renewal-too-many = you have reached the maximum number of renewals.
+notice-renewal-overdue = you have overdue items.
+notice-renewal-owing = you owe more than the library allows.
+notice-renewal-on-hold = another patron has a hold on it.
+due-notices-title = Notices about loans
+due-notices-hint = E-mails about loans due soon, loans due today and the result of automatic renewals. "One e-mail for all" sends a single e-mail with every loan of that day instead of one per loan.
 due-notices-advance = E-mail before the due date
 due-notices-days = Days before
 due-notices-digest = One e-mail for all loans due that day
 due-notices-due = E-mail on the due date
+due-notices-renewal = E-mail with the result of automatic renewals
+due-notices-renewal-digest = One e-mail for all loans of the day
 due-notices-no-email = This patron has no e-mail address, so these notices do not go out.
 due-notices-no-email-own = You have no e-mail address with the library, so these notices do not go out. Ask at the desk to add one.
 due-notices-saved = Notices saved.

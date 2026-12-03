@@ -23,6 +23,8 @@ pub struct DueNoticesForm {
     pub days: u8,
     /// The notice on the due date.
     pub due: DueNoticeChoice,
+    /// The result notice of the automatic renewals.
+    pub renewal: DueNoticeChoice,
 }
 
 /// The part of a page that sets a patron's notices before and on the due date.

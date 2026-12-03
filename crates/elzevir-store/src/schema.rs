@@ -860,6 +860,7 @@ const MIGRATIONS: &[&str] = &[
     CREATE INDEX returned_loans_by_item ON returned_loans(item_id);",
     include_str!("due_notices.sql"),
     include_str!("auto_renewal.sql"),
+    include_str!("renewal_notices.sql"),
 ];
 
 /// The migration that creates `match_keys`.

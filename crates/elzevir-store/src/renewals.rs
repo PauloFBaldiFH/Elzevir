@@ -4,7 +4,7 @@
 use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{RenewRefusal, RenewRequest, Renewed, checked_barcode};
-use elzevir_domain::auto_renewal::{AutoRenewal, auto_renewal};
+use elzevir_domain::auto_renewal::{AutoRenewal, RunResult, auto_renewal};
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkout::loan_rule;
 use elzevir_domain::circulation::{RenewalBase, renewal_due};
@@ -320,11 +320,17 @@ fn apply(
 }
 
 /// Applies `circ.auto_renew`, once a day: each loan marked for automatic renewal whose
-/// patron has it on is renewed when it may be, and keeps the result
-/// (docs/specs/circulation/automatic-renewal.md, items 3 to 8).
+/// patron has it on is renewed when it may be, and keeps the result; with `notices`, the
+/// patrons who want it get the result notice
+/// (docs/specs/circulation/automatic-renewal.md, items 3 to 12).
 ///
 /// Koha: `misc/cronjobs/automatic_renewals.pl -c` and `Koha::Checkout::attempt_auto_renew`.
-pub(crate) fn auto_renew(connection: &Connection, now: &Zoned, base: RenewalBase) -> Applied {
+pub(crate) fn auto_renew(
+    connection: &Connection,
+    now: &Zoned,
+    base: RenewalBase,
+    notices: bool,
+) -> Applied {
     let (mut renewed, mut refused) = (0, 0);
     if first_run_today(connection, "auto_renewals", now.date()).map_err(storage)? {
         let rules = read_rules(connection).map_err(storage)?;
@@ -339,12 +345,21 @@ pub(crate) fn auto_renew(connection: &Connection, now: &Zoned, base: RenewalBase
                     .collect::<rusqlite::Result<_>>()
             })
             .map_err(storage)?;
+        let mut results = Vec::new();
         for item in items {
-            match auto_renew_loan(connection, &rules, item, now, base).map_err(storage)? {
-                Some(true) => renewed += 1,
-                Some(false) => refused += 1,
-                None => {}
+            if let Some(run) =
+                auto_renew_loan(connection, &rules, item, now, base).map_err(storage)?
+            {
+                match run.result {
+                    AutoRenewal::Renewed { .. } => renewed += 1,
+                    AutoRenewal::Refused(_) => refused += 1,
+                }
+                results.push(run);
             }
+        }
+        if notices {
+            crate::due_notices::queue_renewal_notices(connection, &results, now)
+                .map_err(storage)?;
         }
     }
     Ok(WriteOutput::Circulation(CirculationOutput::AutoRenewed {
@@ -353,15 +368,15 @@ pub(crate) fn auto_renew(connection: &Connection, now: &Zoned, base: RenewalBase
     }))
 }
 
-/// Decides and applies one loan; whether it was renewed, or `None` when it could not be
-/// looked at.
+/// Decides and applies one loan; what the run did, or `None` when it could not be looked
+/// at.
 fn auto_renew_loan(
     connection: &Connection,
     rules: &[CirculationRule],
     item: i64,
     now: &Zoned,
     base: RenewalBase,
-) -> rusqlite::Result<Option<bool>> {
+) -> rusqlite::Result<Option<RunResult>> {
     let Some(loan) = loan_of_item(connection, item)? else {
         return Ok(None);
     };
@@ -381,9 +396,19 @@ fn auto_renew_loan(
     {
         return Ok(None);
     }
+    let previous: Option<String> = connection.query_row(
+        "SELECT auto_renew_result FROM loans WHERE id = ?1",
+        [loan.id],
+        |row| row.get(0),
+    )?;
     connection.execute(
         "UPDATE loans SET auto_renew_result = ?2 WHERE id = ?1",
         params![loan.id, decided.stored()],
     )?;
-    Ok(Some(matches!(decided, AutoRenewal::Renewed { .. })))
+    Ok(Some(RunResult {
+        patron: loan.patron,
+        item: loan.item,
+        result: decided,
+        changed: decided.changed(previous.as_deref()),
+    }))
 }

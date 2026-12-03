@@ -95,8 +95,8 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::QueueDueNotices { at } => {
             crate::due_notices::queue_due_notices(tx.connection(), at)
         }
-        CirculationCommand::AutoRenew { at, base } => {
-            crate::renewals::auto_renew(tx.connection(), at, *base)
+        CirculationCommand::AutoRenew { at, base, notices } => {
+            crate::renewals::auto_renew(tx.connection(), at, *base, *notices)
         }
     }
 }

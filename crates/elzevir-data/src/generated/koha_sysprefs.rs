@@ -616,7 +616,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AutoRenewalNotices",
         default: "preferences",
-        field: None,
+        field: Some("[circulation] automatic_renewal_notices"),
         secret: false,
     },
     KohaSyspref {

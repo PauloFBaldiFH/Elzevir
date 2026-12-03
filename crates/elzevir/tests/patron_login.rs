@@ -449,9 +449,17 @@ fn due_fields(page: &str) -> Vec<String> {
         let Some(name) = attribute("name") else {
             continue;
         };
-        if !["antes", "dias", "antes_resumo", "no_dia", "no_dia_resumo"]
-            .iter()
-            .any(|field| name == *field || name.starts_with(&format!("{field}.")))
+        if ![
+            "antes",
+            "dias",
+            "antes_resumo",
+            "no_dia",
+            "no_dia_resumo",
+            "renovacao",
+            "renovacao_resumo",
+        ]
+        .iter()
+        .any(|field| name == *field || name.starts_with(&format!("{field}.")))
         {
             continue;
         }
@@ -476,10 +484,7 @@ fn the_staff_the_patron_and_the_category_set_the_due_notices() {
     let path = format!("/equipe/leitores/{ana}/avisos");
 
     let form = request(address, "GET", &edit, &lei, "");
-    assert!(
-        form.contains("Notices before and on the due date"),
-        "{form}"
-    );
+    assert!(form.contains("Notices about loans"), "{form}");
     assert_eq!(due_fields(&form), ["dias=3"]);
     let token = csrf(&form).to_owned();
     // The patrons permission sets them; the desk alone does not.
@@ -496,7 +501,7 @@ fn the_staff_the_patron_and_the_category_set_the_due_notices() {
         address,
         &path,
         &lei,
-        &format!("csrf={token}&antes=1&dias=4&no_dia=1&no_dia_resumo=1"),
+        &format!("csrf={token}&antes=1&dias=4&no_dia=1&no_dia_resumo=1&renovacao=1"),
     );
     assert_status(&saved, 303);
     let form = request(
@@ -509,7 +514,7 @@ fn the_staff_the_patron_and_the_category_set_the_due_notices() {
     assert!(form.contains("Notices saved."), "{form}");
     assert_eq!(
         due_fields(&form),
-        ["antes", "dias=4", "no_dia", "no_dia_resumo"]
+        ["antes", "dias=4", "no_dia", "no_dia_resumo", "renovacao"]
     );
     let refused = post(
         address,
@@ -527,18 +532,30 @@ fn the_staff_the_patron_and_the_category_set_the_due_notices() {
     let account = request(address, "GET", "/conta", &patron, "");
     assert_eq!(
         due_fields(&account),
-        ["antes", "dias=4", "no_dia", "no_dia_resumo"]
+        ["antes", "dias=4", "no_dia", "no_dia_resumo", "renovacao"]
     );
     let own = post(
         address,
         "/conta/avisos",
         &patron,
-        &format!("csrf={}&antes=1&dias=2&antes_resumo=1", csrf(&account)),
+        &format!(
+            "csrf={}&antes=1&dias=2&antes_resumo=1&renovacao=1&renovacao_resumo=1",
+            csrf(&account)
+        ),
     );
     assert_eq!(location(&own), "/conta?aviso=avisos#due-notices-title");
     let account = request(address, "GET", "/conta?aviso=avisos", &patron, "");
     assert!(account.contains("Notices saved."), "{account}");
-    assert_eq!(due_fields(&account), ["antes", "dias=2", "antes_resumo"]);
+    assert_eq!(
+        due_fields(&account),
+        [
+            "antes",
+            "dias=2",
+            "antes_resumo",
+            "renovacao",
+            "renovacao_resumo"
+        ]
+    );
     let bad = post(
         address,
         "/conta/avisos",
@@ -563,7 +580,7 @@ fn the_category_sets_the_due_notices(address: SocketAddr, lei: &str, adm: &str) 
         })
         .unwrap();
     let body = format!(
-        "csrf={}&antes.{category}=1&dias.{category}=5",
+        "csrf={}&antes.{category}=1&dias.{category}=5&renovacao_resumo.{category}=1&renovacao.{category}=1",
         csrf(&screen)
     );
     assert_status(
@@ -577,7 +594,12 @@ fn the_category_sets_the_due_notices(address: SocketAddr, lei: &str, adm: &str) 
     let screen = request(address, "GET", "/equipe/admin/avisos", adm, "");
     assert_eq!(
         due_fields(&screen),
-        [format!("antes.{category}"), format!("dias.{category}=5")]
+        [
+            format!("antes.{category}"),
+            format!("dias.{category}=5"),
+            format!("renovacao.{category}"),
+            format!("renovacao_resumo.{category}")
+        ]
     );
     let bad = format!(
         "csrf={}&antes.{category}=1&dias.{category}=40",
