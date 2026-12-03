@@ -11,7 +11,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::studio::{Definition, Draft, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
-use elzevir_web_templates::{ReportHistory, ReportStudio, StudioResult, StudioScope};
+use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
 use serde::Deserialize;
 
 use crate::inventory_snapshot::{self, Action, Prepared};
@@ -92,8 +92,10 @@ fn screen<'a>(
         csrf: &session.csrf,
         can_sql: account.permissions.contains(&Permission::ReportSql),
         can_export: account.permissions.contains(&Permission::ReportExport),
-        csv_semicolon: input.csv_semicolon,
-        csv_bom: input.csv_bom,
+        csv: CsvOptions {
+            semicolon: input.csv_semicolon,
+            bom: input.csv_bom,
+        },
         definition: &input.definition,
         sql: &input.sql,
         mode: &input.mode,
