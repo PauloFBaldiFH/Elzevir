@@ -13,9 +13,10 @@ use elzevir_app::patrons::{
 };
 use elzevir_domain::guarantor::{Guarantor, GuarantorRefusal, MAX_GUARANTORS};
 use elzevir_domain::patron::PatronId;
-use elzevir_web_templates::StaffPatronGuarantors;
+use elzevir_web_templates::{OpacGuarantorView, StaffPatronGuarantors};
 use serde::Deserialize;
 
+use crate::opac_account::view_fields;
 use crate::patron_form::manages;
 use crate::patrons::{failed, open};
 use crate::security::tokens_match;
@@ -136,6 +137,10 @@ async fn page(
         relationships,
         saved: shown.saved,
         refused: shown.refused,
+        view: OpacGuarantorView {
+            checkouts: stored.guarantors.view.checkouts,
+            fines: stored.guarantors.view.fines,
+        },
     });
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;
@@ -243,5 +248,37 @@ pub(crate) async fn save(
             .await
         }
         Err(error) => failed(&error),
+    }
+}
+
+/// `POST /equipe/leitores/{id}/fiadores/visao`: what the patron lets their guarantors see,
+/// set by the staff (guarantors.md, item 13; Koha: `AllowStaffToSetCheckoutsVisibilityForGuarantor`).
+pub(crate) async fn set_view(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let (session, desk) = match open(&state, &headers, manages) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let (csrf, view) = view_fields(&fields);
+    if !tokens_match(&session.csrf, csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let actor = session.identity.id;
+    let patron = PatronId(id);
+    let outcome = tokio::task::spawn_blocking(move || {
+        desk.apply(actor, PatronCommand::SetGuarantorView { patron, view })
+    })
+    .await;
+    match outcome {
+        Ok(Ok(_)) => Redirect::to(&format!(
+            "/equipe/leitores/{id}/fiadores?salvo=1#guarantor-view-title"
+        ))
+        .into_response(),
+        Ok(Err(error)) => failed(&error),
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }

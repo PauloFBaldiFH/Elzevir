@@ -3,13 +3,13 @@
 //! patrons (docs/specs/circulation/guarantors.md, items 1 to 7).
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::guarantors::{GuarantorLine, Guarantors};
+use elzevir_app::guarantors::{GuarantorLine, Guarantors, SharedGuarantee};
 use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronRefusal};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::checkout::{FamilyDebt, LimitedDebt};
 use elzevir_domain::guarantor::{
-    GuaranteeLimits, GuaranteeRule, Guarantor, GuarantorFacts, GuarantorRefusal, check_guarantors,
-    read_relationships,
+    GuaranteeLimits, GuaranteeRule, Guarantor, GuarantorFacts, GuarantorRefusal, GuarantorView,
+    check_guarantors, read_relationships,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use rusqlite::{Connection, OptionalExtension, params};
@@ -241,7 +241,89 @@ pub(crate) fn read(connection: &Connection, patron: PatronId) -> rusqlite::Resul
         guarantors,
         guarantees,
         missing,
+        view: own_view(connection, patron)?.unwrap_or_default(),
     })
+}
+
+/// What the patron lets their guarantors see; `None` for no such patron.
+fn own_view(connection: &Connection, patron: PatronId) -> rusqlite::Result<Option<GuarantorView>> {
+    connection
+        .query_row(
+            "SELECT guarantor_sees_checkouts, guarantor_sees_fines FROM patrons WHERE id = ?1",
+            [patron.0],
+            |row| {
+                Ok(GuarantorView {
+                    checkouts: row.get::<_, i64>(0)? != 0,
+                    fines: row.get::<_, i64>(1)? != 0,
+                })
+            },
+        )
+        .optional()
+}
+
+/// What the patron lets their guarantors see, for the OPAC; `None` when no guarantor is a
+/// patron, as only a patron signs in to see it (item 13).
+pub(crate) fn opac_view(
+    connection: &Connection,
+    patron: PatronId,
+) -> rusqlite::Result<Option<GuarantorView>> {
+    let has_guarantor: bool = connection.query_row(
+        "SELECT EXISTS(SELECT 1 FROM patron_guarantors
+                       WHERE guarantee_id = ?1 AND guarantor_id IS NOT NULL)",
+        [patron.0],
+        |row| row.get(0),
+    )?;
+    if has_guarantor {
+        own_view(connection, patron)
+    } else {
+        Ok(None)
+    }
+}
+
+/// The patron's guarantees who let them see something, by surname (item 14).
+///
+/// Koha: `opac/opac-user.pl` and `opac/opac-account.pl` (`relatives`).
+pub(crate) fn shared(
+    connection: &Connection,
+    guarantor: PatronId,
+) -> rusqlite::Result<Vec<SharedGuarantee>> {
+    connection
+        .prepare_cached(
+            "SELECT p.id, p.first_name, p.surname, p.guarantor_sees_checkouts,
+                    p.guarantor_sees_fines
+             FROM patron_guarantors g JOIN patrons p ON p.id = g.guarantee_id
+             WHERE g.guarantor_id = ?1 AND p.anonymized_at IS NULL
+               AND (p.guarantor_sees_checkouts <> 0 OR p.guarantor_sees_fines <> 0)
+             ORDER BY p.surname, p.first_name, p.id",
+        )?
+        .query_map([guarantor.0], |row| {
+            let first: Option<String> = row.get(1)?;
+            let surname: String = row.get(2)?;
+            Ok(SharedGuarantee {
+                patron: PatronId(row.get(0)?),
+                name: first.map_or_else(|| surname.clone(), |first| format!("{first} {surname}")),
+                view: GuarantorView {
+                    checkouts: row.get::<_, i64>(3)? != 0,
+                    fines: row.get::<_, i64>(4)? != 0,
+                },
+            })
+        })?
+        .collect()
+}
+
+/// Records what the patron lets their guarantors see (item 13).
+pub(crate) fn set_view(connection: &Connection, patron: PatronId, view: GuarantorView) -> Applied {
+    let changed = connection
+        .execute(
+            "UPDATE patrons SET guarantor_sees_checkouts = ?2, guarantor_sees_fines = ?3
+             WHERE id = ?1 AND anonymized_at IS NULL",
+            params![patron.0, i64::from(view.checkouts), i64::from(view.fines)],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    Ok(PatronOutput::GuarantorViewSet(patron))
 }
 
 /// What the patron's guarantees owe.

@@ -548,6 +548,10 @@ fn patron_routes() -> Router<AppState> {
             get(patron_guarantors::form).post(patron_guarantors::save),
         )
         .route(
+            "/equipe/leitores/{id}/fiadores/visao",
+            post(patron_guarantors::set_view),
+        )
+        .route(
             "/equipe/leitores/campos",
             get(patron_fields::page).post(patron_fields::change),
         )
@@ -572,6 +576,7 @@ fn patron_routes() -> Router<AppState> {
         .route("/conta/historico", post(opac_holds::set_history))
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
+        .route("/conta/fiadores", post(opac_account::set_guarantor_view))
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),

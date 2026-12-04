@@ -345,6 +345,17 @@ pub trait LoanDesk: Send + Sync {
     /// When storage fails.
     fn owed(&self, patron: PatronId) -> Result<Money, CirculationDeskError>;
 
+    /// What the patron's family owes, for each limit of the patron's category
+    /// (docs/specs/circulation/guarantors.md, item 10).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn family_debt(
+        &self,
+        patron: PatronId,
+    ) -> Result<elzevir_domain::checkout::FamilyDebt, CirculationDeskError>;
+
     /// The patron's account, newest line first.
     ///
     /// # Errors

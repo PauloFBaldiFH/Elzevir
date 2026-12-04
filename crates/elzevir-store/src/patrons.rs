@@ -86,6 +86,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::SetDueNotices { patron, notices } => {
             crate::due_notices::set_patron(tx.connection(), *patron, *notices)?
         }
+        PatronCommand::SetGuarantorView { patron, view } => {
+            crate::guarantors::set_view(tx.connection(), *patron, *view)?
+        }
         PatronCommand::SetAutoRenew { patron, on } => {
             crate::renewals::set_auto_renew(tx.connection(), *patron, *on)?
         }
