@@ -58,6 +58,10 @@ pub enum NoticeAbout {
     Due,
     /// The result of the automatic renewals.
     AutoRenewal,
+    /// Items checked out, with their due dates.
+    Checkout,
+    /// Items checked in.
+    Checkin,
 }
 
 /// A notice waiting to go out, by e-mail or on paper.
