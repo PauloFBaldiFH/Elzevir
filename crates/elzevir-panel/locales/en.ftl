@@ -836,3 +836,4 @@ storage-recovery-retry = Check the connection and try another writable folder.
 storage-failed-occupied = File already exists. Choose another folder.
 storage-failed-integrity = Integrity check failed. Check the remote copy.
 storage-failed-read = Download interrupted. Check the connection and try again.
+storage-failed-missing = Remote copy not found. Check the WebDAV folder.
