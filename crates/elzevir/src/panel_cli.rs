@@ -285,10 +285,22 @@ impl Collector {
             return result;
         };
         result.recovery_result = self.recovery_job.as_ref().and_then(|(id, path)| {
-            view.jobs
-                .iter()
-                .find(|j| &j.id == id)
-                .map(|j| (path.clone(), job_state(j.state)))
+            view.jobs.iter().find(|j| &j.id == id).map(|j| {
+                use crate::operations::StorageFailure;
+                let label = match (j.state, j.storage_failure) {
+                    (crate::operations::State::Failed, Some(StorageFailure::Occupied)) => {
+                        "storage-failed-occupied"
+                    }
+                    (crate::operations::State::Failed, Some(StorageFailure::Integrity)) => {
+                        "storage-failed-integrity"
+                    }
+                    (crate::operations::State::Failed, Some(StorageFailure::ReadInterrupted)) => {
+                        "storage-failed-read"
+                    }
+                    _ => job_state(j.state),
+                };
+                (path.clone(), label)
+            })
         });
         result.cloud_authorization_uri = view.authorization_uri;
         result.keep = Some(view.policy.keep);
@@ -867,6 +879,7 @@ mod tests {
             id: "first".into(),
             at: "2026-01-01T12:02:00Z".into(),
             phase: None,
+            storage_failure: None,
             state: State::Completed,
             task: Task::CloudBackup {
                 plan: "p".into(),
