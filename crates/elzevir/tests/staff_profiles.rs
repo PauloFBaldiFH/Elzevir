@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff profiles through the running server (docs/specs/operations/staff-profiles.md,
-//! items 6 to 8).
+//! items 6 to 8), and the pages that check holds and fines (item 12).
 #![expect(
     clippy::unwrap_used,
     reason = "integration helpers fail the test on error"
@@ -13,7 +13,7 @@ use std::process::{Child, Command};
 use std::time::{Duration, Instant};
 
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
-use elzevir_app::staff::{Permission, hash_password};
+use elzevir_app::staff::{Permission, hash_password, with_split_out};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 struct Server(Child);
@@ -134,15 +134,21 @@ fn accounts(data: &Path) {
     )
     .unwrap();
     for (login, permission) in [
-        ("admin", Permission::Administration),
+        ("admin", Permission::StaffAccounts),
         ("cir", Permission::Circulation),
+        ("caixa", Permission::Circulation),
     ] {
         submit(
             &store,
             WriteCommand::Staff(StaffCommand::Create {
                 login: login.to_owned(),
                 password_hash: hash_password("synthetic-password").unwrap(),
-                permissions: [Permission::StaffInterface, permission].into(),
+                // `caixa` gets holds and fines too, as `add-staff --circulation` does.
+                permissions: if login == "caixa" {
+                    with_split_out([Permission::StaffInterface, permission].into())
+                } else {
+                    [Permission::StaffInterface, permission].into()
+                },
             }),
         );
     }
@@ -203,7 +209,7 @@ fn an_administrator_edits_profiles_and_open_sessions_follow() {
     let saved = post(
         address,
         &admin,
-        "action=save&profile=&name=Gestao&permission=staff_interface&permission=administration",
+        "action=save&profile=&name=Gestao&permission=staff_interface&permission=staff_accounts",
     );
     assert_status(&saved, 303);
     assert!(
@@ -239,7 +245,7 @@ fn an_administrator_edits_profiles_and_open_sessions_follow() {
     let unknown = post(address, &admin, "action=save&name=X&permission=root");
     assert_status(&unknown, 400);
 
-    // Item 7: the desk's open session gains administration at once.
+    // Item 7: the desk's open session gains staff accounts at once.
     let given = post(
         address,
         &admin,
@@ -272,4 +278,28 @@ fn an_administrator_edits_profiles_and_open_sessions_follow() {
         &format!("action=remove&profile={management}"),
     );
     assert_status(&removed, 409);
+}
+
+#[test]
+fn circulation_alone_takes_no_payment_and_places_no_hold() {
+    let dir = tempfile::tempdir().unwrap();
+    accounts(dir.path());
+    let (_server, address) = start(dir.path());
+    for (login, refused) in [("cir", true), ("caixa", false)] {
+        let cookie = sign_in(address, login);
+        let headers = format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");
+        let desk = request(address, "GET", "/equipe/circulacao/devolucao", &cookie, "");
+        let body = format!("csrf={}&op=pay", csrf(&desk));
+        for path in ["/equipe/leitores/1/conta", "/equipe/leitores/1/reservas"] {
+            let answer = request(address, "POST", path, &headers, &body);
+            assert_eq!(
+                answer.starts_with("HTTP/1.0 403 "),
+                refused,
+                "{login} {path}: {answer}"
+            );
+        }
+        // Edge case 7: the profiles page is not the desk's either.
+        let page = request(address, "GET", "/equipe/admin/perfis", &cookie, "");
+        assert_status(&page, 403);
+    }
 }

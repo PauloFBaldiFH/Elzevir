@@ -134,8 +134,8 @@ pub enum ProfileRefusal {
     /// The account does not exist.
     #[error("unknown staff account")]
     UnknownAccount,
-    /// No account would keep both staff interface and administration (item 6).
-    #[error("no account would keep the administration of the staff interface")]
+    /// No account would keep both staff interface and staff accounts (item 6).
+    #[error("no account would keep the management of staff accounts")]
     LastAdministrator,
 }
 
@@ -200,14 +200,14 @@ pub trait StaffProfiles: Send + Sync {
     ) -> Result<ProfileOutput, ProfileError>;
 }
 
-/// Whether some account in `accounts` keeps both staff interface and administration.
+/// Whether some account in `accounts` keeps both staff interface and staff accounts.
 #[must_use]
 pub fn keeps_an_administrator<'a>(
     mut accounts: impl Iterator<Item = &'a BTreeSet<Permission>>,
 ) -> bool {
     accounts.any(|permissions| {
         permissions.contains(&Permission::StaffInterface)
-            && permissions.contains(&Permission::Administration)
+            && permissions.contains(&Permission::StaffAccounts)
     })
 }
 
@@ -227,8 +227,8 @@ mod tests {
     #[test]
     fn an_administrator_needs_both_permissions() {
         let desk: BTreeSet<_> = [Permission::StaffInterface, Permission::Circulation].into();
-        let away: BTreeSet<_> = [Permission::Administration].into();
-        let admin: BTreeSet<_> = [Permission::StaffInterface, Permission::Administration].into();
+        let away: BTreeSet<_> = [Permission::StaffAccounts].into();
+        let admin: BTreeSet<_> = [Permission::StaffInterface, Permission::StaffAccounts].into();
         assert!(!keeps_an_administrator([&desk, &away].into_iter()));
         assert!(keeps_an_administrator([&desk, &admin].into_iter()));
     }

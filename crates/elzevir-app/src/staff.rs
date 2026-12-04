@@ -28,13 +28,16 @@ pub struct StaffId(pub i64);
 pub enum Permission {
     /// May log in to the staff interface at all.
     StaffInterface,
-    /// May change institution settings and staff accounts.
+    /// May change institution settings.
+    ///
+    /// Koha: the `parameters` permission.
     Administration,
     /// May add and edit records and Items.
     ///
     /// Koha: the `editcatalogue` permission.
     Cataloguing,
-    /// May open a patron's record, lend, renew and take Items back.
+    /// May open a patron's record, lend, renew and take Items back; holds and payments
+    /// need [`Self::Holds`] and [`Self::Fines`] as well.
     ///
     /// Koha: the `circulate` permission.
     Circulation,
@@ -48,15 +51,30 @@ pub enum Permission {
     ReportSql,
     /// May download inventory preview rows.
     ReportExport,
+    /// May place and cancel holds for patrons at the desk.
+    ///
+    /// Koha: the `reserveforothers` permission.
+    Holds,
+    /// May take payments, write off debts and void credits.
+    ///
+    /// Koha: the `updatecharges` permission.
+    Fines,
+    /// May edit staff profiles and give them to staff accounts.
+    ///
+    /// Koha: the `permissions` and `staffaccess` permissions.
+    StaffAccounts,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 11] = [
         Self::StaffInterface,
         Self::Administration,
+        Self::StaffAccounts,
         Self::Cataloguing,
         Self::Circulation,
+        Self::Holds,
+        Self::Fines,
         Self::Patrons,
         Self::ReportStudio,
         Self::ReportSql,
@@ -75,6 +93,9 @@ impl Permission {
             Self::ReportStudio => "report_studio",
             Self::ReportSql => "report_sql",
             Self::ReportExport => "report_export",
+            Self::Holds => "holds",
+            Self::Fines => "fines",
+            Self::StaffAccounts => "staff_accounts",
         }
     }
 
@@ -90,9 +111,36 @@ impl Permission {
             "report_studio" => Some(Self::ReportStudio),
             "report_sql" => Some(Self::ReportSql),
             "report_export" => Some(Self::ReportExport),
+            "holds" => Some(Self::Holds),
+            "fines" => Some(Self::Fines),
+            "staff_accounts" => Some(Self::StaffAccounts),
             _ => None,
         }
     }
+
+    /// The permissions split out of this one in task 8.1b, which the command line still
+    /// gives along with it, as migration 91 did for the accounts of that time
+    /// (docs/specs/operations/staff-profiles.md, item 10).
+    #[must_use]
+    pub const fn split_out(self) -> &'static [Self] {
+        match self {
+            Self::Circulation => &[Self::Holds, Self::Fines],
+            Self::Administration => &[Self::StaffAccounts],
+            _ => &[],
+        }
+    }
+}
+
+/// `permissions` with those split out of them (see [`Permission::split_out`]), for the
+/// accounts the command line makes.
+#[must_use]
+pub fn with_split_out(permissions: BTreeSet<Permission>) -> BTreeSet<Permission> {
+    let split = permissions
+        .iter()
+        .flat_map(|permission| permission.split_out())
+        .copied()
+        .collect::<Vec<_>>();
+    permissions.into_iter().chain(split).collect()
 }
 
 /// A stored staff account.

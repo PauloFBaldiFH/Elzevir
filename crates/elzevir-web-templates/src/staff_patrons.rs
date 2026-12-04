@@ -68,6 +68,10 @@ pub struct PatronLine {
 /// The patron's record, behind the wall.
 #[derive(Template)]
 #[template(path = "staff_patron.html")]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent switch the template reads: one record state, two permissions"
+)]
 pub struct StaffPatron<'a> {
     /// Interface texts.
     pub t: &'a I18n,
@@ -95,6 +99,10 @@ pub struct StaffPatron<'a> {
     pub holds: Vec<HoldRow>,
     /// The reasons a cancellation may give, by id and name (holds.md, item 21).
     pub cancel_reasons: Vec<(i64, String)>,
+    /// Whether the staff member may place and cancel holds (the holds permission).
+    pub may_hold: bool,
+    /// Whether the staff member may take payments and void credits (the fines permission).
+    pub may_pay: bool,
     /// The patron's loans, the first due first.
     pub loans: Vec<LoanLine>,
     /// The branches the desk may be at, and the one it is at.

@@ -150,6 +150,10 @@ pub enum WriteRefusal {
     /// Assignment requires an existing operator and branch.
     #[error("unknown staff login or branch")]
     UnknownReportAssignment,
+    /// The staff account that sent the command lacks the permission it needs
+    /// (docs/specs/operations/staff-profiles.md, item 11).
+    #[error("this staff account lacks the `{}` permission", .0.as_str())]
+    NotPermitted(Permission),
     /// The login is already taken.
     #[error("login `{0}` is already in use")]
     LoginTaken(String),
@@ -292,44 +296,71 @@ impl WriteCommand {
         }
     }
 
-    /// The permission a staff member needs to submit this command. Checked where a person's
-    /// request becomes a command; the writer trusts what it receives.
+    /// The permission a staff member needs to submit this command
+    /// (docs/specs/operations/staff-profiles.md, items 10 and 11). Checked where a person's
+    /// request becomes a command, and again by the writer.
     #[must_use]
     pub const fn permission(&self) -> Permission {
         match self {
-            // Koha: `parameters.manage_circ_rules` for the rules, `tools.edit_calendar` for
-            // the calendar; both are the administrators' here. A checkout is the desk's
-            // (Koha: `circulate_remaining_permissions`), and so is a payment (Koha:
-            // `updatecharges`), and so are holds (Koha: `reserveforothers`) and lifting a
-            // restriction (Koha: `borrowers.edit_borrowers`), and marking printed notices as sent.
+            // Koha: `circulate_remaining_permissions` for the desk, which here also marks
+            // printed notices, lifts restrictions, sends Items between branches and names
+            // their statuses and the reasons for cancelling holds.
             Self::Circulation(
                 CirculationCommand::Checkout(_)
                 | CirculationCommand::Checkin(_)
                 | CirculationCommand::Renew(_)
-                | CirculationCommand::Pay(_)
-                | CirculationCommand::VoidCredit(_)
-                | CirculationCommand::PlaceHold(_)
-                | CirculationCommand::CancelHold(_)
-                | CirculationCommand::ChangeCancellationReason(_)
                 | CirculationCommand::SetHoldAside(_)
+                | CirculationCommand::SetItemStatus(_)
+                | CirculationCommand::ChangeStatusName(_)
+                | CirculationCommand::Transfer(_)
+                | CirculationCommand::CancelTransfer(_)
+                | CirculationCommand::ChangeCancellationReason(_)
                 | CirculationCommand::LiftRestriction { .. }
                 | CirculationCommand::MarkNotice { .. },
             )
-            | Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
-                Permission::Circulation
+            | Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_))
+            | Self::ImportMovements(_) => Permission::Circulation,
+            // Koha: `reserveforothers`.
+            Self::Circulation(
+                CirculationCommand::PlaceHold(_)
+                | CirculationCommand::CancelHold(_)
+                | CirculationCommand::SuspendHold(_),
+            ) => Permission::Holds,
+            // Koha: `updatecharges`.
+            Self::Circulation(CirculationCommand::Pay(_) | CirculationCommand::VoidCredit(_)) => {
+                Permission::Fines
             }
             Self::Patrons(_) | Self::ImportPatrons(_) => Permission::Patrons,
             // Koha: `tools.edit_additional_contents` for all news; here the staff notes are
             // the whole team's, as in the draft, and only what the public sees needs
             // administration (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
-            Self::ImportMovements(_) => Permission::Circulation,
             Self::SaveReport(_, _) => Permission::ReportStudio,
-            Self::Staff(_) | Self::Circulation(_) | Self::Board(_) => Permission::Administration,
+            // Koha: `permissions` and `staffaccess`.
+            Self::Staff(_) => Permission::StaffAccounts,
+            // Koha: `parameters.manage_circ_rules` for the rules, `tools.edit_calendar` for
+            // the calendar, and the notices; the nightly runs come with no staff member.
+            Self::Circulation(_) | Self::Board(_) => Permission::Administration,
             Self::Catalog(_)
             | Self::Repository(_)
             | Self::ImportAuthorities(_)
             | Self::ImportRegistrations(_) => Permission::Cataloguing,
+        }
+    }
+
+    /// Whether a staff member holding `granted` may submit this command: the staff
+    /// interface and [`Self::permission`], except that a patron's record opens for the
+    /// patrons permission as well as for circulation, as its pages do.
+    #[must_use]
+    pub fn allowed(&self, granted: &BTreeSet<Permission>) -> bool {
+        if !granted.contains(&Permission::StaffInterface) {
+            return false;
+        }
+        match self {
+            Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
+                granted.contains(&Permission::Circulation) || granted.contains(&Permission::Patrons)
+            }
+            _ => granted.contains(&self.permission()),
         }
     }
 }
@@ -341,7 +372,7 @@ mod tests {
     use elzevir_domain::catalog::WorkId;
 
     #[test]
-    fn catalog_edits_need_cataloguing_and_staff_accounts_need_administration() {
+    fn catalog_edits_need_cataloguing_and_staff_accounts_their_own_permission() {
         let edit = WriteCommand::Catalog(CatalogCommand::UpdateWork(Box::new(WorkUpdate {
             work: WorkId(1),
             row_version: 1,
@@ -354,7 +385,7 @@ mod tests {
             password_hash: String::new(),
             permissions: BTreeSet::new(),
         });
-        assert_eq!(account.permission(), Permission::Administration);
+        assert_eq!(account.permission(), Permission::StaffAccounts);
     }
 
     #[test]

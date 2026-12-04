@@ -2,15 +2,16 @@
 
 A staff profile is a named set of permissions that the library edits and gives to staff accounts, so that a desk team, a cataloguing team and an administrator each have their own set without ticking permissions account by account. This is task 8.1 of [doc 03](../../architecture/03-reconstruction-strategy.md) (gap G5, inventory item A9 of the [cutover gaps](../migration/gaps.md)).
 
-Task 8.1 is delivered in three parts:
+Task 8.1 is delivered in four parts:
 
-- **8.1a** (this part): the registry of profiles, giving a profile to an account, and the page that does both (items 1 to 9).
-- **8.1b**: permissions finer than today's (for example, circulation without fines, or cataloguing without deleting), checked by the writer for every command and by every staff route, with a test per permission.
-- **8.1c**: the switch maps Koha's `flags` and `user_permissions` to profiles and staff accounts, with a proof on the oracle.
+- **8.1a**: the registry of profiles, giving a profile to an account, and the page that does both (items 1 to 9).
+- **8.1b**: holds, fines and staff accounts become permissions of their own, and the writer checks every command a staff member sends (items 10 to 12).
+- **8.1c**: the staff accounts on the page: creating, disabling and resetting passwords.
+- **8.1d**: the switch maps Koha's `flags` and `user_permissions` to profiles and staff accounts, with a proof on the oracle.
 
 ## 1. Behavior
 
-1. **Permissions.** A permission names what a staff member may do. The set is fixed by the Elzevir (`elzevir_app::staff::Permission`): staff interface, administration, cataloguing, circulation, patrons, and the three report permissions. A profile is made of these; the library cannot invent permissions, because each one must be checked by code.
+1. **Permissions.** A permission names what a staff member may do. The set is fixed by the Elzevir (`elzevir_app::staff::Permission`): staff interface, administration, staff accounts, cataloguing, circulation, holds, fines, patrons, and the three report permissions (item 10). A profile is made of these; the library cannot invent permissions, because each one must be checked by code.
 2. **Profile.** A profile has:
    - a name of 1 to 80 characters, with spaces at the ends trimmed, no control characters, and unique in the institution without regard to case;
    - a set of permissions, which may be empty.
@@ -19,10 +20,19 @@ Task 8.1 is delivered in three parts:
 3. **An account and its profile.** A staff account either follows one profile or keeps its own permissions. Accounts made before profiles existed, and accounts made by `elzevir init` and `elzevir add-staff`, keep their own permissions until someone gives them a profile. Giving a profile replaces the account's permissions with the profile's; there is no mix of both.
 4. **Editing a profile.** Saving a profile's permissions changes every account that follows it, in the same transaction. Renaming a profile changes nothing else.
 5. **Removing a profile.** A profile that any account follows cannot be removed; the refusal says how many accounts follow it.
-6. **Keeping one administrator.** A change that would take away the last account holding both staff interface and administration is refused, whether it edits a profile or gives one to an account. An institution that has no such account yet (made by hand) may still change its profiles. Otherwise the library could lock itself out of this page and need the command line to come back.
+6. **Keeping one administrator.** A change that would take away the last account holding both staff interface and staff accounts is refused, whether it edits a profile or gives one to an account. An institution that has no such account yet (made by hand) may still change its profiles. Otherwise the library could lock itself out of this page and need the command line to come back.
 7. **When it takes effect.** On the next request. The writer returns the accounts whose permissions changed, and the staff interface updates their open sessions at once; a session whose account lost the staff interface is ended.
-8. **Page.** `GET /equipe/admin/perfis` lists the profiles, each with its permissions as boxes to tick and the number of accounts that follow it, a form for a new profile, and the staff accounts with the profile each follows (or "own permissions"). `POST /equipe/admin/perfis` saves, removes or gives a profile. Every `POST` carries the session CSRF token. The page needs the administration permission (8.1b gives it a permission of its own); without it, the answer is 403.
+8. **Page.** `GET /equipe/admin/perfis` lists the profiles, each with its permissions as boxes to tick and the number of accounts that follow it, a form for a new profile, and the staff accounts with the profile each follows (or "own permissions"). `POST /equipe/admin/perfis` saves, removes or gives a profile. Every `POST` carries the session CSRF token. The page needs the staff accounts permission; without it, the answer is 403.
 9. **Audit.** The `staff.save_profile`, `staff.remove_profile` and `staff.give_profile` commands go to `audit_log` with the person who ran them.
+
+10. **Permissions split out (8.1b).** Three permissions leave broader ones, as in Koha:
+    - **holds** (Koha `reserveforothers`): placing, cancelling and suspending a patron's holds at the desk; setting a checked-in Item aside for its hold stays circulation;
+    - **fines** (Koha `updatecharges`): payments, write-offs, settlement by replacement or compensation, and voiding a credit;
+    - **staff accounts** (Koha `permissions` and `staffaccess`): the profiles page and every staff account command.
+
+    Migration 91 gives holds and fines to every account and profile with circulation, and staff accounts to every account and profile with administration, so no one loses what they could do. `elzevir init` and `elzevir add-staff` keep giving them along with circulation and administration; a profile then takes them away where the library wants.
+11. **The writer checks.** Every command a staff member sends carries their account, and the writer refuses it (`NotPermitted`, with the permission it needs) when that account lacks the staff interface or the command's permission (`WriteCommand::permission`). A patron's record opens with circulation or patrons, as its pages do. The check reads the account's permissions in the command's own transaction, so a profile changed a moment before applies. Commands with no account (the command line, the nightly runs, the switch, and a patron's own requests on the OPAC and the API) are not staff requests and pass.
+12. **The pages check.** Each staff page checks the same permission before it builds a command: the hold form of a patron's record needs holds, its account form needs fines, and the profiles page needs staff accounts. A staff member without them sees the record without those buttons, and a forged form gets 403.
 
 ## 2. Edge cases
 
@@ -32,6 +42,7 @@ Task 8.1 is delivered in three parts:
 4. The last administrator gives themselves a profile without administration, or removes administration from the profile they follow: refused (item 6).
 5. Giving an account the profile it already follows: accepted, and no account changes.
 6. Removing a profile no account follows: accepted.
+7. A staff member with circulation but not fines pays a debt, or with circulation but not holds places a hold: 403 from the page, and `NotPermitted` from the writer if the command is sent another way.
 
 ## 3. Origin in Koha
 
@@ -46,6 +57,7 @@ The Elzevir keeps per-account permissions for the accounts with no profile (item
 
 ## 4. Out of scope
 
+- Deleting records and Items: the Elzevir has no command for it yet, so there is no permission to split out of cataloguing (Koha `editcatalogue.delete_all_items` and the batch deletions of `tools`).
 - Permissions by branch (Koha's `IndependentBranches` and `view_borrower_infos_from_any_libraries`).
-- Staff accounts on the page beyond giving a profile: creating, renaming, disabling and resetting passwords stay in the command line until task 8.1b.
+- Staff accounts on the page beyond giving a profile: creating, renaming, disabling and resetting passwords stay in the command line until task 8.1c.
 - Two-factor authentication for staff (out of Phase 8).

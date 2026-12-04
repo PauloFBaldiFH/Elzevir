@@ -44,6 +44,7 @@ pub trait CommandHandler: Send + 'static {
 pub struct WriteTx<'a> {
     connection: &'a Connection,
     audit_seq: i64,
+    actor: Option<i64>,
 }
 
 impl WriteTx<'_> {
@@ -51,6 +52,13 @@ impl WriteTx<'_> {
     #[must_use]
     pub fn connection(&self) -> &Connection {
         self.connection
+    }
+
+    /// The staff account the command comes from; `None` for the system (the command line,
+    /// the nightly runs, the switch and the patron's own OPAC requests).
+    #[must_use]
+    pub const fn actor(&self) -> Option<i64> {
+        self.actor
     }
 
     /// The `audit_log.seq` of the command being applied.
@@ -270,6 +278,7 @@ fn apply_one<H: CommandHandler>(
     let write = WriteTx {
         connection: &savepoint,
         audit_seq: savepoint.last_insert_rowid(),
+        actor,
     };
     let output = handler.apply(&write, command)?;
     savepoint.commit().map_err(StoreError::from)?;

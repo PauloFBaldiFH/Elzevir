@@ -20,6 +20,45 @@ fn refused(refusal: ProfileRefusal) -> Failed {
     CommandFailed::Rejected(WriteRefusal::Profile(refusal))
 }
 
+/// Refuses a command whose staff account lacks the permission it needs (item 11). A
+/// command with no actor comes from the system; an actor that is not a staff account
+/// comes from the code itself (tests, the import service's owner), never from a session,
+/// whose ids are always accounts.
+pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<(), Failed> {
+    let Some(actor) = tx.actor() else {
+        return Ok(());
+    };
+    let connection = tx.connection();
+    let known: bool = connection
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM staff_accounts WHERE id = ?1)",
+            params![actor],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if !known {
+        return Ok(());
+    }
+    let mut statement = connection
+        .prepare_cached("SELECT permission FROM staff_permissions WHERE staff_id = ?1")
+        .map_err(StoreError::from)?;
+    let granted = statement
+        .query_map(params![actor], |row| row.get::<_, String>(0))
+        .and_then(|names| {
+            names
+                .map(|name| name.and_then(|name| permission(&name)))
+                .collect::<Result<BTreeSet<_>, _>>()
+        })
+        .map_err(StoreError::from)?;
+    if command.allowed(&granted) {
+        Ok(())
+    } else {
+        Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+            command.permission(),
+        )))
+    }
+}
+
 /// Applies a profile command.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteOutput, Failed> {
     let connection = tx.connection();
