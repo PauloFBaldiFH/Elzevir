@@ -96,9 +96,10 @@ def start_job(info, command):
 def wait_job(info, job, expected):
     for _ in range(300):
         jobs = request(info, {"type": "operations"})["view"]["jobs"]
-        state = next(j["state"] for j in jobs if j["id"] == job)
+        entry = next(j for j in jobs if j["id"] == job)
+        state = entry["state"]
         if state == expected:
-            return
+            return entry
         assert state in ("queued", "running"), state
         time.sleep(0.05)
     raise TimeoutError(job)
@@ -147,7 +148,8 @@ def exercise(binary, root, server, env):
                 assert not receipt.exists()
                 server.object.write_bytes(bytes([original[0] ^ 1]) + original[1:])
                 reads = server.reads
-                wait_job(info, start_job(info, send), "failed")
+                failure = wait_job(info, start_job(info, send), "failed")
+                assert failure["storage_failure"] == "integrity"
                 assert server.reads > reads and not receipt.exists()
                 server.object.write_bytes(original)
                 reads = server.reads
@@ -155,6 +157,11 @@ def exercise(binary, root, server, env):
                 assert server.reads > reads and server.puts == 1
                 assert json.loads(receipt.read_bytes()) == {
                     "binding": binding, "sha256": hashlib.sha256(original).hexdigest()}
+                recover = {"type": "configure_cloud", "action": {"action": "recover_object",
+                           "id": backup, "binding": binding, "folder": str(data / "backups")}}
+                failure = wait_job(info, start_job(info, recover), "failed")
+                assert failure["storage_failure"] == "occupied"
+                assert (data / "backups" / f"elzevir-{backup}.age").read_bytes() == original
         finally:
             if app.poll() is None:
                 app.terminate()
