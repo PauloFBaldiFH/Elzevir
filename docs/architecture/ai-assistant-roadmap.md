@@ -113,6 +113,26 @@ identify unresolved values before considering any gap-filling request. Server
 composition, staff authorization and the capture screen remain dependencies
 for exposing the combined workflow.
 
+### IA3c field comparison for one selected edition
+
+At `5741bbf9` #427 was on main with all seven PR checks passing. The #443
+circulation changes and the recovery work had landed by `88f8572b`; its
+main CI was running. #241 still owns the server composition changes.
+The [field comparison](../specs/catalog/ai-proposals.md#field-comparison-after-selecting-an-edition-ia3c)
+takes the validated photographic fields through the domain layer. It compares
+one selection from the lookup, with an ordinary catalog read or the native
+mapping of an exact external match. No source is contacted again.
+
+A workspace search found the capture lookup is the sole constructor of
+`SourceCandidate`. It now supplies a compact native description for review.
+The source port, manual search, protocol adapters, approval mapping and
+catalog reader keep their signatures. Existing binary and web clients use
+the ordinary drafts. There is no new crate dependency or storage format.
+
+The next catalog increment can use the missing-field statuses to bound an
+optional suggestion. Conflicts require operator review. Permission checks,
+secret resolution and the staff interface still belong to server integration.
+
 ## Draft compatibility decision
 
 Inventory every consumer with a reference search before proposing a public API change. At this baseline that includes the source clients and query translators, the binary CLI and logged source wrapper, the web state and staff capture station, the authority source's shared query/outcome types, and their integration tests. Also check protocol server uses of shared draft fields. The manual CLI and web searches must retain per-source paging, partial failure, timeouts, labels and original MARC approval. Capture their existing outputs before modifying a boundary. [Draft port](../../crates/elzevir-app/src/drafts.rs) · [Source adapter](../../crates/elzevir-sources/src/lib.rs) · [Capture station](../specs/catalog/capture-station.md)

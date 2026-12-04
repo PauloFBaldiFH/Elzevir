@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Read-only comparison of one photographic ISBN with institutional and external records.
 
-use elzevir_domain::catalog::{InstanceId, isbn13};
+use elzevir_domain::capture::CaptureFields;
+use elzevir_domain::catalog::{IdentifierKind, InstanceId, isbn13};
 use thiserror::Error;
 
 use crate::catalog::CatalogReadError;
 use crate::drafts::{
-    DRAFTS_PER_PAGE, DraftQuery, DraftSource, DraftSummary, MAX_QUERY_VALUE_CHARS, SourceOutcome,
-    SourceResult,
+    DRAFTS_PER_PAGE, Draft, DraftQuery, DraftSource, DraftSummary, MAX_QUERY_VALUE_CHARS,
+    SourceOutcome, SourceResult,
 };
 
 /// One page of local candidates; the external port uses the same page size.
@@ -58,6 +59,8 @@ pub struct SourceCandidate {
     pub origin: String,
     /// Fields as supplied by the existing source adapter.
     pub summary: DraftSummary,
+    /// Native fields of an exact match, when its source record could be mapped.
+    pub description: Option<CaptureFields>,
     /// Computed locally from the summary.
     pub evidence: IsbnEvidence,
 }
@@ -83,7 +86,7 @@ pub enum LookupError {
     Catalog(#[from] CatalogReadError),
 }
 
-fn canonical(value: &str) -> Option<String> {
+pub(crate) fn canonical(value: &str) -> Option<String> {
     if value.len() > MAX_QUERY_VALUE_CHARS
         || !value
             .bytes()
@@ -110,6 +113,37 @@ fn isbn_evidence(values: &[String], isbn: &str) -> IsbnEvidence {
     }
 }
 
+fn source_candidate(draft: Draft, isbn: &str) -> SourceCandidate {
+    let evidence = isbn_evidence(&draft.summary.isbns, isbn);
+    let description = if evidence == IsbnEvidence::Exact {
+        crate::drafts::draft_description(&draft.record)
+            .ok()
+            .map(|native| CaptureFields {
+                work_title: Some(native.work_title),
+                contributions: native
+                    .contributions
+                    .into_iter()
+                    .map(|c| (c.kind, c.heading))
+                    .collect(),
+                isbns: native
+                    .instance
+                    .identifiers
+                    .into_iter()
+                    .filter(|id| id.kind == IdentifierKind::Isbn)
+                    .map(|id| id.value)
+                    .collect(),
+            })
+    } else {
+        None
+    };
+    SourceCandidate {
+        description,
+        evidence,
+        origin: draft.origin,
+        summary: draft.summary,
+    }
+}
+
 fn compare_source(result: SourceResult, isbn: &str) -> SourceResult<SourceCandidate> {
     let outcome = match result.outcome {
         SourceOutcome::Found {
@@ -121,11 +155,7 @@ fn compare_source(result: SourceResult, isbn: &str) -> SourceResult<SourceCandid
             skipped,
             drafts: drafts
                 .into_iter()
-                .map(|draft| SourceCandidate {
-                    evidence: isbn_evidence(&draft.summary.isbns, isbn),
-                    origin: draft.origin,
-                    summary: draft.summary,
-                })
+                .map(|draft| source_candidate(draft, isbn))
                 .collect(),
         },
         SourceOutcome::NoResponse => SourceOutcome::NoResponse,
