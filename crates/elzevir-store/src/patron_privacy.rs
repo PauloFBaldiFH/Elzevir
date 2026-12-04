@@ -75,6 +75,9 @@ pub(crate) fn anonymize(
         // The patron's Telegram chats (docs/specs/circulation/message-preferences.md,
         // item 27).
         "DELETE FROM telegram_links WHERE patron_id = ?1",
+        // The links on both sides, with the name of a guarantor outside the library
+        // (docs/specs/circulation/guarantors.md, item 7).
+        "DELETE FROM patron_guarantors WHERE guarantee_id = ?1 OR guarantor_id = ?1",
         "UPDATE patrons SET cardnumber = 'anon-' || id, surname = '', first_name = NULL,
                 cpf = NULL, date_of_birth = NULL, email = NULL, phone = NULL, mobile_number = NULL,
                 address = NULL,

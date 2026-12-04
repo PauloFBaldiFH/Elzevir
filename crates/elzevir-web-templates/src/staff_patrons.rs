@@ -146,6 +146,23 @@ pub struct PatronHeader {
     /// The additional fields: name and value, a list value by its label
     /// (docs/specs/circulation/patron-attributes.md, item 12).
     pub extra: Vec<(String, String)>,
+    /// Who answers for the patron (docs/specs/circulation/guarantors.md, item 6).
+    pub guarantors: Vec<GuarantorRow>,
+    /// Whom the patron answers for.
+    pub guarantees: Vec<GuarantorRow>,
+    /// Whether the category requires a guarantor and there is none (item 5).
+    pub guarantor_missing: bool,
+}
+
+/// One guarantor or guarantee on the patron's page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GuarantorRow {
+    /// Their page, for a patron.
+    pub link: Option<String>,
+    /// Their name.
+    pub name: String,
+    /// The relationship; may be empty.
+    pub relationship: String,
 }
 
 /// One mark of how the patron stands, never colour alone.
@@ -305,6 +322,8 @@ pub struct StaffPatronCategories<'a> {
     pub csrf: &'a str,
     /// Every category, by name.
     pub categories: Vec<CategoryLine>,
+    /// The library's relationships, one per line (docs/specs/circulation/guarantors.md).
+    pub relationships: String,
     /// Whether the last change was stored.
     pub saved: bool,
     /// Message key of why the last change was refused.
@@ -324,6 +343,10 @@ pub struct CategoryLine {
     pub until: String,
     /// How many patrons it has, as a sentence.
     pub patrons: String,
+    /// `never`, `allowed` or `required`: whether its patrons have guarantors.
+    pub guarantee: &'static str,
+    /// Whether its patrons may be guarantors.
+    pub may_guarantee: bool,
 }
 
 /// The additional patron fields (docs/specs/circulation/patron-attributes.md, item 3).
@@ -575,4 +598,31 @@ pub struct SlipLine {
     pub barcode: String,
     /// When it is due, as shown.
     pub due: String,
+}
+
+/// The form of a patron's guarantors (docs/specs/circulation/guarantors.md, items 3, 4
+/// and 6).
+#[derive(Template)]
+#[template(path = "staff_patron_guarantors.html")]
+pub struct StaffPatronGuarantors<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The patron's id.
+    pub id: i64,
+    /// The patron's name.
+    pub name: String,
+    /// One row per possible guarantor of the library: its index, card number and
+    /// relationship, as stored or typed.
+    pub rows: Vec<(usize, String, String)>,
+    /// The guarantor outside the library: name and relationship.
+    pub outside: (String, String),
+    /// The library's relationships, with any a stored link keeps that left the list;
+    /// empty when the library keeps none.
+    pub relationships: Vec<String>,
+    /// Whether the last change was stored.
+    pub saved: bool,
+    /// Message key of why the last change was refused.
+    pub refused: Option<&'static str>,
 }

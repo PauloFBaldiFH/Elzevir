@@ -24,26 +24,32 @@ def answers(sql):
     return [
         ["1", "PREDUE", "email", "east@example.org", "14 "],
         ["2", "DUEDGST", "email", "main@example.org", "9  8 "],
-        ["1", "PREDUE", "sms", "main@example.org", "x"],
+        ["1", "PREDUE", "sms", "main@example.org", "14"],
+        ["1", "PREDUE", "phone", "main@example.org", "x"],
     ]
 
 
 class RecorderTests(unittest.TestCase):
-    def test_numbers_and_branches_only_and_sms_counted(self):
+    def test_numbers_branches_and_transports_and_phone_counted(self):
         out = io.StringIO()
         with mock.patch.object(due_notices, "query", lambda _db, sql: answers(sql)), \
                 mock.patch("sys.argv", ["due_notices.py", "koha"]), mock.patch("sys.stdout", out):
             due_notices.main()
         recorded = json.loads(out.getvalue())
         self.assertEqual(recorded["day"], "2026-12-03")
-        self.assertEqual(recorded["not_by_email"], 1)
+        self.assertEqual(recorded["not_compared"], 1)
         self.assertEqual(
             recorded["notices"],
             [
                 # One loan: the branch that sent it.
-                {"borrowernumber": 1, "letter_code": "PREDUE", "branchcode": "EAST", "itemnumbers": [14]},
+                {"borrowernumber": 1, "letter_code": "PREDUE", "branchcode": "EAST", "itemnumbers": [14],
+                 "message_transport_type": "email"},
                 # A digest: the patron's home branch, whatever branch sent it.
-                {"borrowernumber": 2, "letter_code": "DUEDGST", "branchcode": "EAST", "itemnumbers": [8, 9]},
+                {"borrowernumber": 2, "letter_code": "DUEDGST", "branchcode": "EAST", "itemnumbers": [8, 9],
+                 "message_transport_type": "email"},
+                # By SMS too, each transport its own notice (message-preferences.md, item 28).
+                {"borrowernumber": 1, "letter_code": "PREDUE", "branchcode": "MAIN", "itemnumbers": [14],
+                 "message_transport_type": "sms"},
             ],
         )
 

@@ -33,6 +33,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             crate::patron_fields::check_required(tx.connection(), &update.fields)?;
             update_patron(tx.connection(), update)?
         }
+        PatronCommand::SetGuarantors { .. } | PatronCommand::SetRelationships(_) => {
+            crate::guarantors::apply(tx.connection(), command)?
+        }
         PatronCommand::View(patron)
         | PatronCommand::RevealCpf(patron)
         | PatronCommand::Export(patron) => {
@@ -52,19 +55,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::SetPassword {
             patron,
             password_hash,
-        } => {
-            let changed = tx
-                .connection()
-                .execute(
-                    "UPDATE patrons SET password_hash = ?1 WHERE id = ?2",
-                    params![password_hash, patron.0],
-                )
-                .map_err(StoreError::from)?;
-            if changed == 0 {
-                return Err(refused(PatronRefusal::UnknownPatron));
-            }
-            PatronOutput::PasswordSet(*patron)
-        }
+        } => set_password(tx.connection(), *patron, password_hash.as_deref())?,
         PatronCommand::ApplyRetention { today, retention } => {
             crate::patron_retention::apply(tx.connection(), *today, *retention)?
         }
@@ -122,6 +113,23 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
     Ok(WriteOutput::Patrons(output))
 }
 
+fn set_password(
+    connection: &Connection,
+    patron: PatronId,
+    password_hash: Option<&str>,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    let changed = connection
+        .execute(
+            "UPDATE patrons SET password_hash = ?1 WHERE id = ?2",
+            params![password_hash, patron.0],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    Ok(PatronOutput::PasswordSet(patron))
+}
+
 fn change_category(
     connection: &Connection,
     change: &CategoryChange,
@@ -176,6 +184,11 @@ fn change_category(
             }
             Ok(PatronOutput::CategoryChanged(Some(category)))
         }
+        CategoryChange::SetGuarantee {
+            category,
+            rule,
+            may_guarantee,
+        } => crate::guarantors::set_category(connection, category, rule, may_guarantee),
         CategoryChange::Delete(category) => {
             let users: i64 = connection
                 .query_row(
@@ -380,5 +393,7 @@ fn update_patron(
         )
         .map_err(StoreError::from)?;
     crate::patron_fields::write_values(connection, update.patron.0, &fields)?;
+    // A move to a category that says never takes the guarantors (guarantors.md, item 5).
+    crate::guarantors::drop_unallowed(connection).map_err(StoreError::from)?;
     Ok(PatronOutput::Updated(update.patron))
 }
