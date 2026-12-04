@@ -207,6 +207,12 @@ impl SourceCounts {
     }
 
     fn categories(&self, dimension: &str) -> [(&'static str, u64); 2] {
+        if dimension == "is_primary" {
+            return [
+                ("studio-other-contributions", self.zero),
+                ("studio-primary-contributions", self.one),
+            ];
+        }
         if dimension == "has_items" {
             return [
                 ("studio-without-items", self.zero),
@@ -252,14 +258,14 @@ pub enum StudioScope {
     /// Run against the first sample.
     Preview,
     /// Exclusive continuation ID, or the end of the inventory.
-    Live(Option<i64>),
+    Live(Option<(i64, Option<i64>)>),
 }
 
 impl StudioScope {
     fn live(&self) -> bool {
         matches!(self, Self::Live(_))
     }
-    fn next_item(&self) -> Option<i64> {
+    fn next_key(&self) -> Option<(i64, Option<i64>)> {
         match self {
             Self::Live(next) => *next,
             Self::Preview => None,

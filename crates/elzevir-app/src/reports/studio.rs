@@ -94,9 +94,18 @@ impl Definition {
             sql.push_str(&filter.emit(source, 1, &mut 0)?);
         }
         sql.push_str("\nORDER BY ");
-        sql.push_str(source.row_key().name());
+        sql.push_str(&source.key_sql());
         Some(sql)
     }
+}
+
+/// Exclusive key of the last visited source row.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PageCursor {
+    /// Entity ID, or the Work ID for a contribution.
+    pub id: i64,
+    /// Contribution position for sources keyed within a Work.
+    pub position: Option<i64>,
 }
 
 /// Result of a bounded live preview. A missing cell denotes SQL NULL.

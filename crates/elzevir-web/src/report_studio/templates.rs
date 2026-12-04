@@ -20,6 +20,7 @@ enum InventoryTemplate {
     Bibliographic,
     WorksWithoutItems,
     InstancesWithoutItems,
+    Contributions,
     OwningBranch,
     HoldingBranch,
     Withdrawn,
@@ -125,6 +126,12 @@ pub(super) async fn open(
             InventorySource::Works,
             InventorySource::Works.fields().to_vec(),
             Some(Predicate::Equal(Field::HasItems)),
+        ),
+        InventoryTemplate::Contributions => block_template(
+            t.get("studio-template-contributions"),
+            InventorySource::Contributions,
+            InventorySource::Contributions.fields().to_vec(),
+            None,
         ),
         InventoryTemplate::InstancesWithoutItems => block_template(
             t.get("studio-template-instances"),

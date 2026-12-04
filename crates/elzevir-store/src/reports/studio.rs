@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use elzevir_app::reports::catalog::{INTEGER_AGGREGATES, InventorySource};
-use elzevir_app::reports::studio::{Cell, Definition, Field, Preview, PreviewError};
+use elzevir_app::reports::studio::{Cell, Definition, Field, PageCursor, Preview, PreviewError};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
 use rusqlite::types::ValueRef;
@@ -29,7 +29,7 @@ fn allowed_function(name: &str) -> bool {
 pub(super) fn sample_after(
     db: &Connection,
     source: InventorySource,
-    after: Option<i64>,
+    after: Option<PageCursor>,
 ) -> Result<Vec<SourceRow>> {
     let projection = match source {
         InventorySource::Inventory => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn FROM items e",
@@ -41,14 +41,22 @@ pub(super) fn sample_after(
         InventorySource::Instances => "SELECT e.id, e.work_id, w.hub_id,
             EXISTS(SELECT 1 FROM items i WHERE i.instance_id=e.id)
             FROM instances e JOIN works w ON w.id=e.work_id",
+        InventorySource::Contributions => "SELECT e.work_id, e.position, e.agent_id, e.role, e.is_primary FROM contributions e",
     };
-    let range = if after.is_some() {
-        " WHERE e.id > ?1"
+    let (order, seek) = if source == InventorySource::Contributions {
+        (
+            "e.work_id, e.position",
+            " WHERE (e.work_id, e.position) > (?1, ?2)",
+        )
     } else {
-        ""
+        ("e.id", " WHERE e.id > ?1")
     };
-    let mut stmt = db.prepare(&format!("{projection}{range} ORDER BY e.id LIMIT 1001"))?;
-    stmt.query_map(rusqlite::params_from_iter(after), |row| {
+    let range = if after.is_some() { seek } else { "" };
+    let mut stmt = db.prepare(&format!("{projection}{range} ORDER BY {order} LIMIT 1001"))?;
+    let params = after
+        .into_iter()
+        .flat_map(|cursor| std::iter::once(cursor.id).chain(cursor.position));
+    stmt.query_map(rusqlite::params_from_iter(params), |row| {
         (0..source.fields().len())
             .map(|index| row.get(index))
             .collect()
@@ -86,42 +94,60 @@ pub(super) fn block_page(
     items: &[SourceRow],
     mut definition: Definition,
     value: i64,
-) -> Result<(Preview, Option<i64>), PreviewError> {
+) -> Result<(Preview, Option<PageCursor>), PreviewError> {
     if definition.columns.is_empty() {
         return Err(PreviewError::Refused);
     }
-    let row_key = InventorySource::for_version(definition.version)
-        .ok_or(PreviewError::Refused)?
-        .row_key();
-    let selected = definition
-        .columns
-        .iter()
-        .position(|field| *field == row_key);
-    let key = selected.unwrap_or(definition.columns.len());
-    if selected.is_none() {
-        definition.columns.push(row_key);
+    let source = InventorySource::for_version(definition.version).ok_or(PreviewError::Refused)?;
+    let visible = definition.columns.len();
+    let mut key_indices = Vec::new();
+    for field in source.row_key() {
+        let index = definition
+            .columns
+            .iter()
+            .position(|column| column == field)
+            .unwrap_or_else(|| {
+                definition.columns.push(*field);
+                definition.columns.len() - 1
+            });
+        key_indices.push(index);
     }
     let query = definition.sql().ok_or(PreviewError::Refused)?;
     let mut result = preview(items, &query, value).map_err(|_| PreviewError::Refused)?;
     let next = if result.partial_result {
-        match result.rows.last().and_then(|row| row.get(key)) {
-            Some(Some(Cell::Integer(id))) => Some(*id),
-            _ => return Err(PreviewError::Unavailable),
-        }
+        let last = result.rows.last().ok_or(PreviewError::Unavailable)?;
+        Some(page_cursor(source, |i| {
+            match last.get(*key_indices.get(i)?)? {
+                Some(Cell::Integer(value)) => Some(*value),
+                _ => None,
+            }
+        })?)
     } else if result.partial_source {
-        items
+        let last = items
             .get(SOURCE_LIMIT - 1)
-            .and_then(|row| row.first().copied().flatten())
+            .ok_or(PreviewError::Unavailable)?;
+        Some(page_cursor(source, |i| last.get(i).copied().flatten())?)
     } else {
         None
     };
-    if selected.is_none() {
-        result.columns.pop();
-        for row in &mut result.rows {
-            row.pop();
-        }
+    result.columns.truncate(visible);
+    for row in &mut result.rows {
+        row.truncate(visible);
     }
     Ok((result, next))
+}
+
+fn page_cursor(
+    source: InventorySource,
+    key: impl Fn(usize) -> Option<i64>,
+) -> Result<PageCursor, PreviewError> {
+    let id = key(0).ok_or(PreviewError::Unavailable)?;
+    let position = if source.row_key().len() == 2 {
+        Some(key(1).ok_or(PreviewError::Unavailable)?)
+    } else {
+        None
+    };
+    Ok(PageCursor { id, position })
 }
 
 fn authorize(source: InventorySource, ctx: AuthContext<'_>) -> Authorization {
@@ -152,20 +178,15 @@ fn isolate(source: InventorySource, items: &[SourceRow]) -> Result<Connection> {
         .iter()
         .copied()
         .map(|field| {
-            let constraint = if field == source.row_key() {
-                "PRIMARY KEY"
-            } else if field.nullable() {
-                ""
-            } else {
-                "NOT NULL"
-            };
+            let constraint = if field.nullable() { "" } else { "NOT NULL" };
             format!("{} {} {constraint}", field.name(), Field::SQL_TYPE)
         })
         .collect::<Vec<_>>()
         .join(", ");
+    let key = source.key_sql();
     db.execute_batch(&format!(
         "PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF;
-        CREATE TABLE {name}({columns}) STRICT"
+        CREATE TABLE {name}({columns}, PRIMARY KEY ({key})) STRICT"
     ))?;
     {
         let tx = db.transaction()?;
@@ -478,7 +499,10 @@ mod paging_tests {
             let (page, next) = block_page(&items, definition.clone(), 1).unwrap();
             assert_eq!(page.columns, ["instance_id"]);
             assert_eq!(page.rows, vec![vec![Some(Cell::Integer(17))]; size]);
-            assert_eq!(next, expected_cursor);
+            assert_eq!(
+                next,
+                expected_cursor.map(|id| PageCursor { id, position: None })
+            );
             after = next;
         }
     }
