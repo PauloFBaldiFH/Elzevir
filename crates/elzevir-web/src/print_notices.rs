@@ -31,8 +31,13 @@ const PAGE: usize = 200;
 pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (String, String) {
     // An overdue Item "was due"; one due soon or today "is due".
     let due_key = match notice.about {
-        NoticeAbout::Advance | NoticeAbout::Due | NoticeAbout::AutoRenewal => "notice-due-item",
-        NoticeAbout::Overdue(_) | NoticeAbout::HoldWaiting(_) => "notice-overdue-item",
+        NoticeAbout::Advance
+        | NoticeAbout::Due
+        | NoticeAbout::AutoRenewal
+        | NoticeAbout::Checkout => "notice-due-item",
+        NoticeAbout::Overdue(_) | NoticeAbout::HoldWaiting(_) | NoticeAbout::Checkin => {
+            "notice-overdue-item"
+        }
     };
     let item_line = |item: &NoticeItem| match &item.due {
         Some(due) => {
@@ -66,6 +71,8 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         NoticeAbout::Advance => (NoticeTextKind::Advance, None),
         NoticeAbout::Due => (NoticeTextKind::Due, None),
         NoticeAbout::AutoRenewal => (NoticeTextKind::AutoRenewal, None),
+        NoticeAbout::Checkout => (NoticeTextKind::Checkout, None),
+        NoticeAbout::Checkin => (NoticeTextKind::Checkin, None),
     };
     let text = notice
         .text
@@ -136,6 +143,8 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         NoticeTextKind::Advance => ("notice-advance-subject", "notice-advance-body"),
         NoticeTextKind::Due => ("notice-due-subject", "notice-due-body"),
         NoticeTextKind::AutoRenewal => ("notice-renewal-subject", "notice-renewal-body"),
+        NoticeTextKind::Checkout => ("notice-checkout-subject", "notice-checkout-body"),
+        NoticeTextKind::Checkin => ("notice-checkin-subject", "notice-checkin-body"),
     };
     let placeholders =
         ["name", "library", "items", "date"].map(|name| (name, format!("{{{name}}}")));

@@ -541,6 +541,8 @@ notices-text-advance = Aviso antes do vencimento
 notices-text-due = Aviso no dia do vencimento
 notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
+notices-text-checkout = Aviso de empréstimo
+notices-text-checkin = Aviso de devolução
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
 notices-text-subject = Assunto
@@ -1034,6 +1036,28 @@ notice-renewal-body =
     A { $library } tentou renovar estes empréstimos para você:
 
     { $items }
+
+    { $library }
+notice-checkout-subject = Exemplares emprestados na { $library }
+notice-checkout-body =
+    Olá, { $name }.
+
+    Você levou emprestados estes exemplares da { $library }:
+
+    { $items }
+
+    Obrigado pela visita.
+
+    { $library }
+notice-checkin-subject = Exemplares devolvidos na { $library }
+notice-checkin-body =
+    Olá, { $name }.
+
+    Estes exemplares foram devolvidos na { $library }:
+
+    { $items }
+
+    Obrigado.
 
     { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renovado até { $date }

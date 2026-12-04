@@ -382,7 +382,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `RefundLostOnReturnControl` | `CheckinLibrary` | Fixed behavior: Koha default (CheckinLibrary): the rule comes from the branch that finds the item (lost-items.md, item 10). |
 | `RenewAccruingItemInOpac` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `RenewAccruingItemWhenPaid` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
-| `RenewalSendNotice` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
+| `RenewalSendNotice` | `0` | Fixed behavior: Koha default (off): a renewal at the desk sends no notice (message-preferences.md, item 12). |
 | `RentalFeesCheckoutConfirmation` | `0` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `ReservesControlBranch` | `PatronLibrary` | To be decided: Required parity: decide each preference individually in the circulation spec (Phase 3). |
 | `ReservesMaxPickUpDelay` | `7` | Fixed behavior: 7 days unless holds_pickup_period specifies otherwise (docs/specs/circulation/holds.md, item 15). |

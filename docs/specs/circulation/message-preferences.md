@@ -8,7 +8,7 @@ Task 8.2 is delivered in five parts:
 
 - **8.2a**: one set of preferences for the six messages, with the transports, for patrons and categories; the hold notice follows the patron's preference (items 1 to 8).
 - **8.2b**: the switch brings every message's preferences, with SMS (item 9).
-- **8.2c**: the checkout and check-in notices, queued at the desk.
+- **8.2c**: the checkout and check-in notices, queued at the desk (items 10 to 12).
 - **8.2d**: SMS: the patron's SMS number (with what the switch brings of it), a sender configured in `elzevir.toml` (off by default), and the queue sending SMS notices.
 - **8.2e**: the proof on the oracle: the notices queued on the same day match Koha's set.
 
@@ -34,6 +34,10 @@ Task 8.2 is delivered in five parts:
 7. **The hold notice** follows the patron's "hold waiting" preference, in place of the category's choice of e-mail and print of [notices](notices.md), item 23. E-mail goes to the patron's address. A patron with the preference who cannot get any of its transports (no e-mail address, and no SMS sender or number) gets one printed notice instead, as Koha prints the `HOLD` letter (`_koha_notify_reserve`). A patron with no preference gets no notice. Until 8.2d, SMS is not sent: a preference with SMS alone gives a printed notice.
 8. **The stored choices of the Elzevir before 8.2a** (migration 93). The notices before and on the due date and the automatic renewal result keep their days and digest, by e-mail. A category's hold notice with e-mail, print or both becomes the category's "hold waiting" preference by e-mail, and every patron of the category gets a copy, since the category's choice used to apply to them all. A patron without an e-mail address still gets the printed notice (item 7); a patron with one now gets the e-mail where only print was chosen.
 
+10. **The checkout and check-in notices** (8.2c). A checkout queues a notice of the loan for a patron with the "checkout" preference, and a check-in that ends a loan queues one for a patron with the "check-in" preference (Koha: `SendCirculationAlert`, letters `CHECKOUT` and `CHECKIN`). The checkout notice comes from the branch whose rules the loan follows (the Item's holding branch, Koha's `CircControl`) and gives the due date; the check-in notice comes from the desk's branch. Each goes out on the sender's next pass, like the other notices; the library may write its own text for each ([notices](notices.md), items 34 to 37).
+11. **One notice for a visit.** While the patron's notice of the same kind and transport has not gone out, a new checkout or check-in adds its Item to it instead of queuing another (Koha: `C4::Message::find_last_message` and `append`). A patron without an e-mail address gets the notice as failed, where Koha's queue ends after its sender finds no address, and the Items of that day join it. Until 8.2d, a preference by SMS alone queues nothing.
+12. **What queues nothing.** A renewal at the desk sends no notice, as Koha with `RenewalSendNotice` off, its default. A check-in of an Item not on loan (a local use) has no patron. The switch does not bring Koha's queue, so a notice Koha had not sent stays with Koha.
+
 ## 2. Edge cases
 
 1. A category with "hold waiting" by e-mail: a new patron of the category gets it; a patron already in the category before the change keeps their own.
@@ -44,12 +48,18 @@ Task 8.2 is delivered in five parts:
 6. A category whose only hold notice was print: its patrons get "hold waiting" by e-mail, and those without an address get the printed notice as before.
 7. In the switch, a check-in row by e-mail and SMS with digest comes by both, without digest; a checkout row by SMS only comes by SMS; a check-in row by phone only does not come, and the report counts the patron.
 
+8. Two checkouts by a patron with "checkout" by e-mail, before the sender runs: one notice with both Items; a third after it ran: a new notice.
+9. The same Item checked out, returned and checked out again before the sender runs: one checkout notice, with the latest due date, and one check-in notice.
+10. A patron with "check-in" by e-mail and no address: one failed notice for the day's check-ins.
+11. A patron with "checkout" by SMS alone, or with no preference: no notice.
+12. A local use, or a renewal at the desk: no notice.
+
 ## 3. Origin in Koha
 
 - `C4::Members::Messaging` (`GetMessagingPreferences`, `SetMessagingPreference`, `SetMessagingPreferencesFromDefaults`).
 - `borrower_message_preferences`, `borrower_message_transport_preferences`, `message_attributes`, `message_transports`.
 - `members/messaging.pl` and `opac/opac-messaging.pl`, with `EnhancedMessagingPreferences` and `EnhancedMessagingPreferencesOPAC`, and `SMSSendDriver` for the SMS column.
-- `C4::Reserves::_koha_notify_reserve` (`Hold_Filled`) and `C4::Circulation::SendCirculationAlert` (`Item_Checkout`, `Item_Check_in`).
+- `C4::Reserves::_koha_notify_reserve` (`Hold_Filled`) and `C4::Circulation::SendCirculationAlert` (`Item_Checkout`, `Item_Check_in`), with `C4::Message::find_last_message` and `append`, and the `RenewalSendNotice` preference.
 
 ## 4. Out of scope
 
