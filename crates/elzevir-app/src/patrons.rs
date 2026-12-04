@@ -83,6 +83,14 @@ pub enum PatronCommand {
     },
     /// Replaces the library's list of relationships (guarantors.md, item 1).
     SetRelationships(Vec<String>),
+    /// What a guarantee lets their guarantors see on the OPAC, chosen by the patron there
+    /// or by the staff (guarantors.md, item 13).
+    SetGuarantorView {
+        /// The guarantee.
+        patron: PatronId,
+        /// What their guarantors see.
+        view: elzevir_domain::guarantor::GuarantorView,
+    },
     /// Anonymizes the patron for good: personal data leaves the record, the reading
     /// history and the audit log; what was lent and owed stays, without a name
     /// (docs/specs/circulation/lgpd.md, items 1 to 7).
@@ -272,6 +280,8 @@ pub enum PatronOutput {
     Exported(PatronId),
     /// The patron's guarantors were replaced.
     GuarantorsSet(PatronId),
+    /// What a guarantee lets their guarantors see was recorded.
+    GuarantorViewSet(PatronId),
     /// The list of relationships was replaced.
     RelationshipsSet,
     /// What a run of the retention periods did.

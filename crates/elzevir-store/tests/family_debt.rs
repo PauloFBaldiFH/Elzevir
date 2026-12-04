@@ -198,7 +198,8 @@ impl Library {
             .execute(
                 "INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding,
                      created_at, updated_at)
-                 VALUES (?1, 'OVERDUE', 'RETURNED', ?2, ?2, '2026-11-01', '2026-11-01')",
+                 VALUES (?1, 'OVERDUE', 'RETURNED', ?2, ?2, '2026-11-01T10:00:00-03:00[America/Sao_Paulo]',
+                 '2026-11-01T10:00:00-03:00[America/Sao_Paulo]')",
                 [patron.0, cents],
             )
             .unwrap();

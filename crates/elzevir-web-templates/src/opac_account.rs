@@ -82,6 +82,11 @@ pub struct OpacAccount<'a> {
     pub has_email: bool,
     /// Whether the patron's loans are renewed automatically, when the patron may change it.
     pub auto_renew: Option<bool>,
+    /// What the patron lets their guarantors see, offered when a guarantor is a patron
+    /// (docs/specs/circulation/guarantors.md, item 13).
+    pub guarantor_view: Option<OpacGuarantorView>,
+    /// The guarantees who let the patron see their loans or fines (item 14).
+    pub relatives: Vec<OpacRelative>,
 }
 
 /// A loan on the patron's account page.
@@ -101,6 +106,28 @@ pub struct OpacLoan {
     pub renewable: bool,
     /// The automatic renewal, as shown, while it is on.
     pub auto_renewal: Option<String>,
+}
+
+/// What a guarantee lets their guarantors see.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OpacGuarantorView {
+    /// Their current loans.
+    pub checkouts: bool,
+    /// Their fines and charges.
+    pub fines: bool,
+}
+
+/// A guarantee's loans and fines, as their guarantor sees them.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpacRelative {
+    /// First name and surname.
+    pub name: String,
+    /// Their loans, when they let the guarantor see them.
+    pub loans: Option<Vec<OpacLoan>>,
+    /// What they owe, as a sentence, when they let the guarantor see it.
+    pub owed: Option<String>,
+    /// Their account lines, when they let the guarantor see them.
+    pub account: Vec<AccountRow>,
 }
 
 /// What the account page says after a renewal.

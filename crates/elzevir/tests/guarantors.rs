@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The guarantors on the screens, through the running server
-//! (docs/specs/circulation/guarantors.md, items 1, 2, 4 and 6).
+//! (docs/specs/circulation/guarantors.md, items 1, 2, 4, 6, 13 and 14).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -19,8 +19,8 @@ use elzevir_app::patrons::{
 };
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_domain::catalog::BranchId;
-use elzevir_domain::guarantor::GuaranteeRule;
-use elzevir_domain::patron::{Enrolment, PatronCategoryId};
+use elzevir_domain::guarantor::{GuaranteeRule, Guarantor};
+use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 
@@ -307,5 +307,142 @@ fn the_staff_sets_relationships_rules_and_guarantors_on_the_screens() {
     );
     assert_status(&emptied, 422);
     assert!(emptied.body().contains("keep at least one"));
+    drop(server);
+}
+
+/// The library with the adult as the minor's guarantor, both with an OPAC password, and a
+/// fine of 3.00 on the minor. Returns the minor's id.
+fn family(data: &Path) -> i64 {
+    let minor = library(data);
+    let adult: i64 = rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT id FROM patrons WHERE cardnumber = 'M1'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    let store = open(data);
+    submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::SetGuarantors {
+            patron: PatronId(minor),
+            guarantors: vec![Guarantor::Patron {
+                patron: PatronId(adult),
+                relationship: String::new(),
+            }],
+        }),
+    );
+    for patron in [adult, minor] {
+        submit(
+            &store,
+            WriteCommand::Patrons(PatronCommand::SetPassword {
+                patron: PatronId(patron),
+                password_hash: Some(hash_password("synthetic-password").unwrap()),
+            }),
+        );
+    }
+    store.shutdown().unwrap();
+    // A fixture: the store has no command that charges by hand.
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding,
+                 created_at, updated_at)
+             VALUES (?1, 'OVERDUE', 'RETURNED', 300, 300, '2026-11-01T10:00:00-03:00[America/Sao_Paulo]',
+                 '2026-11-01T10:00:00-03:00[America/Sao_Paulo]')",
+            [minor],
+        )
+        .unwrap();
+    minor
+}
+
+/// The OPAC session of the patron with `card`.
+fn opac_sign_in(address: SocketAddr, card: &str) -> String {
+    let page = request(address, "/conta/entrar", "", None);
+    let cookie = session_cookie(&page, "elzevir_patron_csrf");
+    let form = format!(
+        "csrf={}&card={card}&password=synthetic-password",
+        csrf(page.body())
+    );
+    let signed = request(address, "/conta/entrar", &cookie, Some(&form));
+    assert_status(&signed, 303);
+    session_cookie(&signed, "elzevir_patron")
+}
+
+#[test]
+fn the_guarantee_lets_the_guarantor_see_on_the_opac() {
+    let data = tempfile::tempdir().unwrap();
+    let minor = family(data.path());
+    let (server, address) = start(data.path());
+    let mother = opac_sign_in(address, "M1");
+    let child = opac_sign_in(address, "C1");
+
+    // Nothing is shown before the guarantee chooses; only a guarantee is asked (item 13).
+    let page = request(address, "/conta", &mother, None);
+    assert_status(&page, 200);
+    assert!(
+        !page.body().contains("Guarantee: C1 Silva"),
+        "{}",
+        page.body()
+    );
+    assert!(!page.body().contains("guarantor-view-title"));
+    let own = request(address, "/conta", &child, None);
+    assert!(
+        own.body().contains("guarantor-view-title"),
+        "{}",
+        own.body()
+    );
+    let token = csrf(own.body()).to_owned();
+    assert_status(
+        &request(
+            address,
+            "/conta/fiadores",
+            &child,
+            Some("csrf=wrong&multas=1"),
+        ),
+        403,
+    );
+    let chosen = request(
+        address,
+        "/conta/fiadores",
+        &child,
+        Some(&format!("csrf={token}&multas=1")),
+    );
+    assert_status(&chosen, 303);
+
+    // The guarantor sees the fines only (item 14).
+    let page = request(address, "/conta", &mother, None);
+    assert!(
+        page.body().contains("Guarantee: C1 Silva"),
+        "{}",
+        page.body()
+    );
+    assert!(page.body().contains("Owes 3.00."));
+    assert!(!page.body().contains("No loans."));
+
+    // The staff turn the loans on and the fines off (item 13).
+    let pat = sign_in(address, "pat");
+    let form = format!("/equipe/leitores/{minor}/fiadores");
+    let staff_page = request(address, &form, &pat, None);
+    let token = csrf(staff_page.body()).to_owned();
+    let set = request(
+        address,
+        &format!("{form}/visao"),
+        &pat,
+        Some(&format!("csrf={token}&emprestimos=1")),
+    );
+    assert_status(&set, 303);
+    let staff_page = request(address, &form, &pat, None);
+    assert!(
+        staff_page
+            .body()
+            .contains("name=\"emprestimos\" value=\"1\" checked"),
+        "{}",
+        staff_page.body()
+    );
+    let page = request(address, "/conta", &mother, None);
+    assert!(page.body().contains("No loans."), "{}", page.body());
+    assert!(!page.body().contains("Owes 3.00."));
     drop(server);
 }

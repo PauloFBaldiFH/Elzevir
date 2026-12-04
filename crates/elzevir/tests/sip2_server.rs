@@ -23,12 +23,16 @@ use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::WriteOutput;
 use elzevir_app::commands::{StaffCommand, WriteCommand};
 use elzevir_app::holds::{HoldLevel, HoldRequest};
-use elzevir_app::patrons::{PatronCommand, PatronFields, PatronOutput, ReadingHistory};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_domain::account::DebtSettings;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::Money;
 use elzevir_domain::circulation::RenewalBase;
-use elzevir_domain::patron::PatronId;
+use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule, Guarantor};
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_sip2::{Desk, Encoding, SipEvent, Terminal, Terminator, serve};
 use elzevir_store::ElzevirStore;
 use jiff::Zoned;
@@ -72,6 +76,10 @@ impl Write for Wire {
 
 /// The store, and the unit of the terminals.
 struct Setup {
+    /// The patron who signs in at the terminal.
+    patron: PatronId,
+    /// Their category.
+    category: PatronCategoryId,
     /// A second patron, who places holds.
     other: PatronId,
     store: Arc<ElzevirStore>,
@@ -152,6 +160,8 @@ fn library(dir: &tempfile::TempDir) -> Setup {
         panic!("no second patron");
     };
     Setup {
+        patron: library.patron,
+        category: library.category,
         other,
         unit: library.branches["Central"],
         store: Arc::new(library.store),
@@ -255,6 +265,63 @@ fn a_terminal_signs_in_lends_renews_and_takes_back() {
             .all(|event| event.terminal.as_deref() == Some("term1"))
     );
     assert!(events.iter().all(|event| event.outcome == "answered"));
+}
+
+#[test]
+fn the_patron_status_tells_the_family_debt_over_its_limit() {
+    let dir = tempfile::tempdir().unwrap();
+    let setup = library(&dir);
+    // The second patron is the first one's guarantee and owes 6.00; the family may owe 5.00
+    // (docs/specs/circulation/guarantors.md, item 12).
+    for command in [
+        PatronCommand::ChangeCategory(CategoryChange::SetGuarantee {
+            category: setup.category,
+            rule: GuaranteeRule::Allowed,
+            may_guarantee: true,
+            limits: GuaranteeLimits {
+                guarantees: None,
+                family: Some(Money(500)),
+            },
+        }),
+        PatronCommand::SetGuarantors {
+            patron: setup.other,
+            guarantors: vec![Guarantor::Patron {
+                patron: setup.patron,
+                relationship: String::new(),
+            }],
+        },
+    ] {
+        submit(&setup.store, WriteCommand::Patrons(command)).unwrap();
+    }
+    rusqlite::Connection::open(dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO account_lines (patron_id, debit_type, status, amount, outstanding,
+                 created_at, updated_at)
+             VALUES (?1, 'OVERDUE', 'RETURNED', 600, 600,
+                 '2026-11-01T10:00:00-03:00[America/Sao_Paulo]',
+                 '2026-11-01T10:00:00-03:00[America/Sao_Paulo]')",
+            [setup.other.0],
+        )
+        .unwrap();
+    let (answers, _) = converse(
+        &setup,
+        &[
+            "9300CNterm1|COterminal-secret|CPCentral|",
+            "2300120261126    143005AOCentral|AA000001|ADleitura-segura|",
+        ],
+    );
+    // Koha: `C4::SIP::ILS::Patron::new`, the family debt in `fine_blocked` and the message.
+    let status = &answers[1];
+    // Charges, renewals, recalls and holds denied; not the excessive fines, which Koha
+    // compares with the patron's own debt.
+    assert!(status.starts_with("24YYYY          001"), "{status}");
+    assert!(
+        status.contains(
+            "AFGreetings from Elzevir.  -- Patron blocked by fines (6) on related accounts|"
+        ),
+        "{status}"
+    );
 }
 
 #[test]

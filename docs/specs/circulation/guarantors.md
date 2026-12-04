@@ -41,12 +41,12 @@ Task 8.3 is delivered in four parts:
     - **guarantees' debt**: what the patron's guarantees owe;
     - **family debt**: what the patron's guarantors owe, or for a patron without guarantors what the guarantors of their guarantees owe (the patron among them), plus what all those guarantors' guarantees owe, each person counted once (Koha: `Koha::Patron::relationships_debt` with the guarantors and the patron included). A patron with no links has no family debt, and an outside person owes nothing.
 11. **At checkout**, a debt above a limit refuses the checkout, or asks the staff to confirm it when the library allows overriding the debt limit; with "every debt asks to confirm", any debt above zero asks (Koha: `DEBT_GUARANTEES` and `DEBT_GUARANTORS` of `CanBookBeIssued`, checked before the patron's own `DEBT`). The debt counted is what blocks a patron's own checkout: their outstanding debits.
-12. **SIP2 checkout** goes through the same check: a refusal answers `Issue failed : DEBT_GUARANTEES` (or `DEBT_GUARANTORS`), and a debt that asks answers `Item cannot be issued: DEBT_GUARANTEES`, as in Koha's `C4::SIP::ILS::Transaction::Checkout`. The SIP2 patron status shows the family debt in the fee amount and blocks on it (Koha: `C4::SIP::ILS::Patron`, "on related accounts"), delivered with 8.3c. **Holds** do not look at these limits, as in Koha.
+12. **SIP2 checkout** goes through the same check: a refusal answers `Issue failed : DEBT_GUARANTEES` (or `DEBT_GUARANTORS`), and a debt that asks answers `Item cannot be issued: DEBT_GUARANTEES`, as in Koha's `C4::SIP::ILS::Transaction::Checkout`. The SIP2 patron status (8.3c) blocks on the family debt as Koha's `C4::SIP::ILS::Patron::new` does: the patron's own debt first (`Patron blocked by fines`); otherwise, where the category sets a family limit, the family debt (`Patron blocked by fines (6) on related accounts`); otherwise the guarantees' debt, told with the patron's own (`... on guaranteed accounts`). The fee amount stays the patron's own debt. **Holds** do not look at these limits, as in Koha.
 
 ### What the guarantor sees (8.3c)
 
-13. **The guarantee's choice.** On the OPAC, a guarantee may let their guarantors see their loans, and separately their fines (Koha: `privacy_guarantor_checkouts` and `privacy_guarantor_fines`, shown when `AllowPatronToSetCheckoutsVisibilityForGuarantor` and `AllowPatronToSetFinesVisibilityForGuarantor` are on). The staff may set the same choices on the patron's form. Both are off for a new patron.
-14. **The guarantor's account** on the OPAC shows the loans, and the fines, of each guarantee who allowed it.
+13. **The guarantee's choice.** On the OPAC, a guarantee whose guarantor is a patron may let their guarantors see their current loans, and separately their fines and charges (Koha: `privacy_guarantor_checkouts` and `privacy_guarantor_fines`, `opac/opac-privacy.pl`). The staff set the same choices on the patron's guarantors page (`patrons.set_guarantor_view`, with patrons permission). Both are off for a new patron. Koha offers them only where `AllowPatronToSetCheckoutsVisibilityForGuarantor` and its siblings are on, all off by default; the Elzevir always offers them, since nothing is shown until the guarantee or the staff turn one on. The patron's export carries the two choices.
+14. **The guarantor's account** on the OPAC has a section for each guarantee who allowed something, by surname: their loans (title, barcode, due date and whether overdue), and what they owe with their account lines (Koha: `relatives` and `relatives_with_fines` of `opac/opac-user.pl` and `opac/opac-account.pl`). The guarantor cannot renew those loans there. A guarantee anonymized or whose link is removed leaves the page.
 
 ### The switch (8.3d)
 
@@ -64,6 +64,8 @@ Task 8.3 is delivered in four parts:
 8. Anonymizing a guarantor: the guarantee loses that guarantor, and keeps the others.
 9. A guarantee of two guarantors who also guarantee their sibling: the family debt counts each person once.
 10. The family debt with the limit at zero or unset: no check. A negative limit is refused.
+11. A guarantee with only a guarantor outside the library: no choice on the OPAC, as nobody could see it.
+12. A guarantee who allows only the fines: the guarantor sees what they owe and no loans; the staff may change it.
 
 ## 3. Origin in Koha
 
@@ -71,7 +73,7 @@ Task 8.3 is delivered in four parts:
 - `Koha::Patron::can_be_guaranteed_by`, `add_guarantor`, `is_guarantor`, `is_guarantee`, `is_child`, and the clean-up of `store` on a category change.
 - `members/memberentry.pl` (`ERROR_child_no_guarantor`, `ERROR_cannot_delete_guarantor`, `ERROR_guarantor_is_guarantee`, `ERROR_child_is_guarantor`, `ERROR_guarantor_cant_have_guarantors`), and the `contactname` and `relationship` fields.
 - `Koha::Patron::is_patron_inside_charge_limits`, `relationships_debt`, and `C4::Circulation::CanBookBeIssued`.
-- `opac/opac-user.pl` and `opac/opac-privacy.pl`.
+- `opac/opac-user.pl`, `opac/opac-account.pl`, `opac/opac-privacy.pl` and `C4::SIP::ILS::Patron::new`.
 
 ## 4. Out of scope
 
