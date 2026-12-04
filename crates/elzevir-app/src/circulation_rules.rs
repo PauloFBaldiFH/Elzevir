@@ -58,6 +58,9 @@ pub enum CirculationCommand {
     Transfer(crate::transfers::TransferRequest),
     /// Cancels an open transfer (docs/specs/circulation/transfers.md, item 7).
     CancelTransfer(crate::transfers::TransferId),
+    /// Replaces the branch transfer limits of a policy (docs/specs/circulation/transfers.md,
+    /// item 10).
+    SetTransferLimits(crate::transfers::TransferLimitsChange),
     /// Places a hold (docs/specs/circulation/holds.md).
     PlaceHold(HoldRequest),
     /// Cancels a hold (docs/specs/circulation/holds.md).
@@ -176,6 +179,7 @@ impl CirculationCommand {
             Self::SetItemStatus(_) => "circ.set_item_status",
             Self::Transfer(_) => "circ.transfer",
             Self::CancelTransfer(_) => "circ.cancel_transfer",
+            Self::SetTransferLimits(_) => "circ.set_transfer_limits",
             Self::ChangeStatusName(_) => "circ.change_status_name",
             Self::PlaceHold(_) => "circ.place_hold",
             Self::CancelHold(_) => "circ.cancel_hold",
@@ -323,6 +327,8 @@ pub enum CirculationOutput {
     Transferred(crate::transfers::Transferred),
     /// An open transfer was cancelled.
     TransferCancelled,
+    /// A policy's branch transfer limits were replaced.
+    TransferLimitsSet,
     /// A hold was placed.
     HoldPlaced(HoldPlaced),
     /// A hold was cancelled.

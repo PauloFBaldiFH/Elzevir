@@ -867,6 +867,7 @@ const MIGRATIONS: &[&str] = &[
     // 87: a patron's ended holds, the latest first (docs/specs/circulation/holds.md, item 25).
     "CREATE INDEX ended_holds_by_patron ON ended_holds(patron_id, ended_at);",
     include_str!("local_uses.sql"),
+    include_str!("transfer_limits.sql"),
 ];
 
 /// The migration that creates `match_keys`.

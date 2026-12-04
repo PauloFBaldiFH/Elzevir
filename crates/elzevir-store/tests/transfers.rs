@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Transfers between branches through the real store: sending by hand, a loan ended
-//! first, a hold that holds the Item back, the list to receive and cancelling
-//! (docs/specs/circulation/transfers.md).
+//! first, a hold that holds the Item back, the list to receive and cancelling, and the
+//! branch transfer limits (docs/specs/circulation/transfers.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -18,12 +18,14 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::holds::{HoldLevel, HoldRequest};
+use elzevir_app::loans::CheckinRefusal;
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
 use elzevir_app::transfers::{
-    TransferId, TransferOutcome, TransferRefusal, TransferRequest, Transferred,
+    TransferId, TransferLimitsChange, TransferOutcome, TransferRefusal, TransferRequest,
+    Transferred,
 };
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -372,4 +374,69 @@ fn a_loan_ends_first_and_a_hold_holds_the_item_back_unless_ignored() {
     );
     assert_eq!(anyway.returned_from, None);
     assert_eq!(library.incoming(north), [row("0001", "Central", "Manual")]);
+}
+
+#[test]
+fn a_transfer_limit_refuses_the_transfer_and_the_return_from_that_branch() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", "B1");
+    library.item("0002", "B1");
+    let (central, north) = (library.central, library.north);
+    let policy = library.store.codes().unwrap().policies[0].id;
+    let limit = |blocked: Vec<(BranchId, BranchId)>| {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::SetTransferLimits(
+                TransferLimitsChange { policy, blocked },
+            )),
+        )
+    };
+    // The pair of one branch with itself is left out: an Item may always stay.
+    limit(vec![(north, central), (central, central), (north, central)]).unwrap();
+    assert_eq!(
+        library.store.transfer_limits(policy).unwrap(),
+        [(north, central)]
+    );
+    assert_eq!(
+        library.send("0001", (north, central), false),
+        Err(TransferRefusal::NotAllowed)
+    );
+    // The other way is open.
+    library.send("0001", (central, north), false).unwrap();
+    // Checked in at the north desk, the Item could not go back home to the central branch.
+    let checkin = |barcode: &str| {
+        submit(
+            &library.store,
+            WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+                barcode: barcode.to_owned(),
+                desk: north,
+                at: AT.parse().unwrap(),
+                record_local_use: false,
+            })),
+        )
+    };
+    let Err(CommandFailed::Rejected(WriteRefusal::Circulation(CirculationRefusal::Checkin(
+        refusal,
+    )))) = checkin("0002")
+    else {
+        panic!("the return went through");
+    };
+    assert_eq!(refusal, CheckinRefusal::TransferLimit(central));
+    // Nothing moved; without the limit it goes home.
+    assert!(library.incoming(central).is_empty());
+    limit(Vec::new()).unwrap();
+    assert!(library.store.transfer_limits(policy).unwrap().is_empty());
+    checkin("0002").unwrap();
+    assert_eq!(
+        library.incoming(central),
+        [row("0002", "Norte", "ReturnToHome")]
+    );
+    let unknown = limit(vec![(north, BranchId(999))]);
+    assert!(matches!(
+        unknown,
+        Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+            CirculationRefusal::Transfer(TransferRefusal::UnknownBranch)
+        )))
+    ));
 }

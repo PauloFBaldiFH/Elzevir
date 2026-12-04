@@ -71,6 +71,7 @@ mod session;
 mod sru;
 mod staff;
 mod staff_bar;
+mod transfer_limits;
 mod transfers;
 
 use elzevir_domain::call_number::AuthorTable;

@@ -4,7 +4,7 @@
 //! (docs/specs/circulation/holds.md, items 20 to 22), and on-site checkout at the desk
 //! (docs/specs/circulation/checkout.md, items 19 to 22), and in-house use
 //! (docs/specs/circulation/check-in.md, items 10 to 13), and transfers between branches
-//! (docs/specs/circulation/transfers.md).
+//! and their limits (docs/specs/circulation/transfers.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -704,5 +704,90 @@ fn the_desk_sends_an_item_to_another_branch_and_it_shows_there() {
         "{same}"
     );
     assert_status(&post(format!("csrf=x&desk={central}&op=send")), 403);
+    drop(server);
+}
+
+/// docs/specs/circulation/transfers.md, item 10: only who may change the settings sees the
+/// limits; an unticked pair becomes a limit, and the desk then refuses that transfer.
+#[test]
+fn the_limits_page_keeps_items_of_a_policy_between_branches() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let store = ElzevirStore::open(
+        &data.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+            table: CodeTable::Branch,
+            code: "B2".to_owned(),
+            name: "Norte".to_owned(),
+        }])),
+    );
+    submit(
+        &store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "adm".to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [
+                Permission::StaffInterface,
+                Permission::Circulation,
+                Permission::Administration,
+            ]
+            .into(),
+        }),
+    );
+    let codes = store.codes().unwrap();
+    let id = |name: &str| codes.branches.iter().find(|b| b.name == name).unwrap().id.0;
+    let (central, north) = (id("Central"), id("Norte"));
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let (cir, adm) = (sign_in(address, "cir"), sign_in(address, "adm"));
+    let path = "/equipe/circulacao/limites";
+    assert_status(&request(address, "GET", path, &cir, ""), 403);
+    let page = request(address, "GET", path, &adm, "");
+    assert_status(&page, 200);
+    let policy = after(&page, "name=\"policy\" value=\"").to_owned();
+    // Everything is allowed at first: both pairs are ticked.
+    for pair in [format!("{central}-{north}"), format!("{north}-{central}")] {
+        assert!(
+            page.contains(&format!("value=\"{pair}\" checked")),
+            "{pair}\n{page}"
+        );
+    }
+    let form = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let token = csrf(&page).to_owned();
+    // Only north to central stays ticked: central to north becomes a limit.
+    let saved = request(
+        address,
+        "POST",
+        path,
+        &form,
+        &format!("csrf={token}&policy={policy}&allowed={north}-{central}"),
+    );
+    assert!(saved.contains("Transfer limits saved."), "{saved}");
+    assert!(
+        saved.contains(&format!("value=\"{central}-{north}\" aria-label")),
+        "{saved}"
+    );
+    let refused = request(
+        address,
+        "POST",
+        "/equipe/circulacao/transferencias",
+        &form,
+        &format!("csrf={token}&desk={central}&to={north}&barcode=0001&op=send-anyway"),
+    );
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("A transfer limit keeps items of this policy"),
+        "{refused}"
+    );
+    assert_status(
+        &request(address, "POST", path, &form, "csrf=x&policy=1&nonsense=1"),
+        400,
+    );
     drop(server);
 }

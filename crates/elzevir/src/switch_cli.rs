@@ -18,7 +18,7 @@ use elzevir_app::import::koha_sql::{DatabaseCatalog, UnreadableRecord, read_data
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_koha_database};
 use elzevir_app::koha_migration::{
     HolidayLeftover, HolidayTable, KohaCalendarMigrated, KohaPlan, KohaRulesMigrated, RuleLeftover,
-    plan,
+    TransferLimitsLeft, plan,
 };
 use elzevir_app::koha_prefs::{PrefsConfig, prefs_config, read_preferences};
 use elzevir_app::koha_types::TypeTranslationSource;
@@ -280,9 +280,25 @@ fn rules_report(plan: &KohaPlan, done: &KohaRulesMigrated) -> String {
     for (id, why) in left {
         lines.push(format!("  id {id}: {}", rule_leftover(why)));
     }
+    lines.push(transfer_limits_line(plan, done));
     let mut text = lines.join("\n");
     text.push('\n');
     text
+}
+
+/// The branch transfer limits set and left out (transfers.md, item 14).
+fn transfer_limits_line(plan: &KohaPlan, done: &KohaRulesMigrated) -> String {
+    let left = |why| plan.transfer_limits_left.get(&why).copied().unwrap_or(0);
+    format!(
+        "branch transfer limits: {} set, {} left out because UseBranchTransferLimits is off, \
+         {} because they limit by collection, {} incomplete, {} naming a branch or itemtype \
+         not in the Elzevir",
+        done.transfer_limits,
+        left(TransferLimitsLeft::SwitchedOff),
+        left(TransferLimitsLeft::ByCollection),
+        left(TransferLimitsLeft::Incomplete),
+        done.transfer_limits_unknown
+    )
 }
 
 /// Each branch's calendar, in writes of at most `HOLIDAYS_PER_COMMAND` entries (item 7b).

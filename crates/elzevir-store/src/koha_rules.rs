@@ -43,6 +43,24 @@ pub(crate) fn apply(
             Err(other) => return Err(other),
         }
     }
+    for limit in &batch.transfer_limits {
+        let from = by_code(connection, Coded::Branch, &limit.from)?;
+        let to = by_code(connection, Coded::Branch, &limit.to)?;
+        let policy = by_code(connection, Coded::Policy, &limit.item_type)?;
+        let (Some(from), Some(to), Some(policy)) = (from, to, policy) else {
+            done.transfer_limits_unknown += 1;
+            continue;
+        };
+        // A rerun finds the limit already there and keeps it.
+        let added = connection
+            .execute(
+                "INSERT OR IGNORE INTO transfer_limits (policy_id, from_branch, to_branch)
+                 VALUES (?1, ?2, ?3)",
+                rusqlite::params![policy, from, to],
+            )
+            .map_err(StoreError::from)?;
+        done.transfer_limits += added;
+    }
     Ok(PatronOutput::KohaRulesMigrated(done))
 }
 
