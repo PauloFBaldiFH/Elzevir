@@ -134,6 +134,25 @@ full counts and block downloads cover every matching entity. The full-count
 chart groups by presence of Items. Full JSON downloads identify these populations
 with `scope` values `full_works` and `full_instances`.
 
+**Contributions by Work** lists one row per stored contribution in
+`contributions_v1`. Its row key is `work_id, contribution_position` in ascending
+order. Positions are local to a Work. `agent_id` identifies the bibliographic
+Agent, `role_id` is the local controlled role ID, and `is_primary` is 0 or 1.
+A free-text-only role yields NULL for `role_id`. The full-count chart groups
+contributions by primary status. Full block JSON uses `scope: "full_contributions"`.
+The preview samples the first 1,000 contributions, even if they belong to one Work.
+
+For example, this SQL counts distinct participating Agents and contributions
+to the selected Work in the preview sample. The same Agent in two roles adds
+one to the first count and two to the second.
+
+```sql
+SELECT count(DISTINCT agent_id), count(*)
+FROM contributions_v1
+WHERE work_id = :value
+```
+
+
 **Find an operator** filters the block palette by its displayed name (ignoring
 case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition

@@ -183,8 +183,13 @@ impl Definition {
         }
         tokens.require("order", ConversionError::Order)?;
         tokens.require("by", ConversionError::Order)?;
-        tokens.require(source.row_key().name(), ConversionError::Order)?;
-        tokens.consume("asc");
+        for (i, field) in source.row_key().iter().enumerate() {
+            if i > 0 {
+                tokens.require(",", ConversionError::Order)?;
+            }
+            tokens.require(field.name(), ConversionError::Order)?;
+            tokens.consume("asc");
+        }
         if matches!(tokens.peek(), Some("desc" | "," | "collate" | "nulls")) {
             return Err(ConversionError::Order);
         }

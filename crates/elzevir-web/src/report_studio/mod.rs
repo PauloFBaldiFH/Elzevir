@@ -11,7 +11,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::ConversionError;
 use elzevir_app::reports::catalog::{Field, IntegerComparison, InventorySource};
-use elzevir_app::reports::studio::{Definition, Draft, PreviewError};
+use elzevir_app::reports::studio::{Definition, Draft, PageCursor, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
 use serde::Deserialize;
@@ -28,6 +28,7 @@ const DEFAULT_BLOCKS: &str = r#"{"version":1,"columns":["item_id","instance_id",
 #[serde(default)]
 pub(crate) struct Input {
     after: Option<i64>,
+    after_position: Option<i64>,
     source_revision: Option<i64>,
     id: i64,
     revision: i64,
@@ -46,6 +47,7 @@ impl Default for Input {
     fn default() -> Self {
         Self {
             after: None,
+            after_position: None,
             source_revision: None,
             id: 0,
             revision: 0,
@@ -114,6 +116,7 @@ fn screen<'a>(
             InventorySource::Bibliographic => "studio-bibliographic-grain",
             InventorySource::Works => "studio-work-grain",
             InventorySource::Instances => "studio-instance-grain",
+            InventorySource::Contributions => "studio-contribution-grain",
         },
         fields: source
             .fields()
@@ -538,7 +541,14 @@ async fn browse(state: &AppState, input: &Input, mut page: ReportStudio<'_>) -> 
     let Ok(slot) = Arc::clone(&state.inner.report_slots).try_acquire_owned() else {
         return StatusCode::TOO_MANY_REQUESTS.into_response();
     };
-    let (value, after) = (input.value, input.after);
+    if input.after.is_none() && input.after_position.is_some() {
+        return StatusCode::BAD_REQUEST.into_response();
+    }
+    let value = input.value;
+    let after = input.after.map(|id| PageCursor {
+        id,
+        position: input.after_position,
+    });
     match tokio::task::spawn_blocking(move || {
         let _slot = slot;
         reader.inventory_page(definition, value, after)
@@ -546,7 +556,7 @@ async fn browse(state: &AppState, input: &Input, mut page: ReportStudio<'_>) -> 
     .await
     {
         Ok(Ok((result, next))) => {
-            page.scope = StudioScope::Live(next);
+            page.scope = StudioScope::Live(next.map(|c| (c.id, c.position)));
             page.result = Some(display(result));
             ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
         }

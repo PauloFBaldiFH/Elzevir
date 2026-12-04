@@ -86,6 +86,7 @@ impl Export {
                         }
                         InventorySource::Works => "full_works",
                         InventorySource::Instances => "full_instances",
+                        InventorySource::Contributions => "full_contributions",
                     };
                     write!(bytes, r#"{{"version":1,"scope":"{scope}","columns":"#)
                         .map_err(|_| PreviewError::Unavailable)?;

@@ -64,7 +64,7 @@
 </details>{% endif %}
 <section data-blocks aria-label="{{ t.get("studio-blocks") }}">
 <h2>{{ t.get("studio-blocks") }}</h2>
-<button name="format" value="count">{% if default_field == "has_items" %}{{ t.get("studio-count-entities") }}{% else %}{{ t.get("studio-count") }}{% endif %}</button>
+<button name="format" value="count">{% if default_field != "withdrawn" %}{{ t.get("studio-count-entities") }}{% else %}{{ t.get("studio-count") }}{% endif %}</button>
 <button name="format" value="browse">{{ t.get("studio-browse") }}</button>
 {% if can_export %}
 <fieldset><legend>{{ t.get("studio-full-export") }}</legend>
@@ -118,8 +118,8 @@
 <span id="studio-copy-status" role="status" data-copied="{{ t.get("studio-sql-copied") }}" data-selected="{{ t.get("studio-sql-selected") }}"></span>
 </details>{% endif %}
 {% if let Some(counts) = matching_items %}
-<p role="status">{% if default_field == "has_items" %}{{ t.get("studio-matching-entities") }}{% else %}{{ t.get("studio-matching-items") }}{% endif %} <strong>{{ counts.total() }}</strong></p>
-<figure class="report-chart"><figcaption>{% if default_field == "has_items" %}{{ t.get("studio-holdings-chart") }}{% else %}{{ t.get("studio-withdrawal-chart") }}{% endif %}</figcaption>
+<p role="status">{% if default_field != "withdrawn" %}{{ t.get("studio-matching-entities") }}{% else %}{{ t.get("studio-matching-items") }}{% endif %} <strong>{{ counts.total() }}</strong></p>
+<figure class="report-chart"><figcaption>{% if default_field == "has_items" %}{{ t.get("studio-holdings-chart") }}{% else if default_field == "is_primary" %}{{ t.get("studio-primary-chart") }}{% else %}{{ t.get("studio-withdrawal-chart") }}{% endif %}</figcaption>
 <ul>{% for (key, value) in counts.categories(default_field) %}
 <li><span>{{ t.get(key) }}</span> <meter aria-label="{{ t.get(key) }}" min="0" max="{{ counts.meter_maximum() }}" value="{{ value }}">{{ value }}</meter> <strong>{{ value }}</strong></li>
 {% endfor %}</ul></figure>{% endif %}
@@ -131,11 +131,12 @@
 {% if !scope.live() && data.partial_result %}<p>{{ t.get("studio-partial-result") }}</p>{% endif %}
 <div class="studio-table"><table class="report-lines"><thead><tr>{% for name in data.columns %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
 <tbody>{% for row in data.rows %}<tr>{% for cell in row %}<td>{% if let Some(text) = cell %}{{ text }}{% else %}<em>NULL</em>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
-{% if let Some(cursor) = scope.next_item() %}
+{% if let Some((id, position)) = scope.next_key() %}
 <form method="post" action="/equipe/relatorios/estudio#preview-title">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="format" value="browse">
 <input type="hidden" name="csv_semicolon" value="{{ csv.semicolon }}"><input type="hidden" name="csv_bom" value="{{ csv.bom }}">
-<input type="hidden" name="after" value="{{ cursor }}"><input type="hidden" name="mode" value="blocks">
+<input type="hidden" name="after" value="{{ id }}">
+{% if let Some(pos) = position %}<input type="hidden" name="after_position" value="{{ pos }}">{% endif %}<input type="hidden" name="mode" value="blocks">
 <input type="hidden" name="definition" value="{{ definition }}"><input type="hidden" name="value" value="{{ value }}">
 <input type="hidden" name="sql" value="{{ sql }}"><input type="hidden" name="name" value="{{ name }}">
 {% if let Some(source) = source_revision %}<input type="hidden" name="source_revision" value="{{ source }}">{% endif %}

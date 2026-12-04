@@ -52,7 +52,7 @@ fn works_and_instances_preserve_empty_entities_and_match_the_catalog() {
         assert_eq!(projected.rows, truth);
         let sql = format!(
             "SELECT {key} FROM {name} WHERE has_items=:value ORDER BY {key}",
-            key = source.row_key().name(),
+            key = source.key_sql(),
             name = source.name()
         );
         let filter = Definition::try_from_sql(&sql).unwrap();
@@ -110,5 +110,102 @@ fn population_export_crosses_an_empty_sample_using_its_own_row_key() {
         })
         .unwrap();
         assert_eq!(pages, [(0, false), (100, false), (21, true)]);
+    }
+}
+
+#[test]
+fn agent_counts_and_role_counts_use_the_contribution_grain() {
+    let db = Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE contributions(work_id,position,agent_id,role,is_primary,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+        CREATE TABLE work_subjects(work_id, subject_id);
+        CREATE TABLE instances(id,work_id);
+        CREATE TABLE items(id,instance_id);
+        INSERT INTO contributions VALUES (17,0,5,70,1),(17,4,5,90,0),(19,0,5,NULL,0);
+        INSERT INTO work_subjects VALUES (17,1),(17,2),(17,3);
+        INSERT INTO instances VALUES (1,17);
+        INSERT INTO items VALUES (1,1),(2,1);").unwrap();
+    let rows = studio::sample_after(&db, InventorySource::Contributions, None).unwrap();
+    let result = studio::preview(&rows,
+        "SELECT count(DISTINCT work_id),count(DISTINCT agent_id),count(*),count(DISTINCT role_id) FROM contributions_v1 WHERE work_id=:value",17).unwrap();
+    let cell = |n| Some(Cell::Integer(n));
+    let reference = db.query_row("SELECT (SELECT count(*) FROM (SELECT work_id FROM contributions WHERE work_id=17 GROUP BY work_id)),
+        (SELECT count(*) FROM (SELECT agent_id FROM contributions WHERE work_id=17 GROUP BY agent_id)),
+        (SELECT count(position) FROM contributions WHERE work_id=17),
+        (SELECT count(*) FROM (SELECT role FROM contributions WHERE work_id=17 GROUP BY role))",[],
+        |r| Ok([r.get::<_,i64>(0)?,r.get(1)?,r.get(2)?,r.get(3)?])).unwrap();
+    assert_eq!(reference, [1, 1, 2, 2]);
+    assert_eq!(result.rows, [reference.map(cell).to_vec()]);
+    let sql = "SELECT role_id, agent_id FROM contributions_v1 WHERE work_id=:value ORDER BY work_id ASC, contribution_position ASC";
+    let blocks = Definition::try_from_sql(sql).unwrap();
+    for (id, expected) in [
+        (17, vec![vec![cell(70), cell(5)], vec![cell(90), cell(5)]]),
+        (19, vec![vec![None, cell(5)]]),
+        (20, vec![]),
+    ] {
+        assert_eq!(studio::preview(&rows, sql, id).unwrap().rows, expected);
+        assert_eq!(
+            studio::block_page(&rows, blocks.clone(), id)
+                .unwrap()
+                .0
+                .rows,
+            expected
+        );
+    }
+    assert!(
+        Definition::try_from_sql("SELECT agent_id FROM contributions_v1 ORDER BY work_id").is_err()
+    );
+    for denied in [
+        "SELECT role_id FROM works_v1",
+        "SELECT item_id FROM contributions_v1",
+        "SELECT role_term FROM contributions_v1",
+        "SELECT agent_id FROM contributions_v1, works_v1",
+    ] {
+        assert!(!studio::accepts_sql(denied), "{denied}");
+    }
+}
+
+#[test]
+fn contribution_cursor_resumes_inside_one_work_and_crosses_to_the_next() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE contributions(work_id,position,agent_id,role,is_primary,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+        WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1102)
+        INSERT INTO contributions SELECT 7,n*2,61,NULL,n>1000 FROM seq;
+        INSERT INTO contributions VALUES (9,0,61,NULL,1);").unwrap();
+    for columns in [
+        "agent_id",
+        "contribution_position,agent_id",
+        "agent_id,work_id",
+        "contribution_position,work_id",
+    ] {
+        let blocks = Definition::try_from_sql(&format!(
+            "SELECT {columns} FROM contributions_v1 WHERE is_primary=:value ORDER BY work_id,contribution_position")).unwrap();
+        let mut pages = Vec::new();
+        let mut exported = Vec::new();
+        studio::visit_snapshot(&mut db, &blocks, 1, &mut |page, last| {
+            assert_eq!(page.columns, columns.split(',').collect::<Vec<_>>());
+            pages.push((page.rows.len(), last));
+            exported.extend_from_slice(&page.rows);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(pages, [(0, false), (100, false), (3, true)]);
+        for (i, row) in exported.iter().enumerate() {
+            let (work, position) = if i == 102 {
+                (9, 0)
+            } else {
+                (7, 2002 + 2 * i64::try_from(i).unwrap())
+            };
+            let expected = columns
+                .split(',')
+                .map(|field| {
+                    Some(Cell::Integer(match field {
+                        "work_id" => work,
+                        "contribution_position" => position,
+                        _ => 61,
+                    }))
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(row, &expected);
+        }
     }
 }
