@@ -295,8 +295,29 @@ fn pills_carry_the_signal_of_each_item() {
         lost: 1,
         ..ItemStatus::default()
     };
-    with_items.items = vec![item("0002", lost), item("0001", ItemStatus::default())].into();
+    let withdrawn = ItemStatus {
+        withdrawn: 1,
+        ..ItemStatus::default()
+    };
+    with_items.items = vec![
+        item("0002", lost),
+        item("0001", ItemStatus::default()),
+        item("0003", withdrawn),
+        item("0004", ItemStatus::default()),
+    ]
+    .into();
     add(&store, with_items);
+    // 0004 has left on a transfer that has not arrived (listing.md, item 6). A test fixture
+    // writes the row directly, as the circulation tests do through the writer.
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute(
+            "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
+             SELECT id, home_branch, home_branch, 'Manual', '2026-12-04T10:00:00-03:00'
+             FROM items WHERE inventory_number = '0004'",
+            [],
+        )
+        .unwrap();
     let page = browse(&store, None).unwrap();
     let instance = &page.rows[0].works[0].instances[0];
     let signals: Vec<(Option<&str>, ShelfSignal)> = instance
@@ -309,9 +330,25 @@ fn pills_carry_the_signal_of_each_item() {
         [
             (Some("0001"), ShelfSignal::Available),
             (Some("0002"), ShelfSignal::OutOfCirculation),
+            (Some("0003"), ShelfSignal::Withdrawn),
+            (Some("0004"), ShelfSignal::InTransit),
         ]
     );
-    assert_eq!((instance.items, instance.available), (2, 1));
+    assert_eq!((instance.items, instance.available), (4, 1));
+    let counts: Vec<(ShelfSignal, usize)> = instance
+        .signals
+        .iter()
+        .map(|counted| (counted.signal, counted.count))
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            (ShelfSignal::Available, 1),
+            (ShelfSignal::InTransit, 1),
+            (ShelfSignal::OutOfCirculation, 1),
+            (ShelfSignal::Withdrawn, 1),
+        ]
+    );
     assert_eq!(
         instance.material.content,
         Some(ContentKind::Text),

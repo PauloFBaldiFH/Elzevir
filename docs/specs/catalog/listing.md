@@ -17,11 +17,19 @@
 
 ### Desk indicator
 
-5. Each item's indicator comes from `ItemStatus::signal`, never from the screen:
-   - **out of circulation** (red): `withdrawn`, `lost`, or `damaged` differs from 0;
-   - otherwise, **not for loan** (gray): `not_for_loan` or `restricted` differs from 0;
-   - otherwise, **available** (green).
-6. Out of circulation takes precedence over not for loan. A lost reference book is off the shelf. Checked out (yellow) and in transit or on hold (blue) come with circulation (Phase 3).
+5. Each item's indicator comes from `ItemView::signal`, never from the screen. The status numbers give the base (`ItemStatus::signal`):
+   - **withdrawn** (red, box with a cross): `withdrawn` differs from 0;
+   - otherwise, **lost or damaged** (red, struck circle): `lost` or `damaged` differs from 0;
+   - otherwise, **not for loan** (gray, padlock): `not_for_loan` or `restricted` differs from 0;
+   - otherwise, **available** (green, filled dot).
+6. Loans and movements come on top of the base, in this order:
+   - **on loan** (yellow, clock) wins over everything, because the loan keeps the status the Item went out with;
+   - withdrawn, lost, and damaged come next: such an Item is not offered even when a hold or transfer still names it;
+   - **on hold** (blue, bookmark): a hold waiting for its patron on the hold shelf (`holds.found = 'W'`) names the Item;
+   - **in transit** (cyan, two arrows): the Item has an open transfer (`transfers.arrived_at IS NULL`). A waiting hold wins over a transfer, as in `Movement`;
+   - then not for loan and available.
+
+   A local-use Item on the hold shelf or in transit says where it is, rather than "not for loan." A record-level hold not yet set aside does not change any Item. Koha: `C4::Reserves::GetReserveStatus` (`Waiting`) and `Koha::Item::get_transfer` decide the same states for the staff detail page.
 
 ### Order and pages
 
@@ -44,11 +52,12 @@
 17. Parameters: `q` (search), `after` (listing cursor), and `from` (first search result). A malformed cursor or one longer than 2,048 characters is read as the first page.
 18. The last row of a page loads the next one with HTMX when it becomes visible (`hx-trigger="intersect once"`), and the server returns only the rows. Without JavaScript, the same row is a link to the next page.
 19. The search form replaces the entire list with HTMX and changes the URL. Without JavaScript, it is a regular GET.
-20. The badge spells out the indicator as well as using color. Offscreen rows are not rendered (`content-visibility: auto`).
+20. The badge spells out the indicator as well as using color, and each indicator has its own icon shape (item 5 and 6), so color is never the only cue. Offscreen rows are not rendered (`content-visibility: auto`).
 21. The screen follows the v9 sketch: a fixed bar with search and column buttons and a dotted background. Each family is a grid with five tracks (Authorities, Hub, Work, Instance, Items), each with its own heading. The Hub track disappears when the family has no Hub. Instance and Items share rows (`subgrid`), so items sit beside their Instance.
 21a. The "Authorities" and "Hub" buttons hide and show those columns across all families (`aria-pressed`). The choice is per user and stays in the browser (`localStorage`). Without JavaScript, the buttons are hidden and all columns stay visible. Hiding a column also hides its connectors.
 22. Each block is a card with a badge and color for its type ("Agent," "Work • por," "Instance • 2nd ed.") and labeled fields: authorized name on Agent; uniform title on Hub; work title, agents, classification, and subjects on Work; cover, title, imprint, ISBN, and material on Instance. An Instance found by search has a highlighted outline. The Authorities column is read-only for now and shows each Work's primary contributor, once per family. The cover is still a colored placeholder with title and ISBN (real covers: §6.4).
 23. Items are strips stacked next to their Instance, one per item, with a background and border in the indicator's color. Each strip starts with the Instance's material type icon (book, serial, map, score, sound, video, digital, visual material, mixed), in the indicator's color, followed by its name in full, so the bar has no legend. Icons come from `/static/elzevir-icons.svg`. A final "+N items — view all" item leads to the record.
+23a. Above its strips, each Instance with items shows a **summary**: the total ("4 items") and, for each indicator that at least one of its items shows, the count with the indicator's icon and color ("2 available, 1 on loan, 1 on hold"), in the order of items 5 and 6 (`ShelfSignal::ALL`). The counts cover every item of the Instance, including the ones the strips leave out, and come from the pure function `listing::tally` in the app layer. The summary is hidden while the Instance column is a glance or a strip (item 38) and while the item grid is open.
 24. Each card and strip declares its parents (`data-node`, `data-parent` with space-separated parents) and the label for each connection in the same order and separated by `|`, written by the server from Fluent ("written by," "work," "edition," "items"). The `elzevir-catalog.js` module draws a Bézier curve from each parent's right edge to each child in an overlaid `<svg>` that does not intercept clicks. The curve is dashed and purple for authority parents, solid elsewhere. A connector never goes behind a block. Between adjacent columns it stays in the gap, and when it skips a column (authority directly to Work, skipping Hub), it crosses that column through an open band above, between, or below blocks, closest to the destination. The label appears once per parent over a background, in the middle of the curve or in the section that crosses the column, when space permits. Curves are redrawn by `ResizeObserver` and for rows HTMX adds, and all positions are read before any writes.
 25. On narrow screens, columns stack, the heading disappears, and curves are not drawn. There is no inline `<script>` or `style` because CSP forbids it. The 80/20 focus and breadcrumb belong to task 2.4, authority creation and linking to 2.9, and covers (§6.4), "+ New" (2.6), and circulation states come later.
 

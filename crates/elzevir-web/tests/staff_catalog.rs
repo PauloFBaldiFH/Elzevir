@@ -375,8 +375,13 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     ));
     assert!(!html.contains("<details class=\"family-focus\" open>"));
     assert!(html.contains(
-        r#"<use href="/static/elzevir-icons.svg#content-text"></use></svg><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="item-signal">Out of circulation</span> <span class="item-pill-text">Main Library | 869.3 A848d | T1</span></li>"#
+        r#"<use href="/static/elzevir-icons.svg#content-text"></use></svg><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="item-signal">Lost or damaged</span> <span class="item-pill-text">Main Library | 869.3 A848d | T1</span></li>"#
     ));
+    // Each Instance counts its Items by signal above the pills (listing.md, item 23a).
+    assert!(html.contains(
+        r#"<li class="items-summary" aria-label="Items by status"><strong>1 item</strong> <span class="signal-count signal-out-of-circulation"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg>1 lost or damaged</span></li>"#
+    ));
+    assert!(html.contains(r#"<span class="signal-count signal-available">"#));
     assert!(html.contains(r#"hx-get="/equipe/acervo?after=w30.030""#));
     // Blocks name their parent, for the cords drawn by the page's script.
     assert!(html.contains(r#"<script type="module" src="/static/elzevir-catalog.js"></script>"#));

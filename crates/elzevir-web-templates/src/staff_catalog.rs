@@ -320,6 +320,8 @@ pub struct InstanceLine {
     pub cover: u8,
     /// Items in all.
     pub items: usize,
+    /// How many Items show each signal, in the order the listing counts them.
+    pub signals: Vec<SignalCountLine>,
     /// The pills shown.
     pub pills: Vec<PillLine>,
     /// Items not shown.
@@ -327,6 +329,15 @@ pub struct InstanceLine {
 }
 
 impl InstanceLine {
+    /// "4 items", the total the signal counts add up to.
+    #[must_use]
+    pub fn items_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-items-total",
+            &[("count", u64::try_from(self.items).unwrap_or(u64::MAX))],
+        )
+    }
+
     /// "+N items", for the Items not shown.
     #[must_use]
     pub fn more_items_text(&self, t: &I18n) -> String {
@@ -335,6 +346,17 @@ impl InstanceLine {
             &[("count", u64::try_from(self.more_items).unwrap_or(u64::MAX))],
         )
     }
+}
+
+/// How many Items of an Instance show one signal: "2 available", with its icon.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SignalCountLine {
+    /// The class that colours it, as the pills of that signal.
+    pub signal_class: &'static str,
+    /// The icon of the signal.
+    pub signal_icon: &'static str,
+    /// The count in words.
+    pub text: String,
 }
 
 /// One Item pill.

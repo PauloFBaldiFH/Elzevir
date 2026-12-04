@@ -407,10 +407,36 @@ pub struct InstanceRow {
     pub items: usize,
     /// Items available.
     pub available: usize,
+    /// How many Items show each signal, in [`ShelfSignal::ALL`] order, leaving out the
+    /// signals no Item shows.
+    pub signals: Vec<SignalCount>,
     /// The first [`PILLS_PER_INSTANCE`] Items, available first, then by inventory number.
     pub pills: Vec<ItemPill>,
     /// How many Items are not shown.
     pub more_items: usize,
+}
+
+/// How many Items of an Instance show one signal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SignalCount {
+    /// The signal.
+    pub signal: ShelfSignal,
+    /// How many Items show it; never 0.
+    pub count: usize,
+}
+
+/// The signals of `pills` counted, in [`ShelfSignal::ALL`] order, without the ones no
+/// pill shows. Pure.
+#[must_use]
+pub fn tally(pills: &[ItemPill]) -> Vec<SignalCount> {
+    ShelfSignal::ALL
+        .iter()
+        .map(|signal| SignalCount {
+            signal: *signal,
+            count: pills.iter().filter(|pill| pill.signal == *signal).count(),
+        })
+        .filter(|counted| counted.count > 0)
+        .collect()
 }
 
 /// One Item as a pill: `branch | location | call number | inventory number`.
@@ -609,10 +635,11 @@ fn work_row(work: FamilyWork, found: &[InstanceId]) -> WorkRow {
 fn instance_row(instance: FamilyInstance, matched: Match) -> InstanceRow {
     let items = instance.items.len();
     let mut pills: Vec<ItemPill> = instance.items.into_iter().map(ItemPill::from).collect();
-    let available = pills
+    let signals = tally(&pills);
+    let available = signals
         .iter()
-        .filter(|pill| pill.signal == ShelfSignal::Available)
-        .count();
+        .find(|counted| counted.signal == ShelfSignal::Available)
+        .map_or(0, |counted| counted.count);
     // Stable: Items with the same signal and inventory number keep creation order.
     pills.sort_by(|a, b| {
         (a.signal != ShelfSignal::Available, &a.inventory_number)
@@ -631,6 +658,7 @@ fn instance_row(instance: FamilyInstance, matched: Match) -> InstanceRow {
         material: instance.material,
         items,
         available,
+        signals,
         more_items: items.saturating_sub(pills.len()),
         pills,
     }
@@ -682,6 +710,113 @@ mod tests {
             ..ItemStatus::default()
         };
         assert_eq!(restricted.signal(), ShelfSignal::NotForLoan);
+        // Withdrawn has left the collection: it wins over lost and damaged.
+        let withdrawn = ItemStatus {
+            withdrawn: 1,
+            lost: 1,
+            damaged: 1,
+            ..ItemStatus::default()
+        };
+        assert_eq!(withdrawn.signal(), ShelfSignal::Withdrawn);
+    }
+
+    #[test]
+    fn a_loan_then_the_status_then_the_movement_give_the_signal() {
+        use crate::catalog::Movement::{InTransit, OnHoldShelf, Shelved};
+        let ok = ItemStatus::default();
+        let local = ItemStatus {
+            not_for_loan: 1,
+            ..ItemStatus::default()
+        };
+        let lost = ItemStatus {
+            lost: 1,
+            ..ItemStatus::default()
+        };
+        let withdrawn = ItemStatus {
+            withdrawn: 1,
+            ..ItemStatus::default()
+        };
+        let day = jiff::civil::date(2026, 12, 10);
+        let cases = [
+            (ok, None, Shelved, ShelfSignal::Available),
+            (ok, None, OnHoldShelf, ShelfSignal::OnHold),
+            (ok, None, InTransit, ShelfSignal::InTransit),
+            (local, None, Shelved, ShelfSignal::NotForLoan),
+            // Off its shelf, a local-use Item says where it is.
+            (local, None, OnHoldShelf, ShelfSignal::OnHold),
+            (local, None, InTransit, ShelfSignal::InTransit),
+            (lost, None, InTransit, ShelfSignal::OutOfCirculation),
+            (withdrawn, None, OnHoldShelf, ShelfSignal::Withdrawn),
+            // The loan keeps the status it went out with.
+            (lost, Some(day), Shelved, ShelfSignal::OnLoan),
+            (ok, Some(day), InTransit, ShelfSignal::OnLoan),
+        ];
+        for (status, due, movement, expected) in cases {
+            let view = ItemView {
+                due,
+                movement,
+                ..item(1, "0001", status)
+            };
+            assert_eq!(view.signal(), expected, "{status:?} {due:?} {movement:?}");
+        }
+    }
+
+    #[test]
+    fn the_tally_counts_every_item_in_signal_order() {
+        use crate::catalog::Movement::{InTransit, OnHoldShelf};
+        let withdrawn = ItemStatus {
+            withdrawn: 1,
+            ..ItemStatus::default()
+        };
+        let ok = ItemStatus::default();
+        let items = vec![
+            item(1, "0001", withdrawn),
+            ItemView {
+                movement: OnHoldShelf,
+                ..item(2, "0002", ok)
+            },
+            item(3, "0003", ok),
+            ItemView {
+                due: Some(jiff::civil::date(2026, 12, 10)),
+                ..item(4, "0004", ok)
+            },
+            item(5, "0005", ok),
+            ItemView {
+                movement: InTransit,
+                ..item(6, "0006", ok)
+            },
+            item(7, "0007", ok),
+        ];
+        let instance = FamilyInstance {
+            id: InstanceId(1),
+            version: 1,
+            title: "T".to_owned(),
+            edition: None,
+            publisher: None,
+            date: None,
+            isbn: None,
+            material: Material::default(),
+            items,
+        };
+        let row = instance_row(instance, Match::Family);
+        let counted: Vec<(ShelfSignal, usize)> = row
+            .signals
+            .iter()
+            .map(|counted| (counted.signal, counted.count))
+            .collect();
+        // Every Item counts, also the ones the pills leave out.
+        assert_eq!(
+            counted,
+            [
+                (ShelfSignal::Available, 3),
+                (ShelfSignal::OnLoan, 1),
+                (ShelfSignal::OnHold, 1),
+                (ShelfSignal::InTransit, 1),
+                (ShelfSignal::Withdrawn, 1),
+            ]
+        );
+        assert_eq!((row.items, row.available, row.more_items), (7, 3, 3));
+        assert!(tally(&[]).is_empty());
     }
 
     fn item(id: i64, inventory: &str, status: ItemStatus) -> ItemView {

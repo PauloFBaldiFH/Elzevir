@@ -24,6 +24,12 @@
   --elzevir-color-signal-on-loan: #ca8a04;
   --elzevir-color-on-loan-bg: #fef9c3;
   --elzevir-color-on-loan-text: #713f12;
+  --elzevir-color-signal-on-hold: #2563eb;
+  --elzevir-color-on-hold-bg: #dbeafe;
+  --elzevir-color-on-hold-text: #1e3a8a;
+  --elzevir-color-signal-in-transit: #0891b2;
+  --elzevir-color-in-transit-bg: #cffafe;
+  --elzevir-color-in-transit-text: #164e63;
   --elzevir-color-cord: #64748b;
   --elzevir-color-cord-port: #2563eb;
   --elzevir-color-canvas: #f8fafc;
@@ -84,6 +90,12 @@
     --elzevir-color-signal-on-loan: #facc15;
     --elzevir-color-on-loan-bg: #3a2f0b;
     --elzevir-color-on-loan-text: #fef08a;
+    --elzevir-color-signal-on-hold: #60a5fa;
+    --elzevir-color-on-hold-bg: #172554;
+    --elzevir-color-on-hold-text: #bfdbfe;
+    --elzevir-color-signal-in-transit: #22d3ee;
+    --elzevir-color-in-transit-bg: #083344;
+    --elzevir-color-in-transit-text: #a5f3fc;
     --elzevir-color-cord: #64748b;
     --elzevir-color-cord-port: #60a5fa;
     --elzevir-color-canvas: #0d1118;
@@ -138,6 +150,12 @@
   --elzevir-color-signal-on-loan: #facc15;
   --elzevir-color-on-loan-bg: #3a2f0b;
   --elzevir-color-on-loan-text: #fef08a;
+  --elzevir-color-signal-on-hold: #60a5fa;
+  --elzevir-color-on-hold-bg: #172554;
+  --elzevir-color-on-hold-text: #bfdbfe;
+  --elzevir-color-signal-in-transit: #22d3ee;
+  --elzevir-color-in-transit-bg: #083344;
+  --elzevir-color-in-transit-text: #a5f3fc;
   --elzevir-color-cord: #64748b;
   --elzevir-color-cord-port: #60a5fa;
   --elzevir-color-canvas: #0d1118;
@@ -559,6 +577,13 @@ a.chip-identifier:hover { text-decoration: underline; }
 .signal-on-loan { --signal-bg: var(--elzevir-color-on-loan-bg); --signal-border: var(--elzevir-color-signal-on-loan); --signal-text: var(--elzevir-color-on-loan-text); }
 .signal-not-for-loan { --signal-bg: var(--elzevir-color-nfl-bg); --signal-border: var(--elzevir-color-signal-not-for-loan); --signal-text: var(--elzevir-color-nfl-text); }
 .signal-out-of-circulation { --signal-bg: var(--elzevir-color-out-bg); --signal-border: var(--elzevir-color-signal-out); --signal-text: var(--elzevir-color-out-text); }
+.signal-withdrawn { --signal-bg: var(--elzevir-color-out-bg); --signal-border: var(--elzevir-color-signal-out); --signal-text: var(--elzevir-color-out-text); }
+.signal-on-hold { --signal-bg: var(--elzevir-color-on-hold-bg); --signal-border: var(--elzevir-color-signal-on-hold); --signal-text: var(--elzevir-color-on-hold-text); }
+.signal-in-transit { --signal-bg: var(--elzevir-color-in-transit-bg); --signal-border: var(--elzevir-color-signal-in-transit); --signal-text: var(--elzevir-color-in-transit-text); }
+.items-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 0.78rem; color: var(--text-muted); }
+.items-summary strong { color: var(--text-main); }
+.signal-count { display: inline-flex; align-items: center; color: var(--signal-text); font-weight: 600; }
+.items-stack.glance .items-summary, .items-stack.rail .items-summary, .items-stack.editing > .items-summary { display: none; }
 .next-page { padding: 22px 0; text-align: center; }
 @media (max-width: 60rem) {
   .family-grid, .family-grid.no-hub, .catalog.hide-hub .family-grid, .catalog.hide-auth .family-grid,
