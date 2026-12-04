@@ -272,7 +272,7 @@ fn verify_audit(path: &Path) {
 #[test]
 fn disconnected_upload_releases_the_slot_and_preserves_the_restricted_version() {
     use std::{
-        io::Write as _,
+        io::{Read as _, Write as _},
         net::TcpStream,
         time::{Duration, Instant},
     };
@@ -314,6 +314,27 @@ fn disconnected_upload_releases_the_slot_and_preserves_the_restricted_version() 
         )
     };
     status(&retry(), 503);
+    // A busy refusal still reads the short body that follows its headers, so the
+    // answer is not lost to a reset (Windows clients dropped it) and the
+    // connection stays usable.
+    let mut kept = TcpStream::connect(addr).unwrap();
+    kept.set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    let head = format!(
+        "POST {endpoint} HTTP/1.1\r\nHost: {addr}\r\nCookie: {}\r\nContent-Type: multipart/form-data; boundary=test\r\nContent-Length: {}\r\n\r\n",
+        browser.session,
+        complete.len()
+    );
+    let mut answers = String::new();
+    for _ in 0..2 {
+        kept.write_all(head.as_bytes()).unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        kept.write_all(complete.as_bytes()).unwrap();
+        let mut buffer = [0; 4096];
+        let read = kept.read(&mut buffer).unwrap();
+        answers.push_str(&String::from_utf8_lossy(buffer.get(..read).unwrap()));
+    }
+    assert_eq!(answers.matches("HTTP/1.1 503").count(), 2, "{answers}");
     assert_eq!(
         browser
             .request(&format!("{path}/files/{file}/download?seq=1"), None)
