@@ -202,7 +202,7 @@
   mode();
   try {
     model = JSON.parse(form.elements.definition.value);
-    if (model.version !== 1 || !Array.isArray(model.columns) || !model.columns.length || new Set(model.columns).size !== model.columns.length ||
+    if (model.version !== Number(form.dataset.sourceVersion) || !Array.isArray(model.columns) || !model.columns.length || new Set(model.columns).size !== model.columns.length ||
         !model.columns.every(f => fields.has(f)) || (model.filter !== null && !valid(model.filter, 1, {n:0}))) throw new Error();
     choose(selected); paint();
     document.getElementById("studio-blocks").hidden = false;

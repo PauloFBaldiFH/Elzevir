@@ -2,7 +2,7 @@
 //! Lossless import of the canonical inventory block SQL subset.
 //! Other valid SQL remains in the SQL editor and can still be run.
 
-use super::catalog::{Field, INTEGER_AGGREGATES, INVENTORY_SOURCE, IntegerComparison};
+use super::catalog::{Field, INTEGER_AGGREGATES, IntegerComparison, InventorySource};
 use super::studio::{Definition, Predicate};
 
 /// Why a SQL draft cannot be represented by the inventory block editor.
@@ -20,8 +20,8 @@ pub enum ConversionError {
     /// Aggregate functions and grouping require SQL mode.
     #[error("aggregation requires SQL mode")]
     Aggregation,
-    /// The source must be `inventory_v1` without joins.
-    #[error("expected a single inventory_v1 source")]
+    /// The source must be a supported inventory relation without joins.
+    #[error("expected a single versioned inventory source")]
     Source,
     /// The filter cannot be represented by the supported predicate blocks.
     #[error("unsupported block filter")]
@@ -127,9 +127,20 @@ impl Definition {
 
     fn parse_tokens(tokens: &mut Tokens<'_>) -> Result<Self, ConversionError> {
         tokens.require("select", ConversionError::Statement)?;
+        // The projection precedes FROM. Look ahead so a field refusal keeps its
+        // location even when the identifier exists in a different source.
+        let mut scan = *tokens;
+        let source = loop {
+            match scan.next() {
+                Some("from") => break scan.next().and_then(InventorySource::from_name),
+                None => break None,
+                Some(_) => {}
+            }
+        }
+        .unwrap_or(InventorySource::Inventory);
         let mut columns = Vec::new();
         loop {
-            let field = tokens.peek_field().ok_or_else(|| {
+            let field = tokens.peek_field(source).ok_or_else(|| {
                 let mut lookahead = *tokens;
                 if lookahead.next().is_some_and(|name| {
                     INTEGER_AGGREGATES.contains(&name) || matches!(name, "total" | "group_concat")
@@ -150,9 +161,9 @@ impl Definition {
             }
         }
         tokens.require("from", ConversionError::Columns)?;
-        tokens.require(INVENTORY_SOURCE, ConversionError::Source)?;
+        tokens.require(source.name(), ConversionError::Source)?;
         let filter = if tokens.consume("where") {
-            Some(tokens.expression(0)?)
+            Some(tokens.expression(source, 0)?)
         } else {
             None
         };
@@ -182,7 +193,7 @@ impl Definition {
             return Err(ConversionError::ExtraClause);
         }
         let definition = Self {
-            version: 1,
+            version: source as u8,
             columns,
             filter,
         };
@@ -228,40 +239,48 @@ impl<'a> Tokens<'a> {
     fn require(&mut self, word: &str, error: ConversionError) -> Result<(), ConversionError> {
         self.consume(word).then_some(()).ok_or(error)
     }
-    fn peek_field(self) -> Option<Field> {
-        Field::from_sql_name(self.peek()?)
+    fn peek_field(self, source: InventorySource) -> Option<Field> {
+        source.field(self.peek()?)
     }
     // One binary group per level, with parenthesized children. This avoids imposing
     // one interpretation of an unparenthesized chain with mixed SQL precedence.
-    fn expression(&mut self, depth: usize) -> Result<Predicate, ConversionError> {
+    fn expression(
+        &mut self,
+        source: InventorySource,
+        depth: usize,
+    ) -> Result<Predicate, ConversionError> {
         if depth > 16 {
             return Err(ConversionError::Limit);
         }
-        let left = self.atom(depth)?;
+        let left = self.atom(source, depth)?;
         let Some(op @ ("and" | "or")) = self.peek() else {
             return Ok(left);
         };
         self.consume(op);
-        let pair = Box::new([left, self.atom(depth)?]);
+        let pair = Box::new([left, self.atom(source, depth)?]);
         Ok(if op == "and" {
             Predicate::And(pair)
         } else {
             Predicate::Or(pair)
         })
     }
-    fn atom(&mut self, depth: usize) -> Result<Predicate, ConversionError> {
+    fn atom(
+        &mut self,
+        source: InventorySource,
+        depth: usize,
+    ) -> Result<Predicate, ConversionError> {
         if self.consume("not") {
             self.require("(", ConversionError::Filter)?;
-            let child = self.expression(depth + 1)?;
+            let child = self.expression(source, depth + 1)?;
             self.require(")", ConversionError::Filter)?;
             return Ok(Predicate::Not(Box::new(child)));
         }
         if self.consume("(") {
-            let child = self.expression(depth + 1)?;
+            let child = self.expression(source, depth + 1)?;
             self.require(")", ConversionError::Filter)?;
             return Ok(child);
         }
-        let field = self.peek_field().ok_or(ConversionError::Filter)?;
+        let field = self.peek_field(source).ok_or(ConversionError::Filter)?;
         self.next();
         let op = self.peek().ok_or(ConversionError::Filter)?;
         let predicate = IntegerComparison::parse(op, field).ok_or(ConversionError::Filter)?;

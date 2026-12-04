@@ -10,7 +10,7 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::ConversionError;
-use elzevir_app::reports::catalog::{Field, INVENTORY_SOURCE, IntegerComparison};
+use elzevir_app::reports::catalog::{Field, IntegerComparison, InventorySource};
 use elzevir_app::reports::studio::{Definition, Draft, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
@@ -97,13 +97,23 @@ fn screen<'a>(
     account: &StaffAccount,
     input: &'a Input,
 ) -> ReportStudio<'a> {
+    let source = serde_json::from_str::<Definition>(&input.definition)
+        .ok()
+        .and_then(|d| InventorySource::for_version(d.version))
+        .unwrap_or(InventorySource::Inventory);
     ReportStudio {
         t: &state.inner.i18n,
         id: input.id,
         revision: input.revision,
         name: &input.name,
-        source: INVENTORY_SOURCE,
-        fields: Field::ALL.map(Field::dictionary_entry).to_vec(),
+        source: source.name(),
+        source_version: source as u8,
+        fields: source
+            .fields()
+            .iter()
+            .copied()
+            .map(Field::dictionary_entry)
+            .collect(),
         comparisons: IntegerComparison::ALL
             .map(|op| (op.block, op.label, op.symbol))
             .to_vec(),

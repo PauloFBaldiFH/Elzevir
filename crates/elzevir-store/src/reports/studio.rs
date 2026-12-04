@@ -3,14 +3,27 @@
 
 use std::time::{Duration, Instant};
 
-use elzevir_app::reports::catalog::{INTEGER_AGGREGATES, INVENTORY_SOURCE};
+use elzevir_app::reports::catalog::{INTEGER_AGGREGATES, InventorySource};
 use elzevir_app::reports::studio::{Cell, Definition, Field, Preview, PreviewError};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Error, PrepFlags, Result};
 
-type InventoryRow = [i64; Field::ALL.len()];
+pub(super) struct InventoryRow {
+    inventory: [i64; Field::ALL.len()],
+    bibliography: Option<(i64, Option<i64>)>,
+}
+
+#[cfg(test)]
+impl From<[i64; 5]> for InventoryRow {
+    fn from(inventory: [i64; 5]) -> Self {
+        Self {
+            inventory,
+            bibliography: None,
+        }
+    }
+}
 
 const SOURCE_LIMIT: usize = 1000;
 const ROW_LIMIT: usize = 100;
@@ -26,20 +39,31 @@ fn allowed_function(name: &str) -> bool {
 
 /// One fixed read, complete before creating the isolated connection. The sentinel
 /// distinguishes an exact 1,000-item inventory from a sample.
-pub(super) fn sample(source: &Connection) -> Result<Vec<InventoryRow>> {
-    sample_after(source, None)
-}
-
-pub(super) fn sample_after(source: &Connection, after: Option<i64>) -> Result<Vec<InventoryRow>> {
-    let projection = "SELECT id, instance_id, home_branch, holding_branch, withdrawn FROM items";
+pub(super) fn sample_after(
+    db: &Connection,
+    source: InventorySource,
+    after: Option<i64>,
+) -> Result<Vec<InventoryRow>> {
+    let projection = match source {
+        InventorySource::Inventory => "SELECT i.id, i.instance_id, i.home_branch, i.holding_branch, i.withdrawn FROM items i",
+        InventorySource::Bibliographic => "SELECT i.id, i.instance_id, i.home_branch, i.holding_branch, i.withdrawn, n.work_id, w.hub_id
+            FROM items i JOIN instances n ON n.id=i.instance_id JOIN works w ON w.id=n.work_id",
+    };
     let range = if after.is_some() {
-        " WHERE id > ?1"
+        " WHERE i.id > ?1"
     } else {
         ""
     };
-    let mut stmt = source.prepare(&format!("{projection}{range} ORDER BY id LIMIT 1001"))?;
+    let mut stmt = db.prepare(&format!("{projection}{range} ORDER BY i.id LIMIT 1001"))?;
     stmt.query_map(rusqlite::params_from_iter(after), |r| {
-        Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?])
+        let bibliography = match source {
+            InventorySource::Inventory => None,
+            InventorySource::Bibliographic => Some((r.get(5)?, r.get(6)?)),
+        };
+        Ok(InventoryRow {
+            inventory: [r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?],
+            bibliography,
+        })
     })?
     .collect()
 }
@@ -52,12 +76,14 @@ pub(super) fn visit_snapshot(
     value: i64,
     visit: &mut dyn FnMut(&Preview, bool) -> Result<(), PreviewError>,
 ) -> Result<(), PreviewError> {
+    let relation = InventorySource::for_version(definition.version).ok_or(PreviewError::Refused)?;
     let snapshot = source
         .transaction()
         .map_err(|_| PreviewError::Unavailable)?;
     let mut after = None;
     loop {
-        let items = sample_after(&snapshot, after).map_err(|_| PreviewError::Unavailable)?;
+        let items =
+            sample_after(&snapshot, relation, after).map_err(|_| PreviewError::Unavailable)?;
         let (page, next) = block_page(&items, definition.clone(), value)?;
         visit(&page, next.is_none())?;
         if next.is_none() {
@@ -92,7 +118,7 @@ pub(super) fn block_page(
             _ => return Err(PreviewError::Unavailable),
         }
     } else if result.partial_source {
-        items.get(SOURCE_LIMIT - 1).map(|[id, ..]| *id)
+        items.get(SOURCE_LIMIT - 1).map(|row| row.inventory[0])
     } else {
         None
     };
@@ -105,15 +131,15 @@ pub(super) fn block_page(
     Ok((result, next))
 }
 
-fn authorize(ctx: AuthContext<'_>) -> Authorization {
+fn authorize(source: InventorySource, ctx: AuthContext<'_>) -> Authorization {
     let allowed = match ctx.action {
         AuthAction::Select => true,
         AuthAction::Read {
-            table_name: INVENTORY_SOURCE,
+            table_name,
             column_name,
-        } => {
+        } if table_name == source.name() => {
             // SQLite uses an empty column for count(*).
-            column_name.is_empty() || Field::from_sql_name(column_name).is_some()
+            column_name.is_empty() || source.field(column_name).is_some()
         }
         AuthAction::Function { function_name } => allowed_function(function_name),
         _ => false,
@@ -125,28 +151,44 @@ fn authorize(ctx: AuthContext<'_>) -> Authorization {
     }
 }
 
-fn isolate(items: &[InventoryRow]) -> Result<Connection> {
+fn isolate(source: InventorySource, items: &[InventoryRow]) -> Result<Connection> {
     let mut db = Connection::open_in_memory()?;
-    let columns = Field::ALL
+    let name = source.name();
+    let columns = source
+        .fields()
+        .iter()
+        .copied()
         .map(|field| {
             let constraint = if field == Field::ROW_KEY {
                 "PRIMARY KEY"
+            } else if field.nullable() {
+                ""
             } else {
                 "NOT NULL"
             };
             format!("{} {} {constraint}", field.name(), Field::SQL_TYPE)
         })
+        .collect::<Vec<_>>()
         .join(", ");
     db.execute_batch(&format!(
         "PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF;
-        CREATE TABLE {INVENTORY_SOURCE}({columns}) STRICT"
+        CREATE TABLE {name}({columns}) STRICT"
     ))?;
     {
         let tx = db.transaction()?;
         {
-            let mut insert = tx.prepare("INSERT INTO inventory_v1 VALUES (?, ?, ?, ?, ?)")?;
-            for item in items.iter().take(SOURCE_LIMIT) {
-                insert.execute(*item)?;
+            let parameters = vec!["?"; source.fields().len()].join(",");
+            let mut insert = tx.prepare(&format!("INSERT INTO {name} VALUES ({parameters})"))?;
+            for row in items.iter().take(SOURCE_LIMIT) {
+                match row.bibliography {
+                    None => insert.execute(row.inventory)?,
+                    Some((work, hub)) => {
+                        let [item, instance, home, holding, withdrawn] = row.inventory;
+                        insert.execute(rusqlite::params![
+                            item, instance, home, holding, withdrawn, work, hub
+                        ])?
+                    }
+                };
             }
         }
         tx.commit()?;
@@ -165,7 +207,7 @@ fn isolate(items: &[InventoryRow]) -> Result<Connection> {
     ] {
         db.set_limit(limit, n)?;
     }
-    db.authorizer(Some(authorize))?;
+    db.authorizer(Some(move |ctx: AuthContext<'_>| authorize(source, ctx)))?;
     let deadline = Instant::now() + Duration::from_millis(250);
     let mut ticks = 0;
     db.progress_handler(
@@ -178,15 +220,16 @@ fn isolate(items: &[InventoryRow]) -> Result<Connection> {
     Ok(db)
 }
 
-// The first release supports a single SELECT over one occurrence of inventory_v1.
+// Accept one SELECT over exactly one versioned inventory source.
 // This conservative vocabulary also caps preparation complexity before SQLite runs.
 // SQLite validates the syntax and independently enforces the isolated read policy.
-fn within_preview_language(sql: &str) -> bool {
+pub(super) fn sql_source(sql: &str) -> Option<InventorySource> {
     if sql.len() > 4096 || !sql.is_ascii() || sql.contains("--") {
-        return false;
+        return None;
     }
     let mut selects = 0;
-    let mut sources = 0;
+    let mut source = None;
+    let mut needs_bibliography = false;
     let mut tokens = 0;
     let mut chars = sql.as_bytes();
     while let Some((&first, rest)) = chars.split_first() {
@@ -196,15 +239,16 @@ fn within_preview_language(sql: &str) -> bool {
                 .take_while(|c| c.is_ascii_alphanumeric() || **c == b'_')
                 .count();
             let (word, tail) = chars.split_at(len);
-            let Ok(identifier) = std::str::from_utf8(word) else {
-                return false;
-            };
+            let identifier = std::str::from_utf8(word).ok()?;
             if identifier.eq_ignore_ascii_case("select") {
                 selects += 1;
-            } else if identifier.eq_ignore_ascii_case(INVENTORY_SOURCE) {
-                sources += 1;
+            } else if let Some(relation) = InventorySource::from_name(identifier) {
+                if source.replace(relation).is_some() {
+                    return None;
+                }
+            } else if let Some(field) = InventorySource::Bibliographic.field(identifier) {
+                needs_bibliography |= !Field::ALL.contains(&field);
             } else if !word.iter().all(u8::is_ascii_digit)
-                && Field::from_sql_name(identifier).is_none()
                 && !allowed_function(identifier)
                 && ![
                     "from", "where", "as", "order", "group", "by", "having", "asc", "desc", "and",
@@ -214,12 +258,12 @@ fn within_preview_language(sql: &str) -> bool {
                 .iter()
                 .any(|allowed| identifier.eq_ignore_ascii_case(allowed))
             {
-                return false;
+                return None;
             }
             chars = tail;
         } else {
             if !first.is_ascii_whitespace() && !b"(),:=<>!+-*.;".contains(&first) {
-                return false;
+                return None;
             }
             chars = rest;
         }
@@ -227,7 +271,11 @@ fn within_preview_language(sql: &str) -> bool {
             tokens += 1;
         }
     }
-    selects == 1 && sources == 1 && tokens <= 256
+    source.filter(|relation| {
+        selects == 1
+            && tokens <= 256
+            && (!needs_bibliography || *relation == InventorySource::Bibliographic)
+    })
 }
 
 pub(super) fn accepts_sql(sql: &str) -> bool {
@@ -235,10 +283,8 @@ pub(super) fn accepts_sql(sql: &str) -> bool {
 }
 
 pub(super) fn preview(items: &[InventoryRow], sql: &str, value: i64) -> Result<Preview> {
-    if !within_preview_language(sql) {
-        return Err(Error::InvalidQuery);
-    }
-    let db = isolate(items)?;
+    let source = sql_source(sql).ok_or(Error::InvalidQuery)?;
+    let db = isolate(source, items)?;
     let mut stmt = db.prepare_with_flags(sql.trim(), PrepFlags::SQLITE_PREPARE_NO_VTAB)?;
     if !stmt.readonly() || stmt.is_explain() != 0 || stmt.column_count() == 0 {
         return Err(Error::InvalidQuery);
@@ -300,7 +346,7 @@ mod tests {
 
     #[test]
     fn connection_itself_enforces_the_boundary() {
-        let db = isolate(&[[1, 2, 3, 3, 0]]).unwrap();
+        let db = isolate(InventorySource::Inventory, &[[1, 2, 3, 3, 0].into()]).unwrap();
         for statement in [
             "PRAGMA user_version",
             "SELECT name FROM sqlite_schema",
@@ -320,8 +366,8 @@ mod tests {
 
     #[test]
     fn computation_budget_interrupts_only_its_disposable_connection() {
-        let rows: Vec<_> = (1..=1000).map(|id| [id, 1, 1, 1, 0]).collect();
-        let db = isolate(&rows).unwrap();
+        let rows: Vec<_> = (1..=1000).map(|id| [id, 1, 1, 1, 0].into()).collect();
+        let db = isolate(InventorySource::Inventory, &rows).unwrap();
         // Drive the VM with trusted fixture SQL to test the inner execution budget
         // independently of the smaller vocabulary of the public editor.
         let result = db.query_row(
@@ -434,7 +480,7 @@ mod paging_tests {
             (100, Some(2400)),
             (30, None),
         ] {
-            let items = sample_after(&db, after).unwrap();
+            let items = sample_after(&db, InventorySource::Inventory, after).unwrap();
             let (page, next) = block_page(&items, definition.clone(), 1).unwrap();
             assert_eq!(page.columns, ["instance_id"]);
             assert_eq!(page.rows, vec![vec![Some(Cell::Integer(17))]; size]);
