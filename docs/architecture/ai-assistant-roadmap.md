@@ -84,6 +84,18 @@ and #419 was confined to the panel. Staff capture, on-disk
 configuration and catalog writes remain future integrations. Recheck all of
 these dependencies before selecting the next increment.
 
+### IA3a reading a photographed publication
+
+IA2c merged in #421 with all seven checks passing. At `4dc6d1f4`, #241 still
+touched institutional server composition. Leave secret resolution and client
+lifetime there for a later increment. The [catalog photo reading](../specs/catalog/ai-proposals.md#reading-catalog-photographs-ia3a)
+can use the existing vision client and native proposal validator independently.
+A second check at `7ff50790` found #419 merged, #422 limited to the panel
+and the new main CI running. No existing catalog or draft-source contract
+changes. The next catalog step is to use validated ISBNs to find local
+candidates and compare configured source results, retaining their separate
+provenance. Staff access and approval still depend on server composition.
+
 ## Draft compatibility decision
 
 Inventory every consumer with a reference search before proposing a public API change. At this baseline that includes the source clients and query translators, the binary CLI and logged source wrapper, the web state and staff capture station, the authority source's shared query/outcome types, and their integration tests. Also check protocol server uses of shared draft fields. The manual CLI and web searches must retain per-source paging, partial failure, timeouts, labels and original MARC approval. Capture their existing outputs before modifying a boundary. [Draft port](../../crates/elzevir-app/src/drafts.rs) · [Source adapter](../../crates/elzevir-sources/src/lib.rs) · [Capture station](../specs/catalog/capture-station.md)
