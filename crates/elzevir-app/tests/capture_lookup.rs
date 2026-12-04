@@ -7,12 +7,25 @@
 )]
 use std::sync::atomic::{AtomicUsize, Ordering};
 
+use elzevir_app::capture_review::{EditionOrigin, FieldStatus, ReviewError};
 use elzevir_app::{
     capture_lookup::{CaptureCatalog, IsbnEvidence, LocalCandidates, LookupError, lookup_isbn},
     catalog::CatalogReadError,
     drafts::{Draft, DraftQuery, DraftSource, DraftSummary, SourceOutcome, SourceResult},
 };
-use elzevir_marc::Record;
+use elzevir_domain::{capture::CaptureFields, catalog::AgentKind};
+use elzevir_marc::{Field, Record, Subfield, Tag};
+
+fn field(tag: [u8; 3], value: &str) -> Field {
+    Field::Data {
+        tag: Tag::new(tag),
+        indicators: *b"  ",
+        subfields: vec![Subfield {
+            code: b'a',
+            value: value.as_bytes().to_vec(),
+        }],
+    }
+}
 
 struct Catalog {
     fail: bool,
@@ -46,19 +59,28 @@ impl DraftSource for Sources {
                 ..Default::default()
             }
         );
-        let drafts = [
+        let mut drafts: Vec<_> = [
             vec!["9788560342013", "0-306-40615-2"],
             vec!["9788560342013"],
             vec![],
             vec!["see 9780306406157"],
             vec!["9780306406158"],
+            vec!["9780306406157", "9780306406158"],
         ]
         .into_iter()
         .map(|values| Draft {
             origin: "sru:North".into(),
             record: Record {
                 leader: *b"00000nam a2200000 a 4500",
-                fields: vec![],
+                fields: vec![
+                    field(*b"240", "Tides"),
+                    field(*b"245", "Title as printed"),
+                    field(*b"100", "Aster Vale"),
+                    field(*b"710", "Atlas Collective"),
+                ]
+                .into_iter()
+                .chain(values.iter().map(|v| field(*b"020", v)))
+                .collect(),
             },
             summary: DraftSummary {
                 title: "Title as printed".into(),
@@ -67,6 +89,13 @@ impl DraftSource for Sources {
             },
         })
         .collect();
+        // A summary alone must never vouch for an unreadable or unrelated native record.
+        let mut malformed = drafts[0].clone();
+        malformed.record.fields.clear();
+        drafts.push(malformed);
+        let mut unrelated = drafts[1].clone();
+        unrelated.summary = drafts[0].summary.clone();
+        drafts.push(unrelated);
         vec![
             SourceResult {
                 source: "North".into(),
@@ -118,6 +147,9 @@ fn the_first_page_keeps_each_sources_evidence_and_failures() {
             IsbnEvidence::Unverified,
             IsbnEvidence::Unverified,
             IsbnEvidence::Unverified,
+            IsbnEvidence::Exact,
+            IsbnEvidence::Exact,
+            IsbnEvidence::Exact,
         ]
     );
     assert_eq!(drafts[0].summary.isbns[1], "0-306-40615-2");
@@ -140,4 +172,97 @@ fn bad_input_never_reaches_a_port_and_a_failed_local_read_stops_remote_lookup() 
         Err(LookupError::Catalog(_))
     ));
     assert_eq!(sources.0.load(Ordering::Relaxed), 0);
+}
+
+#[test]
+fn review_uses_native_work_and_ordered_headings_and_preserves_both_sides() {
+    let sources = Sources::default();
+    let lookup = lookup_isbn("9780306406157", &Catalog { fail: false }, Some(&sources)).unwrap();
+    let photo = CaptureFields {
+        work_title: Some(" Tides ".into()),
+        contributions: vec![
+            (AgentKind::Person, "Aster Vale".into()),
+            (AgentKind::Organization, "Atlas Collective".into()),
+        ],
+        isbns: vec!["9780306406157".into(), "9788560342013".into()],
+    };
+    let review = lookup.review_source(photo.clone(), 0, 0).unwrap();
+    assert_eq!(
+        (review.title, review.contributions, review.isbns),
+        (
+            FieldStatus::Agrees,
+            FieldStatus::Agrees,
+            FieldStatus::Agrees
+        )
+    );
+    assert_eq!(review.photograph, photo);
+    assert_eq!(review.edition.work_title.as_deref(), Some("Tides"));
+    assert_eq!(review.edition.isbns, ["9788560342013", "0-306-40615-2"]);
+    assert_eq!(
+        review.origin,
+        EditionOrigin::Draft {
+            origin: "sru:North".into(),
+            position: 0
+        }
+    );
+
+    let mut changed = photo.clone();
+    changed.work_title = Some("Tídes".into());
+    changed.contributions.reverse();
+    changed.isbns.pop();
+    let review = lookup.review_source(changed, 0, 0).unwrap();
+    assert_eq!(
+        (review.title, review.contributions, review.isbns),
+        (
+            FieldStatus::NeedsReview,
+            FieldStatus::NeedsReview,
+            FieldStatus::NeedsReview
+        )
+    );
+    let mut partial = photo.clone();
+    partial.work_title = None;
+    partial.contributions[0].0 = AgentKind::Organization;
+    assert_eq!(
+        lookup.review_source(partial.clone(), 0, 0).unwrap().title,
+        FieldStatus::EditionOnly
+    );
+    assert_eq!(
+        lookup.review_source(partial, 0, 0).unwrap().contributions,
+        FieldStatus::NeedsReview
+    );
+    for (source, position) in [(1, 0), (2, 0), (0, 1), (0, 25), (30, 0)] {
+        assert!(matches!(
+            lookup.review_source(photo.clone(), source, position),
+            Err(ReviewError::Unavailable)
+        ));
+    }
+    assert!(matches!(
+        lookup.review_source(CaptureFields::default(), 0, 0),
+        Err(ReviewError::DifferentReading)
+    ));
+    assert_eq!(sources.0.load(Ordering::Relaxed), 1);
+}
+
+#[test]
+fn an_extra_bad_isbn_needs_review_and_a_summary_cannot_override_the_source_record() {
+    let lookup = lookup_isbn(
+        "9780306406157",
+        &Catalog { fail: false },
+        Some(&Sources::default()),
+    )
+    .unwrap();
+    let photo = CaptureFields {
+        isbns: vec![lookup.isbn.clone()],
+        ..Default::default()
+    };
+    assert_eq!(
+        lookup.review_source(photo.clone(), 0, 5).unwrap().isbns,
+        FieldStatus::NeedsReview
+    );
+    for position in [6, 7] {
+        assert!(matches!(
+            lookup.review_source(photo.clone(), 0, position),
+            Err(ReviewError::Unavailable)
+        ));
+    }
 }

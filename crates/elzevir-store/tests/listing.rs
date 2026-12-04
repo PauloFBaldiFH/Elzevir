@@ -392,3 +392,56 @@ fn capture_lookup_shows_all_local_isbn_candidates_up_to_the_review_limit() {
     assert!(truncated.has_more);
     assert_eq!(truncated.records, page.local.records);
 }
+
+#[test]
+fn local_capture_review_rereads_native_fields_and_refuses_a_stale_isbn() {
+    use elzevir_app::capture_lookup::lookup_isbn;
+    use elzevir_app::capture_review::{EditionOrigin, FieldStatus, ReviewError};
+    use elzevir_app::catalog::{InstanceChange, InstanceUpdate};
+    use elzevir_domain::capture::CaptureFields;
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let mut edition = record("Printed title", None);
+    edition.work_title = "Work title".into();
+    edition.contributions.clear();
+    add(&store, edition);
+    let lookup = lookup_isbn("9788535910667", &store, None).unwrap();
+    let id = lookup.local.records[0].instance;
+    let mut photo = CaptureFields {
+        isbns: vec![lookup.isbn.clone()],
+        ..Default::default()
+    };
+    let review = lookup.review_local(photo.clone(), id, &store).unwrap();
+    let version = store.instance(id).unwrap().unwrap().version;
+    assert_eq!(review.origin, EditionOrigin::Local(id, version));
+    assert_eq!(review.edition.work_title.as_deref(), Some("Work title"));
+    assert_eq!(review.title, FieldStatus::EditionOnly);
+    assert_eq!(review.contributions, FieldStatus::Missing);
+    photo
+        .contributions
+        .push((AgentKind::Person, "Aster Vale".into()));
+    assert_eq!(
+        lookup
+            .review_local(photo.clone(), id, &store)
+            .unwrap()
+            .contributions,
+        FieldStatus::PhotographOnly
+    );
+    assert!(matches!(
+        lookup.review_local(photo.clone(), InstanceId(id.0 + 1), &store),
+        Err(ReviewError::Unavailable)
+    ));
+    run(
+        &store,
+        CatalogCommand::UpdateInstance(Box::new(InstanceUpdate {
+            instance: id,
+            row_version: version,
+            changes: vec![InstanceChange::Identifiers(Vec::new())],
+        })),
+    );
+    assert!(matches!(
+        lookup.review_local(photo, id, &store),
+        Err(ReviewError::Unavailable)
+    ));
+}

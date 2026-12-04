@@ -54,6 +54,20 @@ impl Proposal {
     }
 }
 
+impl From<Proposal> for elzevir_domain::capture::CaptureFields {
+    fn from(proposal: Proposal) -> Self {
+        Self {
+            work_title: proposal.work_title,
+            contributions: proposal
+                .contributions
+                .into_iter()
+                .map(|c| (c.kind, c.heading))
+                .collect(),
+            isbns: proposal.isbns,
+        }
+    }
+}
+
 /// Reasons for refusing a proposal. Messages contain no provider content.
 #[derive(Debug, PartialEq, Eq, Error)]
 pub enum ProposalError {

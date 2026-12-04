@@ -7,6 +7,7 @@ pub mod account;
 pub mod auto_renewal;
 pub mod calendar;
 pub mod call_number;
+pub mod capture;
 pub mod catalog;
 pub mod checkin;
 pub mod checkout;
