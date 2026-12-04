@@ -11,12 +11,13 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, Circ
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::desk_day::{
     DayCheck, DeskItem, KohaDay, KohaStep, MAX_STEPS, Step, StepAnswer, StepLevel, checkin_answer,
-    checkout_answer, compare, hold_placed_answer, renew_answer,
+    checkout_answer, compare, hold_placed_answer, renew_answer, transfer_answer,
 };
-use elzevir_app::holds::{HoldLevel, HoldRequest};
+use elzevir_app::holds::{CheckinHold, HoldLevel, HoldRequest};
 use elzevir_app::item_status::{ItemStatusChange, ItemStatusDesk, StatusKind};
 use elzevir_app::koha_parity::{ReturnHold, hold_answer};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk, RenewRequest};
+use elzevir_app::transfers::{TransferOutcome, TransferRefusal, TransferRequest};
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
 use elzevir_domain::checkin::LoanOutcome;
@@ -147,7 +148,7 @@ fn replay(
     at: Zoned,
     (base, local_use): (RenewalBase, bool),
 ) -> Replayed {
-    match step.step {
+    match step.step.clone() {
         Step::Checkout {
             borrowernumber,
             itemnumber,
@@ -171,6 +172,12 @@ fn replay(
             credit,
         } => pay(store, borrowernumber, (credit, Money(amount_cents)), at),
         Step::Void { borrowernumber } => void(store, borrowernumber, at),
+        Step::Transfer {
+            itemnumber,
+            to,
+            from,
+            ignore_hold,
+        } => transfer(store, itemnumber, (from.as_deref(), &to, ignore_hold), at),
     }
 }
 
@@ -239,26 +246,90 @@ fn checkin(
                 LoanOutcome::Ended { .. } => "ok",
                 LoanOutcome::KeptLost => "kept_lost",
             };
-            let hold = match checked.hold {
-                None => hold_answer(None),
-                Some(hold) => {
-                    let borrowernumber = store
-                        .hold_borrowernumber(hold.found.hold())
-                        .map_err(|e| e.to_string())?;
-                    let state = match hold.found {
-                        HoldMatch::Waiting(_) => ReturnHold::Waiting,
-                        HoldMatch::InTransit(_) => ReturnHold::InTransit,
-                        HoldMatch::Reserved(_) => ReturnHold::Reserved,
-                    };
-                    hold_answer(Some((state, borrowernumber.as_deref())))
-                }
-            };
-            checkin_answer(returned, &hold)
+            checkin_answer(returned, &hold_text(store, checked.hold)?)
         }
         Err(CirculationRefusal::Checkin(_)) => "refused".to_owned(),
         other => return Err(format!("unexpected checkin answer: {other:?}")),
     };
     answered(store, answer, reader)
+}
+
+/// The hold a check-in or transfer found, in Koha's words.
+fn hold_text(store: &ElzevirStore, hold: Option<CheckinHold>) -> Result<String, String> {
+    let Some(hold) = hold else {
+        return Ok(hold_answer(None));
+    };
+    let borrowernumber = store
+        .hold_borrowernumber(hold.found.hold())
+        .map_err(|e| e.to_string())?;
+    let state = match hold.found {
+        HoldMatch::Waiting(_) => ReturnHold::Waiting,
+        HoldMatch::InTransit(_) => ReturnHold::InTransit,
+        HoldMatch::Reserved(_) => ReturnHold::Reserved,
+    };
+    Ok(hold_answer(Some((state, borrowernumber.as_deref()))))
+}
+
+/// Sends the Item from the desk's branch, as Koha's `branchtransfers.pl` does
+/// (transfers.md, items 1 to 5); the patron is the one whose loan it ends.
+fn transfer(
+    store: &ElzevirStore,
+    itemnumber: u64,
+    (from, to, ignore_hold): (Option<&str>, &str, bool),
+    at: Zoned,
+) -> Replayed {
+    let item = match item(store, itemnumber)? {
+        Ok(item) => item,
+        Err(gap) => return Ok(Err(gap)),
+    };
+    let branch = |code: &str| -> Result<Result<_, String>, String> {
+        Ok(store
+            .desk_branch(code)
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| format!("the branch {code} did not come")))
+    };
+    let from = match from.map(branch).transpose()? {
+        None => item.holding,
+        Some(Ok(from)) => from,
+        Some(Err(gap)) => return Ok(Err(gap)),
+    };
+    let to = match branch(to)? {
+        Ok(to) => to,
+        Err(gap) => return Ok(Err(gap)),
+    };
+    let done = submit(
+        store,
+        CirculationCommand::Transfer(TransferRequest {
+            barcode: item.barcode,
+            from,
+            to,
+            ignore_hold,
+            at,
+        }),
+    )?;
+    let answer = match done {
+        Ok(CirculationOutput::Transferred(sent)) => {
+            let mut keys = Vec::new();
+            if sent.returned_from.is_some() {
+                keys.push("WasReturned");
+            }
+            let hold = match sent.outcome {
+                TransferOutcome::Sent { ignored } => {
+                    keys.push("WasTransfered");
+                    ignored
+                }
+                TransferOutcome::HoldFound(hold) => Some(hold),
+            };
+            let sent = keys.contains(&"WasTransfered");
+            transfer_answer(sent, &keys, &hold_text(store, hold)?)
+        }
+        Err(CirculationRefusal::Transfer(TransferRefusal::SameBranch)) => {
+            transfer_answer(false, &["DestinationEqualsHolding"], &hold_answer(None))
+        }
+        Err(CirculationRefusal::Transfer(refusal)) => format!("refused {refusal:?}"),
+        other => return Err(format!("unexpected transfer answer: {other:?}")),
+    };
+    answered(store, answer, item.borrower)
 }
 
 /// Marks the Item lost from its page, as Koha's `updateitem.pl` does (lost-items.md,

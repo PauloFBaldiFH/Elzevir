@@ -65,6 +65,7 @@ mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
 mod staff_reports;
+mod staff_transfers;
 
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
@@ -121,6 +122,7 @@ pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
     ReportTemplates, StaffReports, StudioResult, StudioScope, WithdrawalCounts,
 };
+pub use staff_transfers::{IncomingRow, StaffTransfers};
 
 use askama::Template;
 use fluent_bundle::concurrent::FluentBundle;

@@ -31,7 +31,7 @@ pub enum StepLevel {
 }
 
 /// One action at the desk, with Koha's numbers (item 1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum Step {
     /// Lend the Item to the patron.
@@ -94,6 +94,19 @@ pub enum Step {
         /// The patron.
         borrowernumber: u64,
     },
+    /// Send the Item to another branch by hand (transfers.md, item 1).
+    Transfer {
+        /// The Item.
+        itemnumber: u64,
+        /// The branch it goes to, by Koha's `branchcode`.
+        to: String,
+        /// The desk's branch, by `branchcode`; where the Item is when the plan names none.
+        #[serde(default)]
+        from: Option<String>,
+        /// The staff send it although a hold wants it (transfers.md, item 4).
+        #[serde(default)]
+        ignore_hold: bool,
+    },
 }
 
 impl Step {
@@ -108,6 +121,7 @@ impl Step {
             Self::Hold { .. } => "hold",
             Self::Pay { .. } => "pay",
             Self::Void { .. } => "void",
+            Self::Transfer { .. } => "transfer",
         }
     }
 }
@@ -336,6 +350,22 @@ pub fn checkin_answer(returned: &str, hold: &str) -> String {
     format!("{returned}; {hold}")
 }
 
+/// A transfer in Koha's words: `ok` when the Item was sent, else `no`, the keys of
+/// `transferbook` other than the hold, sorted, and the hold it found.
+///
+/// Koha: `C4::Circulation::transferbook`.
+#[must_use]
+pub fn transfer_answer(sent: bool, keys: &[&str], hold: &str) -> String {
+    let mut keys = keys.to_vec();
+    keys.sort_unstable();
+    let keys = if keys.is_empty() {
+        "-".to_owned()
+    } else {
+        keys.join(",")
+    };
+    format!("{} {keys}; {hold}", if sent { "ok" } else { "no" })
+}
+
 #[cfg(test)]
 mod tests {
     use elzevir_domain::checkout::{HeldFor, Impossible};
@@ -401,6 +431,23 @@ mod tests {
                 credit: PaymentKind::Replacement
             }
         );
+        let sent: Step =
+            serde_json::from_str(r#"{"op": "transfer", "itemnumber": 7, "to": "NORTH"}"#).unwrap();
+        assert_eq!(sent.name(), "transfer");
+        assert_eq!(
+            sent,
+            Step::Transfer {
+                itemnumber: 7,
+                to: "NORTH".to_owned(),
+                from: None,
+                ignore_hold: false
+            }
+        );
+        assert_eq!(
+            transfer_answer(true, &["WasTransfered", "WasReturned"], "none"),
+            "ok WasReturned,WasTransfered; none"
+        );
+        assert_eq!(transfer_answer(false, &[], "none"), "no -; none");
         let void: Step = serde_json::from_str(r#"{"op": "void", "borrowernumber": 2}"#).unwrap();
         assert_eq!(void, Step::Void { borrowernumber: 2 });
         assert_eq!(void.name(), "void");

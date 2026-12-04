@@ -3,7 +3,8 @@
 //! (docs/specs/circulation/holds-to-pull.md, items 7 and 8) and cancelling with a reason
 //! (docs/specs/circulation/holds.md, items 20 to 22), and on-site checkout at the desk
 //! (docs/specs/circulation/checkout.md, items 19 to 22), and in-house use
-//! (docs/specs/circulation/check-in.md, items 10 to 13).
+//! (docs/specs/circulation/check-in.md, items 10 to 13), and transfers between branches
+//! (docs/specs/circulation/transfers.md).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -609,5 +610,99 @@ fn a_checkin_without_a_loan_is_an_in_house_use_in_the_report() {
         cells.contains("<td>Central</td><td>Nocategory</td><td>0</td><td>0</td><td>1</td>"),
         "{report}"
     );
+    drop(server);
+}
+
+/// docs/specs/circulation/transfers.md, items 1, 4, 6, 8 and 9: Ana's hold holds the Item
+/// back until the desk sends it anyway; the other branch sees it coming and cancels it.
+#[test]
+fn the_desk_sends_an_item_to_another_branch_and_it_shows_there() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let store = ElzevirStore::open(
+        &data.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+            table: CodeTable::Branch,
+            code: "B2".to_owned(),
+            name: "Norte".to_owned(),
+        }])),
+    );
+    let codes = store.codes().unwrap();
+    let id = |name: &str| codes.branches.iter().find(|b| b.name == name).unwrap().id.0;
+    let (central, north) = (id("Central"), id("Norte"));
+    store.shutdown().unwrap();
+    let (server, address) = start(data.path());
+    let (cir, cat) = (sign_in(address, "cir"), sign_in(address, "cat"));
+    let path = "/equipe/circulacao/transferencias";
+    assert_status(&request(address, "GET", path, &cat, ""), 403);
+    assert!(request(address, "GET", "/equipe/circulacao/devolucao", &cir, "").contains(path));
+    let page = request(
+        address,
+        "GET",
+        &format!("{path}?biblioteca={central}"),
+        &cir,
+        "",
+    );
+    assert_status(&page, 200);
+    assert!(page.contains("Nothing on its way here."), "{page}");
+    let form = format!("{cir}Content-Type: application/x-www-form-urlencoded\r\n");
+    let post = |body: String| request(address, "POST", path, &form, &body);
+    let token = csrf(&page).to_owned();
+    let held = post(format!(
+        "csrf={token}&desk={central}&to={north}&barcode=0002&op=send"
+    ));
+    assert_status(&held, 200);
+    assert!(
+        held.contains("A hold picked up at Central wants this item; it was not sent."),
+        "{held}"
+    );
+    assert!(held.contains("value=\"send-anyway\""), "{held}");
+    let sent = post(format!(
+        "csrf={token}&desk={central}&to={north}&barcode=0002&op=send-anyway"
+    ));
+    assert!(sent.contains("0002 is on its way to Norte."), "{sent}");
+    assert!(!sent.contains("value=\"send-anyway\""), "{sent}");
+    let there = request(
+        address,
+        "GET",
+        &format!("{path}?biblioteca={north}"),
+        &cir,
+        "",
+    );
+    let cells: String = there.split_whitespace().collect();
+    assert!(cells.contains("<td>Central</td><td>0002</td>"), "{there}");
+    assert!(there.contains("Sent by hand"), "{there}");
+    let cancel = after(&there, "value=\"cancel:");
+    let body = format!("csrf={token}&desk={north}&op=cancel:{cancel}");
+    let cancelled = post(body.clone());
+    assert!(
+        cancelled.contains("The transfer was cancelled"),
+        "{cancelled}"
+    );
+    assert!(
+        cancelled.contains("Nothing on its way here."),
+        "{cancelled}"
+    );
+    let again = post(body);
+    assert_status(&again, 422);
+    assert!(
+        again.contains("That transfer is no longer open."),
+        "{again}"
+    );
+    let same = post(format!(
+        "csrf={token}&desk={central}&to={central}&barcode=0001&op=send"
+    ));
+    assert_status(&same, 422);
+    assert!(
+        same.contains("The item is already at that branch."),
+        "{same}"
+    );
+    assert_status(&post(format!("csrf=x&desk={central}&op=send")), 403);
     drop(server);
 }

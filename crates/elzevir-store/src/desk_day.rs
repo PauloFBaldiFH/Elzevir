@@ -63,6 +63,19 @@ impl crate::ElzevirStore {
         })
     }
 
+    /// The branch of a Koha `branchcode`; none when it did not come.
+    ///
+    /// # Errors
+    /// The database could not be read.
+    pub fn desk_branch(&self, code: &str) -> Result<Option<BranchId>, StoreError> {
+        self.readers().read(|connection| {
+            Ok(
+                crate::places::by_code(connection, crate::places::Coded::Branch, code)?
+                    .map(BranchId),
+            )
+        })
+    }
+
     /// The `borrowernumber` the switch kept for the patron of a hold.
     ///
     /// # Errors
