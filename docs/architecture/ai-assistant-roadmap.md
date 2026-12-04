@@ -60,6 +60,18 @@ The review at `2e8154a3` found #399 integrated, with #401 (Reporting Studio)
 and #241 and #412 (panel and backup recovery) open. IA2b can now assess the merged server configuration.
 The native application and writer retain authority over every operation.
 
+### IA2b transport review
+
+At `4649c360`, IA2a and the Nexus review are integrated. The Reporting
+Studio planning change in #401 has landed. A second check at `9f565d3c` found
+#415 and #412 integrated and #241 confined to separate panel work. The [HTTPS transport](../specs/catalog/ai-provider-formats.md)
+uses the async HTTP stack already present after #399. One institution can
+share one bounded client. TLS tests cover local cancellation, deadlines,
+redirect refusal, body limits and protocol-specific authentication with
+ephemeral credentials. The next integration must own client lifetime,
+resolve the institutional secret on the server and keep a disabled or
+unconfigured installation offline. Photo budgets remain a separate increment.
+
 ## Draft compatibility decision
 
 Inventory every consumer with a reference search before proposing a public API change. At this baseline that includes the source clients and query translators, the binary CLI and logged source wrapper, the web state and staff capture station, the authority source's shared query/outcome types, and their integration tests. Also check protocol server uses of shared draft fields. The manual CLI and web searches must retain per-source paging, partial failure, timeouts, labels and original MARC approval. Capture their existing outputs before modifying a boundary. [Draft port](../../crates/elzevir-app/src/drafts.rs) · [Source adapter](../../crates/elzevir-sources/src/lib.rs) · [Capture station](../specs/catalog/capture-station.md)
