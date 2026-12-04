@@ -14,10 +14,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !std::env::args().any(|arg| arg == "--bench") {
         return Ok(());
     }
-    let query = if std::env::args().any(|arg| arg == "--bibliographic") {
-        "SELECT home_branch_id, count(DISTINCT work_id), count(hub_id) FROM inventory_v2 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id"
-    } else {
-        QUERY
+    let mode = std::env::args()
+        .find(|arg| matches!(arg.as_str(), "--bibliographic" | "--works" | "--instances"));
+    let query = match mode.as_deref() {
+        Some("--bibliographic") => {
+            "SELECT home_branch_id, count(DISTINCT work_id), count(hub_id) FROM inventory_v2 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id"
+        }
+        Some("--works") => "SELECT has_items, count(*) FROM works_v1 GROUP BY has_items",
+        Some("--instances") => "SELECT has_items, count(*) FROM instances_v1 GROUP BY has_items",
+        _ => QUERY,
     };
     println!("catalog_items,sampled,iterations,p50_us,p95_us");
     for items in [1000, 30_000, 100_000, 1_000_000] {
@@ -35,6 +40,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               INSERT INTO works(title) VALUES ('Synthetic');
               INSERT INTO instances(work_id,title) VALUES (1,'Synthetic');",
             )?;
+            if matches!(mode.as_deref(), Some("--works" | "--instances")) {
+                // The first parent carries all Items. The other parents are empty.
+                db.execute_batch("WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<1001)
+                     INSERT INTO works(title) SELECT 'Empty' FROM seq;
+                     INSERT INTO instances(work_id,title) SELECT id,'Empty' FROM works WHERE id>1;")?;
+            }
             db.execute(
                 "WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<?1)
                 INSERT INTO items(instance_id,home_branch,holding_branch,policy_id,withdrawn)
