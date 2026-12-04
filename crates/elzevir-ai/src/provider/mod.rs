@@ -5,6 +5,7 @@ use serde_json::json;
 use thiserror::Error;
 
 mod response;
+pub mod transport;
 
 /// Maximum encoded request or response body, independent of catalog proposal limits.
 pub const MAX_ENVELOPE_BYTES: usize = 64 * 1024;
