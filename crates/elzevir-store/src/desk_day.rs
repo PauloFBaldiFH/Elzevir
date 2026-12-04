@@ -2,7 +2,7 @@
 //! What `elzevir desk-day` reads between the steps of a day: Koha's numbers found through
 //! what the switch kept, and what a patron owes (docs/specs/migration/desk-day.md, item 8).
 
-use elzevir_app::desk_day::{DeskItem, account_line};
+use elzevir_app::desk_day::{DeskItem, Whereabouts, account_line};
 use elzevir_app::holds::HoldId;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
@@ -73,6 +73,41 @@ impl crate::ElzevirStore {
                 crate::places::by_code(connection, crate::places::Coded::Branch, code)?
                     .map(BranchId),
             )
+        })
+    }
+
+    /// Where the Item of an `itemnumber` is and where its open transfer goes, by Koha's
+    /// branch codes, with the transfer's reason; none when it did not come.
+    ///
+    /// # Errors
+    /// The database could not be read.
+    pub fn desk_whereabouts(&self, itemnumber: u64) -> Result<Option<Whereabouts>, StoreError> {
+        self.readers().read(|connection| {
+            let sql = "SELECT (SELECT min(code) FROM koha_codes
+                                WHERE kind = 1 AND local_id = i.holding_branch),
+                               t.id,
+                               (SELECT min(code) FROM koha_codes
+                                WHERE kind = 1 AND local_id = t.to_branch),
+                               t.reason
+                        FROM item_origins o
+                        JOIN items i ON i.id = o.item_id
+                        LEFT JOIN transfers t ON t.item_id = i.id AND t.arrived_at IS NULL
+                        WHERE o.system = 'koha.itemnumber' AND o.external_id = ?1
+                        ORDER BY i.id LIMIT 1";
+            Ok(connection
+                .query_row(sql, [itemnumber.to_string()], |row| {
+                    let transfer = row.get::<_, Option<i64>>(1)?.map(|_| {
+                        Ok::<_, rusqlite::Error>((
+                            row.get::<_, Option<String>>(2)?.unwrap_or_default(),
+                            row.get::<_, Option<String>>(3)?.unwrap_or_default(),
+                        ))
+                    });
+                    Ok((
+                        row.get::<_, Option<String>>(0)?.unwrap_or_default(),
+                        transfer.transpose()?,
+                    ))
+                })
+                .optional()?)
         })
     }
 

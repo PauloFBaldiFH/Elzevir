@@ -135,6 +135,17 @@ sub transfer {
     return ( $sent ? 'ok' : 'no' ) . ' ' . ( @keys ? join( ',', @keys ) : '-' ) . "; $hold";
 }
 
+# Where the Item is and where its open transfer goes, by branch code, changing nothing
+# (transfers.md, item 17). A transfer asked for but never sent says `requested`.
+sub whereabouts {
+    my ($item) = @_;
+    my $transfer = $item->get_transfer;
+    return 'at ' . $item->holdingbranch . '; none' unless $transfer;
+    my $going = ( $transfer->datesent ? 'to ' : 'requested ' ) . $transfer->tobranch . ' ' . ( $transfer->reason // '' );
+    $going =~ s/\s+$//;
+    return 'at ' . $item->holdingbranch . "; $going";
+}
+
 # Marks the Item lost from its page, as catalogue/updateitem.pl does with `cud-set_lost`.
 sub lose {
     my ( $step, $item ) = @_;
@@ -251,6 +262,8 @@ for my $step (@$plan) {
         $answer = lose( $step, $item );
     } elsif ( $op eq 'transfer' ) {
         $answer = transfer( $step, $item );
+    } elsif ( $op eq 'where' ) {
+        $answer = whereabouts($item);
     } elsif ( $op eq 'hold' ) {
         $answer = $patron ? hold( $step, $patron, $item ) : 'unknown';
     } else {

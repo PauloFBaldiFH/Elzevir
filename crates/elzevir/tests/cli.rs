@@ -374,6 +374,17 @@ fn switch_dump() -> (String, String) {
                  `fromBranch` varchar(10) NOT NULL, `itemtype` varchar(10), `ccode` varchar(80));\n\
                  INSERT INTO `branch_transfer_limits` VALUES (1,'CTR','NRT','LIV',NULL),(2,'LUA','CTR','LIV',NULL),\
                  (3,'CTR','CTR','LIV',NULL),(4,'CTR','NRT',NULL,'X');\n\
+                 CREATE TABLE `branchtransfers` (`branchtransfer_id` int(12) NOT NULL, `itemnumber` int(11) NOT NULL, \
+                 `daterequested` timestamp NOT NULL, `datesent` datetime, `frombranch` varchar(10) NOT NULL, \
+                 `datearrived` datetime, `datecancelled` datetime, `tobranch` varchar(10) NOT NULL, \
+                 `comments` longtext, `reason` varchar(30), `cancellation_reason` varchar(30));\n\
+                 INSERT INTO `branchtransfers` VALUES \
+                 (1,100,'2026-11-30 13:00:00','2026-11-30 10:05:00','CTR',NULL,NULL,'NRT',NULL,'Manual',NULL),\
+                 (2,100,'2026-12-01 12:00:00','2026-12-01 09:00:00','CTR',NULL,NULL,'NRT',NULL,'ReturnToHome',NULL),\
+                 (3,101,'2026-12-01 12:00:00',NULL,'CTR',NULL,NULL,'NRT',NULL,'StockrotationAdvance',NULL),\
+                 (4,110,'2026-12-01 12:00:00','2026-12-01 09:00:00','CTR','2026-12-02 09:00:00',NULL,'NRT',NULL,'Manual',NULL),\
+                 (5,120,'2026-12-01 12:00:00','2026-12-01 09:00:00','NRT',NULL,NULL,'LUA',NULL,'Manual',NULL),\
+                 (6,999,'2026-12-01 12:00:00','2026-12-01 09:00:00','CTR',NULL,NULL,'NRT',NULL,'Manual',NULL);\n\
                  CREATE TABLE `circulation_rules` (`id` int(11) NOT NULL, `branchcode` varchar(10), \
                  `categorycode` varchar(10), `itemtype` varchar(10), `rule_name` varchar(32) NOT NULL, \
                  `rule_value` varchar(32) NOT NULL);\n\
@@ -406,6 +417,21 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
     UseBranchTransferLimits is off, 0 because they limit by collection, 2 incomplete, 1 naming \
     a branch or itemtype not in the Elzevir";
 
+/// The limits, calendar and open transfers of `switch_dump`: transfer 4 arrived, so it is
+/// not read (transfers.md, item 17).
+const SWITCH_LINES: [&str; 10] = [
+    LIMITS_LINE,
+    "calendar: 4 entries set, 3 rows left out, 1 without a title in Koha, 0 with the description cut",
+    "  repeatable_holidays id 3: branchcode not in the Elzevir",
+    "  special_holidays id 1: an earlier row of the branch names the same day",
+    "  special_holidays id 4: a day that does not exist",
+    "open transfers: 1 migrated, 0 already migrated, 4 left out",
+    "  branchtransfer_id 1: another open transfer of the Item comes",
+    "  branchtransfer_id 3: asked for but never sent",
+    "  branchtransfer_id 5: branchcode not in branches",
+    "  branchtransfer_id 6: no Item, or two, with its itemnumber or barcode",
+];
+
 #[test]
 fn a_koha_dump_switches_to_elzevir_in_one_command() {
     // docs/specs/migration/koha-cutover.md.
@@ -426,11 +452,6 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         "circulation rules: 3 set, 2 left out",
         "  id 4: branchcode not in the Elzevir",
         "  id 5: a rule_name Koha 26.05 does not have",
-        LIMITS_LINE,
-        "calendar: 4 entries set, 3 rows left out, 1 without a title in Koha, 0 with the description cut",
-        "  repeatable_holidays id 3: branchcode not in the Elzevir",
-        "  special_holidays id 1: an earlier row of the branch names the same day",
-        "  special_holidays id 4: a day that does not exist",
         // A branch not in `branches` refuses its record, as the import does.
         "records: 3 read, 2 stored, 1 refused",
         "  biblionumber 12: unknown branch `LUA`",
@@ -439,7 +460,10 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         "loans: 2 migrated, 4 left out",
         "loans and holds already migrated: 0",
         "search index: 2 documents",
-    ] {
+    ]
+    .into_iter()
+    .chain(SWITCH_LINES)
+    {
         assert!(
             report.lines().any(|found| found == line),
             "{line} not in\n{report}"
