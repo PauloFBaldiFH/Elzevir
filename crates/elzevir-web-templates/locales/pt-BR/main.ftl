@@ -1802,7 +1802,40 @@ staff-catalog-more-items = { $count ->
 shelf-signal-available = Disponível
 shelf-signal-on-loan = Emprestado
 shelf-signal-not-for-loan = Não circula
-shelf-signal-out-of-circulation = Fora de circulação
+shelf-signal-out-of-circulation = Extraviado ou danificado
+shelf-signal-on-hold = Reservado
+shelf-signal-in-transit = Em trânsito
+shelf-signal-withdrawn = Descartado
+staff-items-total = { $count ->
+    [one] 1 exemplar
+   *[other] { $count } exemplares
+}
+staff-items-summary = Exemplares por situação
+shelf-count-available = { $count ->
+    [one] 1 disponível
+   *[other] { $count } disponíveis
+}
+shelf-count-on-loan = { $count ->
+    [one] 1 emprestado
+   *[other] { $count } emprestados
+}
+shelf-count-on-hold = { $count ->
+    [one] 1 reservado
+   *[other] { $count } reservados
+}
+shelf-count-in-transit = { $count } em trânsito
+shelf-count-not-for-loan = { $count ->
+    [one] 1 não circula
+   *[other] { $count } não circulam
+}
+shelf-count-out-of-circulation = { $count ->
+    [one] 1 extraviado ou danificado
+   *[other] { $count } extraviados ou danificados
+}
+shelf-count-withdrawn = { $count ->
+    [one] 1 descartado
+   *[other] { $count } descartados
+}
 staff-cord-work = obra
 staff-cord-edition = edição
 staff-cord-items = exemplares

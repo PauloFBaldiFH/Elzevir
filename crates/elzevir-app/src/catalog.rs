@@ -829,26 +829,49 @@ impl ItemState {
     }
 }
 
-/// The counter signal of an Item in the staff listing (UI spec
-/// §2). Transit and holds arrive with their tasks and add variants.
+/// The counter signal of an Item in the staff listing (UI spec §2,
+/// docs/specs/catalog/listing.md, items 5 and 6). The order of the variants is the order
+/// in which the listing counts them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ShelfSignal {
-    /// Every status is 0 and it is not on loan: it can be lent.
+    /// Every status is 0, it is not on loan and it does not move: it can be lent.
     Available,
     /// On loan (interface §18.2: the yellow pill).
     OnLoan,
+    /// Waiting on the hold shelf for a patron's hold.
+    OnHold,
+    /// In transit between branches.
+    InTransit,
     /// Not for loan or restricted, but on the shelf.
     NotForLoan,
-    /// Withdrawn, lost or damaged.
+    /// Lost or damaged.
     OutOfCirculation,
+    /// Withdrawn from the collection.
+    Withdrawn,
+}
+
+impl ShelfSignal {
+    /// Every signal, in the order the listing counts them.
+    pub const ALL: [Self; 7] = [
+        Self::Available,
+        Self::OnLoan,
+        Self::OnHold,
+        Self::InTransit,
+        Self::NotForLoan,
+        Self::OutOfCirculation,
+        Self::Withdrawn,
+    ];
 }
 
 impl ItemStatus {
-    /// The signal shown for an Item with this status. Out of circulation wins over not
-    /// for loan: a lost reference book is not on the shelf.
+    /// The signal its status numbers give, apart from loans and movements. Withdrawn wins
+    /// over lost or damaged, which win over not for loan: a lost reference book is not on
+    /// the shelf, and a withdrawn one has left the collection.
     #[must_use]
     pub const fn signal(&self) -> ShelfSignal {
-        if self.withdrawn != 0 || self.lost != 0 || self.damaged != 0 {
+        if self.withdrawn != 0 {
+            ShelfSignal::Withdrawn
+        } else if self.lost != 0 || self.damaged != 0 {
             ShelfSignal::OutOfCirculation
         } else if self.not_for_loan != 0 || self.restricted != 0 {
             ShelfSignal::NotForLoan
@@ -1194,13 +1217,21 @@ impl ItemView {
         }
     }
 
-    /// The signal shown: on loan wins over its status, which the loan keeps.
+    /// The signal shown (docs/specs/catalog/listing.md, item 6): on loan wins over
+    /// everything, because the loan keeps the status; then withdrawn, lost or damaged;
+    /// then the hold shelf and transit, because the Item is not on its shelf; then not for
+    /// loan.
     #[must_use]
     pub const fn signal(&self) -> ShelfSignal {
         if self.due.is_some() {
-            ShelfSignal::OnLoan
-        } else {
-            self.status.signal()
+            return ShelfSignal::OnLoan;
+        }
+        let status = self.status.signal();
+        match (status, self.movement) {
+            (ShelfSignal::Withdrawn | ShelfSignal::OutOfCirculation, _)
+            | (_, Movement::Shelved) => status,
+            (_, Movement::OnHoldShelf) => ShelfSignal::OnHold,
+            (_, Movement::InTransit) => ShelfSignal::InTransit,
         }
     }
 }

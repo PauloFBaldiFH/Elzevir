@@ -242,7 +242,22 @@ staff-catalog-more-items = { $count ->
 shelf-signal-available = Available
 shelf-signal-on-loan = On loan
 shelf-signal-not-for-loan = Not for loan
-shelf-signal-out-of-circulation = Out of circulation
+shelf-signal-out-of-circulation = Lost or damaged
+shelf-signal-on-hold = On hold
+shelf-signal-in-transit = In transit
+shelf-signal-withdrawn = Withdrawn
+staff-items-total = { $count ->
+    [one] 1 item
+   *[other] { $count } items
+}
+staff-items-summary = Items by status
+shelf-count-available = { $count } available
+shelf-count-on-loan = { $count } on loan
+shelf-count-on-hold = { $count } on hold
+shelf-count-in-transit = { $count } in transit
+shelf-count-not-for-loan = { $count } not for loan
+shelf-count-out-of-circulation = { $count } lost or damaged
+shelf-count-withdrawn = { $count } withdrawn
 staff-cord-work = work
 staff-cord-edition = edition
 staff-cord-items = items
