@@ -832,3 +832,4 @@ storage-receipt = WebDAV copy · { $value }
 storage-browse = Choose folder
 storage-open-recovered = Check recovered archive
 storage-pick-folder = Choose a folder to save the recovered file.
+storage-recovery-retry = Check the connection and try another writable folder.
