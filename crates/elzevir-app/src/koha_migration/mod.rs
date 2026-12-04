@@ -8,6 +8,7 @@ use std::io::BufRead;
 
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::DueNotices;
+use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults, NumberKind};
 use elzevir_domain::patron::{Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId};
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::civil::{Date, DateTime};
@@ -141,6 +142,9 @@ pub struct KohaPatron {
     pub email: Option<String>,
     /// Phone number.
     pub phone: Option<String>,
+    /// `smsalertnumber`, completed with the library's country and area code; one that
+    /// makes no number does not come (message-preferences.md, item 14).
+    pub mobile_number: Option<MobileNumber>,
     /// Postal address.
     pub address: Option<String>,
     /// Day of enrolment.
@@ -175,6 +179,7 @@ impl KohaPatron {
             date_of_birth: self.date_of_birth,
             email: self.email.clone(),
             phone: self.phone.clone(),
+            mobile_number: self.mobile_number.clone(),
             address: self.address.clone(),
             branch,
             category,
@@ -265,6 +270,35 @@ pub enum Leftover {
     UnknownCategory,
 }
 
+/// Koha's `smsalertnumber`, by how each came (message-preferences.md, item 14).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct MobileNumbersRead {
+    /// Already complete.
+    pub complete: usize,
+    /// Completed or corrected.
+    pub corrected: usize,
+    /// Brazilian landlines, kept.
+    pub landlines: usize,
+    /// No number could be made of them: not brought.
+    pub invalid: usize,
+}
+
+impl MobileNumbersRead {
+    /// The number `raw` makes with `defaults`, counted.
+    fn read(&mut self, raw: &str, defaults: &NumberDefaults) -> Option<MobileNumber> {
+        let Ok((number, kind)) = MobileNumber::read(raw, defaults) else {
+            self.invalid += 1;
+            return None;
+        };
+        *match kind {
+            NumberKind::Complete => &mut self.complete,
+            NumberKind::Corrected => &mut self.corrected,
+            NumberKind::Landline => &mut self.landlines,
+        } += 1;
+        Some(number)
+    }
+}
+
 /// What the migration reads and changes, before the writes (item 17).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct KohaPlan {
@@ -290,6 +324,8 @@ pub struct KohaPlan {
     pub ended_restrictions: usize,
     /// Passwords in a format older than bcrypt, not brought.
     pub old_passwords: usize,
+    /// The patrons' `smsalertnumber`, by how they came (message-preferences.md, item 14).
+    pub mobile_numbers: MobileNumbersRead,
     /// For each column of `borrowers` not kept, how many patrons had it filled.
     pub left_out: Vec<(&'static str, usize)>,
     /// The current loans.
@@ -389,12 +425,25 @@ impl KohaPlan {
     }
 }
 
+/// [`plan_with`] for a Brazilian library without a default area code.
+///
+/// # Errors
+/// As [`plan_with`].
+pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPlan, DumpError> {
+    plan_with(input, today, zone, &NumberDefaults::default())
+}
+
 /// Reads a whole Koha database dump and turns its four tables into what the writer adds,
-/// as of `today` in the library's `zone`.
+/// as of `today` in the library's `zone`; mobile numbers are completed with `numbers`.
 ///
 /// # Errors
 /// A located, value-free grammar, budget or table failure; nothing is written then.
-pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPlan, DumpError> {
+pub fn plan_with(
+    input: impl BufRead,
+    today: Date,
+    zone: &TimeZone,
+    numbers: &NumberDefaults,
+) -> Result<KohaPlan, DumpError> {
     let tables = koha_sql::read(input, KohaTables::default())?;
     let rows = |table| tables.rows.get(&table).map_or(&[][..], Vec::as_slice);
     let mut plan = KohaPlan {
@@ -431,6 +480,8 @@ pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPla
                     .remove(&patron.borrowernumber)
                     .unwrap_or_default();
                 patron.password_hash = bcrypt;
+                patron.mobile_number = text(row, "smsalertnumber")
+                    .and_then(|raw| plan.mobile_numbers.read(&raw, numbers));
                 plan.old_passwords += usize::from(old.is_some());
                 plan.patrons.push(patron);
             }
@@ -618,6 +669,8 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         phone: text(row, "phone")
             .or_else(|| text(row, "mobile"))
             .or_else(|| text(row, "phonepro")),
+        // Read by `plan_with`, which has the library's country and area code.
+        mobile_number: None,
         address: joined([
             street,
             text(row, "streetnumber"),

@@ -163,6 +163,9 @@ pub struct PatronFields {
     pub email: Option<String>,
     /// Phone number.
     pub phone: Option<String>,
+    /// The number SMS go to (docs/specs/circulation/message-preferences.md, item 13).
+    #[serde(default)]
+    pub mobile_number: Option<elzevir_domain::mobile_number::MobileNumber>,
     /// Postal address.
     pub address: Option<String>,
     /// Home branch.
@@ -732,6 +735,7 @@ mod tests {
             date_of_birth: Some(date(2010, 5, 1)),
             email: Some(" ana@example.org ".to_owned()),
             phone: None,
+            mobile_number: None,
             address: None,
             branch: BranchId(1),
             category: PatronCategoryId(1),

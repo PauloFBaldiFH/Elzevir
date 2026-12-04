@@ -11,7 +11,7 @@ use clap::Args;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{
     CirculationLeftover, KohaAccountsMigrated, KohaCirculationMigrated, KohaHistoryMigrated,
-    KohaMigrated, KohaPlan, Leftover, TransferLeftover, plan,
+    KohaMigrated, KohaPlan, Leftover, TransferLeftover, plan_with,
 };
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
 
@@ -33,10 +33,12 @@ pub(crate) struct MigrateKohaArgs {
 pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     // Locked first: with a server running on the directory, nothing is read.
     let data = open_store(&args.data_dir)?;
-    let zone = crate::config::load(&args.data_dir)?.time_zone;
+    let loaded = crate::config::load(&args.data_dir)?;
+    let zone = loaded.time_zone;
     let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
     let input = open(&args.dump)?;
-    let plan = plan(input, today, &zone).map_err(|e| format!("{}: {e}", args.dump.display()))?;
+    let plan = plan_with(input, today, &zone, &loaded.numbers)
+        .map_err(|e| format!("{}: {e}", args.dump.display()))?;
     let done = migrate_patrons(&data.store, &plan)?;
     let staff = crate::koha_staff_cli::migrate(&data.store, &plan)?;
     let attributes = crate::koha_attributes_cli::migrate(&data.store, &plan)?;
@@ -196,6 +198,11 @@ pub(crate) fn report(plan: &KohaPlan, done: &KohaMigrated) -> String {
     lines.push(format!(
         "message preferences: {} patrons and {} categories by e-mail and SMS; {} preferences only by phone not migrated ({} patrons get none), {} Koha never sends",
         due.patrons, due.categories, due.phone_only, due.patrons_phone_only, due.never_sent
+    ));
+    let numbers = &plan.mobile_numbers;
+    lines.push(format!(
+        "mobile numbers: {} complete, {} corrected, {} landlines; {} not numbers not migrated",
+        numbers.complete, numbers.corrected, numbers.landlines, numbers.invalid
     ));
     lines.push(format!(
         "automatic renewal: {} loan results the Elzevir does not have came without a result",
