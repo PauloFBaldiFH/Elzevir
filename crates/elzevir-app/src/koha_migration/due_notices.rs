@@ -107,10 +107,10 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         let notices = wanted.entry(owner).or_default();
         match (message, days) {
             (Message::Advance, Some(days)) => {
-                notices.advance = Some(AdvanceNotice { days, digest });
+                notices.advance = Some(AdvanceNotice::email(days, digest));
             }
-            (Message::Due, _) => notices.due = Some(DueNotice { digest }),
-            (Message::Renewal, _) => notices.renewal = Some(DueNotice { digest }),
+            (Message::Due, _) => notices.due = Some(DueNotice::email(digest)),
+            (Message::Renewal, _) => notices.renewal = Some(DueNotice::email(digest)),
             (Message::Advance, None) => {}
         }
     }

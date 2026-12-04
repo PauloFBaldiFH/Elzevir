@@ -503,7 +503,7 @@ mod tests {
     #[test]
     fn one_notice_per_loan_for_a_renewal_or_a_changed_refusal_the_cron_names() {
         use AutoRenewalRefusal as Why;
-        let wanted = HashMap::from([(PatronId(1), DueNotice { digest: false })]);
+        let wanted = HashMap::from([(PatronId(1), DueNotice::email(false))]);
         let results = [
             ran(1, 1, RENEWED, true),
             ran(1, 2, refused(Why::OnHold), true),
@@ -530,9 +530,9 @@ mod tests {
     fn a_digest_lists_every_loan_but_those_too_soon_when_one_changed() {
         use AutoRenewalRefusal as Why;
         let wanted = HashMap::from([
-            (PatronId(1), DueNotice { digest: true }),
-            (PatronId(2), DueNotice { digest: true }),
-            (PatronId(3), DueNotice { digest: true }),
+            (PatronId(1), DueNotice::email(true)),
+            (PatronId(2), DueNotice::email(true)),
+            (PatronId(3), DueNotice::email(true)),
         ]);
         let results = [
             ran(1, 1, RENEWED, true),
