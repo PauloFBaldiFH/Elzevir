@@ -29,9 +29,14 @@ pub(super) struct Picker {
 
 impl Picker {
     pub(super) fn new(managed: PathBuf) -> Self {
-        Self::start(managed, Kind::Directory, Vec::new())
+        Self::start(managed, Kind::Directory, Vec::new(), None)
     }
-    pub(super) fn files(managed: PathBuf, archive: bool, ids: &[String]) -> Self {
+    pub(super) fn files(
+        managed: PathBuf,
+        archive: bool,
+        ids: &[String],
+        selected_file: Option<&str>,
+    ) -> Self {
         Self::start(
             managed,
             if archive { Kind::Archive } else { Kind::Key },
@@ -39,15 +44,20 @@ impl Picker {
                 .rev()
                 .map(|id| format!("elzevir-{id}.age"))
                 .collect(),
+            selected_file
+                .map(std::path::Path::new)
+                .filter(|path| path.is_absolute())
+                .and_then(std::path::Path::parent)
+                .map(std::path::Path::to_owned),
         )
     }
-    fn start(managed: PathBuf, kind: Kind, owned: Vec<String>) -> Self {
+    fn start(managed: PathBuf, kind: Kind, owned: Vec<String>, initial: Option<PathBuf>) -> Self {
         let mut picker = Self {
             path: String::new(),
             managed: managed.clone(),
             kind,
+            catalog: kind == Kind::Archive && !owned.is_empty() && initial.is_none(),
             owned,
-            catalog: kind == Kind::Archive,
             all: false,
             entries: Vec::new(),
             pending: None,
@@ -55,7 +65,9 @@ impl Picker {
             focus: 0,
             notice: "",
         };
-        if kind == Kind::Key {
+        if let Some(initial) = initial {
+            picker.open(initial);
+        } else if kind == Kind::Key {
             picker.open(managed.parent().unwrap_or(&managed).to_owned());
         } else {
             picker.open(managed);
@@ -148,7 +160,7 @@ impl Picker {
                 }
             }
             KeyCode::F(4) if self.pending.is_none() => {
-                self.catalog = self.kind == Kind::Archive;
+                self.catalog = self.kind == Kind::Archive && !self.owned.is_empty();
                 self.open(self.managed.clone());
             }
             KeyCode::F(5) if self.kind == Kind::Archive && self.pending.is_none() => {
@@ -406,6 +418,8 @@ impl Picker {
         self.path_bar(&mut ui, row(r, 2, 1));
         let status = if !self.notice.is_empty() {
             self.notice
+        } else if self.kind == Kind::Archive && self.entries.is_empty() {
+            "restore-empty-folder"
         } else if self.catalog {
             "restore-managed"
         } else if self.kind == Kind::Archive && !self.all {
@@ -468,7 +482,7 @@ mod tests {
     #[test]
     fn editing_a_path_discards_the_previous_directory_listing() {
         let root = tempfile::tempdir().unwrap();
-        let mut picker = Picker::files(root.path().to_owned(), false, &[]);
+        let mut picker = Picker::files(root.path().to_owned(), false, &[], None);
         picker.key(KeyCode::Tab);
         picker.paste("/edited");
         assert!(picker.pending.is_none());
@@ -485,7 +499,7 @@ mod tests {
         for name in [&registered, "loose.age", "older.archive"] {
             std::fs::write(dir.path().join(name), []).unwrap();
         }
-        let mut picker = Picker::files(dir.path().to_owned(), true, &[id]);
+        let mut picker = Picker::files(dir.path().to_owned(), true, &[id], None);
         let collect = |p: &mut Picker| {
             p.entries = p.pending.take().unwrap().recv().unwrap().unwrap();
         };
@@ -502,6 +516,32 @@ mod tests {
         collect(&mut picker);
         assert!(!picker.entries.iter().any(|s| s == "older.archive"));
         assert!(picker.entries.iter().any(|s| s == "loose.age"));
+    }
+
+    #[test]
+    fn reinstalls_list_unregistered_archives_and_can_choose_a_separate_key() {
+        let root = tempfile::tempdir().unwrap();
+        let backups = root.path().join("backups");
+        let external = root.path().join("Cópias externas");
+        std::fs::create_dir(&backups).unwrap();
+        std::fs::create_dir(&external).unwrap();
+        std::fs::write(backups.join("Acervo.AGE"), []).unwrap();
+        std::fs::write(backups.join("notes.txt"), []).unwrap();
+        let mut picker = Picker::files(backups.clone(), true, &[], None);
+        picker.entries = picker.pending.take().unwrap().recv().unwrap().unwrap();
+        assert_eq!(picker.entries, ["Acervo.AGE"]);
+        assert_eq!(
+            picker.key(KeyCode::Enter).map(PathBuf::from),
+            Some(backups.join("Acervo.AGE"))
+        );
+
+        let key = external.join("exported.key");
+        std::fs::write(&key, []).unwrap();
+        let mut picker = Picker::files(backups.clone(), false, &[], key.to_str());
+        picker.entries = picker.pending.take().unwrap().recv().unwrap().unwrap();
+        assert_eq!(picker.key(KeyCode::Enter).map(PathBuf::from), Some(key));
+        picker.key(KeyCode::F(4));
+        assert_eq!(PathBuf::from(&picker.path), backups);
     }
 
     #[test]

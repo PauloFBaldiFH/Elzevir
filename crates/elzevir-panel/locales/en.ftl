@@ -845,3 +845,4 @@ restore-invalid-key = Invalid key file. Select the exported recovery key.
 restore-private-key = Only the owner may access the key file. Check its permissions.
 restore-refused-key = Cannot unlock the archive. Check the recovery key and backup.
 restore-personal-reopen = Then start the service and search the catalog for a known title.
+restore-empty-folder = No archives listed. Browse another folder or paste the file path.
