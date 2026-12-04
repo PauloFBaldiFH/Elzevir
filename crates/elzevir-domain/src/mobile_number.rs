@@ -27,7 +27,7 @@ pub enum NumberKind {
 }
 
 /// The country and area a number typed without them belongs to: the library's
-/// (`[messages]` of `elzevir.toml`).
+/// (`[notices]` of `elzevir.toml`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NumberDefaults {
     /// The calling code, digits only; empty is Brazil's, 55.

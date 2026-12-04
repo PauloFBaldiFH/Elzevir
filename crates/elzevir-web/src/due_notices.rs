@@ -26,22 +26,26 @@ use crate::security::tokens_match;
 /// The days shown for a notice before the due date that is not chosen yet.
 const DEFAULT_DAYS: u8 = 3;
 
-/// A message the fields show: wanted by e-mail, and its digest.
+/// A message the fields show: wanted by e-mail, its digest, and wanted by mobile.
 fn choice(notice: Option<DueNotice>) -> DueNoticeChoice {
     DueNoticeChoice {
         chosen: notice.is_some_and(|notice| notice.by.email),
         digest: notice.is_some_and(|notice| notice.digest),
+        mobile: notice.is_some_and(|notice| notice.by.sms),
     }
 }
 
-/// The fields showing `notices`, their names ending with `suffix`. A box is the e-mail;
-/// SMS is not shown until the library has an SMS sender (message-preferences.md, item 5).
-pub(crate) fn form_of(notices: DueNotices, suffix: String) -> DueNoticesForm {
+/// The fields showing `notices`, their names ending with `suffix`. The main box is the
+/// e-mail; the mobile box shows only when `mobile`, with a channel to the phone
+/// (message-preferences.md, items 5 and 22).
+pub(crate) fn form_of(notices: DueNotices, suffix: String, mobile: bool) -> DueNoticesForm {
     DueNoticesForm {
         suffix,
+        mobile,
         advance: DueNoticeChoice {
             chosen: notices.advance.is_some_and(|advance| advance.by.email),
             digest: notices.advance.is_some_and(|advance| advance.digest),
+            mobile: notices.advance.is_some_and(|advance| advance.by.sms),
         },
         days: notices.advance.map_or(DEFAULT_DAYS, |advance| advance.days),
         due: choice(notices.due),
@@ -52,13 +56,15 @@ pub(crate) fn form_of(notices: DueNotices, suffix: String) -> DueNoticesForm {
     }
 }
 
-/// The preferences the fields ending with `suffix` hold, keeping the SMS of `stored`, which
-/// the fields do not show (message-preferences.md, item 5); `None` when the days are not a
-/// number from 1 to 30 and a notice before the due date is asked for.
+/// The preferences the fields ending with `suffix` hold; without the mobile boxes
+/// (`mobile` false), the mobile transport of `stored` stays (message-preferences.md,
+/// items 5 and 22). `None` when the days are not a number from 1 to 30 and a notice before
+/// the due date is asked for.
 pub(crate) fn read_fields(
     fields: &[(String, String)],
     suffix: &str,
     stored: DueNotices,
+    mobile: bool,
 ) -> Option<DueNotices> {
     let value = |name: &str| {
         let name = format!("{name}{suffix}");
@@ -70,7 +76,11 @@ pub(crate) fn read_fields(
     let ticked = |name: &str| value(name).is_some();
     let by = |email: &str, kept: Option<Transports>| Transports {
         email: ticked(email),
-        sms: kept.is_some_and(|kept| kept.sms),
+        sms: if mobile {
+            ticked(&format!("{email}_celular"))
+        } else {
+            kept.is_some_and(|kept| kept.sms)
+        },
     };
     let message = |name: &str, digest: Option<&str>, kept: Option<DueNotice>| {
         let by = by(name, kept.map(|kept| kept.by));
@@ -83,8 +93,10 @@ pub(crate) fn read_fields(
     let advance = if advance_by.any() {
         let days = match value("dias").map(str::parse::<u8>) {
             Some(Ok(days)) if (1..=MAX_DAYS_BEFORE).contains(&days) => days,
-            // A notice by SMS alone keeps its days when the box is off.
-            _ if !advance_by.email => stored.advance.map_or(DEFAULT_DAYS, |advance| advance.days),
+            // A notice by mobile alone, its box not shown, keeps its days.
+            _ if !advance_by.email && !mobile => {
+                stored.advance.map_or(DEFAULT_DAYS, |advance| advance.days)
+            }
             _ => return None,
         };
         Some(AdvanceNotice {
@@ -118,7 +130,8 @@ pub(crate) fn section(
 ) -> DueNoticesSection {
     DueNoticesSection {
         action: format!("/equipe/leitores/{}/avisos", patron.id.0),
-        form: form_of(patron.due_notices, String::new()),
+        // `form_page` shows the mobile boxes when the library has a channel.
+        form: form_of(patron.due_notices, String::new(), false),
         auto_renew: (
             format!("/equipe/leitores/{}/renovacao", patron.id.0),
             patron.auto_renew,
@@ -158,7 +171,8 @@ pub(crate) async fn set_due_notices(
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Some(notices) = read_fields(&fields, "", stored.due_notices) else {
+    let mobile = state.phone.is_some();
+    let Some(notices) = read_fields(&fields, "", stored.due_notices, mobile) else {
         let refusal = PatronRefusal::DueNoticeDays;
         let page = FormPage {
             action: format!("/equipe/leitores/{id}/editar"),
@@ -222,7 +236,7 @@ pub(crate) async fn set_own_due_notices(
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Some(notices) = read_fields(&fields, "", stored) else {
+    let Some(notices) = read_fields(&fields, "", stored, state.phone.is_some()) else {
         return Redirect::to("/conta?aviso=avisos_dias#due-notices-title").into_response();
     };
     match tokio::task::spawn_blocking(move || accounts.set_due_notices(patron, notices)).await {
@@ -321,6 +335,7 @@ mod tests {
             ]),
             ".4",
             DueNotices::default(),
+            false,
         )
         .unwrap();
         assert_eq!(
@@ -331,15 +346,15 @@ mod tests {
                 ..DueNotices::default()
             }
         );
-        let form = form_of(read, ".4".to_owned());
+        let form = form_of(read, ".4".to_owned(), false);
         assert!(form.advance.chosen && form.due.chosen && form.due.digest && !form.advance.digest);
         assert_eq!(form.days, 5);
         assert_eq!(
-            read_fields(&fields(&[]), "", DueNotices::default()),
+            read_fields(&fields(&[]), "", DueNotices::default(), false),
             Some(DueNotices::default())
         );
         assert_eq!(
-            form_of(DueNotices::default(), String::new()).days,
+            form_of(DueNotices::default(), String::new(), false).days,
             DEFAULT_DAYS
         );
     }
@@ -351,13 +366,14 @@ mod tests {
                 read_fields(
                     &fields(&[("antes", "1"), ("dias", days)]),
                     "",
-                    DueNotices::default()
+                    DueNotices::default(),
+                    false
                 ),
                 None
             );
         }
         assert_eq!(
-            read_fields(&fields(&[("dias", "x")]), "", DueNotices::default()),
+            read_fields(&fields(&[("dias", "x")]), "", DueNotices::default(), false),
             Some(DueNotices::default())
         );
     }
@@ -385,6 +401,7 @@ mod tests {
             &fields(&[("emprestimo", "1"), ("devolucao", "1"), ("dias", "")]),
             "",
             stored,
+            false,
         )
         .unwrap();
         assert_eq!(read.hold, stored.hold);
@@ -396,11 +413,50 @@ mod tests {
             &fields(&[("reserva", "1"), ("reserva_resumo", "1")]),
             "",
             stored,
+            false,
         )
         .unwrap()
         .hold
         .unwrap();
         assert!(both.digest && both.by.email && both.by.sms);
-        assert!(!form_of(stored, String::new()).hold.chosen);
+        assert!(!form_of(stored, String::new(), false).hold.chosen);
+    }
+
+    #[test]
+    fn with_a_channel_the_mobile_boxes_are_read_and_shown() {
+        // Item 22 and edge case 21: the mobile box alone, and none for the others.
+        let stored = DueNotices {
+            checkin: Some(DueNotice {
+                digest: false,
+                by: Transports {
+                    email: false,
+                    sms: true,
+                },
+            }),
+            ..DueNotices::default()
+        };
+        let read = read_fields(
+            &fields(&[
+                ("emprestimo_celular", "1"),
+                ("antes_celular", "1"),
+                ("dias", "7"),
+            ]),
+            "",
+            stored,
+            true,
+        )
+        .unwrap();
+        let mobile = Transports {
+            email: false,
+            sms: true,
+        };
+        assert_eq!(read.checkout.map(|checkout| checkout.by), Some(mobile));
+        assert_eq!(
+            read.advance.map(|advance| (advance.days, advance.by)),
+            Some((7, mobile))
+        );
+        assert_eq!(read.checkin, None);
+        let form = form_of(read, String::new(), true);
+        assert!(form.mobile && form.checkout.mobile && !form.checkout.chosen);
     }
 }
