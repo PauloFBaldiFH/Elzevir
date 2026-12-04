@@ -12,7 +12,7 @@
    - each Work by ID, with preferred title, primary contributor (main entry, or first contributor if absent), classification, languages, and subjects;
    - the Instances of each Work by ID, with record version, title, edition, publisher, date, first ISBN, and category;
    - the Items of each Instance.
-3. The row shows up to 3 subjects per Work and counts the rest ("+N"). It shows up to 4 item badges per Instance and counts the rest ("+N items"). It also shows the total number of items and how many are available.
+3. The row shows up to 3 subjects per Work and counts the rest ("+N"). It shows up to 3 item badges per Instance and counts the rest ("+N items"). Each Instance also counts its items by indicator (item 23a).
 4. Badge: branch, location, call number, and accession number, with the desk indicator. Order: available first, then by accession number, with ties kept in creation order.
 
 ### Desk indicator
@@ -52,7 +52,7 @@
 17. Parameters: `q` (search), `after` (listing cursor), and `from` (first search result). A malformed cursor or one longer than 2,048 characters is read as the first page.
 18. The last row of a page loads the next one with HTMX when it becomes visible (`hx-trigger="intersect once"`), and the server returns only the rows. Without JavaScript, the same row is a link to the next page.
 19. The search form replaces the entire list with HTMX and changes the URL. Without JavaScript, it is a regular GET.
-20. The badge spells out the indicator as well as using color, and each indicator has its own icon shape (item 5 and 6), so color is never the only cue. Offscreen rows are not rendered (`content-visibility: auto`).
+20. Each indicator has its own icon shape (items 5 and 6) besides its color, so color is never the only cue. The badge does not repeat the indicator as visible text: it is spoken to screen readers ("Lost or damaged:" in a visually hidden span) and shown as the badge's tooltip. Offscreen rows are not rendered (`content-visibility: auto`).
 21. The screen follows the v9 sketch: a fixed bar with search and column buttons and a dotted background. Each family is a grid with five tracks (Authorities, Hub, Work, Instance, Items), each with its own heading. The Hub track disappears when the family has no Hub. Instance and Items share rows (`subgrid`), so items sit beside their Instance.
 21a. The "Authorities" and "Hub" buttons hide and show those columns across all families (`aria-pressed`). The choice is per user and stays in the browser (`localStorage`). Without JavaScript, the buttons are hidden and all columns stay visible. Hiding a column also hides its connectors.
 22. Each block is a card with a badge and color for its type ("Agent," "Work • por," "Instance • 2nd ed.") and labeled fields: authorized name on Agent; uniform title on Hub; work title, agents, classification, and subjects on Work; cover, title, imprint, ISBN, and material on Instance. An Instance found by search has a highlighted outline. The Authorities column is read-only for now and shows each Work's primary contributor, once per family. The cover is still a colored placeholder with title and ISBN (real covers: §6.4).
@@ -71,8 +71,12 @@
 
 ### Compact list and focus (task 2.4, part 1)
 
-27. Each family appears as a **compact row** (UI spec §20 item 2): first Instance's material icon, title (Hub or Work), "Hub" badge if a Hub, number of Works and Instances, agents as chips (each name once), first Work's classification, and "N of M available" across its Instances. With no items it says there are none.
-28. The row is the `<summary>` of a `<details>`, and the blocks with connectors (items 21 to 25) are its content. Opening the row **focuses the family**. Without JavaScript, the browser opens and closes it with a click, `Enter`, or space, and more than one may be open.
+27. Each family appears as a **compact card** (UI spec §20 item 2, catalog review sketch of 2026-12-04), in two columns in the canvas's order and colors:
+    - **Work** on the left (blue border): batch checkbox, first Instance's material icon, badge "Work · languages" ("Hub" for a Hub), the whole call number of the first item that has one (the first Work's classification when no item has one), the title (Hub or Work), the number of Works and Instances only for a Hub or a family with more than one Work, then agents and subjects as chips (each once).
+    - **Instances and items** on the right (green border with a gold top rule): the first 2 Instances of the family, each with a cover placeholder, "Instance" badge, title, edition, imprint, first ISBN, material, the summary of item 23a, and its first 3 item badges (item 3). The third badge ends with "(+N)" when the Instance has more items. Below the last Instance, a "(+N)" counts the Instances not shown. Each "(+N)" has a tooltip and an accessible name ("4 more items"). With no items, the Instance says so.
+    - The card does not repeat the availability count of the Instances. Inside `<summary>`, every part is a phrasing element laid out by CSS grid.
+    - While the family is open (item 28), the card shrinks to its first line and title: the canvas below shows the rest. Up to 60 rem wide, the two columns stack.
+28. The card is the `<summary>` of a `<details>`, and the blocks with connectors (items 21 to 25) are its content. Opening the row **focuses the family**. Without JavaScript, the browser opens and closes it with a click, `Enter`, or space, and more than one may be open.
 29. With the `elzevir-catalog.js` module, only one family is focused: opening one closes the previous one. The URL keeps focus in the fragment (`#f-w40`, `#f-h3`, the same token as the cursor without the key), so reloading or sending the link reopens the family if it is on the page. The breadcrumb at the top shows "Catalog › family title" while a family is focused.
 30. Keyboard outside text fields: `↑` and `↓` move between rows, `Enter` opens or closes, `Esc` closes the focused family and returns the cursor to its row, and `/` goes to search.
 31. Connectors are drawn when the family opens and redrawn when it changes size. A closed family has none.
@@ -106,7 +110,7 @@
 47. **Compact** is the unchanged family row from items 27 to 32. **Full** opens all families on the page with blocks and connectors, read-only. The server sends each `<details>` already open, including rows fetched by the next-page loader. Page size stays the same.
 48. In full mode, focus still works by family and level (items 37 to 45). Clicking or pressing `Enter` on a block focuses that level, and only that block loads the fields and edit form. Opening a family does not close the others, and the URL does not change on opening. `Esc` clears level focus and returns the cursor to the first block of the family without closing anything. A pending edit prompts first, as in item 40.
 49. Returning to compact closes all families except the one with a focused level, which becomes the focused family (item 29). Connectors are drawn only in visible families and redrawn when others enter view (item 31).
-50. Both modes retain batch selection checkboxes, the availability indicator, the item grid, "Check out" on the available badge, and export.
+50. Both modes retain batch selection checkboxes, the per-Instance indicator summary, the item grid, "Check out" on the available badge, and export.
 
 ## 2. Origin in Koha
 

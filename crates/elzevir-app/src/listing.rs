@@ -26,7 +26,7 @@ pub const PAGE_SIZE: NonZeroUsize = match NonZeroUsize::new(30) {
 };
 
 /// Item pills shown per Instance; the rest is counted as "+N".
-pub const PILLS_PER_INSTANCE: usize = 4;
+pub const PILLS_PER_INSTANCE: usize = 3;
 
 /// Subjects shown per Work; the rest is counted as "+N".
 pub const SUBJECTS_PER_WORK: usize = 3;
@@ -815,7 +815,7 @@ mod tests {
                 (ShelfSignal::Withdrawn, 1),
             ]
         );
-        assert_eq!((row.items, row.available, row.more_items), (7, 3, 3));
+        assert_eq!((row.items, row.available, row.more_items), (7, 3, 4));
         assert!(tally(&[]).is_empty());
     }
 
@@ -861,8 +861,8 @@ mod tests {
         };
         let row = instance_row(instance, Match::Family);
         let ids: Vec<i64> = row.pills.iter().map(|pill| pill.id.0).collect();
-        assert_eq!(ids, [5, 4, 2, 6]);
-        assert_eq!((row.items, row.available, row.more_items), (6, 4, 2));
+        assert_eq!(ids, [5, 4, 2]);
+        assert_eq!((row.items, row.available, row.more_items), (6, 4, 3));
     }
 
     struct Fake(Vec<Family>);

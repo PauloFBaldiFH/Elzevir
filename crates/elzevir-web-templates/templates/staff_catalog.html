@@ -103,12 +103,34 @@
     <li class="family" id="f-{{ family.head }}" data-head="{{ family.head }}">
      <details class="family-focus"{% if family.open || zoom == "full" %} open{% endif %}>
       <summary class="family-row">
-        <input type="checkbox" class="family-select" value="{{ family.head }}" aria-label="{{ t.get("selection-select") }}">
-        <svg class="row-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ family.icon }}"></use></svg>
-        <span class="row-title"><strong>{{ family.title }}</strong>{% if family.hub.is_some() %} <span class="row-hub">{{ t.get("staff-badge-hub") }}</span>{% endif %} <span class="row-shape">{{ family.shape_text(t) }}</span></span>
-        <span class="row-agents">{% for authority in family.authorities %}{% if !authority.subject %}<span class="chip chip-agent"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ authority.icon }}"></use></svg>{{ authority.name }}</span>{% endif %}{% endfor %}</span>
-        <span class="row-class call-number">{% if let Some(classification) = family.classification %}{{ classification }}{% endif %}</span>
-        {% if family.items == 0 %}<span class="row-avail">{{ t.get("opac-availability-no-items") }}</span>{% else %}<span class="row-avail{% if family.available > 0 %} signal-available{% endif %}">{{ family.availability_text(t) }}</span>{% endif %}
+        <span class="compact-work">
+          <span class="compact-work-top">
+            <input type="checkbox" class="family-select" value="{{ family.head }}" aria-label="{{ t.get("selection-select") }}">
+            <svg class="row-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ family.icon }}"></use></svg>
+            <span class="entity-pill">{% if family.hub.is_some() %}{{ t.get("staff-badge-hub") }}{% else %}{{ t.get("staff-badge-work") }}{% endif %}{% for language in family.languages() %} · {{ language }}{% endfor %}</span>
+            {% if let Some(call_number) = family.call_number %}<span class="row-class call-number">{{ call_number }}</span>{% endif %}
+          </span>
+          <strong class="row-title">{{ family.title }}</strong>
+          {% if family.hub.is_some() || family.works.len() > 1 %}<span class="row-shape">{{ family.shape_text(t) }}</span>{% endif %}
+          <span class="row-agents">{% for authority in family.authorities %}{% if !authority.subject %}<span class="chip chip-agent"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ authority.icon }}"></use></svg>{{ authority.name }}</span>{% endif %}{% endfor %}{% for subject in family.subjects() %}<span class="chip chip-subject"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ subject.icon }}"></use></svg>{{ subject.name }}</span>{% endfor %}</span>
+        </span>
+        <span class="compact-editions">
+          {% for instance in family.compact_instances() %}
+          <span class="compact-instance{% if instance.found %} found{% endif %}">
+            <span class="compact-cover book-cover cover-{{ instance.cover }}" aria-hidden="true"><span>{{ instance.title }}</span></span>
+            <span class="compact-instance-body">
+              <span class="compact-instance-head"><span class="entity-pill">{{ t.get("staff-badge-instance") }}</span> <strong>{{ instance.title }}</strong>{% if let Some(edition) = instance.edition %} <span class="muted">{{ edition }}</span>{% endif %}</span>
+              <span class="compact-instance-meta">{% if let Some(imprint) = instance.imprint %}{{ imprint }}{% endif %}{% if let Some(isbn) = instance.isbn %} · <span class="isbn">ISBN {{ isbn }}</span>{% endif %}{% for badge in instance.material %} · {{ t.get(badge.label_key) }}{% endfor %}</span>
+              {% if instance.items == 0 %}<span class="compact-none">{{ t.get("opac-availability-no-items") }}</span>{% else %}
+              <span class="items-summary"><strong>{{ instance.items_text(t) }}</strong>{% for counted in instance.signals %} <span class="signal-count {{ counted.signal_class }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ counted.signal_icon }}"></use></svg>{{ counted.text }}</span>{% endfor %}</span>
+              <span class="compact-items">
+                {% for pill in instance.pills %}<span class="compact-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ pill.signal_icon }}"></use></svg><span class="visually-hidden">{{ t.get(pill.signal_key) }}: </span><span class="compact-pill-text">{{ pill.text }}</span>{% if let Some(due) = pill.due %} <span class="pill-due">{{ t.get_with("loans-due", "date", due) }}</span>{% endif %}{% if loop.last && instance.more_items > 0 %}<span class="compact-more" title="{{ instance.more_items_label(t) }}" aria-label="{{ instance.more_items_label(t) }}">(+{{ instance.more_items }})</span>{% endif %}</span>{% endfor %}
+              </span>{% endif %}
+            </span>
+          </span>
+          {% endfor %}
+          {% if family.more_instances() > 0 %}<span class="compact-more compact-more-instances" title="{{ family.more_instances_text(t) }}" aria-label="{{ family.more_instances_text(t) }}">(+{{ family.more_instances() }})</span>{% endif %}
+        </span>
       </summary>
       <div class="family-grid{% if family.hub.is_none() %} no-hub{% endif %}">
       <div class="track track-auth">
@@ -231,7 +253,7 @@
           <li class="items-summary" aria-label="{{ t.get("staff-items-summary") }}"><strong>{{ instance.items_text(t) }}</strong>{% for counted in instance.signals %} <span class="signal-count {{ counted.signal_class }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ counted.signal_icon }}"></use></svg>{{ counted.text }}</span>{% endfor %}</li>
           {% endif %}
           {% for pill in instance.pills %}
-          <li class="item-pill {{ pill.signal_class }}" data-item="{{ pill.item }}" data-parent="i{{ instance.id }}"{% if loop.first %} data-cord-label="{{ t.get("staff-cord-items") }}"{% endif %}>{% include "staff_item_pill.html" %}</li>
+          <li class="item-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}" data-item="{{ pill.item }}" data-parent="i{{ instance.id }}"{% if loop.first %} data-cord-label="{{ t.get("staff-cord-items") }}"{% endif %}>{% include "staff_item_pill.html" %}</li>
           {% endfor %}
           {% if instance.more_items > 0 %}
           <li class="item-pill more-items" data-parent="i{{ instance.id }}"><a href="/record/{{ instance.id }}">{{ instance.more_items_text(t) }}</a></li>

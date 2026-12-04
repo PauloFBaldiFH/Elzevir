@@ -366,16 +366,22 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     assert!(html.contains("Garnier, 1899"));
     // Each family is a compact row that opens into its blocks; none is open while browsing.
     assert!(html.contains(r#"<li class="family" id="f-w1" data-head="w1">"#));
-    assert!(html.contains("One work, one instance"));
-    assert!(html.contains("0 of 1 available"));
-    assert!(html.contains("1 of 1 available"));
+    // The compact card (listing.md, item 27): the Work with the whole call number of its
+    // first Item, then its Instance with the count by signal and its Items, whose signal is
+    // said by colour, icon and words for screen readers, never by visible text.
+    assert!(!html.contains("One work, one instance"));
+    assert!(html.contains(r#"<span class="row-class call-number">869.3 A848d</span>"#));
+    assert!(html.contains(r#"<span class="compact-instance">"#));
+    assert!(html.contains(
+        r#"<span class="compact-pill signal-out-of-circulation" title="Lost or damaged"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="visually-hidden">Lost or damaged: </span><span class="compact-pill-text">Main Library | 869.3 A848d | T1</span></span>"#
+    ));
     // The agent's kind, and each Item's signal, carry their icon (bibframe-completo.md, 17b).
     assert!(html.contains(
         r#"<span class="chip chip-agent"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#agent-person"></use></svg>Assis, Machado de</span>"#
     ));
     assert!(!html.contains("<details class=\"family-focus\" open>"));
     assert!(html.contains(
-        r#"<use href="/static/elzevir-icons.svg#content-text"></use></svg><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="item-signal">Lost or damaged</span> <span class="item-pill-text">Main Library | 869.3 A848d | T1</span></li>"#
+        r#"<use href="/static/elzevir-icons.svg#content-text"></use></svg><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="item-signal visually-hidden">Lost or damaged: </span><span class="item-pill-text">Main Library | 869.3 A848d | T1</span></li>"#
     ));
     // Each Instance counts its Items by signal above the pills (listing.md, item 23a).
     assert!(html.contains(
@@ -436,7 +442,7 @@ async fn the_full_view_opens_every_family_of_the_page_and_the_rows_that_follow()
     );
     // Selection, signal and export stay (interface §24.5, item 3).
     assert_eq!(full.matches(r#"class="family-select""#).count(), 30);
-    assert!(full.contains("1 of 1 available"));
+    assert!(full.contains(r#"<span class="signal-count signal-available">"#));
     let rows = body(
         send(
             &app,
