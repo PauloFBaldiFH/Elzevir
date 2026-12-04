@@ -11,7 +11,7 @@ publish.workspace = true
 [dependencies]
 elzevir-app.workspace = true
 elzevir-domain.workspace = true
-rusqlite.workspace = true
+rusqlite = { workspace = true, features = ["functions"] }
 url.workspace = true
 serde.workspace = true
 serde_json.workspace = true
