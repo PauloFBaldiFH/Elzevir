@@ -838,3 +838,6 @@ storage-failed-integrity = Integrity check failed. Check the remote copy.
 storage-failed-read = Download interrupted. Check the connection and try again.
 storage-failed-missing = Remote copy not found. Check the WebDAV folder.
 storage-failed-denied = Access denied. Check the WebDAV username, password and permissions.
+storage-review-retry = Review and retry
+storage-folder-unavailable = Destination folder unavailable. Choose an existing folder.
+storage-folder-unwritable = Cannot create the file. Check folder permissions and free space.

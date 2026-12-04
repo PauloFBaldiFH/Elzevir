@@ -1022,8 +1022,14 @@ fn failed_recovery_offers_guidance_in_a_compact_terminal() {
     panel.section = elzevir_panel::Section::Backup;
     panel.backups.page = elzevir_panel::BackupPage::Restore;
     if let Mode::Live(state) = &mut panel.mode {
-        state.snapshot.as_mut().unwrap().operations.recovery_result =
-            Some(("archive.age".into(), "op-failed"));
+        let ops = &mut state.snapshot.as_mut().unwrap().operations;
+        ops.recovery_retry = Some(elzevir_panel::CloudOperation::RecoverObject {
+            id: "a".repeat(32),
+            binding: "binding".into(),
+            destination: "WebDAV".into(),
+            folder: "/backup".into(),
+        });
+        ops.recovery_result = Some(("archive.age".into(), "op-failed"));
     }
     for (language, hint) in [
         (
@@ -1035,6 +1041,14 @@ fn failed_recovery_offers_guidance_in_a_compact_terminal() {
             "Confira a conexão e tente outra pasta onde possa salvar arquivos.",
         ),
     ] {
-        assert!(sized_screen(&panel, language, 80, 24).contains(hint));
+        let screen = sized_screen(&panel, language, 80, 24);
+        assert!(screen.contains(hint));
+        let retry = if language == "en" {
+            "Review and retry"
+        } else {
+            "Revisar e tentar novamente"
+        };
+        assert!(screen.contains(retry), "{screen}");
+        assert!(!screen.contains("Check recovered archive"));
     }
 }

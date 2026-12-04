@@ -97,7 +97,7 @@ struct Collector {
     cpu: Option<f32>,
     process_sample: Option<(sysinfo::Pid, u64, Instant)>,
     diagnostics: crate::diagnostics::Context,
-    recovery_job: Option<(String, String)>,
+    recovery_job: Option<(String, elzevir_panel::CloudOperation)>,
     manual_job: Option<String>,
     manual_export_refused: bool,
     operation_result: Option<&'static str>,
@@ -284,30 +284,7 @@ impl Collector {
         let Ok(view) = crate::admin::operations(&info) else {
             return result;
         };
-        result.recovery_result = self.recovery_job.as_ref().and_then(|(id, path)| {
-            view.jobs.iter().find(|j| &j.id == id).map(|j| {
-                use crate::operations::StorageFailure;
-                let label = match (j.state, j.storage_failure) {
-                    (crate::operations::State::Failed, Some(StorageFailure::Occupied)) => {
-                        "storage-failed-occupied"
-                    }
-                    (crate::operations::State::Failed, Some(StorageFailure::Integrity)) => {
-                        "storage-failed-integrity"
-                    }
-                    (crate::operations::State::Failed, Some(StorageFailure::RemoteDenied)) => {
-                        "storage-failed-denied"
-                    }
-                    (crate::operations::State::Failed, Some(StorageFailure::RemoteMissing)) => {
-                        "storage-failed-missing"
-                    }
-                    (crate::operations::State::Failed, Some(StorageFailure::ReadInterrupted)) => {
-                        "storage-failed-read"
-                    }
-                    _ => job_state(j.state),
-                };
-                (path.clone(), label)
-            })
-        });
+        observe_recovery(self.recovery_job.as_ref(), &view.jobs, &mut result);
         result.cloud_authorization_uri = view.authorization_uri;
         result.keep = Some(view.policy.keep);
         result.plan_attempts = Some(plan_attempts(&view.jobs));
@@ -560,14 +537,8 @@ impl Collector {
         if let Operation::Cloud(action) = operation {
             let info = crate::runtime_info::read(&self.directory.join(crate::runtime_info::NAME))?;
             let job = crate::admin::cloud(&info, crate::cloud::intention(action)?)?;
-            if let elzevir_panel::CloudOperation::RecoverObject { id, folder, .. } = action {
-                self.recovery_job = Some((
-                    job.id,
-                    Path::new(folder)
-                        .join(format!("elzevir-{id}.age"))
-                        .display()
-                        .to_string(),
-                ));
+            if matches!(action, elzevir_panel::CloudOperation::RecoverObject { .. }) {
+                self.recovery_job = Some((job.id, action.clone()));
             }
             return Ok(());
         }
@@ -853,6 +824,77 @@ fn plan_attempts(
     latest
 }
 
+fn observe_recovery(
+    recovery_job: Option<&(String, elzevir_panel::CloudOperation)>,
+    jobs: &[crate::operations::Job],
+    result: &mut elzevir_panel::Operations,
+) {
+    result.recovery_result = recovery_job.and_then(|(job_id, action)| {
+        let elzevir_panel::CloudOperation::RecoverObject {
+            id,
+            folder,
+            binding,
+            ..
+        } = action
+        else {
+            return None;
+        };
+        jobs.iter().find(|j| &j.id == job_id).map(|j| {
+            use crate::operations::StorageFailure;
+            let label = match (j.state, j.storage_failure) {
+                (
+                    crate::operations::State::Failed,
+                    Some(StorageFailure::DestinationUnavailable),
+                ) => "storage-folder-unavailable",
+                (crate::operations::State::Failed, Some(StorageFailure::DestinationUnwritable)) => {
+                    "storage-folder-unwritable"
+                }
+                (crate::operations::State::Failed, Some(StorageFailure::Occupied)) => {
+                    "storage-failed-occupied"
+                }
+                (crate::operations::State::Failed, Some(StorageFailure::Integrity)) => {
+                    "storage-failed-integrity"
+                }
+                (crate::operations::State::Failed, Some(StorageFailure::RemoteDenied)) => {
+                    "storage-failed-denied"
+                }
+                (crate::operations::State::Failed, Some(StorageFailure::RemoteMissing)) => {
+                    "storage-failed-missing"
+                }
+                (crate::operations::State::Failed, Some(StorageFailure::ReadInterrupted)) => {
+                    "storage-failed-read"
+                }
+                _ => job_state(j.state),
+            };
+            if can_retry_recovery(j.state, binding, id, result) {
+                result.recovery_retry = Some(action.clone());
+            }
+            (
+                Path::new(folder)
+                    .join(format!("elzevir-{id}.age"))
+                    .display()
+                    .to_string(),
+                label,
+            )
+        })
+    });
+}
+
+fn can_retry_recovery(
+    state: crate::operations::State,
+    binding: &str,
+    id: &str,
+    observed: &elzevir_panel::Operations,
+) -> bool {
+    use crate::operations::State;
+    matches!(state, State::Failed | State::Interrupted)
+        && observed
+            .object_destination
+            .as_ref()
+            .is_some_and(|(_, current)| current == binding)
+        && observed.recovery_copies.iter().any(|(copy, _)| copy == id)
+}
+
 fn job_state(state: crate::operations::State) -> &'static str {
     match state {
         crate::operations::State::Queued => "op-queued",
@@ -872,6 +914,31 @@ fn receipt_time(seconds: i64) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retry_requires_a_finished_failure_and_the_original_receipt_and_binding() {
+        use crate::operations::State;
+        let mut observed = elzevir_panel::Operations {
+            object_destination: Some(("WebDAV".into(), "account".into())),
+            recovery_copies: vec![("backup".into(), String::new())],
+            ..Default::default()
+        };
+        for state in [State::Queued, State::Running, State::Completed] {
+            assert!(!can_retry_recovery(state, "account", "backup", &observed));
+        }
+        for state in [State::Failed, State::Interrupted] {
+            assert!(can_retry_recovery(state, "account", "backup", &observed));
+            assert!(!can_retry_recovery(state, "changed", "backup", &observed));
+            assert!(!can_retry_recovery(state, "account", "other", &observed));
+        }
+        observed.recovery_copies.clear();
+        assert!(!can_retry_recovery(
+            State::Failed,
+            "account",
+            "backup",
+            &observed
+        ));
+    }
 
     #[test]
     fn plan_attempts_follow_acceptance_order_and_keep_the_observed_destination() {

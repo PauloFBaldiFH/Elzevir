@@ -838,3 +838,6 @@ storage-failed-integrity = Falha de integridade. Confira a cópia remota.
 storage-failed-read = Download interrompido. Confira a conexão e tente novamente.
 storage-failed-missing = Cópia remota não encontrada. Confira a pasta WebDAV.
 storage-failed-denied = Acesso negado. Confira o usuário, a senha e as permissões no WebDAV.
+storage-review-retry = Revisar e tentar novamente
+storage-folder-unavailable = Pasta de destino indisponível. Escolha uma pasta existente.
+storage-folder-unwritable = Falha ao criar o arquivo. Confira as permissões e o espaço livre.

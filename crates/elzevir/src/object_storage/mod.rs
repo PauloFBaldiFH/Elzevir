@@ -289,6 +289,8 @@ pub(crate) const OCCUPIED: &str =
 
 pub(crate) const CORRUPT: &str = "The remote contents differ from the selected file.";
 pub(crate) const DENIED: &str = "Check the account and its folder permissions.";
+pub(crate) const FOLDER_MISSING: &str = "Choose an existing destination folder.";
+pub(crate) const FOLDER_UNWRITABLE: &str = "Choose a writable destination folder.";
 pub(crate) const MISSING: &str = "The object or folder was not found.";
 pub(crate) const INTERRUPTED: &str = "Reading the remote file was interrupted.";
 async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
@@ -301,8 +303,7 @@ async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or(Path::new("."));
-    let mut stage = tempfile::NamedTempFile::new_in(parent)
-        .map_err(|_| "Choose a writable destination folder.")?;
+    let mut stage = tempfile::NamedTempFile::new_in(parent).map_err(|_| FOLDER_UNWRITABLE)?;
     verify(op, digest, stage.as_file_mut()).await?;
     stage
         .as_file()
@@ -376,7 +377,7 @@ pub(crate) fn recover_copy(
     folder: &Path,
 ) -> Result<(), String> {
     if !folder.is_absolute() || !folder.is_dir() {
-        return Err("Choose an existing destination folder.".into());
+        return Err(FOLDER_MISSING.into());
     }
     let t = target(dir)?;
     if t.binding() != binding {
