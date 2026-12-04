@@ -3,23 +3,34 @@
 
 use std::time::{Duration, Instant};
 
+use elzevir_app::reports::catalog::{INTEGER_AGGREGATES, INVENTORY_SOURCE};
 use elzevir_app::reports::studio::{Cell, Definition, Field, Preview, PreviewError};
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::limits::Limit;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Error, PrepFlags, Result};
 
+type InventoryRow = [i64; Field::ALL.len()];
+
 const SOURCE_LIMIT: usize = 1000;
 const ROW_LIMIT: usize = 100;
 const BYTE_LIMIT: usize = 128 * 1024;
+const SCALAR_FUNCTIONS: [&str; 4] = ["coalesce", "nullif", "abs", "round"];
+
+fn allowed_function(name: &str) -> bool {
+    INTEGER_AGGREGATES
+        .iter()
+        .chain(&SCALAR_FUNCTIONS)
+        .any(|allowed| name.eq_ignore_ascii_case(allowed))
+}
 
 /// One fixed read, complete before creating the isolated connection. The sentinel
 /// distinguishes an exact 1,000-item inventory from a sample.
-pub(super) fn sample(source: &Connection) -> Result<Vec<[i64; 5]>> {
+pub(super) fn sample(source: &Connection) -> Result<Vec<InventoryRow>> {
     sample_after(source, None)
 }
 
-pub(super) fn sample_after(source: &Connection, after: Option<i64>) -> Result<Vec<[i64; 5]>> {
+pub(super) fn sample_after(source: &Connection, after: Option<i64>) -> Result<Vec<InventoryRow>> {
     let projection = "SELECT id, instance_id, home_branch, holding_branch, withdrawn FROM items";
     let range = if after.is_some() {
         " WHERE id > ?1"
@@ -58,7 +69,7 @@ pub(super) fn visit_snapshot(
 
 /// Carry an internal Item ID even when the librarian projects only nonunique fields.
 pub(super) fn block_page(
-    items: &[[i64; 5]],
+    items: &[InventoryRow],
     mut definition: Definition,
     value: i64,
 ) -> Result<(Preview, Option<i64>), PreviewError> {
@@ -68,10 +79,10 @@ pub(super) fn block_page(
     let selected = definition
         .columns
         .iter()
-        .position(|field| *field == Field::ItemId);
+        .position(|field| *field == Field::ROW_KEY);
     let key = selected.unwrap_or(definition.columns.len());
     if selected.is_none() {
-        definition.columns.push(Field::ItemId);
+        definition.columns.push(Field::ROW_KEY);
     }
     let query = definition.sql().ok_or(PreviewError::Refused)?;
     let mut result = preview(items, &query, value).map_err(|_| PreviewError::Refused)?;
@@ -98,23 +109,13 @@ fn authorize(ctx: AuthContext<'_>) -> Authorization {
     let allowed = match ctx.action {
         AuthAction::Select => true,
         AuthAction::Read {
-            table_name: "inventory_v1",
+            table_name: INVENTORY_SOURCE,
             column_name,
         } => {
             // SQLite uses an empty column for count(*).
-            matches!(
-                column_name,
-                "" | "item_id"
-                    | "instance_id"
-                    | "home_branch_id"
-                    | "holding_branch_id"
-                    | "withdrawn"
-            )
+            column_name.is_empty() || Field::from_sql_name(column_name).is_some()
         }
-        AuthAction::Function { function_name } => matches!(
-            function_name,
-            "count" | "sum" | "min" | "max" | "avg" | "coalesce" | "nullif" | "abs" | "round"
-        ),
+        AuthAction::Function { function_name } => allowed_function(function_name),
         _ => false,
     };
     if allowed {
@@ -124,11 +125,22 @@ fn authorize(ctx: AuthContext<'_>) -> Authorization {
     }
 }
 
-fn isolate(items: &[[i64; 5]]) -> Result<Connection> {
+fn isolate(items: &[InventoryRow]) -> Result<Connection> {
     let mut db = Connection::open_in_memory()?;
-    db.execute_batch("PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF;
-        CREATE TABLE inventory_v1(item_id INTEGER PRIMARY KEY, instance_id INTEGER NOT NULL,
-        home_branch_id INTEGER NOT NULL, holding_branch_id INTEGER NOT NULL, withdrawn INTEGER NOT NULL) STRICT")?;
+    let columns = Field::ALL
+        .map(|field| {
+            let constraint = if field == Field::ROW_KEY {
+                "PRIMARY KEY"
+            } else {
+                "NOT NULL"
+            };
+            format!("{} {} {constraint}", field.name(), Field::SQL_TYPE)
+        })
+        .join(", ");
+    db.execute_batch(&format!(
+        "PRAGMA temp_store=MEMORY; PRAGMA trusted_schema=OFF;
+        CREATE TABLE {INVENTORY_SOURCE}({columns}) STRICT"
+    ))?;
     {
         let tx = db.transaction()?;
         {
@@ -184,52 +196,23 @@ fn within_preview_language(sql: &str) -> bool {
                 .take_while(|c| c.is_ascii_alphanumeric() || **c == b'_')
                 .count();
             let (word, tail) = chars.split_at(len);
-            if word.eq_ignore_ascii_case(b"select") {
+            let Ok(identifier) = std::str::from_utf8(word) else {
+                return false;
+            };
+            if identifier.eq_ignore_ascii_case("select") {
                 selects += 1;
-            } else if word.eq_ignore_ascii_case(b"inventory_v1") {
+            } else if identifier.eq_ignore_ascii_case(INVENTORY_SOURCE) {
                 sources += 1;
             } else if !word.iter().all(u8::is_ascii_digit)
+                && Field::from_sql_name(identifier).is_none()
+                && !allowed_function(identifier)
                 && ![
-                    "from",
-                    "where",
-                    "as",
-                    "order",
-                    "group",
-                    "by",
-                    "having",
-                    "asc",
-                    "desc",
-                    "and",
-                    "or",
-                    "not",
-                    "is",
-                    "null",
-                    "limit",
-                    "distinct",
-                    "case",
-                    "when",
-                    "then",
-                    "else",
-                    "end",
-                    "between",
-                    "count",
-                    "sum",
-                    "min",
-                    "max",
-                    "avg",
-                    "abs",
-                    "round",
-                    "coalesce",
-                    "nullif",
-                    "value",
-                    "item_id",
-                    "instance_id",
-                    "home_branch_id",
-                    "holding_branch_id",
-                    "withdrawn",
+                    "from", "where", "as", "order", "group", "by", "having", "asc", "desc", "and",
+                    "or", "not", "is", "null", "limit", "distinct", "case", "when", "then", "else",
+                    "end", "between", "value",
                 ]
                 .iter()
-                .any(|allowed| word.eq_ignore_ascii_case(allowed.as_bytes()))
+                .any(|allowed| identifier.eq_ignore_ascii_case(allowed))
             {
                 return false;
             }
@@ -251,7 +234,7 @@ pub(super) fn accepts_sql(sql: &str) -> bool {
     preview(&[], sql, 0).is_ok()
 }
 
-pub(super) fn preview(items: &[[i64; 5]], sql: &str, value: i64) -> Result<Preview> {
+pub(super) fn preview(items: &[InventoryRow], sql: &str, value: i64) -> Result<Preview> {
     if !within_preview_language(sql) {
         return Err(Error::InvalidQuery);
     }

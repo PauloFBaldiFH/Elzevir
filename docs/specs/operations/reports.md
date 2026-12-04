@@ -99,6 +99,12 @@ anonymization. The report never reads the patron ID.
 
 ## Reporting Studio • first analytical surface
 
+The v1 inventory dictionary is the shared catalog for the block palette,
+SQL field lookup, isolated projection and its permitted integer operations.
+Previews and downloads preserve the selected column order. JSON retains
+numeric values and NULL for computed expressions. Saved v1 identifiers and
+the order of the five fields in the dictionary are stable.
+
 The item preview uses the `inventory_v1` relation. Each row corresponds
 to one institution item, including withdrawn items. The required integer
 fields are `item_id`, `instance_id`, `home_branch_id`,

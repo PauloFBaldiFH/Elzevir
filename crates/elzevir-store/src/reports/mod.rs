@@ -299,6 +299,35 @@ mod studio_tests {
     use elzevir_app::reports::studio::Cell;
 
     #[test]
+    fn inventory_catalog_matches_v1_fields_and_sql_results() {
+        use elzevir_app::reports::studio::Field;
+        let expected = [
+            "item_id",
+            "instance_id",
+            "home_branch_id",
+            "holding_branch_id",
+            "withdrawn",
+        ];
+        assert_eq!(Field::ALL.map(Field::name), expected);
+        let sample = [[11, 37, 2, 5, 0]];
+        for (field, value) in expected.into_iter().zip(sample[0]) {
+            let sql =
+                format!("SELECT {field} FROM inventory_v1 WHERE {field} = :value ORDER BY item_id");
+            let definition = Definition::try_from_sql(&sql).unwrap();
+            let result = studio::block_page(&sample, definition, value).unwrap().0;
+            assert_eq!(result.columns, [field]);
+            assert_eq!(result.rows, [vec![Some(Cell::Integer(value))]]);
+            let aggregate =
+                format!("SELECT sum({field}), nullif({field}, {field}) FROM inventory_v1");
+            let result = studio::preview(&sample, &aggregate, 0).unwrap();
+            assert_eq!(result.rows, [vec![Some(Cell::Integer(value)), None]]);
+        }
+        assert!(!studio::accepts_sql(
+            "SELECT missing_field FROM inventory_v1"
+        ));
+    }
+
+    #[test]
     fn preview_groups_only_the_copied_items_and_binds_the_threshold() {
         let source = Connection::open_in_memory().unwrap();
         source

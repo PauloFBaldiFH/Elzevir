@@ -36,8 +36,8 @@
   }
   const fields = new Map(Array.from(form.querySelectorAll("[data-field]"), el => [el.dataset.field, el.textContent]));
   const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
-  const comparisons = new Map([["equal", "="], ["not_equal", "<>"], ["less", "<"],
-    ["less_or_equal", "<="], ["greater", ">"], ["greater_or_equal", ">="]]);
+  const comparisons = new Map(Array.from(form.querySelectorAll("[data-symbol]"),
+    el => [el.dataset.op, el.dataset.symbol]));
   const labels = document.querySelector("#studio-labels").content;
   const label = key => labels.querySelector('[data-label="' + key + '"]').textContent;
   const past = [], future = [];
