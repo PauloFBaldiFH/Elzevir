@@ -1656,8 +1656,10 @@ dependencies = [
 name = "elzevir-ai"
 version = "0.1.0-alpha.2"
 dependencies = [
+ "base64 0.22.1",
  "elzevir-data",
  "elzevir-domain",
+ "image",
  "rcgen",
  "reqwest",
  "rustls",
