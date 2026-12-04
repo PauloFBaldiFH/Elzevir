@@ -9,7 +9,10 @@ Task 8.2 is delivered in five parts:
 - **8.2a**: one set of preferences for the six messages, with the transports, for patrons and categories; the hold notice follows the patron's preference (items 1 to 8).
 - **8.2b**: the switch brings every message's preferences, with SMS (item 9).
 - **8.2c**: the checkout and check-in notices, queued at the desk (items 10 to 12).
-- **8.2d**: SMS: the patron's SMS number (with what the switch brings of it), a sender configured in `elzevir.toml` (off by default), and the queue sending SMS notices.
+- **8.2d**: messages to the phone (items 13 to 18; Paulo approved the design on 2026-12-04), in three parts:
+  - **d-1**: the patron's mobile number, and what the switch brings of it;
+  - **d-2**: the WhatsApp and SMS channels, the queue and the short texts;
+  - **d-3**: Telegram.
 - **8.2e**: the proof on the oracle: the notices queued on the same day match Koha's set.
 
 ## 1. Behavior
@@ -29,7 +32,7 @@ Task 8.2 is delivered in five parts:
 2. **Transports.** Each preference names its transports: e-mail, SMS, or both (Koha's `borrower_message_transport_preferences`). A preference with no transport is no preference. Koha's `phone` and `itiva` transports need telephone services the Elzevir does not have.
 3. **Patron and category.** A patron and a patron category each have at most one preference per message, with its transports, its digest where the message has one, and its days for the notice before the due date. A new patron starts with a copy of the category's (Koha: `SetMessagingPreferencesFromDefaults`); a later change to the category does not change its patrons ([due notices](due-notices.md), item 2).
 4. **Writes.** `patrons.set_due_notices` replaces all of a patron's preferences, with the patrons permission or by the patron on the OPAC; `circ.set_due_notices` replaces a category's, with administration permission ([due notices](due-notices.md), item 3). Days outside 1 to 30, a digest for the checkout or check-in, or an unknown patron or category are refused without writes.
-5. **SMS on the screens.** The SMS boxes appear only when the library has an SMS sender (8.2d), as Koha's form shows the SMS column only with `SMSSendDriver`. Until then a preference keeps its SMS transport when the form saves it, so a preference the switch brought is not lost.
+5. **The mobile transport on the screens.** Its boxes appear only when the library has a channel to the phone (item 15), as Koha's form shows the SMS column only with `SMSSendDriver`. Until then a preference keeps its SMS transport when the form saves it, so a preference the switch brought is not lost.
 6. **Screens.** The patron's form (`/equipe/leitores/{id}/avisos`), the OPAC account (`/conta/avisos`) and each category's row on the "Notices" screen (`/equipe/admin/avisos/vencimento`) show the six messages, each a box with its transports, digest and days under it.
 7. **The hold notice** follows the patron's "hold waiting" preference, in place of the category's choice of e-mail and print of [notices](notices.md), item 23. E-mail goes to the patron's address. A patron with the preference who cannot get any of its transports (no e-mail address, and no SMS sender or number) gets one printed notice instead, as Koha prints the `HOLD` letter (`_koha_notify_reserve`). A patron with no preference gets no notice. Until 8.2d, SMS is not sent: a preference with SMS alone gives a printed notice.
 8. **The stored choices of the Elzevir before 8.2a** (migration 93). The notices before and on the due date and the automatic renewal result keep their days and digest, by e-mail. A category's hold notice with e-mail, print or both becomes the category's "hold waiting" preference by e-mail, and every patron of the category gets a copy, since the category's choice used to apply to them all. A patron without an e-mail address still gets the printed notice (item 7); a patron with one now gets the e-mail where only print was chosen.
@@ -37,6 +40,13 @@ Task 8.2 is delivered in five parts:
 10. **The checkout and check-in notices** (8.2c). A checkout queues a notice of the loan for a patron with the "checkout" preference, and a check-in that ends a loan queues one for a patron with the "check-in" preference (Koha: `SendCirculationAlert`, letters `CHECKOUT` and `CHECKIN`). The checkout notice comes from the branch whose rules the loan follows (the Item's holding branch, Koha's `CircControl`) and gives the due date; the check-in notice comes from the desk's branch. Each goes out on the sender's next pass, like the other notices; the library may write its own text for each ([notices](notices.md), items 34 to 37).
 11. **One notice for a visit.** While the patron's notice of the same kind and transport has not gone out, a new checkout or check-in adds its Item to it instead of queuing another (Koha: `C4::Message::find_last_message` and `append`). A patron without an e-mail address gets the notice as failed, where Koha's queue ends after its sender finds no address, and the Items of that day join it. Until 8.2d, a preference by SMS alone queues nothing.
 12. **What queues nothing.** A renewal at the desk sends no notice, as Koha with `RenewalSendNotice` off, its default. A check-in of an Item not on loan (a local use) has no patron. The switch does not bring Koha's queue, so a notice Koha had not sent stays with Koha.
+
+13. **Messages to the phone.** Koha's `sms` transport is the Elzevir's "mobile" transport: the patron chooses e-mail, mobile or both, and the switch brings Koha's SMS choices to it. Which channel carries a message to the phone is the library's choice, not the patron's, as in Koha Nexus, whose driver sends Koha's SMS notices by Telegram or WhatsApp (`SMS::Send::KohaEasy::Gateway`).
+14. **The mobile number** (d-1). A patron has at most one mobile number, stored complete: `+`, the country code and the number (E.164). A typed number is completed with the library's country and area code (`[notices] country` and `area` of `elzevir.toml`; Brazil and no area code by default), by Koha Nexus's rules (`KohaEasy::Messaging::normalize_phone`): punctuation, the trunk zero and the carrier code go; a Brazilian number gets the area code when it has none and the ninth digit of a mobile; a Brazilian landline (eight digits from 2 to 5) is kept, since WhatsApp may reach it; a number with an unknown area code, or that makes no number, is refused. The switch brings Koha's `smsalertnumber` by these rules, and the report counts the numbers complete, corrected, landlines and left out. The number is personal data: anonymizing a patron removes it ([LGPD](lgpd.md)), and the export carries it. Until a channel is configured, the patron's form does not show it and saving keeps it.
+15. **Channels** (d-2, d-3). Each is off until `elzevir.toml` configures it, with its token in an environment variable as the mail server's password: WhatsApp, through an Evolution API v2 gateway or a gateway that takes Koha Nexus's JSON body; Telegram, through the library's bot; SMS, through a provider that takes the same JSON body. A message to the phone goes by Telegram when the patron linked the number to the bot, else by WhatsApp, else by SMS, as Koha Nexus tries Telegram before WhatsApp.
+16. **Short texts** (d-2). Each notice has a short text for the phone, built in and replaceable by the library's own like the e-mail text ([notices](notices.md), items 34 to 37), and the notices screen sends a test message.
+17. **Linking Telegram** (d-3). The patron opens the library's bot and shares their own contact; the server reads the bot in the background and links the chat to the patron with that mobile number; `/stop` undoes it. The link is personal data, removed when the patron is anonymized and carried by the export.
+18. **Koha Nexus's own alerts** (reminders before the due date, overdue alerts and the daily digest to the library) are not brought: the notices before and on the due date and the overdue notices do their work, and the server's daily state belongs to the panel.
 
 ## 2. Edge cases
 
@@ -54,12 +64,17 @@ Task 8.2 is delivered in five parts:
 11. A patron with "checkout" by SMS alone, or with no preference: no notice.
 12. A local use, or a renewal at the desk: no notice.
 
+13. A patron typed with "(44) 9876-5432": stored as `+5544998765432`. With "9876-5432" and the library's area code 44, the same; without an area code, refused.
+14. The switch with `smsalertnumber` "44 3524-1234", "+351 912 345 678" and "abc": the landline and the Portuguese number come, "abc" does not, and the report counts one complete, one landline and one left out.
+15. Anonymizing a patron with a mobile number: the number goes.
+
 ## 3. Origin in Koha
 
 - `C4::Members::Messaging` (`GetMessagingPreferences`, `SetMessagingPreference`, `SetMessagingPreferencesFromDefaults`).
 - `borrower_message_preferences`, `borrower_message_transport_preferences`, `message_attributes`, `message_transports`.
 - `members/messaging.pl` and `opac/opac-messaging.pl`, with `EnhancedMessagingPreferences` and `EnhancedMessagingPreferencesOPAC`, and `SMSSendDriver` for the SMS column.
 - `C4::Reserves::_koha_notify_reserve` (`Hold_Filled`) and `C4::Circulation::SendCirculationAlert` (`Item_Checkout`, `Item_Check_in`), with `C4::Message::find_last_message` and `append`, and the `RenewalSendNotice` preference.
+- Koha Nexus's `KohaEasy::Messaging` (`normalize_phone`, `send_whatsapp`, `send_telegram`, `telegram_poll`) and its SMS::Send driver, in the installer's section "31. MESSAGING".
 
 ## 4. Out of scope
 

@@ -7,12 +7,13 @@
 use elzevir_app::accounts::LineKind;
 use elzevir_app::import::koha_sql::DumpProblem;
 use elzevir_app::koha_migration::{
-    CirculationLeftover, KohaHoldEnd, KohaHoldState, KohaItem, KohaPlan, Leftover, PatronFieldName,
-    RETURNED_PER_COMMAND, plan,
+    CirculationLeftover, KohaHoldEnd, KohaHoldState, KohaItem, KohaPlan, Leftover,
+    MobileNumbersRead, PatronFieldName, RETURNED_PER_COMMAND, plan, plan_with,
 };
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_domain::account::{CreditType, DebitType};
 use elzevir_domain::catalog::Money;
+use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_domain::patron::Enrolment;
 use elzevir_domain::suspension::RestrictionKind;
 use jiff::civil::date;
@@ -149,6 +150,58 @@ fn patrons_follow_the_table() {
             ("userid", 2),
             ("gonenoaddress", 1)
         ]
+    );
+}
+
+/// Koha's `smsalertnumber` comes complete (message-preferences.md, item 14 and edge case
+/// 14).
+#[test]
+fn mobile_numbers_come_complete_with_the_librarys_codes() {
+    let plan = read(DUMP);
+    let numbers: Vec<Option<&str>> = plan
+        .patrons
+        .iter()
+        .map(|patron| patron.mobile_number.as_ref().map(MobileNumber::as_str))
+        .collect();
+    // The ninth digit added; a landline kept; text that makes no number left out.
+    assert_eq!(
+        numbers,
+        [Some("+5544999990001"), Some("+554430000002"), None]
+    );
+    assert_eq!(
+        plan.mobile_numbers,
+        MobileNumbersRead {
+            complete: 0,
+            corrected: 1,
+            landlines: 1,
+            invalid: 1,
+        }
+    );
+    let fields = plan.patrons[0].fields(
+        elzevir_domain::catalog::BranchId(1),
+        elzevir_domain::patron::PatronCategoryId(1),
+    );
+    assert_eq!(
+        fields.mobile_number.as_ref().map(MobileNumber::as_str),
+        Some("+5544999990001")
+    );
+    // Another country: the Brazilian numbers no longer read as such.
+    let abroad = plan_with(
+        DUMP,
+        date(2026, 11, 26),
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+        &NumberDefaults {
+            country: "351".to_owned(),
+            area: String::new(),
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        abroad.patrons[0]
+            .mobile_number
+            .as_ref()
+            .map(MobileNumber::as_str),
+        Some("+3514499990001")
     );
 }
 

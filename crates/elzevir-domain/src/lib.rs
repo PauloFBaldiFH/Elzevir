@@ -22,6 +22,7 @@ pub mod inventory;
 pub mod labels;
 pub mod long_overdue;
 pub mod lost_item;
+pub mod mobile_number;
 pub mod notice;
 pub mod notice_text;
 pub mod patron;

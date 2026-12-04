@@ -150,6 +150,7 @@ fn project(cells: Vec<String>, plan: &Plan, number: u64) -> Result<Row, &'static
         date_of_birth: None,
         email: None,
         phone: None,
+        mobile_number: None,
         address: None,
         branch: plan.branch,
         category: plan.category,

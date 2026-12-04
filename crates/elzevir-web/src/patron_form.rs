@@ -129,6 +129,7 @@ impl PatronForm {
             date_of_birth: date(&self.date_of_birth, PatronField::DateOfBirth)?,
             email: text(&self.email),
             phone: text(&self.phone),
+            mobile_number: None,
             address: text(&self.address),
             branch: BranchId(self.branch),
             category: PatronCategoryId(self.category),
@@ -582,10 +583,15 @@ pub(crate) async fn update_patron(
         Ok(kinds) => kinds,
         Err(response) => return response,
     };
-    let fields = match form.fields(stored.fields.enrolled, &kinds) {
+    let mut fields = match form.fields(stored.fields.enrolled, &kinds) {
         Ok(fields) => fields,
         Err(refusal) => return form_page(&state, &session, desk, refused(refusal)).await,
     };
+    // The form has no mobile number until a channel sends to it, so saving keeps the
+    // stored one (docs/specs/circulation/message-preferences.md, item 13).
+    fields
+        .mobile_number
+        .clone_from(&stored.fields.mobile_number);
     let update = PatronUpdate {
         patron: PatronId(id),
         row_version: form.row_version,
