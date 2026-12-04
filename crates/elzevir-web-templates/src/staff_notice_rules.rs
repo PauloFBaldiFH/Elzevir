@@ -5,7 +5,7 @@ use askama::Template;
 
 use crate::{Choice, I18n};
 
-/// The overdue notice rules, the one open, and the hold notice preferences.
+/// The overdue notice rules, the one open, and the categories' message preferences.
 #[derive(Template)]
 #[template(path = "staff_notice_rules.html")]
 pub struct StaffNoticeRules<'a> {
@@ -21,10 +21,7 @@ pub struct StaffNoticeRules<'a> {
     pub categories: Vec<Choice>,
     /// The three levels of the open rule.
     pub levels: Vec<NoticeLevelRow>,
-    /// One row per patron category for the hold notice.
-    pub holds: Vec<HoldNoticeRow>,
-    /// Each patron category's name and the notices before and on the due date its new
-    /// patrons start from.
+    /// Each patron category's name and the message preferences its new patrons start from.
     pub due: Vec<(String, crate::DueNoticesForm)>,
     /// The text of each notice.
     pub texts: Vec<NoticeTextForm>,
@@ -79,19 +76,6 @@ pub struct NoticeTextForm {
     pub placeholders: String,
     /// Whether it is the library's own text.
     pub own: bool,
-}
-
-/// How one patron category hears of a waiting hold.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct HoldNoticeRow {
-    /// Category id, the name of its fields.
-    pub category: i64,
-    /// Category name.
-    pub name: String,
-    /// By e-mail.
-    pub email: bool,
-    /// On paper.
-    pub print: bool,
 }
 
 /// The printed notices pending, ready to print (docs/specs/circulation/notices.md, items 31

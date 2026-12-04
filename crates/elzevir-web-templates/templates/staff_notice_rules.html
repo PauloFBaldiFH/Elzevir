@@ -62,28 +62,6 @@
   </table>
   <p><button type="submit">{{ t.get("rules-save") }}</button></p>
 </form>
-<h2 id="notice-holds">{{ t.get("notices-holds") }}</h2>
-<p class="form-hint">{{ t.get("notices-holds-hint") }}</p>
-<form method="post" action="/equipe/admin/avisos/reservas">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <table class="rules-grid">
-    <thead><tr>
-      <th scope="col">{{ t.get("rules-category") }}</th>
-      <th scope="col">{{ t.get("notices-email") }}</th>
-      <th scope="col">{{ t.get("notices-print") }}</th>
-    </tr></thead>
-    <tbody>
-    {% for row in holds %}
-      <tr>
-        <th scope="row">{{ row.name }}</th>
-        <td><input type="checkbox" name="e.{{ row.category }}" value="1"{% if row.email %} checked{% endif %} aria-label="{{ t.get("notices-email") }}"></td>
-        <td><input type="checkbox" name="p.{{ row.category }}" value="1"{% if row.print %} checked{% endif %} aria-label="{{ t.get("notices-print") }}"></td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  <p><button type="submit">{{ t.get("rules-save") }}</button></p>
-</form>
 <h2 id="notice-due">{{ t.get("due-notices-title") }}</h2>
 <p class="form-hint">{{ t.get("notices-due-hint") }}</p>
 <form method="post" action="/equipe/admin/avisos/vencimento" class="due-notice-categories">

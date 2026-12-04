@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Notices before and on the due date: each patron's preferences and the notices a day's
-//! loans give (docs/specs/circulation/due-notices.md).
+//! loans give (docs/specs/circulation/due-notices.md), and the preferences of the other
+//! messages (docs/specs/circulation/message-preferences.md).
 
 use std::collections::{BTreeMap, HashMap};
 use std::hash::BuildHasher;
@@ -15,6 +16,37 @@ use crate::patron::PatronId;
 /// default, and the 30 days its forms offer).
 pub const MAX_DAYS_BEFORE: u8 = 30;
 
+/// How a message goes; neither is no message (message-preferences.md, item 2).
+///
+/// Koha: `borrower_message_transport_preferences`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Transports {
+    /// By e-mail.
+    pub email: bool,
+    /// By SMS.
+    pub sms: bool,
+}
+
+impl Transports {
+    /// By e-mail only, the only transport before message preferences.
+    pub const EMAIL: Self = Self {
+        email: true,
+        sms: false,
+    };
+
+    /// Whether the message goes at all.
+    #[must_use]
+    pub const fn any(self) -> bool {
+        self.email || self.sms
+    }
+}
+
+impl Default for Transports {
+    fn default() -> Self {
+        Self::EMAIL
+    }
+}
+
 /// The notice before the due date a patron wants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AdvanceNotice {
@@ -22,19 +54,48 @@ pub struct AdvanceNotice {
     pub days: u8,
     /// One notice for all the loans due that day.
     pub digest: bool,
+    /// How it goes.
+    #[serde(default)]
+    pub by: Transports,
 }
 
-/// The notice on the due date a patron wants.
+impl AdvanceNotice {
+    /// By e-mail, `days` before the due date.
+    #[must_use]
+    pub const fn email(days: u8, digest: bool) -> Self {
+        Self {
+            days,
+            digest,
+            by: Transports::EMAIL,
+        }
+    }
+}
+
+/// A message a patron wants, other than the notice before the due date.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DueNotice {
-    /// One notice for all the loans due that day.
+    /// One message for all the loans of the day.
     pub digest: bool,
+    /// How it goes.
+    #[serde(default)]
+    pub by: Transports,
 }
 
-/// A patron's or a category's preferences; `None` is no notice.
+impl DueNotice {
+    /// By e-mail.
+    #[must_use]
+    pub const fn email(digest: bool) -> Self {
+        Self {
+            digest,
+            by: Transports::EMAIL,
+        }
+    }
+}
+
+/// A patron's or a category's message preferences; `None` is no message.
 ///
-/// Koha: `borrower_message_preferences` for `Advance_Notice`, `Item_Due` and
-/// `Auto_Renewals`.
+/// Koha: `borrower_message_preferences` for `Advance_Notice`, `Item_Due`, `Auto_Renewals`,
+/// `Hold_Filled`, `Item_Checkout` and `Item_Check_in`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DueNotices {
     /// Before the due date.
@@ -45,6 +106,15 @@ pub struct DueNotices {
     /// item 9).
     #[serde(default)]
     pub renewal: Option<DueNotice>,
+    /// A hold waiting for pickup (message-preferences.md, item 7).
+    #[serde(default)]
+    pub hold: Option<DueNotice>,
+    /// A checkout or renewal at the desk; never a digest.
+    #[serde(default)]
+    pub checkout: Option<DueNotice>,
+    /// A check-in; never a digest.
+    #[serde(default)]
+    pub checkin: Option<DueNotice>,
 }
 
 /// Why preferences are refused.
@@ -53,20 +123,42 @@ pub enum DueNoticesError {
     /// Days before the due date outside 1 to [`MAX_DAYS_BEFORE`].
     #[error("the days before the due date are 1 to 30")]
     Days,
+    /// A digest of the checkout or check-in message, which has none.
+    #[error("the checkout and check-in messages have no digest")]
+    Digest,
 }
 
 /// The preferences, if their days are allowed.
 ///
 /// # Errors
 ///
-/// [`DueNoticesError::Days`] for days outside 1 to [`MAX_DAYS_BEFORE`].
-pub const fn checked(notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
-    match notices.advance {
-        Some(AdvanceNotice { days, .. }) if days == 0 || days > MAX_DAYS_BEFORE => {
-            Err(DueNoticesError::Days)
-        }
-        _ => Ok(notices),
+/// [`DueNoticesError::Days`] for days outside 1 to [`MAX_DAYS_BEFORE`], and
+/// [`DueNoticesError::Digest`] for a digest of the checkout or check-in. A preference
+/// without a transport is dropped, as no preference.
+pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
+    if let Some(AdvanceNotice { days, .. }) = notices.advance
+        && (days == 0 || days > MAX_DAYS_BEFORE)
+    {
+        return Err(DueNoticesError::Days);
     }
+    if [notices.checkout, notices.checkin]
+        .iter()
+        .flatten()
+        .any(|notice| notice.digest)
+    {
+        return Err(DueNoticesError::Digest);
+    }
+    notices.advance = notices.advance.filter(|notice| notice.by.any());
+    for notice in [
+        &mut notices.due,
+        &mut notices.renewal,
+        &mut notices.hold,
+        &mut notices.checkout,
+        &mut notices.checkin,
+    ] {
+        *notice = notice.filter(|notice| notice.by.any());
+    }
+    Ok(notices)
 }
 
 /// Which of the two notices.
@@ -116,13 +208,17 @@ pub struct DueNoticeOut {
 }
 
 /// The notice a loan due in `days` asks for, with whether it is a digest.
+/// Only e-mail goes for now: SMS waits for its sender (message-preferences.md, part 8.2d).
 fn wanted(notices: DueNotices, days: i32) -> Option<(DueNoticeKind, bool)> {
     if days == 0 {
-        return notices.due.map(|due| (DueNoticeKind::Due, due.digest));
+        return notices
+            .due
+            .filter(|due| due.by.email)
+            .map(|due| (DueNoticeKind::Due, due.digest));
     }
     notices
         .advance
-        .filter(|advance| i32::from(advance.days) == days)
+        .filter(|advance| i32::from(advance.days) == days && advance.by.email)
         .map(|advance| (DueNoticeKind::Advance, advance.digest))
 }
 
@@ -209,9 +305,8 @@ mod tests {
 
     fn before(days: u8, digest: bool) -> DueNotices {
         DueNotices {
-            advance: Some(AdvanceNotice { days, digest }),
-            due: None,
-            renewal: None,
+            advance: Some(AdvanceNotice::email(days, digest)),
+            ..DueNotices::default()
         }
     }
 
@@ -240,9 +335,8 @@ mod tests {
             (DueNoticeKind::Advance, vec![2])
         );
         let on_the_day = DueNotices {
-            advance: None,
-            due: Some(DueNotice { digest: false }),
-            renewal: None,
+            due: Some(DueNotice::email(false)),
+            ..DueNotices::default()
         };
         let out = due_notices(&loans, &ana(on_the_day), TODAY);
         assert_eq!(out.len(), 1);
@@ -271,12 +365,9 @@ mod tests {
     #[test]
     fn overdue_loans_and_unknown_patrons_give_nothing() {
         let both = DueNotices {
-            advance: Some(AdvanceNotice {
-                days: 1,
-                digest: false,
-            }),
-            due: Some(DueNotice { digest: true }),
-            renewal: None,
+            advance: Some(AdvanceNotice::email(1, false)),
+            due: Some(DueNotice::email(true)),
+            ..DueNotices::default()
         };
         assert!(due_notices(&[loan(1, HOME, -1)], &ana(both), TODAY).is_empty());
         assert!(due_notices(&[loan(1, HOME, 1)], &HashMap::new(), TODAY).is_empty());
@@ -288,5 +379,40 @@ mod tests {
         assert_eq!(checked(before(31, false)), Err(DueNoticesError::Days));
         assert_eq!(checked(before(30, true)), Ok(before(30, true)));
         assert_eq!(checked(DueNotices::default()), Ok(DueNotices::default()));
+    }
+
+    #[test]
+    fn checkout_has_no_digest_and_no_transport_is_no_preference() {
+        let digest = DueNotices {
+            checkout: Some(DueNotice::email(true)),
+            ..DueNotices::default()
+        };
+        assert_eq!(checked(digest), Err(DueNoticesError::Digest));
+        let nowhere = DueNotices {
+            hold: Some(DueNotice {
+                digest: false,
+                by: Transports {
+                    email: false,
+                    sms: false,
+                },
+            }),
+            ..DueNotices::default()
+        };
+        assert_eq!(checked(nowhere), Ok(DueNotices::default()));
+    }
+
+    #[test]
+    fn sms_alone_gives_no_e_mail_notice() {
+        let sms = DueNotices {
+            due: Some(DueNotice {
+                digest: false,
+                by: Transports {
+                    email: false,
+                    sms: true,
+                },
+            }),
+            ..DueNotices::default()
+        };
+        assert!(due_notices(&[loan(1, HOME, 0)], &ana(sms), TODAY).is_empty());
     }
 }

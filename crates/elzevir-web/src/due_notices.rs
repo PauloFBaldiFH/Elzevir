@@ -10,7 +10,9 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::patrons::{Patron, PatronCommand, PatronRefusal};
-use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices, MAX_DAYS_BEFORE};
+use elzevir_domain::due_notice::{
+    AdvanceNotice, DueNotice, DueNotices, MAX_DAYS_BEFORE, Transports,
+};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 
@@ -23,29 +25,40 @@ use crate::security::tokens_match;
 /// The days shown for a notice before the due date that is not chosen yet.
 const DEFAULT_DAYS: u8 = 3;
 
-/// The fields showing `notices`, their names ending with `suffix`.
+/// A message the fields show: wanted by e-mail, and its digest.
+fn choice(notice: Option<DueNotice>) -> DueNoticeChoice {
+    DueNoticeChoice {
+        chosen: notice.is_some_and(|notice| notice.by.email),
+        digest: notice.is_some_and(|notice| notice.digest),
+    }
+}
+
+/// The fields showing `notices`, their names ending with `suffix`. A box is the e-mail;
+/// SMS is not shown until the library has an SMS sender (message-preferences.md, item 5).
 pub(crate) fn form_of(notices: DueNotices, suffix: String) -> DueNoticesForm {
     DueNoticesForm {
         suffix,
         advance: DueNoticeChoice {
-            chosen: notices.advance.is_some(),
+            chosen: notices.advance.is_some_and(|advance| advance.by.email),
             digest: notices.advance.is_some_and(|advance| advance.digest),
         },
         days: notices.advance.map_or(DEFAULT_DAYS, |advance| advance.days),
-        due: DueNoticeChoice {
-            chosen: notices.due.is_some(),
-            digest: notices.due.is_some_and(|due| due.digest),
-        },
-        renewal: DueNoticeChoice {
-            chosen: notices.renewal.is_some(),
-            digest: notices.renewal.is_some_and(|renewal| renewal.digest),
-        },
+        due: choice(notices.due),
+        renewal: choice(notices.renewal),
+        hold: choice(notices.hold),
+        checkout: choice(notices.checkout),
+        checkin: choice(notices.checkin),
     }
 }
 
-/// The preferences the fields ending with `suffix` hold; `None` when the days are not a
+/// The preferences the fields ending with `suffix` hold, keeping the SMS of `stored`, which
+/// the fields do not show (message-preferences.md, item 5); `None` when the days are not a
 /// number from 1 to 30 and a notice before the due date is asked for.
-pub(crate) fn read_fields(fields: &[(String, String)], suffix: &str) -> Option<DueNotices> {
+pub(crate) fn read_fields(
+    fields: &[(String, String)],
+    suffix: &str,
+    stored: DueNotices,
+) -> Option<DueNotices> {
     let value = |name: &str| {
         let name = format!("{name}{suffix}");
         fields
@@ -54,28 +67,40 @@ pub(crate) fn read_fields(fields: &[(String, String)], suffix: &str) -> Option<D
             .map(|(_, value)| value.trim())
     };
     let ticked = |name: &str| value(name).is_some();
-    let advance = if ticked("antes") {
-        let days = value("dias")?.parse::<u8>().ok()?;
-        if days == 0 || days > MAX_DAYS_BEFORE {
-            return None;
-        }
+    let by = |email: &str, kept: Option<Transports>| Transports {
+        email: ticked(email),
+        sms: kept.is_some_and(|kept| kept.sms),
+    };
+    let message = |name: &str, digest: Option<&str>, kept: Option<DueNotice>| {
+        let by = by(name, kept.map(|kept| kept.by));
+        by.any().then(|| DueNotice {
+            digest: digest.is_some_and(ticked),
+            by,
+        })
+    };
+    let advance_by = by("antes", stored.advance.map(|advance| advance.by));
+    let advance = if advance_by.any() {
+        let days = match value("dias").map(str::parse::<u8>) {
+            Some(Ok(days)) if (1..=MAX_DAYS_BEFORE).contains(&days) => days,
+            // A notice by SMS alone keeps its days when the box is off.
+            _ if !advance_by.email => stored.advance.map_or(DEFAULT_DAYS, |advance| advance.days),
+            _ => return None,
+        };
         Some(AdvanceNotice {
             days,
             digest: ticked("antes_resumo"),
+            by: advance_by,
         })
     } else {
         None
     };
-    let due = ticked("no_dia").then(|| DueNotice {
-        digest: ticked("no_dia_resumo"),
-    });
-    let renewal = ticked("renovacao").then(|| DueNotice {
-        digest: ticked("renovacao_resumo"),
-    });
     Some(DueNotices {
         advance,
-        due,
-        renewal,
+        due: message("no_dia", Some("no_dia_resumo"), stored.due),
+        renewal: message("renovacao", Some("renovacao_resumo"), stored.renewal),
+        hold: message("reserva", Some("reserva_resumo"), stored.hold),
+        checkout: message("emprestimo", None, stored.checkout),
+        checkin: message("devolucao", None, stored.checkin),
     })
 }
 
@@ -132,7 +157,7 @@ pub(crate) async fn set_due_notices(
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
-    let Some(notices) = read_fields(&fields, "") else {
+    let Some(notices) = read_fields(&fields, "", stored.due_notices) else {
         let refusal = PatronRefusal::DueNoticeDays;
         let page = FormPage {
             action: format!("/equipe/leitores/{id}/editar"),
@@ -189,10 +214,16 @@ pub(crate) async fn set_own_due_notices(
     if !tokens_match(&session.csrf, csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
-    let Some(notices) = read_fields(&fields, "") else {
+    let patron = session.identity.id;
+    let reader = Arc::clone(&accounts);
+    let stored = match tokio::task::spawn_blocking(move || reader.account(patron)).await {
+        Ok(Ok(Some(account))) => account.due_notices,
+        Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
+        Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    let Some(notices) = read_fields(&fields, "", stored) else {
         return Redirect::to("/conta?aviso=avisos_dias#due-notices-title").into_response();
     };
-    let patron = session.identity.id;
     match tokio::task::spawn_blocking(move || accounts.set_due_notices(patron, notices)).await {
         Ok(Ok(())) => Redirect::to("/conta?aviso=avisos#due-notices-title").into_response(),
         Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -288,23 +319,24 @@ mod tests {
                 ("no_dia_resumo.4", "1"),
             ]),
             ".4",
+            DueNotices::default(),
         )
         .unwrap();
         assert_eq!(
             read,
             DueNotices {
-                advance: Some(AdvanceNotice {
-                    days: 5,
-                    digest: false
-                }),
-                due: Some(DueNotice { digest: true }),
-                renewal: None,
+                advance: Some(AdvanceNotice::email(5, false)),
+                due: Some(DueNotice::email(true)),
+                ..DueNotices::default()
             }
         );
         let form = form_of(read, ".4".to_owned());
         assert!(form.advance.chosen && form.due.chosen && form.due.digest && !form.advance.digest);
         assert_eq!(form.days, 5);
-        assert_eq!(read_fields(&fields(&[]), ""), Some(DueNotices::default()));
+        assert_eq!(
+            read_fields(&fields(&[]), "", DueNotices::default()),
+            Some(DueNotices::default())
+        );
         assert_eq!(
             form_of(DueNotices::default(), String::new()).days,
             DEFAULT_DAYS
@@ -315,13 +347,59 @@ mod tests {
     fn days_out_of_range_are_refused_only_when_asked_for() {
         for days in ["0", "31", "x", ""] {
             assert_eq!(
-                read_fields(&fields(&[("antes", "1"), ("dias", days)]), ""),
+                read_fields(
+                    &fields(&[("antes", "1"), ("dias", days)]),
+                    "",
+                    DueNotices::default()
+                ),
                 None
             );
         }
         assert_eq!(
-            read_fields(&fields(&[("dias", "x")]), ""),
+            read_fields(&fields(&[("dias", "x")]), "", DueNotices::default()),
             Some(DueNotices::default())
         );
+    }
+
+    #[test]
+    fn the_new_messages_and_the_kept_sms() {
+        let sms = Transports {
+            email: false,
+            sms: true,
+        };
+        let stored = DueNotices {
+            hold: Some(DueNotice {
+                digest: false,
+                by: sms,
+            }),
+            advance: Some(AdvanceNotice {
+                days: 4,
+                digest: false,
+                by: sms,
+            }),
+            ..DueNotices::default()
+        };
+        // Item 5: the form shows no SMS, so the boxes off keep SMS alone.
+        let read = read_fields(
+            &fields(&[("emprestimo", "1"), ("devolucao", "1"), ("dias", "")]),
+            "",
+            stored,
+        )
+        .unwrap();
+        assert_eq!(read.hold, stored.hold);
+        assert_eq!(read.advance, stored.advance);
+        assert_eq!(read.checkout, Some(DueNotice::email(false)));
+        assert_eq!(read.checkin, Some(DueNotice::email(false)));
+        // The hold box on adds e-mail to the SMS.
+        let both = read_fields(
+            &fields(&[("reserva", "1"), ("reserva_resumo", "1")]),
+            "",
+            stored,
+        )
+        .unwrap()
+        .hold
+        .unwrap();
+        assert!(both.digest && both.by.email && both.by.sms);
+        assert!(!form_of(stored, String::new()).hold.chosen);
     }
 }

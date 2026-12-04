@@ -102,7 +102,7 @@ pub use staff_item_status::{
     StatusKindNames,
 };
 pub use staff_notice_rules::{
-    HoldNoticeRow, NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
+    NoticeLevelRow, NoticeRuleLine, NoticeTextForm, PrintedNotice, StaffNoticeRules,
     StaffPrintNotices,
 };
 pub use staff_patrons::{

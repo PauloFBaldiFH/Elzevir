@@ -113,8 +113,8 @@ fn read_rules(connection: &Connection) -> rusqlite::Result<Rules> {
     Ok(rules)
 }
 
-/// Every overdue notice rule, "any branch" first, and the hold notice preferences, for the
-/// notices screen.
+/// Every overdue notice rule, "any branch" first, the texts and the categories' message
+/// preferences, for the notices screen.
 pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRules> {
     let mut overdue: Vec<OverdueNoticeRule> = read_rules(connection)?
         .into_iter()
@@ -125,20 +125,6 @@ pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRu
         })
         .collect();
     overdue.sort_by_key(|rule| (rule.branch, rule.category));
-    let mut statement = connection.prepare(
-        "SELECT category_id, email, print FROM hold_notice_preferences ORDER BY category_id",
-    )?;
-    let holds = statement
-        .query_map([], |row| {
-            Ok((
-                PatronCategoryId(row.get(0)?),
-                Transports {
-                    email: row.get(1)?,
-                    print: row.get(2)?,
-                },
-            ))
-        })?
-        .collect::<rusqlite::Result<_>>()?;
     let mut statement = connection.prepare("SELECT kind, subject, body FROM notice_texts")?;
     let mut texts: Vec<(NoticeTextKind, NoticeText)> = statement
         .query_map([], |row| {
@@ -158,7 +144,6 @@ pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRu
     texts.sort_by_key(|(kind, _)| *kind);
     Ok(NoticeRules {
         overdue,
-        holds,
         texts,
         due: crate::due_notices::of_categories(connection)?,
     })
@@ -534,41 +519,6 @@ impl NoticeQueue for ElzevirStore {
     }
 }
 
-/// Applies `circ.set_hold_notice`: how patrons of a category hear of a hold waiting for
-/// them; neither transport removes the preference.
-///
-/// Koha: the `Hold_Filled` messaging preference of the category.
-pub(crate) fn set_hold_notice(
-    connection: &Connection,
-    category: PatronCategoryId,
-    wanted: Transports,
-) -> Applied {
-    scope_exists(
-        connection,
-        &RuleScopeKey {
-            branch: None,
-            category: Some(category),
-            policy: None,
-        },
-    )?;
-    connection
-        .execute(
-            "DELETE FROM hold_notice_preferences WHERE category_id = ?1",
-            [category.0],
-        )
-        .map_err(storage)?;
-    if wanted.email || wanted.print {
-        connection
-            .execute(
-                "INSERT INTO hold_notice_preferences (category_id, email, print)
-                 VALUES (?1, ?2, ?3)",
-                params![category.0, wanted.email, wanted.print],
-            )
-            .map_err(storage)?;
-    }
-    Ok(WriteOutput::Circulation(CirculationOutput::HoldNoticeSet))
-}
-
 /// A hold now waiting at its pickup branch, for its notice.
 pub(crate) struct WaitingHold {
     /// Whose it is.
@@ -581,8 +531,10 @@ pub(crate) struct WaitingHold {
     pub(crate) until: Date,
 }
 
-/// Queues the notice of a hold that has just started waiting, by the transports of the
-/// patron's category: an e-mail to a patron without one goes on paper, once.
+/// Queues the notice of a hold that has just started waiting, by the patron's "hold
+/// waiting" preference: an e-mail to a patron without an address goes on paper, once
+/// (docs/specs/circulation/message-preferences.md, item 7). SMS waits for its sender, so a
+/// preference with SMS alone goes on paper too.
 ///
 /// Koha: `C4::Reserves::_koha_notify_reserve`, called by `ModReserveAffect` unless the hold
 /// was already waiting.
@@ -591,25 +543,21 @@ pub(crate) fn queue_hold_notice(
     hold: &WaitingHold,
     at: &Zoned,
 ) -> rusqlite::Result<()> {
-    let wanted: Option<(Transports, Option<String>)> = connection
+    let wanted: Option<(bool, Option<String>)> = connection
         .query_row(
-            "SELECT h.email, h.print, p.email FROM patrons p
-             JOIN hold_notice_preferences h ON h.category_id = p.category_id
+            "SELECT d.email, p.email FROM patrons p
+             JOIN due_notice_preferences d ON d.patron_id = p.id AND d.kind = 'HOLD'
              WHERE p.id = ?1",
             [hold.patron.0],
-            |row| {
-                Ok((
-                    Transports {
-                        email: row.get(0)?,
-                        print: row.get(1)?,
-                    },
-                    row.get(2)?,
-                ))
-            },
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
-    let Some((wanted, email)) = wanted else {
+    let Some((by_email, email)) = wanted else {
         return Ok(());
+    };
+    let wanted = Transports {
+        email: by_email,
+        print: !by_email,
     };
     let email = email.filter(|email| !email.trim().is_empty());
     for transport in transports(wanted, email.is_some()) {

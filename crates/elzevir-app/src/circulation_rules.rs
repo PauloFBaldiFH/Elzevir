@@ -9,7 +9,7 @@ use elzevir_domain::circulation_rules::{
 };
 use elzevir_domain::due_notice::{DueNotices, DueNoticesError};
 use elzevir_domain::long_overdue::LongOverdueSettings;
-use elzevir_domain::notice::{LevelsError, OverdueLevel, Transports};
+use elzevir_domain::notice::{LevelsError, OverdueLevel};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::suspension::RestrictionKind;
@@ -107,14 +107,6 @@ pub enum CirculationCommand {
         /// Which restriction.
         kind: RestrictionKind,
     },
-    /// Sets how a patron category hears of a hold waiting for it
-    /// (docs/specs/circulation/notices.md).
-    SetHoldNotice {
-        /// The patron category.
-        category: PatronCategoryId,
-        /// How the notice goes out; neither is no notice.
-        transports: Transports,
-    },
     /// Sets the library's text of a notice, or goes back to the built-in one
     /// (docs/specs/circulation/notices.md).
     SetNoticeText {
@@ -192,7 +184,6 @@ impl CirculationCommand {
             Self::ResumeSuspendedHolds { .. } => "circ.resume_suspended_holds",
             Self::SetOverdueNoticeRule(_) => "circ.set_overdue_notice_rules",
             Self::MarkNotice { .. } => "circ.mark_notice",
-            Self::SetHoldNotice { .. } => "circ.set_hold_notice",
             Self::SetNoticeText { .. } => "circ.set_notice_text",
             Self::LiftRestriction { .. } => "circ.lift_restriction",
             Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
@@ -223,16 +214,14 @@ pub struct OverdueNoticeRule {
     pub levels: Vec<OverdueLevel>,
 }
 
-/// The overdue notice rules and the hold notice preferences, for the notices screen.
+/// The overdue notice rules, texts and message preferences, for the notices screen.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct NoticeRules {
     /// Every overdue notice rule, levels in order.
     pub overdue: Vec<OverdueNoticeRule>,
-    /// How each patron category with a preference hears of a waiting hold.
-    pub holds: Vec<(PatronCategoryId, Transports)>,
     /// The texts the library wrote, in place of the built-in ones.
     pub texts: Vec<(NoticeTextKind, NoticeText)>,
-    /// The notices before and on the due date of each category with any.
+    /// The message preferences of each category with any.
     pub due: Vec<(PatronCategoryId, DueNotices)>,
 }
 
@@ -241,13 +230,6 @@ pub struct NoticeRules {
 pub enum NoticeChange {
     /// `circ.set_overdue_notice_rules`.
     Overdue(OverdueNoticeRule),
-    /// `circ.set_hold_notice`.
-    Hold {
-        /// The patron category.
-        category: PatronCategoryId,
-        /// How the notice goes out; neither is no notice.
-        transports: Transports,
-    },
     /// `circ.set_due_notices`.
     Due {
         /// The patron category.
@@ -270,13 +252,6 @@ impl NoticeChange {
     pub fn command(self) -> CirculationCommand {
         match self {
             Self::Overdue(rule) => CirculationCommand::SetOverdueNoticeRule(rule),
-            Self::Hold {
-                category,
-                transports,
-            } => CirculationCommand::SetHoldNotice {
-                category,
-                transports,
-            },
             Self::Text { kind, text } => CirculationCommand::SetNoticeText { kind, text },
             Self::Due { category, notices } => {
                 CirculationCommand::SetDueNotices { category, notices }
@@ -359,8 +334,6 @@ pub enum CirculationOutput {
     RestrictionLifted,
     /// A notice was marked sent or failed.
     NoticeMarked,
-    /// A category's hold notice was set.
-    HoldNoticeSet,
     /// A notice's text was set or went back to the built-in one.
     NoticeTextSet,
     /// How many overdue notices the daily run queued.
@@ -518,6 +491,7 @@ impl CirculationRefusal {
                 "notices-error-text-placeholder"
             }
             Self::DueNotices(DueNoticesError::Days) => "due-notices-error-days",
+            Self::DueNotices(DueNoticesError::Digest) => "due-notices-error-digest",
             Self::NoRestriction => "restriction-error-none",
             Self::ItemStatus(refusal) => refusal.message_key(),
         }
