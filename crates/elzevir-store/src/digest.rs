@@ -85,10 +85,10 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // The team's saved lists and notice board, the patrons, their restrictions, accounts, holds and notices, the circulation rules,
         // the calendars, the loans and the transfers are not catalog content: a new table of theirs must not move the digest of an import.
         // The OAI-PMH datestamps follow the clock, not the records; the Koha keys are patrons'.
-        // Report definitions, revisions and branch grants are staff configuration.
+        // Report definitions, revisions and branch grants, and staff profiles, are staff configuration.
         "SELECT name FROM sqlite_master
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*'
-           AND name NOT IN ('report_definitions', 'report_revisions', 'report_branch_grants', 'saved_lists', 'saved_list_families', 'patrons',
+           AND name NOT IN ('report_definitions', 'report_revisions', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'saved_lists', 'saved_list_families', 'patrons',
                             'patron_categories', 'patron_origins', 'circulation_rules',
                             'calendar_weekly', 'calendar_annual', 'calendar_dates',
                             'loans', 'returned_loans', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits',

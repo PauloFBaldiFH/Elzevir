@@ -14,6 +14,7 @@ use crate::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::staff::{Permission, StaffId};
+use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -69,6 +70,8 @@ pub enum StaffCommand {
         /// Granted permissions.
         permissions: BTreeSet<Permission>,
     },
+    /// Saves, removes or gives a staff profile (docs/specs/operations/staff-profiles.md).
+    Profile(ProfileCommand),
 }
 
 #[derive(Serialize)]
@@ -119,6 +122,8 @@ pub enum WriteOutput {
     Circulation(CirculationOutput),
     /// A board command succeeded.
     Board(BoardOutput),
+    /// The accounts whose permissions a profile change replaced.
+    Profile(ProfileOutput),
 }
 
 /// Why a command was refused.
@@ -160,6 +165,9 @@ pub enum WriteRefusal {
     /// A board command was refused.
     #[error(transparent)]
     Board(#[from] BoardRefusal),
+    /// A staff profile command was refused.
+    #[error(transparent)]
+    Profile(#[from] ProfileRefusal),
 }
 
 impl WriteCommand {
@@ -217,6 +225,9 @@ impl WriteCommand {
             Self::Repository(cmd) => cmd.kind(),
             Self::Staff(StaffCommand::SetReportBranch { .. }) => "staff.report_branch",
             Self::Staff(StaffCommand::Create { .. }) => "staff.create",
+            Self::Staff(StaffCommand::Profile(ProfileCommand::Save { .. })) => "staff.save_profile",
+            Self::Staff(StaffCommand::Profile(ProfileCommand::Remove(_))) => "staff.remove_profile",
+            Self::Staff(StaffCommand::Profile(ProfileCommand::Give { .. })) => "staff.give_profile",
             Self::Catalog(CatalogCommand::CreateBranch { .. }) => "catalog.create_branch",
             Self::Catalog(CatalogCommand::CreatePolicy { .. }) => "catalog.create_policy",
             Self::Catalog(CatalogCommand::CreateHub { .. }) => "catalog.create_hub",
@@ -348,13 +359,7 @@ mod tests {
 
     #[test]
     fn permission_names_round_trip() {
-        for permission in [
-            Permission::StaffInterface,
-            Permission::Administration,
-            Permission::Cataloguing,
-            Permission::Circulation,
-            Permission::Patrons,
-        ] {
+        for permission in Permission::ALL {
             assert_eq!(Permission::from_name(permission.as_str()), Some(permission));
         }
     }

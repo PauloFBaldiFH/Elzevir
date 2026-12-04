@@ -1,0 +1,44 @@
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("staff-profiles-title") }}{% endblock %}
+{% block content %}
+<div class="patrons">
+<h1>{{ t.get("staff-profiles-title") }}</h1>
+<p class="form-hint">{{ t.get("staff-profiles-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% for profile in profiles %}<form method="post" action="/equipe/admin/perfis" class="checkout-box" id="profile-{{ profile.id }}">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="profile" value="{{ profile.id }}">
+<label for="profile-name-{{ profile.id }}">{{ t.get("staff-profiles-name") }}</label>
+<input type="text" id="profile-name-{{ profile.id }}" name="name" value="{{ profile.name }}" maxlength="80" required>
+<fieldset><legend>{{ t.get("staff-profiles-permissions") }}</legend>
+{% for item in profile.boxes %}<label><input type="checkbox" name="permission" value="{{ item.value }}"{% if item.checked %} checked{% endif %}> {{ item.label }}</label>
+{% endfor %}</fieldset>
+<p class="form-hint">{{ profile.accounts }}</p>
+<button type="submit" name="action" value="save">{{ t.get("registries-save") }}</button>
+<button type="submit" name="action" value="remove" formnovalidate>{{ t.get("registries-delete") }}</button>
+</form>
+{% endfor %}
+<form method="post" action="/equipe/admin/perfis" class="checkout-box">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<h2>{{ t.get("staff-profiles-new") }}</h2>
+<label for="profile-name-new">{{ t.get("staff-profiles-name") }}</label>
+<input type="text" id="profile-name-new" name="name" maxlength="80" required>
+<fieldset><legend>{{ t.get("staff-profiles-permissions") }}</legend>
+{% for item in blank %}<label><input type="checkbox" name="permission" value="{{ item.value }}"> {{ item.label }}</label>
+{% endfor %}</fieldset>
+<button type="submit" name="action" value="save">{{ t.get("staff-profiles-create") }}</button>
+</form>
+<h2>{{ t.get("staff-profiles-accounts") }}</h2>
+<table class="codes-table">
+<thead><tr><th scope="col">{{ t.get("staff-profiles-login") }}</th><th scope="col">{{ t.get("staff-profiles-permissions") }}</th><th scope="col">{{ t.get("staff-profiles-profile") }}</th></tr></thead>
+<tbody>
+{% for member in members %}<tr><th scope="row">{{ member.login }}</th><td>{{ member.permissions }}</td><td>{% if !member.profiles.is_empty() %}<form method="post" action="/equipe/admin/perfis">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="staff" value="{{ member.id }}">
+<select name="profile" aria-label="{{ t.get("staff-profiles-profile") }} {{ member.login }}">{% if member.own %}<option value="" selected disabled>{{ t.get("staff-profiles-own") }}</option>{% endif %}{% for profile in member.profiles %}<option value="{{ profile.id }}"{% if profile.selected %} selected{% endif %}>{{ profile.name }}</option>{% endfor %}</select>
+<button type="submit" name="action" value="give">{{ t.get("staff-profiles-give") }}</button>
+</form>{% else %}{{ t.get("staff-profiles-own") }}{% endif %}</td></tr>
+{% endfor %}</tbody>
+</table>
+</div>
+{% endblock %}
