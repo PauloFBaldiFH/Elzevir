@@ -100,8 +100,8 @@ anonymization. The report never reads the patron ID.
 
 The v1 inventory dictionary is the shared catalog for the block palette,
 SQL field lookup, isolated projection and its permitted integer operations.
-A preview or download preserves the selected column order and SQLite result
-types, including NULL for a computed expression. Saved v1 identifiers and
+Previews and downloads preserve the selected column order. JSON retains
+numeric values and NULL for computed expressions. Saved v1 identifiers and
 the order of the five fields in the dictionary are stable.
 
 The item preview uses the `inventory_v1` relation. Each row corresponds
