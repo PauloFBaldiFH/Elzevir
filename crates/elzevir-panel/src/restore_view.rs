@@ -163,10 +163,8 @@ fn webdav(
     let m = ui.m;
     let mut top = 5;
     if let Some(ops) = ops {
-        if let Some((id, at)) = ops
-            .recovery_copies
-            .get(panel.backups.recovery_index)
-            .or_else(|| ops.recovery_copies.first())
+        if let Some((id, at)) =
+            selected_receipt(&ops.recovery_copies, panel.backups.recovery_id.as_deref())
             && let Ok(token) = u128::from_str_radix(id, 16)
         {
             line(
@@ -184,7 +182,7 @@ fn webdav(
                 &[
                     (
                         "bc-prev",
-                        Action::Backup(Command::RecoverySelect(false)),
+                        Action::Backup(Command::RecoverySelect(token, false)),
                         Variant::Quiet,
                         ops.recovery_copies.len() > 1,
                     ),
@@ -196,7 +194,7 @@ fn webdav(
                     ),
                     (
                         "bc-next",
-                        Action::Backup(Command::RecoverySelect(true)),
+                        Action::Backup(Command::RecoverySelect(token, true)),
                         Variant::Quiet,
                         ops.recovery_copies.len() > 1,
                     ),
@@ -228,4 +226,34 @@ fn webdav(
         }
     }
     top
+}
+
+fn selected_receipt<'a>(
+    copies: &'a [(String, String)],
+    selected: Option<&str>,
+) -> Option<&'a (String, String)> {
+    selected
+        .and_then(|selected| copies.iter().find(|(id, _)| id == selected))
+        .or_else(|| copies.first())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::selected_receipt;
+
+    #[test]
+    fn receipt_selection_survives_newer_copies_and_handles_removal() {
+        let mut copies = vec![("selected".into(), String::new())];
+        copies.insert(0, ("newer".into(), String::new()));
+        assert_eq!(
+            selected_receipt(&copies, Some("selected")).unwrap().0,
+            "selected"
+        );
+        copies.pop();
+        assert_eq!(
+            selected_receipt(&copies, Some("selected")).unwrap().0,
+            "newer"
+        );
+        assert!(selected_receipt(&[], Some("selected")).is_none());
+    }
 }
