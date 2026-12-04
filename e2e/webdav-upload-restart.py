@@ -194,8 +194,18 @@ def exercise(binary, root, server, env):
                 assert failure["storage_failure"] == "occupied"
                 assert (data / "backups" / f"elzevir-{backup}.age").read_bytes() == original
                 destination = root / "Recuperação WebDAV"
-                destination.mkdir()
                 recover["action"]["folder"] = str(destination)
+                failure = wait_job(info, start_job(info, recover), "failed")
+                assert failure.get("storage_failure") == "destination_unavailable", failure
+                assert not destination.exists()
+                destination.mkdir()
+                destination.chmod(0o500)
+                try:
+                    failure = wait_job(info, start_job(info, recover), "failed")
+                    assert failure.get("storage_failure") == "destination_unwritable", failure
+                    assert not list(destination.iterdir())
+                finally:
+                    destination.chmod(0o700)
                 stored_receipt = receipt.read_bytes()
                 server.password = "rotated-fixture-password"
                 for command in (send, recover):
