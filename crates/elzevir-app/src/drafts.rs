@@ -183,12 +183,17 @@ pub struct DraftSummary {
     pub isbns: Vec<String>,
 }
 
+/// The ordinary native mapping of an external description, excluding local holdings.
+pub(crate) fn draft_description(record: &Record) -> Result<NewRecord, MappingError> {
+    marc_to_bibframe(&without_local_fields(record), None)
+}
+
 impl DraftSummary {
     /// The summary of a MARC21 record, by the same mapping as the import, without the
     /// source library's `9XX` fields. A record the mapping refuses has no summary.
     #[must_use]
     pub fn of(record: &Record) -> Option<Self> {
-        let mapped = marc_to_bibframe(&without_local_fields(record), None).ok()?;
+        let mapped = draft_description(record).ok()?;
         let instance = mapped.instance;
         let publication = [&instance.place, &instance.publisher, &instance.date]
             .into_iter()

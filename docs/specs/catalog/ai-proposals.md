@@ -65,3 +65,24 @@ author, edition and raw identifiers for side-by-side review. A result may
 contain additional ISBNs alongside an exact match. Nothing from the catalog,
 the photographs or another source accompanies the outbound ISBN. The result
 has no authority to link editions, fill a field or approve a write.
+
+## Field comparison after selecting an edition (IA3c)
+
+The authorized caller selects one local Instance or one result from a named
+source in the same transient ISBN lookup. The validated photographic reading
+must include the selected ISBN. Re-read a local Instance and check that it
+still bears that ISBN. For an external result use its native description from
+the lookup, including the Work title and the full sequence of agent kinds and
+headings. The summary's Instance title and primary author alone cannot supply
+these fields. An absent selection, a stale match or an unmappable source
+produces no comparison.
+
+Keep the three photographic fields beside the edition values. Identify the
+edition by local Instance and revision, or by configured origin and position
+in the returned page. Compare nonblank titles and ordered typed headings
+after trimming surrounding whitespace, preserving spelling, accents, case
+and punctuation. Compare ISBNs as sets of validated ISBN-13 keys, retaining
+the supplied values in display order. A malformed identifier needs review.
+Each property can agree, differ, have evidence on one side only, or lack
+evidence on both sides. Only absence on both sides is a gap. Disagreements
+remain visible to the cataloger. Comparison is deterministic and read-only.
