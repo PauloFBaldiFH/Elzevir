@@ -543,3 +543,51 @@ fn a_class_of_another_entity_is_refused() {
         "{refused:?}"
     );
 }
+
+#[test]
+fn the_report_counts_one_agent_in_two_contribution_roles() {
+    use elzevir_app::catalog::NewContribution;
+    use elzevir_app::reports::{ReportReader, studio::Cell};
+    use elzevir_domain::catalog::AgentKind;
+
+    for name in ["contribution", "agent", "role"] {
+        assert!(bibframe::property(name).is_some(), "{name}");
+    }
+    assert!(bibframe::class("PrimaryContribution").is_some());
+    let catalog = catalog();
+    let mut description = record(
+        "Contributors",
+        None,
+        printed_book().0,
+        Description::default(),
+    );
+    description.contributions = [("aut", true), ("ill", false)]
+        .into_iter()
+        .map(|(code, primary)| NewContribution {
+            kind: AgentKind::Person,
+            heading: "Sample contributor".into(),
+            role: Some(code.into()),
+            role_term: None,
+            primary,
+            identifiers: Vec::new(),
+            name_parts: Vec::new(),
+        })
+        .collect();
+    let CatalogOutput::Record { work, .. } = run(
+        &catalog.store,
+        CatalogCommand::AddRecord(Box::new(description)),
+    )
+    .unwrap() else {
+        panic!("expected a Work");
+    };
+    let result = catalog.store.inventory_preview(
+        "SELECT count(DISTINCT agent_id),count(*),count(DISTINCT role_id),sum(is_primary) FROM contributions_v1 WHERE work_id=:value",
+        work.0).unwrap();
+    assert_eq!(
+        result.rows,
+        [vec![1, 2, 2, 1]
+            .into_iter()
+            .map(|n| Some(Cell::Integer(n)))
+            .collect::<Vec<_>>()]
+    );
+}

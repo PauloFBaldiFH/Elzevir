@@ -6,6 +6,7 @@ pub(crate) mod library;
 mod population_tests;
 mod studio;
 use elzevir_app::reports::catalog::InventorySource;
+use elzevir_app::reports::studio::PageCursor;
 use elzevir_app::reports::studio::{Definition, Draft, History, Library, Preview, PreviewError};
 use elzevir_app::staff::StaffId;
 
@@ -178,10 +179,13 @@ impl ReportReader for ElzevirStore {
         &self,
         definition: Definition,
         value: i64,
-        after: Option<i64>,
-    ) -> Result<(Preview, Option<i64>), PreviewError> {
+        after: Option<PageCursor>,
+    ) -> Result<(Preview, Option<PageCursor>), PreviewError> {
         let source =
             InventorySource::for_version(definition.version).ok_or(PreviewError::Refused)?;
+        if after.is_some_and(|c| c.position.is_some() != (source.row_key().len() == 2)) {
+            return Err(PreviewError::Refused);
+        }
         let items = self
             .readers()
             .read(|db| studio::sample_after(db, source, after))
@@ -350,7 +354,15 @@ mod studio_tests {
         }
         db.execute("INSERT INTO items VALUES (4,30,1,1,0)", [])
             .unwrap();
-        let later = studio::sample_after(&db, source, Some(3)).unwrap();
+        let later = studio::sample_after(
+            &db,
+            source,
+            Some(PageCursor {
+                id: 3,
+                position: None,
+            }),
+        )
+        .unwrap();
         let filter = Definition::try_from_sql(
             "SELECT work_id FROM inventory_v2 WHERE hub_id=:value ORDER BY item_id",
         )
