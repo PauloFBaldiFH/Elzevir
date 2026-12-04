@@ -134,6 +134,8 @@ pub struct ReportStudio<'a> {
     pub mode: &'a str,
     /// Safe diagnostic message key.
     pub message: Option<&'static str>,
+    /// Line, column, and textarea caret offset of an unsupported SQL construct.
+    pub sql_position: Option<(usize, usize, usize)>,
     /// Generated query of the successful block run.
     pub generated: Option<&'a str>,
     /// Navigation for the displayed inventory result.

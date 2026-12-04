@@ -1544,6 +1544,7 @@ studio-convert-aggregation = Use o editor SQL para funções de agregação e pa
 studio-convert-source = Os blocos consultam a fonte inventory_v1. Use FROM inventory_v1 sem aliases ou junções.
 studio-convert-filter = Os filtros em blocos comparam campos usando =, <>, !=, <, <=, > ou >=. Use parênteses para agrupar condições com AND, OR ou NOT.
 studio-convert-parameter = Use o parâmetro :value em letras minúsculas à direita de cada comparação.
+studio-sql-position = Linha { $line }, coluna { $column }
 studio-convert-order = Para converter este rascunho, ordene por identificador do exemplar com ORDER BY item_id ou ORDER BY item_id ASC.
 studio-convert-extra = O rascunho contém uma cláusula ou instrução adicional. Os blocos aceitam uma única consulta que termine em ORDER BY item_id ou ORDER BY item_id ASC.
 reports-chart = Gráfico

@@ -1002,7 +1002,9 @@ main:has(.patron-page), main:has(.patron-list-page) { max-width: 90rem; }
   .loan-new { animation: loan-in .3s ease-out; }
   .wall-cords path.drawn-new { stroke-dasharray: 600; animation: cord-in .5s ease-out; }
   ::view-transition-group(*) { animation-duration: .25s; }
-  @view-transition { navigation: auto; }
+  @media (scripting: enabled) {
+    @view-transition { navigation: auto; }
+  }
   ::view-transition-old(root) { animation: .45s cubic-bezier(.65, 0, .35, 1) both slide-to-left; }
   ::view-transition-new(root) { animation: .45s cubic-bezier(.65, 0, .35, 1) both slide-from-right; }
   html:active-view-transition-type(to-catalog)::view-transition-old(root) { animation-name: slide-to-right; }

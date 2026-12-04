@@ -63,6 +63,10 @@ the tables. Before returning to a binary version that does not recognize the
 migration, restore the pre-upgrade backup to a separate directory. The screen
 does not expose history or restoration.
 
+## Evolution beyond inventory v1
+
+The five fields define the initial Item projection. Future analytical sources share a typed catalog grounded in the native BIBFRAME model and the operational domains. Source grain, relationship cardinality and authorization govern what each source can expose and count. The [expansion plan](../architecture/report-studio-expansion.md) records the delivery sequence and acceptance tests.
+
 ## Technical references
 
 - [Authorization during preparation](https://sqlite.org/c3ref/set_authorizer.html)
