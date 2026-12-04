@@ -58,7 +58,7 @@ A library switching from Koha to Elzevir first imports its collection (MARC or S
 16. Writes go through the writer in `patrons.migrate_koha` commands of up to 500 patrons, each in its own transaction. The first command also brings in the branches and categories. The whole command is recorded in `audit_log`, as with any patron command (patrons, §6).
 17. The command writes the report to standard output in English and **without personal data**. It counts branches and categories created or updated, patrons migrated, already migrated, or rejected (with `borrowernumber` and reason), restrictions, passwords migrated or excluded, and fields cleared by field. For every `borrowers` column that Elzevir does not store (alternate address, contacts, `sex`, `opacnote`, `sort1`, `sort2`, `userid`, and others), it counts how many patrons had a value.
 17a. The patrons' and categories' preferences for the notices before and on the due date come by e-mail, and the report counts the patrons and categories with them, the rows by SMS or phone only, and the rows Koha never sends ([due notices](../circulation/due-notices.md), item 16).
-18. Koha patrons with staff permissions (`flags`) are imported as patrons. Create staff accounts with `elzevir staff add`. The report counts how many had staff permissions.
+18. Koha patrons with staff permissions (`flags`) are imported as patrons. Those who can log in to Koha's staff interface also get a staff account that follows a profile ([staff-profiles.md](../operations/staff-profiles.md), items 16 to 20). The report counts how many had staff permissions.
 
 ## 2. Edge cases
 

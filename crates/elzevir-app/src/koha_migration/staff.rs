@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Koha's staff for the switch: `borrowers.flags`, `borrowers.userid` and
+//! `user_permissions` become staff accounts that follow profiles
+//! (docs/specs/operations/staff-profiles.md, items 16 to 20).
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+
+use super::dump::{Row, Table};
+use super::{KohaPlan, number, text};
+use crate::patron_account::is_koha_hash;
+use crate::staff::{Permission, valid_login};
+
+/// A Koha staff account, ready for the writer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KohaStaff {
+    /// `userid`, the login.
+    pub login: String,
+    /// Koha's bcrypt hash; `None` when Koha had none, or one older than bcrypt (item 19).
+    pub password_hash: Option<String>,
+    /// What the account may do (item 17).
+    pub permissions: BTreeSet<Permission>,
+}
+
+/// The Koha profiles and the accounts that follow them (item 18).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct KohaStaffBatch {
+    /// Each permission set, with the name a new profile for it takes, the most followed
+    /// first.
+    pub profiles: Vec<(String, BTreeSet<Permission>)>,
+    /// The accounts, by login.
+    pub accounts: Vec<KohaStaff>,
+}
+
+/// Why a Koha staff member gets no account (item 20).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum StaffLeftover {
+    /// Not `catalogue`: Koha's staff interface was closed to them.
+    NoStaffInterface,
+    /// No `userid`.
+    NoLogin,
+    /// A `userid` the Elzevir does not accept as a login.
+    InvalidLogin,
+}
+
+/// What the writer did with the staff (item 20).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KohaStaffMigrated {
+    /// Accounts created.
+    pub accounts: usize,
+    /// Of them, accounts without a password.
+    pub without_password: usize,
+    /// Of them, accounts keeping their own permissions past the profile limit.
+    pub own_permissions: usize,
+    /// Profiles created.
+    pub profiles_created: usize,
+    /// Existing profiles with the same permissions, used.
+    pub profiles_reused: usize,
+    /// Accounts left out for a login already in use.
+    pub logins_taken: usize,
+}
+
+// Koha's module bits (`userflags`).
+const SUPERLIBRARIAN: u32 = 0;
+const CIRCULATE: u32 = 1;
+const CATALOGUE: u32 = 2;
+const PARAMETERS: u32 = 3;
+const BORROWERS: u32 = 4;
+const PERMISSIONS: u32 = 5;
+const RESERVE_FOR_OTHERS: u32 = 6;
+const EDIT_CATALOGUE: u32 = 9;
+const UPDATE_CHARGES: u32 = 10;
+const REPORTS: u32 = 16;
+const STAFF_ACCESS: u32 = 17;
+
+/// What `C4::Auth::haspermission` grants an account with `flags` and the sub-permissions
+/// `granted`, as `(module_bit, code)`, for each Koha page (item 17).
+///
+/// Koha: `C4::Auth::haspermission`, `C4::Auth::getuserflags`.
+#[must_use]
+pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeSet<Permission> {
+    let module = |bit: u32| flags & (1 << SUPERLIBRARIAN) != 0 || flags & (1 << bit) != 0;
+    let sub = |bit: u32, code: &str| module(bit) || granted.contains(&(bit, code.to_owned()));
+    Permission::ALL
+        .into_iter()
+        .filter(|permission| match permission {
+            Permission::StaffInterface => module(CATALOGUE),
+            Permission::Administration => sub(PARAMETERS, "manage_circ_rules"),
+            Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
+            Permission::Cataloguing => sub(EDIT_CATALOGUE, "edit_catalogue"),
+            Permission::Circulation => sub(CIRCULATE, "circulate_remaining_permissions"),
+            Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
+            Permission::Fines => {
+                sub(UPDATE_CHARGES, "remaining_permissions") && sub(BORROWERS, "edit_borrowers")
+            }
+            Permission::Patrons => sub(BORROWERS, "edit_borrowers"),
+            Permission::ReportStudio | Permission::ReportSql => sub(REPORTS, "create_reports"),
+            Permission::ReportExport => sub(REPORTS, "execute_reports"),
+        })
+        .collect()
+}
+
+/// Reads the staff into the plan (items 16 to 20).
+pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
+    let rows = |table| tables.get(&table).map_or(&[][..], Vec::as_slice);
+    let mut granted: BTreeMap<u64, BTreeSet<(u32, String)>> = BTreeMap::new();
+    for row in rows(Table::UserPermissions) {
+        let (Some(borrower), Some(bit), Some(code)) = (
+            number(text(row, "borrowernumber").as_deref()),
+            number(text(row, "module_bit").as_deref()).and_then(|bit| u32::try_from(bit).ok()),
+            text(row, "code"),
+        ) else {
+            continue;
+        };
+        granted.entry(borrower).or_default().insert((bit, code));
+    }
+    let none = BTreeSet::new();
+    let mut accounts = Vec::new();
+    for row in rows(Table::Borrowers) {
+        let flags = number(text(row, "flags").as_deref()).unwrap_or(0);
+        let borrower = number(text(row, "borrowernumber").as_deref());
+        let sub = borrower.and_then(|borrower| granted.get(&borrower));
+        if flags == 0 && sub.is_none() {
+            continue;
+        }
+        let permissions = koha_permissions(flags, sub.unwrap_or(&none));
+        let account = if permissions.contains(&Permission::StaffInterface) {
+            match text(row, "userid") {
+                None => Err(StaffLeftover::NoLogin),
+                Some(login) if !valid_login(&login) => Err(StaffLeftover::InvalidLogin),
+                Some(login) => Ok(KohaStaff {
+                    login,
+                    password_hash: text(row, "password").filter(|hash| is_koha_hash(hash)),
+                    permissions,
+                }),
+            }
+        } else {
+            Err(StaffLeftover::NoStaffInterface)
+        };
+        match account {
+            Ok(account) => accounts.push(account),
+            Err(why) => *plan.staff_left.entry(why).or_default() += 1,
+        }
+    }
+    accounts.sort_by(|a, b| a.login.cmp(&b.login));
+    plan.staff_accounts = KohaStaffBatch {
+        profiles: profiles(&accounts),
+        accounts,
+    };
+}
+
+/// One profile per permission set, the most followed first, then by the permissions;
+/// named `Koha 1`, `Koha 2` and so on (item 18).
+fn profiles(accounts: &[KohaStaff]) -> Vec<(String, BTreeSet<Permission>)> {
+    let mut counts: BTreeMap<&BTreeSet<Permission>, usize> = BTreeMap::new();
+    for account in accounts {
+        *counts.entry(&account.permissions).or_default() += 1;
+    }
+    let mut sets: Vec<_> = counts.into_iter().collect();
+    sets.sort_by(|(a, many), (b, more)| more.cmp(many).then_with(|| a.cmp(b)));
+    sets.into_iter()
+        .enumerate()
+        .map(|(position, (set, _))| (format!("Koha {}", position + 1), set.clone()))
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn granted(pairs: &[(u32, &str)]) -> BTreeSet<(u32, String)> {
+        pairs
+            .iter()
+            .map(|(bit, code)| (*bit, (*code).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn a_superlibrarian_may_do_everything() {
+        assert_eq!(
+            koha_permissions(1, &BTreeSet::new()),
+            Permission::ALL.into_iter().collect()
+        );
+    }
+
+    #[test]
+    fn a_module_flag_grants_its_sub_permissions() {
+        // catalogue (4) + circulate (2) + borrowers (16) + updatecharges (1024).
+        let desk = koha_permissions(4 | 2 | 16 | 1024, &BTreeSet::new());
+        assert_eq!(
+            desk,
+            [
+                Permission::StaffInterface,
+                Permission::Circulation,
+                Permission::Patrons,
+                Permission::Fines,
+            ]
+            .into()
+        );
+    }
+
+    #[test]
+    fn sub_permissions_grant_only_what_they_name() {
+        let some = granted(&[
+            (CIRCULATE, "circulate_remaining_permissions"),
+            (RESERVE_FOR_OTHERS, "place_holds"),
+            (UPDATE_CHARGES, "remaining_permissions"),
+            (REPORTS, "execute_reports"),
+            (EDIT_CATALOGUE, "delete_all_items"),
+        ]);
+        // Edge case 11: fines need `borrowers.edit_borrowers` as well.
+        assert_eq!(
+            koha_permissions(4, &some),
+            [
+                Permission::StaffInterface,
+                Permission::Circulation,
+                Permission::Holds,
+                Permission::ReportExport,
+            ]
+            .into()
+        );
+    }
+
+    #[test]
+    fn staff_accounts_need_permissions_and_staffaccess() {
+        let permissions = 4 | (1 << PERMISSIONS);
+        assert!(
+            !koha_permissions(permissions, &BTreeSet::new()).contains(&Permission::StaffAccounts)
+        );
+        let both = permissions | (1 << STAFF_ACCESS);
+        assert!(koha_permissions(both, &BTreeSet::new()).contains(&Permission::StaffAccounts));
+    }
+
+    #[test]
+    fn profiles_go_by_how_many_follow_them() {
+        let account = |login: &str, permissions: &[Permission]| KohaStaff {
+            login: login.to_owned(),
+            password_hash: None,
+            permissions: permissions.iter().copied().collect(),
+        };
+        let desk = [Permission::StaffInterface, Permission::Circulation];
+        let all = Permission::ALL;
+        let named = profiles(&[account("a", &all), account("b", &desk), account("c", &desk)]);
+        assert_eq!(
+            named,
+            vec![
+                ("Koha 1".to_owned(), desk.into()),
+                ("Koha 2".to_owned(), all.into()),
+            ]
+        );
+    }
+}

@@ -38,10 +38,12 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let input = open(&args.dump)?;
     let plan = plan(input, today, &zone).map_err(|e| format!("{}: {e}", args.dump.display()))?;
     let done = migrate_patrons(&data.store, &plan)?;
+    let staff = crate::koha_staff_cli::migrate(&data.store, &plan)?;
     let attributes = crate::koha_attributes_cli::migrate(&data.store, &plan)?;
     let (circulation, accounts, history) = migrate_circulation(&data.store, &plan)?;
     let statuses = crate::koha_statuses_cli::migrate(&data.store, &plan)?;
     print!("{}", report(&plan, &done));
+    print!("{}", crate::koha_staff_cli::report(&plan, &staff));
     print!("{}", crate::koha_attributes_cli::report(&plan, &attributes));
     print!("{}", circulation_report(&plan, &circulation));
     print!("{}", accounts_report(&plan, &accounts));

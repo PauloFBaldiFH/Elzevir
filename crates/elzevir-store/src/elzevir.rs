@@ -163,6 +163,9 @@ impl CommandHandler for ElzevirHandler {
             WriteCommand::Staff(StaffCommand::Profile(command)) => {
                 crate::staff_profiles::apply(tx, command)
             }
+            WriteCommand::Staff(StaffCommand::MigrateKoha(batch)) => {
+                crate::koha_staff::apply(tx.connection(), batch)
+            }
             WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
             WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
             WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
