@@ -8,6 +8,7 @@ from pathlib import Path
 import pty
 import select
 import signal
+import sqlite3
 import socket
 import ssl
 import subprocess
@@ -15,6 +16,7 @@ import sys
 import tempfile
 import threading
 import time
+from urllib.request import urlopen
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
@@ -136,29 +138,36 @@ def wait_job(info, job, expected):
     raise TimeoutError(job)
 
 
+def ready(app, data, previous=None):
+    for _ in range(200):
+        assert app.poll() is None
+        try:
+            info = json.loads((data / "elzevir-runtime.json").read_bytes())
+            if info["instance"] != previous:
+                request(info, {"type": "operations"})
+                return info
+        except (OSError, ValueError):
+            pass
+        time.sleep(0.05)
+    raise TimeoutError("service startup")
+
+
 def exercise(binary, root, server, env):
     data = root / "data"
     config = str(root / "server.toml")
     url = f"https://127.0.0.1:{server.server_port}"
     subprocess.run([binary, "init", "--name", "Fixture", "--config", config, "--data-dir",
                     data, "--password-stdin"], input=b"Example-Passphrase-12345!\n", check=True)
+    fixture = (Path(__file__).resolve().parents[1] / "crates" / "elzevir-marc" / "tests" /
+               "data" / "koha-opac-bib1.mrc")
+    subprocess.run([binary, "import", "--data-dir", data, "--create-codes", fixture],
+                   check=True, env=env)
     configure(binary, data, url, env)
     previous = None
     for attempt in range(2):
         app = subprocess.Popen([binary, "serve", "--config", config, "--listen", "127.0.0.1:0"], env=env)
         try:
-            for _ in range(200):
-                assert app.poll() is None
-                try:
-                    info = json.loads((data / "elzevir-runtime.json").read_bytes())
-                    if info["instance"] != previous:
-                        request(info, {"type": "operations"})
-                        break
-                except (OSError, ValueError):
-                    pass
-                time.sleep(0.05)
-            else:
-                raise TimeoutError("service startup")
+            info = ready(app, data, previous)
             if attempt == 0:
                 previous = info["instance"]
                 backup = start_job(info, {"type": "backup_now"})
@@ -236,6 +245,7 @@ def exercise(binary, root, server, env):
                 assert list(destination.iterdir()) == [recovered]
                 assert recovered.read_bytes() == original and server.puts == 1
                 verify_recovered(binary, data, recovered, backup, env)
+                restore_disposable_institution(binary, root, recovered, env)
         finally:
             if app.poll() is None:
                 app.terminate()
@@ -260,6 +270,54 @@ def verify_recovered(binary, data, archive, backup, env):
     key.write_bytes(exported)
     verified = subprocess.run(verify, capture_output=True, check=True, env=env)
     assert json.loads(verified.stdout)["id"] == backup
+
+
+def logins(database):
+    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as db:
+        assert db.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+        return db.execute("SELECT login FROM staff_accounts ORDER BY login").fetchall()
+
+
+def restore_disposable_institution(binary, root, archive, env):
+    target = root / "Biblioteca de teste"
+    config = root / "restored.toml"
+    subprocess.run([binary, "init", "--data-dir", target, "--config", config, "--name",
+                    "Restore target", "--login", "before-restore", "--password-stdin"],
+                   input=b"Disposable-Passphrase-12345!\n", check=True, env=env)
+    restore = [binary, "backup", "restore", "--input", archive, "--recovery-key",
+               archive.parent / "recovery.key", "--data-dir", target, "--config", config]
+    database = target / "elzevir.db"
+    original_config = config.read_bytes()
+    refused = subprocess.run(restore, capture_output=True, env=env)
+    assert refused.returncode != 0 and b"--confirm-restore" in refused.stderr
+    assert config.read_bytes() == original_config and logins(database) == [("before-restore",)]
+
+    serve = [binary, "serve", "--config", config, "--listen", "127.0.0.1:0"]
+    confirmed = [*restore, "--confirm-restore"]
+    app = subprocess.Popen(serve, env=env)
+    try:
+        before = ready(app, target)
+        busy = subprocess.run(confirmed, capture_output=True, env=env)
+        assert busy.returncode != 0 and b"stop the institution" in busy.stderr
+        assert config.read_bytes() == original_config and logins(database) == [("before-restore",)]
+    finally:
+        app.terminate()
+        app.wait(timeout=10)
+
+    completed = subprocess.run(confirmed, capture_output=True, check=True, env=env)
+    assert b"Restore completed" in completed.stdout
+    assert logins(database) == [("admin",)]
+    safety, = root.glob(".elzevir-restore-*/database.sqlite")
+    assert logins(safety) == [("before-restore",)]
+    app = subprocess.Popen(serve, env=env)
+    try:
+        after = ready(app, target, before["instance"])
+        with urlopen(f"http://{after['listen']}/search?q=Perfil", timeout=5) as catalog:
+            assert catalog.status == 200 and catalog.headers.get_content_type() == "text/html"
+            assert b"Perfil - " in catalog.read(), "restored MARC title missing from search"
+    finally:
+        app.terminate()
+        app.wait(timeout=10)
 
 
 def main(binary):
@@ -288,7 +346,7 @@ def main(binary):
             finally:
                 server.release.set()
                 server.shutdown()
-    print("Verified upload across restart and recovery after an interrupted download with one PUT.")
+    print("Verified WebDAV recovery, confirmed offline restore, safety database and catalog search after restart.")
 
 
 if __name__ == "__main__":

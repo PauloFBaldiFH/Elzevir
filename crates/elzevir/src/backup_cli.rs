@@ -194,6 +194,7 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
                 );
             }
             restore(&input, &recovery_key, &data_dir, config.as_deref())?;
+            println!("Restore completed. Start the institution and check its local catalog.");
         }
     }
     Ok(())
