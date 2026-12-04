@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The writer refuses a staff member's command without the permission it needs
+//! (docs/specs/operations/staff-profiles.md, items 10 and 11): one command per permission.
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::collections::BTreeSet;
+
+use elzevir_app::accounts::{AccountLineId, VoidRequest};
+use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
+use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::circulation_rules::CirculationCommand;
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::holds::HoldCancellation;
+use elzevir_app::patrons::PatronCommand;
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
+use elzevir_app::transfers::TransferId;
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::hold::HoldId;
+use elzevir_domain::patron::PatronId;
+use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
+
+fn open(dir: &tempfile::TempDir) -> ElzevirStore {
+    ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap()
+}
+
+fn account(store: &ElzevirStore, login: &str, permissions: BTreeSet<Permission>) -> StaffId {
+    let created = store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: String::new(),
+            permissions,
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::StaffCreated(id) = created else {
+        panic!("expected an account, got {created:?}")
+    };
+    id
+}
+
+fn note(audience: Audience, author: StaffId) -> WriteCommand {
+    WriteCommand::Board(BoardCommand::Add(NoteContent {
+        kind: NoteKind::Staff,
+        audience,
+        text: NoteText::new("Reunião às 14h").unwrap(),
+        author,
+        on: jiff::civil::date(2026, 12, 4),
+    }))
+}
+
+/// A command that needs `permission`, and nothing in the store to succeed or fail on.
+fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
+    let at: jiff::Zoned = "2026-12-04T10:00:00-03:00[America/Sao_Paulo]"
+        .parse()
+        .unwrap();
+    match permission {
+        Permission::StaffInterface => note(Audience::Staff, author),
+        Permission::Administration => note(Audience::Public, author),
+        Permission::StaffAccounts => {
+            WriteCommand::Staff(StaffCommand::Profile(ProfileCommand::Save {
+                profile: None,
+                name: ProfileName::new(&format!("Perfil {}", author.0)).unwrap(),
+                permissions: BTreeSet::new(),
+            }))
+        }
+        Permission::Cataloguing => WriteCommand::Catalog(CatalogCommand::CreateBranch {
+            name: format!("Unidade {}", author.0),
+        }),
+        Permission::Circulation => {
+            WriteCommand::Circulation(CirculationCommand::CancelTransfer(TransferId(1)))
+        }
+        Permission::Holds => {
+            WriteCommand::Circulation(CirculationCommand::CancelHold(HoldCancellation {
+                patron: PatronId(1),
+                hold: HoldId(1),
+                at,
+                by_patron: false,
+                reason: None,
+            }))
+        }
+        Permission::Fines => {
+            WriteCommand::Circulation(CirculationCommand::VoidCredit(VoidRequest {
+                patron: PatronId(1),
+                line: AccountLineId(1),
+                note: None,
+                desk: BranchId(1),
+                at,
+            }))
+        }
+        Permission::Patrons => WriteCommand::Patrons(PatronCommand::SetPassword {
+            patron: PatronId(1),
+            password_hash: None,
+        }),
+        Permission::ReportStudio => WriteCommand::SaveReport(
+            author,
+            elzevir_app::reports::studio::Draft {
+                id: 0,
+                revision: 0,
+                name: "Acervo".to_owned(),
+                mode: "blocks".to_owned(),
+                body: "{}".to_owned(),
+            },
+        ),
+        Permission::ReportSql | Permission::ReportExport => {
+            panic!("these permissions guard reads, tested with the report studio")
+        }
+    }
+}
+
+fn not_permitted(result: &Result<WriteOutput, CommandFailed<WriteRefusal>>) -> bool {
+    matches!(
+        result,
+        Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(_)))
+    )
+}
+
+#[test]
+fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let commanded = [
+        Permission::StaffInterface,
+        Permission::Administration,
+        Permission::StaffAccounts,
+        Permission::Cataloguing,
+        Permission::Circulation,
+        Permission::Holds,
+        Permission::Fines,
+        Permission::Patrons,
+        Permission::ReportStudio,
+    ];
+    for permission in commanded {
+        let all_but: BTreeSet<_> = Permission::ALL
+            .into_iter()
+            .filter(|other| *other != permission && *other != Permission::StaffInterface)
+            .chain((permission != Permission::StaffInterface).then_some(Permission::StaffInterface))
+            .collect();
+        let only: BTreeSet<_> = [Permission::StaffInterface, permission].into();
+        let without = account(&store, &format!("sem-{}", permission.as_str()), all_but);
+        let with = account(&store, &format!("com-{}", permission.as_str()), only);
+        let refused = store
+            .submit_as(without.0, command_for(permission, without))
+            .unwrap()
+            .wait();
+        assert_eq!(
+            refused,
+            Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+                permission
+            ))),
+            "{permission:?}"
+        );
+        let passed = store
+            .submit_as(with.0, command_for(permission, with))
+            .unwrap()
+            .wait();
+        assert!(!not_permitted(&passed), "{permission:?}: {passed:?}");
+    }
+}
+
+#[test]
+fn a_patron_record_opens_for_circulation_or_patrons_and_the_system_needs_no_account() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let reveal = || WriteCommand::Patrons(PatronCommand::RevealCpf(PatronId(1)));
+    for (login, permission, allowed) in [
+        ("balcao", Permission::Circulation, true),
+        ("cadastro", Permission::Patrons, true),
+        ("acervo", Permission::Cataloguing, false),
+    ] {
+        let staff = account(
+            &store,
+            login,
+            [Permission::StaffInterface, permission].into(),
+        );
+        let result = store.submit_as(staff.0, reveal()).unwrap().wait();
+        assert_eq!(!not_permitted(&result), allowed, "{login}: {result:?}");
+    }
+    // Every permission but the staff interface is not enough.
+    let away = account(
+        &store,
+        "fora",
+        Permission::ALL
+            .into_iter()
+            .filter(|permission| *permission != Permission::StaffInterface)
+            .collect(),
+    );
+    let result = store.submit_as(away.0, reveal()).unwrap().wait();
+    assert!(not_permitted(&result), "{result:?}");
+    // No actor: the command line, the nightly runs and the patron's own requests.
+    let result = store.submit(reveal()).unwrap().wait();
+    assert!(!not_permitted(&result), "{result:?}");
+}

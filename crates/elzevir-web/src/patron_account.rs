@@ -13,7 +13,7 @@ use elzevir_app::accounts::{
 };
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
 use elzevir_app::loans::LoanDesk;
-use elzevir_app::staff::StaffId;
+use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::patron::PatronId;
@@ -174,6 +174,9 @@ pub(crate) async fn pay(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    if !session.identity.can(Permission::Fines) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let Some(form) = read_form(fields) else {
         return (StatusCode::BAD_REQUEST, "unknown field").into_response();
     };

@@ -6,7 +6,6 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
 use elzevir_app::catalog::{
@@ -72,7 +71,11 @@ fn account(store: &ElzevirStore, login: &str) -> StaffId {
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: login.to_owned(),
             password_hash: "x".to_owned(),
-            permissions: BTreeSet::new(),
+            permissions: [
+                elzevir_app::staff::Permission::StaffInterface,
+                elzevir_app::staff::Permission::Cataloguing,
+            ]
+            .into(),
         }))
         .unwrap()
         .wait()
