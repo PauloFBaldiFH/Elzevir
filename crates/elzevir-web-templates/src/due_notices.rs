@@ -10,6 +10,8 @@ pub struct DueNoticeChoice {
     pub chosen: bool,
     /// One notice for all the loans due that day.
     pub digest: bool,
+    /// Wanted by message to the phone.
+    pub mobile: bool,
 }
 
 /// What the fields show.
@@ -17,6 +19,9 @@ pub struct DueNoticeChoice {
 pub struct DueNoticesForm {
     /// Added to each field's name: empty, or `.` and the category's id.
     pub suffix: String,
+    /// Whether the boxes of the messages to the phone are shown: only when the library has
+    /// a channel (message-preferences.md, item 22).
+    pub mobile: bool,
     /// The notice before the due date.
     pub advance: DueNoticeChoice,
     /// Its days before the due date.

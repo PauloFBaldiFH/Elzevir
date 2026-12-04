@@ -138,7 +138,7 @@ pub(crate) async fn account(
             state.inner.config.patrons_suspend_holds,
         ),
         keeps_history: account.reading_history == ReadingHistory::Kept,
-        due: crate::due_notices::form_of(account.due_notices, String::new()),
+        due: crate::due_notices::form_of(account.due_notices, String::new(), state.phone.is_some()),
         has_email: account.has_email,
         auto_renew: state
             .inner

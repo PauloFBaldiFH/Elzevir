@@ -19,7 +19,7 @@ use elzevir_domain::notice::{
     NoticeLevel, NoticeSettings, OverdueLevel, Transport, Transports, checked_levels, days_overdue,
     sends_on, transports, triggered,
 };
-use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, checked_text};
+use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, checked_short_text, checked_text};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -144,9 +144,21 @@ pub(crate) fn notice_rules(connection: &Connection) -> rusqlite::Result<NoticeRu
         })?
         .collect::<rusqlite::Result<_>>()?;
     texts.sort_by_key(|(kind, _)| *kind);
+    let mut statement = connection.prepare("SELECT kind, body FROM notice_short_texts")?;
+    let mut short_texts: Vec<(NoticeTextKind, String)> = statement
+        .query_map([], |row| {
+            let kind: String = row.get(0)?;
+            let kind = NoticeTextKind::from_name(&kind).ok_or_else(|| {
+                rusqlite::Error::FromSqlConversionFailure(0, Type::Text, "no such kind".into())
+            })?;
+            Ok((kind, row.get(1)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    short_texts.sort_by_key(|(kind, _)| *kind);
     Ok(NoticeRules {
         overdue,
         texts,
+        short_texts,
         due: crate::due_notices::of_categories(connection)?,
     })
 }
@@ -172,6 +184,35 @@ pub(crate) fn set_text(
             .execute(
                 "INSERT INTO notice_texts (kind, subject, body) VALUES (?1, ?2, ?3)",
                 params![kind.as_str(), text.subject, text.body],
+            )
+            .map_err(storage)?;
+    }
+    Ok(WriteOutput::Circulation(CirculationOutput::NoticeTextSet))
+}
+
+/// Applies `circ.set_short_notice_text`: the library's short text of a notice for the
+/// phone, or none for the built-in one (docs/specs/circulation/message-preferences.md,
+/// item 23).
+pub(crate) fn set_short_text(
+    connection: &Connection,
+    kind: NoticeTextKind,
+    text: Option<&str>,
+) -> Applied {
+    let text = text
+        .map(|text| checked_short_text(kind, text))
+        .transpose()
+        .map_err(|error| CommandFailed::Rejected(WriteRefusal::Circulation(error.into())))?;
+    connection
+        .execute(
+            "DELETE FROM notice_short_texts WHERE kind = ?1",
+            [kind.as_str()],
+        )
+        .map_err(storage)?;
+    if let Some(text) = text {
+        connection
+            .execute(
+                "INSERT INTO notice_short_texts (kind, body) VALUES (?1, ?2)",
+                params![kind.as_str(), text],
             )
             .map_err(storage)?;
     }
@@ -406,13 +447,17 @@ fn pending(
 ) -> rusqlite::Result<Vec<PendingNotice>> {
     let mut statement = connection.prepare_cached(
         "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
-                n.hold_until, p.address, t.subject, t.body, n.kind
+                n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
+                n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
          LEFT JOIN notice_texts t
              ON n.transport <> 'mobile'
             AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
+         LEFT JOIN notice_short_texts s
+             ON n.transport = 'mobile'
+            AND s.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
          WHERE n.status = 'pending' AND n.transport = ?2
            AND (n.transport = 'print' OR n.to_address IS NOT NULL)
          ORDER BY n.id LIMIT ?1",
@@ -439,9 +484,14 @@ fn pending(
                     .filter(|email| !email.trim().is_empty()),
                 about,
                 items: Vec::new(),
-                text: match (row.get(9)?, row.get(10)?) {
-                    (Some(subject), Some(body)) => Some(NoticeText { subject, body }),
-                    _ => None,
+                // A notice to the phone carries the library's short text in the body.
+                text: if row.get(12)? {
+                    Some(NoticeText {
+                        subject: row.get(9)?,
+                        body: row.get(10)?,
+                    })
+                } else {
+                    None
                 },
             })
         })?

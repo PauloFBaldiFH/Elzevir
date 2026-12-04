@@ -407,6 +407,9 @@ pub struct StaffPatronForm<'a> {
     pub anonymize: Option<AnonymizeSection>,
     /// The notices before and on the due date, on the edit form.
     pub due_notices: Option<crate::DueNoticesSection>,
+    /// Whether the mobile number shows: only when the library has a channel to the phone
+    /// (docs/specs/circulation/message-preferences.md, item 22).
+    pub mobile: bool,
 }
 
 /// The OPAC password part of the patron form (docs/specs/opac/patron-account.md, item 2).
@@ -451,6 +454,8 @@ pub struct PatronFormValues {
     pub email: String,
     /// Phone number.
     pub phone: String,
+    /// Mobile number, as typed or stored with `+`.
+    pub mobile_number: String,
     /// Postal address.
     pub address: String,
     /// Chosen branch id.

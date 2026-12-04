@@ -87,6 +87,24 @@
   <p class="form-hint">{{ text.placeholders }}</p>
   <p><button type="submit">{{ t.get("rules-save") }}</button>{% if text.own %} <button type="submit" name="default" value="1">{{ t.get("notices-text-default") }}</button>{% endif %}</p>
 </form>
+{% if phone %}
+<form method="post" action="/equipe/admin/avisos/textos-curtos" class="notice-text">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="kind" value="{{ text.kind }}">
+  <p><label>{{ t.get("notices-short-text") }} <span class="form-hint">{% if text.short_own %}{{ t.get("notices-text-own") }}{% else %}{{ t.get("notices-text-built-in") }}{% endif %}</span><br><input type="text" name="text" value="{{ text.short }}" maxlength="480" size="70"></label></p>
+  <p><button type="submit">{{ t.get("rules-save") }}</button>{% if text.short_own %} <button type="submit" name="default" value="1">{{ t.get("notices-text-default") }}</button>{% endif %}</p>
+</form>
+{% endif %}
 {% endfor %}
+{% if phone %}
+<h2 id="notice-test">{{ t.get("notices-test") }}</h2>
+{% if let Some(tested) = tested %}<p class="codes-alert codes-saved" role="status">{{ tested }}</p>{% endif %}
+<form method="post" action="/equipe/admin/avisos/teste" class="registry-contact">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>{{ t.get("patron-mobile-number") }} <input type="tel" name="number" maxlength="30" required autocomplete="off"></label>
+  <p class="form-hint">{{ t.get("notices-test-hint") }}</p>
+  <button type="submit">{{ t.get("notices-test-send") }}</button>
+</form>
+{% endif %}
 </div>
 {% endblock %}

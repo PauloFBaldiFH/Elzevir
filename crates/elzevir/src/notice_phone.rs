@@ -11,7 +11,8 @@ use std::time::Duration;
 
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::notices::{NoticeOutcome, NoticeQueue};
+use elzevir_app::notices::{NoticeOutcome, NoticeQueue, PhoneChannel, PhoneTest, PhoneTestError};
+use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_store::ElzevirStore;
 use elzevir_web::{cut_to, short_notice_text};
 use elzevir_web_templates::I18n;
@@ -81,6 +82,14 @@ struct Request {
 }
 
 impl Channel {
+    /// Which channel this is.
+    const fn name(&self) -> PhoneChannel {
+        match self {
+            Self::WhatsApp { .. } => PhoneChannel::WhatsApp,
+            Self::Sms { .. } => PhoneChannel::Sms,
+        }
+    }
+
     /// The request that sends `text` to `number`, stored with `+`.
     ///
     /// Koha Nexus: `KohaEasy::Messaging::send_whatsapp`.
@@ -154,10 +163,29 @@ enum Delivery {
     Later,
 }
 
+/// The first channel that takes `text` for `number`, trying them in order.
+///
+/// Koha Nexus: `KohaEasy::Messaging::send_message`.
+fn first_taker(
+    agent: &ureq::Agent,
+    channels: &[Channel],
+    number: &str,
+    text: &str,
+) -> Result<PhoneChannel, PhoneTestError> {
+    for channel in channels {
+        match post(agent, &channel.request(number, text)) {
+            Answer::Taken => return Ok(channel.name()),
+            Answer::Refused => {}
+            Answer::Later => return Err(PhoneTestError::Unreachable),
+        }
+    }
+    Err(PhoneTestError::NotTaken)
+}
+
 /// Sends `text` to `number` by the first channel that takes it; fails without a number or
 /// a channel that takes it.
 ///
-/// Koha: `C4::Letters::_send_message_by_sms`; Koha Nexus: `send_message`.
+/// Koha: `C4::Letters::_send_message_by_sms`.
 fn deliver(
     agent: Option<&ureq::Agent>,
     channels: &[Channel],
@@ -167,14 +195,23 @@ fn deliver(
     let (Some(agent), Some(number)) = (agent, number) else {
         return Delivery::Done(NoticeOutcome::Failed);
     };
-    for channel in channels {
-        match post(agent, &channel.request(number, text)) {
-            Answer::Taken => return Delivery::Done(NoticeOutcome::Sent),
-            Answer::Refused => {}
-            Answer::Later => return Delivery::Later,
-        }
+    match first_taker(agent, channels, number, text) {
+        Ok(_) => Delivery::Done(NoticeOutcome::Sent),
+        Err(PhoneTestError::NotTaken) => Delivery::Done(NoticeOutcome::Failed),
+        Err(PhoneTestError::Unreachable) => Delivery::Later,
     }
-    Delivery::Done(NoticeOutcome::Failed)
+}
+
+/// The library's channels, for the test message of the notices screen
+/// (docs/specs/circulation/message-preferences.md, item 24).
+pub(crate) struct Phone(pub(crate) Vec<Channel>);
+
+impl PhoneTest for Phone {
+    fn send_test(&self, number: &MobileNumber, text: &str) -> Result<PhoneChannel, PhoneTestError> {
+        let agent = crate::http_client::agent(0, TIMEOUT, false)
+            .map_err(|_| PhoneTestError::Unreachable)?;
+        first_taker(&agent, &self.0, number.as_str(), text)
+    }
 }
 
 /// Sends up to [`BATCH`] pending notices and records each outcome; how many were sent and
@@ -422,5 +459,21 @@ mod tests {
             deliver(Some(&agent), &channels, None, "Oi"),
             Delivery::Done(NoticeOutcome::Failed)
         );
+    }
+
+    #[test]
+    fn the_test_message_names_the_channel_that_took_it() {
+        let (url, served) = gateway(vec![400, 200]);
+        let phone = Phone(vec![whatsapp(&url, Gateway::Json), sms(&url)]);
+        let number = MobileNumber::try_from(NUMBER.to_owned()).unwrap();
+        assert_eq!(phone.send_test(&number, "Teste"), Ok(PhoneChannel::Sms));
+        served.join().unwrap();
+        let (url, served) = gateway(vec![404]);
+        let phone = Phone(vec![sms(&url)]);
+        assert_eq!(
+            phone.send_test(&number, "Teste"),
+            Err(PhoneTestError::NotTaken)
+        );
+        served.join().unwrap();
     }
 }

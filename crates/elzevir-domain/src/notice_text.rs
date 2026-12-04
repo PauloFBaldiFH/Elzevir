@@ -13,6 +13,10 @@ pub const MAX_SUBJECT: usize = 200;
 /// Most characters of a body.
 pub const MAX_BODY: usize = 8_000;
 
+/// Most characters of a short text for the phone: three SMS of 160
+/// (docs/specs/circulation/message-preferences.md, item 23).
+pub const MAX_SHORT: usize = 480;
+
 /// Which notice a text is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum NoticeTextKind {
@@ -104,6 +108,9 @@ pub enum NoticeTextError {
     /// The subject has more than one line.
     #[error("the subject is one line")]
     SubjectLines,
+    /// The short text for the phone has more than one line.
+    #[error("the text for the phone is one line")]
+    ShortLines,
     /// A brace that does not hold a placeholder of the kind.
     #[error("unknown placeholder `{0}`")]
     UnknownPlaceholder(String),
@@ -130,16 +137,44 @@ pub fn checked_text(
         return Err(NoticeTextError::SubjectLines);
     }
     for part in [&subject, &body] {
-        if let Some(unknown) = pieces(part).find_map(|piece| match piece {
-            Piece::Placeholder(name) if kind.placeholders().contains(&name) => None,
-            Piece::Placeholder(name) => Some(format!("{{{name}}}")),
-            Piece::Stray(rest) => Some(rest.chars().take(20).collect()),
-            Piece::Text(_) => None,
-        }) {
-            return Err(NoticeTextError::UnknownPlaceholder(unknown));
-        }
+        known_placeholders(kind, part)?;
     }
     Ok(NoticeText { subject, body })
+}
+
+/// The short text for the phone with its ends trimmed, if it is one line of at most
+/// [`MAX_SHORT`] characters with the kind's placeholders
+/// (docs/specs/circulation/message-preferences.md, item 23).
+///
+/// # Errors
+///
+/// The first [`NoticeTextError`] found.
+pub fn checked_short_text(kind: NoticeTextKind, text: &str) -> Result<String, NoticeTextError> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Err(NoticeTextError::Empty);
+    }
+    if text.chars().count() > MAX_SHORT {
+        return Err(NoticeTextError::TooLong);
+    }
+    if text.contains(['\n', '\r']) {
+        return Err(NoticeTextError::ShortLines);
+    }
+    known_placeholders(kind, text)?;
+    Ok(text.to_owned())
+}
+
+/// Refuses the first brace in `part` that does not hold a placeholder of `kind`.
+fn known_placeholders(kind: NoticeTextKind, part: &str) -> Result<(), NoticeTextError> {
+    match pieces(part).find_map(|piece| match piece {
+        Piece::Placeholder(name) if kind.placeholders().contains(&name) => None,
+        Piece::Placeholder(name) => Some(format!("{{{name}}}")),
+        Piece::Stray(rest) => Some(rest.chars().take(20).collect()),
+        Piece::Text(_) => None,
+    }) {
+        Some(unknown) => Err(NoticeTextError::UnknownPlaceholder(unknown)),
+        None => Ok(()),
+    }
 }
 
 /// `text` with each `{name}` replaced by its value; anything else stays as written.
@@ -267,5 +302,28 @@ mod tests {
             assert_eq!(NoticeTextKind::from_name(kind.as_str()), Some(kind));
         }
         assert_eq!(NoticeTextKind::from_name("ODUE"), None);
+    }
+
+    #[test]
+    fn a_short_text_is_one_line_with_the_kinds_placeholders() {
+        let kind = NoticeTextKind::Checkout;
+        assert_eq!(
+            checked_short_text(kind, "  {library}: {items}  "),
+            Ok("{library}: {items}".to_owned())
+        );
+        assert_eq!(
+            checked_short_text(kind, "a\nb"),
+            Err(NoticeTextError::ShortLines)
+        );
+        assert_eq!(
+            checked_short_text(kind, &"a".repeat(MAX_SHORT + 1)),
+            Err(NoticeTextError::TooLong)
+        );
+        assert_eq!(
+            checked_short_text(kind, "até {date}"),
+            Err(NoticeTextError::UnknownPlaceholder("{date}".to_owned()))
+        );
+        assert!(checked_short_text(NoticeTextKind::Hold, "até {date}").is_ok());
+        assert_eq!(checked_short_text(kind, " "), Err(NoticeTextError::Empty));
     }
 }

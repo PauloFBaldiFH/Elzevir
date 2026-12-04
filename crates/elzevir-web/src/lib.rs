@@ -134,6 +134,9 @@ pub struct WebConfig {
     /// Whether a check-in of an Item not on loan records an in-house use
     /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
     pub record_local_use: bool,
+    /// The country and area code a typed mobile number is completed with
+    /// (docs/specs/circulation/message-preferences.md, item 14).
+    pub numbers: elzevir_domain::mobile_number::NumberDefaults,
 }
 
 impl Default for WebConfig {
@@ -149,6 +152,7 @@ impl Default for WebConfig {
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             record_local_use: false,
+            numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
         }
     }
 }
@@ -166,6 +170,7 @@ pub struct AppState {
     rules: Option<Arc<dyn elzevir_app::circulation_rules::RuleBook>>,
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
+    phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
@@ -221,6 +226,7 @@ impl AppState {
             rules: None,
             calendar: None,
             notices: None,
+            phone: None,
             board: None,
             staff_profiles: None,
             pending: None,
@@ -326,6 +332,15 @@ impl AppState {
     #[must_use]
     pub fn with_notices(mut self, queue: Arc<dyn elzevir_app::notices::NoticeQueue>) -> Self {
         self.notices = Some(queue);
+        self
+    }
+
+    /// Connects the library's channels to the phone
+    /// (docs/specs/circulation/message-preferences.md, items 22 to 24). Without them the
+    /// screens show no mobile number, box or short text, as Koha without `SMSSendDriver`.
+    #[must_use]
+    pub fn with_phone(mut self, phone: Arc<dyn elzevir_app::notices::PhoneTest>) -> Self {
+        self.phone = Some(phone);
         self
     }
 
@@ -645,6 +660,11 @@ fn admin_routes() -> Router<AppState> {
             get(notice_rules::notices).post(notice_rules::set_overdue_rule),
         )
         .route("/equipe/admin/avisos/textos", post(notice_rules::set_text))
+        .route(
+            "/equipe/admin/avisos/textos-curtos",
+            post(notice_rules::set_short_text),
+        )
+        .route("/equipe/admin/avisos/teste", post(notice_rules::send_test))
         .route(
             "/equipe/admin/avisos/vencimento",
             post(notice_rules::set_due_notices),

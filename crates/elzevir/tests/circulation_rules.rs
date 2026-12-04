@@ -432,3 +432,128 @@ fn notice_texts_are_written_refused_and_taken_back_on_their_screen() {
         2
     );
 }
+
+/// A gateway on this machine that answers one request with 200; the request it read.
+fn gateway() -> (String, std::thread::JoinHandle<String>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", listener.local_addr().unwrap());
+    let served = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_millis(500)))
+            .unwrap();
+        let mut read = Vec::new();
+        let mut buffer = [0; 4096];
+        // The request ends when its JSON body closes.
+        while !read.ends_with(b"}") {
+            let Ok(count) = stream.read(&mut buffer) else {
+                break;
+            };
+            if count == 0 {
+                break;
+            }
+            read.extend_from_slice(buffer.get(..count).unwrap());
+        }
+        stream
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+            .unwrap();
+        String::from_utf8(read).unwrap()
+    });
+    (url, served)
+}
+
+#[test]
+fn with_a_channel_the_screen_writes_short_texts_and_sends_a_test_message() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (url, gateway_thread) = gateway();
+    // `PATH` is always set; its value stands in for the token.
+    std::fs::write(
+        data.path().join("elzevir.toml"),
+        format!(
+            "[notices]\narea = \"44\"\n[notices.whatsapp]\nurl = \"{url}\"\n\
+             gateway = \"json\"\ntoken_env = \"PATH\"\n"
+        ),
+    )
+    .unwrap();
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let page = request(address, "GET", "/equipe/admin/avisos", &adm, "");
+    assert!(
+        page.contains("value=\"{library}: you borrowed {items}. Thank you for your visit!\"")
+            && page.contains("name=\"reserva_celular."),
+        "{page}"
+    );
+    let headers = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let token = csrf(&page).to_owned();
+    let post = |path: &str, fields: &str| {
+        request(
+            address,
+            "POST",
+            path,
+            &headers,
+            &format!("csrf={token}&{fields}"),
+        )
+    };
+    let short = "/equipe/admin/avisos/textos-curtos";
+    // Edge case 22: two lines, and the hold's day in a checkout text.
+    assert_status(&post(short, "kind=CHECKOUT&text=a%0Ab"), 422);
+    let refused = post(short, "kind=CHECKOUT&text=at%C3%A9+%7Bdate%7D");
+    assert_status(&refused, 422);
+    assert!(refused.contains("value=\"até {date}\""), "{refused}");
+    assert_status(
+        &post(short, "kind=CHECKOUT&text=%7Blibrary%7D%3A+%7Bitems%7D"),
+        303,
+    );
+    let page = request(address, "GET", "/equipe/admin/avisos", &adm, "");
+    assert!(page.contains("value=\"{library}: {items}\""), "{page}");
+    assert_status(&post(short, "kind=CHECKOUT&text=x&default=1"), 303);
+
+    // Item 24: the number typed without the area code gets the library's.
+    let tested = post("/equipe/admin/avisos/teste", "number=9876-5432");
+    assert_status(&tested, 200);
+    assert!(
+        tested.contains("WhatsApp took the test message."),
+        "{tested}"
+    );
+    let sent = gateway_thread.join().unwrap();
+    assert!(
+        sent.contains("\"to\":\"+5544998765432\"") && sent.contains("Bearer "),
+        "{sent}"
+    );
+    let bad = post("/equipe/admin/avisos/teste", "number=12");
+    assert!(bad.contains("The mobile number is not one"), "{bad}");
+    drop(server);
+    assert_eq!(
+        count(data.path(), "SELECT count(*) FROM notice_short_texts"),
+        0
+    );
+    assert_eq!(count(data.path(), "SELECT count(*) FROM notices"), 0);
+    assert_eq!(
+        count(
+            data.path(),
+            "SELECT count(*) FROM audit_log WHERE kind = 'circ.set_short_notice_text'"
+        ),
+        2
+    );
+}
+
+#[test]
+fn without_a_channel_the_screen_shows_no_short_text_or_test() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (server, address) = start(data.path());
+    let adm = sign_in(address, "adm");
+    let page = request(address, "GET", "/equipe/admin/avisos", &adm, "");
+    assert!(!page.contains("textos-curtos") && !page.contains("_celular."));
+    let headers = format!("{adm}Content-Type: application/x-www-form-urlencoded\r\n");
+    let tested = request(
+        address,
+        "POST",
+        "/equipe/admin/avisos/teste",
+        &headers,
+        &format!("csrf={}&number=44998765432", csrf(&page)),
+    );
+    assert_status(&tested, 404);
+    drop(server);
+}

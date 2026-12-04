@@ -4,6 +4,7 @@
 
 use elzevir_app::notices::{NoticeAbout, NoticeItem, PendingNotice};
 use elzevir_domain::auto_renewal::AutoRenewal;
+use elzevir_domain::notice_text::{NoticeTextKind, fill};
 use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
 
@@ -34,21 +35,50 @@ pub fn short_notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone)
         _ => item.title.clone(),
     };
     let items = notice.items.iter().map(item).collect::<Vec<_>>().join("; ");
-    let (key, until) = match notice.about {
-        NoticeAbout::Overdue(_) => ("notice-mobile-overdue", None),
-        NoticeAbout::HoldWaiting(until) => ("notice-mobile-hold", Some(shown(t, until))),
-        NoticeAbout::Advance => ("notice-mobile-advance", None),
-        NoticeAbout::Due => ("notice-mobile-due", None),
-        NoticeAbout::AutoRenewal => ("notice-mobile-renewal", None),
-        NoticeAbout::Checkout => ("notice-mobile-checkout", None),
-        NoticeAbout::Checkin => ("notice-mobile-checkin", None),
+    let (kind, until) = match notice.about {
+        NoticeAbout::Overdue(level) => (NoticeTextKind::Overdue(level), None),
+        NoticeAbout::HoldWaiting(until) => (NoticeTextKind::Hold, Some(shown(t, until))),
+        NoticeAbout::Advance => (NoticeTextKind::Advance, None),
+        NoticeAbout::Due => (NoticeTextKind::Due, None),
+        NoticeAbout::AutoRenewal => (NoticeTextKind::AutoRenewal, None),
+        NoticeAbout::Checkout => (NoticeTextKind::Checkout, None),
+        NoticeAbout::Checkin => (NoticeTextKind::Checkin, None),
+    };
+    // The library's short text, which the queue gives in the body (item 23).
+    let text = notice
+        .text
+        .as_ref()
+        .map_or_else(|| built_in_short_text(t, kind), |text| text.body.clone());
+    fill(
+        &text,
+        &[
+            ("name", notice.name.as_str()),
+            ("library", notice.library.as_str()),
+            ("items", items.as_str()),
+            ("date", until.as_deref().unwrap_or_default()),
+        ],
+    )
+}
+
+/// The built-in short text of `kind` in the language of `t`, with its placeholders, which a
+/// library starts from when it writes its own (message-preferences.md, item 23).
+#[must_use]
+pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
+    let key = match kind {
+        NoticeTextKind::Overdue(_) => "notice-mobile-overdue",
+        NoticeTextKind::Hold => "notice-mobile-hold",
+        NoticeTextKind::Advance => "notice-mobile-advance",
+        NoticeTextKind::Due => "notice-mobile-due",
+        NoticeTextKind::AutoRenewal => "notice-mobile-renewal",
+        NoticeTextKind::Checkout => "notice-mobile-checkout",
+        NoticeTextKind::Checkin => "notice-mobile-checkin",
     };
     t.get_texts(
         key,
         &[
-            ("library", &notice.library),
-            ("items", &items),
-            ("date", until.as_deref().unwrap_or_default()),
+            ("library", "{library}"),
+            ("items", "{items}"),
+            ("date", "{date}"),
         ],
     )
 }
@@ -70,6 +100,7 @@ pub fn cut_to(text: &str, most: usize) -> String {
 mod tests {
     use super::*;
     use elzevir_app::notices::NoticeId;
+    use elzevir_domain::notice_text::NoticeText;
 
     fn notice(about: NoticeAbout, items: Vec<NoticeItem>) -> PendingNotice {
         PendingNotice {
@@ -148,6 +179,24 @@ mod tests {
         assert_eq!(
             short_notice_text(&english, &overdue, &zone),
             "Central: overdue items: Dom Casmurro."
+        );
+    }
+
+    #[test]
+    fn the_librarys_short_text_takes_the_place_of_the_built_in_one() {
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let mut own = notice(NoticeAbout::Checkin, vec![item("Dom Casmurro", None, None)]);
+        own.text = Some(NoticeText {
+            subject: String::new(),
+            body: "Oi, {name}! {library} recebeu {items}.".to_owned(),
+        });
+        assert_eq!(
+            short_notice_text(&I18n::english().unwrap(), &own, &zone),
+            "Oi, Ana Silva! Central recebeu Dom Casmurro."
+        );
+        assert_eq!(
+            built_in_short_text(&I18n::english().unwrap(), NoticeTextKind::Hold),
+            "{library}: your hold {items} is waiting for you until {date}."
         );
     }
 
