@@ -369,7 +369,16 @@ impl Form {
         let Some(field) = self.values.get_mut(self.field) else {
             return;
         };
-        if matches!(self.operation, Operation::Restore { .. }) {
+        let recovery_folder = matches!(
+            self.operation,
+            Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
+        );
+        if recovery_folder || matches!(self.operation, Operation::Restore { .. }) {
+            let value = if recovery_folder {
+                crate::restore_paths::clipboard_path(value)
+            } else {
+                value
+            };
             if crate::restore_paths::single(value) {
                 value.clone_into(field);
                 self.notice = None;
