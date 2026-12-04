@@ -90,12 +90,14 @@ impl DraftSource for Sources {
         })
         .collect();
         // A summary alone must never vouch for an unreadable or unrelated native record.
-        let mut malformed = drafts[0].clone();
+        let [matching, different, ..] = drafts.as_slice() else {
+            panic!("fixture needs two ISBN candidates");
+        };
+        let mut malformed = matching.clone();
         malformed.record.fields.clear();
-        drafts.push(malformed);
-        let mut unrelated = drafts[1].clone();
-        unrelated.summary = drafts[0].summary.clone();
-        drafts.push(unrelated);
+        let mut unrelated = different.clone();
+        unrelated.summary.clone_from(&matching.summary);
+        drafts.extend([malformed, unrelated]);
         vec![
             SourceResult {
                 source: "North".into(),
