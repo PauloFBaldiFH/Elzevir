@@ -47,6 +47,9 @@ class Destination(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.reads += 1
+        if not self.server.object.exists():
+            self.send_error(404)
+            return
         content = self.server.object.read_bytes()
         self.send_response(200)
         self.send_header("Content-Length", str(len(content)))
@@ -169,6 +172,13 @@ def exercise(binary, root, server, env):
                 destination = root / "Recuperação WebDAV"
                 destination.mkdir()
                 recover["action"]["folder"] = str(destination)
+                stored_receipt = receipt.read_bytes()
+                server.object.unlink()
+                failure = wait_job(info, start_job(info, recover), "failed")
+                assert failure.get("storage_failure") == "remote_missing", failure
+                assert not list(destination.iterdir()) and receipt.read_bytes() == stored_receipt
+                server.object.write_bytes(original)
+
                 server.interrupt_download = True
                 failure = wait_job(info, start_job(info, recover), "failed")
                 assert failure["storage_failure"] == "read_interrupted"
