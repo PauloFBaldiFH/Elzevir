@@ -111,21 +111,25 @@
             {% if let Some(call_number) = family.call_number %}<span class="row-class call-number">{{ call_number }}</span>{% endif %}
           </span>
           <strong class="row-title">{{ family.title }}</strong>
+          {% if let Some(other_title) = family.meta.other_title %}<span class="row-other-title">{{ t.get("staff-compact-other-title") }}: {{ other_title }}</span>{% endif %}
+          {% if family.meta.has_line() %}<span class="row-meta">{% if let Some(genres) = family.meta.genres %}<span><strong>{{ t.get("staff-compact-form") }}:</strong> {{ genres }}</span>{% endif %}{% if let Some(audience) = family.meta.audience %}<span><strong>{{ t.get("staff-compact-audience") }}:</strong> {{ audience }}</span>{% endif %}</span>{% endif %}
           {% if family.hub.is_some() || family.works.len() > 1 %}<span class="row-shape">{{ family.shape_text(t) }}</span>{% endif %}
           <span class="row-agents">{% for authority in family.authorities %}{% if !authority.subject %}<span class="chip chip-agent"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ authority.icon }}"></use></svg>{{ authority.name }}</span>{% endif %}{% endfor %}{% for subject in family.subjects() %}<span class="chip chip-subject"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ subject.icon }}"></use></svg>{{ subject.name }}</span>{% endfor %}</span>
         </span>
         <span class="compact-editions">
           {% for instance in family.compact_instances() %}
           <span class="compact-instance{% if instance.found %} found{% endif %}">
-            <span class="compact-cover book-cover cover-{{ instance.cover }}" aria-hidden="true"><span>{{ instance.title }}</span></span>
+            <span class="compact-cover book-cover cover-{{ instance.cover }}" aria-hidden="true"><span>{{ instance.title }}</span>{% if let Some(isbn) = instance.isbn %}<span class="isbn-tag">{{ isbn }}</span>{% endif %}</span>
             <span class="compact-instance-body">
-              <span class="compact-instance-head"><span class="entity-pill">{{ t.get("staff-badge-instance") }}</span> <strong>{{ instance.title }}</strong>{% if let Some(edition) = instance.edition %} <span class="muted">{{ edition }}</span>{% endif %}</span>
-              <span class="compact-instance-meta">{% if let Some(imprint) = instance.imprint %}{{ imprint }}{% endif %}{% if let Some(isbn) = instance.isbn %} · <span class="isbn">ISBN {{ isbn }}</span>{% endif %}{% for badge in instance.material %} · {{ t.get(badge.label_key) }}{% endfor %}</span>
+              <span class="compact-instance-head"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ instance.icon }}"></use></svg><span class="entity-pill">{{ t.get("staff-badge-instance") }}</span> <strong>{{ instance.title }}</strong>{% if let Some(edition) = instance.edition %} <span class="muted">{{ edition }}</span>{% endif %}</span>
+              {% if instance.imprint.is_some() || instance.extent.is_some() %}<span class="compact-meta">{% if let Some(imprint) = instance.imprint %}<span><strong>{{ t.get("staff-compact-imprint") }}:</strong> {{ imprint }}</span>{% endif %}{% if let Some(extent) = instance.extent %}<span><strong>{{ t.get("staff-compact-extent") }}:</strong> {{ extent }}</span>{% endif %}</span>{% endif %}
+              {% if instance.isbn.is_some() || !instance.material.is_empty() %}<span class="compact-meta">{% if let Some(isbn) = instance.isbn %}<span><strong>ISBN:</strong> <span class="mono">{{ isbn }}</span></span>{% endif %}{% if !instance.material.is_empty() %}<span><strong>{{ t.get("staff-compact-carrier") }}:</strong> {% for badge in instance.material %}{% if loop.first %}{{ t.get(badge.label_key) }}{% else %} ({{ t.get(badge.label_key) }}){% endif %}{% endfor %}</span>{% endif %}</span>{% endif %}
+            </span>
+            <span class="compact-items">
               {% if instance.items == 0 %}<span class="compact-none">{{ t.get("opac-availability-no-items") }}</span>{% else %}
               <span class="items-summary"><strong>{{ instance.items_text(t) }}</strong>{% for counted in instance.signals %} <span class="signal-count {{ counted.signal_class }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ counted.signal_icon }}"></use></svg>{{ counted.text }}</span>{% endfor %}</span>
-              <span class="compact-items">
-                {% for pill in instance.pills %}<span class="compact-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ pill.signal_icon }}"></use></svg><span class="visually-hidden">{{ t.get(pill.signal_key) }}: </span><span class="compact-pill-text">{{ pill.text }}</span>{% if let Some(due) = pill.due %} <span class="pill-due">{{ t.get_with("loans-due", "date", due) }}</span>{% endif %}{% if loop.last && instance.more_items > 0 %}<span class="compact-more" title="{{ instance.more_items_label(t) }}" aria-label="{{ instance.more_items_label(t) }}">(+{{ instance.more_items }})</span>{% endif %}</span>{% endfor %}
-              </span>{% endif %}
+              {% for pill in instance.pills %}<span class="compact-pill-row"><span class="compact-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ pill.signal_icon }}"></use></svg><span class="visually-hidden">{{ t.get(pill.signal_key) }}: </span><span class="compact-pill-text">{{ pill.text }}</span>{% if let Some(due) = pill.due %} <span class="pill-due">{{ t.get_with("loans-due", "date", due) }}</span>{% endif %}{% if let Some(barcode) = pill.barcode %}<span class="pill-barcode">#{{ barcode }}</span>{% endif %}</span>{% if loop.last && instance.more_items > 0 %}<span class="compact-more" title="{{ instance.more_items_label(t) }}" aria-label="{{ instance.more_items_label(t) }}">(+{{ instance.more_items }})</span>{% endif %}</span>{% endfor %}
+              {% endif %}
             </span>
           </span>
           {% endfor %}

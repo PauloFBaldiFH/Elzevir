@@ -77,8 +77,8 @@ pub use opac_account::{
 pub use staff_bar::{BarLink, BarScope, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_catalog::{
-    ActiveFilter, AuthorityLine, BatchChoices, Cord, FacetMenu, FacetOption, FacetStrip,
-    FamilyLine, HubLine, InstanceLine, PillInstance, PillLine, SavedListLink, ScanLine,
+    ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, FacetMenu, FacetOption,
+    FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine, SavedListLink, ScanLine,
     SignalCountLine, StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{

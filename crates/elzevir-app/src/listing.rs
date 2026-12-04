@@ -160,6 +160,12 @@ pub struct FamilyWork {
     pub classification: Option<String>,
     /// Language codes, in order.
     pub languages: Vec<String>,
+    /// Its other titles (`bf:title` variant titles), such as the original title.
+    pub other_titles: Vec<String>,
+    /// Its genres and forms (`bf:genreForm`), as labels.
+    pub genres: Vec<String>,
+    /// Its intended audience, as written.
+    pub audience: Option<String>,
     /// Subjects, in order.
     pub subjects: Vec<ShownSubject>,
     /// Its Instances, in id order.
@@ -188,10 +194,14 @@ pub struct FamilyInstance {
     pub title: String,
     /// Edition statement.
     pub edition: Option<String>,
+    /// Place of publication.
+    pub place: Option<String>,
     /// Publisher.
     pub publisher: Option<String>,
     /// Date of publication.
     pub date: Option<String>,
+    /// Extent, as written.
+    pub extent: Option<String>,
     /// The first ISBN, as written.
     pub isbn: Option<String>,
     /// The content and carrier its description gives.
@@ -374,6 +384,12 @@ pub struct WorkRow {
     pub classification: Option<String>,
     /// Language codes.
     pub languages: Vec<String>,
+    /// Its other titles (`bf:title` variant titles), such as the original title.
+    pub other_titles: Vec<String>,
+    /// Its genres and forms (`bf:genreForm`), as labels.
+    pub genres: Vec<String>,
+    /// Its intended audience, as written.
+    pub audience: Option<String>,
     /// The first [`SUBJECTS_PER_WORK`] subjects.
     pub subjects: Vec<ShownSubject>,
     /// How many subjects are not shown.
@@ -395,10 +411,14 @@ pub struct InstanceRow {
     pub title: String,
     /// Edition statement.
     pub edition: Option<String>,
+    /// Place of publication.
+    pub place: Option<String>,
     /// Publisher.
     pub publisher: Option<String>,
     /// Date of publication.
     pub date: Option<String>,
+    /// Extent, as written.
+    pub extent: Option<String>,
     /// The first ISBN.
     pub isbn: Option<String>,
     /// The content and carrier its description gives.
@@ -610,6 +630,9 @@ fn work_row(work: FamilyWork, found: &[InstanceId]) -> WorkRow {
         main_agent: work.main_agent,
         classification: work.classification,
         languages: work.languages,
+        other_titles: work.other_titles,
+        genres: work.genres,
+        audience: work.audience,
         subjects,
         more_subjects,
         instances: {
@@ -652,8 +675,10 @@ fn instance_row(instance: FamilyInstance, matched: Match) -> InstanceRow {
         matched,
         title: instance.title,
         edition: instance.edition,
+        place: instance.place,
         publisher: instance.publisher,
         date: instance.date,
+        extent: instance.extent,
         isbn: instance.isbn,
         material: instance.material,
         items,
@@ -792,8 +817,10 @@ mod tests {
             version: 1,
             title: "T".to_owned(),
             edition: None,
+            place: None,
             publisher: None,
             date: None,
+            extent: None,
             isbn: None,
             material: Material::default(),
             items,
@@ -846,8 +873,10 @@ mod tests {
             version: 1,
             title: "T".to_owned(),
             edition: None,
+            place: None,
             publisher: None,
             date: None,
+            extent: None,
             isbn: None,
             material: Material::default(),
             items: vec![
@@ -1062,6 +1091,9 @@ mod tests {
                 main_agent: None,
                 classification: None,
                 languages: Vec::new(),
+                other_titles: Vec::new(),
+                genres: Vec::new(),
+                audience: None,
                 subjects: Vec::new(),
                 instances: instances
                     .iter()
@@ -1070,8 +1102,10 @@ mod tests {
                         version: 1,
                         title: String::new(),
                         edition: None,
+                        place: None,
                         publisher: None,
                         date: None,
+                        extent: None,
                         isbn: None,
                         material: Material::default(),
                         items: Vec::new(),

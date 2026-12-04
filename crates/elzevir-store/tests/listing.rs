@@ -523,3 +523,55 @@ fn only_a_jointly_missing_property_may_leave_the_review_for_suggestion() {
             .is_none()
     );
 }
+
+#[test]
+fn a_family_brings_the_other_title_forms_and_audience_of_its_works() {
+    use elzevir_domain::statement::{Resource, Statement, Value};
+    let literal = |property: &str, text: &str| Statement {
+        property: property.to_owned(),
+        value: Value::Literal {
+            text: text.to_owned(),
+            language: None,
+        },
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let mut described = record("Quincas Borba", None);
+    described.audience = Some("Adulto".to_owned());
+    described.work_description.statements = vec![
+        Statement {
+            property: "title".to_owned(),
+            value: Value::Resource(Resource {
+                class: "VariantTitle".to_owned(),
+                label: None,
+                statements: vec![literal("mainTitle", "Rubião")],
+            }),
+        },
+        Statement {
+            property: "genreForm".to_owned(),
+            value: Value::Resource(Resource {
+                class: "GenreForm".to_owned(),
+                label: Some("Romance".to_owned()),
+                statements: Vec::new(),
+            }),
+        },
+    ];
+    let mut instance = described.instance.clone();
+    instance.place = Some("Rio de Janeiro".to_owned());
+    instance.extent = Some("400 p.".to_owned());
+    described.instance = instance;
+    let work = add(&store, described);
+
+    let family = store
+        .families(&[FamilyHead::Work(work)])
+        .unwrap()
+        .pop()
+        .unwrap();
+    let read = &family.works[0];
+    assert_eq!(read.other_titles, ["Rubião"]);
+    assert_eq!(read.genres, ["Romance"]);
+    assert_eq!(read.audience.as_deref(), Some("Adulto"));
+    let edition = &read.instances[0];
+    assert_eq!(edition.place.as_deref(), Some("Rio de Janeiro"));
+    assert_eq!(edition.extent.as_deref(), Some("400 p."));
+}

@@ -77,6 +77,9 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             main_agent: Some(elzevir_domain::catalog::AgentId(1)),
             classification: Some("869.3".to_owned()),
             languages: vec!["por".to_owned()],
+            other_titles: vec!["Senhor Casmurro".to_owned()],
+            genres: vec!["Romance".to_owned(), "Ficção".to_owned()],
+            audience: Some("Adulto".to_owned()),
             subjects: vec![elzevir_app::listing::ShownSubject {
                 id: elzevir_domain::catalog::SubjectId(1),
                 kind: elzevir_domain::catalog::SubjectKind::Topic,
@@ -87,6 +90,8 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                 version: 1,
                 title: title.to_owned(),
                 edition: None,
+                place: Some("Rio de Janeiro".to_owned()),
+                extent: Some("256 p.".to_owned()),
                 publisher: Some("Garnier".to_owned()),
                 date: Some("1899".to_owned()),
                 isbn: Some("9788535910667".to_owned()),
@@ -363,7 +368,15 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     assert_eq!(html.matches(r#"<li class="family" id="f-w"#).count(), 30);
     assert!(html.contains("Dom Casmurro"));
     assert!(html.contains("Assis, Machado de"));
-    assert!(html.contains("Garnier, 1899"));
+    assert!(html.contains("Rio de Janeiro : Garnier, 1899"));
+    // Under the Work's title, its other title, forms and audience; the Instance labels its
+    // imprint, extent, ISBN and carrier, as the sketch does.
+    assert!(html.contains(r#"<span class="row-other-title">Other title: Senhor Casmurro</span>"#));
+    assert!(html.contains("<strong>Form:</strong> Romance / Ficção"));
+    assert!(html.contains("<strong>Audience:</strong> Adulto"));
+    assert!(html.contains("<strong>Imprint:</strong> Rio de Janeiro : Garnier, 1899"));
+    assert!(html.contains("<strong>Physical:</strong> 256 p."));
+    assert!(html.contains(r#"<strong>ISBN:</strong> <span class="mono">9788535910667</span>"#));
     // Each family is a compact row that opens into its blocks; none is open while browsing.
     assert!(html.contains(r#"<li class="family" id="f-w1" data-head="w1">"#));
     // The compact card (listing.md, item 27): the Work with the whole call number of its

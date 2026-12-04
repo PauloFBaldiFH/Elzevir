@@ -1811,6 +1811,12 @@ staff-items-total = { $count ->
    *[other] { $count } exemplares
 }
 staff-items-summary = Exemplares por situação
+staff-compact-other-title = Outro título
+staff-compact-form = Forma
+staff-compact-audience = Público
+staff-compact-imprint = Imprenta
+staff-compact-extent = Físico
+staff-compact-carrier = Suporte
 staff-compact-more-items = { $count ->
     [one] mais 1 exemplar
    *[other] mais { $count } exemplares
