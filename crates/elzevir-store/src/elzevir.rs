@@ -159,6 +159,9 @@ impl CommandHandler for ElzevirHandler {
                 password_hash,
                 permissions,
             }) => create_staff(tx, login, password_hash, permissions),
+            WriteCommand::Staff(StaffCommand::Profile(command)) => {
+                crate::staff_profiles::apply(tx, command)
+            }
             WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
             WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
             WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),

@@ -6,7 +6,9 @@ use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
-use elzevir_app::staff::StaffIdentity;
+use std::collections::BTreeSet;
+
+use elzevir_app::staff::{Permission, StaffId, StaffIdentity};
 
 use crate::security::random_token;
 
@@ -103,6 +105,27 @@ impl<T: Clone> SessionStore<T> {
     }
 }
 
+impl Sessions {
+    /// Gives the open sessions of the `changed` accounts their new permissions, and ends
+    /// those whose account lost the staff interface (docs/specs/operations/staff-profiles.md,
+    /// item 7).
+    pub(crate) fn follow(&self, changed: &[(StaffId, BTreeSet<Permission>)]) {
+        if changed.is_empty() {
+            return;
+        }
+        self.lock().retain(|_, session| {
+            let Some((_, permissions)) = changed
+                .iter()
+                .find(|(staff, _)| *staff == session.identity.id)
+            else {
+                return true;
+            };
+            session.identity.permissions.clone_from(permissions);
+            permissions.contains(&Permission::StaffInterface)
+        });
+    }
+}
+
 #[cfg(test)]
 mod operational_tests {
     use super::*;
@@ -114,9 +137,9 @@ mod operational_tests {
             "fictional-token".to_owned(),
             Session {
                 identity: StaffIdentity {
-                    id: elzevir_app::staff::StaffId(1),
+                    id: StaffId(1),
                     login: "fictional".to_owned(),
-                    permissions: std::collections::BTreeSet::default(),
+                    permissions: BTreeSet::default(),
                 },
                 csrf: "fictional-csrf".to_owned(),
                 last_seen: now,

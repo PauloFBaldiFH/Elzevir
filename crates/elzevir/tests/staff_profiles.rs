@@ -1,0 +1,275 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Staff profiles through the running server (docs/specs/operations/staff-profiles.md,
+//! items 6 to 8).
+#![expect(
+    clippy::unwrap_used,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::staff::{Permission, hash_password};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+fn csrf(page: &str) -> &str {
+    page.split_once("name=\"csrf\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+}
+
+fn session_cookie(response: &str, name: &str) -> String {
+    let line = response
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with(&format!("set-cookie: {name}="))
+        })
+        .unwrap();
+    line.split_once(": ")
+        .unwrap()
+        .1
+        .split_once(';')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+/// Signs in and returns the `Cookie:` header line of the session.
+fn sign_in(address: SocketAddr, login: &str) -> String {
+    let page = request(address, "GET", "/equipe/login", "", "");
+    let cookie = session_cookie(&page, "elzevir_login_csrf");
+    let headers =
+        format!("Cookie: {cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n");
+    let signed = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &headers,
+        &format!(
+            "login={login}&password=synthetic-password&csrf={}",
+            csrf(&page)
+        ),
+    );
+    assert!(signed.starts_with("HTTP/1.0 303 "), "{signed}");
+    format!("Cookie: {}\r\n", session_cookie(&signed, "elzevir_session"))
+}
+
+fn assert_status(response: &str, expected: u16) {
+    assert!(
+        response.starts_with(&format!("HTTP/1.0 {expected} ")),
+        "{response}"
+    );
+}
+
+fn accounts(data: &Path) {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    for (login, permission) in [
+        ("admin", Permission::Administration),
+        ("cir", Permission::Circulation),
+    ] {
+        submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: [Permission::StaffInterface, permission].into(),
+            }),
+        );
+    }
+    store.shutdown().unwrap();
+}
+
+fn post(address: SocketAddr, cookie: &str, body: &str) -> String {
+    let page = request(address, "GET", "/equipe/admin/perfis", cookie, "");
+    let headers = format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");
+    let body = format!("csrf={}&{body}", csrf(&page));
+    request(address, "POST", "/equipe/admin/perfis", &headers, &body)
+}
+
+/// The id of the profile whose form shows `name`.
+fn profile_id(page: &str, name: &str) -> String {
+    let form = page
+        .split("<form ")
+        .find(|form| form.contains(&format!("value=\"{name}\"")))
+        .unwrap();
+    form.split_once("name=\"profile\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+/// The id of account `login` in the accounts table.
+fn staff_id(page: &str, login: &str) -> String {
+    let row = page
+        .split("<tr>")
+        .find(|row| row.contains(&format!(">{login}</th>")))
+        .unwrap();
+    row.split_once("name=\"staff\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+#[test]
+fn an_administrator_edits_profiles_and_open_sessions_follow() {
+    let dir = tempfile::tempdir().unwrap();
+    accounts(dir.path());
+    let (_server, address) = start(dir.path());
+    let admin = sign_in(address, "admin");
+    let desk = sign_in(address, "cir");
+
+    // Item 8: the page is the administrators'.
+    let page = request(address, "GET", "/equipe/admin/perfis", &desk, "");
+    assert_status(&page, 403);
+    let anonymous = request(address, "GET", "/equipe/admin/perfis", "", "");
+    assert_status(&anonymous, 303);
+
+    let saved = post(
+        address,
+        &admin,
+        "action=save&profile=&name=Gestao&permission=staff_interface&permission=administration",
+    );
+    assert_status(&saved, 303);
+    assert!(
+        saved.contains("/equipe/admin/perfis?feito=salvo"),
+        "{saved}"
+    );
+    let saved = post(
+        address,
+        &admin,
+        "action=save&profile=&name=Fora&permission=circulation",
+    );
+    assert_status(&saved, 303);
+    let page = request(address, "GET", "/equipe/admin/perfis", &admin, "");
+    assert_status(&page, 200);
+    let (management, away) = (profile_id(&page, "Gestao"), profile_id(&page, "Fora"));
+    let cir = staff_id(&page, "cir");
+    let admin_id = staff_id(&page, "admin");
+
+    // Edge cases 1 and 2, and a forged form.
+    let taken = post(address, &admin, "action=save&profile=&name=GESTAO");
+    assert_status(&taken, 409);
+    let blank = post(address, &admin, "action=save&profile=&name=+++");
+    assert_status(&blank, 422);
+    let headers = format!("{admin}Content-Type: application/x-www-form-urlencoded\r\n");
+    let forged = request(
+        address,
+        "POST",
+        "/equipe/admin/perfis",
+        &headers,
+        "csrf=wrong&action=remove&profile=1",
+    );
+    assert_status(&forged, 403);
+    let unknown = post(address, &admin, "action=save&name=X&permission=root");
+    assert_status(&unknown, 400);
+
+    // Item 7: the desk's open session gains administration at once.
+    let given = post(
+        address,
+        &admin,
+        &format!("action=give&staff={cir}&profile={management}"),
+    );
+    assert_status(&given, 303);
+    let page = request(address, "GET", "/equipe/admin/perfis", &desk, "");
+    assert_status(&page, 200);
+
+    // Item 6: with two administrators, one may leave; the last one may not.
+    let left = post(
+        address,
+        &admin,
+        &format!("action=give&staff={admin_id}&profile={away}"),
+    );
+    assert_status(&left, 303);
+    let page = request(address, "GET", "/equipe/admin/perfis", &admin, "");
+    assert!(!page.starts_with("HTTP/1.0 200 "), "{page}");
+    let last = post(
+        address,
+        &desk,
+        &format!("action=give&staff={cir}&profile={away}"),
+    );
+    assert_status(&last, 409);
+
+    // Item 5: a profile in use stays.
+    let removed = post(
+        address,
+        &desk,
+        &format!("action=remove&profile={management}"),
+    );
+    assert_status(&removed, 409);
+}

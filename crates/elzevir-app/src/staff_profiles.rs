@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Staff profiles: named sets of permissions given to staff accounts
+//! (docs/specs/operations/staff-profiles.md).
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+use crate::staff::{Permission, StaffId};
+
+/// Internal identifier of a staff profile.
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+pub struct ProfileId(pub i64);
+
+/// Longest profile name, in characters (item 2).
+pub const MAX_PROFILE_NAME: usize = 80;
+
+/// Most profiles an institution holds (item 2).
+pub const MAX_PROFILES: usize = 100;
+
+/// A profile name: trimmed, 1 to [`MAX_PROFILE_NAME`] characters, no control characters.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct ProfileName(String);
+
+/// A name that cannot be a profile's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[error("a profile name has 1 to 80 characters and no control characters")]
+pub struct InvalidProfileName;
+
+impl ProfileName {
+    /// Checks and trims `name`.
+    ///
+    /// # Errors
+    /// [`InvalidProfileName`] when it is empty, too long or has control characters.
+    pub fn new(name: &str) -> Result<Self, InvalidProfileName> {
+        let name = name.trim();
+        if name.is_empty()
+            || name.chars().count() > MAX_PROFILE_NAME
+            || name.chars().any(char::is_control)
+        {
+            return Err(InvalidProfileName);
+        }
+        Ok(Self(name.to_owned()))
+    }
+
+    /// The name.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl TryFrom<String> for ProfileName {
+    type Error = InvalidProfileName;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        Self::new(&name)
+    }
+}
+
+impl From<ProfileName> for String {
+    fn from(name: ProfileName) -> Self {
+        name.0
+    }
+}
+
+/// A stored profile.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StaffProfile {
+    /// Internal id.
+    pub id: ProfileId,
+    /// Name shown to the staff.
+    pub name: String,
+    /// What the accounts that follow it may do.
+    pub permissions: BTreeSet<Permission>,
+    /// How many accounts follow it.
+    pub accounts: u32,
+}
+
+/// A staff account as the profiles page shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StaffMember {
+    /// Internal id.
+    pub id: StaffId,
+    /// Login name.
+    pub login: String,
+    /// The profile it follows; `None` keeps its own permissions (item 3).
+    pub profile: Option<ProfileId>,
+    /// Its permissions now.
+    pub permissions: BTreeSet<Permission>,
+}
+
+/// A change to the profiles.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ProfileCommand {
+    /// Creates a profile, or renames and sets the permissions of an existing one.
+    Save {
+        /// The profile to change; `None` creates one.
+        profile: Option<ProfileId>,
+        /// Its name.
+        name: ProfileName,
+        /// Its permissions.
+        permissions: BTreeSet<Permission>,
+    },
+    /// Removes a profile no account follows.
+    Remove(ProfileId),
+    /// Makes an account follow a profile, replacing its permissions.
+    Give {
+        /// The account.
+        staff: StaffId,
+        /// The profile.
+        profile: ProfileId,
+    },
+}
+
+/// Why a change to the profiles was refused.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ProfileRefusal {
+    /// Another profile has this name, without regard to case.
+    #[error("profile name `{0}` is already in use")]
+    NameTaken(String),
+    /// The institution already holds [`MAX_PROFILES`] profiles.
+    #[error("the institution already holds {MAX_PROFILES} profiles")]
+    TooMany,
+    /// Accounts follow the profile.
+    #[error("{0} accounts follow this profile")]
+    InUse(u32),
+    /// The profile does not exist.
+    #[error("unknown profile")]
+    UnknownProfile,
+    /// The account does not exist.
+    #[error("unknown staff account")]
+    UnknownAccount,
+    /// No account would keep both staff interface and administration (item 6).
+    #[error("no account would keep the administration of the staff interface")]
+    LastAdministrator,
+}
+
+impl ProfileRefusal {
+    /// The Fluent key of the message shown for this refusal.
+    #[must_use]
+    pub const fn message_key(&self) -> &'static str {
+        match self {
+            Self::NameTaken(_) => "staff-profile-name-taken",
+            Self::TooMany => "staff-profile-too-many",
+            Self::InUse(_) => "staff-profile-in-use",
+            Self::UnknownProfile | Self::UnknownAccount => "staff-profile-gone",
+            Self::LastAdministrator => "staff-profile-last-administrator",
+        }
+    }
+}
+
+/// The accounts whose permissions a change replaced, with their new permissions, so that
+/// their open sessions follow at once (item 7).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ProfileOutput {
+    /// Each changed account and what it may do now.
+    pub changed: Vec<(StaffId, BTreeSet<Permission>)>,
+}
+
+/// The profiles failed or refused.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum ProfileError {
+    /// The change was refused.
+    #[error(transparent)]
+    Refused(#[from] ProfileRefusal),
+    /// The writer queue is full; try again.
+    #[error("the writer is busy")]
+    Busy,
+    /// Storage failed.
+    #[error("staff profiles unavailable: {0}")]
+    Unavailable(String),
+}
+
+/// The staff profiles and the accounts that follow them.
+pub trait StaffProfiles: Send + Sync {
+    /// Every profile, by name.
+    ///
+    /// # Errors
+    /// [`ProfileError::Unavailable`] when storage fails.
+    fn profiles(&self) -> Result<Vec<StaffProfile>, ProfileError>;
+
+    /// Every staff account, by login.
+    ///
+    /// # Errors
+    /// [`ProfileError::Unavailable`] when storage fails.
+    fn members(&self) -> Result<Vec<StaffMember>, ProfileError>;
+
+    /// Applies `command` as `actor`, waiting for the writer.
+    ///
+    /// # Errors
+    /// [`ProfileError`] when it is refused or storage fails.
+    fn change(
+        &self,
+        actor: StaffId,
+        command: ProfileCommand,
+    ) -> Result<ProfileOutput, ProfileError>;
+}
+
+/// Whether some account in `accounts` keeps both staff interface and administration.
+#[must_use]
+pub fn keeps_an_administrator<'a>(
+    mut accounts: impl Iterator<Item = &'a BTreeSet<Permission>>,
+) -> bool {
+    accounts.any(|permissions| {
+        permissions.contains(&Permission::StaffInterface)
+            && permissions.contains(&Permission::Administration)
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_profile_name_is_trimmed_and_bounded() {
+        assert_eq!(ProfileName::new("  Balcão ").unwrap().as_str(), "Balcão");
+        assert_eq!(ProfileName::new("   "), Err(InvalidProfileName));
+        assert_eq!(ProfileName::new("a\tb"), Err(InvalidProfileName));
+        assert!(ProfileName::new(&"é".repeat(80)).is_ok());
+        assert_eq!(ProfileName::new(&"é".repeat(81)), Err(InvalidProfileName));
+    }
+
+    #[test]
+    fn an_administrator_needs_both_permissions() {
+        let desk: BTreeSet<_> = [Permission::StaffInterface, Permission::Circulation].into();
+        let away: BTreeSet<_> = [Permission::Administration].into();
+        let admin: BTreeSet<_> = [Permission::StaffInterface, Permission::Administration].into();
+        assert!(!keeps_an_administrator([&desk, &away].into_iter()));
+        assert!(keeps_an_administrator([&desk, &admin].into_iter()));
+    }
+}
