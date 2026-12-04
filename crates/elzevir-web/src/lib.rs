@@ -68,6 +68,7 @@ mod repository_discovery;
 mod repository_staff;
 mod security;
 mod session;
+mod short_notices;
 mod sru;
 mod staff;
 mod staff_bar;
@@ -94,6 +95,7 @@ pub use oai::{OaiEvent, OaiRepository};
 pub use opac::OpacPorts;
 pub use print_notices::notice_text;
 pub use session::Sessions;
+pub use short_notices::{cut_to, short_notice_text};
 pub use sru::{SruEvent, SruServer};
 
 /// Web settings.

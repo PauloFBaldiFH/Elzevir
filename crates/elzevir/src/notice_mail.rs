@@ -196,9 +196,16 @@ pub(crate) async fn run(
             // A quiet run leaves no line in the log.
             Ok(Some((0, 0))) => {}
             Ok(Some((sent, failed))) => {
-                logging::emit(&instance, Event::NoticesSent { sent, failed });
+                logging::emit(
+                    &instance,
+                    Event::NoticesSent {
+                        by: "email",
+                        sent,
+                        failed,
+                    },
+                );
             }
-            _ => logging::emit(&instance, Event::NoticesSendFailed),
+            _ => logging::emit(&instance, Event::NoticesSendFailed { by: "email" }),
         }
         tokio::select! {
             () = tokio::time::sleep(EVERY) => {}

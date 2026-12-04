@@ -75,6 +75,7 @@ mod lost_found;
 mod matching;
 mod movement_import;
 mod native_items;
+mod notice_destinations;
 mod notices;
 mod oai;
 mod overdue_fines;

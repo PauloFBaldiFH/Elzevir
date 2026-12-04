@@ -205,21 +205,22 @@ pub struct DueNoticeOut {
     pub digest: bool,
     /// The Items, with their due day, in the order of the loans.
     pub items: Vec<(ItemId, Date)>,
+    /// How it goes: one notice is queued for each transport.
+    pub by: Transports,
 }
 
-/// The notice a loan due in `days` asks for, with whether it is a digest.
-/// Only e-mail goes for now: SMS waits for its sender (message-preferences.md, part 8.2d).
-fn wanted(notices: DueNotices, days: i32) -> Option<(DueNoticeKind, bool)> {
+/// The notice a loan due in `days` asks for, with whether it is a digest and how it goes.
+fn wanted(notices: DueNotices, days: i32) -> Option<(DueNoticeKind, bool, Transports)> {
     if days == 0 {
         return notices
             .due
-            .filter(|due| due.by.email)
-            .map(|due| (DueNoticeKind::Due, due.digest));
+            .filter(|due| due.by.any())
+            .map(|due| (DueNoticeKind::Due, due.digest, due.by));
     }
     notices
         .advance
-        .filter(|advance| i32::from(advance.days) == days && advance.by.email)
-        .map(|advance| (DueNoticeKind::Advance, advance.digest))
+        .filter(|advance| i32::from(advance.days) == days && advance.by.any())
+        .map(|advance| (DueNoticeKind::Advance, advance.digest, advance.by))
 }
 
 /// The notices the loans give `today`: a loan due today gives a due notice to a patron who
@@ -245,7 +246,7 @@ pub fn due_notices<S: BuildHasher>(
         let Some(patron) = patrons.get(&loan.patron) else {
             continue;
         };
-        let Some((kind, digest)) = wanted(patron.notices, days) else {
+        let Some((kind, digest, by)) = wanted(patron.notices, days) else {
             continue;
         };
         if digest {
@@ -257,6 +258,7 @@ pub fn due_notices<S: BuildHasher>(
                     branch: patron.home,
                     digest: true,
                     items: Vec::new(),
+                    by,
                 })
                 .items
                 .push((loan.item, loan.due));
@@ -267,6 +269,7 @@ pub fn due_notices<S: BuildHasher>(
                 branch: loan.branch,
                 digest: false,
                 items: vec![(loan.item, loan.due)],
+                by,
             });
         }
     }
@@ -402,7 +405,7 @@ mod tests {
     }
 
     #[test]
-    fn sms_alone_gives_no_e_mail_notice() {
+    fn a_notice_by_mobile_alone_goes_by_mobile() {
         let sms = DueNotices {
             due: Some(DueNotice {
                 digest: false,
@@ -413,6 +416,14 @@ mod tests {
             }),
             ..DueNotices::default()
         };
-        assert!(due_notices(&[loan(1, HOME, 0)], &ana(sms), TODAY).is_empty());
+        let notices = due_notices(&[loan(1, HOME, 0)], &ana(sms), TODAY);
+        assert_eq!(notices.len(), 1);
+        assert_eq!(
+            notices.first().map(|notice| notice.by),
+            Some(Transports {
+                email: false,
+                sms: true,
+            })
+        );
     }
 }
