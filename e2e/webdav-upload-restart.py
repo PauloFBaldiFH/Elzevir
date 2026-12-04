@@ -284,7 +284,11 @@ def restore_disposable_institution(binary, root, archive, env):
     subprocess.run([binary, "init", "--data-dir", target, "--config", config, "--name",
                     "Restore target", "--login", "before-restore", "--password-stdin"],
                    input=b"Disposable-Passphrase-12345!\n", check=True, env=env)
-    restore = [binary, "backup", "restore", "--input", archive, "--recovery-key",
+    # Model a reinstall with an independently named offline archive and exported key.
+    offline_archive = archive.with_name("Acervo recuperado.age")
+    archive.rename(offline_archive)
+    assert not list(target.glob("webdav-copy-*.json"))
+    restore = [binary, "backup", "restore", "--input", offline_archive, "--recovery-key",
                archive.parent / "recovery.key", "--data-dir", target, "--config", config]
     database = target / "elzevir.db"
     original_config = config.read_bytes()

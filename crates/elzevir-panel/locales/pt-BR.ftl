@@ -845,3 +845,4 @@ restore-invalid-key = Chave inválida. Selecione o arquivo de chave exportado.
 restore-private-key = A chave deve ser acessível só ao proprietário. Confira as permissões.
 restore-refused-key = Falha ao abrir o backup. Confira a chave e o arquivo recuperado.
 restore-personal-reopen = Depois, inicie o serviço e busque um título conhecido no catálogo.
+restore-empty-folder = Nenhum arquivo listado. Abra outra pasta ou cole o caminho da cópia.

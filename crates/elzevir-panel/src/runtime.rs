@@ -582,9 +582,20 @@ fn open_picker(
                 && let Some(s) = &state.snapshot
             {
                 *picker = Some(crate::folder_picker::Picker::files(
-                    folder,
+                    folder.clone(),
                     form.field == 0,
                     &s.operations.managed_ids,
+                    form.values
+                        .get(form.field)
+                        .filter(|p| !p.is_empty())
+                        .or_else(|| {
+                            // For an external archive, start the key picker beside the archive.
+                            form.values.first().filter(|p| {
+                                form.field == 1
+                                    && std::path::Path::new(p).parent() != Some(folder.as_path())
+                            })
+                        })
+                        .map(String::as_str),
                 ));
             }
             return true;
