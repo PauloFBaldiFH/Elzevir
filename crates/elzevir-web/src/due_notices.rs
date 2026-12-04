@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The notices before and on the due date, and of the automatic renewals, on the patron's
-//! form: the fields, read and written (docs/specs/circulation/due-notices.md, items 1 to 3;
-//! docs/specs/circulation/automatic-renewal.md, item 9).
+//! The message preferences on the patron's form: the fields, read and written
+//! (docs/specs/circulation/due-notices.md, items 1 to 3;
+//! docs/specs/circulation/automatic-renewal.md, item 9;
+//! docs/specs/circulation/message-preferences.md, items 5 and 6).
 
 use std::sync::Arc;
 
