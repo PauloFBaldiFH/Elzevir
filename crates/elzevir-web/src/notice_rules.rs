@@ -18,7 +18,7 @@ use elzevir_domain::notice::{NoticeLevel, OverdueLevel, Transports};
 use elzevir_domain::notice_text::{NoticeText, NoticeTextError, NoticeTextKind};
 use elzevir_domain::patron::PatronCategoryId;
 use elzevir_web_templates::{
-    HoldNoticeRow, I18n, NoticeLevelRow, NoticeRuleLine, NoticeTextForm, StaffNoticeRules,
+    I18n, NoticeLevelRow, NoticeRuleLine, NoticeTextForm, StaffNoticeRules,
 };
 use serde::Deserialize;
 
@@ -206,53 +206,6 @@ async fn apply(
         .map_err(|error| CirculationDeskError::Unavailable(error.to_string()))?
 }
 
-/// `POST /equipe/admin/avisos/reservas`: `e.<category>` and `p.<category>` for each
-/// transport checked; only the categories that changed are sent (spec, item 30).
-pub(crate) async fn set_hold_notices(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Form(fields): Form<Vec<(String, String)>>,
-) -> Response {
-    let (session, book) = match open(&state, &headers) {
-        Ok(opened) => opened,
-        Err(response) => return *response,
-    };
-    let csrf = fields
-        .iter()
-        .find(|(name, _)| name == "csrf")
-        .map_or("", |(_, value)| value.as_str());
-    if !tokens_match(&session.csrf, csrf) {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    let checked = |prefix: &str, category: PatronCategoryId| {
-        let name = format!("{prefix}.{}", category.0);
-        fields.iter().any(|(field, _)| *field == name)
-    };
-    let Some(names) = names(&state).await else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
-    let Some(stored) = stored(&book).await else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
-    for (category, _) in &names.categories {
-        let wanted = Transports {
-            email: checked("e", *category),
-            print: checked("p", *category),
-        };
-        if wanted == hold_transports(&stored, *category) {
-            continue;
-        }
-        let change = NoticeChange::Hold {
-            category: *category,
-            transports: wanted,
-        };
-        if apply(&book, &session, change).await.is_err() {
-            return StatusCode::SERVICE_UNAVAILABLE.into_response();
-        }
-    }
-    Redirect::to(&format!("{PATH}?saved=1#notice-holds")).into_response()
-}
-
 fn due_notices_of(stored: &NoticeRules, category: PatronCategoryId) -> DueNotices {
     stored
         .due
@@ -286,8 +239,11 @@ pub(crate) async fn set_due_notices(
     };
     let mut changes = Vec::new();
     for (category, _) in &names.categories {
-        let Some(wanted) = crate::due_notices::read_fields(&fields, &format!(".{}", category.0))
-        else {
+        let Some(wanted) = crate::due_notices::read_fields(
+            &fields,
+            &format!(".{}", category.0),
+            due_notices_of(&stored, *category),
+        ) else {
             let shown = Shown {
                 branch: None,
                 category: None,
@@ -318,15 +274,6 @@ pub(crate) async fn set_due_notices(
         }
     }
     Redirect::to(&format!("{PATH}?saved=1#notice-due")).into_response()
-}
-
-fn hold_transports(stored: &NoticeRules, category: PatronCategoryId) -> Transports {
-    stored
-        .holds
-        .iter()
-        .find(|(id, _)| *id == category)
-        .map(|(_, transports)| *transports)
-        .unwrap_or_default()
 }
 
 async fn stored(book: &Arc<dyn RuleBook>) -> Option<NoticeRules> {
@@ -406,19 +353,6 @@ async fn page(
                     name.clone(),
                     crate::due_notices::form_of(notices, format!(".{}", id.0)),
                 )
-            })
-            .collect(),
-        holds: names
-            .categories
-            .iter()
-            .map(|(id, name)| {
-                let transports = hold_transports(&stored, *id);
-                HoldNoticeRow {
-                    category: id.0,
-                    name: name.clone(),
-                    email: transports.email,
-                    print: transports.print,
-                }
             })
             .collect(),
         texts: NoticeTextKind::ALL

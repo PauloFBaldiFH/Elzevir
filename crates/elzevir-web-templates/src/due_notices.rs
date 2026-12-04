@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The fields of the notices before and on the due date, the same on the patron's form, the
-//! OPAC account and each category of the notices screen
-//! (docs/specs/circulation/due-notices.md, items 1 to 3).
+//! The fields of the message preferences, the same on the patron's form, the OPAC account
+//! and each category of the notices screen (docs/specs/circulation/due-notices.md, items 1
+//! to 3; docs/specs/circulation/message-preferences.md, item 6).
 
-/// Whether one of the two notices is wanted, and as a digest.
+/// Whether a message is wanted by e-mail, and as a digest.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DueNoticeChoice {
     /// The notice is wanted.
@@ -25,6 +25,12 @@ pub struct DueNoticesForm {
     pub due: DueNoticeChoice,
     /// The result notice of the automatic renewals.
     pub renewal: DueNoticeChoice,
+    /// A hold waiting for pickup.
+    pub hold: DueNoticeChoice,
+    /// A checkout; no digest.
+    pub checkout: DueNoticeChoice,
+    /// A check-in; no digest.
+    pub checkin: DueNoticeChoice,
 }
 
 /// The part of a page that sets a patron's notices before and on the due date.

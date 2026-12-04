@@ -358,6 +358,9 @@ pub enum PatronRefusal {
     /// Days before the due date outside 1 to 30.
     #[error("the days before the due date are 1 to 30")]
     DueNoticeDays,
+    /// A digest of the checkout or check-in message, which has none.
+    #[error("the checkout and check-in messages have no digest")]
+    DueNoticeDigest,
     /// The values of an additional field break its rule.
     #[error("the values of a patron field are not valid: {1:?}")]
     BadExtra(
@@ -402,6 +405,7 @@ impl PatronRefusal {
             Self::FieldInUse => "patron-field-error-in-use",
             Self::UnknownField => "patron-field-error-unknown",
             Self::DueNoticeDays => "due-notices-error-days",
+            Self::DueNoticeDigest => "due-notices-error-digest",
             Self::BadExtra(_, problem) => problem.message_key(),
         }
     }

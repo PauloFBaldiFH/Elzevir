@@ -277,7 +277,8 @@ impl Library {
                 notices: DueNotices {
                     advance: None,
                     due: None,
-                    renewal: Some(DueNotice { digest }),
+                    renewal: Some(DueNotice::email(digest)),
+                    ..DueNotices::default()
                 },
             }),
         )

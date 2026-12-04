@@ -13,7 +13,8 @@ use elzevir_domain::auto_renewal::{RunResult, renewal_notices};
 use elzevir_domain::catalog::{BranchId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
 use elzevir_domain::due_notice::{
-    AdvanceNotice, DueLoan, DueNotice, DueNoticeKind, DueNotices, DuePatron, checked, due_notices,
+    AdvanceNotice, DueLoan, DueNotice, DueNoticeKind, DueNotices, DueNoticesError, DuePatron,
+    Transports, checked, due_notices,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::Zoned;
@@ -61,46 +62,67 @@ pub(crate) fn write(
         "DELETE FROM due_notice_preferences WHERE patron_id IS ?1 AND category_id IS ?2",
         params![patron, category],
     )?;
+    let others = |kind, notice: Option<DueNotice>| {
+        notice.map(|notice| (kind, None, notice.digest, notice.by))
+    };
     let rows = [
         notices
             .advance
-            .map(|advance| ("ADVANCE", Some(advance.days), advance.digest)),
-        notices.due.map(|due| ("DUE", None, due.digest)),
-        notices
-            .renewal
-            .map(|renewal| (RENEWAL, None, renewal.digest)),
+            .map(|advance| ("ADVANCE", Some(advance.days), advance.digest, advance.by)),
+        others("DUE", notices.due),
+        others(RENEWAL, notices.renewal),
+        others("HOLD", notices.hold),
+        others("CHECKOUT", notices.checkout),
+        others("CHECKIN", notices.checkin),
     ];
-    for (kind, days, digest) in rows.into_iter().flatten() {
+    for (kind, days, digest, by) in rows.into_iter().flatten() {
         connection.execute(
-            "INSERT INTO due_notice_preferences (patron_id, category_id, kind, days, digest)
-             VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![patron, category, kind, days, digest],
+            "INSERT INTO due_notice_preferences
+                 (patron_id, category_id, kind, days, digest, email, sms)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![patron, category, kind, days, digest, by.email, by.sms],
         )?;
     }
     Ok(())
 }
 
-/// The owner's preferences; none stored is no notice.
+/// The owner's preferences; none stored is no message.
 pub(crate) fn read(connection: &Connection, owner: DueNoticeOwner) -> rusqlite::Result<DueNotices> {
     let (patron, category) = columns(owner);
     let mut statement = connection.prepare_cached(
-        "SELECT kind, days, digest FROM due_notice_preferences
+        "SELECT kind, days, digest, email, sms FROM due_notice_preferences
          WHERE patron_id IS ?1 AND category_id IS ?2",
     )?;
     let mut notices = DueNotices::default();
     let mut rows = statement.query(params![patron, category])?;
     while let Some(row) = rows.next()? {
         let kind: String = row.get(0)?;
-        let digest: bool = row.get(2)?;
+        let by = Transports {
+            email: row.get(3)?,
+            sms: row.get(4)?,
+        };
+        let notice = Some(DueNotice {
+            digest: row.get(2)?,
+            by,
+        });
         match (kind.as_str(), row.get::<_, Option<u8>>(1)?) {
-            ("ADVANCE", Some(days)) => notices.advance = Some(AdvanceNotice { days, digest }),
-            ("DUE", None) => notices.due = Some(DueNotice { digest }),
-            (RENEWAL, None) => notices.renewal = Some(DueNotice { digest }),
+            ("ADVANCE", Some(days)) => {
+                notices.advance = Some(AdvanceNotice {
+                    days,
+                    digest: row.get(2)?,
+                    by,
+                });
+            }
+            ("DUE", None) => notices.due = notice,
+            (RENEWAL, None) => notices.renewal = notice,
+            ("HOLD", None) => notices.hold = notice,
+            ("CHECKOUT", None) => notices.checkout = notice,
+            ("CHECKIN", None) => notices.checkin = notice,
             _ => {
                 return Err(rusqlite::Error::FromSqlConversionFailure(
                     0,
                     Type::Text,
-                    format!("no such due notice: {kind}").into(),
+                    format!("no such message preference: {kind}").into(),
                 ));
             }
         }
@@ -142,7 +164,12 @@ pub(crate) fn set_patron(
     notices: DueNotices,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
     let refused = |refusal| CommandFailed::Rejected(WriteRefusal::Patrons(refusal));
-    let notices = checked(notices).map_err(|_| refused(PatronRefusal::DueNoticeDays))?;
+    let notices = checked(notices).map_err(|error| {
+        refused(match error {
+            DueNoticesError::Days => PatronRefusal::DueNoticeDays,
+            DueNoticesError::Digest => PatronRefusal::DueNoticeDigest,
+        })
+    })?;
     if !crate::catalog::exists(
         connection,
         "SELECT 1 FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
@@ -200,7 +227,7 @@ fn loans_and_patrons(
     let mut patrons = HashMap::new();
     let mut statement = connection.prepare(
         "SELECT DISTINCT p.id, p.branch_id, p.email FROM patrons p
-         JOIN due_notice_preferences d ON d.patron_id = p.id AND d.kind <> 'RENEWAL'",
+         JOIN due_notice_preferences d ON d.patron_id = p.id AND d.kind IN ('ADVANCE', 'DUE')",
     )?;
     let mut rows = statement.query([])?;
     while let Some(row) = rows.next()? {
@@ -214,7 +241,7 @@ fn loans_and_patrons(
     }
     let mut statement = connection.prepare(
         "SELECT l.patron_id, l.branch_id, l.item_id, l.due FROM loans l
-         JOIN due_notice_preferences d ON d.patron_id = l.patron_id AND d.kind <> 'RENEWAL'
+         JOIN due_notice_preferences d ON d.patron_id = l.patron_id AND d.kind IN ('ADVANCE', 'DUE')
          GROUP BY l.id ORDER BY l.patron_id, l.id",
     )?;
     let loans = statement
@@ -310,7 +337,10 @@ pub(crate) fn queue_renewal_notices(
     let mut wanted = HashMap::new();
     for run in results {
         if let Entry::Vacant(entry) = wanted.entry(run.patron)
-            && let Some(renewal) = read(connection, DueNoticeOwner::Patron(run.patron))?.renewal
+            // Only e-mail goes for now (message-preferences.md, part 8.2d).
+            && let Some(renewal) = read(connection, DueNoticeOwner::Patron(run.patron))?
+                .renewal
+                .filter(|renewal| renewal.by.email)
         {
             entry.insert(renewal);
         }

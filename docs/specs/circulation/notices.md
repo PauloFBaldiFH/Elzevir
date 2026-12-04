@@ -40,17 +40,17 @@
 
 ### Hold ready for pickup
 
-23. Each patron category specifies how a patron learns that a hold is waiting: email, print, both, or neither (`circ.set_hold_notice`, with administration permission. No method clears the preference). With no preference there is no notice. In Koha this is the patron's `Hold_Filled` messaging preference, inherited from category.
+23. Each patron's "hold waiting" message preference ([message preferences](message-preferences.md), item 7) says whether a patron learns that a hold is waiting. With no preference there is no notice. In Koha this is the patron's `Hold_Filled` messaging preference, copied from the category. Until task 8.2a this was a choice of e-mail and print per category (`circ.set_hold_notice`), which migration 93 turned into preferences.
 24. A notice enters the queue when a hold starts waiting for pickup ([holds](holds.md), item 12), either set aside at the pickup desk or received there after transit. A hold in transit generates no notice, and setting aside an already waiting hold generates no notice either.
-25. Methods follow item 12: email with no address becomes print, with at most one printed notice.
+25. Email to a patron with no address becomes print, with at most one printed notice, as in item 12.
 26. The notice stores pickup branch, item, and last pickup date. The text gives title, barcode, branch, and pickup deadline. It is sent through the delivery process in items 18 to 21.
-27. A category with a notice preference cannot be deleted.
+27. A category with message preferences cannot be deleted.
 
 ### Notice rules screen
 
 28. The "Notices" screen (`/equipe/admin/avisos`, with administration permission) lists the overdue notice rules, with rules for any branch first: branch, category, and for each level, days, methods, and whether it suspends. Each row opens the rule. Selecting a branch (or any) and category opens a rule that is still empty.
 29. An open rule shows the three levels, each with days, email, print, and "suspend." Blank days remove a level. No levels deletes the rule. Save sends the item 3 command with the screen's levels. Days that are not positive integers or a command rejection redisplay the screen with the reason and the entered values, with no writes.
-30. The same screen has one row per patron category with email and print for the hold ready notice. Save sends the item 23 command only for changed categories.
+30. The same screen has each patron category's message preferences, the hold notice among them ([message preferences](message-preferences.md), item 6). Save sends `circ.set_due_notices` only for changed categories.
 
 ### Printed notices
 

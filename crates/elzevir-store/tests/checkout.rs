@@ -2148,12 +2148,9 @@ fn notices(library: &Library) -> String {
 }
 
 #[test]
-fn a_hold_starting_to_wait_queues_its_notice_once_by_the_category_preference() {
+fn a_hold_starting_to_wait_queues_its_notice_once_by_the_patron_preference() {
     let dir = tempfile::tempdir().unwrap();
-    let (library, _, first, second) = two_holds(&dir);
-    let category = elzevir_domain::patron::PatronCategoryId(
-        library.read::<i64>("SELECT category_id FROM patrons LIMIT 1"),
-    );
+    let (library, bia, first, second) = two_holds(&dir);
     // No preference: no notice.
     library
         .set_aside(
@@ -2165,11 +2162,12 @@ fn a_hold_starting_to_wait_queues_its_notice_once_by_the_category_preference() {
     assert_eq!(notices(&library), "");
     submit(
         &library.store,
-        WriteCommand::Circulation(CirculationCommand::SetHoldNotice {
-            category,
-            transports: elzevir_domain::notice::Transports {
-                email: true,
-                print: false,
+        // Message preferences, item 7: Bia's own "hold waiting" by e-mail.
+        WriteCommand::Patrons(PatronCommand::SetDueNotices {
+            patron: bia,
+            notices: elzevir_domain::due_notice::DueNotices {
+                hold: Some(elzevir_domain::due_notice::DueNotice::email(false)),
+                ..Default::default()
             },
         }),
     )

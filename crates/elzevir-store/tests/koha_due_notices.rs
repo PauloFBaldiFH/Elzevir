@@ -82,12 +82,10 @@ fn preferences_by_e_mail_come_and_replace_the_category_copy() {
     .unwrap();
     migrate(&store, &plan);
     let adult = DueNotices {
-        advance: Some(AdvanceNotice {
-            days: 3,
-            digest: false,
-        }),
-        due: Some(DueNotice { digest: true }),
+        advance: Some(AdvanceNotice::email(3, false)),
+        due: Some(DueNotice::email(true)),
         renewal: None,
+        ..DueNotices::default()
     };
     let categories = store.notice_rules().unwrap().due;
     assert_eq!(categories.len(), 2, "{categories:?}");
@@ -96,13 +94,11 @@ fn preferences_by_e_mail_come_and_replace_the_category_copy() {
     assert_eq!(
         patron_notices(&store, "A0001"),
         DueNotices {
-            advance: Some(AdvanceNotice {
-                days: 5,
-                digest: true,
-            }),
+            advance: Some(AdvanceNotice::email(5, true)),
             due: None,
             // `Auto_Renewals` by e-mail, as a digest (automatic-renewal.md, item 18).
-            renewal: Some(DueNotice { digest: true }),
+            renewal: Some(DueNotice::email(true)),
+            ..DueNotices::default()
         }
     );
     // SMS only, or nothing Koha sends: no notice, though the category has some.
@@ -121,8 +117,9 @@ fn preferences_by_e_mail_come_and_replace_the_category_copy() {
     // A second run leaves the patrons it already migrated as they are.
     let chosen = DueNotices {
         advance: None,
-        due: Some(DueNotice { digest: false }),
+        due: Some(DueNotice::email(false)),
         renewal: None,
+        ..DueNotices::default()
     };
     let patron = patron_id(&store, "A0006");
     store

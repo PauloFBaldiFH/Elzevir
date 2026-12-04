@@ -296,7 +296,7 @@ fn count(data: &Path, sql: &str) -> i64 {
 }
 
 #[test]
-fn notice_rules_and_hold_notices_are_set_on_their_screen() {
+fn notice_rules_and_category_messages_are_set_on_their_screen() {
     let data = tempfile::tempdir().unwrap();
     let (branch, category, _policy) = library(data.path());
     let (server, address) = start(data.path());
@@ -351,16 +351,15 @@ fn notice_rules_and_hold_notices_are_set_on_their_screen() {
     assert!(page.contains("name=\"d3\" value=\"10\""));
     assert!(page.contains("name=\"r3\" value=\"1\" checked"));
 
-    // Only the category that changed goes to the writer.
-    let saved = post("/equipe/admin/avisos/reservas", &format!("p.{category}=1"));
+    // Message preferences, item 6: the hold notice is a box of each category's
+    // preferences; only the category that changed goes to the writer.
+    let hold = format!("reserva.{category}=1");
+    let saved = post("/equipe/admin/avisos/vencimento", &hold);
     assert_status(&saved, 303);
     let page = request(address, "GET", location(&saved), &adm, "");
-    assert!(page.contains(&format!("name=\"p.{category}\" value=\"1\" checked")));
-    assert!(!page.contains(&format!("name=\"e.{category}\" value=\"1\" checked")));
-    assert_status(
-        &post("/equipe/admin/avisos/reservas", &format!("p.{category}=1")),
-        303,
-    );
+    assert!(page.contains(&format!("name=\"reserva.{category}\" value=\"1\" checked")));
+    assert!(!page.contains("/equipe/admin/avisos/reservas"));
+    assert_status(&post("/equipe/admin/avisos/vencimento", &hold), 303);
     drop(server);
 
     assert_eq!(
@@ -373,7 +372,7 @@ fn notice_rules_and_hold_notices_are_set_on_their_screen() {
     assert_eq!(
         count(
             data.path(),
-            "SELECT count(*) FROM audit_log WHERE kind = 'circ.set_hold_notice'"
+            "SELECT count(*) FROM audit_log WHERE kind = 'circ.set_due_notices'"
         ),
         1
     );
