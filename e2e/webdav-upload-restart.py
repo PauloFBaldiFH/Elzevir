@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Unix acceptance test. Run as a regular user: python3 e2e/webdav-upload-restart.py /path/to/elzevir."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import pty
+import select
+import signal
+import socket
+import ssl
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class Destination(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def do_PUT(self):
+        content = self.rfile.read(int(self.headers["Content-Length"]))
+        assert self.path == "/" + hashlib.sha256(content).hexdigest()
+        self.server.object.write_bytes(content)
+        self.server.puts += 1
+        self.server.stored.set()
+        # Hold the response until the client has been killed.
+        self.server.release.wait(15)
+        self.close_connection = True
+
+    def do_PROPFIND(self):
+        self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if not self.server.object.exists():
+            self.send_error(404)
+            return
+        length = self.server.object.stat().st_size
+        body = (f'<multistatus xmlns="DAV:"><response><href>{self.path}</href>'
+                f'<propstat><prop><getlastmodified>Sun, 01 May 2022 06:39:47 GMT</getlastmodified><resourcetype/><getcontentlength>{length}</getcontentlength></prop>'
+                '<status>HTTP/1.1 200 OK</status></propstat></response></multistatus>')
+        self.send_response(207)
+        self.send_header("Content-Length", str(len(body.encode())))
+        self.send_header("Content-Type", "application/xml")
+        self.end_headers()
+        self.wfile.write(body.encode())
+
+    def do_GET(self):
+        self.server.reads += 1
+        content = self.server.object.read_bytes()
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(content)))
+        self.end_headers()
+        self.wfile.write(content)
+
+
+def configure(binary, data, url, env):
+    pid, fd = pty.fork()
+    if not pid:
+        os.execve(binary, [binary, "storage", "--data-dir", str(data), "configure",
+                           "--endpoint", url, "--username", "library"], env)
+    try:
+        assert select.select([fd], [], [], 10)[0]
+        assert b"password" in os.read(fd, 1024).lower()
+        os.write(fd, b"fixture-password\n")
+        # Keep the controlling terminal open until the password has been read.
+        for _ in range(100):
+            child, status = os.waitpid(pid, os.WNOHANG)
+            if child:
+                break
+            time.sleep(0.05)
+        else:
+            raise TimeoutError("storage configuration")
+    except BaseException:
+        os.kill(pid, signal.SIGKILL)
+        os.waitpid(pid, 0)
+        raise
+    finally:
+        os.close(fd)
+    assert status == 0
+
+
+def request(info, command):
+    with socket.socket(socket.AF_UNIX) as ipc:
+        ipc.settimeout(5)
+        ipc.connect(info["admin"]["path"])
+        ipc.sendall(json.dumps(dict(schema=1, instance=info["instance"], id=1,
+                                    command=command)).encode() + b"\n")
+        return json.loads(ipc.makefile("rb").readline())["result"]
+
+
+def start_job(info, command):
+    return request(info, command)["job"]["id"]
+
+
+def wait_job(info, job, expected):
+    for _ in range(300):
+        jobs = request(info, {"type": "operations"})["view"]["jobs"]
+        state = next(j["state"] for j in jobs if j["id"] == job)
+        if state == expected:
+            return
+        assert state in ("queued", "running"), state
+        time.sleep(0.05)
+    raise TimeoutError(job)
+
+
+def exercise(binary, root, server, env):
+    data = root / "data"
+    config = str(root / "server.toml")
+    url = f"https://127.0.0.1:{server.server_port}"
+    subprocess.run([binary, "init", "--name", "Fixture", "--config", config, "--data-dir",
+                    data, "--password-stdin"], input=b"Example-Passphrase-12345!\n", check=True)
+    configure(binary, data, url, env)
+    previous = None
+    for attempt in range(2):
+        app = subprocess.Popen([binary, "serve", "--config", config, "--listen", "127.0.0.1:0"], env=env)
+        try:
+            for _ in range(200):
+                assert app.poll() is None
+                try:
+                    info = json.loads((data / "elzevir-runtime.json").read_bytes())
+                    if info["instance"] != previous:
+                        request(info, {"type": "operations"})
+                        break
+                except (OSError, ValueError):
+                    pass
+                time.sleep(0.05)
+            else:
+                raise TimeoutError("service startup")
+            if attempt == 0:
+                previous = info["instance"]
+                backup = start_job(info, {"type": "backup_now"})
+                wait_job(info, backup, "completed")
+                binding = hashlib.sha256((url + "\nlibrary").encode()).hexdigest()
+                send = {"type": "configure_cloud", "action": {"action": "store_object",
+                        "id": backup, "binding": binding}}
+                receipt = data / f"webdav-copy-{backup}.json"
+                original = (data / "backups" / f"elzevir-{backup}.age").read_bytes()
+                start_job(info, send)
+                assert server.stored.wait(15)
+                app.kill()
+                app.wait(timeout=10)
+                server.release.set()
+                assert server.object.read_bytes() == original
+                assert not receipt.exists()
+            else:
+                assert not receipt.exists()
+                server.object.write_bytes(bytes([original[0] ^ 1]) + original[1:])
+                reads = server.reads
+                wait_job(info, start_job(info, send), "failed")
+                assert server.reads > reads and not receipt.exists()
+                server.object.write_bytes(original)
+                reads = server.reads
+                wait_job(info, start_job(info, send), "completed")
+                assert server.reads > reads and server.puts == 1
+                assert json.loads(receipt.read_bytes()) == {
+                    "binding": binding, "sha256": hashlib.sha256(original).hexdigest()}
+        finally:
+            if app.poll() is None:
+                app.terminate()
+                app.wait(timeout=10)
+
+
+def main(binary):
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        cert, key = root / "cert.pem", root / "key.pem"
+        subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                        "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",
+                        "-addext", "basicConstraints=critical,CA:FALSE",
+                        "-keyout", key, "-out", cert, "-days", "1"], check=True,
+                       stderr=subprocess.DEVNULL)
+        tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        tls.load_cert_chain(cert, key)
+        with ThreadingHTTPServer(("127.0.0.1", 0), Destination) as server:
+            server.socket = tls.wrap_socket(server.socket, server_side=True)
+            server.object = root / "object"
+            server.stored, server.release = threading.Event(), threading.Event()
+            server.puts = server.reads = 0
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                exercise(binary, root, server, dict(os.environ, SSL_CERT_FILE=str(cert),
+                                                    NO_PROXY="127.0.0.1", no_proxy="127.0.0.1"))
+            finally:
+                server.release.set()
+                server.shutdown()
+    print("Verified restart, corrupt-object rejection and receipt after readback with one PUT.")
+
+
+if __name__ == "__main__":
+    main(str(Path(sys.argv[1]).resolve()))
