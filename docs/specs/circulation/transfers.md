@@ -80,6 +80,13 @@ Evidence in part c-1: `crates/elzevir-app/src/koha_migration/transfers.rs` (item
 
 Part c-1, on the oracle on 2026-12-04: `tools/koha-parity/open-transfers-setup.sql` added the fictional branch `B2`, put Item 9 there and gave Koha five transfers: Item 8 sent by hand to `B2`, two open ones of Item 9 back to `MAIN` (by hand three days ago, then `ReturnToHome` two days ago), one of Item 10 asked for but never sent, and one of Item 7 that arrived. The switch brought 2 transfers and left out 2 (`branchtransfer_id` 2, behind the other of Item 9; 4, never sent). The desk day's `where` steps on Items 8, 9 and 7 gave `at MAIN; to B2 Manual`, `at B2; to MAIN ReturnToHome` and `at MAIN; none` on both: 3 of 3 steps the same. The copy was restored after.
 
+Part c-2, the criterion of task 7.9, on the oracle on 2026-12-04: `tools/koha-parity/returns-setup.sql` added the fictional branch `B2` and a fictional patron of `MAIN` whose record hold on Item 10 is picked up at `B2`. The desk day's `checkin` steps named the desk's branch (`desk`), and `where` steps read each Item after:
+
+- **Without a hold.** Item 8, lent at `MAIN` to the sample patron, came back at `B2` (`ok; none`) and travelled home (`at B2; to MAIN ReturnToHome`). Checked in again at `B2`, the transfer went on (Koha: `WrongTransfer`); checked in at `MAIN`, it arrived (`at MAIN; none`). Item 7, not on loan, checked in at `B2` was sent home too.
+- **With a hold.** Item 9, lent, then held by the fictional patron for pickup at `MAIN`, came back at `B2` and found the hold (`ok; Reserved borrowernumber …`) without a transfer (`at B2; none`), since the hold decides where it goes. Item 10, lent with the checkout confirmed over the hold, came back at `B2`, its hold's pickup branch, and found it, without a transfer either.
+
+Koha and the Elzevir gave the same answers and balances: 16 of 16 steps the same. The copy was restored after.
+
 ## 5. Origin in Koha
 
 - `circ/branchtransfers.pl`, `circ/transferstoreceive.pl` and their templates.
