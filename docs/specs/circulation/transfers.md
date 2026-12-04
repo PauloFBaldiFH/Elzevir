@@ -1,6 +1,6 @@
 # Transfers between branches (v0)
 
-> Status: v0, task 7.9 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Part a: sending an Item by hand, the transfers to receive and cancelling. Part b: limits between branches (b-1: the registry, transfers, check-in and the Koha migration; b-2: holds). Paulo chose on 2026-12-04 to limit by circulation policy only. Part c: the Koha migration of open transfers and the proof of returns at another branch. Criterion: **return scenarios at another branch match Koha with and without a hold**. Based on Koha 26.05.05.
+> Status: v0, task 7.9 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 7, approved by Paulo on 2026-11-27). Part a: sending an Item by hand, the transfers to receive and cancelling. Part b: limits between branches (b-1: the registry, transfers, check-in and the Koha migration; b-2: holds). Paulo chose on 2026-12-04 to limit by circulation policy only. Part c: the Koha migration of open transfers (c-1) and the proof of returns at another branch (c-2). Criterion: **return scenarios at another branch match Koha with and without a hold**. Based on Koha 26.05.05.
 
 An Item travels between branches for three reasons: check-in sends it back to its home branch ([check-in](check-in.md), items 4 and 5), a hold sends it to its pickup branch ([holds](holds.md)), or the staff send it by hand. The open transfer is a row of `transfers` without `arrived_at` (migration 48); each Item has at most one. Check-in at the destination closes it ([check-in](check-in.md), item 6). This page adds the manual transfer, the list of what is on its way to a branch, and cancelling.
 
@@ -29,6 +29,10 @@ An Item travels between branches for three reasons: check-in sends it back to it
 15. **Placing a hold** (Koha: `CanItemBeReserved`, `cannotBeTransferred`). Last of the rules for an Item ([holds](holds.md), item 4.7), a hold is refused when the Item may not go from the branch where it is now to the pickup branch. For a record hold, one Item that may go is enough, and the refusal shown is the last Item's ([holds](holds.md), item 3.5). The staff see that the Item may not travel there; the OPAC and the API ask for another pickup branch (`pickup`).
 16. **Which hold an Item fills** (Koha: `CheckReserves`). At check-in and checkout, the Item passes over a hold picked up where it may not go from where it is ([holds](holds.md), item 13), as Koha does, and looks at the next one. A hold already set aside with the Item is still found.
 
+### From Koha
+
+17. **Open transfers** (Koha: `branchtransfers`, `Koha::Item::get_transfer`). The switch brings each Item's open transfer, neither arrived nor cancelled, that Koha follows: the most recently sent, then the oldest asked for. It comes with its branches, its moment of sending and its reason as stored (empty when Koha has none), and replaces the transfer a hold in transit opens ([Koha circulation](../migration/koha-circulation.md), item 5). The report counts, by `branchtransfer_id`, the rows left out: without an Item, a branch or a readable day sent; asked for but never sent (`datesent` empty), since the Elzevir has no queued transfers; behind the one that comes; naming an Item or a branch the Elzevir does not have. Arrived and cancelled transfers are not read. A second run keeps a transfer already there and counts it.
+
 ## 2. Edge cases
 
 1. An Item on its way back to its home branch, sent by hand from its home branch's desk: the return transfer is replaced, and the Item leaves from the desk (item 5). An Item in transit for a hold is replaced the same way, as in Koha; the hold stays in transit.
@@ -46,7 +50,7 @@ An Item travels between branches for three reasons: check-in sends it back to it
 - The computed hold queue (`HoldsQueue`): Elzevir has none ([holds](holds.md), section 6).
 - Limits by collection (`BranchTransferLimitsType` `ccode`, Koha's default): in the Elzevir a collection belongs to one branch, so only policies limit (Paulo, 2026-12-04).
 - A checkout of an Item lent to another patron at a branch it may not return from (Koha: `RETURN_IMPOSSIBLE`), and float limits (`UseLibraryFloatLimits`).
-- Open transfers from Koha (`branchtransfers`): part c.
+- Transfers asked for but not sent, and Koha's queue of transfers of one Item (stock rotation and rotating collections): only the one Koha follows comes, and only when sent (item 17).
 - Cancellation reasons and the history of cancelled and arrived transfers: Elzevir keeps neither.
 - A configurable late threshold (`TransfersMaxDaysWarning`): fixed at Koha's default.
 - Setting the Item aside for the hold from this page (Koha: `SetTransit`), cancelling the hold from here (`KillWaiting`, `KillReserved`), recalls and stock rotation.
@@ -71,6 +75,10 @@ Part b-1, on the oracle on 2026-12-03: `tools/koha-parity/transfer-limits-setup.
 Evidence in part b-2: `crates/elzevir-domain/src/hold.rs` (items 15 and 16, edge cases 7 and 8) and `crates/elzevir-store/tests/transfers.rs` (items 15 and 16, edge case 7).
 
 Part b-2, on the oracle on 2026-12-04: `tools/koha-parity/hold-limits-setup.sql` added the fictional branch `B2`, switched the limits on by item type with type `BK` limited both ways between `MAIN` and `B2`, put Item 9 at `B2`, and gave a fictional patron of `MAIN` a hold on the record of Item 10 to pick up at `B2`. The switch brought both limits and the hold. In the desk day, the sample patron held Item 9 and its record for pickup at `MAIN` (`cannotBeTransferred` both times) and the record of Item 8 (`ok priority 1`); the check-in of Item 10 at `MAIN` passed over the hold at `B2` (`not_on_loan; none`), and the one of Item 8 found the new hold. Koha and the Elzevir gave the same answers: 5 of 5 steps the same. The copy was restored after.
+
+Evidence in part c-1: `crates/elzevir-app/src/koha_migration/transfers.rs` (item 17: the transfer Koha follows, never sent, incomplete), `crates/elzevir-store/tests/koha_migration.rs` (the transfer replaces the one a hold in transit opened; a second run keeps it) and `crates/elzevir/tests/cli.rs` (the report, an arrived transfer not read, an Item or branch the Elzevir does not have).
+
+Part c-1, on the oracle on 2026-12-04: `tools/koha-parity/open-transfers-setup.sql` added the fictional branch `B2`, put Item 9 there and gave Koha five transfers: Item 8 sent by hand to `B2`, two open ones of Item 9 back to `MAIN` (by hand three days ago, then `ReturnToHome` two days ago), one of Item 10 asked for but never sent, and one of Item 7 that arrived. The switch brought 2 transfers and left out 2 (`branchtransfer_id` 2, behind the other of Item 9; 4, never sent). The desk day's `where` steps on Items 8, 9 and 7 gave `at MAIN; to B2 Manual`, `at B2; to MAIN ReturnToHome` and `at MAIN; none` on both: 3 of 3 steps the same. The copy was restored after.
 
 ## 5. Origin in Koha
 

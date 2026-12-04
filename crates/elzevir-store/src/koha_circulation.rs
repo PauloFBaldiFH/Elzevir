@@ -38,6 +38,7 @@ pub(crate) fn apply(
             Err(why) => done.holds_left.push((hold.reserve_id, why)),
         }
     }
+    crate::koha_transfers::add_transfers(connection, &batch.transfers, &mut done)?;
     Ok(PatronOutput::KohaCirculationMigrated(done))
 }
 
@@ -249,14 +250,12 @@ fn add_hold(connection: &Connection, hold: &KohaHold) -> Result<Found<bool>, Sto
         ],
     )?;
     if let (KohaHoldState::InTransit, Some(item)) = (hold.state, item) {
-        // As `send_in_transit`: the Item travels from where it is to the pickup branch.
-        connection.execute(
-            "DELETE FROM transfers WHERE item_id = ?1 AND arrived_at IS NULL",
-            [item],
-        )?;
+        // As `send_in_transit`: the Item travels from where it is to the pickup branch,
+        // unless Koha's own open transfer of it came already (transfers.md, item 17).
         connection.execute(
             "INSERT INTO transfers (item_id, from_branch, to_branch, reason, sent_at)
-             SELECT id, holding_branch, ?2, 'Reserve', ?3 FROM items WHERE id = ?1",
+             SELECT id, holding_branch, ?2, 'Reserve', ?3 FROM items WHERE id = ?1
+             AND NOT EXISTS (SELECT 1 FROM transfers WHERE item_id = ?1 AND arrived_at IS NULL)",
             params![item, pickup, hold.created_at],
         )?;
     }

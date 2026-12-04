@@ -17,6 +17,7 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
    - `pay`: `borrowernumber`, `amount_cents`, and `credit` (default `Payment`): `Payment`, `Writeoff`, `Replacement` or `Compensation` ([account](../circulation/account.md), item 34).
    - `void`: `borrowernumber`: the patron's newest credit that is not void yet is voided ([account](../circulation/account.md), item 28).
    - `transfer`: `itemnumber`, `to` (a `branchcode`), `from` (the desk's `branchcode`; by default where the Item is) and `ignore_hold` (default `false`): the Item is sent by hand ([transfers](../circulation/transfers.md)).
+   - `where`: `itemnumber`: where the Item is and where it travels, changing nothing ([transfers](../circulation/transfers.md), item 17).
 
    At most 10,000 steps.
 
@@ -32,6 +33,7 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
    - `pay`: `Koha::Account::pay` of the amount at the desk, with the credit type of `credit` in capitals (`PAYMENT`, `WRITEOFF`, `REPLACEMENT`, `COMPENSATION`). Koha installs no `REPLACEMENT` or `COMPENSATION`; the script adds the missing one as a credit type the staff may add by hand, as a library would in its settings. The answer is `ok`.
    - `void`: `Koha::Account::Line::void` of the patron's newest credit whose status is not `VOID`, with no staff member (`commandline`). The answer is `ok`, or `none` when the patron has no such credit.
    - `transfer`: `C4::Circulation::transferbook` from the desk to `to`, with `ignore_reserves` from `ignore_hold` and the trigger `Manual`, as `circ/branchtransfers.pl` does. The answer is `ok` when the Item was sent, else `no`; then the sorted keys among `BadBarcode`, `DestinationEqualsHolding`, `NotAllowed`, `WasReturned` and `WasTransfered`, or `-`; then the hold found, as for a checkin.
+   - `where`: the answer is `at` and the Item's `holdingbranch`, then `none`, or `to` and the `tobranch` and `reason` of the transfer `Koha::Item::get_transfer` gives. A transfer asked for but never sent says `requested` in place of `to`. No patron is read.
    - `lose`: as `catalogue/updateitem.pl` with `cud-set_lost`: the Item's `itemlost` is set and stored, then `C4::Circulation::LostItem` with `moredetail`. The answer is `ok`, or `unchanged` when the Item already had that number.
 5. After each step it writes the **balance** of the step's patron: the total of the patron's outstanding debits (`outstanding_debits->total_outstanding`), in cents. For a checkin, a renewal, a transfer and a loss, the patron is the one who had the loan; a checkin of an Item not on loan reads the patron the step names. It also writes the patron's **account lines**, oldest first, each as the debit or credit type, the status (`-` for none), the amount and the outstanding amount in cents, credits negative: `LOST FOUND 4500 0`. A step whose numbers do not exist in the copy is answered `unknown` and changes nothing.
 6. **Output:** JSON on standard output: the Koha version, and each step as it was given, with `at` (Koha's clock, `YYYY-MM-DD HH:MM`), `answer`, `balance_cents` and `lines`. No name, card number or barcode is written.
@@ -49,6 +51,7 @@ Task 6.3 asked both systems questions about the loans of a copy, without changin
    - void: `ok`, or `none`.
    - lose: `ok`, or `unchanged`.
    - transfer: as in item 4; a branch that did not come is a divergence.
+   - where: as in item 4, by the Koha codes the switch kept for the branches; the reason is the one stored.
    - balance: what the patron owes after the step, and the account lines written as in item 5. The lines are compared only when Koha's day has them, so a day recorded before they were still compares.
 10. **Report:** how many steps, how many gave the same answer and the same balance, and each divergence by its position in the plan, with the kind of step and both answers. The values are keys, dates, priorities and amounts, never personal data. The command ends with an error when any step differs, so that a script can stop on it. A step that cannot be done on the Elzevir (the Item or the patron did not come) is a divergence, with that cause.
 

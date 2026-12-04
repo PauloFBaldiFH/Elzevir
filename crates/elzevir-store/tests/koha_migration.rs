@@ -18,7 +18,7 @@ use elzevir_app::koha_auto_renewals::KohaRenewedLoan;
 use elzevir_app::koha_due_notices::KohaDueNotice;
 use elzevir_app::koha_migration::{
     CirculationLeftover, KohaAccountsMigrated, KohaCirculationMigrated, KohaHistoryMigrated,
-    KohaMigrated, KohaPlan, plan,
+    KohaMigrated, KohaPlan, TransferLeftover, plan,
 };
 use elzevir_app::loans::LoanDesk;
 use elzevir_app::matching::Matching;
@@ -42,6 +42,8 @@ const DUMP: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-patrons.sq
 const ENDED_HOLDS: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-ended-holds.sql");
 /// The in-house uses, read after [`DUMP`].
 const LOCAL_USES: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-local-uses.sql");
+/// The open transfers, read after [`DUMP`].
+const TRANSFERS: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-transfers.sql");
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
     ElzevirStore::open(
@@ -66,7 +68,7 @@ fn run(store: &ElzevirStore, command: PatronCommand) -> PatronOutput {
 
 fn the_plan() -> KohaPlan {
     plan(
-        &[DUMP, ENDED_HOLDS, LOCAL_USES].concat()[..],
+        &[DUMP, ENDED_HOLDS, LOCAL_USES, TRANSFERS].concat()[..],
         date(2026, 11, 26),
         &TimeZone::get("America/Sao_Paulo").unwrap(),
     )
@@ -405,6 +407,9 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
                 (6, CirculationLeftover::Branch),
                 (5, CirculationLeftover::Record),
             ],
+            transfers: 1,
+            transfers_existing: 0,
+            transfers_left: Vec::new(),
         }
     );
     assert_eq!(
@@ -449,16 +454,7 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
             "A0001|0|W|B110|2026-12-01",
         ]
     );
-    // The Item set aside in transit travels to the pickup branch.
-    assert_eq!(
-        rows(
-            &store,
-            "SELECT t.reason || '|' || k.code FROM transfers t
-             JOIN koha_codes k ON k.kind = 1 AND k.local_id = t.to_branch
-             WHERE t.arrived_at IS NULL"
-        ),
-        ["Reserve|NRT"]
-    );
+    transfers_come(&store, &plan);
 
     accounts_come_whole(&store, &plan);
     history_keeps_only_consenting_patrons(&store, &plan);
@@ -471,8 +467,25 @@ fn loans_holds_and_accounts_follow_the_patrons_and_the_catalog() {
         (again.loans, again.holds, again.already_migrated),
         (0, 0, 6)
     );
+    assert_eq!((again.transfers, again.transfers_existing), (0, 1));
+    assert_eq!(rows(&store, "SELECT count(*) || '' FROM transfers"), ["1"]);
     assert_eq!(rows(&store, "SELECT count(*) || '' FROM holds"), ["4"]);
     anonymizing_keeps_the_history_without_the_patron(&store, &dir);
+}
+
+/// Koha's open transfer replaces the one the hold in transit opened, sent when Koha sent
+/// it; the one never sent is left out (transfers.md, item 17).
+fn transfers_come(store: &ElzevirStore, plan: &KohaPlan) {
+    assert_eq!(plan.transfers_left, [(2, TransferLeftover::NotSent)]);
+    assert_eq!(
+        rows(
+            store,
+            "SELECT t.reason || '|' || k.code || '|' || t.sent_at FROM transfers t
+             JOIN koha_codes k ON k.kind = 1 AND k.local_id = t.to_branch
+             WHERE t.arrived_at IS NULL"
+        ),
+        ["Reserve|NRT|2026-11-25T10:00:00-03:00[America/Sao_Paulo]"]
+    );
 }
 
 /// The accounts, after the loans (circulacao-do-koha.md, items 9 to 12).
