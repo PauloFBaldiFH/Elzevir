@@ -434,6 +434,9 @@ main:has(.wide) { max-width: none; padding: 0; }
 .row-other-title { font-size: 0.74rem; color: var(--text-muted); }
 .row-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.74rem; color: var(--text-muted); }
 .row-meta strong { color: var(--text-main); font-weight: 600; }
+.row-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 0.74rem; line-height: 1.45; color: var(--text-muted); }
+.compact-responsibility { font-size: 0.74rem; color: var(--text-main); }
+.family-focus[open] > .family-row .row-summary { display: none; }
 .family-focus[open] > .family-row .row-other-title,
 .family-focus[open] > .family-row .row-meta { display: none; }
 .compact-editions {
@@ -491,8 +494,9 @@ main:has(.wide) { max-width: none; padding: 0; }
 .row-shape { color: var(--text-muted); font-size: 0.82rem; }
 .row-hub { margin-left: 4px; padding: 0 6px; border-radius: 6px; background: var(--hub-pill); color: var(--hub-accent); font-size: 0.65rem; font-weight: 800; text-transform: uppercase; }
 .row-agents { display: flex; flex-wrap: wrap; gap: 4px; }
-.chip.chip-subject { margin: 0; padding: 2px 9px; border-radius: 999px; border-color: var(--elzevir-color-border); background: var(--card-bg); color: var(--text-main); font-size: 0.74rem; font-weight: 500; }
-.chip.chip-agent { margin: 0; padding: 2px 9px; border-radius: 999px; border-color: var(--elzevir-color-border); background: var(--card-bg); color: var(--text-main); font-size: 0.74rem; font-weight: 500; white-space: nowrap; }
+.chip.chip-subject { margin: 0; padding: 2px 9px; border-radius: 999px; border-color: var(--auth-border); background: var(--auth-bg); color: var(--auth-accent); font-size: 0.74rem; font-weight: 500; }
+.chip.chip-agent { margin: 0; padding: 2px 9px; border-radius: 999px; border-color: var(--auth-border); background: var(--auth-bg); color: var(--auth-accent); font-size: 0.74rem; font-weight: 500; white-space: nowrap; }
+.chip.chip-agent .badge-icon, .chip.chip-subject .badge-icon { color: var(--auth-accent); }
 .row-class { font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
 /* The focused family: its blocks and cords. */
 .family-grid {

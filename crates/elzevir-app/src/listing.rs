@@ -166,6 +166,10 @@ pub struct FamilyWork {
     pub genres: Vec<String>,
     /// Its intended audience, as written.
     pub audience: Option<String>,
+    /// Its summary.
+    pub summary: Option<String>,
+    /// Its geographic coverage (`bf:geographicCoverage`), as labels.
+    pub coverage: Vec<String>,
     /// Subjects, in order.
     pub subjects: Vec<ShownSubject>,
     /// Its Instances, in id order.
@@ -200,8 +204,12 @@ pub struct FamilyInstance {
     pub publisher: Option<String>,
     /// Date of publication.
     pub date: Option<String>,
-    /// Extent, as written.
+    /// Physical description as ISBD writes it: extent, details, dimensions.
     pub extent: Option<String>,
+    /// Responsibility statement (`bf:responsibilityStatement`).
+    pub responsibility: Option<String>,
+    /// Series statement.
+    pub series: Option<String>,
     /// The first ISBN, as written.
     pub isbn: Option<String>,
     /// The content and carrier its description gives.
@@ -390,6 +398,10 @@ pub struct WorkRow {
     pub genres: Vec<String>,
     /// Its intended audience, as written.
     pub audience: Option<String>,
+    /// Its summary.
+    pub summary: Option<String>,
+    /// Its geographic coverage (`bf:geographicCoverage`), as labels.
+    pub coverage: Vec<String>,
     /// The first [`SUBJECTS_PER_WORK`] subjects.
     pub subjects: Vec<ShownSubject>,
     /// How many subjects are not shown.
@@ -417,8 +429,12 @@ pub struct InstanceRow {
     pub publisher: Option<String>,
     /// Date of publication.
     pub date: Option<String>,
-    /// Extent, as written.
+    /// Physical description as ISBD writes it: extent, details, dimensions.
     pub extent: Option<String>,
+    /// Responsibility statement (`bf:responsibilityStatement`).
+    pub responsibility: Option<String>,
+    /// Series statement.
+    pub series: Option<String>,
     /// The first ISBN.
     pub isbn: Option<String>,
     /// The content and carrier its description gives.
@@ -633,6 +649,8 @@ fn work_row(work: FamilyWork, found: &[InstanceId]) -> WorkRow {
         other_titles: work.other_titles,
         genres: work.genres,
         audience: work.audience,
+        summary: work.summary,
+        coverage: work.coverage,
         subjects,
         more_subjects,
         instances: {
@@ -679,6 +697,8 @@ fn instance_row(instance: FamilyInstance, matched: Match) -> InstanceRow {
         publisher: instance.publisher,
         date: instance.date,
         extent: instance.extent,
+        responsibility: instance.responsibility,
+        series: instance.series,
         isbn: instance.isbn,
         material: instance.material,
         items,
@@ -821,6 +841,8 @@ mod tests {
             publisher: None,
             date: None,
             extent: None,
+            responsibility: None,
+            series: None,
             isbn: None,
             material: Material::default(),
             items,
@@ -877,6 +899,8 @@ mod tests {
             publisher: None,
             date: None,
             extent: None,
+            responsibility: None,
+            series: None,
             isbn: None,
             material: Material::default(),
             items: vec![
@@ -1094,6 +1118,8 @@ mod tests {
                 other_titles: Vec::new(),
                 genres: Vec::new(),
                 audience: None,
+                summary: None,
+                coverage: Vec::new(),
                 subjects: Vec::new(),
                 instances: instances
                     .iter()
@@ -1106,6 +1132,8 @@ mod tests {
                         publisher: None,
                         date: None,
                         extent: None,
+                        responsibility: None,
+                        series: None,
                         isbn: None,
                         material: Material::default(),
                         items: Vec::new(),

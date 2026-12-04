@@ -80,6 +80,8 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             other_titles: vec!["Senhor Casmurro".to_owned()],
             genres: vec!["Romance".to_owned(), "Ficção".to_owned()],
             audience: Some("Adulto".to_owned()),
+            summary: Some("Bentinho recorda Capitu.".to_owned()),
+            coverage: vec!["Rio de Janeiro (RJ)".to_owned()],
             subjects: vec![elzevir_app::listing::ShownSubject {
                 id: elzevir_domain::catalog::SubjectId(1),
                 kind: elzevir_domain::catalog::SubjectKind::Topic,
@@ -92,6 +94,8 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                 edition: None,
                 place: Some("Rio de Janeiro".to_owned()),
                 extent: Some("256 p.".to_owned()),
+                responsibility: Some("Machado de Assis".to_owned()),
+                series: Some("Clássicos brasileiros".to_owned()),
                 publisher: Some("Garnier".to_owned()),
                 date: Some("1899".to_owned()),
                 isbn: Some("9788535910667".to_owned()),
@@ -374,6 +378,10 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     assert!(html.contains(r#"<span class="row-other-title">Other title: Senhor Casmurro</span>"#));
     assert!(html.contains("<strong>Form:</strong> Romance / Ficção"));
     assert!(html.contains("<strong>Audience:</strong> Adulto"));
+    assert!(html.contains("<strong>Coverage:</strong> Rio de Janeiro (RJ)"));
+    assert!(html.contains(r#"<span class="row-summary" title="Bentinho recorda Capitu.">"#));
+    assert!(html.contains(r#"<span class="compact-responsibility">Machado de Assis</span>"#));
+    assert!(html.contains("<strong>Series:</strong> Clássicos brasileiros"));
     assert!(html.contains("<strong>Imprint:</strong> Rio de Janeiro : Garnier, 1899"));
     assert!(html.contains("<strong>Physical:</strong> 256 p."));
     assert!(html.contains(r#"<strong>ISBN:</strong> <span class="mono">9788535910667</span>"#));
