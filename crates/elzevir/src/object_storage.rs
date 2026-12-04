@@ -48,11 +48,11 @@ impl Target {
         )
     }
 }
-fn target(dir: &Path) -> Result<Target, String> {
+fn read_record(dir: &Path, name: &Path) -> Result<Vec<u8>, String> {
     let scope = cap_std::fs::Dir::open_ambient_dir(dir, cap_std::ambient_authority())
         .map_err(|_| "Institution unavailable.")?;
     let mut bytes = Vec::new();
-    crate::backup_archive::scoped_file(&scope, Path::new(PUBLIC))?
+    crate::backup_archive::scoped_file(&scope, name)?
         .into_std()
         .take(4097)
         .read_to_end(&mut bytes)
@@ -60,6 +60,10 @@ fn target(dir: &Path) -> Result<Target, String> {
     if bytes.len() > 4096 {
         return Err("Storage settings exceed the size limit.".into());
     }
+    Ok(bytes)
+}
+fn target(dir: &Path) -> Result<Target, String> {
+    let bytes = read_record(dir, Path::new(PUBLIC))?;
     let t: Target =
         serde_json::from_slice(&bytes).map_err(|_| "Configure the storage folder first.")?;
     t.validate()?;
@@ -284,8 +288,7 @@ fn recovery_digest(dir: &Path, id: &str, binding: &str) -> Result<String, String
     if !crate::cloud::valid_id(id) {
         return Err("Enter a valid backup ID.".into());
     }
-    let bytes =
-        crate::installation::read_private(&dir.join(format!("webdav-copy-{id}.json")), 4096)?;
+    let bytes = read_record(dir, Path::new(&format!("webdav-copy-{id}.json")))?;
     let receipt: Receipt =
         serde_json::from_slice(&bytes).map_err(|_| "Cannot read the backup receipt.")?;
     if receipt.binding != binding {
@@ -293,6 +296,55 @@ fn recovery_digest(dir: &Path, id: &str, binding: &str) -> Result<String, String
     }
     validate_digest(&receipt.sha256)?;
     Ok(receipt.sha256)
+}
+
+pub(crate) fn copies(dir: &Path, binding: &str) -> Vec<(String, String)> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
+    let mut copies = entries
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name();
+            let id = name
+                .to_str()?
+                .strip_prefix("webdav-copy-")?
+                .strip_suffix(".json")?;
+            recovery_digest(dir, id, binding).ok()?;
+            Some((entry.metadata().ok()?.modified().ok()?, id.to_owned()))
+        })
+        .collect::<Vec<_>>();
+    copies.sort_unstable_by(|a, b| b.cmp(a));
+    copies
+        .into_iter()
+        .filter_map(|(at, id)| {
+            Some((
+                id,
+                jiff::Timestamp::try_from(at)
+                    .ok()?
+                    .strftime("%F %R UTC")
+                    .to_string(),
+            ))
+        })
+        .collect()
+}
+
+pub(crate) fn recover_copy(
+    dir: &Path,
+    id: &str,
+    binding: &str,
+    folder: &Path,
+) -> Result<(), String> {
+    if !folder.is_absolute() || !folder.is_dir() {
+        return Err("Choose an existing destination folder.".into());
+    }
+    let t = target(dir)?;
+    if t.binding() != binding {
+        return Err("Select the original storage account and folder.".into());
+    }
+    let digest = recovery_digest(dir, id, binding)?;
+    let output = folder.join(format!("elzevir-{id}.age"));
+    runtime()?.block_on(async { get(&operator(dir, &t)?, &digest, &output).await })
 }
 
 pub(crate) fn send_backup(
@@ -420,6 +472,8 @@ mod tests {
             serde_json::to_vec(&receipt).unwrap(),
         )
         .unwrap();
+        assert_eq!(copies(dir.path(), "first").first().unwrap().0, id);
+        assert!(copies(dir.path(), "second").is_empty());
         assert_eq!(recovery_digest(dir.path(), &id, "first").unwrap(), digest);
         assert!(recovery_digest(dir.path(), &id, "second").is_err());
         assert!(recovery_digest(dir.path(), "../escaped", "first").is_err());

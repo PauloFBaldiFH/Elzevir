@@ -419,6 +419,16 @@ fn destination_header(
     header: &mut Vec<Line<'static>>,
 ) {
     let destination = match &form.operation {
+        crate::Operation::Cloud(crate::CloudOperation::RecoverObject {
+            id, destination, ..
+        }) => {
+            header.push(Line::from(text(destination)));
+            header.push(Line::from(format!("elzevir-{}.age", text(id))));
+            header.push(Line::from(
+                messages.get(form.notice.unwrap_or("storage-recovery-help")),
+            ));
+            None
+        }
         crate::Operation::Cloud(crate::CloudOperation::StoreObject {
             id, destination, ..
         }) => {
@@ -650,7 +660,19 @@ fn fields(
             Rect::new(area.x, y, area.width, 1),
         );
         let mut input = Rect::new(area.x, y + 1, area.width, 1);
-        if matches!(form.operation, crate::Operation::Restore { .. }) {
+        if matches!(
+            form.operation,
+            crate::Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
+        ) {
+            let width = 20.min(input.width);
+            input.width -= width;
+            Button::new(
+                messages.get("storage-browse"),
+                Action::Key(KeyCode::F(2)),
+                Variant::Secondary,
+            )
+            .draw(frame, Rect::new(input.right(), y + 1, width, 1), scene);
+        } else if matches!(form.operation, crate::Operation::Restore { .. }) {
             let width = 19.min(input.width);
             input.width -= width;
             Button::new(
