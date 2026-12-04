@@ -20,6 +20,7 @@ use jiff::tz::TimeZone;
 use serde::Deserialize;
 
 use crate::notice_mail::{MailSettings, Security};
+use crate::notice_phone::{Channel, Gateway};
 
 /// Most bytes of `elzevir.toml`.
 const MAX_CONFIG: u64 = 1 << 20;
@@ -361,9 +362,123 @@ struct Notices {
     /// The area code of a mobile number typed without one; such numbers are refused
     /// when absent.
     area: Option<String>,
+    /// The `WhatsApp` gateway; off when absent (message-preferences.md, item 20).
+    whatsapp: Option<WhatsApp>,
+    /// The SMS provider; off when absent.
+    sms: Option<Sms>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WhatsApp {
+    /// The gateway's address.
+    url: String,
+    /// `evolution` (when absent), for Evolution API v2, or `json`.
+    gateway: Option<String>,
+    /// The Evolution API instance.
+    instance: Option<String>,
+    /// The environment variable that holds the token, so it is not written here.
+    token_env: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Sms {
+    /// The provider's address.
+    url: String,
+    /// The environment variable that holds the token.
+    token_env: String,
+    /// Most characters of one message; 160 when absent, 0 for no limit.
+    max_chars: Option<usize>,
+}
+
+/// The value of the variable `name` names, or why there is none.
+fn token(name: &str) -> Result<String, String> {
+    std::env::var(name)
+        .ok()
+        .filter(|token| !token.is_empty())
+        .ok_or_else(|| format!("the variable {name} of token_env is not set"))
+}
+
+/// `url` when it is an HTTP or HTTPS address.
+fn web_address(url: &str) -> Result<String, String> {
+    if url.starts_with("https://") || url.starts_with("http://") {
+        Ok(url.to_owned())
+    } else {
+        Err(format!(
+            "url must start with https:// or http://, not {url}"
+        ))
+    }
+}
+
+impl WhatsApp {
+    fn channel(&self) -> Result<Channel, String> {
+        let gateway = match (
+            self.gateway.as_deref().unwrap_or("evolution"),
+            &self.instance,
+        ) {
+            ("evolution", Some(instance)) if !instance.trim().is_empty() => Gateway::Evolution {
+                instance: instance.trim().to_owned(),
+            },
+            ("evolution", _) => return Err("the evolution gateway needs an instance".to_owned()),
+            ("json", None) => Gateway::Json,
+            ("json", Some(_)) => return Err("instance goes with the evolution gateway".to_owned()),
+            (other, _) => return Err(format!("gateway must be evolution or json, not {other}")),
+        };
+        Ok(Channel::WhatsApp {
+            url: web_address(&self.url)?,
+            gateway,
+            token: token(&self.token_env)?,
+        })
+    }
+}
+
+impl Sms {
+    fn channel(&self) -> Result<Channel, String> {
+        Ok(Channel::Sms {
+            url: web_address(&self.url)?,
+            token: token(&self.token_env)?,
+            max_chars: self.max_chars.unwrap_or(160),
+        })
+    }
 }
 
 impl Notices {
+    /// The mail server, the defaults of mobile numbers and the channels to the phone, or
+    /// why `path` does not give them.
+    fn settings(
+        &self,
+        path: &Path,
+    ) -> Result<(Option<MailSettings>, NumberDefaults, Vec<Channel>), String> {
+        let mail = match &self.email {
+            Some(section) => Some(
+                section
+                    .settings()
+                    .map_err(|e| format!("{}: notices.email: {e}", path.display()))?,
+            ),
+            None => None,
+        };
+        let numbers = self
+            .numbers()
+            .map_err(|e| format!("{}: notices: {e}", path.display()))?;
+        let mut phone = Vec::new();
+        if let Some(section) = &self.whatsapp {
+            phone.push(
+                section
+                    .channel()
+                    .map_err(|e| format!("{}: notices.whatsapp: {e}", path.display()))?,
+            );
+        }
+        if let Some(section) = &self.sms {
+            phone.push(
+                section
+                    .channel()
+                    .map_err(|e| format!("{}: notices.sms: {e}", path.display()))?,
+            );
+        }
+        Ok((mail, numbers, phone))
+    }
+
     /// The country and area code mobile numbers are completed with, or why they are
     /// not ones.
     fn numbers(&self) -> Result<NumberDefaults, String> {
@@ -615,6 +730,8 @@ pub(crate) struct Loaded {
     pub(crate) mail: Option<MailSettings>,
     /// The country and area code mobile numbers are completed with.
     pub(crate) numbers: NumberDefaults,
+    /// The channels to the phone, in the order a notice tries them.
+    pub(crate) phone: Vec<Channel>,
     /// The library's own print templates.
     pub(crate) templates: elzevir_print::Templates,
     /// The enabled bibliographic draft sources, in priority order.
@@ -671,18 +788,7 @@ pub(crate) fn from_text(
         reading_history_days: config.privacy.reading_history_days,
         anonymize_expired_days: config.privacy.anonymize_expired_days,
     };
-    let mail = match &config.notices.email {
-        Some(section) => Some(
-            section
-                .settings()
-                .map_err(|e| format!("{}: notices.email: {e}", path.display()))?,
-        ),
-        None => None,
-    };
-    let numbers = config
-        .notices
-        .numbers()
-        .map_err(|e| format!("{}: notices: {e}", path.display()))?;
+    let (mail, numbers, phone) = config.notices.settings(path)?;
     let templates = elzevir_print::Templates {
         spine_labels: template(data_dir, config.printing.spine_labels.as_deref())?,
         patron_cards: template(data_dir, config.printing.patron_cards.as_deref())?,
@@ -742,6 +848,7 @@ pub(crate) fn from_text(
         retention,
         mail,
         numbers,
+        phone,
         templates,
         draft_sources,
         authority_sources,
@@ -875,6 +982,53 @@ mod tests {
         ] {
             write(&format!("[notices.email]\n{wrong}"));
             assert!(load(dir.path()).is_err(), "{wrong}");
+        }
+    }
+
+    #[test]
+    fn the_channels_to_the_phone_are_read_in_order_with_their_tokens_from_variables() {
+        let phone = |text: &str| {
+            from_text(Path::new("."), Path::new("elzevir.toml"), Some(text)).map(|l| l.phone)
+        };
+        assert!(phone("").unwrap().is_empty());
+        // `PATH` is always set; its value stands in for a token.
+        let both = phone(
+            "[notices.sms]\nurl = \"https://sms.example.org\"\ntoken_env = \"PATH\"\n\
+             [notices.whatsapp]\nurl = \"http://localhost:8080\"\ninstance = \"b\"\n\
+             token_env = \"PATH\"\n",
+        )
+        .unwrap();
+        assert!(matches!(
+            both.as_slice(),
+            [
+                Channel::WhatsApp {
+                    gateway: Gateway::Evolution { .. },
+                    ..
+                },
+                Channel::Sms { max_chars: 160, .. }
+            ]
+        ));
+        let json = phone(
+            "[notices.whatsapp]\nurl = \"https://gw.example.org\"\ngateway = \"json\"\n\
+             token_env = \"PATH\"\n",
+        )
+        .unwrap();
+        assert!(matches!(
+            json.as_slice(),
+            [Channel::WhatsApp {
+                gateway: Gateway::Json,
+                ..
+            }]
+        ));
+        for wrong in [
+            "[notices.whatsapp]\nurl = \"https://g\"\ntoken_env = \"PATH\"\n",
+            "[notices.whatsapp]\nurl = \"https://g\"\ngateway = \"json\"\ninstance = \"b\"\ntoken_env = \"PATH\"\n",
+            "[notices.whatsapp]\nurl = \"https://g\"\ngateway = \"baileys\"\ntoken_env = \"PATH\"\n",
+            "[notices.sms]\nurl = \"ftp://s\"\ntoken_env = \"PATH\"\n",
+            "[notices.sms]\nurl = \"https://s\"\ntoken_env = \"ELZEVIR_NO_SUCH_VARIABLE_FOR_TESTS\"\n",
+            "[notices.sms]\nurl = \"https://s\"\ntoken = \"x\"\n",
+        ] {
+            assert!(phone(wrong).is_err(), "{wrong}");
         }
     }
 

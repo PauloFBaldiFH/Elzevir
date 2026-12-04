@@ -14,6 +14,7 @@ use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::circulation_rules::RuleScopeKey;
+use elzevir_domain::due_notice::Transports as MessageBy;
 use elzevir_domain::notice::{
     NoticeLevel, NoticeSettings, OverdueLevel, Transport, Transports, checked_levels, days_overdue,
     sends_on, transports, triggered,
@@ -27,6 +28,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::calendar::read_calendar;
 use crate::circulation_rules::scope_exists;
+use crate::notice_destinations::destinations;
 use crate::restrictions::restrict_for_overdues;
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
@@ -409,9 +411,10 @@ fn pending(
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
          LEFT JOIN notice_texts t
-             ON t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
+             ON n.transport <> 'mobile'
+            AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
          WHERE n.status = 'pending' AND n.transport = ?2
-           AND (n.transport <> 'email' OR n.to_address IS NOT NULL)
+           AND (n.transport = 'print' OR n.to_address IS NOT NULL)
          ORDER BY n.id LIMIT ?1",
     )?;
     let limit = i64::try_from(limit).unwrap_or(i64::MAX);
@@ -519,6 +522,12 @@ impl NoticeQueue for ElzevirStore {
             .read(|c| pending(c, Transport::Print, limit))
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
+
+    fn pending_mobiles(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {
+        self.readers()
+            .read(|c| pending(c, Transport::Mobile, limit))
+            .map_err(|error| NoticeQueueError(error.to_string()))
+    }
 }
 
 /// A hold now waiting at its pickup branch, for its notice.
@@ -534,9 +543,8 @@ pub(crate) struct WaitingHold {
 }
 
 /// Queues the notice of a hold that has just started waiting, by the patron's "hold
-/// waiting" preference: an e-mail to a patron without an address goes on paper, once
-/// (docs/specs/circulation/message-preferences.md, item 7). SMS waits for its sender, so a
-/// preference with SMS alone goes on paper too.
+/// waiting" preference: each transport the patron can get, and one printed notice in place
+/// of those the patron cannot (docs/specs/circulation/message-preferences.md, item 7).
 ///
 /// Koha: `C4::Reserves::_koha_notify_reserve`, called by `ModReserveAffect` unless the hold
 /// was already waiting.
@@ -545,27 +553,27 @@ pub(crate) fn queue_hold_notice(
     hold: &WaitingHold,
     at: &Zoned,
 ) -> rusqlite::Result<()> {
-    let wanted: Option<(bool, Option<String>)> = connection
+    let wanted: Option<(bool, bool)> = connection
         .query_row(
-            "SELECT d.email, p.email FROM patrons p
-             JOIN due_notice_preferences d ON d.patron_id = p.id AND d.kind = 'HOLD'
-             WHERE p.id = ?1",
+            "SELECT email, sms FROM due_notice_preferences
+             WHERE patron_id = ?1 AND kind = 'HOLD'",
             [hold.patron.0],
             |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .optional()?;
-    let Some((by_email, email)) = wanted else {
+    let Some((email, sms)) = wanted else {
         return Ok(());
     };
-    let wanted = Transports {
-        email: by_email,
-        print: !by_email,
-    };
-    let email = email.filter(|email| !email.trim().is_empty());
-    for transport in transports(wanted, email.is_some()) {
-        let address = (transport == Transport::Email)
-            .then(|| email.as_deref().map(str::trim))
-            .flatten();
+    let mut printed = false;
+    for (transport, to) in destinations(connection, hold.patron, MessageBy { email, sms })? {
+        let transport = match to {
+            Some(_) => transport,
+            None if !printed => {
+                printed = true;
+                Transport::Print
+            }
+            None => continue,
+        };
         connection.execute(
             "INSERT INTO notices (patron_id, kind, branch_id, transport, to_address, day,
                                   created_at, hold_until)
@@ -574,7 +582,7 @@ pub(crate) fn queue_hold_notice(
                 hold.patron.0,
                 hold.pickup.0,
                 transport.as_str(),
-                address,
+                to,
                 at.date().to_string(),
                 at.to_string(),
                 hold.until.to_string()
