@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=3" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=4" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -93,7 +93,8 @@
 </section>
 {% if can_sql %}<section data-sql>
 <label for="studio-sql"><strong>{{ t.get("studio-sql") }}</strong></label>
-<textarea id="studio-sql" name="sql" maxlength="4096" rows="6" spellcheck="false">{{ sql }}</textarea>
+<textarea id="studio-sql" name="sql" maxlength="4096" rows="6" spellcheck="false">
+{{ sql }}</textarea>
 <p class="form-hint">{{ t.get("studio-language") }}</p>
 <button name="format" value="to_blocks">{{ t.get("studio-to-blocks") }}</button>
 </section>{% endif %}
@@ -107,7 +108,8 @@
 {% for fmt in ["csv","tsv","json","ods","xlsx"] %}<button name="format" value="{{ fmt }}">{{ fmt|upper }}</button>{% endfor %}
 </fieldset>{% endif %}
 </form>
-{% if let Some(key) = message %}<p role="alert">{{ t.get(key) }}</p>{% endif %}
+{% if let Some(key) = message %}<p role="alert">{{ t.get(key) }}
+{% if let Some((line, column, offset)) = sql_position %}<a href="#studio-sql" data-sql-offset="{{ offset }}">{{ t.get_numbers("studio-sql-position", [("line", *line as u64), ("column", *column as u64)]) }}</a>{% endif %}</p>{% endif %}
 {% if let Some(query) = generated %}<details>
 <summary id="studio-generated-label">{{ t.get("studio-generated") }}</summary>
 <textarea id="studio-generated-sql" aria-labelledby="studio-generated-label" rows="5" readonly spellcheck="false">{{ query }}</textarea>

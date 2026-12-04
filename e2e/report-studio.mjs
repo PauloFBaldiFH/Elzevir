@@ -142,13 +142,33 @@ try {
   await page.locator('select[name="mode"]').selectOption("sql");
   await page.locator("#studio-sql").scrollIntoViewIfNeeded();
   await page.emulateMedia({ colorScheme:"dark" });
-  await page.locator("#studio-sql").fill("SELECT home_branch_id, count(*) FROM inventory_v1 GROUP BY home_branch_id ORDER BY home_branch_id");
+  await page.locator("#studio-sql").fill("SELECT home_branch_id,\n  count(*) FROM inventory_v1 GROUP BY home_branch_id ORDER BY home_branch_id");
   const originalSql = await page.locator("#studio-sql").inputValue();
   const originalBlocks = await definition.inputValue();
   await page.locator('button[value="to_blocks"]').click();
   assert.match(await page.getByRole("alert").innerText(), /aggregate/i);
   assert.equal(await page.locator("#studio-sql").inputValue(), originalSql);
   assert.equal(await definition.inputValue(), originalBlocks);
+  const location = page.getByRole("link", {name:"Line 2, column 3", exact:true});
+  await location.focus();
+  await location.press("Enter");
+  assert.deepEqual(await page.locator("#studio-sql").evaluate(el =>
+    [document.activeElement === el, el.selectionStart, el.selectionEnd]),
+    [true, originalSql.indexOf("count"), originalSql.indexOf("count")]);
+  const plainContext = await browser.newContext({javaScriptEnabled:false, storageState:await context.storageState()});
+  try {
+    const plainPage = await plainContext.newPage();
+    await plainPage.goto(base + "/equipe/relatorios/estudio");
+    await plainPage.locator('select[name="mode"]').selectOption("sql");
+    await plainPage.locator("#studio-sql").fill(originalSql);
+    await plainPage.locator('button[value="to_blocks"]').click();
+    await plainPage.getByRole("link", {name:"Line 2, column 3", exact:true}).click();
+    await plainPage.waitForURL("**#studio-sql");
+    assert.equal(await plainPage.locator("#studio-sql").inputValue(), originalSql);
+  } finally {
+    await plainContext.close();
+    await page.bringToFront();
+  }
   await shot("sql");
   await page.locator('button[value="html"]').click();
   await page.waitForSelector("#preview-title");
