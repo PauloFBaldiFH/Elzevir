@@ -833,3 +833,6 @@ storage-browse = Escolher pasta
 storage-open-recovered = Validar arquivo recuperado
 storage-pick-folder = Escolha uma pasta para salvar o arquivo recuperado.
 storage-recovery-retry = Confira a conexão e tente outra pasta onde possa salvar arquivos.
+storage-failed-occupied = Arquivo já existe. Escolha outra pasta.
+storage-failed-integrity = Falha de integridade. Confira a cópia remota.
+storage-failed-read = Download interrompido. Confira a conexão e tente novamente.

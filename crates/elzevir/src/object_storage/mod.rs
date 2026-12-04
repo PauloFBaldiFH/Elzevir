@@ -226,10 +226,7 @@ async fn verify(op: &Operator, digest: &str, mut output: impl Write) -> Result<(
     let mut buf = vec![0; 65536];
     let mut total = 0u64;
     loop {
-        let n = reader
-            .read(&mut buf)
-            .await
-            .map_err(|_| "Reading the remote file was interrupted.")?;
+        let n = reader.read(&mut buf).await.map_err(|_| INTERRUPTED)?;
         if n == 0 {
             break;
         }
@@ -244,7 +241,7 @@ async fn verify(op: &Operator, digest: &str, mut output: impl Write) -> Result<(
             .map_err(|_| "Cannot save file. Check free space.")?;
     }
     if format!("{:x}", sum.finalize()) != digest {
-        return Err("The remote contents differ from the selected file.".into());
+        return Err(CORRUPT.into());
     }
     Ok(())
 }
@@ -260,8 +257,12 @@ async fn put(op: &Operator, data: Vec<u8>, digest: &str) -> Result<(), String> {
     }
     verify(op, digest, std::io::sink()).await
 }
+pub(crate) const OCCUPIED: &str =
+    "A file or folder already uses this name. Choose another destination.";
+
+pub(crate) const CORRUPT: &str = "The remote contents differ from the selected file.";
+pub(crate) const INTERRUPTED: &str = "Reading the remote file was interrupted.";
 async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
-    const OCCUPIED: &str = "A file or folder already uses this name. Choose another destination.";
     match output.symlink_metadata() {
         Ok(_) => return Err(OCCUPIED.into()),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
