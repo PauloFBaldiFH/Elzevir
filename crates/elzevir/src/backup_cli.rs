@@ -18,12 +18,19 @@ pub(crate) struct BackupArgs {
 enum Action {
     /// Start an encrypted backup; uses the running server when available.
     Now(Target),
+    /// Create an unencrypted database snapshot of a stopped institution in a .zst file.
+    SnapshotZst {
+        #[arg(long)]
+        data_dir: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
     /// Authenticate every archive entry and check SQLite integrity.
     Verify {
         #[arg(long)]
         input: PathBuf,
         #[arg(long)]
-        recovery_key: PathBuf,
+        recovery_key: Option<PathBuf>,
     },
     /// Export the institution recovery key to a new private file.
     Key {
@@ -37,7 +44,7 @@ enum Action {
         #[arg(long)]
         input: PathBuf,
         #[arg(long)]
-        recovery_key: PathBuf,
+        recovery_key: Option<PathBuf>,
         #[arg(long)]
         data_dir: PathBuf,
         /// Existing server configuration to replace; otherwise `DATA_DIR/server.toml`.
@@ -121,8 +128,30 @@ pub(crate) fn make_directory(directory: &Path) -> Result<(), String> {
     }
 }
 
+fn snapshot_zst(data_dir: &Path, output: &Path) -> Result<(), String> {
+    if output.extension().is_none_or(|ext| ext != "zst") {
+        return Err("choose an output filename ending in .zst".into());
+    }
+    let _lock = lock(data_dir)?;
+    let control: crate::cancellation::Control = std::sync::Arc::new(|| false);
+    archive::create_selected(
+        data_dir,
+        "",
+        output,
+        None,
+        &control,
+        elzevir_panel::BackupOptions {
+            scope: elzevir_panel::BackupScope::Database,
+            ..Default::default()
+        },
+        |_| Ok(()),
+    )?;
+    Ok(())
+}
+
 pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
     match args.action {
+        Action::SnapshotZst { data_dir, output } => snapshot_zst(&data_dir, &output)?,
         Action::Now(target) => {
             let settings =
                 crate::server_config::ServeArgs::for_status(target.config, target.data_dir)
@@ -163,7 +192,8 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
             input,
             recovery_key,
         } => {
-            let manifest = archive::verify(&input, &recovery_key)?;
+            let manifest =
+                archive::verify(&input, recovery_key.as_deref().unwrap_or(Path::new("")))?;
             println!(
                 "{}",
                 serde_json::to_string(&manifest).map_err(|_| "cannot encode manifest")?
@@ -193,7 +223,12 @@ pub(crate) fn run(args: BackupArgs) -> Result<(), String> {
                     "restore requires --confirm-restore and a stopped institution".to_owned(),
                 );
             }
-            restore(&input, &recovery_key, &data_dir, config.as_deref())?;
+            restore(
+                &input,
+                recovery_key.as_deref().unwrap_or(Path::new("")),
+                &data_dir,
+                config.as_deref(),
+            )?;
             println!("Restore completed. Start the institution and check its local catalog.");
         }
     }

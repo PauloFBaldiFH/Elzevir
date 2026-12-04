@@ -673,12 +673,7 @@ impl Panel {
                 form.notice = Some("storage-pick-folder");
                 return;
             }
-            if matches!(form.operation, Operation::Restore { .. })
-                && form
-                    .values
-                    .iter()
-                    .zip(&form.checks)
-                    .any(|(v, c)| c.resolved(v).is_none())
+            if matches!(form.operation, Operation::Restore { .. }) && form.restore_files().is_none()
             {
                 form.notice = Some("restore-check-paths");
                 return;
