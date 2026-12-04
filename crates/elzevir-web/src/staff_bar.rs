@@ -319,7 +319,7 @@ const TOOLS: [LinkEntry; 11] = [
         "mod-admin",
         "admin",
         Some("/equipe/admin/perfis"),
-        administers,
+        manages_staff,
     ),
 ];
 
@@ -357,6 +357,10 @@ fn imports(state: &AppState, session: &ActiveSession) -> bool {
 
 fn patron_imports(state: &AppState, session: &ActiveSession) -> bool {
     state.imports.is_some() && session.identity.can(Permission::Patrons)
+}
+
+fn manages_staff(_: &AppState, session: &ActiveSession) -> bool {
+    session.identity.can(Permission::StaffAccounts)
 }
 
 fn administers(_: &AppState, session: &ActiveSession) -> bool {

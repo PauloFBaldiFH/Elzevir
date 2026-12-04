@@ -486,6 +486,8 @@ pub(crate) async fn page(
             .into_iter()
             .map(|reason| (reason.id.0, reason.name))
             .collect(),
+        may_hold: session.identity.can(Permission::Holds),
+        may_pay: session.identity.can(Permission::Fines),
     });
     if response.status() == StatusCode::OK {
         *response.status_mut() = status;

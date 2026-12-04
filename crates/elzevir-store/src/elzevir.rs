@@ -71,6 +71,7 @@ impl CommandHandler for ElzevirHandler {
         tx: &WriteTx<'_>,
         command: &WriteCommand,
     ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+        crate::staff_profiles::check_actor(tx, command)?;
         match command {
             WriteCommand::SaveReport(owner, draft) => {
                 crate::reports::library::save(tx, *owner, draft)

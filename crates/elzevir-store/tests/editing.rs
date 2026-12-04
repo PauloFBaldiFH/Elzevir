@@ -830,7 +830,11 @@ fn the_history_of_a_work_and_an_instance_says_who_changed_what_and_when() {
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: "ana".to_owned(),
             password_hash: "x".to_owned(),
-            permissions: BTreeSet::new(),
+            permissions: [
+                elzevir_app::staff::Permission::StaffInterface,
+                elzevir_app::staff::Permission::Cataloguing,
+            ]
+            .into(),
         }))
         .unwrap()
         .wait()

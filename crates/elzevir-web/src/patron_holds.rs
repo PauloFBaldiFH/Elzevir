@@ -15,6 +15,7 @@ use elzevir_app::holds::{
     HoldAside, HoldCancellation, HoldId, HoldLevel, HoldRequest, HoldSuspensionRequest, PatronHold,
     Suspension, SuspensionChange,
 };
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::hold::Found;
 use elzevir_domain::patron::PatronId;
@@ -225,6 +226,9 @@ pub(crate) async fn change(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    if !session.identity.can(Permission::Holds) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     let Some((csrf, desk, asked)) = read_form(fields) else {
         return (StatusCode::BAD_REQUEST, "unknown field").into_response();
     };
