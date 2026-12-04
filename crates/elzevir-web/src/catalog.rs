@@ -676,15 +676,28 @@ fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
         icon: instances()
             .find_map(|instance| instance.material.content)
             .map_or(NO_CONTENT, |kind| content_badge(kind).icon),
-        classification: first_work.and_then(|work| work.classification.clone()),
+        call_number: shelf_call_number(row),
         instances: instances().count(),
-        items: instances().map(|instance| instance.items).sum(),
-        available: instances().map(|instance| instance.available).sum(),
         open: false,
         authorities,
         hub,
         works,
     }
+}
+
+/// The whole call number of the family's first Item that has one, as on the shelf; the
+/// first Work's classification when no Item has one (listing.md, item 27).
+fn shelf_call_number(row: &FamilyRow) -> Option<String> {
+    row.works
+        .iter()
+        .flat_map(|work| work.instances.iter())
+        .flat_map(|instance| instance.pills.iter())
+        .find_map(|pill| pill.call_number.clone())
+        .or_else(|| {
+            row.works
+                .first()
+                .and_then(|work| work.classification.clone())
+        })
 }
 
 fn work_line(work: &WorkRow, cords: Vec<Cord>, codes: &CodeLists, t: &I18n) -> WorkLine {

@@ -200,7 +200,7 @@ function trail(details) {
   const family = details?.open ? details.closest("li.family") : null;
   nav.hidden = !family;
   const name = nav.querySelector(".trail-family");
-  if (name) name.textContent = family?.querySelector(".row-title strong")?.textContent ?? "";
+  if (name) name.textContent = family?.querySelector(".row-title")?.textContent ?? "";
   // The level in focus, named as its column header names it.
   const level = nav.querySelector(".trail-level");
   const grid = family?.querySelector(".family-grid");
