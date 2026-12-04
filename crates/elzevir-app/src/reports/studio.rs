@@ -3,35 +3,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Stable integer fields of the institution's item inventory.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
-#[serde(rename_all = "snake_case")]
-pub enum Field {
-    /// Local Item identifier.
-    ItemId,
-    /// Instance to which the Item belongs.
-    InstanceId,
-    /// Owning library.
-    HomeBranchId,
-    /// Current holding library.
-    HoldingBranchId,
-    /// Current withdrawal flag, zero or one.
-    Withdrawn,
-}
-
-impl Field {
-    /// Public SQL identifier, independent of storage.
-    #[must_use]
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::ItemId => "item_id",
-            Self::InstanceId => "instance_id",
-            Self::HomeBranchId => "home_branch_id",
-            Self::HoldingBranchId => "holding_branch_id",
-            Self::Withdrawn => "withdrawn",
-        }
-    }
-}
+pub use super::catalog::Field;
+use super::catalog::{INVENTORY_SOURCE, IntegerComparison};
 
 /// A predicate with Boolean child sockets. Comparisons take a catalog field and
 /// the run's bound integer parameter.
@@ -65,12 +38,12 @@ impl Predicate {
             return None;
         }
         Some(match self {
-            Self::Equal(field) => format!("{} = :value", field.name()),
-            Self::Greater(field) => format!("{} > :value", field.name()),
-            Self::NotEqual(field) => format!("{} <> :value", field.name()),
-            Self::Less(field) => format!("{} < :value", field.name()),
-            Self::LessOrEqual(field) => format!("{} <= :value", field.name()),
-            Self::GreaterOrEqual(field) => format!("{} >= :value", field.name()),
+            Self::Equal(field) => IntegerComparison::EQ.sql(*field),
+            Self::Greater(field) => IntegerComparison::GT.sql(*field),
+            Self::NotEqual(field) => IntegerComparison::NE.sql(*field),
+            Self::Less(field) => IntegerComparison::LT.sql(*field),
+            Self::LessOrEqual(field) => IntegerComparison::LE.sql(*field),
+            Self::GreaterOrEqual(field) => IntegerComparison::GE.sql(*field),
             Self::Not(child) => format!("NOT ({})", child.emit(depth + 1, nodes)?),
             Self::And(pair) | Self::Or(pair) => {
                 let op = if matches!(self, Self::And(_)) {
@@ -104,7 +77,7 @@ impl Definition {
     /// Returns none for unsupported versions, duplicate columns or oversized trees.
     #[must_use]
     pub fn sql(&self) -> Option<String> {
-        if self.version != 1 || self.columns.is_empty() || self.columns.len() > 5 {
+        if self.version != 1 || self.columns.is_empty() || self.columns.len() > Field::ALL.len() {
             return None;
         }
         let mut columns = Vec::new();
@@ -114,12 +87,13 @@ impl Definition {
             }
             columns.push(field.name());
         }
-        let mut sql = format!("SELECT {}\nFROM inventory_v1", columns.join(", "));
+        let mut sql = format!("SELECT {}\nFROM {INVENTORY_SOURCE}", columns.join(", "));
         if let Some(filter) = &self.filter {
             sql.push_str("\nWHERE ");
             sql.push_str(&filter.emit(1, &mut 0)?);
         }
-        sql.push_str("\nORDER BY item_id");
+        sql.push_str("\nORDER BY ");
+        sql.push_str(Field::ROW_KEY.name());
         Some(sql)
     }
 }

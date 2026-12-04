@@ -10,6 +10,7 @@ use axum::extract::{Form, Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::reports::ConversionError;
+use elzevir_app::reports::catalog::{Field, INVENTORY_SOURCE, IntegerComparison};
 use elzevir_app::reports::studio::{Definition, Draft, PreviewError};
 use elzevir_app::staff::{Permission, StaffAccount};
 use elzevir_web_templates::{CsvOptions, ReportHistory, ReportStudio, StudioResult, StudioScope};
@@ -101,6 +102,11 @@ fn screen<'a>(
         id: input.id,
         revision: input.revision,
         name: &input.name,
+        source: INVENTORY_SOURCE,
+        fields: Field::ALL.map(Field::dictionary_entry).to_vec(),
+        comparisons: IntegerComparison::ALL
+            .map(|op| (op.block, op.label, op.symbol))
+            .to_vec(),
         library: Vec::new(),
         show_library: false,
         copy_source: None,
