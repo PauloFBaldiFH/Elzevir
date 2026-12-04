@@ -12,7 +12,7 @@ Task 8.2 is delivered in five parts:
 - **8.2d**: messages to the phone (items 13 to 18; Paulo approved the design on 2026-12-04), in three parts:
   - **d-1**: the patron's mobile number, and what the switch brings of it;
   - **d-2a**: the WhatsApp and SMS channels, the queue to the phone and the built-in short texts (items 19 to 21);
-  - **d-2b**: the library's own short texts, the test message, and the mobile boxes and number on the screens;
+  - **d-2b**: the mobile boxes and number on the screens, the library's own short texts and the test message (items 22 to 24);
   - **d-3**: Telegram.
 - **8.2e**: the proof on the oracle: the notices queued on the same day match Koha's set.
 
@@ -51,6 +51,9 @@ Task 8.2 is delivered in five parts:
 19. **The queue to the phone** (d-2a). Each transport of a preference queues its own notice: by e-mail as before, and by mobile to the patron's mobile number, for the six messages. The notices before and on the due date, the automatic renewal result and the checkout and check-in notices of a patron without a mobile number are queued as failed, where Koha's sender ends with `MISSING_SMS` (`C4::Letters::_send_message_by_sms`); the hold notice follows item 7. The overdue notices keep the transports of their levels ([notices](notices.md)).
 20. **The sender** (d-2a). With `[notices.whatsapp]` (`url`, `token_env`, and `gateway`: `evolution`, the default, which needs `instance`, or `json`) and `[notices.sms]` (`url`, `token_env` and `max_chars`, 160 by default) in `elzevir.toml`, the server sends the pending mobile notices every 15 minutes, as it sends e-mail. Evolution API gets `POST {url}/message/sendText/{instance}` with the token in the `apikey` header and `{"number", "text"}`, the number without `+`; a JSON gateway and the SMS provider get `POST {url}` with `Authorization: Bearer` and `{"number", "to", "text"}`, `to` with `+` (Koha Nexus's `send_whatsapp`). A notice goes by the first channel that takes it (a 2xx answer). A channel that refuses it (another 4xx answer than 408 or 429) passes it to the next. A channel that cannot be reached, or answers 408, 429 or 5xx, leaves it, and the run stops until the next. A notice that no channel takes fails, and so does every pending mobile notice when the library has no channel, as Koha fails an SMS without a driver (`C4::SMS::send_sms`, `SMS_SEND_DRIVER_MISSING`).
 21. **The built-in short texts** (d-2a). Each message has one line in the server's language, with the branch's name first, as Koha Nexus's SMS letters: the titles, joined by `; `, each with its due date in the notices before and on the due date, the checkout and the automatic renewal result, where a loan not renewed says so; the hold waiting gives the last day. By SMS, a text longer than `max_chars` is cut to `max_chars` − 3 characters and `...`, as Koha's `SMSSendMaxChar`; WhatsApp takes it whole.
+22. **The mobile boxes and the number** (d-2b). With a channel configured, each message on the three screens (item 6) has a second box, "message to the phone", beside its e-mail box, and a message with either box is wanted. The patron's form at the desk shows the mobile number: a typed number is read by the rules of item 14 and refused, with the form kept as typed, when it is not one; an empty field removes it. The OPAC account shows the boxes but not the number, which the patron changes at the desk until task 8.6. Without a channel, item 5 holds.
+23. **The library's short texts** (d-2b). With a channel configured, the notices screen shows each notice's short text below its e-mail text: one line of at most 480 characters (three SMS of 160), with the notice's placeholders (`{name}`, `{library}`, `{items}`, and `{date}` for the hold). The built-in text, saved as it is or by its button, removes the library's. The sender fills the library's text as it fills the built-in one (item 21), and cuts it for SMS.
+24. **The test message** (d-2b). With a channel configured, the notices screen sends a test message to a mobile number typed by the rules of item 14, by the channels in the order of item 15, and shows which channel took it, or that none did. Nothing is recorded: it is no patron's notice. Koha Nexus's installer has the same test.
 
 ## 2. Edge cases
 
@@ -76,6 +79,11 @@ Task 8.2 is delivered in five parts:
 17. A checkout by a patron with "checkout" by mobile and no number: one failed mobile notice, which the day's checkouts join.
 18. A mobile notice when WhatsApp answers 400 and SMS answers 200: sent by SMS. When WhatsApp answers 503: still pending after the run. With no channel: failed.
 19. An SMS text of 200 characters with `max_chars` 160: 157 characters and `...`.
+
+20. With WhatsApp configured, the patron's form typed with "(44) 9876-5432" stores `+5544998765432`; typed with "12": refused, nothing saved. Without a channel, the number stays as it was.
+21. A patron's "checkout" with only the mobile box: by mobile alone. The box absent from the form (no channel): the stored mobile transport stays.
+22. A short text with two lines, more than 480 characters, or `{date}` in a checkout text: refused.
+23. A test message with no channel taking it: the screen says none did, and the queue is unchanged.
 
 ## 3. Origin in Koha
 

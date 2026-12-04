@@ -83,7 +83,8 @@ pub struct PendingNotice {
     pub about: NoticeAbout,
     /// The Items, the first due first.
     pub items: Vec<NoticeItem>,
-    /// The library's text for this notice; `None` is the built-in one.
+    /// The library's text for this notice; `None` is the built-in one. A notice to the
+    /// phone has its short text in `body` and an empty `subject`.
     pub text: Option<NoticeText>,
 }
 
@@ -115,4 +116,39 @@ pub trait NoticeQueue: Send + Sync {
     ///
     /// When storage fails.
     fn pending_mobiles(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
+}
+
+/// A channel to the phone (docs/specs/circulation/message-preferences.md, item 15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhoneChannel {
+    /// `WhatsApp`, through the library's gateway.
+    WhatsApp,
+    /// SMS, through the library's provider.
+    Sms,
+}
+
+/// Why a test message did not go.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum PhoneTestError {
+    /// Every channel refused it.
+    #[error("no channel took the message")]
+    NotTaken,
+    /// A channel could not be reached or was busy.
+    #[error("a channel could not be reached")]
+    Unreachable,
+}
+
+/// The library's channels to the phone, for the test message of the notices screen
+/// (docs/specs/circulation/message-preferences.md, item 24).
+pub trait PhoneTest: Send + Sync {
+    /// Sends `text` to `number` by the first channel that takes it, and names that channel.
+    ///
+    /// # Errors
+    ///
+    /// When no channel takes it.
+    fn send_test(
+        &self,
+        number: &elzevir_domain::mobile_number::MobileNumber,
+        text: &str,
+    ) -> Result<PhoneChannel, PhoneTestError>;
 }

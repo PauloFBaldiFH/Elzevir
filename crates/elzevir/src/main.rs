@@ -506,11 +506,12 @@ fn web_app(
     data_dir: &Path,
     (config, history_days): (WebConfig, Option<u32>),
     language: &str,
-    (sources, oai, sru, printer): (
+    (sources, oai, sru, printer, phone): (
         draft_search::ScreenSources,
         Option<elzevir_web::OaiRepository>,
         Option<elzevir_web::SruServer>,
         elzevir_print::TypstPrinter,
+        Vec<notice_phone::Channel>,
     ),
 ) -> Result<WebRuntime, String> {
     let i18n = language_bundle(language)?;
@@ -574,6 +575,13 @@ fn web_app(
     .with_patron_accounts(Arc::clone(store) as _)
     .with_printer(Arc::new(printer))
     .with_reports(Arc::clone(store) as _);
+    // The screens show the mobile number and boxes only when a channel sends to the phone
+    // (docs/specs/circulation/message-preferences.md, item 22).
+    let state = if phone.is_empty() {
+        state
+    } else {
+        state.with_phone(Arc::new(notice_phone::Phone(phone)))
+    };
     let state = match sources.drafts {
         Some(drafts) => state.with_draft_sources(Arc::new(drafts)),
         None => state,
@@ -795,6 +803,7 @@ fn serve_controlled(
                     renewal_base: loaded.renewal_base,
                     on_site_checkouts: loaded.on_site_checkouts,
                     record_local_use: loaded.record_local_use,
+                    numbers: loaded.numbers.clone(),
                     ..WebConfig::default()
                 },
                 loaded.retention.reading_history_days,
@@ -805,6 +814,7 @@ fn serve_controlled(
                 oai,
                 sru,
                 elzevir_print::TypstPrinter::new(loaded.templates),
+                loaded.phone.clone(),
             ),
         )?;
         let runtime = tokio::runtime::Runtime::new().map_err(|e| e.to_string())?;
