@@ -2,7 +2,7 @@
 //! Transfers between branches sent by hand, the list of transfers to receive, and their
 //! cancelling (docs/specs/circulation/transfers.md).
 
-use elzevir_domain::catalog::{BranchId, ItemId};
+use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::patron::PatronId;
 use jiff::Zoned;
 use serde::{Deserialize, Serialize};
@@ -75,6 +75,10 @@ pub enum TransferRefusal {
     /// No open transfer has this number.
     #[error("no such transfer")]
     NoTransfer,
+    /// A branch transfer limit forbids the Item's policy to go between the two branches
+    /// (Koha: `NotAllowed`).
+    #[error("a transfer limit forbids this")]
+    NotAllowed,
 }
 
 impl TransferRefusal {
@@ -87,6 +91,7 @@ impl TransferRefusal {
             Self::SameBranch => "transfer-error-same-branch",
             Self::Withdrawn => "transfer-error-withdrawn",
             Self::NoTransfer => "transfer-error-none",
+            Self::NotAllowed => "transfer-error-not-allowed",
         }
     }
 }
@@ -111,6 +116,20 @@ pub struct IncomingTransfer {
     /// Why it travels, as stored (`Manual`, `ReturnToHome`, `Reserve`, ...).
     pub reason: String,
 }
+
+/// The branch transfer limits of one policy, which replace its former ones (item 10).
+///
+/// Koha: `admin/branch_transfer_limits.pl`, with `BranchTransferLimitsType` `itemtype`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TransferLimitsChange {
+    /// The policy.
+    pub policy: PolicyId,
+    /// The pairs of branches, from and to, between which its Items may not travel.
+    pub blocked: Vec<(BranchId, BranchId)>,
+}
+
+/// Most pairs in one change: every pair of 100 branches.
+pub const MAX_LIMIT_PAIRS: usize = 100 * 99;
 
 /// Whether a transfer sent at `sent_at` is late on `today` (item 6).
 #[must_use]

@@ -45,6 +45,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::CancelTransfer(transfer) => {
             crate::transfers::cancel(tx.connection(), *transfer)
         }
+        CirculationCommand::SetTransferLimits(change) => {
+            crate::transfers::set_limits(tx.connection(), change)
+        }
         CirculationCommand::PlaceHold(request) => {
             crate::holds::place_hold(tx.connection(), request)
         }

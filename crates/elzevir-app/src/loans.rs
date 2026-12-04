@@ -149,6 +149,11 @@ pub enum CheckinRefusal {
     /// The Item is withdrawn (Koha: `withdrawn` with `BlockReturnOfWithdrawnItems`).
     #[error("the item is withdrawn")]
     Withdrawn,
+    /// A branch transfer limit forbids the Item to go back from the desk's branch to the
+    /// branch it returns to (Koha: `Wrongbranch`; docs/specs/circulation/transfers.md,
+    /// item 12).
+    #[error("a transfer limit keeps the item from going back from here")]
+    TransferLimit(BranchId),
 }
 
 impl CheckinRefusal {
@@ -158,6 +163,7 @@ impl CheckinRefusal {
         match self {
             Self::UnknownBarcode => "checkout-error-unknown-barcode",
             Self::Withdrawn => "checkin-error-withdrawn",
+            Self::TransferLimit(_) => "checkin-error-transfer-limit",
         }
     }
 }
@@ -406,6 +412,17 @@ pub trait LoanDesk: Send + Sync {
         &self,
         branch: BranchId,
     ) -> Result<Vec<crate::transfers::IncomingTransfer>, CirculationDeskError>;
+
+    /// The pairs of branches, from and to, between which a policy's Items may not travel
+    /// (docs/specs/circulation/transfers.md, item 10).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn transfer_limits(
+        &self,
+        policy: elzevir_domain::catalog::PolicyId,
+    ) -> Result<Vec<(BranchId, BranchId)>, CirculationDeskError>;
 
     /// The branch an Item is at, as the desk of a checkout from its pill.
     ///

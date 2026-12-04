@@ -368,7 +368,12 @@ fn switch_dump() -> (String, String) {
                  INSERT INTO `biblio_metadata` VALUES (1,10,'marcxml','MARC21','{}'),(2,11,'marcxml','MARC21','{}'),\
                  (3,12,'marcxml','MARC21','{}');\n\
                  CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` mediumtext);\n\
-                 INSERT INTO `systempreferences` VALUES ('PatronAnonymizeDelay','1095'),('LocalPreference','x');\n\
+                 INSERT INTO `systempreferences` VALUES ('PatronAnonymizeDelay','1095'),('LocalPreference','x'),\
+                 ('UseBranchTransferLimits','1'),('BranchTransferLimitsType','itemtype');\n\
+                 CREATE TABLE `branch_transfer_limits` (`limitId` int(8) NOT NULL, `toBranch` varchar(10) NOT NULL, \
+                 `fromBranch` varchar(10) NOT NULL, `itemtype` varchar(10), `ccode` varchar(80));\n\
+                 INSERT INTO `branch_transfer_limits` VALUES (1,'CTR','NRT','LIV',NULL),(2,'LUA','CTR','LIV',NULL),\
+                 (3,'CTR','CTR','LIV',NULL),(4,'CTR','NRT',NULL,'X');\n\
                  CREATE TABLE `circulation_rules` (`id` int(11) NOT NULL, `branchcode` varchar(10), \
                  `categorycode` varchar(10), `itemtype` varchar(10), `rule_name` varchar(32) NOT NULL, \
                  `rule_value` varchar(32) NOT NULL);\n\
@@ -395,6 +400,12 @@ fn switch_dump() -> (String, String) {
     (dump, patrons)
 }
 
+/// The limits of `switch_dump`: LUA is not a branch of the Elzevir, row 3 names one
+/// branch twice and row 4 has no item type (transfers.md, item 14).
+const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
+    UseBranchTransferLimits is off, 0 because they limit by collection, 2 incomplete, 1 naming \
+    a branch or itemtype not in the Elzevir";
+
 #[test]
 fn a_koha_dump_switches_to_elzevir_in_one_command() {
     // docs/specs/migration/koha-cutover.md.
@@ -415,6 +426,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         "circulation rules: 3 set, 2 left out",
         "  id 4: branchcode not in the Elzevir",
         "  id 5: a rule_name Koha 26.05 does not have",
+        LIMITS_LINE,
         "calendar: 4 entries set, 3 rows left out, 1 without a title in Koha, 0 with the description cut",
         "  repeatable_holidays id 3: branchcode not in the Elzevir",
         "  special_holidays id 1: an earlier row of the branch names the same day",

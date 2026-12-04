@@ -182,7 +182,16 @@ pub(super) enum Table {
     MessagePreferences,
     /// `borrower_message_transport_preferences`.
     MessageTransports,
+    /// `branch_transfer_limits` (transfers.md, item 14).
+    TransferLimits,
+    /// `systempreferences`, only the two that say how the transfer limits apply.
+    Preferences,
 }
+
+/// The preferences the switch reads from `systempreferences`; the others are
+/// `import-koha-prefs`' (transfers.md, item 14).
+pub(super) const READ_PREFERENCES: &[&str] =
+    &["UseBranchTransferLimits", "BranchTransferLimitsType"];
 
 impl Table {
     /// The columns kept, lowercase as the grammar reads them.
@@ -274,6 +283,8 @@ impl Table {
                 &["borrower_message_preference_id", "message_transport_type"]
             }
             Self::SpecialHolidays => SPECIAL_HOLIDAYS,
+            Self::TransferLimits => &["limitid", "tobranch", "frombranch", "itemtype", "ccode"],
+            Self::Preferences => &["variable", "value"],
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -295,6 +306,8 @@ impl Table {
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
             Self::Statistics => "type",
+            Self::TransferLimits => "limitid",
+            Self::Preferences => "variable",
             Self::AccountLines => "accountlines_id",
             Self::AttributeTypes => "code",
             Self::AttributeTypeBranches => "bat_code",
@@ -389,6 +402,8 @@ impl Target for KohaTables {
             "old_issues" => Some(Table::OldIssues),
             "old_reserves" => Some(Table::OldReserves),
             "statistics" => Some(Table::Statistics),
+            "branch_transfer_limits" => Some(Table::TransferLimits),
+            "systempreferences" => Some(Table::Preferences),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
@@ -431,6 +446,17 @@ impl Target for KohaTables {
         {
             return Ok(());
         }
+        // Of `systempreferences` only the transfer limits' come.
+        if table == Table::Preferences
+            && !cells.iter().any(|(column, value)| {
+                *column == "variable"
+                    && value.as_deref().is_some_and(|name| {
+                        READ_PREFERENCES.iter().any(|read| read.as_bytes() == name)
+                    })
+            })
+        {
+            return Ok(());
+        }
         let rows = self.rows.entry(table).or_default();
         let most = if matches!(
             table,
@@ -443,6 +469,7 @@ impl Target for KohaTables {
                 | Table::AuthorisedValues
                 | Table::Currencies
                 | Table::MessageAttributes
+                | Table::Preferences
         ) {
             MAX_SMALL_ROWS
         } else {

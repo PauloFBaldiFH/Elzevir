@@ -101,11 +101,13 @@ sub checkin {
     my ($item) = @_;
     desk( $item->holdingbranch );
     my ( $returned, $messages ) = AddReturn( $item->barcode, $item->holdingbranch );
+    # A refusal by the branch (`Wrongbranch`) also says `NotIssued` when there was no loan.
     my $state =
-          $returned             ? 'ok'
-        : $messages->{LocalUse}  ? 'local_use'
-        : $messages->{NotIssued} ? 'not_on_loan'
-        :                          'refused';
+          $returned               ? 'ok'
+        : $messages->{Wrongbranch} ? 'refused'
+        : $messages->{LocalUse}    ? 'local_use'
+        : $messages->{NotIssued}   ? 'not_on_loan'
+        :                            'refused';
     my $found = $messages->{ResFound};
     my $hold  = $found ? "$found->{ResFound} borrowernumber $found->{borrowernumber}" : 'none';
     return "$state; $hold";

@@ -6,7 +6,8 @@ use elzevir_app::circulation_rules::{CirculationOutput, CirculationRefusal};
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckinRefusal, CheckinRequest, checked_barcode};
 use elzevir_app::transfers::{
-    IncomingTransfer, TransferId, TransferOutcome, TransferRefusal, TransferRequest, Transferred,
+    IncomingTransfer, MAX_LIMIT_PAIRS, TransferId, TransferLimitsChange, TransferOutcome,
+    TransferRefusal, TransferRequest, Transferred,
 };
 use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
 use elzevir_domain::hold::HoldItem;
@@ -85,6 +86,9 @@ pub(crate) fn transfer(connection: &Connection, request: &TransferRequest) -> Ap
     }
     if request.from == request.to {
         return Err(refused(TransferRefusal::SameBranch));
+    }
+    if blocked(connection, item.policy, request.from, request.to).map_err(storage)? {
+        return Err(refused(TransferRefusal::NotAllowed));
     }
     let returned_from = if item.on_loan {
         let checkin = CheckinRequest {
@@ -203,4 +207,89 @@ pub(crate) fn to_receive(
         })
     })?;
     rows.collect()
+}
+
+/// Whether a limit forbids the Items of `policy` to go from `from` to `to`; an Item may
+/// always stay where it is (item 11).
+///
+/// Koha: `Koha::Item::can_be_transferred`, `C4::Circulation::IsBranchTransferAllowed`.
+pub(crate) fn blocked(
+    connection: &Connection,
+    policy: PolicyId,
+    from: BranchId,
+    to: BranchId,
+) -> rusqlite::Result<bool> {
+    if from == to {
+        return Ok(false);
+    }
+    connection
+        .query_row(
+            "SELECT 1 FROM transfer_limits
+             WHERE policy_id = ?1 AND from_branch = ?2 AND to_branch = ?3",
+            params![policy.0, from.0, to.0],
+            |_| Ok(()),
+        )
+        .optional()
+        .map(|found| found.is_some())
+}
+
+/// A policy's limits, by branch from and to.
+pub(crate) fn limits(
+    connection: &Connection,
+    policy: PolicyId,
+) -> rusqlite::Result<Vec<(BranchId, BranchId)>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT from_branch, to_branch FROM transfer_limits
+         WHERE policy_id = ?1 ORDER BY from_branch, to_branch",
+    )?;
+    let rows = statement.query_map([policy.0], |row| {
+        Ok((BranchId(row.get(0)?), BranchId(row.get(1)?)))
+    })?;
+    rows.collect()
+}
+
+fn policy_exists(connection: &Connection, policy: PolicyId) -> rusqlite::Result<bool> {
+    connection
+        .query_row(
+            "SELECT 1 FROM circulation_policies WHERE id = ?1",
+            [policy.0],
+            |_| Ok(()),
+        )
+        .optional()
+        .map(|found| found.is_some())
+}
+
+/// Applies `circ.set_transfer_limits`: the policy's limits become the pairs given, each
+/// once; a pair of one branch with itself is left out, since an Item may always stay.
+pub(crate) fn set_limits(connection: &Connection, change: &TransferLimitsChange) -> Applied {
+    if change.blocked.len() > MAX_LIMIT_PAIRS
+        || !policy_exists(connection, change.policy).map_err(storage)?
+    {
+        return Err(refused(TransferRefusal::UnknownBranch));
+    }
+    for (from, to) in &change.blocked {
+        for branch in [*from, *to] {
+            if !branch_exists(connection, branch).map_err(storage)? {
+                return Err(refused(TransferRefusal::UnknownBranch));
+            }
+        }
+    }
+    connection
+        .execute(
+            "DELETE FROM transfer_limits WHERE policy_id = ?1",
+            [change.policy.0],
+        )
+        .map_err(storage)?;
+    for (from, to) in change.blocked.iter().filter(|(from, to)| from != to) {
+        connection
+            .execute(
+                "INSERT OR IGNORE INTO transfer_limits (policy_id, from_branch, to_branch)
+                 VALUES (?1, ?2, ?3)",
+                params![change.policy.0, from.0, to.0],
+            )
+            .map_err(storage)?;
+    }
+    Ok(WriteOutput::Circulation(
+        CirculationOutput::TransferLimitsSet,
+    ))
 }
