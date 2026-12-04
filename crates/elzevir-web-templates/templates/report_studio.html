@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("studio-title") }}{% endblock %}
-{% block head %}<script src="/static/elzevir-reports.js?v=4" defer></script>{% endblock %}
+{% block head %}<script src="/static/elzevir-reports.js?v=6" defer></script>{% endblock %}
 {% block content %}
 <div class="report-studio">
 <nav><a href="/equipe/relatorios">{{ t.get("reports-title") }}</a></nav>
@@ -39,7 +39,7 @@
 <p>{{ t.get("studio-scope") }}</p>
 {% if let Some((title, rev)) = copy_source %}<p>{{ t.get("studio-copy-source") }} <strong>{{ title }}</strong> · {{ t.get("studio-revision") }} {{ rev }}. {{ t.get("studio-copy-name") }}</p>{% endif %}
 {% if let Some(source) = source_revision %}<p>{{ t.get("studio-edit-source") }} <strong>{{ source }}</strong>. {{ t.get("studio-edit-append") }}</p>{% endif %}
-<form method="post" id="report-editor" action="/equipe/relatorios/estudio">
+<form method="post" id="report-editor" data-source-version="{{ source_version }}" action="/equipe/relatorios/estudio">
 {% if let Some(source) = source_revision %}<input type="hidden" name="source_revision" value="{{ source }}">{% endif %}
 <input type="hidden" name="id" value="{{ id }}"><input type="hidden" name="revision" value="{{ revision }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -80,7 +80,8 @@
 <p class="form-hint">{{ t.get("studio-sockets") }}</p>
 <label>{{ t.get("studio-find-operator") }} <input id="studio-operator-search" type="search" aria-controls="studio-palette" autocomplete="off"></label>
 <div class="studio-palette" id="studio-palette">
-{% for (value, key) in [("equal","studio-equal"),("greater","studio-greater"),("not_equal","studio-not-equal"),("less","studio-less"),("less_or_equal","studio-less-or-equal"),("greater_or_equal","studio-greater-or-equal"),("and","studio-and"),("or","studio-or"),("not","studio-not")] %}
+{% for (value, key, symbol) in comparisons %}<button type="button" draggable="true" data-op="{{ value }}" data-symbol="{{ symbol }}">{{ t.get(key) }}</button>{% endfor %}
+{% for (value, key) in [("and","studio-and"),("or","studio-or"),("not","studio-not")] %}
 <button type="button" draggable="true" data-op="{{ value }}">{{ t.get(key) }}</button>{% endfor %}
 </div>
 <p role="status" id="studio-search-status" data-empty="{{ t.get("studio-no-operators") }}"></p>
@@ -99,9 +100,9 @@
 <button name="format" value="to_blocks">{{ t.get("studio-to-blocks") }}</button>
 </section>{% endif %}
 <details><summary>{{ t.get("studio-dictionary") }}</summary>
-<p><code>inventory_v1</code> · {{ t.get("studio-grain") }}</p>
+<p><code>{{ source }}</code> · {% if source_version == 2 %}{{ t.get("studio-bibliographic-grain") }}{% else %}{{ t.get("studio-grain") }}{% endif %}</p>
 <dl>
-{% for (field, key) in [("item_id","studio-item"),("instance_id","studio-instance"),("home_branch_id","studio-home"),("holding_branch_id","studio-holding"),("withdrawn","studio-withdrawn")] %}
+{% for (field, key) in fields %}
 <dt><code>{{ field }}</code></dt><dd data-field="{{ field }}">{{ t.get(key) }}</dd>{% endfor %}
 </dl></details>
 {% if can_export %}<fieldset><legend>{{ t.get("studio-export") }}</legend><p class="form-hint">{{ t.get("studio-rerun") }}</p>

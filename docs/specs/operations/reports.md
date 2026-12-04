@@ -99,6 +99,12 @@ anonymization. The report never reads the patron ID.
 
 ## Reporting Studio • first analytical surface
 
+The v1 inventory dictionary is the shared catalog for the block palette,
+SQL field lookup, isolated projection and its permitted integer operations.
+Previews and downloads preserve the selected column order. JSON retains
+numeric values and NULL for computed expressions. Saved v1 identifiers and
+the order of the five fields in the dictionary are stable.
+
 The item preview uses the `inventory_v1` relation. Each row corresponds
 to one institution item, including withdrawn items. The required integer
 fields are `item_id`, `instance_id`, `home_branch_id`,
@@ -106,6 +112,15 @@ fields are `item_id`, `instance_id`, `home_branch_id`,
 at most the first 1,000 items in ID order. The page reports when the collection
 extends beyond the sample. A run returns up to 100 rows and indicates
 truncation. Aggregates count only the sample.
+
+The **Item bibliographic relationships** template starts a version 2 block draft.
+Its `inventory_v2` source adds a required `work_id` and a nullable `hub_id`
+to the same five inventory fields. One row still represents one Item. An Item
+belongs to one Instance, that Instance belongs to one Work, and the Work may
+refer to one Hub. Items whose Work has no Hub keep their row with a NULL Hub.
+Use `count(DISTINCT instance_id)` and `count(DISTINCT work_id)` for the number
+of represented Instances and Works in the preview sample. Entities with no
+sampled Item do not contribute. Existing v1 reports keep their five fields.
 
 **Find an operator** filters the block palette by its displayed name (ignoring
 case and accents) or by an exact comparison symbol such as `<=`. Press Enter

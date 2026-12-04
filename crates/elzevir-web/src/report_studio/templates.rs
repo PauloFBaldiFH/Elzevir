@@ -6,6 +6,7 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::reports::studio::Field;
 use elzevir_app::staff::Permission;
 use serde::Deserialize;
 
@@ -15,6 +16,7 @@ use crate::{AppState, render};
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum InventoryTemplate {
+    Bibliographic,
     OwningBranch,
     HoldingBranch,
     Withdrawn,
@@ -88,21 +90,34 @@ pub(super) async fn open(
                 Ok(_) => {}
             }
             let (title, field) = if matches!(kind, InventoryTemplate::OwningBranch) {
-                ("studio-template-owning", "home_branch_id")
+                ("studio-template-owning", Field::HomeBranchId)
             } else {
-                ("studio-template-holding", "holding_branch_id")
+                ("studio-template-holding", Field::HoldingBranchId)
             };
             Input {
                 name: t.get(title),
                 definition: serde_json::json!({
                     "version": 1,
-                    "columns": ["item_id","instance_id","home_branch_id","holding_branch_id","withdrawn"],
+                    "columns": Field::ALL,
                     "filter": {"equal": field}
-                }).to_string(),
+                })
+                .to_string(),
                 value: branch,
                 ..Input::default()
             }
         }
+        InventoryTemplate::Bibliographic => Input {
+            name: t.get("studio-template-bibliographic"),
+            definition: serde_json::json!({
+                "version": 2,
+                "columns": [Field::ItemId, Field::InstanceId, Field::WorkId, Field::HubId],
+                "filter": null
+            })
+            .to_string(),
+            sql: "SELECT item_id, instance_id, work_id, hub_id FROM inventory_v2 ORDER BY item_id"
+                .into(),
+            ..Input::default()
+        },
         InventoryTemplate::Withdrawn => {
             if !account.permissions.contains(&Permission::ReportSql) {
                 return StatusCode::FORBIDDEN.into_response();
