@@ -470,3 +470,76 @@ fn a_record_brings_its_items_and_source_or_nothing() {
     assert_eq!(count("SELECT count(*) FROM source_records"), 1);
     assert_eq!(count("SELECT count(*) FROM items"), 2);
 }
+
+#[test]
+fn final_capture_matches_cover_all_keys_and_track_shared_work_edits() {
+    use elzevir_app::capture_matches::{CaptureMatches, FinalIsbns};
+    use elzevir_app::catalog::{WorkChange, WorkUpdate};
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let keys =
+        FinalIsbns::from_values(["0-306-40615-2", "9788535910667", "9780306406157"]).unwrap();
+    assert_eq!(keys.keys(), ["9780306406157", "9788535910667"]);
+    assert!(FinalIsbns::from_values(["9780306406157", "9780306406158"]).is_err());
+    let read = || store.capture_matches(&keys).unwrap();
+    let empty = read();
+    let omitted = FinalIsbns::from_values([]).unwrap();
+    assert!(!empty.still_current(&store.capture_matches(&omitted).unwrap()));
+
+    let (_, first) = add_record(&store, "First");
+    let mut both = record("Shared");
+    both.instance.identifiers.push(NewIdentifier {
+        kind: IdentifierKind::Isbn,
+        value: "0-306-40615-2".into(),
+        qualifier: None,
+    });
+    run(&store, CatalogCommand::AddRecord(Box::new(both))).unwrap();
+    let mut only_second_key = record("Other ISBN");
+    only_second_key.instance.identifiers[0].value = "9780306406157".into();
+    run(&store, CatalogCommand::AddRecord(Box::new(only_second_key))).unwrap();
+    let snapshot = read();
+    assert!(!empty.still_current(&snapshot));
+    assert!(snapshot.still_current(&read()));
+    assert_eq!(
+        snapshot
+            .candidates
+            .iter()
+            .map(|r| r.title.as_str())
+            .collect::<Vec<_>>(),
+        ["First", "Shared", "Other ISBN"]
+    );
+    assert_eq!(snapshot.candidates[0].instance, first);
+    let shared = &snapshot.candidates[1];
+    run(
+        &store,
+        CatalogCommand::UpdateWork(Box::new(WorkUpdate {
+            work: shared.work,
+            row_version: shared.work_revision,
+            changes: vec![WorkChange::Summary(Some("Changed".into()))],
+        })),
+    )
+    .unwrap();
+    let changed = read();
+    assert!(!snapshot.still_current(&changed));
+    assert!(changed.candidates[1].work_revision > shared.work_revision);
+}
+
+#[test]
+fn final_capture_matches_refuse_even_identical_truncated_pages() {
+    use elzevir_app::capture_lookup::LOCAL_LIMIT;
+    use elzevir_app::capture_matches::{CaptureMatches, FinalIsbns};
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let keys = FinalIsbns::from_values(["9788535910667"]).unwrap();
+    for _ in 0..LOCAL_LIMIT {
+        add_record(&store, "Candidate");
+    }
+    let full = store.capture_matches(&keys).unwrap();
+    assert!(full.still_current(&full));
+    add_record(&store, "Beyond page");
+    let truncated = store.capture_matches(&keys).unwrap();
+    assert_eq!(truncated.candidates, full.candidates);
+    assert!(!full.still_current(&truncated));
+    assert!(!truncated.still_current(&truncated));
+}
