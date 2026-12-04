@@ -609,6 +609,28 @@ fn pasted_restore_fields_cannot_trigger_navigation_or_submission() {
     assert!(!panel.quit);
 }
 
+#[test]
+fn recovery_paste_replaces_previous_folder_and_rejects_multiple_paths() {
+    use elzevir_panel::{CloudOperation, Form, Operation};
+    use ratatui::crossterm::event::Event;
+
+    let mut panel = connected();
+    panel.form = Some(Form::new(Operation::Cloud(CloudOperation::RecoverObject {
+        id: "a".repeat(32),
+        binding: String::new(),
+        destination: String::new(),
+        folder: "old folder".into(),
+    })));
+    let path = std::env::temp_dir().join("Biblioteca São José");
+    let path = path.to_str().unwrap();
+    panel.handle(&Event::Paste(format!("\"{path}\"")), 80, 24);
+    assert_eq!(panel.form.as_ref().unwrap().values, [path]);
+    panel.handle(&Event::Paste(format!("{path}\r\n{path}")), 80, 24);
+    let form = panel.form.as_ref().unwrap();
+    assert!(form.values[0].is_empty());
+    assert!(panel.diagnostics.requested.is_none());
+}
+
 fn displayed_files(panel: &mut Panel) -> Option<&mut Vec<(String, u64)>> {
     let Mode::Live(state) = &mut panel.mode else {
         return None;
