@@ -178,8 +178,8 @@ pub trait ReportReader: Send + Sync {
         &self,
         definition: studio::Definition,
         value: i64,
-        after: Option<i64>,
-    ) -> Result<(studio::Preview, Option<i64>), studio::PreviewError>;
+        after: Option<studio::PageCursor>,
+    ) -> Result<(studio::Preview, Option<studio::PageCursor>), studio::PreviewError>;
 
     /// Visits bounded pages of a block report from one consistent inventory snapshot.
     /// The flag is true on the final page, including for an empty inventory.

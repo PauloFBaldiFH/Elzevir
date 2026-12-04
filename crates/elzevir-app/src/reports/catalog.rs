@@ -20,15 +20,18 @@ pub enum InventorySource {
     Works = 3,
     /// One row per Instance, including Instances without Items.
     Instances = 4,
+    /// One row per ordered contribution to a Work.
+    Contributions = 5,
 }
 
 impl InventorySource {
     /// Published sources understood by the SQL and block editors.
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::Inventory,
         Self::Bibliographic,
         Self::Works,
         Self::Instances,
+        Self::Contributions,
     ];
 
     /// Source used by a saved block definition.
@@ -39,6 +42,7 @@ impl InventorySource {
             2 => Some(Self::Bibliographic),
             3 => Some(Self::Works),
             4 => Some(Self::Instances),
+            5 => Some(Self::Contributions),
             _ => None,
         }
     }
@@ -51,6 +55,7 @@ impl InventorySource {
             Self::Bibliographic => "inventory_v2",
             Self::Works => "works_v1",
             Self::Instances => "instances_v1",
+            Self::Contributions => "contributions_v1",
         }
     }
 
@@ -62,14 +67,25 @@ impl InventorySource {
             .find(|source| source.name().eq_ignore_ascii_case(name))
     }
 
-    /// The first column identifies the entity for ordering and keyset pagination.
+    /// Leading columns that uniquely identify one row, in pagination order.
     #[must_use]
-    pub const fn row_key(self) -> Field {
+    pub const fn row_key(self) -> &'static [Field] {
         match self {
-            Self::Inventory | Self::Bibliographic => Field::ItemId,
-            Self::Works => Field::WorkId,
-            Self::Instances => Field::InstanceId,
+            Self::Inventory | Self::Bibliographic => &[Field::ItemId],
+            Self::Works => &[Field::WorkId],
+            Self::Instances => &[Field::InstanceId],
+            Self::Contributions => &[Field::WorkId, Field::ContributionPosition],
         }
+    }
+
+    /// Canonical SQL column list for the primary key and ascending order.
+    #[must_use]
+    pub fn key_sql(self) -> String {
+        self.row_key()
+            .iter()
+            .map(|f| f.name())
+            .collect::<Vec<_>>()
+            .join(", ")
     }
 
     /// Binary dimension used in the full-count chart.
@@ -78,6 +94,7 @@ impl InventorySource {
         match self {
             Self::Inventory | Self::Bibliographic => Field::Withdrawn,
             Self::Works | Self::Instances => Field::HasItems,
+            Self::Contributions => Field::IsPrimary,
         }
     }
 
@@ -87,6 +104,13 @@ impl InventorySource {
         match self {
             Self::Inventory => &Field::ALL,
             Self::Bibliographic => &Field::BIBLIOGRAPHIC,
+            Self::Contributions => &[
+                Field::WorkId,
+                Field::ContributionPosition,
+                Field::AgentId,
+                Field::RoleId,
+                Field::IsPrimary,
+            ],
             Self::Works => &[Field::WorkId, Field::HubId, Field::HasItems],
             Self::Instances => &[
                 Field::InstanceId,
@@ -130,6 +154,14 @@ pub enum Field {
     HubId,
     /// One if any Item belongs to this entity, including withdrawn Items.
     HasItems,
+    /// Stored ordinal within the Work.
+    ContributionPosition,
+    /// Bibliographic authority participating in the contribution.
+    AgentId,
+    /// Optional controlled role term identifier.
+    RoleId,
+    /// Primary contribution flag, zero or one.
+    IsPrimary,
 }
 
 impl Field {
@@ -161,7 +193,7 @@ impl Field {
     /// Whether a relationship can be absent while the source Item remains.
     #[must_use]
     pub const fn nullable(self) -> bool {
-        matches!(self, Self::HubId)
+        matches!(self, Self::HubId | Self::RoleId)
     }
 
     /// Stable SQL identifier and Fluent description key.
@@ -176,6 +208,10 @@ impl Field {
             Self::HubId => ("hub_id", "studio-hub"),
             Self::Withdrawn => ("withdrawn", "studio-withdrawn"),
             Self::HasItems => ("has_items", "studio-has-items"),
+            Self::ContributionPosition => ("contribution_position", "studio-contribution-position"),
+            Self::AgentId => ("agent_id", "studio-agent-id"),
+            Self::RoleId => ("role_id", "studio-role-id"),
+            Self::IsPrimary => ("is_primary", "studio-primary-flag"),
         }
     }
 
