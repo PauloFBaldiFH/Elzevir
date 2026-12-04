@@ -314,6 +314,7 @@ mod tests {
             category_name: "Adulto".to_owned(),
             has_password: false,
             extra_lines: Vec::new(),
+            guarantors: crate::guarantors::Guarantors::default(),
             due_notices: elzevir_domain::due_notice::DueNotices::default(),
             auto_renew: true,
         };

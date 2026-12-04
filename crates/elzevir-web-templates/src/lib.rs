@@ -106,11 +106,12 @@ pub use staff_notice_rules::{
     StaffPrintNotices,
 };
 pub use staff_patrons::{
-    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, HoldHistoryRow,
-    HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection, PatronFieldForm,
-    PatronFormValues, PatronHeader, PatronLine, RestrictionRow, SlipLine, SlipSection,
-    StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories,
-    StaffPatronFields, StaffPatronForm, StaffPatrons, StatusChip,
+    AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
+    HoldHistoryRow, HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection,
+    PatronFieldForm, PatronFormValues, PatronHeader, PatronLine, RestrictionRow, SlipLine,
+    SlipSection, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron,
+    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatrons,
+    StatusChip,
 };
 pub use staff_profiles::{MemberView, PermissionBox, ProfileView, StaffProfilesPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
@@ -576,6 +577,7 @@ mod tests {
             include_str!("../templates/staff_checkout_slip.html"),
             include_str!("../templates/staff_patron_categories.html"),
             include_str!("../templates/staff_patron_form.html"),
+            include_str!("../templates/staff_patron_guarantors.html"),
             include_str!("../templates/staff_circulation_rules.html"),
             include_str!("../templates/staff_notice_rules.html"),
             include_str!("../templates/staff_print_notices.html"),

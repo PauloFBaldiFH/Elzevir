@@ -127,6 +127,9 @@ fn inventory_report_migration_and_snapshot_keep_private_revisions() {
              ALTER TABLE loans DROP COLUMN auto_renew;
              ALTER TABLE loans DROP COLUMN auto_renew_result;
              ALTER TABLE patrons DROP COLUMN auto_renew;
+             DROP TABLE patron_guarantors; DROP TABLE patron_relationships;
+             ALTER TABLE patron_categories DROP COLUMN guarantee;
+             ALTER TABLE patron_categories DROP COLUMN may_guarantee;
              DROP TABLE telegram_offset; DROP TABLE telegram_links;
              DROP TABLE notice_short_texts;
              ALTER TABLE patrons DROP COLUMN mobile_number;

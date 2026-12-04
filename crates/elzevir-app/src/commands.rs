@@ -98,6 +98,10 @@ enum AuditPayload<'a> {
     Registration {
         rows: usize,
     },
+    Guarantors {
+        guarantee: PatronId,
+        guarantors: usize,
+    },
     Command(&'a WriteCommand),
 }
 
@@ -236,6 +240,13 @@ impl WriteCommand {
                 target: *patron,
                 access_enabled: password_hash.is_some(),
             },
+            // Without names: an outside guarantor is personal data (guarantors.md, item 8).
+            Self::Patrons(PatronCommand::SetGuarantors { patron, guarantors }) => {
+                AuditPayload::Guarantors {
+                    guarantee: *patron,
+                    guarantors: guarantors.len(),
+                }
+            }
             _ => AuditPayload::Command(self),
         }
     }
@@ -291,6 +302,7 @@ impl WriteCommand {
                 CategoryChange::Create { .. } => "patrons.create_category",
                 CategoryChange::Update { .. } => "patrons.update_category",
                 CategoryChange::Delete(_) => "patrons.delete_category",
+                CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
             },
             Self::Patrons(PatronCommand::ChangeField(change)) => match **change {
                 crate::patron_fields::FieldChange::Create(_) => "patrons.create_field",
@@ -305,6 +317,8 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::SetReadingHistory { .. }) => "patrons.set_reading_history",
             Self::Patrons(PatronCommand::SetDueNotices { .. }) => "patrons.set_due_notices",
             Self::Patrons(PatronCommand::SetAutoRenew { .. }) => "patrons.set_auto_renew",
+            Self::Patrons(PatronCommand::SetGuarantors { .. }) => "patrons.set_guarantors",
+            Self::Patrons(PatronCommand::SetRelationships(_)) => "patrons.set_relationships",
             Self::Patrons(PatronCommand::Anonymize(_)) => "patrons.anonymize",
             Self::Patrons(PatronCommand::Export(_)) => "patrons.export",
             Self::Patrons(PatronCommand::ApplyRetention { .. }) => "patrons.apply_retention",
