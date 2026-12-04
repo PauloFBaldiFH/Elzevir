@@ -161,6 +161,7 @@ fn library(data: &Path) -> i64 {
                 category: minors,
                 rule: GuaranteeRule::Required,
                 may_guarantee: false,
+                limits: elzevir_domain::guarantor::GuaranteeLimits::default(),
             },
         )),
     );

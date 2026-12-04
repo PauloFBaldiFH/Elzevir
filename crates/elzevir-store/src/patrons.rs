@@ -188,7 +188,8 @@ fn change_category(
             category,
             rule,
             may_guarantee,
-        } => crate::guarantors::set_category(connection, category, rule, may_guarantee),
+            limits,
+        } => crate::guarantors::set_category(connection, category, (rule, may_guarantee), limits),
         CategoryChange::Delete(category) => {
             let users: i64 = connection
                 .query_row(

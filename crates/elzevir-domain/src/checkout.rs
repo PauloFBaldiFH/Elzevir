@@ -345,6 +345,10 @@ pub enum Impossible {
     Suspended(SuspensionEnd),
     /// The patron's registration has expired (`EXPIRED`).
     PatronExpired,
+    /// The patron's guarantees owe more than the limit (`DEBT_GUARANTEES`).
+    GuaranteesDebt(Money),
+    /// The patron's family owes more than the limit (`DEBT_GUARANTORS`).
+    FamilyDebt(Money),
     /// The patron owes more than the limit (`DEBT`).
     Debt(Money),
     /// A loan limit, when it cannot be overridden (`TOO_MANY`).
@@ -365,6 +369,8 @@ impl Impossible {
             Self::Suspended(SuspensionEnd::Day(_)) => &["DEBARRED", "USERBLOCKEDWITHENDDATE"],
             Self::Suspended(SuspensionEnd::WhenLifted) => &["DEBARRED", "USERBLOCKEDNOENDDATE"],
             Self::PatronExpired => &["EXPIRED"],
+            Self::GuaranteesDebt(_) => &["DEBT_GUARANTEES"],
+            Self::FamilyDebt(_) => &["DEBT_GUARANTORS"],
             Self::Debt(_) => &["DEBT"],
             Self::TooMany(_) => &["TOO_MANY"],
             Self::NotForLoan(_) => &["NOT_FOR_LOAN"],
@@ -381,6 +387,10 @@ pub enum Confirm {
     Renew,
     /// Another patron has the Item; it is returned first (`ISSUED_TO_ANOTHER`).
     IssuedToAnother,
+    /// The patron's guarantees owe this (`DEBT_GUARANTEES`).
+    GuaranteesDebt(Money),
+    /// The patron's family owes this (`DEBT_GUARANTORS`).
+    FamilyDebt(Money),
     /// The patron owes this (`DEBT`).
     Debt(Money),
     /// The limit is zero (`PATRON_CANT`).
@@ -403,6 +413,8 @@ impl Confirm {
         match self {
             Self::Renew => "RENEW_ISSUE",
             Self::IssuedToAnother => "ISSUED_TO_ANOTHER",
+            Self::GuaranteesDebt(_) => "DEBT_GUARANTEES",
+            Self::FamilyDebt(_) => "DEBT_GUARANTORS",
             Self::Debt(_) => "DEBT",
             Self::PatronCannotBorrow => "PATRON_CANT",
             Self::TooMany(_) => "TOO_MANY",
@@ -454,6 +466,26 @@ impl CheckoutCheck {
     }
 }
 
+/// What some patrons owe, and the limit of the patron's category for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LimitedDebt {
+    /// What they owe: the outstanding debits.
+    pub owed: Money,
+    /// The category's limit; zero never blocks.
+    pub limit: Money,
+}
+
+/// What the patron's family owes, for each limit the patron's category sets
+/// (docs/specs/circulation/guarantors.md, item 10).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FamilyDebt {
+    /// What the patron's guarantees owe (Koha: `NoIssuesChargeGuarantees`).
+    pub guarantees: Option<LimitedDebt>,
+    /// What the patron, their guarantors and those guarantors' guarantees owe, each
+    /// counted once (Koha: `NoIssuesChargeGuarantorsWithGuarantees`).
+    pub family: Option<LimitedDebt>,
+}
+
 /// What the check reads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CheckoutFacts {
@@ -463,6 +495,8 @@ pub struct CheckoutFacts {
     pub patron_expired: bool,
     /// What the patron owes: the outstanding debits.
     pub owed: Money,
+    /// What the patron's family owes.
+    pub family: FamilyDebt,
     /// The Item.
     pub item: ItemFacts,
     /// The loan limit the checkout would pass, from [`too_many`].
@@ -473,8 +507,9 @@ pub struct CheckoutFacts {
 
 /// Whether a checkout may happen.
 ///
-/// Koha: `C4::Circulation::CanBookBeIssued`, for the patron's suspension, expiry and debt,
-/// the Item's current loan, the loan limits, the Item's status and the holds it answers.
+/// Koha: `C4::Circulation::CanBookBeIssued`, for the patron's suspension, expiry, debt and
+/// family debt, the Item's current loan, the loan limits, the Item's status and the holds
+/// it answers.
 #[must_use]
 pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> CheckoutCheck {
     let mut check = CheckoutCheck::default();
@@ -484,10 +519,36 @@ pub fn check_checkout(facts: &CheckoutFacts, settings: &CheckoutSettings) -> Che
     if facts.patron_expired {
         check.impossible.push(Impossible::PatronExpired);
     }
-    match check_debt(facts.owed, &settings.debt) {
-        DebtCheck::Impossible(owed) => check.impossible.push(Impossible::Debt(owed)),
-        DebtCheck::Confirm(owed) => check.confirm.push(Confirm::Debt(owed)),
-        DebtCheck::Clear => {}
+    let limited = |debt: LimitedDebt| {
+        let settings = DebtSettings {
+            limit: Some(debt.limit),
+            ..settings.debt
+        };
+        check_debt(debt.owed, &settings)
+    };
+    let debts = [
+        (
+            facts.family.guarantees.map(limited),
+            Impossible::GuaranteesDebt as fn(Money) -> Impossible,
+            Confirm::GuaranteesDebt as fn(Money) -> Confirm,
+        ),
+        (
+            facts.family.family.map(limited),
+            Impossible::FamilyDebt,
+            Confirm::FamilyDebt,
+        ),
+        (
+            Some(check_debt(facts.owed, &settings.debt)),
+            Impossible::Debt,
+            Confirm::Debt,
+        ),
+    ];
+    for (found, impossible, confirm) in debts {
+        match found {
+            Some(DebtCheck::Impossible(owed)) => check.impossible.push(impossible(owed)),
+            Some(DebtCheck::Confirm(owed)) => check.confirm.push(confirm(owed)),
+            Some(DebtCheck::Clear) | None => {}
+        }
     }
     match facts.item.on_loan {
         Some(LoanHolder::ThisPatron) => check.confirm.push(Confirm::Renew),
@@ -812,6 +873,7 @@ mod tests {
             suspended: Some(SuspensionEnd::Day(jiff::civil::date(2026, 12, 1))),
             patron_expired: true,
             owed: Money(0),
+            family: FamilyDebt::default(),
             item: ItemFacts {
                 not_for_loan: -1,
                 withdrawn: 1,
@@ -883,6 +945,7 @@ mod tests {
             suspended: None,
             patron_expired: false,
             owed: Money(0),
+            family: FamilyDebt::default(),
             item: ItemFacts {
                 on_loan: Some(LoanHolder::ThisPatron),
                 ..ItemFacts::default()
@@ -901,6 +964,71 @@ mod tests {
         assert_eq!(
             check_checkout(&new, &CheckoutSettings::default()).confirm,
             [Confirm::PatronCannotBorrow, Confirm::TooMany(zero)]
+        );
+    }
+
+    #[test]
+    fn the_family_debt_blocks_or_asks_like_the_patron_debt() {
+        let debt = |owed, limit| {
+            Some(LimitedDebt {
+                owed: Money(owed),
+                limit: Money(limit),
+            })
+        };
+        let facts = |guarantees, family| CheckoutFacts {
+            suspended: None,
+            patron_expired: false,
+            owed: Money(0),
+            family: FamilyDebt { guarantees, family },
+            item: ItemFacts::default(),
+            too_many: None,
+            held_for_another: None,
+        };
+        let quiet = CheckoutSettings {
+            debt: DebtSettings {
+                all_need_override: false,
+                ..DebtSettings::default()
+            },
+            ..CheckoutSettings::default()
+        };
+        // Over each limit: refused, the guarantees first as in `CanBookBeIssued`.
+        let over = check_checkout(&facts(debt(600, 500), debt(1200, 1000)), &quiet);
+        assert_eq!(
+            over.impossible,
+            [
+                Impossible::GuaranteesDebt(Money(600)),
+                Impossible::FamilyDebt(Money(1200))
+            ]
+        );
+        assert_eq!(over.impossible[0].koha_keys(), ["DEBT_GUARANTEES"]);
+        assert_eq!(over.impossible[1].koha_keys(), ["DEBT_GUARANTORS"]);
+        // With the override allowed, the staff confirm instead.
+        let overridable = CheckoutSettings {
+            debt: DebtSettings {
+                allow_override: true,
+                ..quiet.debt
+            },
+            ..quiet
+        };
+        let asked = check_checkout(&facts(debt(600, 500), None), &overridable);
+        assert!(asked.impossible.is_empty());
+        assert_eq!(asked.confirm, [Confirm::GuaranteesDebt(Money(600))]);
+        assert_eq!(asked.confirm[0].koha_key(), "DEBT_GUARANTEES");
+        // At or under the limit, or with a zero limit, nothing; every debt asks when
+        // the library says so.
+        let under = facts(debt(500, 500), debt(300, 0));
+        assert_eq!(check_checkout(&under, &quiet), CheckoutCheck::default());
+        assert_eq!(
+            check_checkout(&under, &CheckoutSettings::default()).confirm,
+            [
+                Confirm::GuaranteesDebt(Money(500)),
+                Confirm::FamilyDebt(Money(300))
+            ]
+        );
+        // No limit: no check, whatever they owe.
+        assert_eq!(
+            check_checkout(&facts(None, None), &CheckoutSettings::default()),
+            CheckoutCheck::default()
         );
     }
 
