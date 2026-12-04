@@ -173,3 +173,16 @@ composite description.
 | Double click, lost response, or retry with changed decisions | One creation and one set of effects. An identical authorized retry returns the receipt. A changed request conflicts. |
 | Failure before commit, cancellation or expiry | No family, approval receipt or catalog effects survive. |
 | Manual MARC approval with the assistant disabled | The ordinary create path still retains the original source bytes. |
+
+### Application preview
+
+`CaptureReview::select_fields` resolves one typed decision per property from
+the reviewed evidence and the validated gap reply retained by its caller.
+It returns the values normalized by `creating::new_record` with a separate
+origin for each selected property. An edited contributor list has one
+operator origin and retains its order and agent kinds. The preview infers
+neither relator codes nor a primary entry. Use omission to discard a list;
+empty replacements and blank list entries require correction. A missing
+Work title and an invalid ISBN produce ordinary catalog validation errors.
+The writer must still review matches for the final ISBNs and enforce the
+confirmation contract before any preview becomes a catalog record.
