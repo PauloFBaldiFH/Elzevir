@@ -116,7 +116,7 @@ fn inventory_report_migration_and_snapshot_keep_private_revisions() {
     {
         let db = rusqlite::Connection::open(&path).unwrap();
         db.execute_batch(
-            "DROP TABLE staff_profile_members; DROP TABLE staff_profile_permissions;
+            "DROP TABLE disabled_staff; DROP TABLE staff_profile_members; DROP TABLE staff_profile_permissions;
              DROP TABLE staff_profiles; DROP TABLE transfer_limits;
              DROP TABLE local_uses;
              DROP INDEX ended_holds_by_patron;

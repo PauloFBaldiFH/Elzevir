@@ -85,6 +85,9 @@ enum AuditPayload<'a> {
     Staff {
         target: &'a str,
     },
+    StaffAccount {
+        staff: StaffId,
+    },
     Patron {
         target: PatronId,
         access_enabled: bool,
@@ -203,8 +206,12 @@ impl WriteCommand {
                 rows: cmd.rows.len(),
             },
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
-            Self::Staff(StaffCommand::Create { login, .. }) => {
-                AuditPayload::Staff { target: login }
+            Self::Staff(
+                StaffCommand::Create { login, .. }
+                | StaffCommand::Profile(ProfileCommand::Open { login, .. }),
+            ) => AuditPayload::Staff { target: login },
+            Self::Staff(StaffCommand::Profile(ProfileCommand::SetPassword { staff, .. })) => {
+                AuditPayload::StaffAccount { staff: *staff }
             }
             Self::Patrons(PatronCommand::SetPassword {
                 patron,
@@ -232,6 +239,13 @@ impl WriteCommand {
             Self::Staff(StaffCommand::Profile(ProfileCommand::Save { .. })) => "staff.save_profile",
             Self::Staff(StaffCommand::Profile(ProfileCommand::Remove(_))) => "staff.remove_profile",
             Self::Staff(StaffCommand::Profile(ProfileCommand::Give { .. })) => "staff.give_profile",
+            Self::Staff(StaffCommand::Profile(ProfileCommand::Open { .. })) => "staff.open_account",
+            Self::Staff(StaffCommand::Profile(ProfileCommand::SetPassword { .. })) => {
+                "staff.set_password"
+            }
+            Self::Staff(StaffCommand::Profile(ProfileCommand::SetActive { .. })) => {
+                "staff.set_active"
+            }
             Self::Catalog(CatalogCommand::CreateBranch { .. }) => "catalog.create_branch",
             Self::Catalog(CatalogCommand::CreatePolicy { .. }) => "catalog.create_policy",
             Self::Catalog(CatalogCommand::CreateHub { .. }) => "catalog.create_hub",

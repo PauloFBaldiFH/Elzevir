@@ -303,3 +303,104 @@ fn circulation_alone_takes_no_payment_and_places_no_hold() {
         assert_status(&page, 403);
     }
 }
+
+#[test]
+fn an_account_is_created_disabled_and_given_a_password_on_the_page() {
+    let dir = tempfile::tempdir().unwrap();
+    accounts(dir.path());
+    let (_server, address) = start(dir.path());
+    let admin = sign_in(address, "admin");
+    let saved = post(
+        address,
+        &admin,
+        "action=save&profile=&name=Balcao&permission=staff_interface&permission=circulation",
+    );
+    assert_status(&saved, 303);
+    let page = request(address, "GET", "/equipe/admin/perfis", &admin, "");
+    let desk = profile_id(&page, "Balcao");
+
+    // Item 13 and edge case 8.
+    let spaced = post(
+        address,
+        &admin,
+        &format!("action=open&login=eva+souza&password=synthetic-password&profile={desk}"),
+    );
+    assert_status(&spaced, 422);
+    let short = post(
+        address,
+        &admin,
+        &format!("action=open&login=eva&password=short&profile={desk}"),
+    );
+    assert_status(&short, 422);
+    let created = post(
+        address,
+        &admin,
+        &format!("action=open&login=eva&password=synthetic-password&profile={desk}"),
+    );
+    assert_status(&created, 303);
+    assert!(created.contains("feito=aberta"), "{created}");
+    let taken = post(
+        address,
+        &admin,
+        &format!("action=open&login=eva&password=synthetic-password&profile={desk}"),
+    );
+    assert_status(&taken, 409);
+    let eva_session = sign_in(address, "eva");
+    let checkin = request(
+        address,
+        "GET",
+        "/equipe/circulacao/devolucao",
+        &eva_session,
+        "",
+    );
+    assert_status(&checkin, 200);
+
+    // Item 14: disabling ends her session and the login says why.
+    let page = request(address, "GET", "/equipe/admin/perfis", &admin, "");
+    let eva = staff_id(&page, "eva");
+    let disabled = post(address, &admin, &format!("action=disable&staff={eva}"));
+    assert_status(&disabled, 303);
+    let checkin = request(
+        address,
+        "GET",
+        "/equipe/circulacao/devolucao",
+        &eva_session,
+        "",
+    );
+    assert_status(&checkin, 303);
+    let login = request(address, "GET", "/equipe/login", "", "");
+    let cookie = session_cookie(&login, "elzevir_login_csrf");
+    let attempt = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &format!("Cookie: {cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n"),
+        &format!(
+            "login=eva&password=synthetic-password&csrf={}",
+            csrf(&login)
+        ),
+    );
+    assert!(!attempt.starts_with("HTTP/1.0 303 "), "{attempt}");
+    assert!(attempt.contains("This account is disabled"), "{attempt}");
+
+    // Item 15: enabled again with a new password.
+    let enabled = post(address, &admin, &format!("action=enable&staff={eva}"));
+    assert_status(&enabled, 303);
+    let set = post(
+        address,
+        &admin,
+        &format!("action=password&staff={eva}&password=another-password"),
+    );
+    assert_status(&set, 303);
+    let attempt = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &format!("Cookie: {cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n"),
+        &format!(
+            "login=eva&password=synthetic-password&csrf={}",
+            csrf(&login)
+        ),
+    );
+    assert!(!attempt.starts_with("HTTP/1.0 303 "), "{attempt}");
+}

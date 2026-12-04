@@ -91,6 +91,8 @@ pub struct StaffMember {
     pub profile: Option<ProfileId>,
     /// Its permissions now.
     pub permissions: BTreeSet<Permission>,
+    /// Whether it may log in (item 14).
+    pub active: bool,
 }
 
 /// A change to the profiles.
@@ -114,6 +116,29 @@ pub enum ProfileCommand {
         /// The profile.
         profile: ProfileId,
     },
+    /// Creates an account that follows a profile (item 13).
+    Open {
+        /// Its login; see [`crate::staff::valid_login`].
+        login: String,
+        /// Argon2id hash of its first password (PHC string); never in the audit log.
+        password_hash: String,
+        /// The profile it follows.
+        profile: ProfileId,
+    },
+    /// Replaces an account's password (item 15).
+    SetPassword {
+        /// The account.
+        staff: StaffId,
+        /// Argon2id hash of the new password (PHC string); never in the audit log.
+        password_hash: String,
+    },
+    /// Disables or enables an account (item 14).
+    SetActive {
+        /// The account.
+        staff: StaffId,
+        /// Whether it may log in.
+        active: bool,
+    },
 }
 
 /// Why a change to the profiles was refused.
@@ -134,6 +159,9 @@ pub enum ProfileRefusal {
     /// The account does not exist.
     #[error("unknown staff account")]
     UnknownAccount,
+    /// Another account has this login.
+    #[error("login `{0}` is already in use")]
+    LoginTaken(String),
     /// No account would keep both staff interface and staff accounts (item 6).
     #[error("no account would keep the management of staff accounts")]
     LastAdministrator,
@@ -148,17 +176,20 @@ impl ProfileRefusal {
             Self::TooMany => "staff-profile-too-many",
             Self::InUse(_) => "staff-profile-in-use",
             Self::UnknownProfile | Self::UnknownAccount => "staff-profile-gone",
+            Self::LoginTaken(_) => "staff-account-login-taken",
             Self::LastAdministrator => "staff-profile-last-administrator",
         }
     }
 }
 
 /// The accounts whose permissions a change replaced, with their new permissions, so that
-/// their open sessions follow at once (item 7).
+/// their open sessions follow at once (item 7), and those whose sessions must end.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ProfileOutput {
     /// Each changed account and what it may do now.
     pub changed: Vec<(StaffId, BTreeSet<Permission>)>,
+    /// Accounts disabled or given a new password (items 14 and 15).
+    pub signed_out: Vec<StaffId>,
 }
 
 /// The profiles failed or refused.

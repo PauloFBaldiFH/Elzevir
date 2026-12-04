@@ -107,6 +107,7 @@ pub(crate) async fn log_in(
         Ok(Ok(identity)) => return start_session(&state, identity),
         Ok(Err(LoginRefused::InvalidCredentials)) => "staff-login-invalid",
         Ok(Err(LoginRefused::NotStaff)) => "staff-login-not-staff",
+        Ok(Err(LoginRefused::Disabled)) => "staff-login-disabled",
         Ok(Err(LoginRefused::Unavailable(_))) | Err(_) => "staff-login-unavailable",
     };
     login_page(&state, &form.login, Some(refusal), StatusCode::UNAUTHORIZED)

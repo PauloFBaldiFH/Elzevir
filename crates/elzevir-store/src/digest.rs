@@ -88,7 +88,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // Report definitions, revisions and branch grants, and staff profiles, are staff configuration.
         "SELECT name FROM sqlite_master
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*'
-           AND name NOT IN ('report_definitions', 'report_revisions', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'saved_lists', 'saved_list_families', 'patrons',
+           AND name NOT IN ('report_definitions', 'report_revisions', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'saved_lists', 'saved_list_families', 'patrons',
                             'patron_categories', 'patron_origins', 'circulation_rules',
                             'calendar_weekly', 'calendar_annual', 'calendar_dates',
                             'loans', 'returned_loans', 'local_uses', 'movement_receipts', 'transfers', 'transfer_limits',
