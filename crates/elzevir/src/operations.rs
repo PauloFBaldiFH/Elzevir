@@ -52,6 +52,8 @@ pub(crate) enum StorageFailure {
     ReadInterrupted,
     RemoteMissing,
     RemoteDenied,
+    DestinationUnavailable,
+    DestinationUnwritable,
 }
 
 impl StorageFailure {
@@ -59,6 +61,8 @@ impl StorageFailure {
         match error {
             crate::object_storage::OCCUPIED => Some(Self::Occupied),
             crate::object_storage::CORRUPT => Some(Self::Integrity),
+            crate::object_storage::FOLDER_MISSING => Some(Self::DestinationUnavailable),
+            crate::object_storage::FOLDER_UNWRITABLE => Some(Self::DestinationUnwritable),
             crate::object_storage::DENIED => Some(Self::RemoteDenied),
             crate::object_storage::MISSING => Some(Self::RemoteMissing),
             crate::object_storage::INTERRUPTED => Some(Self::ReadInterrupted),
