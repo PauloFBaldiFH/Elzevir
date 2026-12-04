@@ -163,3 +163,19 @@ fn malformed_bytes_and_partial_documents_fail_closed() {
         Err(ProposalError::InvalidStructure)
     );
 }
+
+#[test]
+fn a_validated_reading_supplies_native_fields_for_comparison() -> Result<(), ProposalError> {
+    let fields: elzevir_domain::capture::CaptureFields =
+        validate_proposal(include_bytes!("title-page.json"))?.into();
+    assert_eq!(fields.work_title.as_deref(), Some("The Library of Tides"));
+    assert_eq!(
+        fields.contributions,
+        [
+            (AgentKind::Person, "Aster Vale".into()),
+            (AgentKind::Organization, "Tide Atlas Collective".into()),
+        ]
+    );
+    assert_eq!(fields.isbns, ["9780306406157"]);
+    Ok(())
+}
