@@ -60,6 +60,16 @@ pub struct GuaranteeLimits {
     pub family: Option<Money>,
 }
 
+/// What a guarantee lets their guarantors see on the OPAC
+/// (docs/specs/circulation/guarantors.md, item 13); nothing for a new patron.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuarantorView {
+    /// Their current loans (Koha: `privacy_guarantor_checkouts`).
+    pub checkouts: bool,
+    /// Their fines and charges (Koha: `privacy_guarantor_fines`).
+    pub fines: bool,
+}
+
 /// Who answers for a patron.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Guarantor {

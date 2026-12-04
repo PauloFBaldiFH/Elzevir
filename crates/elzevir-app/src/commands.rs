@@ -319,6 +319,7 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::SetAutoRenew { .. }) => "patrons.set_auto_renew",
             Self::Patrons(PatronCommand::SetGuarantors { .. }) => "patrons.set_guarantors",
             Self::Patrons(PatronCommand::SetRelationships(_)) => "patrons.set_relationships",
+            Self::Patrons(PatronCommand::SetGuarantorView { .. }) => "patrons.set_guarantor_view",
             Self::Patrons(PatronCommand::Anonymize(_)) => "patrons.anonymize",
             Self::Patrons(PatronCommand::Export(_)) => "patrons.export",
             Self::Patrons(PatronCommand::ApplyRetention { .. }) => "patrons.apply_retention",

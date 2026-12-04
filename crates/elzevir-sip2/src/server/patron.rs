@@ -9,7 +9,7 @@ use elzevir_app::holds::PatronHold;
 use elzevir_app::loans::PatronLoan;
 use elzevir_app::patron_account;
 use elzevir_app::patrons::Patron;
-use elzevir_app::self_check::{Standing, perl_number, two_decimals};
+use elzevir_app::self_check::{OverLimit, Standing, perl_number, two_decimals};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::hold::Found;
 use jiff::Zoned;
@@ -100,7 +100,8 @@ pub(crate) fn find(
     let loans = desk.loans.loans(id).map_err(|_| Unavailable)?;
     let holds = desk.loans.holds(id).map_err(|_| Unavailable)?;
     let expires = patron.fields.expires.unwrap_or(patron.fields.enrolled);
-    let standing = Standing::of(restricted, expires, today, owed, &desk.debt);
+    let family = desk.loans.family_debt(id).map_err(|_| Unavailable)?;
+    let standing = Standing::of(restricted, (expires, today), (owed, family), &desk.debt);
     Ok(Some(FoundPatron {
         patron,
         password_hash: credentials.password_hash,
@@ -132,7 +133,8 @@ fn known(session: &Session<'_>, found: &FoundPatron, password_ok: Option<bool>) 
             flags = flags.with(flag);
         }
     }
-    if standing.over_limit {
+    // Koha's `excessive_fees` compares the patron's own debt with their own limit only.
+    if standing.over_limit == Some(OverLimit::Own) {
         flags = flags
             .with(PatronFlag::ExcessiveFines)
             .with(PatronFlag::ExcessiveFees);
@@ -142,8 +144,19 @@ fn known(session: &Session<'_>, found: &FoundPatron, password_ok: Option<bool>) 
         message.push_str("Your account has expired as of ");
         message.push_str(&shown(found.expires()));
     }
-    if standing.over_limit {
-        message.push_str(" -- Patron blocked by fines");
+    match standing.over_limit {
+        Some(OverLimit::Own) => message.push_str(" -- Patron blocked by fines"),
+        Some(OverLimit::Related(owed)) => {
+            message.push_str(" -- Patron blocked by fines (");
+            message.push_str(&perl_number(owed));
+            message.push_str(") on related accounts");
+        }
+        Some(OverLimit::Guaranteed(owed)) => {
+            message.push_str(" -- Patron blocked by fines (");
+            message.push_str(&perl_number(owed));
+            message.push_str(") on guaranteed accounts");
+        }
+        None => {}
     }
     if found.owed.0 > 0 {
         message.push_str(" -- Patron owes ");

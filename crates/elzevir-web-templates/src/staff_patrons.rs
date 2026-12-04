@@ -629,4 +629,6 @@ pub struct StaffPatronGuarantors<'a> {
     pub saved: bool,
     /// Message key of why the last change was refused.
     pub refused: Option<&'static str>,
+    /// What the patron lets their guarantors see on the OPAC (item 13).
+    pub view: crate::OpacGuarantorView,
 }
