@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's preferences for the notices before and on the due date, and of the automatic
-//! renewals,
-//! (`borrower_message_preferences`, `borrower_message_transport_preferences` and
-//! `message_attributes`) for the migration (docs/specs/circulation/due-notices.md,
-//! item 16; docs/specs/circulation/automatic-renewal.md, item 18).
+//! Koha's message preferences (`borrower_message_preferences`,
+//! `borrower_message_transport_preferences` and `message_attributes`) for the migration
+//! (docs/specs/circulation/due-notices.md, item 16; docs/specs/circulation/automatic-renewal.md,
+//! item 18; docs/specs/circulation/message-preferences.md, item 9).
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices, MAX_DAYS_BEFORE};
+use elzevir_domain::due_notice::{
+    AdvanceNotice, DueNotice, DueNotices, MAX_DAYS_BEFORE, Transports,
+};
 use serde::{Deserialize, Serialize};
 
 use super::dump::{Row, Table};
@@ -20,20 +21,23 @@ pub struct DueNoticesRead {
     pub patrons: usize,
     /// Categories with a preference that came.
     pub categories: usize,
-    /// Preferences only by SMS or phone, which the Elzevir does not send yet.
-    pub not_by_email: usize,
-    /// Patrons among them, who get none of these notices after the switch.
-    pub patrons_not_by_email: usize,
+    /// Preferences only by phone (`phone` or `itiva`), which the Elzevir does not have.
+    pub phone_only: usize,
+    /// Patrons among them, who get none of these messages after the switch.
+    pub patrons_phone_only: usize,
     /// Preferences Koha never sends: no transport, or days before outside 1 to 30.
     pub never_sent: usize,
 }
 
-/// Which of the two notices a `message_name` is.
+/// Which message a `message_name` is.
 #[derive(Clone, Copy)]
 enum Message {
     Advance,
     Due,
     Renewal,
+    Hold,
+    Checkout,
+    Checkin,
 }
 
 /// The owner of a preference row.
@@ -43,8 +47,8 @@ enum Owner {
     Category(String),
 }
 
-/// Gives each migrated patron and category Koha's preferences, by e-mail only: a preference
-/// without e-mail among its transports is counted, not brought.
+/// Gives each migrated patron and category Koha's preferences, by e-mail and SMS: a
+/// preference by phone only is counted, not brought.
 ///
 /// Koha: `C4::Members::Messaging::GetMessagingPreferences`, as `advance_notices.pl` reads it.
 pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
@@ -56,6 +60,9 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
                 "Advance_Notice" => Message::Advance,
                 "Item_Due" => Message::Due,
                 "Auto_Renewals" => Message::Renewal,
+                "Hold_Filled" => Message::Hold,
+                "Item_Checkout" => Message::Checkout,
+                "Item_Check_in" => Message::Checkin,
                 _ => return None,
             };
             Some((text(row, "message_attribute_id")?, message))
@@ -71,7 +78,7 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         }
     }
     let mut wanted: BTreeMap<Owner, DueNotices> = BTreeMap::new();
-    let mut not_by_email = BTreeSet::new();
+    let mut phone_only = BTreeSet::new();
     for row in rows(Table::MessagePreferences) {
         let Some(message) = text(row, "message_attribute_id").and_then(|id| messages.get(&id))
         else {
@@ -99,18 +106,27 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             plan.due_notices_read.never_sent += 1;
             continue;
         }
-        if !by.contains("email") {
-            plan.due_notices_read.not_by_email += 1;
-            not_by_email.insert(owner);
+        let by = Transports {
+            email: by.contains("email"),
+            sms: by.contains("sms"),
+        };
+        if !by.any() {
+            plan.due_notices_read.phone_only += 1;
+            phone_only.insert(owner);
             continue;
         }
+        // Koha has no digest of the checkout or check-in (`message_transports`).
+        let notice = |digest| Some(DueNotice { digest, by });
         let notices = wanted.entry(owner).or_default();
         match (message, days) {
             (Message::Advance, Some(days)) => {
-                notices.advance = Some(AdvanceNotice::email(days, digest));
+                notices.advance = Some(AdvanceNotice { days, digest, by });
             }
-            (Message::Due, _) => notices.due = Some(DueNotice::email(digest)),
-            (Message::Renewal, _) => notices.renewal = Some(DueNotice::email(digest)),
+            (Message::Due, _) => notices.due = notice(digest),
+            (Message::Renewal, _) => notices.renewal = notice(digest),
+            (Message::Hold, _) => notices.hold = notice(digest),
+            (Message::Checkout, _) => notices.checkout = notice(false),
+            (Message::Checkin, _) => notices.checkin = notice(false),
             (Message::Advance, None) => {}
         }
     }
@@ -125,8 +141,8 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         if let Some(notices) = wanted.get(&owner) {
             patron.due_notices = *notices;
             plan.due_notices_read.patrons += 1;
-        } else if not_by_email.contains(&owner) {
-            plan.due_notices_read.patrons_not_by_email += 1;
+        } else if phone_only.contains(&owner) {
+            plan.due_notices_read.patrons_phone_only += 1;
         }
     }
 }
