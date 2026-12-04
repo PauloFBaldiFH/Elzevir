@@ -19,7 +19,7 @@ use elzevir_app::export::{
 use elzevir_app::items::ItemGridSource;
 use elzevir_app::listing::{
     self, CatalogListing, FamilyCursor, FamilyHead, FamilyRow, InstanceRow, ItemPill, Match, Scan,
-    WorkRow,
+    SignalCount, WorkRow,
 };
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
 use elzevir_app::search::{FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope};
@@ -29,7 +29,7 @@ use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListRe
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{
     AuthorityLine, BatchChoices, Cord, FacetStrip, FamilyLine, HubLine, I18n, InstanceLine,
-    PillLine, ScanLine, StaffCatalog, WorkLine, url_encode,
+    PillLine, ScanLine, SignalCountLine, StaffCatalog, WorkLine, url_encode,
 };
 use serde::Deserialize;
 
@@ -728,6 +728,11 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         // until real covers arrive (UI spec §6.4).
         cover: u8::try_from(instance.id.0.rem_euclid(4)).unwrap_or(0),
         items: instance.items,
+        signals: instance
+            .signals
+            .iter()
+            .map(|counted| signal_count(*counted, t))
+            .collect(),
         pills: instance
             .pills
             .iter()
@@ -758,15 +763,44 @@ pub(crate) fn pill_line(pill: &ItemPill, codes: &CodeLists, t: &I18n) -> PillLin
     }
 }
 
+/// One signal of an Instance's summary, as words and icon (listing.md, item 23a).
+fn signal_count(counted: SignalCount, t: &I18n) -> SignalCountLine {
+    let (signal_class, _) = signal(counted.signal);
+    SignalCountLine {
+        signal_class,
+        signal_icon: signal_icon(counted.signal),
+        text: t.get_numbers(
+            count_key(counted.signal),
+            &[("count", u64::try_from(counted.count).unwrap_or(u64::MAX))],
+        ),
+    }
+}
+
+/// The message key that counts Items of a signal.
+const fn count_key(signal: ShelfSignal) -> &'static str {
+    match signal {
+        ShelfSignal::Available => "shelf-count-available",
+        ShelfSignal::OnLoan => "shelf-count-on-loan",
+        ShelfSignal::OnHold => "shelf-count-on-hold",
+        ShelfSignal::InTransit => "shelf-count-in-transit",
+        ShelfSignal::NotForLoan => "shelf-count-not-for-loan",
+        ShelfSignal::OutOfCirculation => "shelf-count-out-of-circulation",
+        ShelfSignal::Withdrawn => "shelf-count-withdrawn",
+    }
+}
+
 /// The CSS class and message key of a signal.
 pub(crate) const fn signal(signal: ShelfSignal) -> (&'static str, &'static str) {
     match signal {
         ShelfSignal::Available => ("signal-available", "shelf-signal-available"),
         ShelfSignal::OnLoan => ("signal-on-loan", "shelf-signal-on-loan"),
+        ShelfSignal::OnHold => ("signal-on-hold", "shelf-signal-on-hold"),
+        ShelfSignal::InTransit => ("signal-in-transit", "shelf-signal-in-transit"),
         ShelfSignal::NotForLoan => ("signal-not-for-loan", "shelf-signal-not-for-loan"),
         ShelfSignal::OutOfCirculation => (
             "signal-out-of-circulation",
             "shelf-signal-out-of-circulation",
         ),
+        ShelfSignal::Withdrawn => ("signal-withdrawn", "shelf-signal-withdrawn"),
     }
 }
