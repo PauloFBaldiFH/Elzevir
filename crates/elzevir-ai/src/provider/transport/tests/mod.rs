@@ -331,7 +331,7 @@ async fn both_vision_formats_send_only_ordered_oriented_pixels() {
                     dimensions
                 );
             }
-            let text = include_str!("../../../tests/title-page.json");
+            let text = include_str!("../../../../tests/title-page.json");
             let reply = match protocol {
                 Protocol::ChatCompletions => {
                     serde_json::json!({"choices":[{"message":{"role":"assistant","content":text},"finish_reason":"stop"}]})
@@ -433,3 +433,5 @@ fn a_deadline_in_the_preparation_queue_cannot_start_a_request() {
         );
     });
 }
+
+mod capture;
