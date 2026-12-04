@@ -138,6 +138,7 @@ fn library(dir: &tempfile::TempDir) -> Setup {
             date_of_birth: None,
             email: Some("bia@example.org".to_owned()),
             phone: None,
+            mobile_number: None,
             address: None,
             branch: library.branches["Central"],
             category: library.category,

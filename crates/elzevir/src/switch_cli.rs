@@ -18,7 +18,7 @@ use elzevir_app::import::koha_sql::{DatabaseCatalog, UnreadableRecord, read_data
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_koha_database};
 use elzevir_app::koha_migration::{
     HolidayLeftover, HolidayTable, KohaCalendarMigrated, KohaPlan, KohaRulesMigrated, RuleLeftover,
-    TransferLimitsLeft, plan,
+    TransferLimitsLeft, plan_with,
 };
 use elzevir_app::koha_prefs::{PrefsConfig, prefs_config, read_preferences};
 use elzevir_app::koha_types::TypeTranslationSource;
@@ -164,21 +164,22 @@ fn read_all(args: &SwitchFromKohaArgs) -> Result<Read, String> {
         .map_err(|e| format!("the configuration written would not be read: {e}"))?;
     let library = args.data_dir.join(CONFIG);
     let review = args.data_dir.join(REVIEW_CONFIG);
-    let (config_path, zone) = if exists(&library)? {
+    let (config_path, loaded) = if exists(&library)? {
         if exists(&review)? {
             return Err(format!(
                 "{} already exists: move it away before switching",
                 review.display()
             ));
         }
-        (review, crate::config::load(&args.data_dir)?.time_zone)
+        (review, crate::config::load(&args.data_dir)?)
     } else {
         let loaded = crate::config::from_text(&args.data_dir, &library, Some(&config.toml))?;
-        (library, loaded.time_zone)
+        (library, loaded)
     };
+    let zone = loaded.time_zone;
     let catalog = read_database_catalog(open(&args.dump)?).map_err(dumped)?;
     let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
-    let plan = plan(open(&args.dump)?, today, &zone).map_err(dumped)?;
+    let plan = plan_with(open(&args.dump)?, today, &zone, &loaded.numbers).map_err(dumped)?;
     Ok(Read {
         config,
         config_path,

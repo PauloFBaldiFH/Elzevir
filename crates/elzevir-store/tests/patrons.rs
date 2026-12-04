@@ -99,6 +99,7 @@ fn fields(branch: BranchId, category: PatronCategoryId) -> PatronFields {
         date_of_birth: Some(date(2010, 5, 1)),
         email: None,
         phone: None,
+        mobile_number: None,
         address: None,
         branch,
         category,

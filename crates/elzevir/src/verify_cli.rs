@@ -7,7 +7,7 @@ use std::path::PathBuf;
 
 use clap::Args;
 use elzevir_app::import::koha_sql::read_database_catalog;
-use elzevir_app::koha_migration::plan;
+use elzevir_app::koha_migration::plan_with;
 use elzevir_app::koha_verify::{Cause, Table, TableCheck, Unexplained, verify};
 
 use crate::koha_migration_cli::{circulation_leftover, leftover, open};
@@ -26,11 +26,12 @@ pub(crate) struct VerifyKohaArgs {
 /// Prints the comparison and fails when a difference has no cause (items 1 to 3).
 pub(crate) fn run(args: &VerifyKohaArgs) -> Result<(), String> {
     let data = open_store(&args.data_dir)?;
-    let zone = crate::config::load(&args.data_dir)?.time_zone;
+    let loaded = crate::config::load(&args.data_dir)?;
+    let zone = loaded.time_zone;
     let today = jiff::Timestamp::now().to_zoned(zone.clone()).date();
     let dumped =
         |e: elzevir_app::import::koha_sql::DumpError| format!("{}: {e}", args.dump.display());
-    let plan = plan(open(&args.dump)?, today, &zone).map_err(dumped)?;
+    let plan = plan_with(open(&args.dump)?, today, &zone, &loaded.numbers).map_err(dumped)?;
     let dump = read_database_catalog(open(&args.dump)?).map_err(dumped)?;
     let authority_notice = crate::switch_cli::authority_notice(dump.skipped_authorities);
     let catalog = dump.koha_records();
