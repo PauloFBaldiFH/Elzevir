@@ -50,6 +50,16 @@ merges. Recheck #399 before wiring credentials or administrative settings.
 Image capabilities and measured photo budgets require a subsequent multimodal
 exchange before integrating the catalog pipeline.
 
+### Functional reference and current dependencies
+
+After IA2a merged in #406, the [Nexus functional review](ai-assistant-functional-review.md)
+compared the earlier staff assistant with each planned integration. Use its
+acceptance cases for grounded links, scoped follow-ups, native report previews,
+idempotent approvals and provider failures when the owning increment starts.
+The review at `2e8154a3` found #399 integrated, with #401 (Reporting Studio)
+and #241 and #412 (panel and backup recovery) open. IA2b can now assess the merged server configuration.
+The native application and writer retain authority over every operation.
+
 ## Draft compatibility decision
 
 Inventory every consumer with a reference search before proposing a public API change. At this baseline that includes the source clients and query translators, the binary CLI and logged source wrapper, the web state and staff capture station, the authority source's shared query/outcome types, and their integration tests. Also check protocol server uses of shared draft fields. The manual CLI and web searches must retain per-source paging, partial failure, timeouts, labels and original MARC approval. Capture their existing outputs before modifying a boundary. [Draft port](../../crates/elzevir-app/src/drafts.rs) · [Source adapter](../../crates/elzevir-sources/src/lib.rs) · [Capture station](../specs/catalog/capture-station.md)
