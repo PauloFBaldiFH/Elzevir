@@ -7,6 +7,7 @@ use elzevir_domain::catalog::{AgentKind, isbn13};
 use serde_json::Deserializer;
 use thiserror::Error;
 
+pub mod capture;
 pub mod provider;
 
 mod wire;
