@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Unix acceptance test. Run as a regular user: python3 e2e/webdav-upload-restart.py /path/to/elzevir."""
+import base64
 import hashlib
 import json
 import os
@@ -20,7 +21,20 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 class Destination(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
 
+    def authenticated(self):
+        expected = base64.b64encode(f"library:{self.server.password}".encode()).decode()
+        if self.headers.get("Authorization") == f"Basic {expected}":
+            return True
+        self.send_response(401)
+        self.send_header("WWW-Authenticate", 'Basic realm="backup"')
+        self.send_header("Content-Length", "0")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        return False
+
     def do_PUT(self):
+        if not self.authenticated():
+            return
         content = self.rfile.read(int(self.headers["Content-Length"]))
         assert self.path == "/" + hashlib.sha256(content).hexdigest()
         self.server.object.write_bytes(content)
@@ -32,6 +46,8 @@ class Destination(BaseHTTPRequestHandler):
 
     def do_PROPFIND(self):
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if not self.authenticated():
+            return
         if self.server.deny_method == self.command:
             self.send_error(403)
             return
@@ -50,6 +66,8 @@ class Destination(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.reads += 1
+        if not self.authenticated():
+            return
         if self.server.deny_method == self.command:
             self.send_error(403)
             return
@@ -179,6 +197,12 @@ def exercise(binary, root, server, env):
                 destination.mkdir()
                 recover["action"]["folder"] = str(destination)
                 stored_receipt = receipt.read_bytes()
+                server.password = "rotated-fixture-password"
+                for command in (send, recover):
+                    failure = wait_job(info, start_job(info, command), "failed")
+                    assert failure.get("storage_failure") == "remote_denied", failure
+                    assert not list(destination.iterdir()) and receipt.read_bytes() == stored_receipt
+                server.password = "fixture-password"
                 for method, command in (("PROPFIND", send), ("GET", recover)):
                     server.deny_method = method
                     failure = wait_job(info, start_job(info, command), "failed")
@@ -222,6 +246,7 @@ def main(binary):
             server.socket = tls.wrap_socket(server.socket, server_side=True)
             server.object = root / "object"
             server.stored, server.release = threading.Event(), threading.Event()
+            server.password = "fixture-password"
             server.deny_method = None
             server.interrupt_download = False
             server.puts = server.reads = 0
