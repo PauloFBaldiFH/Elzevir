@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's preferences for the notices before and on the due date through the real store
-//! (docs/specs/circulation/due-notices.md, item 16).
+//! Koha's message preferences through the real store
+//! (docs/specs/circulation/due-notices.md, item 16; message-preferences.md, item 9).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -12,7 +12,7 @@ use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{DueNoticesRead, KohaPlan, plan};
 use elzevir_app::koha_verify::{Table, Unexplained, verify};
 use elzevir_app::patrons::{PatronCommand, PatronDesk, PatronQuery};
-use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices};
+use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices, Transports};
 use elzevir_domain::patron::PatronId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -60,16 +60,25 @@ fn patron_id(store: &ElzevirStore, cardnumber: &str) -> PatronId {
         .id
 }
 
+const BOTH: Transports = Transports {
+    email: true,
+    sms: true,
+};
+const SMS: Transports = Transports {
+    email: false,
+    sms: true,
+};
+
 #[test]
-fn preferences_by_e_mail_come_and_replace_the_category_copy() {
+fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
     let plan = the_plan();
     assert_eq!(
         plan.due_notices_read,
         DueNoticesRead {
-            patrons: 1,
+            patrons: 2,
             categories: 2,
-            not_by_email: 1,
-            patrons_not_by_email: 1,
+            phone_only: 1,
+            patrons_phone_only: 1,
             never_sent: 3,
         }
     );
@@ -90,19 +99,43 @@ fn preferences_by_e_mail_come_and_replace_the_category_copy() {
     let categories = store.notice_rules().unwrap().due;
     assert_eq!(categories.len(), 2, "{categories:?}");
     assert!(categories.iter().any(|(_, notices)| *notices == adult));
-    // Koha's own rows, e-mail among SMS, replace the category's.
+    // Koha's own rows, with their transports, replace the category's.
     assert_eq!(
         patron_notices(&store, "A0001"),
         DueNotices {
-            advance: Some(AdvanceNotice::email(5, true)),
+            advance: Some(AdvanceNotice {
+                days: 5,
+                digest: true,
+                by: BOTH,
+            }),
             due: None,
             // `Auto_Renewals` by e-mail, as a digest (automatic-renewal.md, item 18).
             renewal: Some(DueNotice::email(true)),
+            hold: Some(DueNotice::email(false)),
+            // The check-in has no digest in Koha, whatever the row says.
+            checkin: Some(DueNotice {
+                digest: false,
+                by: BOTH,
+            }),
             ..DueNotices::default()
         }
     );
-    // SMS only, or nothing Koha sends: no notice, though the category has some.
-    assert_eq!(patron_notices(&store, "A0002"), DueNotices::default());
+    assert_eq!(
+        patron_notices(&store, "A0002"),
+        DueNotices {
+            advance: Some(AdvanceNotice {
+                days: 2,
+                digest: false,
+                by: SMS,
+            }),
+            checkout: Some(DueNotice {
+                digest: false,
+                by: SMS
+            }),
+            ..DueNotices::default()
+        }
+    );
+    // By phone only, or nothing Koha sends: no message, though the category has some.
     assert_eq!(patron_notices(&store, "A0006"), DueNotices::default());
 
     let patrons = |store: &ElzevirStore| {
