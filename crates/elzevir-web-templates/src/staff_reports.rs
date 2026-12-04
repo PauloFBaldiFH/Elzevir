@@ -92,6 +92,10 @@ pub struct ReportStudio<'a> {
     pub source: &'static str,
     /// Block version used by this source dictionary.
     pub source_version: u8,
+    /// Field used to initialize comparisons and group the full count.
+    pub default_field: &'static str,
+    /// Description of the source population.
+    pub grain_label: &'static str,
     /// Stable field identifiers and their Fluent description keys.
     pub fields: Vec<(&'static str, &'static str)>,
     /// Block identifiers, Fluent labels and SQL symbols for integer comparisons.
@@ -148,8 +152,8 @@ pub struct ReportStudio<'a> {
     pub generated: Option<&'a str>,
     /// Navigation for the displayed inventory result.
     pub scope: StudioScope,
-    /// Matching items by withdrawal status from one full inventory snapshot.
-    pub matching_items: Option<WithdrawalCounts>,
+    /// Matching entities by binary dimension from one full inventory snapshot.
+    pub matching_items: Option<SourceCounts>,
     /// Rendered preview, preserving SQL NULL as a separate value.
     pub result: Option<StudioResult>,
 }
@@ -184,28 +188,34 @@ pub struct CsvOptions {
     pub bom: bool,
 }
 
-/// Item counts by withdrawal status for a complete inventory block report.
+/// Counts by the two values of the source dimension for a complete inventory block report.
 #[derive(Default)]
-pub struct WithdrawalCounts {
-    /// Matching items whose withdrawal flag is clear.
-    pub retained: u64,
-    /// Matching items whose withdrawal flag is set.
-    pub withdrawn: u64,
+pub struct SourceCounts {
+    /// Matching rows with dimension value zero.
+    pub zero: u64,
+    /// Matching rows with dimension value one.
+    pub one: u64,
 }
 
-impl WithdrawalCounts {
+impl SourceCounts {
     fn total(&self) -> u64 {
-        self.retained + self.withdrawn
+        self.zero + self.one
     }
 
     fn meter_maximum(&self) -> u64 {
         self.total().max(1)
     }
 
-    fn categories(&self) -> [(&'static str, u64); 2] {
+    fn categories(&self, dimension: &str) -> [(&'static str, u64); 2] {
+        if dimension == "has_items" {
+            return [
+                ("studio-without-items", self.zero),
+                ("studio-with-items", self.one),
+            ];
+        }
         [
-            ("studio-retained-items", self.retained),
-            ("studio-withdrawn-items", self.withdrawn),
+            ("studio-retained-items", self.zero),
+            ("studio-withdrawn-items", self.one),
         ]
     }
 }
@@ -216,7 +226,7 @@ pub struct StudioResult {
     pub columns: Vec<String>,
     /// Rows, with missing cells for SQL NULL.
     pub rows: Vec<Vec<Option<String>>>,
-    /// Item count in source projection.
+    /// Number of sampled source entities.
     pub sampled: usize,
     /// Source exceeds projection.
     pub partial_source: bool,

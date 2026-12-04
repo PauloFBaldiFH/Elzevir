@@ -108,6 +108,13 @@ fn screen<'a>(
         name: &input.name,
         source: source.name(),
         source_version: source as u8,
+        default_field: source.count_dimension().name(),
+        grain_label: match source {
+            InventorySource::Inventory => "studio-grain",
+            InventorySource::Bibliographic => "studio-bibliographic-grain",
+            InventorySource::Works => "studio-work-grain",
+            InventorySource::Instances => "studio-instance-grain",
+        },
         fields: source
             .fields()
             .iter()

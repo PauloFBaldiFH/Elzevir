@@ -39,7 +39,7 @@
 <p>{{ t.get("studio-scope") }}</p>
 {% if let Some((title, rev)) = copy_source %}<p>{{ t.get("studio-copy-source") }} <strong>{{ title }}</strong> · {{ t.get("studio-revision") }} {{ rev }}. {{ t.get("studio-copy-name") }}</p>{% endif %}
 {% if let Some(source) = source_revision %}<p>{{ t.get("studio-edit-source") }} <strong>{{ source }}</strong>. {{ t.get("studio-edit-append") }}</p>{% endif %}
-<form method="post" id="report-editor" data-source-version="{{ source_version }}" action="/equipe/relatorios/estudio">
+<form method="post" id="report-editor" data-source-version="{{ source_version }}" data-default-field="{{ default_field }}" action="/equipe/relatorios/estudio">
 {% if let Some(source) = source_revision %}<input type="hidden" name="source_revision" value="{{ source }}">{% endif %}
 <input type="hidden" name="id" value="{{ id }}"><input type="hidden" name="revision" value="{{ revision }}">
 <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -64,7 +64,7 @@
 </details>{% endif %}
 <section data-blocks aria-label="{{ t.get("studio-blocks") }}">
 <h2>{{ t.get("studio-blocks") }}</h2>
-<button name="format" value="count">{{ t.get("studio-count") }}</button>
+<button name="format" value="count">{% if default_field == "has_items" %}{{ t.get("studio-count-entities") }}{% else %}{{ t.get("studio-count") }}{% endif %}</button>
 <button name="format" value="browse">{{ t.get("studio-browse") }}</button>
 {% if can_export %}
 <fieldset><legend>{{ t.get("studio-full-export") }}</legend>
@@ -100,7 +100,7 @@
 <button name="format" value="to_blocks">{{ t.get("studio-to-blocks") }}</button>
 </section>{% endif %}
 <details><summary>{{ t.get("studio-dictionary") }}</summary>
-<p><code>{{ source }}</code> · {% if source_version == 2 %}{{ t.get("studio-bibliographic-grain") }}{% else %}{{ t.get("studio-grain") }}{% endif %}</p>
+<p><code>{{ source }}</code> · {{ t.get(grain_label) }}</p>
 <dl>
 {% for (field, key) in fields %}
 <dt><code>{{ field }}</code></dt><dd data-field="{{ field }}">{{ t.get(key) }}</dd>{% endfor %}
@@ -118,9 +118,9 @@
 <span id="studio-copy-status" role="status" data-copied="{{ t.get("studio-sql-copied") }}" data-selected="{{ t.get("studio-sql-selected") }}"></span>
 </details>{% endif %}
 {% if let Some(counts) = matching_items %}
-<p role="status">{{ t.get("studio-matching-items") }} <strong>{{ counts.total() }}</strong></p>
-<figure class="report-chart"><figcaption>{{ t.get("studio-withdrawal-chart") }}</figcaption>
-<ul>{% for (key, value) in counts.categories() %}
+<p role="status">{% if default_field == "has_items" %}{{ t.get("studio-matching-entities") }}{% else %}{{ t.get("studio-matching-items") }}{% endif %} <strong>{{ counts.total() }}</strong></p>
+<figure class="report-chart"><figcaption>{% if default_field == "has_items" %}{{ t.get("studio-holdings-chart") }}{% else %}{{ t.get("studio-withdrawal-chart") }}{% endif %}</figcaption>
+<ul>{% for (key, value) in counts.categories(default_field) %}
 <li><span>{{ t.get(key) }}</span> <meter aria-label="{{ t.get(key) }}" min="0" max="{{ counts.meter_maximum() }}" value="{{ value }}">{{ value }}</meter> <strong>{{ value }}</strong></li>
 {% endfor %}</ul></figure>{% endif %}
 {% if let Some(data) = result %}

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Count or export matching inventory items in a single bounded read transaction.
+//! Count or export matching analytical rows in a single bounded read transaction.
 
 use std::fs::File;
 use std::io::{Read, Seek, Write};
@@ -8,8 +8,9 @@ use std::time::{Duration, Instant};
 
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::studio::{Cell, Definition, Field, Preview, PreviewError};
-use elzevir_web_templates::WithdrawalCounts;
+use elzevir_app::reports::catalog::InventorySource;
+use elzevir_app::reports::studio::{Cell, Definition, Preview, PreviewError};
+use elzevir_web_templates::SourceCounts;
 use tokio::sync::OwnedSemaphorePermit;
 
 use crate::AppState;
@@ -32,7 +33,7 @@ pub(super) enum Action {
 }
 
 pub(super) enum Prepared {
-    Count(WithdrawalCounts),
+    Count(SourceCounts),
     Download(Export),
 }
 
@@ -63,6 +64,7 @@ impl Format {
 
 pub(super) struct Export {
     format: Format,
+    source: InventorySource,
     wrote_rows: bool,
     file: File,
     bytes: u64,
@@ -78,7 +80,15 @@ impl Export {
             Format::Json => {
                 let mut bytes = Vec::new();
                 if first {
-                    bytes.extend_from_slice(br#"{"version":1,"scope":"full_inventory","columns":"#);
+                    let scope = match self.source {
+                        InventorySource::Inventory | InventorySource::Bibliographic => {
+                            "full_inventory"
+                        }
+                        InventorySource::Works => "full_works",
+                        InventorySource::Instances => "full_instances",
+                    };
+                    write!(bytes, r#"{{"version":1,"scope":"{scope}","columns":"#)
+                        .map_err(|_| PreviewError::Unavailable)?;
                     serde_json::to_writer(&mut bytes, &page.columns)
                         .map_err(|_| PreviewError::Unavailable)?;
                     bytes.extend_from_slice(br#","rows":["#);
@@ -147,17 +157,20 @@ pub(super) async fn prepare(
             Ok(())
         };
         check_request()?;
+        let source =
+            InventorySource::for_version(definition.version).ok_or(PreviewError::Refused)?;
         let mut result = match action {
             Action::Count => {
                 // Validate the submitted columns before substituting the chart dimension.
                 if definition.sql().is_none() {
                     return Err(PreviewError::Refused);
                 }
-                definition.columns = vec![Field::Withdrawn];
-                Prepared::Count(WithdrawalCounts::default())
+                definition.columns = vec![source.count_dimension()];
+                Prepared::Count(SourceCounts::default())
             }
             Action::Download(format) => Prepared::Download(Export {
                 format,
+                source,
                 wrote_rows: false,
                 file: tempfile::tempfile().map_err(|_| PreviewError::Unavailable)?,
                 bytes: 0,
@@ -170,8 +183,8 @@ pub(super) async fn prepare(
                 Prepared::Count(count) => {
                     for row in &page.rows {
                         match row.as_slice() {
-                            [Some(Cell::Integer(0))] => count.retained += 1,
-                            [Some(Cell::Integer(1))] => count.withdrawn += 1,
+                            [Some(Cell::Integer(0))] => count.zero += 1,
+                            [Some(Cell::Integer(1))] => count.one += 1,
                             _ => return Err(PreviewError::Unavailable),
                         }
                     }

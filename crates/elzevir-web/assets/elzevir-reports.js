@@ -124,10 +124,10 @@
     controls.className = "studio-socket-tools";
     const focusId = "socket-" + position;
     const apply = operator => change(() => {
-      const leaf = () => ({equal:"withdrawn"});
+      const leaf = () => ({equal:form.dataset.defaultField});
       if (operator === "not") set({not:tree || leaf()});
       else if (operator === "and" || operator === "or") set({[operator]:[tree || leaf(), leaf()]});
-      else set({[operator]:fields.has(arg) ? arg : "withdrawn"});
+      else set({[operator]:fields.has(arg) ? arg : form.dataset.defaultField});
     }, focusId);
     const insert = button(label("apply"), () => apply(selected));
     insert.id = focusId;

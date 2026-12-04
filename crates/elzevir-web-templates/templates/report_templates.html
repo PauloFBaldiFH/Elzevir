@@ -13,6 +13,8 @@
 <button name="template" value="holding_branch">{{ t.get("studio-template-holding") }}</button>
 </form>{% endif %}
 <p><a href="/equipe/relatorios/estudio/modelo?template=bibliographic">{{ t.get("studio-template-bibliographic") }}</a></p>
+<p><a href="/equipe/relatorios/estudio/modelo?template=works_without_items">{{ t.get("studio-template-works") }}</a></p>
+<p><a href="/equipe/relatorios/estudio/modelo?template=instances_without_items">{{ t.get("studio-template-instances") }}</a></p>
 {% if can_sql %}<p><a href="/equipe/relatorios/estudio/modelo?template=withdrawn">{{ t.get("studio-template-withdrawn") }}</a></p>{% endif %}
 </div>
 {% endblock %}
