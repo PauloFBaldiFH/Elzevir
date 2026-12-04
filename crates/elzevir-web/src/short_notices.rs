@@ -112,6 +112,7 @@ mod tests {
             reply_to: None,
             about,
             items,
+            chat: None,
             text: None,
         }
     }

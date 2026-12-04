@@ -362,6 +362,8 @@ struct Notices {
     /// The area code of a mobile number typed without one; such numbers are refused
     /// when absent.
     area: Option<String>,
+    /// The library's Telegram bot; off when absent (message-preferences.md, item 25).
+    telegram: Option<Telegram>,
     /// The `WhatsApp` gateway; off when absent (message-preferences.md, item 20).
     whatsapp: Option<WhatsApp>,
     /// The SMS provider; off when absent.
@@ -379,6 +381,15 @@ struct WhatsApp {
     instance: Option<String>,
     /// The environment variable that holds the token, so it is not written here.
     token_env: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Telegram {
+    /// The environment variable that holds the bot's token.
+    token_env: String,
+    /// The Bot API's address; `https://api.telegram.org` when absent.
+    api: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -433,6 +444,15 @@ impl WhatsApp {
     }
 }
 
+impl Telegram {
+    fn channel(&self) -> Result<Channel, String> {
+        Ok(Channel::Telegram {
+            api: web_address(self.api.as_deref().unwrap_or("https://api.telegram.org"))?,
+            token: token(&self.token_env)?,
+        })
+    }
+}
+
 impl Sms {
     fn channel(&self) -> Result<Channel, String> {
         Ok(Channel::Sms {
@@ -462,6 +482,14 @@ impl Notices {
             .numbers()
             .map_err(|e| format!("{}: notices: {e}", path.display()))?;
         let mut phone = Vec::new();
+        // Telegram first: it takes only the numbers whose chat is linked (item 25).
+        if let Some(section) = &self.telegram {
+            phone.push(
+                section
+                    .channel()
+                    .map_err(|e| format!("{}: notices.telegram: {e}", path.display()))?,
+            );
+        }
         if let Some(section) = &self.whatsapp {
             phone.push(
                 section
@@ -1020,7 +1048,19 @@ mod tests {
                 ..
             }]
         ));
+        let all = phone(
+            "[notices.whatsapp]\nurl = \"https://gw.example.org\"\ngateway = \"json\"\n\
+             token_env = \"PATH\"\n[notices.telegram]\ntoken_env = \"PATH\"\n",
+        )
+        .unwrap();
+        assert!(matches!(
+            all.as_slice(),
+            [Channel::Telegram { api, .. }, Channel::WhatsApp { .. }]
+                if api == "https://api.telegram.org"
+        ));
         for wrong in [
+            "[notices.telegram]\napi = \"t\"\ntoken_env = \"PATH\"\n",
+            "[notices.telegram]\ntoken_env = \"ELZEVIR_NO_SUCH_VARIABLE_FOR_TESTS\"\n",
             "[notices.whatsapp]\nurl = \"https://g\"\ntoken_env = \"PATH\"\n",
             "[notices.whatsapp]\nurl = \"https://g\"\ngateway = \"json\"\ninstance = \"b\"\ntoken_env = \"PATH\"\n",
             "[notices.whatsapp]\nurl = \"https://g\"\ngateway = \"baileys\"\ntoken_env = \"PATH\"\n",

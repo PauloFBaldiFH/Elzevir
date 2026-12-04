@@ -72,6 +72,9 @@ pub(crate) fn anonymize(
         // The values of the additional fields go with the rest of the record
         // (docs/specs/circulation/patron-attributes.md, item 15).
         "DELETE FROM patron_field_values WHERE patron_id = ?1",
+        // The patron's Telegram chats (docs/specs/circulation/message-preferences.md,
+        // item 27).
+        "DELETE FROM telegram_links WHERE patron_id = ?1",
         "UPDATE patrons SET cardnumber = 'anon-' || id, surname = '', first_name = NULL,
                 cpf = NULL, date_of_birth = NULL, email = NULL, phone = NULL, mobile_number = NULL,
                 address = NULL,

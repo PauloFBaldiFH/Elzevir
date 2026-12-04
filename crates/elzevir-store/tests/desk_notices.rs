@@ -15,7 +15,8 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, Rule
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, RenewRequest};
-use elzevir_app::notices::{NoticeAbout, NoticeOutcome, NoticeQueue};
+use elzevir_app::notices::{NoticeAbout, NoticeOutcome, NoticeQueue, TelegramChange};
+use elzevir_app::patrons::PatronDesk;
 use elzevir_app::patrons::{PatronCommand, PatronFields, PatronOutput, ReadingHistory};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
@@ -494,4 +495,87 @@ fn each_transport_has_its_own_notice_and_the_number_gets_the_mobile_one() {
     );
     assert_eq!(library.store.pending_emails(10).unwrap()[0].text, None);
     assert_eq!(library.store.pending_emails(10).unwrap().len(), 2);
+}
+
+/// Applies what the bot read; how many patrons each change linked.
+fn read_telegram(library: &Library, changes: Vec<TelegramChange>, next: i64) -> Vec<usize> {
+    match submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::ReadTelegram {
+            changes,
+            next_update: next,
+            at: at("2026-12-01"),
+        }),
+    ) {
+        Ok(WriteOutput::Circulation(CirculationOutput::TelegramRead { linked })) => linked,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn a_linked_chat_reaches_every_patron_with_its_number_until_stop() {
+    // message-preferences.md, items 25 to 27, edge cases 24, 25 and 27.
+    let library = library();
+    let mobile = DueNotices {
+        checkout: Some(DueNotice {
+            digest: false,
+            by: Transports {
+                email: false,
+                sms: true,
+            },
+        }),
+        ..DueNotices::default()
+    };
+    let number = "+5544998765432";
+    let ana = library.patron_with("1", (None, Some(number)), mobile);
+    let son = library.patron_with("2", (None, Some(number)), mobile);
+    library.item("0001");
+    library.lend("0001", ana, "2026-12-01");
+    assert_eq!(library.store.telegram_offset().unwrap(), 0);
+    let link = |chat| TelegramChange::Link {
+        chat,
+        number: number.to_owned().try_into().unwrap(),
+    };
+    let nobody = TelegramChange::Link {
+        chat: 9,
+        number: "+5544999990000".to_owned().try_into().unwrap(),
+    };
+    // A second contact from the same chat takes the place of the first.
+    assert_eq!(
+        read_telegram(&library, vec![link(7), nobody, link(7)], 41),
+        [2, 0, 2]
+    );
+    assert_eq!(library.store.telegram_offset().unwrap(), 41);
+    let chat = || library.store.pending_mobiles(10).unwrap()[0].chat;
+    assert_eq!(chat(), Some(7));
+    let export = library.store.export(son).unwrap().unwrap();
+    assert_eq!(export["telegram_links"][0]["chat_id"], 7);
+
+    // The offset never goes back.
+    assert_eq!(
+        read_telegram(&library, vec![TelegramChange::Unlink { chat: 7 }], 40),
+        [0]
+    );
+    assert_eq!(library.store.telegram_offset().unwrap(), 41);
+    assert_eq!(chat(), None);
+
+    assert_eq!(read_telegram(&library, vec![link(8)], 42), [2]);
+    submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::Anonymize(son)),
+    )
+    .unwrap();
+    let connection = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
+    let links: i64 = connection
+        .query_row("SELECT count(*) FROM telegram_links", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(links, 1);
+    let logged: String = connection
+        .query_row(
+            "SELECT command FROM audit_log WHERE kind = 'circ.read_telegram' LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(!logged.contains("99876"), "{logged}");
 }

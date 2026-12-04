@@ -246,6 +246,7 @@ mod tests {
                 ),
                 renewal: None,
             }],
+            chat: None,
             text: None,
         }
     }
