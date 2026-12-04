@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Manual `WebDAV` copies. An object name is its SHA-256; every successful transfer verifies it.
+use axum::http::{Request, Response, StatusCode};
 use futures_util::io::AsyncReadExt as _;
-use opendal::{ErrorKind, HttpTransporter, Operator, services::Webdav};
+use opendal::{
+    Buffer, ErrorKind, HttpBody, HttpTransport, HttpTransporter, Operator, services::Webdav,
+};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest as _, Sha256};
 use std::{
@@ -178,11 +181,28 @@ fn operator(dir: &Path, t: &Target) -> Result<Operator, String> {
             .password(password),
     )
     .map_err(|_| "Check the WebDAV folder settings.")?;
-    let ctx = op.context().with_http_transport(HttpTransporter::new(
-        opendal_http_transport_reqwest::ReqwestTransport::new(client),
-    ));
+    let ctx = op
+        .context()
+        .with_http_transport(HttpTransporter::new(WebdavTransport(
+            opendal_http_transport_reqwest::ReqwestTransport::new(client),
+        )));
     Ok(op.with_context(ctx))
 }
+// OpenDAL WebDAV 0.59.5 classifies HTTP 401 as Unexpected. Preserve the
+// access refusal before the backend converts the response into a generic error.
+#[derive(Debug)]
+struct WebdavTransport(opendal_http_transport_reqwest::ReqwestTransport);
+
+impl HttpTransport for WebdavTransport {
+    async fn fetch(&self, request: Request<Buffer>) -> opendal::Result<Response<HttpBody>> {
+        let response = self.0.fetch(request).await?;
+        if response.status() == StatusCode::UNAUTHORIZED {
+            return Err(opendal::Error::new(ErrorKind::PermissionDenied, DENIED));
+        }
+        Ok(response)
+    }
+}
+
 fn validate_digest(s: &str) -> Result<(), String> {
     if s.len() == 64
         && s.bytes()
