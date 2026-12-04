@@ -13,7 +13,7 @@ Task 8.2 is delivered in five parts:
   - **d-1**: the patron's mobile number, and what the switch brings of it;
   - **d-2a**: the WhatsApp and SMS channels, the queue to the phone and the built-in short texts (items 19 to 21);
   - **d-2b**: the mobile boxes and number on the screens, the library's own short texts and the test message (items 22 to 24);
-  - **d-3**: Telegram.
+  - **d-3**: Telegram (items 25 to 27).
 - **8.2e**: the proof on the oracle: the notices queued on the same day match Koha's set.
 
 ## 1. Behavior
@@ -54,6 +54,9 @@ Task 8.2 is delivered in five parts:
 22. **The mobile boxes and the number** (d-2b). With a channel configured, each message on the three screens (item 6) has a second box, "message to the phone", beside its e-mail box, and a message with either box is wanted. The patron's form at the desk shows the mobile number: a typed number is read by the rules of item 14 and refused, with the form kept as typed, when it is not one; an empty field removes it. The OPAC account shows the boxes but not the number, which the patron changes at the desk until task 8.6. Without a channel, item 5 holds.
 23. **The library's short texts** (d-2b). With a channel configured, the notices screen shows each notice's short text below its e-mail text: one line of at most 480 characters (three SMS of 160), with the notice's placeholders (`{name}`, `{library}`, `{items}`, and `{date}` for the hold). The built-in text, saved as it is or by its button, removes the library's. The sender fills the library's text as it fills the built-in one (item 21), and cuts it for SMS.
 24. **The test message** (d-2b). With a channel configured, the notices screen sends a test message to a mobile number typed by the rules of item 14, by the channels in the order of item 15, and shows which channel took it, or that none did. Nothing is recorded: it is no patron's notice. Koha Nexus's installer has the same test.
+25. **The Telegram channel** (d-3). `[notices.telegram]` in `elzevir.toml` gives `token_env`, the variable that holds the bot's token, and `api`, `https://api.telegram.org` by default. A mobile notice goes by Telegram first when one of the patron's links has the notice's number: `POST {api}/bot{token}/sendMessage` with `{"chat_id", "text"}` (Koha Nexus's `send_telegram`); a patron without such a link, or a refusal (another 4xx), passes it to WhatsApp and then SMS (item 20). The test message (item 24) goes by WhatsApp and SMS only, since a typed number has no chat.
+26. **Linking** (d-3). Every two minutes, as Koha Nexus's `kei-telegram-link`, the server reads the bot's new messages (`getUpdates` from the last one read, which the database keeps). In a private chat, a shared contact that is the sender's own (`contact.user_id` equal to `from.id`), read by the rules of item 14, links the chat to every patron with that mobile number, in place of the chat's earlier links, and the bot says so, or says that no patron has that number; a contact of someone else is refused. `/stop` removes the chat's links. Any other message gets the request to share the contact, with its button. Groups are ignored. A link keeps the number it was made for, so a patron whose number changes is no longer reached by it.
+27. **Privacy** (d-3). A link (chat and number) is personal data: anonymizing the patron removes it and the export carries it ([LGPD](lgpd.md)). The audit log of a reading records only how many changes it made.
 
 ## 2. Edge cases
 
@@ -85,6 +88,11 @@ Task 8.2 is delivered in five parts:
 22. A short text with two lines, more than 480 characters, or `{date}` in a checkout text: refused.
 23. A test message with no channel taking it: the screen says none did, and the queue is unchanged.
 
+24. A patron who shared their own contact "+55 44 99876-5432": linked; their next mobile notice goes by Telegram. Two patrons with that number (a family): both linked to the chat.
+25. A contact of someone else, or a number no patron has: no link, and the bot says why. `/stop`: the links of the chat go, and the next notice goes by WhatsApp.
+26. Telegram answers 403 (the patron blocked the bot): the notice goes by WhatsApp.
+27. Anonymizing a linked patron: the link goes.
+
 ## 3. Origin in Koha
 
 - `C4::Members::Messaging` (`GetMessagingPreferences`, `SetMessagingPreference`, `SetMessagingPreferencesFromDefaults`).
@@ -92,7 +100,7 @@ Task 8.2 is delivered in five parts:
 - `members/messaging.pl` and `opac/opac-messaging.pl`, with `EnhancedMessagingPreferences` and `EnhancedMessagingPreferencesOPAC`, and `SMSSendDriver` for the SMS column.
 - `C4::Letters::_send_message_by_sms` (`MISSING_SMS`), `C4::SMS::send_sms` (`SMS_SEND_DRIVER_MISSING`) and the `SMSSendMaxChar` preference.
 - `C4::Reserves::_koha_notify_reserve` (`Hold_Filled`) and `C4::Circulation::SendCirculationAlert` (`Item_Checkout`, `Item_Check_in`), with `C4::Message::find_last_message` and `append`, and the `RenewalSendNotice` preference.
-- Koha Nexus's `KohaEasy::Messaging` (`normalize_phone`, `send_whatsapp`, `send_telegram`, `telegram_poll`) and its SMS::Send driver, in the installer's section "31. MESSAGING".
+- Koha Nexus's `KohaEasy::Messaging` (`normalize_phone`, `send_whatsapp`, `send_telegram`, `telegram_poll`, `telegram_call`) and its SMS::Send driver, in the installer's section "31. MESSAGING".
 
 ## 4. Out of scope
 

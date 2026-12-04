@@ -83,6 +83,9 @@ pub struct PendingNotice {
     pub about: NoticeAbout,
     /// The Items, the first due first.
     pub items: Vec<NoticeItem>,
+    /// The patron's Telegram chat for a notice to the phone, linked for its number
+    /// (message-preferences.md, item 25).
+    pub chat: Option<i64>,
     /// The library's text for this notice; `None` is the built-in one. A notice to the
     /// phone has its short text in `body` and an empty `subject`.
     pub text: Option<NoticeText>,
@@ -110,12 +113,21 @@ pub trait NoticeQueue: Send + Sync {
     fn pending_prints(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
 
     /// The oldest notices to a mobile number still pending, at most `limit`, each with the
-    /// number in `to` and no text of the library's (message-preferences.md, item 20).
+    /// number in `to`, its Telegram chat, and the library's short text
+    /// (message-preferences.md, items 20, 23 and 25).
     ///
     /// # Errors
     ///
     /// When storage fails.
     fn pending_mobiles(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
+
+    /// The first message the Telegram bot's next reading asks for; 0 before any
+    /// (message-preferences.md, item 26).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn telegram_offset(&self) -> Result<i64, NoticeQueueError>;
 }
 
 /// A channel to the phone (docs/specs/circulation/message-preferences.md, item 15).
@@ -125,6 +137,8 @@ pub enum PhoneChannel {
     WhatsApp,
     /// SMS, through the library's provider.
     Sms,
+    /// Telegram, through the library's bot.
+    Telegram,
 }
 
 /// Why a test message did not go.
@@ -151,4 +165,22 @@ pub trait PhoneTest: Send + Sync {
         number: &elzevir_domain::mobile_number::MobileNumber,
         text: &str,
     ) -> Result<PhoneChannel, PhoneTestError>;
+}
+
+/// A change the Telegram bot reads (docs/specs/circulation/message-preferences.md, item 26).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TelegramChange {
+    /// The chat's owner shared their own contact: the chat goes to every patron with the
+    /// number, in place of its earlier links.
+    Link {
+        /// The private chat.
+        chat: i64,
+        /// The number of the contact.
+        number: elzevir_domain::mobile_number::MobileNumber,
+    },
+    /// `/stop`: the chat's links go.
+    Unlink {
+        /// The private chat.
+        chat: i64,
+    },
 }

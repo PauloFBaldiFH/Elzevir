@@ -123,6 +123,17 @@ pub enum CirculationCommand {
         /// The text; `None` is the built-in one.
         text: Option<String>,
     },
+    /// Applies what the Telegram bot read: chats linked to the patrons with a number, or
+    /// unlinked, and the next message to read
+    /// (docs/specs/circulation/message-preferences.md, item 26).
+    ReadTelegram {
+        /// The changes, in the order the bot read them.
+        changes: Vec<crate::notices::TelegramChange>,
+        /// The first message the next reading asks for.
+        next_update: i64,
+        /// When.
+        at: Zoned,
+    },
     /// Records what became of a notice the sender tried (docs/specs/circulation/notices.md).
     MarkNotice {
         /// The notice.
@@ -194,6 +205,7 @@ impl CirculationCommand {
             Self::MarkNotice { .. } => "circ.mark_notice",
             Self::SetNoticeText { .. } => "circ.set_notice_text",
             Self::SetShortNoticeText { .. } => "circ.set_short_notice_text",
+            Self::ReadTelegram { .. } => "circ.read_telegram",
             Self::LiftRestriction { .. } => "circ.lift_restriction",
             Self::QueueOverdueNotices { .. } => "circ.queue_overdue_notices",
             Self::SetDueNotices { .. } => "circ.set_due_notices",
@@ -355,6 +367,12 @@ pub enum CirculationOutput {
     NoticeMarked,
     /// A notice's text was set or went back to the built-in one.
     NoticeTextSet,
+    /// What the Telegram bot read was applied: for each change, how many patrons its chat
+    /// is now linked to (0 for an unlink, or a number no patron has).
+    TelegramRead {
+        /// Patrons linked, by change.
+        linked: Vec<usize>,
+    },
     /// How many overdue notices the daily run queued.
     OverdueNoticesQueued {
         /// Notices queued.

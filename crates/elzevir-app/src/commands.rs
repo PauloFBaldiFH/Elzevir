@@ -214,6 +214,13 @@ impl WriteCommand {
             Self::Staff(StaffCommand::MigrateKoha(batch)) => AuditPayload::Registration {
                 rows: batch.accounts.len(),
             },
+            // Chats and numbers are personal data: only how many changes (item 27 of
+            // message-preferences.md).
+            Self::Circulation(CirculationCommand::ReadTelegram { changes, .. }) => {
+                AuditPayload::Registration {
+                    rows: changes.len(),
+                }
+            }
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }

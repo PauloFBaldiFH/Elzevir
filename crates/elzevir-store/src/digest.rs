@@ -96,6 +96,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'holds', 'ended_holds', 'overdue_notice_rules',
                             'notices', 'notice_items', 'daily_runs',
                             'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'notice_short_texts',
+                            'telegram_links', 'telegram_offset',
                             'board_notes',
                             'item_status_names', 'hold_cancellation_reasons',
                             'instance_datestamps', 'koha_keys')
