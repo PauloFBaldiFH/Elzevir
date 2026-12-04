@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Versioned analytical vocabulary for inventory reporting. Each row represents one Item.
+//! Versioned analytical vocabulary for inventory reporting. Each source declares its row key.
 
 use serde::{Deserialize, Serialize};
 
@@ -8,7 +8,7 @@ use super::studio::Predicate;
 /// Public name of the isolated Item projection.
 pub const INVENTORY_SOURCE: &str = "inventory_v1";
 
-/// Versioned Item-grain analytical relations available to inventory staff.
+/// Versioned analytical relations available to inventory staff.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum InventorySource {
@@ -16,15 +16,29 @@ pub enum InventorySource {
     Inventory = 1,
     /// Inventory with functional relationships to Work and optional Hub.
     Bibliographic = 2,
+    /// One row per Work, including Works without Instances.
+    Works = 3,
+    /// One row per Instance, including Instances without Items.
+    Instances = 4,
 }
 
 impl InventorySource {
+    /// Published sources understood by the SQL and block editors.
+    pub const ALL: [Self; 4] = [
+        Self::Inventory,
+        Self::Bibliographic,
+        Self::Works,
+        Self::Instances,
+    ];
+
     /// Source used by a saved block definition.
     #[must_use]
     pub const fn for_version(version: u8) -> Option<Self> {
         match version {
             1 => Some(Self::Inventory),
             2 => Some(Self::Bibliographic),
+            3 => Some(Self::Works),
+            4 => Some(Self::Instances),
             _ => None,
         }
     }
@@ -35,15 +49,36 @@ impl InventorySource {
         match self {
             Self::Inventory => INVENTORY_SOURCE,
             Self::Bibliographic => "inventory_v2",
+            Self::Works => "works_v1",
+            Self::Instances => "instances_v1",
         }
     }
 
     /// Recognizes a source identifier using SQLite's case rules.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        [Self::Inventory, Self::Bibliographic]
+        Self::ALL
             .into_iter()
             .find(|source| source.name().eq_ignore_ascii_case(name))
+    }
+
+    /// The first column identifies the entity for ordering and keyset pagination.
+    #[must_use]
+    pub const fn row_key(self) -> Field {
+        match self {
+            Self::Inventory | Self::Bibliographic => Field::ItemId,
+            Self::Works => Field::WorkId,
+            Self::Instances => Field::InstanceId,
+        }
+    }
+
+    /// Binary dimension used in the full-count chart.
+    #[must_use]
+    pub const fn count_dimension(self) -> Field {
+        match self {
+            Self::Inventory | Self::Bibliographic => Field::Withdrawn,
+            Self::Works | Self::Instances => Field::HasItems,
+        }
     }
 
     /// Available columns in snapshot order.
@@ -52,6 +87,13 @@ impl InventorySource {
         match self {
             Self::Inventory => &Field::ALL,
             Self::Bibliographic => &Field::BIBLIOGRAPHIC,
+            Self::Works => &[Field::WorkId, Field::HubId, Field::HasItems],
+            Self::Instances => &[
+                Field::InstanceId,
+                Field::WorkId,
+                Field::HubId,
+                Field::HasItems,
+            ],
         }
     }
 
@@ -86,11 +128,11 @@ pub enum Field {
     WorkId,
     /// Optional Hub referenced by the Work.
     HubId,
+    /// One if any Item belongs to this entity, including withdrawn Items.
+    HasItems,
 }
 
 impl Field {
-    /// Unique identifier of the Item represented by each inventory row.
-    pub const ROW_KEY: Self = Self::ItemId;
     /// SQLite storage class of the inventory fields, including the optional Hub ID.
     pub const SQL_TYPE: &str = "INTEGER";
 
@@ -133,6 +175,7 @@ impl Field {
             Self::WorkId => ("work_id", "studio-work"),
             Self::HubId => ("hub_id", "studio-hub"),
             Self::Withdrawn => ("withdrawn", "studio-withdrawn"),
+            Self::HasItems => ("has_items", "studio-has-items"),
         }
     }
 

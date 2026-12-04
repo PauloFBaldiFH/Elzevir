@@ -10,20 +10,7 @@ use rusqlite::limits::Limit;
 use rusqlite::types::ValueRef;
 use rusqlite::{Connection, Error, PrepFlags, Result};
 
-pub(super) struct InventoryRow {
-    inventory: [i64; Field::ALL.len()],
-    bibliography: Option<(i64, Option<i64>)>,
-}
-
-#[cfg(test)]
-impl From<[i64; 5]> for InventoryRow {
-    fn from(inventory: [i64; 5]) -> Self {
-        Self {
-            inventory,
-            bibliography: None,
-        }
-    }
-}
+type SourceRow = Vec<Option<i64>>;
 
 const SOURCE_LIMIT: usize = 1000;
 const ROW_LIMIT: usize = 100;
@@ -38,32 +25,33 @@ fn allowed_function(name: &str) -> bool {
 }
 
 /// One fixed read, complete before creating the isolated connection. The sentinel
-/// distinguishes an exact 1,000-item inventory from a sample.
+/// distinguishes an exact 1,000-row population from a sample.
 pub(super) fn sample_after(
     db: &Connection,
     source: InventorySource,
     after: Option<i64>,
-) -> Result<Vec<InventoryRow>> {
+) -> Result<Vec<SourceRow>> {
     let projection = match source {
-        InventorySource::Inventory => "SELECT i.id, i.instance_id, i.home_branch, i.holding_branch, i.withdrawn FROM items i",
-        InventorySource::Bibliographic => "SELECT i.id, i.instance_id, i.home_branch, i.holding_branch, i.withdrawn, n.work_id, w.hub_id
-            FROM items i JOIN instances n ON n.id=i.instance_id JOIN works w ON w.id=n.work_id",
+        InventorySource::Inventory => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn FROM items e",
+        InventorySource::Bibliographic => "SELECT e.id, e.instance_id, e.home_branch, e.holding_branch, e.withdrawn, n.work_id, w.hub_id
+            FROM items e JOIN instances n ON n.id=e.instance_id JOIN works w ON w.id=n.work_id",
+        InventorySource::Works => "SELECT e.id, e.hub_id, EXISTS(
+            SELECT 1 FROM instances n JOIN items i ON i.instance_id=n.id WHERE n.work_id=e.id)
+            FROM works e",
+        InventorySource::Instances => "SELECT e.id, e.work_id, w.hub_id,
+            EXISTS(SELECT 1 FROM items i WHERE i.instance_id=e.id)
+            FROM instances e JOIN works w ON w.id=e.work_id",
     };
     let range = if after.is_some() {
-        " WHERE i.id > ?1"
+        " WHERE e.id > ?1"
     } else {
         ""
     };
-    let mut stmt = db.prepare(&format!("{projection}{range} ORDER BY i.id LIMIT 1001"))?;
-    stmt.query_map(rusqlite::params_from_iter(after), |r| {
-        let bibliography = match source {
-            InventorySource::Inventory => None,
-            InventorySource::Bibliographic => Some((r.get(5)?, r.get(6)?)),
-        };
-        Ok(InventoryRow {
-            inventory: [r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?],
-            bibliography,
-        })
+    let mut stmt = db.prepare(&format!("{projection}{range} ORDER BY e.id LIMIT 1001"))?;
+    stmt.query_map(rusqlite::params_from_iter(after), |row| {
+        (0..source.fields().len())
+            .map(|index| row.get(index))
+            .collect()
     })?
     .collect()
 }
@@ -93,22 +81,25 @@ pub(super) fn visit_snapshot(
     }
 }
 
-/// Carry an internal Item ID even when the librarian projects only nonunique fields.
+/// Carry the source row key even when the librarian projects only nonunique fields.
 pub(super) fn block_page(
-    items: &[InventoryRow],
+    items: &[SourceRow],
     mut definition: Definition,
     value: i64,
 ) -> Result<(Preview, Option<i64>), PreviewError> {
     if definition.columns.is_empty() {
         return Err(PreviewError::Refused);
     }
+    let row_key = InventorySource::for_version(definition.version)
+        .ok_or(PreviewError::Refused)?
+        .row_key();
     let selected = definition
         .columns
         .iter()
-        .position(|field| *field == Field::ROW_KEY);
+        .position(|field| *field == row_key);
     let key = selected.unwrap_or(definition.columns.len());
     if selected.is_none() {
-        definition.columns.push(Field::ROW_KEY);
+        definition.columns.push(row_key);
     }
     let query = definition.sql().ok_or(PreviewError::Refused)?;
     let mut result = preview(items, &query, value).map_err(|_| PreviewError::Refused)?;
@@ -118,7 +109,9 @@ pub(super) fn block_page(
             _ => return Err(PreviewError::Unavailable),
         }
     } else if result.partial_source {
-        items.get(SOURCE_LIMIT - 1).map(|row| row.inventory[0])
+        items
+            .get(SOURCE_LIMIT - 1)
+            .and_then(|row| row.first().copied().flatten())
     } else {
         None
     };
@@ -151,7 +144,7 @@ fn authorize(source: InventorySource, ctx: AuthContext<'_>) -> Authorization {
     }
 }
 
-fn isolate(source: InventorySource, items: &[InventoryRow]) -> Result<Connection> {
+fn isolate(source: InventorySource, items: &[SourceRow]) -> Result<Connection> {
     let mut db = Connection::open_in_memory()?;
     let name = source.name();
     let columns = source
@@ -159,7 +152,7 @@ fn isolate(source: InventorySource, items: &[InventoryRow]) -> Result<Connection
         .iter()
         .copied()
         .map(|field| {
-            let constraint = if field == Field::ROW_KEY {
+            let constraint = if field == source.row_key() {
                 "PRIMARY KEY"
             } else if field.nullable() {
                 ""
@@ -180,15 +173,7 @@ fn isolate(source: InventorySource, items: &[InventoryRow]) -> Result<Connection
             let parameters = vec!["?"; source.fields().len()].join(",");
             let mut insert = tx.prepare(&format!("INSERT INTO {name} VALUES ({parameters})"))?;
             for row in items.iter().take(SOURCE_LIMIT) {
-                match row.bibliography {
-                    None => insert.execute(row.inventory)?,
-                    Some((work, hub)) => {
-                        let [item, instance, home, holding, withdrawn] = row.inventory;
-                        insert.execute(rusqlite::params![
-                            item, instance, home, holding, withdrawn, work, hub
-                        ])?
-                    }
-                };
+                insert.execute(rusqlite::params_from_iter(row))?;
             }
         }
         tx.commit()?;
@@ -229,7 +214,7 @@ pub(super) fn sql_source(sql: &str) -> Option<InventorySource> {
     }
     let mut selects = 0;
     let mut source = None;
-    let mut needs_bibliography = false;
+    let mut fields = Vec::new();
     let mut tokens = 0;
     let mut chars = sql.as_bytes();
     while let Some((&first, rest)) = chars.split_first() {
@@ -246,8 +231,11 @@ pub(super) fn sql_source(sql: &str) -> Option<InventorySource> {
                 if source.replace(relation).is_some() {
                     return None;
                 }
-            } else if let Some(field) = InventorySource::Bibliographic.field(identifier) {
-                needs_bibliography |= !Field::ALL.contains(&field);
+            } else if let Some(field) = InventorySource::ALL
+                .iter()
+                .find_map(|s| s.field(identifier))
+            {
+                fields.push(field);
             } else if !word.iter().all(u8::is_ascii_digit)
                 && !allowed_function(identifier)
                 && ![
@@ -274,7 +262,7 @@ pub(super) fn sql_source(sql: &str) -> Option<InventorySource> {
     source.filter(|relation| {
         selects == 1
             && tokens <= 256
-            && (!needs_bibliography || *relation == InventorySource::Bibliographic)
+            && fields.iter().all(|field| relation.fields().contains(field))
     })
 }
 
@@ -282,7 +270,7 @@ pub(super) fn accepts_sql(sql: &str) -> bool {
     preview(&[], sql, 0).is_ok()
 }
 
-pub(super) fn preview(items: &[InventoryRow], sql: &str, value: i64) -> Result<Preview> {
+pub(super) fn preview(items: &[SourceRow], sql: &str, value: i64) -> Result<Preview> {
     let source = sql_source(sql).ok_or(Error::InvalidQuery)?;
     let db = isolate(source, items)?;
     let mut stmt = db.prepare_with_flags(sql.trim(), PrepFlags::SQLITE_PREPARE_NO_VTAB)?;
@@ -346,7 +334,11 @@ mod tests {
 
     #[test]
     fn connection_itself_enforces_the_boundary() {
-        let db = isolate(InventorySource::Inventory, &[[1, 2, 3, 3, 0].into()]).unwrap();
+        let db = isolate(
+            InventorySource::Inventory,
+            &[[1, 2, 3, 3, 0].map(Some).to_vec()],
+        )
+        .unwrap();
         for statement in [
             "PRAGMA user_version",
             "SELECT name FROM sqlite_schema",
@@ -366,7 +358,9 @@ mod tests {
 
     #[test]
     fn computation_budget_interrupts_only_its_disposable_connection() {
-        let rows: Vec<_> = (1..=1000).map(|id| [id, 1, 1, 1, 0].into()).collect();
+        let rows: Vec<_> = (1..=1000)
+            .map(|id| [id, 1, 1, 1, 0].map(Some).to_vec())
+            .collect();
         let db = isolate(InventorySource::Inventory, &rows).unwrap();
         // Drive the VM with trusted fixture SQL to test the inner execution budget
         // independently of the smaller vocabulary of the public editor.

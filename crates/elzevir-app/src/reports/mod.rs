@@ -170,7 +170,7 @@ pub trait ReportReader: Send + Sync {
     ) -> Result<i64, studio::PreviewError>;
 
     /// Reads the next live page of an institution-wide block report.
-    /// The continuation is the exclusive Item ID for the next call.
+    /// The continuation is the exclusive source row ID for the next call.
     ///
     /// # Errors
     /// Returns a validation or storage failure.

@@ -6,7 +6,8 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::reports::studio::Field;
+use elzevir_app::reports::catalog::{Field, InventorySource};
+use elzevir_app::reports::studio::{Definition, Predicate};
 use elzevir_app::staff::Permission;
 use serde::Deserialize;
 
@@ -17,6 +18,8 @@ use crate::{AppState, render};
 #[serde(rename_all = "snake_case")]
 enum InventoryTemplate {
     Bibliographic,
+    WorksWithoutItems,
+    InstancesWithoutItems,
     OwningBranch,
     HoldingBranch,
     Withdrawn,
@@ -94,7 +97,7 @@ pub(super) async fn open(
             } else {
                 ("studio-template-holding", Field::HoldingBranchId)
             };
-            Input {
+            Ok(Input {
                 name: t.get(title),
                 definition: serde_json::json!({
                     "version": 1,
@@ -104,32 +107,67 @@ pub(super) async fn open(
                 .to_string(),
                 value: branch,
                 ..Input::default()
-            }
-        }
-        InventoryTemplate::Bibliographic => Input {
-            name: t.get("studio-template-bibliographic"),
-            definition: serde_json::json!({
-                "version": 2,
-                "columns": [Field::ItemId, Field::InstanceId, Field::WorkId, Field::HubId],
-                "filter": null
             })
-            .to_string(),
-            sql: "SELECT item_id, instance_id, work_id, hub_id FROM inventory_v2 ORDER BY item_id"
-                .into(),
-            ..Input::default()
-        },
+        }
+        InventoryTemplate::Bibliographic => block_template(
+            t.get("studio-template-bibliographic"),
+            InventorySource::Bibliographic,
+            vec![
+                Field::ItemId,
+                Field::InstanceId,
+                Field::WorkId,
+                Field::HubId,
+            ],
+            None,
+        ),
+        InventoryTemplate::WorksWithoutItems => block_template(
+            t.get("studio-template-works"),
+            InventorySource::Works,
+            InventorySource::Works.fields().to_vec(),
+            Some(Predicate::Equal(Field::HasItems)),
+        ),
+        InventoryTemplate::InstancesWithoutItems => block_template(
+            t.get("studio-template-instances"),
+            InventorySource::Instances,
+            InventorySource::Instances.fields().to_vec(),
+            Some(Predicate::Equal(Field::HasItems)),
+        ),
         InventoryTemplate::Withdrawn => {
             if !account.permissions.contains(&Permission::ReportSql) {
                 return StatusCode::FORBIDDEN.into_response();
             }
-            Input {
+            Ok(Input {
                 name: t.get("studio-template-withdrawn"),
                 sql: "SELECT item_id, instance_id, home_branch_id, holding_branch_id FROM inventory_v1 WHERE withdrawn = 1 ORDER BY item_id".into(),
                 mode: "sql".into(),
                 ..Input::default()
-            }
+            })
         }
+    };
+    let input = match input {
+        Ok(input) => input,
+        Err(status) => return status.into_response(),
     };
     let page = screen(&state, &session, &account, &input);
     ([(header::CACHE_CONTROL, "no-store")], render(&page)).into_response()
+}
+
+fn block_template(
+    name: String,
+    source: InventorySource,
+    columns: Vec<Field>,
+    filter: Option<Predicate>,
+) -> Result<Input, StatusCode> {
+    let blocks = Definition {
+        version: source as u8,
+        columns,
+        filter,
+    };
+    Ok(Input {
+        name,
+        sql: blocks.sql().ok_or(StatusCode::INTERNAL_SERVER_ERROR)?,
+        definition: serde_json::to_string(&blocks)
+            .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?,
+        ..Input::default()
+    })
 }

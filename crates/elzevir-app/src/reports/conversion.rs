@@ -29,8 +29,8 @@ pub enum ConversionError {
     /// Each comparison must use the bound integer parameter.
     #[error("expected the :value parameter")]
     Parameter,
-    /// Rows must be ordered by ascending item ID.
-    #[error("expected ascending item ID order")]
+    /// Rows must be ordered by ascending source row ID.
+    #[error("expected ascending source row ID order")]
     Order,
     /// An additional clause or statement follows the supported query.
     #[error("additional SQL clause or statement")]
@@ -183,7 +183,7 @@ impl Definition {
         }
         tokens.require("order", ConversionError::Order)?;
         tokens.require("by", ConversionError::Order)?;
-        tokens.require(Field::ROW_KEY.name(), ConversionError::Order)?;
+        tokens.require(source.row_key().name(), ConversionError::Order)?;
         tokens.consume("asc");
         if matches!(tokens.peek(), Some("desc" | "," | "collate" | "nulls")) {
             return Err(ConversionError::Order);
