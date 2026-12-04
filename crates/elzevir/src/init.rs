@@ -426,15 +426,16 @@ fn write_administrator(
         .submit(WriteCommand::Staff(StaffCommand::Create {
             login: login.to_owned(),
             password_hash: hash,
-            permissions: [
-                Permission::StaffInterface,
-                Permission::Administration,
-                Permission::Cataloguing,
-                Permission::Circulation,
-                Permission::Patrons,
-            ]
-            .into_iter()
-            .collect(),
+            permissions: elzevir_app::staff::with_split_out(
+                [
+                    Permission::StaffInterface,
+                    Permission::Administration,
+                    Permission::Cataloguing,
+                    Permission::Circulation,
+                    Permission::Patrons,
+                ]
+                .into(),
+            ),
         }))
         .map_err(|error| error.to_string())?
         .wait()

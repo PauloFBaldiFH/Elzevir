@@ -1008,6 +1008,7 @@ fn add_staff(data_dir: &Path, login: &str, granted: [(bool, Permission); 7]) -> 
             .into_iter()
             .filter_map(|(asked, permission)| asked.then_some(permission)),
     );
+    let permissions = elzevir_app::staff::with_split_out(permissions);
     let password_hash = hash_password(&password).map_err(|e| e.to_string())?;
     let data = open_store(data_dir)?;
     let outcome = data

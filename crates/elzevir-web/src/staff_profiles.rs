@@ -33,7 +33,7 @@ pub(crate) struct ProfilesParams {
     feito: Option<String>,
 }
 
-/// The session and the profiles, for who may change the library's settings.
+/// The session and the profiles, for who may manage staff accounts.
 fn open(
     state: &AppState,
     headers: &HeaderMap,
@@ -41,7 +41,7 @@ fn open(
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
-    if !session.identity.can(Permission::Administration) {
+    if !session.identity.can(Permission::StaffAccounts) {
         return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
     }
     let Some(profiles) = state.staff_profiles.clone() else {

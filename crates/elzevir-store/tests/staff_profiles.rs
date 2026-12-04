@@ -17,7 +17,7 @@ use elzevir_app::staff_profiles::{
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 const DESK: [Permission; 2] = [Permission::StaffInterface, Permission::Circulation];
-const ADMIN: [Permission; 2] = [Permission::StaffInterface, Permission::Administration];
+const ADMIN: [Permission; 2] = [Permission::StaffInterface, Permission::StaffAccounts];
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
     ElzevirStore::open(
@@ -187,7 +187,7 @@ fn names_ids_and_the_last_administrator_are_guarded() {
         ProfileRefusal::UnknownProfile
     );
 
-    // Item 6 and edge case 4: the only administrator keeps administration.
+    // Item 6 and edge case 4: the only administrator keeps staff accounts.
     assert_eq!(
         refusal(give(&store, admin, desk)),
         ProfileRefusal::LastAdministrator
