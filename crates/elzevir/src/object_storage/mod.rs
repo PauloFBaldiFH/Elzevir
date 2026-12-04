@@ -208,7 +208,7 @@ fn bounded(file: File) -> Result<Vec<u8>, String> {
 }
 fn message(kind: ErrorKind) -> String {
     match kind {
-        ErrorKind::PermissionDenied => "Check the account and its folder permissions.",
+        ErrorKind::PermissionDenied => DENIED,
         ErrorKind::NotFound => MISSING,
         _ => "Cannot confirm the remote copy. Check the connection and try the same file again.",
     }
@@ -231,6 +231,7 @@ async fn verify(op: &Operator, digest: &str, mut output: impl Write) -> Result<(
             .await
             .map_err(|error| match error.kind() {
                 std::io::ErrorKind::NotFound => MISSING,
+                std::io::ErrorKind::PermissionDenied => DENIED,
                 _ => INTERRUPTED,
             })?;
         if n == 0 {
@@ -267,6 +268,7 @@ pub(crate) const OCCUPIED: &str =
     "A file or folder already uses this name. Choose another destination.";
 
 pub(crate) const CORRUPT: &str = "The remote contents differ from the selected file.";
+pub(crate) const DENIED: &str = "Check the account and its folder permissions.";
 pub(crate) const MISSING: &str = "The object or folder was not found.";
 pub(crate) const INTERRUPTED: &str = "Reading the remote file was interrupted.";
 async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
