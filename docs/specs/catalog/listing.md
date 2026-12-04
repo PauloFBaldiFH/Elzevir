@@ -12,7 +12,7 @@
    - each Work by ID, with preferred title, primary contributor (main entry, or first contributor if absent), classification, languages, and subjects;
    - the Instances of each Work by ID, with record version, title, edition, publisher, date, first ISBN, and category;
    - the Items of each Instance.
-3. The row shows up to 3 subjects per Work and counts the rest ("+N"). It shows up to 3 item badges per Instance and counts the rest ("+N items"). Each Instance also counts its items by indicator (item 23a).
+3. The row shows up to 3 subjects per Work and counts the rest ("+N"). The listing reads up to 12 item badges per Instance (available first, then by inventory number) and counts the rest: the canvas shows all 12 with "+N items", the compact card the first 3 with "(+N)" for the others. The canvas shows every Instance of each Work. Each Instance also counts its items by indicator (item 23a).
 4. Badge: branch, location, call number, and accession number, with the desk indicator. Order: available first, then by accession number, with ties kept in creation order.
 
 ### Desk indicator

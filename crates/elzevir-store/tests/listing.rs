@@ -331,10 +331,11 @@ fn pills_carry_the_signal_of_each_item() {
             (Some("0001"), ShelfSignal::Available),
             (Some("0002"), ShelfSignal::OutOfCirculation),
             (Some("0003"), ShelfSignal::Withdrawn),
+            (Some("0004"), ShelfSignal::InTransit),
         ]
     );
-    // Three pills at most (listing.md, item 3); the summary still counts the fourth.
-    assert_eq!(instance.more_items, 1);
+    // Up to 12 pills for the canvas (listing.md, item 3); the compact card shows three.
+    assert_eq!(instance.more_items, 0);
     assert_eq!((instance.items, instance.available), (4, 1));
     let counts: Vec<(ShelfSignal, usize)> = instance
         .signals

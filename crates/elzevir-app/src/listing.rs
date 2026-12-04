@@ -25,8 +25,9 @@ pub const PAGE_SIZE: NonZeroUsize = match NonZeroUsize::new(30) {
     None => NonZeroUsize::MIN,
 };
 
-/// Item pills shown per Instance; the rest is counted as "+N".
-pub const PILLS_PER_INSTANCE: usize = 3;
+/// Item pills read per Instance, as many as the canvas shows; the rest is counted as "+N".
+/// The compact card shows only the first few of them.
+pub const PILLS_PER_INSTANCE: usize = 12;
 
 /// Subjects shown per Work; the rest is counted as "+N".
 pub const SUBJECTS_PER_WORK: usize = 3;
@@ -864,7 +865,7 @@ mod tests {
                 (ShelfSignal::Withdrawn, 1),
             ]
         );
-        assert_eq!((row.items, row.available, row.more_items), (7, 3, 4));
+        assert_eq!((row.items, row.available, row.more_items), (7, 3, 0));
         assert!(tally(&[]).is_empty());
     }
 
@@ -914,8 +915,32 @@ mod tests {
         };
         let row = instance_row(instance, Match::Family);
         let ids: Vec<i64> = row.pills.iter().map(|pill| pill.id.0).collect();
-        assert_eq!(ids, [5, 4, 2]);
-        assert_eq!((row.items, row.available, row.more_items), (6, 4, 3));
+        assert_eq!(ids, [5, 4, 2, 6, 3, 1]);
+        assert_eq!((row.items, row.available, row.more_items), (6, 4, 0));
+    }
+
+    #[test]
+    fn pills_stop_at_the_canvas_limit_and_count_the_rest() {
+        let instance = FamilyInstance {
+            id: InstanceId(1),
+            version: 1,
+            title: "T".to_owned(),
+            edition: None,
+            place: None,
+            publisher: None,
+            date: None,
+            extent: None,
+            responsibility: None,
+            series: None,
+            isbn: None,
+            material: Material::default(),
+            items: (1..=14)
+                .map(|n| item(n, &format!("{n:04}"), ItemStatus::default()))
+                .collect(),
+        };
+        let row = instance_row(instance, Match::Family);
+        assert_eq!(row.pills.len(), PILLS_PER_INSTANCE);
+        assert_eq!(row.more_items, 14 - PILLS_PER_INSTANCE);
     }
 
     struct Fake(Vec<Family>);
