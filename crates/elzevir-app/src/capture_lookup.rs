@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Read-only comparison of one photographic ISBN with institutional and external records.
+
+use elzevir_domain::catalog::{InstanceId, isbn13};
+use thiserror::Error;
+
+use crate::catalog::CatalogReadError;
+use crate::drafts::{
+    DRAFTS_PER_PAGE, DraftQuery, DraftSource, DraftSummary, MAX_QUERY_VALUE_CHARS, SourceOutcome,
+    SourceResult,
+};
+
+/// One page of local candidates; the external port uses the same page size.
+pub const LOCAL_LIMIT: u32 = DRAFTS_PER_PAGE;
+
+/// One staff-visible Instance already bearing this ISBN match key.
+#[derive(Debug, PartialEq, Eq)]
+pub struct LocalCandidate {
+    /// Link to the local edition.
+    pub instance: InstanceId,
+    /// Instance title at lookup time.
+    pub title: String,
+}
+
+/// The first local matches, ordered by Instance ID.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct LocalCandidates {
+    /// At most [`LOCAL_LIMIT`] candidates.
+    pub records: Vec<LocalCandidate>,
+    /// At least one more Instance shared this key.
+    pub has_more: bool,
+}
+
+/// Institution-scoped, read-only ISBN matching for capture review.
+pub trait CaptureCatalog {
+    /// Looks up the canonical key without selecting a preferred edition.
+    ///
+    /// # Errors
+    /// Returns a read failure if the institution's catalog is unavailable.
+    fn isbn_candidates(&self, isbn: &str) -> Result<LocalCandidates, CatalogReadError>;
+}
+
+/// Relationship between a source's own recorded identifiers and the selected ISBN.
+#[derive(Debug, Clone, Copy, Eq, PartialEq)]
+pub enum IsbnEvidence {
+    /// At least one valid identifier is equivalent to the selected ISBN.
+    Exact,
+    /// All supplied identifiers are valid and different.
+    Different,
+    /// Missing or invalid identifiers prevent a comparison and none matched.
+    Unverified,
+}
+
+/// The source's bibliographic description and its identifier evidence.
+#[derive(Debug, PartialEq, Eq)]
+pub struct SourceCandidate {
+    /// Configured origin assigned by the source adapter (protocol and server name).
+    pub origin: String,
+    /// Fields as supplied by the existing source adapter.
+    pub summary: DraftSummary,
+    /// Computed locally from the summary.
+    pub evidence: IsbnEvidence,
+}
+
+/// A transient comparison for staff review.
+pub struct CaptureLookup {
+    /// Canonical ISBN-13 actually queried.
+    pub isbn: String,
+    /// Local candidates, including records hidden from public discovery.
+    pub local: LocalCandidates,
+    /// Per-source first pages or failures in configured order.
+    pub sources: Vec<SourceResult<SourceCandidate>>,
+}
+
+/// Failures before an external lookup. Remote failures remain per-source outcomes.
+#[derive(Debug, Error)]
+pub enum LookupError {
+    /// No valid bibliographic ISBN could be read.
+    #[error("invalid capture ISBN")]
+    InvalidIsbn,
+    /// The local catalog could not be checked.
+    #[error(transparent)]
+    Catalog(#[from] CatalogReadError),
+}
+
+fn canonical(value: &str) -> Option<String> {
+    if value.len() > MAX_QUERY_VALUE_CHARS
+        || !value
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'X' | b'x' | b' ' | b'-'))
+    {
+        return None;
+    }
+    isbn13(value)
+}
+
+fn isbn_evidence(values: &[String], isbn: &str) -> IsbnEvidence {
+    let mut all_valid = !values.is_empty();
+    for value in values {
+        match canonical(value) {
+            Some(key) if key == isbn => return IsbnEvidence::Exact,
+            Some(_) => (),
+            None => all_valid = false,
+        }
+    }
+    if all_valid {
+        IsbnEvidence::Different
+    } else {
+        IsbnEvidence::Unverified
+    }
+}
+
+fn compare_source(result: SourceResult, isbn: &str) -> SourceResult<SourceCandidate> {
+    let outcome = match result.outcome {
+        SourceOutcome::Found {
+            total,
+            skipped,
+            drafts,
+        } => SourceOutcome::Found {
+            total,
+            skipped,
+            drafts: drafts
+                .into_iter()
+                .map(|draft| SourceCandidate {
+                    evidence: isbn_evidence(&draft.summary.isbns, isbn),
+                    origin: draft.origin,
+                    summary: draft.summary,
+                })
+                .collect(),
+        },
+        SourceOutcome::NoResponse => SourceOutcome::NoResponse,
+        SourceOutcome::Refused(diagnostic) => SourceOutcome::Refused(diagnostic),
+    };
+    SourceResult {
+        source: result.source,
+        outcome,
+    }
+}
+
+/// Looks up a single selected ISBN on behalf of authorized staff. Call from a
+/// blocking context with both ports scoped to the same institution. Only the
+/// canonical identifier goes to the configured sources, once, on page one.
+///
+/// # Errors
+/// Invalid input fails before either port is touched. A local read failure
+/// prevents any external query.
+pub fn lookup_isbn(
+    selected: &str,
+    catalog: &dyn CaptureCatalog,
+    sources: Option<&dyn DraftSource>,
+) -> Result<CaptureLookup, LookupError> {
+    let isbn = canonical(selected).ok_or(LookupError::InvalidIsbn)?;
+    let local = catalog.isbn_candidates(&isbn)?;
+    let sources = sources.map_or_else(Vec::new, |port| {
+        let query = DraftQuery {
+            isbn: Some(isbn.clone()),
+            ..Default::default()
+        };
+        port.search(&query, 1)
+            .into_iter()
+            .map(|result| compare_source(result, &isbn))
+            .collect()
+    });
+    Ok(CaptureLookup {
+        isbn,
+        local,
+        sources,
+    })
+}

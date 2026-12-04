@@ -44,3 +44,24 @@ An incomplete exchange or provider refusal remains an exchange error.
 Keep any usage reported with a completed reply, even if validation rejects it.
 The caller receives no raw response. Attribution is to the batch as a whole:
 a particular page and the correctness of a transcription still require review.
+
+## Comparing a selected ISBN (IA3b)
+
+For a staff-authorized capture, choose one ISBN read from the publication.
+Revalidate it before any I/O. Multiple printed ISBNs can refer to different
+editions. Looking up one never starts another lookup. Read the institution's
+ISBN match keys first. Return up to 20 local Instance IDs and their titles
+in ID order, with an explicit indication if more exist. A storage failure
+stops the lookup. A hit is a candidate for review, including when only one
+Instance currently has the ISBN.
+
+Use the existing draft source port to request the first page of the canonical
+ISBN alone. An institution with no enabled sources can still see local hits.
+Keep each configured source's name, totals, skipped records and outcome,
+including timeout or refusal. Compare each summary's recorded ISBNs with the
+selected ISBN after validation and ISBN-10 normalization. Show exact matches,
+other valid ISBNs, and unverifiable results separately; retain the title,
+author, edition and raw identifiers for side-by-side review. A result may
+contain additional ISBNs alongside an exact match. Nothing from the catalog,
+the photographs or another source accompanies the outbound ISBN. The result
+has no authority to link editions, fill a field or approve a write.
