@@ -833,3 +833,6 @@ storage-browse = Choose folder
 storage-open-recovered = Check recovered archive
 storage-pick-folder = Choose a folder to save the recovered file.
 storage-recovery-retry = Check the connection and try another writable folder.
+storage-failed-occupied = File already exists. Choose another folder.
+storage-failed-integrity = Integrity check failed. Check the remote copy.
+storage-failed-read = Download interrupted. Check the connection and try again.

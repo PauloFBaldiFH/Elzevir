@@ -44,6 +44,24 @@ impl State {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum StorageFailure {
+    Occupied,
+    Integrity,
+    ReadInterrupted,
+}
+
+impl StorageFailure {
+    fn from_error(error: &str) -> Option<Self> {
+        match error {
+            crate::object_storage::OCCUPIED => Some(Self::Occupied),
+            crate::object_storage::CORRUPT => Some(Self::Integrity),
+            crate::object_storage::INTERRUPTED => Some(Self::ReadInterrupted),
+            _ => None,
+        }
+    }
+}
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Job {
@@ -52,6 +70,8 @@ pub(crate) struct Job {
     pub state: State,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub phase: Option<archive::Phase>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage_failure: Option<StorageFailure>,
     pub at: String,
 }
 
@@ -219,6 +239,7 @@ impl Client {
             id: archive::identifier()?,
             task,
             phase: None,
+            storage_failure: None,
             state: State::Queued,
             at: jiff::Timestamp::now().to_string(),
         };
@@ -391,6 +412,12 @@ impl Client {
                 } else {
                     State::Failed
                 };
+                if entry.state == State::Failed && matches!(job.task, Task::ConfigureCloud) {
+                    entry.storage_failure = result
+                        .as_ref()
+                        .err()
+                        .and_then(|e| StorageFailure::from_error(e));
+                }
                 if result.is_err() && matches!(job.task, Task::Backup { .. }) {
                     tracing::warn!(target: "elzevir::ops",event="backup.failed",job_id=%job.id,artifact=%format_args!("elzevir-{}.age",job.id),phase=?entry.phase);
                 }
@@ -511,6 +538,7 @@ fn claim_due(
                 id: archive::identifier()?,
                 task,
                 phase: None,
+                storage_failure: None,
                 state: State::Queued,
                 at: at.to_string(),
             },
@@ -535,6 +563,24 @@ fn retain(directory: &Path, history: &History, keep: u16) -> Result<(), String> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn storage_failure_history_uses_only_known_codes() {
+        let record = serde_json::json!({"id":"test", "task":{"type":"configure_cloud"},
+            "state":"failed", "at":"2026-12-04T00:00:00Z"});
+        let mut job: Job = serde_json::from_value(record).unwrap();
+        assert!(job.storage_failure.is_none());
+        assert!(StorageFailure::from_error("private provider response").is_none());
+        for (message, code) in [
+            (crate::object_storage::OCCUPIED, "occupied"),
+            (crate::object_storage::CORRUPT, "integrity"),
+            (crate::object_storage::INTERRUPTED, "read_interrupted"),
+        ] {
+            job.storage_failure = StorageFailure::from_error(message);
+            let saved = serde_json::to_value(&job).unwrap();
+            assert_eq!(saved["storage_failure"], code);
+        }
+    }
+
     #[test]
     fn private_cloud_answers_are_consumed_without_entering_job_history() {
         let directory = tempfile::tempdir().unwrap();
@@ -627,6 +673,7 @@ mod tests {
                     options: elzevir_panel::BackupOptions::default(),
                 },
                 phase: None,
+                storage_failure: None,
                 state: State::Completed,
                 at: "2026-11-17T00:00:00Z".to_owned(),
             });
