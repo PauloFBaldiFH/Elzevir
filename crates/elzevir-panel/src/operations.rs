@@ -4,31 +4,8 @@
 /// An operation confirmed by the user, delivered once to the composition boundary.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Operation {
-    /// One explicit free-address service intention.
-    Address(crate::AddressOperation),
     /// Cloud configuration through the limited service worker.
     Cloud(crate::CloudOperation),
-    /// Explicitly test the configured public HTTPS endpoints.
-    TestTunnel,
-    /// Test only the public staff endpoint.
-    TestStaff,
-    /// Publish separate catalog/staff hostnames through the selected Cloudflare account.
-    CloudflareSetup {
-        /// Catalog hostname.
-        catalog: String,
-        /// Staff hostname.
-        staff: String,
-        /// Optional tunnel name.
-        name: String,
-        /// Managed library service name.
-        service: String,
-        /// auto or http2.
-        protocol: String,
-    },
-    /// Sign in to Cloudflare, reusing an existing private certificate when present.
-    CloudflareLogin,
-    /// Install or update the verified official Cloudflare tunnel binary.
-    InstallCloudflared,
     /// Install or update the verified official rclone binary.
     InstallRclone,
     /// Fetch metadata for the latest official release.
@@ -118,13 +95,7 @@ impl Operation {
     #[must_use]
     pub const fn key(&self) -> &'static str {
         match self {
-            Self::Address(action) => action.key(),
             Self::Cloud(action) => action.key(),
-            Self::TestStaff => "op-staff-test",
-            Self::TestTunnel => "op-tunnel-test",
-            Self::CloudflareSetup { .. } => "op-cloudflare-setup",
-            Self::CloudflareLogin => "op-cloudflare-login",
-            Self::InstallCloudflared => "op-install-cloudflared",
             Self::InstallRclone => "op-install-rclone",
             Self::CheckUpdates => "op-update-check",
             Self::RecoverUpdate { .. } => "op-update-recover",
@@ -244,6 +215,8 @@ pub struct PlanAttempt {
 /// Operational state from the selected institution.
 #[derive(Debug, Clone, Default)]
 pub struct Operations {
+    /// Optional manual `WebDAV` destination (display name and identity).
+    pub object_destination: Option<(String, String)>,
     /// Completed validation awaiting review.
     pub review: Option<RestoreReview>,
     /// Result of checking the local catalog and the retained file.
@@ -280,16 +253,6 @@ pub struct Operations {
     pub release_notes: Option<String>,
     /// Worker-validated loopback URL for an active rclone authorization.
     pub cloud_authorization_uri: Option<String>,
-    /// Allowlisted sign-in URLs for pending host connector jobs.
-    pub authorization_uris: Vec<String>,
-    /// Allowlisted approval links for pending free-address jobs.
-    pub broker_authorization_uris: Vec<String>,
-    /// Public tunnel candidates and bounded evidence.
-    pub tunnel: crate::TunnelState,
-    /// Last safe remote address-service observation.
-    pub remote_address: Option<crate::RemoteAddress>,
-    /// Registration phase, assigned hostnames and the local connector service state.
-    pub domain: Option<crate::DomainStatus>,
     /// Safe cloud connection metadata.
     pub cloud: Option<crate::CloudView>,
 }
@@ -328,62 +291,11 @@ pub(crate) fn choices(label: &str) -> Option<&'static [(&'static str, &'static s
 }
 
 impl Form {
-    pub(crate) fn needs_distinct_hosts(&self) -> bool {
-        matches!(self.operation, Operation::CloudflareSetup { .. })
-            && !matches!(self.values.as_slice(), [catalog, staff, ..]
-                if !catalog.trim().is_empty() && !staff.trim().is_empty()
-                && !catalog.trim_end_matches('.').eq_ignore_ascii_case(staff.trim_end_matches('.')))
-    }
-
-    pub(crate) fn open_broker_settings(&mut self) -> bool {
-        if !matches!(
-            self.operation,
-            Operation::Address(crate::AddressOperation::Enroll { .. })
-        ) {
-            return false;
-        }
-        if self.labels.last() != Some(&"broker-url") {
-            self.labels.push("broker-url");
-            self.values.push(String::new());
-        }
-        self.field = self.labels.len() - 1;
-        true
-    }
     /// Creates the fields appropriate for one explicit action.
     #[must_use]
     pub fn new(operation: Operation) -> Self {
         let (labels, values) = match &operation {
-            Operation::Address(action) => {
-                let (mut labels, mut values) = action.fields();
-                if matches!(action,crate::AddressOperation::Enroll { base,.. } if base.is_empty()) {
-                    labels.pop();
-                    values.pop();
-                }
-                (labels, values)
-            }
             Operation::Cloud(action) => action.fields(),
-            Operation::CloudflareSetup {
-                catalog,
-                staff,
-                name,
-                service,
-                protocol,
-            } => (
-                vec![
-                    "op-catalog-host",
-                    "op-staff-host",
-                    "op-tunnel-name",
-                    "op-service",
-                    "op-transport",
-                ],
-                vec![
-                    catalog.clone(),
-                    staff.clone(),
-                    name.clone(),
-                    service.clone(),
-                    protocol.clone(),
-                ],
-            ),
             Operation::Update { version, name } => (
                 vec!["op-version", "op-service"],
                 vec![version.clone(), name.clone()],
@@ -401,10 +313,6 @@ impl Form {
                 vec![name.clone(), listen.clone(), language.clone()],
             ),
             Operation::Server(_)
-            | Operation::TestStaff
-            | Operation::TestTunnel
-            | Operation::CloudflareLogin
-            | Operation::InstallCloudflared
             | Operation::InstallRclone
             | Operation::CheckUpdates
             | Operation::Reboot
@@ -489,24 +397,10 @@ impl Form {
         if let Operation::Cloud(action) = self.operation {
             return Some(Operation::Cloud(action.finish(self.values)?));
         }
-        if let Operation::Address(action) = self.operation {
-            return Some(Operation::Address(action.finish(self.values)?));
-        }
         let mut values = self.values.into_iter();
         Some(match self.operation {
-            Operation::Address(_) | Operation::Cloud(_) => return None,
-            Operation::CloudflareSetup { .. } => Operation::CloudflareSetup {
-                catalog: values.next()?,
-                staff: values.next()?,
-                name: values.next()?,
-                service: values.next()?,
-                protocol: values.next()?,
-            },
+            Operation::Cloud(_) => return None,
             Operation::Server(action) => Operation::Server(action),
-            Operation::TestStaff => Operation::TestStaff,
-            Operation::TestTunnel => Operation::TestTunnel,
-            Operation::CloudflareLogin => Operation::CloudflareLogin,
-            Operation::InstallCloudflared => Operation::InstallCloudflared,
             Operation::InstallRclone => Operation::InstallRclone,
             Operation::CheckUpdates => Operation::CheckUpdates,
             Operation::RecoverUpdate { .. } => Operation::RecoverUpdate {

@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Operator-initiated actions on the terminal host. Clipboard and desktop opening require an explicit operator action.
-use crate::{Mode, Panel, Section, TunnelState};
+use crate::{Mode, Panel};
 use base64::Engine as _;
-use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 use std::{
     io::Write as _,
     path::PathBuf,
@@ -63,51 +62,6 @@ impl Actions {
         }
     }
 
-    pub(crate) fn handle(&mut self, event: &Event, panel: &mut Panel) -> bool {
-        let Event::Key(key) = event else { return false };
-        if key.kind != KeyEventKind::Press
-            || !matches!(key.modifiers, KeyModifiers::NONE | KeyModifiers::SHIFT)
-            || panel.section != Section::Addresses
-            || panel.form.is_some()
-            || panel.palette
-        {
-            return false;
-        }
-        let KeyCode::Char(action @ ('Y' | 'B' | 'F')) = key.code else {
-            return false;
-        };
-        let Mode::Live(state) = &panel.mode else {
-            return false;
-        };
-        let ops = state
-            .snapshot
-            .as_ref()
-            .filter(|_| state.age_seconds <= 5)
-            .map(|s| &s.operations);
-        let url = ops.and_then(|ops| match &ops.tunnel {
-            TunnelState::Configured(tunnel) => crate::sharing::public_url(&tunnel.catalog),
-            _ => None,
-        });
-        let folder = ops.and_then(|ops| ops.backup_folder.as_deref());
-        panel.access_notice = Some(if action == 'Y' {
-            if url.is_some_and(|url| self.copy(url)) {
-                "address-copy-requested"
-            } else {
-                "address-select-url"
-            }
-        } else {
-            let target = if action == 'B' {
-                url.map(std::ffi::OsStr::new)
-            } else {
-                folder
-                    .filter(|path| path.is_absolute())
-                    .map(std::path::Path::as_os_str)
-            };
-            self.open(target)
-        });
-        panel.scroll = 0;
-        true
-    }
     pub(crate) fn endpoint(
         &mut self,
         panel: &mut Panel,

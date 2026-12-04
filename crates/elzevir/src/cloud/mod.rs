@@ -164,7 +164,7 @@ fn catalog(directory: &Path) -> Result<Catalog, String> {
     Ok(catalog)
 }
 fn save(directory: &Path, catalog: &Catalog) -> Result<(), String> {
-    crate::broker::publish(
+    crate::private_record::publish(
         directory,
         &directory.join("cloud.json"),
         &serde_json::to_vec(catalog).map_err(|_| "cannot encode cloud connection catalog")?,
@@ -299,7 +299,7 @@ fn providers_with(
     {
         return Err("rclone provider catalog exceeds limits".to_owned());
     }
-    crate::broker::publish(
+    crate::private_record::publish(
         directory,
         &directory.join("cloud-providers.json"),
         &serde_json::to_vec(&providers).map_err(|_| "cannot encode rclone providers")?,
@@ -364,7 +364,7 @@ fn accept(directory: &Path, connection: &Connection, output: &[u8]) -> Result<()
         if pending.option.is_none() {
             return Err("rclone did not supply the next configuration question".to_owned());
         }
-        crate::broker::publish(
+        crate::private_record::publish(
             directory,
             &pending_path(directory, connection),
             &zeroize::Zeroizing::new(
@@ -378,6 +378,10 @@ fn accept(directory: &Path, connection: &Connection, output: &[u8]) -> Result<()
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Action {
+    StoreObject {
+        id: String,
+        binding: String,
+    },
     SendGroup {
         targets: Vec<elzevir_panel::CloudTarget>,
         id: String,
@@ -436,6 +440,10 @@ pub(crate) fn execute(
     progress: Option<Progress>,
 ) -> Result<(), String> {
     match action {
+        Action::StoreObject { id, binding } => {
+            require_limited_account()?;
+            return crate::object_storage::send_backup(directory, id, binding, progress.as_ref());
+        }
         Action::SendGroup { targets, id } => {
             require_limited_account()?;
             let control: crate::cancellation::Control =
@@ -466,7 +474,8 @@ fn execute_with(
     progress: Option<Progress>,
 ) -> Result<(), String> {
     match action {
-        Action::SendGroup { .. }
+        Action::StoreObject { .. }
+        | Action::SendGroup { .. }
         | Action::Remote { .. }
         | Action::Plan { .. }
         | Action::DisablePlan { .. }
@@ -782,7 +791,7 @@ fn test(
         progress,
         65_536,
     )?;
-    crate::broker::publish(directory,&directory.join(format!("cloud-test-{id}.json")),&serde_json::to_vec(&serde_json::json!({"schema":1,"id":id,"at":jiff::Timestamp::now().to_string(),"verified":true})).map_err(|_| "cannot encode cloud test result")?)
+    crate::private_record::publish(directory,&directory.join(format!("cloud-test-{id}.json")),&serde_json::to_vec(&serde_json::json!({"schema":1,"id":id,"at":jiff::Timestamp::now().to_string(),"verified":true})).map_err(|_| "cannot encode cloud test result")?)
 }
 pub(crate) fn upload(
     directory: &Path,
@@ -886,7 +895,7 @@ pub(crate) fn remove_owned(
     remote_files::delete_confirmed(directory, &connection, program, &target, digest, progress)
 }
 
-fn require_limited_account() -> Result<(), String> {
+pub(crate) fn require_limited_account() -> Result<(), String> {
     if crate::service::require_operator().is_ok() {
         return Err(
             "cloud tasks must run under the limited institution service account".to_owned(),
@@ -926,7 +935,7 @@ pub(crate) fn execute_queued(
             return Ok(());
         }
         if let Some(uri) = authorization_url(bytes) {
-            crate::broker::publish(
+            crate::private_record::publish(
                 &target,
                 &target.join("cloud-progress.json"),
                 &serde_json::to_vec(&serde_json::json!({"id":job,"uri":uri}))
@@ -942,7 +951,7 @@ pub(crate) fn execute_queued(
     {
         let record = serde_json::json!({"schema":1,"id":id,"at":jiff::Timestamp::now().to_string(),"verified":false});
         let bytes = serde_json::to_vec(&record).map_err(|_| "cannot encode test result")?;
-        crate::broker::publish(
+        crate::private_record::publish(
             directory,
             &directory.join(format!("cloud-test-{id}.json")),
             &bytes,
@@ -1074,6 +1083,10 @@ fn tested_at(directory: &Path, id: &str) -> Option<String> {
 pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Action, String> {
     use elzevir_panel::CloudOperation as Panel;
     Ok(match operation {
+        Panel::StoreObject { id, binding, .. } => Action::StoreObject {
+            id: id.clone(),
+            binding: binding.clone(),
+        },
         Panel::SendGroup(targets, id) => Action::SendGroup {
             targets: targets.clone(),
             id: id.clone(),
@@ -1331,7 +1344,7 @@ mod tests {
             },
         )
         .unwrap();
-        crate::broker::publish(directory.path(),&pending_path(directory.path(),&connection),br#"{"Revision":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","State":"*all-set,1,false","Option":{"Name":"pass","IsPassword":true,"Required":true},"Error":""}"#).unwrap();
+        crate::private_record::publish(directory.path(),&pending_path(directory.path(),&connection),br#"{"Revision":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","State":"*all-set,1,false","Option":{"Name":"pass","IsPassword":true,"Required":true},"Error":""}"#).unwrap();
         let runner = Fake(RefCell::new(Vec::new()));
         answer(
             directory.path(),
@@ -1370,7 +1383,7 @@ mod tests {
             },
         )
         .unwrap();
-        crate::broker::publish(directory.path(),&pending_path(directory.path(),&connection),br#"{"Revision":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","State":"opaque-fictional-private-state","Option":{"Name":"config_token","Help":"rclone authorize secret-blob","Default":"fictional-private-token","Examples":[{"Value":"private-example","Help":"private-help"}]},"Error":""}"#).unwrap();
+        crate::private_record::publish(directory.path(),&pending_path(directory.path(),&connection),br#"{"Revision":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","State":"opaque-fictional-private-state","Option":{"Name":"config_token","Help":"rclone authorize secret-blob","Default":"fictional-private-token","Examples":[{"Value":"private-example","Help":"private-help"}]},"Error":""}"#).unwrap();
         let view = view(directory.path()).unwrap();
         let encoded = serde_json::to_string(&view).unwrap();
         for private in [

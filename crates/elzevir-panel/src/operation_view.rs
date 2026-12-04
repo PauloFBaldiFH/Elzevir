@@ -186,7 +186,10 @@ fn connection_rows(
     if !view.connections.is_empty() {
         rows.push(Line::from(m.get("cc-advanced")));
     }
-    if view.connections.is_empty() {
+    if let Some((destination, _)) = operations.and_then(|o| o.object_destination.as_ref()) {
+        rows.push(row(m, "storage-destination", Some(text(destination))));
+        rows.push(Line::from(m.get("storage-destination-help")));
+    } else if view.connections.is_empty() {
         rows.push(Line::from(m.get("cloud-no-connections")));
     }
     for c in &view.connections {
@@ -389,49 +392,18 @@ fn form_buttons(
     scene: &mut crate::ui::Scene,
     buttons: Rect,
 ) {
-    let enroll = matches!(
-        form.operation,
-        crate::Operation::Address(crate::AddressOperation::Enroll { .. })
-    );
-    let (confirm, cancel, settings) = if enroll {
-        let [confirm, cancel, settings] =
-            ratatui::layout::Layout::horizontal([ratatui::layout::Constraint::Fill(1); 3])
-                .spacing(1)
-                .areas(buttons);
-        (confirm, cancel, Some(settings))
-    } else {
-        let [confirm, cancel] =
-            ratatui::layout::Layout::horizontal([ratatui::layout::Constraint::Fill(1); 2])
-                .spacing(1)
-                .areas(buttons);
-        (confirm, cancel, None)
-    };
-    if let Some(settings) = settings {
-        Button::new(
-            messages.get("ac-broker-settings"),
-            Action::Key(KeyCode::F(2)),
-            Variant::Secondary,
-        )
-        .draw(frame, settings, scene);
-    }
+    let [confirm, cancel] =
+        ratatui::layout::Layout::horizontal([ratatui::layout::Constraint::Fill(1); 2])
+            .spacing(1)
+            .areas(buttons);
     let (key, variant) = match form.operation {
         crate::Operation::Restore { .. } => ("restore-validate", Variant::Primary),
         crate::Operation::ApplyRestore(_) => ("restore-confirm", Variant::Danger),
         crate::Operation::Server(crate::ServerAction::Stop) => ("desk-stop", Variant::Danger),
         crate::Operation::BackupNow { .. } => ("desk-create", Variant::Primary),
-        crate::Operation::CloudflareSetup { .. } => ("ac-publish", Variant::Primary),
-        crate::Operation::Address(crate::AddressOperation::Withdraw) => {
-            ("ac-withdraw", Variant::Danger)
-        }
         _ => ("desk-confirm", Variant::Primary),
     };
-    Button::new(messages.get(key), Action::Submit, variant)
-        .available(if form.needs_distinct_hosts() {
-            crate::ui::Availability::Disabled
-        } else {
-            crate::ui::Availability::Enabled
-        })
-        .draw(frame, confirm, scene);
+    Button::new(messages.get(key), Action::Submit, variant).draw(frame, confirm, scene);
     Button::new(
         messages.get("desk-cancel"),
         Action::Key(KeyCode::Esc),
@@ -447,6 +419,14 @@ fn destination_header(
     header: &mut Vec<Line<'static>>,
 ) {
     let destination = match &form.operation {
+        crate::Operation::Cloud(crate::CloudOperation::StoreObject {
+            id, destination, ..
+        }) => {
+            header.push(Line::from(format!("elzevir-{}.age", text(id))));
+            header.push(Line::from(text(destination)));
+            header.push(Line::from(messages.get("storage-review")));
+            None
+        }
         crate::Operation::Cloud(crate::CloudOperation::SendGroup(targets, _)) => {
             header.push(row(
                 messages,
@@ -497,54 +477,6 @@ fn destination_header(
             .any(|(label, value)| *label == "op-time" && value.is_empty())
     {
         header.push(Line::from(messages.get("schedule-after-pause")));
-    }
-}
-
-fn address_header(
-    panel: &Panel,
-    form: &crate::Form,
-    messages: &Messages,
-    header: &mut Vec<Line<'static>>,
-) {
-    if matches!(form.operation, crate::Operation::CloudflareSetup { .. }) {
-        header.push(Line::from(messages.get("ac-confirm-publish")));
-        header.push(Line::from(messages.get("ac-confirm-staff")));
-        if form.needs_distinct_hosts() {
-            header.push(Line::from(messages.get("ac-host-required")));
-        }
-    }
-    if panel.access_help == Some("address-terminal")
-        && matches!(
-            form.operation,
-            crate::Operation::Address(
-                crate::AddressOperation::Recover { .. } | crate::AddressOperation::Export { .. }
-            )
-        )
-    {
-        header.push(Line::from(messages.get("address-sftp")));
-    }
-    if matches!(
-        form.operation,
-        crate::Operation::Address(crate::AddressOperation::Enroll { .. })
-    ) {
-        if let Some(name) = form.values.get(2).filter(|s| !s.is_empty()) {
-            header.push(Line::from(messages.get("address-preview")));
-            header.push(Line::from(text(name)));
-        }
-        if let crate::Mode::Live(state) = &panel.mode {
-            let origin = state.institution.configured_listen.and_then(|mut addr| {
-                if addr.ip().is_unspecified() {
-                    addr.set_ip(if addr.is_ipv4() {
-                        std::net::Ipv4Addr::LOCALHOST.into()
-                    } else {
-                        std::net::Ipv6Addr::LOCALHOST.into()
-                    });
-                }
-                (addr.ip().is_loopback() && addr.port() != 0).then(|| format!("http://{addr}"))
-            });
-            header.push(row(messages, "address-origin", origin));
-        }
-        header.push(Line::from(messages.get("address-staff-setup")));
     }
 }
 
@@ -613,7 +545,6 @@ fn institution_header(
 fn form_header(panel: &Panel, form: &crate::Form, messages: &Messages) -> Vec<Line<'static>> {
     let mut header = vec![Line::from(messages.get(form.operation.key()))];
     institution_header(panel, form, messages, &mut header);
-    address_header(panel, form, messages, &mut header);
     destination_header(panel, form, messages, &mut header);
     if matches!(form.operation, crate::Operation::Restore { .. }) {
         header.push(Line::from(messages.get("restore-keys")));

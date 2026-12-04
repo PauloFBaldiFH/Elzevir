@@ -83,6 +83,14 @@ name = "quoted_printable"
 version = "=0.5.2"
 allow = ["0BSD"]
 
+# rustls-platform-verifier uses these Mozilla CA data on wasm32. The shipped
+# Linux and Windows binaries use platform roots. CDLA §2.1 requires the
+# agreement to accompany redistribution of the data.
+[[licenses.exceptions]]
+name = "webpki-root-certs"
+version = "=1.0.12"
+allow = ["CDLA-Permissive-2.0"]
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"

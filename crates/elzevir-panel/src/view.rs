@@ -139,19 +139,6 @@ pub(crate) fn interactive(
     scene.clear();
     let area = frame.area();
     ui::fill(frame, area, theme::muted());
-    if let Mode::Live(state) = &panel.mode
-        && panel.sharing_catalog()
-    {
-        crate::sharing::draw(
-            frame,
-            state.snapshot.as_ref().filter(|_| state.age_seconds <= 5),
-            messages,
-            ascii || area.width < 80,
-            panel.access_notice,
-            scene,
-        );
-        return;
-    }
     if too_small(area.width, area.height) {
         frame.render_widget(
             Paragraph::new(messages.get(if panel.form.is_some() {
