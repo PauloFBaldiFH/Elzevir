@@ -259,12 +259,7 @@ fn paths(args: &InitArgs) -> Result<Paths, String> {
 }
 
 fn validate_login(login: &str) -> Result<(), String> {
-    if login.is_empty()
-        || login.len() > 64
-        || !login
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
-    {
+    if !elzevir_app::staff::valid_login(login) {
         return Err(
             "login must contain 1 to 64 ASCII letters, digits, dots, underscores or hyphens"
                 .to_owned(),

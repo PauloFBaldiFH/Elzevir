@@ -6,7 +6,7 @@ Task 8.1 is delivered in four parts:
 
 - **8.1a**: the registry of profiles, giving a profile to an account, and the page that does both (items 1 to 9).
 - **8.1b**: holds, fines and staff accounts become permissions of their own, and the writer checks every command a staff member sends (items 10 to 12).
-- **8.1c**: the staff accounts on the page: creating, disabling and resetting passwords.
+- **8.1c**: the staff accounts on the page: creating, disabling and setting passwords (items 13 to 15).
 - **8.1d**: the switch maps Koha's `flags` and `user_permissions` to profiles and staff accounts, with a proof on the oracle.
 
 ## 1. Behavior
@@ -33,6 +33,9 @@ Task 8.1 is delivered in four parts:
     Migration 91 gives holds and fines to every account and profile with circulation, and staff accounts to every account and profile with administration, so no one loses what they could do. `elzevir init` and `elzevir add-staff` keep giving them along with circulation and administration; a profile then takes them away where the library wants.
 11. **The writer checks.** Every command a staff member sends carries their account, and the writer refuses it (`NotPermitted`, with the permission it needs) when that account lacks the staff interface or the command's permission (`WriteCommand::permission`). A patron's record opens with circulation or patrons, as its pages do. The check reads the account's permissions in the command's own transaction, so a profile changed a moment before applies. Commands with no account (the command line, the nightly runs, the switch, and a patron's own requests on the OPAC and the API) are not staff requests and pass.
 12. **The pages check.** Each staff page checks the same permission before it builds a command: the hold form of a patron's record needs holds, its account form needs fines, and the profiles page needs staff accounts. A staff member without them sees the record without those buttons, and a forged form gets 403.
+13. **Creating an account (8.1c).** The profiles page creates a staff account with a login, a first password and the profile it follows, in one command (`staff.open_account`). A login has 1 to 64 ASCII letters, digits, dots, underscores or hyphens (the rule of `elzevir init` and `add-staff`) and is unique; a password has 8 characters to 1,024 bytes and is stored only as its Argon2id hash. The audit log records the login, never the hash.
+14. **Disabling an account.** A disabled account keeps its login, profile, permissions and history (loans, notes and the audit log still name it), but it cannot log in, and the writer refuses its commands. Disabling ends its open sessions at once; enabling it gives everything back (`staff.set_active`). The login page says the account is disabled only after the right password, so it reveals nothing to someone guessing. Disabling the last enabled account that manages staff accounts is refused (item 6). Accounts are never deleted, because the history refers to them.
+15. **Setting a password.** Whoever manages staff accounts sets a new password for any account, their own included (`staff.set_password`); the account's open sessions end, so the old password stops working everywhere. The audit log records the account, never the hash. Koha: `members/member-password.pl` with `staffaccess`.
 
 ## 2. Edge cases
 
@@ -43,6 +46,8 @@ Task 8.1 is delivered in four parts:
 5. Giving an account the profile it already follows: accepted, and no account changes.
 6. Removing a profile no account follows: accepted.
 7. A staff member with circulation but not fines pays a debt, or with circulation but not holds places a hold: 403 from the page, and `NotPermitted` from the writer if the command is sent another way.
+8. A login with a space or an accent, a login already in use, or a password of 7 characters: refused with a message, and nothing is created.
+9. Someone who manages staff accounts disables their own account while another account also manages them: accepted, and their session ends.
 
 ## 3. Origin in Koha
 
