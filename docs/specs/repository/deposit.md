@@ -74,7 +74,9 @@ obtain the archive and `backup key` to export the recovery key through
 a separate channel. `backup verify --input ARQUIVO --recovery-key CHAVE`
 authenticates and verifies the copy. Run `backup restore --input ARQUIVO --recovery-key CHAVE
 --data-dir DESTINO --confirm-restore` with the destination institution
-initialized and stopped. Restore checks and installs objects before replacing
+initialized and stopped. On success it prints `{"state":"completed","next":...}`
+on standard output, like the other backup actions that print JSON.
+Restore checks and installs objects before replacing
 the catalog. It reuses intact objects and rejects collisions with different
 content. Object installation uses hard links on the destination's private
 volume and preserves 2 GiB of free space. A failure before the swap leaves the
@@ -138,3 +140,6 @@ server's single queue and the same transaction as the CLI. An upload reserves
 an institution slot and can commit the version only after the end of the form
 arrives. The upload uses the 1 GiB limit, the store's free-space reserve, and
 the expected revision displayed in the form. A retry retains the operation key.
+While the slot is taken, the upload answers 503 after reading at most 64 KiB of
+the form (for up to 2 seconds), so that a short request receives the refusal
+instead of a reset connection.
