@@ -1,0 +1,271 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `/equipe/circulacao/transferencias`: sending an Item to another branch by hand, the
+//! transfers on their way to the desk's branch, and cancelling one
+//! (docs/specs/circulation/transfers.md).
+
+use axum::Form;
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use elzevir_app::circulation_rules::{CirculationCommand, CirculationDeskError, CirculationOutput};
+use elzevir_app::holds::CheckinHold;
+use elzevir_app::transfers::{
+    IncomingTransfer, TransferId, TransferOutcome, TransferRequest, Transferred, is_late,
+};
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::hold::HoldMatch;
+use elzevir_web_templates::{DeskOption, I18n, IncomingRow, Notice, StaffTransfers};
+use jiff::civil::Date;
+use serde::Deserialize;
+
+use crate::circulation::{Opened, desks, now, ok, open, refusal_notices, refused};
+use crate::patrons::{shown, today};
+use crate::security::tokens_match;
+use crate::session::ActiveSession;
+use crate::{AppState, render};
+
+/// Query string of the page: the branch of the desk.
+#[derive(Deserialize)]
+pub(crate) struct TransfersParams {
+    biblioteca: Option<i64>,
+}
+
+/// The send and cancel buttons.
+#[derive(Deserialize)]
+pub(crate) struct TransferForm {
+    csrf: String,
+    desk: i64,
+    op: String,
+    #[serde(default)]
+    barcode: String,
+    to: Option<i64>,
+}
+
+/// What the page shows besides the lists.
+#[derive(Default)]
+struct View {
+    notices: Vec<Notice>,
+    anyway: Option<String>,
+    to: Option<BranchId>,
+}
+
+fn branch_name(branches: &[DeskOption], id: BranchId) -> String {
+    branches
+        .iter()
+        .find(|branch| branch.id == id.0)
+        .map(|branch| branch.name.clone())
+        .unwrap_or_default()
+}
+
+/// The reason as shown; one the interface does not know shows as stored.
+fn reason_text(t: &I18n, reason: &str) -> String {
+    match reason {
+        "Manual" => t.get("transfer-reason-manual"),
+        "ReturnToHome" => t.get("transfer-reason-return-to-home"),
+        "ReturnToHolding" => t.get("transfer-reason-return-to-holding"),
+        "Reserve" => t.get("transfer-reason-reserve"),
+        other => other.to_owned(),
+    }
+}
+
+fn incoming_row(t: &I18n, transfer: IncomingTransfer, today: Date) -> IncomingRow {
+    IncomingRow {
+        id: transfer.id.0,
+        barcode: transfer.barcode.unwrap_or_else(|| "—".to_owned()),
+        title: transfer.title,
+        call_number: transfer.call_number.unwrap_or_else(|| "—".to_owned()),
+        from: transfer.from,
+        late: is_late(&transfer.sent_at, today),
+        sent: shown(t, transfer.sent_at.date()),
+        reason: reason_text(t, &transfer.reason),
+    }
+}
+
+/// The notices of a transfer.
+fn sent_notices(
+    t: &I18n,
+    barcode: &str,
+    done: &Transferred,
+    to: BranchId,
+    branches: &[DeskOption],
+) -> Vec<Notice> {
+    let mut notices = Vec::new();
+    if done.returned_from.is_some() {
+        notices.push(ok(t.get("transfer-returned-first")));
+    }
+    notices.push(match done.outcome {
+        TransferOutcome::Sent { .. } => ok(t.get_texts(
+            "transfer-sent",
+            &[("barcode", barcode), ("branch", &branch_name(branches, to))],
+        )),
+        TransferOutcome::HoldFound(CheckinHold {
+            found: HoldMatch::Waiting(_),
+            ..
+        }) => refused(t.get("transfer-hold-waiting")),
+        TransferOutcome::HoldFound(CheckinHold { pickup, .. }) => refused(t.get_with(
+            "transfer-hold-found",
+            "branch",
+            &branch_name(branches, pickup),
+        )),
+    });
+    notices
+}
+
+async fn page(
+    state: &AppState,
+    session: &ActiveSession,
+    loans: Opened,
+    desk: Option<BranchId>,
+    view: View,
+) -> Response {
+    let desks = match desks(state, desk).await {
+        Ok(desks) => desks,
+        Err(response) => return response,
+    };
+    let Some(at) = desks
+        .iter()
+        .find(|desk| desk.selected)
+        .map(|desk| BranchId(desk.id))
+    else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let (_, _, loans) = loans;
+    let read = tokio::task::spawn_blocking(move || loans.transfers_to_receive(at)).await;
+    let Ok(Ok(incoming)) = read else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let t = &state.inner.i18n;
+    let day = today(state);
+    // The last destination stays chosen; else the first branch the desk is not at.
+    let to = view.to.filter(|to| *to != at).or_else(|| {
+        desks
+            .iter()
+            .map(|desk| BranchId(desk.id))
+            .find(|id| *id != at)
+    });
+    let destinations = desks
+        .iter()
+        .filter(|desk| desk.id != at.0)
+        .map(|desk| DeskOption {
+            id: desk.id,
+            name: desk.name.clone(),
+            selected: Some(BranchId(desk.id)) == to,
+        })
+        .collect();
+    let refused = view.notices.iter().any(|notice| notice.refused) && view.anyway.is_none();
+    let mut response = render(&StaffTransfers {
+        t,
+        csrf: &session.csrf,
+        desks,
+        destinations,
+        notices: view.notices,
+        anyway: view.anyway,
+        incoming: incoming
+            .into_iter()
+            .map(|transfer| incoming_row(t, transfer, day))
+            .collect(),
+    });
+    if refused && response.status() == StatusCode::OK {
+        *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
+    }
+    response
+}
+
+/// `GET /equipe/circulacao/transferencias`: the page, at the chosen desk.
+pub(crate) async fn transfers(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<TransfersParams>,
+) -> Response {
+    match open(&state, &headers) {
+        Ok(opened) => {
+            let session = opened.0.clone();
+            let desk = params.biblioteca.map(BranchId);
+            page(&state, &session, opened, desk, View::default()).await
+        }
+        Err(response) => *response,
+    }
+}
+
+/// `POST /equipe/circulacao/transferencias`: sends an Item, sends it although a hold wants
+/// it, or cancels an open transfer; then shows the page at the same desk.
+pub(crate) async fn change(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<TransferForm>,
+) -> Response {
+    let opened = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let session = opened.0.clone();
+    if !tokens_match(&session.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let desk = BranchId(form.desk);
+    let barcode = form.barcode.trim().to_owned();
+    let to = form.to.map(BranchId);
+    let command = match (form.op.as_str(), to) {
+        ("send" | "send-anyway", Some(to)) => CirculationCommand::Transfer(TransferRequest {
+            barcode: barcode.clone(),
+            from: desk,
+            to,
+            ignore_hold: form.op == "send-anyway",
+            at: now(&state),
+        }),
+        (op, _) => match op.strip_prefix("cancel:").and_then(|id| id.parse().ok()) {
+            Some(id) => CirculationCommand::CancelTransfer(TransferId(id)),
+            None => return StatusCode::BAD_REQUEST.into_response(),
+        },
+    };
+    let loans = Clone::clone(&opened.2);
+    let actor = session.identity.id;
+    let done = tokio::task::spawn_blocking(move || loans.circulate(actor, command)).await;
+    let t = &state.inner.i18n;
+    let mut view = View {
+        to,
+        ..View::default()
+    };
+    match done {
+        Ok(Ok(CirculationOutput::Transferred(sent))) => {
+            let names = match desks(&state, None).await {
+                Ok(names) => names,
+                Err(response) => return response,
+            };
+            if matches!(sent.outcome, TransferOutcome::HoldFound(_)) {
+                view.anyway = Some(barcode.clone());
+            }
+            view.notices = sent_notices(t, &barcode, &sent, to.unwrap_or(desk), &names);
+        }
+        Ok(Ok(CirculationOutput::TransferCancelled)) => {
+            view.notices = vec![ok(t.get("transfer-cancelled"))];
+        }
+        Ok(Ok(_)) => {}
+        Ok(Err(CirculationDeskError::Refused(refusal))) => {
+            view.notices = refusal_notices(t, &refusal);
+        }
+        Ok(Err(CirculationDeskError::Busy)) => {
+            view.notices = vec![refused(t.get("circulation-busy"))];
+        }
+        Ok(Err(CirculationDeskError::Unavailable(_))) | Err(_) => {
+            return StatusCode::SERVICE_UNAVAILABLE.into_response();
+        }
+    }
+    page(&state, &session, opened, Some(desk), view).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_reason_the_interface_does_not_know_shows_as_stored() {
+        let english = I18n::english().unwrap();
+        assert_eq!(reason_text(&english, "Manual"), "Sent by hand");
+        assert_eq!(reason_text(&english, "Reserve"), "For a hold");
+        assert_eq!(
+            reason_text(&english, "RotatingCollection"),
+            "RotatingCollection"
+        );
+    }
+}

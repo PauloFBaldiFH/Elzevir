@@ -173,6 +173,15 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn transfers_to_receive(
+        &self,
+        branch: BranchId,
+    ) -> Result<Vec<elzevir_app::transfers::IncomingTransfer>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::transfers::to_receive(c, branch))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn holding_branch(&self, item: ItemId) -> Result<Option<BranchId>, CirculationDeskError> {
         self.readers()
             .read(|c| {

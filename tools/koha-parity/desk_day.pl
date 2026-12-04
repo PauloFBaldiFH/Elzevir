@@ -15,7 +15,7 @@ use Getopt::Long qw( GetOptions );
 use JSON         qw( from_json to_json );
 
 use C4::Context;
-use C4::Circulation qw( AddIssue AddRenewal AddReturn CanBookBeIssued CanBookBeRenewed LostItem );
+use C4::Circulation qw( AddIssue AddRenewal AddReturn CanBookBeIssued CanBookBeRenewed LostItem transferbook );
 use C4::Reserves    qw( AddReserve CalculatePriority CanBookBeReserved CanItemBeReserved );
 use Koha::DateUtils qw( dt_from_string );
 use Koha::Account::CreditType;
@@ -109,6 +109,28 @@ sub checkin {
     my $found = $messages->{ResFound};
     my $hold  = $found ? "$found->{ResFound} borrowernumber $found->{borrowernumber}" : 'none';
     return "$state; $hold";
+}
+
+# Sends the Item by hand from the desk's branch, as circ/branchtransfers.pl does
+# (transfers.md, items 1 to 5): `ok` or `no`, the keys other than the hold, and the hold.
+sub transfer {
+    my ( $step, $item ) = @_;
+    my $from = $step->{from} // $item->holdingbranch;
+    desk($from);
+    my ( $sent, $messages ) = transferbook(
+        {
+            from_branch     => $from,
+            to_branch       => $step->{to},
+            barcode         => $item->barcode,
+            ignore_reserves => $step->{ignore_hold} ? 1 : 0,
+            trigger         => 'Manual',
+        }
+    );
+    my @keys = sort grep { exists $messages->{$_} }
+        qw( BadBarcode DestinationEqualsHolding NotAllowed WasReturned WasTransfered );
+    my $found = $messages->{ResFound};
+    my $hold  = $found ? "$found->{ResFound} borrowernumber $found->{borrowernumber}" : 'none';
+    return ( $sent ? 'ok' : 'no' ) . ' ' . ( @keys ? join( ',', @keys ) : '-' ) . "; $hold";
 }
 
 # Marks the Item lost from its page, as catalogue/updateitem.pl does with `cud-set_lost`.
@@ -206,7 +228,7 @@ for my $step (@$plan) {
     my $patron = defined $step->{borrowernumber} ? Koha::Patrons->find( $step->{borrowernumber} ) : undef;
     # The patron of a checkin, renewal or loss is the one who has the loan; a checkin of
     # an Item not on loan reads the account of the patron the step names, if any.
-    if ( ( $op eq 'checkin' || $op eq 'renew' || $op eq 'lose' ) && $item && $item->checkout ) {
+    if ( ( $op eq 'checkin' || $op eq 'renew' || $op eq 'lose' || $op eq 'transfer' ) && $item && $item->checkout ) {
         $patron = $item->checkout->patron;
     }
     my $at = $format->( dt_from_string() );
@@ -225,6 +247,8 @@ for my $step (@$plan) {
         $answer = $patron ? renew( $patron, $item ) : 'no_checkout';
     } elsif ( $op eq 'lose' ) {
         $answer = lose( $step, $item );
+    } elsif ( $op eq 'transfer' ) {
+        $answer = transfer( $step, $item );
     } elsif ( $op eq 'hold' ) {
         $answer = $patron ? hold( $step, $patron, $item ) : 'unknown';
     } else {

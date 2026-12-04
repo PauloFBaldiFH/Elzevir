@@ -262,7 +262,10 @@ fn checkin_notices(
 }
 
 /// The branches with their names, and the one the desk is at.
-async fn desks(state: &AppState, at: Option<BranchId>) -> Result<Vec<DeskOption>, Response> {
+pub(crate) async fn desks(
+    state: &AppState,
+    at: Option<BranchId>,
+) -> Result<Vec<DeskOption>, Response> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let Ok(Ok(codes)) = tokio::task::spawn_blocking(move || catalog.codes()).await else {
         return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
@@ -328,6 +331,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route(
             "/equipe/circulacao/situacoes",
             get(crate::item_status::status_names).post(crate::item_status::change_name),
+        )
+        .route(
+            "/equipe/circulacao/transferencias",
+            get(crate::transfers::transfers).post(crate::transfers::change),
         )
         .route(
             "/equipe/circulacao/separar",

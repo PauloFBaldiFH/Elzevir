@@ -396,6 +396,17 @@ pub trait LoanDesk: Send + Sync {
         filter: crate::holds_to_pull::PullFilter,
     ) -> Result<Vec<crate::holds_to_pull::PullListRow>, CirculationDeskError>;
 
+    /// The transfers on their way to `branch`, the oldest first
+    /// (docs/specs/circulation/transfers.md, item 6).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn transfers_to_receive(
+        &self,
+        branch: BranchId,
+    ) -> Result<Vec<crate::transfers::IncomingTransfer>, CirculationDeskError>;
+
     /// The branch an Item is at, as the desk of a checkout from its pill.
     ///
     /// # Errors
