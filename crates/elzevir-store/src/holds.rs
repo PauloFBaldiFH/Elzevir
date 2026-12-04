@@ -12,7 +12,7 @@ use elzevir_domain::catalog::{BranchId, InstanceId, ItemId, Money, PolicyId};
 use elzevir_domain::circulation_rules::{CirculationRule, RuleScopeKey};
 use elzevir_domain::hold::{
     CurrentHold, Found, HoldItem, HoldMatch, HoldPatron, HoldRequestFacts, HoldSettings,
-    HoldTarget, QueueState, QueuedHold, check_hold, hold_for_item, pickup_days,
+    HoldTarget, QueueState, QueuedHold, TransferLimit, check_hold, hold_for_item, pickup_days,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use jiff::civil::Date;
@@ -107,6 +107,27 @@ fn instance_items(connection: &Connection, instance: i64) -> rusqlite::Result<Ve
         .collect()
 }
 
+/// The transfer limits of the policies of `items` (docs/specs/circulation/transfers.md,
+/// item 15).
+fn limits_of<'a>(
+    connection: &Connection,
+    items: impl IntoIterator<Item = &'a HoldItem>,
+) -> rusqlite::Result<Vec<TransferLimit>> {
+    let mut policies: Vec<PolicyId> = items.into_iter().map(|item| item.policy).collect();
+    policies.sort_unstable();
+    policies.dedup();
+    let mut limits = Vec::new();
+    for policy in policies {
+        let pairs = crate::transfers::limits(connection, policy)?;
+        limits.extend(
+            pairs
+                .into_iter()
+                .map(|(from, to)| TransferLimit { policy, from, to }),
+        );
+    }
+    Ok(limits)
+}
+
 fn branches(connection: &Connection) -> rusqlite::Result<Vec<BranchId>> {
     let mut statement = connection.prepare_cached("SELECT id FROM branches ORDER BY id")?;
     statement
@@ -164,6 +185,7 @@ pub(crate) fn place_hold(connection: &Connection, request: &HoldRequest) -> Appl
     let rules = read_rules(connection).map_err(storage)?;
     let holds = current_holds(connection, request.patron).map_err(storage)?;
     let items = instance_items(connection, instance).map_err(storage)?;
+    let limits = limits_of(connection, &items).map_err(storage)?;
     let target = match request.level {
         HoldLevel::Item => HoldTarget::Item(ItemId(item)),
         HoldLevel::Record => HoldTarget::Record,
@@ -175,6 +197,7 @@ pub(crate) fn place_hold(connection: &Connection, request: &HoldRequest) -> Appl
         instance: InstanceId(instance),
         items: &items,
         branches: &branches,
+        limits: &limits,
         today,
     };
     // Koha's staff desk (`reserve/placerequest.pl`) does not look at the debt; the OPAC and
@@ -350,7 +373,8 @@ pub(crate) fn hold_at_checkin(
     item: &CheckinItem,
 ) -> rusqlite::Result<Option<CheckinHold>> {
     let queue = instance_queue(connection, item.instance)?;
-    let Some(found) = hold_for_item(rules, &queue, &item.item, item.not_for_loan) else {
+    let limits = limits_of(connection, [&item.item])?;
+    let Some(found) = hold_for_item(rules, &limits, &queue, &item.item, item.not_for_loan) else {
         return Ok(None);
     };
     let pickup = queue
@@ -566,7 +590,8 @@ pub(crate) fn hold_for_checkout(
     not_for_loan: i64,
 ) -> rusqlite::Result<Option<ItemHold>> {
     let queue = instance_queue(connection, instance)?;
-    let Some(found) = hold_for_item(rules, &queue, item, not_for_loan) else {
+    let limits = limits_of(connection, [item])?;
+    let Some(found) = hold_for_item(rules, &limits, &queue, item, not_for_loan) else {
         return Ok(None);
     };
     let patron = connection.query_row(

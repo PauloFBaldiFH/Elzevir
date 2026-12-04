@@ -73,7 +73,9 @@ const fn refusal_key(refusal: &HoldRefused) -> &'static str {
         HoldRefused::UnknownPatron | HoldRefused::UnknownBarcode | HoldRefused::WrongItem => {
             "opac-hold-unavailable"
         }
-        HoldRefused::UnknownBranch | HoldRefused::Rules(HoldRefusal::PickupNotValid) => {
+        // A transfer limit keeps the Item from that branch, so another may serve.
+        HoldRefused::UnknownBranch
+        | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
             "opac-hold-pickup"
         }
         // A patron gives no reason; a reason that is gone reads as the hold being gone.

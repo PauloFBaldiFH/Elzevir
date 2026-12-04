@@ -17,7 +17,7 @@ use elzevir_app::circulation_rules::{
 };
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
-use elzevir_app::holds::{HoldLevel, HoldRequest};
+use elzevir_app::holds::{CheckinHold, HoldLevel, HoldRefused, HoldRequest};
 use elzevir_app::loans::CheckinRefusal;
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk};
 use elzevir_app::patrons::{
@@ -29,7 +29,7 @@ use elzevir_app::transfers::{
 };
 use elzevir_domain::catalog::{BranchId, InstanceId, ItemId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
-use elzevir_domain::hold::HoldMatch;
+use elzevir_domain::hold::{HoldMatch, HoldRefusal};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
@@ -209,7 +209,20 @@ impl Library {
     }
 
     fn hold(&self, patron: PatronId, barcode: &str, pickup: BranchId) {
-        let done = submit(
+        let done = self.place_hold(patron, barcode, pickup);
+        assert!(matches!(
+            done,
+            Ok(WriteOutput::Circulation(CirculationOutput::HoldPlaced(_)))
+        ));
+    }
+
+    fn place_hold(
+        &self,
+        patron: PatronId,
+        barcode: &str,
+        pickup: BranchId,
+    ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+        submit(
             &self.store,
             WriteCommand::Circulation(CirculationCommand::PlaceHold(HoldRequest {
                 patron,
@@ -219,11 +232,34 @@ impl Library {
                 at: AT.parse().unwrap(),
                 by_patron: false,
             })),
-        );
-        assert!(matches!(
-            done,
-            Ok(WriteOutput::Circulation(CirculationOutput::HoldPlaced(_)))
-        ));
+        )
+    }
+
+    fn limit(&self, blocked: Vec<(BranchId, BranchId)>) {
+        let policy = self.store.codes().unwrap().policies.first().unwrap().id;
+        submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::SetTransferLimits(
+                TransferLimitsChange { policy, blocked },
+            )),
+        )
+        .unwrap();
+    }
+
+    /// The hold a check-in at `desk` finds.
+    fn checkin_hold(&self, barcode: &str, desk: BranchId) -> Option<CheckinHold> {
+        match submit(
+            &self.store,
+            WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+                barcode: barcode.to_owned(),
+                desk,
+                at: AT.parse().unwrap(),
+                record_local_use: false,
+            })),
+        ) {
+            Ok(WriteOutput::Circulation(CirculationOutput::CheckedIn(done))) => done.hold,
+            other => panic!("{other:?}"),
+        }
     }
 
     fn send(
@@ -439,4 +475,38 @@ fn a_transfer_limit_refuses_the_transfer_and_the_return_from_that_branch() {
             CirculationRefusal::Transfer(TransferRefusal::UnknownBranch)
         )))
     ));
+}
+
+#[test]
+fn a_transfer_limit_refuses_a_hold_and_passes_it_over_at_checkin() {
+    let dir = tempfile::tempdir().unwrap();
+    let library = library(&dir);
+    library.item("0001", "B1");
+    let (central, north) = (library.central, library.north);
+    let first = library.patron("000123", "Silva");
+    let second = library.patron("000124", "Souza");
+    // Placed before the limit: picked up at the north branch.
+    library.hold(first, "0001", north);
+    library.limit(vec![(central, north)]);
+    let refused = library.place_hold(second, "0001", north);
+    assert!(
+        matches!(
+            refused,
+            Err(CommandFailed::Rejected(WriteRefusal::Circulation(
+                CirculationRefusal::Hold(HoldRefused::Rules(HoldRefusal::CannotBeTransferred))
+            )))
+        ),
+        "{refused:?}"
+    );
+    library.hold(second, "0001", central);
+    // The check-in at the central branch passes over the hold the Item cannot reach.
+    let found = library.checkin_hold("0001", central).unwrap();
+    assert_eq!(found.pickup, central);
+    // At the north desk, the first hold is picked up where the Item is.
+    let found = library.checkin_hold("0001", north);
+    assert_eq!(found.map(|hold| hold.pickup), Some(north));
+    // Without the limit, the central check-in finds the first hold again.
+    library.limit(Vec::new());
+    let found = library.checkin_hold("0001", central).unwrap();
+    assert_eq!(found.pickup, north);
 }
