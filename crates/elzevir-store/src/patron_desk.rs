@@ -82,6 +82,7 @@ fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
         category_name: row.get(17)?,
         has_password: row.get(18)?,
         extra_lines: Vec::new(),
+        guarantors: elzevir_app::guarantors::Guarantors::default(),
         due_notices: DueNotices::default(),
         auto_renew: row.get(19)?,
     })
@@ -181,6 +182,7 @@ impl PatronDesk for ElzevirStore {
                 };
                 patron.fields.extra = crate::patron_fields::values_of(c, id.0)?;
                 patron.extra_lines = crate::patron_fields::lines_of(c, id.0, false)?;
+                patron.guarantors = crate::guarantors::read(c, id)?;
                 patron.due_notices = crate::due_notices::read(c, DueNoticeOwner::Patron(id))?;
                 Ok(Some(patron))
             })
@@ -232,7 +234,8 @@ impl PatronDesk for ElzevirStore {
             .read(|c| {
                 let mut statement = c.prepare_cached(
                     "SELECT c.id, c.name, c.enrolment_months, c.enrolment_until,
-                            (SELECT count(*) FROM patrons p WHERE p.category_id = c.id)
+                            (SELECT count(*) FROM patrons p WHERE p.category_id = c.id),
+                            c.guarantee, c.may_guarantee
                      FROM patron_categories c ORDER BY c.name, c.id",
                 )?;
                 let rows = statement.query_map([], |row| {
@@ -250,10 +253,29 @@ impl PatronDesk for ElzevirStore {
                         name: row.get(1)?,
                         enrolment,
                         patrons: u64::try_from(row.get::<_, i64>(4)?).unwrap_or(0),
+                        guarantee: elzevir_domain::guarantor::GuaranteeRule::from_number(
+                            row.get(5)?,
+                        ),
+                        may_guarantee: row.get::<_, i64>(6)? != 0,
                     })
                 })?;
                 rows.collect::<rusqlite::Result<Vec<_>>>()
             })
+            .map_err(unavailable)
+    }
+
+    fn guarantors(
+        &self,
+        id: PatronId,
+    ) -> Result<elzevir_app::guarantors::Guarantors, PatronDeskError> {
+        self.readers()
+            .read(|c| crate::guarantors::read(c, id))
+            .map_err(unavailable)
+    }
+
+    fn relationships(&self) -> Result<Vec<String>, PatronDeskError> {
+        self.readers()
+            .read(crate::guarantors::relationships)
             .map_err(unavailable)
     }
 

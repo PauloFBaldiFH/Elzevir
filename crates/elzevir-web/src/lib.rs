@@ -50,6 +50,7 @@ mod patron_card;
 mod patron_cards;
 mod patron_fields;
 mod patron_form;
+mod patron_guarantors;
 mod patron_holds;
 mod patron_login;
 mod patron_password;
@@ -542,6 +543,10 @@ pub fn router(state: AppState) -> Router {
 /// (docs/specs/opac/patron-account.md).
 fn patron_routes() -> Router<AppState> {
     Router::new()
+        .route(
+            "/equipe/leitores/{id}/fiadores",
+            get(patron_guarantors::form).post(patron_guarantors::save),
+        )
         .route(
             "/equipe/leitores/campos",
             get(patron_fields::page).post(patron_fields::change),

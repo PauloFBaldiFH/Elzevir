@@ -12,6 +12,7 @@ use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronDeskError, PatronQuery, PatronRefusal,
 };
 use elzevir_app::staff::Permission;
+use elzevir_domain::guarantor::GuaranteeRule;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_web_templates::{CategoryLine, I18n, StaffPatronCategories, StaffPatrons};
 use jiff::civil::Date;
@@ -175,6 +176,48 @@ pub(crate) struct CategoryForm {
     months: String,
     #[serde(default)]
     until: String,
+    /// `never`, `allowed` or `required` (docs/specs/circulation/guarantors.md, item 2).
+    #[serde(default)]
+    guarantee: String,
+    #[serde(default)]
+    may_guarantee: Option<String>,
+    /// The list of relationships, one per line (item 1).
+    #[serde(default)]
+    relationships: String,
+}
+
+/// The commands a form asks for, in order; `Err` with a refusal for a period that is
+/// neither months nor a date, an empty list for a form that makes no sense.
+fn category_commands(form: &CategoryForm) -> Result<Vec<PatronCommand>, PatronRefusal> {
+    if form.action == "relationships" {
+        let names = form
+            .relationships
+            .lines()
+            .map(str::trim)
+            .filter(|name| !name.is_empty())
+            .map(str::to_owned)
+            .collect();
+        return Ok(vec![PatronCommand::SetRelationships(names)]);
+    }
+    let mut commands: Vec<PatronCommand> = category_change(form)?
+        .into_iter()
+        .map(PatronCommand::ChangeCategory)
+        .collect();
+    if let ("update", Some(id)) = (form.action.as_str(), form.id) {
+        let rule = match form.guarantee.as_str() {
+            "allowed" => GuaranteeRule::Allowed,
+            "required" => GuaranteeRule::Required,
+            _ => GuaranteeRule::Never,
+        };
+        commands.push(PatronCommand::ChangeCategory(
+            CategoryChange::SetGuarantee {
+                category: PatronCategoryId(id),
+                rule,
+                may_guarantee: form.may_guarantee.is_some(),
+            },
+        ));
+    }
+    Ok(commands)
 }
 
 /// The change a form asks for; `Err` with a refusal for a period that is neither months
@@ -221,17 +264,22 @@ pub(crate) async fn change_category(
     if !tokens_match(&session.csrf, &form.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let change = match category_change(&form) {
-        Ok(Some(change)) => change,
-        Ok(None) => return (StatusCode::BAD_REQUEST, "unknown change").into_response(),
+    let commands = match category_commands(&form) {
+        Ok(commands) if commands.is_empty() => {
+            return (StatusCode::BAD_REQUEST, "unknown change").into_response();
+        }
+        Ok(commands) => commands,
         Err(refusal) => {
             return refused_page(&state, &session, desk, refusal).await;
         }
     };
     let actor = session.identity.id;
     let writer = Arc::clone(&desk);
+    // The rules follow the name and period, and stop at the first refusal.
     let outcome = tokio::task::spawn_blocking(move || {
-        writer.apply(actor, PatronCommand::ChangeCategory(change))
+        commands
+            .into_iter()
+            .try_fold(None, |_, command| writer.apply(actor, command).map(Some))
     })
     .await;
     match outcome {
@@ -269,8 +317,12 @@ async fn categories_page(
     saved: bool,
     refused: Option<&'static str>,
 ) -> Response {
-    let categories = match tokio::task::spawn_blocking(move || desk.categories()).await {
-        Ok(Ok(categories)) => categories,
+    let read = tokio::task::spawn_blocking(move || {
+        Ok::<_, PatronDeskError>((desk.categories()?, desk.relationships()?))
+    })
+    .await;
+    let (categories, relationships) = match read {
+        Ok(Ok(read)) => read,
         Ok(Err(error)) => return failed(&error),
         Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
@@ -292,9 +344,16 @@ async fn categories_page(
                     until,
                     patrons: t
                         .get_numbers("patron-category-patrons", &[("count", category.patrons)]),
+                    guarantee: match category.guarantee {
+                        GuaranteeRule::Never => "never",
+                        GuaranteeRule::Allowed => "allowed",
+                        GuaranteeRule::Required => "required",
+                    },
+                    may_guarantee: category.may_guarantee,
                 }
             })
             .collect(),
+        relationships: relationships.join("\n"),
         saved,
         refused,
     })
