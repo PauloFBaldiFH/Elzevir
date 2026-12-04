@@ -186,3 +186,18 @@ empty replacements and blank list entries require correction. A missing
 Work title and an invalid ISBN produce ordinary catalog validation errors.
 The writer must still review matches for the final ISBNs and enforce the
 confirmation contract before any preview becomes a catalog record.
+
+### Reviewing matches for the final identifiers
+
+After field selection, collect the preview's ISBNs, normalize ISBN-10 and
+ISBN-13 equivalents and keep each key once. The local read compares all
+keys in one SQLite snapshot. Show a matching Instance once, in ID order,
+even when several keys match. Retain its title, Instance ID and revision,
+and parent Work ID and revision. Retain the searched keys even for an empty
+result. Changing a key with no matches can still change the decision under
+review. Apply the existing 20-candidate limit across the entire result.
+
+Use the same observation when checking the writer's transaction. Two
+observations agree only if both are complete and their keys and candidates
+agree. Equality permits the next confirmation check. A known match still
+requires the operator's explicit distinct-edition decision.

@@ -197,3 +197,15 @@ availability (#459). The [native approval contract](../specs/catalog/ai-proposal
 is an independent review before changing the staff capture station. Once
 accepted, implement deterministic field selection and its application tests
 first. Writer confirmation and staff UI depend on that result.
+
+### IA4 final ISBN match review
+
+At `0f550452`, #462 supplies the validated native preview. Catalog
+availability work (#459) touches the shared application catalog module.
+The confirmation command and its consumers need a fresh compatibility
+review when that work lands. Independent work on the
+[final ISBN match read](../specs/catalog/ai-proposals.md#reviewing-matches-for-the-final-identifiers)
+uses the existing SQLite match keys and read pool. The next writer change
+must reread the snapshot inside the savepoint, check the staff grant and
+distinct-edition decision, and commit creation, attribution, effects and
+the retry receipt together.
