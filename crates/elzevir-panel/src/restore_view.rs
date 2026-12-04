@@ -211,6 +211,16 @@ fn webdav(
                 true,
             );
             top += 1;
+            if *state == "op-failed" {
+                line(
+                    ui.f,
+                    row(r, top, 1),
+                    m.get("storage-recovery-retry"),
+                    theme::TEXT,
+                    true,
+                );
+                top += 1;
+            }
             if *state == "op-completed" {
                 ui.buttons(
                     row(r, top, 1),
