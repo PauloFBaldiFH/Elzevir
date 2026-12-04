@@ -346,7 +346,7 @@ fn full_backup_moves_history_shared_objects_and_permissions_to_another_instituti
     assert_eq!(fs::read(&damaged).unwrap(), wrong);
     fs::remove_file(damaged).unwrap();
     assert!(run(t, &["maintain", "--apply"]).contains("first_observations=1 temporary=0 orphan=0"));
-    checked_backup(&restore);
+    assert_eq!(checked_backup(&restore)["state"], "completed");
     checked_backup(&restore); // safely reuse every installed object
     assert_eq!(
         run(t, &["download", &deposit, &primary, "--public"]),
