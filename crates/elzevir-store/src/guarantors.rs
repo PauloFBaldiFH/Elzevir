@@ -5,8 +5,10 @@
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::guarantors::{GuarantorLine, Guarantors};
 use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronRefusal};
+use elzevir_domain::catalog::Money;
+use elzevir_domain::checkout::{FamilyDebt, LimitedDebt};
 use elzevir_domain::guarantor::{
-    GuaranteeRule, Guarantor, GuarantorFacts, GuarantorRefusal, check_guarantors,
+    GuaranteeLimits, GuaranteeRule, Guarantor, GuarantorFacts, GuarantorRefusal, check_guarantors,
     read_relationships,
 };
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
@@ -56,20 +58,26 @@ pub(crate) fn set_relationships(connection: &Connection, names: &[String]) -> Ap
     Ok(PatronOutput::RelationshipsSet)
 }
 
-/// Sets a category's rules (item 2); patrons of a category that says never lose their
-/// guarantors (item 5).
+/// Sets a category's rules (item 2) and limits (item 10); patrons of a category that says
+/// never lose their guarantors (item 5).
 pub(crate) fn set_category(
     connection: &Connection,
     category: PatronCategoryId,
-    rule: GuaranteeRule,
-    may_guarantee: bool,
+    (rule, may_guarantee): (GuaranteeRule, bool),
+    limits: GuaranteeLimits,
 ) -> Applied {
     let changed = connection
         .execute(
             "UPDATE patron_categories SET guarantee = ?2, may_guarantee = ?3,
-                 row_version = row_version + 1
+                 guarantees_limit = ?4, family_limit = ?5, row_version = row_version + 1
              WHERE id = ?1",
-            params![category.0, rule.number(), i64::from(may_guarantee)],
+            params![
+                category.0,
+                rule.number(),
+                i64::from(may_guarantee),
+                limits.guarantees.map(|limit| limit.0),
+                limits.family.map(|limit| limit.0)
+            ],
         )
         .map_err(StoreError::from)?;
     if changed == 0 {
@@ -233,5 +241,62 @@ pub(crate) fn read(connection: &Connection, patron: PatronId) -> rusqlite::Resul
         guarantors,
         guarantees,
         missing,
+    })
+}
+
+/// What the patron's guarantees owe.
+const GUARANTEES_OWE: &str = "SELECT coalesce(sum(outstanding), 0) FROM account_lines
+     WHERE debit_type IS NOT NULL
+       AND patron_id IN (SELECT guarantee_id FROM patron_guarantors WHERE guarantor_id = ?1)";
+
+/// What the family owes: the patron's guarantors, or for a patron without any the
+/// guarantors of their guarantees, and all those guarantors' guarantees, each once.
+const FAMILY_OWES: &str = "WITH mine AS (
+         SELECT guarantor_id AS id FROM patron_guarantors
+         WHERE guarantee_id = ?1 AND guarantor_id IS NOT NULL),
+     guarantors AS (
+         SELECT id FROM mine
+         UNION SELECT other.guarantor_id FROM patron_guarantors own
+             JOIN patron_guarantors other ON other.guarantee_id = own.guarantee_id
+         WHERE own.guarantor_id = ?1 AND other.guarantor_id IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM mine)),
+     family AS (
+         SELECT id FROM guarantors
+         UNION SELECT guarantee_id FROM patron_guarantors
+         WHERE guarantor_id IN (SELECT id FROM guarantors))
+     SELECT coalesce(sum(outstanding), 0) FROM account_lines
+     WHERE debit_type IS NOT NULL AND patron_id IN (SELECT id FROM family)";
+
+/// What the patron's family owes, for each limit the patron's category sets (item 10).
+///
+/// Koha: `Koha::Patron::is_patron_inside_charge_limits` and `relationships_debt`, with
+/// the guarantors and this patron included.
+pub(crate) fn family_debt(
+    connection: &Connection,
+    patron: PatronId,
+) -> rusqlite::Result<FamilyDebt> {
+    let limits: Option<(Option<i64>, Option<i64>)> = connection
+        .query_row(
+            "SELECT c.guarantees_limit, c.family_limit
+             FROM patrons p JOIN patron_categories c ON c.id = p.category_id WHERE p.id = ?1",
+            [patron.0],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    let (guarantees, family) = limits.unwrap_or_default();
+    let debt = |limit: Option<i64>, sql: &str| -> rusqlite::Result<Option<LimitedDebt>> {
+        // A zero limit is off, as Koha's `||` falls through a category's zero.
+        let Some(limit) = limit.filter(|limit| *limit != 0) else {
+            return Ok(None);
+        };
+        let owed = connection.query_row(sql, [patron.0], |row| row.get(0))?;
+        Ok(Some(LimitedDebt {
+            owed: Money(owed),
+            limit: Money(limit),
+        }))
+    };
+    Ok(FamilyDebt {
+        guarantees: debt(guarantees, GUARANTEES_OWE)?,
+        family: debt(family, FAMILY_OWES)?,
     })
 }

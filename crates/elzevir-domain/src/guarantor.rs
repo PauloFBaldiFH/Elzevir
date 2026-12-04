@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::catalog::Money;
 use crate::patron::PatronId;
 
 /// Most guarantors of one patron.
@@ -47,6 +48,16 @@ impl GuaranteeRule {
             _ => Self::Never,
         }
     }
+}
+
+/// A category's limits on what a patron's family owes before the patron cannot borrow
+/// (docs/specs/circulation/guarantors.md, item 10); none is off.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct GuaranteeLimits {
+    /// What the patron's guarantees may owe (Koha: `noissueschargeguarantees`).
+    pub guarantees: Option<Money>,
+    /// What the patron's family may owe (Koha: `noissueschargeguarantorswithguarantees`).
+    pub family: Option<Money>,
 }
 
 /// Who answers for a patron.

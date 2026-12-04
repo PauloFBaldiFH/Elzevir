@@ -23,6 +23,8 @@
       {% call period(category.months, category.until) %}{% endcall %}
       <label>{{ t.get("guarantee-rule") }} <select name="guarantee"><option value="never"{% if category.guarantee == "never" %} selected{% endif %}>{{ t.get("guarantee-rule-never") }}</option><option value="allowed"{% if category.guarantee == "allowed" %} selected{% endif %}>{{ t.get("guarantee-rule-allowed") }}</option><option value="required"{% if category.guarantee == "required" %} selected{% endif %}>{{ t.get("guarantee-rule-required") }}</option></select></label>
       <label><input type="checkbox" name="may_guarantee" value="1"{% if category.may_guarantee %} checked{% endif %}> {{ t.get("guarantee-may-guarantee") }}</label>
+      <label>{{ t.get("guarantee-limit-guarantees") }} <input type="text" name="guarantees_limit" value="{{ category.guarantees_limit }}" inputmode="decimal" size="8" maxlength="12"></label>
+      <label>{{ t.get("guarantee-limit-family") }} <input type="text" name="family_limit" value="{{ category.family_limit }}" inputmode="decimal" size="8" maxlength="12"></label>
       <span class="form-hint">{{ category.patrons }}</span>
       <button type="submit" name="action" value="update">{{ t.get("registries-save") }}</button>
       <button type="submit" name="action" value="delete" formnovalidate>{{ t.get("registries-delete") }}</button>
