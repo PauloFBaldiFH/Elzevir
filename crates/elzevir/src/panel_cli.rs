@@ -294,6 +294,9 @@ impl Collector {
                     (crate::operations::State::Failed, Some(StorageFailure::Integrity)) => {
                         "storage-failed-integrity"
                     }
+                    (crate::operations::State::Failed, Some(StorageFailure::RemoteDenied)) => {
+                        "storage-failed-denied"
+                    }
                     (crate::operations::State::Failed, Some(StorageFailure::RemoteMissing)) => {
                         "storage-failed-missing"
                     }

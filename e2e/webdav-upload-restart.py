@@ -32,6 +32,9 @@ class Destination(BaseHTTPRequestHandler):
 
     def do_PROPFIND(self):
         self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.server.deny_method == self.command:
+            self.send_error(403)
+            return
         if not self.server.object.exists():
             self.send_error(404)
             return
@@ -47,6 +50,9 @@ class Destination(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.reads += 1
+        if self.server.deny_method == self.command:
+            self.send_error(403)
+            return
         if not self.server.object.exists():
             self.send_error(404)
             return
@@ -173,6 +179,12 @@ def exercise(binary, root, server, env):
                 destination.mkdir()
                 recover["action"]["folder"] = str(destination)
                 stored_receipt = receipt.read_bytes()
+                for method, command in (("PROPFIND", send), ("GET", recover)):
+                    server.deny_method = method
+                    failure = wait_job(info, start_job(info, command), "failed")
+                    assert failure.get("storage_failure") == "remote_denied", (method, failure)
+                    assert not list(destination.iterdir()) and receipt.read_bytes() == stored_receipt
+                server.deny_method = None
                 server.object.unlink()
                 failure = wait_job(info, start_job(info, recover), "failed")
                 assert failure.get("storage_failure") == "remote_missing", failure
@@ -210,6 +222,7 @@ def main(binary):
             server.socket = tls.wrap_socket(server.socket, server_side=True)
             server.object = root / "object"
             server.stored, server.release = threading.Event(), threading.Event()
+            server.deny_method = None
             server.interrupt_download = False
             server.puts = server.reads = 0
             threading.Thread(target=server.serve_forever, daemon=True).start()
