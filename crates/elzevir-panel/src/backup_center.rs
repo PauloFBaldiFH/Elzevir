@@ -46,7 +46,7 @@ pub struct BackupCenter {
     pub(crate) offset: usize,
     pub(crate) schedule: Option<crate::CloudTarget>,
     pub(crate) provider_query: String,
-    pub(crate) recovery_index: usize,
+    pub(crate) recovery_id: Option<String>,
     pub(crate) waiting_ack: bool,
 }
 
@@ -63,7 +63,7 @@ pub(crate) enum Command {
     EditSchedule(u128, bool),
     RestoreArchive(u128),
     OpenRecovered,
-    RecoverySelect(bool),
+    RecoverySelect(u128, bool),
     RecoverObject(u128),
     ReviewRestore(u128),
     RestoreDownload(u128, u128),
@@ -219,11 +219,14 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
                 }));
             }
         }
-        Command::RecoverySelect(next) => {
-            let len = ops.map_or(0, |o| o.recovery_copies.len());
-            if len > 0 {
-                panel.backups.recovery_index =
-                    crate::cycle(panel.backups.recovery_index.min(len - 1), len, next);
+        Command::RecoverySelect(current, next) => {
+            let Some(ops) = ops else { return };
+            let copies = &ops.recovery_copies;
+            let current = format!("{current:032x}");
+            if let Some(index) = copies.iter().position(|(id, _)| *id == current) {
+                panel.backups.recovery_id = copies
+                    .get(crate::cycle(index, copies.len(), next))
+                    .map(|(id, _)| id.clone());
             }
         }
         Command::RecoverObject(id) => {

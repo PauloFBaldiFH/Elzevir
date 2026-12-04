@@ -994,3 +994,24 @@ fn compact_addresses_only_offers_local_checks() {
         assert!(panel.form.is_none() && panel.diagnostics.requested.is_none());
     }
 }
+
+#[test]
+fn compact_restore_shows_the_full_receipt_id_and_time() {
+    let mut panel = connected();
+    panel.section = elzevir_panel::Section::Backup;
+    panel.backups.page = elzevir_panel::BackupPage::Restore;
+    let id = "0123456789abcdef0123456789abcdef";
+    let at = "2026-12-04 03:45 UTC";
+    if let Mode::Live(state) = &mut panel.mode {
+        state.snapshot.as_mut().unwrap().operations.recovery_copies = vec![(id.into(), at.into())];
+    }
+    for lang in ["pt-BR", "en"] {
+        let rendered = sized_screen(&panel, lang, 80, 24);
+        assert!(
+            rendered
+                .lines()
+                .any(|line| line.contains(at) && line.contains(id)),
+            "{rendered}"
+        );
+    }
+}
