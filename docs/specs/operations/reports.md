@@ -122,6 +122,18 @@ Use `count(DISTINCT instance_id)` and `count(DISTINCT work_id)` for the number
 of represented Instances and Works in the preview sample. Entities with no
 sampled Item do not contribute. Existing v1 reports keep their five fields.
 
+**Works without Items** and **Instances without Items** open editable block reports
+with `has_items = :value` and a starting value of zero. The `works_v1` source
+exposes `work_id, hub_id, has_items`, including Works with no Instances. The
+`instances_v1` source exposes `instance_id, work_id, hub_id, has_items`,
+including Instances without Items. A missing Hub is NULL. The flag is one if
+any Item exists, including a withdrawn Item. The first column identifies each
+source row and determines its order. Filters can use the flag even when omitted
+from the output. The preview samples the first 1,000 source entities. Browsing,
+full counts and block downloads cover every matching entity. The full-count
+chart groups by presence of Items. Full JSON downloads identify these populations
+with `scope` values `full_works` and `full_instances`.
+
 **Find an operator** filters the block palette by its displayed name (ignoring
 case and accents) or by an exact comparison symbol such as `<=`. Press Enter
 to focus the first match. Selecting an operator and applying it to a condition

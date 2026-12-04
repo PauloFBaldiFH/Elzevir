@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Version one of the bounded Item report definition and its analytical catalog.
+//! Bounded block report definitions compiled against a versioned analytical source.
 
 use serde::{Deserialize, Serialize};
 
@@ -94,7 +94,7 @@ impl Definition {
             sql.push_str(&filter.emit(source, 1, &mut 0)?);
         }
         sql.push_str("\nORDER BY ");
-        sql.push_str(Field::ROW_KEY.name());
+        sql.push_str(source.row_key().name());
         Some(sql)
     }
 }
@@ -106,9 +106,9 @@ pub struct Preview {
     pub columns: Vec<String>,
     /// Up to 100 rows.
     pub rows: Vec<Vec<Option<Cell>>>,
-    /// Number of source Items in the analytical snapshot.
+    /// Number of source entities in the analytical snapshot.
     pub sampled: usize,
-    /// More Items existed at snapshot time.
+    /// More entities existed at snapshot time.
     pub partial_source: bool,
     /// At least one additional result row exists.
     pub partial_result: bool,

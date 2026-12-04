@@ -23,7 +23,7 @@ try {
   await page.click("form.login button[type=submit]");
   await page.waitForURL(base + "/equipe");
   await page.goto(base + "/equipe/relatorios");
-  await page.getByRole("link", {name:"Inventory report studio"}).click();
+  await page.getByRole("link", {name:"Report Studio"}).click();
   await page.waitForURL("**/equipe/relatorios/estudio");
   const title = process.env.ELZEVIR_REPORT_NAME || "Available inventory sample";
   const definition = page.locator('input[name="definition"]');
@@ -31,6 +31,34 @@ try {
   assert.deepEqual(await page.locator("[data-field]").evaluateAll(nodes => nodes.map(el => el.dataset.field)), v1Fields);
   const newReport = page.getByRole("link", {name:"New report / My reports"});
   const templates = page.getByText("Report templates", {exact:true});
+  for (const [name, source, key, scope] of [
+    ["Works without Items", "works_v1", "work_id", "full_works"],
+    ["Instances without Items", "instances_v1", "instance_id", "full_instances"],
+  ]) {
+    await templates.click();
+    const link = page.getByRole("link", {name, exact:true});
+    await link.focus();
+    await page.keyboard.press("Enter");
+    const original = JSON.parse(await definition.inputValue());
+    assert.deepEqual(original.filter, {equal:"has_items"});
+    await page.locator('button[value="to_sql"]').click();
+    const sql = await page.locator("#studio-sql").inputValue();
+    assert.ok(sql.includes("FROM " + source) && sql.endsWith("ORDER BY " + key));
+    await page.locator('button[value="to_blocks"]').click();
+    assert.deepEqual(JSON.parse(await definition.inputValue()), original);
+    await page.locator('button[value="count"]').click();
+    const count = Number(await page.getByRole("status").filter({hasText:"Matching rows:"}).locator("strong").innerText());
+    assert.equal(await page.getByRole("meter", {name:"Without Items", exact:true}).getAttribute("value"), String(count));
+    const download = page.waitForEvent("download");
+    await page.locator('button[value="full_json"]').click();
+    const data = JSON.parse(await readFile(await (await download).path(), "utf8"));
+    assert.equal(data.scope, scope);
+    assert.equal(data.rows.length, count);
+    assert.deepEqual(data.columns, original.columns);
+    assert.equal(new Set(data.rows.map(row => row[0])).size, count);
+    assert.ok(data.rows.every(row => row.at(-1) === 0));
+    await newReport.click();
+  }
   await templates.click();
   await page.getByRole("link", {name:"Item bibliographic relationships"}).click();
   const bibliographic = JSON.parse(await definition.inputValue());
