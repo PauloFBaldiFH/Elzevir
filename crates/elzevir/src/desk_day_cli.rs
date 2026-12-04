@@ -133,6 +133,17 @@ fn patron(
         .ok_or_else(|| format!("the patron {borrowernumber} did not come")))
 }
 
+/// The branch of a Koha `branchcode`; a branch that did not come is a gap.
+fn desk_branch(
+    store: &ElzevirStore,
+    code: &str,
+) -> Result<Result<elzevir_domain::catalog::BranchId, String>, String> {
+    Ok(store
+        .desk_branch(code)
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| format!("the branch {code} did not come")))
+}
+
 fn owed(store: &ElzevirStore, patron: Option<PatronId>) -> Result<Option<Money>, String> {
     patron
         .map(|patron| store.owed_by(patron).map_err(|e| e.to_string()))
@@ -158,7 +169,13 @@ fn replay(
         Step::Checkin {
             itemnumber,
             borrowernumber,
-        } => checkin(store, (itemnumber, borrowernumber), at, local_use),
+            desk,
+        } => checkin(
+            store,
+            (itemnumber, borrowernumber, desk.as_deref()),
+            at,
+            local_use,
+        ),
         Step::Lose { itemnumber, lost } => lose(store, (itemnumber, lost), at),
         Step::Renew { itemnumber } => renew(store, itemnumber, at, base),
         Step::Hold {
@@ -227,13 +244,18 @@ fn checkout(
 
 fn checkin(
     store: &ElzevirStore,
-    (itemnumber, borrowernumber): (u64, Option<u64>),
+    (itemnumber, borrowernumber, desk): (u64, Option<u64>, Option<&str>),
     at: Zoned,
     record_local_use: bool,
 ) -> Replayed {
     let item = match item(store, itemnumber)? {
         Ok(item) => item,
         Err(gap) => return Ok(Err(gap)),
+    };
+    let desk = match desk.map(|code| desk_branch(store, code)).transpose()? {
+        None => item.holding,
+        Some(Ok(desk)) => desk,
+        Some(Err(gap)) => return Ok(Err(gap)),
     };
     // Not on loan, the patron named by the step is the one whose account the day reads.
     let reader = match (item.borrower, borrowernumber) {
@@ -248,7 +270,7 @@ fn checkin(
         store,
         CirculationCommand::Checkin(CheckinRequest {
             barcode: item.barcode,
-            desk: item.holding,
+            desk,
             at,
             record_local_use,
         }),
@@ -298,12 +320,7 @@ fn transfer(
         Ok(item) => item,
         Err(gap) => return Ok(Err(gap)),
     };
-    let branch = |code: &str| -> Result<Result<_, String>, String> {
-        Ok(store
-            .desk_branch(code)
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| format!("the branch {code} did not come")))
-    };
+    let branch = |code: &str| desk_branch(store, code);
     let from = match from.map(branch).transpose()? {
         None => item.holding,
         Some(Ok(from)) => from,
