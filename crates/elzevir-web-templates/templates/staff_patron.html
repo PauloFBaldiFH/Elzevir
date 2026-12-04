@@ -57,6 +57,17 @@
     <h2 class="column-head" id="patron-group-identity">{{ t.get("patron-group-identity") }}</h2>
     {% if header.identity.is_empty() %}<p class="patron-fields-empty">{{ t.get("patron-group-empty") }}</p>{% else %}<dl class="patron-fields">{% for (label, value) in header.identity %}<dt>{{ t.get(label) }}</dt><dd>{{ value }}{% if *label == "patron-cpf" && header.cpf_hidden %} <button type="submit" class="cpf-show" formaction="/equipe/leitores/{{ id }}/cpf" formnovalidate>{{ t.get("patron-cpf-show") }}</button>{% endif %}</dd>{% endfor %}</dl>{% endif %}
   </section>
+  {% if !header.guarantors.is_empty() || !header.guarantees.is_empty() || header.guarantor_missing %}
+  <section aria-labelledby="patron-group-guarantors">
+    <h2 class="column-head" id="patron-group-guarantors">{{ t.get("guarantors-title") }}</h2>
+    {% if header.guarantor_missing %}<p class="codes-alert codes-refused" role="alert">{{ t.get("guarantor-missing") }}</p>{% endif %}
+    {% if edit_url.is_some() %}<p><a href="/equipe/leitores/{{ id }}/fiadores">{{ t.get("guarantors-change") }}</a></p>{% endif %}
+    <dl class="patron-fields">
+    {% for line in header.guarantors %}<dt>{{ t.get("guarantor-of") }}{% if !line.relationship.is_empty() %} ({{ line.relationship }}){% endif %}</dt><dd>{% if let Some(link) = line.link %}<a href="{{ link }}">{{ line.name }}</a>{% else %}{{ line.name }} <span class="form-hint">{{ t.get("guarantor-outside") }}</span>{% endif %}</dd>{% endfor %}
+    {% for line in header.guarantees %}<dt>{{ t.get("guarantee-of") }}{% if !line.relationship.is_empty() %} ({{ line.relationship }}){% endif %}</dt><dd>{% if let Some(link) = line.link %}<a href="{{ link }}">{{ line.name }}</a>{% else %}{{ line.name }}{% endif %}</dd>{% endfor %}
+    </dl>
+  </section>
+  {% endif %}
   {% if !header.extra.is_empty() %}
   <section aria-labelledby="patron-group-extra">
     <h2 class="column-head" id="patron-group-extra">{{ t.get("patron-group-extra") }}</h2>

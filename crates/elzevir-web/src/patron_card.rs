@@ -7,7 +7,7 @@ use elzevir_app::loans::{LoanUrgency, PatronLoan};
 use elzevir_app::patrons::{Patron, PatronRow, ReadingHistory};
 use elzevir_domain::catalog::Money;
 use elzevir_domain::patron::is_expired;
-use elzevir_web_templates::{I18n, LoanLine, PatronHeader, PatronLine, StatusChip};
+use elzevir_web_templates::{GuarantorRow, I18n, LoanLine, PatronHeader, PatronLine, StatusChip};
 use jiff::Zoned;
 
 use crate::circulation::{due_text, money};
@@ -175,7 +175,22 @@ pub(crate) fn header(
             .iter()
             .map(|line| (line.name.clone(), line.value.clone()))
             .collect(),
+        guarantors: family(&patron.guarantors.guarantors),
+        guarantees: family(&patron.guarantors.guarantees),
+        guarantor_missing: patron.guarantors.missing,
     }
+}
+
+/// The links as the page shows them, each patron with their page.
+fn family(lines: &[elzevir_app::guarantors::GuarantorLine]) -> Vec<GuarantorRow> {
+    lines
+        .iter()
+        .map(|line| GuarantorRow {
+            link: line.patron.map(|id| format!("/equipe/leitores/{}", id.0)),
+            name: line.name.clone(),
+            relationship: line.relationship.clone(),
+        })
+        .collect()
 }
 
 /// One patron of the search: a line in the compact view, a card in the full one. Nothing
