@@ -7,8 +7,8 @@ A library may register a minor only with an adult who answers for them: the **gu
 Task 8.3 is delivered in four parts:
 
 - **8.3a**: the list of relationships, the categories' rules and the guarantors of a patron, on the desk (items 1 to 9).
-- **8.3b**: the guarantees' debt at the guarantor's checkout (items 10 to 12).
-- **8.3c**: the guarantee lets the guarantor see their loans and fines on the OPAC (items 13 and 14).
+- **8.3b**: the guarantees' debt and the family debt at checkout (items 10 to 12).
+- **8.3c**: the guarantee lets the guarantor see their loans and fines on the OPAC (items 13 and 14), and the SIP2 patron status counts the family debt (item 12).
 - **8.3d**: the switch brings the relationships, the rules, the links and the choices of the guarantees, with the proof on the oracle (item 15).
 
 ## 1. Behavior
@@ -37,11 +37,11 @@ Task 8.3 is delivered in four parts:
 
 ### The guarantees' debt (8.3b)
 
-10. **Two limits**, each in cents and off by default, as Koha's preferences, with a category value that takes their place (Koha: `categories.noissueschargeguarantees` and `noissueschargeguarantorswithguarantees`):
-    - **guarantees' debt** (Koha: `NoIssuesChargeGuarantees`): what the patron's guarantees owe;
-    - **family debt** (Koha: `NoIssuesChargeGuarantorsWithGuarantees`): what the patron, their guarantors and all those guarantors' guarantees owe, each person counted once (Koha: `Koha::Patron::relationships_debt`).
-11. **At checkout**, a debt above a limit refuses the checkout, or asks the staff to confirm it when the library allows overriding the debt limit; with "every debt asks to confirm", any debt above zero asks (Koha: `DEBT_GUARANTEES` and `DEBT_GUARANTORS` of `CanBookBeIssued`). The debt counted is what blocks a patron's own checkout: the account lines that are not rental charges the library lets through (Koha: `non_issues_charges`).
-12. **SIP2 and holds** do not look at these limits, as in Koha.
+10. **Two limits** per category, in cents, set on the categories screen; empty or zero is off, the default (Koha: `categories.noissueschargeguarantees` and `noissueschargeguarantorswithguarantees`, with the preferences `NoIssuesChargeGuarantees` and `NoIssuesChargeGuarantorsWithGuarantees` where a category has none; the switch brings the preference into each category without its own value, item 15). The limits of the borrowing patron's category count:
+    - **guarantees' debt**: what the patron's guarantees owe;
+    - **family debt**: what the patron's guarantors owe, or for a patron without guarantors what the guarantors of their guarantees owe (the patron among them), plus what all those guarantors' guarantees owe, each person counted once (Koha: `Koha::Patron::relationships_debt` with the guarantors and the patron included). A patron with no links has no family debt, and an outside person owes nothing.
+11. **At checkout**, a debt above a limit refuses the checkout, or asks the staff to confirm it when the library allows overriding the debt limit; with "every debt asks to confirm", any debt above zero asks (Koha: `DEBT_GUARANTEES` and `DEBT_GUARANTORS` of `CanBookBeIssued`, checked before the patron's own `DEBT`). The debt counted is what blocks a patron's own checkout: their outstanding debits.
+12. **SIP2 checkout** goes through the same check: a refusal answers `Issue failed : DEBT_GUARANTEES` (or `DEBT_GUARANTORS`), and a debt that asks answers `Item cannot be issued: DEBT_GUARANTEES`, as in Koha's `C4::SIP::ILS::Transaction::Checkout`. The SIP2 patron status shows the family debt in the fee amount and blocks on it (Koha: `C4::SIP::ILS::Patron`, "on related accounts"), delivered with 8.3c. **Holds** do not look at these limits, as in Koha.
 
 ### What the guarantor sees (8.3c)
 
@@ -63,7 +63,7 @@ Task 8.3 is delivered in four parts:
 7. Moving a guarantee to a category that says never: their guarantors go.
 8. Anonymizing a guarantor: the guarantee loses that guarantor, and keeps the others.
 9. A guarantee of two guarantors who also guarantee their sibling: the family debt counts each person once.
-10. The family debt with the limit at zero or unset: no check.
+10. The family debt with the limit at zero or unset: no check. A negative limit is refused.
 
 ## 3. Origin in Koha
 

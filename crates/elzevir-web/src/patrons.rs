@@ -12,12 +12,14 @@ use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronDesk, PatronDeskError, PatronQuery, PatronRefusal,
 };
 use elzevir_app::staff::Permission;
-use elzevir_domain::guarantor::GuaranteeRule;
+use elzevir_domain::catalog::Money;
+use elzevir_domain::guarantor::{GuaranteeLimits, GuaranteeRule};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_web_templates::{CategoryLine, I18n, StaffPatronCategories, StaffPatrons};
 use jiff::civil::Date;
 use serde::Deserialize;
 
+use crate::patron_account::typed_amount;
 use crate::patron_card::{ZoomScreen, patron_line, zoom};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -184,6 +186,29 @@ pub(crate) struct CategoryForm {
     /// The list of relationships, one per line (item 1).
     #[serde(default)]
     relationships: String,
+    /// What the guarantees may owe, empty for no limit (item 10).
+    #[serde(default)]
+    guarantees_limit: String,
+    /// What the family may owe, empty for no limit (item 10).
+    #[serde(default)]
+    family_limit: String,
+}
+
+/// A limit typed on the categories screen; `Ok(None)` when empty.
+fn typed_limit(text: &str) -> Result<Option<Money>, PatronRefusal> {
+    if text.trim().is_empty() {
+        return Ok(None);
+    }
+    typed_amount(text)
+        .map(Some)
+        .ok_or(PatronRefusal::BadCategory)
+}
+
+/// A limit as its input shows it: empty for none.
+fn shown_limit(limit: Option<Money>) -> String {
+    limit.map_or_else(String::new, |Money(cents)| {
+        format!("{},{:02}", cents / 100, cents % 100)
+    })
 }
 
 /// The commands a form asks for, in order; `Err` with a refusal for a period that is
@@ -214,6 +239,10 @@ fn category_commands(form: &CategoryForm) -> Result<Vec<PatronCommand>, PatronRe
                 category: PatronCategoryId(id),
                 rule,
                 may_guarantee: form.may_guarantee.is_some(),
+                limits: GuaranteeLimits {
+                    guarantees: typed_limit(&form.guarantees_limit)?,
+                    family: typed_limit(&form.family_limit)?,
+                },
             },
         ));
     }
@@ -350,6 +379,8 @@ async fn categories_page(
                         GuaranteeRule::Required => "required",
                     },
                     may_guarantee: category.may_guarantee,
+                    guarantees_limit: shown_limit(category.limits.guarantees),
+                    family_limit: shown_limit(category.limits.family),
                 }
             })
             .collect(),
