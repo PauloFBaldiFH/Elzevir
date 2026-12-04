@@ -583,7 +583,7 @@ pub(crate) fn request_origin(state: &AppState, headers: &HeaderMap) -> Option<St
     valid.then(|| format!("{scheme}://{host}"))
 }
 
-/// The other title, forms and audience of the family's first Work.
+/// The other title, forms, audience, coverage and summary of the family's first Work.
 fn compact_meta(row: &FamilyRow) -> CompactMeta {
     row.works
         .first()
@@ -591,6 +591,8 @@ fn compact_meta(row: &FamilyRow) -> CompactMeta {
             other_title: work.other_titles.first().cloned(),
             genres: (!work.genres.is_empty()).then(|| work.genres.join(" / ")),
             audience: work.audience.clone(),
+            coverage: (!work.coverage.is_empty()).then(|| work.coverage.join(" / ")),
+            summary: work.summary.clone(),
         })
 }
 
@@ -764,6 +766,8 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         edition: instance.edition.clone(),
         imprint,
         extent: instance.extent.clone(),
+        responsibility: instance.responsibility.clone(),
+        series: instance.series.clone(),
         isbn: instance.isbn.clone(),
         material: material_badges(instance.material),
         icon: item_icon(instance.material),

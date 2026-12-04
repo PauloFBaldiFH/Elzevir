@@ -252,6 +252,8 @@ mod tests {
                 other_titles: Vec::new(),
                 genres: Vec::new(),
                 audience: None,
+                summary: None,
+                coverage: Vec::new(),
                 subjects: Vec::new(),
                 instances: vec![FamilyInstance {
                     id: InstanceId(1),
@@ -262,6 +264,8 @@ mod tests {
                     publisher: None,
                     date: None,
                     extent: None,
+                    responsibility: None,
+                    series: None,
                     isbn: None,
                     material: Material::default(),
                     items: vec![

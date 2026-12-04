@@ -8,12 +8,13 @@ use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 
 use elzevir_app::catalog::{CatalogReadError, ItemView};
-use elzevir_app::description::{genres, other_titles};
+use elzevir_app::description::{genres, labels, other_titles, physical_description};
 use elzevir_app::listing::{
     CatalogListing, Family, FamilyCursor, FamilyHead, FamilyInstance, FamilyWork, ScanCode,
     Scanned, ShownSubject,
 };
 use elzevir_app::material::Material;
+use elzevir_app::material::material_of;
 use elzevir_domain::catalog::{
     AgentId, AgentKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, MatchRule, PolicyId,
     SubjectId, SubjectKind, SublocationId, WorkId,
@@ -22,7 +23,7 @@ use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 
 use crate::ElzevirStore;
-use crate::catalog::{ReadFailure, material, status_at};
+use crate::catalog::{ReadFailure, status_at};
 use crate::statements::read_description;
 
 impl CatalogListing for ElzevirStore {
@@ -261,7 +262,7 @@ fn works_of(
         // `column` is one of two constants above, never input.
         let sql = format!(
             "SELECT works.id, works.hub_id, works.title, works.classification,
-                    main.kind, main.heading, main.id, works.audience
+                    main.kind, main.heading, main.id, works.audience, works.summary
              FROM works
              LEFT JOIN agents main ON main.id =
                     (SELECT agent_id FROM contributions
@@ -287,6 +288,8 @@ fn works_of(
                         other_titles: Vec::new(),
                         genres: Vec::new(),
                         audience: row.get(7)?,
+                        summary: row.get(8)?,
+                        coverage: Vec::new(),
                         subjects: Vec::new(),
                         instances: Vec::new(),
                     },
@@ -319,6 +322,11 @@ fn works_of(
         )?;
         work.other_titles = other_titles(&[&description]);
         work.genres = genres(&description);
+        work.coverage = labels(&description, "geographicCoverage");
+        if work.audience.is_none() {
+            let audiences = labels(&description, "intendedAudience");
+            work.audience = (!audiences.is_empty()).then(|| audiences.join(" / "));
+        }
         families.entry(owner).or_default().push(work);
     }
     Ok(families)
@@ -390,7 +398,7 @@ fn instances_of(
                 (SELECT value FROM instance_identifiers
                  WHERE instance_id = instances.id AND kind = ?
                  ORDER BY position LIMIT 1),
-                place, extent
+                place, extent, series
          FROM instances WHERE work_id IN ({}) ORDER BY id",
         placeholders(works.len())
     );
@@ -411,6 +419,8 @@ fn instances_of(
                 publisher: row.get(5)?,
                 date: row.get(6)?,
                 extent: row.get(9)?,
+                responsibility: None,
+                series: row.get(10)?,
                 material: Material::default(),
                 isbn: row.get(7)?,
                 items: Vec::new(),
@@ -420,7 +430,13 @@ fn instances_of(
     let ids: Vec<i64> = found.iter().map(|(_, instance)| instance.id.0).collect();
     let mut items = items_of(c, &ids)?;
     for (work, mut instance) in found {
-        instance.material = material(c, work, instance.id.0)?;
+        let described = |entity, id| read_description(c, EntityRef { entity, id });
+        let edition = described(EntityKind::Instance, instance.id.0)?;
+        instance.material = material_of(&described(EntityKind::Work, work)?, &edition);
+        instance.extent = physical_description(instance.extent.as_deref(), &edition);
+        instance.responsibility = labels(&edition, "responsibilityStatement")
+            .into_iter()
+            .next();
         instance.items = items.remove(&instance.id.0).unwrap_or_default();
         grouped.entry(work).or_default().push(instance);
     }

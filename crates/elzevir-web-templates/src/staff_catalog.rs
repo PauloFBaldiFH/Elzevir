@@ -216,13 +216,17 @@ pub struct CompactMeta {
     pub genres: Option<String>,
     /// Intended audience.
     pub audience: Option<String>,
+    /// Geographic coverage, joined with " / ".
+    pub coverage: Option<String>,
+    /// Summary, clamped on the card.
+    pub summary: Option<String>,
 }
 
 impl CompactMeta {
     /// Whether the line of forms and audience has anything to show.
     #[must_use]
     pub const fn has_line(&self) -> bool {
-        self.genres.is_some() || self.audience.is_some()
+        self.genres.is_some() || self.audience.is_some() || self.coverage.is_some()
     }
 }
 
@@ -358,8 +362,12 @@ pub struct InstanceLine {
     pub edition: Option<String>,
     /// Place, publisher and date, as ISBD writes them.
     pub imprint: Option<String>,
-    /// Extent, as written.
+    /// Physical description: extent, details, dimensions.
     pub extent: Option<String>,
+    /// Responsibility statement.
+    pub responsibility: Option<String>,
+    /// Series statement.
+    pub series: Option<String>,
     /// First ISBN.
     pub isbn: Option<String>,
     /// Its content and carrier, each with its icon.

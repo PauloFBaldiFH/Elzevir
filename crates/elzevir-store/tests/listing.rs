@@ -537,6 +537,7 @@ fn a_family_brings_the_other_title_forms_and_audience_of_its_works() {
     let dir = tempfile::tempdir().unwrap();
     let store = open(&dir);
     let mut described = record("Quincas Borba", None);
+    described.summary = Some("Rubião herda a fortuna.".to_owned());
     described.audience = Some("Adulto".to_owned());
     described.work_description.statements = vec![
         Statement {
@@ -545,6 +546,14 @@ fn a_family_brings_the_other_title_forms_and_audience_of_its_works() {
                 class: "VariantTitle".to_owned(),
                 label: None,
                 statements: vec![literal("mainTitle", "Rubião")],
+            }),
+        },
+        Statement {
+            property: "geographicCoverage".to_owned(),
+            value: Value::Resource(Resource {
+                class: "GeographicCoverage".to_owned(),
+                label: Some("Rio de Janeiro (RJ)".to_owned()),
+                statements: Vec::new(),
             }),
         },
         Statement {
@@ -559,6 +568,11 @@ fn a_family_brings_the_other_title_forms_and_audience_of_its_works() {
     let mut instance = described.instance.clone();
     instance.place = Some("Rio de Janeiro".to_owned());
     instance.extent = Some("400 p.".to_owned());
+    instance.series = Some("Obras completas".to_owned());
+    instance
+        .description
+        .statements
+        .push(literal("responsibilityStatement", "Machado de Assis"));
     described.instance = instance;
     let work = add(&store, described);
 
@@ -571,7 +585,11 @@ fn a_family_brings_the_other_title_forms_and_audience_of_its_works() {
     assert_eq!(read.other_titles, ["Rubião"]);
     assert_eq!(read.genres, ["Romance"]);
     assert_eq!(read.audience.as_deref(), Some("Adulto"));
+    assert_eq!(read.summary.as_deref(), Some("Rubião herda a fortuna."));
+    assert_eq!(read.coverage, ["Rio de Janeiro (RJ)"]);
     let edition = &read.instances[0];
     assert_eq!(edition.place.as_deref(), Some("Rio de Janeiro"));
     assert_eq!(edition.extent.as_deref(), Some("400 p."));
+    assert_eq!(edition.responsibility.as_deref(), Some("Machado de Assis"));
+    assert_eq!(edition.series.as_deref(), Some("Obras completas"));
 }

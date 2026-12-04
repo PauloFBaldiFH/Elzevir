@@ -112,7 +112,8 @@
           </span>
           <strong class="row-title">{{ family.title }}</strong>
           {% if let Some(other_title) = family.meta.other_title %}<span class="row-other-title">{{ t.get("staff-compact-other-title") }}: {{ other_title }}</span>{% endif %}
-          {% if family.meta.has_line() %}<span class="row-meta">{% if let Some(genres) = family.meta.genres %}<span><strong>{{ t.get("staff-compact-form") }}:</strong> {{ genres }}</span>{% endif %}{% if let Some(audience) = family.meta.audience %}<span><strong>{{ t.get("staff-compact-audience") }}:</strong> {{ audience }}</span>{% endif %}</span>{% endif %}
+          {% if family.meta.has_line() %}<span class="row-meta">{% if let Some(genres) = family.meta.genres %}<span><strong>{{ t.get("staff-compact-form") }}:</strong> {{ genres }}</span>{% endif %}{% if let Some(audience) = family.meta.audience %}<span><strong>{{ t.get("staff-compact-audience") }}:</strong> {{ audience }}</span>{% endif %}{% if let Some(coverage) = family.meta.coverage %}<span><strong>{{ t.get("staff-compact-coverage") }}:</strong> {{ coverage }}</span>{% endif %}</span>{% endif %}
+          {% if let Some(summary) = family.meta.summary %}<span class="row-summary" title="{{ summary }}">{{ summary }}</span>{% endif %}
           {% if family.hub.is_some() || family.works.len() > 1 %}<span class="row-shape">{{ family.shape_text(t) }}</span>{% endif %}
           <span class="row-agents">{% for authority in family.authorities %}{% if !authority.subject %}<span class="chip chip-agent"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ authority.icon }}"></use></svg>{{ authority.name }}</span>{% endif %}{% endfor %}{% for subject in family.subjects() %}<span class="chip chip-subject"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ subject.icon }}"></use></svg>{{ subject.name }}</span>{% endfor %}</span>
         </span>
@@ -122,8 +123,10 @@
             <span class="compact-cover book-cover cover-{{ instance.cover }}" aria-hidden="true"><span>{{ instance.title }}</span>{% if let Some(isbn) = instance.isbn %}<span class="isbn-tag">{{ isbn }}</span>{% endif %}</span>
             <span class="compact-instance-body">
               <span class="compact-instance-head"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ instance.icon }}"></use></svg><span class="entity-pill">{{ t.get("staff-badge-instance") }}</span> <strong>{{ instance.title }}</strong>{% if let Some(edition) = instance.edition %} <span class="muted">{{ edition }}</span>{% endif %}</span>
+              {% if let Some(responsibility) = instance.responsibility %}<span class="compact-responsibility">{{ responsibility }}</span>{% endif %}
               {% if instance.imprint.is_some() || instance.extent.is_some() %}<span class="compact-meta">{% if let Some(imprint) = instance.imprint %}<span><strong>{{ t.get("staff-compact-imprint") }}:</strong> {{ imprint }}</span>{% endif %}{% if let Some(extent) = instance.extent %}<span><strong>{{ t.get("staff-compact-extent") }}:</strong> {{ extent }}</span>{% endif %}</span>{% endif %}
               {% if instance.isbn.is_some() || !instance.material.is_empty() %}<span class="compact-meta">{% if let Some(isbn) = instance.isbn %}<span><strong>ISBN:</strong> <span class="mono">{{ isbn }}</span></span>{% endif %}{% if !instance.material.is_empty() %}<span><strong>{{ t.get("staff-compact-carrier") }}:</strong> {% for badge in instance.material %}{% if loop.first %}{{ t.get(badge.label_key) }}{% else %} ({{ t.get(badge.label_key) }}){% endif %}{% endfor %}</span>{% endif %}</span>{% endif %}
+              {% if let Some(series) = instance.series %}<span class="compact-meta"><span><strong>{{ t.get("staff-compact-series") }}:</strong> {{ series }}</span></span>{% endif %}
             </span>
             <span class="compact-items">
               {% if instance.items == 0 %}<span class="compact-none">{{ t.get("opac-availability-no-items") }}</span>{% else %}
