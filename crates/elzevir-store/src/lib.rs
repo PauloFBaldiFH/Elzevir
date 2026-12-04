@@ -38,6 +38,7 @@ mod editing;
 mod editor;
 mod effects;
 mod elzevir;
+mod guarantors;
 pub use elzevir::can_review_mixed_import;
 mod error;
 mod export;
