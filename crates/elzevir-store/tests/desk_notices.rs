@@ -476,5 +476,22 @@ fn each_transport_has_its_own_notice_and_the_number_gets_the_mobile_one() {
     assert_eq!(mobile.len(), 1);
     assert_eq!(mobile[0].to.as_deref(), Some("+5544998765432"));
     assert_eq!(mobile[0].items.len(), 2);
+    assert_eq!(mobile[0].text, None);
+    // The library's short text goes with the mobile notice, not with the e-mail
+    // (message-preferences.md, item 23).
+    submit(
+        &library.store,
+        WriteCommand::Circulation(CirculationCommand::SetShortNoticeText {
+            kind: elzevir_domain::notice_text::NoticeTextKind::Checkout,
+            text: Some(" {library}: {items} ".to_owned()),
+        }),
+    )
+    .unwrap();
+    let mobile = library.store.pending_mobiles(10).unwrap();
+    assert_eq!(
+        mobile[0].text.as_ref().map(|text| text.body.as_str()),
+        Some("{library}: {items}")
+    );
+    assert_eq!(library.store.pending_emails(10).unwrap()[0].text, None);
     assert_eq!(library.store.pending_emails(10).unwrap().len(), 2);
 }

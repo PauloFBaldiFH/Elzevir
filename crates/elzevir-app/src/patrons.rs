@@ -284,6 +284,9 @@ pub enum PatronField {
     Email,
     /// Phone number.
     Phone,
+    /// Mobile number, when the typed text makes none
+    /// (docs/specs/circulation/message-preferences.md, item 22).
+    MobileNumber,
     /// Postal address.
     Address,
     /// Expiry date.
@@ -384,6 +387,7 @@ impl PatronRefusal {
             Self::BadField(PatronField::DateOfBirth) => "patron-error-date-of-birth",
             Self::BadField(PatronField::Email) => "patron-error-email",
             Self::BadField(PatronField::Phone) => "patron-error-phone",
+            Self::BadField(PatronField::MobileNumber) => "patron-error-mobile-number",
             Self::BadField(PatronField::Address) => "patron-error-address",
             Self::BadField(PatronField::Expires) => "patron-error-expires",
             Self::BadField(PatronField::StaffNote) => "patron-error-staff-note",

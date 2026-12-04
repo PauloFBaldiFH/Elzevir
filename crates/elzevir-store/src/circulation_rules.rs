@@ -79,6 +79,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CirculationCommand) -> Applied {
         CirculationCommand::SetNoticeText { kind, text } => {
             crate::notices::set_text(tx.connection(), *kind, text.clone())
         }
+        CirculationCommand::SetShortNoticeText { kind, text } => {
+            crate::notices::set_short_text(tx.connection(), *kind, text.as_deref())
+        }
         CirculationCommand::MarkNotice {
             notice,
             outcome,
