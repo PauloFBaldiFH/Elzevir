@@ -44,7 +44,7 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 
 ### Migration from Koha
 
-18. **The switch** (`migrate-koha` and `switch-from-koha`) brings each patron's `borrowers.autorenew_checkouts` (absent or empty is on, Koha's default), each current loan's `issues.auto_renew` and its `issues.auto_renew_error`, and the rows of the message `Auto_Renewals` as the third preference (item 9), with the same rules as the other two ([due notices](due-notices.md), item 16): by e-mail only, SMS or phone only counted, a row without transport counted as never sent.
+18. **The switch** (`migrate-koha` and `switch-from-koha`) brings each patron's `borrowers.autorenew_checkouts` (absent or empty is on, Koha's default), each current loan's `issues.auto_renew` and its `issues.auto_renew_error`, and the rows of the message `Auto_Renewals` as the third preference (item 9), with the same rules as the other two ([due notices](due-notices.md), item 16): by e-mail and SMS, phone only counted, a row without transport counted as never sent.
 19. **A result Koha names but the Elzevir does not have** (`restriction`, `too_unseen`, `auto_unseen_final`, `auto_account_expired`, `auto_too_much_owing`, `item_denied_renewal`, `recalled` and the like, which only preferences left at their defaults here never give) comes as no result, and the report counts it. The next run then counts its result as changed (item 8).
 20. `verify-koha` compares the patron's flag (field `autorenew_checkouts` of `borrowers`) and each loan's flag and result (fields `auto_renew` and `auto_renew_error` of `issues`), and the preferences with the other two (field `borrower_message_preferences`).
 

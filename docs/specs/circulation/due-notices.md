@@ -36,9 +36,9 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 
 ### Migration from Koha
 
-16. **The switch** (`migrate-koha` and `switch-from-koha`) reads `message_attributes`, `borrower_message_preferences` and `borrower_message_transport_preferences`, and brings the rows of `Advance_Notice` and `Item_Due`. Other messages stay behind.
-    - A row comes when `email` is among its transports, with its `days_in_advance` and `wants_digest`.
-    - A row with transports but no `email` (SMS or phone only) does not come. The report counts it, and counts the patrons left with none of these notices because of it.
+16. **The switch** (`migrate-koha` and `switch-from-koha`) reads `message_attributes`, `borrower_message_preferences` and `borrower_message_transport_preferences`, and brings the rows of the six messages of [message preferences](message-preferences.md), item 1 (`Advance_Notice` and `Item_Due` here). Other messages stay behind.
+    - A row comes with its `email` and `sms` transports, its `days_in_advance` and `wants_digest`.
+    - A row whose only transports are by phone (`phone`, `itiva`) does not come. The report counts it, and counts the patrons left with no message because of it.
     - A row Koha never sends does not come either, and the report counts it: a row without transports, and an advance row with days outside 1 to 30. Koha sends nothing without a transport; on the due date, the script takes the `Item_Due` path, so an advance at 0 days never goes out; and `advance_notices.pl -m 30` looks no further than 30 days.
     - A category's rows become its preferences when the switch first takes the category. A category the switch finds by name keeps its own preferences, unless Koha's category has some.
     - A patron the switch adds gets Koha's own rows, in place of the copy of the category's that adding makes (item 2): in Koha, the patron's rows are what the script reads. A patron a former run added keeps its preferences.
@@ -61,7 +61,7 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 7. The run twice on the same day: the second does nothing.
 8. A new patron of a category with "before" at 2 days gets the same; a change to the category afterwards leaves the patron as is.
 9. Days 0 or 31 refused.
-10. In the switch, a patron with an advance by e-mail and SMS gets it by e-mail; a patron with it by SMS only gets nothing, and the report counts the patron.
+10. In the switch, a patron with an advance by e-mail and SMS gets it by both, and one by SMS only gets it by SMS; a patron with it by phone only gets nothing, and the report counts the patron.
 11. In the switch, a patron of a category with preferences, without rows of its own in Koha, gets no notice, as in Koha.
 
 ## 3. Origin in Koha

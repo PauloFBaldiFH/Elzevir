@@ -7,9 +7,9 @@ Each patron chooses, for each message the library sends, how they want it: by e-
 Task 8.2 is delivered in five parts:
 
 - **8.2a**: one set of preferences for the six messages, with the transports, for patrons and categories; the hold notice follows the patron's preference (items 1 to 8).
-- **8.2b**: the switch brings every message's preferences, with SMS, and the patrons' SMS numbers.
+- **8.2b**: the switch brings every message's preferences, with SMS (item 9).
 - **8.2c**: the checkout and check-in notices, queued at the desk.
-- **8.2d**: SMS: the patron's SMS number, a sender configured in `elzevir.toml` (off by default), and the queue sending SMS notices.
+- **8.2d**: SMS: the patron's SMS number (with what the switch brings of it), a sender configured in `elzevir.toml` (off by default), and the queue sending SMS notices.
 - **8.2e**: the proof on the oracle: the notices queued on the same day match Koha's set.
 
 ## 1. Behavior
@@ -42,6 +42,7 @@ Task 8.2 is delivered in five parts:
 4. A checkout preference with digest: refused.
 5. A preference with SMS saved from a form that does not show SMS: SMS stays.
 6. A category whose only hold notice was print: its patrons get "hold waiting" by e-mail, and those without an address get the printed notice as before.
+7. In the switch, a check-in row by e-mail and SMS with digest comes by both, without digest; a checkout row by SMS only comes by SMS; a check-in row by phone only does not come, and the report counts the patron.
 
 ## 3. Origin in Koha
 
