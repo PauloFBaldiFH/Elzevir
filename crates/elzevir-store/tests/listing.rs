@@ -445,3 +445,43 @@ fn local_capture_review_rereads_native_fields_and_refuses_a_stale_isbn() {
         Err(ReviewError::Unavailable)
     ));
 }
+
+#[test]
+fn only_a_jointly_missing_property_may_leave_the_review_for_suggestion() {
+    use elzevir_app::capture_lookup::lookup_isbn;
+    use elzevir_domain::capture::{CaptureFields, MissingWorkFields};
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let mut edition = record("Recorded title", None);
+    edition.instance.identifiers.insert(
+        0,
+        NewIdentifier {
+            kind: IdentifierKind::Isbn,
+            value: "9780306406157".into(),
+            qualifier: None,
+        },
+    );
+    edition.contributions.clear();
+    add(&store, edition);
+    let lookup = lookup_isbn("9788535910667", &store, None).unwrap();
+    let id = lookup.local.records[0].instance;
+    let mut photo = CaptureFields {
+        work_title: Some("Conflicting title".into()),
+        isbns: vec!["9780306406157".into(), lookup.isbn.clone()],
+        ..Default::default()
+    };
+    let review = lookup.review_local(photo.clone(), id, &store).unwrap();
+    let request = review.gap_request().unwrap();
+    assert_eq!(request.fields(), MissingWorkFields::Contributions);
+    assert_eq!(request.isbn(), lookup.isbn);
+    photo
+        .contributions
+        .push((AgentKind::Person, "Heading on one side".into()));
+    assert!(
+        lookup
+            .review_local(photo, id, &store)
+            .unwrap()
+            .gap_request()
+            .is_none()
+    );
+}

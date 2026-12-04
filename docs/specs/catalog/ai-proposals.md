@@ -86,3 +86,22 @@ the supplied values in display order. A malformed identifier needs review.
 Each property can agree, differ, have evidence on one side only, or lack
 evidence on both sides. Only absence on both sides is a gap. Disagreements
 remain visible to the cataloger. Comparison is deterministic and read-only.
+
+## Optional suggestions for gaps (IA3d)
+
+After an authorized operator requests assistance, the reviewed edition and
+photographic fields determine the allowed properties. Only a Work title or
+ordered Work contributions absent on both sides can be suggested. A conflict
+and one-sided evidence both stay with the cataloger. An ISBN is required for
+the comparison and can never be suggested.
+
+The text model receives only the canonical selected ISBN shared by both
+descriptions and the allowed property names. The provider receives no photos,
+headings, local IDs or source diagnostics. With no eligible request the
+exchange returns locally. With a request it uses one bounded text exchange,
+up to 1,024 output tokens. The provider may abstain with an empty object.
+Treat its answer as an unverified suggestion. Retain usage for completed
+replies, including rejected ones. Validate the entire native proposal and
+reject all its values if any falls outside the requested properties. Missing
+or empty arrays supply no values. No suggestion changes either evidence
+source or creates a catalog command.
