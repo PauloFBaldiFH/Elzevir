@@ -25,6 +25,7 @@ mod batch;
 mod biblivre;
 mod board;
 mod calendar;
+mod capture_lookup;
 mod catalog;
 mod circulation_rules;
 mod codes;
