@@ -836,3 +836,4 @@ storage-recovery-retry = Confira a conexão e tente outra pasta onde possa salva
 storage-failed-occupied = Arquivo já existe. Escolha outra pasta.
 storage-failed-integrity = Falha de integridade. Confira a cópia remota.
 storage-failed-read = Download interrompido. Confira a conexão e tente novamente.
+storage-failed-missing = Cópia remota não encontrada. Confira a pasta WebDAV.
