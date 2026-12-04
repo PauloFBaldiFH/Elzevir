@@ -357,9 +357,12 @@ impl Form {
                 vec![keep.clone(), time.clone(), zone.clone()],
             ),
         };
+        let field = usize::from(
+            matches!(&operation, Operation::Restore { input, key } if !input.is_empty() && key.is_empty()),
+        );
         Self {
             operation,
-            field: 0,
+            field,
             target_page: 0,
             checks: Default::default(),
             notice: None,

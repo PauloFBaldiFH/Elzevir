@@ -1052,3 +1052,43 @@ fn failed_recovery_offers_guidance_in_a_compact_terminal() {
         assert!(!screen.contains("Check recovered archive"));
     }
 }
+
+#[test]
+fn recovered_archive_accepts_the_key_as_the_first_paste() {
+    use elzevir_panel::{Form, Operation};
+    use ratatui::crossterm::event::Event;
+    let mut panel = connected();
+    panel.form = Some(Form::new(Operation::Restore {
+        input: "recovered.age".into(),
+        key: String::new(),
+    }));
+    panel.handle(&Event::Paste("exported.key".into()), 80, 24);
+    assert_eq!(
+        panel.form.as_ref().unwrap().values,
+        ["recovered.age", "exported.key"]
+    );
+    assert!(panel.diagnostics.requested.is_none());
+}
+
+#[test]
+fn compact_restore_explains_validation_errors_in_both_languages() {
+    let mut panel = connected();
+    panel.section = elzevir_panel::Section::Backup;
+    panel.backups.page = elzevir_panel::BackupPage::Restore;
+    for reason in [
+        "restore-invalid-key",
+        "restore-refused-key",
+        "restore-private-key",
+    ] {
+        if let Mode::Live(state) = &mut panel.mode {
+            state.snapshot.as_mut().unwrap().operations.result = Some(reason);
+        }
+        for lang in ["en", "pt-BR"] {
+            let message = Messages::new(lang).unwrap().get(reason);
+            assert!(
+                sized_screen(&panel, lang, 80, 24).contains(&message),
+                "{message}"
+            );
+        }
+    }
+}
