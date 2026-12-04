@@ -346,6 +346,27 @@ mod tests {
         );
     }
 
+    #[test]
+    fn the_desk_notices_list_the_items_checked_out_and_in() {
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let mut desk = notice();
+        desk.about = NoticeAbout::Checkout;
+        let (subject, body) = notice_text(&I18n::english().unwrap(), &desk, &zone);
+        assert_eq!(subject, "Items checked out at Central");
+        assert!(
+            body.contains("at Central:\n\n- Dom Casmurro (0001), due 2026-11-16\n"),
+            "{body}"
+        );
+        desk.about = NoticeAbout::Checkin;
+        desk.items[0].due = None;
+        let (subject, body) = notice_text(&I18n::portuguese().unwrap(), &desk, &zone);
+        assert_eq!(subject, "Exemplares devolvidos na Central");
+        assert!(
+            body.contains("na Central:\n\n- Dom Casmurro (0001)\n"),
+            "{body}"
+        );
+    }
+
     /// A mail server that answers one session, refusing the recipient when `refuse` is set,
     /// and hands back what it was given.
     fn mail_server(refuse: bool) -> (u16, std::thread::JoinHandle<String>) {
