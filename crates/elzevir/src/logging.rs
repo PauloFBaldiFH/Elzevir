@@ -60,11 +60,15 @@ pub(crate) enum Event {
         kept: u64,
     },
     RetentionFailed,
+    /// Notices sent and failed in one run, `by` e-mail or to the phone.
     NoticesSent {
+        by: &'static str,
         sent: u64,
         failed: u64,
     },
-    NoticesSendFailed,
+    NoticesSendFailed {
+        by: &'static str,
+    },
     /// One draft source answered the capture station (estacao-de-captura.md, item 15):
     /// its position in `elzevir.toml`, never its name or the query.
     DraftSourceAnswered {
@@ -173,8 +177,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::RetentionFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
         }
-        Event::NoticesSent { sent, failed } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", sent, failed, "e-mail notices sent");
+        Event::NoticesSent { by, sent, failed } => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
         }
         Event::DraftSourceAnswered {
             position,
@@ -190,8 +194,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "authorities.answered", position, outcome, millis, "authority source answered");
         }
-        Event::NoticesSendFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", "e-mail notices not sent; tried again in 15 minutes");
+        Event::NoticesSendFailed { by } => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, "notices not sent; tried again in 15 minutes");
         }
         Event::RuntimeCleanupFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "runtime.cleanup_failed", "runtime metadata cleanup failed");

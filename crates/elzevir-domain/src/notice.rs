@@ -158,6 +158,9 @@ pub enum Transport {
     Email,
     /// On paper.
     Print,
+    /// To the patron's mobile number, by the library's channels
+    /// (docs/specs/circulation/message-preferences.md, item 13).
+    Mobile,
 }
 
 impl Transport {
@@ -167,6 +170,7 @@ impl Transport {
         match self {
             Self::Email => "email",
             Self::Print => "print",
+            Self::Mobile => "mobile",
         }
     }
 }

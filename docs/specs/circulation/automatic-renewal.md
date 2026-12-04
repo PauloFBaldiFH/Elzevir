@@ -94,4 +94,4 @@ A loan the rules mark for automatic renewal is renewed by the library's daily ru
 
 - `--digest-per-branch` and the parallel loops of the cron.
 - The staff checkbox that marks a loan at checkout regardless of the rule (Koha: `auto_renew` on the checkout form).
-- SMS and phone for the result notice, as for the other notices.
+- Koha's phone transport for the result notice, as for the other notices; the mobile transport is in [message preferences](message-preferences.md), item 19.
