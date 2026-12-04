@@ -26,7 +26,7 @@ pub const PAGE_SIZE: NonZeroUsize = match NonZeroUsize::new(30) {
 };
 
 /// Item pills shown per Instance; the rest is counted as "+N".
-pub const PILLS_PER_INSTANCE: usize = 4;
+pub const PILLS_PER_INSTANCE: usize = 3;
 
 /// Subjects shown per Work; the rest is counted as "+N".
 pub const SUBJECTS_PER_WORK: usize = 3;
@@ -160,6 +160,16 @@ pub struct FamilyWork {
     pub classification: Option<String>,
     /// Language codes, in order.
     pub languages: Vec<String>,
+    /// Its other titles (`bf:title` variant titles), such as the original title.
+    pub other_titles: Vec<String>,
+    /// Its genres and forms (`bf:genreForm`), as labels.
+    pub genres: Vec<String>,
+    /// Its intended audience, as written.
+    pub audience: Option<String>,
+    /// Its summary.
+    pub summary: Option<String>,
+    /// Its geographic coverage (`bf:geographicCoverage`), as labels.
+    pub coverage: Vec<String>,
     /// Subjects, in order.
     pub subjects: Vec<ShownSubject>,
     /// Its Instances, in id order.
@@ -188,10 +198,18 @@ pub struct FamilyInstance {
     pub title: String,
     /// Edition statement.
     pub edition: Option<String>,
+    /// Place of publication.
+    pub place: Option<String>,
     /// Publisher.
     pub publisher: Option<String>,
     /// Date of publication.
     pub date: Option<String>,
+    /// Physical description as ISBD writes it: extent, details, dimensions.
+    pub extent: Option<String>,
+    /// Responsibility statement (`bf:responsibilityStatement`).
+    pub responsibility: Option<String>,
+    /// Series statement.
+    pub series: Option<String>,
     /// The first ISBN, as written.
     pub isbn: Option<String>,
     /// The content and carrier its description gives.
@@ -374,6 +392,16 @@ pub struct WorkRow {
     pub classification: Option<String>,
     /// Language codes.
     pub languages: Vec<String>,
+    /// Its other titles (`bf:title` variant titles), such as the original title.
+    pub other_titles: Vec<String>,
+    /// Its genres and forms (`bf:genreForm`), as labels.
+    pub genres: Vec<String>,
+    /// Its intended audience, as written.
+    pub audience: Option<String>,
+    /// Its summary.
+    pub summary: Option<String>,
+    /// Its geographic coverage (`bf:geographicCoverage`), as labels.
+    pub coverage: Vec<String>,
     /// The first [`SUBJECTS_PER_WORK`] subjects.
     pub subjects: Vec<ShownSubject>,
     /// How many subjects are not shown.
@@ -395,10 +423,18 @@ pub struct InstanceRow {
     pub title: String,
     /// Edition statement.
     pub edition: Option<String>,
+    /// Place of publication.
+    pub place: Option<String>,
     /// Publisher.
     pub publisher: Option<String>,
     /// Date of publication.
     pub date: Option<String>,
+    /// Physical description as ISBD writes it: extent, details, dimensions.
+    pub extent: Option<String>,
+    /// Responsibility statement (`bf:responsibilityStatement`).
+    pub responsibility: Option<String>,
+    /// Series statement.
+    pub series: Option<String>,
     /// The first ISBN.
     pub isbn: Option<String>,
     /// The content and carrier its description gives.
@@ -610,6 +646,11 @@ fn work_row(work: FamilyWork, found: &[InstanceId]) -> WorkRow {
         main_agent: work.main_agent,
         classification: work.classification,
         languages: work.languages,
+        other_titles: work.other_titles,
+        genres: work.genres,
+        audience: work.audience,
+        summary: work.summary,
+        coverage: work.coverage,
         subjects,
         more_subjects,
         instances: {
@@ -652,8 +693,12 @@ fn instance_row(instance: FamilyInstance, matched: Match) -> InstanceRow {
         matched,
         title: instance.title,
         edition: instance.edition,
+        place: instance.place,
         publisher: instance.publisher,
         date: instance.date,
+        extent: instance.extent,
+        responsibility: instance.responsibility,
+        series: instance.series,
         isbn: instance.isbn,
         material: instance.material,
         items,
@@ -792,8 +837,12 @@ mod tests {
             version: 1,
             title: "T".to_owned(),
             edition: None,
+            place: None,
             publisher: None,
             date: None,
+            extent: None,
+            responsibility: None,
+            series: None,
             isbn: None,
             material: Material::default(),
             items,
@@ -815,7 +864,7 @@ mod tests {
                 (ShelfSignal::Withdrawn, 1),
             ]
         );
-        assert_eq!((row.items, row.available, row.more_items), (7, 3, 3));
+        assert_eq!((row.items, row.available, row.more_items), (7, 3, 4));
         assert!(tally(&[]).is_empty());
     }
 
@@ -846,8 +895,12 @@ mod tests {
             version: 1,
             title: "T".to_owned(),
             edition: None,
+            place: None,
             publisher: None,
             date: None,
+            extent: None,
+            responsibility: None,
+            series: None,
             isbn: None,
             material: Material::default(),
             items: vec![
@@ -861,8 +914,8 @@ mod tests {
         };
         let row = instance_row(instance, Match::Family);
         let ids: Vec<i64> = row.pills.iter().map(|pill| pill.id.0).collect();
-        assert_eq!(ids, [5, 4, 2, 6]);
-        assert_eq!((row.items, row.available, row.more_items), (6, 4, 2));
+        assert_eq!(ids, [5, 4, 2]);
+        assert_eq!((row.items, row.available, row.more_items), (6, 4, 3));
     }
 
     struct Fake(Vec<Family>);
@@ -1062,6 +1115,11 @@ mod tests {
                 main_agent: None,
                 classification: None,
                 languages: Vec::new(),
+                other_titles: Vec::new(),
+                genres: Vec::new(),
+                audience: None,
+                summary: None,
+                coverage: Vec::new(),
                 subjects: Vec::new(),
                 instances: instances
                     .iter()
@@ -1070,8 +1128,12 @@ mod tests {
                         version: 1,
                         title: String::new(),
                         edition: None,
+                        place: None,
                         publisher: None,
                         date: None,
+                        extent: None,
+                        responsibility: None,
+                        series: None,
                         isbn: None,
                         material: Material::default(),
                         items: Vec::new(),

@@ -251,6 +251,22 @@ staff-items-total = { $count ->
    *[other] { $count } items
 }
 staff-items-summary = Items by status
+staff-compact-other-title = Other title
+staff-compact-form = Form
+staff-compact-audience = Audience
+staff-compact-coverage = Coverage
+staff-compact-series = Series
+staff-compact-imprint = Imprint
+staff-compact-extent = Physical
+staff-compact-carrier = Carrier
+staff-compact-more-items = { $count ->
+    [one] 1 more item
+   *[other] { $count } more items
+}
+staff-compact-more-instances = { $count ->
+    [one] 1 more instance
+   *[other] { $count } more instances
+}
 shelf-count-available = { $count } available
 shelf-count-on-loan = { $count } on loan
 shelf-count-on-hold = { $count } on hold
@@ -270,7 +286,6 @@ staff-row-shape = { $works ->
     [one] one instance
    *[other] { $instances } instances
 }
-staff-row-available = { $available } of { $items } available
 staff-catalog-focus-label = Family in focus
 staff-export = Export
 staff-column-authorities = Authorities
