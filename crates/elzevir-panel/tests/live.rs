@@ -1015,3 +1015,26 @@ fn compact_restore_shows_the_full_receipt_id_and_time() {
         );
     }
 }
+
+#[test]
+fn failed_recovery_offers_guidance_in_a_compact_terminal() {
+    let mut panel = connected();
+    panel.section = elzevir_panel::Section::Backup;
+    panel.backups.page = elzevir_panel::BackupPage::Restore;
+    if let Mode::Live(state) = &mut panel.mode {
+        state.snapshot.as_mut().unwrap().operations.recovery_result =
+            Some(("archive.age".into(), "op-failed"));
+    }
+    for (language, hint) in [
+        (
+            "en",
+            "Check the connection and try another writable folder.",
+        ),
+        (
+            "pt-BR",
+            "Confira a conexão e tente outra pasta onde possa salvar arquivos.",
+        ),
+    ] {
+        assert!(sized_screen(&panel, language, 80, 24).contains(hint));
+    }
+}
