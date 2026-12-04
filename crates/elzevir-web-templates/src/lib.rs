@@ -52,6 +52,7 @@ mod due_notices;
 mod opac_account;
 mod staff_bar;
 mod staff_calendar;
+mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
 mod staff_holds_to_pull;
@@ -76,6 +77,7 @@ pub use opac_account::{
 };
 pub use staff_bar::{BarLink, BarScope, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
+pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, FacetMenu, FacetOption,
     FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine, SavedListLink, ScanLine,
@@ -560,6 +562,7 @@ mod tests {
             include_str!("../templates/staff_bar.html"),
             include_str!("../templates/staff_base.html"),
             include_str!("../templates/staff_catalog.html"),
+            include_str!("../templates/staff_card_summary.html"),
             include_str!("../templates/staff_record_fields.html"),
             include_str!("../templates/staff_record_form.html"),
             include_str!("../templates/staff_new_record.html"),
