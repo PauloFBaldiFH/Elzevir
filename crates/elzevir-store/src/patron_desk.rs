@@ -14,6 +14,7 @@ use elzevir_app::patrons::{
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, Money};
 use elzevir_domain::due_notice::DueNotices;
+use elzevir_domain::mobile_number::MobileNumber;
 use elzevir_domain::patron::{Cpf, Enrolment, PatronCategoryId, PatronId};
 use jiff::Zoned;
 use jiff::civil::Date;
@@ -40,7 +41,7 @@ const PATRON: &str = "SELECT p.id, p.row_version, p.cardnumber, p.surname, p.fir
                              p.date_of_birth, p.email, p.phone, p.address, p.branch_id,
                              p.category_id, p.enrolled, p.expires, p.staff_note,
                              p.reading_history, b.name, c.name,
-                             p.password_hash IS NOT NULL, p.auto_renew
+                             p.password_hash IS NOT NULL, p.auto_renew, p.mobile_number
                       FROM patrons p
                       JOIN branches b ON b.id = p.branch_id
                       JOIN patron_categories c ON c.id = p.category_id
@@ -60,6 +61,10 @@ fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
             date_of_birth: optional_day(row.get::<_, Option<String>>(6)?.as_deref())?,
             email: row.get(7)?,
             phone: row.get(8)?,
+            // A number that no longer parses is shown as absent, as the CPF is.
+            mobile_number: row
+                .get::<_, Option<String>>(20)?
+                .and_then(|number| MobileNumber::try_from(number).ok()),
             address: row.get(9)?,
             branch: BranchId(row.get(10)?),
             category: PatronCategoryId(row.get(11)?),

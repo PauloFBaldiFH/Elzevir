@@ -23,6 +23,7 @@ const PERSONAL_KEYS: &[&str] = &[
     "date_of_birth",
     "email",
     "phone",
+    "mobile_number",
     "address",
     "staff_note",
     "extra",
@@ -72,7 +73,8 @@ pub(crate) fn anonymize(
         // (docs/specs/circulation/patron-attributes.md, item 15).
         "DELETE FROM patron_field_values WHERE patron_id = ?1",
         "UPDATE patrons SET cardnumber = 'anon-' || id, surname = '', first_name = NULL,
-                cpf = NULL, date_of_birth = NULL, email = NULL, phone = NULL, address = NULL,
+                cpf = NULL, date_of_birth = NULL, email = NULL, phone = NULL, mobile_number = NULL,
+                address = NULL,
                 staff_note = NULL, password_hash = NULL, reading_history = 0,
                 anonymized_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now'),
                 row_version = row_version + 1

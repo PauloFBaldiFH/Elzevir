@@ -287,9 +287,9 @@ pub(crate) fn ready(
 /// The columns of `patrons` after `id`, in the order [`values`] gives them.
 const COLUMNS: &str = "cardnumber, surname, first_name, cpf, date_of_birth, email, phone, \
                        address, branch_id, category_id, enrolled, expires, staff_note, \
-                       reading_history";
+                       reading_history, mobile_number";
 
-fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_>; 14] {
+fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_>; 15] {
     [
         Box::new(&fields.cardnumber),
         Box::new(&fields.surname),
@@ -308,6 +308,12 @@ fn values(fields: &PatronFields, expires: Date) -> [Box<dyn rusqlite::ToSql + '_
             ReadingHistory::NotKept => 0,
             ReadingHistory::Kept => 1,
         }),
+        Box::new(
+            fields
+                .mobile_number
+                .as_ref()
+                .map(|number| number.as_str().to_owned()),
+        ),
     ]
 }
 
@@ -322,7 +328,7 @@ pub(crate) fn add(
         .execute(
             &format!(
                 "INSERT INTO patrons ({COLUMNS})
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)"
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)"
             ),
             rusqlite::params_from_iter(values.iter()),
         )
@@ -368,7 +374,7 @@ fn update_patron(
         .execute(
             &format!(
                 "UPDATE patrons SET {assignments}, row_version = row_version + 1
-                 WHERE id = ?15"
+                 WHERE id = ?16"
             ),
             rusqlite::params_from_iter(values.iter()),
         )

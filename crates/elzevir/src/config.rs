@@ -11,6 +11,7 @@ use std::time::Duration;
 use elzevir_app::drafts::DraftField;
 use elzevir_domain::call_number::{AuthorTable, MAX_TABLE_LINES, TableReport};
 use elzevir_domain::long_overdue::{DEFAULT_MAX_DAYS, LongOverdueSettings};
+use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults};
 use elzevir_sources::{
     DEFAULT_TIMEOUT, DEFAULT_Z3950_PORT, DraftServer, MAX_NAME_CHARS, RecordCharset, SruServer,
     SruVersion, Z3950Server,
@@ -354,6 +355,42 @@ fn draft_servers(entries: &[DraftSourceEntry]) -> Result<Servers, String> {
 struct Notices {
     /// The mail server; no e-mail goes out when absent.
     email: Option<Email>,
+    /// The calling code of a mobile number typed without one, digits only; 55 when
+    /// absent (docs/specs/circulation/message-preferences.md, item 14).
+    country: Option<String>,
+    /// The area code of a mobile number typed without one; such numbers are refused
+    /// when absent.
+    area: Option<String>,
+}
+
+impl Notices {
+    /// The country and area code mobile numbers are completed with, or why they are
+    /// not ones.
+    fn numbers(&self) -> Result<NumberDefaults, String> {
+        let digits = |value: &Option<String>, most: usize, name: &str| match value {
+            Some(code)
+                if code.is_empty()
+                    || code.len() > most
+                    || !code.bytes().all(|b| b.is_ascii_digit()) =>
+            {
+                Err(format!("{name} is 1 to {most} digits"))
+            }
+            other => Ok(other.clone().unwrap_or_default()),
+        };
+        let defaults = NumberDefaults::default();
+        let numbers = NumberDefaults {
+            country: Some(digits(&self.country, 3, "country")?)
+                .filter(|code| !code.is_empty())
+                .unwrap_or(defaults.country),
+            area: digits(&self.area, 4, "area")?,
+        };
+        // A Brazilian area code must be one in use, or every number typed without one
+        // would be refused.
+        if !numbers.area.is_empty() && MobileNumber::read("9876-5432", &numbers).is_err() {
+            return Err(format!("area {} is not an area code in use", numbers.area));
+        }
+        Ok(numbers)
+    }
 }
 
 #[derive(Debug, Deserialize)]
@@ -576,6 +613,8 @@ pub(crate) struct Loaded {
     pub(crate) retention: elzevir_app::patrons::Retention,
     /// The mail server, when notices go out by e-mail.
     pub(crate) mail: Option<MailSettings>,
+    /// The country and area code mobile numbers are completed with.
+    pub(crate) numbers: NumberDefaults,
     /// The library's own print templates.
     pub(crate) templates: elzevir_print::Templates,
     /// The enabled bibliographic draft sources, in priority order.
@@ -640,6 +679,10 @@ pub(crate) fn from_text(
         ),
         None => None,
     };
+    let numbers = config
+        .notices
+        .numbers()
+        .map_err(|e| format!("{}: notices: {e}", path.display()))?;
     let templates = elzevir_print::Templates {
         spine_labels: template(data_dir, config.printing.spine_labels.as_deref())?,
         patron_cards: template(data_dir, config.printing.patron_cards.as_deref())?,
@@ -698,6 +741,7 @@ pub(crate) fn from_text(
         complete_words: config.search.complete_words.unwrap_or(true),
         retention,
         mail,
+        numbers,
         templates,
         draft_sources,
         authority_sources,
@@ -782,6 +826,25 @@ pub(crate) fn summary(path: &Path, report: &TableReport) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn mobile_numbers_are_completed_with_the_librarys_codes() {
+        let numbers = |text: &str| {
+            from_text(Path::new("."), Path::new("elzevir.toml"), Some(text)).map(|l| l.numbers)
+        };
+        assert_eq!(numbers("").unwrap(), NumberDefaults::default());
+        let ours = numbers("[notices]\ncountry = \"55\"\narea = \"44\"\n").unwrap();
+        assert_eq!(ours.area, "44");
+        for wrong in [
+            "area = \"20\"",
+            "area = \"4a\"",
+            "country = \"\"",
+            "country = \"1234\"",
+        ] {
+            let refused = numbers(&format!("[notices]\n{wrong}\n")).unwrap_err();
+            assert!(refused.contains("notices:"), "{refused}");
+        }
+    }
 
     #[test]
     fn the_mail_server_is_read_and_its_password_comes_from_a_variable() {

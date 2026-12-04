@@ -174,3 +174,43 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
         )]
     );
 }
+
+/// Koha's `smsalertnumber` comes complete, goes out in the export and goes away with
+/// anonymizing (message-preferences.md, item 14, edge case 15).
+#[test]
+fn the_mobile_number_comes_and_leaves_with_anonymizing() {
+    let plan = the_plan();
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    migrate(&store, &plan);
+    let school = patron_id(&store, "A0002");
+    let number = |store: &ElzevirStore| {
+        store
+            .patron(school)
+            .unwrap()
+            .and_then(|patron| patron.fields.mobile_number)
+            .map(String::from)
+    };
+    assert_eq!(number(&store).as_deref(), Some("+554430000002"));
+    let export = store.export(school).unwrap().unwrap();
+    assert_eq!(export["patron"]["mobile_number"], "+554430000002");
+    store
+        .submit(WriteCommand::Patrons(PatronCommand::Anonymize(school)))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let left: Option<String> = connection
+        .query_row(
+            "SELECT mobile_number FROM patrons WHERE id = ?1",
+            [school.0],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(left, None);
+}

@@ -300,6 +300,7 @@ mod tests {
                 date_of_birth: None,
                 email: None,
                 phone: None,
+                mobile_number: None,
                 address: None,
                 branch: BranchId(1),
                 category: PatronCategoryId(1),
