@@ -492,3 +492,6 @@ mod tests {
         assert!(validate_digest("../backup").is_err());
     }
 }
+
+#[cfg(test)]
+mod interrupted_download;
