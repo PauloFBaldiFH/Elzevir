@@ -51,6 +51,10 @@ class Destination(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header("Content-Length", str(len(content)))
         self.end_headers()
+        if self.server.interrupt_download:
+            self.wfile.write(content[:len(content) // 2])
+            self.close_connection = True
+            return
         self.wfile.write(content)
 
 
@@ -162,6 +166,19 @@ def exercise(binary, root, server, env):
                 failure = wait_job(info, start_job(info, recover), "failed")
                 assert failure["storage_failure"] == "occupied"
                 assert (data / "backups" / f"elzevir-{backup}.age").read_bytes() == original
+                destination = root / "Recuperação WebDAV"
+                destination.mkdir()
+                recover["action"]["folder"] = str(destination)
+                server.interrupt_download = True
+                failure = wait_job(info, start_job(info, recover), "failed")
+                assert failure["storage_failure"] == "read_interrupted"
+                assert not list(destination.iterdir())
+
+                server.interrupt_download = False
+                wait_job(info, start_job(info, recover), "completed")
+                recovered = destination / f"elzevir-{backup}.age"
+                assert list(destination.iterdir()) == [recovered]
+                assert recovered.read_bytes() == original and server.puts == 1
         finally:
             if app.poll() is None:
                 app.terminate()
@@ -183,6 +200,7 @@ def main(binary):
             server.socket = tls.wrap_socket(server.socket, server_side=True)
             server.object = root / "object"
             server.stored, server.release = threading.Event(), threading.Event()
+            server.interrupt_download = False
             server.puts = server.reads = 0
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
@@ -191,7 +209,7 @@ def main(binary):
             finally:
                 server.release.set()
                 server.shutdown()
-    print("Verified restart, corrupt-object rejection and receipt after readback with one PUT.")
+    print("Verified upload across restart and recovery after an interrupted download with one PUT.")
 
 
 if __name__ == "__main__":

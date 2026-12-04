@@ -85,6 +85,8 @@ jobs:
         run: rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - run: cargo build --locked -p elzevir
+      - name: Check WebDAV backup recovery over loopback HTTPS
+        run: python3 e2e/webdav-upload-restart.py target/debug/elzevir
       - uses: actions/setup-node@v4
         with:
           node-version: 22
