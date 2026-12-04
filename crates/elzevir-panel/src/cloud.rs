@@ -55,6 +55,15 @@ impl RemotePage {
 /// Confirmed cloud connection intention; sensitive values have no debug representation.
 #[derive(Clone, PartialEq, Eq)]
 pub enum CloudOperation {
+    /// Copy a selected encrypted archive to the reviewed `WebDAV` folder.
+    StoreObject {
+        /// Managed archive identifier.
+        id: String,
+        /// Display name of the reviewed account and folder.
+        destination: String,
+        /// Identifies the reviewed storage configuration.
+        binding: String,
+    },
     /// Browse, transfer or retrieve at the reviewed destination.
     Remote(CloudTarget, RemoteCommand),
     /// Send one authenticated snapshot to the explicitly marked destinations.
@@ -141,6 +150,7 @@ impl std::fmt::Debug for CloudOperation {
 impl CloudOperation {
     pub(crate) const fn key(&self) -> &'static str {
         match self {
+            Self::StoreObject { .. } => "storage-copy",
             Self::SendGroup(..) => "cloud-send-group",
             Self::Remote(_, cmd) => match cmd {
                 RemoteCommand::Create => "cloud-run-plan",
@@ -233,7 +243,7 @@ impl CloudOperation {
                 (vec!["cloud-plan-id"], vec![id.clone()])
             }
             Self::RemoveConnection { id } => (vec!["cloud-id"], vec![id.clone()]),
-            Self::Providers => (vec![], vec![]),
+            Self::Providers | Self::StoreObject { .. } => (vec![], vec![]),
             Self::Connect { name, provider } => (
                 vec!["cloud-name", "cloud-provider"],
                 vec![name.clone(), provider.clone()],
@@ -263,6 +273,7 @@ impl CloudOperation {
     pub(crate) fn finish(self, values: Vec<String>) -> Option<Self> {
         let mut values = values.into_iter();
         Some(match self {
+            action @ Self::StoreObject { .. } => action,
             Self::SendGroup(targets, _) => Self::SendGroup(targets, values.next()?),
             Self::Remote(target, cmd) => Self::Remote(
                 target,

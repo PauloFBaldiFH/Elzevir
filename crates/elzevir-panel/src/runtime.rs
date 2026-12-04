@@ -312,7 +312,7 @@ fn interact(
                 scene.reset_input();
                 continue;
             }
-            if picker.is_none() && panel.size_warning(size.width, size.height) {
+            if picker.is_none() && crate::view::too_small(size.width, size.height) {
                 panel.handle(&input, size.width, size.height);
                 continue;
             }
@@ -335,7 +335,6 @@ fn interact(
             };
             if !open_picker(&input, &mut picker, panel)
                 && !crate::transfer::handle(&mut transfer, &input, panel, &mut access)
-                && !access.handle(&input, panel)
             {
                 panel.handle(&input, drawn.width, drawn.height);
             }
@@ -384,9 +383,7 @@ fn control_input(
             use event::KeyCode::{BackTab, Char, Enter, Esc, Tab};
             match key.code {
                 event::KeyCode::PageUp | event::KeyCode::PageDown
-                    if panel.live_addresses()
-                        && panel.form.is_none()
-                        && !panel.sharing_catalog() =>
+                    if panel.live_addresses() && panel.form.is_none() =>
                 {
                     crate::ui::Action::Scroll(key.code == event::KeyCode::PageDown)
                         .apply(panel, drawn, scene, access);

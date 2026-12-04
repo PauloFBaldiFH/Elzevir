@@ -32,7 +32,7 @@ pub(super) fn downloaded(directory: &Path) -> Option<(CloudTarget, PathBuf)> {
     Some((target, path))
 }
 fn publish(directory: &Path, file: &str, value: &impl serde::Serialize) -> Result<(), String> {
-    crate::broker::publish(
+    crate::private_record::publish(
         directory,
         &directory.join(file),
         &serde_json::to_vec(value).map_err(|_| "cannot encode cloud observation")?,

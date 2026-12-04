@@ -13,15 +13,11 @@ mod auto_renew_koha_cli;
 mod background;
 mod backup_archive;
 mod backup_cli;
-mod broker;
-mod broker_cli;
-mod broker_protocol;
 mod cancellation;
 mod catalog_cli;
 mod cloud;
 mod cloud_cli;
 mod cloud_plans;
-mod cloudflare;
 mod config;
 mod desk_day_cli;
 mod desktop;
@@ -50,11 +46,11 @@ mod local_artifacts;
 mod local_disk;
 mod logging;
 mod managed_restore;
-mod managed_tool_update;
 mod managed_tools;
 mod memory;
 mod notice_mail;
 mod oai_config;
+mod object_storage;
 mod operations;
 mod operations_cli;
 mod operations_config;
@@ -63,6 +59,7 @@ mod panel_cli;
 mod panel_startup;
 mod parity_cli;
 mod personal_update;
+mod private_record;
 mod private_temp;
 mod process_runner;
 mod pull_koha_cli;
@@ -82,8 +79,6 @@ mod support_archive;
 mod switch_cli;
 mod tools_cli;
 mod tray;
-mod tunnel_cli;
-mod tunnel_observe;
 mod update;
 mod update_journal;
 mod update_recovery;
@@ -136,12 +131,8 @@ enum Command {
     Stop(server_config::ServeArgs),
     /// Add or remove the desktop launcher that opens the panel.
     Desktop(desktop::Args),
-    /// Manage a free address through an explicitly compatible broker.
-    Address(broker_cli::Args),
     /// Configure cloud connections through the institution worker.
     Cloud(cloud_cli::Args),
-    /// Configure and observe the managed public tunnel.
-    Tunnel(tunnel_cli::Args),
     /// Install a verified release with backup and automatic rollback.
     Update(update::Args),
     /// Recover an update interrupted between backup, executable swap and restart.
@@ -162,6 +153,8 @@ enum Command {
     Addresses(addresses::AddressArgs),
     /// Create, verify, export and restore encrypted snapshots.
     Backup(backup_cli::BackupArgs),
+    /// Store or retrieve a file in an explicitly configured `WebDAV` folder.
+    Storage(object_storage::Args),
     /// Manage digital deposits, immutable files and offline maintenance.
     Repository(repository_cli::Args),
     /// Observe jobs and configure operational schedules.
@@ -282,9 +275,7 @@ fn main() -> ExitCode {
         Command::Stop(args) => first_use::existing(args)
             .and_then(|(settings, _)| background::stop(&settings.data_dir))
             .map(drop),
-        Command::Address(args) => broker_cli::run(args),
         Command::Cloud(args) => cloud_cli::run(args),
-        Command::Tunnel(args) => tunnel_cli::run(args),
         Command::Update(args) => update::run(args, no_self_update),
         Command::RecoverUpdate(args) => update_recovery::run(&args),
         Command::Serve(args) => first_use::resolve(args).and_then(|(settings, _)| serve(&settings)),
@@ -295,6 +286,7 @@ fn main() -> ExitCode {
         Command::Diagnose(args) => diagnostics::run(args),
         Command::Addresses(args) => addresses::run(args),
         Command::Service(args) => service::run(args),
+        Command::Storage(args) => object_storage::run(args),
         Command::Backup(args) => backup_cli::run(args),
         Command::Repository(args) => repository_cli::run(args),
         Command::Operations(args) => operations_cli::run(args),
@@ -736,8 +728,7 @@ fn serve_controlled(
     if control.requested() {
         return Ok(());
     }
-    cloudflare::require_host_policy(settings)?;
-    broker::require_host_policy(settings)?;
+    access_config::check_previous_hosts(&settings.data_dir, &settings.staff)?;
     let data_dir = &settings.data_dir;
     let loaded = config::load(data_dir)?;
     if let Some((path, report)) = &loaded.table_report {
