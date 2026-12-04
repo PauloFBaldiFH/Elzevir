@@ -215,6 +215,10 @@ pub struct PlanAttempt {
 /// Operational state from the selected institution.
 #[derive(Debug, Clone, Default)]
 pub struct Operations {
+    /// Receipts for the currently authorized folder, newest first.
+    pub recovery_copies: Vec<(String, String)>,
+    /// Latest recovery requested in this panel and its worker state.
+    pub recovery_result: Option<(String, &'static str)>,
     /// Optional manual `WebDAV` destination (display name and identity).
     pub object_destination: Option<(String, String)>,
     /// Completed validation awaiting review.

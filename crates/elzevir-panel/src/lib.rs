@@ -661,6 +661,18 @@ impl Panel {
             return;
         }
         if let Some(form) = &mut self.form {
+            if matches!(
+                form.operation,
+                Operation::Cloud(CloudOperation::RecoverObject { .. })
+            ) && !form
+                .values
+                .first()
+                .is_some_and(|s| std::path::Path::new(s).is_absolute())
+            {
+                form.field = 0;
+                form.notice = Some("storage-pick-folder");
+                return;
+            }
             if matches!(form.operation, Operation::Restore { .. })
                 && form
                     .values

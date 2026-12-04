@@ -97,6 +97,7 @@ struct Collector {
     cpu: Option<f32>,
     process_sample: Option<(sysinfo::Pid, u64, Instant)>,
     diagnostics: crate::diagnostics::Context,
+    recovery_job: Option<(String, String)>,
     manual_job: Option<String>,
     manual_export_refused: bool,
     operation_result: Option<&'static str>,
@@ -117,6 +118,7 @@ impl Collector {
             process_sample: None,
             diagnostics: crate::diagnostics::Context::default(),
             operation_result: None,
+            recovery_job: None,
             manual_job: None,
             manual_export_refused: false,
             config: None,
@@ -262,6 +264,9 @@ impl Collector {
                 .and_then(|release| release.body.clone()),
             ..elzevir_panel::Operations::default()
         };
+        if let Some((_, binding)) = &result.object_destination {
+            result.recovery_copies = crate::object_storage::copies(&self.directory, binding);
+        }
         if let Ok(ids) = crate::local_artifacts::ids(&self.directory) {
             result.local_backup = crate::local_artifacts::observation(&self.directory, &ids);
             result.artifacts = crate::local_artifacts::panel_history(&self.directory, &ids);
@@ -279,6 +284,12 @@ impl Collector {
         let Ok(view) = crate::admin::operations(&info) else {
             return result;
         };
+        result.recovery_result = self.recovery_job.as_ref().and_then(|(id, path)| {
+            view.jobs
+                .iter()
+                .find(|j| &j.id == id)
+                .map(|j| (path.clone(), job_state(j.state)))
+        });
         result.cloud_authorization_uri = view.authorization_uri;
         result.keep = Some(view.policy.keep);
         result.plan_attempts = Some(plan_attempts(&view.jobs));
@@ -530,7 +541,16 @@ impl Collector {
         use elzevir_panel::Operation;
         if let Operation::Cloud(action) = operation {
             let info = crate::runtime_info::read(&self.directory.join(crate::runtime_info::NAME))?;
-            crate::admin::cloud(&info, crate::cloud::intention(action)?)?;
+            let job = crate::admin::cloud(&info, crate::cloud::intention(action)?)?;
+            if let elzevir_panel::CloudOperation::RecoverObject { id, folder, .. } = action {
+                self.recovery_job = Some((
+                    job.id,
+                    Path::new(folder)
+                        .join(format!("elzevir-{id}.age"))
+                        .display()
+                        .to_string(),
+                ));
+            }
             return Ok(());
         }
         if let Operation::Server(action) = operation {
