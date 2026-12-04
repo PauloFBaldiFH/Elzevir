@@ -46,9 +46,9 @@ A patron who chooses so gets an e-mail some days before a loan is due (Koha: the
 
 ### Proof on a copy of the library
 
-18. **Koha's side.** On a copy (the oracle's, backed up with `mysqldump` and restored after), `tools/koha-parity/due-notices-setup.sql` adds fictional patrons, loans and preferences, a second branch, and e-mail letters reduced to `<<items.content>>`. Then `advance_notices.pl -c --itemscontent itemnumber` runs, and `tools/koha-parity/due_notices.py` reads the day's `PREDUE`, `PREDUEDGST`, `DUE` and `DUEDGST` from `message_queue` as JSON: for each e-mail notice, the `borrowernumber`, the letter, the branch and the `itemnumber`s. The branch of one loan's notice is the one whose address sent it; a digest's is the patron's home branch, which Koha's letter names (`send_digests`). Notices by SMS or phone are counted only. No name, address, card number or barcode is written.
+18. **Koha's side.** On a copy (the oracle's, backed up with `mysqldump` and restored after), `tools/koha-parity/due-notices-setup.sql` adds fictional patrons, loans and preferences, a second branch, and e-mail letters reduced to `<<items.content>>`. Then `advance_notices.pl -c --itemscontent itemnumber` runs, and `tools/koha-parity/due_notices.py` reads the day's `PREDUE`, `PREDUEDGST`, `DUE` and `DUEDGST` from `message_queue` as JSON: for each notice by e-mail or SMS, the `borrowernumber`, the letter, the transport, the branch and the `itemnumber`s ([message preferences](message-preferences.md), item 28). The branch of one loan's notice is the one whose address sent it; a digest's is the patron's home branch, which Koha's letter names (`send_digests`). Notices by phone or print are counted only. No name, address, card number or barcode is written.
 19. **The Elzevir's side.** `elzevir due-notices-koha --data-dir DIR LIST.json`, after `switch-from-koha` of the same copy, gives the notices the daily run would queue on the recorded day (items 7 to 11), by Koha's numbers, without writing anything.
-20. **Report.** Each notice is paired by patron, letter and Items: the same, from another branch, or on one side only. The command fails on any difference.
+20. **Report.** Each notice is paired by patron, letter, transport and Items: the same, from another branch, or on one side only. The command fails on any difference.
 
 ## 2. Edge cases
 
