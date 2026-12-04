@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What the desk reads of guarantors (docs/specs/circulation/guarantors.md, item 6).
 
-use elzevir_domain::guarantor::GuarantorRefusal;
+use elzevir_domain::guarantor::{GuarantorRefusal, GuarantorView};
 use elzevir_domain::patron::PatronId;
 
 /// One guarantor or guarantee of a patron.
@@ -26,6 +26,20 @@ pub struct Guarantors {
     pub guarantees: Vec<GuarantorLine>,
     /// Whether the patron's category requires a guarantor and they have none (item 5).
     pub missing: bool,
+    /// What the patron lets their guarantors see (item 13).
+    pub view: GuarantorView,
+}
+
+/// A guarantee who lets the patron, their guarantor, see something on the OPAC
+/// (item 14).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SharedGuarantee {
+    /// The guarantee.
+    pub patron: PatronId,
+    /// First name and surname.
+    pub name: String,
+    /// What they let the guarantor see.
+    pub view: GuarantorView,
 }
 
 /// Fluent key of a refusal.

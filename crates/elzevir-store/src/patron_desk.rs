@@ -323,11 +323,13 @@ impl PatronAccounts for ElzevirStore {
                 };
                 patron.extra_lines = crate::patron_fields::lines_of(c, id.0, true)?;
                 patron.due_notices = crate::due_notices::read(c, DueNoticeOwner::Patron(id))?;
-                Ok(Some(patron))
+                let view = crate::guarantors::opac_view(c, id)?;
+                let shared = crate::guarantors::shared(c, id)?;
+                Ok(Some((patron, view, shared)))
             })
             .map_err(|error: rusqlite::Error| PatronAccountError(error.to_string()))
             .map(|patron| {
-                patron.map(|patron| PatronAccount {
+                patron.map(|(patron, guarantor_view, shared)| PatronAccount {
                     name: patron.fields.first_name.as_deref().map_or_else(
                         || patron.fields.surname.clone(),
                         |first| format!("{first} {}", patron.fields.surname),
@@ -341,6 +343,8 @@ impl PatronAccounts for ElzevirStore {
                     extra_lines: patron.extra_lines,
                     due_notices: patron.due_notices,
                     auto_renew: patron.auto_renew,
+                    guarantor_view,
+                    shared,
                     has_email: patron
                         .fields
                         .email
@@ -386,6 +390,22 @@ impl PatronAccounts for ElzevirStore {
 
     fn set_auto_renew(&self, id: PatronId, on: bool) -> Result<(), PatronAccountError> {
         let command = WriteCommand::Patrons(PatronCommand::SetAutoRenew { patron: id, on });
+        // No staff member acts: the audit log keeps the patron inside the command.
+        let pending = self
+            .submit(command)
+            .map_err(|error| PatronAccountError(error.to_string()))?;
+        match pending.wait() {
+            Ok(_) => Ok(()),
+            Err(failure) => Err(PatronAccountError(failure.to_string())),
+        }
+    }
+
+    fn set_guarantor_view(
+        &self,
+        id: PatronId,
+        view: elzevir_domain::guarantor::GuarantorView,
+    ) -> Result<(), PatronAccountError> {
+        let command = WriteCommand::Patrons(PatronCommand::SetGuarantorView { patron: id, view });
         // No staff member acts: the audit log keeps the patron inside the command.
         let pending = self
             .submit(command)

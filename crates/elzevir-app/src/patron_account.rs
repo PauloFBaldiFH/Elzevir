@@ -83,6 +83,11 @@ pub struct PatronAccount {
     /// Whether the patron's loans are renewed automatically
     /// (docs/specs/circulation/automatic-renewal.md, item 16).
     pub auto_renew: bool,
+    /// What the patron lets their guarantors see; `None` without a guarantor who is a
+    /// patron (docs/specs/circulation/guarantors.md, item 13).
+    pub guarantor_view: Option<elzevir_domain::guarantor::GuarantorView>,
+    /// The patron's guarantees who let them see something (guarantors.md, item 14).
+    pub shared: Vec<crate::guarantors::SharedGuarantee>,
 }
 
 /// Reading patron accounts failed.
@@ -134,6 +139,16 @@ pub trait PatronAccounts: Send + Sync {
     /// # Errors
     /// [`PatronAccountError`] when storage fails or the patron is gone.
     fn set_auto_renew(&self, id: PatronId, on: bool) -> Result<(), PatronAccountError>;
+
+    /// Records what the patron lets their guarantors see; no staff member acts.
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails or the patron is gone.
+    fn set_guarantor_view(
+        &self,
+        id: PatronId,
+        view: elzevir_domain::guarantor::GuarantorView,
+    ) -> Result<(), PatronAccountError>;
 
     /// Replaces a password hash brought from Koha by the Argon2id hash of the same password,
     /// once the patron signed in with it; no staff member acts.
@@ -234,6 +249,14 @@ mod tests {
         }
 
         fn set_auto_renew(&self, _: PatronId, _: bool) -> Result<(), PatronAccountError> {
+            Ok(())
+        }
+
+        fn set_guarantor_view(
+            &self,
+            _: PatronId,
+            _: elzevir_domain::guarantor::GuarantorView,
+        ) -> Result<(), PatronAccountError> {
             Ok(())
         }
 

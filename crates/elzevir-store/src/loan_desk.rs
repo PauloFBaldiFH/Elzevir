@@ -130,6 +130,15 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn family_debt(
+        &self,
+        patron: PatronId,
+    ) -> Result<elzevir_domain::checkout::FamilyDebt, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::guarantors::family_debt(c, patron))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn account(&self, patron: PatronId) -> Result<Vec<AccountLine>, CirculationDeskError> {
         self.readers()
             .read(|c| crate::accounts::lines(c, patron))

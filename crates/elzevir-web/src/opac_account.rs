@@ -8,14 +8,18 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::accounts::AccountLine;
 use elzevir_app::circulation_rules::{CirculationDeskError, CirculationRefusal};
+use elzevir_app::guarantors::SharedGuarantee;
 use elzevir_app::holds::PatronHold;
 use elzevir_app::loans::{LoanDesk, PatronLoan, RenewRefusal, RenewRequest};
 use elzevir_app::patrons::ReadingHistory;
 use elzevir_domain::catalog::Money;
+use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::renewal::RenewalRefusal;
 use elzevir_domain::suspension::{RestrictionKind, SuspensionEnd};
-use elzevir_web_templates::{I18n, OpacAccount, OpacLoan, OpacNotice};
+use elzevir_web_templates::{
+    I18n, OpacAccount, OpacGuarantorView, OpacLoan, OpacNotice, OpacRelative,
+};
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -33,6 +37,43 @@ struct Circulation {
     owed: Money,
     lines: Vec<AccountLine>,
     holds: Vec<PatronHold>,
+}
+
+/// A guarantee's loans and debts the patron may see (docs/specs/circulation/guarantors.md,
+/// item 14).
+struct Relative {
+    name: String,
+    loans: Option<Vec<PatronLoan>>,
+    fines: Option<(Money, Vec<AccountLine>)>,
+}
+
+/// What `shared` let the patron see of each of them.
+fn relatives(
+    desk: Option<&dyn LoanDesk>,
+    shared: &[SharedGuarantee],
+) -> Result<Vec<Relative>, CirculationDeskError> {
+    let Some(desk) = desk else {
+        return Ok(Vec::new());
+    };
+    shared
+        .iter()
+        .map(|guarantee| {
+            let patron = guarantee.patron;
+            Ok(Relative {
+                name: guarantee.name.clone(),
+                loans: if guarantee.view.checkouts {
+                    Some(desk.loans(patron)?)
+                } else {
+                    None
+                },
+                fines: if guarantee.view.fines {
+                    Some((desk.owed(patron)?, desk.account(patron)?))
+                } else {
+                    None
+                },
+            })
+        })
+        .collect()
 }
 
 fn circulation(
@@ -94,10 +135,12 @@ pub(crate) async fn account(
         };
         let circulation =
             circulation(desk.as_deref(), patron, today).map_err(|error| error.to_string())?;
-        Ok::<_, String>(Some((account, circulation)))
+        let relatives =
+            relatives(desk.as_deref(), &account.shared).map_err(|error| error.to_string())?;
+        Ok::<_, String>(Some((account, circulation, relatives)))
     })
     .await;
-    let (account, circulation) = match read {
+    let (account, circulation, relatives) = match read {
         Ok(Ok(Some(read))) => read,
         // The patron was removed while signed in.
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
@@ -145,7 +188,81 @@ pub(crate) async fn account(
             .config
             .patrons_control_auto_renewal
             .then_some(account.auto_renew),
+        guarantor_view: account.guarantor_view.map(|view| OpacGuarantorView {
+            checkouts: view.checkouts,
+            fines: view.fines,
+        }),
+        relatives: relatives
+            .iter()
+            .map(|relative| relative_line(t, relative, &moment))
+            .collect(),
     }))
+}
+
+/// A guarantee's loans and debts as the page shows them; their loans renew at the desk or
+/// on their own account, not here.
+fn relative_line(t: &I18n, relative: &Relative, now: &Zoned) -> OpacRelative {
+    OpacRelative {
+        name: relative.name.clone(),
+        loans: relative.loans.as_ref().map(|loans| {
+            loans
+                .iter()
+                .map(|loan| OpacLoan {
+                    renewable: false,
+                    ..loan_line(t, loan, now)
+                })
+                .collect()
+        }),
+        owed: relative
+            .fines
+            .as_ref()
+            .map(|(owed, _)| t.get_with("opac-relative-owes", "amount", &money(t, *owed))),
+        account: relative
+            .fines
+            .as_ref()
+            .map_or_else(Vec::new, |(_, lines)| account_rows(t, lines)),
+    }
+}
+
+/// `POST /conta/fiadores`: what the patron lets their guarantors see (guarantors.md,
+/// item 13; Koha: `opac/opac-privacy.pl`).
+pub(crate) async fn set_guarantor_view(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let Some(accounts) = state.accounts.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(session) = current_patron(&state, &headers) else {
+        return Redirect::to("/conta/entrar").into_response();
+    };
+    let (csrf, view) = view_fields(&fields);
+    if !tokens_match(&session.csrf, csrf) {
+        return (StatusCode::FORBIDDEN, "invalid form token").into_response();
+    }
+    let patron = session.identity.id;
+    match tokio::task::spawn_blocking(move || accounts.set_guarantor_view(patron, view)).await {
+        Ok(Ok(())) => Redirect::to("/conta?aviso=fiadores#guarantor-view-title").into_response(),
+        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}
+
+/// The posted form's token, and the boxes ticked: `emprestimos` for the loans, `multas`
+/// for the fines.
+pub(crate) fn view_fields(fields: &[(String, String)]) -> (&str, GuarantorView) {
+    let csrf = fields
+        .iter()
+        .find(|(name, _)| name == "csrf")
+        .map_or("", |(_, value)| value.as_str());
+    let ticked = |box_name: &str| fields.iter().any(|(name, _)| name == box_name);
+    (
+        csrf,
+        GuarantorView {
+            checkouts: ticked("emprestimos"),
+            fines: ticked("multas"),
+        },
+    )
 }
 
 /// A restriction told to the patron, who cannot lift it.
@@ -217,6 +334,7 @@ fn done_key(code: &str) -> Option<(bool, &'static str)> {
         "historico_nao" => (false, "opac-history-stopped"),
         "avisos" => (false, "due-notices-saved"),
         "avisos_dias" => (true, "due-notices-error-days"),
+        "fiadores" => (false, "guarantor-view-saved"),
         _ => return None,
     })
 }
