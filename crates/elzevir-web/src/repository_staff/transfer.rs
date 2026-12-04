@@ -78,10 +78,10 @@ pub(super) async fn upload(
     let (desk, actor, token) = authorized(&state, &headers)?;
     let deposit = r::DepositId(id(&deposit)?);
     let file = r::FileId(id(&file)?);
-    let permit = desk
-        .upload
-        .try_acquire_owned()
-        .map_err(|_| error(r::RepositoryError::UploadBusy))?;
+    let Ok(permit) = desk.upload.try_acquire_owned() else {
+        discard(&mut form).await;
+        return Err(error(r::RepositoryError::UploadBusy));
+    };
     csrf(&token, &parameter(&mut form, "csrf").await?)?;
     let operation = r::OperationId(id(&parameter(&mut form, "operation").await?)?);
     let expected = parameter(&mut form, "expected")
@@ -143,6 +143,31 @@ pub(super) async fn upload(
 }
 
 // False means the installer already returned an error; preserve its diagnostic.
+/// The most a busy refusal reads from the request before it answers.
+const DISCARD_LIMIT: usize = 64 * 1024;
+
+/// Reads and drops a short request body so that the busy refusal reaches the client.
+///
+/// Answering before the body arrives makes the server close the connection with
+/// unread bytes, and the reset that follows makes Windows clients lose the answer.
+/// A short form is consumed whole; a large upload is still cut at the limit.
+async fn discard(form: &mut Multipart) {
+    let drain = async {
+        let mut total = 0usize;
+        while let Ok(Some(mut field)) = form.next_field().await {
+            while let Ok(Some(chunk)) = field.chunk().await {
+                total = total.saturating_add(chunk.len());
+                if total > DISCARD_LIMIT {
+                    return;
+                }
+            }
+        }
+    };
+    // A stalled sender only delays its own refusal, so the elapsed timeout is
+    // not an error: the refusal is sent either way.
+    drop(tokio::time::timeout(Duration::from_secs(2), drain).await);
+}
+
 async fn forward(
     mut field: axum::extract::multipart::Field<'_>,
     sender: &mpsc::Sender<Packet>,

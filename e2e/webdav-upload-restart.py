@@ -309,7 +309,7 @@ def restore_disposable_institution(binary, root, archive, env):
         app.wait(timeout=10)
 
     completed = subprocess.run(confirmed, capture_output=True, check=True, env=env)
-    assert b"Restore completed" in completed.stdout
+    assert json.loads(completed.stdout)["state"] == "completed"
     assert logins(database) == [("admin",)]
     safety, = root.glob(".elzevir-restore-*/database.sqlite")
     assert logins(safety) == [("before-restore",)]
