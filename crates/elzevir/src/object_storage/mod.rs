@@ -261,6 +261,12 @@ async fn put(op: &Operator, data: Vec<u8>, digest: &str) -> Result<(), String> {
     verify(op, digest, std::io::sink()).await
 }
 async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
+    const OCCUPIED: &str = "A file or folder already uses this name. Choose another destination.";
+    match output.symlink_metadata() {
+        Ok(_) => return Err(OCCUPIED.into()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(_) => return Err("Cannot inspect the destination. Check folder permissions.".into()),
+    }
     let parent = output
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -272,9 +278,13 @@ async fn get(op: &Operator, digest: &str, output: &Path) -> Result<(), String> {
         .as_file()
         .sync_all()
         .map_err(|_| "Cannot finish saving the file.")?;
-    stage
-        .persist_noclobber(output)
-        .map_err(|_| "Choose a new filename in a writable folder.")?;
+    stage.persist_noclobber(output).map_err(|error| {
+        if error.error.kind() == std::io::ErrorKind::AlreadyExists {
+            OCCUPIED
+        } else {
+            "Cannot save the archive. Choose a writable folder."
+        }
+    })?;
     crate::installation::sync_directory(parent)
 }
 
@@ -429,7 +439,13 @@ mod tests {
         let original_permissions = permissions.clone();
         permissions.set_readonly(true);
         std::fs::set_permissions(&path, permissions).unwrap();
-        assert!(get(&op, &digest, &path).await.is_err());
+        // An occupied path can be reported even if the remote object is unavailable.
+        assert!(
+            get(&op, &"0".repeat(64), &path)
+                .await
+                .unwrap_err()
+                .contains("already uses this name")
+        );
         assert_eq!(std::fs::read(&path).unwrap(), data);
         std::fs::set_permissions(&path, original_permissions).unwrap();
         op.write(&digest, "different contents").await.unwrap();
