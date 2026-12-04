@@ -134,6 +134,17 @@ full counts and block downloads cover every matching entity. The full-count
 chart groups by presence of Items. Full JSON downloads identify these populations
 with `scope` values `full_works` and `full_instances`.
 
+**Works by subject** and **Items by Work subject** start with a membership filter.
+Enter a subject authority ID in the integer parameter, or edit the filter to
+list IDs separated by commas. A list can also include `:value`. Literal IDs
+are saved with the report. There are up to 16 operands per list and 16 distinct
+operands per query. Matching any selected ID includes the parent once, even
+when several subject assignments match. An unassigned Work fails this test.
+The SQL equivalent on `works_v1` and `inventory_v2` is
+`has_any_subject(work_id, 17, 23)`. Use the same expression in Boolean filters
+or aggregate queries. Preview examines the usual first 1,000 parent rows.
+Full block counts and exports apply the filter across the complete source.
+
 **Contributions by Work** lists one row per stored contribution in
 `contributions_v1`. Its row key is `work_id, contribution_position` in ascending
 order. Positions are local to a Work. `agent_id` identifies the bibliographic
