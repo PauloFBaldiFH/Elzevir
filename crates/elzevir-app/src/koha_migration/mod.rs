@@ -31,6 +31,7 @@ mod history;
 mod item_statuses;
 mod local_uses;
 mod rules;
+mod staff;
 mod transfer_limits;
 mod transfers;
 
@@ -67,6 +68,7 @@ pub use local_uses::KohaLocalUse;
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
 };
+pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use transfer_limits::{KohaTransferLimit, TransferLimitsLeft};
 pub use transfers::{KohaTransfer, TransferLeftover};
 
@@ -280,6 +282,10 @@ pub struct KohaPlan {
     pub default_periods: usize,
     /// Patrons with staff permissions in Koha.
     pub staff: usize,
+    /// The staff accounts and their profiles (staff-profiles.md, items 16 to 20).
+    pub staff_accounts: KohaStaffBatch,
+    /// Koha staff left out, by why.
+    pub staff_left: BTreeMap<StaffLeftover, usize>,
     /// Restrictions that already ended, not brought.
     pub ended_restrictions: usize,
     /// Passwords in a format older than bcrypt, not brought.
@@ -438,6 +444,7 @@ pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPla
     local_uses::read(&tables.rows, zone, &mut plan);
     rules::read(&tables.rows, &mut plan);
     transfer_limits::read(&tables.rows, &mut plan);
+    staff::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);

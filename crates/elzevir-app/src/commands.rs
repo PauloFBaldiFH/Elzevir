@@ -72,6 +72,9 @@ pub enum StaffCommand {
     },
     /// Saves, removes or gives a staff profile (docs/specs/operations/staff-profiles.md).
     Profile(ProfileCommand),
+    /// Creates Koha's staff accounts and their profiles in the switch
+    /// (docs/specs/operations/staff-profiles.md, items 16 to 20).
+    MigrateKoha(Box<crate::koha_migration::KohaStaffBatch>),
 }
 
 #[derive(Serialize)]
@@ -127,6 +130,8 @@ pub enum WriteOutput {
     Board(BoardOutput),
     /// The accounts whose permissions a profile change replaced.
     Profile(ProfileOutput),
+    /// What the switch did with Koha's staff.
+    KohaStaffMigrated(crate::koha_migration::KohaStaffMigrated),
 }
 
 /// Why a command was refused.
@@ -205,6 +210,10 @@ impl WriteCommand {
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
             },
+            // Logins and password hashes stay out of the audit log (item 20).
+            Self::Staff(StaffCommand::MigrateKoha(batch)) => AuditPayload::Registration {
+                rows: batch.accounts.len(),
+            },
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }
@@ -236,6 +245,7 @@ impl WriteCommand {
             Self::Repository(cmd) => cmd.kind(),
             Self::Staff(StaffCommand::SetReportBranch { .. }) => "staff.report_branch",
             Self::Staff(StaffCommand::Create { .. }) => "staff.create",
+            Self::Staff(StaffCommand::MigrateKoha(_)) => "staff.migrate_koha",
             Self::Staff(StaffCommand::Profile(ProfileCommand::Save { .. })) => "staff.save_profile",
             Self::Staff(StaffCommand::Profile(ProfileCommand::Remove(_))) => "staff.remove_profile",
             Self::Staff(StaffCommand::Profile(ProfileCommand::Give { .. })) => "staff.give_profile",

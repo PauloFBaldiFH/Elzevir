@@ -310,7 +310,7 @@ fn unavailable(error: &impl ToString) -> ProfileError {
     ProfileError::Unavailable(error.to_string())
 }
 
-fn read_profiles(connection: &Connection) -> Result<Vec<StaffProfile>, rusqlite::Error> {
+pub(crate) fn read_profiles(connection: &Connection) -> Result<Vec<StaffProfile>, rusqlite::Error> {
     let mut statement = connection.prepare_cached(
         "SELECT id, name, (SELECT count(*) FROM staff_profile_members m WHERE m.profile_id = p.id)
          FROM staff_profiles p ORDER BY name COLLATE NOCASE, id",

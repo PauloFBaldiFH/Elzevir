@@ -204,6 +204,11 @@ fn a_koha_dump_brings_its_patrons_once() {
         "  borrowernumber 3: no card number, or a longer one than 32 characters",
         "  borrowernumber 4: branchcode not in branches",
         "  borrowernumber 5: categorycode not in categories",
+        // The school's account is superlibrarian, with no password (staff-profiles.md).
+        "staff accounts: 1 migrated (1 without a password, 0 with their own permissions past \
+         the profile limit), 0 left out for a login in use, 0 without Koha's staff interface, \
+         0 without a login, 0 with a login the Elzevir does not accept",
+        "staff profiles: 1 created, 0 existing used",
         "restrictions: 2 migrated, 1 already ended",
         "OPAC passwords: 1 migrated, 1 in a format older than bcrypt left out",
         "  email: 1",
@@ -238,6 +243,8 @@ fn a_koha_dump_brings_its_patrons_once() {
     let again = elzevir(&["migrate-koha", "--data-dir", &data, &gz]);
     let again = text(&again.stdout);
     assert!(again.contains("patrons: 0 migrated, 3 already migrated"));
+    assert!(again.contains("staff accounts: 0 migrated (0 without a password"));
+    assert!(again.contains("1 left out for a login in use"));
     assert!(
         again
             .contains("patron accounts: 0 migrated with 0 lines and 0 offsets, 2 already migrated")
@@ -447,6 +454,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         "written to elzevir.toml",
         "branches: 2 created, 0 updated",
         "patrons: 3 migrated, 0 already migrated, 3 left out, 1 with staff permissions in Koha",
+        "staff profiles: 1 created, 0 existing used",
         // DVD has no row in `itemtypes`: named by its code; REV only a rule names.
         "item types: 3 created with Koha's names",
         "circulation rules: 3 set, 2 left out",

@@ -188,6 +188,8 @@ pub(super) enum Table {
     Preferences,
     /// `branchtransfers`, only the open ones (transfers.md, item 17).
     Transfers,
+    /// `user_permissions`, the staff's sub-permissions (staff-profiles.md, item 16).
+    UserPermissions,
 }
 
 /// The columns of `branchtransfers` kept (transfers.md, item 17).
@@ -301,6 +303,7 @@ impl Table {
             Self::TransferLimits => &["limitid", "tobranch", "frombranch", "itemtype", "ccode"],
             Self::Preferences => &["variable", "value"],
             Self::Transfers => TRANSFERS,
+            Self::UserPermissions => &["borrowernumber", "module_bit", "code"],
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -317,7 +320,7 @@ impl Table {
         match self {
             Self::Branches => "branchcode",
             Self::Categories => "categorycode",
-            Self::Borrowers | Self::Debarments => "borrowernumber",
+            Self::Borrowers | Self::Debarments | Self::UserPermissions => "borrowernumber",
             Self::Items => "itemnumber",
             Self::Issues | Self::OldIssues => "issue_id",
             Self::Reserves | Self::OldReserves => "reserve_id",
@@ -422,6 +425,7 @@ impl Target for KohaTables {
             "branch_transfer_limits" => Some(Table::TransferLimits),
             "systempreferences" => Some(Table::Preferences),
             "branchtransfers" => Some(Table::Transfers),
+            "user_permissions" => Some(Table::UserPermissions),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
@@ -517,6 +521,11 @@ impl Target for KohaTables {
                     .is_some_and(|value| !matches!(value.trim_ascii(), b"" | b"0"))
                 {
                     *self.left_out.entry(column).or_default() += 1;
+                }
+                // The patron does not keep `userid`, but a staff account takes it as its
+                // login (staff-profiles.md, item 19).
+                if column == "userid" {
+                    kept.push((column, value));
                 }
             } else {
                 kept.push((column, value));

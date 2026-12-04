@@ -7,7 +7,7 @@ Task 8.1 is delivered in four parts:
 - **8.1a**: the registry of profiles, giving a profile to an account, and the page that does both (items 1 to 9).
 - **8.1b**: holds, fines and staff accounts become permissions of their own, and the writer checks every command a staff member sends (items 10 to 12).
 - **8.1c**: the staff accounts on the page: creating, disabling and setting passwords (items 13 to 15).
-- **8.1d**: the switch maps Koha's `flags` and `user_permissions` to profiles and staff accounts, with a proof on the oracle.
+- **8.1d**: the switch maps Koha's `flags` and `user_permissions` to profiles and staff accounts, with a proof on the oracle (items 16 to 20).
 
 ## 1. Behavior
 
@@ -37,6 +37,29 @@ Task 8.1 is delivered in four parts:
 14. **Disabling an account.** A disabled account keeps its login, profile, permissions and history (loans, notes and the audit log still name it), but it cannot log in, and the writer refuses its commands. Disabling ends its open sessions at once; enabling it gives everything back (`staff.set_active`). The login page says the account is disabled only after the right password, so it reveals nothing to someone guessing. Disabling the last enabled account that manages staff accounts is refused (item 6). Accounts are never deleted, because the history refers to them.
 15. **Setting a password.** Whoever manages staff accounts sets a new password for any account, their own included (`staff.set_password`); the account's open sessions end, so the old password stops working everywhere. The audit log records the account, never the hash. Koha: `members/member-password.pl` with `staffaccess`.
 
+16. **Koha's staff in the switch (8.1d).** `switch-from-koha` and `migrate-koha` read `borrowers.flags`, `borrowers.userid` and `user_permissions`, and give a staff account to each Koha patron who can log in to Koha's staff interface (`catalogue`, or `superlibrarian`). The patron still comes as a patron too ([koha-patrons.md](../migration/koha-patrons.md), item 18); the account is separate, as accounts made on the profiles page are.
+17. **Which permissions.** An account gets a permission when Koha's `C4::Auth::haspermission` grants what Koha's own page for that work requires. `superlibrarian` grants everything, and a module's flag grants all its sub-permissions:
+
+    | Permission | Koha requirement | Koha page |
+    |---|---|---|
+    | staff interface | `catalogue` | every staff page |
+    | administration | `parameters.manage_circ_rules` | `admin/smart-rules.pl` |
+    | staff accounts | `permissions` and `staffaccess` | `members/member-flags.pl` on a staff patron |
+    | cataloguing | `editcatalogue.edit_catalogue` | `cataloguing/addbiblio.pl` |
+    | circulation | `circulate.circulate_remaining_permissions` | `circ/circulation.pl` |
+    | holds | `reserveforothers.place_holds` | `reserve/request.pl` |
+    | fines | `updatecharges.remaining_permissions` and `borrowers.edit_borrowers` | `members/pay.pl` |
+    | patrons | `borrowers.edit_borrowers` | `members/memberentry.pl` |
+    | report studio, SQL reports | `reports.create_reports` | `reports/guided_reports.pl` |
+    | report export | `reports.execute_reports` | `reports/guided_reports.pl` |
+
+    Koha permissions with no Elzevir work (acquisitions, serials, tools, and the others) give nothing.
+18. **Profiles.** Accounts with the same permissions follow one profile. An existing profile with exactly those permissions is used; otherwise the switch creates `Koha 1`, `Koha 2` and so on, the most followed first, skipping names in use. The library renames them on the profiles page. Past 100 profiles (item 2), an account keeps its own permissions.
+19. **Login and password.** The login is Koha's `userid`, and the password is Koha's bcrypt hash, which the staff login checks as the OPAC does ([koha-patrons.md](../migration/koha-patrons.md), item 12) until someone sets a new one (item 15). An account whose Koha password is missing or older than bcrypt comes without one, and logs in once a password is set for it.
+20. **Left out and report.** An account does not come when its Koha patron cannot log in to the staff interface, has no `userid`, has a `userid` the Elzevir does not accept (item 13), or has a login already in use in the Elzevir, as `elzevir init`'s administrator may have. The report counts the accounts that came, the profiles created and reused, the accounts without a password, and each kind of account left out. It names no one. The `staff.migrate_koha` command goes to `audit_log` with the number of accounts only, never a login or hash.
+
+Proof on the oracle on 2026-12-04: `tools/koha-parity/staff-permissions-setup.sql` added seven fictional staff members at `MAIN` with different module flags and sub-permissions. The switch brought the seven who can log in to Koha's staff interface (one was left out without `catalogue`), in six profiles. A desk day of 88 `may` steps (eight logins, one of them unknown, by the eleven permissions) gave the same answer on Koha (`C4::Auth::haspermission`) and on the Elzevir: 88 of 88 the same. The copy was restored after.
+
 ## 2. Edge cases
 
 1. Two profiles whose names differ only in case: the second is refused as a name in use.
@@ -48,6 +71,11 @@ Task 8.1 is delivered in four parts:
 7. A staff member with circulation but not fines pays a debt, or with circulation but not holds places a hold: 403 from the page, and `NotPermitted` from the writer if the command is sent another way.
 8. A login with a space or an accent, a login already in use, or a password of 7 characters: refused with a message, and nothing is created.
 9. Someone who manages staff accounts disables their own account while another account also manages them: accepted, and their session ends.
+10. A Koha account with `circulate` and `borrowers` but not `catalogue`: left out, because it cannot log in to Koha's staff interface either.
+11. A Koha account with the `updatecharges` flag but not `borrowers.edit_borrowers`: no fines, because Koha's payment page needs both.
+12. A Koha account with `permissions` but not `staffaccess`: no staff accounts, because Koha lets it manage the permissions of patrons only, not of staff.
+13. A Koha `userid` that is an e-mail address: left out as a login the Elzevir does not accept; the library opens the account on the profiles page.
+14. `migrate-koha` run twice on the same dump: the second run finds every login in use and adds nothing.
 
 ## 3. Origin in Koha
 
@@ -64,5 +92,6 @@ The Elzevir keeps per-account permissions for the accounts with no profile (item
 
 - Deleting records and Items: the Elzevir has no command for it yet, so there is no permission to split out of cataloguing (Koha `editcatalogue.delete_all_items` and the batch deletions of `tools`).
 - Permissions by branch (Koha's `IndependentBranches` and `view_borrower_infos_from_any_libraries`).
-- Staff accounts on the page beyond giving a profile: creating, renaming, disabling and resetting passwords stay in the command line until task 8.1c.
+- Renaming a staff account.
+- Koha's per-library staff restrictions and its locked accounts (`login_attempts`): an account comes enabled.
 - Two-factor authentication for staff (out of Phase 8).
