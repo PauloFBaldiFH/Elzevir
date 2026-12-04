@@ -11,12 +11,14 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, Circ
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::desk_day::{
     DayCheck, DeskItem, KohaDay, KohaStep, MAX_STEPS, Step, StepAnswer, StepLevel, checkin_answer,
-    checkout_answer, compare, hold_placed_answer, renew_answer, transfer_answer, where_answer,
+    checkout_answer, compare, hold_placed_answer, may_answer, renew_answer, transfer_answer,
+    where_answer,
 };
 use elzevir_app::holds::{CheckinHold, HoldLevel, HoldRequest};
 use elzevir_app::item_status::{ItemStatusChange, ItemStatusDesk, StatusKind};
 use elzevir_app::koha_parity::{ReturnHold, hold_answer};
 use elzevir_app::loans::{CheckinRequest, CheckoutRequest, LoanDesk, RenewRequest};
+use elzevir_app::staff::{Permission, StaffDirectory};
 use elzevir_app::transfers::{TransferOutcome, TransferRefusal, TransferRequest};
 use elzevir_domain::account::PaymentKind;
 use elzevir_domain::catalog::Money;
@@ -196,7 +198,23 @@ fn replay(
             ignore_hold,
         } => transfer(store, itemnumber, (from.as_deref(), &to, ignore_hold), at),
         Step::Where { itemnumber } => whereabouts(store, itemnumber),
+        Step::May { login, permission } => may(store, &login, &permission),
     }
+}
+
+/// Whether the account the switch made for `login` may do the work of `permission`; it
+/// changes nothing, so no patron is read.
+fn may(store: &ElzevirStore, login: &str, permission: &str) -> Replayed {
+    let Some(permission) = Permission::from_name(permission) else {
+        return Ok(Err(format!("unknown permission `{permission}`")));
+    };
+    let account = StaffDirectory::by_login(store, login).map_err(|e| e.to_string())?;
+    let allowed = account.is_some_and(|account| {
+        account.active
+            && account.permissions.contains(&Permission::StaffInterface)
+            && account.permissions.contains(&permission)
+    });
+    answered(store, may_answer(allowed), None)
 }
 
 /// Where the Item is and travels; it changes nothing, so no patron is read.

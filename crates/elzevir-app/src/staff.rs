@@ -272,7 +272,9 @@ pub fn log_in(
         }
         return Err(LoginRefused::InvalidCredentials);
     };
-    if !verify_password(password, &account.password_hash) {
+    // An account from Koha keeps Koha's bcrypt hash until a new password is set
+    // (docs/specs/operations/staff-profiles.md, item 19).
+    if !crate::patron_account::password_matches(password, &account.password_hash) {
         return Err(LoginRefused::InvalidCredentials);
     }
     if !account.active {
