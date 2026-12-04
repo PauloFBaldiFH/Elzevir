@@ -94,15 +94,41 @@ impl HoldMatch {
     }
 }
 
+/// A pair of branches between which the Items of a policy may not travel
+/// (docs/specs/circulation/transfers.md, item 10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct TransferLimit {
+    /// The circulation policy.
+    pub policy: PolicyId,
+    /// The branch the Item would leave.
+    pub from: BranchId,
+    /// The branch it would go to.
+    pub to: BranchId,
+}
+
+/// Whether an Item of `policy` may travel from `from` to `to`; it may always stay.
+///
+/// Koha: `Koha::Item::can_be_transferred` (`BranchTransferLimitsType` `itemtype`).
+#[must_use]
+pub fn may_travel(
+    limits: &[TransferLimit],
+    policy: PolicyId,
+    from: BranchId,
+    to: BranchId,
+) -> bool {
+    from == to || !limits.contains(&TransferLimit { policy, from, to })
+}
+
 /// The hold the Item answers, if any: a hold already set aside with it, or else the first
-/// hold in the queue the rules let it fill, passing over suspended holds. `queue` holds the
-/// Instance's holds.
+/// hold in the queue the rules let it fill, passing over suspended holds and holds picked up
+/// where it may not travel from where it is. `queue` holds the Instance's holds.
 ///
 /// Koha: `C4::Reserves::CheckReserves` and `_Findgroupreserve` (`suspend = 0`; without the
 /// holds queue, `LocalHoldsPriority`, item groups and hold groups; `TrapHoldsOnOrder` on).
 #[must_use]
 pub fn hold_for_item(
     rules: &[CirculationRule],
+    limits: &[TransferLimit],
     queue: &[QueuedHold],
     item: &HoldItem,
     not_for_loan: i64,
@@ -125,7 +151,10 @@ pub fn hold_for_item(
     candidates
         .into_iter()
         .filter(|hold| hold.state == QueueState::Queued && hold.priority > 0)
-        .find(|hold| may_fill(rules, hold, item))
+        .find(|hold| {
+            may_fill(rules, hold, item)
+                && may_travel(limits, item.policy, item.holding, hold.pickup)
+        })
         .map(|hold| HoldMatch::Reserved(hold.id))
 }
 
@@ -220,6 +249,9 @@ pub enum HoldRefusal {
     /// Only patrons of the Item's hold group may hold it (`branchNotInHoldGroup`).
     #[error("the patron's branch is not in the item's hold group")]
     BranchNotInHoldGroup,
+    /// A transfer limit keeps the Item from the pickup branch (`cannotBeTransferred`).
+    #[error("the item may not travel to the pickup branch")]
+    CannotBeTransferred,
 }
 
 impl HoldRefusal {
@@ -239,6 +271,7 @@ impl HoldRefusal {
             Self::NotReservable => "notReservable",
             Self::CannotReserveFromOtherBranches => "cannotReserveFromOtherBranches",
             Self::BranchNotInHoldGroup => "branchNotInHoldGroup",
+            Self::CannotBeTransferred => "cannotBeTransferred",
         }
     }
 }
@@ -324,6 +357,8 @@ pub struct HoldRequestFacts<'a> {
     pub items: &'a [HoldItem],
     /// The branches there are.
     pub branches: &'a [BranchId],
+    /// The transfer limits of the Items' policies.
+    pub limits: &'a [TransferLimit],
     /// Today, in the library's time zone.
     pub today: Date,
 }
@@ -356,7 +391,7 @@ pub fn check_hold(
     // `serves` above proves at least one Item is asked for, so `last` is always replaced.
     let mut last = HoldRefusal::PickupNotValid;
     for item in asked {
-        match check_item(facts, item) {
+        match check_item(facts, item, pickup) {
             Ok(()) => return Ok(()),
             Err(refusal) => last = refusal,
         }
@@ -477,8 +512,12 @@ pub fn pickup_locations(
 ///
 /// Koha: `C4::Reserves::CanItemBeReserved` (`IndependentBranches` off,
 /// `AllowHoldsOnDamagedItems` and `AllowHoldsOnPatronsPossessions` on, no age restriction,
-/// no recalls, no hold groups).
-fn check_item(facts: &HoldRequestFacts<'_>, item: &HoldItem) -> Result<(), HoldRefusal> {
+/// no recalls, no hold groups; every branch is a pickup location).
+fn check_item(
+    facts: &HoldRequestFacts<'_>,
+    item: &HoldItem,
+    pickup: BranchId,
+) -> Result<(), HoldRefusal> {
     let holds = facts.holds;
     if holds.iter().any(|hold| hold.item == Some(item.id)) {
         return Err(HoldRefusal::ItemAlreadyOnHold);
@@ -538,7 +577,13 @@ fn check_item(facts: &HoldRequestFacts<'_>, item: &HoldItem) -> Result<(), HoldR
         return Err(HoldRefusal::TooManyReserves { limit });
     }
     let (hold_allowed, _) = branch_item_rule(facts.rules, facts.patron, item);
-    hold_allowed_refusal(hold_allowed, facts.patron, item).map_or(Ok(()), Err)
+    if let Some(refusal) = hold_allowed_refusal(hold_allowed, facts.patron, item) {
+        return Err(refusal);
+    }
+    if !may_travel(facts.limits, item.policy, item.holding, pickup) {
+        return Err(HoldRefusal::CannotBeTransferred);
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -608,6 +653,7 @@ mod tests {
             instance: RECORD,
             items,
             branches: &[CENTRAL, ANNEX],
+            limits: &[],
             today: today(),
         };
         check_hold(&facts, target, CENTRAL, &HoldSettings::default())
@@ -636,13 +682,13 @@ mod tests {
             queued(2, 2, None, None),
         ];
         assert_eq!(
-            hold_for_item(&[], &queue, &book, 0),
+            hold_for_item(&[], &[], &queue, &book, 0),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         // Only suspended holds: the Item answers none, as Koha's `CheckReserves`.
-        assert_eq!(hold_for_item(&[], &queue[..1], &book, 0), None);
+        assert_eq!(hold_for_item(&[], &[], &queue[..1], &book, 0), None);
         let item_level = [suspended(queued(3, 1, None, Some(1)))];
-        assert_eq!(hold_for_item(&[], &item_level, &book, 0), None);
+        assert_eq!(hold_for_item(&[], &[], &item_level, &book, 0), None);
     }
 
     #[test]
@@ -654,17 +700,21 @@ mod tests {
             queued(3, 3, None, Some(1)),
         ];
         assert_eq!(
-            hold_for_item(&[], &queue, &book, 0),
+            hold_for_item(&[], &[], &queue, &book, 0),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         let waiting = [queued(4, 0, Some(Found::Waiting), Some(1)), queue[1]];
         assert_eq!(
-            hold_for_item(&[], &waiting, &book, 0),
+            hold_for_item(&[], &[], &waiting, &book, 0),
             Some(HoldMatch::Waiting(HoldId(4)))
         );
-        assert_eq!(hold_for_item(&[], &queue, &book, 1), None, "not for loan");
         assert_eq!(
-            hold_for_item(&[], &queue, &book, -1).map(HoldMatch::hold),
+            hold_for_item(&[], &[], &queue, &book, 1),
+            None,
+            "not for loan"
+        );
+        assert_eq!(
+            hold_for_item(&[], &[], &queue, &book, -1).map(HoldMatch::hold),
             Some(HoldId(2))
         );
     }
@@ -682,16 +732,125 @@ mod tests {
         ];
         let home_only = [rule(RuleKind::Holdallowed, None, "from_home_library")];
         assert_eq!(
-            hold_for_item(&home_only, &queue, &annex_book, 0),
+            hold_for_item(&home_only, &[], &queue, &annex_book, 0),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         let at_home = [rule(RuleKind::HoldFulfillmentPolicy, None, "homebranch")];
         assert_eq!(
-            hold_for_item(&at_home, &queue, &annex_book, 0),
+            hold_for_item(&at_home, &[], &queue, &annex_book, 0),
             Some(HoldMatch::Reserved(HoldId(2)))
         );
         let none = [rule(RuleKind::Holdallowed, None, "not_allowed")];
-        assert_eq!(hold_for_item(&none, &queue, &annex_book, 0), None);
+        assert_eq!(hold_for_item(&none, &[], &queue, &annex_book, 0), None);
+    }
+
+    #[test]
+    fn a_transfer_limit_skips_holds_picked_up_where_the_item_may_not_go() {
+        let annex_book = item(1, ANNEX, BOOK);
+        let queue = [
+            queued(1, 1, None, None),
+            QueuedHold {
+                pickup: ANNEX,
+                ..queued(2, 2, None, None)
+            },
+        ];
+        let limits = [TransferLimit {
+            policy: BOOK,
+            from: ANNEX,
+            to: CENTRAL,
+        }];
+        assert_eq!(
+            hold_for_item(&[], &limits, &queue, &annex_book, 0),
+            Some(HoldMatch::Reserved(HoldId(2))),
+            "the hold picked up where the item is"
+        );
+        let other_policy = [TransferLimit {
+            policy: DVD,
+            ..limits[0]
+        }];
+        assert_eq!(
+            hold_for_item(&[], &other_policy, &queue, &annex_book, 0),
+            Some(HoldMatch::Reserved(HoldId(1)))
+        );
+        assert_eq!(
+            hold_for_item(&[], &limits, &queue[..1], &annex_book, 0),
+            None
+        );
+    }
+
+    #[test]
+    fn a_transfer_limit_refuses_the_hold_last() {
+        let rules = [rule(RuleKind::Reservesallowed, None, "")];
+        let annex_book = item(1, ANNEX, BOOK);
+        let limits = [TransferLimit {
+            policy: BOOK,
+            from: ANNEX,
+            to: CENTRAL,
+        }];
+        let patron = patron();
+        let facts = |items, limits| HoldRequestFacts {
+            rules: &rules,
+            patron: &patron,
+            holds: &[],
+            instance: RECORD,
+            items,
+            branches: &[CENTRAL, ANNEX],
+            limits,
+            today: today(),
+        };
+        let settings = HoldSettings::default();
+        let only = [annex_book];
+        assert_eq!(
+            check_hold(
+                &facts(&only, &limits),
+                HoldTarget::Record,
+                CENTRAL,
+                &settings
+            ),
+            Err(HoldRefusal::CannotBeTransferred)
+        );
+        assert_eq!(
+            HoldRefusal::CannotBeTransferred.code(),
+            "cannotBeTransferred"
+        );
+        assert_eq!(
+            check_hold(&facts(&only, &limits), HoldTarget::Record, ANNEX, &settings),
+            Ok(()),
+            "picked up where it is"
+        );
+        // Another Item of the record may travel there.
+        let both = [annex_book, item(2, ANNEX, DVD)];
+        assert_eq!(
+            check_hold(
+                &facts(&both, &limits),
+                HoldTarget::Record,
+                CENTRAL,
+                &settings
+            ),
+            Ok(())
+        );
+        assert_eq!(
+            check_hold(
+                &facts(&both, &limits),
+                HoldTarget::Item(ItemId(1)),
+                CENTRAL,
+                &settings
+            ),
+            Err(HoldRefusal::CannotBeTransferred)
+        );
+        // The rules refuse before the limit does.
+        let not_allowed = [
+            rule(RuleKind::Reservesallowed, None, ""),
+            rule(RuleKind::Holdallowed, None, "not_allowed"),
+        ];
+        let refused = HoldRequestFacts {
+            rules: &not_allowed,
+            ..facts(&only, &limits)
+        };
+        assert_eq!(
+            check_hold(&refused, HoldTarget::Record, CENTRAL, &settings),
+            Err(HoldRefusal::NotReservable)
+        );
     }
 
     #[test]

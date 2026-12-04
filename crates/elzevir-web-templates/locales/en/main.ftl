@@ -1418,6 +1418,7 @@ hold-error-day-limit = The patron placed as many holds today as allowed.
 hold-error-too-many = The patron has as many holds as the rules allow.
 hold-error-not-reservable = This item cannot be held.
 hold-error-other-branch = Only patrons of the item's branch may hold it.
+hold-error-transfer-limit = The item may not travel to that pickup library.
 hold-error-set-aside = The item is set aside for the patron; only the desk can cancel it now.
 
 ## Overdue notices by e-mail (docs/specs/circulation/notices.md)
