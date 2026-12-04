@@ -333,6 +333,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             get(crate::item_status::status_names).post(crate::item_status::change_name),
         )
         .route(
+            "/equipe/circulacao/limites",
+            get(crate::transfer_limits::limits).post(crate::transfer_limits::change),
+        )
+        .route(
             "/equipe/circulacao/transferencias",
             get(crate::transfers::transfers).post(crate::transfers::change),
         )

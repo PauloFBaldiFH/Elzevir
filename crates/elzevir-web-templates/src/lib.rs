@@ -122,7 +122,7 @@ pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
     ReportTemplates, StaffReports, StudioResult, StudioScope, WithdrawalCounts,
 };
-pub use staff_transfers::{IncomingRow, StaffTransfers};
+pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 
 use askama::Template;
 use fluent_bundle::concurrent::FluentBundle;

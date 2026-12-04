@@ -96,6 +96,9 @@ pub struct CheckinFacts {
     pub policy: ReturnPolicy,
     /// The Item answers a hold, so it is not sent back (Koha: `ResFound`).
     pub held: bool,
+    /// A branch transfer limit forbids the Item to go from the desk's branch to the branch
+    /// it returns to, [`return_branch`] (docs/specs/circulation/transfers.md, item 12).
+    pub return_blocked: bool,
     /// When.
     pub at: Zoned,
 }
@@ -173,23 +176,51 @@ pub enum CheckinRefusal {
     /// The Item is withdrawn and `BlockReturnOfWithdrawnItems` is on.
     #[error("the item is withdrawn")]
     Withdrawn,
+    /// A branch transfer limit forbids the Item to go back from here (Koha: `Wrongbranch`).
+    #[error("the item may not travel from this branch to {return_to:?}")]
+    TransferLimit {
+        /// Where it should be returned.
+        return_to: BranchId,
+    },
+}
+
+/// The branch the Item returns to after a checkin at `desk`, by its `returnbranch` rule.
+///
+/// Koha: `Koha::CirculationRules::get_return_branch_policy`, in `AddReturn`.
+#[must_use]
+pub const fn return_branch(
+    policy: ReturnPolicy,
+    desk: BranchId,
+    home: BranchId,
+    holding: BranchId,
+) -> BranchId {
+    match policy {
+        ReturnPolicy::Home => home,
+        ReturnPolicy::Holding => holding,
+        ReturnPolicy::Stays => desk,
+    }
 }
 
 /// What a checkin does to the Item described by `facts`.
 ///
 /// # Errors
 ///
-/// [`CheckinRefusal::Withdrawn`] for a withdrawn Item when the settings block its return.
+/// [`CheckinRefusal::Withdrawn`] for a withdrawn Item when the settings block its return;
+/// [`CheckinRefusal::TransferLimit`] when the Item may not go back from the desk's branch.
 ///
 /// Koha: `C4::Circulation::AddReturn`, with `AllowReturnToBranch` `anywhere`,
-/// `CircControlReturnsBranch` `ItemHomeLibrary` and no branch transfer limits (the
-/// defaults); without recalls. Holds, fines and suspensions are decided elsewhere.
+/// `CircControlReturnsBranch` `ItemHomeLibrary` (the defaults), and branch transfer limits
+/// as `CanBookBeReturned` reads them; without recalls. Holds, fines and suspensions are decided elsewhere.
 pub fn checkin(
     facts: &CheckinFacts,
     settings: &CheckinSettings,
 ) -> Result<Checkin, CheckinRefusal> {
     if facts.withdrawn != 0 && settings.block_withdrawn {
         return Err(CheckinRefusal::Withdrawn);
+    }
+    let return_to = return_branch(facts.policy, facts.desk, facts.home, facts.holding);
+    if facts.return_blocked && return_to != facts.desk {
+        return Err(CheckinRefusal::TransferLimit { return_to });
     }
     let lost = match (facts.lost != 0, settings.block_lost) {
         (false, _) => LostOutcome::NotLost,
@@ -203,10 +234,10 @@ pub fn checkin(
             overdue: *due < facts.at,
         },
     };
-    let (return_branch, reason) = match facts.policy {
-        ReturnPolicy::Home => (facts.home, Some(TransferReason::ReturnToHome)),
-        ReturnPolicy::Holding => (facts.holding, Some(TransferReason::ReturnToHolding)),
-        ReturnPolicy::Stays => (facts.desk, None),
+    let reason = match facts.policy {
+        ReturnPolicy::Home => Some(TransferReason::ReturnToHome),
+        ReturnPolicy::Holding => Some(TransferReason::ReturnToHolding),
+        ReturnPolicy::Stays => None,
     };
     let destination = match (facts.transfer, reason) {
         (Some(transfer), _) if transfer.to == facts.desk => Destination::Arrived {
@@ -214,19 +245,19 @@ pub fn checkin(
         },
         (Some(transfer), _) => Destination::WrongBranch { to: transfer.to },
         (None, Some(reason))
-            if return_branch != facts.desk
+            if return_to != facts.desk
                 && !facts.held
                 && loan != LoanOutcome::KeptLost
                 && lost != LostOutcome::StaysLost =>
         {
             if settings.automatic_return {
                 Destination::Sent {
-                    to: return_branch,
+                    to: return_to,
                     reason,
                 }
             } else {
                 Destination::Needs {
-                    to: return_branch,
+                    to: return_to,
                     reason,
                 }
             }
@@ -266,12 +297,36 @@ mod tests {
             transfer: None,
             policy: ReturnPolicy::Home,
             held: false,
+            return_blocked: false,
             at: at(19),
         }
     }
 
     fn run(facts: &CheckinFacts) -> Checkin {
         checkin(facts, &CheckinSettings::default()).unwrap()
+    }
+
+    #[test]
+    fn a_transfer_limit_refuses_the_return_unless_the_item_stays() {
+        let blocked = CheckinFacts {
+            return_blocked: true,
+            ..facts()
+        };
+        assert_eq!(
+            checkin(&blocked, &CheckinSettings::default()),
+            Err(CheckinRefusal::TransferLimit { return_to: HOME })
+        );
+        // Even an Item a hold wants is refused, as in Koha.
+        let held = CheckinFacts {
+            held: true,
+            ..blocked.clone()
+        };
+        assert!(checkin(&held, &CheckinSettings::default()).is_err());
+        let stays = CheckinFacts {
+            policy: ReturnPolicy::Stays,
+            ..blocked
+        };
+        assert!(checkin(&stays, &CheckinSettings::default()).is_ok());
     }
 
     #[test]

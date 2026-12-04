@@ -4,6 +4,7 @@
 {% block content %}
 <div class="patrons">
 <h1>{{ t.get("transfer-title") }}</h1>
+<p class="form-hint"><a href="/equipe/circulacao/limites">{{ t.get("transfer-limits-link") }}</a></p>
 <form method="get" action="/equipe/circulacao/transferencias" class="checkout-box">
   <label for="transfer-desk">{{ t.get("circulation-desk") }}</label>
   <select id="transfer-desk" name="biblioteca">{% for desk in desks %}<option value="{{ desk.id }}"{% if desk.selected %} selected{% endif %}>{{ desk.name }}</option>{% endfor %}</select>

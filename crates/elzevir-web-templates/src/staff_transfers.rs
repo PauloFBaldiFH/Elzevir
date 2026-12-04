@@ -47,3 +47,49 @@ pub struct IncomingRow {
     /// Whether it is late.
     pub late: bool,
 }
+
+/// The branch transfer limits of one policy (docs/specs/circulation/transfers.md,
+/// item 10).
+#[derive(Template)]
+#[template(path = "staff_transfer_limits.html")]
+pub struct StaffTransferLimits<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The policies, the one shown selected.
+    pub policies: Vec<DeskOption>,
+    /// The policy shown.
+    pub policy: i64,
+    /// The branches, as the columns: where an Item goes.
+    pub destinations: Vec<String>,
+    /// One row per branch an Item leaves from.
+    pub rows: Vec<LimitRow>,
+    /// What the last change did.
+    pub notices: Vec<Notice>,
+}
+
+/// The branch an Item leaves from, and whether it may go to each branch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LimitRow {
+    /// The branch's name.
+    pub from: String,
+    /// One cell per destination, in the order of the columns.
+    pub cells: Vec<LimitCell>,
+}
+
+/// One pair of branches.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum LimitCell {
+    /// The branch itself: an Item may always stay.
+    Same,
+    /// Another branch, as the form names it (`FROM-TO`), and whether Items may go.
+    Pair {
+        /// The checkbox value.
+        key: String,
+        /// Not limited.
+        allowed: bool,
+        /// The pair, as read aloud: from and to.
+        label: String,
+    },
+}

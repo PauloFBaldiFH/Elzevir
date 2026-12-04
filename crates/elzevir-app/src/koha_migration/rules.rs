@@ -57,6 +57,9 @@ pub enum RuleLeftover {
 pub struct KohaRulesBatch {
     /// The rules to set.
     pub rules: Vec<KohaRule>,
+    /// The branch transfer limits (transfers.md, item 14).
+    #[serde(default)]
+    pub transfer_limits: Vec<super::KohaTransferLimit>,
 }
 
 /// What a write of rules did.
@@ -66,6 +69,10 @@ pub struct KohaRulesMigrated {
     pub rules: usize,
     /// Rules left out at the writer, by `id`.
     pub left: Vec<(u64, RuleLeftover)>,
+    /// Branch transfer limits set.
+    pub transfer_limits: usize,
+    /// Limits left out at the writer: a branch or item type the Elzevir does not have.
+    pub transfer_limits_unknown: usize,
 }
 
 /// A raw cell: the rule value keeps its spaces and its emptiness, which mean something.
@@ -137,6 +144,7 @@ impl KohaPlan {
     pub fn rules_batch(&self) -> KohaRulesBatch {
         KohaRulesBatch {
             rules: self.rules.clone(),
+            transfer_limits: self.transfer_limits.clone(),
         }
     }
 
@@ -146,6 +154,11 @@ impl KohaPlan {
         self.rules
             .iter()
             .filter_map(|rule| rule.item_type.clone())
+            .chain(
+                self.transfer_limits
+                    .iter()
+                    .map(|limit| limit.item_type.clone()),
+            )
             .collect()
     }
 }
