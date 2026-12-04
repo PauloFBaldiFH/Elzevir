@@ -55,6 +55,10 @@ pub enum Step {
         /// found at the checkin (lost-items.md, item 19).
         #[serde(default)]
         borrowernumber: Option<u64>,
+        /// The desk's branch, by `branchcode`; where the Item is when the plan names none
+        /// (transfers.md, section 4).
+        #[serde(default)]
+        desk: Option<String>,
     },
     /// Mark the Item lost from its page (lost-items.md, item 3).
     Lose {
@@ -509,7 +513,8 @@ mod tests {
             found,
             Step::Checkin {
                 itemnumber: 8,
-                borrowernumber: Some(3)
+                borrowernumber: Some(3),
+                desk: None
             }
         );
     }

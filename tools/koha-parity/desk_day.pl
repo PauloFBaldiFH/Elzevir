@@ -98,9 +98,11 @@ sub checkout {
 }
 
 sub checkin {
-    my ($item) = @_;
-    desk( $item->holdingbranch );
-    my ( $returned, $messages ) = AddReturn( $item->barcode, $item->holdingbranch );
+    my ( $step, $item ) = @_;
+    # The desk is the step's branch, else where the Item is (transfers.md, section 4).
+    my $branch = $step->{desk} // $item->holdingbranch;
+    desk($branch);
+    my ( $returned, $messages ) = AddReturn( $item->barcode, $branch );
     # A refusal by the branch (`Wrongbranch`) also says `NotIssued` when there was no loan.
     my $state =
           $returned               ? 'ok'
@@ -255,7 +257,7 @@ for my $step (@$plan) {
     } elsif ( $op eq 'checkout' ) {
         $answer = $patron ? checkout( $step, $patron, $item ) : 'unknown';
     } elsif ( $op eq 'checkin' ) {
-        $answer = checkin($item);
+        $answer = checkin( $step, $item );
     } elsif ( $op eq 'renew' ) {
         $answer = $patron ? renew( $patron, $item ) : 'no_checkout';
     } elsif ( $op eq 'lose' ) {
