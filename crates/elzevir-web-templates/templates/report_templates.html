@@ -12,6 +12,7 @@
 <button name="template" value="owning_branch">{{ t.get("studio-template-owning") }}</button>
 <button name="template" value="holding_branch">{{ t.get("studio-template-holding") }}</button>
 </form>{% endif %}
+<p><a href="/equipe/relatorios/estudio/modelo?template=bibliographic">{{ t.get("studio-template-bibliographic") }}</a></p>
 {% if can_sql %}<p><a href="/equipe/relatorios/estudio/modelo?template=withdrawn">{{ t.get("studio-template-withdrawn") }}</a></p>{% endif %}
 </div>
 {% endblock %}

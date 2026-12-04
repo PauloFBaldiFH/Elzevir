@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
-use super::catalog::{INVENTORY_SOURCE, IntegerComparison};
+use super::catalog::{IntegerComparison, InventorySource};
 
 /// A predicate with Boolean child sockets. Comparisons take a catalog field and
 /// the run's bound integer parameter.
@@ -32,19 +32,19 @@ pub enum Predicate {
 }
 
 impl Predicate {
-    fn emit(&self, depth: usize, nodes: &mut usize) -> Option<String> {
+    fn emit(&self, source: InventorySource, depth: usize, nodes: &mut usize) -> Option<String> {
         *nodes += 1;
         if depth > 8 || *nodes > 32 {
             return None;
         }
         Some(match self {
-            Self::Equal(field) => IntegerComparison::EQ.sql(*field),
-            Self::Greater(field) => IntegerComparison::GT.sql(*field),
-            Self::NotEqual(field) => IntegerComparison::NE.sql(*field),
-            Self::Less(field) => IntegerComparison::LT.sql(*field),
-            Self::LessOrEqual(field) => IntegerComparison::LE.sql(*field),
-            Self::GreaterOrEqual(field) => IntegerComparison::GE.sql(*field),
-            Self::Not(child) => format!("NOT ({})", child.emit(depth + 1, nodes)?),
+            Self::Equal(field) => IntegerComparison::EQ.sql(*field, source)?,
+            Self::Greater(field) => IntegerComparison::GT.sql(*field, source)?,
+            Self::NotEqual(field) => IntegerComparison::NE.sql(*field, source)?,
+            Self::Less(field) => IntegerComparison::LT.sql(*field, source)?,
+            Self::LessOrEqual(field) => IntegerComparison::LE.sql(*field, source)?,
+            Self::GreaterOrEqual(field) => IntegerComparison::GE.sql(*field, source)?,
+            Self::Not(child) => format!("NOT ({})", child.emit(source, depth + 1, nodes)?),
             Self::And(pair) | Self::Or(pair) => {
                 let op = if matches!(self, Self::And(_)) {
                     "AND"
@@ -52,8 +52,8 @@ impl Predicate {
                     "OR"
                 };
                 let [left, right] = pair.as_ref();
-                let left = left.emit(depth + 1, nodes)?;
-                let right = right.emit(depth + 1, nodes)?;
+                let left = left.emit(source, depth + 1, nodes)?;
+                let right = right.emit(source, depth + 1, nodes)?;
                 format!("({left}) {op} ({right})")
             }
         })
@@ -77,20 +77,21 @@ impl Definition {
     /// Returns none for unsupported versions, duplicate columns or oversized trees.
     #[must_use]
     pub fn sql(&self) -> Option<String> {
-        if self.version != 1 || self.columns.is_empty() || self.columns.len() > Field::ALL.len() {
+        let source = InventorySource::for_version(self.version)?;
+        if self.columns.is_empty() || self.columns.len() > source.fields().len() {
             return None;
         }
         let mut columns = Vec::new();
         for field in &self.columns {
-            if columns.contains(&field.name()) {
+            if !source.fields().contains(field) || columns.contains(&field.name()) {
                 return None;
             }
             columns.push(field.name());
         }
-        let mut sql = format!("SELECT {}\nFROM {INVENTORY_SOURCE}", columns.join(", "));
+        let mut sql = format!("SELECT {}\nFROM {}", columns.join(", "), source.name());
         if let Some(filter) = &self.filter {
             sql.push_str("\nWHERE ");
-            sql.push_str(&filter.emit(1, &mut 0)?);
+            sql.push_str(&filter.emit(source, 1, &mut 0)?);
         }
         sql.push_str("\nORDER BY ");
         sql.push_str(Field::ROW_KEY.name());

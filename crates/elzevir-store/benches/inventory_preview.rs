@@ -14,6 +14,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if !std::env::args().any(|arg| arg == "--bench") {
         return Ok(());
     }
+    let query = if std::env::args().any(|arg| arg == "--bibliographic") {
+        "SELECT home_branch_id, count(DISTINCT work_id), count(hub_id) FROM inventory_v2 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id"
+    } else {
+        QUERY
+    };
     println!("catalog_items,sampled,iterations,p50_us,p95_us");
     for items in [1000, 30_000, 100_000, 1_000_000] {
         let dir = tempfile::tempdir()?;
@@ -38,13 +43,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             )?;
         }
         let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler)?;
-        let warmup = store.inventory_preview(QUERY, 0)?;
+        let warmup = store.inventory_preview(query, 0)?;
         assert_eq!(warmup.sampled, 1000);
         assert_eq!(warmup.rows.len(), 2);
         let mut times = Vec::with_capacity(51);
         for _ in 0..51 {
             let start = Instant::now();
-            std::hint::black_box(store.inventory_preview(QUERY, 0)?);
+            std::hint::black_box(store.inventory_preview(query, 0)?);
             times.push(start.elapsed().as_micros());
         }
         times.sort_unstable();

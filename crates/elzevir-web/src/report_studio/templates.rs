@@ -16,6 +16,7 @@ use crate::{AppState, render};
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum InventoryTemplate {
+    Bibliographic,
     OwningBranch,
     HoldingBranch,
     Withdrawn,
@@ -105,6 +106,18 @@ pub(super) async fn open(
                 ..Input::default()
             }
         }
+        InventoryTemplate::Bibliographic => Input {
+            name: t.get("studio-template-bibliographic"),
+            definition: serde_json::json!({
+                "version": 2,
+                "columns": [Field::ItemId, Field::InstanceId, Field::WorkId, Field::HubId],
+                "filter": null
+            })
+            .to_string(),
+            sql: "SELECT item_id, instance_id, work_id, hub_id FROM inventory_v2 ORDER BY item_id"
+                .into(),
+            ..Input::default()
+        },
         InventoryTemplate::Withdrawn => {
             if !account.permissions.contains(&Permission::ReportSql) {
                 return StatusCode::FORBIDDEN.into_response();

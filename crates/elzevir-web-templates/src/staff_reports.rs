@@ -90,6 +90,8 @@ pub struct ReportTemplates<'a> {
 pub struct ReportStudio<'a> {
     /// Public analytical source and its dictionary in presentation order.
     pub source: &'static str,
+    /// Block version used by this source dictionary.
+    pub source_version: u8,
     /// Stable field identifiers and their Fluent description keys.
     pub fields: Vec<(&'static str, &'static str)>,
     /// Block identifiers, Fluent labels and SQL symbols for integer comparisons.

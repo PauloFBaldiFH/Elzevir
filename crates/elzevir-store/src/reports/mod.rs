@@ -3,6 +3,7 @@
 
 pub(crate) mod library;
 mod studio;
+use elzevir_app::reports::catalog::InventorySource;
 use elzevir_app::reports::studio::{Definition, Draft, History, Library, Preview, PreviewError};
 use elzevir_app::staff::StaffId;
 
@@ -177,9 +178,11 @@ impl ReportReader for ElzevirStore {
         value: i64,
         after: Option<i64>,
     ) -> Result<(Preview, Option<i64>), PreviewError> {
+        let source =
+            InventorySource::for_version(definition.version).ok_or(PreviewError::Refused)?;
         let items = self
             .readers()
-            .read(|db| studio::sample_after(db, after))
+            .read(|db| studio::sample_after(db, source, after))
             .map_err(|_| PreviewError::Unavailable)?;
         studio::block_page(&items, definition, value)
     }
@@ -198,9 +201,10 @@ impl ReportReader for ElzevirStore {
     }
 
     fn inventory_preview(&self, sql: &str, value: i64) -> Result<Preview, PreviewError> {
+        let source = studio::sql_source(sql).ok_or(PreviewError::Refused)?;
         let sample = self
             .readers()
-            .read(studio::sample)
+            .read(|db| studio::sample_after(db, source, None))
             .map_err(|_| PreviewError::Unavailable)?;
         studio::preview(&sample, sql, value).map_err(|_| PreviewError::Refused)
     }
@@ -299,6 +303,76 @@ mod studio_tests {
     use elzevir_app::reports::studio::Cell;
 
     #[test]
+    fn bibliographic_inventory_counts_entities_and_preserves_optional_hubs() {
+        let db = Connection::open_in_memory().unwrap();
+        db.execute_batch("CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id INTEGER);
+            CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id INTEGER NOT NULL);
+            CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
+            INSERT INTO works VALUES (5,NULL), (6,40);
+            INSERT INTO instances VALUES (10,5), (20,5), (30,6);
+            INSERT INTO items VALUES (1,10,1,1,0), (2,10,1,2,0), (3,20,2,2,1);").unwrap();
+        let source = InventorySource::Bibliographic;
+        let rows = studio::sample_after(&db, source, None).unwrap();
+        let counts = "SELECT count(*), count(DISTINCT instance_id), count(DISTINCT work_id), count(hub_id) FROM inventory_v2";
+        let reference = db.query_row("SELECT (SELECT count(*) FROM items),
+            (SELECT count(*) FROM instances WHERE id IN (SELECT instance_id FROM items)),
+            (SELECT count(*) FROM works WHERE id IN (SELECT work_id FROM instances WHERE id IN (SELECT instance_id FROM items)))",
+            [], |r| Ok([r.get::<_,i64>(0)?,r.get(1)?,r.get(2)?])).unwrap();
+        assert_eq!(reference, [3, 2, 1]);
+        let cell = |n| Some(Cell::Integer(n));
+        assert_eq!(
+            studio::preview(&rows, counts, 0).unwrap().rows,
+            [vec![
+                cell(reference[0]),
+                cell(reference[1]),
+                cell(reference[2]),
+                cell(0)
+            ]]
+        );
+        let sql = "SELECT item_id,instance_id,work_id,hub_id FROM inventory_v2 WHERE work_id=:value ORDER BY item_id";
+        let blocks = Definition::try_from_sql(sql).unwrap();
+        assert_eq!(blocks.version, 2);
+        for value in [5, 6] {
+            let page = studio::block_page(&rows, blocks.clone(), value).unwrap().0;
+            let expected = if value == 5 {
+                vec![
+                    vec![cell(1), cell(10), cell(5), None],
+                    vec![cell(2), cell(10), cell(5), None],
+                    vec![cell(3), cell(20), cell(5), None],
+                ]
+            } else {
+                Vec::new()
+            };
+            assert_eq!(page.rows, expected);
+            assert_eq!(studio::preview(&rows, sql, value).unwrap().rows, expected);
+        }
+        db.execute("INSERT INTO items VALUES (4,30,1,1,0)", [])
+            .unwrap();
+        let later = studio::sample_after(&db, source, Some(3)).unwrap();
+        let filter = Definition::try_from_sql(
+            "SELECT work_id FROM inventory_v2 WHERE hub_id=:value ORDER BY item_id",
+        )
+        .unwrap();
+        assert_eq!(
+            studio::block_page(&later, filter.clone(), 40)
+                .unwrap()
+                .0
+                .rows,
+            [vec![cell(6)]]
+        );
+        assert!(
+            Definition {
+                version: 1,
+                ..filter
+            }
+            .sql()
+            .is_none()
+        );
+        assert!(!studio::accepts_sql("SELECT work_id FROM inventory_v1"));
+        assert!(!studio::accepts_sql("SELECT hub_id FROM works"));
+    }
+
+    #[test]
     fn inventory_catalog_matches_v1_fields_and_sql_results() {
         use elzevir_app::reports::studio::Field;
         let expected = [
@@ -309,8 +383,9 @@ mod studio_tests {
             "withdrawn",
         ];
         assert_eq!(Field::ALL.map(Field::name), expected);
-        let sample = [[11, 37, 2, 5, 0]];
-        for (field, value) in expected.into_iter().zip(sample[0]) {
+        let values = [11, 37, 2, 5, 0];
+        let sample = [values.into()];
+        for (field, value) in expected.into_iter().zip(values) {
             let sql =
                 format!("SELECT {field} FROM inventory_v1 WHERE {field} = :value ORDER BY item_id");
             let definition = Definition::try_from_sql(&sql).unwrap();
@@ -337,7 +412,7 @@ mod studio_tests {
             CREATE TABLE private_notes(note);",
             )
             .unwrap();
-        let sample = studio::sample(&source).unwrap();
+        let sample = studio::sample_after(&source, InventorySource::Inventory, None).unwrap();
         let result = studio::preview(&sample, "SELECT home_branch_id, count(*) FROM inventory_v1 WHERE withdrawn = :value GROUP BY home_branch_id ORDER BY home_branch_id", 0).unwrap();
         assert_eq!(
             result.rows,
@@ -358,7 +433,7 @@ mod studio_tests {
     #[test]
     fn converted_nested_filters_preserve_results_and_order() {
         use elzevir_app::reports::studio::Definition;
-        let sample = [[1, 8, 2, 2, 0], [2, 9, 3, 3, 1], [3, 8, 2, 2, 1]];
+        let sample = [[1, 8, 2, 2, 0], [2, 9, 3, 3, 1], [3, 8, 2, 2, 1]].map(Into::into);
         let sql = "SELECT instance_id,item_id FROM inventory_v1 WHERE (withdrawn = :value) AND (NOT (home_branch_id = :value)) ORDER BY item_id";
         let generated = Definition::from_sql(sql).unwrap().sql().unwrap();
         let expected = vec![
@@ -379,7 +454,7 @@ mod studio_tests {
 
     #[test]
     fn inventory_comparisons_keep_boundary_rows_when_converted() {
-        let sample = [[1, 1, 1, 1, 0], [2, 1, 1, 1, 0], [3, 1, 1, 1, 0]];
+        let sample = [[1, 1, 1, 1, 0], [2, 1, 1, 1, 0], [3, 1, 1, 1, 0]].map(Into::into);
         for (op, ids) in [
             ("<", vec![1]),
             ("<=", vec![1, 2]),
@@ -413,7 +488,7 @@ mod studio_tests {
 
     #[test]
     fn preview_limits_separate_the_source_from_the_output() {
-        let items: Vec<_> = (1..=1001).map(|id| [id, 1, 1, 1, 0]).collect();
+        let items: Vec<_> = (1..=1001).map(|id| [id, 1, 1, 1, 0].into()).collect();
         let result = studio::preview(
             &items,
             "SELECT item_id FROM inventory_v1 ORDER BY item_id",
