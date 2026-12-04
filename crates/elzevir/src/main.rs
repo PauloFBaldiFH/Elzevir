@@ -50,6 +50,7 @@ mod managed_restore;
 mod managed_tools;
 mod memory;
 mod notice_mail;
+mod notice_phone;
 mod oai_config;
 mod object_storage;
 mod operations;
@@ -656,6 +657,8 @@ struct Background {
     /// Where an automatic renewal's period starts, and whether it sends its notices.
     auto_renewal: (elzevir_domain::circulation::RenewalBase, bool),
     mail: Option<notice_mail::MailSettings>,
+    /// The channels to the phone; with none, the pending notices to the phone fail.
+    phone: Vec<notice_phone::Channel>,
 }
 
 impl From<&config::Loaded> for Background {
@@ -670,6 +673,7 @@ impl From<&config::Loaded> for Background {
                 loaded.automatic_renewal.notices,
             ),
             mail: loaded.mail.clone(),
+            phone: loaded.phone.clone(),
         }
     }
 }
@@ -695,14 +699,21 @@ impl Background {
             instance.to_owned(),
             control.receiver(),
         ))];
+        let t = Arc::new(language_bundle(language)?);
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
-                (mail, Arc::new(language_bundle(language)?), self.time_zone),
+                (mail, Arc::clone(&t), self.time_zone.clone()),
                 instance.to_owned(),
                 control.receiver(),
             )));
         }
+        runs.push(runtime.spawn(notice_phone::run(
+            Arc::clone(store),
+            (self.phone, t, self.time_zone),
+            instance.to_owned(),
+            control.receiver(),
+        )));
         Ok(runs)
     }
 }

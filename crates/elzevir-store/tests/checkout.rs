@@ -309,7 +309,7 @@ impl Library {
         }
     }
 
-    /// Another patron of the same category, at `branch`.
+    /// Another patron of the same category, at `branch`, with a mobile number.
     fn another_patron(&self, cardnumber: &str, branch: BranchId) -> PatronId {
         let category: i64 = self.read("SELECT category_id FROM patrons LIMIT 1");
         let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
@@ -322,7 +322,7 @@ impl Library {
                 date_of_birth: None,
                 email: None,
                 phone: None,
-                mobile_number: None,
+                mobile_number: Some("+5544998765432".to_owned().try_into().unwrap()),
                 address: None,
                 branch,
                 category: elzevir_domain::patron::PatronCategoryId(category),
@@ -430,7 +430,6 @@ fn an_item_is_lent_until_the_due_date_of_its_rules_and_calendar() {
         })),
     )
     .unwrap();
-
     let done = library
         .lend("  0001 ", "2026-11-19T10:00:00-03:00", false)
         .unwrap();
@@ -1101,7 +1100,6 @@ fn a_void_credit_makes_its_debits_owe_again_and_is_not_voided_twice() {
     let paid = pay(&library, PaymentKind::Payment, 300, &[]).unwrap();
     let written = pay(&library, PaymentKind::Writeoff, 100, &[2]).unwrap();
     assert_eq!(written.owed, Money(400));
-
     assert_eq!(void(&library, 1, None), Err(VoidRefusal::NotACredit));
     assert_eq!(void(&library, 99, None), Err(VoidRefusal::UnknownLine));
     let long = "x".repeat(1_001);
@@ -2164,11 +2162,17 @@ fn a_hold_starting_to_wait_queues_its_notice_once_by_the_patron_preference() {
     assert_eq!(notices(&library), "");
     submit(
         &library.store,
-        // Message preferences, item 7: Bia's own "hold waiting" by e-mail.
+        // Message preferences, item 7: Bia's own "hold waiting" by e-mail and mobile.
         WriteCommand::Patrons(PatronCommand::SetDueNotices {
             patron: bia,
             notices: elzevir_domain::due_notice::DueNotices {
-                hold: Some(elzevir_domain::due_notice::DueNotice::email(false)),
+                hold: Some(elzevir_domain::due_notice::DueNotice {
+                    digest: false,
+                    by: elzevir_domain::due_notice::Transports {
+                        email: true,
+                        sms: true,
+                    },
+                }),
                 ..Default::default()
             },
         }),
@@ -2183,7 +2187,7 @@ fn a_hold_starting_to_wait_queues_its_notice_once_by_the_patron_preference() {
         )
         .unwrap();
     assert_eq!(notices(&library), "");
-    // Arrived: it waits, and Bia, without an e-mail, gets a paper notice with the last day.
+    // Arrived: it waits; Bia, without an e-mail, gets paper in its place, and her mobile.
     library
         .set_aside(
             first.hold,
@@ -2191,7 +2195,8 @@ fn a_hold_starting_to_wait_queues_its_notice_once_by_the_patron_preference() {
             (library.annex, "2026-11-21T09:00:00-03:00"),
         )
         .unwrap();
-    assert_eq!(notices(&library), "HOLD print - 2026-11-24 0001");
+    let both = "HOLD print - 2026-11-24 0001 | HOLD mobile +5544998765432 2026-11-24 0001";
+    assert_eq!(notices(&library), both);
     // Set aside again while it waits: no second notice.
     library
         .set_aside(
@@ -2200,14 +2205,13 @@ fn a_hold_starting_to_wait_queues_its_notice_once_by_the_patron_preference() {
             (library.annex, "2026-11-21T10:00:00-03:00"),
         )
         .unwrap();
-    assert_eq!(notices(&library), "HOLD print - 2026-11-24 0001");
+    assert_eq!(notices(&library), both);
 }
 
 #[test]
 fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_own() {
     use elzevir_app::circulation_rules::CirculationDeskError;
     use elzevir_app::loans::LoanDesk;
-
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
     for barcode in ["0001", "0002"] {
@@ -2252,7 +2256,6 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
         library.store.loans(library.patron).unwrap()[0].renewals_left,
         2
     );
-
     // The late return suspended Ana: the OPAC sends her to the desk.
     let own = |patron| {
         library.store.renew_own(
@@ -2274,7 +2277,6 @@ fn fines_over_the_limit_and_holds_block_a_renewal_and_the_opac_renews_only_its_o
     // Someone else's loan is no loan at all.
     let bruno = library.another_patron("000200", library.central);
     assert_eq!(refusal(own(bruno)), RenewRefusal::NotOnLoan);
-
     // A hold Bruno waits on blocks even the staff overriding the limits.
     library
         .hold(bruno, "0001", HoldLevel::Record, library.central)
@@ -2325,7 +2327,6 @@ fn the_patron_search_counts_open_loans_and_holds() {
 #[test]
 fn the_reports_match_the_counts_read_from_the_tables() {
     use elzevir_app::reports::{CirculationLine, CollectionLine, Period, ReportReader};
-
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
     library.rules(&[("maxissueqty", "5"), ("issuelength", "7")]);
@@ -2427,7 +2428,6 @@ fn the_reports_match_the_counts_read_from_the_tables() {
 fn circulation_keeps_the_category_at_return_after_patron_changes() {
     use elzevir_app::patrons::{PatronDesk, PatronUpdate};
     use elzevir_app::reports::{CirculationLine, Period, ReportReader};
-
     let dir = tempfile::tempdir().unwrap();
     let library = library(&dir);
     library.rules(&[("maxissueqty", "5"), ("issuelength", "7")]);

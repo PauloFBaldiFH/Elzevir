@@ -69,7 +69,7 @@ pub enum NoticeAbout {
 pub struct PendingNotice {
     /// The notice.
     pub id: NoticeId,
-    /// The e-mail address it goes to; `None` on paper.
+    /// The e-mail address or mobile number it goes to; `None` on paper.
     pub to: Option<String>,
     /// The patron's postal address, for a printed notice.
     pub address: Option<String>,
@@ -107,4 +107,12 @@ pub trait NoticeQueue: Send + Sync {
     ///
     /// When storage fails.
     fn pending_prints(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
+
+    /// The oldest notices to a mobile number still pending, at most `limit`, each with the
+    /// number in `to` and no text of the library's (message-preferences.md, item 20).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn pending_mobiles(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError>;
 }

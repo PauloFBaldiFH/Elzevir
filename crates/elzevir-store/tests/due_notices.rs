@@ -142,6 +142,11 @@ fn library() -> Library {
 
 impl Library {
     fn patron(&self, cardnumber: &str, email: Option<&str>) -> PatronId {
+        self.reached(cardnumber, email, None)
+    }
+
+    /// A patron with an e-mail address and a mobile number.
+    fn reached(&self, cardnumber: &str, email: Option<&str>, mobile: Option<&str>) -> PatronId {
         let Ok(WriteOutput::Patrons(PatronOutput::Added(patron))) = submit(
             &self.store,
             WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
@@ -152,7 +157,7 @@ impl Library {
                 date_of_birth: None,
                 email: email.map(str::to_owned),
                 phone: None,
-                mobile_number: None,
+                mobile_number: mobile.map(|number| number.to_owned().try_into().unwrap()),
                 address: None,
                 branch: self.central,
                 category: self.category,
@@ -370,6 +375,36 @@ fn a_patron_without_an_address_gets_a_failed_notice() {
     assert_eq!(library.run("2026-12-03"), 1);
     assert_eq!(library.queued()[0].2, "failed");
     assert!(library.store.pending_emails(10).unwrap().is_empty());
+}
+
+#[test]
+fn each_transport_queues_its_notice_and_mobile_without_a_number_fails() {
+    let library = library();
+    let ana = library.reached("1", Some("ana@example.org"), Some("+5544998765432"));
+    let bia = library.reached("2", Some("bia@example.org"), None);
+    let both = DueNotices {
+        due: Some(DueNotice {
+            digest: false,
+            by: Transports {
+                email: true,
+                sms: true,
+            },
+        }),
+        ..DueNotices::default()
+    };
+    for patron in [ana, bia] {
+        library.set(DueNoticeOwner::Patron(patron), both).unwrap();
+    }
+    library.lend("0001", ana, library.central, "2026-11-19");
+    library.lend("0002", bia, library.central, "2026-11-19");
+    assert_eq!(library.run("2026-12-03"), 4);
+    let statuses: Vec<String> = library.queued().into_iter().map(|row| row.2).collect();
+    assert_eq!(statuses, ["pending", "pending", "pending", "failed"]);
+    let mobile = library.store.pending_mobiles(10).unwrap();
+    assert_eq!(mobile.len(), 1);
+    assert_eq!(mobile[0].to.as_deref(), Some("+5544998765432"));
+    assert_eq!(mobile[0].items[0].barcode, "0001");
+    assert_eq!(library.store.pending_emails(10).unwrap().len(), 2);
 }
 
 #[test]

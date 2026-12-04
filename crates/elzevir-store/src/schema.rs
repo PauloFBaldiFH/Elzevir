@@ -875,6 +875,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("circulation_notices.sql"),
     // 95: the patron's SMS number (docs/specs/circulation/message-preferences.md, item 13).
     "ALTER TABLE patrons ADD COLUMN mobile_number TEXT;",
+    include_str!("mobile_notices.sql"),
 ];
 
 /// The migration that creates `match_keys`.
