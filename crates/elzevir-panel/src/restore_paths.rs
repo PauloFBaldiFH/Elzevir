@@ -10,6 +10,15 @@ pub(super) fn single(value: &str) -> bool {
     !value.is_empty() && value.chars().count() <= 512 && !value.chars().any(char::is_control)
 }
 
+/// Explorer's Copy as path surrounds an absolute path with double quotes.
+pub(super) fn clipboard_path(value: &str) -> &str {
+    value
+        .strip_prefix('"')
+        .and_then(|rest| rest.strip_suffix('"'))
+        .filter(|inner| !inner.contains('"') && Path::new(inner).is_absolute())
+        .unwrap_or(value)
+}
+
 #[derive(Default)]
 pub(super) struct Checked {
     raw: String,

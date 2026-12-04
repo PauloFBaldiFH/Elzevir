@@ -130,7 +130,7 @@ impl Picker {
 
     pub(super) fn paste(&mut self, value: &str) {
         if self.focus == 1 && !value.chars().any(char::is_control) && value.len() <= 4096 {
-            value.clone_into(&mut self.path);
+            crate::restore_paths::clipboard_path(value).clone_into(&mut self.path);
             self.entries.clear();
             self.pending = None;
             self.catalog = false;
