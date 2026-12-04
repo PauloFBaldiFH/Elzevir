@@ -89,29 +89,66 @@ impl Protocol {
         evidence: &str,
         output_tokens: u32,
     ) -> Result<Vec<u8>, ProviderError> {
-        if model.len() > 256
-            || instructions.len() > 8192
-            || evidence.len() > 16384
-            || !(1..=4096).contains(&output_tokens)
-            || model.chars().any(char::is_control)
-            || [model, instructions, evidence]
-                .iter()
-                .any(|v| v.trim().is_empty())
-        {
-            return Err(ProviderError::InvalidRequest);
-        }
-        let user = json!({"role":"user","content":evidence});
-        let body = match self {
-            Self::ChatCompletions => json!({"model":model,"stream":false,
-                "messages":[{"role":"system","content":instructions},user],"max_completion_tokens":output_tokens}),
-            Self::AnthropicMessages => json!({"model":model,"stream":false,"system":instructions,
-                "messages":[user],"max_tokens":output_tokens}),
-        };
-        let bytes = serde_json::to_vec(&body).map_err(|_| ProviderError::InvalidRequest)?;
+        validate_input(model, instructions, evidence, output_tokens)?;
+        let bytes = self.encode_request(
+            model,
+            instructions,
+            serde_json::Value::from(evidence),
+            output_tokens,
+        )?;
         if bytes.len() > MAX_ENVELOPE_BYTES {
             return Err(ProviderError::TooLarge);
         }
         Ok(bytes)
+    }
+
+    // Serialize borrowed message content directly so inline images need no second JSON tree.
+    fn encode_request(
+        self,
+        model: &str,
+        instructions: &str,
+        content: serde_json::Value,
+        output_tokens: u32,
+    ) -> Result<Vec<u8>, ProviderError> {
+        #[derive(serde::Serialize)]
+        struct Message {
+            role: &'static str,
+            content: serde_json::Value,
+        }
+        #[derive(serde::Serialize)]
+        struct Body<'a> {
+            model: &'a str,
+            stream: bool,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            system: Option<&'a str>,
+            messages: Vec<Message>,
+            #[serde(flatten)]
+            limit: serde_json::Value,
+        }
+
+        let mut messages = Vec::with_capacity(2);
+        let (system, limit) = match self {
+            Self::ChatCompletions => {
+                messages.push(Message {
+                    role: "system",
+                    content: instructions.into(),
+                });
+                (None, json!({"max_completion_tokens":output_tokens}))
+            }
+            Self::AnthropicMessages => (Some(instructions), json!({"max_tokens":output_tokens})),
+        };
+        messages.push(Message {
+            role: "user",
+            content,
+        });
+        serde_json::to_vec(&Body {
+            model,
+            stream: false,
+            system,
+            messages,
+            limit,
+        })
+        .map_err(|_| ProviderError::InvalidRequest)
     }
 
     /// Decodes one complete response body received under the transport's byte limit.
@@ -140,4 +177,25 @@ impl Protocol {
         }
         Ok(reply)
     }
+}
+
+fn validate_input(
+    model: &str,
+    instructions: &str,
+    evidence: &str,
+    output_tokens: u32,
+) -> Result<(), ProviderError> {
+    if !valid_model(model)
+        || instructions.len() > 8192
+        || evidence.len() > 16384
+        || !(1..=4096).contains(&output_tokens)
+        || [instructions, evidence].iter().any(|v| v.trim().is_empty())
+    {
+        return Err(ProviderError::InvalidRequest);
+    }
+    Ok(())
+}
+
+fn valid_model(model: &str) -> bool {
+    model.len() <= 256 && !model.trim().is_empty() && !model.chars().any(char::is_control)
 }

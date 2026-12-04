@@ -253,3 +253,183 @@ async fn deadline_covers_a_stalled_server() {
         Some(TransportError::Timeout)
     );
 }
+
+#[tokio::test]
+async fn a_text_only_profile_refuses_photos_before_decoding_or_sending() {
+    let server = Server::new().await;
+    let client = server.provider(Protocol::ChatCompletions, HOST, DEADLINE);
+    let result = client
+        .photos("instructions", "title page", vec![vec![0]], 128)
+        .await;
+    assert_eq!(result.err(), Some(PhotoError::NotEnabled));
+    assert!(
+        tokio::time::timeout(Duration::from_millis(25), server.listener.accept())
+            .await
+            .is_err()
+    );
+}
+
+fn photo(width: u32, height: u32) -> Vec<u8> {
+    let mut jpeg = Vec::new();
+    let pixels = image::GrayImage::from_fn(width, height, |x, y| {
+        image::Luma([if x == y { 0 } else { 255 }])
+    });
+    image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
+        .encode_image(&pixels)
+        .unwrap();
+    jpeg
+}
+
+#[tokio::test]
+async fn both_vision_formats_send_only_ordered_oriented_pixels() {
+    use base64::{Engine, engine::general_purpose::STANDARD};
+    use image::GenericImageView;
+    let mut page = photo(12, 18);
+    // Orientation 6 in a little-endian TIFF IFD. The comment and trailer are private.
+    let mut metadata=b"\xff\xe1\x00\x22Exif\0\0II\x2a\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0".to_vec();
+    metadata.extend_from_slice(b"\xff\xfe\x00\x0ePRIVATE-DATA");
+    page.splice(2..2, metadata);
+    page.extend_from_slice(b"PRIVATE-DATA");
+    for protocol in [Protocol::ChatCompletions, Protocol::AnthropicMessages] {
+        let server = Server::new().await;
+        let client = server
+            .provider(protocol, HOST, DEADLINE)
+            .with_vision_model("vision-pilot")
+            .unwrap();
+        let serving = async {
+            let (mut stream, _, body) = server.request().await;
+            assert_eq!(body["model"], "vision-pilot");
+            let parts = body["messages"].as_array().unwrap().last().unwrap()["content"]
+                .as_array()
+                .unwrap();
+            assert_eq!(parts.len(), 3);
+            assert_eq!(
+                parts[0],
+                serde_json::json!({"type":"text","text":"Title and CIP"})
+            );
+            for (part, dimensions) in parts.iter().skip(1).zip([(18, 12), (7, 9)]) {
+                let encoded = match protocol {
+                    Protocol::ChatCompletions => {
+                        assert_eq!(part["type"], "image_url");
+                        part["image_url"]["url"]
+                            .as_str()
+                            .unwrap()
+                            .strip_prefix("data:image/jpeg;base64,")
+                            .unwrap()
+                    }
+                    Protocol::AnthropicMessages => {
+                        assert_eq!(part["type"], "image");
+                        assert_eq!(part["source"]["media_type"], "image/jpeg");
+                        assert_eq!(part["source"]["type"], "base64");
+                        part["source"]["data"].as_str().unwrap()
+                    }
+                };
+                let sent = STANDARD.decode(encoded).unwrap();
+                assert!(!sent.windows(12).any(|w| w == b"PRIVATE-DATA"));
+                assert_eq!(
+                    image::load_from_memory(&sent).unwrap().dimensions(),
+                    dimensions
+                );
+            }
+            let text = include_str!("../../../tests/title-page.json");
+            let reply = match protocol {
+                Protocol::ChatCompletions => {
+                    serde_json::json!({"choices":[{"message":{"role":"assistant","content":text},"finish_reason":"stop"}]})
+                }
+                Protocol::AnthropicMessages => {
+                    serde_json::json!({"type":"message","role":"assistant","stop_reason":"end_turn","content":[{"type":"text","text":text}]})
+                }
+            };
+            stream
+                .write_all(&success(&reply.to_string()))
+                .await
+                .unwrap();
+        };
+        let (result, ()) = tokio::join!(
+            client.photos(
+                "trusted",
+                "Title and CIP",
+                vec![page.clone(), photo(7, 9)],
+                512
+            ),
+            serving
+        );
+        let proposal = crate::validate_proposal(result.unwrap().text.as_bytes()).unwrap();
+        assert_eq!(proposal.work_title(), Some("The Library of Tides"));
+    }
+}
+
+#[tokio::test]
+async fn bad_evidence_is_refused_before_a_network_exchange() {
+    let server = Server::new().await;
+    let client = server
+        .provider(Protocol::AnthropicMessages, HOST, DEADLINE)
+        .with_vision_model("vision")
+        .unwrap();
+    for (photos, error) in [
+        (vec![], PhotoError::InvalidPhoto),
+        (
+            vec![b"this is not a photograph".to_vec()],
+            PhotoError::InvalidPhoto,
+        ),
+        (vec![photo(3, 4); 4], PhotoError::TooLarge),
+        (vec![vec![0; 2 * 1024 * 1024 + 1]], PhotoError::TooLarge),
+        (
+            vec![vec![0; 2 * 1024 * 1024], vec![0; 2 * 1024 * 1024], vec![1]],
+            PhotoError::TooLarge,
+        ),
+        (vec![photo(3073, 1)], PhotoError::TooLarge),
+    ] {
+        assert_eq!(client.photos("s", "e", photos, 10).await.err(), Some(error));
+    }
+    let hold = client.slot.try_acquire().unwrap();
+    assert_eq!(
+        client.photos("s", "e", vec![photo(2, 3)], 10).await.err(),
+        Some(PhotoError::Exchange(TransportError::Busy))
+    );
+    drop(hold);
+    assert!(
+        tokio::time::timeout(Duration::from_millis(25), server.listener.accept())
+            .await
+            .is_err()
+    );
+}
+
+#[test]
+fn a_deadline_in_the_preparation_queue_cannot_start_a_request() {
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap();
+    rt.block_on(async {
+        let server = Server::new().await;
+        let client = server
+            .provider(Protocol::AnthropicMessages, HOST, Duration::from_millis(50))
+            .with_vision_model("vision")
+            .unwrap();
+        let (started, ready) = oneshot::channel();
+        let (release, wait) = std::sync::mpsc::channel::<()>();
+        let blocker = tokio::task::spawn_blocking(move || {
+            started.send(()).unwrap();
+            wait.recv().unwrap();
+        });
+        ready.await.unwrap();
+        let result = client.photos("s", "e", vec![photo(10, 12)], 10).await;
+        release.send(()).unwrap();
+        blocker.await.unwrap();
+        assert_eq!(
+            result.err(),
+            Some(PhotoError::Exchange(TransportError::Timeout))
+        );
+        let _permit = tokio::time::timeout(DEADLINE, client.slot.acquire())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(
+            tokio::time::timeout(Duration::from_millis(25), server.listener.accept())
+                .await
+                .is_err()
+        );
+    });
+}

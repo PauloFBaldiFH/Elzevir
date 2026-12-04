@@ -72,6 +72,18 @@ ephemeral credentials. The next integration must own client lifetime,
 resolve the institutional secret on the server and keep a disabled or
 unconfigured installation offline. Photo budgets remain a separate increment.
 
+### IA2c vision exchange and pending configuration
+
+At `20db9086`, #416 delivers HTTPS and the institution service composition
+in the binary entry point overlaps the open panel PR #241. Defer the shared
+client lifetime and secret-resolution wiring until that surface is available.
+The independent [photograph exchange](../specs/catalog/ai-provider-formats.md)
+uses explicit vision capability, sanitized JPEG pixels and the same bounded
+transport. At `3b51c3bf`, the backup changes from #417 and #418 were merged
+and #419 was confined to the panel. Staff capture, on-disk
+configuration and catalog writes remain future integrations. Recheck all of
+these dependencies before selecting the next increment.
+
 ## Draft compatibility decision
 
 Inventory every consumer with a reference search before proposing a public API change. At this baseline that includes the source clients and query translators, the binary CLI and logged source wrapper, the web state and staff capture station, the authority source's shared query/outcome types, and their integration tests. Also check protocol server uses of shared draft fields. The manual CLI and web searches must retain per-source paging, partial failure, timeouts, labels and original MARC approval. Capture their existing outputs before modifying a boundary. [Draft port](../../crates/elzevir-app/src/drafts.rs) · [Source adapter](../../crates/elzevir-sources/src/lib.rs) · [Capture station](../specs/catalog/capture-station.md)
