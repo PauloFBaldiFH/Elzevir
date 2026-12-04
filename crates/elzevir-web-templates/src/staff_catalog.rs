@@ -190,6 +190,8 @@ pub struct FamilyLine {
     /// The call number shown on the compact card: the first Item's, else the
     /// classification.
     pub call_number: Option<String>,
+    /// The lines under the title: other title, forms and audience of the first Work.
+    pub meta: CompactMeta,
     /// Instances in all its Works.
     pub instances: usize,
     /// Whether it opens focused: the first family a search found an Instance in.
@@ -204,6 +206,25 @@ pub struct FamilyLine {
 
 /// Instances the compact card shows (listing.md, item 27).
 pub(crate) const COMPACT_INSTANCES: usize = 2;
+
+/// What the compact card says of the Work under its title (listing.md, item 27).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CompactMeta {
+    /// The first other title, such as the original title.
+    pub other_title: Option<String>,
+    /// Genres and forms, joined with " / ".
+    pub genres: Option<String>,
+    /// Intended audience.
+    pub audience: Option<String>,
+}
+
+impl CompactMeta {
+    /// Whether the line of forms and audience has anything to show.
+    #[must_use]
+    pub const fn has_line(&self) -> bool {
+        self.genres.is_some() || self.audience.is_some()
+    }
+}
 
 impl FamilyLine {
     /// The first [`COMPACT_INSTANCES`] Instances, across its Works, for the compact card.
@@ -335,8 +356,10 @@ pub struct InstanceLine {
     pub title: String,
     /// Edition statement.
     pub edition: Option<String>,
-    /// Publisher and date.
+    /// Place, publisher and date, as ISBD writes them.
     pub imprint: Option<String>,
+    /// Extent, as written.
+    pub extent: Option<String>,
     /// First ISBN.
     pub isbn: Option<String>,
     /// Its content and carrier, each with its icon.
@@ -403,6 +426,8 @@ pub struct SignalCountLine {
 pub struct PillLine {
     /// `branch | location | call number | inventory number`, the parts it has.
     pub text: String,
+    /// Barcode, shown apart at the end of the compact pill.
+    pub barcode: Option<String>,
     /// CSS class of its signal.
     pub signal_class: &'static str,
     /// Message key of its signal.

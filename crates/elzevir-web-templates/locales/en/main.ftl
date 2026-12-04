@@ -251,6 +251,12 @@ staff-items-total = { $count ->
    *[other] { $count } items
 }
 staff-items-summary = Items by status
+staff-compact-other-title = Other title
+staff-compact-form = Form
+staff-compact-audience = Audience
+staff-compact-imprint = Imprint
+staff-compact-extent = Physical
+staff-compact-carrier = Carrier
 staff-compact-more-items = { $count ->
     [one] 1 more item
    *[other] { $count } more items
