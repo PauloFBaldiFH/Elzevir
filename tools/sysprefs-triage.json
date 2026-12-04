@@ -2827,8 +2827,8 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "RenewalSendNotice": {
-      "destino": "revisar",
-      "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
+      "destino": "fixo",
+      "nota": "Koha default (off): a renewal at the desk sends no notice (message-preferences.md, item 12)."
     },
     "RenewSerialAddsSuggestion": {
       "destino": "fora-v1",

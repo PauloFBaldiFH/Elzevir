@@ -461,6 +461,8 @@ fn about(kind: &str, level: Option<i64>, hold_until: Option<String>) -> Option<N
         ("ADVANCE", None, None) => Some(NoticeAbout::Advance),
         ("DUE", None, None) => Some(NoticeAbout::Due),
         ("RENEWAL", None, None) => Some(NoticeAbout::AutoRenewal),
+        ("CHECKOUT", None, None) => Some(NoticeAbout::Checkout),
+        ("CHECKIN", None, None) => Some(NoticeAbout::Checkin),
         _ => None,
     }
 }

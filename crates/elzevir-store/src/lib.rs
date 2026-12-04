@@ -31,6 +31,7 @@ mod circulation_rules;
 mod codes;
 mod config;
 mod desk_day;
+mod desk_notices;
 mod digest;
 mod due_notices;
 mod editing;

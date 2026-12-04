@@ -987,6 +987,8 @@ notices-text-advance = Notice before the due date
 notices-text-due = Notice on the due date
 notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
+notices-text-checkout = Checkout notice
+notices-text-checkin = Check-in notice
 notices-text-own = library text
 notices-text-built-in = built-in text
 notices-text-subject = Subject
@@ -1477,6 +1479,28 @@ notice-renewal-body =
     { $library } tried to renew these loans for you:
 
     { $items }
+
+    { $library }
+notice-checkout-subject = Items checked out at { $library }
+notice-checkout-body =
+    Dear { $name },
+
+    You checked out these items at { $library }:
+
+    { $items }
+
+    Thank you for your visit.
+
+    { $library }
+notice-checkin-subject = Items checked in at { $library }
+notice-checkin-body =
+    Dear { $name },
+
+    These items were checked in at { $library }:
+
+    { $items }
+
+    Thank you.
 
     { $library }
 notice-renewal-renewed = - { $title } ({ $barcode }), renewed until { $date }

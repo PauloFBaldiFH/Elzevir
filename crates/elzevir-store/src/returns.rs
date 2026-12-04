@@ -24,6 +24,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::accounts::close_overdue;
 use crate::calendar::read_calendar;
 use crate::circulation_rules::read_rules;
+use crate::desk_notices::{DeskItem, DeskNotice, queue_desk_notice};
 use crate::holds::{CheckinItem, hold_at_checkin, revert_waiting};
 use crate::loans::find_patron;
 use crate::lost_found::FoundAt;
@@ -218,15 +219,26 @@ fn fine_late(
 }
 
 /// Moves the loan to the returned loans, without its patron unless the patron keeps a
-/// reading history.
+/// reading history, and queues the check-in notice from the desk's branch.
 ///
-/// Koha: `C4::Circulation::MarkIssueReturned` (`privacy` 2 anonymizes at once).
+/// Koha: `C4::Circulation::MarkIssueReturned` (`privacy` 2 anonymizes at once) and
+/// `SendCirculationAlert`.
 fn end_loan(
     connection: &Connection,
     loan: &Loan,
+    item: i64,
     request: &CheckinRequest,
 ) -> rusqlite::Result<()> {
-    close_loan(connection, loan.id, &request.at.to_string(), request.desk)
+    close_loan(connection, loan.id, &request.at.to_string(), request.desk)?;
+    let returned = DeskItem { item, due: None };
+    queue_desk_notice(
+        connection,
+        DeskNotice::Checkin,
+        loan.patron,
+        request.desk,
+        &returned,
+        &request.at,
+    )
 }
 
 /// Moves a loan to the returned loans, returned at `at` in `branch`, without its patron
@@ -320,7 +332,7 @@ pub(crate) fn checkin(connection: &Connection, request: &CheckinRequest) -> Appl
     let mut suspended_until = None;
     let mut fine = None;
     if let (LoanOutcome::Ended { overdue }, Some(loan)) = (done.loan, &loan) {
-        end_loan(connection, loan, request).map_err(storage)?;
+        end_loan(connection, loan, item.id, request).map_err(storage)?;
         patron = Some(loan.patron);
         fine = fine_late(connection, &rules, &item, loan, request).map_err(storage)?;
         if overdue {
