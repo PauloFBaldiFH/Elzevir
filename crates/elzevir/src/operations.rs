@@ -51,6 +51,7 @@ pub(crate) enum StorageFailure {
     Integrity,
     ReadInterrupted,
     RemoteMissing,
+    RemoteDenied,
 }
 
 impl StorageFailure {
@@ -58,6 +59,7 @@ impl StorageFailure {
         match error {
             crate::object_storage::OCCUPIED => Some(Self::Occupied),
             crate::object_storage::CORRUPT => Some(Self::Integrity),
+            crate::object_storage::DENIED => Some(Self::RemoteDenied),
             crate::object_storage::MISSING => Some(Self::RemoteMissing),
             crate::object_storage::INTERRUPTED => Some(Self::ReadInterrupted),
             _ => None,
@@ -575,6 +577,7 @@ mod tests {
         for (message, code) in [
             (crate::object_storage::OCCUPIED, "occupied"),
             (crate::object_storage::CORRUPT, "integrity"),
+            (crate::object_storage::DENIED, "remote_denied"),
             (crate::object_storage::MISSING, "remote_missing"),
             (crate::object_storage::INTERRUPTED, "read_interrupted"),
         ] {
