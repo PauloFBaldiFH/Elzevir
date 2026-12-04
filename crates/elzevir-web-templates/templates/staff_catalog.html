@@ -131,7 +131,7 @@
             <span class="compact-items">
               {% if instance.items == 0 %}<span class="compact-none">{{ t.get("opac-availability-no-items") }}</span>{% else %}
               <span class="items-summary"><strong>{{ instance.items_text(t) }}</strong>{% for counted in instance.signals %} <span class="signal-count {{ counted.signal_class }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ counted.signal_icon }}"></use></svg>{{ counted.text }}</span>{% endfor %}</span>
-              {% for pill in instance.pills %}<span class="compact-pill-row"><span class="compact-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ pill.signal_icon }}"></use></svg><span class="visually-hidden">{{ t.get(pill.signal_key) }}: </span><span class="compact-pill-text">{{ pill.text }}</span>{% if let Some(due) = pill.due %} <span class="pill-due">{{ t.get_with("loans-due", "date", due) }}</span>{% endif %}{% if let Some(barcode) = pill.barcode %}<span class="pill-barcode">#{{ barcode }}</span>{% endif %}</span>{% if loop.last && instance.more_items > 0 %}<span class="compact-more" title="{{ instance.more_items_label(t) }}" aria-label="{{ instance.more_items_label(t) }}">(+{{ instance.more_items }})</span>{% endif %}</span>{% endfor %}
+              {% for pill in instance.compact_pills() %}<span class="compact-pill-row"><span class="compact-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ pill.signal_icon }}"></use></svg><span class="visually-hidden">{{ t.get(pill.signal_key) }}: </span><span class="compact-pill-text">{{ pill.text }}</span>{% if let Some(due) = pill.due %} <span class="pill-due">{{ t.get_with("loans-due", "date", due) }}</span>{% endif %}{% if let Some(barcode) = pill.barcode %}<span class="pill-barcode">#{{ barcode }}</span>{% endif %}</span>{% if loop.last && instance.compact_more() > 0 %}<span class="compact-more" title="{{ instance.more_items_label(t) }}" aria-label="{{ instance.more_items_label(t) }}">(+{{ instance.compact_more() }})</span>{% endif %}</span>{% endfor %}
               {% endif %}
             </span>
           </span>
@@ -167,7 +167,7 @@
       <div class="track track-work">
         <div class="col-header">{{ t.get("staff-column-work") }}</div>
         {% for work in family.works %}
-        <article class="card card-work" data-level="work" tabindex="0" data-node="w{{ work.id }}"{% if let Some(first) = work.instances.first() %} data-fields="/equipe/acervo/instancia/{{ first.id }}/campos?level=work"{% endif %}
+        <article class="card card-work" data-level="work" tabindex="0" data-node="w{{ work.id }}"{% if let Some(first) = work.instances.first() %} data-fields="/equipe/acervo/instancia/{{ first.id }}/campos?level=work" data-summary="/equipe/acervo/instancia/{{ first.id }}/resumo?level=work"{% endif %}
                  data-parent="{% for cord in work.cords %}{% if !loop.first %} {% endif %}{{ cord.node }}{% endfor %}"
                  data-cord-label="{% for cord in work.cords %}{% if !loop.first %}|{% endif %}{{ t.get(cord.label_key) }}{% endfor %}">
           <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-work") }}{% for language in work.languages %} • {{ language }}{% endfor %}</span>
@@ -176,6 +176,7 @@
             <span class="field-label">{{ t.get("staff-field-work-title") }}</span>
             <span class="field-value title-main">{{ work.title }}</span>
           </div>
+          <div class="card-summary">
           {% if let Some(contributor) = work.contributor %}
           <div class="field-row">
             <span class="field-label">{{ t.get("staff-field-agents") }}</span>
@@ -197,6 +198,7 @@
             </span>
           </div>
           {% endif %}
+          </div>
         </article>
         {% endfor %}
       </div>
@@ -204,7 +206,7 @@
         <div class="col-header">{{ t.get("staff-column-instance") }}</div>
         <div class="col-header">{{ t.get("staff-column-items") }}</div>
         {% for work in family.works %}{% for instance in work.instances %}
-        <article class="card card-instance{% if instance.found %} found{% endif %}" data-level="instance" tabindex="0" data-node="i{{ instance.id }}" data-fields="/equipe/acervo/instancia/{{ instance.id }}/campos?level=instance"
+        <article class="card card-instance{% if instance.found %} found{% endif %}" data-level="instance" tabindex="0" data-node="i{{ instance.id }}" data-fields="/equipe/acervo/instancia/{{ instance.id }}/campos?level=instance" data-summary="/equipe/acervo/instancia/{{ instance.id }}/resumo?level=instance"
                  data-parent="w{{ work.id }}" data-cord-label="{{ t.get("staff-cord-edition") }}">
           <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-instance") }}{% if let Some(edition) = instance.edition %} • {{ edition }}{% endif %}</span>
             {% if can_catalogue %}<button type="button" class="card-add" data-action="edit-items" data-from="{{ instance.id }}" title="{{ t.get("items-edit") }}">{{ t.get("items-edit") }}</button><button type="button" class="card-add" data-action="copy-instance" data-from="{{ instance.id }}" title="{{ t.get("new-instance-copy-label") }}">+ {{ t.get("new-instance-copy") }}</button>{% endif %}
@@ -234,6 +236,7 @@
                 <span class="field-label">{{ t.get("staff-field-title") }}</span>
                 <a class="field-value title-main" href="/record/{{ instance.id }}">{{ instance.title }}</a>
               </div>
+              <div class="card-summary">
               {% if let Some(imprint) = instance.imprint %}
               <div class="field-row">
                 <span class="field-label">{{ t.get("staff-field-imprint") }}</span>
@@ -252,6 +255,7 @@
                 <span class="field-value">{% for badge in instance.material %}<span class="material-badge"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ badge.icon }}"></use></svg>{{ t.get(badge.label_key) }}</span>{% endfor %}</span>
               </div>
               {% endif %}
+              </div>
             </div>
           </div>
         </article>

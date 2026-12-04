@@ -322,6 +322,51 @@ async function loadFields(card) {
   }
 }
 
+// The filled fields of every Work and Instance block in an open family (listagem.md,
+// items 45a to 45e): fetched once, the first time the block comes into view, in place of
+// the short listing fields. Blocks of a closed family are not rendered, so they wait.
+async function loadSummary(card) {
+  const url = card.dataset.summary;
+  const box = card.querySelector(".card-summary:not(.loaded)");
+  if (!url || !box || card.dataset.summaryState) return;
+  card.dataset.summaryState = "loading";
+  try {
+    const response = await fetch(url, { credentials: "same-origin", headers: { Accept: "text/html" } });
+    if (!response.ok) throw new Error(String(response.status));
+    // Server-rendered by Askama, which escapes every value.
+    box.outerHTML = await response.text();
+    card.dataset.summaryState = "loaded";
+    const grid = card.closest(".family-grid");
+    if (grid) follow(grid);
+  } catch {
+    // The short fields stay; the next time the block comes into view tries again.
+    delete card.dataset.summaryState;
+  }
+}
+
+const summaryWatch = "IntersectionObserver" in window
+  ? new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      summaryWatch.unobserve(entry.target);
+      loadSummary(entry.target).then(() => {
+        if (!entry.target.dataset.summaryState) summaryWatch.observe(entry.target);
+      });
+    }
+  }, { rootMargin: "200px" })
+  : null;
+
+function watchSummaries(root) {
+  if (!summaryWatch) return;
+  for (const card of root.querySelectorAll(".card[data-summary]:not([data-summary-state])")) {
+    summaryWatch.observe(card);
+  }
+}
+watchSummaries(document);
+document.addEventListener("htmx:afterSwap", (event) => {
+  if (event.target instanceof Element) watchSummaries(event.target);
+});
+
 // Cords follow the columns while they animate.
 function follow(grid) {
   const until = performance.now() + 400;

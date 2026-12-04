@@ -207,6 +207,9 @@ pub struct FamilyLine {
 /// Instances the compact card shows (listing.md, item 27).
 pub(crate) const COMPACT_INSTANCES: usize = 2;
 
+/// Item pills per Instance on the compact card; the canvas shows all the pills read.
+pub(crate) const COMPACT_PILLS: usize = 3;
+
 /// What the compact card says of the Work under its title (listing.md, item 27).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CompactMeta {
@@ -390,12 +393,27 @@ pub struct InstanceLine {
 }
 
 impl InstanceLine {
+    /// The first [`COMPACT_PILLS`] pills, for the compact card.
+    #[must_use]
+    pub fn compact_pills(&self) -> &[PillLine] {
+        self.pills.get(..COMPACT_PILLS).unwrap_or(&self.pills)
+    }
+
+    /// Items the compact card leaves out: the pills past [`COMPACT_PILLS`] and the rest.
+    #[must_use]
+    pub fn compact_more(&self) -> usize {
+        self.more_items + self.pills.len().saturating_sub(COMPACT_PILLS)
+    }
+
     /// "3 more items", the label of the compact card's `(+3)`.
     #[must_use]
     pub fn more_items_label(&self, t: &I18n) -> String {
         t.get_numbers(
             "staff-compact-more-items",
-            &[("count", u64::try_from(self.more_items).unwrap_or(u64::MAX))],
+            &[(
+                "count",
+                u64::try_from(self.compact_more()).unwrap_or(u64::MAX),
+            )],
         )
     }
 
@@ -489,4 +507,55 @@ pub struct ScanLine {
     pub item: Option<i64>,
     /// The ISBN a new family starts with.
     pub isbn: Option<String>,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pill(item: i64) -> PillLine {
+        PillLine {
+            text: format!("Main | {item}"),
+            barcode: None,
+            signal_class: "signal-available",
+            signal_key: "shelf-signal-available",
+            signal_icon: "status-available",
+            item,
+            lendable: false,
+            due: None,
+            refused: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn the_compact_card_shows_three_pills_and_counts_the_rest_the_canvas_shows() {
+        let line = InstanceLine {
+            id: 1,
+            title: "T".to_owned(),
+            edition: None,
+            imprint: None,
+            extent: None,
+            responsibility: None,
+            series: None,
+            isbn: None,
+            material: Vec::new(),
+            icon: "content-text",
+            found: false,
+            cover: 0,
+            items: 7,
+            signals: Vec::new(),
+            pills: (1..=5).map(pill).collect(),
+            more_items: 2,
+        };
+        let shown: Vec<i64> = line.compact_pills().iter().map(|pill| pill.item).collect();
+        assert_eq!(shown, [1, 2, 3]);
+        assert_eq!(line.compact_more(), 4);
+        let few = InstanceLine {
+            pills: vec![pill(1)],
+            more_items: 0,
+            ..line
+        };
+        assert_eq!(few.compact_pills().len(), 1);
+        assert_eq!(few.compact_more(), 0);
+    }
 }
