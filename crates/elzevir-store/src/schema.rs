@@ -877,6 +877,7 @@ const MIGRATIONS: &[&str] = &[
     "ALTER TABLE patrons ADD COLUMN mobile_number TEXT;",
     include_str!("mobile_notices.sql"),
     include_str!("notice_short_texts.sql"),
+    include_str!("telegram_links.sql"),
 ];
 
 /// The migration that creates `match_keys`.

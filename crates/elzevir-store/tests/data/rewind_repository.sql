@@ -1,4 +1,4 @@
--- Undo migrations 97, 95, 92, 91 (data only), 90, 89, 88, 87, 85, 84, 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+-- Undo migrations 98, 97, 95, 92, 91 (data only), 90, 89, 88, 87, 85, 84, 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
 DROP TABLE disabled_staff;
 DROP TABLE staff_profile_members;
 DROP TABLE staff_profile_permissions;
@@ -13,6 +13,8 @@ ALTER TABLE notice_items DROP COLUMN renewal;
 ALTER TABLE loans DROP COLUMN auto_renew;
 ALTER TABLE loans DROP COLUMN auto_renew_result;
 ALTER TABLE patrons DROP COLUMN auto_renew;
+DROP TABLE telegram_offset;
+DROP TABLE telegram_links;
 DROP TABLE notice_short_texts;
 ALTER TABLE patrons DROP COLUMN mobile_number;
 DROP TABLE due_notice_preferences;

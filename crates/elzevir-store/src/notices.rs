@@ -448,13 +448,15 @@ fn pending(
     let mut statement = connection.prepare_cached(
         "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
-                n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL
+                n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
          LEFT JOIN notice_texts t
              ON n.transport <> 'mobile'
             AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
+         LEFT JOIN telegram_links l
+             ON n.transport = 'mobile' AND l.patron_id = n.patron_id AND l.number = n.to_address
          LEFT JOIN notice_short_texts s
              ON n.transport = 'mobile'
             AND s.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
@@ -484,6 +486,7 @@ fn pending(
                     .filter(|email| !email.trim().is_empty()),
                 about,
                 items: Vec::new(),
+                chat: row.get(13)?,
                 // A notice to the phone carries the library's short text in the body.
                 text: if row.get(12)? {
                     Some(NoticeText {
@@ -576,6 +579,12 @@ impl NoticeQueue for ElzevirStore {
     fn pending_mobiles(&self, limit: usize) -> Result<Vec<PendingNotice>, NoticeQueueError> {
         self.readers()
             .read(|c| pending(c, Transport::Mobile, limit))
+            .map_err(|error| NoticeQueueError(error.to_string()))
+    }
+
+    fn telegram_offset(&self) -> Result<i64, NoticeQueueError> {
+        self.readers()
+            .read(crate::telegram::next_update)
             .map_err(|error| NoticeQueueError(error.to_string()))
     }
 }

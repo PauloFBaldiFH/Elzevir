@@ -84,6 +84,11 @@ const LISTS: &[(&str, &str)] = &[
          WHERE t.notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY t.notice_id, t.item_id",
     ),
+    // The patron's Telegram chats (message-preferences.md, item 27).
+    (
+        "telegram_links",
+        "SELECT * FROM telegram_links WHERE patron_id = ?1",
+    ),
     // Item 10: when the record was opened, its CPF shown or this copy taken, without who
     // did it (the staff member's login is theirs, not the patron's).
     (
