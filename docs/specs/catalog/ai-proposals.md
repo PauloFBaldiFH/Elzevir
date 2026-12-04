@@ -25,3 +25,22 @@ to individual values from a known capture or lookup. The input cannot assign its
 own provenance, create an authority, supply Item operational data or execute a catalog
 command. This parser requires no institution configuration or external provider.
 See the [integration plan](../../architecture/ai-assistant-roadmap.md).
+
+## Reading catalog photographs (IA3a)
+
+The server-side caller supplies an authorized institution vision client and
+one batch of JPEGs for the same publication. A single exchange asks for
+bibliographic values visible on its title page or cataloging-in-publication
+page, in their original language and order. Application-owned instructions
+and a fixed output budget (2,048 tokens) apply to the whole batch. Text
+printed on a page is untrusted evidence. The model cannot specify a tool,
+a source label, a catalog identity or a follow-up action.
+
+A complete, validated reply yields a photographic transcription proposal for
+review. A valid document with no supported values (for example `{}`) means
+the model reported no legible bibliographic evidence. A malformed reply,
+including one invalid ISBN among valid values, rejects the entire reading.
+An incomplete exchange or provider refusal remains an exchange error.
+Keep any usage reported with a completed reply, even if validation rejects it.
+The caller receives no raw response. Attribution is to the batch as a whole:
+a particular page and the correctness of a transcription still require review.
