@@ -188,3 +188,12 @@ Each row is a review unit. Split a row at a real interface boundary when its tes
 - Write an audit event for authorized assistance and link an approved edit to the existing writer audit. Include actor, institution, operation, provider/model, outcome, time, bounded usage and approval evidence. Apply native retention and access controls. Protect bibliographic evidence and confidential source text from diagnostic capture. Model output cannot create rights or grant access to a record.
 - For each code PR, start with the owning specification and a failing test. Use synthetic fixtures, bounded parsers with fuzz targets, a simulated server and offline integration tests. Check both the new path and all existing consumers. Keep the workspace gates for formatting, Clippy, nextest, dependency policy, xtask, browser and platform tests. Report the base and head, paths, new dependencies and reasons, test evidence, remaining limitations and any untested behavior.
 - Record a new architectural decision only if a proposed change actually alters a settled boundary. Public draft compatibility, provenance persistence, provider secret handling and expansion of the analytical catalog each need evidence in the owning specification before code. Local inference, unattended mutations, a parallel reporting engine and training on institutional data are outside this roadmap.
+
+### IA4 native approval boundary under review
+
+On main at `654b66b2`, IA3d (#455) is integrated. Open work covers server/TUI
+composition (#241), Reporting Studio (#456), backups (#457) and catalog
+availability (#459). The [native approval contract](../specs/catalog/ai-proposals.md#native-capture-approval-ia4-contract-for-review)
+is an independent review before changing the staff capture station. Once
+accepted, implement deterministic field selection and its application tests
+first. Writer confirmation and staff UI depend on that result.

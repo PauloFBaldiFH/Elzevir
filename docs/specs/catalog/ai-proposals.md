@@ -105,3 +105,71 @@ replies, including rejected ones. Validate the entire native proposal and
 reject all its values if any falls outside the requested properties. Missing
 or empty arrays supply no values. No suggestion changes either evidence
 source or creates a catalog command.
+
+## Native capture approval (IA4 contract for review)
+
+The first write supported by native capture will be the creation of a Work
+and its first Instance. Selecting a local match offers a link to the existing
+catalog editor. Updating that record or attaching another Instance uses its
+ordinary workflow and permissions.
+
+**Review.** The application keeps a bounded, expiring review on the server,
+bound to institution, operator and staff session. It contains the IA3
+comparison, the ISBN match snapshot and any validated gap reply. Discarding
+or expiring it has no catalog effect. The browser receives an opaque review
+key, revision and display values. No provider call occurs during approval.
+
+**Selection.** For each of Work title, ordered Work contributions and
+Instance ISBNs, staff explicitly keep photographic evidence, keep the
+selected edition's evidence, accept an available gap suggestion, enter a
+replacement, or omit the field. Require a decision even on disagreement.
+A list decision covers the whole displayed sequence. Preserve order and
+agent kind. Treat a manually edited sequence as operator supplied.
+Resolve evidence choices from the server snapshot. Reject duplicate or
+unknown field decisions and choices for missing evidence. Run the normal
+catalog validators, including the required Work title. If an operator
+changes the ISBNs, repeat matching for the final identifiers and show the
+result before confirmation.
+
+**Confirmation.** Show the final values and the origin of each choice.
+Scope every access to the operator and institution and apply the ordinary
+staff write authorization and request-forgery checks at submission. Reject
+expired or superseded reviews. Recheck local matches for the final ISBNs
+inside the writer's transaction. A new match or changed reviewed revision
+requires fresh review. A match list truncated by the lookup cannot be used
+to confirm creation. For a known match, require an explicit decision to
+create a distinct edition after inspecting it. ISBN alone never selects an
+update target.
+
+**Commit and retry.** Bind a server-issued confirmation ID to the reviewed
+revision, actor, institution and final choices. In one writer transaction
+apply the validated family creation, record the approved origins and actor,
+enqueue the ordinary catalog effects and store the confirmation outcome.
+An authorized identical retry returns the created IDs even after a lost
+response. Reuse with different choices fails. Check the stored outcome
+before checking for a new duplicate caused by the original commit.
+Concurrent submissions of the same confirmation can create one family.
+After the review expires, an unknown confirmation cannot start a write.
+
+**Compatibility and ownership.** The current staff create handler calls
+`creating::new_record`, optionally restores the MARC source via
+`drafts::approved`, and dispatches `Edit::NewRecord`. IA4 should reuse the
+native change validators and writer creation logic. Introduce the review
+decision in the application first, then separately implement atomic
+confirmation in the store. The existing create call alone cannot establish
+retry identity or persist field-level approval evidence. Keep the manual
+draft key, source paging and original MARC path intact. For native capture,
+attribute selected values to the photograph, configured edition, model
+suggestion or operator as applicable. Keep raw photos, prompts and provider
+payloads out of the confirmation receipt and audit. Selecting a value from
+an external edition does not make its MARC record the original of the new
+composite description.
+
+| Acceptance case for the implementation | Observable result |
+| --- | --- |
+| Conflict, omitted value, manually reordered contributors | Only reviewed values appear in the final preview, with the correct origins. |
+| Revoked permission, another session, stale revision or forged evidence choice | Submission fails before any catalog write. |
+| A competing creation adds a matching ISBN after preview | Writer requests fresh review. No second family is created by that submission. |
+| Double click, lost response, or retry with changed decisions | One creation and one set of effects. An identical authorized retry returns the receipt. A changed request conflicts. |
+| Failure before commit, cancellation or expiry | No family, approval receipt or catalog effects survive. |
+| Manual MARC approval with the assistant disabled | The ordinary create path still retains the original source bytes. |
