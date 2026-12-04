@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use elzevir_app::reports::studio::{Cell, Definition};
+use rusqlite::Connection;
+
+use super::studio;
+
+#[test]
+fn matching_two_subjects_keeps_each_parent_once_in_both_sources() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY, hub_id);
+         CREATE TABLE instances(id INTEGER PRIMARY KEY, work_id);
+         CREATE TABLE items(id INTEGER PRIMARY KEY, instance_id, home_branch, holding_branch, withdrawn);
+         CREATE TABLE work_subjects(work_id,position,subject_id,PRIMARY KEY(work_id,position)) WITHOUT ROWID;
+         CREATE INDEX by_subject ON work_subjects(subject_id);
+         INSERT INTO works VALUES (1,NULL),(2,NULL),(3,NULL),(4,NULL);
+         INSERT INTO instances VALUES (10,1),(20,3);
+         INSERT INTO items VALUES (100,10,1,1,0),(101,10,1,1,1),(102,20,2,2,0);
+         INSERT INTO work_subjects VALUES (1,0,17),(1,1,23),(1,2,17),(1,3,99),(2,0,23),(3,0,99);",
+    ).unwrap();
+    for (source, key, table, work, expected) in [
+        ("works_v1", "work_id", "works e", "e.id", vec![1, 2]),
+        (
+            "inventory_v2",
+            "item_id",
+            "items e JOIN instances n ON n.id=e.instance_id",
+            "n.work_id",
+            vec![100, 101],
+        ),
+    ] {
+        let sql = format!(
+            "SELECT {key} FROM {source} WHERE has_any_subject(work_id, :value, 23) ORDER BY {key}"
+        );
+        let plan = studio::query_plan(&sql).unwrap();
+        let blocks = Definition::try_from_sql(&sql).unwrap();
+        assert!(
+            blocks
+                .sql()
+                .unwrap()
+                .contains("has_any_subject(work_id, :value, 23)")
+        );
+        let reference: Vec<i64> = db.prepare(&format!("SELECT DISTINCT e.id FROM {table}
+            JOIN work_subjects ws ON ws.work_id={work} WHERE ws.subject_id IN (17,23) ORDER BY e.id"))
+            .unwrap().query_map([], |r| r.get(0)).unwrap().collect::<rusqlite::Result<_>>().unwrap();
+        assert_eq!(reference, expected);
+        let truth = reference
+            .into_iter()
+            .map(|id| vec![Some(Cell::Integer(id))])
+            .collect::<Vec<_>>();
+        let preview =
+            studio::run_sample(plan.sample(&db, None, 17).unwrap(), &sql, 17, &plan).unwrap();
+        assert_eq!(preview.rows, truth);
+        let mut exported = Vec::new();
+        studio::visit_snapshot(&mut db, &blocks, 17, &mut |page, _| {
+            exported.extend_from_slice(&page.rows);
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(exported, truth);
+    }
+    for (sql, expected) in [
+        (
+            "SELECT count(*) FROM works_v1 WHERE NOT has_any_subject(work_id,17,23)",
+            2,
+        ),
+        (
+            "SELECT count(*) FROM works_v1 WHERE has_any_subject(work_id,17) AND has_any_subject(work_id,23)",
+            1,
+        ),
+        (
+            "SELECT count(*) FROM works_v1 WHERE has_any_subject(work_id,1000)",
+            0,
+        ),
+    ] {
+        let plan = studio::query_plan(sql).unwrap();
+        assert_eq!(
+            studio::run_sample(plan.sample(&db, None, 0).unwrap(), sql, 0, &plan)
+                .unwrap()
+                .rows,
+            [vec![Some(Cell::Integer(expected))]]
+        );
+    }
+}
+
+#[test]
+fn subject_filter_crosses_an_empty_parent_sample() {
+    let mut db = Connection::open_in_memory().unwrap();
+    db.execute_batch(
+        "CREATE TABLE works(id INTEGER PRIMARY KEY,hub_id);
+        CREATE TABLE instances(id INTEGER PRIMARY KEY,work_id);
+        CREATE TABLE items(id INTEGER PRIMARY KEY,instance_id);
+        CREATE TABLE work_subjects(work_id,subject_id);
+        CREATE INDEX by_subject ON work_subjects(subject_id,work_id);
+        WITH RECURSIVE seq(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM seq WHERE n<1120)
+        INSERT INTO works SELECT n,NULL FROM seq;
+        INSERT INTO work_subjects SELECT id,4 FROM works WHERE id>1000;",
+    )
+    .unwrap();
+    let blocks = Definition::try_from_sql(
+        "SELECT hub_id FROM works_v1 WHERE has_any_subject(work_id,4) ORDER BY work_id",
+    )
+    .unwrap();
+    let mut pages = Vec::new();
+    studio::visit_snapshot(&mut db, &blocks, 0, &mut |page, last| {
+        assert_eq!(page.columns, ["hub_id"]);
+        pages.push((page.rows.len(), last));
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(pages, [(0, false), (100, false), (20, true)]);
+}
+
+#[test]
+fn both_editors_refuse_unavailable_sources_and_invalid_subject_lists() {
+    for (source, args, key) in [
+        ("inventory_v1", "work_id,1", "item_id"),
+        ("instances_v1", "work_id,1", "instance_id"),
+        ("works_v1", "work_id", "work_id"),
+        ("works_v1", "work_id,0", "work_id"),
+        ("works_v1", "work_id,agent_id", "work_id"),
+        ("works_v1", "work_id,1.5", "work_id"),
+        ("works_v1", "work_id,:VALUE", "work_id"),
+        ("works_v1", "hub_id,1", "work_id"),
+        (
+            "works_v1",
+            "work_id,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17",
+            "work_id",
+        ),
+    ] {
+        let sql =
+            format!("SELECT {key} FROM {source} WHERE has_any_subject({args}) ORDER BY {key}");
+        assert!(!studio::accepts_sql(&sql), "{sql}");
+        assert!(Definition::try_from_sql(&sql).is_err(), "{sql}");
+    }
+}

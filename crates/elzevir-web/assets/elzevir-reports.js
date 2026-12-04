@@ -54,8 +54,18 @@
     el.addEventListener("click", act);
     return el;
   };
-  function paint(focus) {
+  function syncDefinition() {
     form.elements.definition.value = JSON.stringify(model);
+    document.getElementById("studio-undo").disabled = !past.length;
+    document.getElementById("studio-redo").disabled = !future.length;
+  }
+  function remember(before) {
+    past.push(before);
+    if (past.length > 40) past.shift();
+    future.length = 0;
+  }
+  function paint(focus) {
+    syncDefinition();
     const columns = document.getElementById("studio-columns");
     columns.replaceChildren();
     for (const field of [...model.columns, ...Array.from(fields.keys()).filter(f => !model.columns.includes(f))]) {
@@ -86,13 +96,12 @@
       columns.append(row);
     }
     document.getElementById("studio-tree").replaceChildren(socket(model.filter, [], v => {model.filter = v;}, () => {model.filter = null;}));
-    document.getElementById("studio-undo").disabled = !past.length;
-    document.getElementById("studio-redo").disabled = !future.length;
     if (focus) document.getElementById(focus)?.focus();
   }
   function valid(tree, depth, count) {
     if (depth > 8 || ++count.n > 32 || !tree || typeof tree !== "object" || Object.keys(tree).length !== 1) return false;
     const [[op, arg]] = Object.entries(tree);
+    if (op === "has_any_subject") return ops.has(op) && typeof arg === "string";
     if (comparisons.has(op)) return fields.has(arg);
     if (op === "not") return valid(arg, depth + 1, count);
     return (op === "and" || op === "or") && Array.isArray(arg) && arg.length === 2 && arg.every(p => valid(p, depth + 1, count));
@@ -106,9 +115,7 @@
       return;
     }
     document.getElementById("studio-status").textContent = "";
-    past.push(before);
-    if (past.length > 40) past.shift();
-    future.length = 0;
+    remember(before);
     paint(focus);
   }
   function socket(tree, path, set, remove) {
@@ -125,7 +132,8 @@
     const focusId = "socket-" + position;
     const apply = operator => change(() => {
       const leaf = () => ({equal:form.dataset.defaultField});
-      if (operator === "not") set({not:tree || leaf()});
+      if (operator === "has_any_subject") set({has_any_subject:":value"});
+      else if (operator === "not") set({not:tree || leaf()});
       else if (operator === "and" || operator === "or") set({[operator]:[tree || leaf(), leaf()]});
       else set({[operator]:fields.has(arg) ? arg : form.dataset.defaultField});
     }, focusId);
@@ -144,6 +152,23 @@
       for (const [f, title] of fields) select.add(new Option(title, f, false, f === arg));
       select.addEventListener("change", () => change(() => set({[op]:select.value}), select.id));
       region.append(select, " " + comparisons.get(op) + " :value");
+    } else if (op === "has_any_subject") {
+      const input = node("input");
+      input.type = "text";
+      input.maxLength = 384;
+      input.value = arg;
+      const caption = node("label", label("subjects") + " ");
+      caption.append(input);
+      region.append(caption);
+      // Keep focus and make one undo step for this editing session.
+      let edited = false;
+      input.addEventListener("blur", () => {edited = false;});
+      input.addEventListener("input", () => {
+        if (!edited) remember(JSON.stringify(model));
+        edited = true;
+        set({has_any_subject:input.value});
+        syncDefinition();
+      });
     } else if (op === "not") region.append(socket(arg, [...path, 0], v => {tree.not = v;}, remove));
     else if (op === "and" || op === "or") arg.forEach((p, i) => region.append(socket(p, [...path, i], v => {arg[i] = v;}, () => set(arg[1 - i]))));
     region.addEventListener("dragover", e => {e.preventDefault(); e.stopPropagation();});

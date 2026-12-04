@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 pub use super::catalog::Field;
-use super::catalog::{IntegerComparison, InventorySource};
+use super::catalog::{IntegerComparison, InventorySource, SubjectOperand};
 
 /// A predicate with Boolean child sockets. Comparisons take a catalog field and
 /// the run's bound integer parameter.
@@ -23,6 +23,8 @@ pub enum Predicate {
     LessOrEqual(Field),
     /// Field is at least the parameter.
     GreaterOrEqual(Field),
+    /// Whether the Work has any of the listed subject authority IDs.
+    HasAnySubject(String),
     /// Both children are true.
     And(Box<[Self; 2]>),
     /// At least one child is true.
@@ -32,19 +34,33 @@ pub enum Predicate {
 }
 
 impl Predicate {
-    fn emit(&self, source: InventorySource, depth: usize, nodes: &mut usize) -> Option<String> {
+    fn emit(
+        &self,
+        source: InventorySource,
+        depth: usize,
+        nodes: &mut usize,
+        subjects: &mut Vec<SubjectOperand>,
+    ) -> Option<String> {
         *nodes += 1;
         if depth > 8 || *nodes > 32 {
             return None;
         }
         Some(match self {
+            Self::HasAnySubject(list) => {
+                if !source.supports_subject_filter() {
+                    return None;
+                }
+                SubjectOperand::sql(list, subjects)?
+            }
             Self::Equal(field) => IntegerComparison::EQ.sql(*field, source)?,
             Self::Greater(field) => IntegerComparison::GT.sql(*field, source)?,
             Self::NotEqual(field) => IntegerComparison::NE.sql(*field, source)?,
             Self::Less(field) => IntegerComparison::LT.sql(*field, source)?,
             Self::LessOrEqual(field) => IntegerComparison::LE.sql(*field, source)?,
             Self::GreaterOrEqual(field) => IntegerComparison::GE.sql(*field, source)?,
-            Self::Not(child) => format!("NOT ({})", child.emit(source, depth + 1, nodes)?),
+            Self::Not(child) => {
+                format!("NOT ({})", child.emit(source, depth + 1, nodes, subjects)?)
+            }
             Self::And(pair) | Self::Or(pair) => {
                 let op = if matches!(self, Self::And(_)) {
                     "AND"
@@ -52,8 +68,8 @@ impl Predicate {
                     "OR"
                 };
                 let [left, right] = pair.as_ref();
-                let left = left.emit(source, depth + 1, nodes)?;
-                let right = right.emit(source, depth + 1, nodes)?;
+                let left = left.emit(source, depth + 1, nodes, subjects)?;
+                let right = right.emit(source, depth + 1, nodes, subjects)?;
                 format!("({left}) {op} ({right})")
             }
         })
@@ -91,7 +107,7 @@ impl Definition {
         let mut sql = format!("SELECT {}\nFROM {}", columns.join(", "), source.name());
         if let Some(filter) = &self.filter {
             sql.push_str("\nWHERE ");
-            sql.push_str(&filter.emit(source, 1, &mut 0)?);
+            sql.push_str(&filter.emit(source, 1, &mut 0, &mut Vec::new())?);
         }
         sql.push_str("\nORDER BY ");
         sql.push_str(&source.key_sql());
