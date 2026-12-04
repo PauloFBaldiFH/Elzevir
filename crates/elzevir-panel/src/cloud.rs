@@ -64,6 +64,17 @@ pub enum CloudOperation {
         /// Identifies the reviewed storage configuration.
         binding: String,
     },
+    /// Download a verified archive into a chosen folder.
+    RecoverObject {
+        /// Backup ID from the selected receipt.
+        id: String,
+        /// Account and folder displayed during confirmation.
+        destination: String,
+        /// Expected account and folder identity.
+        binding: String,
+        /// Existing output directory.
+        folder: String,
+    },
     /// Browse, transfer or retrieve at the reviewed destination.
     Remote(CloudTarget, RemoteCommand),
     /// Send one authenticated snapshot to the explicitly marked destinations.
@@ -150,6 +161,7 @@ impl std::fmt::Debug for CloudOperation {
 impl CloudOperation {
     pub(crate) const fn key(&self) -> &'static str {
         match self {
+            Self::RecoverObject { .. } => "storage-recover",
             Self::StoreObject { .. } => "storage-copy",
             Self::SendGroup(..) => "cloud-send-group",
             Self::Remote(_, cmd) => match cmd {
@@ -243,6 +255,9 @@ impl CloudOperation {
                 (vec!["cloud-plan-id"], vec![id.clone()])
             }
             Self::RemoveConnection { id } => (vec!["cloud-id"], vec![id.clone()]),
+            Self::RecoverObject { folder, .. } => {
+                (vec!["storage-output-folder"], vec![folder.clone()])
+            }
             Self::Providers | Self::StoreObject { .. } => (vec![], vec![]),
             Self::Connect { name, provider } => (
                 vec!["cloud-name", "cloud-provider"],
@@ -273,6 +288,23 @@ impl CloudOperation {
     pub(crate) fn finish(self, values: Vec<String>) -> Option<Self> {
         let mut values = values.into_iter();
         Some(match self {
+            Self::RecoverObject {
+                id,
+                binding,
+                destination,
+                ..
+            } => {
+                let folder = values.next()?;
+                if !std::path::Path::new(&folder).is_absolute() {
+                    return None;
+                }
+                Self::RecoverObject {
+                    id,
+                    binding,
+                    destination,
+                    folder,
+                }
+            }
             action @ Self::StoreObject { .. } => action,
             Self::SendGroup(targets, _) => Self::SendGroup(targets, values.next()?),
             Self::Remote(target, cmd) => Self::Remote(

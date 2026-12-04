@@ -46,6 +46,7 @@ pub struct BackupCenter {
     pub(crate) offset: usize,
     pub(crate) schedule: Option<crate::CloudTarget>,
     pub(crate) provider_query: String,
+    pub(crate) recovery_index: usize,
     pub(crate) waiting_ack: bool,
 }
 
@@ -61,6 +62,9 @@ pub(crate) enum Command {
     RunSchedule(u128),
     EditSchedule(u128, bool),
     RestoreArchive(u128),
+    OpenRecovered,
+    RecoverySelect(bool),
+    RecoverObject(u128),
     ReviewRestore(u128),
     RestoreDownload(u128, u128),
     Details(u128),
@@ -202,6 +206,44 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         }
         Command::RestoreDownload(plan, file) => {
             crate::restore_view::open_download(panel, plan, file);
+        }
+        Command::OpenRecovered => {
+            if !panel.diagnostics.pending
+                && let Some((path, "op-completed")) = ops
+                    .and_then(|o| o.recovery_result.as_ref())
+                    .map(|(p, s)| (p, *s))
+            {
+                panel.form = Some(Form::new(Operation::Restore {
+                    input: path.clone(),
+                    key: String::new(),
+                }));
+            }
+        }
+        Command::RecoverySelect(next) => {
+            let len = ops.map_or(0, |o| o.recovery_copies.len());
+            if len > 0 {
+                panel.backups.recovery_index =
+                    crate::cycle(panel.backups.recovery_index.min(len - 1), len, next);
+            }
+        }
+        Command::RecoverObject(id) => {
+            let Some(ops) = ops else { return };
+            let id = format!("{id:032x}");
+            if panel.diagnostics.pending || !ops.recovery_copies.iter().any(|(copy, _)| copy == &id)
+            {
+                return;
+            }
+            let Some((destination, binding)) = ops.object_destination.clone() else {
+                return;
+            };
+            panel.form = Some(Form::new(Operation::Cloud(
+                crate::CloudOperation::RecoverObject {
+                    id,
+                    destination,
+                    binding,
+                    folder: String::new(),
+                },
+            )));
         }
         Command::ReviewRestore(token) => crate::restore_view::review(panel, token),
         Command::Verify(id)

@@ -561,7 +561,8 @@ fn open_picker(
         && let Some(form) = &mut panel.form
         && matches!(
             form.operation,
-            crate::Operation::BackupNow { .. }
+            crate::Operation::Cloud(crate::CloudOperation::RecoverObject { .. })
+                | crate::Operation::BackupNow { .. }
                 | crate::Operation::ExportLatest { .. }
                 | crate::Operation::Restore { .. }
         )
