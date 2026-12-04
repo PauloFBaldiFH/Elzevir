@@ -8,6 +8,27 @@ use crate::{
 };
 use ratatui::layout::Rect;
 
+pub(super) fn recover(panel: &mut Panel, id: u128) {
+    let Some(ops) = sample(panel).map(|s| &s.operations) else {
+        return;
+    };
+    let id = format!("{id:032x}");
+    if panel.diagnostics.pending || !ops.recovery_copies.iter().any(|(copy, _)| copy == &id) {
+        return;
+    }
+    let Some((destination, binding)) = ops.object_destination.clone() else {
+        return;
+    };
+    panel.form = Some(Form::new(Operation::Cloud(
+        crate::CloudOperation::RecoverObject {
+            id,
+            destination,
+            binding,
+            folder: String::new(),
+        },
+    )));
+}
+
 pub(super) fn downloaded(panel: &Panel) -> Option<(u128, u128, &str)> {
     let view = sample(panel)?.operations.cloud.as_ref()?;
     let plan = view
@@ -218,6 +239,18 @@ fn webdav(
                     m.get("storage-recovery-retry"),
                     theme::TEXT,
                     true,
+                );
+                top += 1;
+            }
+            if ops.recovery_retry.is_some() {
+                ui.buttons(
+                    row(r, top, 1),
+                    &[(
+                        "storage-review-retry",
+                        Action::Backup(Command::RetryRecovery),
+                        Variant::Secondary,
+                        !panel.diagnostics.pending,
+                    )],
                 );
                 top += 1;
             }

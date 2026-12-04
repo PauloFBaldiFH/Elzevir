@@ -63,6 +63,7 @@ pub(crate) enum Command {
     EditSchedule(u128, bool),
     RestoreArchive(u128),
     OpenRecovered,
+    RetryRecovery,
     RecoverySelect(u128, bool),
     RecoverObject(u128),
     ReviewRestore(u128),
@@ -207,6 +208,13 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
         Command::RestoreDownload(plan, file) => {
             crate::restore_view::open_download(panel, plan, file);
         }
+        Command::RetryRecovery => {
+            if !panel.diagnostics.pending
+                && let Some(action) = ops.and_then(|o| o.recovery_retry.clone())
+            {
+                panel.form = Some(Form::new(Operation::Cloud(action)));
+            }
+        }
         Command::OpenRecovered => {
             if !panel.diagnostics.pending
                 && let Some((path, "op-completed")) = ops
@@ -229,25 +237,7 @@ pub(crate) fn apply(cmd: Command, panel: &mut Panel, access: &mut Actions, limit
                     .map(|(id, _)| id.clone());
             }
         }
-        Command::RecoverObject(id) => {
-            let Some(ops) = ops else { return };
-            let id = format!("{id:032x}");
-            if panel.diagnostics.pending || !ops.recovery_copies.iter().any(|(copy, _)| copy == &id)
-            {
-                return;
-            }
-            let Some((destination, binding)) = ops.object_destination.clone() else {
-                return;
-            };
-            panel.form = Some(Form::new(Operation::Cloud(
-                crate::CloudOperation::RecoverObject {
-                    id,
-                    destination,
-                    binding,
-                    folder: String::new(),
-                },
-            )));
-        }
+        Command::RecoverObject(id) => crate::restore_view::recover(panel, id),
         Command::ReviewRestore(token) => crate::restore_view::review(panel, token),
         Command::Verify(id)
         | Command::RestoreArchive(id)

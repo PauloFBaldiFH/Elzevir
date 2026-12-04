@@ -219,6 +219,8 @@ pub struct Operations {
     pub recovery_copies: Vec<(String, String)>,
     /// Latest recovery requested in this panel and its worker state.
     pub recovery_result: Option<(String, &'static str)>,
+    /// Last failed recovery still eligible for explicit review and retry.
+    pub recovery_retry: Option<crate::CloudOperation>,
     /// Optional manual `WebDAV` destination (display name and identity).
     pub object_destination: Option<(String, String)>,
     /// Completed validation awaiting review.
