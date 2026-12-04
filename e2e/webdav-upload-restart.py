@@ -235,10 +235,31 @@ def exercise(binary, root, server, env):
                 recovered = destination / f"elzevir-{backup}.age"
                 assert list(destination.iterdir()) == [recovered]
                 assert recovered.read_bytes() == original and server.puts == 1
+                verify_recovered(binary, data, recovered, backup, env)
         finally:
             if app.poll() is None:
                 app.terminate()
                 app.wait(timeout=10)
+
+
+def verify_recovered(binary, data, archive, backup, env):
+    key = archive.parent / "recovery.key"
+    subprocess.run([binary, "backup", "key", "--data-dir", data, "--output", key],
+                   check=True, env=env)
+    verify = [binary, "backup", "verify", "--input", archive, "--recovery-key", key]
+    exported = key.read_bytes()
+    key.write_bytes(b"not a recovery key")
+    invalid = subprocess.run(verify, capture_output=True, env=env)
+    assert invalid.returncode != 0 and b"invalid backup key" in invalid.stderr
+    key.chmod(0o644)
+    try:
+        exposed = subprocess.run(verify, capture_output=True, env=env)
+        assert exposed.returncode != 0 and b"must be private" in exposed.stderr
+    finally:
+        key.chmod(0o600)
+    key.write_bytes(exported)
+    verified = subprocess.run(verify, capture_output=True, check=True, env=env)
+    assert json.loads(verified.stdout)["id"] == backup
 
 
 def main(binary):

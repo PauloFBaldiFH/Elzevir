@@ -841,3 +841,6 @@ storage-failed-denied = Acesso negado. Confira o usuário, a senha e as permiss�
 storage-review-retry = Revisar e tentar novamente
 storage-folder-unavailable = Pasta de destino indisponível. Escolha uma pasta existente.
 storage-folder-unwritable = Falha ao criar o arquivo. Confira as permissões e o espaço livre.
+restore-invalid-key = Chave inválida. Selecione o arquivo de chave exportado.
+restore-private-key = A chave deve ser acessível só ao proprietário. Confira as permissões.
+restore-refused-key = Falha ao abrir o backup. Confira a chave e o arquivo recuperado.

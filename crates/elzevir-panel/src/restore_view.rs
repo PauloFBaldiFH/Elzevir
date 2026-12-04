@@ -107,10 +107,16 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
         || {
             m.get(if panel.diagnostics.pending {
                 "op-pending"
-            } else if ops.and_then(|o| o.result) == Some("restore-invalid") {
-                "restore-invalid"
             } else {
-                "restore-select-source"
+                match ops.and_then(|o| o.result) {
+                    Some(
+                        reason @ ("restore-invalid"
+                        | "restore-invalid-key"
+                        | "restore-private-key"
+                        | "restore-refused-key"),
+                    ) => reason,
+                    _ => "restore-select-source",
+                }
             })
         },
         |v| m.values("restore-authenticated", &[("value", text(&v.file))]),

@@ -474,8 +474,13 @@ impl Collector {
                 Ok(()) if matches!(operation, elzevir_panel::Operation::Restore { .. }) => {
                     "restore-ready"
                 }
-                Err(_) if matches!(operation, elzevir_panel::Operation::Restore { .. }) => {
-                    "restore-invalid"
+                Err(error) if matches!(operation, elzevir_panel::Operation::Restore { .. }) => {
+                    match error.as_str() {
+                        crate::backup_archive::INVALID_KEY => "restore-invalid-key",
+                        crate::backup_archive::PRIVATE_KEY_REQUIRED => "restore-private-key",
+                        crate::backup_archive::KEY_REFUSED => "restore-refused-key",
+                        _ => "restore-invalid",
+                    }
                 }
                 Ok(()) => "op-submitted",
                 Err(error) if error.starts_with("B1:") => "broker-unsupported",

@@ -138,6 +138,12 @@ pub(crate) fn write_new(path: &Path, bytes: &[u8]) -> Result<(), String> {
         .map_err(|_| "cannot publish file".to_owned())
 }
 
+pub(crate) const INVALID_KEY: &str = "invalid backup key";
+
+pub(crate) const PRIVATE_KEY_REQUIRED: &str = "backup key must be private to its owner";
+
+pub(crate) const KEY_REFUSED: &str = "backup key or authentication refused";
+
 pub(crate) fn key(path: &Path, create: bool) -> Result<age::x25519::Identity, String> {
     if !path.try_exists().map_err(|_| "cannot inspect backup key")? {
         if !create {
@@ -158,7 +164,7 @@ pub(crate) fn key(path: &Path, create: bool) -> Result<age::x25519::Identity, St
         }
     }
     if regular(path)? > 256 {
-        return Err("invalid backup key".to_owned());
+        return Err(INVALID_KEY.to_owned());
     }
     #[cfg(unix)]
     {
@@ -170,16 +176,14 @@ pub(crate) fn key(path: &Path, create: bool) -> Result<age::x25519::Identity, St
             & 0o077
             != 0
         {
-            return Err("backup key must be private to its owner".to_owned());
+            return Err(PRIVATE_KEY_REQUIRED.to_owned());
         }
     }
     let mut text = zeroize::Zeroizing::new(String::new());
     std::fs::File::open(path)
         .and_then(|file| file.take(257).read_to_string(&mut text))
         .map_err(|_| "backup key unavailable")?;
-    text.trim()
-        .parse()
-        .map_err(|_| "invalid backup key".to_owned())
+    text.trim().parse().map_err(|_| INVALID_KEY.to_owned())
 }
 
 pub(crate) fn hash(path: &Path, control: &Control) -> Result<String, String> {
@@ -661,7 +665,7 @@ fn read_archive(
     header.store(false, std::sync::atomic::Ordering::Relaxed);
     let reader = decryptor
         .decrypt(std::iter::once(&identity as &dyn age::Identity))
-        .map_err(|_| "backup key or authentication refused")?;
+        .map_err(|_| KEY_REFUSED)?;
     let mut reader = BufReader::new(reader);
     let decoder = decompress(&mut reader)?;
     let mut archive = tar::Archive::new(decoder);
