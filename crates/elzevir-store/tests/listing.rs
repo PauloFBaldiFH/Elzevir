@@ -362,3 +362,33 @@ fn migration_8_computes_the_keys_of_older_databases() {
     let store = open(&dir);
     assert_eq!(all_heads(&store), before);
 }
+
+#[test]
+fn capture_lookup_shows_all_local_isbn_candidates_up_to_the_review_limit() {
+    use elzevir_app::capture_lookup::{LOCAL_LIMIT, lookup_isbn};
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let lookup = || lookup_isbn("9788535910667", &store, None).unwrap();
+    assert!(lookup().local.records.is_empty());
+    for n in 0..LOCAL_LIMIT {
+        add(&store, record(&format!("Edition {n}"), None));
+    }
+    let page = lookup();
+    assert!(page.sources.is_empty());
+    assert!(!page.local.has_more);
+    assert_eq!(page.local.records.len(), LOCAL_LIMIT as usize);
+    assert!(
+        page.local
+            .records
+            .iter()
+            .map(|row| row.instance)
+            .is_sorted()
+    );
+    for (n, row) in page.local.records.iter().enumerate() {
+        assert_eq!(row.title, format!("Edition {n}"));
+    }
+    add(&store, record("Another edition", None));
+    let truncated = lookup().local;
+    assert!(truncated.has_more);
+    assert_eq!(truncated.records, page.local.records);
+}

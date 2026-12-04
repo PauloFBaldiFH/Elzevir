@@ -96,6 +96,23 @@ changes. The next catalog step is to use validated ISBNs to find local
 candidates and compare configured source results, retaining their separate
 provenance. Staff access and approval still depend on server composition.
 
+### IA3b ISBN lookup for capture review
+
+At `6ca7c91f` the photo reading from #423 is on main. The open #241 still
+owns changes to server composition. The independent [ISBN lookup](../specs/catalog/ai-proposals.md#comparing-a-selected-isbn-ia3b)
+takes one ISBN from the reading and uses the existing draft-source port.
+The scanner returns only the oldest owner of an ISBN. Capture review needs
+to see competing editions, so a bounded staff read uses the same SQLite
+match keys. The scanner, manual draft search, matching rules and schema
+keep their existing contracts. No model participates in comparing identifiers.
+On recheck, #424 covered backup recovery and #425 covered Reporting Studio;
+neither touched the capture changes. CI for the base was still running.
+
+The next catalog increment can compare fields for a selected candidate and
+identify unresolved values before considering any gap-filling request. Server
+composition, staff authorization and the capture screen remain dependencies
+for exposing the combined workflow.
+
 ## Draft compatibility decision
 
 Inventory every consumer with a reference search before proposing a public API change. At this baseline that includes the source clients and query translators, the binary CLI and logged source wrapper, the web state and staff capture station, the authority source's shared query/outcome types, and their integration tests. Also check protocol server uses of shared draft fields. The manual CLI and web searches must retain per-source paging, partial failure, timeouts, labels and original MARC approval. Capture their existing outputs before modifying a boundary. [Draft port](../../crates/elzevir-app/src/drafts.rs) · [Source adapter](../../crates/elzevir-sources/src/lib.rs) · [Capture station](../specs/catalog/capture-station.md)
