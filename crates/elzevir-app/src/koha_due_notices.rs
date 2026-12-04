@@ -33,6 +33,14 @@ pub struct KohaDueNotice {
     pub branchcode: String,
     /// The Items, by `itemnumber`, in ascending order.
     pub itemnumbers: Vec<u64>,
+    /// `email` or `sms` (the Elzevir's mobile transport); `email` in recordings made
+    /// before message preferences.
+    #[serde(default = "by_email")]
+    pub message_transport_type: String,
+}
+
+fn by_email() -> String {
+    "email".to_owned()
 }
 
 /// What `tools/koha-parity/due_notices.py` records.
@@ -40,11 +48,12 @@ pub struct KohaDueNotice {
 pub struct KohaDueNoticeList {
     /// The day of Koha's run, `YYYY-MM-DD`.
     pub day: String,
-    /// The e-mail notices Koha queued that day.
+    /// The notices by e-mail and SMS Koha queued that day.
     pub notices: Vec<KohaDueNotice>,
-    /// Notices by SMS or phone, which the Elzevir does not send; counted only.
-    #[serde(default)]
-    pub not_by_email: usize,
+    /// Notices by another transport (phone, print), which the Elzevir does not queue;
+    /// counted only.
+    #[serde(default, alias = "not_by_email")]
+    pub not_compared: usize,
 }
 
 /// How one notice compares.
@@ -73,18 +82,23 @@ impl DueNoticeCheck {
     }
 }
 
-/// Pairs the notices by patron, letter and Items; a notice queued twice on one side pairs
+/// Pairs the notices by patron, letter, transport and Items; a notice queued twice on one side pairs
 /// with as many on the other.
 #[must_use]
 pub fn compare_due_notices(
     koha: &[KohaDueNotice],
     elzevir: &[KohaDueNotice],
 ) -> Vec<DueNoticeCheck> {
-    type Key = (u64, String, Vec<u64>);
+    type Key = (u64, String, String, Vec<u64>);
     let key = |notice: &KohaDueNotice| -> Key {
         let mut items = notice.itemnumbers.clone();
         items.sort_unstable();
-        (notice.borrowernumber, notice.letter_code.clone(), items)
+        (
+            notice.borrowernumber,
+            notice.letter_code.clone(),
+            notice.message_transport_type.clone(),
+            items,
+        )
     };
     let mut sides: BTreeMap<Key, (Vec<KohaDueNotice>, Vec<KohaDueNotice>)> = BTreeMap::new();
     for notice in koha {
@@ -125,7 +139,48 @@ mod tests {
             letter_code: letter.to_owned(),
             branchcode: branch.to_owned(),
             itemnumbers: items.to_vec(),
+            message_transport_type: "email".to_owned(),
         }
+    }
+
+    #[test]
+    fn each_transport_is_its_own_notice() {
+        let sms = |notice: KohaDueNotice| KohaDueNotice {
+            message_transport_type: "sms".to_owned(),
+            ..notice
+        };
+        let koha = [
+            notice(4, "PREDUE", "MAIN", &[12]),
+            sms(notice(4, "PREDUE", "MAIN", &[12])),
+            sms(notice(7, "DUE", "MAIN", &[15])),
+        ];
+        let elzevir = [
+            sms(notice(4, "PREDUE", "MAIN", &[12])),
+            notice(4, "PREDUE", "MAIN", &[12]),
+            notice(7, "DUE", "MAIN", &[15]),
+        ];
+        let checks = compare_due_notices(&koha, &elzevir);
+        assert_eq!(checks.iter().filter(|check| check.agrees()).count(), 2);
+        assert!(checks.contains(&DueNoticeCheck::OnlyKoha(sms(notice(
+            7,
+            "DUE",
+            "MAIN",
+            &[15]
+        )))));
+        assert!(checks.contains(&DueNoticeCheck::OnlyElzevir(notice(
+            7,
+            "DUE",
+            "MAIN",
+            &[15]
+        ))));
+        // A recording made before message preferences reads as e-mail.
+        let old: KohaDueNoticeList = serde_json::from_str(
+            r#"{"day":"2026-12-03","notices":[{"borrowernumber":1,"letter_code":"DUE",
+               "branchcode":"MAIN","itemnumbers":[2]}],"not_by_email":1}"#,
+        )
+        .unwrap();
+        assert_eq!(old.notices[0].message_transport_type, "email");
+        assert_eq!(old.not_compared, 1);
     }
 
     #[test]

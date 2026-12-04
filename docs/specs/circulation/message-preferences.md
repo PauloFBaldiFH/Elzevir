@@ -57,6 +57,7 @@ Task 8.2 is delivered in five parts:
 25. **The Telegram channel** (d-3). `[notices.telegram]` in `elzevir.toml` gives `token_env`, the variable that holds the bot's token, and `api`, `https://api.telegram.org` by default. A mobile notice goes by Telegram first when one of the patron's links has the notice's number: `POST {api}/bot{token}/sendMessage` with `{"chat_id", "text"}` (Koha Nexus's `send_telegram`); a patron without such a link, or a refusal (another 4xx), passes it to WhatsApp and then SMS (item 20). The test message (item 24) goes by WhatsApp and SMS only, since a typed number has no chat.
 26. **Linking** (d-3). Every two minutes, as Koha Nexus's `kei-telegram-link`, the server reads the bot's new messages (`getUpdates` from the last one read, which the database keeps). In a private chat, a shared contact that is the sender's own (`contact.user_id` equal to `from.id`), read by the rules of item 14, links the chat to every patron with that mobile number, in place of the chat's earlier links, and the bot says so, or says that no patron has that number; a contact of someone else is refused. `/stop` removes the chat's links. Any other message gets the request to share the contact, with its button. Groups are ignored. A link keeps the number it was made for, so a patron whose number changes is no longer reached by it.
 27. **Privacy** (d-3). A link (chat and number) is personal data: anonymizing the patron removes it and the export carries it ([LGPD](lgpd.md)). The audit log of a reading records only how many changes it made.
+28. **The proof** (8.2e). The proof of the notices before and on the due date ([due notices](due-notices.md), items 18 to 20) compares each transport: on the oracle's copy, fictional patrons want them by e-mail, by SMS, by both, and by SMS in a digest, some with a mobile number and one without, and Koha's `advance_notices.pl` queues one letter for each transport, with an SMS letter beside each e-mail letter. The Elzevir gives one notice for each transport too, its mobile transport recorded as Koha's `sms`, and each pair must agree. Koha queues an SMS for a patron without a number, which fails when sent (`MISSING_SMS`), as the Elzevir's mobile notice fails (edge case 17). On 2026-12-04 the oracle's copy gave 13 notices, 4 of them by SMS, and all 13 were the same. The checkout, check-in and hold notices are queued at the desk, not by the day's run; their tests are edge cases 8 to 12 and 16 to 17.
 
 ## 2. Edge cases
 
@@ -92,6 +93,8 @@ Task 8.2 is delivered in five parts:
 25. A contact of someone else, or a number no patron has: no link, and the bot says why. `/stop`: the links of the chat go, and the next notice goes by WhatsApp.
 26. Telegram answers 403 (the patron blocked the bot): the notice goes by WhatsApp.
 27. Anonymizing a linked patron: the link goes.
+
+28. The proof's patrons on the oracle: a notice by e-mail and SMS gives two notices on each side; an SMS-only digest of two loans gives one SMS notice with both Items; a patron by SMS without a number still has the notice queued on each side.
 
 ## 3. Origin in Koha
 
