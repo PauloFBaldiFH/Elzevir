@@ -14,6 +14,8 @@ use tokio::sync::Semaphore;
 use super::{MAX_ENVELOPE_BYTES, Protocol, ProviderError, TextReply};
 
 mod dns;
+mod photos;
+pub use photos::PhotoError;
 #[cfg(test)]
 mod tests;
 
@@ -47,7 +49,9 @@ pub struct HttpsProvider {
     endpoint: Url,
     credential: HeaderValue,
     client: Client,
-    slot: Semaphore,
+    slot: Arc<Semaphore>,
+    vision_model: Option<String>,
+    timeout: Duration,
 }
 
 impl HttpsProvider {
@@ -112,7 +116,9 @@ impl HttpsProvider {
             endpoint,
             credential,
             client,
-            slot: Semaphore::new(1),
+            slot: Arc::new(Semaphore::new(1)),
+            vision_model: None,
+            timeout,
         })
     }
 
@@ -133,6 +139,10 @@ impl HttpsProvider {
         let bytes = self
             .protocol
             .text_request(model, instructions, evidence, output_tokens)?;
+        self.send(bytes).await
+    }
+
+    async fn send(&self, bytes: Vec<u8>) -> Result<TextReply, TransportError> {
         let mut request = self
             .client
             .post(self.endpoint.clone())

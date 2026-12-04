@@ -53,3 +53,38 @@ across the institution's calls. Overlap returns a busy result immediately.
 Dropping the exchange future cancels local work and releases its permit.
 Timeout or cancellation cannot promise that the provider stopped billing.
 Ordinary catalog operations have no dependency on client construction.
+
+## IA2c catalog photographs
+
+A client starts text-only. The institution may explicitly select a free-text
+vision model at construction for the same approved destination and credential.
+An image request to a text-only client fails locally. There is no fallback
+to another model, provider, or text request.
+
+The pilot accepts one to three JPEG photographs in evidence order. Each input
+is at most 2 MiB, with at most 4 MiB combined. Reject dimensions above 3,072
+on either axis or 4 million pixels per image before pixel decoding. Read the
+documented orientation, apply it to the pixels, and encode a new JPEG at quality
+85. Only pixel data is sent. Source EXIF, GPS, comments, appended data and file
+names are excluded. Visible text or faces in a photo can still be personal
+information. The calling workflow must authorize the destination and minimize
+what the operator sends.
+
+The normalized JPEGs have the same per-image and combined byte caps. Encode
+them as inline image parts after the user's text. Cap the complete body at
+6 MiB and retain the 64 KiB response limit. The text and photo paths share
+one institution slot. Decoding and encoding run off the async executor. If
+the caller cancels during preparation, the bounded work releases the slot
+when it finishes and its result is discarded. No provider request starts.
+
+The configured deadline includes the preparation queue, encoding and network.
+Conversational and multimodal responses both pass through the existing response
+decoder. Catalog acceptance still requires the native proposal validator.
+
+As a sizing check, a synthetic 1,240 × 1,754 RGB title page with a lightly
+textured background, printed title, author and ISBN was sent to a loopback TLS
+Messages server. At input JPEG quality 90 it occupied 136,891 bytes. The
+normalized, base64-encoded Messages request occupied 191,312 bytes.
+The unoptimized Linux test took 1.18 seconds including server setup and
+peaked at 16,068 KiB RSS for the test process. These measurements cover one
+synthetic page and exclude provider inference.
