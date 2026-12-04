@@ -153,6 +153,9 @@ pub enum CategoryChange {
         rule: elzevir_domain::guarantor::GuaranteeRule,
         /// Whether its patrons may be guarantors.
         may_guarantee: bool,
+        /// Its limits on the family's debt (item 10).
+        #[serde(default)]
+        limits: elzevir_domain::guarantor::GuaranteeLimits,
     },
 }
 
@@ -446,12 +449,12 @@ impl PatronRefusal {
     }
 }
 
-/// The category change as stored: the name trimmed.
+/// The category change as stored: the name trimmed, a zero limit dropped.
 ///
 /// # Errors
 ///
-/// [`PatronRefusal::BadCategory`] for an empty or long name, or a period of 0 or more
-/// than [`MAX_ENROLMENT_MONTHS`] months.
+/// [`PatronRefusal::BadCategory`] for an empty or long name, a period of 0 or more
+/// than [`MAX_ENROLMENT_MONTHS`] months, or a negative limit.
 pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, PatronRefusal> {
     let valid = |name: String, enrolment: Enrolment| {
         let name = required(&name, MAX_NAME).ok_or(PatronRefusal::BadCategory)?;
@@ -480,7 +483,28 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
             }
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
-        change @ CategoryChange::SetGuarantee { .. } => change,
+        CategoryChange::SetGuarantee {
+            category,
+            rule,
+            may_guarantee,
+            limits,
+        } => {
+            // A zero limit is off, as Koha's `||` falls through a category's zero.
+            let limit = |limit: Option<Money>| match limit {
+                Some(Money(cents)) if cents < 0 => Err(PatronRefusal::BadCategory),
+                Some(Money(0)) | None => Ok(None),
+                limit => Ok(limit),
+            };
+            CategoryChange::SetGuarantee {
+                category,
+                rule,
+                may_guarantee,
+                limits: elzevir_domain::guarantor::GuaranteeLimits {
+                    guarantees: limit(limits.guarantees)?,
+                    family: limit(limits.family)?,
+                },
+            }
+        }
     })
 }
 
@@ -650,6 +674,8 @@ pub struct PatronCategory {
     pub guarantee: elzevir_domain::guarantor::GuaranteeRule,
     /// Whether its patrons may be guarantors.
     pub may_guarantee: bool,
+    /// Its limits on the family's debt.
+    pub limits: elzevir_domain::guarantor::GuaranteeLimits,
 }
 
 /// What a patron search looks for: a card number or a CPF exactly, and a name in part.

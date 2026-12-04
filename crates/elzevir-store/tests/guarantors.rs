@@ -74,6 +74,7 @@ fn category(store: &ElzevirStore, name: &str, rule: GuaranteeRule, may: bool) ->
             category,
             rule,
             may_guarantee: may,
+            limits: elzevir_domain::guarantor::GuaranteeLimits::default(),
         }),
     )
     .unwrap();
