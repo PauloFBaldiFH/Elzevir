@@ -238,12 +238,14 @@ fn state(editor: Arc<common::Editor>) -> AppState {
             login: "ana".to_owned(),
             password_hash: hash_password("s3cret").unwrap(),
             permissions: [Permission::StaffInterface, Permission::Cataloguing].into(),
+            active: true,
         },
         StaffAccount {
             id: StaffId(2),
             login: "bia".to_owned(),
             password_hash: hash_password("s3cret").unwrap(),
             permissions: [Permission::StaffInterface].into(),
+            active: true,
         },
     ]);
     let families: Vec<Family> = (1..=35)

@@ -9,7 +9,7 @@ use axum::Form;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff::{Permission, StaffId, hash_password};
 use elzevir_app::staff_profiles::{
     ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileRefusal, StaffMember,
     StaffProfile, StaffProfiles,
@@ -86,6 +86,7 @@ fn member_view(t: &I18n, profiles: &[StaffProfile], member: StaffMember) -> Memb
             })
             .collect(),
         permissions: shown(t, &member.permissions),
+        active: member.active,
         login: member.login,
     }
 }
@@ -147,6 +148,10 @@ pub(crate) async fn profiles(
         Some("salvo") => vec![ok(t.get("staff-profiles-saved"))],
         Some("removido") => vec![ok(t.get("staff-profiles-removed"))],
         Some("dado") => vec![ok(t.get("staff-profiles-given"))],
+        Some("aberta") => vec![ok(t.get("staff-account-opened"))],
+        Some("senha") => vec![ok(t.get("staff-account-password-set"))],
+        Some("desativada") => vec![ok(t.get("staff-account-disabled"))],
+        Some("ativada") => vec![ok(t.get("staff-account-enabled"))],
         _ => Vec::new(),
     };
     page(&state, &session, profiles, notices, StatusCode::OK).await
@@ -157,13 +162,37 @@ pub(crate) async fn profiles(
 enum Asked {
     /// A command for the writer, and the word the page shows after it.
     Command(ProfileCommand, &'static str),
-    /// A name that cannot be a profile's.
-    BadName,
+    /// A password to hash before the command can be built (items 13 and 15).
+    Password(String, NeedsPassword),
+    /// A value the form cannot take, by the key of its message.
+    Invalid(&'static str),
+}
+
+/// The account command that waits for a hashed password.
+#[derive(Debug, PartialEq, Eq)]
+enum NeedsPassword {
+    /// A new account with this login, following this profile.
+    Open(String, ProfileId),
+    /// A new password for this account.
+    Replace(StaffId),
+}
+
+/// Fewest characters of a staff password, as for `elzevir add-staff`.
+const MIN_PASSWORD: usize = 8;
+/// Most bytes of a staff password, as for `elzevir init`.
+const MAX_PASSWORD: usize = 1024;
+
+fn with_password(password: &str, then: NeedsPassword) -> Asked {
+    if password.chars().count() < MIN_PASSWORD || password.len() > MAX_PASSWORD {
+        return Asked::Invalid("staff-account-invalid-password");
+    }
+    Asked::Password(password.to_owned(), then)
 }
 
 /// Reads the form, which repeats `permission`; `None` when it is malformed.
 fn read_form(fields: &[(String, String)]) -> Option<(String, Asked)> {
     let (mut csrf, mut action, mut name) = (String::new(), None, None);
+    let (mut login, mut password) = (None, None);
     let (mut profile, mut staff) = (None, None);
     let mut permissions = BTreeSet::new();
     for (field, value) in fields {
@@ -171,6 +200,8 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, Asked)> {
             "csrf" => csrf.clone_from(value),
             "action" => action = Some(value.as_str()),
             "name" => name = Some(value.as_str()),
+            "login" => login = Some(value.trim()),
+            "password" => password = Some(value.as_str()),
             "profile" if value.is_empty() => {}
             "profile" => profile = Some(ProfileId(value.parse().ok()?)),
             "staff" => staff = Some(StaffId(value.parse().ok()?)),
@@ -190,7 +221,7 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, Asked)> {
                 },
                 "salvo",
             ),
-            Err(_) => Asked::BadName,
+            Err(_) => Asked::Invalid("staff-profiles-invalid-name"),
         },
         "remove" => Asked::Command(ProfileCommand::Remove(profile?), "removido"),
         "give" => Asked::Command(
@@ -200,15 +231,68 @@ fn read_form(fields: &[(String, String)]) -> Option<(String, Asked)> {
             },
             "dado",
         ),
+        "open" if staff_login_ok(login?) => {
+            with_password(password?, NeedsPassword::Open(login?.to_owned(), profile?))
+        }
+        "open" => Asked::Invalid("staff-account-invalid-login"),
+        "password" => with_password(password?, NeedsPassword::Replace(staff?)),
+        "disable" | "enable" => Asked::Command(
+            ProfileCommand::SetActive {
+                staff: staff?,
+                active: action == Some("enable"),
+            },
+            if action == Some("enable") {
+                "ativada"
+            } else {
+                "desativada"
+            },
+        ),
         _ => return None,
     };
     Some((csrf, asked))
 }
 
+fn staff_login_ok(login: &str) -> bool {
+    elzevir_app::staff::valid_login(login)
+}
+
+/// The command `asked` stands for, hashing its password away from the async threads;
+/// otherwise the key of the message that refuses it.
+async fn command_of(asked: Asked) -> Result<(ProfileCommand, &'static str), &'static str> {
+    let (password, then) = match asked {
+        Asked::Command(command, done) => return Ok((command, done)),
+        Asked::Invalid(key) => return Err(key),
+        Asked::Password(password, then) => (password, then),
+    };
+    let hashed = tokio::task::spawn_blocking(move || hash_password(&password)).await;
+    let Ok(Ok(password_hash)) = hashed else {
+        return Err("staff-account-invalid-password");
+    };
+    Ok(match then {
+        NeedsPassword::Open(login, profile) => (
+            ProfileCommand::Open {
+                login,
+                password_hash,
+                profile,
+            },
+            "aberta",
+        ),
+        NeedsPassword::Replace(staff) => (
+            ProfileCommand::SetPassword {
+                staff,
+                password_hash,
+            },
+            "senha",
+        ),
+    })
+}
+
 fn refusal_text(t: &I18n, refusal: &ProfileRefusal) -> String {
     let key = refusal.message_key();
     match refusal {
-        ProfileRefusal::NameTaken(name) => t.get_with(key, "name", name),
+        ProfileRefusal::NameTaken(name) | ProfileRefusal::LoginTaken(name) => {
+            t.get_with(key, "name", name)
+        }
         ProfileRefusal::InUse(count) => t.get_with(key, "count", &count.to_string()),
         _ => t.get(key),
     }
@@ -232,10 +316,10 @@ pub(crate) async fn change(
         return StatusCode::FORBIDDEN.into_response();
     }
     let t = &state.inner.i18n;
-    let (command, done) = match asked {
-        Asked::Command(command, done) => (command, done),
-        Asked::BadName => {
-            let notices = vec![refused(t.get("staff-profiles-invalid-name"))];
+    let (command, done) = match command_of(asked).await {
+        Ok(command) => command,
+        Err(key) => {
+            let notices = vec![refused(t.get(key))];
             return page(
                 &state,
                 &session,
@@ -250,6 +334,7 @@ pub(crate) async fn change(
     match tokio::task::spawn_blocking(move || writer.change(actor, command)).await {
         Ok(Ok(output)) => {
             state.inner.sessions.follow(&output.changed);
+            state.inner.sessions.end_accounts(&output.signed_out);
             Redirect::to(&format!("{PATH}?feito={done}")).into_response()
         }
         Ok(Err(ProfileError::Refused(refusal))) => {
@@ -320,7 +405,53 @@ mod tests {
             )
         );
         let blank = read_form(&fields(&[("action", "save"), ("name", "  ")]));
-        assert_eq!(blank.unwrap().1, Asked::BadName);
+        assert_eq!(
+            blank.unwrap().1,
+            Asked::Invalid("staff-profiles-invalid-name")
+        );
+        let opened = read_form(&fields(&[
+            ("action", "open"),
+            ("login", " eva "),
+            ("password", "long enough"),
+            ("profile", "3"),
+        ]));
+        assert_eq!(
+            opened.unwrap().1,
+            Asked::Password(
+                "long enough".to_owned(),
+                NeedsPassword::Open("eva".to_owned(), ProfileId(3))
+            )
+        );
+        let short = read_form(&fields(&[
+            ("action", "password"),
+            ("staff", "2"),
+            ("password", "short"),
+        ]));
+        assert_eq!(
+            short.unwrap().1,
+            Asked::Invalid("staff-account-invalid-password")
+        );
+        let spaced = read_form(&fields(&[
+            ("action", "open"),
+            ("login", "eva souza"),
+            ("password", "long enough"),
+            ("profile", "3"),
+        ]));
+        assert_eq!(
+            spaced.unwrap().1,
+            Asked::Invalid("staff-account-invalid-login")
+        );
+        let disabled = read_form(&fields(&[("action", "disable"), ("staff", "2")]));
+        assert_eq!(
+            disabled.unwrap().1,
+            Asked::Command(
+                ProfileCommand::SetActive {
+                    staff: StaffId(2),
+                    active: false
+                },
+                "desativada"
+            )
+        );
         assert!(read_form(&fields(&[("action", "remove")])).is_none());
         assert!(read_form(&fields(&[("action", "save"), ("permission", "root")])).is_none());
         assert!(read_form(&fields(&[("action", "give"), ("staff", "x")])).is_none());

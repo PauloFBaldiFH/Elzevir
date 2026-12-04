@@ -30,15 +30,35 @@
 </form>
 <h2>{{ t.get("staff-profiles-accounts") }}</h2>
 <table class="codes-table">
-<thead><tr><th scope="col">{{ t.get("staff-profiles-login") }}</th><th scope="col">{{ t.get("staff-profiles-permissions") }}</th><th scope="col">{{ t.get("staff-profiles-profile") }}</th></tr></thead>
+<thead><tr><th scope="col">{{ t.get("staff-profiles-login") }}</th><th scope="col">{{ t.get("staff-profiles-permissions") }}</th><th scope="col">{{ t.get("staff-profiles-profile") }}</th><th scope="col">{{ t.get("staff-account-password") }}</th><th scope="col">{{ t.get("staff-account-state") }}</th></tr></thead>
 <tbody>
 {% for member in members %}<tr><th scope="row">{{ member.login }}</th><td>{{ member.permissions }}</td><td>{% if !member.profiles.is_empty() %}<form method="post" action="/equipe/admin/perfis">
 <input type="hidden" name="csrf" value="{{ csrf }}">
 <input type="hidden" name="staff" value="{{ member.id }}">
 <select name="profile" aria-label="{{ t.get("staff-profiles-profile") }} {{ member.login }}">{% if member.own %}<option value="" selected disabled>{{ t.get("staff-profiles-own") }}</option>{% endif %}{% for profile in member.profiles %}<option value="{{ profile.id }}"{% if profile.selected %} selected{% endif %}>{{ profile.name }}</option>{% endfor %}</select>
 <button type="submit" name="action" value="give">{{ t.get("staff-profiles-give") }}</button>
-</form>{% else %}{{ t.get("staff-profiles-own") }}{% endif %}</td></tr>
+</form>{% else %}{{ t.get("staff-profiles-own") }}{% endif %}</td><td><form method="post" action="/equipe/admin/perfis">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="staff" value="{{ member.id }}">
+<input type="password" name="password" minlength="8" maxlength="1024" autocomplete="new-password" required aria-label="{{ t.get("staff-account-password") }} {{ member.login }}">
+<button type="submit" name="action" value="password">{{ t.get("staff-account-set-password") }}</button>
+</form></td><td><form method="post" action="/equipe/admin/perfis">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="staff" value="{{ member.id }}">
+{% if member.active %}{{ t.get("staff-account-active") }} <button type="submit" name="action" value="disable">{{ t.get("staff-account-disable") }}</button>{% else %}{{ t.get("staff-account-inactive") }} <button type="submit" name="action" value="enable">{{ t.get("staff-account-enable") }}</button>{% endif %}
+</form></td></tr>
 {% endfor %}</tbody>
 </table>
+{% if !profiles.is_empty() %}<form method="post" action="/equipe/admin/perfis" class="checkout-box">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<h2>{{ t.get("staff-account-new") }}</h2>
+<label for="account-login">{{ t.get("staff-profiles-login") }}</label>
+<input type="text" id="account-login" name="login" maxlength="64" pattern="[A-Za-z0-9._\-]+" autocomplete="off" required>
+<label for="account-password">{{ t.get("staff-account-password") }}</label>
+<input type="password" id="account-password" name="password" minlength="8" maxlength="1024" autocomplete="new-password" required>
+<label for="account-profile">{{ t.get("staff-profiles-profile") }}</label>
+<select id="account-profile" name="profile">{% for profile in profiles %}<option value="{{ profile.id }}">{{ profile.name }}</option>{% endfor %}</select>
+<button type="submit" name="action" value="open">{{ t.get("staff-account-create") }}</button>
+</form>{% endif %}
 </div>
 {% endblock %}

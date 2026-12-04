@@ -870,6 +870,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("transfer_limits.sql"),
     include_str!("staff_profiles.sql"),
     include_str!("split_permissions.sql"),
+    include_str!("disabled_staff.sql"),
 ];
 
 /// The migration that creates `match_keys`.

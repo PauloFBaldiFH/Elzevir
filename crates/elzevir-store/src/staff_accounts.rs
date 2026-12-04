@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Staff accounts made, disabled and given passwords on the profiles page
+//! (docs/specs/operations/staff-profiles.md, items 13 to 15).
+
+use elzevir_app::staff::StaffId;
+use elzevir_app::staff_profiles::{ProfileId, ProfileRefusal};
+use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
+
+use crate::StoreError;
+use crate::staff_profiles::{Failed, follow, refused};
+
+fn profile_exists(connection: &Connection, profile: ProfileId) -> Result<bool, StoreError> {
+    Ok(connection
+        .query_row(
+            "SELECT 1 FROM staff_profiles WHERE id = ?1",
+            params![profile.0],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Creates an account that follows `profile` (item 13).
+pub(crate) fn open(
+    connection: &Connection,
+    login: &str,
+    password_hash: &str,
+    profile: ProfileId,
+) -> Result<(), Failed> {
+    if !profile_exists(connection, profile)? {
+        return Err(refused(ProfileRefusal::UnknownProfile));
+    }
+    match connection.execute(
+        "INSERT INTO staff_accounts (login, password_hash) VALUES (?1, ?2)",
+        params![login, password_hash],
+    ) {
+        Ok(_) => {}
+        Err(rusqlite::Error::SqliteFailure(error, _))
+            if error.code == ErrorCode::ConstraintViolation =>
+        {
+            return Err(refused(ProfileRefusal::LoginTaken(login.to_owned())));
+        }
+        Err(error) => return Err(StoreError::from(error).into()),
+    }
+    let staff = connection.last_insert_rowid();
+    connection
+        .execute(
+            "INSERT INTO staff_profile_members (staff_id, profile_id) VALUES (?1, ?2)",
+            params![staff, profile.0],
+        )
+        .map_err(StoreError::from)?;
+    follow(connection, staff, profile.0)
+}
+
+/// Replaces the password of `staff` (item 15).
+pub(crate) fn set_password(
+    connection: &Connection,
+    staff: StaffId,
+    password_hash: &str,
+) -> Result<(), Failed> {
+    let changed = connection
+        .execute(
+            "UPDATE staff_accounts SET password_hash = ?1, row_version = row_version + 1
+             WHERE id = ?2",
+            params![password_hash, staff.0],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(ProfileRefusal::UnknownAccount));
+    }
+    Ok(())
+}
+
+/// Disables or enables `staff` (item 14).
+pub(crate) fn set_active(
+    connection: &Connection,
+    staff: StaffId,
+    active: bool,
+) -> Result<(), Failed> {
+    let changed = connection
+        .execute(
+            "UPDATE staff_accounts SET row_version = row_version + 1 WHERE id = ?1",
+            params![staff.0],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(ProfileRefusal::UnknownAccount));
+    }
+    let sql = if active {
+        "DELETE FROM disabled_staff WHERE staff_id = ?1"
+    } else {
+        "INSERT OR IGNORE INTO disabled_staff (staff_id) VALUES (?1)"
+    };
+    connection
+        .execute(sql, params![staff.0])
+        .map_err(StoreError::from)?;
+    Ok(())
+}

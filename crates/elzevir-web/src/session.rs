@@ -106,6 +106,15 @@ impl<T: Clone> SessionStore<T> {
 }
 
 impl Sessions {
+    /// Ends every open session of the `accounts` (docs/specs/operations/staff-profiles.md,
+    /// items 14 and 15).
+    pub(crate) fn end_accounts(&self, accounts: &[StaffId]) {
+        if !accounts.is_empty() {
+            self.lock()
+                .retain(|_, session| !accounts.contains(&session.identity.id));
+        }
+    }
+
     /// Gives the open sessions of the `changed` accounts their new permissions, and ends
     /// those whose account lost the staff interface (docs/specs/operations/staff-profiles.md,
     /// item 7).
