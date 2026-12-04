@@ -227,6 +227,9 @@
           </div>
         </article>
         <ul class="items-stack">
+          {% if instance.items > 0 %}
+          <li class="items-summary" aria-label="{{ t.get("staff-items-summary") }}"><strong>{{ instance.items_text(t) }}</strong>{% for counted in instance.signals %} <span class="signal-count {{ counted.signal_class }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ counted.signal_icon }}"></use></svg>{{ counted.text }}</span>{% endfor %}</li>
+          {% endif %}
           {% for pill in instance.pills %}
           <li class="item-pill {{ pill.signal_class }}" data-item="{{ pill.item }}" data-parent="i{{ instance.id }}"{% if loop.first %} data-cord-label="{{ t.get("staff-cord-items") }}"{% endif %}>{% include "staff_item_pill.html" %}</li>
           {% endfor %}
