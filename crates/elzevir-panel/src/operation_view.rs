@@ -597,6 +597,7 @@ fn form_header(panel: &Panel, form: &crate::Form, messages: &Messages) -> Vec<Li
         } else {
             header.push(Line::from(messages.get("restore-personal")));
             header.push(Line::from("elzevir backup restore --help"));
+            header.push(Line::from(messages.get("restore-personal-reopen")));
         }
     }
     if matches!(form.operation, crate::Operation::BackupNow { .. })
