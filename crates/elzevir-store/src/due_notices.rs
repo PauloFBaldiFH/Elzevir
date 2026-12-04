@@ -428,19 +428,25 @@ fn in_koha_keys(connection: &Connection, at: &Zoned) -> rusqlite::Result<Vec<Koh
             itemnumbers.push(koha_number(&number, "Item")?);
         }
         itemnumbers.sort_unstable();
-        notices.push(KohaDueNotice {
-            borrowernumber: koha_number(&patron, "patron")?,
-            letter_code: letter_code(notice.kind, notice.digest).to_owned(),
-            branchcode,
-            itemnumbers,
-        });
+        // One notice for each transport, as Koha queues one letter for each.
+        for (wanted, transport) in [(notice.by.email, "email"), (notice.by.sms, "sms")] {
+            if wanted {
+                notices.push(KohaDueNotice {
+                    borrowernumber: koha_number(&patron, "patron")?,
+                    letter_code: letter_code(notice.kind, notice.digest).to_owned(),
+                    branchcode: branchcode.clone(),
+                    itemnumbers: itemnumbers.clone(),
+                    message_transport_type: transport.to_owned(),
+                });
+            }
+        }
     }
     Ok(notices)
 }
 
 impl ElzevirStore {
-    /// The e-mail notices the daily run would queue at `at`, by Koha's numbers, without
-    /// writing (docs/specs/circulation/due-notices.md, item 19).
+    /// The notices the daily run would queue at `at`, one for each transport, by Koha's
+    /// numbers, without writing (docs/specs/circulation/due-notices.md, item 19).
     ///
     /// # Errors
     ///

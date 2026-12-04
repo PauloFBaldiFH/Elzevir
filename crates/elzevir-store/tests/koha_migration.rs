@@ -29,7 +29,7 @@ use elzevir_app::patrons::{
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::MatchRule;
 use elzevir_domain::circulation::RenewalBase;
-use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices};
+use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices, Transports};
 use elzevir_domain::patron::Enrolment;
 use elzevir_domain::patron::PatronId;
 use elzevir_store::CommandFailed;
@@ -252,7 +252,7 @@ fn circulate(store: &ElzevirStore, plan: &KohaPlan) -> KohaCirculationMigrated {
 }
 
 /// The notices the run would give, by Koha's numbers (due-notices.md, item 19): 5 days
-/// before B100 is due, for the patron who wants that.
+/// before B100 is due, for the patron who wants that by e-mail and SMS.
 fn due_notices_by_koha_numbers(store: &ElzevirStore) {
     let id: i64 = rows(
         store,
@@ -263,7 +263,13 @@ fn due_notices_by_koha_numbers(store: &ElzevirStore) {
     .parse()
     .unwrap();
     let notices = DueNotices {
-        advance: Some(AdvanceNotice::email(5, false)),
+        advance: Some(AdvanceNotice {
+            by: Transports {
+                email: true,
+                sms: true,
+            },
+            ..AdvanceNotice::email(5, false)
+        }),
         due: None,
         renewal: None,
         ..DueNotices::default()
@@ -279,12 +285,13 @@ fn due_notices_by_koha_numbers(store: &ElzevirStore) {
     let at = date(2026, 12, 5).at(9, 0, 0, 0).to_zoned(zone).unwrap();
     assert_eq!(
         store.koha_due_notices(&at).unwrap(),
-        [KohaDueNotice {
+        ["email", "sms"].map(|transport| KohaDueNotice {
             borrowernumber: 1,
             letter_code: "PREDUE".to_owned(),
             branchcode: "CTR".to_owned(),
             itemnumbers: vec![100],
-        }]
+            message_transport_type: transport.to_owned(),
+        })
     );
     // Nothing is queued.
     assert!(rows(store, "SELECT CAST(id AS TEXT) FROM notices").is_empty());
@@ -347,6 +354,7 @@ fn auto_renewals_by_koha_numbers(store: &ElzevirStore) {
             letter_code: "AUTO_RENEWALS_DGST".to_owned(),
             branchcode: "CTR".to_owned(),
             itemnumbers: vec![100],
+            message_transport_type: "email".to_owned(),
         }]
     );
 }
