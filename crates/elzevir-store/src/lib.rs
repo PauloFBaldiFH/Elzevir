@@ -99,6 +99,7 @@ mod returns;
 mod saved_lists;
 mod schema;
 mod self_check;
+mod staff_accounts;
 mod staff_profiles;
 mod statements;
 mod suggestions;

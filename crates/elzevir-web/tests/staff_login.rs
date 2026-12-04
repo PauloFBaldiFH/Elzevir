@@ -47,12 +47,14 @@ fn app() -> Router {
             login: "ana".to_owned(),
             password_hash: hash_password("s3cret").unwrap(),
             permissions: [Permission::StaffInterface, Permission::Administration].into(),
+            active: true,
         },
         StaffAccount {
             id: StaffId(2),
             login: "leo".to_owned(),
             password_hash: hash_password("s3cret").unwrap(),
             permissions: [Permission::StaffInterface].into(),
+            active: true,
         },
     ]);
     let config = WebConfig {

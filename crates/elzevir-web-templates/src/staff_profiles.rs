@@ -60,4 +60,6 @@ pub struct MemberView {
     pub profiles: Vec<DeskOption>,
     /// What it may do now, as shown.
     pub permissions: String,
+    /// Whether it may log in.
+    pub active: bool,
 }

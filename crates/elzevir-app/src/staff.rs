@@ -154,6 +154,9 @@ pub struct StaffAccount {
     pub password_hash: String,
     /// Granted permissions.
     pub permissions: BTreeSet<Permission>,
+    /// Whether it may log in; a disabled account keeps its history and permissions
+    /// (docs/specs/operations/staff-profiles.md, item 14).
+    pub active: bool,
 }
 
 impl fmt::Debug for StaffAccount {
@@ -162,6 +165,7 @@ impl fmt::Debug for StaffAccount {
             .field("id", &self.id)
             .field("login", &self.login)
             .field("permissions", &self.permissions)
+            .field("active", &self.active)
             .finish_non_exhaustive()
     }
 }
@@ -227,9 +231,23 @@ pub enum LoginRefused {
     /// Correct credentials, but the account may not use the staff interface.
     #[error("this account may not use the staff interface")]
     NotStaff,
+    /// Correct credentials, but the account is disabled.
+    #[error("this account is disabled")]
+    Disabled,
     /// The directory failed.
     #[error(transparent)]
     Unavailable(#[from] StaffDirectoryError),
+}
+
+/// Whether `login` may name a staff account: 1 to 64 ASCII letters, digits, dots,
+/// underscores or hyphens.
+#[must_use]
+pub fn valid_login(login: &str) -> bool {
+    !login.is_empty()
+        && login.len() <= 64
+        && login
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'_' | b'-' | b'.'))
 }
 
 /// Hash compared against when the login is unknown, so that response time does not reveal
@@ -256,6 +274,9 @@ pub fn log_in(
     };
     if !verify_password(password, &account.password_hash) {
         return Err(LoginRefused::InvalidCredentials);
+    }
+    if !account.active {
+        return Err(LoginRefused::Disabled);
     }
     if !account.permissions.contains(&Permission::StaffInterface) {
         return Err(LoginRefused::NotStaff);
@@ -312,7 +333,25 @@ mod tests {
             login: "ana".to_owned(),
             password_hash: hash_password("correct horse").unwrap(),
             permissions: permissions.iter().copied().collect(),
+            active: true,
         })
+    }
+
+    #[test]
+    fn a_disabled_account_is_told_only_after_the_password() {
+        let mut dir = directory(&[Permission::StaffInterface]);
+        dir.0.active = false;
+        assert_eq!(
+            log_in(&dir, "ana", "wrong"),
+            Err(LoginRefused::InvalidCredentials)
+        );
+        assert_eq!(
+            log_in(&dir, "ana", "correct horse"),
+            Err(LoginRefused::Disabled)
+        );
+        assert!(valid_login("ana.souza-2"));
+        assert!(!valid_login("ana souza"));
+        assert!(!valid_login(""));
     }
 
     #[test]

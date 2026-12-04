@@ -207,11 +207,13 @@ impl StaffDirectory for ElzevirStore {
     fn by_login(&self, login: &str) -> Result<Option<StaffAccount>, StaffDirectoryError> {
         self.readers()
             .read(|c| {
-                let Some((id, password_hash)) = c
+                let Some((id, password_hash, active)) = c
                     .query_row(
-                        "SELECT id, password_hash FROM staff_accounts WHERE login = ?1",
+                        "SELECT id, password_hash,
+                                NOT EXISTS(SELECT 1 FROM disabled_staff d WHERE d.staff_id = a.id)
+                         FROM staff_accounts a WHERE login = ?1",
                         params![login],
-                        |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?)),
+                        |row| Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?, row.get(2)?)),
                     )
                     .optional()?
                 else {
@@ -222,10 +224,10 @@ impl StaffDirectory for ElzevirStore {
                 let names = statement
                     .query_map(params![id], |row| row.get::<_, String>(0))?
                     .collect::<Result<Vec<_>, _>>()?;
-                Ok(Some((id, password_hash, names)))
+                Ok(Some((id, password_hash, active, names)))
             })
             .map_err(|e: rusqlite::Error| StaffDirectoryError(e.to_string()))?
-            .map(|(id, password_hash, names)| {
+            .map(|(id, password_hash, active, names)| {
                 let permissions = names
                     .iter()
                     .map(|name| {
@@ -239,6 +241,7 @@ impl StaffDirectory for ElzevirStore {
                     login: login.to_owned(),
                     password_hash,
                     permissions,
+                    active,
                 })
             })
             .transpose()

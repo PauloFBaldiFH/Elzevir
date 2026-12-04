@@ -14,9 +14,9 @@ use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
-type Failed = CommandFailed<WriteRefusal>;
+pub(crate) type Failed = CommandFailed<WriteRefusal>;
 
-fn refused(refusal: ProfileRefusal) -> Failed {
+pub(crate) fn refused(refusal: ProfileRefusal) -> Failed {
     CommandFailed::Rejected(WriteRefusal::Profile(refusal))
 }
 
@@ -29,15 +29,23 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
         return Ok(());
     };
     let connection = tx.connection();
-    let known: bool = connection
+    let Some(active) = connection
         .query_row(
-            "SELECT EXISTS(SELECT 1 FROM staff_accounts WHERE id = ?1)",
+            "SELECT NOT EXISTS(SELECT 1 FROM disabled_staff WHERE staff_id = ?1)
+             FROM staff_accounts WHERE id = ?1",
             params![actor],
-            |row| row.get(0),
+            |row| row.get::<_, bool>(0),
         )
-        .map_err(StoreError::from)?;
-    if !known {
+        .optional()
+        .map_err(StoreError::from)?
+    else {
         return Ok(());
+    };
+    // Item 14: a disabled account sends nothing, whatever it holds.
+    if !active {
+        return Err(CommandFailed::Rejected(WriteRefusal::NotPermitted(
+            Permission::StaffInterface,
+        )));
     }
     let mut statement = connection
         .prepare_cached("SELECT permission FROM staff_permissions WHERE staff_id = ?1")
@@ -62,7 +70,9 @@ pub(crate) fn check_actor(tx: &WriteTx<'_>, command: &WriteCommand) -> Result<()
 /// Applies a profile command.
 pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteOutput, Failed> {
     let connection = tx.connection();
-    let before = account_permissions(connection)?;
+    let before = account_permissions(connection, false)?;
+    let had_administrator = keeps_an_administrator(account_permissions(connection, true)?.values());
+    let mut signed_out = Vec::new();
     match command {
         ProfileCommand::Save {
             profile,
@@ -71,18 +81,39 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteO
         } => save(connection, *profile, name, permissions)?,
         ProfileCommand::Remove(profile) => remove(connection, *profile)?,
         ProfileCommand::Give { staff, profile } => give(connection, *staff, *profile)?,
+        ProfileCommand::Open {
+            login,
+            password_hash,
+            profile,
+        } => crate::staff_accounts::open(connection, login, password_hash, *profile)?,
+        ProfileCommand::SetPassword {
+            staff,
+            password_hash,
+        } => {
+            crate::staff_accounts::set_password(connection, *staff, password_hash)?;
+            signed_out.push(*staff);
+        }
+        ProfileCommand::SetActive { staff, active } => {
+            crate::staff_accounts::set_active(connection, *staff, *active)?;
+            if !active {
+                signed_out.push(*staff);
+            }
+        }
     }
-    let after = account_permissions(connection)?;
     // Item 6: a change may not take away the last administrator, but an institution that
     // has none yet (made by hand, or in tests) may still change its profiles.
-    if keeps_an_administrator(before.values()) && !keeps_an_administrator(after.values()) {
+    if had_administrator && !keeps_an_administrator(account_permissions(connection, true)?.values())
+    {
         return Err(refused(ProfileRefusal::LastAdministrator));
     }
-    let changed = after
+    let changed = account_permissions(connection, false)?
         .into_iter()
         .filter(|(staff, permissions)| before.get(staff) != Some(permissions))
         .collect();
-    Ok(WriteOutput::Profile(ProfileOutput { changed }))
+    Ok(WriteOutput::Profile(ProfileOutput {
+        changed,
+        signed_out,
+    }))
 }
 
 fn save(
@@ -217,7 +248,7 @@ fn give(connection: &Connection, staff: StaffId, profile: ProfileId) -> Result<(
 }
 
 /// Replaces the permissions of account `staff` with those of `profile`.
-fn follow(connection: &Connection, staff: i64, profile: i64) -> Result<(), Failed> {
+pub(crate) fn follow(connection: &Connection, staff: i64, profile: i64) -> Result<(), Failed> {
     connection
         .execute(
             "DELETE FROM staff_permissions WHERE staff_id = ?1",
@@ -250,16 +281,19 @@ fn permission(name: &str) -> Result<Permission, rusqlite::Error> {
     })
 }
 
-/// Every account's permissions, even an account with none.
+/// Every account's permissions, even an account with none; only the enabled accounts when
+/// `only_active`.
 fn account_permissions(
     connection: &Connection,
+    only_active: bool,
 ) -> Result<BTreeMap<StaffId, BTreeSet<Permission>>, StoreError> {
     let mut statement = connection.prepare_cached(
         "SELECT a.id, p.permission FROM staff_accounts a
-         LEFT JOIN staff_permissions p ON p.staff_id = a.id",
+         LEFT JOIN staff_permissions p ON p.staff_id = a.id
+         WHERE NOT ?1 OR a.id NOT IN (SELECT staff_id FROM disabled_staff)",
     )?;
     let mut accounts: BTreeMap<StaffId, BTreeSet<Permission>> = BTreeMap::new();
-    let rows = statement.query_map([], |row| {
+    let rows = statement.query_map([only_active], |row| {
         Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?))
     })?;
     for row in rows {
@@ -302,9 +336,11 @@ fn read_profiles(connection: &Connection) -> Result<Vec<StaffProfile>, rusqlite:
 }
 
 fn read_members(connection: &Connection) -> Result<Vec<StaffMember>, StoreError> {
-    let mut permissions = account_permissions(connection)?;
+    let mut permissions = account_permissions(connection, false)?;
     let mut statement = connection.prepare_cached(
-        "SELECT a.id, a.login, m.profile_id FROM staff_accounts a
+        "SELECT a.id, a.login, m.profile_id,
+                NOT EXISTS(SELECT 1 FROM disabled_staff d WHERE d.staff_id = a.id)
+         FROM staff_accounts a
          LEFT JOIN staff_profile_members m ON m.staff_id = a.id ORDER BY a.login",
     )?;
     let members = statement
@@ -313,16 +349,18 @@ fn read_members(connection: &Connection) -> Result<Vec<StaffMember>, StoreError>
                 StaffId(row.get(0)?),
                 row.get::<_, String>(1)?,
                 row.get::<_, Option<i64>>(2)?,
+                row.get::<_, bool>(3)?,
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     Ok(members
         .into_iter()
-        .map(|(id, login, profile)| StaffMember {
+        .map(|(id, login, profile, active)| StaffMember {
             id,
             login,
             profile: profile.map(ProfileId),
             permissions: permissions.remove(&id).unwrap_or_default(),
+            active,
         })
         .collect())
 }
