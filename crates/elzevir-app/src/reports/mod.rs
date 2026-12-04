@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Fixed reports, each also as CSV (docs/specs/operations/reports.md).
 
+pub mod catalog;
 mod conversion;
 pub use conversion::{ConversionDiagnostic, ConversionError, SqlPosition};
 pub mod spreadsheet;

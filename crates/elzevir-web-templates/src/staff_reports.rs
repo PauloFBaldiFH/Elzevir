@@ -88,6 +88,12 @@ pub struct ReportTemplates<'a> {
 #[derive(Template)]
 #[template(path = "report_studio.html")]
 pub struct ReportStudio<'a> {
+    /// Public analytical source and its dictionary in presentation order.
+    pub source: &'static str,
+    /// Stable field identifiers and their Fluent description keys.
+    pub fields: Vec<(&'static str, &'static str)>,
+    /// Block identifiers, Fluent labels and SQL symbols for integer comparisons.
+    pub comparisons: Vec<(&'static str, &'static str, &'static str)>,
     /// Open definition or zero for a new draft.
     pub id: i64,
     /// Revision against which the next save compares.
