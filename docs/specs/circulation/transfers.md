@@ -26,6 +26,8 @@ An Item travels between branches for three reasons: check-in sends it back to it
 12. **Check-in** (Koha: `CanBookBeReturned`, `Wrongbranch`). After the withdrawn check, a check-in is refused when the Item may not go from the desk's branch to the branch it returns to by its `returnbranch` rule ([check-in](check-in.md)). It is refused even when a hold wants the Item, as in Koha, and never when the Item stays at the desk. Nothing changes and the desk says so.
 13. **Sending by hand** (Koha: `transferbook`, `NotAllowed`). A limit between the desk's branch and the destination refuses the transfer before anything changes (see section 4).
 14. **From Koha.** The switch brings `branch_transfer_limits` only as Koha applies them: when `UseBranchTransferLimits` is on and `BranchTransferLimitsType` is `itemtype`, with each item type as its circulation policy. Otherwise the rows are counted in the report as left out, with the reason. A row without a branch or item type, or naming one branch twice, is left out as incomplete; one naming a branch or item type the Elzevir does not have is counted at the writer. A second run keeps the limits already there.
+15. **Placing a hold** (Koha: `CanItemBeReserved`, `cannotBeTransferred`). Last of the rules for an Item ([holds](holds.md), item 4.7), a hold is refused when the Item may not go from the branch where it is now to the pickup branch. For a record hold, one Item that may go is enough, and the refusal shown is the last Item's ([holds](holds.md), item 3.5). The staff see that the Item may not travel there; the OPAC and the API ask for another pickup branch (`pickup`).
+16. **Which hold an Item fills** (Koha: `CheckReserves`). At check-in and checkout, the Item passes over a hold picked up where it may not go from where it is ([holds](holds.md), item 13), as Koha does, and looks at the next one. A hold already set aside with the Item is still found.
 
 ## 2. Edge cases
 
@@ -35,10 +37,13 @@ An Item travels between branches for three reasons: check-in sends it back to it
 4. Two desks cancel the same transfer: the second is refused (item 8).
 5. A transfer sent on the 20th is late from the 24th, not on the 23rd (item 7).
 6. A limit from the north branch to the central one: an Item of that policy whose home is the central branch cannot be checked in at the north desk, while one going the other way can (items 11 and 12).
+7. A hold picked up at the north branch, placed before a limit from the central branch to the north one: checked in at the central desk, the Item passes it over for the next hold; checked in at the north desk, it fills it (item 16).
+8. A record hold whose only Item may not reach the pickup branch is refused; a second Item of another policy, or a pickup at the branch where the Item is, lets it through (item 15).
 
 ## 3. Out of scope
 
-- Limits on holds: the pickup branches offered, placing a hold (`cannotBeTransferred`) and the hold queue: part b-2.
+- The pickup branches offered on the hold forms: every branch is offered, and a branch the Item may not reach is refused when the hold is placed (item 15). Koha leaves it out of the list (`Koha::Item::pickup_locations`, `opac-reserve.pl`).
+- The computed hold queue (`HoldsQueue`): Elzevir has none ([holds](holds.md), section 6).
 - Limits by collection (`BranchTransferLimitsType` `ccode`, Koha's default): in the Elzevir a collection belongs to one branch, so only policies limit (Paulo, 2026-12-04).
 - A checkout of an Item lent to another patron at a branch it may not return from (Koha: `RETURN_IMPOSSIBLE`), and float limits (`UseLibraryFloatLimits`).
 - Open transfers from Koha (`branchtransfers`): part c.
@@ -53,6 +58,7 @@ Transfers are not a parity area of doc 04 by themselves, but they feed the hold 
 - A transfer that a limit forbids is refused before anything changes; Koha ends the loan and looks for a hold first, then does not send the Item.
 - A transfer to the branch it leaves from is refused before anything changes. Koha ends the loan and looks for a hold first, then does not send the Item.
 - A withdrawn Item on loan that check-in refuses: Koha leaves the loan, records `WasReturned` and opens a transfer that is not yet sent; Elzevir refuses.
+- A hold to a pickup branch the Item may not reach: Koha's REST API refuses it as an unsuitable pickup branch, because `pickup_locations` leaves the branch out; Elzevir checks the pickup branch without limits ([holds](holds.md), item 5) and refuses with `cannotBeTransferred`, as Koha's staff desk does (`reserve/placerequest.pl` calls `CanItemBeReserved` and `CanBookBeReserved`).
 
 Evidence in part a: `crates/elzevir-app/src/transfers.rs` (item 7), `crates/elzevir-store/tests/transfers.rs` (items 2 to 8 and edge cases 1, 2 and 4) and `crates/elzevir/tests/holds_to_pull.rs` (the page, permission, item 4's button and item 9).
 
@@ -61,6 +67,10 @@ Evidence in part b-1: `crates/elzevir-domain/src/checkin.rs` (item 12), `crates/
 On the oracle on 2026-12-03, `tools/koha-parity/transfer-setup.sql` added a fictional second branch `B2` and a fictional patron whose record hold on Item 7 is picked up there, on a backed-up copy. The desk day ([desk-day](../migration/desk-day.md)) then lent Item 7 to the sample patron and sent Items by hand: Item 8 twice to `B2` (the second replaces the first), Item 9 to its own branch, Item 7 on loan (the loan ends, the hold keeps it), Item 7 again ignoring the hold, and Item 10 from `B2` to `B2`. Koha answered `ok WasTransfered`, `ok WasTransfered`, `no DestinationEqualsHolding`, `no WasReturned; Reserved`, `ok WasTransfered; Reserved` and `no DestinationEqualsHolding`, and the Elzevir gave the same answers and balances: 7 of 7 steps the same. The copy was restored after.
 
 Part b-1, on the oracle on 2026-12-03: `tools/koha-parity/transfer-limits-setup.sql` added the fictional branch `B2`, switched the limits on by item type with one limit (type `BK` from `B2` to `MAIN`), and put Item 9, at home in `MAIN`, at `B2`. The switch brought the limit (1 set). In the desk day, Item 8 went from `MAIN` to `B2`, Item 10 could not go from `B2` to `MAIN` (`no NotAllowed`), the check-in of Item 9 at `B2` was refused (`refused`, Koha's `Wrongbranch`), and Item 7 was lent, sent by hand and checked in at the branch it left. Koha and the Elzevir gave the same answers and balances: 6 of 6 steps the same. The copy was restored after.
+
+Evidence in part b-2: `crates/elzevir-domain/src/hold.rs` (items 15 and 16, edge cases 7 and 8) and `crates/elzevir-store/tests/transfers.rs` (items 15 and 16, edge case 7).
+
+Part b-2, on the oracle on 2026-12-04: `tools/koha-parity/hold-limits-setup.sql` added the fictional branch `B2`, switched the limits on by item type with type `BK` limited both ways between `MAIN` and `B2`, put Item 9 at `B2`, and gave a fictional patron of `MAIN` a hold on the record of Item 10 to pick up at `B2`. The switch brought both limits and the hold. In the desk day, the sample patron held Item 9 and its record for pickup at `MAIN` (`cannotBeTransferred` both times) and the record of Item 8 (`ok priority 1`); the check-in of Item 10 at `MAIN` passed over the hold at `B2` (`not_on_loan; none`), and the one of Item 8 found the new hold. Koha and the Elzevir gave the same answers: 5 of 5 steps the same. The copy was restored after.
 
 ## 5. Origin in Koha
 

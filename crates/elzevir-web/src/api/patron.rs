@@ -412,7 +412,10 @@ const fn hold_reason(refusal: &HoldRefused) -> &'static str {
         HoldRefused::UnknownPatron | HoldRefused::UnknownBarcode | HoldRefused::WrongItem => {
             "unavailable"
         }
-        HoldRefused::UnknownBranch | HoldRefused::Rules(HoldRefusal::PickupNotValid) => "pickup",
+        HoldRefused::UnknownBranch
+        | HoldRefused::Rules(HoldRefusal::PickupNotValid | HoldRefusal::CannotBeTransferred) => {
+            "pickup"
+        }
         // A patron gives no reason; a reason that is gone reads as the hold being gone.
         HoldRefused::UnknownHold | HoldRefused::UnknownReason => "unknown_hold",
         HoldRefused::SetAside | HoldRefused::SuspendSetAside => "set_aside",
