@@ -112,7 +112,8 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
             ),
         ],
     );
-    let history = row(area, 5, area.height.saturating_sub(5));
+    let top = webdav(ui, r, panel, ops);
+    let history = row(area, top, area.height.saturating_sub(top));
     block(ui.f, history, m.get("restore-history"));
     let jobs: Vec<_> = ops
         .into_iter()
@@ -151,4 +152,80 @@ pub(super) fn draw(ui: &mut Controls<'_, '_>, area: Rect, panel: &Panel, obs: Op
             false,
         );
     }
+}
+
+fn webdav(
+    ui: &mut Controls<'_, '_>,
+    r: Rect,
+    panel: &Panel,
+    ops: Option<&crate::Operations>,
+) -> u16 {
+    let m = ui.m;
+    let mut top = 5;
+    if let Some(ops) = ops {
+        if let Some((id, at)) = ops
+            .recovery_copies
+            .get(panel.backups.recovery_index)
+            .or_else(|| ops.recovery_copies.first())
+            && let Ok(token) = u128::from_str_radix(id, 16)
+        {
+            line(
+                ui.f,
+                row(r, top, 1),
+                m.values(
+                    "storage-receipt",
+                    &[("value", format!("{} · {}", text(at), text(id)))],
+                ),
+                theme::TEXT,
+                true,
+            );
+            ui.buttons(
+                row(r, top + 1, 1),
+                &[
+                    (
+                        "bc-prev",
+                        Action::Backup(Command::RecoverySelect(false)),
+                        Variant::Quiet,
+                        ops.recovery_copies.len() > 1,
+                    ),
+                    (
+                        "storage-recover",
+                        Action::Backup(Command::RecoverObject(token)),
+                        Variant::Primary,
+                        !panel.diagnostics.pending,
+                    ),
+                    (
+                        "bc-next",
+                        Action::Backup(Command::RecoverySelect(true)),
+                        Variant::Quiet,
+                        ops.recovery_copies.len() > 1,
+                    ),
+                ],
+            );
+            top += 2;
+        }
+        if let Some((path, state)) = &ops.recovery_result {
+            line(
+                ui.f,
+                row(r, top, 1),
+                format!("{} · {}", m.get(state), text(path)),
+                theme::TEXT,
+                true,
+            );
+            top += 1;
+            if *state == "op-completed" {
+                ui.buttons(
+                    row(r, top, 1),
+                    &[(
+                        "storage-open-recovered",
+                        Action::Backup(Command::OpenRecovered),
+                        Variant::Secondary,
+                        !panel.diagnostics.pending,
+                    )],
+                );
+                top += 1;
+            }
+        }
+    }
+    top
 }

@@ -378,6 +378,11 @@ fn accept(directory: &Path, connection: &Connection, output: &[u8]) -> Result<()
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
 pub(crate) enum Action {
+    RecoverObject {
+        id: String,
+        binding: String,
+        folder: PathBuf,
+    },
     StoreObject {
         id: String,
         binding: String,
@@ -440,6 +445,14 @@ pub(crate) fn execute(
     progress: Option<Progress>,
 ) -> Result<(), String> {
     match action {
+        Action::RecoverObject {
+            id,
+            binding,
+            folder,
+        } => {
+            require_limited_account()?;
+            return crate::object_storage::recover_copy(directory, id, binding, folder);
+        }
         Action::StoreObject { id, binding } => {
             require_limited_account()?;
             return crate::object_storage::send_backup(directory, id, binding, progress.as_ref());
@@ -474,7 +487,8 @@ fn execute_with(
     progress: Option<Progress>,
 ) -> Result<(), String> {
     match action {
-        Action::StoreObject { .. }
+        Action::RecoverObject { .. }
+        | Action::StoreObject { .. }
         | Action::SendGroup { .. }
         | Action::Remote { .. }
         | Action::Plan { .. }
@@ -1083,6 +1097,16 @@ fn tested_at(directory: &Path, id: &str) -> Option<String> {
 pub(crate) fn intention(operation: &elzevir_panel::CloudOperation) -> Result<Action, String> {
     use elzevir_panel::CloudOperation as Panel;
     Ok(match operation {
+        Panel::RecoverObject {
+            id,
+            binding,
+            folder,
+            ..
+        } => Action::RecoverObject {
+            id: id.clone(),
+            binding: binding.clone(),
+            folder: folder.into(),
+        },
         Panel::StoreObject { id, binding, .. } => Action::StoreObject {
             id: id.clone(),
             binding: binding.clone(),
