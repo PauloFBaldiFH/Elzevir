@@ -6,6 +6,7 @@ use std::sync::Arc;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::reports::studio::Field;
 use elzevir_app::staff::Permission;
 use serde::Deserialize;
 
@@ -88,17 +89,18 @@ pub(super) async fn open(
                 Ok(_) => {}
             }
             let (title, field) = if matches!(kind, InventoryTemplate::OwningBranch) {
-                ("studio-template-owning", "home_branch_id")
+                ("studio-template-owning", Field::HomeBranchId)
             } else {
-                ("studio-template-holding", "holding_branch_id")
+                ("studio-template-holding", Field::HoldingBranchId)
             };
             Input {
                 name: t.get(title),
                 definition: serde_json::json!({
                     "version": 1,
-                    "columns": ["item_id","instance_id","home_branch_id","holding_branch_id","withdrawn"],
+                    "columns": Field::ALL,
                     "filter": {"equal": field}
-                }).to_string(),
+                })
+                .to_string(),
                 value: branch,
                 ..Input::default()
             }
