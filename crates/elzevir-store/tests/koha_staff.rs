@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Koha's staff accounts and their profiles through the real store
+//! (docs/specs/operations/staff-profiles.md, items 16 to 20), with fictional staff.
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::collections::BTreeSet;
+
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::koha_migration::{KohaPlan, KohaStaffMigrated, StaffLeftover, plan};
+use elzevir_app::staff::{LoginRefused, Permission, StaffDirectory, hash_password, log_in};
+use elzevir_app::staff_profiles::{ProfileCommand, ProfileName, StaffProfiles};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+use jiff::tz::TimeZone;
+
+/// Koha 26.05 on the oracle: `bcrypt('Senha fictícia 1', …)`, as in the OPAC tests.
+const KOHA_HASH: &str = "$2a$08$KBCwKxOzLha2MUDgW0PjXeL8PLapJrHH7Qyn8x/oWtvIYu16Gx/s2";
+
+/// Staff 1 superlibrarian, 2 and 3 at the desk by sub-permissions, 4 with circulation but
+/// no staff interface, 5 an e-mail as login, 6 no login, 7 with the login `admin`, 8 a
+/// patron. Only `catalogue` (4) opens the staff interface.
+fn dump() -> String {
+    format!(
+        "CREATE TABLE `borrowers` (`borrowernumber` int, `cardnumber` varchar(32), \
+         `surname` text, `branchcode` varchar(10), `categorycode` varchar(10), \
+         `password` varchar(60), `flags` bigint, `userid` varchar(75));
+INSERT INTO `borrowers` VALUES
+ (1,'S1','Fictícia','CTR','STAFF','{KOHA_HASH}',1,'chefe'),
+ (2,'S2','Fictícia','CTR','STAFF','{KOHA_HASH}',4,'balcao.um'),
+ (3,'S3','Fictícia','CTR','STAFF','X03MO1qnZdYdgyfeuILPmQ',4,'balcao-dois'),
+ (4,'S4','Fictícia','CTR','STAFF',NULL,2,'sem.acesso'),
+ (5,'S5','Fictícia','CTR','STAFF',NULL,4,'pessoa@example.org'),
+ (6,'S6','Fictícia','CTR','STAFF',NULL,4,NULL),
+ (7,'S7','Fictícia','CTR','STAFF',NULL,4,'admin'),
+ (8,'P8','Fictício','CTR','ADU',NULL,0,'leitor');
+CREATE TABLE `user_permissions` (`borrowernumber` int, `module_bit` int, `code` varchar(64));
+INSERT INTO `user_permissions` VALUES
+ (2,1,'circulate_remaining_permissions'),(2,6,'place_holds'),
+ (3,1,'circulate_remaining_permissions'),(3,6,'place_holds'),
+ (3,10,'remaining_permissions');
+"
+    )
+}
+
+fn the_plan() -> KohaPlan {
+    plan(
+        dump().as_bytes(),
+        date(2026, 12, 4),
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+    )
+    .unwrap()
+}
+
+fn migrate(store: &ElzevirStore, plan: &KohaPlan) -> KohaStaffMigrated {
+    let answer = store
+        .submit(WriteCommand::Staff(StaffCommand::MigrateKoha(Box::new(
+            plan.staff_accounts.clone(),
+        ))))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let WriteOutput::KohaStaffMigrated(done) = answer else {
+        panic!("not a staff migration: {answer:?}")
+    };
+    done
+}
+
+#[test]
+fn koha_staff_become_accounts_that_follow_profiles() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    // `elzevir init`'s administrator holds the login `admin` already.
+    store
+        .submit(WriteCommand::Staff(StaffCommand::Create {
+            login: "admin".to_owned(),
+            password_hash: hash_password("first password").unwrap(),
+            permissions: Permission::ALL.into(),
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    // A profile the library made, with the permissions of the superlibrarian.
+    store
+        .submit(WriteCommand::Staff(StaffCommand::Profile(
+            ProfileCommand::Save {
+                profile: None,
+                name: ProfileName::new("Gestão").unwrap(),
+                permissions: Permission::ALL.into(),
+            },
+        )))
+        .unwrap()
+        .wait()
+        .unwrap();
+
+    let plan = the_plan();
+    assert_eq!(
+        plan.staff_left,
+        [
+            (StaffLeftover::NoStaffInterface, 1),
+            (StaffLeftover::NoLogin, 1),
+            (StaffLeftover::InvalidLogin, 1),
+        ]
+        .into()
+    );
+    let done = migrate(&store, &plan);
+    assert_eq!(
+        done,
+        KohaStaffMigrated {
+            accounts: 3,
+            without_password: 1,
+            own_permissions: 0,
+            profiles_created: 1,
+            profiles_reused: 1,
+            logins_taken: 1,
+        }
+    );
+
+    let desk: BTreeSet<_> = [
+        Permission::StaffInterface,
+        Permission::Circulation,
+        Permission::Holds,
+    ]
+    .into();
+    let profiles = store.profiles().unwrap();
+    let named = |name: &str| {
+        profiles
+            .iter()
+            .find(|profile| profile.name == name)
+            .unwrap()
+    };
+    // Edge case 11: `updatecharges` without `borrowers` gives no fines, so both desk
+    // accounts share one profile.
+    assert_eq!(named("Koha 1").permissions, desk);
+    assert_eq!(named("Koha 1").accounts, 2);
+    assert_eq!(named("Gestão").accounts, 1);
+    // `Koha 2` is the staff interface alone, of `admin`, which did not come: never made.
+    assert_eq!(profiles.len(), 2, "{profiles:?}");
+
+    // Item 19: Koha's password works at the staff login; a missing one does not.
+    let chefe = log_in(&store, "chefe", "Senha fictícia 1").unwrap();
+    assert_eq!(chefe.permissions, Permission::ALL.into());
+    assert_eq!(
+        log_in(&store, "balcao.um", "Senha fictícia 2"),
+        Err(LoginRefused::InvalidCredentials)
+    );
+    assert_eq!(
+        log_in(&store, "balcao.um", "Senha fictícia 1")
+            .unwrap()
+            .permissions,
+        desk
+    );
+    assert_eq!(
+        log_in(&store, "balcao-dois", ""),
+        Err(LoginRefused::InvalidCredentials)
+    );
+    assert!(store.by_login("leitor").unwrap().is_none());
+    assert_eq!(
+        store.by_login("admin").unwrap().unwrap().permissions,
+        Permission::ALL.into()
+    );
+
+    // Edge case 14: the same dump again adds nothing.
+    let again = migrate(&store, &plan);
+    assert_eq!((again.accounts, again.logins_taken), (0, 4));
+    assert_eq!(store.profiles().unwrap().len(), 2);
+
+    audit_names_no_one(dir.path());
+}
+
+/// Item 20: the audit log has the number of accounts, never a login or hash.
+fn audit_names_no_one(dir: &std::path::Path) {
+    let audit = rusqlite::Connection::open(dir.join("elzevir.db")).unwrap();
+    let commands: Vec<String> = audit
+        .prepare("SELECT command FROM audit_log WHERE kind = 'staff.migrate_koha'")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(commands.len(), 2);
+    for command in &commands {
+        assert!(
+            !command.contains("chefe") && !command.contains("$2a$"),
+            "{command}"
+        );
+    }
+}

@@ -14,6 +14,7 @@ use Modern::Perl;
 use Getopt::Long qw( GetOptions );
 use JSON         qw( from_json to_json );
 
+use C4::Auth qw( haspermission );
 use C4::Context;
 use C4::Circulation qw( AddIssue AddRenewal AddReturn CanBookBeIssued CanBookBeRenewed LostItem transferbook );
 use C4::Reserves    qw( AddReserve CalculatePriority CanBookBeReserved CanItemBeReserved );
@@ -148,6 +149,30 @@ sub whereabouts {
     return 'at ' . $item->holdingbranch . "; $going";
 }
 
+# What each Elzevir permission needs in Koha: the requirement of Koha's page for that
+# work (docs/specs/operations/staff-profiles.md, item 17).
+my %requirement = (
+    staff_interface => { catalogue        => 1 },
+    administration  => { parameters       => 'manage_circ_rules' },
+    staff_accounts  => { permissions      => 1, staffaccess => 1 },
+    cataloguing     => { editcatalogue    => 'edit_catalogue' },
+    circulation     => { circulate        => 'circulate_remaining_permissions' },
+    holds           => { reserveforothers => 'place_holds' },
+    fines           => { updatecharges    => 'remaining_permissions', borrowers => 'edit_borrowers' },
+    patrons         => { borrowers        => 'edit_borrowers' },
+    report_studio   => { reports          => 'create_reports' },
+    report_sql      => { reports          => 'create_reports' },
+    report_export   => { reports          => 'execute_reports' },
+);
+
+# Whether the staff login may do the work, at the staff interface; changes nothing.
+sub may {
+    my ($step) = @_;
+    my $needs = $requirement{ $step->{permission} // '' } or return 'unknown';
+    my $login = $step->{login} // '';
+    return ( haspermission( $login, { catalogue => 1 } ) && haspermission( $login, $needs ) ) ? 'yes' : 'no';
+}
+
 # Marks the Item lost from its page, as catalogue/updateitem.pl does with `cud-set_lost`.
 sub lose {
     my ( $step, $item ) = @_;
@@ -248,7 +273,9 @@ for my $step (@$plan) {
     }
     my $at = $format->( dt_from_string() );
     my $answer;
-    if ( $op eq 'pay' ) {
+    if ( $op eq 'may' ) {
+        $answer = may($step);
+    } elsif ( $op eq 'pay' ) {
         $answer = $patron ? pay( $step, $patron ) : 'unknown';
     } elsif ( $op eq 'void' ) {
         $answer = $patron ? void_credit($patron) : 'unknown';

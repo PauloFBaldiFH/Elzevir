@@ -117,6 +117,14 @@ pub enum Step {
         /// The Item.
         itemnumber: u64,
     },
+    /// Read whether a staff account may do a work, changing nothing
+    /// (staff-profiles.md, item 17).
+    May {
+        /// The account's login.
+        login: String,
+        /// The Elzevir permission, by its stored name.
+        permission: String,
+    },
 }
 
 impl Step {
@@ -133,6 +141,7 @@ impl Step {
             Self::Void { .. } => "void",
             Self::Transfer { .. } => "transfer",
             Self::Where { .. } => "where",
+            Self::May { .. } => "may",
         }
     }
 }
@@ -375,6 +384,12 @@ pub fn where_answer(holding: &str, transfer: Option<(&str, &str)>) -> String {
         |(to, reason)| format!("to {to} {reason}").trim_end().to_owned(),
     );
     format!("at {holding}; {going}")
+}
+
+/// Whether a staff account may do a work, in the day's words: `yes` or `no`.
+#[must_use]
+pub fn may_answer(allowed: bool) -> String {
+    if allowed { "yes" } else { "no" }.to_owned()
 }
 
 /// A transfer in Koha's words: `ok` when the Item was sent, else `no`, the keys of
