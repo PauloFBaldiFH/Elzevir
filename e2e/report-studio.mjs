@@ -24,8 +24,11 @@ try {
   await page.waitForURL(base + "/equipe");
   await page.goto(base + "/equipe/relatorios");
   await page.getByRole("link", {name:"Inventory report studio"}).click();
+  await page.waitForURL("**/equipe/relatorios/estudio");
   const title = process.env.ELZEVIR_REPORT_NAME || "Available inventory sample";
   const definition = page.locator('input[name="definition"]');
+  const v1Fields = ["item_id", "instance_id", "home_branch_id", "holding_branch_id", "withdrawn"];
+  assert.deepEqual(await page.locator("[data-field]").evaluateAll(nodes => nodes.map(el => el.dataset.field)), v1Fields);
   const newReport = page.getByRole("link", {name:"New report / My reports"});
   const templates = page.getByText("Report templates", {exact:true});
   await templates.click();
@@ -70,6 +73,16 @@ try {
   assert.equal(await page.locator('select[name="mode"]').inputValue(), "sql");
   await page.getByRole("button", {name:"Run preview"}).click();
   await page.waitForSelector("#preview-title");
+  await page.locator("#studio-sql").fill("SELECT count(*) AS item_id, sum(item_id) AS withdrawn FROM inventory_v1 WHERE item_id < 0");
+  await page.getByRole("button", {name:"Run preview"}).click();
+  await page.getByRole("columnheader", {name:"withdrawn", exact:true}).waitFor();
+  assert.deepEqual(await page.locator(".studio-table thead th").allTextContents(), ["item_id","withdrawn"]);
+  assert.deepEqual(await page.locator(".studio-table tbody td").allTextContents(), ["0","NULL"]);
+  const jsonDownload = page.waitForEvent("download");
+  await page.locator('button[value="json"]').click();
+  const savedPreview = JSON.parse(await readFile(await (await jsonDownload).path(), "utf8"));
+  assert.deepEqual(savedPreview.columns, ["item_id","withdrawn"]);
+  assert.deepEqual(savedPreview.rows, [[0,null]]);
   await newReport.click();
   const operatorSearch = page.getByRole("searchbox", {name:"Find an operator"});
   const visibleOperators = page.locator(".studio-palette button:visible");
@@ -222,6 +235,17 @@ try {
   await page.locator('button[value="save"]').click();
   await page.waitForURL(/\?id=\d+$/);
   assert.equal(await page.locator('input[name="revision"]').inputValue(), "1");
+  await page.getByRole("button", {name:"Run preview"}).click();
+  await page.waitForSelector("#preview-title");
+  const importedColumns = await page.locator(".studio-table thead th").allTextContents();
+  assert.deepEqual(importedColumns, oldBlocks.columns);
+  const importedRows = await page.locator(".studio-table tbody tr").evaluateAll(rows =>
+    rows.map(row => Array.from(row.cells, cell => Number(cell.textContent))));
+  const importedDownload = page.waitForEvent("download");
+  await page.locator('button[value="json"]').click();
+  const importedPreview = JSON.parse(await readFile(await (await importedDownload).path(), "utf8"));
+  assert.deepEqual(importedPreview.columns, importedColumns);
+  assert.deepEqual(importedPreview.rows, importedRows);
   await page.goto(historyUrl);
   await page.getByRole("link", {name:"Edit from this revision"}).click();
   await page.waitForURL(/revision=1&edit=true$/);

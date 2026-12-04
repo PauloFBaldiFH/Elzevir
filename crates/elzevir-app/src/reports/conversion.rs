@@ -2,7 +2,8 @@
 //! Lossless import of the canonical inventory block SQL subset.
 //! Other valid SQL remains in the SQL editor and can still be run.
 
-use super::studio::{Definition, Field, Predicate};
+use super::catalog::{Field, INTEGER_AGGREGATES, INVENTORY_SOURCE, IntegerComparison};
+use super::studio::{Definition, Predicate};
 
 /// Why a SQL draft cannot be represented by the inventory block editor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
@@ -130,10 +131,9 @@ impl Definition {
         loop {
             let field = tokens.peek_field().ok_or_else(|| {
                 let mut lookahead = *tokens;
-                if matches!(
-                    lookahead.next(),
-                    Some("count" | "sum" | "avg" | "min" | "max" | "total" | "group_concat")
-                ) && lookahead.peek() == Some("(")
+                if lookahead.next().is_some_and(|name| {
+                    INTEGER_AGGREGATES.contains(&name) || matches!(name, "total" | "group_concat")
+                }) && lookahead.peek() == Some("(")
                 {
                     ConversionError::Aggregation
                 } else {
@@ -150,7 +150,7 @@ impl Definition {
             }
         }
         tokens.require("from", ConversionError::Columns)?;
-        tokens.require("inventory_v1", ConversionError::Source)?;
+        tokens.require(INVENTORY_SOURCE, ConversionError::Source)?;
         let filter = if tokens.consume("where") {
             Some(tokens.expression(0)?)
         } else {
@@ -172,7 +172,7 @@ impl Definition {
         }
         tokens.require("order", ConversionError::Order)?;
         tokens.require("by", ConversionError::Order)?;
-        tokens.require("item_id", ConversionError::Order)?;
+        tokens.require(Field::ROW_KEY.name(), ConversionError::Order)?;
         tokens.consume("asc");
         if matches!(tokens.peek(), Some("desc" | "," | "collate" | "nulls")) {
             return Err(ConversionError::Order);
@@ -229,16 +229,7 @@ impl<'a> Tokens<'a> {
         self.consume(word).then_some(()).ok_or(error)
     }
     fn peek_field(self) -> Option<Field> {
-        let name = self.peek()?;
-        [
-            Field::ItemId,
-            Field::InstanceId,
-            Field::HomeBranchId,
-            Field::HoldingBranchId,
-            Field::Withdrawn,
-        ]
-        .into_iter()
-        .find(|f| f.name() == name)
+        Field::from_sql_name(self.peek()?)
     }
     // One binary group per level, with parenthesized children. This avoids imposing
     // one interpretation of an unparenthesized chain with mixed SQL precedence.
@@ -273,15 +264,7 @@ impl<'a> Tokens<'a> {
         let field = self.peek_field().ok_or(ConversionError::Filter)?;
         self.next();
         let op = self.peek().ok_or(ConversionError::Filter)?;
-        let predicate = match op {
-            "=" => Predicate::Equal(field),
-            ">" => Predicate::Greater(field),
-            "!=" | "<>" => Predicate::NotEqual(field),
-            "<" => Predicate::Less(field),
-            "<=" => Predicate::LessOrEqual(field),
-            ">=" => Predicate::GreaterOrEqual(field),
-            _ => return Err(ConversionError::Filter),
-        };
+        let predicate = IntegerComparison::parse(op, field).ok_or(ConversionError::Filter)?;
         self.next();
         self.require(":value", ConversionError::Parameter)?;
         Ok(predicate)
