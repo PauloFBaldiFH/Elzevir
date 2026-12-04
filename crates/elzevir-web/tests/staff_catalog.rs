@@ -121,13 +121,28 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
 }
 
 /// A record nobody imported: it is written from the model.
+fn literal(property: &str, text: &str) -> elzevir_domain::statement::Statement {
+    elzevir_domain::statement::Statement {
+        property: property.to_owned(),
+        value: elzevir_domain::statement::Value::Literal {
+            text: text.to_owned(),
+            language: None,
+        },
+    }
+}
+
 fn stored(instance: i64) -> StoredRecord {
     StoredRecord {
         instance: InstanceId(instance),
         work: WorkId(instance),
         record: NewRecord {
             work_title: "Dom Casmurro".to_owned(),
-            work_description: elzevir_app::description::printed_book().0,
+            work_description: {
+                let mut work = elzevir_app::description::printed_book().0;
+                work.statements.push(literal("originDate", "1899"));
+                work.statements.push(literal("awards", "Prêmio Fictício"));
+                work
+            },
             hub: None,
             relations: Vec::new(),
             classification: Some("869.3".to_owned()),
@@ -147,6 +162,13 @@ fn stored(instance: i64) -> StoredRecord {
             subjects: Vec::new(),
             instance: NewInstance {
                 title: "Dom Casmurro".to_owned(),
+                description: elzevir_domain::statement::Description {
+                    classes: Vec::new(),
+                    statements: vec![literal("responsibilityStatement", "Machado de Assis")],
+                },
+                place: Some("Rio de Janeiro".to_owned()),
+                publisher: Some("Garnier".to_owned()),
+                date: Some("1899".to_owned()),
                 extent: Some("256 p.".to_owned()),
                 identifiers: vec![NewIdentifier {
                     kind: IdentifierKind::Isbn,
@@ -1131,6 +1153,81 @@ async fn a_focused_block_loads_every_filled_field() {
 }
 
 /// The CSRF token the catalog page hands to its script.
+#[tokio::test]
+async fn an_open_family_shows_every_filled_field_of_its_blocks_in_reading_order() {
+    let app = app();
+    let anonymous = send(
+        &app,
+        get("/equipe/acervo/instancia/10/resumo?level=work", None, None),
+    )
+    .await;
+    assert_eq!(anonymous.status(), StatusCode::SEE_OTHER);
+
+    let session = signed_in_as(&app, "bia").await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&session), None)).await).await;
+    assert!(page.contains(r#"data-summary="/equipe/acervo/instancia/10/resumo?level=work""#));
+    assert!(page.contains(r#"data-summary="/equipe/acervo/instancia/10/resumo?level=instance""#));
+    assert!(
+        page.contains(r#"<div class="card-summary">"#),
+        "short fields without JavaScript"
+    );
+
+    let summary = |level: &'static str| {
+        let app = app.clone();
+        let session = session.clone();
+        async move {
+            let uri = format!("/equipe/acervo/instancia/10/resumo?level={level}");
+            send(&app, get(&uri, Some(&session), None)).await
+        }
+    };
+    let work = body(summary("work").await).await;
+    let order = [
+        "Origin date",
+        "Contributions",
+        "Content",
+        "Languages",
+        "Classification",
+        "Summary",
+        "Award note",
+    ];
+    let positions: Vec<usize> = order
+        .iter()
+        .map(|label| work.find(&format!(">{label}<")).unwrap())
+        .collect();
+    assert!(positions.is_sorted(), "{order:?} at {positions:?}");
+    assert!(work.contains("1899"));
+    assert!(work.contains(
+        "Assis, Machado de, 1839-1908 <span class=\"chip-qualifier\">author · main entry</span>"
+    ));
+    assert!(
+        work.contains("Prêmio Fictício"),
+        "an unplaced statement is still shown"
+    );
+    assert!(
+        !work.contains("Dom Casmurro"),
+        "the block keeps its own title"
+    );
+    assert!(!work.contains("Subjects"), "nothing empty");
+
+    let instance = body(summary("instance").await).await;
+    let responsibility = instance.find("Machado de Assis").unwrap();
+    let publication = instance.find("Rio de Janeiro : Garnier, 1899").unwrap();
+    let identifiers = instance.find("9788535910667").unwrap();
+    let extent = instance.find("256 p.").unwrap();
+    let note = instance.find("Doação da família Silva.").unwrap();
+    assert!(responsibility < publication && publication < identifiers);
+    assert!(identifiers < extent && extent < note);
+    assert!(instance.contains(r#"class="summary-row summary-text""#));
+
+    assert_eq!(summary("hub").await.status(), StatusCode::BAD_REQUEST);
+    let missing = send(
+        &app,
+        get("/equipe/acervo/instancia/999/resumo", Some(&session), None),
+    )
+    .await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+}
+
 async fn page_token(app: &Router, session: &str) -> String {
     let page = body(send(app, get("/equipe/acervo", Some(session), None)).await).await;
     page.split(r#"data-csrf=""#)

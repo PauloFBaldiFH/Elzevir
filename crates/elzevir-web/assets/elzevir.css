@@ -570,6 +570,7 @@ main:has(.wide) { max-width: none; padding: 0; }
 }
 .card, .field-list { display: flex; flex-direction: column; gap: 6px; font-size: 0.81rem; }
 .field-list { min-width: 0; flex: 1; }
+div.card-summary { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .field-row { display: flex; flex-direction: column; }
 .field-label { font-size: 0.65rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--text-muted); }
 .field-value { color: var(--text-main); font-weight: 500; }
@@ -684,7 +685,7 @@ a.chip-identifier:hover { text-decoration: underline; }
 .family-grid[data-focus] { --catalog-gap: 40px; }
 /* Columns beside the focused one show a glance: the badge and the first field. */
 .card.glance { padding: 10px; font-size: 0.82em; overflow-wrap: break-word; hyphens: auto; }
-.card.glance .field-label, .card.glance .field-row ~ .field-row, .card.glance .book-cover,
+.card.glance .field-label, .card.glance .field-row ~ .field-row, .card.glance .card-summary, .card.glance .book-cover,
 .card.glance .export-menu { display: none; }
 .card.glance .field-value { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 /* A click on a glance or a rail focuses its column first; its links work once focused. */
@@ -702,6 +703,17 @@ a.chip-identifier:hover { text-decoration: underline; }
 /* Every filled field of the focused block (listagem.md, items 42 to 45). */
 .card:not(.focused) .all-fields-box { display: none; }
 .card.focused[data-fields-state="loaded"] .field-row ~ .field-row { display: none; }
+.card.focused[data-fields-state="loaded"] .card-summary { display: none; }
+/* The filled fields of a block in the overview (listagem.md, items 45a to 45e). */
+dl.card-summary { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; margin: 0; }
+dl.card-summary .summary-row { min-width: 0; display: flex; flex-direction: column; }
+dl.card-summary dd { margin: 0; overflow-wrap: anywhere; }
+dl.card-summary .summary-wide, dl.card-summary .summary-chips, dl.card-summary .summary-text { grid-column: 1 / -1; }
+dl.card-summary .summary-text dd { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.chip-qualifier { color: var(--text-muted); font-size: 0.85em; }
+/* Contributions and subjects are authorities: their outline, as in the Authorities column. */
+dl.card-summary .summary-chips .chip { margin: 0; padding: 2px 9px; border-radius: 999px; border-color: var(--auth-border); background: var(--auth-bg); color: var(--auth-accent); }
+dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; }
 .all-fields { margin-top: 14px; border-top: 1px solid var(--card-border); padding-top: 10px; cursor: auto; }
 .all-fields-heading { margin: 10px 0 6px; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pill-text); }
 .all-fields-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 10px 22px; margin: 0; }
