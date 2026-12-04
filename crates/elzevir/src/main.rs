@@ -51,6 +51,7 @@ mod managed_tools;
 mod memory;
 mod notice_mail;
 mod notice_phone;
+mod notice_telegram;
 mod oai_config;
 mod object_storage;
 mod operations;
@@ -667,6 +668,8 @@ struct Background {
     mail: Option<notice_mail::MailSettings>,
     /// The channels to the phone; with none, the pending notices to the phone fail.
     phone: Vec<notice_phone::Channel>,
+    /// The country and area code the numbers patrons share with the bot are read with.
+    numbers: elzevir_domain::mobile_number::NumberDefaults,
 }
 
 impl From<&config::Loaded> for Background {
@@ -682,6 +685,7 @@ impl From<&config::Loaded> for Background {
             ),
             mail: loaded.mail.clone(),
             phone: loaded.phone.clone(),
+            numbers: loaded.numbers.clone(),
         }
     }
 }
@@ -712,6 +716,22 @@ impl Background {
             runs.push(runtime.spawn(notice_mail::run(
                 Arc::clone(store),
                 (mail, Arc::clone(&t), self.time_zone.clone()),
+                instance.to_owned(),
+                control.receiver(),
+            )));
+        }
+        // The bot that sends is also the one patrons link their chats with (item 26).
+        let bot = self.phone.iter().find_map(|channel| match channel {
+            notice_phone::Channel::Telegram { api, token } => Some(notice_telegram::Bot {
+                api: api.clone(),
+                token: token.clone(),
+            }),
+            _ => None,
+        });
+        if let Some(bot) = bot {
+            runs.push(runtime.spawn(notice_telegram::run(
+                Arc::clone(store),
+                (bot, Arc::clone(&t), self.numbers, self.time_zone.clone()),
                 instance.to_owned(),
                 control.receiver(),
             )));

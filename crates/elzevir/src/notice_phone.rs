@@ -53,6 +53,8 @@ pub(crate) enum Channel {
         token: String,
         max_chars: usize,
     },
+    /// Telegram, through the library's bot, to the chats the patrons linked.
+    Telegram { api: String, token: String },
 }
 
 impl std::fmt::Debug for Channel {
@@ -68,6 +70,10 @@ impl std::fmt::Debug for Channel {
                 .debug_struct("Sms")
                 .field("url", url)
                 .field("max_chars", max_chars)
+                .finish_non_exhaustive(),
+            Self::Telegram { api, .. } => f
+                .debug_struct("Telegram")
+                .field("api", api)
                 .finish_non_exhaustive(),
         }
     }
@@ -87,20 +93,27 @@ impl Channel {
         match self {
             Self::WhatsApp { .. } => PhoneChannel::WhatsApp,
             Self::Sms { .. } => PhoneChannel::Sms,
+            Self::Telegram { .. } => PhoneChannel::Telegram,
         }
     }
 
-    /// The request that sends `text` to `number`, stored with `+`.
+    /// The request that sends `text` to `number`, stored with `+`, or to its linked
+    /// Telegram `chat`; `None` for Telegram without a chat.
     ///
-    /// Koha Nexus: `KohaEasy::Messaging::send_whatsapp`.
-    fn request(&self, number: &str, text: &str) -> Request {
+    /// Koha Nexus: `KohaEasy::Messaging::send_whatsapp` and `send_telegram`.
+    fn request(&self, (number, chat): (&str, Option<i64>), text: &str) -> Option<Request> {
         let digits = number.trim_start_matches('+');
         let json = |url: &str, token: &str, text: String| Request {
             url: url.to_owned(),
             header: ("Authorization", format!("Bearer {token}")),
             body: serde_json::json!({ "number": digits, "to": number, "text": text }),
         };
-        match self {
+        Some(match self {
+            Self::Telegram { api, token } => Request {
+                url: format!("{}/bot{token}/sendMessage", api.trim_end_matches('/')),
+                header: ("Accept", "application/json".to_owned()),
+                body: serde_json::json!({ "chat_id": chat?, "text": text }),
+            },
             Self::WhatsApp {
                 url,
                 gateway: Gateway::Evolution { instance },
@@ -120,7 +133,7 @@ impl Channel {
                 token,
                 max_chars,
             } => json(url, token, cut_to(text, *max_chars)),
-        }
+        })
     }
 }
 
@@ -169,11 +182,15 @@ enum Delivery {
 fn first_taker(
     agent: &ureq::Agent,
     channels: &[Channel],
-    number: &str,
+    to: (&str, Option<i64>),
     text: &str,
 ) -> Result<PhoneChannel, PhoneTestError> {
     for channel in channels {
-        match post(agent, &channel.request(number, text)) {
+        // Telegram without a linked chat passes the message on.
+        let Some(request) = channel.request(to, text) else {
+            continue;
+        };
+        match post(agent, &request) {
             Answer::Taken => return Ok(channel.name()),
             Answer::Refused => {}
             Answer::Later => return Err(PhoneTestError::Unreachable),
@@ -189,13 +206,13 @@ fn first_taker(
 fn deliver(
     agent: Option<&ureq::Agent>,
     channels: &[Channel],
-    number: Option<&str>,
+    (number, chat): (Option<&str>, Option<i64>),
     text: &str,
 ) -> Delivery {
     let (Some(agent), Some(number)) = (agent, number) else {
         return Delivery::Done(NoticeOutcome::Failed);
     };
-    match first_taker(agent, channels, number, text) {
+    match first_taker(agent, channels, (number, chat), text) {
         Ok(_) => Delivery::Done(NoticeOutcome::Sent),
         Err(PhoneTestError::NotTaken) => Delivery::Done(NoticeOutcome::Failed),
         Err(PhoneTestError::Unreachable) => Delivery::Later,
@@ -210,7 +227,8 @@ impl PhoneTest for Phone {
     fn send_test(&self, number: &MobileNumber, text: &str) -> Result<PhoneChannel, PhoneTestError> {
         let agent = crate::http_client::agent(0, TIMEOUT, false)
             .map_err(|_| PhoneTestError::Unreachable)?;
-        first_taker(&agent, &self.0, number.as_str(), text)
+        // A typed number has no chat, so Telegram passes it on (item 25).
+        first_taker(&agent, &self.0, (number.as_str(), None), text)
     }
 }
 
@@ -235,7 +253,8 @@ fn send_pending(
     let (mut sent, mut failed) = (0, 0);
     for notice in &pending {
         let text = short_notice_text(t, notice, time_zone);
-        let outcome = match deliver(agent.as_ref(), channels, notice.to.as_deref(), &text) {
+        let to = (notice.to.as_deref(), notice.chat);
+        let outcome = match deliver(agent.as_ref(), channels, to, &text) {
             Delivery::Done(outcome) => outcome,
             Delivery::Later => return None,
         };
@@ -339,30 +358,48 @@ mod tests {
             instance: "biblioteca".to_owned(),
         };
         assert_eq!(
-            whatsapp("http://localhost:8080/", evolution).request(NUMBER, "Oi"),
-            Request {
+            whatsapp("http://localhost:8080/", evolution).request((NUMBER, None), "Oi"),
+            Some(Request {
                 url: "http://localhost:8080/message/sendText/biblioteca".to_owned(),
                 header: ("apikey", "secret".to_owned()),
                 body: serde_json::json!({ "number": "5544998765432", "text": "Oi" }),
-            }
+            })
         );
         let json = serde_json::json!({ "number": "5544998765432", "to": NUMBER, "text": "Oi" });
         assert_eq!(
-            whatsapp("https://gw.example.org/send", Gateway::Json).request(NUMBER, "Oi"),
-            Request {
+            whatsapp("https://gw.example.org/send", Gateway::Json).request((NUMBER, None), "Oi"),
+            Some(Request {
                 url: "https://gw.example.org/send".to_owned(),
                 header: ("Authorization", "Bearer secret".to_owned()),
                 body: json,
-            }
+            })
         );
         let long = "a".repeat(200);
-        let cut = sms("https://sms.example.org").request(NUMBER, &long);
+        let cut = sms("https://sms.example.org")
+            .request((NUMBER, None), &long)
+            .unwrap();
         assert_eq!(
             cut.body["text"].as_str().map(|text| text.chars().count()),
             Some(160)
         );
-        let whole = whatsapp("https://gw.example.org", Gateway::Json).request(NUMBER, &long);
+        let whole = whatsapp("https://gw.example.org", Gateway::Json)
+            .request((NUMBER, None), &long)
+            .unwrap();
         assert_eq!(whole.body["text"].as_str(), Some(long.as_str()));
+        // Telegram goes to the linked chat, and passes a number without one on.
+        let bot = Channel::Telegram {
+            api: "https://api.telegram.org/".to_owned(),
+            token: "123:abc".to_owned(),
+        };
+        assert_eq!(bot.request((NUMBER, None), "Oi"), None);
+        assert_eq!(
+            bot.request((NUMBER, Some(77)), "Oi")
+                .map(|request| (request.url, request.body)),
+            Some((
+                "https://api.telegram.org/bot123:abc/sendMessage".to_owned(),
+                serde_json::json!({ "chat_id": 77, "text": "Oi" })
+            ))
+        );
     }
 
     #[test]
@@ -425,7 +462,7 @@ mod tests {
         let (url, served) = gateway(vec![400, 200]);
         let channels = [whatsapp(&url, Gateway::Json), sms(&format!("{url}/sms"))];
         assert_eq!(
-            deliver(Some(&agent), &channels, Some(NUMBER), "Oi"),
+            deliver(Some(&agent), &channels, (Some(NUMBER), None), "Oi"),
             Delivery::Done(NoticeOutcome::Sent)
         );
         assert_eq!(
@@ -435,13 +472,13 @@ mod tests {
         let (url, served) = gateway(vec![503]);
         let channels = [whatsapp(&url, Gateway::Json), sms(&url)];
         assert_eq!(
-            deliver(Some(&agent), &channels, Some(NUMBER), "Oi"),
+            deliver(Some(&agent), &channels, (Some(NUMBER), None), "Oi"),
             Delivery::Later
         );
         assert_eq!(served.join().unwrap().len(), 1);
         let (url, served) = gateway(vec![404]);
         assert_eq!(
-            deliver(Some(&agent), &[sms(&url)], Some(NUMBER), "Oi"),
+            deliver(Some(&agent), &[sms(&url)], (Some(NUMBER), None), "Oi"),
             Delivery::Done(NoticeOutcome::Failed)
         );
         served.join().unwrap();
@@ -450,13 +487,13 @@ mod tests {
     #[test]
     fn without_a_channel_or_a_number_the_notice_fails() {
         assert_eq!(
-            deliver(None, &[], Some(NUMBER), "Oi"),
+            deliver(None, &[], (Some(NUMBER), None), "Oi"),
             Delivery::Done(NoticeOutcome::Failed)
         );
         let agent = crate::http_client::agent(0, TIMEOUT, false).unwrap();
         let channels = [sms("http://127.0.0.1:9")];
         assert_eq!(
-            deliver(Some(&agent), &channels, None, "Oi"),
+            deliver(Some(&agent), &channels, (None, None), "Oi"),
             Delivery::Done(NoticeOutcome::Failed)
         );
     }

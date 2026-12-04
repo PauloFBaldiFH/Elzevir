@@ -606,6 +606,8 @@ pub(crate) async fn send_test(
             match tokio::task::spawn_blocking(move || phone.send_test(&number, &text)).await {
                 Ok(Ok(PhoneChannel::WhatsApp)) => "notices-test-sent-whatsapp",
                 Ok(Ok(PhoneChannel::Sms)) => "notices-test-sent-sms",
+                // A typed number has no chat; the channel never takes the test.
+                Ok(Ok(PhoneChannel::Telegram)) => "notices-test-sent-telegram",
                 Ok(Err(PhoneTestError::NotTaken)) => "notices-test-not-taken",
                 Ok(Err(PhoneTestError::Unreachable)) | Err(_) => "notices-test-unreachable",
             }
