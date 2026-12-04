@@ -89,6 +89,19 @@ const LISTS: &[(&str, &str)] = &[
         "telegram_links",
         "SELECT * FROM telegram_links WHERE patron_id = ?1",
     ),
+    // The patron's guarantors and guarantees, by card number (guarantors.md, item 7).
+    (
+        "guarantors",
+        "SELECT p.cardnumber, g.name, g.relationship FROM patron_guarantors g
+         LEFT JOIN patrons p ON p.id = g.guarantor_id
+         WHERE g.guarantee_id = ?1 ORDER BY g.id",
+    ),
+    (
+        "guarantees",
+        "SELECT p.cardnumber, g.relationship FROM patron_guarantors g
+         JOIN patrons p ON p.id = g.guarantee_id
+         WHERE g.guarantor_id = ?1 ORDER BY g.id",
+    ),
     // Item 10: when the record was opened, its CPF shown or this copy taken, without who
     // did it (the staff member's login is theirs, not the patron's).
     (

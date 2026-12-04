@@ -73,6 +73,16 @@ pub enum PatronCommand {
         /// Whether the loans are renewed automatically.
         on: bool,
     },
+    /// Replaces the patron's guarantors (docs/specs/circulation/guarantors.md, items 3
+    /// and 4).
+    SetGuarantors {
+        /// The guarantee.
+        patron: PatronId,
+        /// Every guarantor, as it should be.
+        guarantors: Vec<elzevir_domain::guarantor::Guarantor>,
+    },
+    /// Replaces the library's list of relationships (guarantors.md, item 1).
+    SetRelationships(Vec<String>),
     /// Anonymizes the patron for good: personal data leaves the record, the reading
     /// history and the audit log; what was lent and owed stays, without a name
     /// (docs/specs/circulation/lgpd.md, items 1 to 7).
@@ -134,6 +144,16 @@ pub enum CategoryChange {
     },
     /// Deletes a category no patron uses.
     Delete(PatronCategoryId),
+    /// Whether the category's patrons have guarantors, and may be guarantors
+    /// (docs/specs/circulation/guarantors.md, item 2).
+    SetGuarantee {
+        /// The category.
+        category: PatronCategoryId,
+        /// Whether its patrons have guarantors.
+        rule: elzevir_domain::guarantor::GuaranteeRule,
+        /// Whether its patrons may be guarantors.
+        may_guarantee: bool,
+    },
 }
 
 /// Whether the library keeps what a patron borrowed after the return.
@@ -247,6 +267,10 @@ pub enum PatronOutput {
     Anonymized(PatronId),
     /// The export of the patron's data was logged.
     Exported(PatronId),
+    /// The patron's guarantors were replaced.
+    GuarantorsSet(PatronId),
+    /// The list of relationships was replaced.
+    RelationshipsSet,
     /// What a run of the retention periods did.
     RetentionApplied(RetentionApplied),
     /// What a write of the Koha migration did.
@@ -367,6 +391,9 @@ pub enum PatronRefusal {
     /// A digest of the checkout or check-in message, which has none.
     #[error("the checkout and check-in messages have no digest")]
     DueNoticeDigest,
+    /// The guarantors break a rule (docs/specs/circulation/guarantors.md, item 4).
+    #[error("{0}")]
+    Guarantors(elzevir_domain::guarantor::GuarantorRefusal),
     /// The values of an additional field break its rule.
     #[error("the values of a patron field are not valid: {1:?}")]
     BadExtra(
@@ -414,6 +441,7 @@ impl PatronRefusal {
             Self::DueNoticeDays => "due-notices-error-days",
             Self::DueNoticeDigest => "due-notices-error-digest",
             Self::BadExtra(_, problem) => problem.message_key(),
+            Self::Guarantors(refusal) => crate::guarantors::message_key(refusal),
         }
     }
 }
@@ -452,6 +480,7 @@ pub fn checked_category(change: CategoryChange) -> Result<CategoryChange, Patron
             }
         }
         CategoryChange::Delete(category) => CategoryChange::Delete(category),
+        change @ CategoryChange::SetGuarantee { .. } => change,
     })
 }
 
@@ -522,6 +551,8 @@ pub struct Patron {
     pub has_password: bool,
     /// The values of the additional fields, by field name, as the record shows them.
     pub extra_lines: Vec<crate::patron_fields::ExtraLine>,
+    /// The patron's guarantors and guarantees (docs/specs/circulation/guarantors.md).
+    pub guarantors: crate::guarantors::Guarantors,
     /// The notices before and on the due date the patron wants
     /// (docs/specs/circulation/due-notices.md).
     pub due_notices: elzevir_domain::due_notice::DueNotices,
@@ -615,6 +646,10 @@ pub struct PatronCategory {
     pub enrolment: Enrolment,
     /// How many patrons are in it.
     pub patrons: u64,
+    /// Whether its patrons have guarantors.
+    pub guarantee: elzevir_domain::guarantor::GuaranteeRule,
+    /// Whether its patrons may be guarantors.
+    pub may_guarantee: bool,
 }
 
 /// What a patron search looks for: a card number or a CPF exactly, and a name in part.
@@ -708,6 +743,21 @@ pub trait PatronDesk: Send + Sync {
     ///
     /// When storage fails.
     fn fields(&self) -> Result<Vec<crate::patron_fields::PatronFieldLine>, PatronDeskError>;
+
+    /// The patron's guarantors and guarantees
+    /// (docs/specs/circulation/guarantors.md, item 6).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn guarantors(&self, id: PatronId) -> Result<crate::guarantors::Guarantors, PatronDeskError>;
+
+    /// The library's list of relationships, in order.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn relationships(&self) -> Result<Vec<String>, PatronDeskError>;
 }
 
 /// `text` trimmed, when it is not empty and fits in `max` characters.

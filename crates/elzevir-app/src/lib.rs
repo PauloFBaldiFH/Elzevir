@@ -22,6 +22,7 @@ pub mod drafts;
 pub mod editing;
 pub mod export;
 pub mod field_search;
+pub mod guarantors;
 pub mod history;
 pub mod hold_reasons;
 pub mod holds;

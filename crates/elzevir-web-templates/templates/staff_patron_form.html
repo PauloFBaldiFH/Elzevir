@@ -5,6 +5,7 @@
 <div class="patron-form">
 <p><a href="/equipe/leitores">{{ t.get("patrons-back") }}</a></p>
 <h1>{{ t.get(title) }}</h1>
+{% if action.ends_with("/editar") %}<p><a href="{{ action.trim_end_matches("/editar") }}/fiadores">{{ t.get("guarantors-title") }}</a></p>{% endif %}
 {% if saved %}<p class="codes-alert codes-saved" role="status">{{ t.get("registries-saved") }}</p>{% endif %}
 {% if let Some(key) = refused %}<p class="codes-alert codes-refused" role="alert">{{ t.get(key) }}</p>{% endif %}
 <form method="post" action="{{ action }}" class="registry-contact">
