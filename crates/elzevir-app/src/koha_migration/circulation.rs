@@ -11,7 +11,7 @@ use jiff::tz::TimeZone;
 use serde::{Deserialize, Serialize};
 
 use super::dump::{Row, Table};
-use super::{KohaPlan, date, number, text};
+use super::{KohaPlan, KohaTransfer, TransferLeftover, date, number, text};
 use crate::holds::Suspension;
 
 /// Most loans or holds in one write command.
@@ -105,6 +105,9 @@ pub struct KohaCirculationBatch {
     pub loans: Vec<KohaLoan>,
     /// Holds to add.
     pub holds: Vec<KohaHold>,
+    /// Open transfers to add, after the holds (transfers.md, item 17).
+    #[serde(default)]
+    pub transfers: Vec<KohaTransfer>,
 }
 
 /// Why a loan or a hold does not come.
@@ -137,6 +140,12 @@ pub struct KohaCirculationMigrated {
     pub loans_left: Vec<(u64, CirculationLeftover)>,
     /// Holds left out, by `reserve_id`.
     pub holds_left: Vec<(u64, CirculationLeftover)>,
+    /// Open transfers added (transfers.md, item 17).
+    pub transfers: usize,
+    /// Open transfers a former run already added.
+    pub transfers_existing: usize,
+    /// Open transfers left out, by `branchtransfer_id`.
+    pub transfers_left: Vec<(u64, TransferLeftover)>,
 }
 
 impl KohaCirculationMigrated {
@@ -147,6 +156,9 @@ impl KohaCirculationMigrated {
         self.already_migrated += other.already_migrated;
         self.loans_left.extend(other.loans_left);
         self.holds_left.extend(other.holds_left);
+        self.transfers += other.transfers;
+        self.transfers_existing += other.transfers_existing;
+        self.transfers_left.extend(other.transfers_left);
     }
 }
 
@@ -309,18 +321,21 @@ fn hold(
 }
 
 impl KohaPlan {
-    /// The writes of loans and holds, at most [`CIRCULATION_PER_COMMAND`] of each.
+    /// The writes of loans, holds and open transfers, at most [`CIRCULATION_PER_COMMAND`]
+    /// of each.
     #[must_use]
     pub fn circulation_batches(&self) -> Vec<KohaCirculationBatch> {
         let mut loans = self.loans.chunks(CIRCULATION_PER_COMMAND);
         let mut holds = self.holds.chunks(CIRCULATION_PER_COMMAND);
+        let mut transfers = self.transfers.chunks(CIRCULATION_PER_COMMAND);
         let mut batches = Vec::new();
         loop {
             let batch = KohaCirculationBatch {
                 loans: loans.next().map(<[_]>::to_vec).unwrap_or_default(),
                 holds: holds.next().map(<[_]>::to_vec).unwrap_or_default(),
+                transfers: transfers.next().map(<[_]>::to_vec).unwrap_or_default(),
             };
-            if batch.loans.is_empty() && batch.holds.is_empty() {
+            if batch.loans.is_empty() && batch.holds.is_empty() && batch.transfers.is_empty() {
                 return batches;
             }
             batches.push(batch);

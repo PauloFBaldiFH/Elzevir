@@ -32,6 +32,7 @@ mod item_statuses;
 mod local_uses;
 mod rules;
 mod transfer_limits;
+mod transfers;
 
 pub use accounts::{
     ACCOUNT_LINES_PER_COMMAND, AccountsRead, KohaAccount, KohaAccountBatch, KohaAccountLine,
@@ -67,6 +68,7 @@ pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
 };
 pub use transfer_limits::{KohaTransferLimit, TransferLimitsLeft};
+pub use transfers::{KohaTransfer, TransferLeftover};
 
 /// Most patrons in one write command (item 16).
 pub const PATRONS_PER_COMMAND: usize = 500;
@@ -351,6 +353,10 @@ pub struct KohaPlan {
     pub transfer_limits: Vec<KohaTransferLimit>,
     /// Limit rows left out, by why.
     pub transfer_limits_left: BTreeMap<TransferLimitsLeft, usize>,
+    /// The open transfers that come, one per Item (transfers.md, item 17).
+    pub transfers: Vec<KohaTransfer>,
+    /// Open transfers left out, by `branchtransfer_id`.
+    pub transfers_left: Vec<(u64, TransferLeftover)>,
 }
 
 /// A patron field, ordered for the report.
@@ -432,6 +438,7 @@ pub fn plan(input: impl BufRead, today: Date, zone: &TimeZone) -> Result<KohaPla
     local_uses::read(&tables.rows, zone, &mut plan);
     rules::read(&tables.rows, &mut plan);
     transfer_limits::read(&tables.rows, &mut plan);
+    transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
     due_notices::read(&tables.rows, &mut plan);

@@ -11,7 +11,7 @@ use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput, Circ
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::desk_day::{
     DayCheck, DeskItem, KohaDay, KohaStep, MAX_STEPS, Step, StepAnswer, StepLevel, checkin_answer,
-    checkout_answer, compare, hold_placed_answer, renew_answer, transfer_answer,
+    checkout_answer, compare, hold_placed_answer, renew_answer, transfer_answer, where_answer,
 };
 use elzevir_app::holds::{CheckinHold, HoldLevel, HoldRequest};
 use elzevir_app::item_status::{ItemStatusChange, ItemStatusDesk, StatusKind};
@@ -178,7 +178,22 @@ fn replay(
             from,
             ignore_hold,
         } => transfer(store, itemnumber, (from.as_deref(), &to, ignore_hold), at),
+        Step::Where { itemnumber } => whereabouts(store, itemnumber),
     }
+}
+
+/// Where the Item is and travels; it changes nothing, so no patron is read.
+fn whereabouts(store: &ElzevirStore, itemnumber: u64) -> Replayed {
+    let Some((holding, transfer)) = store
+        .desk_whereabouts(itemnumber)
+        .map_err(|e| e.to_string())?
+    else {
+        return Ok(Err(format!("the Item {itemnumber} did not come")));
+    };
+    let transfer = transfer
+        .as_ref()
+        .map(|(to, reason)| (to.as_str(), reason.as_str()));
+    answered(store, where_answer(&holding, transfer), None)
 }
 
 fn checkout(

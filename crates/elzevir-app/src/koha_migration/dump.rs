@@ -186,7 +186,22 @@ pub(super) enum Table {
     TransferLimits,
     /// `systempreferences`, only the two that say how the transfer limits apply.
     Preferences,
+    /// `branchtransfers`, only the open ones (transfers.md, item 17).
+    Transfers,
 }
+
+/// The columns of `branchtransfers` kept (transfers.md, item 17).
+const TRANSFERS: &[&str] = &[
+    "branchtransfer_id",
+    "itemnumber",
+    "daterequested",
+    "datesent",
+    "frombranch",
+    "tobranch",
+    "datearrived",
+    "datecancelled",
+    "reason",
+];
 
 /// The preferences the switch reads from `systempreferences`; the others are
 /// `import-koha-prefs`' (transfers.md, item 14).
@@ -285,6 +300,7 @@ impl Table {
             Self::SpecialHolidays => SPECIAL_HOLIDAYS,
             Self::TransferLimits => &["limitid", "tobranch", "frombranch", "itemtype", "ccode"],
             Self::Preferences => &["variable", "value"],
+            Self::Transfers => TRANSFERS,
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -308,6 +324,7 @@ impl Table {
             Self::Statistics => "type",
             Self::TransferLimits => "limitid",
             Self::Preferences => "variable",
+            Self::Transfers => "branchtransfer_id",
             Self::AccountLines => "accountlines_id",
             Self::AttributeTypes => "code",
             Self::AttributeTypeBranches => "bat_code",
@@ -404,6 +421,7 @@ impl Target for KohaTables {
             "statistics" => Some(Table::Statistics),
             "branch_transfer_limits" => Some(Table::TransferLimits),
             "systempreferences" => Some(Table::Preferences),
+            "branchtransfers" => Some(Table::Transfers),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
@@ -453,6 +471,15 @@ impl Target for KohaTables {
                     && value.as_deref().is_some_and(|name| {
                         READ_PREFERENCES.iter().any(|read| read.as_bytes() == name)
                     })
+            })
+        {
+            return Ok(());
+        }
+        // Of `branchtransfers` only the open ones come: the others are history the Elzevir
+        // does not keep.
+        if table == Table::Transfers
+            && cells.iter().any(|(column, value)| {
+                matches!(*column, "datearrived" | "datecancelled") && value.is_some()
             })
         {
             return Ok(());
