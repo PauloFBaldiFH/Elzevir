@@ -31,3 +31,25 @@ The protocol fixtures follow the official [OpenAI Chat Completions request](http
 and [response](https://github.com/openai/openai-python/blob/43b6ff60b2751dcb25167d6b010e603d31b9b5b0/src/openai/types/chat/chat_completion.py),
 and the official [Anthropic Messages request](https://github.com/anthropics/anthropic-sdk-python/blob/002aeffc6647e6980d34c7107f71862017fd30ff/src/anthropic/types/message_create_params.py)
 and [response](https://github.com/anthropics/anthropic-sdk-python/blob/002aeffc6647e6980d34c7107f71862017fd30ff/src/anthropic/types/message.py).
+
+## IA2b HTTPS transport
+
+The server constructs one transport per enabled institution with an exact HTTPS
+API endpoint, its matching protocol, an API credential, and a total deadline
+greater than zero and at most two minutes. Only operator-approved endpoints
+belong here. Callers supply model and text for each exchange. The destination
+and credential are fixed together. Creating a client sends no request.
+
+The client validates the hostname and certificate using system trust roots.
+It accepts DNS names, checks addresses at connection time and connects only
+to the checked public addresses. It refuses mixed public/private answers.
+It disables proxies, redirects, automatic retries and compression. A redirect
+returns its status to the caller. Sensitive headers apply to one request.
+Streaming reads stop at the cap even if the server omits Content-Length.
+The body of an unsuccessful response is never needed for diagnostics.
+
+One in-flight request is permitted per transport. Share the same transport
+across the institution's calls. Overlap returns a busy result immediately.
+Dropping the exchange future cancels local work and releases its permit.
+Timeout or cancellation cannot promise that the provider stopped billing.
+Ordinary catalog operations have no dependency on client construction.
