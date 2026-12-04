@@ -13,6 +13,7 @@ mod authority_station;
 mod batch;
 mod board;
 mod calendar;
+mod card_summary;
 mod catalog;
 mod checkout_slip;
 mod circulation;
@@ -510,10 +511,6 @@ pub fn router(state: AppState) -> Router {
             "/equipe/acervo/instancia/{id}",
             post(editing::edit_instance),
         )
-        .route(
-            "/equipe/acervo/instancia/{id}/campos",
-            get(record_fields::record_fields),
-        )
         .route("/equipe/acervo/matriz/{id}", post(editing::edit_hub))
         .route(
             "/equipe/acervo/matriz/{id}/campos",
@@ -528,6 +525,7 @@ pub fn router(state: AppState) -> Router {
         .route("/equipe/logout", post(staff::log_out))
         .merge(static_routes())
         .merge(export_routes())
+        .merge(block_routes())
         .merge(board_routes())
         .merge(patron_routes())
         .merge(admin_routes())
@@ -634,6 +632,19 @@ fn export_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/instancia/{id}/citacao",
             get(citation::staff),
+        )
+}
+
+/// The read-only fields of a Work or Instance block: in the overview and on focus.
+fn block_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/acervo/instancia/{id}/campos",
+            get(record_fields::record_fields),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/resumo",
+            get(card_summary::card_summary),
         )
 }
 
