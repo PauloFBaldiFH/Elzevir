@@ -51,6 +51,18 @@ pub enum Permission {
 }
 
 impl Permission {
+    /// Every permission, in the order the staff interface lists them.
+    pub const ALL: [Self; 8] = [
+        Self::StaffInterface,
+        Self::Administration,
+        Self::Cataloguing,
+        Self::Circulation,
+        Self::Patrons,
+        Self::ReportStudio,
+        Self::ReportSql,
+        Self::ReportExport,
+    ];
+
     /// Stable name used in storage.
     #[must_use]
     pub const fn as_str(self) -> &'static str {

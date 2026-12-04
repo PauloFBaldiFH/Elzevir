@@ -61,6 +61,7 @@ mod staff_item_grid;
 mod staff_item_status;
 mod staff_notice_rules;
 mod staff_patrons;
+mod staff_profiles;
 mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
@@ -111,6 +112,7 @@ pub use staff_patrons::{
     StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron, StaffPatronCategories,
     StaffPatronFields, StaffPatronForm, StaffPatrons, StatusChip,
 };
+pub use staff_profiles::{MemberView, PermissionBox, ProfileView, StaffProfilesPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
 pub use staff_record_form::{
     AuthorityApproval, AuthorityNote, AuthorityStation, ColumnKind, DraftAnswer, DraftLine,

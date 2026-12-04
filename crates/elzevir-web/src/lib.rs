@@ -71,6 +71,7 @@ mod session;
 mod sru;
 mod staff;
 mod staff_bar;
+mod staff_profiles;
 mod transfer_limits;
 mod transfers;
 
@@ -164,6 +165,7 @@ pub struct AppState {
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
+    staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
     drafts: Option<Arc<draft_station::Drafts>>,
@@ -218,6 +220,7 @@ impl AppState {
             calendar: None,
             notices: None,
             board: None,
+            staff_profiles: None,
             pending: None,
             accounts: None,
             drafts: None,
@@ -329,6 +332,17 @@ impl AppState {
     #[must_use]
     pub fn with_board(mut self, board: Arc<dyn elzevir_app::board::NoticeBoard>) -> Self {
         self.board = Some(board);
+        self
+    }
+
+    /// Connects the staff profiles (docs/specs/operations/staff-profiles.md). Without them
+    /// the profiles page answers 404.
+    #[must_use]
+    pub fn with_staff_profiles(
+        mut self,
+        profiles: Arc<dyn elzevir_app::staff_profiles::StaffProfiles>,
+    ) -> Self {
+        self.staff_profiles = Some(profiles);
         self
     }
 
@@ -612,7 +626,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-opac.js", get(assets::opac_script))
 }
 
-/// Administration: memory report, registries, circulation rules and calendars.
+/// Administration: memory report, registries, staff profiles, circulation rules and calendars.
 fn admin_routes() -> Router<AppState> {
     Router::new()
         .route("/equipe/admin/memory", get(staff::memory))
@@ -640,6 +654,10 @@ fn admin_routes() -> Router<AppState> {
         .route(
             "/equipe/admin/cadastros",
             get(registries::registries).post(registries::change_registry),
+        )
+        .route(
+            "/equipe/admin/perfis",
+            get(staff_profiles::profiles).post(staff_profiles::change),
         )
 }
 

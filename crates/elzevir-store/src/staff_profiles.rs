@@ -1,0 +1,324 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Staff profiles on SQLite (docs/specs/operations/staff-profiles.md). `staff_permissions`
+//! keeps what each account may do; a profile rewrites it for the accounts that follow it.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::staff_profiles::{
+    MAX_PROFILES, ProfileCommand, ProfileError, ProfileId, ProfileName, ProfileOutput,
+    ProfileRefusal, StaffMember, StaffProfile, StaffProfiles, keeps_an_administrator,
+};
+use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
+
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
+
+type Failed = CommandFailed<WriteRefusal>;
+
+fn refused(refusal: ProfileRefusal) -> Failed {
+    CommandFailed::Rejected(WriteRefusal::Profile(refusal))
+}
+
+/// Applies a profile command.
+pub(crate) fn apply(tx: &WriteTx<'_>, command: &ProfileCommand) -> Result<WriteOutput, Failed> {
+    let connection = tx.connection();
+    let before = account_permissions(connection)?;
+    match command {
+        ProfileCommand::Save {
+            profile,
+            name,
+            permissions,
+        } => save(connection, *profile, name, permissions)?,
+        ProfileCommand::Remove(profile) => remove(connection, *profile)?,
+        ProfileCommand::Give { staff, profile } => give(connection, *staff, *profile)?,
+    }
+    let after = account_permissions(connection)?;
+    // Item 6: a change may not take away the last administrator, but an institution that
+    // has none yet (made by hand, or in tests) may still change its profiles.
+    if keeps_an_administrator(before.values()) && !keeps_an_administrator(after.values()) {
+        return Err(refused(ProfileRefusal::LastAdministrator));
+    }
+    let changed = after
+        .into_iter()
+        .filter(|(staff, permissions)| before.get(staff) != Some(permissions))
+        .collect();
+    Ok(WriteOutput::Profile(ProfileOutput { changed }))
+}
+
+fn save(
+    connection: &Connection,
+    profile: Option<ProfileId>,
+    name: &ProfileName,
+    permissions: &BTreeSet<Permission>,
+) -> Result<(), Failed> {
+    if name_taken(connection, profile, name)? {
+        return Err(refused(ProfileRefusal::NameTaken(name.as_str().to_owned())));
+    }
+    let written = if let Some(profile) = profile {
+        connection.execute(
+            "UPDATE staff_profiles SET name = ?1, row_version = row_version + 1 WHERE id = ?2",
+            params![name.as_str(), profile.0],
+        )
+    } else {
+        let count: i64 = connection
+            .query_row("SELECT count(*) FROM staff_profiles", [], |row| row.get(0))
+            .map_err(StoreError::from)?;
+        if usize::try_from(count).unwrap_or(usize::MAX) >= MAX_PROFILES {
+            return Err(refused(ProfileRefusal::TooMany));
+        }
+        connection.execute(
+            "INSERT INTO staff_profiles (name) VALUES (?1)",
+            params![name.as_str()],
+        )
+    };
+    let id = match written {
+        Ok(0) => return Err(refused(ProfileRefusal::UnknownProfile)),
+        Ok(_) => profile.map_or_else(|| connection.last_insert_rowid(), |profile| profile.0),
+        Err(rusqlite::Error::SqliteFailure(error, _))
+            if error.code == ErrorCode::ConstraintViolation =>
+        {
+            return Err(refused(ProfileRefusal::NameTaken(name.as_str().to_owned())));
+        }
+        Err(error) => return Err(StoreError::from(error).into()),
+    };
+    connection
+        .execute(
+            "DELETE FROM staff_profile_permissions WHERE profile_id = ?1",
+            params![id],
+        )
+        .map_err(StoreError::from)?;
+    for permission in permissions {
+        connection
+            .execute(
+                "INSERT INTO staff_profile_permissions (profile_id, permission) VALUES (?1, ?2)",
+                params![id, permission.as_str()],
+            )
+            .map_err(StoreError::from)?;
+    }
+    let mut members = connection
+        .prepare("SELECT staff_id FROM staff_profile_members WHERE profile_id = ?1")
+        .map_err(StoreError::from)?;
+    let members = members
+        .query_map(params![id], |row| row.get::<_, i64>(0))
+        .and_then(Iterator::collect::<Result<Vec<_>, _>>)
+        .map_err(StoreError::from)?;
+    for staff in members {
+        follow(connection, staff, id)?;
+    }
+    Ok(())
+}
+
+/// Whether another profile has `name`, without regard to case. SQLite's `NOCASE` folds
+/// only ASCII letters, so the comparison is made here, for names such as "Balcão".
+fn name_taken(
+    connection: &Connection,
+    profile: Option<ProfileId>,
+    name: &ProfileName,
+) -> Result<bool, StoreError> {
+    let wanted = name.as_str().to_lowercase();
+    let mut statement = connection.prepare_cached("SELECT id, name FROM staff_profiles")?;
+    let names = statement.query_map([], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+    })?;
+    for row in names {
+        let (id, stored) = row?;
+        if Some(ProfileId(id)) != profile && stored.to_lowercase() == wanted {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+fn remove(connection: &Connection, profile: ProfileId) -> Result<(), Failed> {
+    let accounts: u32 = connection
+        .query_row(
+            "SELECT count(*) FROM staff_profile_members WHERE profile_id = ?1",
+            params![profile.0],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if accounts > 0 {
+        return Err(refused(ProfileRefusal::InUse(accounts)));
+    }
+    let removed = connection
+        .execute(
+            "DELETE FROM staff_profiles WHERE id = ?1",
+            params![profile.0],
+        )
+        .map_err(StoreError::from)?;
+    if removed == 0 {
+        return Err(refused(ProfileRefusal::UnknownProfile));
+    }
+    Ok(())
+}
+
+fn give(connection: &Connection, staff: StaffId, profile: ProfileId) -> Result<(), Failed> {
+    let known = |sql: &str, id: i64| {
+        connection
+            .query_row(sql, params![id], |_| Ok(()))
+            .optional()
+            .map(|found| found.is_some())
+            .map_err(StoreError::from)
+    };
+    if !known("SELECT 1 FROM staff_accounts WHERE id = ?1", staff.0)? {
+        return Err(refused(ProfileRefusal::UnknownAccount));
+    }
+    if !known("SELECT 1 FROM staff_profiles WHERE id = ?1", profile.0)? {
+        return Err(refused(ProfileRefusal::UnknownProfile));
+    }
+    connection
+        .execute(
+            "INSERT INTO staff_profile_members (staff_id, profile_id) VALUES (?1, ?2)
+             ON CONFLICT (staff_id) DO UPDATE SET profile_id = excluded.profile_id",
+            params![staff.0, profile.0],
+        )
+        .map_err(StoreError::from)?;
+    follow(connection, staff.0, profile.0)
+}
+
+/// Replaces the permissions of account `staff` with those of `profile`.
+fn follow(connection: &Connection, staff: i64, profile: i64) -> Result<(), Failed> {
+    connection
+        .execute(
+            "DELETE FROM staff_permissions WHERE staff_id = ?1",
+            params![staff],
+        )
+        .map_err(StoreError::from)?;
+    connection
+        .execute(
+            "INSERT INTO staff_permissions (staff_id, permission)
+             SELECT ?1, permission FROM staff_profile_permissions WHERE profile_id = ?2",
+            params![staff, profile],
+        )
+        .map_err(StoreError::from)?;
+    connection
+        .execute(
+            "UPDATE staff_accounts SET row_version = row_version + 1 WHERE id = ?1",
+            params![staff],
+        )
+        .map_err(StoreError::from)?;
+    Ok(())
+}
+
+fn permission(name: &str) -> Result<Permission, rusqlite::Error> {
+    Permission::from_name(name).ok_or_else(|| {
+        rusqlite::Error::FromSqlConversionFailure(
+            1,
+            rusqlite::types::Type::Text,
+            format!("unknown permission `{name}`").into(),
+        )
+    })
+}
+
+/// Every account's permissions, even an account with none.
+fn account_permissions(
+    connection: &Connection,
+) -> Result<BTreeMap<StaffId, BTreeSet<Permission>>, StoreError> {
+    let mut statement = connection.prepare_cached(
+        "SELECT a.id, p.permission FROM staff_accounts a
+         LEFT JOIN staff_permissions p ON p.staff_id = a.id",
+    )?;
+    let mut accounts: BTreeMap<StaffId, BTreeSet<Permission>> = BTreeMap::new();
+    let rows = statement.query_map([], |row| {
+        Ok((row.get::<_, i64>(0)?, row.get::<_, Option<String>>(1)?))
+    })?;
+    for row in rows {
+        let (staff, name) = row?;
+        let permissions = accounts.entry(StaffId(staff)).or_default();
+        if let Some(name) = name {
+            permissions.insert(permission(&name)?);
+        }
+    }
+    Ok(accounts)
+}
+
+fn unavailable(error: &impl ToString) -> ProfileError {
+    ProfileError::Unavailable(error.to_string())
+}
+
+fn read_profiles(connection: &Connection) -> Result<Vec<StaffProfile>, rusqlite::Error> {
+    let mut statement = connection.prepare_cached(
+        "SELECT id, name, (SELECT count(*) FROM staff_profile_members m WHERE m.profile_id = p.id)
+         FROM staff_profiles p ORDER BY name COLLATE NOCASE, id",
+    )?;
+    let mut profiles = statement
+        .query_map([], |row| {
+            Ok(StaffProfile {
+                id: ProfileId(row.get(0)?),
+                name: row.get(1)?,
+                permissions: BTreeSet::new(),
+                accounts: row.get(2)?,
+            })
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut statement = connection
+        .prepare_cached("SELECT permission FROM staff_profile_permissions WHERE profile_id = ?1")?;
+    for profile in &mut profiles {
+        for name in statement.query_map(params![profile.id.0], |row| row.get::<_, String>(0))? {
+            profile.permissions.insert(permission(&name?)?);
+        }
+    }
+    Ok(profiles)
+}
+
+fn read_members(connection: &Connection) -> Result<Vec<StaffMember>, StoreError> {
+    let mut permissions = account_permissions(connection)?;
+    let mut statement = connection.prepare_cached(
+        "SELECT a.id, a.login, m.profile_id FROM staff_accounts a
+         LEFT JOIN staff_profile_members m ON m.staff_id = a.id ORDER BY a.login",
+    )?;
+    let members = statement
+        .query_map([], |row| {
+            Ok((
+                StaffId(row.get(0)?),
+                row.get::<_, String>(1)?,
+                row.get::<_, Option<i64>>(2)?,
+            ))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(members
+        .into_iter()
+        .map(|(id, login, profile)| StaffMember {
+            id,
+            login,
+            profile: profile.map(ProfileId),
+            permissions: permissions.remove(&id).unwrap_or_default(),
+        })
+        .collect())
+}
+
+impl StaffProfiles for ElzevirStore {
+    fn profiles(&self) -> Result<Vec<StaffProfile>, ProfileError> {
+        self.readers()
+            .read(read_profiles)
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn members(&self) -> Result<Vec<StaffMember>, ProfileError> {
+        self.readers()
+            .read(read_members)
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn change(
+        &self,
+        actor: StaffId,
+        command: ProfileCommand,
+    ) -> Result<ProfileOutput, ProfileError> {
+        let pending = self
+            .submit_as(actor.0, WriteCommand::Staff(StaffCommand::Profile(command)))
+            .map_err(|error| match error {
+                SubmitError::Busy => ProfileError::Busy,
+                SubmitError::Closed => unavailable(&error),
+            })?;
+        match pending.wait() {
+            Ok(WriteOutput::Profile(output)) => Ok(output),
+            Ok(_) => Err(unavailable(&"the writer answered with another result")),
+            Err(CommandFailed::Rejected(WriteRefusal::Profile(refusal))) => {
+                Err(ProfileError::Refused(refusal))
+            }
+            Err(failure) => Err(unavailable(&failure)),
+        }
+    }
+}

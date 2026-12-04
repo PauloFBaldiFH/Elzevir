@@ -243,7 +243,7 @@ const MODULES: [LinkEntry; 10] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 10] = [
+const TOOLS: [LinkEntry; 11] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -312,6 +312,13 @@ const TOOLS: [LinkEntry; 10] = [
         "mod-calendar",
         "admin",
         Some("/equipe/admin/calendario"),
+        administers,
+    ),
+    link(
+        "tool-staff-profiles",
+        "mod-admin",
+        "admin",
+        Some("/equipe/admin/perfis"),
         administers,
     ),
 ];

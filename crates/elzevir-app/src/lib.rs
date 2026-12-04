@@ -60,6 +60,7 @@ pub mod search;
 pub mod self_check;
 pub mod sru;
 pub mod staff;
+pub mod staff_profiles;
 pub mod statement_rows;
 pub mod suggestions;
 pub mod transfers;
