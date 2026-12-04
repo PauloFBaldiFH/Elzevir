@@ -182,7 +182,6 @@ fn change_category(
                     "SELECT (SELECT count(*) FROM patrons WHERE category_id = ?1)
                           + (SELECT count(*) FROM circulation_rules WHERE category_id = ?1)
                           + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
-                          + (SELECT count(*) FROM hold_notice_preferences WHERE category_id = ?1)
                           + (SELECT count(*) FROM due_notice_preferences WHERE category_id = ?1)
                           + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)",
                     [category.0],

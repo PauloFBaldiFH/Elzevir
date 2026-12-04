@@ -263,12 +263,10 @@ fn due_notices_by_koha_numbers(store: &ElzevirStore) {
     .parse()
     .unwrap();
     let notices = DueNotices {
-        advance: Some(AdvanceNotice {
-            days: 5,
-            digest: false,
-        }),
+        advance: Some(AdvanceNotice::email(5, false)),
         due: None,
         renewal: None,
+        ..DueNotices::default()
     };
     run(
         store,
@@ -309,7 +307,7 @@ fn auto_renewals_by_koha_numbers(store: &ElzevirStore) {
         PatronCommand::SetDueNotices {
             patron: PatronId(id),
             notices: DueNotices {
-                renewal: Some(DueNotice { digest: true }),
+                renewal: Some(DueNotice::email(true)),
                 ..DueNotices::default()
             },
         },

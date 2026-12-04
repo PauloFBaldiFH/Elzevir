@@ -23,7 +23,9 @@ use elzevir_app::patrons::{
 };
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::circulation_rules::RuleScopeKey;
-use elzevir_domain::due_notice::{AdvanceNotice, DueNotice, DueNotices, DueNoticesError};
+use elzevir_domain::due_notice::{
+    AdvanceNotice, DueNotice, DueNotices, DueNoticesError, Transports,
+};
 use elzevir_domain::patron::{Enrolment, PatronCategoryId, PatronId};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Zoned;
@@ -42,11 +44,10 @@ fn at(day: &str) -> Zoned {
         .unwrap()
 }
 
-const fn before(days: u8, digest: bool) -> DueNotices {
+fn before(days: u8, digest: bool) -> DueNotices {
     DueNotices {
-        advance: Some(AdvanceNotice { days, digest }),
-        due: None,
-        renewal: None,
+        advance: Some(AdvanceNotice::email(days, digest)),
+        ..DueNotices::default()
     }
 }
 
@@ -318,12 +319,10 @@ fn a_digest_comes_from_home_and_the_due_day_has_its_own_notice() {
         .set(
             DueNoticeOwner::Patron(ana),
             DueNotices {
-                advance: Some(AdvanceNotice {
-                    days: 2,
-                    digest: true,
-                }),
-                due: Some(DueNotice { digest: false }),
+                advance: Some(AdvanceNotice::email(2, true)),
+                due: Some(DueNotice::email(false)),
                 renewal: None,
+                ..DueNotices::default()
             },
         )
         .unwrap();
@@ -360,8 +359,9 @@ fn a_patron_without_an_address_gets_a_failed_notice() {
             DueNoticeOwner::Patron(ana),
             DueNotices {
                 advance: None,
-                due: Some(DueNotice { digest: true }),
+                due: Some(DueNotice::email(true)),
                 renewal: None,
+                ..DueNotices::default()
             },
         )
         .unwrap();
@@ -457,4 +457,86 @@ fn bad_days_and_unknown_owners_are_refused_and_a_category_in_use_stays() {
         ),
         "{done:?}"
     );
+}
+
+/// docs/specs/circulation/message-preferences.md, items 1 to 4: the six messages with
+/// their transports, a new patron's copy, and no digest for the checkout or check-in.
+#[test]
+fn the_six_messages_keep_their_transports() {
+    let library = library();
+    let sms = Transports {
+        email: false,
+        sms: true,
+    };
+    let all = DueNotices {
+        advance: Some(AdvanceNotice {
+            days: 2,
+            digest: true,
+            by: Transports {
+                email: true,
+                sms: true,
+            },
+        }),
+        due: Some(DueNotice::email(false)),
+        renewal: Some(DueNotice::email(true)),
+        hold: Some(DueNotice {
+            digest: true,
+            by: sms,
+        }),
+        checkout: Some(DueNotice::email(false)),
+        checkin: Some(DueNotice {
+            digest: false,
+            by: sms,
+        }),
+    };
+    library
+        .set(DueNoticeOwner::Category(library.category), all)
+        .unwrap();
+    let ana = library.patron("1", Some("ana@example.org"));
+    let read = |owner| library.store.due_notices(owner).unwrap();
+    assert_eq!(read(DueNoticeOwner::Patron(ana)), all);
+    let digest = DueNotices {
+        checkin: Some(DueNotice::email(true)),
+        ..DueNotices::default()
+    };
+    assert_eq!(
+        refusal(library.set(DueNoticeOwner::Patron(ana), digest)),
+        WriteRefusal::Patrons(PatronRefusal::DueNoticeDigest)
+    );
+    assert_eq!(read(DueNoticeOwner::Patron(ana)), all);
+}
+
+/// Message preferences, item 8: migration 93 keeps the stored notices and turns a
+/// category's hold notice, print alone included, into a hold preference by e-mail for the
+/// category and each of its patrons.
+#[test]
+fn migration_93_turns_the_category_hold_notice_into_preferences() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"));
+    let bia = library.patron("2", None);
+    library
+        .set(DueNoticeOwner::Patron(ana), before(3, false))
+        .unwrap();
+    let connection = rusqlite::Connection::open(library.dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute(
+            "INSERT INTO hold_notice_preferences (category_id, email, print) VALUES (?1, 0, 1)",
+            [library.category.0],
+        )
+        .unwrap();
+    connection
+        .execute_batch(include_str!("../src/message_preferences.sql"))
+        .unwrap();
+    drop(connection);
+    let hold = Some(DueNotice::email(false));
+    let read = |owner| library.store.due_notices(owner).unwrap();
+    assert_eq!(
+        read(DueNoticeOwner::Patron(ana)),
+        DueNotices {
+            hold,
+            ..before(3, false)
+        }
+    );
+    assert_eq!(read(DueNoticeOwner::Patron(bia)).hold, hold);
+    assert_eq!(read(DueNoticeOwner::Category(library.category)).hold, hold);
 }

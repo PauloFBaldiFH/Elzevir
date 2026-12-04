@@ -642,10 +642,6 @@ fn admin_routes() -> Router<AppState> {
             "/equipe/admin/avisos",
             get(notice_rules::notices).post(notice_rules::set_overdue_rule),
         )
-        .route(
-            "/equipe/admin/avisos/reservas",
-            post(notice_rules::set_hold_notices),
-        )
         .route("/equipe/admin/avisos/textos", post(notice_rules::set_text))
         .route(
             "/equipe/admin/avisos/vencimento",

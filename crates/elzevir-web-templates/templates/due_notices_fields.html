@@ -17,3 +17,15 @@
     <label><input type="checkbox" name="renovacao_resumo{{ due.suffix }}" value="1"{% if due.renewal.digest %} checked{% endif %}> {{ t.get("due-notices-renewal-digest") }}</label>
   </div>
 </div>
+<div class="due-notice">
+  <label class="due-notice-main"><input type="checkbox" name="reserva{{ due.suffix }}" value="1"{% if due.hold.chosen %} checked{% endif %}> {{ t.get("due-notices-hold") }}</label>
+  <div class="due-notice-options">
+    <label><input type="checkbox" name="reserva_resumo{{ due.suffix }}" value="1"{% if due.hold.digest %} checked{% endif %}> {{ t.get("due-notices-hold-digest") }}</label>
+  </div>
+</div>
+<div class="due-notice">
+  <label class="due-notice-main"><input type="checkbox" name="emprestimo{{ due.suffix }}" value="1"{% if due.checkout.chosen %} checked{% endif %}> {{ t.get("due-notices-checkout") }}</label>
+</div>
+<div class="due-notice">
+  <label class="due-notice-main"><input type="checkbox" name="devolucao{{ due.suffix }}" value="1"{% if due.checkin.chosen %} checked{% endif %}> {{ t.get("due-notices-checkin") }}</label>
+</div>
