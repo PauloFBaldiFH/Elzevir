@@ -28,8 +28,8 @@ use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListReader};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_web_templates::{
-    AuthorityLine, BatchChoices, Cord, FacetStrip, FamilyLine, HubLine, I18n, InstanceLine,
-    PillLine, ScanLine, SignalCountLine, StaffCatalog, WorkLine, url_encode,
+    AuthorityLine, BatchChoices, CompactMeta, Cord, FacetStrip, FamilyLine, HubLine, I18n,
+    InstanceLine, PillLine, ScanLine, SignalCountLine, StaffCatalog, WorkLine, url_encode,
 };
 use serde::Deserialize;
 
@@ -583,6 +583,19 @@ pub(crate) fn request_origin(state: &AppState, headers: &HeaderMap) -> Option<St
     valid.then(|| format!("{scheme}://{host}"))
 }
 
+/// The other title, forms, audience, coverage and summary of the family's first Work.
+fn compact_meta(row: &FamilyRow) -> CompactMeta {
+    row.works
+        .first()
+        .map_or_else(CompactMeta::default, |work| CompactMeta {
+            other_title: work.other_titles.first().cloned(),
+            genres: (!work.genres.is_empty()).then(|| work.genres.join(" / ")),
+            audience: work.audience.clone(),
+            coverage: (!work.coverage.is_empty()).then(|| work.coverage.join(" / ")),
+            summary: work.summary.clone(),
+        })
+}
+
 fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
     let hub = match (row.cursor.head, &row.hub_title) {
         (FamilyHead::Hub(id), Some(title)) => Some(HubLine {
@@ -676,15 +689,29 @@ fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
         icon: instances()
             .find_map(|instance| instance.material.content)
             .map_or(NO_CONTENT, |kind| content_badge(kind).icon),
-        classification: first_work.and_then(|work| work.classification.clone()),
+        call_number: shelf_call_number(row),
+        meta: compact_meta(row),
         instances: instances().count(),
-        items: instances().map(|instance| instance.items).sum(),
-        available: instances().map(|instance| instance.available).sum(),
         open: false,
         authorities,
         hub,
         works,
     }
+}
+
+/// The whole call number of the family's first Item that has one, as on the shelf; the
+/// first Work's classification when no Item has one (listing.md, item 27).
+fn shelf_call_number(row: &FamilyRow) -> Option<String> {
+    row.works
+        .iter()
+        .flat_map(|work| work.instances.iter())
+        .flat_map(|instance| instance.pills.iter())
+        .find_map(|pill| pill.call_number.clone())
+        .or_else(|| {
+            row.works
+                .first()
+                .and_then(|work| work.classification.clone())
+        })
 }
 
 fn work_line(work: &WorkRow, cords: Vec<Cord>, codes: &CodeLists, t: &I18n) -> WorkLine {
@@ -709,17 +736,38 @@ fn work_line(work: &WorkRow, cords: Vec<Cord>, codes: &CodeLists, t: &I18n) -> W
     }
 }
 
+/// The publication as ISBD writes it: `place : publisher, date`.
+pub(crate) fn imprint(
+    place: Option<&str>,
+    publisher: Option<&str>,
+    date: Option<&str>,
+) -> Option<String> {
+    let mut text = String::new();
+    for (part, separator) in [(place, ""), (publisher, " : "), (date, ", ")] {
+        if let Some(part) = part {
+            if !text.is_empty() {
+                text.push_str(separator);
+            }
+            text.push_str(part);
+        }
+    }
+    (!text.is_empty()).then_some(text)
+}
+
 fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> InstanceLine {
-    let imprint = match (&instance.publisher, &instance.date) {
-        (Some(publisher), Some(date)) => Some(format!("{publisher}, {date}")),
-        (Some(only), None) | (None, Some(only)) => Some(only.clone()),
-        (None, None) => None,
-    };
+    let imprint = imprint(
+        instance.place.as_deref(),
+        instance.publisher.as_deref(),
+        instance.date.as_deref(),
+    );
     InstanceLine {
         id: instance.id.0,
         title: instance.title.clone(),
         edition: instance.edition.clone(),
         imprint,
+        extent: instance.extent.clone(),
+        responsibility: instance.responsibility.clone(),
+        series: instance.series.clone(),
         isbn: instance.isbn.clone(),
         material: material_badges(instance.material),
         icon: item_icon(instance.material),
@@ -756,6 +804,7 @@ pub(crate) fn pill_line(pill: &ItemPill, codes: &CodeLists, t: &I18n) -> PillLin
         signal_class,
         signal_key,
         signal_icon: signal_icon(pill.signal),
+        barcode: pill.barcode.clone(),
         item: pill.id.0,
         lendable: pill.signal == ShelfSignal::Available && pill.barcode.is_some(),
         due: pill.due.map(|day| crate::patrons::shown(t, day)),

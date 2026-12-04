@@ -403,19 +403,75 @@ main:has(.wide) { max-width: none; padding: 0; }
 .facet-clear { color: var(--text-muted); }
 .families { list-style: none; padding: 0; margin: 0; }
 .family { content-visibility: auto; contain-intrinsic-size: auto 3.5rem; }
-/* The compact row (spec de UI §20 item 2): the summary of the family's <details>. */
+/* The compact card (listing.md, item 27; catalog review sketch): the summary of the
+   family's <details>. The Work on the left, its Instances and Items on the right, in the
+   order and colours of the canvas. Inside <summary> only phrasing elements are allowed,
+   so every part is a span laid out by grid. */
 .family-row {
-  display: grid; grid-template-columns: 18px 20px minmax(0, 2.4fr) minmax(0, 1.4fr) 7rem minmax(0, 1fr);
-  gap: 14px; align-items: center;
-  margin: 6px 0; padding: 9px 12px;
-  border: 1px solid var(--elzevir-color-border); border-radius: 12px;
-  background: var(--card-bg); box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  display: grid; grid-template-columns: minmax(18rem, 23rem) minmax(0, 1fr);
+  margin: 10px 0; padding: 0; overflow: hidden;
+  border: 1.5px solid var(--work-border); border-radius: 10px;
+  background: var(--card-bg); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
   list-style: none; cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .family-row::-webkit-details-marker { display: none; }
-.family-row:hover { border-color: var(--work-border); }
+.family-row:hover { border-color: var(--work-accent); box-shadow: 0 4px 14px rgba(37, 99, 235, 0.08); }
 .family-row:focus-visible { outline: 2px solid var(--work-accent); outline-offset: 1px; }
-.family-focus[open] > .family-row { border-color: var(--work-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--work-accent) 18%, transparent); }
+.family-focus[open] > .family-row { grid-template-columns: minmax(0, 1fr); border-color: var(--work-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--work-accent) 18%, transparent); }
+/* Open, the canvas below shows everything: the card shrinks to its first line and title. */
+.family-focus[open] > .family-row .compact-editions,
+.family-focus[open] > .family-row .row-agents,
+.family-focus[open] > .family-row .row-shape { display: none; }
+.compact-work {
+  --pill-bg: var(--work-pill); --pill-text: var(--work-accent);
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  padding: 12px 14px; border-right: 1px solid var(--elzevir-color-border);
+}
+.family-focus[open] > .family-row .compact-work { border-right: 0; }
+.compact-work-top { display: flex; align-items: center; gap: 7px; min-width: 0; padding-bottom: 8px; border-bottom: 1px solid color-mix(in srgb, var(--elzevir-color-border) 60%, transparent); }
+.compact-work-top .row-class { margin-left: auto; }
+.row-other-title { font-size: 0.74rem; color: var(--text-muted); }
+.row-meta { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 0.74rem; color: var(--text-muted); }
+.row-meta strong { color: var(--text-main); font-weight: 600; }
+.row-summary { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 0.74rem; line-height: 1.45; color: var(--text-muted); }
+.compact-responsibility { font-size: 0.74rem; color: var(--text-main); }
+.family-focus[open] > .family-row .row-summary { display: none; }
+.family-focus[open] > .family-row .row-other-title,
+.family-focus[open] > .family-row .row-meta { display: none; }
+.compact-editions {
+  display: flex; flex-direction: column; gap: 8px; min-width: 0;
+  padding: 10px 12px; background: color-mix(in srgb, var(--card-bg) 97%, var(--text-muted));
+}
+.compact-instance {
+  --pill-bg: var(--inst-pill); --pill-text: var(--inst-accent);
+  display: grid; grid-template-columns: 48px minmax(0, 1.2fr) minmax(0, 1fr); gap: 13px; align-items: start;
+  padding: 10px 13px; border-radius: 8px;
+  border: 1.5px solid var(--inst-border); box-shadow: 0 0 0 1px #fde047; background: var(--card-bg);
+}
+.compact-instance.found { box-shadow: 0 0 0 1px #fde047, 0 0 0 4px color-mix(in srgb, var(--inst-accent) 25%, transparent); }
+.compact-cover { width: 48px; min-width: 48px; height: 68px; font-size: 0.45rem; }
+.compact-instance-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 0.78rem; }
+.compact-instance-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 4px; border-bottom: 1px solid color-mix(in srgb, var(--elzevir-color-border) 60%, transparent); font-size: 0.85rem; }
+.compact-instance-head .badge-icon { width: 14px; height: 14px; color: var(--inst-accent); }
+.compact-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--text-muted); overflow-wrap: anywhere; }
+.compact-meta strong { color: var(--text-main); font-weight: 600; }
+.compact-meta .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text-main); }
+.compact-none { color: var(--text-muted); font-style: italic; }
+.compact-items { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.compact-items .items-summary { font-size: 0.74rem; padding: 0 2px 3px; }
+.compact-pill-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.compact-pill {
+  display: flex; flex: 1; align-items: center; gap: 6px; min-width: 0;
+  padding: 4px 9px; border: 1px solid var(--signal-border); border-radius: 6px;
+  background: var(--signal-bg); color: var(--signal-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; font-weight: 600;
+}
+.compact-pill-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.compact-pill .pill-due { flex: none; font-family: inherit; font-size: 0.66rem; font-weight: 500; opacity: 0.85; }
+.pill-barcode { margin-left: auto; flex: none; font-size: 0.66rem; font-weight: 500; opacity: 0.7; }
+.compact-more { flex: none; padding: 3px 7px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; background: var(--card-bg); color: var(--text-muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.7rem; font-weight: 700; }
+.compact-more-instances { align-self: flex-start; }
 .family-select { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--elzevir-color-primary); }
 .selection-bar { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin: 10px 0 0; padding: 8px 12px; border: 1px solid var(--elzevir-color-primary); border-radius: 10px; background: var(--card-bg); font-size: 0.85rem; }
 .selection-bar[hidden] { display: none; }
@@ -434,14 +490,14 @@ main:has(.wide) { max-width: none; padding: 0; }
 .batch-items-errors:empty { display: none; }
 .batch-items-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
 .row-icon { width: 18px; height: 18px; color: var(--text-muted); }
-.row-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.row-title { font-size: 1rem; line-height: 1.3; }
 .row-shape { color: var(--text-muted); font-size: 0.82rem; }
 .row-hub { margin-left: 4px; padding: 0 6px; border-radius: 6px; background: var(--hub-pill); color: var(--hub-accent); font-size: 0.65rem; font-weight: 800; text-transform: uppercase; }
-.row-agents { display: flex; gap: 4px; overflow: hidden; }
-.chip.chip-agent { margin: 0; padding: 1px 8px; border-radius: 999px; border-color: var(--auth-border); background: var(--auth-bg); color: var(--auth-accent); font-size: 0.74rem; white-space: nowrap; }
-.row-class { font-size: 0.82rem; font-weight: 600; }
-.row-avail { justify-self: start; padding: 1px 8px; border: 1.5px solid var(--hub-border); border-radius: 999px; font-size: 0.76rem; font-weight: 700; color: var(--text-muted); }
-.row-avail.signal-available { border-color: var(--signal-border); background: var(--signal-bg); color: var(--signal-text); }
+.row-agents { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip.chip-subject { margin: 0; padding: 2px 9px; border-radius: 999px; border-color: var(--auth-border); background: var(--auth-bg); color: var(--auth-accent); font-size: 0.74rem; font-weight: 500; }
+.chip.chip-agent { margin: 0; padding: 2px 9px; border-radius: 999px; border-color: var(--auth-border); background: var(--auth-bg); color: var(--auth-accent); font-size: 0.74rem; font-weight: 500; white-space: nowrap; }
+.chip.chip-agent .badge-icon, .chip.chip-subject .badge-icon { color: var(--auth-accent); }
+.row-class { font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
 /* The focused family: its blocks and cords. */
 .family-grid {
   position: relative;
@@ -558,7 +614,6 @@ a.field-value:hover { text-decoration: underline; }
 .item-icon { flex: none; width: 16px; height: 16px; color: var(--signal-border, var(--text-muted)); }
 .material-badge { display: inline-flex; align-items: center; gap: 4px; margin-right: 8px; }
 .material-badge .badge-icon { flex: none; width: 16px; height: 16px; color: var(--text-muted); }
-.item-signal { flex: none; font-weight: 800; }
 /* The signal's own icon (bibframe-completo.md, item 17b): a padlock for local use, so the state
    never rests on colour alone. */
 .signal-icon { flex: none; width: 14px; height: 14px; margin-right: 3px; vertical-align: -2px; color: var(--signal-border, var(--text-muted)); }
@@ -569,7 +624,6 @@ a.field-value:hover { text-decoration: underline; }
 a.chip-identifier:hover { text-decoration: underline; }
 .entity-pill .badge-icon { width: 12px; height: 12px; margin-right: 4px; vertical-align: -2px; }
 .items .badge-icon { width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
-.item-signal::after { content: " ·"; font-weight: 600; opacity: 0.6; }
 .item-pill.more-items { justify-content: center; border: 1.5px dashed var(--inst-accent); background: var(--hub-bg); font-weight: 700; }
 .item-pill.more-items a { color: inherit; text-decoration: none; }
 .item-pill.item-none { border-style: dashed; color: var(--text-muted); font-weight: 500; }
@@ -587,9 +641,15 @@ a.chip-identifier:hover { text-decoration: underline; }
 .next-page { padding: 22px 0; text-align: center; }
 @media (max-width: 60rem) {
   .family-grid, .family-grid.no-hub, .catalog.hide-hub .family-grid, .catalog.hide-auth .family-grid,
-  .catalog.hide-auth .family-grid.no-hub, .catalog.hide-auth.hide-hub .family-grid { grid-template-columns: 1fr; gap: 12px; }
-  .family-row { grid-template-columns: 18px 20px minmax(0, 1fr) auto; }
-  .row-agents, .row-class { display: none; }
+  .catalog.hide-auth .family-grid.no-hub, .catalog.hide-auth.hide-hub .family-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .family-row { grid-template-columns: minmax(0, 1fr); }
+  .compact-work { border-right: 0; border-bottom: 1px solid var(--elzevir-color-border); }
+  .compact-instance { grid-template-columns: 48px minmax(0, 1fr); }
+  .compact-items { grid-column: 1 / -1; }
+  .catalog-search { flex-basis: 100%; min-width: 0; }
+  .catalog-search input { min-width: 0; }
+  .track { min-width: 0; }
+  .card-top { justify-content: flex-start; }
   .track-editions { grid-column: auto; grid-template-columns: 1fr; }
   .track-editions > .col-header + .col-header { display: none; }
   .track-auth { flex-direction: row; flex-wrap: wrap; }

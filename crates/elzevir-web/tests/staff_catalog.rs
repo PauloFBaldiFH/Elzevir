@@ -77,6 +77,11 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             main_agent: Some(elzevir_domain::catalog::AgentId(1)),
             classification: Some("869.3".to_owned()),
             languages: vec!["por".to_owned()],
+            other_titles: vec!["Senhor Casmurro".to_owned()],
+            genres: vec!["Romance".to_owned(), "Ficção".to_owned()],
+            audience: Some("Adulto".to_owned()),
+            summary: Some("Bentinho recorda Capitu.".to_owned()),
+            coverage: vec!["Rio de Janeiro (RJ)".to_owned()],
             subjects: vec![elzevir_app::listing::ShownSubject {
                 id: elzevir_domain::catalog::SubjectId(1),
                 kind: elzevir_domain::catalog::SubjectKind::Topic,
@@ -87,6 +92,10 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                 version: 1,
                 title: title.to_owned(),
                 edition: None,
+                place: Some("Rio de Janeiro".to_owned()),
+                extent: Some("256 p.".to_owned()),
+                responsibility: Some("Machado de Assis".to_owned()),
+                series: Some("Clássicos brasileiros".to_owned()),
                 publisher: Some("Garnier".to_owned()),
                 date: Some("1899".to_owned()),
                 isbn: Some("9788535910667".to_owned()),
@@ -363,19 +372,37 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     assert_eq!(html.matches(r#"<li class="family" id="f-w"#).count(), 30);
     assert!(html.contains("Dom Casmurro"));
     assert!(html.contains("Assis, Machado de"));
-    assert!(html.contains("Garnier, 1899"));
+    assert!(html.contains("Rio de Janeiro : Garnier, 1899"));
+    // Under the Work's title, its other title, forms and audience; the Instance labels its
+    // imprint, extent, ISBN and carrier, as the sketch does.
+    assert!(html.contains(r#"<span class="row-other-title">Other title: Senhor Casmurro</span>"#));
+    assert!(html.contains("<strong>Form:</strong> Romance / Ficção"));
+    assert!(html.contains("<strong>Audience:</strong> Adulto"));
+    assert!(html.contains("<strong>Coverage:</strong> Rio de Janeiro (RJ)"));
+    assert!(html.contains(r#"<span class="row-summary" title="Bentinho recorda Capitu.">"#));
+    assert!(html.contains(r#"<span class="compact-responsibility">Machado de Assis</span>"#));
+    assert!(html.contains("<strong>Series:</strong> Clássicos brasileiros"));
+    assert!(html.contains("<strong>Imprint:</strong> Rio de Janeiro : Garnier, 1899"));
+    assert!(html.contains("<strong>Physical:</strong> 256 p."));
+    assert!(html.contains(r#"<strong>ISBN:</strong> <span class="mono">9788535910667</span>"#));
     // Each family is a compact row that opens into its blocks; none is open while browsing.
     assert!(html.contains(r#"<li class="family" id="f-w1" data-head="w1">"#));
-    assert!(html.contains("One work, one instance"));
-    assert!(html.contains("0 of 1 available"));
-    assert!(html.contains("1 of 1 available"));
+    // The compact card (listing.md, item 27): the Work with the whole call number of its
+    // first Item, then its Instance with the count by signal and its Items, whose signal is
+    // said by colour, icon and words for screen readers, never by visible text.
+    assert!(!html.contains("One work, one instance"));
+    assert!(html.contains(r#"<span class="row-class call-number">869.3 A848d</span>"#));
+    assert!(html.contains(r#"<span class="compact-instance">"#));
+    assert!(html.contains(
+        r#"<span class="compact-pill signal-out-of-circulation" title="Lost or damaged"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="visually-hidden">Lost or damaged: </span><span class="compact-pill-text">Main Library | 869.3 A848d | T1</span></span>"#
+    ));
     // The agent's kind, and each Item's signal, carry their icon (bibframe-completo.md, 17b).
     assert!(html.contains(
         r#"<span class="chip chip-agent"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#agent-person"></use></svg>Assis, Machado de</span>"#
     ));
     assert!(!html.contains("<details class=\"family-focus\" open>"));
     assert!(html.contains(
-        r#"<use href="/static/elzevir-icons.svg#content-text"></use></svg><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="item-signal">Lost or damaged</span> <span class="item-pill-text">Main Library | 869.3 A848d | T1</span></li>"#
+        r#"<use href="/static/elzevir-icons.svg#content-text"></use></svg><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="item-signal visually-hidden">Lost or damaged: </span><span class="item-pill-text">Main Library | 869.3 A848d | T1</span></li>"#
     ));
     // Each Instance counts its Items by signal above the pills (listing.md, item 23a).
     assert!(html.contains(
@@ -436,7 +463,7 @@ async fn the_full_view_opens_every_family_of_the_page_and_the_rows_that_follow()
     );
     // Selection, signal and export stay (interface §24.5, item 3).
     assert_eq!(full.matches(r#"class="family-select""#).count(), 30);
-    assert!(full.contains("1 of 1 available"));
+    assert!(full.contains(r#"<span class="signal-count signal-available">"#));
     let rows = body(
         send(
             &app,

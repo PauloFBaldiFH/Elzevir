@@ -187,14 +187,13 @@ pub struct FamilyLine {
     pub title: String,
     /// Icon of the content of its first Instance that has one.
     pub icon: &'static str,
-    /// Classification of its first Work.
-    pub classification: Option<String>,
+    /// The call number shown on the compact card: the first Item's, else the
+    /// classification.
+    pub call_number: Option<String>,
+    /// The lines under the title: other title, forms and audience of the first Work.
+    pub meta: CompactMeta,
     /// Instances in all its Works.
     pub instances: usize,
-    /// Items in all its Instances.
-    pub items: usize,
-    /// Of those, the ones available.
-    pub available: usize,
     /// Whether it opens focused: the first family a search found an Instance in.
     pub open: bool,
     /// The agents shown in the authorities column, each once.
@@ -205,7 +204,78 @@ pub struct FamilyLine {
     pub works: Vec<WorkLine>,
 }
 
+/// Instances the compact card shows (listing.md, item 27).
+pub(crate) const COMPACT_INSTANCES: usize = 2;
+
+/// What the compact card says of the Work under its title (listing.md, item 27).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CompactMeta {
+    /// The first other title, such as the original title.
+    pub other_title: Option<String>,
+    /// Genres and forms, joined with " / ".
+    pub genres: Option<String>,
+    /// Intended audience.
+    pub audience: Option<String>,
+    /// Geographic coverage, joined with " / ".
+    pub coverage: Option<String>,
+    /// Summary, clamped on the card.
+    pub summary: Option<String>,
+}
+
+impl CompactMeta {
+    /// Whether the line of forms and audience has anything to show.
+    #[must_use]
+    pub const fn has_line(&self) -> bool {
+        self.genres.is_some() || self.audience.is_some() || self.coverage.is_some()
+    }
+}
+
 impl FamilyLine {
+    /// The first [`COMPACT_INSTANCES`] Instances, across its Works, for the compact card.
+    #[must_use]
+    pub fn compact_instances(&self) -> Vec<&InstanceLine> {
+        self.works
+            .iter()
+            .flat_map(|work| work.instances.iter())
+            .take(COMPACT_INSTANCES)
+            .collect()
+    }
+
+    /// How many Instances the compact card leaves out.
+    #[must_use]
+    pub fn more_instances(&self) -> usize {
+        self.instances.saturating_sub(COMPACT_INSTANCES)
+    }
+
+    /// "2 more instances", the label of the compact card's `(+2)`.
+    #[must_use]
+    pub fn more_instances_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-compact-more-instances",
+            &[(
+                "count",
+                u64::try_from(self.more_instances()).unwrap_or(u64::MAX),
+            )],
+        )
+    }
+
+    /// The languages of its first Work, for the badge ("Work · por").
+    #[must_use]
+    pub fn languages(&self) -> &[String] {
+        self.works
+            .first()
+            .map_or(&[], |work| work.languages.as_slice())
+    }
+
+    /// The subjects of its Works shown in the authorities column, each once.
+    #[must_use]
+    pub fn subjects(&self) -> Vec<&AuthorityLine> {
+        self.authorities
+            .iter()
+            .filter(|line| line.subject)
+            .collect()
+    }
+
     /// "2 works, 3 instances".
     #[must_use]
     pub fn shape_text(&self, t: &I18n) -> String {
@@ -217,21 +287,6 @@ impl FamilyLine {
                     "instances",
                     u64::try_from(self.instances).unwrap_or(u64::MAX),
                 ),
-            ],
-        )
-    }
-
-    /// "3 of 5 available".
-    #[must_use]
-    pub fn availability_text(&self, t: &I18n) -> String {
-        t.get_numbers(
-            "staff-row-available",
-            &[
-                (
-                    "available",
-                    u64::try_from(self.available).unwrap_or(u64::MAX),
-                ),
-                ("items", u64::try_from(self.items).unwrap_or(u64::MAX)),
             ],
         )
     }
@@ -305,8 +360,14 @@ pub struct InstanceLine {
     pub title: String,
     /// Edition statement.
     pub edition: Option<String>,
-    /// Publisher and date.
+    /// Place, publisher and date, as ISBD writes them.
     pub imprint: Option<String>,
+    /// Physical description: extent, details, dimensions.
+    pub extent: Option<String>,
+    /// Responsibility statement.
+    pub responsibility: Option<String>,
+    /// Series statement.
+    pub series: Option<String>,
     /// First ISBN.
     pub isbn: Option<String>,
     /// Its content and carrier, each with its icon.
@@ -329,6 +390,15 @@ pub struct InstanceLine {
 }
 
 impl InstanceLine {
+    /// "3 more items", the label of the compact card's `(+3)`.
+    #[must_use]
+    pub fn more_items_label(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-compact-more-items",
+            &[("count", u64::try_from(self.more_items).unwrap_or(u64::MAX))],
+        )
+    }
+
     /// "4 items", the total the signal counts add up to.
     #[must_use]
     pub fn items_text(&self, t: &I18n) -> String {
@@ -364,6 +434,8 @@ pub struct SignalCountLine {
 pub struct PillLine {
     /// `branch | location | call number | inventory number`, the parts it has.
     pub text: String,
+    /// Barcode, shown apart at the end of the compact pill.
+    pub barcode: Option<String>,
     /// CSS class of its signal.
     pub signal_class: &'static str,
     /// Message key of its signal.

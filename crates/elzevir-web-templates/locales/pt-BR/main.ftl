@@ -1811,6 +1811,22 @@ staff-items-total = { $count ->
    *[other] { $count } exemplares
 }
 staff-items-summary = Exemplares por situação
+staff-compact-other-title = Outro título
+staff-compact-form = Forma
+staff-compact-audience = Público
+staff-compact-coverage = Cobertura
+staff-compact-series = Série
+staff-compact-imprint = Imprenta
+staff-compact-extent = Físico
+staff-compact-carrier = Suporte
+staff-compact-more-items = { $count ->
+    [one] mais 1 exemplar
+   *[other] mais { $count } exemplares
+}
+staff-compact-more-instances = { $count ->
+    [one] mais 1 instância
+   *[other] mais { $count } instâncias
+}
 shelf-count-available = { $count ->
     [one] 1 disponível
    *[other] { $count } disponíveis
@@ -1848,7 +1864,6 @@ staff-row-shape = { $works ->
     [one] uma instância
    *[other] { $instances } instâncias
 }
-staff-row-available = { $available } de { $items } disponíveis
 staff-catalog-focus-label = Família em foco
 staff-export = Exportar
 staff-column-authorities = Autoridades

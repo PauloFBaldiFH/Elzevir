@@ -331,9 +331,10 @@ fn pills_carry_the_signal_of_each_item() {
             (Some("0001"), ShelfSignal::Available),
             (Some("0002"), ShelfSignal::OutOfCirculation),
             (Some("0003"), ShelfSignal::Withdrawn),
-            (Some("0004"), ShelfSignal::InTransit),
         ]
     );
+    // Three pills at most (listing.md, item 3); the summary still counts the fourth.
+    assert_eq!(instance.more_items, 1);
     assert_eq!((instance.items, instance.available), (4, 1));
     let counts: Vec<(ShelfSignal, usize)> = instance
         .signals
@@ -521,4 +522,74 @@ fn only_a_jointly_missing_property_may_leave_the_review_for_suggestion() {
             .gap_request()
             .is_none()
     );
+}
+
+#[test]
+fn a_family_brings_the_other_title_forms_and_audience_of_its_works() {
+    use elzevir_domain::statement::{Resource, Statement, Value};
+    let literal = |property: &str, text: &str| Statement {
+        property: property.to_owned(),
+        value: Value::Literal {
+            text: text.to_owned(),
+            language: None,
+        },
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let mut described = record("Quincas Borba", None);
+    described.summary = Some("Rubião herda a fortuna.".to_owned());
+    described.audience = Some("Adulto".to_owned());
+    described.work_description.statements = vec![
+        Statement {
+            property: "title".to_owned(),
+            value: Value::Resource(Resource {
+                class: "VariantTitle".to_owned(),
+                label: None,
+                statements: vec![literal("mainTitle", "Rubião")],
+            }),
+        },
+        Statement {
+            property: "geographicCoverage".to_owned(),
+            value: Value::Resource(Resource {
+                class: "GeographicCoverage".to_owned(),
+                label: Some("Rio de Janeiro (RJ)".to_owned()),
+                statements: Vec::new(),
+            }),
+        },
+        Statement {
+            property: "genreForm".to_owned(),
+            value: Value::Resource(Resource {
+                class: "GenreForm".to_owned(),
+                label: Some("Romance".to_owned()),
+                statements: Vec::new(),
+            }),
+        },
+    ];
+    let mut instance = described.instance.clone();
+    instance.place = Some("Rio de Janeiro".to_owned());
+    instance.extent = Some("400 p.".to_owned());
+    instance.series = Some("Obras completas".to_owned());
+    instance
+        .description
+        .statements
+        .push(literal("responsibilityStatement", "Machado de Assis"));
+    described.instance = instance;
+    let work = add(&store, described);
+
+    let family = store
+        .families(&[FamilyHead::Work(work)])
+        .unwrap()
+        .pop()
+        .unwrap();
+    let read = &family.works[0];
+    assert_eq!(read.other_titles, ["Rubião"]);
+    assert_eq!(read.genres, ["Romance"]);
+    assert_eq!(read.audience.as_deref(), Some("Adulto"));
+    assert_eq!(read.summary.as_deref(), Some("Rubião herda a fortuna."));
+    assert_eq!(read.coverage, ["Rio de Janeiro (RJ)"]);
+    let edition = &read.instances[0];
+    assert_eq!(edition.place.as_deref(), Some("Rio de Janeiro"));
+    assert_eq!(edition.extent.as_deref(), Some("400 p."));
+    assert_eq!(edition.responsibility.as_deref(), Some("Machado de Assis"));
+    assert_eq!(edition.series.as_deref(), Some("Obras completas"));
 }

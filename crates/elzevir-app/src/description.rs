@@ -82,12 +82,21 @@ pub fn typed_notes(descriptions: &[&Description]) -> Vec<String> {
 /// Library of Congress's label; any other bare IRI has none and is left out.
 #[must_use]
 pub fn genres(work: &Description) -> Vec<String> {
-    work.statements
+    labels(work, "genreForm")
+}
+
+/// The labels of the values of `property` in `description`, in order, for display: a
+/// literal's text, a resource's label, a concept's label in its Library of Congress
+/// list, an LCGFT term's label for its IRI. Anything else has no label and is left out.
+#[must_use]
+pub fn labels(description: &Description, property: &str) -> Vec<String> {
+    description
+        .statements
         .iter()
-        .filter(|statement| statement.property == "genreForm")
+        .filter(|statement| statement.property == property)
         .filter_map(|statement| match &statement.value {
             Value::Literal { text, .. } => Some(text.clone()),
-            Value::Resource(genre) => genre.label.clone(),
+            Value::Resource(resource) => resource.label.clone(),
             Value::Concept { scheme, code } => elzevir_data::vocabulary::scheme(scheme)
                 .and_then(|scheme| scheme.concept(code))
                 .map(|concept| concept.label.to_owned()),
