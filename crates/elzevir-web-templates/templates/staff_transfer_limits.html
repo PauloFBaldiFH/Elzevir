@@ -1,0 +1,26 @@
+{% extends "staff_base.html" %}
+{% block scope %}devolucao{% endblock %}
+{% block title %}{{ t.get("transfer-limits-title") }}{% endblock %}
+{% block content %}
+<div class="patrons">
+<h1>{{ t.get("transfer-limits-title") }}</h1>
+<p class="form-hint">{{ t.get("transfer-limits-hint") }}</p>
+<form method="get" action="/equipe/circulacao/limites" class="checkout-box">
+  <label for="limits-policy">{{ t.get("transfer-limits-policy") }}</label>
+  <select id="limits-policy" name="politica">{% for policy in policies %}<option value="{{ policy.id }}"{% if policy.selected %} selected{% endif %}>{{ policy.name }}</option>{% endfor %}</select>
+  <button type="submit">{{ t.get("transfer-show") }}</button>
+</form>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if !rows.is_empty() %}<form method="post" action="/equipe/circulacao/limites">
+<input type="hidden" name="csrf" value="{{ csrf }}">
+<input type="hidden" name="policy" value="{{ policy }}">
+<table class="codes-table">
+<thead><tr><th scope="col">{{ t.get("transfer-limits-from-to") }}</th>{% for name in destinations %}<th scope="col">{{ name }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in rows %}<tr><th scope="row">{{ row.from }}</th>{% for cell in row.cells %}{% match cell %}{% when LimitCell::Same %}<td>—</td>{% when LimitCell::Pair with { key, allowed, label } %}<td><input type="checkbox" name="allowed" value="{{ key }}"{% if allowed %} checked{% endif %} aria-label="{{ label }}"></td>{% endmatch %}{% endfor %}</tr>
+{% endfor %}</tbody>
+</table>
+<button type="submit">{{ t.get("registries-save") }}</button>
+</form>{% endif %}
+</div>
+{% endblock %}

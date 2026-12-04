@@ -1,4 +1,5 @@
--- Undo migrations 88, 87, 85, 84, 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+-- Undo migrations 89, 88, 87, 85, 84, 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+DROP TABLE transfer_limits;
 DROP TABLE local_uses;
 DROP INDEX ended_holds_by_patron;
 DROP TABLE hold_cancellation_reasons;

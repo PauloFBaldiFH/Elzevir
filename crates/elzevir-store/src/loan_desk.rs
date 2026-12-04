@@ -182,6 +182,15 @@ impl LoanDesk for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn transfer_limits(
+        &self,
+        policy: PolicyId,
+    ) -> Result<Vec<(BranchId, BranchId)>, CirculationDeskError> {
+        self.readers()
+            .read(|c| crate::transfers::limits(c, policy))
+            .map_err(|error| unavailable(&error))
+    }
+
     fn holding_branch(&self, item: ItemId) -> Result<Option<BranchId>, CirculationDeskError> {
         self.readers()
             .read(|c| {

@@ -248,7 +248,8 @@ fn checkin(
             };
             checkin_answer(returned, &hold_text(store, checked.hold)?)
         }
-        Err(CirculationRefusal::Checkin(_)) => "refused".to_owned(),
+        // Koha refuses before it looks for a hold.
+        Err(CirculationRefusal::Checkin(_)) => checkin_answer("refused", &hold_answer(None)),
         other => return Err(format!("unexpected checkin answer: {other:?}")),
     };
     answered(store, answer, reader)
@@ -325,6 +326,9 @@ fn transfer(
         }
         Err(CirculationRefusal::Transfer(TransferRefusal::SameBranch)) => {
             transfer_answer(false, &["DestinationEqualsHolding"], &hold_answer(None))
+        }
+        Err(CirculationRefusal::Transfer(TransferRefusal::NotAllowed)) => {
+            transfer_answer(false, &["NotAllowed"], &hold_answer(None))
         }
         Err(CirculationRefusal::Transfer(refusal)) => format!("refused {refusal:?}"),
         other => return Err(format!("unexpected transfer answer: {other:?}")),

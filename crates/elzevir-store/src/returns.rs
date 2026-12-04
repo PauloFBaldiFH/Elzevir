@@ -8,8 +8,8 @@ use elzevir_app::loans::{CheckedIn, CheckinRefusal, CheckinRequest, checked_barc
 use elzevir_domain::account::OverdueStatus;
 use elzevir_domain::catalog::{BranchId, ItemId, Money, PolicyId};
 use elzevir_domain::checkin::{
-    CheckinFacts, CheckinSettings, Destination, LoanOutcome, LostOutcome, OpenTransfer,
-    ReturnPolicy, TransferReason, checkin as decide,
+    CheckinFacts, CheckinRefusal as DomainRefusal, CheckinSettings, Destination, LoanOutcome,
+    LostOutcome, OpenTransfer, ReturnPolicy, TransferReason, checkin as decide, return_branch,
 };
 use elzevir_domain::circulation_rules::CirculationRule;
 use elzevir_domain::circulation_rules::{RuleScopeKey, effective_rule};
@@ -262,6 +262,13 @@ fn reason_name(reason: TransferReason) -> &'static str {
     }
 }
 
+fn domain_refused(refusal: DomainRefusal) -> CommandFailed<WriteRefusal> {
+    refused(match refusal {
+        DomainRefusal::Withdrawn => CheckinRefusal::Withdrawn,
+        DomainRefusal::TransferLimit { return_to } => CheckinRefusal::TransferLimit(return_to),
+    })
+}
+
 /// Applies `circ.checkin` inside the writer's transaction.
 ///
 /// Koha: `C4::Circulation::AddReturn`.
@@ -290,6 +297,11 @@ pub(crate) fn checkin(connection: &Connection, request: &CheckinRequest) -> Appl
     } else {
         None
     };
+    let policy = return_policy(&rules, &item);
+    let return_to = return_branch(policy, request.desk, item.home, item.holding);
+    let return_blocked =
+        crate::transfers::blocked(connection, item.policy, request.desk, return_to)
+            .map_err(storage)?;
     let facts = CheckinFacts {
         desk: request.desk,
         home: item.home,
@@ -298,12 +310,12 @@ pub(crate) fn checkin(connection: &Connection, request: &CheckinRequest) -> Appl
         lost: item.lost,
         due: loan.as_ref().map(|loan| loan.due.clone()),
         transfer: transfer.map(|(_, transfer)| transfer),
-        policy: return_policy(&rules, &item),
+        policy,
         held: hold.is_some(),
+        return_blocked,
         at: request.at.clone(),
     };
-    let done = decide(&facts, &CheckinSettings::default())
-        .map_err(|_| refused(CheckinRefusal::Withdrawn))?;
+    let done = decide(&facts, &CheckinSettings::default()).map_err(domain_refused)?;
     let mut patron = None;
     let mut suspended_until = None;
     let mut fine = None;
