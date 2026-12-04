@@ -190,6 +190,7 @@ impl HoldRefused {
                 HoldRefusal::CannotReserveFromOtherBranches | HoldRefusal::BranchNotInHoldGroup => {
                     "hold-error-other-branch"
                 }
+                HoldRefusal::CannotBeTransferred => "hold-error-transfer-limit",
             },
         }
     }
