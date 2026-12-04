@@ -36,8 +36,8 @@
   }
   const fields = new Map(Array.from(form.querySelectorAll("[data-field]"), el => [el.dataset.field, el.textContent]));
   const ops = new Map(Array.from(form.querySelectorAll("[data-op]"), el => [el.dataset.op, el]));
-  const comparisons = new Map([["equal", "="], ["not_equal", "<>"], ["less", "<"],
-    ["less_or_equal", "<="], ["greater", ">"], ["greater_or_equal", ">="]]);
+  const comparisons = new Map(Array.from(form.querySelectorAll("[data-symbol]"),
+    el => [el.dataset.op, el.dataset.symbol]));
   const labels = document.querySelector("#studio-labels").content;
   const label = key => labels.querySelector('[data-label="' + key + '"]').textContent;
   const past = [], future = [];
@@ -202,7 +202,7 @@
   mode();
   try {
     model = JSON.parse(form.elements.definition.value);
-    if (model.version !== 1 || !Array.isArray(model.columns) || !model.columns.length || new Set(model.columns).size !== model.columns.length ||
+    if (model.version !== Number(form.dataset.sourceVersion) || !Array.isArray(model.columns) || !model.columns.length || new Set(model.columns).size !== model.columns.length ||
         !model.columns.every(f => fields.has(f)) || (model.filter !== null && !valid(model.filter, 1, {n:0}))) throw new Error();
     choose(selected); paint();
     document.getElementById("studio-blocks").hidden = false;
