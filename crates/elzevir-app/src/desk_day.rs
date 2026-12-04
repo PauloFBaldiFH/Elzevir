@@ -107,6 +107,12 @@ pub enum Step {
         #[serde(default)]
         ignore_hold: bool,
     },
+    /// Read where the Item is and where it travels, changing nothing (transfers.md,
+    /// item 17).
+    Where {
+        /// The Item.
+        itemnumber: u64,
+    },
 }
 
 impl Step {
@@ -122,6 +128,7 @@ impl Step {
             Self::Pay { .. } => "pay",
             Self::Void { .. } => "void",
             Self::Transfer { .. } => "transfer",
+            Self::Where { .. } => "where",
         }
     }
 }
@@ -350,6 +357,22 @@ pub fn checkin_answer(returned: &str, hold: &str) -> String {
     format!("{returned}; {hold}")
 }
 
+/// Where an Item is, and the branch and reason of its open transfer, by Koha's codes.
+pub type Whereabouts = (String, Option<(String, String)>);
+
+/// Where an Item is and travels, by Koha's codes: `at` the branch, then `to` the branch
+/// and the reason of its open transfer, or `none`.
+///
+/// Koha: `Koha::Item::holdingbranch`, `Koha::Item::get_transfer`.
+#[must_use]
+pub fn where_answer(holding: &str, transfer: Option<(&str, &str)>) -> String {
+    let going = transfer.map_or_else(
+        || "none".to_owned(),
+        |(to, reason)| format!("to {to} {reason}").trim_end().to_owned(),
+    );
+    format!("at {holding}; {going}")
+}
+
 /// A transfer in Koha's words: `ok` when the Item was sent, else `no`, the keys of
 /// `transferbook` other than the hold, sorted, and the hold it found.
 ///
@@ -448,6 +471,14 @@ mod tests {
             "ok WasReturned,WasTransfered; none"
         );
         assert_eq!(transfer_answer(false, &[], "none"), "no -; none");
+        let seen: Step = serde_json::from_str(r#"{"op": "where", "itemnumber": 7}"#).unwrap();
+        assert_eq!(seen, Step::Where { itemnumber: 7 });
+        assert_eq!(
+            where_answer("MAIN", Some(("B2", "ReturnToHome"))),
+            "at MAIN; to B2 ReturnToHome"
+        );
+        assert_eq!(where_answer("B2", Some(("MAIN", ""))), "at B2; to MAIN");
+        assert_eq!(where_answer("B2", None), "at B2; none");
         let void: Step = serde_json::from_str(r#"{"op": "void", "borrowernumber": 2}"#).unwrap();
         assert_eq!(void, Step::Void { borrowernumber: 2 });
         assert_eq!(void.name(), "void");

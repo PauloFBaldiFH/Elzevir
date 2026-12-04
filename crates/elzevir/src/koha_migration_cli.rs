@@ -11,7 +11,7 @@ use clap::Args;
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::koha_migration::{
     CirculationLeftover, KohaAccountsMigrated, KohaCirculationMigrated, KohaHistoryMigrated,
-    KohaMigrated, KohaPlan, Leftover, plan,
+    KohaMigrated, KohaPlan, Leftover, TransferLeftover, plan,
 };
 use elzevir_app::patrons::{PatronCommand, PatronOutput};
 
@@ -262,9 +262,40 @@ pub(crate) fn circulation_report(plan: &KohaPlan, done: &KohaCirculationMigrated
         "loans and holds already migrated: {}",
         done.already_migrated
     ));
+    lines.extend(transfer_lines(plan, done));
     let mut text = lines.join("\n");
     text.push('\n');
     text
+}
+
+const fn transfer_leftover(why: TransferLeftover) -> &'static str {
+    match why {
+        TransferLeftover::Incomplete => "an Item, branch or day sent missing",
+        TransferLeftover::NotSent => "asked for but never sent",
+        TransferLeftover::Behind => "another open transfer of the Item comes",
+        TransferLeftover::Item => "no Item, or two, with its itemnumber or barcode",
+        TransferLeftover::Branch => "branchcode not in branches",
+    }
+}
+
+/// The open transfers, by Koha's numbers only (transfers.md, item 17).
+fn transfer_lines(plan: &KohaPlan, done: &KohaCirculationMigrated) -> Vec<String> {
+    let mut left = plan.transfers_left.clone();
+    left.extend(done.transfers_left.iter().copied());
+    left.sort_unstable();
+    let mut lines = vec![format!(
+        "open transfers: {} migrated, {} already migrated, {} left out",
+        done.transfers,
+        done.transfers_existing,
+        left.len()
+    )];
+    for (number, why) in &left {
+        lines.push(format!(
+            "  branchtransfer_id {number}: {}",
+            transfer_leftover(*why)
+        ));
+    }
+    lines
 }
 
 /// The report of the accounts, by Koha's numbers only (circulacao-do-koha.md, item 13).
