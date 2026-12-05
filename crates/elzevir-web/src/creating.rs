@@ -15,6 +15,7 @@ use elzevir_domain::catalog::WorkId;
 use serde::Deserialize;
 
 use crate::AppState;
+use crate::duplicates::Created;
 use crate::editing::{FormChange, apply, authorize, instance_changes, invalid, work_changes};
 
 /// A new family as the screen sends it.
@@ -28,12 +29,18 @@ pub(crate) struct NewFamilyBody {
     /// (docs/specs/catalog/capture-station.md, items 9 and 13).
     #[serde(default)]
     draft: Option<String>,
+    /// "Create anyway": the possible duplicates were seen (item 33).
+    #[serde(default)]
+    confirmed: bool,
 }
 
 /// A new Instance as the screen sends it.
 #[derive(Deserialize)]
 pub(crate) struct NewInstanceBody {
     changes: Vec<FormChange<InstanceChange>>,
+    /// "Create anyway": the possible duplicates were seen (item 33).
+    #[serde(default)]
+    confirmed: bool,
 }
 
 /// `POST /equipe/acervo/nova` (item 5).
@@ -50,6 +57,7 @@ pub(crate) async fn create_family(
         work,
         instance,
         draft,
+        confirmed,
     } = body;
     let (work, instance) = match (work_changes(work), instance_changes(instance)) {
         (Ok(work), Ok(instance)) => (work, instance),
@@ -86,6 +94,12 @@ pub(crate) async fn create_family(
         record.source = source.source;
         record.instance.origin = source.instance.origin;
     }
+    if !confirmed
+        && let Some(duplicates) =
+            crate::duplicates::refused(&state, Created::Family(Box::new(record.clone()))).await
+    {
+        return duplicates;
+    }
     apply(&state, &session, Edit::NewRecord(Box::new(record))).await
 }
 
@@ -106,6 +120,15 @@ pub(crate) async fn create_instance(
     };
     match new_instance(changes) {
         Ok(instance) => {
+            if !body.confirmed
+                && let Some(duplicates) = crate::duplicates::refused(
+                    &state,
+                    Created::Instance(Box::new(instance.clone())),
+                )
+                .await
+            {
+                return duplicates;
+            }
             let new = NewInstanceOfWork {
                 work: WorkId(id),
                 instance,

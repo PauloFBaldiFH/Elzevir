@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A record created from the staff screen exports valid MARC and is found by the search
-//! (docs/specs/catalog/record-creation.md, the done criterion of task 2.6).
+//! and as a possible duplicate (docs/specs/catalog/record-creation.md, the done criterion
+//! of task 2.6, and items 29 to 32).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -12,9 +13,10 @@ use std::num::NonZeroUsize;
 
 use elzevir_app::catalog::{
     CatalogOutput, CatalogRefusal, ClassChoice, InstanceChange, NewContribution, NewIdentifier,
-    NewInstanceOfWork, WorkChange,
+    NewInstanceOfWork, NewRecord, WorkChange,
 };
 use elzevir_app::creating::{new_instance, new_record};
+use elzevir_app::duplicates::{Creating, Likeness, Sources, candidates};
 use elzevir_app::editing::{CatalogEditor, Edit, EditFailed};
 use elzevir_app::export::{RecordFormat, export_record};
 use elzevir_app::parallelism::Parallelism;
@@ -165,6 +167,87 @@ fn a_family_and_an_instance_created_on_screen_export_and_are_found() {
         found.contains(&instance) && found.contains(&added),
         "{found:?}"
     );
+
+    found_as_duplicates(&store, &index, work, added);
+}
+
+/// A new family is checked against the records created (record-creation.md, items 29
+/// to 32).
+fn found_as_duplicates(
+    store: &ElzevirStore,
+    index: &TantivyIndex,
+    work: WorkId,
+    added: InstanceId,
+) {
+    let sources = Sources {
+        listing: store,
+        index,
+        catalog: store,
+    };
+    let check = |title: &str, author: &str, isbn: Option<&str>| {
+        let record = family_of(title, author, isbn);
+        candidates(sources, Creating::Family(&record)).unwrap()
+    };
+    // Same title proper and surname: the Work once, though it has two Instances.
+    let same = check("Esaú e Jacó : romance", "Assis, Machado de", None);
+    let of_work: Vec<_> = same.iter().filter(|c| c.work.id == work).collect();
+    assert_eq!(of_work.len(), 1, "the Work once: {same:?}");
+    let one = of_work.first().unwrap();
+    assert_eq!(one.likeness, Likeness::SameTitleAndAuthor);
+    // The ISBN-10 of the second Instance, under any title. The fixture already had it on
+    // an older Instance: the oldest holder is the one named.
+    let isbn = check("Memorial de Aires", "Silva, Ana", Some("8571390584"));
+    let oldest: i64 = store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT min(instance_id) FROM match_keys WHERE key = '9788571390584'",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    assert!(oldest < added.0);
+    assert_eq!(isbn.len(), 1, "one holder: {isbn:?}");
+    let holder = isbn.first().unwrap();
+    assert_eq!(holder.instance, InstanceId(oldest));
+    assert_eq!(
+        holder.likeness,
+        Likeness::SameIsbn("9788571390584".to_owned())
+    );
+    // Another author is another Work.
+    let other = check("Esaú e Jacó", "Silva, Ana", None);
+    assert!(other.iter().all(|c| c.work.id != work), "{other:?}");
+}
+
+/// A new family with one author, and an ISBN when given.
+fn family_of(title: &str, author: &str, isbn: Option<&str>) -> NewRecord {
+    let identifiers = isbn.map_or_else(Vec::new, |isbn| {
+        vec![InstanceChange::Identifiers(vec![NewIdentifier {
+            kind: IdentifierKind::Isbn,
+            value: isbn.to_owned(),
+            qualifier: None,
+        }])]
+    });
+    new_record(
+        vec![
+            WorkChange::Title(title.to_owned()),
+            WorkChange::Classes(vec![ClassChoice {
+                class: "Text".to_owned(),
+            }]),
+            WorkChange::Contributions(vec![NewContribution {
+                kind: AgentKind::Person,
+                heading: author.to_owned(),
+                role: None,
+                primary: true,
+                name_parts: Vec::new(),
+                role_term: None,
+                identifiers: Vec::new(),
+            }]),
+        ],
+        identifiers,
+    )
+    .unwrap()
 }
 
 #[test]
