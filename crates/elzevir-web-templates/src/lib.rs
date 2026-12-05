@@ -102,7 +102,7 @@ pub use staff_inventory::{
 pub use staff_item_grid::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
-pub use staff_item_move::{ItemMoveDialog, MoveRecord};
+pub use staff_item_move::{ItemMoveDialog, MoveChoice, MoveRecord};
 pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,

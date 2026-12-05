@@ -12,12 +12,14 @@ use elzevir_app::catalog::{CatalogReadError, CatalogReader};
 use elzevir_app::editing::Edit;
 use elzevir_app::item_move::{self, ItemMove, MovingItem};
 use elzevir_app::listing::CatalogListing;
+use elzevir_app::search::SearchIndex;
 use elzevir_domain::catalog::{InstanceId, ItemId};
-use elzevir_web_templates::{ItemMoveDialog, MoveRecord};
+use elzevir_web_templates::{I18n, ItemMoveDialog, MoveChoice, MoveRecord};
 use serde::Deserialize;
 
 use crate::catalog::imprint;
 use crate::editing::{apply, authorize};
+use crate::move_search::{self, MAX_CHOICES};
 use crate::new_record::refused;
 use crate::{AppState, render};
 
@@ -46,6 +48,7 @@ struct Read {
     item: MovingItem,
     from: MoveRecord,
     to: Option<MoveRecord>,
+    choices: Vec<MoveChoice>,
 }
 
 /// `GET /equipe/acervo/exemplar/{id}/mover?para=…`: the body of the move dialog, with
@@ -67,10 +70,14 @@ pub(crate) async fn dialog(
         .collect();
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let listing = Arc::clone(&state.inner.staff_ports.listing);
+    let index = Arc::clone(&state.inner.opac.index);
     let text = query.clone();
-    let read =
-        tokio::task::spawn_blocking(move || read_move(&*catalog, &*listing, ItemId(id), &text))
-            .await;
+    let shared = state.clone();
+    let read = tokio::task::spawn_blocking(move || {
+        let t = &shared.inner.i18n;
+        read_move(&*catalog, &*listing, &*index, t, ItemId(id), &text)
+    })
+    .await;
     let Ok(Ok(read)) = read else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
@@ -78,7 +85,7 @@ pub(crate) async fn dialog(
         return (StatusCode::NOT_FOUND, "no such item").into_response();
     };
     let problem = match &read.to {
-        None if !query.is_empty() => Some("move-not-found"),
+        None if !query.is_empty() && read.choices.is_empty() => Some("move-not-found"),
         Some(to) if to.id == read.from.id => Some("move-already-there"),
         _ => None,
     };
@@ -93,13 +100,17 @@ pub(crate) async fn dialog(
         query,
         problem,
         holds: u64::try_from(read.item.holds).unwrap_or(u64::MAX),
+        choices: read.choices,
     })
 }
 
-/// The Item, its Instance and the destination; `None` when the Item is gone.
+/// The Item, its Instance and the destination, or the records the search finds when the
+/// text names none exactly; `None` when the Item is gone.
 fn read_move(
     catalog: &dyn CatalogReader,
     listing: &dyn CatalogListing,
+    index: &dyn SearchIndex,
+    t: &I18n,
     item: ItemId,
     query: &str,
 ) -> Result<Option<Read>, CatalogReadError> {
@@ -117,11 +128,47 @@ fn read_move(
             None => None,
         }
     };
+    let choices = if to.is_none() && !query.is_empty() {
+        choices(index, t, query, moving.instance)?
+    } else {
+        Vec::new()
+    };
     Ok(Some(Read {
         item: moving,
         from,
         to,
+        choices,
     }))
+}
+
+/// Up to [`MAX_CHOICES`] Instances the search finds, other than the Item's own.
+fn choices(
+    index: &dyn SearchIndex,
+    t: &I18n,
+    query: &str,
+    own: InstanceId,
+) -> Result<Vec<MoveChoice>, CatalogReadError> {
+    Ok(move_search::hits(index, query)?
+        .into_iter()
+        .filter(|hit| hit.instance != own)
+        .take(MAX_CHOICES)
+        .map(|hit| {
+            let detail = [hit.main_contributor, hit.date]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" · ");
+            MoveChoice {
+                value: format!("bf:Instance/{}", hit.instance.0),
+                title: hit.title,
+                detail: (!detail.is_empty()).then_some(detail),
+                number: t.get_numbers(
+                    "move-record",
+                    &[("id", u64::try_from(hit.instance.0).unwrap_or_default())],
+                ),
+            }
+        })
+        .collect())
 }
 
 fn record(

@@ -36,6 +36,8 @@ pub struct InstanceMoveDialog<'a> {
     pub last: bool,
     /// Whether another Work relates to the source Work, which then cannot be removed.
     pub related: bool,
+    /// Works found for what was typed, when it names none exactly.
+    pub choices: Vec<crate::MoveChoice>,
 }
 
 /// A Work as the dialog names it.

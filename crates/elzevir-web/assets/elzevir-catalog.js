@@ -2410,7 +2410,9 @@ document.addEventListener("htmx:afterSwap", (event) => {
 const itemMover = (item) => `/equipe/acervo/exemplar/${encodeURIComponent(item)}/mover`;
 const instanceMover = (instance) => `/equipe/acervo/instancia/${encodeURIComponent(instance)}/mover`;
 
-async function openMove(endpoint, destination) {
+// A destination chosen from the list or dropped is sent as its record number; the field
+// keeps what the person typed, never that number.
+async function openMove(endpoint, destination, typed) {
   const dialog = document.querySelector("dialog.move-dialog");
   if (!dialog || !endpoint) return;
   const query = destination ? `?para=${encodeURIComponent(destination)}` : "";
@@ -2422,10 +2424,12 @@ async function openMove(endpoint, destination) {
   }
   if (!response.ok) return;
   dialog.innerHTML = await response.text();
+  const field = dialog.querySelector("[name=para]");
+  if (field instanceof HTMLInputElement && destination?.startsWith("bf:")) field.value = typed ?? "";
   if (!dialog.open) dialog.showModal();
   // Focus stays in the dialog when its content is replaced: the field, Move, or the
   // first answer to "Remove the Work?".
-  const focus = dialog.querySelector("[autofocus]") ?? dialog.querySelector("[name=emptied]:not(:disabled)") ?? dialog.querySelector("[name=para]");
+  const focus = dialog.querySelector("[autofocus]") ?? dialog.querySelector("[name=emptied]:not(:disabled)") ?? dialog.querySelector(".move-choice") ?? dialog.querySelector("[name=para]");
   if (focus instanceof HTMLElement) focus.focus();
 }
 
@@ -2487,7 +2491,9 @@ document.addEventListener("click", (event) => {
   }
   const form = target?.closest("form.move-form");
   if (!form) return;
-  if (target.closest(".move-search")) openMove(form.dataset.endpoint, form.querySelector("[name=para]").value);
+  const choice = target.closest(".move-choice");
+  if (choice) openMove(form.dataset.endpoint, choice.dataset.choose, form.querySelector("[name=para]")?.value);
+  else if (target.closest(".move-search")) openMove(form.dataset.endpoint, form.querySelector("[name=para]").value);
   else if (target.closest(".move-confirm")) confirmMove(form);
 });
 

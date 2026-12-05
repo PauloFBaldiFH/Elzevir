@@ -42,6 +42,7 @@ mod inventory_snapshot;
 mod item_move;
 mod item_status;
 mod items;
+mod move_search;
 mod new_record;
 mod new_work;
 mod notice_rules;
