@@ -27,7 +27,7 @@ const ATTRIBUTES: &str = include_str!("../../elzevir-app/tests/data/koha-attribu
 
 const SHEET: &str = "cardnumber,surname,firstname,branchcode,categorycode,dateofbirth,email,patron_attributes,guarantor_id,guarantor_relationship,debarred,sort1
 A0001,Silva,Ana,CTR,ADU,,novo@example.org,,,,,
-N0001,Novo,Um,CTR,Adulto,2/3/2010,,TURNO:N,1,,2099-01-01,x
+N0001,Novo,Um,CTR,Adulto,02/03/2010,,TURNO:N,1,,2099-01-01,x
 N0002,Novo,Dois,XXX,ADU,,,,,,,
 N0003,,Tres,CTR,ADU,,,,,,,
 N0004,Novo,Quatro,CTR,ADU,,sem-arroba,,,,,
@@ -183,9 +183,20 @@ fn an_overwrite_replaces_the_file_s_columns_and_keeps_the_preserved() {
     let mut kept = options();
     kept.overwrite = true;
     kept.preserve = vec!["email".to_owned()];
+    kept.expiry = ExpiryUpdate::FromEnrolment;
+    let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let enrolled = |connection: &Connection| -> String {
+        connection
+            .query_row(
+                "SELECT enrolled FROM patrons WHERE cardnumber = 'A0001'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap()
+    };
+    let before = enrolled(&connection);
     let report = import(&store, sheet, kept, true);
     assert_eq!(report.totals(), (0, 2, 0, 0));
-    let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
     let row: (String, Option<String>, String, Option<String>) = connection
         .query_row(
             "SELECT p.first_name, p.email, b.name, p.password_hash FROM patrons p
@@ -200,6 +211,18 @@ fn an_overwrite_replaces_the_file_s_columns_and_keeps_the_preserved() {
     // Without `--overwrite-passwords` the Koha hash the switch brought stays.
     assert!(row.3.unwrap_or_default().starts_with("$2a$"));
     assert_eq!(cards(&dir).len(), 3, "no patron added");
+    // Koha counts the expiry from the line's enrolment, or today, and keeps the patron's.
+    let expires: String = connection
+        .query_row(
+            "SELECT expires FROM patrons WHERE cardnumber = 'A0001'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(
+        (expires.as_str(), enrolled(&connection)),
+        ("2027-12-05", before)
+    );
 }
 
 #[test]

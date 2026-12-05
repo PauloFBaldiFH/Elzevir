@@ -1,0 +1,5 @@
+cardnumber,surname,firstname,branchcode,categorycode,email
+PS-A1,Lima Rocha,Ana,MAIN,COM,nova@example.org
+PS-EXIST-1,Ficticio,Renovado,MAIN,COM,
+PS-NEW-1,Teles,Rui,MAIN,COM,rui@example.org
+PS-A6,Souza,Gil,MAIN,NOPE,

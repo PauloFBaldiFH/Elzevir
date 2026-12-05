@@ -277,7 +277,18 @@ fn the_staff_previews_then_imports_a_sheet() {
     let search = request(address, "/equipe/leitores?q=S1", &pat, None);
     assert_status(&search, 303);
 
-    let broken = multipart(&token, "0", "cardnumber,surname\n\"unclosed\n");
+    // A line that does not parse is refused alone, as Koha's `badparse`.
+    let bad_line = multipart(&token, "0", "cardnumber,surname\n\"unclosed\n");
+    let refused = send(
+        address,
+        "/equipe/leitores/planilha",
+        &pat,
+        Some((&kind, &bad_line)),
+    );
+    assert_status(&refused, 200);
+    assert!(refused.body().contains("<code>badparse</code>"));
+    // A header that does not parse leaves nothing to read.
+    let broken = multipart(&token, "0", "\"cardnumber,surname\nS9,Lima\n");
     let unreadable = send(
         address,
         "/equipe/leitores/planilha",
