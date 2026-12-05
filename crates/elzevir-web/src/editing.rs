@@ -176,6 +176,15 @@ struct SavedItems {
     ids: Vec<i64>,
 }
 
+/// The answer to a moved Item (docs/specs/catalog/moving.md, item 12): both records and
+/// the holds that went with it.
+#[derive(Serialize)]
+struct MovedItem {
+    from: i64,
+    to: i64,
+    holds: usize,
+}
+
 /// One refused cell of a batch of Items, with its message in the interface language.
 #[derive(Serialize)]
 struct CellMessage {
@@ -475,6 +484,14 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
             }),
         )
             .into_response(),
+        CatalogOutput::ItemMoved {
+            from, to, holds, ..
+        } => Json(MovedItem {
+            from: from.0,
+            to: to.0,
+            holds,
+        })
+        .into_response(),
         CatalogOutput::InstanceAdded { instance, .. } => (
             StatusCode::CREATED,
             Json(Created {
@@ -522,7 +539,8 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             | CatalogRefusal::UnknownInstance(_)
             | CatalogRefusal::UnknownEntity(_)
             | CatalogRefusal::UnknownAgent(_)
-            | CatalogRefusal::UnknownSubject(_),
+            | CatalogRefusal::UnknownSubject(_)
+            | CatalogRefusal::UnknownItem(_),
         ))) => StatusCode::NOT_FOUND.into_response(),
         Ok(Err(EditFailed::Refused(CatalogRefusal::SubjectHeadingTaken(_)))) => invalid(
             state,
@@ -536,6 +554,13 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             &[FieldError {
                 field: "heading",
                 message_key: "edit-error-subdivisions",
+            }],
+        ),
+        Ok(Err(EditFailed::Refused(CatalogRefusal::ItemAlreadyThere(_)))) => invalid(
+            state,
+            &[FieldError {
+                field: "to",
+                message_key: "move-already-there",
             }],
         ),
         Ok(Err(EditFailed::Refused(CatalogRefusal::AlreadyLinked(_)))) => invalid(

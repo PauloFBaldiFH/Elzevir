@@ -1,0 +1,21 @@
+<form method="dialog" class="move-form" data-endpoint="/equipe/acervo/exemplar/{{ item }}/mover" data-version="{{ version }}"{% if let Some(to) = to %} data-to="{{ to.id }}"{% endif %} data-stale="{{ t.get("move-stale") }}" data-failed="{{ t.get("move-failed") }}">
+  <h2 id="move-title">{{ t.get("move-item-title") }}</h2>
+  <p class="move-item">{% if let Some(barcode) = barcode %}<strong>{{ barcode }}</strong>{% endif %}{% if let Some(call_number) = call_number %} <span class="muted">{{ call_number }}</span>{% endif %}</p>
+  <dl class="move-records">
+    <dt>{{ t.get("move-from") }}</dt>
+    <dd><span class="move-title">{{ from.title }}</span>{% if let Some(imprint) = from.imprint %} <span class="muted">{{ imprint }}</span>{% endif %} <span class="muted">· {{ self.record_text(from) }}</span></dd>
+    <dt>{{ t.get("move-to") }}</dt>
+    <dd>{% if let Some(to) = to %}<span class="move-title">{{ to.title }}</span>{% if let Some(imprint) = to.imprint %} <span class="muted">{{ imprint }}</span>{% endif %} <span class="muted">· {{ self.record_text(to) }}</span>{% else %}<span class="muted">{{ t.get("move-to-none") }}</span>{% endif %}</dd>
+  </dl>
+  <div class="move-find">
+    <label for="move-query">{{ t.get("move-destination") }}</label>
+    <input id="move-query" type="text" name="para" value="{{ query }}" maxlength="64" autocomplete="off" spellcheck="false"{% if to.is_none() %} autofocus{% endif %}>
+    <button type="button" class="move-search">{{ t.get("move-find") }}</button>
+  </div>
+  <p class="move-problem" role="alert">{% if let Some(problem) = problem %}{{ t.get(problem) }}{% endif %}</p>
+  <p class="move-holds">{{ self.holds_text() }}</p>
+  <div class="move-actions">
+    <button type="submit" class="quiet" value="cancel" formnovalidate>{{ t.get("move-cancel") }}</button>
+    <button type="button" class="move-confirm"{% if to.is_none() || problem.is_some() %} disabled{% else %} autofocus{% endif %}>{{ t.get("move-confirm") }}</button>
+  </div>
+</form>

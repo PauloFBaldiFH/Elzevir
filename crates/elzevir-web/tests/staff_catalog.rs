@@ -255,11 +255,18 @@ fn catalog_with_record() -> common::Catalog {
         languages: Vec::new(),
         opac_hidden: false,
     };
-    catalog
-        .records
-        .lock()
-        .unwrap()
-        .insert(10, (1, view, Vec::new()));
+    // Another edition, where an Item of Instance 10 can move (moving.md).
+    let other = InstanceView {
+        id: InstanceId(11),
+        title: "Dom Casmurro (2a ed.)".to_owned(),
+        publisher: Some("Garnier".to_owned()),
+        date: Some("1900".to_owned()),
+        ..view.clone()
+    };
+    let mut records = catalog.records.lock().unwrap();
+    records.insert(10, (1, view, Vec::new()));
+    records.insert(11, (1, other, Vec::new()));
+    drop(records);
     catalog
 }
 
@@ -429,7 +436,7 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     ));
     assert!(!html.contains("<details class=\"family-focus\" open>"));
     assert!(html.contains(
-        r#"<use href="/static/elzevir-icons.svg#content-text"></use></svg><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="item-signal visually-hidden">Lost or damaged: </span><span class="item-pill-text">Main Library | 869.3 A848d | T1</span></li>"#
+        r#"<use href="/static/elzevir-icons.svg#content-text"></use></svg><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#status-unavailable"></use></svg><span class="item-signal visually-hidden">Lost or damaged: </span><span class="item-pill-text">Main Library | 869.3 A848d | T1</span><button type="button" class="pill-move" data-action="move-item" data-item="1" title="Move this item to another record" aria-label="Move this item to another record"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#item-move"></use></svg></button></li>"#
     ));
     // Each Instance counts its Items by signal above the pills (listing.md, item 23a).
     assert!(html.contains(
@@ -2837,4 +2844,103 @@ async fn the_authority_form_links_the_approved_identifier() {
             identifier: Some("(XX-Ex)n  00000003".to_owned()),
         }
     );
+}
+
+#[tokio::test]
+async fn an_item_moves_to_another_record_from_its_dialog() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(page.contains(r#"<dialog class="move-dialog" aria-labelledby="move-title"></dialog>"#));
+    assert!(page.contains(r#"draggable="true""#));
+    assert!(page.contains(r#"data-action="move-item""#));
+
+    // Typed or dropped: the destination is read and both records are named.
+    let uri = "/equipe/acervo/exemplar/3/mover";
+    let dialog = body(
+        send(
+            &app,
+            get(&format!("{uri}?para=bf:Instance/11"), Some(&ana), None),
+        )
+        .await,
+    )
+    .await;
+    assert!(dialog.contains(
+        r#"data-endpoint="/equipe/acervo/exemplar/3/mover" data-version="1" data-to="11""#
+    ));
+    assert!(dialog.contains("<strong>000123</strong>"));
+    assert!(dialog.contains("Dom Casmurro (2a ed.)"));
+    assert!(dialog.contains("Garnier, 1900"));
+    assert!(dialog.contains("1 hold names this item and moves with it."));
+    assert!(dialog.contains(r#"<button type="button" class="move-confirm" autofocus>"#));
+    // Its own barcode names its own record; an unknown code names none.
+    let same = body(send(&app, get(&format!("{uri}?para=000123"), Some(&ana), None)).await).await;
+    assert!(same.contains("The item already belongs to this record."));
+    assert!(same.contains(r#"class="move-confirm" disabled"#));
+    let unknown = body(
+        send(
+            &app,
+            get(&format!("{uri}?para=bf:Instance/99"), Some(&ana), None),
+        )
+        .await,
+    )
+    .await;
+    assert!(unknown.contains("No record has this barcode, ISBN or number."));
+    let empty = body(send(&app, get(uri, Some(&ana), None)).await).await;
+    assert!(empty.contains("drop the item on a record"));
+    assert!(!empty.contains("move-problem\" role=\"alert\">No"));
+    let gone = send(
+        &app,
+        get("/equipe/acervo/exemplar/99/mover", Some(&ana), None),
+    )
+    .await;
+    assert_eq!(gone.status(), StatusCode::NOT_FOUND);
+
+    let token = page_token(&app, &ana).await;
+    let moved = send(
+        &app,
+        post_json(uri, Some(&ana), Some(&token), r#"{"version": 1, "to": 11}"#),
+    )
+    .await;
+    assert_eq!(moved.status(), StatusCode::OK);
+    assert_eq!(body(moved).await, r#"{"from":10,"to":11,"holds":1}"#);
+    assert!(matches!(
+        editor.0.lock().unwrap().last(),
+        Some((_, Edit::MoveItem(movement))) if movement.item == ItemId(3) && movement.to == InstanceId(11) && movement.version == 1
+    ));
+    let stale = send(
+        &app,
+        post_json(uri, Some(&ana), Some(&token), r#"{"version": 0, "to": 11}"#),
+    )
+    .await;
+    assert_eq!(stale.status(), StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn readers_cannot_move_an_item() {
+    let app = app();
+    let bia = signed_in_as(&app, "bia").await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
+    assert!(!page.contains("move-dialog"));
+    assert!(!page.contains(r#"draggable="true""#));
+    assert!(!page.contains(r#"data-action="move-item""#));
+    let dialog = send(
+        &app,
+        get("/equipe/acervo/exemplar/3/mover", Some(&bia), None),
+    )
+    .await;
+    assert_eq!(dialog.status(), StatusCode::FORBIDDEN);
+    let token = page_token(&app, &bia).await;
+    let moved = send(
+        &app,
+        post_json(
+            "/equipe/acervo/exemplar/3/mover",
+            Some(&bia),
+            Some(&token),
+            r#"{"version": 1, "to": 11}"#,
+        ),
+    )
+    .await;
+    assert_eq!(moved.status(), StatusCode::FORBIDDEN);
 }

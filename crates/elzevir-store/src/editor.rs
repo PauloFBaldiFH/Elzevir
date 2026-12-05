@@ -19,6 +19,7 @@ impl CatalogEditor for ElzevirStore {
             Edit::NewExpression(new) => CatalogCommand::AddExpression(new),
             Edit::NewRelatedWork(new) => CatalogCommand::AddRelatedWork(new),
             Edit::Items(update) => CatalogCommand::SaveItems(update),
+            Edit::MoveItem(movement) => CatalogCommand::MoveItem(movement),
             Edit::BatchItems(change) => CatalogCommand::ChangeItems(change),
             Edit::SavedList(change) => CatalogCommand::ChangeSavedList(change),
             Edit::Registry(change) => CatalogCommand::ChangeRegistry(change),
