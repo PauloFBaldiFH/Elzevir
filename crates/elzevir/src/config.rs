@@ -824,15 +824,12 @@ pub(crate) fn from_text(
     let retention = elzevir_app::patrons::Retention {
         reading_history_days: config.privacy.reading_history_days,
         anonymize_expired_days: config.privacy.anonymize_expired_days,
+        ..elzevir_app::patrons::Retention::default()
     };
     let (mail, numbers, phone) = config.notices.settings(path)?;
-    let password_reset = config
+    let (password_reset, self_registration) = config
         .opac
-        .password_reset(mail.is_some())
-        .map_err(|e| format!("{}: opac: {e}", path.display()))?;
-    let self_registration = config
-        .opac
-        .self_registration()
+        .settings(mail.is_some())
         .map_err(|e| format!("{}: opac: {e}", path.display()))?;
     let templates = elzevir_print::Templates {
         spine_labels: template(data_dir, config.printing.spine_labels.as_deref())?,

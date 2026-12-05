@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `[opac]` of `elzevir.toml`: the OPAC's public address, password recovery and
-//! self-registration (docs/specs/opac/patron-account.md, items 28 and 35).
+//! self-registration (docs/specs/opac/patron-account.md, items 28, 35, 41 and 45).
 
 use serde::Deserialize;
 
@@ -25,6 +25,13 @@ pub(crate) struct OpacSection {
     /// `PatronSelfRegistrationLibraryList`).
     #[serde(default)]
     self_registration_branches: Vec<String>,
+    /// Whether the patron exists only after opening a link sent to their e-mail (Koha:
+    /// `PatronSelfRegistrationVerifyByEmail`, off by default).
+    #[serde(default)]
+    self_registration_verify: bool,
+    /// Days after which a patron still in the waiting category is anonymized; never
+    /// without it (Koha: `PatronSelfRegistrationExpireTemporaryAccountsDelay`).
+    self_registration_waiting_days: Option<u32>,
 }
 
 /// Self-registration as configured; the server finds the names when it starts (item 35).
@@ -34,12 +41,31 @@ pub(crate) struct SelfRegistrationNames {
     pub(crate) category: String,
     /// The branches offered; every branch when empty.
     pub(crate) branches: Vec<String>,
+    /// The OPAC's public address the verifying link points to, when the e-mail is
+    /// verified first (item 41).
+    pub(crate) verify: Option<String>,
+    /// Days a patron may wait in the category (item 45).
+    pub(crate) waiting_days: Option<u32>,
 }
 
+/// Password recovery's address and self-registration's names, each when on.
+type OpacSettings = (Option<String>, Option<SelfRegistrationNames>);
+
 impl OpacSection {
+    /// What is on, or what is wrong; `has_mail` says whether a mail server is configured.
+    pub(crate) fn settings(&self, has_mail: bool) -> Result<OpacSettings, String> {
+        Ok((
+            self.password_reset(has_mail)?,
+            self.self_registration(has_mail)?,
+        ))
+    }
+
     /// The names of self-registration when it is on, or what is wrong: it needs the
-    /// waiting category.
-    pub(crate) fn self_registration(&self) -> Result<Option<SelfRegistrationNames>, String> {
+    /// waiting category and, to verify the e-mail, the address and a mail server.
+    pub(crate) fn self_registration(
+        &self,
+        has_mail: bool,
+    ) -> Result<Option<SelfRegistrationNames>, String> {
         if !self.self_registration {
             return Ok(None);
         }
@@ -56,6 +82,12 @@ impl OpacSection {
                 .iter()
                 .map(|name| name.trim().to_owned())
                 .collect(),
+            verify: if self.self_registration_verify {
+                Some(self.public_address("self_registration_verify", has_mail)?)
+            } else {
+                None
+            },
+            waiting_days: self.self_registration_waiting_days.filter(|days| *days > 0),
         }))
     }
 
@@ -65,11 +97,16 @@ impl OpacSection {
         if !self.password_reset {
             return Ok(None);
         }
+        self.public_address("password_reset", has_mail).map(Some)
+    }
+
+    /// The OPAC's public address, which `option` needs with a mail server (`has_mail`).
+    fn public_address(&self, option: &str, has_mail: bool) -> Result<String, String> {
         let address = self
             .address
             .as_deref()
             .map(str::trim)
-            .ok_or("password_reset needs address, the OPAC's public address")?;
+            .ok_or_else(|| format!("{option} needs address, the OPAC's public address"))?;
         let valid = (address.starts_with("http://") || address.starts_with("https://"))
             && address.len() > "https://".len()
             && !address.contains(['?', '#', ' '])
@@ -78,9 +115,9 @@ impl OpacSection {
             return Err("address is an http:// or https:// address, without ? or #".to_owned());
         }
         if !has_mail {
-            return Err("password_reset needs the mail server of [notices.email]".to_owned());
+            return Err(format!("{option} needs the mail server of [notices.email]"));
         }
-        Ok(Some(address.trim_end_matches('/').to_owned()))
+        Ok(address.trim_end_matches('/').to_owned())
     }
 }
 
@@ -114,10 +151,10 @@ mod tests {
 
     #[test]
     fn self_registration_is_off_by_default_and_needs_a_category() {
-        assert_eq!(OpacSection::default().self_registration(), Ok(None));
+        assert_eq!(OpacSection::default().settings(true), Ok((None, None)));
         assert!(
             section("self_registration = true\n")
-                .self_registration()
+                .self_registration(true)
                 .is_err()
         );
         let on = section(
@@ -125,11 +162,25 @@ mod tests {
              self_registration_branches = [\"Central\"]\n",
         );
         assert_eq!(
-            on.self_registration(),
+            on.self_registration(false),
             Ok(Some(SelfRegistrationNames {
                 category: "Visitante".to_owned(),
                 branches: vec!["Central".to_owned()],
+                verify: None,
+                waiting_days: None,
             }))
+        );
+        let verify = section(
+            "self_registration = true\nself_registration_category = \"Visitante\"\n\
+             self_registration_verify = true\nself_registration_waiting_days = 30\n\
+             address = \"https://opac.example.org/\"\n",
+        );
+        let names = verify.self_registration(true).unwrap().unwrap();
+        assert_eq!(names.verify.as_deref(), Some("https://opac.example.org"));
+        assert_eq!(names.waiting_days, Some(30));
+        assert!(
+            verify.self_registration(false).is_err(),
+            "needs a mail server"
         );
     }
 }

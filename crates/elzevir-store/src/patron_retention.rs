@@ -25,6 +25,18 @@ const EXPIRED: &str = "SELECT p.id,
      WHERE p.anonymized_at IS NULL AND p.expires <= ?1
      ORDER BY p.id";
 
+/// Patrons still in the waiting category of self-registration, enrolled before the day
+/// given, not yet anonymized; whether each can be (no loan, hold or debt, and no guarantee
+/// of their own: Koha's `safe_to_delete`) (docs/specs/opac/patron-account.md, item 45).
+const WAITING: &str = "SELECT p.id,
+            NOT EXISTS (SELECT 1 FROM loans WHERE patron_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM holds WHERE patron_id = p.id)
+        AND NOT EXISTS (SELECT 1 FROM patron_guarantors WHERE guarantor_id = p.id)
+        AND coalesce((SELECT sum(outstanding) FROM account_lines WHERE patron_id = p.id), 0) <= 0
+     FROM patrons p
+     WHERE p.anonymized_at IS NULL AND p.category_id = ?2 AND p.enrolled < ?1
+     ORDER BY p.id";
+
 /// The day `days` before `today`; `None` when the period reaches before the calendar.
 pub(crate) fn before(today: Date, days: u32) -> Option<String> {
     let span = Span::new().try_days(i64::from(days)).ok()?;
@@ -63,26 +75,62 @@ pub(crate) fn apply(
         .anonymize_expired_days
         .and_then(|days| before(today, days))
     {
-        let expired = {
-            let mut statement = connection
-                .prepare_cached(EXPIRED)
-                .map_err(StoreError::from)?;
-            statement
-                .query_map([&cutoff], |row| Ok((PatronId(row.get(0)?), row.get(1)?)))
-                .map_err(StoreError::from)?
-                .collect::<rusqlite::Result<Vec<(PatronId, bool)>>>()
-                .map_err(StoreError::from)?
-        };
-        for (patron, free) in expired {
-            if free {
-                crate::patron_privacy::anonymize(connection, patron)?;
-                applied.anonymized += 1;
-            } else {
-                applied.kept += 1;
-            }
-        }
+        let expired = candidates(connection, EXPIRED, rusqlite::params![cutoff])?;
+        let (anonymized, kept) = anonymize_free(connection, expired)?;
+        applied.anonymized += anonymized;
+        applied.kept += kept;
+    }
+    if let Some(waiting) = retention.waiting
+        && let Some(cutoff) = before(today, waiting.days)
+    {
+        let patrons = candidates(
+            connection,
+            WAITING,
+            rusqlite::params![cutoff, waiting.category.0],
+        )?;
+        let (anonymized, kept) = anonymize_free(connection, patrons)?;
+        applied.waiting += anonymized;
+        applied.kept += kept;
+    }
+    if retention.registration_requests
+        && let Ok(start) = today.to_zoned(jiff::tz::TimeZone::UTC)
+    {
+        // Requests that ended before the day began (item 44); the writes delete the rest.
+        crate::self_registration::delete_ended(connection, start.timestamp())?;
     }
     Ok(PatronOutput::RetentionApplied(applied))
+}
+
+/// The patrons a query lists, with whether each can be anonymized.
+fn candidates(
+    connection: &Connection,
+    sql: &str,
+    values: impl rusqlite::Params,
+) -> Result<Vec<(PatronId, bool)>, CommandFailed<WriteRefusal>> {
+    let mut statement = connection.prepare_cached(sql).map_err(StoreError::from)?;
+    let rows = statement
+        .query_map(values, |row| Ok((PatronId(row.get(0)?), row.get(1)?)))
+        .map_err(StoreError::from)?
+        .collect::<rusqlite::Result<Vec<(PatronId, bool)>>>()
+        .map_err(StoreError::from)?;
+    Ok(rows)
+}
+
+/// Anonymizes the patrons that can be; how many were and how many stay.
+fn anonymize_free(
+    connection: &Connection,
+    patrons: Vec<(PatronId, bool)>,
+) -> Result<(usize, usize), CommandFailed<WriteRefusal>> {
+    let (mut anonymized, mut kept) = (0, 0);
+    for (patron, free) in patrons {
+        if free {
+            crate::patron_privacy::anonymize(connection, patron)?;
+            anonymized += 1;
+        } else {
+            kept += 1;
+        }
+    }
+    Ok((anonymized, kept))
 }
 
 #[cfg(test)]

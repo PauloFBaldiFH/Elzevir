@@ -91,6 +91,8 @@ pub(crate) struct MailAtOnce {
     pub(crate) settings: MailSettings,
     /// The instance named in the log.
     pub(crate) instance: String,
+    /// What the log says when a message does not go.
+    pub(crate) failed: Event,
 }
 
 impl MailNow for MailAtOnce {
@@ -109,7 +111,7 @@ impl MailNow for MailAtOnce {
             Ok(())
         })();
         sent.map_err(|reason: String| {
-            logging::emit(&self.instance, Event::RecoveryMailFailed);
+            logging::emit(&self.instance, self.failed);
             MailNowError(reason)
         })
     }
@@ -135,6 +137,7 @@ impl RecoveryMail {
             mail: MailAtOnce {
                 settings,
                 instance: instance.to_owned(),
+                failed: Event::RecoveryMailFailed,
             },
         })
     }

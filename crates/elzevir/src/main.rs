@@ -510,14 +510,30 @@ fn language_bundle(language: &str) -> Result<I18n, String> {
 /// items 28 and 35).
 struct OpacExtras {
     recovery: Option<notice_mail::RecoveryMail>,
-    registration: Option<opac_config::SelfRegistrationNames>,
+    /// Self-registration's names and, to verify the e-mail first, the mail server.
+    registration: Option<(
+        opac_config::SelfRegistrationNames,
+        Option<notice_mail::MailAtOnce>,
+    )>,
 }
 
 impl OpacExtras {
     fn of(loaded: &config::Loaded, instance: &str) -> Self {
+        let registration = loaded.self_registration.clone().map(|names| {
+            let mail = names
+                .verify
+                .as_ref()
+                .and(loaded.mail.clone())
+                .map(|settings| notice_mail::MailAtOnce {
+                    settings,
+                    instance: instance.to_owned(),
+                    failed: logging::Event::RegistrationMailFailed,
+                });
+            (names, mail)
+        });
         Self {
             recovery: notice_mail::RecoveryMail::of(loaded, instance),
-            registration: loaded.self_registration.clone(),
+            registration,
         }
     }
 
@@ -532,15 +548,19 @@ impl OpacExtras {
             ),
             None => state,
         };
-        Ok(match self.registration {
-            Some(names) => state.with_self_registration(
-                Arc::clone(store) as _,
-                store
-                    .registration_offer(&names.category, &names.branches)
-                    .map_err(|e| format!("opac: {e}"))?,
-            ),
-            None => state,
-        })
+        let Some((names, mail)) = self.registration else {
+            return Ok(state);
+        };
+        let offer = store
+            .registration_offer(&names.category, &names.branches)
+            .map_err(|e| format!("opac: {e}"))?;
+        let verify = mail.zip(names.verify.as_deref()).map(|(mail, address)| {
+            (
+                Arc::new(mail) as Arc<dyn elzevir_app::notices::MailNow>,
+                address,
+            )
+        });
+        Ok(state.with_self_registration(Arc::clone(store) as _, offer, verify))
     }
 }
 
@@ -732,6 +752,9 @@ struct Background {
     phone: Vec<notice_phone::Channel>,
     /// The country and area code the numbers patrons share with the bot are read with.
     numbers: elzevir_domain::mobile_number::NumberDefaults,
+    /// The waiting category of self-registration, by name, and its days
+    /// (docs/specs/opac/patron-account.md, item 45).
+    waiting: Option<(String, u32)>,
 }
 
 impl From<&config::Loaded> for Background {
@@ -740,7 +763,13 @@ impl From<&config::Loaded> for Background {
             time_zone: loaded.time_zone.clone(),
             long_overdue: loaded.long_overdue,
             expire_holds: loaded.expire_waiting_holds,
-            retention: loaded.retention,
+            retention: elzevir_app::patrons::Retention {
+                registration_requests: loaded
+                    .self_registration
+                    .as_ref()
+                    .is_some_and(|names| names.verify.is_some()),
+                ..loaded.retention
+            },
             auto_renewal: (
                 loaded.automatic_renewal.base,
                 loaded.automatic_renewal.notices,
@@ -748,6 +777,11 @@ impl From<&config::Loaded> for Background {
             mail: loaded.mail.clone(),
             phone: loaded.phone.clone(),
             numbers: loaded.numbers.clone(),
+            waiting: loaded.self_registration.as_ref().and_then(|names| {
+                names
+                    .waiting_days
+                    .map(|days| (names.category.clone(), days))
+            }),
         }
     }
 }
@@ -761,13 +795,24 @@ impl Background {
         language: &str,
         (instance, control): (&str, &shutdown::Control),
     ) -> Result<Vec<tokio::task::JoinHandle<()>>, String> {
+        let mut retention = self.retention;
+        if let Some((category, days)) = &self.waiting {
+            let category = store
+                .registration_offer(category, &[])
+                .map_err(|e| format!("opac: {e}"))?
+                .category;
+            retention.waiting = Some(elzevir_app::patrons::WaitingPatrons {
+                category,
+                days: *days,
+            });
+        }
         let mut runs = vec![runtime.spawn(overdue_run::run(
             Arc::clone(store),
             self.time_zone.clone(),
             (
                 self.long_overdue,
                 self.expire_holds,
-                self.retention,
+                retention,
                 self.auto_renewal,
             ),
             instance.to_owned(),

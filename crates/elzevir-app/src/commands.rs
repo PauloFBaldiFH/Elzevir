@@ -271,7 +271,9 @@ impl WriteCommand {
                 },
             },
             // Neither the person's data nor the password hash (patron-account.md, item 38).
-            Self::Patrons(PatronCommand::SelfRegister(_)) => AuditPayload::Registration { rows: 1 },
+            Self::Patrons(
+                PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_),
+            ) => AuditPayload::Registration { rows: 1 },
             // Without names: an outside guarantor is personal data (guarantors.md, item 8).
             Self::Patrons(PatronCommand::SetGuarantors { patron, guarantors }) => {
                 AuditPayload::Guarantors {
@@ -378,6 +380,7 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::ImportSheet(_)) => "patrons.import_sheet",
             Self::Patrons(PatronCommand::Recovery(command)) => command.kind(),
             Self::Patrons(PatronCommand::SelfRegister(_)) => "patrons.self_register",
+            Self::Patrons(PatronCommand::RegistrationRequest(request)) => request.kind(),
             Self::Circulation(command) => command.kind(),
             Self::Board(BoardCommand::Add(_)) => "board.add",
             Self::Board(BoardCommand::Update { .. }) => "board.update",

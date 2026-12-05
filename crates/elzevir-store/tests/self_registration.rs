@@ -9,14 +9,17 @@
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::password_recovery::key_hash;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, PatronRefusal, ReadingHistory,
+    Retention, RetentionApplied, WaitingPatrons,
 };
 use elzevir_app::self_registration::{SelfRegistration, SelfRegistrations};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Enrolment, PatronCategoryId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
+use jiff::{SignedDuration, Timestamp};
 use rusqlite::Connection;
 
 fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
@@ -222,5 +225,163 @@ fn the_offer_names_the_category_and_the_branches() {
             .store
             .registration_offer("Adulto", &["Norte".to_owned()])
             .is_err()
+    );
+}
+
+fn count(library: &Library, sql: &str) -> i64 {
+    Connection::open(library.dir.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(sql, [], |row| row.get(0))
+        .unwrap()
+}
+
+#[test]
+fn a_request_waits_two_days_for_its_link_and_works_once() {
+    let library = library();
+    let asked: Timestamp = "2026-12-05T12:00:00Z".parse().unwrap();
+    let key = key_hash("bia");
+    library
+        .store
+        .request(key.clone(), person(&library, "Souza", None), asked)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        count(&library, "SELECT count(*) FROM patrons"),
+        1,
+        "no patron yet"
+    );
+    assert!(library.store.waiting(&key, asked).unwrap());
+    let ends = asked + SignedDuration::from_hours(48);
+    assert!(!library.store.waiting(&key, ends).unwrap());
+    // A possible duplicate is refused at once.
+    assert_eq!(
+        library
+            .store
+            .request(key_hash("ana"), person(&library, "Ávila", None), asked)
+            .unwrap(),
+        Err(PatronRefusal::PossibleDuplicate)
+    );
+    let later = asked + SignedDuration::from_hours(47);
+    let registered = library
+        .store
+        .confirm(key.clone(), later, date(2026, 12, 7))
+        .unwrap()
+        .unwrap();
+    let (category, enrolled, _, hash) = row(&library, &registered.cardnumber);
+    assert_eq!(category, library.waiting.0);
+    assert_eq!(enrolled, "2026-12-07", "enrolled on the day of the click");
+    assert_eq!(hash.as_deref(), Some("$argon2id$synthetic"));
+    assert_eq!(
+        library
+            .store
+            .confirm(key, later, date(2026, 12, 7))
+            .unwrap(),
+        Err(PatronRefusal::RegistrationGone)
+    );
+    // A late link does nothing, and a withdrawn one is gone.
+    let late = key_hash("late");
+    library
+        .store
+        .request(late.clone(), person(&library, "Lima", None), asked)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        library
+            .store
+            .confirm(late, ends, date(2026, 12, 7))
+            .unwrap(),
+        Err(PatronRefusal::RegistrationGone)
+    );
+    let withdrawn = key_hash("withdrawn");
+    library
+        .store
+        .request(withdrawn.clone(), person(&library, "Rocha", None), asked)
+        .unwrap()
+        .unwrap();
+    library.store.withdraw(withdrawn.clone()).unwrap();
+    assert!(!library.store.waiting(&withdrawn, asked).unwrap());
+    let audit: Vec<String> = Connection::open(library.dir.path().join("elzevir.db"))
+        .unwrap()
+        .prepare("SELECT command FROM audit_log WHERE kind LIKE 'patrons.%registration'")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    // Refused writes leave no line: three requests, a confirmation and a withdrawal.
+    assert_eq!(audit.len(), 5, "{audit:?}");
+    assert!(audit.iter().all(|line| !line.contains("Souza")
+        && !line.contains("argon2")
+        && !line.contains(&withdrawn)));
+}
+
+#[test]
+fn waiting_patrons_go_after_their_days_unless_something_holds_them() {
+    let library = library();
+    let enrol = |surname: &str, enrolled| {
+        let mut typed = person(&library, surname, None);
+        typed.enrolled = enrolled;
+        library.store.register(typed).unwrap().unwrap()
+    };
+    let old = enrol("Souza", date(2026, 11, 1));
+    let owing = enrol("Lima", date(2026, 11, 1));
+    let recent = enrol("Rocha", date(2026, 12, 1));
+    Connection::open(library.dir.path().join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO account_lines (patron_id, debit_type, amount, outstanding, branch_id,
+                                        created_at, updated_at)
+             VALUES (?1, 'OVERDUE', 500, 500, ?2, '2026-11-02', '2026-11-02')",
+            [owing.patron.0, library.branch.0],
+        )
+        .unwrap();
+    // A request that ended days ago goes too.
+    let asked: Timestamp = "2026-11-01T12:00:00Z".parse().unwrap();
+    library
+        .store
+        .request(key_hash("old"), person(&library, "Melo", None), asked)
+        .unwrap()
+        .unwrap();
+    let output = library
+        .store
+        .submit(WriteCommand::Patrons(PatronCommand::ApplyRetention {
+            today: date(2026, 12, 5),
+            retention: Retention {
+                waiting: Some(WaitingPatrons {
+                    category: library.waiting,
+                    days: 30,
+                }),
+                registration_requests: true,
+                ..Retention::default()
+            },
+        }))
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert_eq!(
+        output,
+        WriteOutput::Patrons(PatronOutput::RetentionApplied(RetentionApplied {
+            ran: true,
+            kept: 1,
+            waiting: 1,
+            ..RetentionApplied::default()
+        }))
+    );
+    let anonymized = |patron: i64| {
+        count(
+            &library,
+            &format!("SELECT anonymized_at IS NOT NULL FROM patrons WHERE id = {patron}"),
+        )
+    };
+    assert_eq!(
+        [old.patron.0, owing.patron.0, recent.patron.0].map(anonymized),
+        [1, 0, 0]
+    );
+    assert_eq!(
+        count(
+            &library,
+            "SELECT count(*) FROM patron_registration_requests"
+        ),
+        0
     );
 }

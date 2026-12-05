@@ -6,6 +6,7 @@
 
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use jiff::Timestamp;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -110,6 +111,50 @@ pub fn next_cardnumber(largest: Option<i64>) -> Option<String> {
     Some(largest.unwrap_or(0).max(0).checked_add(1)?.to_string())
 }
 
+/// A write of a registration that waits for its e-mail to be verified (items 41 to 44).
+/// None keeps the key: only its SHA-256.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum RegistrationRequest {
+    /// Keeps the request until the link is opened or its time ends (item 42).
+    Keep {
+        /// SHA-256 of the key, in hexadecimal.
+        key_hash: String,
+        /// What the person typed, with the password's hash.
+        registration: Box<SelfRegistration>,
+        /// When the person asked.
+        at: Timestamp,
+    },
+    /// Enrols the person of a working key (item 43).
+    Confirm {
+        /// SHA-256 of the key, in hexadecimal.
+        key_hash: String,
+        /// When the person confirmed; a key past its time does nothing.
+        at: Timestamp,
+        /// The library's day then, the patron's enrolment.
+        today: Date,
+    },
+    /// Takes back a request whose mail did not go (item 42).
+    Withdraw {
+        /// SHA-256 of the key, in hexadecimal.
+        key_hash: String,
+    },
+}
+
+impl RegistrationRequest {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Keep { .. } => "patrons.request_registration",
+            Self::Confirm { .. } => "patrons.confirm_registration",
+            Self::Withdraw { .. } => "patrons.withdraw_registration",
+        }
+    }
+}
+
+/// How long a request waits for its link to be opened (item 42).
+pub const REQUEST_LIFE: jiff::SignedDuration = jiff::SignedDuration::from_hours(48);
+
 /// Where the OPAC may put a new patron, found when the server starts (item 35).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistrationOffer {
@@ -130,6 +175,42 @@ pub trait SelfRegistrations: Send + Sync {
         &self,
         registration: SelfRegistration,
     ) -> Result<Result<Registered, PatronRefusal>, PatronAccountError>;
+
+    /// Keeps a request that waits for its e-mail (item 42).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails; the inner [`PatronRefusal`] for a
+    /// possible duplicate or a field a rule refuses.
+    fn request(
+        &self,
+        key_hash: String,
+        registration: SelfRegistration,
+        at: Timestamp,
+    ) -> Result<Result<(), PatronRefusal>, PatronAccountError>;
+
+    /// Whether the key whose hash is `key_hash` still works at `now` (item 43).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn waiting(&self, key_hash: &str, now: Timestamp) -> Result<bool, PatronAccountError>;
+
+    /// Enrols the person of a working key (item 43).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails; the inner [`PatronRefusal`] is
+    /// [`PatronRefusal::RegistrationGone`] for a key that does not work.
+    fn confirm(
+        &self,
+        key_hash: String,
+        at: Timestamp,
+        today: Date,
+    ) -> Result<Result<Registered, PatronRefusal>, PatronAccountError>;
+
+    /// Takes back a request whose mail did not go (item 42).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails.
+    fn withdraw(&self, key_hash: String) -> Result<(), PatronAccountError>;
 }
 
 #[cfg(test)]
