@@ -12,7 +12,7 @@ use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, V
 use super::items::{HeldItem, item_node};
 use super::mads::{describe_subject, name_elements};
 use super::{BF, IriBase, MADSRDF, Node, Object, RDF};
-use crate::catalog::{AuthorityLink, NewContribution, NewInstance, NewRecord, NewSubject};
+use crate::catalog::{AuthorityLink, HubLink, NewContribution, NewInstance, NewRecord, NewSubject};
 use crate::export::StoredRecord;
 
 /// The Work, the Instance and the Items of `stored`, in that order. The Items are `items`,
@@ -48,11 +48,18 @@ const fn entity(entity: EntityKind, id: i64) -> EntityRef {
 fn work_node(record: &NewRecord, base: &IriBase) -> Node {
     let mut work = described("Work", &record.work_description);
     work.node("title", title(&record.work_title));
-    if let Some(hub) = record.hub {
-        work.add(
+    match &record.hub {
+        Some(HubLink::Stored(hub)) => work.add(
             "expressionOf",
             Object::Iri(base.entity(entity(EntityKind::Hub, hub.0))),
-        );
+        ),
+        // A Hub not stored yet is described in place, by its title.
+        Some(HubLink::Titled(hub_title)) => {
+            let mut hub = described("Hub", &Description::default());
+            hub.node("title", title(hub_title));
+            work.node("expressionOf", hub);
+        }
+        None => {}
     }
     for contribution in &record.contributions {
         work.node("contribution", contribution_node(contribution));
@@ -493,7 +500,7 @@ pub(super) mod tests {
             record: NewRecord {
                 work_title: "Dom Casmurro".to_owned(),
                 work_description: work,
-                hub: Some(HubId(2)),
+                hub: Some(HubLink::Stored(HubId(2))),
                 relations: vec![NewWorkRelation {
                     kind: WorkRelationKind::AdaptationOf,
                     work: WorkId(1),

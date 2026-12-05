@@ -16,7 +16,7 @@ use super::items::{defaults, item_of};
 use super::work::{CONTRIBUTION_TAGS, SUBJECT_TAGS, contribution_of, name_part_code, subject_of};
 use super::{DataField, Marc, marc_to_bibframe, responsibility};
 use crate::catalog::{
-    AuthorityLink, ItemData, NamePart, NewContribution, NewIdentifier, NewNote, NewRecord,
+    AuthorityLink, HubLink, ItemData, NamePart, NewContribution, NewIdentifier, NewNote, NewRecord,
     NewSubject,
 };
 
@@ -192,12 +192,19 @@ fn write_titles(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>)
     }) {
         write_245(out, model, before, &statement);
     }
-    if before.is_none_or(|b| b.work_title != model.work_title) {
+    // A Work of a titled Hub keeps its uniform title even when it repeats the main
+    // title, so the Hub comes back on import (marc21-mapping.md, §1.5).
+    let titled = |record: &NewRecord| matches!(record.hub, Some(HubLink::Titled(_)));
+    let titled_hub = titled(model);
+    if before.is_none_or(|b| b.work_title != model.work_title || (titled_hub && !titled(b))) {
         let main_title = instance.title.split(" : ").next().unwrap_or_default();
+        let main_entry = model.contributions.iter().any(|c| c.primary);
         let tag = if first_index(out, *b"130").is_some() {
             Some(*b"130")
         } else if first_index(out, *b"240").is_some() || model.work_title != main_title {
             Some(*b"240")
+        } else if titled_hub {
+            Some(if main_entry { *b"240" } else { *b"130" })
         } else {
             None
         };

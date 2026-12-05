@@ -104,7 +104,9 @@ mod tests {
         NewRecord {
             work_title: "Le jeu".to_owned(),
             work_description: elzevir_domain::statement::Description::default(),
-            hub: Some(elzevir_domain::catalog::HubId(9)),
+            hub: Some(crate::catalog::HubLink::Stored(
+                elzevir_domain::catalog::HubId(9),
+            )),
             relations: Vec::new(),
             classification: None,
             classification_scheme: None,

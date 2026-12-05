@@ -112,7 +112,7 @@ fn record(
     NewRecord {
         work_title: title.to_owned(),
         work_description,
-        hub,
+        hub: hub.map(elzevir_app::catalog::HubLink::Stored),
         relations: Vec::new(),
         classification: None,
         classification_scheme: None,

@@ -38,7 +38,9 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 - **Subject heading**: `$a` (and `$b`, `$c`, `$d`, `$t` for agent subjects), followed by the subdivisions `$v`, `$x`, `$y`, `$z` with ` -- `, in field order.
 - **Subject thesaurus** by the 2nd indicator: `0` → `lcsh`, `1` → `lcac`, `2` → `mesh`, `3` → `nal`, `5` → `cash`, `6` → `rvm`, `7` → the value of `$2`. Others: no thesaurus.
 
-This version of import does not create Hubs or relationships between Works (ADR 0002: only with a dedicated test).
+- **Hub** (`bf:expressionOf` a `bf:Hub`, as LC's MARC-to-BIBFRAME conversion does): a record with a uniform title (`130$a`, otherwise `240$a`) joins the Hub of that title and main entry, otherwise a new Hub of that title is created. "Same title" compares the listing sort key (case, accents and final punctuation are ignored). "Same main entry" compares the heading of the record's primary contribution with the primary contribution of a Work already in the Hub, and a record without a main entry (a `130`) joins only a Hub whose Work has none. When several Hubs match, the oldest is used. A record without `130` or `240` has no Hub. The Hub's title is the uniform title as written. A Hub made by "+ Work" ([record creation](record-creation.md), items 23 to 28) is joined in the same way when its title and author match.
+- In the 200-record corpus, 15 records have a uniform title (one `130`, fourteen `240`, all translations), and each gets its Hub.
+- Relationships between Works from `76X`–`78X` are not imported yet (ADR 0002: only with a dedicated test).
 
 ### 1.3 Instance
 
@@ -84,7 +86,7 @@ An unambiguous link between the barcode in `876$p` and an `863` via `$8` provide
 2. Each part of the model is compared with what the original maps to. **Only the parts that differ are rewritten**. The rest of the record is preserved byte for byte.
 3. Single-field parts (title, edition, publication, physical description, series, classification, summary): the subfield is replaced in the first field with that tag, preserving other subfields (`245$c` stays). Clearing a value removes the subfield, and a field with no subfields is removed.
    - An Instance title edit reuses the original `245`, retaining indicators, order, and repetitions. Changing the main title preserves `$n`, `$p`, and the other occurrences. Each statement of responsibility corresponds to one occurrence of `$c`.
-   - Work title: `130$a` if the record has `130`, otherwise `240$a` (created only if it differs from the main title).
+   - Work title: `130$a` if the record has `130`, otherwise `240$a` (created only if it differs from the main title, or if the Work belongs to a Hub given by its uniform title: then a new record gets `240`, or `130` without a main entry, so the Hub comes back on import).
    - Publication: in the `264` with 2nd indicator `1` or in `260` when the record uses that field.
 4. Lists (contributions, subjects, identifiers, notes, items): each model value reuses the original field that maps exactly to it, without changes, retaining `$0`, `$1`, `$9`, and anything else present. Only new or changed values generate a new field, in place of the first field of the list.
    - Changed item with the same barcode: retains the original `952` and changes only the mapped subfields (`$9`, `$6`, `$l`, `$r`… stay).
@@ -121,8 +123,9 @@ None (area with discretion).
 
 ## 6. Out of scope
 
-- Exporting the Hub and relationships between Works.
+- Exporting a Hub joined in Elzevir (by "+ Work" or an edit) as a uniform title, and relationships between Works.
 - A changed contribution (for example, its role) is generated again and loses `$d`, `$0`, and `$1` from the original field. Preserving these subfields is deferred until authorities exist.
-- Hub from uniform title and relationships from `76X`–`78X` (`775` appears in the corpus): later, with a dedicated test.
+- Relationships from `76X`–`78X` (`775` appears in the corpus): later, with a dedicated test.
+- Records imported before uniform-title Hubs keep no Hub; a re-import that replaces the description keeps the stored Hub ([record matching](record-matching.md), item 16).
 - Authorities (`$0`, `$9`): next phase.
 - UNIMARC records: imported through MARC21 projection ([UNIMARC](unimarc.md)).

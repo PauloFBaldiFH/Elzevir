@@ -23,7 +23,9 @@ const STAFF_EXPORT: &[u8] =
 
 // Schema 61 includes the original representation, decoder evidence and scoped headings.
 // The fixed catalog fixture must still export the same 200 ISO records byte for byte.
-const STAFF_EXPORT_DIGEST: &str = "0280171440ec1014";
+// Since the uniform-title Hubs (marc21-mapping.md, §1.2), the 15 records with `130` or
+// `240` join Hubs and their audited commands name them.
+const STAFF_EXPORT_DIGEST: &str = "24a4964d72271f4c";
 
 /// Keep the commands and their order identical to `import.rs`'s
 /// `the_staff_export_imports_whole`, including one `NameCodes` command per code.

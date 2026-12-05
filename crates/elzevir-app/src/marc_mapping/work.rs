@@ -9,6 +9,9 @@ use crate::catalog::{AuthorityLink, NamePart, NewContribution, NewSubject};
 /// What the record says about the Work.
 pub(super) struct Work {
     pub(super) title: String,
+    /// The Hub the Work is an expression of: the uniform title (`130`, else `240`),
+    /// as LC's MARC-to-BIBFRAME conversion makes it (`bf:expressionOf` a `bf:Hub`).
+    pub(super) hub: Option<String>,
     pub(super) classification: Option<String>,
     pub(super) classification_scheme: Option<String>,
     pub(super) summary: Option<String>,
@@ -19,14 +22,17 @@ pub(super) struct Work {
 }
 
 pub(super) fn map(marc: &Marc<'_>) -> Result<Work, MappingError> {
-    let title = marc
+    let uniform = marc
         .first_text(b"130", b'a')
-        .or_else(|| marc.first_text(b"240", b'a'))
+        .or_else(|| marc.first_text(b"240", b'a'));
+    let title = uniform
+        .clone()
         .or_else(|| marc.first_text(b"245", b'a'))
         .ok_or(MappingError::MissingTitle)?;
     let (classification, classification_scheme) = super::classification::main(marc);
     Ok(Work {
         title,
+        hub: uniform,
         classification,
         classification_scheme,
         summary: marc.first_text(b"520", b'a'),
