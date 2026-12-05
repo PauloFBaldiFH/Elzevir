@@ -58,6 +58,7 @@ mod patron_holds;
 mod patron_login;
 mod patron_password;
 mod patron_privacy;
+mod patron_sheet;
 mod patrons;
 mod pill_loans;
 mod print_notices;
@@ -554,6 +555,12 @@ fn patron_routes() -> Router<AppState> {
         .route(
             "/equipe/leitores/campos",
             get(patron_fields::page).post(patron_fields::change),
+        )
+        .route(
+            "/equipe/leitores/planilha",
+            get(patron_sheet::page).merge(post(patron_sheet::import).layer(
+                axum::extract::DefaultBodyLimit::max(patron_sheet::MAX_SHEET_UPLOAD),
+            )),
         )
         .route("/conta", get(opac_account::account))
         .route("/conta/renovar", post(opac_account::renew))
