@@ -780,6 +780,22 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .form-row:has(> .isbn-note) { flex-wrap: wrap; }
 .record-form .isbn-note { flex-basis: 100%; font-size: 0.8rem; color: var(--text-muted); }
 .record-form .isbn-note.error { color: var(--elzevir-color-error); }
+/* Possible duplicates on creation (record-creation.md, items 32 to 35). */
+.record-form .isbn-existing { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: baseline; padding: 2px 8px; border-radius: 6px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); }
+.record-form .isbn-existing a { color: inherit; font-weight: 700; }
+.record-form .duplicates { margin: 14px 0 0; padding: 10px 12px; border-radius: 10px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); }
+.record-form .duplicates h3 { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; font-size: 0.9rem; }
+.record-form .duplicates h3 .badge-icon { width: 16px; height: 16px; flex: none; }
+.record-form .duplicates-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.record-form .duplicate { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 6px 8px; border-radius: 8px; background: var(--card-bg); color: var(--text-main); font-size: 0.85rem; }
+.record-form .duplicate-text { flex: 1 1 16rem; min-width: 0; }
+.record-form .duplicate-title { font-weight: 600; }
+.record-form .duplicate-why { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 999px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.72rem; font-weight: 700; white-space: nowrap; }
+.record-form .duplicate-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.record-form .duplicate-open { font-weight: 700; color: var(--pill-text); }
+.record-form .duplicate-use, .record-form .duplicate-anyway { font: inherit; font-size: 0.8rem; font-weight: 700; border-radius: 6px; padding: 3px 10px; cursor: pointer; border: 1px solid currentColor; background: transparent; color: inherit; }
+.record-form .duplicates-footer { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; justify-content: space-between; margin-top: 8px; font-size: 0.82rem; }
+.record-form .duplicates-footer .muted { color: inherit; opacity: 0.85; }
 .record-form .cell.invalid { border-color: var(--elzevir-color-error); }
 .record-form .history-box { margin-top: 12px; border-top: 1px solid var(--elzevir-color-border); padding-top: 8px; }
 .record-form .history-toggle { font-weight: 600; }

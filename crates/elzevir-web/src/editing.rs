@@ -686,6 +686,31 @@ struct IsbnAnswer {
     note: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
+    /// The stored Instance with this ISBN, for a new Instance (record-creation.md, item 35).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    existing: Option<StoredIsbn>,
+}
+
+/// The stored Instance an ISBN already names.
+#[derive(Serialize)]
+struct StoredIsbn {
+    /// "Already in the catalog:", in the screen's language.
+    label: String,
+    title: String,
+    /// The listing page of its family.
+    page: String,
+    /// "Open", in the screen's language.
+    open: String,
+}
+
+/// The query of the ISBN check.
+#[derive(Deserialize)]
+pub(crate) struct IsbnParams {
+    #[serde(default)]
+    q: String,
+    /// Present for a new Instance, which also asks for a stored one (item 35).
+    #[serde(default)]
+    nova: Option<String>,
 }
 
 /// `GET /equipe/acervo/isbn?q=` (docs/specs/catalog/editing.md, item 38): the check the
@@ -693,13 +718,13 @@ struct IsbnAnswer {
 pub(crate) async fn check_isbn_field(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Query(params): Query<SuggestParams>,
+    Query(params): Query<IsbnParams>,
 ) -> Response {
     if current_session(&state, &headers).is_none() {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let t = &state.inner.i18n;
-    let answer = match check_isbn(&params.q) {
+    let mut answer = match check_isbn(&params.q) {
         IsbnCheck::Empty => IsbnAnswer::default(),
         IsbnCheck::Invalid => IsbnAnswer {
             error: Some(t.get("edit-error-isbn")),
@@ -717,8 +742,20 @@ pub(crate) async fn check_isbn_field(
             },
             value: Some(isbn13),
             error: None,
+            existing: None,
         },
     };
+    if params.nova.is_some()
+        && let Some(isbn) = answer.value.clone()
+        && let Some((title, page)) = crate::duplicates::stored_isbn(&state, &isbn).await
+    {
+        answer.existing = Some(StoredIsbn {
+            label: t.get("isbn-existing"),
+            title,
+            page,
+            open: t.get("duplicates-open"),
+        });
+    }
     Json(answer).into_response()
 }
 

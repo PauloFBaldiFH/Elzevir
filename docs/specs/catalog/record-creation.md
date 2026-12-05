@@ -64,9 +64,21 @@ Deferred: suggesting "Group into a Hub" for Works that already exist (§20 item 
 27. Successful creation responds with 201, the new Instance, and the listing page that starts with the family: the Hub's family for an expression, whose place follows the Hub's title, or the new Work's family for a related Work (item 20).
 28. Out of scope: moving a Work into or out of a Hub after creation (part 6 of the catalog review, with the drag commands), joining two Works that already exist under a new Hub, and renaming the Hub, which its own block edits.
 
+### Possible duplicates (catalog review, part 7)
+
+29. Creating never checks silently and never blocks: a record that may already be in the catalog is a warning, and **"Create anyway"** stores it as usual. The rule lives in one function of the app (`duplicates::candidates`), which the routes call; the screen only shows its answer.
+30. **Same ISBN.** A new Instance (a new family, "+ Instance", "+ Like this one", or "+ Work") whose ISBN, in either form, is the ISBN of a stored Instance has that Instance as a candidate. The ISBN is compared as its 13-digit match key, the same key importing and the search field use ([record matching](record-matching.md); [barcode scan](barcode-scan.md)); the oldest Instance with the key is the one shown.
+31. **Same title and author.** A new family also has as candidates the Works found by the catalog's own search for the words of the title proper and the main contributor's first name part (the surname, as the heading reads), as Koha's `FindDuplicate` searches title and author when there is no ISBN. A hit counts only when its title and the typed one read the same as the listing sorts them (case, accents and final punctuation ignored), whole or, when one of them has no subtitle, up to ` : `; and, when both name a main contributor, their first name parts read the same. Each Work counts once, with its best Instance. "+ Work" and "+ Instance" do not look for Works: the new Work is meant to stand beside the stored one, and the new Instance belongs to a known Work.
+32. At most 5 candidates are listed, the ISBN ones first. Each shows the Instance title, the main contributor, the date, why it was found ("same ISBN" or "same title and author"), and **"Open"**, which opens its family in a new tab so the form stays as it is.
+33. `POST /equipe/acervo/nova`, `POST /equipe/acervo/obra/{id}/instancias` and `POST /equipe/acervo/obra/{id}/obras` look for candidates after the body is valid and before the command. With candidates they answer **409** with `{"duplicates": html}`, the panel to show above the form's buttons, and write nothing. A body with `"confirmed": true` skips the look-up ("Create anyway").
+34. In a new family, each candidate found by title and author also has **"Add as Instance of this Work"**: the form's Instance part goes to that Work through the route of item 6 (its ISBN is checked again there), and the page opens that Work's family. The Work part is left out, since the Work exists. A candidate with the same ISBN does not offer it: that Instance is already stored.
+35. **While typing.** When an ISBN field of a new Instance loses focus, the check of [editing](editing.md) item 38 (`GET /equipe/acervo/isbn?q=…&nova=1`) also answers the stored Instance with that ISBN, and the field shows "Already in the catalog:" with its title and "Open". Editing an existing Instance does not ask.
+36. Out of scope: candidates for authority headings (part 8), for records the capture station or the import bring (they have their own matching), and merging two records that already exist.
+
 ## 2. Origin in Koha
 
 - Adding: `C4::Biblio::AddBiblio` (called by `cataloguing/addbiblio.pl`).
+- Possible duplicates: `C4::Search::FindDuplicate`, called by `cataloguing/addbiblio.pl` when a new record is saved; it searches the ISBN, else the title and the author, and the cataloguer confirms with `confirm_not_duplicate` to save anyway.
 - Koha has no Work or Hub: the closest is the uniform title (MARC `130`/`240`), which LC's converter turns into a Hub. "+ Work" has no Koha counterpart.
 - Koha does not have continuous cataloging. The closest equivalents are the cataloging framework with default values and record duplication (`addbiblio.pl?op=duplicate`).
 

@@ -152,6 +152,9 @@ pub(crate) struct NewWorkBody {
     work: Vec<FormChange<WorkChange>>,
     #[serde(default)]
     instance: Vec<FormChange<InstanceChange>>,
+    /// "Create anyway": the possible duplicates were seen (item 33).
+    #[serde(default)]
+    confirmed: bool,
 }
 
 /// `POST /equipe/acervo/obra/{id}/obras` (item 26).
@@ -187,7 +190,18 @@ pub(crate) async fn create_work(
         }
     };
     match new_record(work, instance) {
-        Ok(record) => apply(&state, &session, kind.edit(WorkId(id), record)).await,
+        Ok(record) => {
+            if !body.confirmed
+                && let Some(duplicates) = crate::duplicates::refused(
+                    &state,
+                    crate::duplicates::Created::Instance(Box::new(record.instance.clone())),
+                )
+                .await
+            {
+                return duplicates;
+            }
+            apply(&state, &session, kind.edit(WorkId(id), record)).await
+        }
         Err(errors) => invalid(&state, &errors),
     }
 }
