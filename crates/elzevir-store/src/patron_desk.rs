@@ -108,6 +108,8 @@ const SEARCH: &str = "SELECT p.id, p.cardnumber, p.surname, p.first_name, c.name
                       JOIN branches b ON b.id = p.branch_id
                       WHERE p.anonymized_at IS NULL
                         AND (p.cardnumber = ?1
+                         OR p.id IN (SELECT patron_id FROM patron_former_cards
+                                     WHERE cardnumber = ?1)
                          OR p.cpf = ?2
                          OR (?3 IS NOT NULL
                              AND (p.surname || ' ' || coalesce(p.first_name, '') LIKE ?3 ESCAPE '\\'

@@ -89,6 +89,12 @@ const LISTS: &[(&str, &str)] = &[
         "telegram_links",
         "SELECT * FROM telegram_links WHERE patron_id = ?1",
     ),
+    // The numbers of replaced cards (patrons.md, item 30).
+    (
+        "former_cards",
+        "SELECT cardnumber, replaced_on FROM patron_former_cards WHERE patron_id = ?1
+         ORDER BY replaced_on, cardnumber",
+    ),
     // A pending link to choose a password, without the key's hash (patron-account.md,
     // item 34).
     (

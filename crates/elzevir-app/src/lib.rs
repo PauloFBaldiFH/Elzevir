@@ -59,6 +59,7 @@ pub mod opac;
 pub mod parallelism;
 pub mod password_recovery;
 pub mod patron_account;
+pub mod patron_enrolment;
 pub mod patron_fields;
 pub mod patron_sheet;
 pub mod patrons;

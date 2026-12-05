@@ -108,6 +108,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::RegistrationRequest(request) => {
             crate::self_registration::apply_request(tx.connection(), request)?
         }
+        PatronCommand::Enrolment(command) => {
+            crate::patron_enrolment::apply(tx.connection(), command)?
+        }
     };
     Ok(WriteOutput::Patrons(output))
 }
@@ -249,7 +252,7 @@ pub(crate) fn enrolment_columns(enrolment: Enrolment) -> (Option<u16>, Option<St
 }
 
 /// The category's period, read from its columns.
-fn enrolment_of(
+pub(crate) fn enrolment_of(
     connection: &Connection,
     category: PatronCategoryId,
 ) -> Result<Option<Enrolment>, StoreError> {
@@ -299,10 +302,7 @@ pub(crate) fn ready(
             .expiry(fields.enrolled)
             .ok_or(refused(PatronRefusal::BadField(PatronField::Expires)))?,
     };
-    if found(
-        "SELECT 1 FROM patrons WHERE cardnumber = ?1 AND id <> ?2",
-        &fields.cardnumber,
-    )? {
+    if crate::patron_enrolment::held(connection, &fields.cardnumber, PatronId(patron))? {
         return Err(refused(PatronRefusal::CardnumberTaken));
     }
     if let Some(cpf) = &fields.cpf

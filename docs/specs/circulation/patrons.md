@@ -64,15 +64,26 @@
 25. **Yellow badge.** A checked-out item appears as "Checked out" with the due date ("Due DD/MM") in the catalog, with no patron data in HTML.
 26. **The arrow crosses the access boundary.** On the yellow badge, users with circulation permission see an arrow to `/equipe/circulacao/exemplar/{id}`. The server finds who has the item and redirects (303) to the patron record, which logs the open in `audit_log`. Without permission, 403 and no arrow.
 
+### Renewing the enrolment and replacing the card (task 8.6a)
+
+27. **Renewing.** With patrons permission, the record has "Renew enrolment", which posts with the record's token to `POST /equipe/leitores/{id}/matricula` and runs `patrons.renew_enrolment` with today in the library time zone. The new expiry is the category's period (item 5) counted from a base the library sets in `[circulation]` with `enrolment_renewal_base` (Koha: `BorrowerRenewalPeriodBase`): `now` (the default, as in Koha) counts from today, `expiry` from the current expiry, and `combination` from the later of the two. A category with a fixed date gives that date whatever the base. The record shows "Enrolment renewed until DD/MM/YYYY".
+28. **Refusals.** An unknown or anonymized patron, or a date past the calendar, is refused on the record (422), writes nothing and leaves no line in `audit_log`. A category that requires a guarantor does not stop the renewal of a patron without one, as in Koha 26.05, whose `renew_account` does not check it ([guarantors](guarantors.md), item 5).
+29. **Replacing the card.** With patrons permission, the record has "Replace card", with a field for the new number, which posts to `POST /equipe/leitores/{id}/carteirinha` and runs `patrons.replace_card`. An empty field takes the next number, as self-registration does ([patron account](../opac/patron-account.md), item 38), and a typed one follows item 4. A number another patron holds or held is refused, as is the patron's own, on the record (422). The record shows "New card number: …" with the button that prints the card ([patron cards](patron-cards.md)).
+30. **The former number.** The number the card had is kept with the day it was replaced (`patron_former_cards`), so it is never given again, by hand or as the next number. The staff search by card number (item 10) also finds the patron by a former number, so a found card tells whose it was; checkout, the OPAC sign-in and SIP2 know only the current number, so a lost card stops working at once. Anonymizing the patron deletes their former numbers and removes them from `audit_log`, and the patron data export lists them ([LGPD](lgpd.md)).
+31. **Audit.** Each renewal records the patron, the base and today; each replacement the patron and the number typed, if any.
+
 ## 2. Origin in Koha
 
 - `categories` and `borrowers` tables (`reference/koha/installer/data/mysql/kohastructure.sql`).
 - `Koha::Patron::Category::get_expiry_date` (months with `end_of_month => 'limit'`, or `enrolmentperioddate`) and `Koha::Patron::is_expired`.
+- Renewal: `Koha::Patron::renew_account` and `members/setstatus.pl` (`reregistration=y`, with `borrowers` `edit_borrowers`). Koha compares now, with its time, to the expiry at midnight for `combination`, so on the expiry day itself it counts from today, the same day.
+- Oracle (Koha 26.05.05, 2026-12-05, fictional patrons and categories in a transaction rolled back afterwards): with each of `now`, `dateexpiry` and `combination`, `renew_account` gave the dates of item 27 for an expiry ahead of today, behind it and on it, for a 12-month and a 1-month category (31 January plus one month is 28 February) and for a fixed date (always that date). A child of a category that `can_be_guarantee`, with `ChildNeedsGuarantor` on and no guarantor, was renewed: `members/setstatus.pl` catches a `NoGuarantor` that `renew_account` never throws.
+- Replacing the card: Koha changes `borrowers.cardnumber` on the patron form and marks a lost card with `borrowers.lost`, which blocks checkout (`CARD_LOST`), OPAC renewal and SIP2 until the staff untick it. Here the replacement does both at once: the old number stops working when the new one is given.
 - `circulate` and `borrowers` permissions (`installer/data/mysql/mandatory/userflags.sql`).
 
 ## 3. Parity
 
-`livre` (registration and interface), except expiry, which follows Koha (item 5). Evidence: unit tests in domain (CPF, mask, expiry) and `elzevir-app::patrons` (field limits), and `crates/elzevir-store/tests/patrons.rs` (create, edit, duplicate card number and CPF rejections, category in use, concurrent edit, `audit_log`, search, and recording open). `crates/elzevir/tests/patrons.rs` with the actual server: permissions for each page, search by name, card number opening the record, masked CPF, "Show ID number" with `patrons.reveal_cpf` in `audit_log`, open in `audit_log`, categories with months or a date, registration with invalid CPF and duplicate card number rejected, full CPF only on the edit form, concurrent edit rejected.
+`livre` (registration and interface), except expiry, which follows Koha (items 5 and 27). Evidence: unit tests in domain (CPF, mask, expiry) and `elzevir-app::patrons` (field limits), and `crates/elzevir-store/tests/patrons.rs` (create, edit, duplicate card number and CPF rejections, category in use, concurrent edit, `audit_log`, search, and recording open). `crates/elzevir/tests/patrons.rs` with the actual server: permissions for each page, search by name, card number opening the record, masked CPF, "Show ID number" with `patrons.reveal_cpf` in `audit_log`, open in `audit_log`, categories with months or a date, registration with invalid CPF and duplicate card number rejected, full CPF only on the edit form, concurrent edit rejected. Renewal and replacement (items 27 to 31): `elzevir-domain` (each base, the end of the month, a fixed date), `crates/elzevir-store/tests/patron_enrolment.rs` (bases, a renewal without the guarantor a category requires, numbers never given again, search by a former number, export, anonymization) and `crates/elzevir/tests/patron_enrolment_page.rs` (the record's buttons, permissions and token).
 
 ## 4. Edge cases
 
@@ -83,6 +94,8 @@
 ## 5. Deviations
 
 - Koha has category type (adult, child, professional, organization, statistical), minimum and maximum age, enrollment fee, and dozens of options per category. These come when a task requires them (debt limit in 3.4, notices in 3.9).
+- Koha charges the category's enrolment fee again on renewal (`add_enrolment_fee_if_needed`). Categories here have no enrolment fee, so a renewal charges nothing. Koha's `date_renewed` is not kept: `audit_log` has each renewal.
+- Koha lets a patron renew their own enrolment on the OPAC where the category allows it (`is_eligible_for_self_renewal`). That is outside this version.
 - Koha keeps reading history by default (`privacy = 1`). Elzevir keeps it only with consent.
 
 ## 6. LGPD

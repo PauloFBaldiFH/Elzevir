@@ -299,16 +299,7 @@ impl WriteCommand {
             Self::Staff(StaffCommand::SetReportBranch { .. }) => "staff.report_branch",
             Self::Staff(StaffCommand::Create { .. }) => "staff.create",
             Self::Staff(StaffCommand::MigrateKoha(_)) => "staff.migrate_koha",
-            Self::Staff(StaffCommand::Profile(ProfileCommand::Save { .. })) => "staff.save_profile",
-            Self::Staff(StaffCommand::Profile(ProfileCommand::Remove(_))) => "staff.remove_profile",
-            Self::Staff(StaffCommand::Profile(ProfileCommand::Give { .. })) => "staff.give_profile",
-            Self::Staff(StaffCommand::Profile(ProfileCommand::Open { .. })) => "staff.open_account",
-            Self::Staff(StaffCommand::Profile(ProfileCommand::SetPassword { .. })) => {
-                "staff.set_password"
-            }
-            Self::Staff(StaffCommand::Profile(ProfileCommand::SetActive { .. })) => {
-                "staff.set_active"
-            }
+            Self::Staff(StaffCommand::Profile(command)) => command.kind(),
             Self::Catalog(CatalogCommand::CreateBranch { .. }) => "catalog.create_branch",
             Self::Catalog(CatalogCommand::CreatePolicy { .. }) => "catalog.create_policy",
             Self::Catalog(CatalogCommand::CreateHub { .. }) => "catalog.create_hub",
@@ -383,6 +374,7 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::Recovery(command)) => command.kind(),
             Self::Patrons(PatronCommand::SelfRegister(_)) => "patrons.self_register",
             Self::Patrons(PatronCommand::RegistrationRequest(request)) => request.kind(),
+            Self::Patrons(PatronCommand::Enrolment(command)) => command.kind(),
             Self::Circulation(command) => command.kind(),
             Self::Board(BoardCommand::Add(_)) => "board.add",
             Self::Board(BoardCommand::Update { .. }) => "board.update",

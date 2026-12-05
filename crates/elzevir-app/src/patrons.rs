@@ -143,6 +143,9 @@ pub enum PatronCommand {
     SelfRegister(Box<crate::self_registration::SelfRegistration>),
     /// A registration that waits for its e-mail (items 41 to 44).
     RegistrationRequest(crate::self_registration::RegistrationRequest),
+    /// Renews a patron's enrolment or replaces their card
+    /// (docs/specs/circulation/patrons.md, items 27 to 31).
+    Enrolment(crate::patron_enrolment::EnrolmentCommand),
 }
 
 /// One change to the patron categories.
@@ -346,6 +349,8 @@ pub enum PatronOutput {
     SelfRegistered(crate::self_registration::Registered),
     /// A registration request was kept or taken back.
     RegistrationRequestDone,
+    /// What a renewal of the enrolment or a new card did.
+    Enrolment(crate::patron_enrolment::EnrolmentOutput),
 }
 
 /// A field of the patron form, to name the one refused.
@@ -467,6 +472,9 @@ pub enum PatronRefusal {
     /// The registration's link is unknown, used or past its time (item 43).
     #[error("the registration link no longer works")]
     RegistrationGone,
+    /// The new card number is the patron's own (item 29).
+    #[error("the patron already has this card number")]
+    SameCardnumber,
 }
 
 impl PatronRefusal {
@@ -512,6 +520,7 @@ impl PatronRefusal {
             Self::PossibleDuplicate => "opac-registration-duplicate",
             Self::NoCardnumber => "opac-registration-no-cardnumber",
             Self::RegistrationGone => "opac-registration-gone",
+            Self::SameCardnumber => "patron-error-same-cardnumber",
         }
     }
 }

@@ -8,7 +8,7 @@ use elzevir_app::patrons::checked_patron;
 use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronRefusal};
 use elzevir_app::self_registration::{
     Known, REQUEST_LIFE, Registered, RegistrationOffer, RegistrationRequest, SelfRegistration,
-    SelfRegistrations, may_be, next_cardnumber,
+    SelfRegistrations, may_be,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronCategoryId;
@@ -29,18 +29,7 @@ pub(crate) fn apply(
     if possible_duplicate(connection, registration).map_err(StoreError::from)? {
         return Err(refused(PatronRefusal::PossibleDuplicate));
     }
-    let largest: Option<i64> = connection
-        .query_row(
-            "SELECT max(CAST(cardnumber AS INTEGER)) FROM patrons
-             WHERE cardnumber <> '' AND cardnumber NOT GLOB '*[^0-9]*'",
-            [],
-            |row| row.get(0),
-        )
-        .map_err(StoreError::from)?;
-    // A digits-only number past `i64::MAX` reads as `i64::MAX`, which has no successor.
-    let Some(cardnumber) = next_cardnumber(largest) else {
-        return Err(refused(PatronRefusal::NoCardnumber));
-    };
+    let cardnumber = crate::patron_enrolment::next_cardnumber(connection)?;
     let PatronOutput::Added(patron) =
         crate::patrons::add(connection, &registration.fields(cardnumber.clone()))?
     else {
