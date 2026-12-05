@@ -112,6 +112,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::MigrateKohaCalendar(batch) => {
             crate::koha_calendar::apply(tx.connection(), batch)?
         }
+        PatronCommand::MigrateKohaGuarantors(batch) => {
+            crate::koha_guarantors::apply(tx.connection(), batch)?
+        }
     };
     Ok(WriteOutput::Patrons(output))
 }

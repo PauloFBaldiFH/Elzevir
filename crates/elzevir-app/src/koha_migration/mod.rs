@@ -8,6 +8,7 @@ use std::io::BufRead;
 
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::due_notice::DueNotices;
+use elzevir_domain::guarantor::GuarantorView;
 use elzevir_domain::mobile_number::{MobileNumber, NumberDefaults, NumberKind};
 use elzevir_domain::patron::{Enrolment, MAX_ENROLMENT_MONTHS, PatronCategoryId};
 use elzevir_domain::suspension::RestrictionKind;
@@ -28,6 +29,7 @@ mod circulation;
 mod due_notices;
 mod dump;
 mod ended_holds;
+mod guarantors;
 mod history;
 mod item_statuses;
 mod local_uses;
@@ -60,6 +62,10 @@ pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
 pub use dump::{LEFT_OUT_COLUMNS, MAX_KOHA_ROWS};
 pub use ended_holds::{KohaEndedHold, KohaHoldEnd};
+pub use guarantors::{
+    GuarantorsRead, KohaGuarantee, KohaGuarantorsBatch, KohaGuarantorsMigrated, KohaLink,
+    KohaOutsideGuarantor, LINKS_PER_COMMAND, LinkLeftover,
+};
 pub use history::{KohaHistoryBatch, KohaHistoryMigrated, KohaReturnedLoan, RETURNED_PER_COMMAND};
 pub use item_statuses::{
     KohaStatusDates, KohaStatusName, KohaStatusesBatch, KohaStatusesMigrated,
@@ -108,6 +114,10 @@ pub struct KohaCategory {
     /// The notices before and on the due date its new patrons start from
     /// (due-notices.md, item 16).
     pub due_notices: DueNotices,
+    /// Its guarantee rules and limits (guarantors.md, item 15); left out of the record
+    /// when they are the default.
+    #[serde(default, skip_serializing_if = "KohaGuarantee::is_default")]
+    pub guarantee: KohaGuarantee,
 }
 
 /// A restriction of a migrated patron, one per kind (item 15).
@@ -165,6 +175,20 @@ pub struct KohaPatron {
     /// `autorenew_checkouts`: whether the loans are renewed automatically
     /// (automatic-renewal.md, item 18).
     pub auto_renew: bool,
+    /// What the patron lets their guarantors see (guarantors.md, item 15).
+    #[serde(default, skip_serializing_if = "is_default_view")]
+    pub guarantor_view: GuarantorView,
+    /// The guarantor outside the library, when the category has guarantors.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outside_guarantor: Option<KohaOutsideGuarantor>,
+}
+
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's `skip_serializing_if` passes a reference"
+)]
+fn is_default_view(view: &GuarantorView) -> bool {
+    *view == GuarantorView::default()
 }
 
 impl KohaPatron {
@@ -400,6 +424,12 @@ pub struct KohaPlan {
     pub transfers: Vec<KohaTransfer>,
     /// Open transfers left out, by `branchtransfer_id`.
     pub transfers_left: Vec<(u64, TransferLeftover)>,
+    /// Koha's list of relationships (guarantors.md, item 15).
+    pub relationships: Vec<String>,
+    /// The links of guarantees to guarantors that come.
+    pub links: Vec<KohaLink>,
+    /// What reading the guarantors left out.
+    pub guarantors_read: GuarantorsRead,
 }
 
 /// A patron field, ordered for the report.
@@ -503,6 +533,7 @@ pub fn plan_with(
     due_notices::read(&tables.rows, &mut plan);
     plan.sip2_currency = attributes::active_currency(&tables.rows);
     item_statuses::read(&tables.rows, zone, &mut plan);
+    guarantors::read(&tables.rows, &mut plan);
     Ok(plan)
 }
 
@@ -575,6 +606,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
             code,
             enrolment,
             due_notices: DueNotices::default(),
+            guarantee: KohaGuarantee::default(),
         },
         default,
     ))
@@ -695,6 +727,8 @@ fn patron(row: &Row, today: Date, plan: &KohaPlan) -> Result<KohaPatron, (u64, L
         password_hash: None,
         // Koha's column is on by default.
         auto_renew: text(row, "autorenew_checkouts").as_deref() != Some("0"),
+        guarantor_view: GuarantorView::default(),
+        outside_guarantor: None,
     })
 }
 
