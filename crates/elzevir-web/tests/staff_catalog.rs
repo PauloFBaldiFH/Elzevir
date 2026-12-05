@@ -1354,7 +1354,7 @@ async fn plus_work_offers_the_relations_and_puts_an_expression_in_a_hub() {
     assert_eq!(created.status(), StatusCode::CREATED);
     assert!(matches!(
         editor.0.lock().unwrap().last(),
-        Some((_, Edit::NewRecord(record))) if record.hub.is_none() && record.relations.len() == 1
+        Some((_, Edit::NewRelatedWork(new))) if new.record.hub.is_none() && new.record.relations.len() == 1
     ));
 }
 

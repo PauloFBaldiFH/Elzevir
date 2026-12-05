@@ -7,11 +7,15 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal, NewInstance, NewRecord};
+use elzevir_app::catalog::{
+    CatalogCommand, CatalogOutput, CatalogRefusal, NewContribution, NewInstance, NewRecord,
+    NewSubject,
+};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::editing::Edit;
 use elzevir_app::expression::NewWorkKind;
 use elzevir_app::listing::{FamilyHead, browse};
+use elzevir_domain::catalog::{AgentKind, SubjectKind};
 use elzevir_domain::catalog::{InstanceId, WorkId, WorkRelationKind};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 use rusqlite::params;
@@ -65,7 +69,7 @@ fn add(store: &ElzevirStore, title: &str) -> (WorkId, InstanceId) {
 fn beside(store: &ElzevirStore, kind: NewWorkKind, of: WorkId, title: &str) -> CatalogOutput {
     let command = match kind.edit(of, record(title)) {
         Edit::NewExpression(new) => CatalogCommand::AddExpression(new),
-        Edit::NewRecord(record) => CatalogCommand::AddRecord(record),
+        Edit::NewRelatedWork(new) => CatalogCommand::AddRelatedWork(new),
         other => panic!("unexpected {other:?}"),
     };
     match submit(store, command) {
@@ -235,5 +239,87 @@ fn an_expression_of_an_unknown_work_is_refused_with_nothing_written() {
         other => panic!("unexpected {other:?}"),
     }
     assert_eq!(count(&store, "SELECT count(*) FROM hubs"), 0);
+    assert_eq!(count(&store, "SELECT count(*) FROM works"), 0);
+}
+
+fn with_authorities(title: &str) -> NewRecord {
+    let mut record = record(title);
+    record.contributions = vec![NewContribution {
+        kind: AgentKind::Person,
+        heading: "Sheldon, Sidney, 1917-2007".to_owned(),
+        role: None,
+        role_term: None,
+        primary: true,
+        name_parts: Vec::new(),
+        identifiers: Vec::new(),
+    }];
+    record.subjects = vec![NewSubject {
+        kind: SubjectKind::Topic,
+        heading: "Ficção americana".to_owned(),
+        thesaurus: None,
+        subdivisions: Vec::new(),
+        name_parts: Vec::new(),
+        identifiers: Vec::new(),
+    }];
+    record
+}
+
+#[test]
+fn a_new_work_beside_a_stored_one_names_its_same_authorities() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    // Imported, so its headings are agents of their own occurrence.
+    let mut stored = with_authorities("Mistress of the game");
+    stored.instance.origin = Some("koha".to_owned());
+    let Ok(WriteOutput::Catalog(CatalogOutput::Record { work: original, .. })) =
+        submit(&store, CatalogCommand::AddRecord(Box::new(stored)))
+    else {
+        panic!("not stored");
+    };
+    for kind in [
+        NewWorkKind::Translation,
+        NewWorkKind::Related(WorkRelationKind::ContinuationOf),
+    ] {
+        let command = match kind.edit(original, with_authorities("Beside")) {
+            Edit::NewExpression(new) => CatalogCommand::AddExpression(new),
+            Edit::NewRelatedWork(new) => CatalogCommand::AddRelatedWork(new),
+            other => panic!("unexpected {other:?}"),
+        };
+        submit(&store, command).unwrap();
+    }
+    // One agent and one subject, named by the three Works.
+    assert_eq!(count(&store, "SELECT count(*) FROM agents"), 1);
+    assert_eq!(count(&store, "SELECT count(*) FROM subjects"), 1);
+    assert_eq!(
+        count(&store, "SELECT count(DISTINCT work_id) FROM contributions"),
+        3
+    );
+    // A heading the stored Work does not have is an authority of its own.
+    let mut other = with_authorities("Other");
+    other.contributions[0].heading = "Bagshawe, Tilly".to_owned();
+    let Edit::NewRelatedWork(new) =
+        NewWorkKind::Related(WorkRelationKind::PartOf).edit(original, other)
+    else {
+        panic!("related");
+    };
+    submit(&store, CatalogCommand::AddRelatedWork(new)).unwrap();
+    assert_eq!(count(&store, "SELECT count(*) FROM agents"), 2);
+}
+
+#[test]
+fn a_related_work_of_an_unknown_work_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let Edit::NewRelatedWork(new) =
+        NewWorkKind::Related(WorkRelationKind::PartOf).edit(WorkId(9), record("Part"))
+    else {
+        panic!("related");
+    };
+    assert!(matches!(
+        submit(&store, CatalogCommand::AddRelatedWork(new)),
+        Err(CommandFailed::Rejected(WriteRefusal::Catalog(
+            CatalogRefusal::UnknownWork(_)
+        )))
+    ));
     assert_eq!(count(&store, "SELECT count(*) FROM works"), 0);
 }
