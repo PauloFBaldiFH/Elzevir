@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Renewing a patron's enrolment and replacing their card from the record
-//! (docs/specs/circulation/patrons.md, items 27 to 31).
+//! Renewing a patron's enrolment, replacing their card and merging a duplicate record into
+//! theirs, from the record (docs/specs/circulation/patrons.md, items 27 to 36).
 
 use std::sync::Arc;
 
@@ -8,8 +8,10 @@ use axum::Form;
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use elzevir_app::patron_enrolment::{EnrolmentCommand, EnrolmentOutput, typed_cardnumber};
-use elzevir_app::patrons::{PatronCommand, PatronDeskError, PatronOutput};
+use elzevir_app::patron_enrolment::{
+    EnrolmentCommand, EnrolmentOutput, merged_cardnumber, typed_cardnumber,
+};
+use elzevir_app::patrons::{PatronCommand, PatronDeskError, PatronOutput, PatronRefusal};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
@@ -25,6 +27,9 @@ struct EnrolmentForm {
     csrf: String,
     desk: Option<i64>,
     new_cardnumber: String,
+    merged_cardnumber: String,
+    /// The box that says both records are the same person, ticked.
+    merge_confirmed: bool,
 }
 
 fn read_form(fields: Vec<(String, String)>) -> EnrolmentForm {
@@ -32,6 +37,8 @@ fn read_form(fields: Vec<(String, String)>) -> EnrolmentForm {
         csrf: String::new(),
         desk: None,
         new_cardnumber: String::new(),
+        merged_cardnumber: String::new(),
+        merge_confirmed: false,
     };
     // The record's one form posts its other fields too (the checkout box); they are not
     // read here.
@@ -40,6 +47,8 @@ fn read_form(fields: Vec<(String, String)>) -> EnrolmentForm {
             "csrf" => form.csrf = value,
             "desk" => form.desk = value.parse().ok(),
             "new_cardnumber" => form.new_cardnumber = value,
+            "merged_cardnumber" => form.merged_cardnumber = value,
+            "merge_confirm" => form.merge_confirmed = value == "1",
             _ => {}
         }
     }
@@ -76,7 +85,32 @@ pub(crate) async fn replace_card(
     run(state, headers, id, fields, move |patron, form| {
         Ok(EnrolmentCommand::ReplaceCard {
             patron,
-            cardnumber: typed_cardnumber(&form.new_cardnumber)?,
+            cardnumber: typed_cardnumber(&form.new_cardnumber)
+                .map_err(PatronRefusal::message_key)?,
+            today,
+        })
+    })
+    .await
+}
+
+/// `POST /equipe/leitores/{id}/mesclar`: merges the record with the card number typed
+/// into this one, only with the box ticked (item 32).
+pub(crate) async fn merge(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let today = today(&state);
+    run(state, headers, id, fields, move |keeper, form| {
+        let cardnumber =
+            merged_cardnumber(&form.merged_cardnumber).map_err(PatronRefusal::message_key)?;
+        if !form.merge_confirmed {
+            return Err("patron-merge-unconfirmed");
+        }
+        Ok(EnrolmentCommand::Merge {
+            keeper,
+            cardnumber,
             today,
         })
     })
@@ -89,10 +123,7 @@ async fn run(
     headers: HeaderMap,
     id: i64,
     fields: Vec<(String, String)>,
-    command: impl FnOnce(
-        PatronId,
-        &EnrolmentForm,
-    ) -> Result<EnrolmentCommand, elzevir_app::patrons::PatronRefusal>,
+    command: impl FnOnce(PatronId, &EnrolmentForm) -> Result<EnrolmentCommand, &'static str>,
 ) -> Response {
     let (session, patrons, loans) = match open(&state, &headers) {
         Ok(opened) => opened,
@@ -108,7 +139,7 @@ async fn run(
     let patron = PatronId(id);
     let t = &state.inner.i18n;
     let notice = match command(patron, &form) {
-        Err(refusal) => refused(t.get(refusal.message_key())),
+        Err(key) => refused(t.get(key)),
         Ok(command) => {
             let actor = session.identity.id;
             let writer = Arc::clone(&patrons);
@@ -150,5 +181,14 @@ fn done_notice(state: &AppState, output: &EnrolmentOutput) -> Notice {
         EnrolmentOutput::CardReplaced { cardnumber, .. } => {
             ok(t.get_with("patron-card-replaced", "cardnumber", cardnumber))
         }
+        EnrolmentOutput::Merged(merged) => ok(t.get_texts(
+            "patron-merged",
+            &[
+                ("cardnumber", &merged.cardnumber),
+                ("loans", &merged.loans.to_string()),
+                ("holds", &merged.holds.to_string()),
+                ("lines", &merged.account_lines.to_string()),
+            ],
+        )),
     }
 }
