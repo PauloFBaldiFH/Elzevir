@@ -100,6 +100,9 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let attributes = crate::koha_attributes_cli::migrate(store, &read.plan)
         .map_err(|e| format!("patron attributes: {e}"))?;
     report.push(crate::koha_attributes_cli::report(&read.plan, &attributes));
+    let guarantors = crate::koha_guarantors_cli::migrate(store, &read.plan)
+        .map_err(|e| format!("guarantors: {e}"))?;
+    report.push(crate::koha_guarantors_cli::report(&read.plan, &guarantors));
 
     let started = Instant::now();
     let item_types = create_item_types(store, &read.catalog, &read.plan)

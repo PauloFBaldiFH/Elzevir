@@ -115,7 +115,7 @@ pub struct AccountsRead {
 }
 
 /// A Koha `decimal` in cents, rounded half away from zero; whether it was rounded.
-fn cents(value: Option<&str>) -> Option<(Money, bool)> {
+pub(super) fn cents(value: Option<&str>) -> Option<(Money, bool)> {
     let value = value?;
     let (negative, digits) = match value.strip_prefix('-') {
         Some(rest) => (true, rest),

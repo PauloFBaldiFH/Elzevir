@@ -50,7 +50,15 @@ Task 8.3 is delivered in four parts:
 
 ### The switch (8.3d)
 
-15. The switch brings the list of relationships, each category's rules and limits, the links and the outside person of each guarantee, and the guarantees' choices. A link to a patron who does not come is counted and left out. The proof on the oracle sets up guarantors and debts on a copy, and a checkout refused for the guarantees' debt is refused alike.
+15. **The switch** (`switch-from-koha` and `migrate-koha`) brings, after the patrons:
+    - **the relationships** of `borrowerRelationship`, split on `|` and `,` as Koha's form does, trimmed, added after the library's own names; a repeated or too long name, or one beyond the 50, is counted and left out;
+    - **each category's rules**: required where `ChildNeedsGuarantor` is on and the category is of children (`category_type` `C`) or `can_be_guarantee`; allowed where only `can_be_guarantee`; never otherwise. A category of children may not guarantee. A category found by name keeps its own rules unless Koha's differ from the default, as with its notices;
+    - **each category's limits**: its `noissueschargeguarantees` and `noissueschargeguarantorswithguarantees`, or else the preferences `NoIssuesChargeGuarantees` and `NoIssuesChargeGuarantorsWithGuarantees`, as Koha's `||` reads them; zero or empty is off;
+    - **the links** of `borrower_relationships` with their relationship, in Koha's order. A link is counted and left out when the guarantee or the guarantor does not come, when they are the same patron, when the guarantee's category says never, or beyond the 5 guarantors of a guarantee. A former run's link stays;
+    - **the person outside the library**: `contactfirstname` and `contactname` with `relationship` of the guarantee, when their category has guarantors; otherwise counted and left out;
+    - **the guarantees' choices**, `privacy_guarantor_checkouts` and `privacy_guarantor_fines`.
+
+    The report gives counts only, never a name. Koha's own rules on the links (a guarantor who is a guarantee, or a child) are not checked again: what Koha kept comes. The proof on the oracle (`tools/koha-parity/guarantors-setup.sql`) sets up guarantors and debts on a copy, and checkouts refused for the guarantees' debt and for the family debt are refused alike after the switch.
 
 ## 2. Edge cases
 
@@ -66,6 +74,9 @@ Task 8.3 is delivered in four parts:
 10. The family debt with the limit at zero or unset: no check. A negative limit is refused.
 11. A guarantee with only a guarantor outside the library: no choice on the OPAC, as nobody could see it.
 12. A guarantee who allows only the fines: the guarantor sees what they owe and no loans; the staff may change it.
+13. The switch with a link to a patron left out, a self-link, or a guarantee whose category says never: the link is counted and left out.
+14. A second run of the switch adds no link, relationship or outside person again.
+15. A category whose limit is zero in Koha, with the preference set: the preference's limit comes, as Koha's `||` reads it.
 
 ## 3. Origin in Koha
 
@@ -80,3 +91,7 @@ Task 8.3 is delivered in four parts:
 - Koha's category types other than children: the Elzevir has no professional, institutional or statistical patrons.
 - `contacttitle` and the alternate contact (`altcontact*`), which are not guarantors.
 - Koha's `ChildNeedsGuarantor` check on the patrons' import: the import by spreadsheet (task 8.4) follows item 5.
+
+## 5. Proof on the oracle (8.3d)
+
+On 2026-12-05 the oracle's database was backed up and `tools/koha-parity/guarantors-setup.sql` applied: five fictional patrons, two guarantors with three guarantees (one with a guarantor outside the library), debts of 6.00, 4.00 and 5.00, and category B with limits of 5.00 and 8.00. The copy was dumped and switched, and a desk day of 9 steps ran on Koha: checkouts refused for `DEBT_GUARANTEES`, for `DEBT_GUARANTORS` (a guarantee and a guarantor), and for the patron's own `DEBT`; payments; a checkout that asks to confirm the family debt below its limit (`AllFinesNeedOverride`); and a checkout made once the guarantee paid. The switch brought 1 category that allows guarantors with its limits, 2 relationships, 3 links, 1 outside guarantor and 2 choices. `desk-day` found 9 of 9 steps the same. The backup was restored and the files deleted.

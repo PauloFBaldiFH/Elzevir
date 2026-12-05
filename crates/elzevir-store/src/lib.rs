@@ -61,6 +61,7 @@ mod koha_auto_renewals;
 mod koha_calendar;
 mod koha_circulation;
 mod koha_ended_holds;
+mod koha_guarantors;
 mod koha_history;
 mod koha_local_uses;
 mod koha_migration;
