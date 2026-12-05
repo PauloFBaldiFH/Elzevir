@@ -625,6 +625,10 @@ struct Circulation {
     /// Whether a check-in of an Item not on loan records an in-house use; off when absent
     /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
     record_local_use: Option<bool>,
+    /// Where a renewed enrolment's new period starts, `now`, `expiry` or `combination`;
+    /// `now` when absent (docs/specs/circulation/patrons.md, item 27; Koha:
+    /// `BorrowerRenewalPeriodBase`).
+    enrolment_renewal_base: Option<elzevir_domain::patron::EnrolmentRenewalBase>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -752,6 +756,8 @@ pub(crate) struct Loaded {
     pub(crate) on_site_checkouts: bool,
     /// Whether a check-in of an Item not on loan records an in-house use.
     pub(crate) record_local_use: bool,
+    /// Where a renewed enrolment's new period starts.
+    pub(crate) enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase,
     /// The automatic renewals.
     pub(crate) automatic_renewal: AutomaticRenewal,
     /// Whether the search box completes each word.
@@ -865,24 +871,22 @@ pub(crate) fn from_text(
         }
         None => (None, None),
     };
+    let circulation = &config.circulation;
     Ok(Loaded {
         author_table,
         table_report,
         time_zone,
         long_overdue,
-        expire_waiting_holds: config.circulation.holds.expire_waiting.unwrap_or(false),
-        patrons_suspend_holds: config.circulation.holds.patrons_suspend.unwrap_or(true),
-        renewal_base: config.circulation.renewal_base.unwrap_or_default(),
-        on_site_checkouts: config.circulation.on_site_checkouts.unwrap_or(false),
-        record_local_use: config.circulation.record_local_use.unwrap_or(false),
+        expire_waiting_holds: circulation.holds.expire_waiting.unwrap_or(false),
+        patrons_suspend_holds: circulation.holds.patrons_suspend.unwrap_or(true),
+        renewal_base: circulation.renewal_base.unwrap_or_default(),
+        on_site_checkouts: circulation.on_site_checkouts.unwrap_or(false),
+        record_local_use: circulation.record_local_use.unwrap_or(false),
+        enrolment_renewal_base: circulation.enrolment_renewal_base.unwrap_or_default(),
         automatic_renewal: AutomaticRenewal {
-            base: config
-                .circulation
-                .automatic_renewal_base
-                .unwrap_or_default(),
-            notices: config.circulation.automatic_renewal_notices.unwrap_or(true),
-            patrons_control: config
-                .circulation
+            base: circulation.automatic_renewal_base.unwrap_or_default(),
+            notices: circulation.automatic_renewal_notices.unwrap_or(true),
+            patrons_control: circulation
                 .patrons_control_automatic_renewal
                 .unwrap_or(false),
         },
@@ -1203,6 +1207,31 @@ mod tests {
         std::fs::write(&path, "[circulation]\nrenewal_base = \"now\"\n").unwrap();
         assert_eq!(load(dir.path()).unwrap().renewal_base, RenewalBase::Now);
         std::fs::write(&path, "[circulation]\nrenewal_base = \"today\"\n").unwrap();
+        assert!(load(dir.path()).is_err());
+    }
+
+    #[test]
+    fn enrolments_renew_from_today_unless_set() {
+        use elzevir_domain::patron::EnrolmentRenewalBase;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("elzevir.toml");
+        assert_eq!(
+            load(dir.path()).unwrap().enrolment_renewal_base,
+            EnrolmentRenewalBase::Now
+        );
+        for (text, base) in [
+            ("expiry", EnrolmentRenewalBase::Expiry),
+            ("combination", EnrolmentRenewalBase::Combination),
+        ] {
+            let line = format!("[circulation]\nenrolment_renewal_base = \"{text}\"\n");
+            std::fs::write(&path, line).unwrap();
+            assert_eq!(load(dir.path()).unwrap().enrolment_renewal_base, base);
+        }
+        std::fs::write(
+            &path,
+            "[circulation]\nenrolment_renewal_base = \"dateexpiry\"\n",
+        )
+        .unwrap();
         assert!(load(dir.path()).is_err());
     }
 

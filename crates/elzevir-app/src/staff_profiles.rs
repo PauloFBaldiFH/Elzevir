@@ -141,6 +141,21 @@ pub enum ProfileCommand {
     },
 }
 
+impl ProfileCommand {
+    /// Short, stable name for the audit log.
+    #[must_use]
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::Save { .. } => "staff.save_profile",
+            Self::Remove(_) => "staff.remove_profile",
+            Self::Give { .. } => "staff.give_profile",
+            Self::Open { .. } => "staff.open_account",
+            Self::SetPassword { .. } => "staff.set_password",
+            Self::SetActive { .. } => "staff.set_active",
+        }
+    }
+}
+
 /// Why a change to the profiles was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum ProfileRefusal {

@@ -50,6 +50,40 @@ impl Enrolment {
     }
 }
 
+/// Where a renewed enrolment's new period starts (docs/specs/circulation/patrons.md,
+/// item 27; Koha: `BorrowerRenewalPeriodBase`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EnrolmentRenewalBase {
+    /// From today, Koha's default (`now`).
+    #[default]
+    Now,
+    /// From the current expiry (`dateexpiry`).
+    Expiry,
+    /// From the later of today and the current expiry (`combination`).
+    Combination,
+}
+
+/// The expiry of an enrolment renewed on `today`, in a category of period `enrolment`,
+/// whose enrolment ends on `expiry`; `None` when the date falls outside the calendar.
+///
+/// Koha: `Koha::Patron::renew_account`. Its `combination` compares now, with its time, to
+/// the expiry at midnight, so on the expiry day it counts from today, the same day.
+#[must_use]
+pub fn renewed_expiry(
+    base: EnrolmentRenewalBase,
+    enrolment: Enrolment,
+    expiry: Date,
+    today: Date,
+) -> Option<Date> {
+    let from = match base {
+        EnrolmentRenewalBase::Now => today,
+        EnrolmentRenewalBase::Expiry => expiry,
+        EnrolmentRenewalBase::Combination => today.max(expiry),
+    };
+    enrolment.expiry(from)
+}
+
 /// Whether a patron whose enrolment ends on `expiry` is expired on `today`.
 ///
 /// Koha: `Koha::Patron::is_expired`.
@@ -173,6 +207,53 @@ impl From<Cpf> for String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_renewal_counts_from_its_base() {
+        let year = Enrolment::Months(12);
+        let today = date(2026, 12, 5);
+        let ahead = date(2027, 3, 31);
+        let behind = date(2026, 1, 31);
+        let renew = |base, expiry| renewed_expiry(base, year, expiry, today).unwrap();
+        assert_eq!(renew(EnrolmentRenewalBase::Now, ahead), date(2027, 12, 5));
+        assert_eq!(
+            renew(EnrolmentRenewalBase::Expiry, ahead),
+            date(2028, 3, 31)
+        );
+        assert_eq!(
+            renew(EnrolmentRenewalBase::Expiry, behind),
+            date(2027, 1, 31)
+        );
+        assert_eq!(
+            renew(EnrolmentRenewalBase::Combination, ahead),
+            date(2028, 3, 31)
+        );
+        assert_eq!(
+            renew(EnrolmentRenewalBase::Combination, behind),
+            date(2027, 12, 5)
+        );
+        assert_eq!(
+            renew(EnrolmentRenewalBase::Combination, today),
+            date(2027, 12, 5)
+        );
+        let month = Enrolment::Months(1);
+        let end = date(2027, 1, 31);
+        assert_eq!(
+            renewed_expiry(EnrolmentRenewalBase::Expiry, month, end, today),
+            Some(date(2027, 2, 28))
+        );
+        let fixed = Enrolment::Until(date(2027, 6, 30));
+        for base in [EnrolmentRenewalBase::Now, EnrolmentRenewalBase::Expiry] {
+            assert_eq!(
+                renewed_expiry(base, fixed, ahead, today),
+                Some(date(2027, 6, 30))
+            );
+        }
+        assert_eq!(
+            renewed_expiry(EnrolmentRenewalBase::Expiry, year, Date::MAX, today),
+            None
+        );
+    }
     use jiff::civil::date;
 
     #[test]

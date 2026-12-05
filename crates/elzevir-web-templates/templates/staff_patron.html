@@ -39,6 +39,14 @@
 </fieldset>
 {% for restriction in restrictions %}<p class="codes-alert codes-refused" role="alert">{{ restriction.text }} <button type="submit" formaction="/equipe/leitores/{{ id }}/restricoes" name="lift" value="{{ restriction.kind }}">{{ t.get("restriction-lift") }}</button></p>{% endfor %}
 {% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{# After the checkout box, so Enter in a box still lends. #}
+{% if edit_url.is_some() %}<fieldset class="patron-enrolment">
+  <legend class="visually-hidden">{{ t.get("patron-enrolment-title") }}</legend>
+  <button type="submit" formaction="/equipe/leitores/{{ id }}/matricula" formnovalidate>{{ t.get("patron-enrolment-renew") }}</button>
+  <label for="new-cardnumber">{{ t.get("patron-card-new") }}</label>
+  <input type="text" id="new-cardnumber" name="new_cardnumber" maxlength="32" autocomplete="off" placeholder="{{ t.get("patron-card-next") }}">
+  <button type="submit" formaction="/equipe/leitores/{{ id }}/carteirinha" formnovalidate>{{ t.get("patron-card-replace") }}</button>
+</fieldset>{% endif %}
 <p class="patron-summary z-compact">
   <a href="#holds-title" data-zoom-to="full">{{ t.get_numbers("holds-title", [("count", holds.len() as u64)]) }}</a>
   {% if let Some(owed) = owed %}<a href="#account-title" data-zoom-to="full">{{ owed }}</a>{% endif %}

@@ -1,0 +1,304 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Renewing the enrolment and replacing the card on the patron's record, through the running
+//! server (docs/specs/circulation/patrons.md, items 27 to 31).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronDesk, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_app::staff::{Permission, hash_password, with_split_out};
+use elzevir_domain::patron::{Enrolment, PatronId};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+fn open(data: &Path) -> ElzevirStore {
+    ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap()
+}
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+/// A desk account with both permissions, one with circulation only, a branch, a category of
+/// 12 months and Ana, whose enrolment ended on 31 January 2026. Returns Ana's id.
+fn library(data: &Path) -> i64 {
+    let store = open(data);
+    for (login, permissions) in [
+        ("mesa", vec![Permission::Circulation, Permission::Patrons]),
+        ("cir", vec![Permission::Circulation]),
+    ] {
+        let mut set: std::collections::BTreeSet<Permission> = permissions.into_iter().collect();
+        set.insert(Permission::StaffInterface);
+        submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: login.to_owned(),
+                password_hash: hash_password("synthetic-password").unwrap(),
+                permissions: with_split_out(set),
+            }),
+        );
+    }
+    let WriteOutput::Catalog(CatalogOutput::Branch(branch)) = submit(
+        &store,
+        WriteCommand::Catalog(CatalogCommand::CreateBranch {
+            name: "Biblioteca Central".to_owned(),
+        }),
+    ) else {
+        panic!("no branch");
+    };
+    let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+        &store,
+        WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+            name: "Estudante".to_owned(),
+            enrolment: Enrolment::Months(12),
+        })),
+    ) else {
+        panic!("no category");
+    };
+    for cardnumber in ["000123", "000200"] {
+        submit(
+            &store,
+            WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                cardnumber: cardnumber.to_owned(),
+                surname: "Silva".to_owned(),
+                first_name: Some("Ana".to_owned()),
+                cpf: None,
+                date_of_birth: None,
+                email: None,
+                phone: None,
+                mobile_number: None,
+                address: None,
+                branch,
+                category,
+                enrolled: date(2025, 1, 31),
+                expires: Some(date(2026, 1, 31)),
+                staff_note: None,
+                reading_history: ReadingHistory::NotKept,
+                extra: Vec::new(),
+            }))),
+        );
+    }
+    store.shutdown().unwrap();
+    1
+}
+
+fn csrf(page: &str) -> &str {
+    page.split_once("name=\"csrf\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+}
+
+fn session_cookie(response: &str, name: &str) -> String {
+    let line = response
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with(&format!("set-cookie: {name}="))
+        })
+        .unwrap();
+    line.split_once(": ")
+        .unwrap()
+        .1
+        .split_once(';')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+/// Signs in and returns the `Cookie:` header line of the session.
+fn sign_in(address: SocketAddr, login: &str) -> String {
+    let page = request(address, "GET", "/equipe/login", "", "");
+    let cookie = session_cookie(&page, "elzevir_login_csrf");
+    let headers =
+        format!("Cookie: {cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n");
+    let signed = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &headers,
+        &format!(
+            "login={login}&password=synthetic-password&csrf={}",
+            csrf(&page)
+        ),
+    );
+    assert_status(&signed, 303);
+    format!("Cookie: {}\r\n", session_cookie(&signed, "elzevir_session"))
+}
+
+fn assert_status(response: &str, expected: u16) {
+    assert!(
+        response.starts_with(&format!("HTTP/1.0 {expected} ")),
+        "{response}"
+    );
+}
+
+fn post(address: SocketAddr, cookie: &str, path: &str, body: &str) -> String {
+    let headers = format!("{cookie}Content-Type: application/x-www-form-urlencoded\r\n");
+    request(address, "POST", path, &headers, body)
+}
+
+#[test]
+fn the_desk_renews_the_enrolment_and_replaces_the_card_on_the_record() {
+    let dir = tempfile::tempdir().unwrap();
+    let ana = library(dir.path());
+    let (server, address) = start(dir.path());
+    let cookie = sign_in(address, "mesa");
+    let record = request(
+        address,
+        "GET",
+        &format!("/equipe/leitores/{ana}"),
+        &cookie,
+        "",
+    );
+    assert_status(&record, 200);
+    assert!(record.contains("enrolment is over"), "{record}");
+    assert!(record.contains("formaction=\"/equipe/leitores/1/matricula\""));
+    let token = csrf(&record).to_owned();
+    // The record's one form posts the checkout box too.
+    let body = format!("csrf={token}&barcode=&desk=1&new_cardnumber=");
+    let renewed = post(
+        address,
+        &cookie,
+        &format!("/equipe/leitores/{ana}/matricula"),
+        &body,
+    );
+    assert_status(&renewed, 200);
+    let today = jiff::Zoned::now().date();
+    let until = today.checked_add(jiff::Span::new().months(12)).unwrap();
+    assert!(
+        renewed.contains(&format!(
+            "Enrolment renewed until {}",
+            until.strftime("%m/%d/%Y")
+        )) || renewed.contains(&format!(
+            "Enrolment renewed until {}",
+            until.strftime("%Y-%m-%d")
+        )),
+        "{renewed}"
+    );
+    assert!(!renewed.contains("enrolment is over"));
+    // An empty field takes the next number; a number in use is refused on the record.
+    let replaced = post(
+        address,
+        &cookie,
+        &format!("/equipe/leitores/{ana}/carteirinha"),
+        &body,
+    );
+    assert_status(&replaced, 200);
+    assert!(replaced.contains("New card number: 201."), "{replaced}");
+    let held_body = format!("csrf={token}&desk=1&new_cardnumber=000200");
+    let refused = post(
+        address,
+        &cookie,
+        &format!("/equipe/leitores/{ana}/carteirinha"),
+        &held_body,
+    );
+    assert_status(&refused, 422);
+    assert!(refused.contains("Another patron already has this card number."));
+    // Without the patrons permission, or the token, nothing changes.
+    let desk_only = sign_in(address, "cir");
+    let page = request(
+        address,
+        "GET",
+        &format!("/equipe/leitores/{ana}"),
+        &desk_only,
+        "",
+    );
+    assert!(!page.contains("/matricula"));
+    let other = format!("csrf={}&desk=1", csrf(&page));
+    assert_status(
+        &post(
+            address,
+            &desk_only,
+            &format!("/equipe/leitores/{ana}/matricula"),
+            &other,
+        ),
+        403,
+    );
+    assert_status(
+        &post(
+            address,
+            &cookie,
+            &format!("/equipe/leitores/{ana}/carteirinha"),
+            "csrf=x&desk=1",
+        ),
+        403,
+    );
+    drop(server);
+    let store = open(dir.path());
+    let patron = store.patron(PatronId(ana)).unwrap().unwrap();
+    assert_eq!(patron.fields.cardnumber, "201");
+    assert_eq!(patron.fields.expires, Some(until));
+}
