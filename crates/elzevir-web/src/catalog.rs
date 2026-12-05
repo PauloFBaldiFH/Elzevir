@@ -26,7 +26,7 @@ use elzevir_app::search::{FacetCounts, Filter, SearchIndex, SearchQuery, SearchS
 use elzevir_app::staff::Permission;
 use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListReader};
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{AgentKind, InstanceId};
 use elzevir_web_templates::{
     AuthorityLine, BatchChoices, CompactMeta, Cord, FacetStrip, FamilyLine, HubLine, I18n,
     InstanceLine, PillLine, ScanLine, SignalCountLine, StaffCatalog, WorkLine, url_encode,
@@ -596,6 +596,66 @@ fn compact_meta(row: &FamilyRow) -> CompactMeta {
         })
 }
 
+/// The cords from a Work's authorities: its main entry, other contributors and subjects,
+/// each given its block in `column` once, whichever Works name it (listing.md, item 45j).
+fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>) -> Vec<Cord> {
+    let mut cords = Vec::new();
+    let mut add = |fields: Option<String>, line: AuthorityLine, label_key: &'static str| {
+        let known = column
+            .iter()
+            .find(|a| a.subject == line.subject && a.name == line.name && a.fields == fields)
+            .map(|known| known.key);
+        let key = known.unwrap_or_else(|| {
+            let key = column.len();
+            column.push(AuthorityLine {
+                key,
+                fields,
+                ..line
+            });
+            key
+        });
+        cords.push(Cord {
+            node: format!("a{key}"),
+            label_key,
+        });
+    };
+    let agent_line = |name: &str, kind: AgentKind| AuthorityLine {
+        key: 0,
+        name: name.to_owned(),
+        fields: None,
+        pill_key: "staff-badge-agent",
+        subject: false,
+        icon: agent_icon(kind),
+    };
+    if let Some((kind, name)) = &work.main_contributor {
+        let fields = work
+            .main_agent
+            .map(|agent| format!("/equipe/acervo/autoridade/{}/campos", agent.0));
+        add(fields, agent_line(name, *kind), "staff-cord-written-by");
+    }
+    for agent in &work.other_agents {
+        let fields = Some(format!("/equipe/acervo/autoridade/{}/campos", agent.id.0));
+        add(
+            fields,
+            agent_line(&agent.heading, agent.kind),
+            "staff-cord-contributor",
+        );
+    }
+    for subject in &work.subjects {
+        let line = AuthorityLine {
+            key: 0,
+            name: subject.heading.clone(),
+            fields: None,
+            pill_key: "staff-badge-subject",
+            subject: true,
+            icon: subject_icon(subject.kind),
+        };
+        let fields = Some(format!("/equipe/acervo/assunto/{}/campos", subject.id.0));
+        add(fields, line, "staff-cord-about");
+    }
+    cords
+}
+
 fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
     let hub = match (row.cursor.head, &row.hub_title) {
         (FamilyHead::Hub(id), Some(title)) => Some(HubLine {
@@ -605,23 +665,6 @@ fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
         _ => None,
     };
     let mut authorities: Vec<AuthorityLine> = Vec::new();
-    // Each agent and subject once in the column, whichever Works name it.
-    let mut key_of = |fields: Option<String>, line: AuthorityLine| {
-        let known = authorities
-            .iter()
-            .find(|a| a.subject == line.subject && a.name == line.name && a.fields == fields);
-        if let Some(known) = known {
-            known.key
-        } else {
-            let key = authorities.len();
-            authorities.push(AuthorityLine {
-                key,
-                fields,
-                ..line
-            });
-            key
-        }
-    };
     let works = row
         .works
         .iter()
@@ -633,41 +676,7 @@ fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
                     label_key: "staff-cord-work",
                 });
             }
-            if let Some((kind, name)) = &work.main_contributor {
-                let key = key_of(
-                    work.main_agent
-                        .map(|agent| format!("/equipe/acervo/autoridade/{}/campos", agent.0)),
-                    AuthorityLine {
-                        key: 0,
-                        name: name.clone(),
-                        fields: None,
-                        pill_key: "staff-badge-agent",
-                        subject: false,
-                        icon: agent_icon(*kind),
-                    },
-                );
-                cords.push(Cord {
-                    node: format!("a{key}"),
-                    label_key: "staff-cord-written-by",
-                });
-            }
-            for subject in &work.subjects {
-                let key = key_of(
-                    Some(format!("/equipe/acervo/assunto/{}/campos", subject.id.0)),
-                    AuthorityLine {
-                        key: 0,
-                        name: subject.heading.clone(),
-                        fields: None,
-                        pill_key: "staff-badge-subject",
-                        subject: true,
-                        icon: subject_icon(subject.kind),
-                    },
-                );
-                cords.push(Cord {
-                    node: format!("a{key}"),
-                    label_key: "staff-cord-about",
-                });
-            }
+            cords.extend(authority_cords(work, &mut authorities));
             work_line(work, cords, codes, t)
         })
         .collect();
@@ -725,6 +734,7 @@ fn work_line(work: &WorkRow, cords: Vec<Cord>, codes: &CodeLists, t: &I18n) -> W
         subjects: work
             .subjects
             .iter()
+            .take(listing::SUBJECTS_PER_WORK)
             .map(|subject| subject.heading.clone())
             .collect(),
         more_subjects: work.more_subjects,

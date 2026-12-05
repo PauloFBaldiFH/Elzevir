@@ -75,6 +75,11 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             title: title.to_owned(),
             main_contributor: Some((AgentKind::Person, "Assis, Machado de".to_owned())),
             main_agent: Some(elzevir_domain::catalog::AgentId(1)),
+            other_agents: vec![elzevir_app::listing::ShownAgent {
+                id: elzevir_domain::catalog::AgentId(2),
+                kind: AgentKind::Person,
+                heading: "Candido, Antonio".to_owned(),
+            }],
             classification: Some("869.3".to_owned()),
             languages: vec!["por".to_owned()],
             other_titles: vec!["Senhor Casmurro".to_owned()],
@@ -441,9 +446,14 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     assert!(html.contains(
         r#"<article class="card card-auth" data-level="auth" tabindex="0" data-node="a0" data-fields="/equipe/acervo/autoridade/1/campos">"#
     ));
-    // Its subject is one too, with a cord labelled "about".
-    assert!(html.contains(r#"data-parent="a0 a1""#));
-    assert!(html.contains(r#"data-cord-label="written by|about""#));
+    // Every other contributor and every subject is one too (listing.md, item 45j), with
+    // cords labelled "contribution" and "about".
+    assert!(html.contains(
+        r#"<article class="card card-auth" data-level="auth" tabindex="0" data-node="a1" data-fields="/equipe/acervo/autoridade/2/campos">"#
+    ));
+    assert!(html.contains("Candido, Antonio"));
+    assert!(html.contains(r#"data-parent="a0 a1 a2""#));
+    assert!(html.contains(r#"data-cord-label="written by|contribution|about""#));
     // Toggles for the Hub and Authorities columns stay hidden until the script runs.
     assert!(html.contains(r#"data-toggle="auth" aria-pressed="true" hidden>Authorities</button>"#));
     assert!(html.contains(r#"data-toggle="hub" aria-pressed="true" hidden>Hub</button>"#));

@@ -11,7 +11,7 @@ use elzevir_app::catalog::{CatalogReadError, ItemView};
 use elzevir_app::description::{genres, labels, other_titles, physical_description};
 use elzevir_app::listing::{
     CatalogListing, Family, FamilyCursor, FamilyHead, FamilyInstance, FamilyWork, ScanCode,
-    Scanned, ShownSubject,
+    Scanned, ShownAgent, ShownSubject,
 };
 use elzevir_app::material::Material;
 use elzevir_app::material::material_of;
@@ -284,6 +284,7 @@ fn works_of(
                         classification: row.get(3)?,
                         main_contributor: main_contributor(row.get(4)?, row.get(5)?)?,
                         main_agent: row.get::<_, Option<i64>>(6)?.map(AgentId),
+                        other_agents: Vec::new(),
                         languages: Vec::new(),
                         other_titles: Vec::new(),
                         genres: Vec::new(),
@@ -307,11 +308,21 @@ fn works_of(
         &ids,
     )?;
     let mut subjects = subjects_of(c, &ids)?;
+    let mut agents = agents_of(c, &ids)?;
     let mut instances = instances_of(c, &ids)?;
     let mut families: BTreeMap<Owner, Vec<FamilyWork>> = BTreeMap::new();
     for (owner, mut work) in rows {
         work.languages = languages.remove(&work.id.0).unwrap_or_default();
         work.subjects = subjects.remove(&work.id.0).unwrap_or_default();
+        let main = work.main_agent;
+        let mut others: Vec<ShownAgent> = Vec::new();
+        for agent in agents.remove(&work.id.0).unwrap_or_default() {
+            // The main entry has its own block, and an agent with two roles is one block.
+            if Some(agent.id) != main && !others.iter().any(|known| known.id == agent.id) {
+                others.push(agent);
+            }
+        }
+        work.other_agents = others;
         work.instances = instances.remove(&work.id.0).unwrap_or_default();
         let description = read_description(
             c,
@@ -377,6 +388,35 @@ fn subjects_of(
         })?;
         grouped.entry(row.get(0)?).or_default().push(ShownSubject {
             id: SubjectId(row.get(1)?),
+            kind,
+            heading: row.get(3)?,
+        });
+    }
+    Ok(grouped)
+}
+
+/// The contributors of these Works, by Work, in contribution order.
+fn agents_of(c: &Connection, works: &[i64]) -> Result<BTreeMap<i64, Vec<ShownAgent>>, ReadFailure> {
+    let mut grouped: BTreeMap<i64, Vec<ShownAgent>> = BTreeMap::new();
+    if works.is_empty() {
+        return Ok(grouped);
+    }
+    let sql = format!(
+        "SELECT work_id, agents.id, agents.kind, agents.heading FROM contributions
+         JOIN agents ON agents.id = contributions.agent_id
+         WHERE work_id IN ({}) ORDER BY work_id, position",
+        placeholders(works.len())
+    );
+    let mut statement = c.prepare(&sql)?;
+    let mut rows = statement.query(params_from_iter(works))?;
+    while let Some(row) = rows.next()? {
+        let code: u8 = row.get(2)?;
+        let kind = AgentKind::from_code(code).ok_or(ReadFailure::UnknownCode {
+            what: "agent kind",
+            code,
+        })?;
+        grouped.entry(row.get(0)?).or_default().push(ShownAgent {
+            id: AgentId(row.get(1)?),
             kind,
             heading: row.get(3)?,
         });
