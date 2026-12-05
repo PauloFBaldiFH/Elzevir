@@ -107,7 +107,12 @@ fn source_candidate(draft: Draft, isbn: &str) -> SourceCandidate {
         crate::drafts::draft_description(&draft.record)
             .ok()
             .map(|native| CaptureFields {
-                work_title: Some(native.work_title),
+                // The preferred title: a uniform title names the Hub since the Work
+                // keeps the title proper (marc21-mapping.md, §1.5).
+                work_title: Some(match native.hub {
+                    Some(crate::catalog::HubLink::Titled(uniform)) => uniform,
+                    _ => native.work_title,
+                }),
                 contributions: native
                     .contributions
                     .into_iter()

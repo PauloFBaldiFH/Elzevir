@@ -604,21 +604,30 @@ fn marc8_conversion_retains_the_original_record_and_its_declaration() {
 }
 
 #[test]
-fn unqualified_homonyms_do_not_create_a_shared_authority() {
+fn unlinked_headings_are_one_authority_and_linked_ones_keep_their_links() {
+    // One Agent and one Subject per heading with no authority link, as BIBFRAME's graph
+    // has one node per authority (bibliographic-model.md, items 5 and 6); headings with
+    // different links stay apart, as two authorities with the same heading, and the
+    // same link is one authority.
     let dir = tempfile::tempdir().unwrap();
     let store = open(&dir);
-    let bytes = binary(vec![
+    let unlinked = binary(vec![
         data(*b"245", &[(b'a', "Test")]),
         data(*b"100", &[(b'a', "Same name")]),
         data(*b"650", &[(b'a', "Same label")]),
     ]);
-    let report = import_marc21(
-        bytes.repeat(2).as_slice(),
-        &store,
-        &ImportOptions::default(),
-    )
-    .unwrap();
-    assert_eq!(report.imported, 2);
+    let linked = |authority: &str| {
+        binary(vec![
+            data(*b"245", &[(b'a', "Linked")]),
+            data(*b"100", &[(b'a', "Same name"), (b'0', authority)]),
+        ])
+    };
+    let mut bytes = unlinked.repeat(2);
+    bytes.extend(linked("(BR-X)11"));
+    bytes.extend(linked("(BR-X)11"));
+    bytes.extend(linked("(BR-X)12"));
+    let report = import_marc21(bytes.as_slice(), &store, &ImportOptions::default()).unwrap();
+    assert_eq!(report.imported, 5);
     let counts: (i64, i64) = store
         .readers()
         .read(|c| {
@@ -630,7 +639,7 @@ fn unqualified_homonyms_do_not_create_a_shared_authority() {
             )
         })
         .unwrap();
-    assert_eq!(counts, (2, 2));
+    assert_eq!(counts, (3, 1));
 }
 
 #[test]

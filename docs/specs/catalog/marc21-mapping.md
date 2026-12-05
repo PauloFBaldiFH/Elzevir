@@ -24,7 +24,7 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 
 | Model | MARC21 |
 |---|---|
-| title | `130$a`, otherwise `240$a`, otherwise `245$a` |
+| title | `245$a`; when the record has a uniform title (`130$a`, otherwise `240$a`), which names the Hub, the Work's own title is the title proper with its parts and subtitle (`245 $a $n $p : $b`, as the Instance title) |
 | classification and scheme | `082$a` (`ddc`), otherwise `080$a` (`udc`), otherwise `050$a` (`lcc`) |
 | summary | `520$a` |
 | target audience | `521$a` |
@@ -39,6 +39,7 @@ On export, when classes have changed, leader 06 and 07 come from the reverse tab
 - **Subject thesaurus** by the 2nd indicator: `0` → `lcsh`, `1` → `lcac`, `2` → `mesh`, `3` → `nal`, `5` → `cash`, `6` → `rvm`, `7` → the value of `$2`. Others: no thesaurus.
 
 - **Hub** (`bf:expressionOf` a `bf:Hub`, as LC's MARC-to-BIBFRAME conversion does): a record with a uniform title (`130$a`, otherwise `240$a`) joins the Hub of that title and main entry, otherwise a new Hub of that title is created. "Same title" compares the listing sort key (case, accents and final punctuation are ignored). "Same main entry" compares the heading of the record's primary contribution with the primary contribution of a Work already in the Hub, and a record without a main entry (a `130`) joins only a Hub whose Work has none. When several Hubs match, the oldest is used. A record without `130` or `240` has no Hub. The Hub's title is the uniform title as written. A Hub made by "+ Work" ([record creation](record-creation.md), items 23 to 28) is joined in the same way when its title and author match.
+- The uniform title belongs to the Hub, not to the Work: every expression in a Hub keeps its own title, so the volumes and translations of one uniform title (for example, the volumes of a translated series catalogued with the original series title in `240`) are told apart in the canvas and in search.
 - In the 200-record corpus, 15 records have a uniform title (one `130`, fourteen `240`, all translations), and each gets its Hub.
 - Relationships between Works from `76X`–`78X` are not imported yet (ADR 0002: only with a dedicated test).
 
@@ -86,7 +87,7 @@ An unambiguous link between the barcode in `876$p` and an `863` via `$8` provide
 2. Each part of the model is compared with what the original maps to. **Only the parts that differ are rewritten**. The rest of the record is preserved byte for byte.
 3. Single-field parts (title, edition, publication, physical description, series, classification, summary): the subfield is replaced in the first field with that tag, preserving other subfields (`245$c` stays). Clearing a value removes the subfield, and a field with no subfields is removed.
    - An Instance title edit reuses the original `245`, retaining indicators, order, and repetitions. Changing the main title preserves `$n`, `$p`, and the other occurrences. Each statement of responsibility corresponds to one occurrence of `$c`.
-   - Work title: `130$a` if the record has `130`, otherwise `240$a` (created only if it differs from the main title, or if the Work belongs to a Hub given by its uniform title: then a new record gets `240`, or `130` without a main entry, so the Hub comes back on import).
+   - Uniform title: a Work of a Hub given by its uniform title writes the Hub's title in `130$a` if the record has `130`, otherwise in `240$a` (a new record gets `240`, or `130` without a main entry), so the Hub comes back on import; the Work's own title is already in `245`. A Work of a stored Hub keeps the uniform title its record has. A Work with no Hub writes its title in `130$a` or `240$a` only when it differs from the main title (`130` without a main entry).
    - Publication: in the `264` with 2nd indicator `1` or in `260` when the record uses that field.
 4. Lists (contributions, subjects, identifiers, notes, items): each model value reuses the original field that maps exactly to it, without changes, retaining `$0`, `$1`, `$9`, and anything else present. Only new or changed values generate a new field, in place of the first field of the list.
    - Changed item with the same barcode: retains the original `952` and changes only the mapped subfields (`$9`, `$6`, `$l`, `$r`… stay).

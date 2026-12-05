@@ -25,7 +25,7 @@ const STAFF_EXPORT: &[u8] =
 // The fixed catalog fixture must still export the same 200 ISO records byte for byte.
 // Since the uniform-title Hubs (marc21-mapping.md, §1.2), the 15 records with `130` or
 // `240` join Hubs and their audited commands name them.
-const STAFF_EXPORT_DIGEST: &str = "24a4964d72271f4c";
+const STAFF_EXPORT_DIGEST: &str = "2c525dc744a0f779";
 
 /// Keep the commands and their order identical to `import.rs`'s
 /// `the_staff_export_imports_whole`, including one `NameCodes` command per code.
