@@ -160,8 +160,8 @@ fn step(name: &str, took: Duration) -> String {
 fn read_all(args: &SwitchFromKohaArgs) -> Result<Read, String> {
     let dumped =
         |e: elzevir_app::import::koha_sql::DumpError| format!("{}: {e}", args.dump.display());
-    let preferences = read_preferences(open(&args.dump)?).map_err(dumped)?;
-    let config = prefs_config(&preferences);
+    let dump = read_preferences(open(&args.dump)?).map_err(dumped)?;
+    let config = prefs_config(&dump);
     // The importer only writes what the server reads; a failure here is a bug.
     crate::config::check(&config.toml)
         .map_err(|e| format!("the configuration written would not be read: {e}"))?;

@@ -23,58 +23,59 @@ pub struct KohaPreference {
     pub value: String,
 }
 
+/// What the importer reads from a Koha dump.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PrefsDump {
+    /// The rows of `systempreferences`.
+    pub preferences: Vec<KohaPreference>,
+    /// `categories`, from the lowercase `categorycode` to the name the category gets in
+    /// the Elzevir, when the dump has the table (item 4).
+    pub categories: Option<BTreeMap<String, String>>,
+    /// `branches`, from the lowercase `branchcode` to `branchname`, when the dump has
+    /// the table.
+    pub branches: Option<BTreeMap<String, String>>,
+}
+
 /// The kept columns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Column {
     Variable,
     Value,
+    Code,
+    Name,
 }
 
-/// The only table read.
+/// The tables read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-struct Preferences;
+enum Table {
+    Preferences,
+    Categories,
+    Branches,
+}
 
 #[derive(Default)]
 struct PreferencesTarget {
-    rows: Vec<KohaPreference>,
+    dump: PrefsDump,
     /// Names already read, lowercase: the column does not tell case apart.
     seen: BTreeSet<String>,
     declared: bool,
 }
 
-impl Target for PreferencesTarget {
-    type Table = Preferences;
-    type Column = Column;
-    const WHOLE_DATABASE: bool = true;
-    const MAX_BYTES: u64 = MAX_DATABASE_DUMP_BYTES;
+/// The text of a cell, trimmed, `None` when empty or `NULL`.
+fn cell_text(cell: Option<Vec<u8>>) -> Result<Option<String>, DumpProblem> {
+    let Some(bytes) = cell else {
+        return Ok(None);
+    };
+    let text = String::from_utf8(bytes)
+        .map_err(|_| DumpProblem::Syntax("a system preference is not UTF-8"))?;
+    let text = text.trim();
+    Ok((!text.is_empty()).then(|| text.to_owned()))
+}
 
-    fn table(&mut self, name: &str, declared: bool) -> Result<Option<Preferences>, DumpProblem> {
-        let ours = name == "systempreferences";
-        self.declared |= declared && ours;
-        Ok(ours.then_some(Preferences))
-    }
-
-    fn column(&self, _table: Preferences, name: &str) -> Option<Column> {
-        match name {
-            "variable" => Some(Column::Variable),
-            "value" => Some(Column::Value),
-            _ => None,
-        }
-    }
-
-    fn has_keys(&self, _table: Preferences, layout: &[Option<Column>]) -> bool {
-        layout.contains(&Some(Column::Variable))
-    }
-
-    fn push(
-        &mut self,
-        _table: Preferences,
-        offset: u64,
-        cells: Vec<(Column, Option<Vec<u8>>)>,
-    ) -> Result<(), DumpError> {
-        let error = |problem| DumpError { offset, problem };
-        if self.rows.len() == MAX_PREFERENCES {
-            return Err(error(DumpProblem::Limit("system preferences")));
+impl PreferencesTarget {
+    fn preference(&mut self, cells: Vec<(Column, Option<Vec<u8>>)>) -> Result<(), DumpProblem> {
+        if self.dump.preferences.len() == MAX_PREFERENCES {
+            return Err(DumpProblem::Limit("system preferences"));
         }
         let mut name = None;
         let mut value = String::new();
@@ -82,20 +83,119 @@ impl Target for PreferencesTarget {
             let text = cell
                 .map(String::from_utf8)
                 .transpose()
-                .map_err(|_| error(DumpProblem::Syntax("a system preference is not UTF-8")))?;
+                .map_err(|_| DumpProblem::Syntax("a system preference is not UTF-8"))?;
             match column {
                 Column::Variable => name = text,
                 Column::Value => value = text.unwrap_or_default(),
+                Column::Code | Column::Name => {}
             }
         }
         let name = name
             .filter(|name| !name.is_empty())
-            .ok_or_else(|| error(DumpProblem::Identifier("variable")))?;
+            .ok_or(DumpProblem::Identifier("variable"))?;
         if !self.seen.insert(name.to_lowercase()) {
-            return Err(error(DumpProblem::Duplicate("system preference")));
+            return Err(DumpProblem::Duplicate("system preference"));
         }
-        self.rows.push(KohaPreference { name, value });
+        self.dump.preferences.push(KohaPreference { name, value });
         Ok(())
+    }
+
+    /// One row of `categories` or `branches`: its code and the name it gets.
+    fn name(
+        &mut self,
+        table: Table,
+        cells: Vec<(Column, Option<Vec<u8>>)>,
+    ) -> Result<(), DumpProblem> {
+        let mut code = None;
+        let mut name = None;
+        for (column, cell) in cells {
+            match column {
+                Column::Code => code = cell_text(cell)?,
+                Column::Name => name = cell_text(cell)?,
+                Column::Variable | Column::Value => {}
+            }
+        }
+        let Some(code) = code else {
+            return Ok(());
+        };
+        let (names, name) = if table == Table::Categories {
+            let name = crate::koha_migration::category_name(name, &code);
+            (&mut self.dump.categories, name)
+        } else {
+            let name = name.unwrap_or_else(|| code.clone());
+            (&mut self.dump.branches, name)
+        };
+        let names = names.get_or_insert_default();
+        if names.len() == MAX_PREFERENCES {
+            return Err(DumpProblem::Limit("patron categories or branches"));
+        }
+        names.insert(code.to_lowercase(), name);
+        Ok(())
+    }
+}
+
+impl Target for PreferencesTarget {
+    type Table = Table;
+    type Column = Column;
+    const WHOLE_DATABASE: bool = true;
+    const MAX_BYTES: u64 = MAX_DATABASE_DUMP_BYTES;
+
+    fn table(&mut self, name: &str, declared: bool) -> Result<Option<Table>, DumpProblem> {
+        let table = match name {
+            "systempreferences" => Table::Preferences,
+            "categories" => Table::Categories,
+            "branches" => Table::Branches,
+            _ => return Ok(None),
+        };
+        if declared {
+            match table {
+                Table::Preferences => self.declared = true,
+                Table::Categories => {
+                    self.dump.categories.get_or_insert_default();
+                }
+                Table::Branches => {
+                    self.dump.branches.get_or_insert_default();
+                }
+            }
+        }
+        Ok(Some(table))
+    }
+
+    fn column(&self, table: Table, name: &str) -> Option<Column> {
+        match (table, name) {
+            (Table::Preferences, "variable") => Some(Column::Variable),
+            (Table::Preferences, "value") => Some(Column::Value),
+            (Table::Categories, "categorycode") | (Table::Branches, "branchcode") => {
+                Some(Column::Code)
+            }
+            (Table::Categories, "description") | (Table::Branches, "branchname") => {
+                Some(Column::Name)
+            }
+            _ => None,
+        }
+    }
+
+    fn has_keys(&self, table: Table, layout: &[Option<Column>]) -> bool {
+        let key = if table == Table::Preferences {
+            Column::Variable
+        } else {
+            Column::Code
+        };
+        layout.contains(&Some(key))
+    }
+
+    fn push(
+        &mut self,
+        table: Table,
+        offset: u64,
+        cells: Vec<(Column, Option<Vec<u8>>)>,
+    ) -> Result<(), DumpError> {
+        let done = if table == Table::Preferences {
+            self.preference(cells)
+        } else {
+            self.name(table, cells)
+        };
+        done.map_err(|problem| DumpError { offset, problem })
     }
 
     fn finish(&self, _any: bool) -> Result<(), DumpProblem> {
@@ -107,14 +207,14 @@ impl Target for PreferencesTarget {
     }
 }
 
-/// Reads `systempreferences` from a Koha dump, the whole database or the table alone
-/// (items 1 and 2).
+/// Reads `systempreferences` from a Koha dump, the whole database or the table alone,
+/// with `categories` and `branches` when it has them (items 1 and 2).
 ///
 /// # Errors
 /// A located, value-free grammar or budget failure, a repeated preference, or a dump
 /// without the table.
-pub fn read_preferences(input: impl BufRead) -> Result<Vec<KohaPreference>, DumpError> {
-    Ok(koha_sql::read(input, PreferencesTarget::default())?.rows)
+pub fn read_preferences(input: impl BufRead) -> Result<PrefsDump, DumpError> {
+    Ok(koha_sql::read(input, PreferencesTarget::default())?.dump)
 }
 
 /// What became of the preferences, by name only (item 8).
@@ -134,6 +234,11 @@ pub struct PrefsReport {
     pub secrets: Vec<String>,
     /// Whether `[oai]` was written turned off, to review and turn on.
     pub oai_to_review: bool,
+    /// Whether `[opac]` has options Koha used e-mail for written turned off, to turn on
+    /// once `[notices.email]` is set.
+    pub opac_to_review: bool,
+    /// Whether `[opac]` names Koha's codes, the dump lacking `categories` or `branches`.
+    pub opac_codes: bool,
 }
 
 /// The `elzevir.toml` text and its report.
@@ -199,6 +304,9 @@ impl<'a> Values<'a> {
 
     /// Notes that `name` went to its field.
     fn place(&mut self, name: &str) {
+        if self.is_placed(name) {
+            return;
+        }
         if let Some(field) = koha_syspref(name).and_then(|syspref| syspref.field) {
             self.placed.push((name.to_owned(), field));
         }
@@ -283,9 +391,102 @@ fn oai(values: &mut Values) -> Option<Vec<(&'static str, Setting)>> {
     Some(settings)
 }
 
+/// `[opac]` as Koha had password recovery and self-registration, with what to review.
+#[derive(Default)]
+struct Opac {
+    settings: Vec<(&'static str, Setting)>,
+    /// An option Koha sent e-mail for, written turned off.
+    mail: bool,
+    /// A category or branch written as Koha's code.
+    codes: bool,
+}
+
+/// The name of Koha's `code` in `names`; the code itself when the dump lacks the
+/// table, `None` when the table lacks the code.
+fn named(names: Option<&BTreeMap<String, String>>, code: &str, opac: &mut Opac) -> Option<String> {
+    if let Some(names) = names {
+        return names.get(&code.to_lowercase()).cloned();
+    }
+    opac.codes = true;
+    Some(code.to_owned())
+}
+
+/// Self-registration, when Koha had it on with a category it has (patron-account.md,
+/// items 35, 41 and 45).
+///
+/// Koha: `opac-memberentry.pl`, which offers nothing without a valid
+/// `PatronSelfRegistrationDefaultCategory` and splits the branch list on `|`.
+fn self_registration(values: &mut Values, dump: &PrefsDump, opac: &mut Opac) {
+    if !is_on(values.get("PatronSelfRegistration")) {
+        return;
+    }
+    let code = values.get("PatronSelfRegistrationDefaultCategory").trim();
+    let Some(category) = (!code.is_empty())
+        .then(|| named(dump.categories.as_ref(), code, opac))
+        .flatten()
+    else {
+        return;
+    };
+    // A branch Koha does not have offers nothing there either.
+    let branches: Vec<String> = values
+        .get("PatronSelfRegistrationLibraryList")
+        .split('|')
+        .map(str::trim)
+        .filter(|code| !code.is_empty())
+        .filter_map(|code| named(dump.branches.as_ref(), code, opac))
+        .collect();
+    // Verifying needs the mail server, which Koha's preferences do not hold: the patron
+    // must not exist unverified meanwhile.
+    let verify = is_on(values.get("PatronSelfRegistrationVerifyByEmail"));
+    values.place("PatronSelfRegistration");
+    values.place("PatronSelfRegistrationDefaultCategory");
+    opac.settings
+        .push(("self_registration", Setting::Boolean(!verify)));
+    opac.settings
+        .push(("self_registration_category", Setting::Text(category)));
+    if !branches.is_empty() {
+        values.place("PatronSelfRegistrationLibraryList");
+        opac.settings
+            .push(("self_registration_branches", Setting::Texts(branches)));
+    }
+    if verify {
+        values.place("PatronSelfRegistrationVerifyByEmail");
+        opac.settings
+            .push(("self_registration_verify", Setting::Boolean(true)));
+        opac.mail = true;
+    }
+    let delay = values.get("PatronSelfRegistrationExpireTemporaryAccountsDelay");
+    if let Some(days) = delay.trim().parse::<u32>().ok().filter(|days| *days > 0) {
+        values.place("PatronSelfRegistrationExpireTemporaryAccountsDelay");
+        let days = Setting::Integer(i64::from(days));
+        opac.settings.push(("self_registration_waiting_days", days));
+    }
+}
+
+/// `[opac]`: password recovery written turned off, since it needs the mail server, and
+/// self-registration (patron-account.md, items 28 and 35 to 46).
+fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
+    let mut opac = Opac::default();
+    if is_on(values.get("OpacResetPassword")) {
+        values.place("OpacResetPassword");
+        opac.settings
+            .push(("password_reset", Setting::Boolean(false)));
+        opac.mail = true;
+    }
+    self_registration(values, dump, &mut opac);
+    if opac.mail
+        && let Some(base) = values.take("OPACBaseURL")
+    {
+        let address = Setting::Text(base.trim_end_matches('/').to_owned());
+        opac.settings.insert(0, ("address", address));
+    }
+    opac
+}
+
 /// The `elzevir.toml` for these preferences (items 4 to 8).
 #[must_use]
-pub fn prefs_config(preferences: &[KohaPreference]) -> PrefsConfig {
+pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
+    let preferences = dump.preferences.as_slice();
     let mut values = Values::new(preferences);
     let mut sections = Vec::new();
     // `date_due` is the Elzevir's default too; only `now` is written.
@@ -360,11 +561,35 @@ pub fn prefs_config(preferences: &[KohaPreference]) -> PrefsConfig {
             settings,
         });
     }
+    let opac = opac(&mut values, dump);
+    if !opac.settings.is_empty() {
+        let note = opac.mail.then_some(
+            "Koha sent e-mail for these. Set the mail server of [notices.email], then \
+             turn password_reset or self_registration on.",
+        );
+        sections.push(Section {
+            name: "opac",
+            note,
+            settings: opac.settings,
+        });
+    }
     let mut report = PrefsReport {
         read: preferences.len(),
         oai_to_review,
+        opac_to_review: opac.mail,
+        opac_codes: opac.codes,
         ..PrefsReport::default()
     };
+    let legacy = legacy(&values, &mut report);
+    report.placed = values.placed;
+    PrefsConfig {
+        toml: toml_text(&sections, &legacy),
+        report,
+    }
+}
+
+/// `[koha_legacy]`: the preferences no field took, counted in `report`.
+fn legacy(values: &Values, report: &mut PrefsReport) -> String {
     let mut legacy = String::new();
     for (&name, &value) in &values.by_name {
         if values.is_placed(name) {
@@ -386,11 +611,7 @@ pub fn prefs_config(preferences: &[KohaPreference]) -> PrefsConfig {
             }
         }
     }
-    report.placed = values.placed;
-    PrefsConfig {
-        toml: toml_text(&sections, &legacy),
-        report,
-    }
+    legacy
 }
 
 // Writing to a `String` cannot fail, hence the ignored `fmt::Result`s below.
@@ -493,12 +714,26 @@ fn string(text: &str) -> String {
 mod tests {
     use super::*;
 
-    fn preferences(rows: &[(&str, &str)]) -> Vec<KohaPreference> {
+    fn rows(rows: &[(&str, &str)]) -> Vec<KohaPreference> {
         rows.iter()
             .map(|(name, value)| KohaPreference {
                 name: (*name).to_owned(),
                 value: (*value).to_owned(),
             })
+            .collect()
+    }
+
+    fn preferences(rows_: &[(&str, &str)]) -> PrefsDump {
+        PrefsDump {
+            preferences: rows(rows_),
+            ..PrefsDump::default()
+        }
+    }
+
+    fn names(pairs: &[(&str, &str)]) -> BTreeMap<String, String> {
+        pairs
+            .iter()
+            .map(|(code, name)| ((*code).to_owned(), (*name).to_owned()))
             .collect()
     }
 
@@ -667,6 +902,90 @@ mod tests {
     }
 
     #[test]
+    fn self_registration_names_koha_codes() {
+        let mut dump = preferences(&[
+            ("PatronSelfRegistration", "1"),
+            ("PatronSelfRegistrationDefaultCategory", "temp"),
+            ("PatronSelfRegistrationLibraryList", "CPL|GONE| mpl"),
+            ("PatronSelfRegistrationExpireTemporaryAccountsDelay", "30"),
+            ("OPACBaseURL", "https://opac.example.org/"),
+        ]);
+        dump.categories = Some(names(&[("temp", "Waiting")]));
+        dump.branches = Some(names(&[("cpl", "Centerville"), ("mpl", "Midway")]));
+        let config = prefs_config(&dump);
+        let expected = table(
+            "self_registration = true\nself_registration_category = \"Waiting\"\n\
+             self_registration_branches = [\"Centerville\", \"Midway\"]\n\
+             self_registration_waiting_days = 30",
+        );
+        assert_eq!(table(&config.toml)["opac"], expected.into());
+        assert!(!config.report.opac_to_review && !config.report.opac_codes);
+        assert_eq!(config.report.placed.len(), 4, "the address is not needed");
+        assert_eq!(
+            table(&config.toml)["koha_legacy"]["OPACBaseURL"],
+            "https://opac.example.org/".into()
+        );
+    }
+
+    #[test]
+    fn e_mail_options_are_written_turned_off() {
+        let mut dump = preferences(&[
+            ("OpacResetPassword", "1"),
+            ("PatronSelfRegistration", "1"),
+            ("PatronSelfRegistrationDefaultCategory", "TEMP"),
+            ("PatronSelfRegistrationVerifyByEmail", "1"),
+            ("OPACBaseURL", "https://opac.example.org/"),
+            ("OAI-PMH", "1"),
+        ]);
+        dump.categories = Some(names(&[("temp", "Waiting")]));
+        let config = prefs_config(&dump);
+        let expected = table(
+            "address = \"https://opac.example.org\"\npassword_reset = false\n\
+             self_registration = false\nself_registration_category = \"Waiting\"\n\
+             self_registration_verify = true",
+        );
+        let toml = table(&config.toml);
+        assert_eq!(toml["opac"], expected.into());
+        assert_eq!(
+            toml["oai"]["base_url"],
+            "https://opac.example.org/oai".into()
+        );
+        assert!(config.toml.contains("# Koha sent e-mail for these."));
+        assert!(config.report.opac_to_review);
+        let opac_base_url = config
+            .report
+            .placed
+            .iter()
+            .filter(|(name, _)| name == "OPACBaseURL");
+        assert_eq!(opac_base_url.count(), 1);
+    }
+
+    #[test]
+    fn self_registration_without_a_known_category_is_reviewed() {
+        let on = [
+            ("PatronSelfRegistration", "1"),
+            ("PatronSelfRegistrationDefaultCategory", "TEMP"),
+            ("PatronSelfRegistrationLibraryList", "CPL"),
+        ];
+        let mut dump = preferences(&on);
+        dump.categories = Some(names(&[("adult", "Adult")]));
+        let config = prefs_config(&dump);
+        let toml = table(&config.toml);
+        assert!(!toml.contains_key("opac"));
+        assert_eq!(toml["koha_legacy"]["PatronSelfRegistration"], "1".into());
+        // Without the tables, Koha's codes are written, for the library to rename.
+        let config = prefs_config(&preferences(&on));
+        let opac = &table(&config.toml)["opac"];
+        assert_eq!(opac["self_registration_category"], "TEMP".into());
+        assert_eq!(opac["self_registration_branches"], vec!["CPL"].into());
+        assert!(config.report.opac_codes);
+        assert!(
+            !table(&prefs_config(&preferences(&on[..1])).toml).contains_key("opac"),
+            "Koha offers nothing without the category"
+        );
+    }
+
+    #[test]
     fn keys_and_strings_are_escaped() {
         assert_eq!(key("OAI-PMH:archiveID"), "\"OAI-PMH:archiveID\"");
         assert_eq!(key("OPACUserJS"), "OPACUserJS");
@@ -680,14 +999,25 @@ mod tests {
         let dump = "CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, \
                     `value` mediumtext, `options` mediumtext);\n\
                     INSERT INTO `systempreferences` VALUES ('OAI-PMH','1',NULL),('LibraryName',NULL,NULL);\n";
-        let rows = read_preferences(dump.as_bytes()).unwrap();
-        assert_eq!(rows, preferences(&[("OAI-PMH", "1"), ("LibraryName", "")]));
+        let read = read_preferences(dump.as_bytes()).unwrap();
+        assert_eq!(read, preferences(&[("OAI-PMH", "1"), ("LibraryName", "")]));
         let repeated =
             format!("{dump}INSERT INTO `systempreferences` VALUES ('oai-pmh','0',NULL);\n");
         assert_eq!(
             read_preferences(repeated.as_bytes()).unwrap_err().problem,
             DumpProblem::Duplicate("system preference")
         );
+        let whole = format!(
+            "{dump}CREATE TABLE `categories` (`categorycode` varchar(10), `description` text);\n\
+             INSERT INTO `categories` VALUES ('TEMP',''),('ADULT',' Adult ');\n\
+             INSERT INTO `branches` (`branchcode`,`branchname`) VALUES ('CPL','Centerville');\n"
+        );
+        let read = read_preferences(whole.as_bytes()).unwrap();
+        assert_eq!(
+            read.categories,
+            Some(names(&[("temp", "TEMP"), ("adult", "Adult")]))
+        );
+        assert_eq!(read.branches, Some(names(&[("cpl", "Centerville")])));
         assert_eq!(
             read_preferences("CREATE TABLE `items` (`itemnumber` int);\n".as_bytes())
                 .unwrap_err()
