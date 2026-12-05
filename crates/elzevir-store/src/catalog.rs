@@ -87,6 +87,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::AddExpression(new) => crate::expression::add_expression(tx, new)?,
         CatalogCommand::AddRelatedWork(new) => crate::expression::add_related_work(tx, new)?,
         CatalogCommand::SaveItems(update) => crate::items::save_items(tx, update)?,
+        CatalogCommand::MoveItem(movement) => crate::item_move::move_item(tx, movement)?,
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
@@ -102,18 +103,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::LinkAuthority(link) => crate::authorities::link_authority(tx, link)?,
         CatalogCommand::UpdateSubject(update) => crate::authorities::update_subject(tx, update)?,
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,
-        CatalogCommand::AddItem(new) => {
-            if !exists(
-                connection,
-                "SELECT 1 FROM instances WHERE id = ?1",
-                new.instance.0,
-            )? {
-                return Err(refused(CatalogRefusal::UnknownInstance(new.instance)));
-            }
-            let item = add_item(connection, new.instance, &new.item)?;
-            record_changed(tx, new.instance)?;
-            CatalogOutput::Item(item)
-        }
+        CatalogCommand::AddItem(new) => add_new_item(tx, new)?,
     };
     for entity in touched(command, &output) {
         tx.connection()
@@ -129,6 +119,24 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
             .map_err(StoreError::from)?;
     }
     Ok(WriteOutput::Catalog(output))
+}
+
+/// `catalog.add_item`: one Item on a stored Instance.
+fn add_new_item(
+    tx: &WriteTx<'_>,
+    new: &elzevir_app::catalog::NewItem,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    if !exists(
+        connection,
+        "SELECT 1 FROM instances WHERE id = ?1",
+        new.instance.0,
+    )? {
+        return Err(refused(CatalogRefusal::UnknownInstance(new.instance)));
+    }
+    let item = add_item(connection, new.instance, &new.item)?;
+    record_changed(tx, new.instance)?;
+    Ok(CatalogOutput::Item(item))
 }
 
 pub(crate) fn refused(refusal: CatalogRefusal) -> CommandFailed<WriteRefusal> {
@@ -1182,6 +1190,15 @@ impl CatalogReader for ElzevirStore {
                 .optional()
             })
             .map_err(|e: rusqlite::Error| CatalogReadError(e.to_string()))
+    }
+
+    fn moving_item(
+        &self,
+        id: ItemId,
+    ) -> Result<Option<elzevir_app::item_move::MovingItem>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::item_move::moving_item(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
     }
 
     fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {

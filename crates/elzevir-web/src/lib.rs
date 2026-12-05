@@ -38,6 +38,7 @@ mod import_sheets;
 mod importing;
 mod inventory;
 mod inventory_snapshot;
+mod item_move;
 mod item_status;
 mod items;
 mod new_record;
@@ -654,6 +655,10 @@ fn block_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/obra/{id}/obras",
             post(new_work::create_work),
+        )
+        .route(
+            "/equipe/acervo/exemplar/{id}/mover",
+            get(item_move::dialog).post(item_move::move_item),
         )
 }
 

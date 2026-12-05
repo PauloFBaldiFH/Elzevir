@@ -1414,3 +1414,34 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 .report-chart {margin-block:.8rem}
 .report-chart li {display:grid; grid-template-columns:minmax(7rem,1fr) minmax(5rem,2fr) 5ch; align-items:center; gap:.6rem; margin:.4rem 0}
 .report-chart meter {width:100%}
+/* Moving an Item (moving.md, items 10 to 13): the button shows on hover or focus; while a
+   pill is dragged the Instance blocks that can take it are outlined. */
+.item-pill[draggable="true"] { cursor: grab; }
+.pill-move { flex: none; display: inline-grid; place-items: center; width: 24px; height: 22px; margin-left: auto; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; color: var(--inst-accent); cursor: pointer; opacity: 0; }
+.pill-move .badge-icon { width: 15px; height: 15px; }
+.item-pill:hover .pill-move, .item-pill:focus-within .pill-move { opacity: 1; }
+.pill-move:hover, .pill-move:focus-visible { border-color: var(--inst-border); background: var(--inst-bg); }
+.pill-move ~ .pill-arrow { margin-left: 0; }
+.items-stack.glance .pill-move { display: none; }
+@media (hover: none) { .pill-move { opacity: 1; } }
+.moving-item .family-grid[data-lit] .card-instance.drop-ready { opacity: 1; }
+.moving-item .card-instance.drop-ready { outline: 2px dashed var(--inst-accent); outline-offset: 3px; }
+.moving-item .card-instance.drop-over { outline-style: solid; box-shadow: 0 0 0 6px var(--inst-pill), var(--shadow-card); }
+.move-dialog { width: min(520px, calc(100vw - 32px)); padding: 20px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--card-bg); color: var(--text-main); }
+.move-dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+.move-dialog h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.move-item { margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+.move-records { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 12px; font-size: 0.88rem; }
+.move-records dt { color: var(--text-muted); font-weight: 600; }
+.move-records dd { margin: 0; }
+.move-title { font-weight: 600; }
+.move-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.85rem; }
+.move-find label { flex-basis: 100%; }
+.move-find input { flex: 1 1 12rem; min-width: 0; }
+.move-problem { min-height: 1.2em; margin: 8px 0 0; color: var(--elzevir-color-error); font-size: 0.85rem; }
+.move-holds { margin: 6px 0 0; color: var(--text-muted); font-size: 0.85rem; }
+.move-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+/* On a phone the dialog sits at the bottom of the visible screen, whatever the page's width. */
+@media (max-width: 40rem) {
+  .move-dialog { inset: auto auto 12px 12px; margin: 0; width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }
+}

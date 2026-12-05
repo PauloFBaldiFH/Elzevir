@@ -69,6 +69,14 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             instances.iter().map(|i| instance(i.0)).collect()
         }
         CatalogOutput::StatementsSet { subject, .. } => vec![*subject],
+        CatalogOutput::ItemMoved { item, from, to, .. } => vec![
+            EntityRef {
+                entity: EntityKind::Item,
+                id: item.0,
+            },
+            instance(from.0),
+            instance(to.0),
+        ],
         CatalogOutput::Item(_) => match command {
             CatalogCommand::AddItem(new) => vec![instance(new.instance.0)],
             _ => Vec::new(),
@@ -126,6 +134,8 @@ pub enum Change {
     /// It changed the Items of a selection in one batch (docs/specs/catalog/batch.md,
     /// item 13).
     BatchItems,
+    /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
+    ItemMoved,
     /// Something this build does not describe.
     Other,
 }
@@ -189,6 +199,7 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::SaveItems(update) => Change::Items(update.rows.len()),
         CatalogCommand::AddItem(_) => Change::Items(1),
         CatalogCommand::ChangeItems(_) => Change::BatchItems,
+        CatalogCommand::MoveItem(_) => Change::ItemMoved,
         _ => Change::Other,
     }
 }

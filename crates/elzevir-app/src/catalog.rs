@@ -76,6 +76,8 @@ pub enum CatalogCommand {
     /// Saves an Instance's Items in one batch, all or nothing
     /// (docs/specs/catalog/items.md).
     SaveItems(Box<ItemsUpdate>),
+    /// Moves an Item, with its holds, to another Instance (docs/specs/catalog/moving.md).
+    MoveItem(crate::item_move::ItemMove),
     /// Changes every Item of some Instances, all or nothing (docs/specs/catalog/batch.md,
     /// part b).
     ChangeItems(Box<crate::batch::ItemsChange>),
@@ -961,6 +963,17 @@ pub enum CatalogOutput {
     Policy(PolicyId),
     /// A Hub was created.
     Hub(HubId),
+    /// An Item moved, with its holds, from one Instance to another.
+    ItemMoved {
+        /// The Item.
+        item: ItemId,
+        /// The Instance it left.
+        from: InstanceId,
+        /// The Instance it joined.
+        to: InstanceId,
+        /// How many current holds moved with it.
+        holds: usize,
+    },
     /// A record was added.
     Record {
         /// The new Work.
@@ -1141,6 +1154,12 @@ pub enum CatalogRefusal {
     /// No subject has this id.
     #[error("unknown subject {}", .0.0)]
     UnknownSubject(SubjectId),
+    /// No Item has this id.
+    #[error("unknown item {}", .0.0)]
+    UnknownItem(ItemId),
+    /// The Item already belongs to this Instance.
+    #[error("the item already belongs to instance {}", .0.0)]
+    ItemAlreadyThere(InstanceId),
     /// Another subject of the same kind and thesaurus has this heading; joining them is a
     /// merge.
     #[error("another subject is already headed `{0}`")]
@@ -1414,6 +1433,17 @@ pub trait CatalogReader: Send + Sync {
     ///
     /// When storage fails.
     fn codes(&self) -> Result<CodeLists, CatalogReadError>;
+
+    /// An Item as the move dialog shows it (docs/specs/catalog/moving.md, item 12).
+    /// `None` when there is no such Item.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn moving_item(
+        &self,
+        id: ItemId,
+    ) -> Result<Option<crate::item_move::MovingItem>, CatalogReadError>;
 
     /// The `limit` Instances catalogued last, newest first, leaving out those hidden from
     /// the OPAC (docs/specs/opac/search-and-record.md, home page).

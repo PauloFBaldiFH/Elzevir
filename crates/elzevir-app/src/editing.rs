@@ -35,6 +35,8 @@ pub enum Edit {
     NewRelatedWork(Box<crate::expression::NewWorkBeside>),
     /// A batch of an Instance's Items (docs/specs/catalog/items.md).
     Items(Box<ItemsUpdate>),
+    /// An Item moved to another Instance (docs/specs/catalog/moving.md).
+    MoveItem(crate::item_move::ItemMove),
     /// Every Item of the selected families' Instances (docs/specs/catalog/batch.md,
     /// part b).
     BatchItems(Box<ItemsChange>),
