@@ -583,6 +583,16 @@ fn branch(row: &Row) -> Option<KohaBranch> {
     })
 }
 
+/// The name a Koha category gets: its description, or its code without one, cut to the
+/// longest name; names are unique and short in the Elzevir (leitores, item 1).
+pub(crate) fn category_name(description: Option<String>, code: &str) -> String {
+    description
+        .unwrap_or_else(|| code.to_owned())
+        .chars()
+        .take(crate::patrons::MAX_NAME)
+        .collect()
+}
+
 /// The category, and whether it took the default period.
 fn category(row: &Row) -> Option<(KohaCategory, bool)> {
     let code = text(row, "categorycode")?;
@@ -597,12 +607,7 @@ fn category(row: &Row) -> Option<(KohaCategory, bool)> {
     };
     Some((
         KohaCategory {
-            // Names are unique and short in the Elzevir (leitores, item 1).
-            name: text(row, "description")
-                .unwrap_or_else(|| code.clone())
-                .chars()
-                .take(crate::patrons::MAX_NAME)
-                .collect(),
+            name: category_name(text(row, "description"), &code),
             code,
             enrolment,
             due_notices: DueNotices::default(),

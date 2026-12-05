@@ -635,7 +635,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `NumberOfSuggestionDays` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACAcquisitionDetails` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACAuthorIdentifiersAndInformation` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACBaseURL` | (empty) | **`[oai] base_url`**. With /oai appended, the address reported by OAI-PMH Identify. See docs/specs/opac/oai-pmh.md, item 2. |
+| `OPACBaseURL` | (empty) | **`[oai] base_url, [opac] address`**. With /oai appended, the address reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2); without the final /, where e-mailed links point (docs/specs/opac/patron-account.md, item 28). |
 | `OPACComments` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACDetailQRCode` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACDisableSendList` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -718,7 +718,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacPublic` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacRenewalAllowed` | `1` | Fixed behavior: Fixed on, as in Koha by default. Patrons renew from their own account (docs/specs/opac/patron-account.md). |
 | `OpacRenewalBranch` | `checkoutbranch` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacResetPassword` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OpacResetPassword` | `0` | **`[opac] password_reset`**. Written turned off: it needs the mail server of [notices.email]. See docs/specs/opac/patron-account.md, item 28. |
 | `OpacSeparateHoldings` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacSeparateHoldingsBranch` | `homebranch` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacShowRecentComments` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -731,18 +731,18 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpenURLText` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `PatronSelfModificationBorrowerUnwantedField` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `PatronSelfModificationMandatoryField` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistration` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationAgeRestriction` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationAlert` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationBorrowerMandatoryField` | `surname\|firstname` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationBorrowerUnwantedField` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationConfirmEmail` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationDefaultCategory` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationEmailMustBeUnique` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationExpireTemporaryAccountsDelay` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationLibraryList` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationPrefillForm` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfRegistrationVerifyByEmail` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `PatronSelfRegistration` | `0` | **`[opac] self_registration`**. Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35. |
+| `PatronSelfRegistrationAgeRestriction` | (empty) | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
+| `PatronSelfRegistrationAlert` | `0` | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
+| `PatronSelfRegistrationBorrowerMandatoryField` | `surname\|firstname` | Fixed behavior: The form asks for a fixed set of fields, surname and given name required, Koha's default. See docs/specs/opac/patron-account.md, item 36. |
+| `PatronSelfRegistrationBorrowerUnwantedField` | (empty) | Fixed behavior: The form asks for a fixed set of fields. See docs/specs/opac/patron-account.md, item 36. |
+| `PatronSelfRegistrationConfirmEmail` | `0` | Fixed behavior: The e-mail is typed once, Koha's default. See docs/specs/opac/patron-account.md, item 36. |
+| `PatronSelfRegistrationDefaultCategory` | (empty) | **`[opac] self_registration_category`**. Koha's code becomes the category's name. See docs/specs/opac/patron-account.md, item 35. |
+| `PatronSelfRegistrationEmailMustBeUnique` | `0` | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
+| `PatronSelfRegistrationExpireTemporaryAccountsDelay` | `0` | **`[opac] self_registration_waiting_days`**. Waiting patrons are anonymized; Koha deletes them, and only when its cron passes --del-exp-selfreg. See docs/specs/opac/patron-account.md, item 45. |
+| `PatronSelfRegistrationLibraryList` | (empty) | **`[opac] self_registration_branches`**. Koha's codes, split on \|, become the branches' names. See docs/specs/opac/patron-account.md, item 35. |
+| `PatronSelfRegistrationPrefillForm` | `1` | Fixed behavior: The answer shows the card number and the sign-in form; the patron always types the password. See docs/specs/opac/patron-account.md, item 39. |
+| `PatronSelfRegistrationVerifyByEmail` | `0` | **`[opac] self_registration_verify`**. Needs the mail server of [notices.email], so self_registration is written turned off. See docs/specs/opac/patron-account.md, item 41. |
 | `PurgeListShareInvitesOlderThan` | `14` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `QuoteOfTheDay` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `Reference_NFL_Statuses` | `1\|2` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |

@@ -18,9 +18,8 @@ pub(crate) struct ImportKohaPrefsArgs {
 /// (items 1 to 8).
 pub(crate) fn run(args: &ImportKohaPrefsArgs) -> Result<(), String> {
     let input = crate::koha_migration_cli::open(&args.dump)?;
-    let preferences =
-        read_preferences(input).map_err(|e| format!("{}: {e}", args.dump.display()))?;
-    let config = prefs_config(&preferences);
+    let dump = read_preferences(input).map_err(|e| format!("{}: {e}", args.dump.display()))?;
+    let config = prefs_config(&dump);
     // The importer only writes what the server reads; a failure here is a bug.
     crate::config::check(&config.toml)
         .map_err(|e| format!("the configuration written would not be read: {e}"))?;
@@ -55,6 +54,18 @@ pub(crate) fn report(report: &PrefsReport) -> String {
     if report.oai_to_review {
         lines.push(
             "OAI-PMH was on in Koha: [oai] is written turned off; check it and set enabled = true"
+                .to_owned(),
+        );
+    }
+    if report.opac_to_review {
+        lines.push(
+            "Koha sent e-mail for password recovery or self-registration: [opac] has them turned off; set [notices.email], then turn them on"
+                .to_owned(),
+        );
+    }
+    if report.opac_codes {
+        lines.push(
+            "the dump has no categories or branches table: [opac] names Koha's codes; write the names the Elzevir shows"
                 .to_owned(),
         );
     }

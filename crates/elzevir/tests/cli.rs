@@ -277,6 +277,8 @@ fn koha_preferences_become_an_elzevir_toml() {
         ('OAI-PMH','1',NULL,NULL,'YesNo'),\
         ('OAI-PMH:archiveID','biblioteca',NULL,NULL,'Free'),\
         ('LibraryName','Biblioteca Pública de Exemplo',NULL,NULL,'Free'),\
+        ('OpacResetPassword','1',NULL,NULL,'YesNo'),\
+        ('OPACBaseURL','https://opac.example.org/',NULL,NULL,'Free'),\
         ('OPACUserCSS','#logo { display: none; }\\n',NULL,NULL,'free'),\
         ('SMSSendPassword','fictícia',NULL,NULL,'free'),\
         ('dateformat','us','metric|us|iso|dmydot','','Choice'),\
@@ -297,6 +299,9 @@ fn koha_preferences_become_an_elzevir_toml() {
         "enabled = false",
         "repository_identifier = \"biblioteca\"",
         "repository_name = \"Biblioteca Pública de Exemplo\"",
+        "[opac]",
+        "address = \"https://opac.example.org\"",
+        "password_reset = false",
         "[koha_legacy]",
         "OPACUserCSS = \"#logo { display: none; }\\n\"",
         "LocalPreference = \"x\"",
@@ -312,11 +317,12 @@ fn koha_preferences_become_an_elzevir_toml() {
     assert!(!toml.contains("fictícia"));
     let report = text(&output.stderr);
     for line in [
-        "system preferences: 10 read, 2 at Koha's default left out, 5 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
+        "system preferences: 12 read, 2 at Koha's default left out, 7 in fields, 2 in [koha_legacy] (1 not from Koha 26.05), 1 passwords or keys not copied",
         "  ExpireReservesMaxPickUpDelay -> [circulation.holds] expire_waiting",
         "not from Koha 26.05: LocalPreference",
         "not copied: SMSSendPassword",
         "OAI-PMH was on in Koha: [oai] is written turned off; check it and set enabled = true",
+        "Koha sent e-mail for password recovery or self-registration: [opac] has them turned off; set [notices.email], then turn them on",
     ] {
         assert!(
             report.lines().any(|found| found == line),
@@ -376,7 +382,9 @@ fn switch_dump() -> (String, String) {
                  (3,12,'marcxml','MARC21','{}');\n\
                  CREATE TABLE `systempreferences` (`variable` varchar(50) NOT NULL, `value` mediumtext);\n\
                  INSERT INTO `systempreferences` VALUES ('PatronAnonymizeDelay','1095'),('LocalPreference','x'),\
-                 ('UseBranchTransferLimits','1'),('BranchTransferLimitsType','itemtype');\n\
+                 ('UseBranchTransferLimits','1'),('BranchTransferLimitsType','itemtype'),\
+                 ('PatronSelfRegistration','1'),('PatronSelfRegistrationDefaultCategory','est'),\
+                 ('PatronSelfRegistrationLibraryList','NRT|ZZZ');\n\
                  CREATE TABLE `branch_transfer_limits` (`limitId` int(8) NOT NULL, `toBranch` varchar(10) NOT NULL, \
                  `fromBranch` varchar(10) NOT NULL, `itemtype` varchar(10), `ccode` varchar(80));\n\
                  INSERT INTO `branch_transfer_limits` VALUES (1,'CTR','NRT','LIV',NULL),(2,'LUA','CTR','LIV',NULL),\
@@ -439,6 +447,32 @@ const SWITCH_LINES: [&str; 10] = [
     "  branchtransfer_id 6: no Item, or two, with its itemnumber or barcode",
 ];
 
+/// Koha's codes became the names the switch gave the category and the branch, which the
+/// server finds when it starts (koha-preferences.md, item 4).
+fn self_registration_after_the_switch(dir: &Path, toml: &str) {
+    for line in [
+        "self_registration = true",
+        "self_registration_category = \"Estudante\"",
+        "self_registration_branches = [\"Ramal Norte\"]",
+    ] {
+        assert!(
+            toml.lines().any(|found| found == line),
+            "{line} not in\n{toml}"
+        );
+    }
+    let store = elzevir_store::ElzevirStore::open(
+        &dir.join("data/elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let offer = store
+        .registration_offer("Estudante", &["Ramal Norte".to_owned()])
+        .unwrap();
+    assert_eq!(offer.branches.len(), 1);
+    drop(store);
+}
+
 #[test]
 fn a_koha_dump_switches_to_elzevir_in_one_command() {
     // docs/specs/migration/koha-cutover.md.
@@ -494,6 +528,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     }
     let toml = std::fs::read_to_string(dir.path().join("data/elzevir.toml")).unwrap();
     assert!(toml.contains("anonymize_expired_days = 1095"), "{toml}");
+    self_registration_after_the_switch(dir.path(), &toml);
 
     // The index is ready before the first `serve`.
     let index = elzevir_search::TantivyIndex::open(
