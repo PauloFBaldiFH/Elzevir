@@ -196,6 +196,8 @@ pub(crate) async fn account(
             .iter()
             .map(|relative| relative_line(t, relative, &moment))
             .collect(),
+        details: (state.details.is_some() && state.inner.config.patron_details.is_some())
+            .then_some("/conta/dados"),
     }))
 }
 

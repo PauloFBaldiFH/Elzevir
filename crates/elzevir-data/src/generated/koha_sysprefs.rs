@@ -562,7 +562,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "AutoApprovePatronProfileSettings",
         default: "0",
-        field: None,
+        field: Some("[opac] approve_details"),
         secret: false,
     },
     KohaSyspref {
@@ -2824,7 +2824,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OPACPatronDetails",
         default: "1",
-        field: None,
+        field: Some("[opac] patron_details"),
         secret: false,
     },
     KohaSyspref {

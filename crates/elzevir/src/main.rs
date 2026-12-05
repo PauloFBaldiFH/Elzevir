@@ -577,6 +577,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         on_site_checkouts: loaded.on_site_checkouts,
         record_local_use: loaded.record_local_use,
         enrolment_renewal_base: loaded.enrolment_renewal_base,
+        patron_details: loaded.patron_details,
         numbers: loaded.numbers.clone(),
         ..WebConfig::default()
     }
@@ -656,6 +657,7 @@ fn web_app(
     .with_staff_profiles(Arc::clone(store) as _)
     .with_pending(Arc::clone(store) as _)
     .with_patron_accounts(Arc::clone(store) as _)
+    .with_detail_requests(Arc::clone(store) as _)
     .with_printer(Arc::new(printer))
     .with_reports(Arc::clone(store) as _);
     // The screens show the mobile number and boxes only when a channel sends to the phone

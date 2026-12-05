@@ -886,6 +886,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("password_recovery.sql"),
     include_str!("registration_requests.sql"),
     include_str!("former_cards.sql"),
+    include_str!("detail_requests.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -199,6 +199,9 @@ pub struct OpacAccount<'a> {
     pub guarantor_view: Option<OpacGuarantorView>,
     /// The guarantees who let the patron see their loans or fines (item 14).
     pub relatives: Vec<OpacRelative>,
+    /// The page where the patron asks to change their details, when they may
+    /// (docs/specs/opac/patron-account.md, item 48).
+    pub details: Option<&'static str>,
 }
 
 /// A loan on the patron's account page.

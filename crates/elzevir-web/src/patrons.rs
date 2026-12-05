@@ -120,6 +120,14 @@ pub(crate) async fn search(
     {
         return Redirect::to(&format!("/equipe/leitores/{}", only.id.0)).into_response();
     }
+    let can_manage = session.identity.can(Permission::Patrons);
+    let detail_requests = match state.details.clone().filter(|_| can_manage) {
+        Some(details) => match tokio::task::spawn_blocking(move || details.waiting()).await {
+            Ok(Ok(waiting)) => waiting.len() as u64,
+            Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        },
+        None => 0,
+    };
     let t = &state.inner.i18n;
     let now = jiff::Timestamp::now().to_zoned(state.inner.config.time_zone.clone());
     render(&StaffPatrons {
@@ -131,8 +139,9 @@ pub(crate) async fn search(
             .map(|row| patron_line(t, row, &now))
             .collect(),
         zoom: zoom(&headers, ZoomScreen::PatronList),
-        can_manage: session.identity.can(Permission::Patrons),
+        can_manage,
         anonymized: params.anonimizado.as_deref() == Some("1"),
+        detail_requests,
     })
 }
 
