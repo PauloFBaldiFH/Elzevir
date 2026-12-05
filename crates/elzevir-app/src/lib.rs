@@ -8,6 +8,7 @@ pub mod batch;
 pub mod board;
 pub mod calendar;
 pub mod call_number;
+pub mod capture_confirmation;
 pub mod capture_lookup;
 pub mod capture_matches;
 pub mod capture_review;

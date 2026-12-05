@@ -881,6 +881,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("guarantors.sql"),
     include_str!("guarantee_limits.sql"),
     include_str!("guarantor_view.sql"),
+    include_str!("capture_confirmations.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -10,7 +10,7 @@ use crate::capture_selection::Preview;
 use crate::catalog::CatalogReadError;
 
 /// Canonical, distinct keys in comparison order, including keys with no local hits.
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct FinalIsbns(Vec<String>);
 
 impl FinalIsbns {
@@ -54,7 +54,7 @@ impl FinalIsbns {
 pub struct InvalidIsbn;
 
 /// Local candidate as observed in the same database snapshot as the other matches.
-#[derive(Debug, Eq, PartialEq)]
+#[derive(serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct ReviewedMatch {
     /// Instance to inspect.
     pub instance: InstanceId,
@@ -69,7 +69,7 @@ pub struct ReviewedMatch {
 }
 
 /// Result of a single local read for all final ISBNs.
-#[derive(Debug, Eq, PartialEq)]
+#[derive(serde::Serialize, Clone, Debug, Eq, PartialEq)]
 pub struct MatchSnapshot {
     /// Final keys, even when the candidate list is empty.
     pub isbns: FinalIsbns,
