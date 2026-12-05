@@ -45,7 +45,7 @@ async fn an_item_moves_to_another_record_from_its_dialog() {
         .await,
     )
     .await;
-    assert!(unknown.contains("No record has this barcode, ISBN or number."));
+    assert!(unknown.contains("Nothing matches. Try other words from the title or the author."));
     let empty = body(send(&app, get(uri, Some(&ana), None)).await).await;
     assert!(empty.contains("drop the item on a record"));
     assert!(!empty.contains("move-problem\" role=\"alert\">No"));
@@ -144,7 +144,7 @@ async fn an_instance_moves_to_another_work_from_its_dialog() {
         .await,
     )
     .await;
-    assert!(unknown.contains("No Work matches this number, barcode or ISBN."));
+    assert!(unknown.contains("Nothing matches. Try other words from the title or the author."));
     let gone = send(
         &app,
         get("/equipe/acervo/instancia/99/mover", Some(&ana), None),
@@ -254,4 +254,60 @@ async fn readers_cannot_move_an_instance() {
     )
     .await;
     assert_eq!(moved.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn a_title_or_an_author_lists_destinations_to_choose_from() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    // The search finds Instance 20 of Work 2 (the fake index's one hit).
+    let works = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo/instancia/10/mover?para=Mem%C3%B3rias",
+                Some(&ana),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(
+        works.contains(r#"<button type="button" class="move-choice" data-choose="bf:Work/2">"#)
+    );
+    assert!(works.contains("Memórias póstumas de Brás Cubas"));
+    assert!(works.contains("Choose one of those found below."));
+    assert!(!works.contains("Nothing matches"));
+    assert!(works.contains(r#"placeholder="Title or author""#));
+    // Its own Work is left out: from Work 2 nothing else is found.
+    let own = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo/instancia/12/mover?para=Mem%C3%B3rias",
+                Some(&ana),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(!own.contains("move-choice"));
+    assert!(own.contains("Nothing matches. Try other words from the title or the author."));
+
+    let records = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo/exemplar/3/mover?para=Mem%C3%B3rias",
+                Some(&ana),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(records.contains(r#"data-choose="bf:Instance/20""#));
+    assert!(records.contains("record 20"));
 }

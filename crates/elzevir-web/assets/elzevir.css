@@ -1451,6 +1451,11 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 .move-find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 0.85rem; }
 .move-find label { flex-basis: 100%; }
 .move-find input { flex: 1 1 12rem; min-width: 0; }
+.move-choices { display: grid; gap: 4px; max-height: min(16rem, 40dvh); overflow-y: auto; margin: 8px 0 0; padding: 0; list-style: none; }
+.move-choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; width: 100%; padding: 6px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 0.85rem; text-align: left; cursor: pointer; }
+.move-choice .muted:not(.move-number) { grid-column: 1; font-size: 0.8rem; }
+.move-choice .move-number { grid-column: 2; grid-row: 1; font-size: 0.78rem; white-space: nowrap; }
+.move-choice:hover, .move-choice:focus-visible { border-color: var(--work-border); background: var(--work-bg); }
 .move-problem { min-height: 1.2em; margin: 8px 0 0; color: var(--elzevir-color-error); font-size: 0.85rem; }
 .move-holds { margin: 6px 0 0; color: var(--text-muted); font-size: 0.85rem; }
 .move-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }

@@ -30,6 +30,21 @@ pub struct ItemMoveDialog<'a> {
     pub problem: Option<&'static str>,
     /// Current holds that name the Item.
     pub holds: u64,
+    /// Records found for what was typed, when it names none exactly.
+    pub choices: Vec<MoveChoice>,
+}
+
+/// A destination the dialog lists for what was typed: chosen with one click.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MoveChoice {
+    /// What choosing it sends as the destination, such as `bf:Work/12`.
+    pub value: String,
+    /// Title.
+    pub title: String,
+    /// Agent, publication or both, as one line.
+    pub detail: Option<String>,
+    /// "Work 12" or "record 12".
+    pub number: String,
 }
 
 /// An Instance as the dialog names it.
