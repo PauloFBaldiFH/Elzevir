@@ -1,0 +1,154 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Renewing a patron's enrolment and replacing their card from the record
+//! (docs/specs/circulation/patrons.md, items 27 to 31).
+
+use std::sync::Arc;
+
+use axum::Form;
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use elzevir_app::patron_enrolment::{EnrolmentCommand, EnrolmentOutput, typed_cardnumber};
+use elzevir_app::patrons::{PatronCommand, PatronDeskError, PatronOutput};
+use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::PatronId;
+use elzevir_web_templates::Notice;
+
+use crate::AppState;
+use crate::circulation::{Outcome, ok, open, page, refused};
+use crate::patrons::{shown, today};
+use crate::security::tokens_match;
+
+/// What the record's form posted to these routes.
+struct EnrolmentForm {
+    csrf: String,
+    desk: Option<i64>,
+    new_cardnumber: String,
+}
+
+fn read_form(fields: Vec<(String, String)>) -> EnrolmentForm {
+    let mut form = EnrolmentForm {
+        csrf: String::new(),
+        desk: None,
+        new_cardnumber: String::new(),
+    };
+    // The record's one form posts its other fields too (the checkout box); they are not
+    // read here.
+    for (name, value) in fields {
+        match name.as_str() {
+            "csrf" => form.csrf = value,
+            "desk" => form.desk = value.parse().ok(),
+            "new_cardnumber" => form.new_cardnumber = value,
+            _ => {}
+        }
+    }
+    form
+}
+
+/// `POST /equipe/leitores/{id}/matricula`: renews the enrolment (item 27).
+pub(crate) async fn renew(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let base = state.inner.config.enrolment_renewal_base;
+    let today = today(&state);
+    run(state, headers, id, fields, move |patron, _| {
+        Ok(EnrolmentCommand::Renew {
+            patron,
+            today,
+            base,
+        })
+    })
+    .await
+}
+
+/// `POST /equipe/leitores/{id}/carteirinha`: gives the patron a new card number (item 29).
+pub(crate) async fn replace_card(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let today = today(&state);
+    run(state, headers, id, fields, move |patron, form| {
+        Ok(EnrolmentCommand::ReplaceCard {
+            patron,
+            cardnumber: typed_cardnumber(&form.new_cardnumber)?,
+            today,
+        })
+    })
+    .await
+}
+
+/// Checks the session, runs the command and shows the record with what happened.
+async fn run(
+    state: AppState,
+    headers: HeaderMap,
+    id: i64,
+    fields: Vec<(String, String)>,
+    command: impl FnOnce(
+        PatronId,
+        &EnrolmentForm,
+    ) -> Result<EnrolmentCommand, elzevir_app::patrons::PatronRefusal>,
+) -> Response {
+    let (session, patrons, loans) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !session.identity.can(Permission::Patrons) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let form = read_form(fields);
+    if !tokens_match(&session.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let patron = PatronId(id);
+    let t = &state.inner.i18n;
+    let notice = match command(patron, &form) {
+        Err(refusal) => refused(t.get(refusal.message_key())),
+        Ok(command) => {
+            let actor = session.identity.id;
+            let writer = Arc::clone(&patrons);
+            let done = tokio::task::spawn_blocking(move || {
+                writer.apply(actor, PatronCommand::Enrolment(command))
+            })
+            .await;
+            match done {
+                Ok(Ok(PatronOutput::Enrolment(output))) => done_notice(&state, &output),
+                Ok(Ok(_)) => return StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+                Ok(Err(PatronDeskError::Refused(refusal))) => refused(t.get(refusal.message_key())),
+                Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+            }
+        }
+    };
+    let outcome = Outcome {
+        notices: vec![notice],
+        desk: form.desk.map(BranchId),
+        ..Outcome::default()
+    };
+    page(
+        &state,
+        &session,
+        &headers,
+        (patrons, loans),
+        patron,
+        outcome,
+    )
+    .await
+}
+
+/// What the record says after the write.
+fn done_notice(state: &AppState, output: &EnrolmentOutput) -> Notice {
+    let t = &state.inner.i18n;
+    match output {
+        EnrolmentOutput::Renewed { expires, .. } => {
+            ok(t.get_with("patron-enrolment-renewed", "date", &shown(t, *expires)))
+        }
+        EnrolmentOutput::CardReplaced { cardnumber, .. } => {
+            ok(t.get_with("patron-card-replaced", "cardnumber", cardnumber))
+        }
+    }
+}

@@ -576,6 +576,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         renewal_base: loaded.renewal_base,
         on_site_checkouts: loaded.on_site_checkouts,
         record_local_use: loaded.record_local_use,
+        enrolment_renewal_base: loaded.enrolment_renewal_base,
         numbers: loaded.numbers.clone(),
         ..WebConfig::default()
     }

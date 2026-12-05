@@ -546,8 +546,9 @@
       "nota": "Decide in the patron spec (Phase 2)."
     },
     "BorrowerRenewalPeriodBase": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "campo": "[circulation] enrolment_renewal_base",
+      "nota": "now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27."
     },
     "BorrowersLog": {
       "destino": "fixo",

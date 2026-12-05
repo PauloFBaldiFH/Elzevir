@@ -781,7 +781,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AutoRenewalNotices` | `preferences` | **`[circulation] automatic_renewal_notices`**. See docs/specs/circulation/automatic-renewal.md, item 13. |
 | `AutomaticEmailReceipts` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `BorrowerMandatoryField` | `surname\|cardnumber` | To be decided: Decide in the patron spec (Phase 2). |
-| `BorrowerRenewalPeriodBase` | `now` | To be decided: Decide in the patron spec (Phase 2). |
+| `BorrowerRenewalPeriodBase` | `now` | **`[circulation] enrolment_renewal_base`**. now, dateexpiry and combination become now, expiry and combination. See docs/specs/circulation/patrons.md, item 27. |
 | `BorrowerUnwantedField` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
 | `BorrowersTitles` | `Mr\|Mrs\|Miss\|Ms` | To be decided: Decide in the patron spec (Phase 2). |
 | `CardnumberLength` | (empty) | To be decided: Decide in the patron spec (Phase 2). |
