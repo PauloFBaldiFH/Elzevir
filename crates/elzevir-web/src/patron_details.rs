@@ -1,0 +1,330 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A patron asking on the OPAC to change their details, and the staff approving or denying
+//! it (docs/specs/opac/patron-account.md, items 47 to 53).
+
+use std::sync::Arc;
+
+use axum::Form;
+use axum::extract::{Path, Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::patron_details::{
+    DetailRequest, DetailRequests, DetailsCommand, DetailsOutput, OPAC_FIELDS, changes, field_name,
+    shown,
+};
+use elzevir_app::patrons::{PatronCommand, PatronDeskError, PatronField, PatronFields};
+use elzevir_domain::patron::PatronId;
+use elzevir_web_templates::{
+    DetailInput, DetailRequestView, I18n, Notice, OpacDetails, StaffDetailRequests,
+};
+use serde::Deserialize;
+
+use crate::circulation::{ok, refused};
+use crate::patron_form::manages;
+use crate::patron_login::{current_patron, no_store};
+use crate::patrons::{failed, open};
+use crate::security::tokens_match;
+use crate::{AppState, render};
+
+/// The label key, input type, `autocomplete` hint and most characters of `field`.
+const fn input_of(field: PatronField) -> (&'static str, &'static str, &'static str, usize) {
+    match field {
+        PatronField::Surname => ("patron-surname", "text", "family-name", 256),
+        PatronField::FirstName => ("patron-first-name", "text", "given-name", 256),
+        PatronField::DateOfBirth => ("patron-date-of-birth", "date", "bday", 10),
+        PatronField::Email => ("patron-email", "email", "email", 254),
+        PatronField::Phone => ("patron-phone", "tel", "tel", 50),
+        _ => ("patron-address", "text", "street-address", 512),
+    }
+}
+
+/// The OPAC's requests, when the library lets patrons change their details (item 47).
+fn opac_details(state: &AppState) -> Option<(Arc<dyn DetailRequests>, bool)> {
+    state.accounts.as_ref()?;
+    let approve = state.inner.config.patron_details?;
+    Some((state.details.clone()?, approve))
+}
+
+/// Query string of `/conta/dados` after a form.
+#[derive(Deserialize)]
+pub(crate) struct DetailsParams {
+    /// What the form did: `enviado`, `salvo` or `igual`.
+    aviso: Option<String>,
+}
+
+/// `GET /conta/dados`: the form with the record's values and the request that waits.
+pub(crate) async fn own_details(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<DetailsParams>,
+) -> Response {
+    let Some((details, _)) = opac_details(&state) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(session) = current_patron(&state, &headers) else {
+        return Redirect::to("/conta/entrar").into_response();
+    };
+    let patron = session.identity.id;
+    let own = match tokio::task::spawn_blocking(move || details.own(patron)).await {
+        Ok(Ok(Some(own))) => own,
+        Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
+        Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    let t = &state.inner.i18n;
+    let notice = match params.aviso.as_deref() {
+        Some("enviado") => Some(ok(t.get("opac-details-sent"))),
+        Some("salvo") => Some(ok(t.get("opac-details-saved"))),
+        Some("igual") => Some(ok(t.get("opac-details-unchanged"))),
+        _ => None,
+    };
+    let typed = typed_of(&own.fields);
+    let page = DetailsPage {
+        inputs: &typed,
+        waiting: own.waiting.as_ref(),
+        notice,
+    };
+    no_store(details_page(&state, &session.csrf, page, StatusCode::OK))
+}
+
+/// What the OPAC page shows besides the token.
+struct DetailsPage<'a> {
+    inputs: &'a [(String, String)],
+    waiting: Option<&'a DetailRequest>,
+    notice: Option<Notice>,
+}
+
+fn details_page(
+    state: &AppState,
+    csrf: &str,
+    page: DetailsPage<'_>,
+    status: StatusCode,
+) -> Response {
+    let t = &state.inner.i18n;
+    let inputs = OPAC_FIELDS
+        .into_iter()
+        .filter_map(|field| {
+            let name = field_name(field)?;
+            let (label, kind, autocomplete, max) = input_of(field);
+            let value = page
+                .inputs
+                .iter()
+                .find(|(key, _)| key == name)
+                .map(|(_, value)| value.clone())
+                .unwrap_or_default();
+            Some(DetailInput {
+                name,
+                label,
+                kind,
+                autocomplete,
+                max,
+                value,
+                required: field == PatronField::Surname,
+            })
+        })
+        .collect();
+    let waiting = page.waiting.map_or_else(Vec::new, |request| {
+        request
+            .lines
+            .iter()
+            .map(|(field, _, asked)| (input_of(*field).0, asked.clone()))
+            .collect()
+    });
+    let mut response = render(&OpacDetails {
+        t,
+        csrf,
+        inputs,
+        waiting,
+        notice: page.notice,
+    });
+    *response.status_mut() = status;
+    response
+}
+
+/// The record's fields as the form shows them.
+fn typed_of(fields: &PatronFields) -> Vec<(String, String)> {
+    OPAC_FIELDS
+        .into_iter()
+        .filter_map(|field| Some((field_name(field)?.to_owned(), shown(fields, field))))
+        .collect()
+}
+
+/// `POST /conta/dados`: keeps the request, or applies it when the library approves at
+/// once (items 49 and 50).
+pub(crate) async fn ask_details(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(fields): Form<Vec<(String, String)>>,
+) -> Response {
+    let Some((details, approve)) = opac_details(&state) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Some(session) = current_patron(&state, &headers) else {
+        return Redirect::to("/conta/entrar").into_response();
+    };
+    let token = fields
+        .iter()
+        .find(|(name, _)| name == "csrf")
+        .map_or("", |(_, value)| value.as_str());
+    if !tokens_match(&session.csrf, token) {
+        return (StatusCode::FORBIDDEN, "invalid form token").into_response();
+    }
+    let patron = session.identity.id;
+    let reader = Arc::clone(&details);
+    let own = match tokio::task::spawn_blocking(move || reader.own(patron)).await {
+        Ok(Ok(Some(own))) => own,
+        Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
+        Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    let asked = changes(&own.fields, &fields);
+    if asked.is_empty() {
+        return Redirect::to("/conta/dados?aviso=igual").into_response();
+    }
+    let at = jiff::Timestamp::now();
+    let done = tokio::task::spawn_blocking(move || details.ask(patron, asked, at, approve)).await;
+    let refusal = match done {
+        Ok(Ok(Ok(DetailsOutput::Applied(_)))) => {
+            return Redirect::to("/conta/dados?aviso=salvo").into_response();
+        }
+        Ok(Ok(Ok(_))) => return Redirect::to("/conta/dados?aviso=enviado").into_response(),
+        Ok(Ok(Err(refusal))) => refusal,
+        Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    };
+    // The form again, with what was typed and why (item 49).
+    let typed: Vec<(String, String)> = typed_of(&own.fields)
+        .into_iter()
+        .map(|(name, value)| {
+            let posted = fields.iter().find(|(key, _)| *key == name);
+            (name, posted.map_or(value, |(_, typed)| typed.clone()))
+        })
+        .collect();
+    let page = DetailsPage {
+        inputs: &typed,
+        waiting: own.waiting.as_ref(),
+        notice: Some(refused(state.inner.i18n.get(refusal.message_key()))),
+    };
+    no_store(details_page(
+        &state,
+        &session.csrf,
+        page,
+        StatusCode::UNPROCESSABLE_ENTITY,
+    ))
+}
+
+/// Query string of the staff list after an answer.
+#[derive(Deserialize)]
+pub(crate) struct ListParams {
+    /// What the answer did: `aprovado` or `recusado`.
+    feito: Option<String>,
+}
+
+/// `GET /equipe/leitores/alteracoes`: the requests that wait, oldest first (item 51).
+pub(crate) async fn requests(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<ListParams>,
+) -> Response {
+    let t = &state.inner.i18n;
+    let notice = match params.feito.as_deref() {
+        Some("aprovado") => vec![ok(t.get("detail-requests-approved"))],
+        Some("recusado") => vec![ok(t.get("detail-requests-denied"))],
+        _ => Vec::new(),
+    };
+    list(&state, &headers, notice, StatusCode::OK).await
+}
+
+async fn list(
+    state: &AppState,
+    headers: &HeaderMap,
+    notices: Vec<Notice>,
+    status: StatusCode,
+) -> Response {
+    let session = match open(state, headers, manages) {
+        Ok((session, _)) => session,
+        Err(response) => return *response,
+    };
+    let Some(details) = state.details.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let Ok(Ok(found)) = tokio::task::spawn_blocking(move || details.waiting()).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let t = &state.inner.i18n;
+    let zone = state.inner.config.time_zone.clone();
+    let mut response = render(&StaffDetailRequests {
+        t,
+        csrf: &session.csrf,
+        requests: found
+            .iter()
+            .map(|request| view(t, request, &zone))
+            .collect(),
+        notices,
+    });
+    *response.status_mut() = status;
+    response
+}
+
+fn view(t: &I18n, request: &DetailRequest, zone: &jiff::tz::TimeZone) -> DetailRequestView {
+    DetailRequestView {
+        id: request.patron.0,
+        name: request.name.clone(),
+        cardnumber: request.cardnumber.clone(),
+        asked: crate::patrons::shown(t, request.asked_at.to_zoned(zone.clone()).date()),
+        lines: request
+            .lines
+            .iter()
+            .map(|(field, now, asked)| (input_of(*field).0, now.clone(), asked.clone()))
+            .collect(),
+    }
+}
+
+/// Fields of an answer.
+#[derive(Deserialize)]
+pub(crate) struct AnswerForm {
+    csrf: String,
+    /// `aprovar` or `recusar`.
+    acao: String,
+}
+
+/// `POST /equipe/leitores/{id}/alteracoes`: approves or denies the patron's request
+/// (item 51).
+pub(crate) async fn answer(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(form): Form<AnswerForm>,
+) -> Response {
+    let (session, desk) = match open(&state, &headers, manages) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let patron = PatronId(id);
+    let (command, done) = match form.acao.as_str() {
+        "aprovar" => (DetailsCommand::Approve(patron), "aprovado"),
+        "recusar" => (DetailsCommand::Deny(patron), "recusado"),
+        _ => return StatusCode::BAD_REQUEST.into_response(),
+    };
+    let actor = session.identity.id;
+    let outcome =
+        tokio::task::spawn_blocking(move || desk.apply(actor, PatronCommand::Details(command)))
+            .await;
+    match outcome {
+        Ok(Ok(_)) => {
+            Redirect::to(&format!("/equipe/leitores/alteracoes?feito={done}")).into_response()
+        }
+        Ok(Err(PatronDeskError::Refused(refusal))) => {
+            let text = state.inner.i18n.get(refusal.message_key());
+            list(
+                &state,
+                &headers,
+                vec![refused(text)],
+                StatusCode::UNPROCESSABLE_ENTITY,
+            )
+            .await
+        }
+        Ok(Err(error)) => failed(&error),
+        Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
+}

@@ -1,0 +1,26 @@
+{# The patron's details and a request to change them (docs/specs/opac/patron-account.md, items 48 to 50). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-details-title") }}{% endblock %}
+{% block content %}
+<div class="opac-narrow">
+<section class="panel patron-login" aria-labelledby="details-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a></p>
+  <h2 id="details-title">{{ t.get("opac-details-title") }}</h2>
+  {% if let Some(notice) = notice %}<p class="{% if notice.refused %}login-error{% else %}codes-alert codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
+  {% if !waiting.is_empty() %}
+  <div class="patron-details-waiting" role="status">
+    <p>{{ t.get("opac-details-waiting") }}</p>
+    <dl class="patron-fields">{% for (label, asked) in waiting %}<dt>{{ t.get(label) }}</dt><dd>{% if asked.is_empty() %}{{ t.get("opac-details-cleared") }}{% else %}{{ asked }}{% endif %}</dd>{% endfor %}</dl>
+  </div>
+  {% endif %}
+  <p class="muted">{{ t.get("opac-details-hint") }}</p>
+  <form class="patron-login-form" method="post" action="/conta/dados">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% for input in inputs %}<label>{{ t.get(input.label) }}
+      <input type="{{ input.kind }}" name="{{ input.name }}" value="{{ input.value }}" maxlength="{{ input.max }}" autocomplete="{{ input.autocomplete }}"{% if input.required %} required{% endif %}></label>
+    {% endfor %}
+    <button type="submit">{{ t.get("opac-details-submit") }}</button>
+  </form>
+</section>
+</div>
+{% endblock %}

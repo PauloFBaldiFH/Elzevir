@@ -99,7 +99,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'notices', 'notice_items', 'daily_runs',
                             'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'notice_short_texts',
                             'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',
-                            'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards',
+                            'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests',
                             'board_notes',
                             'item_status_names', 'hold_cancellation_reasons',
                             'instance_datestamps', 'koha_keys',

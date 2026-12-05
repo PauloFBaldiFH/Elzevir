@@ -111,6 +111,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::Enrolment(command) => {
             crate::patron_enrolment::apply(tx.connection(), command)?
         }
+        PatronCommand::Details(command) => crate::patron_details::apply(tx.connection(), command)?,
     };
     Ok(WriteOutput::Patrons(output))
 }

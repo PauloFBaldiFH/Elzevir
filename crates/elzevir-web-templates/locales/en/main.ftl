@@ -878,6 +878,27 @@ patron-merge-confirm = Both records are the same person; the other one is delete
 patron-merge = Merge into this record
 patron-merged = The record with card { $cardnumber } was merged into this one and deleted. Moved: { $loans } loans, { $holds } holds, { $lines } account entries.
 patron-merge-unconfirmed = Tick the box that says both records are the same person to merge them.
+opac-details-title = Your details
+opac-details-hint = Change what is out of date and send it to the library. The card number, CPF and branch change at the library.
+opac-details-submit = Send changes
+opac-details-waiting = These changes wait for the library:
+opac-details-cleared = (cleared)
+opac-details-sent = Your changes went to the library, which checks them before they show.
+opac-details-saved = Your details were saved.
+opac-details-unchanged = You changed nothing.
+detail-requests-title = Requests to change details
+detail-requests-none = No patron asked to change their details.
+detail-requests-field = Field
+detail-requests-now = Now
+detail-requests-asked = Asked
+detail-requests-approve = Approve
+detail-requests-deny = Deny
+detail-requests-approved = The changes are on the patron's record.
+detail-requests-denied = The request was denied and deleted.
+detail-requests-link = { $count ->
+    [one] One patron asked to change their details.
+   *[other] { $count } patrons asked to change their details.
+}
 patron-cpf = ID number
 patron-cpf-show = Show ID number
 patron-date-of-birth = Date of birth
@@ -985,6 +1006,7 @@ patron-error-cardnumber-taken = Another patron already has this card number.
 patron-error-same-cardnumber = The patron already has this card number.
 patron-error-no-cardholder = No patron has or had this card number.
 patron-error-merge-itself = This is the card number of this record.
+patron-error-no-detail-request = This patron has no request waiting.
 patron-error-cpf-taken = Another patron already has this ID number.
 patron-error-unknown-category = That category no longer exists.
 patron-error-unknown-branch = That branch no longer exists.

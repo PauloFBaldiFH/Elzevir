@@ -1,0 +1,22 @@
+{# Patrons' requests to change their details (docs/specs/opac/patron-account.md, item 51). #}
+{% extends "staff_base.html" %}
+{% block title %}{{ t.get("detail-requests-title") }}{% endblock %}
+{% block content %}
+<div class="patrons">
+<h1>{{ t.get("detail-requests-title") }}</h1>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+{% if requests.is_empty() %}<p class="muted">{{ t.get("detail-requests-none") }}</p>{% endif %}
+{% for request in requests %}<section class="checkout-box" aria-labelledby="request-{{ request.id }}">
+  <h2 id="request-{{ request.id }}"><a href="/equipe/leitores/{{ request.id }}">{{ request.name }}</a> <span class="muted">{{ request.cardnumber }} · {{ request.asked }}</span></h2>
+  <table class="codes-table">
+    <thead><tr><th scope="col">{{ t.get("detail-requests-field") }}</th><th scope="col">{{ t.get("detail-requests-now") }}</th><th scope="col">{{ t.get("detail-requests-asked") }}</th></tr></thead>
+    <tbody>{% for (label, now, asked) in request.lines %}<tr><th scope="row">{{ t.get(label) }}</th><td>{{ now }}</td><td>{% if asked.is_empty() %}{{ t.get("opac-details-cleared") }}{% else %}{{ asked }}{% endif %}</td></tr>{% endfor %}</tbody>
+  </table>
+  <form method="post" action="/equipe/leitores/{{ request.id }}/alteracoes">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" name="acao" value="aprovar">{{ t.get("detail-requests-approve") }}</button>
+    <button type="submit" name="acao" value="recusar" class="danger">{{ t.get("detail-requests-deny") }}</button>
+  </form>
+</section>{% endfor %}
+</div>
+{% endblock %}

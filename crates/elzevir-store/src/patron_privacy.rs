@@ -80,6 +80,8 @@ pub(crate) fn anonymize(
         "DELETE FROM patron_former_cards WHERE patron_id = ?1",
         // A pending link to choose a password (docs/specs/opac/patron-account.md, item 34).
         "DELETE FROM patron_password_recovery WHERE patron_id = ?1",
+        // A request to change their details that waits (patron-account.md, item 52).
+        "DELETE FROM patron_detail_requests WHERE patron_id = ?1",
         // The links on both sides, with the name of a guarantor outside the library
         // (docs/specs/circulation/guarantors.md, item 7).
         "DELETE FROM patron_guarantors WHERE guarantee_id = ?1 OR guarantor_id = ?1",
