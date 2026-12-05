@@ -2422,3 +2422,19 @@ unlink-stale = Outra pessoa alterou uma destas obras. Recarregue a página e ten
 unlink-failed = Não foi possível desvincular a autoridade. Tente de novo.
 unlink-error-not-linked = Uma obra não cita mais esta autoridade. Recarregue a página.
 unlink-error-nothing = Escolha uma obra.
+
+## Hub que vira série (docs/specs/catalog/series.md)
+series-warning = Títulos diferentes no mesmo idioma: podem ser volumes de uma série.
+series-button = É uma série…
+series-button-label = Transformar este Hub em uma série cujos volumes são as suas obras
+series-title = Transformar em série
+series-explain = Cada obra sai do Hub e vira um volume da série, com o próprio título. O Hub é apagado; obras, instâncias, exemplares e autoridades continuam.
+series-field-title = Título da série
+series-volumes = Volumes
+series-field-number = Número na série
+series-confirm = Transformar em série
+series-stale = O Hub ou uma de suas obras mudou desde que esta janela abriu. Feche e abra de novo.
+series-failed = Não foi possível salvar a série. Tente de novo.
+series-error-title = Digite o título da série.
+series-error-title-long = O título da série é longo demais (no máximo 2.000 caracteres).
+series-error-number = Um número na série é longo demais (no máximo 64 caracteres).

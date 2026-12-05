@@ -2468,10 +2468,22 @@ async function confirmMove(form) {
 // The command as the dialog sends it; "Remove the Work?" is answered only when asked.
 // Unlinking sends the checked Works with the versions the dialog read (authorities.md,
 // item 20).
+// The series dialog sends the title and each Work's number (series.md, item 6).
 function moveBody(form) {
   if (form.classList.contains("unlink-form")) {
     const works = [...form.querySelectorAll("[name=work]:checked")];
     return { works: works.map((input) => ({ work: Number(input.value), version: Number(input.dataset.version) })) };
+  }
+  if (form.classList.contains("series-form")) {
+    return {
+      version: Number(form.dataset.version),
+      title: form.querySelector("[name=title]").value,
+      volumes: [...form.querySelectorAll("[name=enumeration]")].map((input) => ({
+        work: Number(input.dataset.work),
+        version: Number(input.dataset.version),
+        enumeration: input.value,
+      })),
+    };
   }
   const body = { version: Number(form.dataset.version), to: Number(form.dataset.to) };
   const emptied = form.querySelector("[name=emptied]:checked");
@@ -2493,6 +2505,12 @@ document.addEventListener("click", (event) => {
   if (unlink) {
     event.preventDefault();
     openMove(unlinker(unlink));
+    return;
+  }
+  const series = target?.closest('[data-action="hub-series"]');
+  if (series) {
+    event.preventDefault();
+    openMove(`/equipe/acervo/matriz/${encodeURIComponent(series.dataset.hub)}/serie`);
     return;
   }
   const open = target?.closest('[data-action="move-item"], [data-action="move-instance"]');
@@ -2536,6 +2554,16 @@ document.addEventListener("change", (event) => {
   const form = input.closest("form.move-form");
   const confirm = form?.querySelector(".move-confirm");
   if (confirm && form.dataset.ready) confirm.disabled = false;
+});
+
+// Enter in the series dialog turns the Hub into a series; it never submits the cancel.
+document.addEventListener("keydown", (event) => {
+  const input = event.target;
+  if (event.key !== "Enter" || !(input instanceof HTMLInputElement)) return;
+  const form = input.closest("form.series-form");
+  if (!form) return;
+  event.preventDefault();
+  confirmMove(form);
 });
 
 document.addEventListener("keydown", (event) => {

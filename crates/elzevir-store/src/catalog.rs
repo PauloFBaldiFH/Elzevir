@@ -107,6 +107,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::UnlinkAuthority(unlink) => {
             crate::authority_unlink::unlink_authority(tx, unlink)?
         }
+        CatalogCommand::HubToSeries(change) => crate::hub_series::hub_to_series(tx, change)?,
         CatalogCommand::UpdateSubject(update) => crate::authorities::update_subject(tx, update)?,
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,
         CatalogCommand::AddItem(new) => add_new_item(tx, new)?,
@@ -1212,6 +1213,15 @@ impl CatalogReader for ElzevirStore {
     ) -> Result<Option<elzevir_app::instance_move::MovingInstance>, CatalogReadError> {
         self.readers()
             .read(|c| crate::instance_move::moving_instance(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn series_hub(
+        &self,
+        id: HubId,
+    ) -> Result<Option<elzevir_app::hub_series::SeriesHub>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::hub_series::series_hub(c, id))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

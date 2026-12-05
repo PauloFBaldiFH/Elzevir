@@ -180,6 +180,8 @@
             <span class="field-label">{{ t.get("staff-field-uniform-title") }}</span>
             <span class="field-value title-main">{{ hub.title }}</span>
           </div>
+          {% if hub.series_warning %}<p class="hub-warning"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-alert"></use></svg>{{ t.get("series-warning") }}</p>{% endif %}
+          {% if can_catalogue && family.works.len() > 1 %}<div class="card-actions"><button type="button" class="card-add card-series" data-action="hub-series" data-hub="{{ hub.id }}" title="{{ t.get("series-button-label") }}">{{ t.get("series-button") }}</button></div>{% endif %}
         </article>
         {% endif %}
       </div>
