@@ -478,7 +478,7 @@ Task 7.0 depends on Paulo running the count on his machine. Task 7.1 starts whil
 
 ### Phase 8: patrons and staff
 
-> Status: **approved** by Paulo on 2026-12-04 (PR #434), after Phase 7 closed with task 7.9 (PR #433). Task 8.1 is specified in [staff profiles](../specs/operations/staff-profiles.md). Basis: [cutover gaps](../specs/migration/gaps.md), §3 (G5; inventory items A9, A15, A10, A12, A13 and A14, in that order).
+> Status: **complete** on 2026-12-05 with task 8.6c (PR #488). Approved by Paulo on 2026-12-04 (PR #434), after Phase 7 closed with task 7.9 (PR #433). Task 8.1 is specified in [staff profiles](../specs/operations/staff-profiles.md). Basis: [cutover gaps](../specs/migration/gaps.md), §3 (G5; inventory items A9, A15, A10, A12, A13 and A14, in that order).
 
 None of these tasks blocks the switch: the library can move after Phase 7 and work with the fixed permissions until 8.1. On the oracle copy, 1 account has staff flags, `user_permissions` is empty, `borrower_relationships` is empty, e-mail is the only message transport in use, and `PatronSelfRegistration` and `OpacResetPassword` are off; `borrowerRelationship` lists `father|mother`. So the counts on Paulo's machine (8.0) decide how much each migration must carry. Each task follows the seven method rules, with evidence from a scenario on the oracle and the database restored afterward.
 
