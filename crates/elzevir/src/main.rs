@@ -55,6 +55,7 @@ mod notice_phone;
 mod notice_telegram;
 mod oai_config;
 mod object_storage;
+mod opac_config;
 mod operations;
 mod operations_cli;
 mod operations_config;
@@ -505,13 +506,30 @@ fn language_bundle(language: &str) -> Result<I18n, String> {
     .map_err(|error| error.to_string())
 }
 
+/// What the web screens take from the server settings and `elzevir.toml`.
+fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> WebConfig {
+    WebConfig {
+        secure_cookies: !settings.insecure_cookies,
+        iri_base: settings.iri_base.clone(),
+        author_table: loaded.author_table.clone(),
+        time_zone: loaded.time_zone.clone(),
+        patrons_suspend_holds: loaded.patrons_suspend_holds,
+        patrons_control_auto_renewal: loaded.automatic_renewal.patrons_control,
+        renewal_base: loaded.renewal_base,
+        on_site_checkouts: loaded.on_site_checkouts,
+        record_local_use: loaded.record_local_use,
+        numbers: loaded.numbers.clone(),
+        ..WebConfig::default()
+    }
+}
+
 fn web_app(
     lock: Arc<InstitutionLock>,
     store: &Arc<ElzevirStore>,
     index: Arc<TantivyIndex>,
     data_dir: &Path,
     (config, history_days): (WebConfig, Option<u32>),
-    language: &str,
+    (language, recovery): (&str, Option<notice_mail::RecoveryMail>),
     (sources, oai, sru, printer, phone): (
         draft_search::ScreenSources,
         Option<elzevir_web::OaiRepository>,
@@ -587,6 +605,14 @@ fn web_app(
         state
     } else {
         state.with_phone(Arc::new(notice_phone::Phone(phone)))
+    };
+    let state = match recovery {
+        Some(recovery) => state.with_password_recovery(
+            Arc::clone(store) as _,
+            Arc::new(recovery.mail),
+            &recovery.address,
+        ),
+        None => state,
     };
     let state = match sources.drafts {
         Some(drafts) => state.with_draft_sources(Arc::new(drafts)),
@@ -818,22 +844,13 @@ fn serve_controlled(
             index,
             data_dir,
             (
-                WebConfig {
-                    secure_cookies: !settings.insecure_cookies,
-                    iri_base: settings.iri_base.clone(),
-                    author_table: loaded.author_table,
-                    time_zone: loaded.time_zone,
-                    patrons_suspend_holds: loaded.patrons_suspend_holds,
-                    patrons_control_auto_renewal: loaded.automatic_renewal.patrons_control,
-                    renewal_base: loaded.renewal_base,
-                    on_site_checkouts: loaded.on_site_checkouts,
-                    record_local_use: loaded.record_local_use,
-                    numbers: loaded.numbers.clone(),
-                    ..WebConfig::default()
-                },
+                web_config(settings, &loaded),
                 loaded.retention.reading_history_days,
             ),
-            &settings.lang,
+            (
+                &settings.lang,
+                notice_mail::RecoveryMail::of(&loaded, &instance),
+            ),
             (
                 draft_search::ScreenSources::new(drafts, authorities, &instance)?,
                 oai,

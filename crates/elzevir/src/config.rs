@@ -66,6 +66,10 @@ pub(crate) struct Config {
     /// The SRU server of the public catalog (docs/specs/opac/sru.md).
     #[serde(default)]
     sru: crate::sru_config::SruSection,
+    /// The OPAC's public address and password recovery
+    /// (docs/specs/opac/patron-account.md, item 28).
+    #[serde(default)]
+    opac: crate::opac_config::OpacSection,
     /// Koha preferences left for review by `import-koha-prefs`; accepted and never read
     /// (docs/specs/migration/koha-preferences.md, item 6).
     #[serde(rename = "koha_legacy")]
@@ -756,6 +760,8 @@ pub(crate) struct Loaded {
     pub(crate) retention: elzevir_app::patrons::Retention,
     /// The mail server, when notices go out by e-mail.
     pub(crate) mail: Option<MailSettings>,
+    /// The OPAC's public address, when patrons recover their password from it.
+    pub(crate) password_reset: Option<String>,
     /// The country and area code mobile numbers are completed with.
     pub(crate) numbers: NumberDefaults,
     /// The channels to the phone, in the order a notice tries them.
@@ -817,6 +823,10 @@ pub(crate) fn from_text(
         anonymize_expired_days: config.privacy.anonymize_expired_days,
     };
     let (mail, numbers, phone) = config.notices.settings(path)?;
+    let password_reset = config
+        .opac
+        .password_reset(mail.is_some())
+        .map_err(|e| format!("{}: opac: {e}", path.display()))?;
     let templates = elzevir_print::Templates {
         spine_labels: template(data_dir, config.printing.spine_labels.as_deref())?,
         patron_cards: template(data_dir, config.printing.patron_cards.as_deref())?,
@@ -875,6 +885,7 @@ pub(crate) fn from_text(
         complete_words: config.search.complete_words.unwrap_or(true),
         retention,
         mail,
+        password_reset,
         numbers,
         phone,
         templates,

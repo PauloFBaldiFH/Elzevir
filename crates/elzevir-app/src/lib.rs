@@ -55,6 +55,7 @@ pub mod notices;
 pub mod oai;
 pub mod opac;
 pub mod parallelism;
+pub mod password_recovery;
 pub mod patron_account;
 pub mod patron_fields;
 pub mod patron_sheet;

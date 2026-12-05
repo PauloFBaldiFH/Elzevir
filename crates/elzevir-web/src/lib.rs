@@ -60,6 +60,7 @@ mod patron_holds;
 mod patron_login;
 mod patron_password;
 mod patron_privacy;
+mod patron_recovery;
 mod patron_sheet;
 mod patrons;
 mod pill_loans;
@@ -178,6 +179,7 @@ pub struct AppState {
     calendar: Option<Arc<dyn elzevir_app::calendar::CalendarBook>>,
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
+    recovery: Option<Arc<patron_recovery::Recovery>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
@@ -234,6 +236,7 @@ impl AppState {
             calendar: None,
             notices: None,
             phone: None,
+            recovery: None,
             board: None,
             staff_profiles: None,
             pending: None,
@@ -348,6 +351,25 @@ impl AppState {
     #[must_use]
     pub fn with_phone(mut self, phone: Arc<dyn elzevir_app::notices::PhoneTest>) -> Self {
         self.phone = Some(phone);
+        self
+    }
+
+    /// Turns on password recovery from the OPAC (docs/specs/opac/patron-account.md,
+    /// items 28 to 34): the links, the mail server they go through, and the OPAC's public
+    /// address the e-mailed link points to. Without it, and without patron accounts, the
+    /// sign-in panel has no link and the routes answer 404.
+    #[must_use]
+    pub fn with_password_recovery(
+        mut self,
+        links: Arc<dyn elzevir_app::password_recovery::PasswordRecoveries>,
+        mail: Arc<dyn elzevir_app::notices::MailNow>,
+        address: &str,
+    ) -> Self {
+        self.recovery = Some(Arc::new(patron_recovery::Recovery {
+            links,
+            mail,
+            address: address.trim_end_matches('/').to_owned(),
+        }));
         self
     }
 
@@ -595,6 +617,14 @@ fn patron_routes() -> Router<AppState> {
             get(patron_login::login_form).post(patron_login::log_in_patron),
         )
         .route("/conta/sair", post(patron_login::log_out_patron))
+        .route(
+            "/conta/senha",
+            get(patron_recovery::ask_form).post(patron_recovery::ask),
+        )
+        .route(
+            "/conta/senha/nova",
+            get(patron_recovery::new_form).post(patron_recovery::choose),
+        )
         .route(
             "/equipe/leitores/{id}/senha",
             post(patron_password::set_password),

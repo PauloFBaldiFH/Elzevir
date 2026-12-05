@@ -19,6 +19,9 @@ pub enum PatronPanel {
         card: String,
         /// Fluent key of the refusal shown.
         error: Option<&'static str>,
+        /// Whether "Forgot your password?" leads somewhere
+        /// (docs/specs/opac/patron-account.md, item 29).
+        recovery: bool,
     },
     /// A patron is signed in.
     SignedIn {
@@ -27,6 +30,46 @@ pub enum PatronPanel {
         /// Anti-forgery token of their session, for signing out.
         csrf: String,
     },
+}
+
+/// `GET` and `POST /conta/senha`: asking for a link to choose a new password
+/// (docs/specs/opac/patron-account.md, items 29 and 30).
+#[derive(Template)]
+#[template(path = "opac_password_ask.html")]
+pub struct OpacPasswordAsk<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the form.
+    pub csrf: String,
+    /// Whether the request was taken: the same answer whatever it matched.
+    pub sent: bool,
+}
+
+/// What `/conta/senha/nova` shows (items 32 and 33).
+pub enum NewPasswordStep {
+    /// The form, for a key that works.
+    Form {
+        /// Anti-forgery token of the form.
+        csrf: String,
+        /// The key of the link.
+        key: String,
+        /// Fluent key of the refusal shown.
+        error: Option<&'static str>,
+    },
+    /// The key does not work.
+    Gone,
+    /// The password changed.
+    Done,
+}
+
+/// `GET` and `POST /conta/senha/nova`.
+#[derive(Template)]
+#[template(path = "opac_password_new.html")]
+pub struct OpacPasswordNew<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What the page shows.
+    pub step: NewPasswordStep,
 }
 
 /// `GET /conta/entrar`: the panel on a page of its own.
