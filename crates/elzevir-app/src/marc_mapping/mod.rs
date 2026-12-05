@@ -32,7 +32,7 @@ use elzevir_marc::{Field, Limits, Record, RecordRef, Subfield};
 
 use elzevir_domain::statement::{Description, Statement};
 
-use crate::catalog::{NewContribution, NewNote, NewRecord, NewSubject};
+use crate::catalog::{HubLink, NewContribution, NewNote, NewRecord, NewSubject};
 
 pub use authority::{AuthorityHeading, authority_heading};
 pub use export::bibframe_to_marc;
@@ -433,7 +433,7 @@ pub fn marc_to_bibframe(
     Ok(NewRecord {
         work_title: work.title,
         work_description: description::work(&marc),
-        hub: None,
+        hub: work.hub.map(HubLink::Titled),
         relations: Vec::new(),
         classification: work.classification,
         classification_scheme: work.classification_scheme,

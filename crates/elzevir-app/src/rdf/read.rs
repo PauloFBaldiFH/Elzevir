@@ -127,7 +127,9 @@ impl Reader<'_> {
                 "expressionOf" if record.hub.is_none() => {
                     record.hub = iri_of(object)
                         .and_then(|iri| self.id_of(iri, EntityKind::Hub))
-                        .map(elzevir_domain::catalog::HubId);
+                        .map(|id| {
+                            crate::catalog::HubLink::Stored(elzevir_domain::catalog::HubId(id))
+                        });
                 }
                 "contribution" => {
                     if let Some(contribution) = self.contribution(object) {

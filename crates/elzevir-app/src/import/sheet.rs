@@ -738,7 +738,7 @@ impl Draft {
             })?;
         record.work_description.statements = work.statements;
         record.instance.description.statements = instance.statements;
-        record.hub = self.hub;
+        record.hub = self.hub.map(crate::catalog::HubLink::Stored);
         for (kind, description) in [
             (EntityKind::Work, &record.work_description),
             (EntityKind::Instance, &record.instance.description),
