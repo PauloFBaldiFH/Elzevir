@@ -1,0 +1,20 @@
+cardnumber,surname,firstname,branchcode,categorycode,dateofbirth,email,debarred,debarredcomment,guarantor_id,guarantor_relationship,patron_attributes,sort1
+PS-A1,Lima,Ana,MAIN,COM,1990-04-01,ana@example.org,,,,,CPF:52998224725,x
+PS-A2,,Bruno,MAIN,COM,,,,,,,,
+PS-A3,Melo,Caio,NOPE,COM,,,,,,,,
+PS-A4,Melo,Dora,MAIN,NOPE,,,,,,,,
+PS-A5,Melo,Eva,MAIN,COM,2020-13-45,,,,,,,
+PS-123456789012345678901234567890XY,Melo,Fabio,MAIN,COM,,,,,,,,
+PS-EXIST-1,Ficticio,Antigo,MAIN,COM,,,,,,,,
+PS-A6,Souza,Gil,MAIN,COM,5/3/2001,,2030-01-01,Late returns,,,,
+PS-A7,Souza,Hugo,MAIN,PSG,,,,,900001,father,,
+PS-A8,Souza,Ivo,MAIN,COM,,,,,900001,mother,,
+PS-A9,Souza,Julia,MAIN,PSG,,,,,999999,father,,
+PS-A1,Lima,Ana,MAIN,COM,,,,,,,,
+PS-B1,Costa,Lia,MAIN,COM,,,,,,,NOPE:1,
+PS-B2,Costa,Mia,MAIN,COM,,,,,,,CPF:52998224725,
+PS-B3,Co"sta,Nina,MAIN,COM,,,,,,,,
+,Costa,Olga,MAIN,COM,,,,,,,,
+PS-B4,Costa,Otto,MAIN,COM
+PS-B5,Costa,Pia,MAIN,COM,,pia-at-example,,,,,,
+PS-A10,Souza,Kai,MAIN,COM,,,2030-01-01,Late returns,,,,
