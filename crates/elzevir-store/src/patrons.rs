@@ -105,6 +105,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::SelfRegister(registration) => {
             crate::self_registration::apply(tx.connection(), registration)?
         }
+        PatronCommand::RegistrationRequest(request) => {
+            crate::self_registration::apply_request(tx.connection(), request)?
+        }
     };
     Ok(WriteOutput::Patrons(output))
 }

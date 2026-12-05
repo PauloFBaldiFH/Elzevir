@@ -112,6 +112,23 @@ pub enum RegistrationStep {
         /// The card number.
         cardnumber: String,
     },
+    /// A link went to the address typed (item 42).
+    Sent {
+        /// The address.
+        email: String,
+    },
+    /// The button that creates the account from a working link (item 43).
+    Confirm {
+        /// Anti-forgery token of the form.
+        csrf: String,
+        /// The key of the link.
+        key: String,
+    },
+    /// The link does not work, or a patron on file may be the person.
+    Gone {
+        /// Fluent key of the reason.
+        error: &'static str,
+    },
 }
 
 /// `GET` and `POST /conta/cadastro`: a person creating their own account.

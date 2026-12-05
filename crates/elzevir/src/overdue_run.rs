@@ -192,7 +192,7 @@ pub(crate) async fn run(
                         &instance,
                         Event::RetentionApplied {
                             history: count(applied.history),
-                            anonymized: count(applied.anonymized),
+                            anonymized: count(applied.anonymized + applied.waiting),
                             kept: count(applied.kept),
                         },
                     );

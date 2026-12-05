@@ -4,13 +4,15 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::patron_account::PatronAccountError;
+use elzevir_app::patrons::checked_patron;
 use elzevir_app::patrons::{PatronCommand, PatronOutput, PatronRefusal};
 use elzevir_app::self_registration::{
-    Known, Registered, RegistrationOffer, SelfRegistration, SelfRegistrations, may_be,
-    next_cardnumber,
+    Known, REQUEST_LIFE, Registered, RegistrationOffer, RegistrationRequest, SelfRegistration,
+    SelfRegistrations, may_be, next_cardnumber,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronCategoryId;
+use jiff::Timestamp;
 use jiff::civil::Date;
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -54,6 +56,83 @@ pub(crate) fn apply(
         patron,
         cardnumber,
     }))
+}
+
+/// Keeps, confirms or takes back a registration that waits for its e-mail (items 42
+/// to 44).
+pub(crate) fn apply_request(
+    connection: &Connection,
+    request: &RegistrationRequest,
+) -> Result<PatronOutput, Failed> {
+    match request {
+        RegistrationRequest::Keep {
+            key_hash,
+            registration,
+            at,
+        } => {
+            delete_ended(connection, *at)?;
+            // The checks of item 37 now, so that the person learns of a refusal at once.
+            checked_patron(registration.fields("1".to_owned())).map_err(refused)?;
+            if possible_duplicate(connection, registration).map_err(StoreError::from)? {
+                return Err(refused(PatronRefusal::PossibleDuplicate));
+            }
+            let until = at
+                .saturating_add(REQUEST_LIFE)
+                .map_err(|_| refused(PatronRefusal::RegistrationGone))?;
+            let typed = serde_json::to_string(registration).map_err(StoreError::from)?;
+            connection
+                .execute(
+                    "INSERT INTO patron_registration_requests
+                         (key_hash, registration, asked_at, valid_until)
+                     VALUES (?1, ?2, ?3, ?4)",
+                    params![key_hash, typed, at.as_second(), until.as_second()],
+                )
+                .map_err(StoreError::from)?;
+            Ok(PatronOutput::RegistrationRequestDone)
+        }
+        RegistrationRequest::Confirm {
+            key_hash,
+            at,
+            today,
+        } => {
+            delete_ended(connection, *at)?;
+            let typed: Option<String> = connection
+                .query_row(
+                    "DELETE FROM patron_registration_requests WHERE key_hash = ?1
+                     RETURNING registration",
+                    [key_hash],
+                    |row| row.get(0),
+                )
+                .optional()
+                .map_err(StoreError::from)?;
+            let Some(typed) = typed else {
+                return Err(refused(PatronRefusal::RegistrationGone));
+            };
+            let mut registration: SelfRegistration =
+                serde_json::from_str(&typed).map_err(StoreError::from)?;
+            registration.enrolled = *today;
+            apply(connection, &registration)
+        }
+        RegistrationRequest::Withdraw { key_hash } => {
+            connection
+                .execute(
+                    "DELETE FROM patron_registration_requests WHERE key_hash = ?1",
+                    [key_hash],
+                )
+                .map_err(StoreError::from)?;
+            Ok(PatronOutput::RegistrationRequestDone)
+        }
+    }
+}
+
+/// Deletes the requests past their time at `at` (item 44).
+pub(crate) fn delete_ended(connection: &Connection, at: Timestamp) -> Result<usize, Failed> {
+    Ok(connection
+        .execute(
+            "DELETE FROM patron_registration_requests WHERE valid_until <= ?1",
+            [at.as_second()],
+        )
+        .map_err(StoreError::from)?)
 }
 
 /// Whether a patron on file may be the person (item 37). Names are compared in Rust, since
@@ -146,6 +225,79 @@ impl SelfRegistrations for ElzevirStore {
             Ok(WriteOutput::Patrons(PatronOutput::SelfRegistered(registered))) => {
                 Ok(Ok(registered))
             }
+            Ok(_) => Err(unavailable(&"unexpected answer")),
+            Err(CommandFailed::Rejected(WriteRefusal::Patrons(refusal))) => Ok(Err(refusal)),
+            Err(failure) => Err(unavailable(&failure)),
+        }
+    }
+
+    fn request(
+        &self,
+        key_hash: String,
+        registration: SelfRegistration,
+        at: Timestamp,
+    ) -> Result<Result<(), PatronRefusal>, PatronAccountError> {
+        let request = RegistrationRequest::Keep {
+            key_hash,
+            registration: Box::new(registration),
+            at,
+        };
+        Ok(self.write_request(request)?.map(|_| ()))
+    }
+
+    fn waiting(&self, key_hash: &str, now: Timestamp) -> Result<bool, PatronAccountError> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT 1 FROM patron_registration_requests
+                     WHERE key_hash = ?1 AND valid_until > ?2",
+                    params![key_hash, now.as_second()],
+                    |_| Ok(()),
+                )
+                .optional()
+            })
+            .map(|found| found.is_some())
+            .map_err(|error| PatronAccountError(error.to_string()))
+    }
+
+    fn confirm(
+        &self,
+        key_hash: String,
+        at: Timestamp,
+        today: Date,
+    ) -> Result<Result<Registered, PatronRefusal>, PatronAccountError> {
+        let done = self.write_request(RegistrationRequest::Confirm {
+            key_hash,
+            at,
+            today,
+        })?;
+        Ok(done.and_then(|output| match output {
+            PatronOutput::SelfRegistered(registered) => Ok(registered),
+            _ => Err(PatronRefusal::RegistrationGone),
+        }))
+    }
+
+    fn withdraw(&self, key_hash: String) -> Result<(), PatronAccountError> {
+        self.write_request(RegistrationRequest::Withdraw { key_hash })?
+            .map(|_| ())
+            .map_err(|refusal| PatronAccountError(refusal.to_string()))
+    }
+}
+
+impl ElzevirStore {
+    /// Submits one request write and waits, with the person, not a staff member, acting.
+    fn write_request(
+        &self,
+        request: RegistrationRequest,
+    ) -> Result<Result<PatronOutput, PatronRefusal>, PatronAccountError> {
+        let unavailable = |error: &dyn std::fmt::Display| PatronAccountError(error.to_string());
+        let pending = self
+            .submit(WriteCommand::Patrons(PatronCommand::RegistrationRequest(
+                request,
+            )))
+            .map_err(|error| unavailable(&error))?;
+        match pending.wait() {
+            Ok(WriteOutput::Patrons(output)) => Ok(Ok(output)),
             Ok(_) => Err(unavailable(&"unexpected answer")),
             Err(CommandFailed::Rejected(WriteRefusal::Patrons(refusal))) => Ok(Err(refusal)),
             Err(failure) => Err(unavailable(&failure)),
