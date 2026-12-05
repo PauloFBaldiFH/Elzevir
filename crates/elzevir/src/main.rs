@@ -62,6 +62,7 @@ mod overdue_run;
 mod panel_cli;
 mod panel_startup;
 mod parity_cli;
+mod patron_sheet_cli;
 mod personal_update;
 mod private_record;
 mod private_temp;
@@ -189,6 +190,8 @@ enum Command {
     KohaTypes(catalog_cli::KohaTypesArgs),
     /// Brings branches, patron categories and patrons from a whole Koha database dump.
     MigrateKoha(koha_migration_cli::MigrateKohaArgs),
+    /// Imports patrons from a Koha patron spreadsheet (CSV with Koha's column names).
+    ImportPatronSheet(patron_sheet_cli::PatronSheetArgs),
     /// Writes an `elzevir.toml` from the system preferences of a Koha database dump.
     ImportKohaPrefs(koha_prefs_cli::ImportKohaPrefsArgs),
     /// Brings preferences, patrons, catalog and circulation from a whole Koha database
@@ -331,6 +334,7 @@ fn main() -> ExitCode {
         Command::AuthoritySearch(args) => draft_search::run_authorities(&args),
         Command::KohaTypes(args) => catalog_cli::koha_types(&args),
         Command::MigrateKoha(args) => koha_migration_cli::run(&args),
+        Command::ImportPatronSheet(args) => patron_sheet_cli::run(&args),
         Command::ImportKohaPrefs(args) => koha_prefs_cli::run(&args),
         Command::SwitchFromKoha(args) => switch_cli::run(&args),
         Command::VerifyKoha(args) => verify_cli::run(&args),
