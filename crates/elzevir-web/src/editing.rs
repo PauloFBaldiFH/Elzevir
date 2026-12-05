@@ -18,6 +18,7 @@ use elzevir_app::editing::{
     Edit, EditFailed, FieldError, IsbnCheck, check_isbn, validate_instance_changes,
     validate_work_changes,
 };
+use elzevir_app::instance_move::Removed;
 use elzevir_app::items::RowRefusal;
 use elzevir_app::listing::{FamilyCursor, FamilyHead, sort_key};
 use elzevir_app::staff::Permission;
@@ -142,7 +143,7 @@ struct Created {
 /// The listing page that starts at the family of a new Work outside any Hub. Families
 /// are ordered by sort key and then by head, Works by id, so the page after the same key
 /// with the id before starts at this Work.
-fn family_page(title: &str, work: WorkId) -> String {
+pub(crate) fn family_page(title: &str, work: WorkId) -> String {
     let before = FamilyCursor {
         sort_key: sort_key(title),
         head: FamilyHead::Work(WorkId(work.0 - 1)),
@@ -157,7 +158,7 @@ fn family_page(title: &str, work: WorkId) -> String {
 /// The listing page that starts with the Hub's family, which sorts by the Hub's title
 /// and comes before any Work of that title (docs/specs/catalog/record-creation.md,
 /// item 27).
-fn hub_page(title: &str, hub: HubId) -> String {
+pub(crate) fn hub_page(title: &str, hub: HubId) -> String {
     let before = FamilyCursor {
         sort_key: sort_key(title),
         head: FamilyHead::Hub(HubId(hub.0 - 1)),
@@ -183,6 +184,15 @@ struct MovedItem {
     from: i64,
     to: i64,
     holds: usize,
+}
+
+/// The answer to a moved Instance (docs/specs/catalog/moving.md, item 25).
+#[derive(Serialize)]
+struct MovedInstance {
+    from: i64,
+    to: i64,
+    /// Whether the emptied source Work was removed.
+    removed: bool,
 }
 
 /// One refused cell of a batch of Items, with its message in the interface language.
@@ -492,6 +502,14 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
             holds,
         })
         .into_response(),
+        CatalogOutput::InstanceMoved {
+            from, to, removed, ..
+        } => Json(MovedInstance {
+            from: from.0,
+            to: to.0,
+            removed: removed != Removed::Nothing,
+        })
+        .into_response(),
         CatalogOutput::InstanceAdded { instance, .. } => (
             StatusCode::CREATED,
             Json(Created {
@@ -561,6 +579,20 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             &[FieldError {
                 field: "to",
                 message_key: "move-already-there",
+            }],
+        ),
+        Ok(Err(EditFailed::Refused(CatalogRefusal::InstanceAlreadyThere(_)))) => invalid(
+            state,
+            &[FieldError {
+                field: "to",
+                message_key: "move-instance-already-there",
+            }],
+        ),
+        Ok(Err(EditFailed::Refused(CatalogRefusal::WorkStillRelated(_)))) => invalid(
+            state,
+            &[FieldError {
+                field: "emptied",
+                message_key: "move-work-related",
             }],
         ),
         Ok(Err(EditFailed::Refused(CatalogRefusal::AlreadyLinked(_)))) => invalid(

@@ -78,6 +78,9 @@ pub enum CatalogCommand {
     SaveItems(Box<ItemsUpdate>),
     /// Moves an Item, with its holds, to another Instance (docs/specs/catalog/moving.md).
     MoveItem(crate::item_move::ItemMove),
+    /// Moves an Instance, with its Items, to another Work, removing the emptied Work if
+    /// asked (docs/specs/catalog/moving.md, §4).
+    MoveInstance(crate::instance_move::InstanceMove),
     /// Changes every Item of some Instances, all or nothing (docs/specs/catalog/batch.md,
     /// part b).
     ChangeItems(Box<crate::batch::ItemsChange>),
@@ -974,6 +977,17 @@ pub enum CatalogOutput {
         /// How many current holds moved with it.
         holds: usize,
     },
+    /// An Instance moved, with its Items, from one Work to another.
+    InstanceMoved {
+        /// The Instance.
+        instance: InstanceId,
+        /// The Work it left.
+        from: WorkId,
+        /// The Work it joined.
+        to: WorkId,
+        /// What the move deleted with it.
+        removed: crate::instance_move::Removed,
+    },
     /// A record was added.
     Record {
         /// The new Work.
@@ -1160,6 +1174,12 @@ pub enum CatalogRefusal {
     /// The Item already belongs to this Instance.
     #[error("the item already belongs to instance {}", .0.0)]
     ItemAlreadyThere(InstanceId),
+    /// The Instance already belongs to this Work.
+    #[error("the instance already belongs to work {}", .0.0)]
+    InstanceAlreadyThere(WorkId),
+    /// Another Work relates to this Work, so it cannot be removed.
+    #[error("another work relates to work {}", .0.0)]
+    WorkStillRelated(WorkId),
     /// Another subject of the same kind and thesaurus has this heading; joining them is a
     /// merge.
     #[error("another subject is already headed `{0}`")]
@@ -1444,6 +1464,27 @@ pub trait CatalogReader: Send + Sync {
         &self,
         id: ItemId,
     ) -> Result<Option<crate::item_move::MovingItem>, CatalogReadError>;
+
+    /// An Instance as the move dialog shows it (docs/specs/catalog/moving.md, item 25).
+    /// `None` when there is no such Instance.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn moving_instance(
+        &self,
+        id: InstanceId,
+    ) -> Result<Option<crate::instance_move::MovingInstance>, CatalogReadError>;
+
+    /// A Work as the move dialog names it (item 25). `None` when there is no such Work.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn move_work(
+        &self,
+        id: WorkId,
+    ) -> Result<Option<crate::instance_move::MoveWork>, CatalogReadError>;
 
     /// The `limit` Instances catalogued last, newest first, leaving out those hidden from
     /// the OPAC (docs/specs/opac/search-and-record.md, home page).
