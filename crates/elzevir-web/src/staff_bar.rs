@@ -243,7 +243,7 @@ const MODULES: [LinkEntry; 10] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 11] = [
+const TOOLS: [LinkEntry; 12] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -257,6 +257,13 @@ const TOOLS: [LinkEntry; 11] = [
         "patrons",
         Some("/equipe/importar/leitores"),
         patron_imports,
+    ),
+    link(
+        "tool-patron-sheet",
+        "mod-import",
+        "patrons",
+        Some("/equipe/leitores/planilha"),
+        manages_patrons,
     ),
     link(
         "tool-import",
