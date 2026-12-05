@@ -631,7 +631,12 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>) -> Vec<Cord>
         let fields = work
             .main_agent
             .map(|agent| format!("/equipe/acervo/autoridade/{}/campos", agent.0));
-        add(fields, agent_line(name, *kind), "staff-cord-written-by");
+        let label = if work.main_entry {
+            "staff-cord-written-by"
+        } else {
+            "staff-cord-contributor"
+        };
+        add(fields, agent_line(name, *kind), label);
     }
     for agent in &work.other_agents {
         let fields = Some(format!("/equipe/acervo/autoridade/{}/campos", agent.id.0));

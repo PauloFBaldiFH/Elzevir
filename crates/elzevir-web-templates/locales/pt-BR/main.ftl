@@ -2363,3 +2363,24 @@ staff-work-empty = Nenhuma instância ainda. Solte uma instância aqui ou adicio
 move-placeholder = Título ou autor
 move-choices = Encontrados
 move-choose = Escolha um dos encontrados abaixo.
+
+## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
+unlink-button = Desvincular…
+unlink-label = Desvincular esta autoridade de obras desta família
+unlink-title = Desvincular autoridade
+unlink-works = Desvincular de quais obras?
+unlink-none = Nenhuma obra desta família cita mais esta autoridade. Recarregue a página.
+unlink-as-subject = assunto
+unlink-as-contributor = contribuidor
+unlink-main-entry = entrada principal
+unlink-records = { $count ->
+    [one] 1 registro
+   *[other] { $count } registros
+}
+unlink-main-warning = A obra fica sem entrada principal: o título passa a ser a entrada principal no MARC, e os números de chamada já gravados nos exemplares não mudam. Uma nova entrada principal se escolhe no formulário da obra.
+unlink-stays = A autoridade continua no catálogo e nas outras obras que a citam.
+unlink-confirm = Desvincular
+unlink-stale = Outra pessoa alterou uma destas obras. Recarregue a página e tente de novo.
+unlink-failed = Não foi possível desvincular a autoridade. Tente de novo.
+unlink-error-not-linked = Uma obra não cita mais esta autoridade. Recarregue a página.
+unlink-error-nothing = Escolha uma obra.

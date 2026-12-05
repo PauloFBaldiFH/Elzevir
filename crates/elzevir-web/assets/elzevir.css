@@ -834,6 +834,21 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 @container (min-width: 30rem) { .card-actions { flex-basis: auto; } }
 .card-hub .field-value.title-main { font-size: 0.85rem; line-height: 1.3; }
 .card-edit:hover, .card-edit:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
+/* Unlink, beside Edit on an authority block (authorities.md, item 17). */
+.card-unlink {
+  flex: none; display: inline-grid; place-items: center; margin-left: -2px; padding: 3px 5px;
+  border: 1px solid var(--elzevir-color-border); border-radius: 6px; background: var(--card-bg); color: var(--text-main); cursor: pointer;
+}
+.card-unlink .badge-icon { width: 13px; height: 13px; }
+.card-unlink:hover, .card-unlink:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
+.glance .card-unlink, .rail .card-unlink { display: none; }
+.unlink-form .move-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.unlink-form .move-item .badge-icon { flex: none; width: 16px; height: 16px; color: var(--auth-accent); }
+.unlink-works { display: grid; gap: 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; }
+.unlink-works legend { padding: 0 4px; font-weight: 600; }
+.unlink-work { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
+.unlink-work input { flex: none; }
+.unlink-main { margin: 0 0 8px; padding: 6px 10px; border-left: 3px solid var(--auth-accent); background: var(--auth-bg); }
 /* The record toolbar of an open family (listagem.md, item 45f). */
 .record-toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 12px; padding: 8px 12px;

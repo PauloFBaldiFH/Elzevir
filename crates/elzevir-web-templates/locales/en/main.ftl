@@ -2377,3 +2377,24 @@ staff-work-empty = No Instance yet. Drop an Instance here or add one.
 move-placeholder = Title or author
 move-choices = Found
 move-choose = Choose one of those found below.
+
+## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
+unlink-button = Unlink…
+unlink-label = Unlink this authority from Works of this family
+unlink-title = Unlink authority
+unlink-works = Unlink from which Works?
+unlink-none = No Work of this family names this authority any more. Reload the page.
+unlink-as-subject = subject
+unlink-as-contributor = contributor
+unlink-main-entry = main entry
+unlink-records = { $count ->
+    [one] 1 record
+   *[other] { $count } records
+}
+unlink-main-warning = The Work loses its main entry: its title becomes the main entry in MARC, and the call numbers already on its Items do not change. A new main entry is chosen in the Work form.
+unlink-stays = The authority stays in the catalog and in the other Works that name it.
+unlink-confirm = Unlink
+unlink-stale = Someone else changed one of these Works. Reload the page and try again.
+unlink-failed = The authority could not be unlinked. Try again.
+unlink-error-not-linked = A Work no longer names this authority. Reload the page.
+unlink-error-nothing = Choose a Work.

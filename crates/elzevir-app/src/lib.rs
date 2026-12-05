@@ -4,6 +4,7 @@
 pub mod accounts;
 pub mod authorities;
 pub mod authority_sources;
+pub mod authority_unlink;
 pub mod batch;
 pub mod board;
 pub mod calendar;

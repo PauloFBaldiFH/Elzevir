@@ -189,6 +189,7 @@ fn write_titles(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>)
     if before.is_none_or(|b| {
         b.instance.title != instance.title
             || responsibility::of_description(&b.instance.description) != statement
+            || title_added(b) != title_added(model)
     }) {
         write_245(out, model, before, &statement);
     }
@@ -260,7 +261,8 @@ fn write_titles(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>)
 /// before the statement of responsibility and a period at the end of `$b` or `$c`. The
 /// first indicator says whether the title is an added entry: it is when the Work has a main
 /// entry or a preferred title of its own; the second (characters to ignore) has no source
-/// in the model and is `0`.
+/// in the model and is `0`. Exporting from a stored source keeps its `245` and changes the
+/// first indicator only when the main entry came or went.
 fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, statements: &[&str]) {
     let statement = statements.first();
     let title = model.instance.title.as_str();
@@ -268,7 +270,7 @@ fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, st
         Some((main, rest)) => (main, Some(rest)),
         None => (title, None),
     };
-    let added = model.contributions.iter().any(|c| c.primary) || model.work_title != main;
+    let added = title_added(model);
     let indicators = [if added { b'1' } else { b'0' }, b'0'];
     let main = match (rest, statement) {
         (Some(_), _) => format!("{main} :"),
@@ -281,8 +283,17 @@ fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, st
     });
     if let Some(previous) = before
         && let Some(index) = first_index(out, *b"245")
-        && let Some(Field::Data { subfields, .. }) = out.fields.get_mut(index)
+        && let Some(Field::Data {
+            subfields,
+            indicators: kept,
+            ..
+        }) = out.fields.get_mut(index)
     {
+        // The source's indicator stays unless the main entry came or went (authorities.md,
+        // item 26): a record catalogued without a `1XX` has its title as main entry.
+        if title_added(previous) != added {
+            kept[0] = indicators[0];
+        }
         let (old_main, old_rest) = previous
             .instance
             .title
@@ -324,6 +335,14 @@ fn write_245(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>, st
     {
         edit_responsibilities(subfields, &[], statements);
     }
+}
+
+/// Whether the `245` is an added entry: the Work has a main entry, or a preferred title
+/// other than the Instance's main title (up to ` : `).
+fn title_added(record: &NewRecord) -> bool {
+    let title = record.instance.title.as_str();
+    let main = title.split_once(" : ").map_or(title, |(main, _)| main);
+    record.contributions.iter().any(|c| c.primary) || record.work_title != main
 }
 
 fn edit_responsibilities(fields: &mut Vec<Subfield>, prior: &[&str], edited: &[&str]) {
