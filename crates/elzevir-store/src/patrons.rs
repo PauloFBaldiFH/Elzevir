@@ -115,6 +115,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::MigrateKohaGuarantors(batch) => {
             crate::koha_guarantors::apply(tx.connection(), batch)?
         }
+        PatronCommand::ImportSheet(import) => crate::patron_sheet::apply(tx.connection(), import)?,
     };
     Ok(WriteOutput::Patrons(output))
 }
@@ -360,7 +361,7 @@ pub(crate) fn add(
     Ok(PatronOutput::Added(PatronId(patron)))
 }
 
-fn update_patron(
+pub(crate) fn update_patron(
     connection: &Connection,
     update: &PatronUpdate,
 ) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
