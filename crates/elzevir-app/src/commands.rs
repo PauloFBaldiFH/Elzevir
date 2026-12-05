@@ -106,6 +106,9 @@ enum AuditPayload<'a> {
         guarantee: PatronId,
         guarantors: usize,
     },
+    PasswordRecovery {
+        patron: Option<PatronId>,
+    },
     Command(&'a WriteCommand),
 }
 
@@ -258,6 +261,15 @@ impl WriteCommand {
                 target: *patron,
                 access_enabled: password_hash.is_some(),
             },
+            // Never the key nor the password (patron-account.md, item 33).
+            Self::Patrons(PatronCommand::Recovery(command)) => AuditPayload::PasswordRecovery {
+                patron: match command {
+                    crate::password_recovery::RecoveryCommand::Start { patron, .. } => {
+                        Some(*patron)
+                    }
+                    _ => None,
+                },
+            },
             // Without names: an outside guarantor is personal data (guarantors.md, item 8).
             Self::Patrons(PatronCommand::SetGuarantors { patron, guarantors }) => {
                 AuditPayload::Guarantors {
@@ -362,6 +374,7 @@ impl WriteCommand {
                 "patrons.migrate_koha_guarantors"
             }
             Self::Patrons(PatronCommand::ImportSheet(_)) => "patrons.import_sheet",
+            Self::Patrons(PatronCommand::Recovery(command)) => command.kind(),
             Self::Circulation(command) => command.kind(),
             Self::Board(BoardCommand::Add(_)) => "board.add",
             Self::Board(BoardCommand::Update { .. }) => "board.update",

@@ -74,8 +74,9 @@ mod staff_transfers;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use opac_account::{
-    OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow, OpacLoan, OpacLogin, OpacNotice,
-    OpacRelative, PatronPanel, PickupChoice,
+    NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow, OpacLoan,
+    OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRelative, PatronPanel,
+    PickupChoice,
 };
 pub use staff_bar::{BarLink, BarScope, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};

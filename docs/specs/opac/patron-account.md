@@ -58,6 +58,16 @@
 26. **Reading history.** `/conta` says whether the library keeps the items the patron checks in and offers a button to change that. `POST /conta/historico` with the token saves the choice via `patrons.set_reading_history`, increases the patron's `row_version`, and has no staff actor in `audit_log`.
 27. The choice applies to future check-ins. Stopping retention does not erase history already kept, as in Koha (`opac-privacy.pl`, `OPACPrivacy` preference). Deleting old history comes later.
 
+### Password recovery (task 8.5a)
+
+28. **Off by default.** The library turns it on with `password_reset = true` in `[opac]` in `elzevir.toml` (Koha: `OpacResetPassword`, off by default). It needs the OPAC's public address in `address` of the same section, where the e-mailed link points, and the mail server of `[notices.email]`; without either, the configuration does not load. The address is never taken from the request, since a forged `Host` would send the link, and the key in it, elsewhere. Off, the sign-in panel has no link and the routes of items 29 to 33 answer 404.
+29. **Asking for a link.** The sign-in panel and `GET /conta/entrar` show "Forgot your password?", which opens `GET /conta/senha`. The patron types their card number or their e-mail address, and `POST /conta/senha` (with the sign-in form's token) answers with the same page whatever happened: "If this card number or e-mail belongs to an account with an e-mail address, a link to choose a new password is on its way. It works once, for 2 days." Koha says when no account matches, which tells anyone which card numbers and addresses exist; this follows item 6 instead.
+30. **When the link is sent.** Only when the text matches **one** patron who is not anonymized: by card number, or by e-mail address with letters compared without case (Koha: `opac-password-recovery.pl`, which refuses an address that several patrons share). The link goes to the patron's e-mail address. A patron without one, an address several patrons share, or a link asked within the last 15 minutes sends nothing. A new request after that replaces the earlier link, which stops working (Koha: a pending link blocks a new one until `resendEmail`). The same per-number limit of item 7 counts the requests, so a burst cannot fill someone's mailbox.
+31. **The link.** The key is 32 random bytes, written in the link as 64 hexadecimal characters (`{address}/conta/senha/nova?chave=...`); a longer key is refused without a lookup. The server keeps only its SHA-256, with the moment it stops working, 2 days after the request (Koha: `Koha::Patron::Password::Recovery`, 2 days for patrons), through `patrons.start_password_recovery`. The mail is sent at once, not through the notice queue (Koha: `SendQueuedMessages` for that one message); the text is in the server's language and names no one but the library. If the mail server refuses or cannot be reached, the link is taken back and the answer stays the same, with an `error` line in the log (`patrons.recovery_mail_failed`) and `patrons.withdraw_password_recovery` in `audit_log`.
+32. **Choosing the password.** `GET /conta/senha/nova?chave=...` shows the form for a working key, or "This link no longer works; ask for a new one" (status 410) for a key that is unknown, used or past its time. `POST /conta/senha/nova` with the key, the password typed twice and the page's token sets the Argon2id hash through `patrons.recover_password`, under the rule of item 3. Two different passwords, or one the rule refuses, show the form again with the reason (status 422) and the key still works.
+33. **After it.** The key stops working, the per-number limit of item 7 is reset, and the page says the password changed, with the sign-in form. An open session of the patron is not ended (as in Koha). Neither command has a staff actor in `audit_log`, and neither keeps the key or the password there: only the patron, for the first, and nothing for the second.
+34. **Removed with the patron.** Anonymizing a patron ([LGPD](../circulation/lgpd.md)) deletes their pending link, and the patron data export lists it without the key's hash. The switch from Koha brings no pending link (`borrower_password_recovery`): they last 2 days.
+
 ## 2. Origin in Koha
 
 - Sign-in: `C4::Auth::checkpw` and `opac-user.pl`. Koha accepts `userid` or card number. Here only the card number is used.
@@ -66,13 +76,13 @@
 - Renewal: `opac-renew.pl` and `opac-user.pl`. `OpacRenewalAllowed` stays enabled. `BlockExpiredPatronOpacActions` is blank, as in Koha's default: expired enrollment does not prevent renewal. Since `ReturnBeforeExpiry` is off, the new date can exceed enrollment expiry.
 - Holds: `opac-reserve.pl`, `opac-modrequest-suspend.pl`, and `Koha::Hold::is_cancelable_from_opac`. `SuspendHoldsOpac` is `patrons_suspend` in `[circulation.holds]`. `AutoResumeSuspendedHolds` stays enabled, so the end date always appears. `OPACHoldRequests` and `OPACAllowUserToChooseBranch` stay enabled, and `OPACAllowHoldDateInFuture` stays disabled. The patron does not select an item.
 - Reading history: `opac-privacy.pl` and `OPACPrivacy`, enabled.
+- Password recovery: `opac-password-recovery.pl`, `Koha::Patron::Password::Recovery` and `OpacResetPassword`. Koha's per-category switch (`categories.reset_password`) and the staff's 5-day link (`STAFF_PASSWORD_RESET`) are not here: one switch for the library, and the staff set passwords on the patron's record.
 
 This is outside parity areas.
 
 ## 3. Outside this version
 
 - Patrons changing their own passwords.
-- Password recovery by email.
 - Signing in with CPF.
 - Configuring password rules in `elzevir.toml`.
 - Placing a hold on a selected item or with a future date in OPAC.
