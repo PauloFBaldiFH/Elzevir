@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Merging a duplicate patron record into the one kept, on SQLite
+//! (docs/specs/circulation/patrons.md, items 32 to 36).
+
+use elzevir_app::commands::WriteRefusal;
+use elzevir_app::patron_enrolment::Merged;
+use elzevir_app::patrons::PatronRefusal;
+use elzevir_domain::patron::PatronId;
+use jiff::civil::Date;
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::patrons::refused;
+use crate::{CommandFailed, StoreError};
+
+type Failed = CommandFailed<WriteRefusal>;
+
+/// What moves as it is, by table (item 33).
+const MOVED: [&str; 8] = [
+    "UPDATE loans SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE holds SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE account_lines SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE returned_loans SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE ended_holds SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE patron_origins SET patron_id = ?1 WHERE patron_id = ?2",
+    "UPDATE patron_former_cards SET patron_id = ?1 WHERE patron_id = ?2",
+    // The Koha number of the record that goes leads to the one kept, at the edge.
+    "UPDATE koha_keys SET local_id = ?1 WHERE kind = 2 AND local_id = ?2",
+];
+
+/// What goes with the record (item 34): links to guarantors on both sides, as Koha's
+/// `borrower_relationships` cascade; its own preferences, password link and chats.
+const DROPPED: [&str; 5] = [
+    "DELETE FROM patron_guarantors WHERE guarantee_id = ?1 OR guarantor_id = ?1",
+    "DELETE FROM due_notice_preferences WHERE patron_id = ?1",
+    "DELETE FROM patron_password_recovery WHERE patron_id = ?1",
+    "DELETE FROM telegram_links WHERE patron_id = ?1",
+    "DELETE FROM patrons WHERE id = ?1",
+];
+
+/// Items 32 to 35.
+///
+/// Koha: `Koha::Patron::merge_with`.
+pub(crate) fn merge(
+    connection: &Connection,
+    keeper: PatronId,
+    cardnumber: &str,
+    today: Date,
+) -> Result<Merged, Failed> {
+    let kept: Option<i64> = connection
+        .query_row(
+            "SELECT id FROM patrons WHERE id = ?1 AND anonymized_at IS NULL",
+            [keeper.0],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(StoreError::from)?;
+    if kept.is_none() {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    let Some((merged, current, last_issued)) = cardholder(connection, cardnumber)? else {
+        return Err(refused(PatronRefusal::NoCardholder));
+    };
+    if merged == keeper {
+        return Err(refused(PatronRefusal::MergeWithItself));
+    }
+    let count = |sql: &str| -> Result<u32, StoreError> {
+        Ok(connection.query_row(sql, [merged.0], |row| row.get(0))?)
+    };
+    let done = Merged {
+        patron: keeper,
+        merged,
+        cardnumber: current.clone(),
+        loans: count("SELECT count(*) FROM loans WHERE patron_id = ?1")?,
+        holds: count("SELECT count(*) FROM holds WHERE patron_id = ?1")?,
+        account_lines: count("SELECT count(*) FROM account_lines WHERE patron_id = ?1")?,
+    };
+    let run = |sql: &str, values: &[&dyn rusqlite::ToSql]| -> Result<usize, StoreError> {
+        Ok(connection.execute(sql, values)?)
+    };
+    for sql in MOVED {
+        run(sql, params![keeper.0, merged.0])?;
+    }
+    move_notices(connection, keeper, merged)?;
+    move_field_values(connection, keeper, merged)?;
+    move_restrictions(connection, keeper, merged)?;
+    // Its number stays taken and still finds the person (item 34).
+    run(
+        "INSERT OR REPLACE INTO patron_former_cards (cardnumber, patron_id, replaced_on)
+         VALUES (?1, ?2, ?3)",
+        params![current, keeper.0, today.to_string()],
+    )?;
+    run(
+        "UPDATE patrons SET last_issued_on = CASE
+             WHEN ?2 IS NULL THEN last_issued_on
+             WHEN last_issued_on IS NULL THEN ?2
+             ELSE max(last_issued_on, ?2) END,
+             row_version = row_version + 1
+         WHERE id = ?1",
+        params![keeper.0, last_issued],
+    )?;
+    for sql in DROPPED {
+        run(sql, params![merged.0])?;
+    }
+    Ok(done)
+}
+
+/// The patron on file who has or had `cardnumber`, with their current number and last
+/// checkout day.
+fn cardholder(
+    connection: &Connection,
+    cardnumber: &str,
+) -> Result<Option<(PatronId, String, Option<String>)>, StoreError> {
+    Ok(connection
+        .query_row(
+            "SELECT id, cardnumber, last_issued_on FROM patrons
+             WHERE anonymized_at IS NULL
+               AND (cardnumber = ?1
+                    OR id IN (SELECT patron_id FROM patron_former_cards WHERE cardnumber = ?1))
+             LIMIT 1",
+            [cardnumber],
+            |row| Ok((PatronId(row.get(0)?), row.get(1)?, row.get(2)?)),
+        )
+        .optional()?)
+}
+
+/// Notices move; an overdue notice the record kept already has for the same level, branch,
+/// transport and day takes the items of the other one, which goes (item 33).
+fn move_notices(
+    connection: &Connection,
+    keeper: PatronId,
+    merged: PatronId,
+) -> Result<(), StoreError> {
+    for sql in [
+        "UPDATE OR IGNORE notices SET patron_id = ?1 WHERE patron_id = ?2",
+        "UPDATE OR IGNORE notice_items SET notice_id = (
+             SELECT kept.id FROM notices AS kept JOIN notices AS gone
+               ON kept.kind = gone.kind AND coalesce(kept.level, 0) = coalesce(gone.level, 0)
+              AND kept.branch_id = gone.branch_id AND kept.transport = gone.transport
+              AND kept.day = gone.day
+             WHERE gone.id = notice_items.notice_id AND kept.patron_id = ?1)
+         WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?2)",
+        "DELETE FROM notice_items WHERE notice_id IN (SELECT id FROM notices WHERE patron_id = ?2)",
+        "DELETE FROM notices WHERE patron_id = ?2",
+    ] {
+        connection.execute(sql, params![keeper.0, merged.0])?;
+    }
+    Ok(())
+}
+
+/// A field that does not repeat keeps the value of the record kept, as in Koha; the other
+/// values move (item 33).
+fn move_field_values(
+    connection: &Connection,
+    keeper: PatronId,
+    merged: PatronId,
+) -> Result<(), StoreError> {
+    for sql in [
+        "DELETE FROM patron_field_values
+         WHERE patron_id = ?2
+           AND field_id IN (SELECT id FROM patron_fields WHERE repeatable = 0)
+           AND field_id IN (SELECT field_id FROM patron_field_values WHERE patron_id = ?1)",
+        "UPDATE patron_field_values SET patron_id = ?1 WHERE patron_id = ?2",
+    ] {
+        connection.execute(sql, params![keeper.0, merged.0])?;
+    }
+    Ok(())
+}
+
+/// A kind both records hold keeps the later end, and one without an end wins: Koha keeps
+/// both and restricts the patron until the later one (item 33).
+fn move_restrictions(
+    connection: &Connection,
+    keeper: PatronId,
+    merged: PatronId,
+) -> Result<(), StoreError> {
+    for sql in [
+        "UPDATE patron_restrictions AS kept SET expires = CASE
+             WHEN kept.expires IS NULL OR gone.expires IS NULL THEN NULL
+             ELSE max(kept.expires, gone.expires) END
+         FROM patron_restrictions AS gone
+         WHERE kept.patron_id = ?1 AND gone.patron_id = ?2 AND gone.kind = kept.kind",
+        "DELETE FROM patron_restrictions
+         WHERE patron_id = ?2
+           AND kind IN (SELECT kind FROM patron_restrictions WHERE patron_id = ?1)",
+        "UPDATE patron_restrictions SET patron_id = ?1 WHERE patron_id = ?2",
+    ] {
+        connection.execute(sql, params![keeper.0, merged.0])?;
+    }
+    Ok(())
+}
