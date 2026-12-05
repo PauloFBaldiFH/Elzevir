@@ -129,6 +129,9 @@ pub enum PatronCommand {
     /// Brings the names of Koha's status numbers and the Items' status dates, after the
     /// catalog (docs/specs/circulation/lost-items.md, item 17).
     MigrateKohaStatuses(Box<crate::koha_migration::KohaStatusesBatch>),
+    /// Brings Koha's relationships and the links of guarantees to guarantors, after the
+    /// patrons (docs/specs/circulation/guarantors.md, item 15).
+    MigrateKohaGuarantors(Box<crate::koha_migration::KohaGuarantorsBatch>),
 }
 
 /// One change to the patron categories.
@@ -302,6 +305,8 @@ pub enum PatronOutput {
     KohaAttributesMigrated(crate::koha_migration::KohaAttributesMigrated),
     /// What a write of Koha's status names and dates did.
     KohaStatusesMigrated(crate::koha_migration::KohaStatusesMigrated),
+    /// What a write of Koha's guarantors did.
+    KohaGuarantorsMigrated(crate::koha_migration::KohaGuarantorsMigrated),
 }
 
 /// A field of the patron form, to name the one refused.

@@ -167,6 +167,16 @@ fn save_category(
         crate::due_notices::write(connection, owner, category.due_notices)
             .map_err(StoreError::from)?;
     }
+    // Alike for its guarantee rules and limits (guarantors.md, item 15).
+    let guarantee = category.guarantee;
+    if !guarantee.is_default() {
+        crate::guarantors::set_category(
+            connection,
+            PatronCategoryId(id),
+            (guarantee.rule, guarantee.may_guarantee),
+            guarantee.limits,
+        )?;
+    }
     Ok(())
 }
 
@@ -215,6 +225,7 @@ fn add_patron(
         )
         .map_err(StoreError::from)?;
     done.passwords += set_password(connection, id.0, patron, "1")?;
+    add_guarantee(connection, id.0, patron)?;
     for restriction in &patron.restrictions {
         connection
             .execute(
@@ -231,6 +242,25 @@ fn add_patron(
         done.restrictions += 1;
     }
     done.patrons_added += 1;
+    Ok(())
+}
+
+/// The guarantee's choices and their guarantor outside the library (guarantors.md,
+/// item 15).
+fn add_guarantee(connection: &Connection, id: i64, patron: &KohaPatron) -> Result<(), StoreError> {
+    let view = patron.guarantor_view;
+    connection.execute(
+        "UPDATE patrons SET guarantor_sees_checkouts = ?2, guarantor_sees_fines = ?3
+         WHERE id = ?1",
+        params![id, i64::from(view.checkouts), i64::from(view.fines)],
+    )?;
+    if let Some(outside) = &patron.outside_guarantor {
+        connection.execute(
+            "INSERT INTO patron_guarantors (guarantee_id, name, relationship)
+             VALUES (?1, ?2, ?3)",
+            params![id, outside.name, outside.relationship],
+        )?;
+    }
     Ok(())
 }
 

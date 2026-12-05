@@ -352,6 +352,9 @@ impl WriteCommand {
                 "patrons.migrate_koha_attributes"
             }
             Self::Patrons(PatronCommand::MigrateKohaStatuses(_)) => "patrons.migrate_koha_statuses",
+            Self::Patrons(PatronCommand::MigrateKohaGuarantors(_)) => {
+                "patrons.migrate_koha_guarantors"
+            }
             Self::Circulation(command) => command.kind(),
             Self::Board(BoardCommand::Add(_)) => "board.add",
             Self::Board(BoardCommand::Update { .. }) => "board.update",
