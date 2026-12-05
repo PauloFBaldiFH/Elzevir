@@ -474,6 +474,18 @@ fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
         opac.mail = true;
     }
     self_registration(values, dump, &mut opac);
+    // On is the Elzevir's default too; only Koha's 0 is written (patron-account.md, item 47).
+    if values.get("OPACPatronDetails").trim() == "0" {
+        values.place("OPACPatronDetails");
+        opac.settings
+            .push(("patron_details", Setting::Boolean(false)));
+    }
+    // Off is the Elzevir's default too; only Koha's 1 is written (item 50).
+    if is_on(values.get("AutoApprovePatronProfileSettings")) {
+        values.place("AutoApprovePatronProfileSettings");
+        opac.settings
+            .push(("approve_details", Setting::Boolean(true)));
+    }
     if opac.mail
         && let Some(base) = values.take("OPACBaseURL")
     {
@@ -947,6 +959,23 @@ mod tests {
             table(&config.toml)["koha_legacy"]["OPACBaseURL"],
             "https://opac.example.org/".into()
         );
+    }
+
+    #[test]
+    fn patron_details_are_written_only_away_from_the_default() {
+        let config = prefs_config(&preferences(&[
+            ("OPACPatronDetails", "0"),
+            ("AutoApprovePatronProfileSettings", "1"),
+        ]));
+        let expected = table("patron_details = false\napprove_details = true");
+        assert_eq!(table(&config.toml)["opac"], expected.into());
+        assert_eq!(config.report.placed.len(), 2);
+        let config = prefs_config(&preferences(&[
+            ("OPACPatronDetails", "1"),
+            ("AutoApprovePatronProfileSettings", "0"),
+        ]));
+        assert!(!table(&config.toml).contains_key("opac"));
+        assert_eq!(config.report.at_default, 2);
     }
 
     #[test]

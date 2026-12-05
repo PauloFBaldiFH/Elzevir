@@ -95,6 +95,11 @@ const LISTS: &[(&str, &str)] = &[
         "SELECT cardnumber, replaced_on FROM patron_former_cards WHERE patron_id = ?1
          ORDER BY replaced_on, cardnumber",
     ),
+    // A request to change their details that waits (patron-account.md, item 52).
+    (
+        "detail_request",
+        "SELECT changes, asked_at FROM patron_detail_requests WHERE patron_id = ?1",
+    ),
     // A pending link to choose a password, without the key's hash (patron-account.md,
     // item 34).
     (

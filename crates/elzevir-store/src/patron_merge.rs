@@ -28,12 +28,14 @@ const MOVED: [&str; 8] = [
 ];
 
 /// What goes with the record (item 34): links to guarantors on both sides, as Koha's
-/// `borrower_relationships` cascade; its own preferences, password link and chats.
-const DROPPED: [&str; 5] = [
+/// `borrower_relationships` cascade; its own preferences, password link, chats and request
+/// to change its details.
+const DROPPED: [&str; 6] = [
     "DELETE FROM patron_guarantors WHERE guarantee_id = ?1 OR guarantor_id = ?1",
     "DELETE FROM due_notice_preferences WHERE patron_id = ?1",
     "DELETE FROM patron_password_recovery WHERE patron_id = ?1",
     "DELETE FROM telegram_links WHERE patron_id = ?1",
+    "DELETE FROM patron_detail_requests WHERE patron_id = ?1",
     "DELETE FROM patrons WHERE id = ?1",
 ];
 

@@ -650,7 +650,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACMySummaryHTML` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACNoResultsFound` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACOpenURLItemTypes` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACPatronDetails` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OPACPatronDetails` | `1` | **`[opac] patron_details`**. 0 becomes false; on is the default. See docs/specs/opac/patron-account.md, item 47. |
 | `OPACPlayMusicalInscripts` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACPopupAuthorsSearch` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACPrivacy` | `0` | Fixed behavior: Fixed on. Patrons choose whether to retain their reading history (docs/specs/opac/patron-account.md). |
@@ -729,8 +729,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpenURLImageLocation` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpenURLResolverURL` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpenURLText` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfModificationBorrowerUnwantedField` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `PatronSelfModificationMandatoryField` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `PatronSelfModificationBorrowerUnwantedField` | (empty) | Fixed behavior: The form shows a fixed set of fields. See docs/specs/opac/patron-account.md, item 48. |
+| `PatronSelfModificationMandatoryField` | (empty) | Fixed behavior: Only the surname may not be emptied. See docs/specs/opac/patron-account.md, item 48. |
 | `PatronSelfRegistration` | `0` | **`[opac] self_registration`**. Only with a category Koha has in PatronSelfRegistrationDefaultCategory, as in Koha. See docs/specs/opac/patron-account.md, item 35. |
 | `PatronSelfRegistrationAgeRestriction` | (empty) | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
 | `PatronSelfRegistrationAlert` | `0` | To be decided: Not in the self-registration of docs/specs/opac/patron-account.md (items 35 to 46); Koha's default (off) is kept. |
@@ -776,7 +776,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `AllowStaffToSetFinesVisibilityForGuarantor` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AnonymizeLastBorrower` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AnonymizeLastBorrowerDays` | `0` | To be decided: Decide in the patron spec (Phase 2). |
-| `AutoApprovePatronProfileSettings` | `0` | To be decided: Decide in the patron spec (Phase 2). |
+| `AutoApprovePatronProfileSettings` | `0` | **`[opac] approve_details`**. 1 becomes true. See docs/specs/opac/patron-account.md, item 50. |
 | `AutoEmailNewUser` | `0` | To be decided: Decide in the patron spec (Phase 2). |
 | `AutoRenewalNotices` | `preferences` | **`[circulation] automatic_renewal_notices`**. See docs/specs/circulation/automatic-renewal.md, item 13. |
 | `AutomaticEmailReceipts` | `0` | To be decided: Decide in the patron spec (Phase 2). |

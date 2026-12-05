@@ -146,6 +146,9 @@ pub enum PatronCommand {
     /// Renews a patron's enrolment, replaces their card or merges a duplicate record into
     /// theirs (docs/specs/circulation/patrons.md, items 27 to 36).
     Enrolment(crate::patron_enrolment::EnrolmentCommand),
+    /// A patron's request to change their own details, or the staff's answer to it
+    /// (docs/specs/opac/patron-account.md, items 47 to 53).
+    Details(crate::patron_details::DetailsCommand),
 }
 
 /// One change to the patron categories.
@@ -351,6 +354,8 @@ pub enum PatronOutput {
     RegistrationRequestDone,
     /// What a renewal of the enrolment, a new card or a merge did.
     Enrolment(crate::patron_enrolment::EnrolmentOutput),
+    /// What a request to change details, or the answer to it, did.
+    Details(crate::patron_details::DetailsOutput),
 }
 
 /// A field of the patron form, to name the one refused.
@@ -481,6 +486,10 @@ pub enum PatronRefusal {
     /// The card number typed to merge is the record's own (item 35).
     #[error("the record cannot merge with itself")]
     MergeWithItself,
+    /// The patron has no request to change their details that waits
+    /// (docs/specs/opac/patron-account.md, item 51).
+    #[error("no request to change details waits")]
+    NoDetailRequest,
 }
 
 impl PatronRefusal {
@@ -529,6 +538,7 @@ impl PatronRefusal {
             Self::SameCardnumber => "patron-error-same-cardnumber",
             Self::NoCardholder => "patron-error-no-cardholder",
             Self::MergeWithItself => "patron-error-merge-itself",
+            Self::NoDetailRequest => "patron-error-no-detail-request",
         }
     }
 }

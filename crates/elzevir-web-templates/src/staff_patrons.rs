@@ -24,6 +24,9 @@ pub struct StaffPatrons<'a> {
     pub can_manage: bool,
     /// Whether a patron was just anonymized.
     pub anonymized: bool,
+    /// How many patrons asked to change their details (docs/specs/opac/patron-account.md,
+    /// item 51).
+    pub detail_requests: u64,
 }
 
 /// One patron found.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! `[opac]` of `elzevir.toml`: the OPAC's public address, password recovery and
-//! self-registration (docs/specs/opac/patron-account.md, items 28, 35, 41 and 45).
+//! `[opac]` of `elzevir.toml`: the OPAC's public address, password recovery,
+//! self-registration and patrons changing their details (docs/specs/opac/patron-account.md,
+//! items 28, 35, 41, 45, 47 and 50).
 
 use serde::Deserialize;
 
@@ -32,6 +33,12 @@ pub(crate) struct OpacSection {
     /// Days after which a patron still in the waiting category is anonymized; never
     /// without it (Koha: `PatronSelfRegistrationExpireTemporaryAccountsDelay`).
     self_registration_waiting_days: Option<u32>,
+    /// Whether patrons ask to change their details on the OPAC (Koha: `OPACPatronDetails`,
+    /// on by default).
+    patron_details: Option<bool>,
+    /// Whether their changes apply without the staff (Koha:
+    /// `AutoApprovePatronProfileSettings`, off by default).
+    approve_details: Option<bool>,
 }
 
 /// Self-registration as configured; the server finds the names when it starts (item 35).
@@ -58,6 +65,14 @@ impl OpacSection {
             self.password_reset(has_mail)?,
             self.self_registration(has_mail)?,
         ))
+    }
+
+    /// Whether patrons change their details, and whether without the staff, when on
+    /// (items 47 and 50).
+    pub(crate) fn details(&self) -> Option<bool> {
+        self.patron_details
+            .unwrap_or(true)
+            .then_some(self.approve_details.unwrap_or(false))
     }
 
     /// The names of self-registration when it is on, or what is wrong: it needs the
@@ -127,6 +142,13 @@ mod tests {
 
     fn section(text: &str) -> OpacSection {
         toml::from_str(text).unwrap()
+    }
+
+    #[test]
+    fn patrons_ask_to_change_their_details_unless_turned_off() {
+        assert_eq!(OpacSection::default().details(), Some(false));
+        assert_eq!(section("approve_details = true").details(), Some(true));
+        assert_eq!(section("patron_details = false").details(), None);
     }
 
     #[test]
