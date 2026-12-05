@@ -1,0 +1,241 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `catalog.move_instance` (docs/specs/catalog/moving.md, §4).
+
+use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
+use elzevir_app::commands::WriteRefusal;
+use elzevir_app::instance_move::{EmptiedWork, InstanceMove, MoveWork, MovingInstance, Removed};
+use elzevir_app::listing::FamilyHead;
+use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
+use elzevir_domain::statement::EntityKind;
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::catalog::{exists, record_changed, refused};
+use crate::statements::kind_number;
+use crate::{CommandFailed, StoreError, WriteTx};
+
+/// Points the Instance to the destination Work and, when the move empties the source Work
+/// and the screen asked for it, deletes that Work and its Hub left without Works (items 14
+/// to 21).
+pub(crate) fn move_instance(
+    tx: &WriteTx<'_>,
+    movement: &InstanceMove,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let stored: Option<(i64, i64)> = connection
+        .query_row(
+            "SELECT work_id, row_version FROM instances WHERE id = ?1",
+            params![movement.instance.0],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .map_err(StoreError::from)?;
+    let Some((from, current)) = stored else {
+        return Err(refused(CatalogRefusal::UnknownInstance(movement.instance)));
+    };
+    if current != movement.version {
+        return Err(refused(CatalogRefusal::Stale {
+            read: movement.version,
+            current,
+        }));
+    }
+    if from == movement.to.0 {
+        return Err(refused(CatalogRefusal::InstanceAlreadyThere(movement.to)));
+    }
+    if !exists(
+        connection,
+        "SELECT 1 FROM works WHERE id = ?1",
+        movement.to.0,
+    )? {
+        return Err(refused(CatalogRefusal::UnknownWork(movement.to)));
+    }
+    let from = WorkId(from);
+    let emptied = !others_left(connection, from, movement.instance)?;
+    connection
+        .execute(
+            "UPDATE instances SET work_id = ?2 WHERE id = ?1",
+            params![movement.instance.0, movement.to.0],
+        )
+        .map_err(StoreError::from)?;
+    let removed = if emptied && movement.emptied == EmptiedWork::Remove {
+        if related(connection, from).map_err(StoreError::from)? {
+            return Err(refused(CatalogRefusal::WorkStillRelated(from)));
+        }
+        remove_work(connection, from)?
+    } else {
+        Removed::Nothing
+    };
+    record_changed(tx, movement.instance)?;
+    Ok(CatalogOutput::InstanceMoved {
+        instance: movement.instance,
+        from,
+        to: movement.to,
+        removed,
+    })
+}
+
+/// Whether the Work has an Instance other than this one.
+fn others_left(
+    connection: &Connection,
+    work: WorkId,
+    instance: InstanceId,
+) -> Result<bool, StoreError> {
+    Ok(connection
+        .query_row(
+            "SELECT 1 FROM instances WHERE work_id = ?1 AND id <> ?2",
+            params![work.0, instance.0],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Whether another Work relates to this one, by a relation row or a statement whose
+/// object is the Work (item 21).
+fn related(connection: &Connection, work: WorkId) -> Result<bool, rusqlite::Error> {
+    Ok(connection
+        .query_row(
+            "SELECT 1 FROM work_relations WHERE related_work_id = ?1 AND work_id <> ?1
+             UNION ALL
+             SELECT 1 FROM statements
+             WHERE entity_kind = ?2 AND entity_id = ?1
+               AND NOT (subject_kind IS ?2 AND subject_id IS ?1)
+             LIMIT 1",
+            params![work.0, kind_number(EntityKind::Work)],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
+}
+
+/// Deletes the emptied Work, and its Hub when no other Work is left in it (item 15). The
+/// Work's own rows cascade; its statements, classes and saved-list places are keyed by
+/// kind and id, so they go by hand. Authorities stay: other Works share them.
+fn remove_work(connection: &Connection, work: WorkId) -> Result<Removed, StoreError> {
+    let hub: Option<i64> = connection.query_row(
+        "SELECT hub_id FROM works WHERE id = ?1",
+        params![work.0],
+        |row| row.get(0),
+    )?;
+    forget(
+        connection,
+        EntityKind::Work,
+        work.0,
+        &format!("w{}", work.0),
+    )?;
+    connection.execute("DELETE FROM works WHERE id = ?1", params![work.0])?;
+    let Some(hub) = hub else {
+        return Ok(Removed::Work);
+    };
+    if exists(connection, "SELECT 1 FROM works WHERE hub_id = ?1", hub)? {
+        return Ok(Removed::Work);
+    }
+    forget(connection, EntityKind::Hub, hub, &format!("h{hub}"))?;
+    connection.execute("DELETE FROM hubs WHERE id = ?1", params![hub])?;
+    Ok(Removed::WorkAndHub(HubId(hub)))
+}
+
+/// Deletes what names an entity by kind and id: its statements (with their nested
+/// statements), its classes and its family in saved lists.
+fn forget(
+    connection: &Connection,
+    kind: EntityKind,
+    id: i64,
+    head: &str,
+) -> Result<(), StoreError> {
+    let kind = kind_number(kind);
+    connection.execute(
+        "DELETE FROM statements WHERE subject_kind = ?1 AND subject_id = ?2",
+        params![kind, id],
+    )?;
+    connection.execute(
+        "DELETE FROM entity_classes WHERE subject_kind = ?1 AND subject_id = ?2",
+        params![kind, id],
+    )?;
+    connection.execute(
+        "DELETE FROM saved_list_families WHERE head = ?1",
+        params![head],
+    )?;
+    Ok(())
+}
+
+/// The Instance as the move dialog shows it, with its Items and its Work (item 25).
+pub(crate) fn moving_instance(
+    connection: &Connection,
+    instance: InstanceId,
+) -> Result<Option<MovingInstance>, rusqlite::Error> {
+    let found = connection
+        .query_row(
+            "SELECT row_version, title, place, publisher, date, work_id,
+                    (SELECT count(*) FROM items WHERE items.instance_id = instances.id),
+                    NOT EXISTS (SELECT 1 FROM instances other
+                                WHERE other.work_id = instances.work_id
+                                  AND other.id <> instances.id)
+             FROM instances WHERE id = ?1",
+            params![instance.0],
+            |row| {
+                Ok((
+                    MovingInstance {
+                        instance,
+                        version: row.get(0)?,
+                        title: row.get(1)?,
+                        place: row.get(2)?,
+                        publisher: row.get(3)?,
+                        date: row.get(4)?,
+                        // A count is never negative.
+                        items: usize::try_from(row.get::<_, i64>(6)?).unwrap_or_default(),
+                        from: MoveWork {
+                            id: WorkId(0),
+                            title: String::new(),
+                            agent: None,
+                            family: FamilyHead::Work(WorkId(0)),
+                            family_title: String::new(),
+                        },
+                        last: row.get(7)?,
+                        related: false,
+                    },
+                    WorkId(row.get(5)?),
+                ))
+            },
+        )
+        .optional()?;
+    let Some((mut moving, work)) = found else {
+        return Ok(None);
+    };
+    let Some(from) = move_work(connection, work)? else {
+        return Ok(None);
+    };
+    moving.from = from;
+    moving.related = related(connection, work)?;
+    Ok(Some(moving))
+}
+
+/// A Work's title and main agent (item 25).
+pub(crate) fn move_work(
+    connection: &Connection,
+    work: WorkId,
+) -> Result<Option<MoveWork>, rusqlite::Error> {
+    connection
+        .query_row(
+            "SELECT works.title,
+                    (SELECT agents.heading FROM contributions
+                     JOIN agents ON agents.id = contributions.agent_id
+                     WHERE contributions.work_id = works.id
+                     ORDER BY contributions.is_primary DESC, contributions.position LIMIT 1),
+                    hubs.id, hubs.title
+             FROM works LEFT JOIN hubs ON hubs.id = works.hub_id WHERE works.id = ?1",
+            params![work.0],
+            |row| {
+                let title: String = row.get(0)?;
+                let hub: Option<i64> = row.get(2)?;
+                let hub_title: Option<String> = row.get(3)?;
+                Ok(MoveWork {
+                    id: work,
+                    agent: row.get(1)?,
+                    family: hub.map_or(FamilyHead::Work(work), |hub| FamilyHead::Hub(HubId(hub))),
+                    family_title: hub_title.unwrap_or_else(|| title.clone()),
+                    title,
+                })
+            },
+        )
+        .optional()
+}

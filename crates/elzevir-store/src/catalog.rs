@@ -88,6 +88,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::AddRelatedWork(new) => crate::expression::add_related_work(tx, new)?,
         CatalogCommand::SaveItems(update) => crate::items::save_items(tx, update)?,
         CatalogCommand::MoveItem(movement) => crate::item_move::move_item(tx, movement)?,
+        CatalogCommand::MoveInstance(movement) => {
+            crate::instance_move::move_instance(tx, movement)?
+        }
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
@@ -1197,6 +1200,24 @@ impl CatalogReader for ElzevirStore {
     ) -> Result<Option<elzevir_app::item_move::MovingItem>, CatalogReadError> {
         self.readers()
             .read(|c| crate::item_move::moving_item(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn moving_instance(
+        &self,
+        id: InstanceId,
+    ) -> Result<Option<elzevir_app::instance_move::MovingInstance>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::instance_move::moving_instance(c, id))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn move_work(
+        &self,
+        id: WorkId,
+    ) -> Result<Option<elzevir_app::instance_move::MoveWork>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::instance_move::move_work(c, id))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 

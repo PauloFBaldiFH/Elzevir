@@ -36,6 +36,7 @@ mod import_cells;
 mod import_rules;
 mod import_sheets;
 mod importing;
+mod instance_move;
 mod inventory;
 mod inventory_snapshot;
 mod item_move;
@@ -496,6 +497,10 @@ pub fn router(state: AppState) -> Router {
             "/equipe/acervo/instancia/{id}/nova",
             get(new_record::new_instance),
         )
+        .route(
+            "/equipe/acervo/obra/{id}/nova-instancia",
+            get(new_record::new_instance_of_work),
+        )
         .route("/equipe/acervo/obra/{id}", post(editing::edit_work))
         .route(
             "/equipe/acervo/obra/{id}/historico",
@@ -659,6 +664,10 @@ fn block_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/exemplar/{id}/mover",
             get(item_move::dialog).post(item_move::move_item),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/mover",
+            get(instance_move::dialog).post(instance_move::move_instance),
         )
 }
 

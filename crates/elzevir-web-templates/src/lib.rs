@@ -57,6 +57,7 @@ mod staff_catalog;
 mod staff_circulation_rules;
 mod staff_holds_to_pull;
 mod staff_import;
+mod staff_instance_move;
 mod staff_inventory;
 mod staff_item_grid;
 mod staff_item_move;
@@ -94,6 +95,7 @@ pub use staff_import::{
     ImportSample, ImportUpload, ImportView, PostgresTable, RecordBlocks, RelationView,
     RelationsView, SourceMemberRow,
 };
+pub use staff_instance_move::{InstanceMoveDialog, MoveWorkView};
 pub use staff_inventory::{
     InventoryChoice, InventoryForm, InventoryRow, InventoryView, StaffInventory,
 };

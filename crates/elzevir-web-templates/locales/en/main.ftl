@@ -2319,3 +2319,27 @@ move-confirm = Move
 move-cancel = Cancel
 move-stale = Someone else changed this item. Reload the page and try again.
 move-failed = The item could not be moved. Try again.
+
+## Moving an Instance to another Work (docs/specs/catalog/moving.md, §4 and §5)
+move-instance-label = Move this Instance to another Work
+move-instance-button = Move to…
+move-instance-title = Move Instance
+move-work-none = Type where it goes, or drop the Instance on a Work.
+move-work-destination = Work number (bf:Work/…), or a barcode, ISBN or record number of one of its Instances
+move-work-not-found = No Work matches this number, barcode or ISBN.
+move-instance-already-there = The Instance already belongs to this Work.
+move-work-number = Work { $id }
+move-instance-items = { $count ->
+    [0] It has no items.
+    [one] Its 1 item moves with it.
+   *[other] Its { $count } items move with it.
+}
+move-emptied-question = Remove the Work?
+move-emptied-why = This is the Work's last Instance. Removing it deletes the Work, never its authorities.
+move-emptied-yes = Yes
+move-emptied-no = No, keep it without Instances
+move-work-related = Another Work relates to this Work, so it stays.
+move-instance-stale = Someone else changed this Instance. Reload the page and try again.
+move-instance-failed = The Instance could not be moved. Try again.
+history-instance-moved = Instance moved to another Work
+staff-work-empty = No Instance yet. Drop an Instance here or add one.

@@ -51,6 +51,7 @@ mod hold_suspension;
 mod holds;
 mod holds_to_pull;
 mod import;
+mod instance_move;
 mod inventory;
 mod item_move;
 mod item_status;

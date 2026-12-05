@@ -1,8 +1,8 @@
-# Moving an Item to another Instance (v0)
+# Moving Items and Instances (v0)
 
 > Status: v0, catalog UX review PR 6a (Paulo approved the nine-PR plan on 2026-12-04). Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §7 and §9, [items](items.md), [holds](../circulation/holds.md), and the [MARC21 mapping](marc21-mapping.md) §1.5. Koha: `Koha::Item::move_to_biblio` (`cataloguing/moveitem.pl`, "Attach item").
 
-An Item catalogued on the wrong record is moved to the right Instance, with its id, barcode, circulation history and holds. PR 6b moves an Instance to another Work, and PR 6c unlinks an authority from a Work.
+An Item catalogued on the wrong record is moved to the right Instance, with its id, barcode, circulation history and holds (§1 to §3, PR 6a). An Instance catalogued under the wrong Work is moved to the right Work, with its Items (§4 to §6, PR 6b). PR 6c unlinks an authority from a Work.
 
 ## 1. Behavior
 
@@ -33,7 +33,46 @@ An Item catalogued on the wrong record is moved to the right Instance, with its 
 
 ## 3. Out of scope
 
-- Moving an Instance to another Work, and unlinking an authority: PRs 6b and 6c.
+- Unlinking an authority: PR 6c.
 - Merging two Instances or Works with quarantine (§7.2 to §7.4 of the interaction spec): a later item.
 - Moving several Items at once: the batch screen ([batch](batch.md)) is the place for it.
 - Acquisition orders and tracked links, which Koha also moves: Elzevir has neither yet.
+
+## 4. Moving an Instance to another Work
+
+Koha has no Work: a biblio is one record, and "the same book under another author" is fixed by editing that record. In BIBFRAME the Instance `bf:instanceOf` its Work, so a wrong Work is fixed by pointing the Instance to the right one, not by editing the Work every other Instance shares.
+
+### Command
+
+14. `catalog.move_instance` (`CatalogCommand::MoveInstance`) takes the Instance, the Instance's `row_version` as the screen read it, the destination Work, and what to do with the source Work if the move leaves it without Instances (`Keep` or `Remove`). In one transaction it sets the Instance's Work and increases the Instance's `row_version`. The Instance keeps its id, its description, its source record, its Items and its holds: holds are on the Instance and Items, which do not change.
+15. **The source Work emptied.** When the moved Instance was the Work's last one:
+    - `Keep` leaves the Work as it is, a family with no Instance. The canvas still shows it, as a Work block that says it has no Instance, offers "+ Instance" and takes a dropped Instance.
+    - `Remove` deletes the Work in the same transaction: its languages, contributions, subjects, the relations it makes to other Works, its statements and classes, and its place in saved lists. Its authorities stay, since they are shared (bibliographic-model.md, items 5 and 6). When the Work was the last Work of its Hub, the Hub is deleted too, with its statements, classes and place in saved lists.
+    - When the source Work still has Instances (someone added one after the dialog read it), `Remove` is ignored and the Work stays.
+16. The moved Instance gets a new `row_version` and is reindexed, so search shows it under the destination Work's title, agents and subjects. The Works' own descriptions do not change, so their `row_version` stays.
+17. The audit log records the command, and the history of the Instance and of both Works shows "Instance moved". A removed Work keeps its history in the log.
+
+### Refusals (nothing is written)
+
+18. Unknown Instance: `CatalogRefusal::UnknownInstance`. Unknown destination: `CatalogRefusal::UnknownWork`.
+19. The Instance already belongs to the destination: `CatalogRefusal::InstanceAlreadyThere`.
+20. The Instance changed after the screen read it: `CatalogRefusal::Stale` with both versions.
+21. `Remove` for an emptied Work that another Work relates to (a `work_relations` row or a statement whose object is the Work): `CatalogRefusal::WorkStillRelated`, since deleting it would leave the other Work's relation pointing at nothing. The dialog does not offer `Remove` then.
+
+### MARC
+
+22. The Instance's record exports with the destination Work's main entry, uniform title, subjects and added entries (`1XX`, `130`/`240`, `6XX`, `7XX`), built from the model as every export is (§1.5). Its `245`, `250`, `264`, `300`, notes and `952` are the Instance's and do not change.
+
+## 5. Screen
+
+23. **Dragging.** For cataloguers, an Instance block can be dragged by its top bar onto any Work block on the page (in the same family or another open one). While dragging, Work blocks that can take it are outlined, and its own Work is not. Dropping opens the move dialog. A drop anywhere else does nothing.
+24. **Keyboard and other records.** Each Instance block has a "Move to…" button in its top bar. It opens the move dialog with a field for the destination. The server resolves it to one Work: `bf:Work/{id}` names the Work; otherwise the field is read as in item 11 (a barcode, an ISBN, a record number), and the Work of the Instance it finds is the destination. An entry that names no stored Work is shown in the dialog without closing it.
+25. **The move dialog** shows the Instance (title, publication and record number), the source and destination Works (title, main agent and Work number), and what moves with it: its Items, by count. When the Instance is its Work's last one, the dialog says so and asks "Remove the Work?" with "Yes" and "No", neither chosen: "Move" stays disabled until one is. When another Work relates to the source Work, "Yes" is disabled and the dialog says why. After a move the page reloads with the destination's family open.
+26. A refusal is shown in the dialog in words. Readers without the cataloguing permission see no drag handle and no "Move to…" button, and the routes answer 403.
+27. **"+ Instance" on a Work with no Instance.** A Work block with no Instance shows "No Instance yet" and a "+ Instance" button that opens the new Instance form for that Work (record-creation.md, item 1).
+
+## 6. Out of scope (6b)
+
+- Moving several Instances at once.
+- Merging two Works (§7.3 of the interaction spec): a later item.
+- Moving a Work into or out of a Hub.

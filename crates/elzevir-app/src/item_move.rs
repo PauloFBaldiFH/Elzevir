@@ -64,7 +64,7 @@ pub fn destination<L: CatalogListing + ?Sized>(
 }
 
 /// A positive record number, written in digits alone.
-fn record_number(text: &str) -> Option<InstanceId> {
+pub(crate) fn record_number(text: &str) -> Option<InstanceId> {
     if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }

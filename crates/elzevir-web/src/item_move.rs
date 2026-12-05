@@ -22,14 +22,14 @@ use crate::new_record::refused;
 use crate::{AppState, render};
 
 /// Longest destination text read; a barcode, an ISBN or a record number is shorter.
-const MAX_QUERY_CHARS: usize = 64;
+pub(crate) const MAX_QUERY_CHARS: usize = 64;
 
 /// The destination typed or dropped.
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct Destination {
     /// A barcode, an ISBN, a record number or `bf:Instance/{id}`.
     #[serde(default)]
-    para: String,
+    pub(crate) para: String,
 }
 
 /// The move command, as the dialog sends it.
