@@ -186,3 +186,36 @@ empty replacements and blank list entries require correction. A missing
 Work title and an invalid ISBN produce ordinary catalog validation errors.
 The writer must still review matches for the final ISBNs and enforce the
 confirmation contract before any preview becomes a catalog record.
+
+### Reviewing matches for the final identifiers
+
+After field selection, collect the preview's ISBNs, normalize ISBN-10 and
+ISBN-13 equivalents and keep each key once. The local read compares all
+keys in one SQLite snapshot. Show a matching Instance once, in ID order,
+even when several keys match. Retain its title, Instance ID and revision,
+and parent Work ID and revision. Retain the searched keys even for an empty
+result. Changing a key with no matches can still change the decision under
+review. Apply the existing 20-candidate limit across the entire result.
+
+Use the same observation when checking the writer's transaction. Two
+observations agree only if both are complete and their keys and candidates
+agree. Equality permits the next confirmation check. A known match still
+requires the operator's explicit distinct-edition decision.
+
+### Transactional confirmation
+
+The institution writer accepts a server-prepared capture command with a
+16-byte confirmation ID, institution binding, session-bound review ID,
+review revision, operator and expiration. The staff integration must
+authenticate the session, issue unpredictable IDs, check the current review
+revision and authorize submission before dispatch. The internal command is
+excluded from generic serialized command input.
+
+Inside the savepoint, check the live staff account and cataloguing grant.
+An existing receipt returns its Work and Instance IDs for the same approved
+decision. A conflicting fingerprint refuses the request. On a first write,
+check expiry, the reviewed local edition and Work revisions, and the final
+ISBN matches. Use the ordinary catalog insertion, audit entity links and
+reindex effect. Store the field origins in the command audit and commit the
+receipt in that same savepoint. A failed receipt insert rolls back the
+catalog creation. An authorized replay discards its redundant audit entry.

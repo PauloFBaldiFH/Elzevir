@@ -12,7 +12,7 @@ use crate::catalog::{CatalogReadError, CatalogReader};
 use crate::drafts::SourceOutcome;
 
 /// Where the selected edition values were observed.
-#[derive(Debug, Eq, PartialEq)]
+#[derive(serde::Serialize, Debug, Eq, PartialEq)]
 pub enum EditionOrigin {
     /// Institution's Instance at the time of review.
     Local(InstanceId, i64),
@@ -43,6 +43,7 @@ pub enum FieldStatus {
 /// Evidence and deterministic classifications. This is never a write command.
 pub struct CaptureReview {
     selected_isbn: String,
+    pub(crate) local_work: Option<(elzevir_domain::catalog::WorkId, i64)>,
     /// Values observed on the photographed publication.
     pub photograph: CaptureFields,
     /// Native evidence from the selected edition.
@@ -159,7 +160,10 @@ impl CaptureLookup {
                 .map(|(_, v)| v)
                 .collect(),
         };
-        self.review(photograph, edition, EditionOrigin::Local(id, view.version))
+        let mut review =
+            self.review(photograph, edition, EditionOrigin::Local(id, view.version))?;
+        review.local_work = Some((view.work, view.work_version));
+        Ok(review)
     }
 
     fn review(
@@ -180,6 +184,7 @@ impl CaptureLookup {
             _ => FieldStatus::NeedsReview,
         };
         Ok(CaptureReview {
+            local_work: None,
             selected_isbn: self.isbn.clone(),
             title: compare(photograph.observed_title(), edition.observed_title()),
             contributions: compare(headings(&photograph), headings(&edition)),
