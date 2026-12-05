@@ -62,6 +62,7 @@ pub(crate) fn anonymize(
     let mut identifiers = BTreeSet::from([cardnumber]);
     identifiers.extend(cpf);
     identifiers.extend(former_identifiers(connection, patron)?);
+    identifiers.extend(former_cards(connection, patron)?);
     scrub_audit_log(connection, identifiers)?;
     for sql in [
         // Item 3: the reading history and the ended holds stay, without the patron.
@@ -75,6 +76,8 @@ pub(crate) fn anonymize(
         // The patron's Telegram chats (docs/specs/circulation/message-preferences.md,
         // item 27).
         "DELETE FROM telegram_links WHERE patron_id = ?1",
+        // The numbers of replaced cards (docs/specs/circulation/patrons.md, item 30).
+        "DELETE FROM patron_former_cards WHERE patron_id = ?1",
         // A pending link to choose a password (docs/specs/opac/patron-account.md, item 34).
         "DELETE FROM patron_password_recovery WHERE patron_id = ?1",
         // The links on both sides, with the name of a guarantor outside the library
@@ -116,6 +119,16 @@ fn former_identifiers(
         found.extend(pair?.into_iter().flatten());
     }
     Ok(found)
+}
+
+/// The numbers of the patron's replaced cards (docs/specs/circulation/patrons.md, item 30).
+fn former_cards(connection: &Connection, patron: PatronId) -> Result<Vec<String>, StoreError> {
+    let mut statement = connection
+        .prepare_cached("SELECT cardnumber FROM patron_former_cards WHERE patron_id = ?1")?;
+    let numbers = statement
+        .query_map([patron.0], |row| row.get(0))?
+        .collect::<rusqlite::Result<Vec<String>>>()?;
+    Ok(numbers)
 }
 
 /// Item 5: every logged command that names one of the identifiers loses the personal

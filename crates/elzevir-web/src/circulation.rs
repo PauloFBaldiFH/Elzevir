@@ -311,6 +311,14 @@ pub(crate) fn routes() -> axum::Router<AppState> {
         .route("/equipe/leitores/{id}/circulacao", post(circulate))
         .route("/equipe/leitores/{id}/cpf", post(reveal_cpf))
         .route(
+            "/equipe/leitores/{id}/matricula",
+            post(crate::patron_enrolment::renew),
+        )
+        .route(
+            "/equipe/leitores/{id}/carteirinha",
+            post(crate::patron_enrolment::replace_card),
+        )
+        .route(
             "/equipe/leitores/{id}/conta",
             post(crate::patron_account::pay),
         )

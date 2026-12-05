@@ -778,7 +778,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "BorrowerRenewalPeriodBase",
         default: "now",
-        field: None,
+        field: Some("[circulation] enrolment_renewal_base"),
         secret: false,
     },
     KohaSyspref {

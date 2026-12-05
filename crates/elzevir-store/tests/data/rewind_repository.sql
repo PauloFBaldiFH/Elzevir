@@ -1,4 +1,5 @@
--- Undo migrations 105, 104, 102, 101, 100, 99, 98, 97, 95, 92, 91 (data only), 90, 89, 88, 87, 85, 84, 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+-- Undo migrations 106, 105, 104, 102, 101, 100, 99, 98, 97, 95, 92, 91 (data only), 90, 89, 88, 87, 85, 84, 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+DROP TABLE patron_former_cards;
 DROP TABLE patron_registration_requests;
 DROP TABLE patron_password_recovery;
 DROP TABLE capture_confirmations;

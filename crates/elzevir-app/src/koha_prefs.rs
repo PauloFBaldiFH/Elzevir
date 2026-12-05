@@ -483,12 +483,8 @@ fn opac(values: &mut Values, dump: &PrefsDump) -> Opac {
     opac
 }
 
-/// The `elzevir.toml` for these preferences (items 4 to 8).
-#[must_use]
-pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
-    let preferences = dump.preferences.as_slice();
-    let mut values = Values::new(preferences);
-    let mut sections = Vec::new();
+/// The `[circulation]` settings (items 4 to 8).
+fn circulation(values: &mut Values) -> Vec<(&'static str, Setting)> {
     // `date_due` is the Elzevir's default too; only `now` is written.
     let mut circulation = Vec::new();
     for (preference, key) in [
@@ -516,10 +512,30 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         values.place("OnSiteCheckouts");
         circulation.push(("on_site_checkouts", Setting::Boolean(true)));
     }
+    // `now` is the Elzevir's default too (patrons.md, item 27).
+    let base = match values.get("BorrowerRenewalPeriodBase").trim() {
+        "dateexpiry" => Some("expiry"),
+        "combination" => Some("combination"),
+        _ => None,
+    };
+    if let Some(base) = base {
+        values.place("BorrowerRenewalPeriodBase");
+        circulation.push(("enrolment_renewal_base", Setting::Text(base.to_owned())));
+    }
     if is_on(values.get("RecordLocalUseOnReturn")) {
         values.place("RecordLocalUseOnReturn");
         circulation.push(("record_local_use", Setting::Boolean(true)));
     }
+    circulation
+}
+
+/// The `elzevir.toml` for these preferences (items 4 to 8).
+#[must_use]
+pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
+    let preferences = dump.preferences.as_slice();
+    let mut values = Values::new(preferences);
+    let mut sections = Vec::new();
+    let circulation = circulation(&mut values);
     if !circulation.is_empty() {
         sections.push(Section::new("circulation", circulation));
     }
@@ -749,6 +765,7 @@ mod tests {
             ("ManualRenewalPeriodBase", "date_due"),
             ("AutomaticRenewalPeriodBase", "date_due"),
             ("AutoRenewalNotices", "preferences"),
+            ("BorrowerRenewalPeriodBase", "now"),
             ("AllowPatronToControlAutorenewal", "0"),
             ("OnSiteCheckouts", "0"),
             ("RecordLocalUseOnReturn", "0"),
@@ -760,7 +777,7 @@ mod tests {
                 "Order number must appear on all related correspondence, shipping papers and invoices. Notify us immediately if \n you are unable to supply item(s).",
             ),
         ]));
-        assert_eq!(config.report.at_default, 12);
+        assert_eq!(config.report.at_default, 13);
         assert!(config.report.placed.is_empty());
         assert_eq!(table(&config.toml), toml::Table::new());
     }
@@ -781,6 +798,7 @@ mod tests {
             ("RecordLocalUseOnReturn", "1"),
             ("PatronAnonymizeDelay", "365"),
             ("QueryAutoTruncate", "0"),
+            ("BorrowerRenewalPeriodBase", "dateexpiry"),
         ]));
         let toml = table(&config.toml);
         assert_eq!(
@@ -806,7 +824,11 @@ mod tests {
         assert_eq!(toml["search"]["complete_words"], false.into());
         assert_eq!(toml["circulation"]["on_site_checkouts"], true.into());
         assert_eq!(toml["circulation"]["record_local_use"], true.into());
-        assert_eq!(config.report.placed.len(), 13);
+        assert_eq!(
+            toml["circulation"]["enrolment_renewal_base"],
+            "expiry".into()
+        );
+        assert_eq!(config.report.placed.len(), 14);
         assert!(!toml.contains_key("koha_legacy"));
     }
 

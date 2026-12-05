@@ -89,6 +89,7 @@ mod oai;
 mod overdue_fines;
 mod password_recovery;
 mod patron_desk;
+mod patron_enrolment;
 mod patron_export;
 mod patron_fields;
 mod patron_import;

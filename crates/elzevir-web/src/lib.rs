@@ -56,6 +56,7 @@ mod opac_holds;
 mod patron_account;
 mod patron_card;
 mod patron_cards;
+mod patron_enrolment;
 mod patron_fields;
 mod patron_form;
 mod patron_guarantors;
@@ -146,6 +147,9 @@ pub struct WebConfig {
     /// Whether a check-in of an Item not on loan records an in-house use
     /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
     pub record_local_use: bool,
+    /// Where a renewed enrolment's new period starts (docs/specs/circulation/patrons.md,
+    /// item 27; Koha: `BorrowerRenewalPeriodBase`).
+    pub enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase,
     /// The country and area code a typed mobile number is completed with
     /// (docs/specs/circulation/message-preferences.md, item 14).
     pub numbers: elzevir_domain::mobile_number::NumberDefaults,
@@ -164,6 +168,7 @@ impl Default for WebConfig {
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
             record_local_use: false,
+            enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
         }
     }
