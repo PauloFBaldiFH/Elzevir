@@ -2680,7 +2680,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OPACBaseURL",
         default: "",
-        field: Some("[oai] base_url"),
+        field: Some("[oai] base_url, [opac] address"),
         secret: false,
     },
     KohaSyspref {
@@ -3298,7 +3298,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OpacResetPassword",
         default: "0",
-        field: None,
+        field: Some("[opac] password_reset"),
         secret: false,
     },
     KohaSyspref {
@@ -3538,7 +3538,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PatronSelfRegistration",
         default: "0",
-        field: None,
+        field: Some("[opac] self_registration"),
         secret: false,
     },
     KohaSyspref {
@@ -3574,7 +3574,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PatronSelfRegistrationDefaultCategory",
         default: "",
-        field: None,
+        field: Some("[opac] self_registration_category"),
         secret: false,
     },
     KohaSyspref {
@@ -3586,13 +3586,13 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PatronSelfRegistrationExpireTemporaryAccountsDelay",
         default: "0",
-        field: None,
+        field: Some("[opac] self_registration_waiting_days"),
         secret: false,
     },
     KohaSyspref {
         name: "PatronSelfRegistrationLibraryList",
         default: "",
-        field: None,
+        field: Some("[opac] self_registration_branches"),
         secret: false,
     },
     KohaSyspref {
@@ -3604,7 +3604,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "PatronSelfRegistrationVerifyByEmail",
         default: "0",
-        field: None,
+        field: Some("[opac] self_registration_verify"),
         secret: false,
     },
     KohaSyspref {
