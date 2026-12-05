@@ -84,6 +84,22 @@ impl CatalogReader for Catalog {
             .collect())
     }
 
+    fn moving_item(
+        &self,
+        id: elzevir_domain::catalog::ItemId,
+    ) -> Result<Option<elzevir_app::item_move::MovingItem>, CatalogReadError> {
+        // Item 3 is the one the listing finds by barcode `000123` on Instance 10, with a
+        // hold that names it.
+        Ok((id.0 == 3).then(|| elzevir_app::item_move::MovingItem {
+            item: id,
+            instance: InstanceId(10),
+            version: 1,
+            barcode: Some("000123".to_owned()),
+            call_number: Some("869.3 A848d".to_owned()),
+            holds: 1,
+        }))
+    }
+
     fn codes(&self) -> Result<CodeLists, CatalogReadError> {
         let edge = |table, code: &str, name: &str| NamedCode {
             table,
@@ -286,6 +302,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::Work(update) => update.row_version,
             Edit::Instance(update) => update.row_version,
             Edit::Items(update) => update.row_version,
+            Edit::MoveItem(movement) => movement.version,
             Edit::Statements(edit) => edit.row_version,
             Edit::Agent(update) => {
                 if renamed_to_taken(&update.changes) {
@@ -677,6 +694,12 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
                 .zip(&update.rows)
                 .map(|(new, row)| row.id.unwrap_or(elzevir_domain::catalog::ItemId(new)))
                 .collect(),
+        },
+        Edit::MoveItem(movement) => CatalogOutput::ItemMoved {
+            item: movement.item,
+            from: InstanceId(10),
+            to: movement.to,
+            holds: 1,
         },
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {
             instances: change.instances.clone(),

@@ -34,6 +34,7 @@ pub mod holds_to_pull;
 pub mod import;
 pub mod import_detection;
 pub mod inventory;
+pub mod item_move;
 pub mod item_status;
 pub mod items;
 pub mod koha_auto_renewals;

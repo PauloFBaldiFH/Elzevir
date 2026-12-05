@@ -15,6 +15,7 @@ use elzevir_app::circulation_rules::{
 use elzevir_app::listing::ItemPill;
 use elzevir_app::loans::CheckoutRequest;
 use elzevir_app::patrons::PatronQuery;
+use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::{InstanceId, ItemId};
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{PillInstance, StaffItemPill};
@@ -141,6 +142,7 @@ pub(crate) async fn lend(
         t,
         csrf: &session.csrf,
         can_circulate: true,
+        can_catalogue: session.identity.can(Permission::Cataloguing),
         instance: PillInstance {
             id: instance.0,
             icon,

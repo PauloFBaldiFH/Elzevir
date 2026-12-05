@@ -96,6 +96,7 @@ fn what(t: &I18n, sections: &[FormSection], change: &Change) -> String {
             &[("count", u64::try_from(*count).unwrap_or(u64::MAX))],
         ),
         Change::BatchItems => t.get("history-batch-items"),
+        Change::ItemMoved => t.get("history-item-moved"),
         Change::Other => t.get("history-other"),
     }
 }

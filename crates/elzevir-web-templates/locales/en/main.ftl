@@ -463,6 +463,7 @@ history-items = { $count ->
    *[other] { $count } Items saved
 }
 history-batch-items = Items changed in a batch
+history-item-moved = Item moved to another record
 history-other = Other change
 edit-done-hint = Ctrl+Enter
 edit-saved = Saved
@@ -2297,3 +2298,24 @@ guarantor-error-is-minor = That patron's category cannot be a guarantor.
 guarantor-error-patron-is-guarantor = This patron is a guarantor of someone, so they cannot have guarantors.
 guarantor-error-relationship = Choose a relationship from the library's list, at most 100 characters each, without repeats.
 guarantor-error-invalid = At most 5 guarantors, and the name of the one outside the library from 1 to 256 characters.
+
+## Moving an Item to another record (docs/specs/catalog/moving.md)
+move-item-label = Move this item to another record
+move-item-title = Move item
+move-from = From
+move-to = To
+move-to-none = Type where it goes, or drop the item on a record.
+move-destination = Barcode, ISBN or record number
+move-find = Find
+move-not-found = No record has this barcode, ISBN or number.
+move-already-there = The item already belongs to this record.
+move-holds = { $count ->
+    [0] No holds name this item.
+    [one] 1 hold names this item and moves with it.
+   *[other] { $count } holds name this item and move with it.
+}
+move-record = record { $id }
+move-confirm = Move
+move-cancel = Cancel
+move-stale = Someone else changed this item. Reload the page and try again.
+move-failed = The item could not be moved. Try again.

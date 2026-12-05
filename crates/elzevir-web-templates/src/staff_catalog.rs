@@ -511,6 +511,8 @@ pub struct StaffItemPill<'a> {
     pub csrf: &'a str,
     /// Whether the person may lend (the circulation permission).
     pub can_circulate: bool,
+    /// Whether the person may move the Item (the cataloguing permission).
+    pub can_catalogue: bool,
     /// The Instance of the Item.
     pub instance: PillInstance,
     /// The Item.

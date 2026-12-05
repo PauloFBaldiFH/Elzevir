@@ -713,6 +713,13 @@ mod tests {
             Ok(crate::catalog::CodeLists::default())
         }
 
+        fn moving_item(
+            &self,
+            _: elzevir_domain::catalog::ItemId,
+        ) -> Result<Option<crate::item_move::MovingItem>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn recent_instances(
             &self,
             _: usize,

@@ -40,6 +40,7 @@
   {% endif %}
   <button type="button" class="selection-clear">{{ t.get("selection-clear") }}</button>
 </div>
+{% if can_catalogue %}<dialog class="move-dialog" aria-labelledby="move-title"></dialog>{% endif %}
 {% if let Some(batch) = batch %}
 <dialog class="batch-items" aria-labelledby="batch-items-title" data-failed="{{ t.get("batch-items-failed") }}">
   <form method="dialog" class="batch-items-form">
@@ -282,7 +283,7 @@
           <li class="items-summary" aria-label="{{ t.get("staff-items-summary") }}"><strong>{{ instance.items_text(t) }}</strong>{% for counted in instance.signals %} <span class="signal-count {{ counted.signal_class }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ counted.signal_icon }}"></use></svg>{{ counted.text }}</span>{% endfor %}</li>
           {% endif %}
           {% for pill in instance.pills %}
-          <li class="item-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}" data-item="{{ pill.item }}" data-parent="i{{ instance.id }}"{% if loop.first %} data-cord-label="{{ t.get("staff-cord-items") }}"{% endif %}>{% include "staff_item_pill.html" %}</li>
+          <li class="item-pill {{ pill.signal_class }}" title="{{ t.get(pill.signal_key) }}" data-item="{{ pill.item }}" data-parent="i{{ instance.id }}"{% if loop.first %} data-cord-label="{{ t.get("staff-cord-items") }}"{% endif %}{% if can_catalogue %} draggable="true"{% endif %}>{% include "staff_item_pill.html" %}</li>
           {% endfor %}
           {% if instance.more_items > 0 %}
           <li class="item-pill more-items" data-parent="i{{ instance.id }}"><a href="/record/{{ instance.id }}">{{ instance.more_items_text(t) }}</a></li>
