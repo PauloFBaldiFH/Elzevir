@@ -226,6 +226,11 @@ impl WriteCommand {
             Self::ImportPatrons(cmd) => AuditPayload::Registration {
                 rows: cmd.rows.len(),
             },
+            // The patrons and their password hashes stay out of the audit log: only how many
+            // lines (patron-sheet.md, item 14).
+            Self::Patrons(PatronCommand::ImportSheet(import)) => AuditPayload::Registration {
+                rows: import.lines.len() + import.refused.len(),
+            },
             // Logins and password hashes stay out of the audit log (item 20).
             Self::Staff(StaffCommand::MigrateKoha(batch)) => AuditPayload::Registration {
                 rows: batch.accounts.len(),
@@ -355,6 +360,7 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::MigrateKohaGuarantors(_)) => {
                 "patrons.migrate_koha_guarantors"
             }
+            Self::Patrons(PatronCommand::ImportSheet(_)) => "patrons.import_sheet",
             Self::Circulation(command) => command.kind(),
             Self::Board(BoardCommand::Add(_)) => "board.add",
             Self::Board(BoardCommand::Update { .. }) => "board.update",

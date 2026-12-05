@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A Koha patron spreadsheet through the real store
+//! (docs/specs/circulation/patron-sheet.md, items 1 to 14).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use std::collections::BTreeMap;
+
+use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::koha_migration::plan;
+use elzevir_app::patron_sheet::{
+    ExpiryUpdate, GuarantorLeft, LineOutcome, LineRefusal, Matchpoint, SheetImport, SheetOptions,
+    SheetReport, read,
+};
+use elzevir_app::patrons::{PatronCommand, PatronField, PatronOutput};
+use elzevir_domain::mobile_number::NumberDefaults;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+use jiff::tz::TimeZone;
+use rusqlite::Connection;
+
+const PATRONS: &str = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
+const ATTRIBUTES: &str = include_str!("../../elzevir-app/tests/data/koha-attributes.sql");
+
+const SHEET: &str = "cardnumber,surname,firstname,branchcode,categorycode,dateofbirth,email,patron_attributes,guarantor_id,guarantor_relationship,debarred,sort1
+A0001,Silva,Ana,CTR,ADU,,novo@example.org,,,,,
+N0001,Novo,Um,CTR,Adulto,2/3/2010,,TURNO:N,1,,2099-01-01,x
+N0002,Novo,Dois,XXX,ADU,,,,,,,
+N0003,,Tres,CTR,ADU,,,,,,,
+N0004,Novo,Quatro,CTR,ADU,,sem-arroba,,,,,
+A0002,Outro,Cinco,CTR,ADU,,,,,,,
+N0006,Novo,Seis,CTR,ADU,,,SUMIU:x,,,,
+N0001,Novo,Repetido,CTR,ADU,,,,,,,
+";
+
+fn run(store: &ElzevirStore, command: PatronCommand) -> PatronOutput {
+    match store
+        .submit(WriteCommand::Patrons(command))
+        .unwrap()
+        .wait()
+        .unwrap()
+    {
+        WriteOutput::Patrons(output) => output,
+        other => panic!("unexpected output {other:?}"),
+    }
+}
+
+/// A store with Koha's branches, categories, patrons and attribute types migrated.
+fn migrated() -> (tempfile::TempDir, ElzevirStore) {
+    let dir = tempfile::tempdir().unwrap();
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let dump = format!("{PATRONS}\n{ATTRIBUTES}");
+    let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+    let plan = plan(dump.as_bytes(), date(2026, 11, 27), &zone).unwrap();
+    for batch in plan.batches() {
+        run(&store, PatronCommand::MigrateKoha(Box::new(batch)));
+    }
+    for batch in plan.attribute_batches() {
+        run(
+            &store,
+            PatronCommand::MigrateKohaAttributes(Box::new(batch)),
+        );
+    }
+    (dir, store)
+}
+
+fn options() -> SheetOptions {
+    SheetOptions {
+        matchpoint: Matchpoint::Cardnumber,
+        overwrite: false,
+        overwrite_passwords: false,
+        preserve: Vec::new(),
+        preserve_fields: false,
+        expiry: ExpiryUpdate::Kept,
+    }
+}
+
+fn import(store: &ElzevirStore, sheet: &str, options: SheetOptions, confirm: bool) -> SheetReport {
+    let read = read(
+        sheet.as_bytes(),
+        &BTreeMap::new(),
+        &NumberDefaults::default(),
+    )
+    .unwrap();
+    let at = date(2026, 12, 5)
+        .at(10, 0, 0, 0)
+        .to_zoned(TimeZone::get("America/Sao_Paulo").unwrap())
+        .unwrap();
+    let PatronOutput::SheetImported(report) = run(
+        store,
+        PatronCommand::ImportSheet(Box::new(SheetImport {
+            options,
+            lines: read.lines,
+            refused: read.refused,
+            at,
+            confirm,
+        })),
+    ) else {
+        panic!("not a sheet import");
+    };
+    report
+}
+
+fn cards(dir: &tempfile::TempDir) -> Vec<String> {
+    let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .prepare("SELECT cardnumber FROM patrons ORDER BY cardnumber")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[test]
+fn a_preview_writes_nothing_and_a_confirm_writes_the_same() {
+    let (dir, store) = migrated();
+    let before = cards(&dir);
+    let preview = import(&store, SHEET, options(), false);
+    assert!(!preview.written);
+    assert_eq!(preview.totals(), (1, 0, 3, 4));
+    let refused = |why| LineOutcome::Refused(why);
+    assert_eq!(
+        preview.lines,
+        [
+            (2, LineOutcome::AlreadyThere),
+            (3, LineOutcome::Imported),
+            (4, refused(LineRefusal::Branch)),
+            (5, refused(LineRefusal::Surname)),
+            (6, refused(LineRefusal::Field(PatronField::Email))),
+            (7, LineOutcome::AlreadyThere),
+            (8, refused(LineRefusal::AttributeType)),
+            (9, LineOutcome::AlreadyThere),
+        ]
+    );
+    // The adult category has no guarantors.
+    assert_eq!(preview.guarantors_left, [(3, GuarantorLeft::Refused)]);
+    assert_eq!(preview.restrictions, 1);
+    assert_eq!(cards(&dir), before);
+
+    let done = import(&store, SHEET, options(), true);
+    assert!(done.written);
+    assert_eq!((done.lines.clone(), done.restrictions), (preview.lines, 1));
+    let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let (birth, expires, restriction): (String, String, String) = connection
+        .query_row(
+            "SELECT p.date_of_birth, p.expires, r.expires FROM patrons p
+             JOIN patron_restrictions r ON r.patron_id = p.id WHERE p.cardnumber = 'N0001'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (birth.as_str(), expires.as_str(), restriction.as_str()),
+        ("2010-03-02", "2027-12-05", "2099-01-01")
+    );
+    let turno: String = connection
+        .query_row(
+            "SELECT o.label FROM patron_field_values v
+             JOIN patron_field_options o ON o.id = v.option_id
+             JOIN patrons p ON p.id = v.patron_id WHERE p.cardnumber = 'N0001'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(turno, "Noite");
+}
+
+#[test]
+fn an_overwrite_replaces_the_file_s_columns_and_keeps_the_preserved() {
+    let (dir, store) = migrated();
+    let sheet = "cardnumber,surname,firstname,email,branchcode,categorycode,password\n\
+                 A0001,Silva,Ana Paula,outra@example.org,NRT,ADU,segredo-novo\n\
+                 A0002,Escola,,,CTR,ADU,\n";
+    let mut kept = options();
+    kept.overwrite = true;
+    kept.preserve = vec!["email".to_owned()];
+    let report = import(&store, sheet, kept, true);
+    assert_eq!(report.totals(), (0, 2, 0, 0));
+    let connection = Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let row: (String, Option<String>, String, Option<String>) = connection
+        .query_row(
+            "SELECT p.first_name, p.email, b.name, p.password_hash FROM patrons p
+             JOIN branches b ON b.id = p.branch_id WHERE p.cardnumber = 'A0001'",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(row.0, "Ana Paula");
+    assert_eq!(row.1.as_deref(), Some("ana@example.org"), "preserved");
+    assert_eq!(row.2, "Ramal Norte");
+    // Without `--overwrite-passwords` the Koha hash the switch brought stays.
+    assert!(row.3.unwrap_or_default().starts_with("$2a$"));
+    assert_eq!(cards(&dir).len(), 3, "no patron added");
+}
+
+#[test]
+fn a_unique_field_matches_and_a_card_held_by_another_is_refused() {
+    let (_dir, store) = migrated();
+    let sheet = "cardnumber,surname,branchcode,categorycode,patron_attributes\n\
+                 A0002,Escola,CTR,ADU,\n\
+                 Z9,Ninguem,CTR,ADU,\n";
+    let mut by_field = options();
+    by_field.matchpoint = Matchpoint::Field("ESCOLA".to_owned());
+    let report = import(&store, sheet, by_field, false);
+    // No line names the field: each is new, and the first card is another patron's.
+    assert_eq!(
+        report.lines,
+        [
+            (2, LineOutcome::Refused(LineRefusal::Cardnumber)),
+            (3, LineOutcome::Imported)
+        ]
+    );
+}
