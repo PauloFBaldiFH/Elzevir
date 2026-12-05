@@ -2029,6 +2029,7 @@ history-items = { $count ->
    *[other] { $count } Exemplares salvos
 }
 history-batch-items = Exemplares alterados em lote
+history-item-moved = Exemplar movido para outro registro
 history-other = Outra alteração
 edit-done-hint = Ctrl+Enter
 edit-saved = Salvo
@@ -2283,3 +2284,24 @@ guarantor-error-is-minor = A categoria desse leitor não pode ser fiadora.
 guarantor-error-patron-is-guarantor = Este leitor é fiador de alguém, então não pode ter fiadores.
 guarantor-error-relationship = Escolha um parentesco da lista da biblioteca, com até 100 caracteres cada, sem repetir.
 guarantor-error-invalid = No máximo 5 fiadores, e o nome do fiador de fora da biblioteca com 1 a 256 caracteres.
+
+## Mover um exemplar para outro registro
+move-item-label = Mover este exemplar para outro registro
+move-item-title = Mover exemplar
+move-from = De
+move-to = Para
+move-to-none = Digite para onde ele vai, ou solte o exemplar sobre um registro.
+move-destination = Código de barras, ISBN ou número do registro
+move-find = Buscar
+move-not-found = Nenhum registro tem este código de barras, ISBN ou número.
+move-already-there = O exemplar já pertence a este registro.
+move-holds = { $count ->
+    [0] Nenhuma reserva cita este exemplar.
+    [one] 1 reserva cita este exemplar e vai junto com ele.
+   *[other] { $count } reservas citam este exemplar e vão junto com ele.
+}
+move-record = registro { $id }
+move-confirm = Mover
+move-cancel = Cancelar
+move-stale = Outra pessoa alterou este exemplar. Recarregue a página e tente de novo.
+move-failed = Não foi possível mover o exemplar. Tente de novo.

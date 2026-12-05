@@ -52,6 +52,7 @@ mod holds;
 mod holds_to_pull;
 mod import;
 mod inventory;
+mod item_move;
 mod item_status;
 mod items;
 mod koha_accounts;

@@ -59,6 +59,7 @@ mod staff_holds_to_pull;
 mod staff_import;
 mod staff_inventory;
 mod staff_item_grid;
+mod staff_item_move;
 mod staff_item_status;
 mod staff_notice_rules;
 mod staff_patrons;
@@ -99,6 +100,7 @@ pub use staff_inventory::{
 pub use staff_item_grid::{
     GridCell, GridColumn, GridList, GridOption, GridRow, ItemGrid, SuggestedCallNumber,
 };
+pub use staff_item_move::{ItemMoveDialog, MoveRecord};
 pub use staff_item_status::{
     ItemStatusView, StaffHoldReasons, StaffItemStatus, StaffStatusNames, StatusForm,
     StatusKindNames,

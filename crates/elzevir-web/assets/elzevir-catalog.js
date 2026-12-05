@@ -2393,3 +2393,126 @@ document.addEventListener("toggle", (event) => {
 document.addEventListener("htmx:afterSwap", (event) => {
   event.target?.querySelector?.("details.lend-box[open] input[name=cardnumber]")?.focus();
 });
+
+// Moving an Item to another record (moving.md, items 10 to 13): the pill is dragged onto
+// an Instance block, or its "Move to…" button asks where it goes. Either way the dialog
+// shows the server's reading of both records and what moves with the Item.
+async function openMove(item, destination) {
+  const dialog = document.querySelector("dialog.move-dialog");
+  if (!dialog || !item) return;
+  const query = destination ? `?para=${encodeURIComponent(destination)}` : "";
+  let response;
+  try {
+    response = await fetch(`/equipe/acervo/exemplar/${encodeURIComponent(item)}/mover${query}`, { credentials: "same-origin" });
+  } catch {
+    return;
+  }
+  if (!response.ok) return;
+  dialog.innerHTML = await response.text();
+  if (!dialog.open) dialog.showModal();
+  const focus = dialog.querySelector("[autofocus]");
+  if (focus instanceof HTMLElement) focus.focus();
+}
+
+async function confirmMove(form) {
+  const confirm = form.querySelector(".move-confirm");
+  const problem = form.querySelector(".move-problem");
+  const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
+  confirm.disabled = true;
+  let response;
+  try {
+    response = await fetch(form.dataset.endpoint, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
+      body: JSON.stringify({ version: Number(form.dataset.version), to: Number(form.dataset.to) }),
+    });
+  } catch {
+    problem.textContent = form.dataset.failed;
+    confirm.disabled = false;
+    return;
+  }
+  if (response.ok) {
+    // Both records are read again; the open family stays open by its fragment.
+    location.reload();
+    return;
+  }
+  if (response.status === 409) problem.textContent = form.dataset.stale;
+  else if (response.status === 422) {
+    const answer = await response.json().catch(() => null);
+    problem.textContent = answer?.errors?.[0]?.message ?? form.dataset.failed;
+  } else problem.textContent = form.dataset.failed;
+}
+
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  const open = target?.closest('[data-action="move-item"]');
+  if (open) {
+    event.preventDefault();
+    openMove(open.dataset.item);
+    return;
+  }
+  const form = target?.closest("form.move-form");
+  if (!form) return;
+  if (target.closest(".move-search")) openMove(form.dataset.endpoint.split("/").at(-2), form.querySelector("[name=para]").value);
+  else if (target.closest(".move-confirm")) confirmMove(form);
+});
+
+document.addEventListener("keydown", (event) => {
+  const input = event.target;
+  if (event.key !== "Enter" || !(input instanceof HTMLInputElement) || input.name !== "para") return;
+  const form = input.closest("form.move-form");
+  if (!form) return;
+  // Enter looks the destination up; it never submits the dialog's cancel.
+  event.preventDefault();
+  openMove(form.dataset.endpoint.split("/").at(-2), input.value);
+});
+
+let dragged = null;
+
+function dropTarget(event) {
+  const card = event.target instanceof Element ? event.target.closest(".card-instance") : null;
+  if (!card || !dragged || card.dataset.node === dragged.parent) return null;
+  return card;
+}
+
+document.addEventListener("dragstart", (event) => {
+  const pill = event.target instanceof Element ? event.target.closest('li.item-pill[draggable="true"]') : null;
+  if (!pill) return;
+  dragged = { item: pill.dataset.item, parent: pill.dataset.parent };
+  event.dataTransfer.effectAllowed = "move";
+  event.dataTransfer.setData("text/plain", pill.dataset.item);
+  document.querySelector(".catalog")?.classList.add("moving-item");
+  for (const card of document.querySelectorAll(".card-instance")) {
+    if (card.dataset.node !== dragged.parent) card.classList.add("drop-ready");
+  }
+});
+
+document.addEventListener("dragend", () => {
+  dragged = null;
+  document.querySelector(".catalog")?.classList.remove("moving-item");
+  for (const card of document.querySelectorAll(".drop-ready, .drop-over")) card.classList.remove("drop-ready", "drop-over");
+});
+
+document.addEventListener("dragover", (event) => {
+  const card = dropTarget(event);
+  if (!card) return;
+  event.preventDefault();
+  event.dataTransfer.dropEffect = "move";
+  for (const other of document.querySelectorAll(".drop-over")) if (other !== card) other.classList.remove("drop-over");
+  card.classList.add("drop-over");
+});
+
+document.addEventListener("dragleave", (event) => {
+  const card = event.target instanceof Element ? event.target.closest(".card-instance") : null;
+  if (card && !card.contains(event.relatedTarget)) card.classList.remove("drop-over");
+});
+
+document.addEventListener("drop", (event) => {
+  const card = dropTarget(event);
+  if (!card) return;
+  event.preventDefault();
+  const item = dragged.item;
+  const instance = card.dataset.node.slice(1);
+  openMove(item, `bf:Instance/${instance}`);
+});
