@@ -1707,6 +1707,17 @@ opac-registration-submit = Create account
 opac-registration-done = Your account is ready. Your card number is { $card }: sign in with it and your password.
 opac-registration-duplicate = An account with these details may already exist; ask at the library.
 opac-registration-no-cardnumber = The library cannot give out a card number now; ask at the library.
+opac-registration-sent = A link to create your account went to { $email }. Open it within 2 days; it works once.
+opac-registration-confirm-hint = Your e-mail address is confirmed. Create the account to get your card number.
+opac-registration-gone = This link no longer works; fill in the form again.
+opac-registration-again = Fill in the form again
+opac-registration-mail-failed = The library could not send the e-mail now; try again later.
+opac-registration-mail-subject = Confirm your library account
+opac-registration-mail-body = Someone asked for a library account with this e-mail address. To create it, open this link within 2 days:
+
+    { $link }
+
+    If you did not ask for it, ignore this message: no account is created.
 opac-password-mail-subject = Choose a new password for the library catalog
 opac-password-mail-body = Someone asked to change the password of your library account. To choose a new one, open this link within 2 days:
 
