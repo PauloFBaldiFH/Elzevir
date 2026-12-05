@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Renewing a patron's enrolment and replacing their card, on SQLite
-//! (docs/specs/circulation/patrons.md, items 27 to 31).
+//! Renewing a patron's enrolment, replacing their card and merging a duplicate record, on
+//! SQLite (docs/specs/circulation/patrons.md, items 27 to 36).
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patron_enrolment::{EnrolmentCommand, EnrolmentOutput};
@@ -30,6 +30,13 @@ pub(crate) fn apply(
             cardnumber,
             today,
         } => replace_card(connection, *patron, cardnumber.as_deref(), *today)?,
+        EnrolmentCommand::Merge {
+            keeper,
+            cardnumber,
+            today,
+        } => EnrolmentOutput::Merged(crate::patron_merge::merge(
+            connection, *keeper, cardnumber, *today,
+        )?),
     };
     Ok(PatronOutput::Enrolment(output))
 }
