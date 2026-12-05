@@ -805,6 +805,7 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   background: transparent; color: var(--auth-accent); font: inherit; font-size: 0.68rem; font-weight: 700;
   letter-spacing: 0; text-transform: none; cursor: pointer;
 }
+.col-header .card-add.add-work { border-color: var(--work-border); color: var(--work-accent); }
 .col-header .card-add.add-instance { border-color: var(--inst-border); color: var(--inst-accent); }
 .col-header .card-add.add-item { border-color: var(--inst-border); color: var(--inst-accent); }
 .glance .card-add, .rail .card-add { display: none; }
@@ -843,6 +844,16 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 }
 .new-record-panel .record-form { margin-top: 0; border-top: 0; padding-top: 0; }
 .new-record-heading { margin: 0 0 10px; font-size: 1rem; }
+/* "+ Work": how the new Work stands to the stored one (record-creation.md, item 24). */
+.new-work-relation { margin: 0 0 14px; padding: 10px 12px; border: 1px solid var(--work-border); border-radius: 10px; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 14px; }
+.new-work-relation legend { padding: 0 6px; font-weight: 600; font-size: .95rem; text-transform: none; letter-spacing: 0; }
+.new-work-relation legend cite { font-style: italic; }
+.relation-option { font-size: .9rem; line-height: 1.35; text-transform: none; display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; align-items: start; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.relation-option:has(input:checked) { background: var(--work-bg); outline: 1px solid var(--work-border); }
+.relation-option input { margin-top: 3px; grid-row: span 2; }
+.relation-name { font-weight: 600; }
+.relation-name code { font-weight: 400; font-size: .8em; color: var(--work-accent); }
+.relation-hint { font-size: .9em; color: var(--elzevir-color-muted); }
 /* Capture station (docs/specs/catalog/capture-station.md). */
 .draft-tools { margin: 0 0 10px; }
 .draft-tools button, .draft-query button, .draft-source button { font: inherit; border: 1px solid var(--card-border); border-radius: 8px; padding: 5px 12px; background: transparent; color: var(--text-main); cursor: pointer; }

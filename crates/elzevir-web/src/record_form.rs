@@ -178,7 +178,7 @@ fn field(
         input,
         property: "",
         ontology_label: "",
-        inherited: false,
+        inherited: None,
     }
 }
 

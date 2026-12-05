@@ -183,7 +183,7 @@
         {% endif %}
       </div>
       <div class="track track-work">
-        <div class="col-header">{{ t.get("staff-column-work") }}</div>
+        <div class="col-header">{{ t.get("staff-column-work") }}{% if can_catalogue %}{% if let Some(first) = family.first_instance() %} <button type="button" class="card-add add-work" data-action="new-work" data-from="{{ first }}" title="{{ t.get("new-work-label") }}">+ {{ t.get("new-work") }}</button>{% endif %}{% endif %}</div>
         {% for work in family.works %}
         <article class="card card-work" data-level="work" tabindex="0" data-node="w{{ work.id }}"{% if let Some(first) = work.instances.first() %} data-fields="/equipe/acervo/instancia/{{ first.id }}/campos?level=work" data-summary="/equipe/acervo/instancia/{{ first.id }}/resumo?level=work"{% endif %}
                  data-parent="{% for cord in work.cords %}{% if !loop.first %} {% endif %}{{ cord.node }}{% endfor %}"
