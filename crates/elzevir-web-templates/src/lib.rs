@@ -75,8 +75,8 @@ pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use opac_account::{
     NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow, OpacLoan,
-    OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRelative, PatronPanel,
-    PickupChoice,
+    OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRegistration, OpacRelative,
+    PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
 };
 pub use staff_bar::{BarLink, BarScope, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};

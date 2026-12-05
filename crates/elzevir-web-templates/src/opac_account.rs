@@ -22,6 +22,8 @@ pub enum PatronPanel {
         /// Whether "Forgot your password?" leads somewhere
         /// (docs/specs/opac/patron-account.md, item 29).
         recovery: bool,
+        /// Whether "Create an account" leads somewhere (item 36).
+        registration: bool,
     },
     /// A patron is signed in.
     SignedIn {
@@ -70,6 +72,56 @@ pub struct OpacPasswordNew<'a> {
     pub t: &'a I18n,
     /// What the page shows.
     pub step: NewPasswordStep,
+}
+
+/// What a person typed on the self-registration form, shown again with a refusal; the
+/// passwords are never shown again (docs/specs/opac/patron-account.md, item 37).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RegistrationValues {
+    /// Surname.
+    pub surname: String,
+    /// Given name.
+    pub first_name: String,
+    /// Date of birth, as typed (`YYYY-MM-DD`).
+    pub date_of_birth: String,
+    /// E-mail address.
+    pub email: String,
+    /// Phone number.
+    pub phone: String,
+    /// Postal address.
+    pub address: String,
+    /// The branch chosen.
+    pub branch: i64,
+}
+
+/// What `/conta/cadastro` shows (items 36 to 39).
+pub enum RegistrationStep {
+    /// The form.
+    Form {
+        /// Anti-forgery token of the form.
+        csrf: String,
+        /// What was typed.
+        values: RegistrationValues,
+        /// The branches offered, by id and name.
+        branches: Vec<(i64, String)>,
+        /// Fluent key of the refusal shown.
+        error: Option<&'static str>,
+    },
+    /// The new patron's card number, which they sign in with.
+    Done {
+        /// The card number.
+        cardnumber: String,
+    },
+}
+
+/// `GET` and `POST /conta/cadastro`: a person creating their own account.
+#[derive(Template)]
+#[template(path = "opac_registration.html")]
+pub struct OpacRegistration<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What the page shows.
+    pub step: RegistrationStep,
 }
 
 /// `GET /conta/entrar`: the panel on a page of its own.

@@ -119,6 +119,7 @@ fn sign_in_panel(
                 card,
                 error,
                 recovery: state.recovery.is_some(),
+                registration: state.registration.is_some(),
             },
             Some(csrf),
         ),
