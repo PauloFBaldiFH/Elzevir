@@ -405,11 +405,13 @@ fn overwrite(
     }
     if !kept("dateexpiry") {
         let today = import.at.date();
-        current.expires = line.expiry(
-            options.expiry,
-            (enrolment, current.enrolled, today),
-            existing,
-        );
+        // Koha counts from the line's enrolment, or today, and keeps the patron's own
+        // enrolment: `dateenrolled` is set to today before the expiry, then restored.
+        let enrolled = line
+            .get("dateenrolled")
+            .and_then(|day| day.parse().ok())
+            .unwrap_or(today);
+        current.expires = line.expiry(options.expiry, (enrolment, enrolled, today), existing);
     }
     current.extra = crate::patron_fields::values_of(connection, id).map_err(StoreError::from)?;
     if !extra.is_empty() {
