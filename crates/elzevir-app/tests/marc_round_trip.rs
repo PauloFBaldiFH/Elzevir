@@ -450,21 +450,22 @@ const KNOWN_DIFFERENCES: &[(&str, usize, Gap)] = &[
     ("111 punctuation", 1, Gap::Punctuation),
     (
         "130",
+        2,
+        Gap::Pending("$l not kept; a 240 without a main entry comes back as 130"),
+    ),
+    (
+        "130/ind1",
         1,
-        Gap::Pending("a uniform title main entry comes back as 240"),
+        Gap::Pending("nonfiling characters not mapped"),
     ),
     ("210 punctuation", 1, Gap::Punctuation),
-    (
-        "240",
-        14,
-        Gap::Pending("$l not kept; a 130 comes back here"),
-    ),
+    ("240", 13, Gap::Pending("$l not kept")),
     ("240 punctuation", 1, Gap::Punctuation),
     (
         "240/ind1",
-        // Ten since a Hub's uniform title is written even when it repeats the main
-        // title (marc21-mapping.md, §1.5).
-        10,
+        // A Hub's uniform title is written even when it repeats the main title
+        // (marc21-mapping.md, §1.5).
+        9,
         Gap::Pending("printed or displayed not mapped"),
     ),
     (
