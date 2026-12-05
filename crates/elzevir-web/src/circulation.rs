@@ -319,6 +319,10 @@ pub(crate) fn routes() -> axum::Router<AppState> {
             post(crate::patron_enrolment::replace_card),
         )
         .route(
+            "/equipe/leitores/{id}/mesclar",
+            post(crate::patron_enrolment::merge),
+        )
+        .route(
             "/equipe/leitores/{id}/conta",
             post(crate::patron_account::pay),
         )

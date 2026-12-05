@@ -140,7 +140,7 @@ fn renew(
     )
     .map(|output| match output {
         EnrolmentOutput::Renewed { expires, .. } => expires,
-        other @ EnrolmentOutput::CardReplaced { .. } => panic!("{other:?}"),
+        other => panic!("{other:?}"),
     })
 }
 
@@ -216,7 +216,7 @@ fn replace(
     )
     .map(|output| match output {
         EnrolmentOutput::CardReplaced { cardnumber, .. } => cardnumber,
-        other @ EnrolmentOutput::Renewed { .. } => panic!("{other:?}"),
+        other => panic!("{other:?}"),
     })
 }
 

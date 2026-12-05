@@ -143,8 +143,8 @@ pub enum PatronCommand {
     SelfRegister(Box<crate::self_registration::SelfRegistration>),
     /// A registration that waits for its e-mail (items 41 to 44).
     RegistrationRequest(crate::self_registration::RegistrationRequest),
-    /// Renews a patron's enrolment or replaces their card
-    /// (docs/specs/circulation/patrons.md, items 27 to 31).
+    /// Renews a patron's enrolment, replaces their card or merges a duplicate record into
+    /// theirs (docs/specs/circulation/patrons.md, items 27 to 36).
     Enrolment(crate::patron_enrolment::EnrolmentCommand),
 }
 
@@ -349,7 +349,7 @@ pub enum PatronOutput {
     SelfRegistered(crate::self_registration::Registered),
     /// A registration request was kept or taken back.
     RegistrationRequestDone,
-    /// What a renewal of the enrolment or a new card did.
+    /// What a renewal of the enrolment, a new card or a merge did.
     Enrolment(crate::patron_enrolment::EnrolmentOutput),
 }
 
@@ -475,6 +475,12 @@ pub enum PatronRefusal {
     /// The new card number is the patron's own (item 29).
     #[error("the patron already has this card number")]
     SameCardnumber,
+    /// No patron on file has or had the card number typed to merge (item 35).
+    #[error("no patron has or had this card number")]
+    NoCardholder,
+    /// The card number typed to merge is the record's own (item 35).
+    #[error("the record cannot merge with itself")]
+    MergeWithItself,
 }
 
 impl PatronRefusal {
@@ -521,6 +527,8 @@ impl PatronRefusal {
             Self::NoCardnumber => "opac-registration-no-cardnumber",
             Self::RegistrationGone => "opac-registration-gone",
             Self::SameCardnumber => "patron-error-same-cardnumber",
+            Self::NoCardholder => "patron-error-no-cardholder",
+            Self::MergeWithItself => "patron-error-merge-itself",
         }
     }
 }

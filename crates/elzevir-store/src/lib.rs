@@ -93,6 +93,7 @@ mod patron_enrolment;
 mod patron_export;
 mod patron_fields;
 mod patron_import;
+mod patron_merge;
 mod patron_sheet;
 mod self_registration;
 mod telegram;
