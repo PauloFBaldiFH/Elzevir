@@ -1187,6 +1187,17 @@ opac-registration-submit = Criar conta
 opac-registration-done = Sua conta está pronta. O número do seu cartão é { $card }: entre com ele e a sua senha.
 opac-registration-duplicate = Talvez já exista uma conta com estes dados; procure a biblioteca.
 opac-registration-no-cardnumber = A biblioteca não consegue dar um número de cartão agora; procure a biblioteca.
+opac-registration-sent = Um link para criar a sua conta foi enviado para { $email }. Abra-o em até 2 dias; ele funciona uma vez.
+opac-registration-confirm-hint = Seu endereço de e-mail está confirmado. Crie a conta para receber o número do seu cartão.
+opac-registration-gone = Este link não funciona mais; preencha o formulário de novo.
+opac-registration-again = Preencher o formulário de novo
+opac-registration-mail-failed = A biblioteca não conseguiu enviar o e-mail agora; tente mais tarde.
+opac-registration-mail-subject = Confirme a sua conta na biblioteca
+opac-registration-mail-body = Alguém pediu uma conta na biblioteca com este endereço de e-mail. Para criá-la, abra este link em até 2 dias:
+
+    { $link }
+
+    Se não foi você, ignore esta mensagem: nenhuma conta é criada.
 opac-password-mail-subject = Escolha uma nova senha para o catálogo da biblioteca
 opac-password-mail-body = Alguém pediu para trocar a senha da sua conta na biblioteca. Para escolher uma nova, abra este link em até 2 dias:
 

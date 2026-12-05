@@ -7,10 +7,11 @@
     reason = "integration helpers fail the test on error"
 )]
 
-use std::io::{Read, Write};
-use std::net::{SocketAddr, TcpStream};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::Path;
 use std::process::{Child, Command};
+use std::sync::mpsc::{Receiver, Sender, channel};
 use std::time::{Duration, Instant};
 
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
@@ -315,4 +316,177 @@ fn a_category_that_does_not_exist_stops_the_server() {
     assert!(!output.status.success());
     let text = String::from_utf8_lossy(&output.stderr);
     assert!(text.contains("self_registration_category"), "{text}");
+}
+
+/// Answers one SMTP conversation; each message it takes goes to `messages`.
+fn converse(stream: TcpStream, messages: &Sender<String>) {
+    let mut writer = stream.try_clone().unwrap();
+    let mut reader = BufReader::new(stream);
+    writer.write_all(b"220 fake\r\n").unwrap();
+    let mut line = String::new();
+    while reader.read_line(&mut line).unwrap_or(0) > 0 {
+        let command = line.to_ascii_uppercase();
+        let answer: &[u8] = if command.starts_with("DATA") {
+            writer.write_all(b"354 go on\r\n").unwrap();
+            let mut message = String::new();
+            loop {
+                let mut data = String::new();
+                if reader.read_line(&mut data).unwrap_or(0) == 0 || data == ".\r\n" {
+                    break;
+                }
+                message.push_str(&data);
+            }
+            drop(messages.send(message));
+            b"250 queued\r\n"
+        } else if command.starts_with("QUIT") {
+            drop(writer.write_all(b"221 bye\r\n"));
+            return;
+        } else {
+            b"250 ok\r\n"
+        };
+        if writer.write_all(answer).is_err() {
+            return;
+        }
+        line.clear();
+    }
+}
+
+/// A mail server on this machine: its port and the messages it takes.
+fn mail_server() -> (u16, Receiver<String>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let (sender, messages) = channel();
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let sender = sender.clone();
+            std::thread::spawn(move || converse(stream, &sender));
+        }
+    });
+    (port, messages)
+}
+
+/// The key of the link in a mail, whatever its transfer encoding of plain text.
+fn key_in(message: &str) -> String {
+    let text = message.replace("=\r\n", "").replace("=3D", "=");
+    let link = text
+        .split_once("https://opac.example.org/conta/cadastro/confirmar?chave=")
+        .unwrap()
+        .1;
+    link.chars().take_while(char::is_ascii_hexdigit).collect()
+}
+
+fn logged(data: &Path, event: &str) -> bool {
+    std::fs::read_dir(data.join("logs"))
+        .unwrap()
+        .flatten()
+        .any(|file| std::fs::read_to_string(file.path()).is_ok_and(|text| text.contains(event)))
+}
+
+fn configure_verify(data: &Path, mail_port: u16) {
+    std::fs::write(
+        data.join("elzevir.toml"),
+        format!(
+            "[opac]\nself_registration = true\nself_registration_category = \"Visitante\"\n\
+             self_registration_verify = true\naddress = \"https://opac.example.org\"\n\
+             [notices.email]\nfrom = \"biblioteca@example.org\"\nhost = \"127.0.0.1\"\n\
+             port = {mail_port}\nsecurity = \"none\"\n"
+        ),
+    )
+    .unwrap();
+}
+
+fn patrons(data: &Path) -> i64 {
+    Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .query_row("SELECT count(*) FROM patrons", [], |row| row.get(0))
+        .unwrap()
+}
+
+#[test]
+fn with_verification_the_account_waits_for_the_mailed_link() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (mail_port, mail) = mail_server();
+    configure_verify(data.path(), mail_port);
+    let (_server, address) = start(data.path());
+    let form = request(address, "GET", "/conta/cadastro", "", "");
+    let branch = first_branch(&form).to_owned();
+    let good = ("leitura-segura", "leitura-segura");
+    // The e-mail is required (item 41).
+    let without = person(&branch, "Souza", good).replace("bia%40example.org", "");
+    assert_status(&send(address, "/conta/cadastro", &without), 422);
+    let sent = send(address, "/conta/cadastro", &person(&branch, "Souza", good));
+    assert_status(&sent, 200);
+    assert!(sent.contains("bia@example.org"), "{sent}");
+    assert_eq!(patrons(data.path()), 1, "no patron before the link");
+    let message = mail.recv_timeout(Duration::from_secs(5)).unwrap();
+    assert!(message.contains("bia@example.org"), "{message}");
+    let key = key_in(&message);
+    assert_eq!(key.len(), 64, "{message}");
+
+    // The link shows a button; the click creates the account (item 43).
+    assert_status(
+        &request(
+            address,
+            "GET",
+            "/conta/cadastro/confirmar?chave=abc",
+            "",
+            "",
+        ),
+        410,
+    );
+    let path = format!("/conta/cadastro/confirmar?chave={key}");
+    let button = request(address, "GET", &path, "", "");
+    assert_status(&button, 200);
+    assert_eq!(patrons(data.path()), 1, "opening the link creates nothing");
+    let done = request(
+        address,
+        "POST",
+        "/conta/cadastro/confirmar",
+        &format!("{}{FORM}", cookie(&button)),
+        &format!("csrf={}&chave={key}", csrf(&button)),
+    );
+    assert_status(&done, 200);
+    assert!(done.contains("124"), "{done}");
+    assert_status(
+        &send(address, "/conta/entrar", "card=124&password=leitura-segura"),
+        303,
+    );
+    assert_status(&request(address, "GET", &path, "", ""), 410);
+}
+
+#[test]
+fn a_verifying_mail_that_does_not_go_takes_the_request_back() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let closed = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    configure_verify(data.path(), closed);
+    let (_server, address) = start(data.path());
+    let form = request(address, "GET", "/conta/cadastro", "", "");
+    let branch = first_branch(&form).to_owned();
+    let answer = send(
+        address,
+        "/conta/cadastro",
+        &person(&branch, "Souza", ("leitura-segura", "leitura-segura")),
+    );
+    assert_status(&answer, 503);
+    assert!(answer.contains("value=\"Souza\""), "the form comes back");
+    let requests: i64 = Connection::open(data.path().join("elzevir.db"))
+        .unwrap()
+        .query_row(
+            "SELECT count(*) FROM patron_registration_requests",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(requests, 0);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !logged(data.path(), "patrons.registration_mail_failed") {
+        assert!(Instant::now() < deadline, "no log line");
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }

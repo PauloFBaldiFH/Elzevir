@@ -141,6 +141,8 @@ pub enum PatronCommand {
     /// A person enrols themselves from the OPAC (docs/specs/opac/patron-account.md,
     /// items 35 to 40).
     SelfRegister(Box<crate::self_registration::SelfRegistration>),
+    /// A registration that waits for its e-mail (items 41 to 44).
+    RegistrationRequest(crate::self_registration::RegistrationRequest),
 }
 
 /// One change to the patron categories.
@@ -250,6 +252,23 @@ pub struct Retention {
     /// Days after the enrolment expired after which the patron is anonymized (Koha:
     /// `PatronAnonymizeDelay`).
     pub anonymize_expired_days: Option<u32>,
+    /// Patrons who enrolled themselves and still wait in their category
+    /// (docs/specs/opac/patron-account.md, item 45).
+    #[serde(default)]
+    pub waiting: Option<WaitingPatrons>,
+    /// Whether registration requests past their time are deleted (item 44).
+    #[serde(default)]
+    pub registration_requests: bool,
+}
+
+/// How long a self-registered patron may wait in the waiting category
+/// (docs/specs/opac/patron-account.md, item 45).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WaitingPatrons {
+    /// The waiting category.
+    pub category: PatronCategoryId,
+    /// Days after the enrolment after which a patron still in it is anonymized.
+    pub days: u32,
 }
 
 /// What a run of the retention periods did.
@@ -263,6 +282,9 @@ pub struct RetentionApplied {
     pub anonymized: usize,
     /// Expired patrons left as they are, for a loan, a hold or a debt.
     pub kept: usize,
+    /// Waiting patrons anonymized (docs/specs/opac/patron-account.md, item 45); the
+    /// ones kept count in `kept`.
+    pub waiting: usize,
 }
 
 /// What a patron command returns.
@@ -322,6 +344,8 @@ pub enum PatronOutput {
     Recovery(crate::password_recovery::RecoveryOutput),
     /// The patron who enrolled themselves.
     SelfRegistered(crate::self_registration::Registered),
+    /// A registration request was kept or taken back.
+    RegistrationRequestDone,
 }
 
 /// A field of the patron form, to name the one refused.
@@ -440,6 +464,9 @@ pub enum PatronRefusal {
     /// No card number is left to give (item 38).
     #[error("no card number is left")]
     NoCardnumber,
+    /// The registration's link is unknown, used or past its time (item 43).
+    #[error("the registration link no longer works")]
+    RegistrationGone,
 }
 
 impl PatronRefusal {
@@ -484,6 +511,7 @@ impl PatronRefusal {
             Self::Guarantors(refusal) => crate::guarantors::message_key(refusal),
             Self::PossibleDuplicate => "opac-registration-duplicate",
             Self::NoCardnumber => "opac-registration-no-cardnumber",
+            Self::RegistrationGone => "opac-registration-gone",
         }
     }
 }
