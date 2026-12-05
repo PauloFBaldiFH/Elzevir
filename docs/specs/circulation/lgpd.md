@@ -23,6 +23,7 @@
    - `account_lines` and `account_offsets`: the account line by line and movements between lines;
    - `restrictions`, `notices`, and `notice_items`: suspensions and blocks, generated notices, and the items in each notice;
    - `former_cards`: the numbers of the patron's replaced cards, with the day of each replacement ([patrons](patrons.md), item 30);
+   - `detail_request`: the patron's request to change their details that waits, with the fields asked and when ([patron account](../opac/patron-account.md), item 52);
    - `record_access`: when the record was opened, the CPF shown, or a copy made, without identifying who did it (the login is staff data, not patron data).
    Each list includes every table column, so a new column appears automatically.
 10. Audit entries appear only as `record_access`. Registration and edit commands are represented by the record itself.

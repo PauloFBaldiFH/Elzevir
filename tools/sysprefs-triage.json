@@ -379,8 +379,9 @@
       "nota": "The audit_log records every write. There is no setting to enable or disable."
     },
     "AutoApprovePatronProfileSettings": {
-      "destino": "revisar",
-      "nota": "Decide in the patron spec (Phase 2)."
+      "destino": "config",
+      "campo": "[opac] approve_details",
+      "nota": "1 becomes true. See docs/specs/opac/patron-account.md, item 50."
     },
     "autoBarcode": {
       "destino": "revisar",
@@ -2267,8 +2268,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OPACPatronDetails": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "config",
+      "campo": "[opac] patron_details",
+      "nota": "0 becomes false; on is the default. See docs/specs/opac/patron-account.md, item 47."
     },
     "OPACpatronimages": {
       "destino": "revisar",
@@ -2595,12 +2597,12 @@
       "nota": "Required parity: decide each preference individually in the circulation spec (Phase 3)."
     },
     "PatronSelfModificationBorrowerUnwantedField": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "The form shows a fixed set of fields. See docs/specs/opac/patron-account.md, item 48."
     },
     "PatronSelfModificationMandatoryField": {
-      "destino": "revisar",
-      "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
+      "destino": "fixo",
+      "nota": "Only the surname may not be emptied. See docs/specs/opac/patron-account.md, item 48."
     },
     "PatronSelfRegistration": {
       "destino": "config",

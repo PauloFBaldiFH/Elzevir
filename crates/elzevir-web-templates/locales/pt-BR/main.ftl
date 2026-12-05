@@ -349,6 +349,27 @@ patron-merge-confirm = Os dois cadastros são da mesma pessoa; o outro é exclu�
 patron-merge = Mesclar neste cadastro
 patron-merged = O cadastro da carteirinha { $cardnumber } foi mesclado neste e excluído. Movidos: { $loans } empréstimos, { $holds } reservas, { $lines } lançamentos na conta.
 patron-merge-unconfirmed = Marque a caixa que diz que os dois cadastros são da mesma pessoa para mesclá-los.
+opac-details-title = Seus dados
+opac-details-hint = Altere o que estiver desatualizado e envie à biblioteca. Carteirinha, CPF e unidade se alteram na biblioteca.
+opac-details-submit = Enviar alterações
+opac-details-waiting = Estas alterações aguardam a biblioteca:
+opac-details-cleared = (apagado)
+opac-details-sent = Suas alterações foram para a biblioteca, que as confere antes de aparecerem.
+opac-details-saved = Seus dados foram salvos.
+opac-details-unchanged = Você não alterou nada.
+detail-requests-title = Pedidos de alteração de dados
+detail-requests-none = Nenhum leitor pediu para alterar seus dados.
+detail-requests-field = Campo
+detail-requests-now = Atual
+detail-requests-asked = Pedido
+detail-requests-approve = Aprovar
+detail-requests-deny = Recusar
+detail-requests-approved = As alterações foram aplicadas ao cadastro do leitor.
+detail-requests-denied = O pedido foi recusado e excluído.
+detail-requests-link = { $count ->
+    [one] Um leitor pediu para alterar seus dados.
+   *[other] { $count } leitores pediram para alterar seus dados.
+}
 patron-cpf = CPF
 patron-cpf-show = Mostrar CPF
 patron-date-of-birth = Nascimento
@@ -456,6 +477,7 @@ patron-error-cardnumber-taken = Outro leitor já tem essa carteirinha.
 patron-error-same-cardnumber = O leitor já tem essa carteirinha.
 patron-error-no-cardholder = Nenhum leitor tem ou teve essa carteirinha.
 patron-error-merge-itself = Essa é a carteirinha deste cadastro.
+patron-error-no-detail-request = Este leitor não tem pedido aguardando.
 patron-error-cpf-taken = Outro leitor já tem esse CPF.
 patron-error-unknown-category = Essa categoria não existe mais.
 patron-error-unknown-branch = Essa unidade não existe mais.

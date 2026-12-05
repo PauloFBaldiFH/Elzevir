@@ -109,6 +109,10 @@ enum AuditPayload<'a> {
     PasswordRecovery {
         patron: Option<PatronId>,
     },
+    Details {
+        patron: PatronId,
+        fields: Vec<&'a str>,
+    },
     Command(&'a WriteCommand),
 }
 
@@ -274,6 +278,11 @@ impl WriteCommand {
             Self::Patrons(
                 PatronCommand::SelfRegister(_) | PatronCommand::RegistrationRequest(_),
             ) => AuditPayload::Registration { rows: 1 },
+            // The fields, never their values (patron-account.md, item 52).
+            Self::Patrons(PatronCommand::Details(command)) => {
+                let (patron, fields) = command.audited();
+                AuditPayload::Details { patron, fields }
+            }
             // Without names: an outside guarantor is personal data (guarantors.md, item 8).
             Self::Patrons(PatronCommand::SetGuarantors { patron, guarantors }) => {
                 AuditPayload::Guarantors {
@@ -375,6 +384,7 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::SelfRegister(_)) => "patrons.self_register",
             Self::Patrons(PatronCommand::RegistrationRequest(request)) => request.kind(),
             Self::Patrons(PatronCommand::Enrolment(command)) => command.kind(),
+            Self::Patrons(PatronCommand::Details(command)) => command.kind(),
             Self::Circulation(command) => command.kind(),
             Self::Board(BoardCommand::Add(_)) => "board.add",
             Self::Board(BoardCommand::Update { .. }) => "board.update",

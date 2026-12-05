@@ -56,6 +56,7 @@ mod opac_holds;
 mod patron_account;
 mod patron_card;
 mod patron_cards;
+mod patron_details;
 mod patron_enrolment;
 mod patron_fields;
 mod patron_form;
@@ -150,6 +151,10 @@ pub struct WebConfig {
     /// Where a renewed enrolment's new period starts (docs/specs/circulation/patrons.md,
     /// item 27; Koha: `BorrowerRenewalPeriodBase`).
     pub enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase,
+    /// Whether patrons ask to change their details on the OPAC, and whether those apply
+    /// without the staff (docs/specs/opac/patron-account.md, items 47 and 50; Koha:
+    /// `OPACPatronDetails`, `AutoApprovePatronProfileSettings`); `None` when off.
+    pub patron_details: Option<bool>,
     /// The country and area code a typed mobile number is completed with
     /// (docs/specs/circulation/message-preferences.md, item 14).
     pub numbers: elzevir_domain::mobile_number::NumberDefaults,
@@ -169,6 +174,7 @@ impl Default for WebConfig {
             on_site_checkouts: false,
             record_local_use: false,
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
+            patron_details: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
         }
     }
@@ -194,6 +200,7 @@ pub struct AppState {
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
+    details: Option<Arc<dyn elzevir_app::patron_details::DetailRequests>>,
     drafts: Option<Arc<draft_station::Drafts>>,
     authority_sources: Option<Arc<dyn elzevir_app::authority_sources::AuthoritySource>>,
     oai: Option<OaiRepository>,
@@ -252,6 +259,7 @@ impl AppState {
             staff_profiles: None,
             pending: None,
             accounts: None,
+            details: None,
             drafts: None,
             authority_sources: None,
             oai: None,
@@ -443,6 +451,18 @@ impl AppState {
         accounts: Arc<dyn elzevir_app::patron_account::PatronAccounts>,
     ) -> Self {
         self.accounts = Some(accounts);
+        self
+    }
+
+    /// Connects the patrons' requests to change their details
+    /// (docs/specs/opac/patron-account.md, items 47 to 53). Without them `/conta/dados` and
+    /// the staff list answer 404.
+    #[must_use]
+    pub fn with_detail_requests(
+        mut self,
+        details: Arc<dyn elzevir_app::patron_details::DetailRequests>,
+    ) -> Self {
+        self.details = Some(details);
         self
     }
 }
@@ -647,6 +667,15 @@ fn patron_routes() -> Router<AppState> {
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
         .route("/conta/fiadores", post(opac_account::set_guarantor_view))
+        .route(
+            "/conta/dados",
+            get(patron_details::own_details).post(patron_details::ask_details),
+        )
+        .route("/equipe/leitores/alteracoes", get(patron_details::requests))
+        .route(
+            "/equipe/leitores/{id}/alteracoes",
+            post(patron_details::answer),
+        )
         .route(
             "/conta/entrar",
             get(patron_login::login_form).post(patron_login::log_in_patron),
