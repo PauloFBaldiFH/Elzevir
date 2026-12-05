@@ -186,6 +186,13 @@ struct MovedItem {
     holds: usize,
 }
 
+/// The answer to a Hub turned into a series (docs/specs/catalog/series.md, item 6).
+#[derive(Serialize)]
+struct SeriesMade {
+    /// The Works, now volumes of the series.
+    works: Vec<i64>,
+}
+
 /// The answer to a moved Instance (docs/specs/catalog/moving.md, item 25).
 #[derive(Serialize)]
 struct MovedInstance {
@@ -520,6 +527,10 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
         CatalogOutput::AuthorityUnlinked { works } => {
             Json(UnlinkedAuthority { works: works.len() }).into_response()
         }
+        CatalogOutput::HubTurnedSeries { works, .. } => Json(SeriesMade {
+            works: works.into_iter().map(|work| work.0).collect(),
+        })
+        .into_response(),
         CatalogOutput::InstanceAdded { instance, .. } => (
             StatusCode::CREATED,
             Json(Created {
@@ -568,8 +579,12 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             | CatalogRefusal::UnknownEntity(_)
             | CatalogRefusal::UnknownAgent(_)
             | CatalogRefusal::UnknownSubject(_)
-            | CatalogRefusal::UnknownItem(_),
+            | CatalogRefusal::UnknownItem(_)
+            | CatalogRefusal::UnknownHub(_),
         ))) => StatusCode::NOT_FOUND.into_response(),
+        Ok(Err(EditFailed::Refused(CatalogRefusal::HubWorksChanged(_)))) => {
+            StatusCode::CONFLICT.into_response()
+        }
         Ok(Err(EditFailed::Refused(refusal))) => match field_refusal(&refusal) {
             Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
             None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),

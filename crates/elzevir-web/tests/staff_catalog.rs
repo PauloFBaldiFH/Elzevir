@@ -287,6 +287,17 @@ fn app() -> Router {
 }
 
 fn state(editor: Arc<common::Editor>) -> AppState {
+    let families: Vec<Family> = (1..=35)
+        .map(|n| match n {
+            1 => family(1, "Dom Casmurro", true),
+            _ => family(n, &format!("Livro {n:03}"), false),
+        })
+        .collect();
+    state_with(editor, families)
+}
+
+/// The staff state over these families.
+fn state_with(editor: Arc<common::Editor>, families: Vec<Family>) -> AppState {
     let accounts = Accounts(vec![
         StaffAccount {
             id: StaffId(1),
@@ -303,12 +314,6 @@ fn state(editor: Arc<common::Editor>) -> AppState {
             active: true,
         },
     ]);
-    let families: Vec<Family> = (1..=35)
-        .map(|n| match n {
-            1 => family(1, "Dom Casmurro", true),
-            _ => family(n, &format!("Livro {n:03}"), false),
-        })
-        .collect();
     AppState::new(
         Arc::new(accounts),
         Arc::new(NoCounters),
@@ -2862,5 +2867,7 @@ async fn the_authority_form_links_the_approved_identifier() {
 #[path = "staff_catalog/moving.rs"]
 mod moving;
 
+#[path = "staff_catalog/series.rs"]
+mod series;
 #[path = "staff_catalog/unlinking.rs"]
 mod unlinking;

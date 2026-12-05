@@ -131,6 +131,31 @@ impl CatalogReader for Catalog {
         }))
     }
 
+    /// Hub 16 holds Works 202 and 203, volumes of a series.
+    fn series_hub(
+        &self,
+        id: elzevir_domain::catalog::HubId,
+    ) -> Result<Option<elzevir_app::hub_series::SeriesHub>, CatalogReadError> {
+        use elzevir_app::hub_series::{SeriesHub, SeriesWork};
+        Ok((id.0 == 16).then(|| SeriesHub {
+            hub: id,
+            version: 1,
+            title: "Diary of a wimpy kid".to_owned(),
+            works: vec![
+                SeriesWork {
+                    work: WorkId(202),
+                    version: 1,
+                    title: "Diário de um banana : um romance em quadrinhos".to_owned(),
+                },
+                SeriesWork {
+                    work: WorkId(203),
+                    version: 1,
+                    title: "Diário de um banana : Rodrick é o cara".to_owned(),
+                },
+            ],
+        }))
+    }
+
     fn move_work(
         &self,
         id: WorkId,
@@ -363,6 +388,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 first.version
             }
+            Edit::HubToSeries(change) => change.version,
             Edit::Statements(edit) => edit.row_version,
             Edit::Agent(update) => {
                 if renamed_to_taken(&update.changes) {
@@ -807,6 +833,10 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             from: InstanceId(10),
             to: movement.to,
             holds: 1,
+        },
+        Edit::HubToSeries(change) => CatalogOutput::HubTurnedSeries {
+            hub: change.hub,
+            works: change.volumes.iter().map(|volume| volume.work).collect(),
         },
         Edit::MoveInstance(movement) => CatalogOutput::InstanceMoved {
             instance: movement.instance,

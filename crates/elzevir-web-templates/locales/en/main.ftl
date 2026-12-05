@@ -2436,3 +2436,19 @@ unlink-stale = Someone else changed one of these Works. Reload the page and try 
 unlink-failed = The authority could not be unlinked. Try again.
 unlink-error-not-linked = A Work no longer names this authority. Reload the page.
 unlink-error-nothing = Choose a Work.
+
+## Turning a Hub into a series (docs/specs/catalog/series.md)
+series-warning = Different titles in one language: these may be volumes of a series.
+series-button = It is a series…
+series-button-label = Turn this Hub into a series whose volumes are its Works
+series-title = Turn into a series
+series-explain = Each Work leaves the Hub and becomes a volume of the series, with its own title. The Hub is deleted; Works, Instances, items and authorities stay.
+series-field-title = Series title
+series-volumes = Volumes
+series-field-number = Number in the series
+series-confirm = Turn into a series
+series-stale = The Hub or one of its Works changed since this dialog opened. Close it and open it again.
+series-failed = The series could not be saved. Try again.
+series-error-title = Type the series title.
+series-error-title-long = The series title is too long (2,000 characters at most).
+series-error-number = A number in the series is too long (64 characters at most).

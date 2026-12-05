@@ -87,6 +87,14 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             vec![instance(i.0), work(from.0), work(to.0)]
         }
         CatalogOutput::AuthorityUnlinked { works } => works.iter().map(|w| work(w.0)).collect(),
+        CatalogOutput::HubTurnedSeries { hub, works } => {
+            let mut entities = vec![EntityRef {
+                entity: EntityKind::Hub,
+                id: hub.0,
+            }];
+            entities.extend(works.iter().map(|w| work(w.0)));
+            entities
+        }
         CatalogOutput::Item(_) => match command {
             CatalogCommand::AddItem(new) => vec![instance(new.instance.0)],
             _ => Vec::new(),
@@ -215,6 +223,7 @@ fn change_of(command: &WriteCommand) -> Change {
             }
             .to_owned(),
         )]),
+        CatalogCommand::HubToSeries(_) => Change::Edited(vec![Part::Field("Series".to_owned())]),
         CatalogCommand::SaveItems(update) => Change::Items(update.rows.len()),
         CatalogCommand::AddItem(_) => Change::Items(1),
         CatalogCommand::ChangeItems(_) => Change::BatchItems,
