@@ -86,6 +86,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // the calendars, the loans and the transfers are not catalog content: a new table of theirs must not move the digest of an import.
         // The OAI-PMH datestamps follow the clock, not the records; the Koha keys are patrons'.
         // Report definitions, revisions and branch grants, and staff profiles, are staff configuration.
+        // The capture confirmations record a reviewer's decisions, and the capture scope is a
+        // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
          WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT GLOB 'repo_*' AND name NOT GLOB 'patron_field*'
            AND name NOT IN ('report_definitions', 'report_revisions', 'report_branch_grants', 'staff_profiles', 'staff_profile_permissions', 'staff_profile_members', 'disabled_staff', 'saved_lists', 'saved_list_families', 'patrons',
@@ -99,7 +101,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',
                             'board_notes',
                             'item_status_names', 'hold_cancellation_reasons',
-                            'instance_datestamps', 'koha_keys')
+                            'instance_datestamps', 'koha_keys',
+                            'capture_confirmations', 'capture_institution')
          ORDER BY name",
     )?;
     statement
