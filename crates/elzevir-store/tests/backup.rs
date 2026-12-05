@@ -128,7 +128,7 @@ fn inventory_report_migration_and_snapshot_keep_private_revisions() {
              ALTER TABLE loans DROP COLUMN auto_renew_result;
              ALTER TABLE patrons DROP COLUMN auto_renew;
              ALTER TABLE patrons DROP COLUMN guarantor_sees_checkouts;
-             ALTER TABLE patrons DROP COLUMN guarantor_sees_fines;
+             DROP TABLE capture_confirmations; DROP TABLE capture_institution; ALTER TABLE patrons DROP COLUMN guarantor_sees_fines;
              ALTER TABLE patron_categories DROP COLUMN guarantees_limit;
              ALTER TABLE patron_categories DROP COLUMN family_limit;
              DROP TABLE patron_guarantors; DROP TABLE patron_relationships;

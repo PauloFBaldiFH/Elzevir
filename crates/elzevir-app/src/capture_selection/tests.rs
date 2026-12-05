@@ -175,3 +175,38 @@ fn an_empty_replacement_cannot_leave_a_provenance_mark_on_an_absent_field() {
         );
     }
 }
+
+#[test]
+fn duplicate_review_uses_the_replacement_identifiers_of_the_final_preview() {
+    use crate::capture_matches::FinalIsbns;
+
+    let review = review(Some("Photo"), Some("Edition"));
+    let preview = review
+        .select_fields(
+            None,
+            FieldChoices {
+                isbns: Choice::Replace(vec!["978-85-359-1066-7".into()]),
+                ..choices()
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        FinalIsbns::from_preview(&preview).unwrap().keys(),
+        ["9788535910667"]
+    );
+    let without = review
+        .select_fields(
+            None,
+            FieldChoices {
+                isbns: Choice::Omit,
+                ..choices()
+            },
+        )
+        .unwrap();
+    assert!(
+        FinalIsbns::from_preview(&without)
+            .unwrap()
+            .keys()
+            .is_empty()
+    );
+}

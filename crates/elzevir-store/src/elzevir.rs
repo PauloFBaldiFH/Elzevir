@@ -84,14 +84,7 @@ impl CommandHandler for ElzevirHandler {
                     authorities,
                     catalog,
                 } = command.as_ref();
-                let actor: Option<i64> = tx
-                    .connection()
-                    .query_row(
-                        "SELECT actor FROM audit_log WHERE seq=?1",
-                        [tx.audit_seq()],
-                        |r| r.get(0),
-                    )
-                    .map_err(StoreError::from)?;
+                let actor = tx.actor();
                 let refused = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
                 if !mixed_permissions(tx.connection(), actor.ok_or_else(refused)?)?
                     || (patrons.is_none() && authorities.is_none() && catalog.is_none())
@@ -126,6 +119,7 @@ impl CommandHandler for ElzevirHandler {
             }
             WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
             WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
+            WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
             WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
             WriteCommand::Staff(StaffCommand::SetReportBranch {
                 login,
