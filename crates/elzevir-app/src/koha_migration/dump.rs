@@ -190,6 +190,9 @@ pub(super) enum Table {
     Transfers,
     /// `user_permissions`, the staff's sub-permissions (staff-profiles.md, item 16).
     UserPermissions,
+    /// `borrower_relationships`, the links of guarantees to guarantors (guarantors.md,
+    /// item 15).
+    Relationships,
 }
 
 /// The columns of `branchtransfers` kept (transfers.md, item 17).
@@ -206,9 +209,15 @@ const TRANSFERS: &[&str] = &[
 ];
 
 /// The preferences the switch reads from `systempreferences`; the others are
-/// `import-koha-prefs`' (transfers.md, item 14).
-pub(super) const READ_PREFERENCES: &[&str] =
-    &["UseBranchTransferLimits", "BranchTransferLimitsType"];
+/// `import-koha-prefs`' (transfers.md, item 14; guarantors.md, item 15).
+pub(super) const READ_PREFERENCES: &[&str] = &[
+    "UseBranchTransferLimits",
+    "BranchTransferLimitsType",
+    "ChildNeedsGuarantor",
+    "borrowerRelationship",
+    "NoIssuesChargeGuarantees",
+    "NoIssuesChargeGuarantorsWithGuarantees",
+];
 
 impl Table {
     /// The columns kept, lowercase as the grammar reads them.
@@ -220,6 +229,10 @@ impl Table {
                 "description",
                 "enrolmentperiod",
                 "enrolmentperioddate",
+                "category_type",
+                "can_be_guarantee",
+                "noissueschargeguarantees",
+                "noissueschargeguarantorswithguarantees",
             ],
             Self::Borrowers => BORROWER_COLUMNS,
             Self::Debarments => &["borrowernumber", "type", "expiration", "created"],
@@ -276,6 +289,7 @@ impl Table {
             Self::Preferences => &["variable", "value"],
             Self::Transfers => TRANSFERS,
             Self::UserPermissions => &["borrowernumber", "module_bit", "code"],
+            Self::Relationships => &["id", "guarantor_id", "guarantee_id", "relationship"],
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -308,6 +322,7 @@ impl Table {
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::Attributes
+            | Self::Relationships
             | Self::AuthorisedValues
             | Self::Rules
             | Self::RepeatableHolidays
@@ -346,6 +361,11 @@ const BORROWER_COLUMNS: &[&str] = &[
     "flags",
     "password",
     "autorenew_checkouts",
+    "contactname",
+    "contactfirstname",
+    "relationship",
+    "privacy_guarantor_checkouts",
+    "privacy_guarantor_fines",
 ];
 
 /// Columns of `borrowers` the Elzevir does not keep, counted for the report when filled
@@ -368,10 +388,7 @@ pub const LEFT_OUT_COLUMNS: &[&str] = &[
     "b_country",
     "b_email",
     "b_phone",
-    "contactname",
-    "contactfirstname",
     "contacttitle",
-    "relationship",
     "sex",
     "opacnote",
     "contactnote",
@@ -429,6 +446,7 @@ impl Target for KohaTables {
             "systempreferences" => Some(Table::Preferences),
             "branchtransfers" => Some(Table::Transfers),
             "user_permissions" => Some(Table::UserPermissions),
+            "borrower_relationships" => Some(Table::Relationships),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
