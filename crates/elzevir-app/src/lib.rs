@@ -23,6 +23,7 @@ pub mod creating;
 pub mod description;
 pub mod desk_day;
 pub mod drafts;
+pub mod duplicates;
 pub mod editing;
 pub mod export;
 pub mod expression;

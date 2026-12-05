@@ -298,6 +298,15 @@ fn state(editor: Arc<common::Editor>) -> AppState {
 
 /// The staff state over these families.
 fn state_with(editor: Arc<common::Editor>, families: Vec<Family>) -> AppState {
+    state_with_hits(editor, families, vec![hit(2)])
+}
+
+/// The state with these hits for every search.
+fn state_with_hits(
+    editor: Arc<common::Editor>,
+    families: Vec<Family>,
+    hits: Vec<SearchHit>,
+) -> AppState {
     let accounts = Accounts(vec![
         StaffAccount {
             id: StaffId(1),
@@ -319,7 +328,7 @@ fn state_with(editor: Arc<common::Editor>, families: Vec<Family>) -> AppState {
         Arc::new(NoCounters),
         OpacPorts {
             catalog: Arc::new(catalog_with_record()),
-            index: Arc::new(common::Index(vec![hit(2)])),
+            index: Arc::new(common::Index(hits)),
         },
         StaffPorts {
             listing: Arc::new(common::Families(families)),
@@ -2864,6 +2873,8 @@ async fn the_authority_form_links_the_approved_identifier() {
     );
 }
 
+#[path = "staff_catalog/duplicates.rs"]
+mod duplicates;
 #[path = "staff_catalog/moving.rs"]
 mod moving;
 

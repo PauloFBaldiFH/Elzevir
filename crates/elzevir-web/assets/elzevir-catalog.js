@@ -1075,16 +1075,24 @@ function newFromKey() {
   return from ? newInstance(from) : newFamily();
 }
 
-async function submitNew(form) {
+// A creation may be sent again from the duplicates panel: "Create anyway" repeats it as
+// confirmed, "Add as Instance of this Work" sends the Instance part to that Work
+// (criacao.md, items 33 and 34).
+const pendingCreation = new WeakMap();
+
+async function submitNew(form, options = {}) {
   clearErrors(form);
+  form.querySelector(".duplicates")?.remove();
+  const endpoint = options.endpoint ?? form.dataset.endpoint;
+  const body = options.body ?? createBody(form);
   const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
   let response;
   try {
-    response = await fetch(form.dataset.endpoint, {
+    response = await fetch(endpoint, {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
-      body: JSON.stringify(createBody(form)),
+      body: JSON.stringify(body),
     });
   } catch {
     showAlert(form, form.dataset.failed);
@@ -1095,7 +1103,9 @@ async function submitNew(form) {
     const answer = await response.json().catch(() => ({}));
     // Nothing is pending any more: the panel goes before the page moves.
     form.dataset.initial = JSON.stringify(snapshot(form));
-    if (form.dataset.create === "family") {
+    if (options.family) {
+      goTo(options.family);
+    } else if (form.dataset.create === "family") {
       remember(PREVIOUS, String(answer.instance));
       if (answer.family) location.assign(answer.family);
       else location.reload();
@@ -1103,6 +1113,10 @@ async function submitNew(form) {
       location.reload();
     }
     return;
+  }
+  if (response.status === 409) {
+    const answer = await response.json().catch(() => null);
+    if (answer?.duplicates) return showDuplicates(form, answer.duplicates, { endpoint, body, family: options.family });
   }
   if (response.status === 422) {
     const answer = await response.json().catch(() => null);
@@ -1112,6 +1126,37 @@ async function submitNew(form) {
   }
   showAlert(form, form.dataset.failed);
 }
+
+// The records the new one may repeat go above the form's buttons, never in its place.
+function showDuplicates(form, html, sent) {
+  pendingCreation.set(form, sent);
+  const actions = form.querySelector(".form-actions");
+  const holder = document.createElement("div");
+  holder.innerHTML = html;
+  const panel = holder.firstElementChild;
+  if (!panel) return;
+  if (actions) actions.before(panel);
+  else form.append(panel);
+  panel.querySelector(".duplicate-open, .duplicate-anyway")?.focus();
+}
+
+document.addEventListener("click", (event) => {
+  const button = event.target instanceof Element ? event.target.closest(".duplicates [data-action]") : null;
+  const form = button?.closest("form");
+  const sent = form ? pendingCreation.get(form) : null;
+  if (!button || !sent) return;
+  event.preventDefault();
+  if (button.dataset.action === "create-anyway") {
+    submitNew(form, { ...sent, body: { ...sent.body, confirmed: true } });
+  } else if (button.dataset.action === "use-work") {
+    const instance = form.querySelector('[data-part="instance"]');
+    submitNew(form, {
+      endpoint: `/equipe/acervo/obra/${encodeURIComponent(button.dataset.work)}/instancias`,
+      body: { changes: instance ? filled(instance) : [] },
+      family: button.dataset.family,
+    });
+  }
+});
 
 // The capture station (estacao-de-captura.md, items 1 to 6): it takes the place of the
 // form's blocks while open; every source is asked on its own, and each answer shows as
@@ -1590,18 +1635,33 @@ function showIsbn(input, answer) {
   else input.removeAttribute("aria-invalid");
   if (answer.value !== undefined && input.value !== answer.value) input.value = answer.value;
   const text = answer.error ?? answer.note;
-  if (!text || !row) return;
+  if (!row || (!text && !answer.existing)) return;
   const note = document.createElement("span");
   note.className = answer.error ? "isbn-note error" : "isbn-note";
-  note.setAttribute("role", answer.error ? "alert" : "status");
-  note.textContent = text;
+  note.setAttribute("role", answer.error || answer.existing ? "alert" : "status");
+  if (text) note.textContent = text;
+  if (answer.existing && !answer.error) {
+    const stored = document.createElement("span");
+    stored.className = "isbn-existing";
+    const link = document.createElement("a");
+    link.href = answer.existing.page;
+    link.target = "_blank";
+    link.rel = "noopener";
+    link.textContent = answer.existing.open;
+    const title = document.createElement("strong");
+    title.textContent = answer.existing.title;
+    stored.append(`${answer.existing.label} `, title, " ", link);
+    note.append(stored);
+  }
   row.append(note);
 }
 
 async function checkIsbn(input) {
   const round = ++isbnRound;
   try {
-    const response = await fetch(`/equipe/acervo/isbn?q=${encodeURIComponent(input.value)}`, { credentials: "same-origin" });
+    // A new Instance also asks whether the catalog has the ISBN (criacao.md, item 35).
+    const fresh = input.closest("form")?.dataset.create ? "&nova=1" : "";
+    const response = await fetch(`/equipe/acervo/isbn?q=${encodeURIComponent(input.value)}${fresh}`, { credentials: "same-origin" });
     if (!response.ok || round !== isbnRound) return;
     showIsbn(input, await response.json());
   } catch {
