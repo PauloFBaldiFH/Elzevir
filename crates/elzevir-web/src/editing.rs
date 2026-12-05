@@ -492,6 +492,7 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
     let actor = session.identity.id;
     let new_title = match &edit {
         Edit::NewRecord(record) => Some(record.work_title.clone()),
+        Edit::NewRelatedWork(new) => Some(new.record.work_title.clone()),
         _ => None,
     };
     let outcome = tokio::task::spawn_blocking(move || editor.apply(actor, edit)).await;

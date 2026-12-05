@@ -7,7 +7,7 @@ use axum::http::HeaderMap;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::NewRecord;
 use elzevir_app::description::{other_titles, physical_description, typed_notes};
-use elzevir_domain::catalog::{InstanceId, NoteKind};
+use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_domain::statement::{
     Description, Statement, Value, is_other_provision, is_other_title, is_typed_note,
 };
@@ -15,7 +15,7 @@ use elzevir_web_templates::{CardSummary, FieldValue, I18n, SummaryRow, SummarySh
 
 use crate::record_fields::{
     FieldsParams, Level, agent_key, identifier_key, joined, note_key, plain, read_record,
-    relation_key, subject_key, unknown_level,
+    related_titles, relation_values, subject_key, unknown_level,
 };
 use crate::staff::current_session;
 use crate::{AppState, render};
@@ -136,7 +136,7 @@ pub(crate) async fn card_summary(
     };
     let t = &state.inner.i18n;
     let rows = match level {
-        Level::Work => work_rows(t, &record),
+        Level::Work => work_rows(t, &record, &related_titles(&state, &record).await),
         Level::Instance => instance_rows(t, &record),
     };
     render(&CardSummary { rows })
@@ -161,7 +161,11 @@ fn texts<'a>(values: impl IntoIterator<Item = &'a String>) -> Vec<FieldValue> {
 }
 
 /// The Work's fields in the order of item 45b, after its title, which the block keeps.
-pub(crate) fn work_rows(t: &I18n, record: &NewRecord) -> Vec<SummaryRow> {
+pub(crate) fn work_rows(
+    t: &I18n,
+    record: &NewRecord,
+    titles: &[(WorkId, String)],
+) -> Vec<SummaryRow> {
     let label = |key: &str| t.get(key);
     let mut rows: Vec<Ranked> = [
         row(
@@ -173,17 +177,7 @@ pub(crate) fn work_rows(t: &I18n, record: &NewRecord) -> Vec<SummaryRow> {
         row(
             3,
             label("staff-fields-relations"),
-            record
-                .relations
-                .iter()
-                .map(|relation| FieldValue {
-                    text: t.get_numbers(
-                        "staff-relation-work",
-                        &[("id", u64::try_from(relation.work.0).unwrap_or_default())],
-                    ),
-                    qualifier: Some(t.get(relation_key(relation.kind))),
-                })
-                .collect(),
+            relation_values(t, record, titles),
             SummaryShape::Pair,
         ),
         row(

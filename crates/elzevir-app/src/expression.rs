@@ -8,13 +8,15 @@ use serde::{Deserialize, Serialize};
 use crate::catalog::{NewRecord, NewWorkRelation};
 use crate::editing::Edit;
 
-/// A Work and its first Instance added as another expression of the Work `of`.
+/// A Work and its first Instance added beside the stored Work `of`: as another expression
+/// in its Hub, or related to it. A contributor or subject with the heading of one of
+/// `of`'s names that same authority (item 25).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct NewExpression {
-    /// The stored Work the new one expresses the same work as.
+pub struct NewWorkBeside {
+    /// The stored Work the new one stands beside.
     pub of: WorkId,
-    /// The new Work and its first Instance. Its Hub is the one of `of`, so the writer
-    /// sets it and a Hub named here is ignored.
+    /// The new Work and its first Instance. The writer sets its Hub: the one of `of` for
+    /// an expression, none for a related Work.
     pub record: NewRecord,
 }
 
@@ -84,10 +86,11 @@ impl NewWorkKind {
         if let Some(kind) = relation {
             record.relations.push(NewWorkRelation { kind, work: of });
         }
+        let new = Box::new(NewWorkBeside { of, record });
         if self.joins_hub() {
-            Edit::NewExpression(Box::new(NewExpression { of, record }))
+            Edit::NewExpression(new)
         } else {
-            Edit::NewRecord(Box::new(record))
+            Edit::NewRelatedWork(new)
         }
     }
 }
@@ -152,12 +155,12 @@ mod tests {
     #[test]
     fn a_related_work_stays_out_of_any_hub() {
         let kind = NewWorkKind::Related(WorkRelationKind::ContinuationOf);
-        let Edit::NewRecord(record) = kind.edit(WorkId(4), record()) else {
+        let Edit::NewRelatedWork(new) = kind.edit(WorkId(4), record()) else {
             panic!("a related Work is a family of its own");
         };
-        assert_eq!(record.hub, None);
+        assert_eq!(new.record.hub, None);
         assert_eq!(
-            record.relations,
+            new.record.relations,
             vec![NewWorkRelation {
                 kind: WorkRelationKind::ContinuationOf,
                 work: WorkId(4)

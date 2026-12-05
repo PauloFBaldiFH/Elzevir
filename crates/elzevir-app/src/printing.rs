@@ -247,6 +247,7 @@ mod tests {
                 title: "Dom Casmurro".to_owned(),
                 main_contributor: Some((AgentKind::Person, "Assis, Machado de".to_owned())),
                 main_agent: None,
+                other_agents: Vec::new(),
                 classification: None,
                 languages: Vec::new(),
                 other_titles: Vec::new(),

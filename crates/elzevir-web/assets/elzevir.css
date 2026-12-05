@@ -502,7 +502,7 @@ main:has(.wide) { max-width: none; padding: 0; }
 .family-grid {
   position: relative;
   /* Column weights: Authorities, Hub, Work, Instance, Items. A level in focus changes them. */
-  --wa: 0.8fr; --wh: 0.7fr; --ww: 1.55fr; --wi: 1.7fr; --wx: 1.35fr;
+  --wa: 0.95fr; --wh: 0.8fr; --ww: 1.5fr; --wi: 1.65fr; --wx: 1.3fr;
   display: grid; grid-template-columns: var(--wa) var(--wh) var(--ww) var(--wi) var(--wx); gap: var(--catalog-gap);
   align-items: start;
   padding: 16px 0 26px;
@@ -549,10 +549,10 @@ main:has(.wide) { max-width: none; padding: 0; }
   border-radius: 14px;
   background: linear-gradient(to bottom, var(--card-tint), var(--card-bg) 40px);
   box-shadow: var(--shadow-card);
-  overflow-wrap: anywhere;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  overflow-wrap: break-word;
+  /* Fields fit the card's own width (listagem.md, item 45l). */
+  container-type: inline-size;
 }
-.card:hover { transform: translateY(-2px); box-shadow: 0 10px 22px -4px rgba(15, 23, 42, 0.12); }
 .card-auth { --card-border: var(--auth-border); --card-tint: var(--auth-bg); --pill-bg: var(--auth-pill); --pill-text: var(--auth-accent); }
 .card-hub { --card-border: var(--hub-border); --card-tint: var(--hub-bg); --pill-bg: var(--hub-pill); --pill-text: var(--hub-accent); border-style: dashed; }
 .card-work { --card-border: var(--work-border); --card-tint: var(--work-bg); --pill-bg: var(--work-pill); --pill-text: var(--work-accent); }
@@ -564,6 +564,7 @@ main:has(.wide) { max-width: none; padding: 0; }
   border-bottom: 1px solid rgba(148, 163, 184, 0.2);
 }
 .entity-pill {
+  min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
   padding: 2px 8px; border-radius: 6px;
   background: var(--pill-bg); color: var(--pill-text);
   font-size: 0.65rem; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase;
@@ -606,9 +607,7 @@ a.field-value:hover { text-decoration: underline; }
   background: var(--signal-bg, var(--card-bg)); color: var(--signal-text, var(--text-main));
   box-shadow: 0 2px 5px rgba(15, 23, 42, 0.04);
   font-size: 0.73rem; font-weight: 600; font-variant-numeric: tabular-nums;
-  transition: transform 0.14s ease, box-shadow 0.14s ease;
 }
-.item-pill:hover { transform: translateX(2px); box-shadow: 0 4px 10px rgba(15, 23, 42, 0.1); }
 .item-pill-text { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* The icon is the carrier (else the content) of the Instance, in the colour of the item's signal; the
    signal is written out beside it, so colour is never the only cue. */
@@ -655,7 +654,9 @@ a.chip-identifier:hover { text-decoration: underline; }
   .track-editions > .col-header + .col-header { display: none; }
   .track-auth { flex-direction: row; flex-wrap: wrap; }
   .track-auth > .col-header { flex-basis: 100%; }
-  .card:hover, .item-pill:hover { transform: none; }
+  /* Cards size their fields to their own width (container queries), so a card in
+     this wrapping row needs a basis of its own, not the width of its content. */
+  .track-auth > .card { flex: 1 1 12rem; }
 }
 /* Trail of the focused family (listagem.md, item 29). */
 .trail { padding: 12px 2px 0; font-size: 0.85rem; color: var(--text-muted); }
@@ -681,7 +682,6 @@ a.chip-identifier:hover { text-decoration: underline; }
 .card:has(.export-menu[open]) { z-index: 6; }
 /* Focus on one level of the open family (listagem.md, items 37 to 41): its column takes
    about 80 % of the width; the neighbours stay visible and linked. */
-.family-grid { transition: grid-template-columns 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
 .family-grid[data-focus] { --catalog-gap: 40px; }
 /* Columns beside the focused one show a glance: the badge and the first field. */
 .card.glance { padding: 10px; font-size: 0.82em; overflow-wrap: break-word; hyphens: auto; }
@@ -785,8 +785,12 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .card[data-level] { cursor: pointer; }
 .card[data-level]:focus-visible { outline: 3px solid var(--work-accent); outline-offset: 2px; }
 .card.focused { border-color: var(--pill-text); box-shadow: 0 26px 52px -12px rgba(15, 23, 42, 0.24), 0 0 0 2.5px color-mix(in srgb, var(--pill-text) 32%, transparent); }
-.dimmed { opacity: 0.35; transition: opacity 0.25s ease; }
-@media (prefers-reduced-motion: reduce) { .family-grid, .dimmed { transition: none; } }
+.dimmed { opacity: 0.35; }
+/* A lit chain (listagem.md, item 45j): at once, with no transition. */
+.family-grid[data-lit] .card[data-level]:not(.lit), .family-grid[data-lit] .item-pill:not(.lit) { opacity: 0.45; }
+.family-grid[data-lit] .card.lit:not(.focused) { border-color: var(--pill-text); box-shadow: 0 0 0 2px color-mix(in srgb, var(--pill-text) 22%, transparent), var(--shadow-card); }
+.family-grid[data-lit] .cords [data-from]:not(.lit) { opacity: 0.18; }
+.family-grid[data-lit] .cord-path.lit { stroke-width: 3; }
 
 /* Creating (docs/specs/catalog/record-creation.md, items 13 to 18). Outside a card, the panel
    and the button take the Work's colours, as a new record starts from its Work. */
@@ -817,7 +821,18 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 0.72rem; font-weight: 600; cursor: pointer;
 }
 .card-edit .badge-icon { width: 13px; height: 13px; }
+.card-edit { flex: none; }
+.card-auth .card-top, .card-hub .card-top, .card-work .card-top { flex-wrap: nowrap; }
+/* Narrow blocks keep one line: Edit shows its icon, pairs stack (listagem.md, item 45l). */
+@container (max-width: 15rem) { .card-edit-text { display: none; } .card-edit { padding: 3px 6px; } }
+@container (max-width: 21rem) { dl.card-summary { grid-template-columns: minmax(0, 1fr); } }
 .card-edit + .card-add { margin-left: 0; }
+/* Instance actions: pill and Edit on the first line, the other actions on one
+   line below, joined on one line once the block is wide (listagem.md, item 45l). */
+.card-actions { display: flex; flex-basis: 100%; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+.card-actions .card-add { margin-left: 0; }
+@container (min-width: 30rem) { .card-actions { flex-basis: auto; } }
+.card-hub .field-value.title-main { font-size: 0.85rem; line-height: 1.3; }
 .card-edit:hover, .card-edit:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 /* The record toolbar of an open family (listagem.md, item 45f). */
 .record-toolbar {

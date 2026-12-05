@@ -4,12 +4,12 @@
 
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::expression::NewExpression;
+use elzevir_app::expression::NewWorkBeside;
 use elzevir_app::listing::sort_key;
 use elzevir_domain::catalog::{HubId, InstanceId};
 use rusqlite::{OptionalExtension, params};
 
-use crate::catalog::{add_record_parts, record_changed, refused};
+use crate::catalog::{HeadingSource, add_record_parts_from, record_changed, refused};
 use crate::{CommandFailed, StoreError, WriteTx};
 
 /// Adds the new Work and its first Instance in the stored Work's Hub. A stored Work with
@@ -17,7 +17,7 @@ use crate::{CommandFailed, StoreError, WriteTx};
 /// version and its Instances' versions go up, since their pages now show the Hub.
 pub(crate) fn add_expression(
     tx: &WriteTx<'_>,
-    new: &NewExpression,
+    new: &NewWorkBeside,
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
     let stored: Option<(String, Option<i64>)> = connection
@@ -44,7 +44,8 @@ pub(crate) fn add_expression(
         .map_err(StoreError::from)?;
     let mut record = new.record.clone();
     record.hub = Some(hub);
-    let (work, instance, _) = add_record_parts(connection, &record)?;
+    let (work, instance, _) =
+        add_record_parts_from(connection, &record, HeadingSource::Beside(new.of.0))?;
     crate::catalog::reindex(tx, instance)?;
     Ok(CatalogOutput::ExpressionAdded {
         hub,
@@ -54,10 +55,40 @@ pub(crate) fn add_expression(
     })
 }
 
+/// Adds the new Work and its first Instance with its relation to the stored Work and no
+/// Hub, sharing the stored Work's authorities by heading.
+pub(crate) fn add_related_work(
+    tx: &WriteTx<'_>,
+    new: &NewWorkBeside,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let known = connection
+        .query_row(
+            "SELECT 1 FROM works WHERE id = ?1",
+            params![new.of.0],
+            |_| Ok(()),
+        )
+        .optional()
+        .map_err(StoreError::from)?;
+    if known.is_none() {
+        return Err(refused(CatalogRefusal::UnknownWork(new.of)));
+    }
+    let mut record = new.record.clone();
+    record.hub = None;
+    let (work, instance, items) =
+        add_record_parts_from(connection, &record, HeadingSource::Beside(new.of.0))?;
+    crate::catalog::reindex(tx, instance)?;
+    Ok(CatalogOutput::Record {
+        work,
+        instance,
+        items,
+    })
+}
+
 /// Creates a Hub titled `title` and puts the stored Work in it.
 fn join_new_hub(
     tx: &WriteTx<'_>,
-    new: &NewExpression,
+    new: &NewWorkBeside,
     title: &str,
 ) -> Result<HubId, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();

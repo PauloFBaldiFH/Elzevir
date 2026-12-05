@@ -299,6 +299,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::UpdateInstance(_)) => "catalog.update_instance",
             Self::Catalog(CatalogCommand::AddInstance(_)) => "catalog.add_instance",
             Self::Catalog(CatalogCommand::AddExpression(_)) => "catalog.add_expression",
+            Self::Catalog(CatalogCommand::AddRelatedWork(_)) => "catalog.add_related_work",
             Self::Catalog(CatalogCommand::SaveItems(_)) => "catalog.save_items",
             Self::Catalog(CatalogCommand::ChangeItems(_)) => "catalog.change_items",
             Self::Catalog(CatalogCommand::ChangeSavedList(_)) => "catalog.change_saved_list",
