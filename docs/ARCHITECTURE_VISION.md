@@ -82,7 +82,7 @@ The plan **adds** to the existing work, which remains in place.
 
 ### B.3 Core changes (task 1.5, part 3: migration 4, before 1.6, completed on 2026-11-12, [ADR 0002](adr/0002-hub-relationships-and-category.md))
 
-1. **`hubs`**: `id`, `title`, `extra`, `row_version`, and optional `works.hub_id` (`REFERENCES hubs`). In v1, imported records never create a Hub on their own. A Hub is created from a uniform title (`130`/`240`) only when 1.6 makes that decision with a test, or manually.
+1. **`hubs`**: `id`, `title`, `extra`, `row_version`, and optional `works.hub_id` (`REFERENCES hubs`). In v1, imported records never create a Hub on their own. A Hub is created from a uniform title (`130`/`240`) only when 1.6 makes that decision with a test, or manually. Since 2026-12-05 (Paulo), import does it: a uniform title joins or creates its Hub ([MARC21 mapping](specs/catalog/marc21-mapping.md), §1.2).
 2. **`work_relations`**: `(work_id, kind, related_work_id, position)` with `kind` as a stable domain `enum` (`TranslationOf`, `AdaptationOf`, `HasPart`...).
 3. **`material_type`** as a stable domain `enum` (`Book`, `Map`, `Score`, `Audiovisual`, `Digital`, `Periodical`, ...) in `works` and `instances`. During import, it comes from leader positions 6/7 and `008`/`007` (task 1.6), with Koha item type excluded.
 4. **`IdentifierKind::Doi`** (and whatever else 1.6 identifies, such as `ISMN`).

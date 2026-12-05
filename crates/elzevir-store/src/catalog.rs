@@ -3,9 +3,9 @@
 
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
-    CodeLists, InstanceView, ItemData, ItemState, ItemStatus, ItemView, Movement, NamePart,
-    NewContribution, NewIdentifier, NewInstance, NewInstanceOfWork, NewNote, NewRecord, NewSubject,
-    NewWorkRelation, RecentInstance,
+    CodeLists, HubLink, InstanceView, ItemData, ItemState, ItemStatus, ItemView, Movement,
+    NamePart, NewContribution, NewIdentifier, NewInstance, NewInstanceOfWork, NewNote, NewRecord,
+    NewSubject, NewWorkRelation, RecentInstance,
 };
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::history::touched;
@@ -252,6 +252,46 @@ pub(crate) fn remember_item(
     Ok(())
 }
 
+/// The Hub of `title` and of the record's main entry: the oldest stored Hub whose sort
+/// key is the title's and that holds a Work with the same main entry (or, for a record
+/// with none, a Work with none), else a new Hub of that title (marc21-mapping.md, §1.2).
+fn titled_hub(
+    connection: &Connection,
+    title: &str,
+    record: &NewRecord,
+) -> Result<i64, CommandFailed<WriteRefusal>> {
+    let main_entry = record
+        .contributions
+        .iter()
+        .find(|contribution| contribution.primary)
+        .map_or("", |contribution| contribution.heading.as_str());
+    let key = sort_key(title);
+    let found: Option<i64> = connection
+        .query_row(
+            "SELECT hubs.id FROM hubs WHERE hubs.sort_key = ?1 AND EXISTS (
+                 SELECT 1 FROM works
+                 LEFT JOIN contributions ON contributions.work_id = works.id
+                                        AND contributions.is_primary = 1
+                 LEFT JOIN agents ON agents.id = contributions.agent_id
+                 WHERE works.hub_id = hubs.id AND coalesce(agents.heading, '') = ?2)
+             ORDER BY hubs.id LIMIT 1",
+            params![key, main_entry],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(StoreError::from)?;
+    if let Some(hub) = found {
+        return Ok(hub);
+    }
+    connection
+        .execute(
+            "INSERT INTO hubs (title, sort_key) VALUES (?1, ?2)",
+            params![title, key],
+        )
+        .map_err(StoreError::from)?;
+    Ok(connection.last_insert_rowid())
+}
+
 /// Stores the Work, its Instance, the source record and the match keys, without Items.
 pub(crate) fn add_work_and_instance(
     connection: &Connection,
@@ -266,11 +306,16 @@ fn add_work_and_instance_from(
     record: &NewRecord,
     source: HeadingSource<'_>,
 ) -> Result<(WorkId, InstanceId), CommandFailed<WriteRefusal>> {
-    if let Some(hub) = record.hub
-        && !exists(connection, "SELECT 1 FROM hubs WHERE id = ?1", hub.0)?
-    {
-        return Err(refused(CatalogRefusal::UnknownHub(hub)));
-    }
+    let hub = match &record.hub {
+        Some(HubLink::Stored(hub)) => {
+            if !exists(connection, "SELECT 1 FROM hubs WHERE id = ?1", hub.0)? {
+                return Err(refused(CatalogRefusal::UnknownHub(*hub)));
+            }
+            Some(hub.0)
+        }
+        Some(HubLink::Titled(title)) => Some(titled_hub(connection, title, record)?),
+        None => None,
+    };
     let scheme = optional_term(
         connection,
         Vocabulary::ClassificationScheme,
@@ -283,7 +328,7 @@ fn add_work_and_instance_from(
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
             params![
                 record.work_title,
-                record.hub.map(|hub| hub.0),
+                hub,
                 record.classification,
                 scheme,
                 record.summary,

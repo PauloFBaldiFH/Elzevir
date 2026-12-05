@@ -4,8 +4,8 @@
 use std::num::NonZeroUsize;
 
 use elzevir_app::catalog::{
-    AuthorityLink, CatalogReadError, ItemData, NewContribution, NewIdentifier, NewInstance,
-    NewNote, NewRecord, NewSubject, NewWorkRelation,
+    AuthorityLink, CatalogReadError, HubLink, ItemData, NewContribution, NewIdentifier,
+    NewInstance, NewNote, NewRecord, NewSubject, NewWorkRelation,
 };
 use elzevir_app::export::{RecordSource, StoredRecord};
 use elzevir_app::rdf::HeldItem;
@@ -162,7 +162,7 @@ fn stored(c: &Connection, head: Head) -> Result<StoredRecord, ReadFailure> {
     let record = NewRecord {
         work_title: head.work_title,
         work_description: read_description(c, subject(EntityKind::Work, head.work))?,
-        hub: head.hub.map(HubId),
+        hub: head.hub.map(|hub| HubLink::Stored(HubId(hub))),
         relations,
         classification: head.classification,
         classification_scheme: head.classification_scheme,

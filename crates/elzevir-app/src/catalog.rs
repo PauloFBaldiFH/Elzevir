@@ -415,6 +415,29 @@ pub struct RefusedItem {
     pub refusal: CatalogRefusal,
 }
 
+/// The Hub a new Work joins (`bf:expressionOf`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(untagged)]
+pub enum HubLink {
+    /// A stored Hub.
+    Stored(HubId),
+    /// The Hub of this title (a uniform title, MARC `130`/`240` at the edge) and of the
+    /// record's main entry: the store joins the Hub that has both, else creates it
+    /// ([MARC21 mapping](../../../docs/specs/catalog/marc21-mapping.md)).
+    Titled(String),
+}
+
+impl HubLink {
+    /// The stored Hub, if this link names one.
+    #[must_use]
+    pub fn stored(&self) -> Option<HubId> {
+        match self {
+            Self::Stored(hub) => Some(*hub),
+            Self::Titled(_) => None,
+        }
+    }
+}
+
 /// A new Work with its first Instance.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NewRecord {
@@ -424,7 +447,7 @@ pub struct NewRecord {
     #[serde(default)]
     pub work_description: Description,
     /// The Hub the Work belongs to, if any.
-    pub hub: Option<HubId>,
+    pub hub: Option<HubLink>,
     /// Relations from this Work to existing Works, in order.
     pub relations: Vec<NewWorkRelation>,
     /// Classification number, such as a DDC number.

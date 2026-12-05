@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_app::catalog::{ItemData, NewRecord};
+use elzevir_app::catalog::{HubLink, ItemData, NewRecord};
 use elzevir_app::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
 use elzevir_marc::{Field, Limits, Record, RecordRef};
 
@@ -462,7 +462,9 @@ const KNOWN_DIFFERENCES: &[(&str, usize, Gap)] = &[
     ("240 punctuation", 1, Gap::Punctuation),
     (
         "240/ind1",
-        9,
+        // Ten since a Hub's uniform title is written even when it repeats the main
+        // title (marc21-mapping.md, §1.5).
+        10,
         Gap::Pending("printed or displayed not mapped"),
     ),
     (
@@ -840,6 +842,24 @@ fn differences(original: &Record, written: &Record) -> Vec<String> {
         found.push("order".to_owned());
     }
     found
+}
+
+#[test]
+fn a_uniform_title_hub_survives_export_and_import() {
+    let mut titled = 0;
+    for (position, (_, record)) in records().iter().enumerate() {
+        let before = model(record);
+        if matches!(before.hub, Some(HubLink::Titled(_))) {
+            titled += 1;
+        }
+        // Written from the model alone, and over the source record.
+        let alone = model(&bibframe_to_marc(&before, None));
+        assert_eq!(alone.hub, before.hub, "{position}");
+        let over = model(&bibframe_to_marc(&before, Some(record)));
+        assert_eq!(over.hub, before.hub, "{position}");
+    }
+    // The corpus has one `130` and fourteen `240` (translations).
+    assert_eq!(titled, 15);
 }
 
 #[test]

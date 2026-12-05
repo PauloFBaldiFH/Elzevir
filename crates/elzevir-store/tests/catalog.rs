@@ -369,7 +369,7 @@ fn hubs_relations_and_materials_read_back() {
     };
     let (original, original_instance) = add_record(&store, "Dom Casmurro");
     let mut translation = record("Dom Casmurro (English)");
-    translation.hub = Some(hub);
+    translation.hub = Some(elzevir_app::catalog::HubLink::Stored(hub));
     translation.relations = vec![NewWorkRelation {
         kind: WorkRelationKind::TranslationOf,
         work: original,
@@ -413,7 +413,7 @@ fn records_pointing_to_missing_hubs_or_works_are_refused() {
     let dir = tempfile::tempdir().unwrap();
     let store = open(&dir);
     let mut with_hub = record("x");
-    with_hub.hub = Some(HubId(7));
+    with_hub.hub = Some(elzevir_app::catalog::HubLink::Stored(HubId(7)));
     assert_eq!(
         run(&store, CatalogCommand::AddRecord(Box::new(with_hub))),
         refusal(CatalogRefusal::UnknownHub(HubId(7)))
