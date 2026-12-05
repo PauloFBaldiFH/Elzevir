@@ -69,6 +69,9 @@ pub(crate) enum Event {
     NoticesSendFailed {
         by: &'static str,
     },
+    /// The mail of a password recovery did not go; never the address or the link
+    /// (docs/specs/opac/patron-account.md, item 31).
+    RecoveryMailFailed,
     /// One draft source answered the capture station (estacao-de-captura.md, item 15):
     /// its position in `elzevir.toml`, never its name or the query.
     DraftSourceAnswered {
@@ -102,6 +105,10 @@ pub(crate) fn oai_request(instance: &str, event: &elzevir_web::OaiEvent) {
 }
 
 /// Records a known event with the identity generated for this execution.
+fn recovery_mail_failed(instance: &str) {
+    tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.recovery_mail_failed", "password recovery mail not sent; the link was taken back");
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted => {
@@ -197,6 +204,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::NoticesSendFailed { by } => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "notices.send_failed", by, "notices not sent; tried again in 15 minutes");
         }
+        Event::RecoveryMailFailed => recovery_mail_failed(instance),
         Event::RuntimeCleanupFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "runtime.cleanup_failed", "runtime metadata cleanup failed");
         }

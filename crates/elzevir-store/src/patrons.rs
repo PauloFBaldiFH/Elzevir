@@ -116,6 +116,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
             crate::koha_guarantors::apply(tx.connection(), batch)?
         }
         PatronCommand::ImportSheet(import) => crate::patron_sheet::apply(tx.connection(), import)?,
+        PatronCommand::Recovery(command) => {
+            crate::password_recovery::apply(tx.connection(), command)?
+        }
     };
     Ok(WriteOutput::Patrons(output))
 }

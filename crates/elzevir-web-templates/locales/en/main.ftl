@@ -1686,6 +1686,26 @@ opac-sign-out = Sign out
 opac-login-invalid = Card number or password is wrong.
 opac-login-locked = Too many attempts; try again later.
 opac-login-unavailable = Sign-in is unavailable right now; try again shortly.
+opac-password-forgot = Forgot your password?
+opac-password-ask-hint = Type your card number or your e-mail address. If they belong to an account with an e-mail address, we send a link to choose a new password.
+opac-password-who = Card number or e-mail
+opac-password-ask = Send the link
+opac-password-sent = If this card number or e-mail belongs to an account with an e-mail address, a link to choose a new password is on its way. It works once, for 2 days.
+opac-password-back = Back to sign in
+opac-password-choose = Choose a new password
+patron-password-hint-own = At least 8 characters, and not your card number or your ID number.
+opac-password-repeat = Repeat the password
+opac-password-save = Save the password
+opac-password-mismatch = The two passwords are not the same.
+opac-password-gone = This link no longer works. Ask for a new one.
+opac-password-ask-again = Ask for a new link
+opac-password-done = Your password changed. You can sign in with it now.
+opac-password-mail-subject = Choose a new password for the library catalog
+opac-password-mail-body = Someone asked to change the password of your library account. To choose a new one, open this link within 2 days:
+
+    { $link }
+
+    The link works once. If you did not ask for it, ignore this message: your password stays as it is.
 opac-account-branch = Library
 opac-account-category = Category
 opac-account-expires = Enrolment valid until

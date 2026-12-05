@@ -85,6 +85,7 @@ mod notice_destinations;
 mod notices;
 mod oai;
 mod overdue_fines;
+mod password_recovery;
 mod patron_desk;
 mod patron_export;
 mod patron_fields;

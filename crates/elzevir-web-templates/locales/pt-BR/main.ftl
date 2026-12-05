@@ -1166,6 +1166,26 @@ opac-sign-out = Sair
 opac-login-invalid = Número do cartão ou senha incorretos.
 opac-login-locked = Muitas tentativas; tente de novo mais tarde.
 opac-login-unavailable = A entrada está indisponível agora; tente de novo em instantes.
+opac-password-forgot = Esqueceu a senha?
+opac-password-ask-hint = Digite o número da sua carteirinha ou o seu e-mail. Se forem de uma conta com e-mail, enviamos um link para escolher uma nova senha.
+opac-password-who = Carteirinha ou e-mail
+opac-password-ask = Enviar o link
+opac-password-sent = Se esta carteirinha ou este e-mail forem de uma conta com e-mail, um link para escolher uma nova senha está a caminho. Ele funciona uma vez, durante 2 dias.
+opac-password-back = Voltar para a entrada
+opac-password-choose = Escolha uma nova senha
+patron-password-hint-own = Pelo menos 8 caracteres, e não o número da carteirinha nem o CPF.
+opac-password-repeat = Repita a senha
+opac-password-save = Salvar a senha
+opac-password-mismatch = As duas senhas não são iguais.
+opac-password-gone = Este link não funciona mais. Peça um novo.
+opac-password-ask-again = Pedir um novo link
+opac-password-done = Sua senha foi trocada. Você já pode entrar com ela.
+opac-password-mail-subject = Escolha uma nova senha para o catálogo da biblioteca
+opac-password-mail-body = Alguém pediu para trocar a senha da sua conta na biblioteca. Para escolher uma nova, abra este link em até 2 dias:
+
+    { $link }
+
+    O link funciona uma vez. Se não foi você quem pediu, ignore esta mensagem: sua senha continua a mesma.
 opac-account-branch = Biblioteca
 opac-account-category = Categoria
 opac-account-expires = Inscrição válida até

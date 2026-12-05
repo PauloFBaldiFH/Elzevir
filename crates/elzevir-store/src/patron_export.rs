@@ -89,6 +89,12 @@ const LISTS: &[(&str, &str)] = &[
         "telegram_links",
         "SELECT * FROM telegram_links WHERE patron_id = ?1",
     ),
+    // A pending link to choose a password, without the key's hash (patron-account.md,
+    // item 34).
+    (
+        "password_recovery",
+        "SELECT asked_at, valid_until FROM patron_password_recovery WHERE patron_id = ?1",
+    ),
     // The patron's guarantors and guarantees, by card number (guarantors.md, item 7).
     (
         "guarantors",
