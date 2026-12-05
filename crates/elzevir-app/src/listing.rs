@@ -157,6 +157,8 @@ pub struct FamilyWork {
     pub main_contributor: Option<(AgentKind, String)>,
     /// The main contributor's agent, which its authority block edits.
     pub main_agent: Option<AgentId>,
+    /// Its other contributors, each agent once, in contribution order.
+    pub other_agents: Vec<ShownAgent>,
     /// Classification number.
     pub classification: Option<String>,
     /// Language codes, in order.
@@ -175,6 +177,17 @@ pub struct FamilyWork {
     pub subjects: Vec<ShownSubject>,
     /// Its Instances, in id order.
     pub instances: Vec<FamilyInstance>,
+}
+
+/// A contributor of a Work besides its main one, as the authorities column shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ShownAgent {
+    /// The agent.
+    pub id: AgentId,
+    /// What kind of agent it is.
+    pub kind: AgentKind,
+    /// Its heading.
+    pub heading: String,
 }
 
 /// A subject of a Work as the listing shows it, and as the authorities column edits it.
@@ -389,6 +402,8 @@ pub struct WorkRow {
     pub main_contributor: Option<(AgentKind, String)>,
     /// The main contributor's agent, which its authority block edits.
     pub main_agent: Option<AgentId>,
+    /// Its other contributors, each agent once, in contribution order.
+    pub other_agents: Vec<ShownAgent>,
     /// Classification number.
     pub classification: Option<String>,
     /// Language codes.
@@ -403,9 +418,10 @@ pub struct WorkRow {
     pub summary: Option<String>,
     /// Its geographic coverage (`bf:geographicCoverage`), as labels.
     pub coverage: Vec<String>,
-    /// The first [`SUBJECTS_PER_WORK`] subjects.
+    /// All its subjects, in order: the canvas gives each its authority block, and the
+    /// listing line shows the first [`SUBJECTS_PER_WORK`].
     pub subjects: Vec<ShownSubject>,
-    /// How many subjects are not shown.
+    /// How many subjects the listing line does not show.
     pub more_subjects: usize,
     /// Its Instances.
     pub instances: Vec<InstanceRow>,
@@ -638,13 +654,13 @@ pub fn row(family: Family, found: &[InstanceId]) -> FamilyRow {
 
 fn work_row(work: FamilyWork, found: &[InstanceId]) -> WorkRow {
     let more_subjects = work.subjects.len().saturating_sub(SUBJECTS_PER_WORK);
-    let mut subjects = work.subjects;
-    subjects.truncate(SUBJECTS_PER_WORK);
+    let subjects = work.subjects;
     WorkRow {
         id: work.id,
         title: work.title,
         main_contributor: work.main_contributor,
         main_agent: work.main_agent,
+        other_agents: work.other_agents,
         classification: work.classification,
         languages: work.languages,
         other_titles: work.other_titles,
@@ -1126,6 +1142,29 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_row_keeps_every_subject_for_the_canvas_and_counts_the_ones_its_line_hides() {
+        let mut family = work_family(1, &[10]);
+        let headings = ["A", "B", "C", "D", "E"];
+        family.works[0].subjects = headings
+            .iter()
+            .zip(1..)
+            .map(|(heading, id)| ShownSubject {
+                id: SubjectId(id),
+                kind: SubjectKind::Topic,
+                heading: (*heading).to_owned(),
+            })
+            .collect();
+        let row = row(family, &[]);
+        let shown: Vec<&str> = row.works[0]
+            .subjects
+            .iter()
+            .map(|s| s.heading.as_str())
+            .collect();
+        assert_eq!(shown, headings);
+        assert_eq!(row.works[0].more_subjects, 2);
+    }
+
     fn work_family(work: i64, instances: &[i64]) -> Family {
         Family {
             cursor: FamilyCursor {
@@ -1138,6 +1177,7 @@ mod tests {
                 title: String::new(),
                 main_contributor: None,
                 main_agent: None,
+                other_agents: Vec::new(),
                 classification: None,
                 languages: Vec::new(),
                 other_titles: Vec::new(),

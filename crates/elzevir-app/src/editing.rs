@@ -29,7 +29,10 @@ pub enum Edit {
     NewInstance(Box<NewInstanceOfWork>),
     /// A new Work and its first Instance as another expression of a stored Work, in its
     /// Hub (docs/specs/catalog/record-creation.md, items 23 to 28).
-    NewExpression(Box<crate::expression::NewExpression>),
+    NewExpression(Box<crate::expression::NewWorkBeside>),
+    /// A new Work and its first Instance related to a stored Work, outside any Hub
+    /// (docs/specs/catalog/record-creation.md, items 23 to 28).
+    NewRelatedWork(Box<crate::expression::NewWorkBeside>),
     /// A batch of an Instance's Items (docs/specs/catalog/items.md).
     Items(Box<ItemsUpdate>),
     /// Every Item of the selected families' Instances (docs/specs/catalog/batch.md,

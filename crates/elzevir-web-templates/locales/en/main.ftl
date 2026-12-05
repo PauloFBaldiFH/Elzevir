@@ -338,6 +338,7 @@ authority-from = From
 link-error-no-instance = The Work has no Instance to give a place of publication.
 link-error-already-linked = The Work already names this authority in this role.
 staff-cord-written-by = written by
+staff-cord-contributor = contribution
 staff-cord-about = about
 staff-badge-work = Work
 staff-badge-instance = Instance
