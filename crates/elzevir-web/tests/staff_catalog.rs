@@ -1228,6 +1228,175 @@ async fn an_open_family_shows_every_filled_field_of_its_blocks_in_reading_order(
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 }
 
+#[tokio::test]
+async fn an_open_family_has_a_record_toolbar_column_adds_and_edit_apart_from_focus() {
+    let app = app();
+    // Ana catalogues: the toolbar, the column adds and an Edit button on each block.
+    let ana = signed_in(&app).await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(
+        page.contains(r#"<div class="record-toolbar" role="toolbar" aria-label="Record actions">"#)
+    );
+    assert!(page.contains(r#"<span class="record-node">bf:Work/1</span>"#));
+    assert!(page.contains(r#"<a class="tool-btn" href="/equipe/acervo/importar">"#));
+    assert!(page.contains(
+        r#"href="/equipe/acervo/lote/marc?format=marcxml&amp;head=w1" download>MARCXML</a>"#
+    ));
+    assert!(page.contains(r#"data-action="family-to-list" data-head="w1""#));
+    assert!(page.contains(r#"data-history="/equipe/acervo/obra/1/historico""#));
+    // What is still to come is shown, disabled.
+    assert!(page.contains(
+        r#"<button type="button" class="tool-btn tool-ai" disabled title="Coming soon">"#
+    ));
+    assert!(
+        page.contains(r#"class="card-add add-instance" data-action="new-instance" data-from="10""#)
+    );
+    assert!(page.contains(
+        r#"class="card-add add-item" data-action="edit-items" data-from="10" data-pick="focused""#
+    ));
+    assert!(page.contains(r#"<button type="button" class="card-edit" data-action="edit-block" title="Edit this block">"#));
+    // The toolbar is not part of the <summary>, so its buttons never toggle the family.
+    let (summary, _) = page.split_once("</summary>").unwrap();
+    assert!(!summary.contains("record-toolbar"));
+
+    // Bia only reads: no import, history, adds or Edit.
+    let bia = signed_in_as(&app, "bia").await;
+    let read_only = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
+    assert!(read_only.contains("record-toolbar"));
+    assert!(!read_only.contains("/equipe/acervo/importar"));
+    assert!(!read_only.contains("data-history="));
+    assert!(!read_only.contains("card-edit"));
+    assert!(!read_only.contains("add-instance"));
+    assert!(!read_only.contains("add-work"));
+}
+
+#[tokio::test]
+async fn plus_work_offers_the_relations_and_puts_an_expression_in_a_hub() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(page.contains(r#"class="card-add add-work" data-action="new-work" data-from="10""#));
+
+    // The form names the stored Work and asks how the new one stands to it.
+    let form = body(
+        send(
+            &app,
+            get("/equipe/acervo/instancia/10/nova-obra", Some(&ana), None),
+        )
+        .await,
+    )
+    .await;
+    assert!(form.contains(r#"data-endpoint="/equipe/acervo/obra/1/obras" data-create="family""#));
+    assert!(form.contains("How the new Work stands to <cite>Dom Casmurro</cite>"));
+    assert!(form.contains(r#"<input type="radio" name="relation" value="expressionOf" checked>"#));
+    for property in [
+        "translationOf",
+        "derivativeOf",
+        "partOf",
+        "supplementTo",
+        "continues",
+    ] {
+        assert!(
+            form.contains(&format!(r#"value="{property}">"#)),
+            "{property}"
+        );
+    }
+    // The creator carries over, marked; the stored title does not fill the new one.
+    assert!(
+        form.contains(r#"data-change="Contributions" data-error="contributions" data-inherited"#)
+    );
+    assert!(form.contains("Assis, Machado de"));
+    assert!(form.contains(r#"<span class="inherited-mark">from the stored Work</span>"#));
+    assert!(!form.contains(r#"value="Dom Casmurro""#));
+
+    let token = page_token(&app, &ana).await;
+    let translation = r#"{"relation": "translationOf", "work": [{"Title": "Dom Casmurro (English)"}], "instance": []}"#;
+    let created = send(
+        &app,
+        post_json(
+            "/equipe/acervo/obra/1/obras",
+            Some(&ana),
+            Some(&token),
+            translation,
+        ),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    // The page that starts at the Hub's family.
+    assert_eq!(
+        body(created).await,
+        r#"{"instance":904,"family":"/equipe/acervo?after=h6.dom%20casmurro#f-h7"}"#
+    );
+    {
+        let edits = editor.0.lock().unwrap();
+        let Some((_, Edit::NewExpression(new))) = edits.last() else {
+            panic!("not an expression");
+        };
+        assert_eq!(new.of, WorkId(1));
+        assert_eq!(new.record.work_title, "Dom Casmurro (English)");
+        assert_eq!(new.record.relations.len(), 1);
+    }
+
+    // A continuation is a family of its own, with no Hub.
+    let continuation =
+        r#"{"relation": "continues", "work": [{"Title": "Dom Casmurro II"}], "instance": []}"#;
+    let created = send(
+        &app,
+        post_json(
+            "/equipe/acervo/obra/1/obras",
+            Some(&ana),
+            Some(&token),
+            continuation,
+        ),
+    )
+    .await;
+    assert_eq!(created.status(), StatusCode::CREATED);
+    assert!(matches!(
+        editor.0.lock().unwrap().last(),
+        Some((_, Edit::NewRecord(record))) if record.hub.is_none() && record.relations.len() == 1
+    ));
+}
+
+#[tokio::test]
+async fn plus_work_refuses_an_unknown_relation_or_work_and_readers() {
+    let app = app();
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    let translation = r#"{"relation": "translationOf", "work": [{"Title": "Dom Casmurro (English)"}], "instance": []}"#;
+    let unknown = r#"{"relation": "relatedTo", "work": [{"Title": "X"}], "instance": []}"#;
+    let refused = send(
+        &app,
+        post_json(
+            "/equipe/acervo/obra/1/obras",
+            Some(&ana),
+            Some(&token),
+            unknown,
+        ),
+    )
+    .await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(body(refused).await.contains(r#""field":"relation""#));
+    let missing = send(
+        &app,
+        post_json(
+            "/equipe/acervo/obra/404/obras",
+            Some(&ana),
+            Some(&token),
+            translation,
+        ),
+    )
+    .await;
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    let bia = signed_in_as(&app, "bia").await;
+    let forbidden = send(
+        &app,
+        get("/equipe/acervo/instancia/10/nova-obra", Some(&bia), None),
+    )
+    .await;
+    assert_eq!(forbidden.status(), StatusCode::FORBIDDEN);
+}
+
 async fn page_token(app: &Router, session: &str) -> String {
     let page = body(send(app, get("/equipe/acervo", Some(session), None)).await).await;
     page.split(r#"data-csrf=""#)

@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! "+ Work": a new Work beside a stored one, as another expression in its Hub or as a
+//! related Work (docs/specs/catalog/record-creation.md, items 23 to 28).
+
+use std::sync::Arc;
+
+use axum::Json;
+use axum::extract::{Path, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
+use elzevir_app::catalog::{InstanceChange, NewRecord, WorkChange};
+use elzevir_app::creating::new_record;
+use elzevir_app::editing::FieldError;
+use elzevir_app::expression::NewWorkKind;
+use elzevir_domain::catalog::{InstanceId, WorkId, WorkRelationKind};
+use elzevir_domain::statement::Description;
+use elzevir_web_templates::{FormPart, I18n, NewRecordForm, RelationChoice, RelationOption};
+use serde::Deserialize;
+
+use crate::editing::{FormChange, apply, authorize, instance_changes, invalid, work_changes};
+use crate::form_sections::{instance_sections, work_sections};
+use crate::new_record::{blank, mark, read, refused};
+use crate::{AppState, render};
+
+/// The parts of the stored Work the new one starts with, marked "inherited" until the
+/// cataloguer confirms them (item 25): an expression keeps its creator, subjects and
+/// classification, and a related Work most often shares them too.
+const CARRIED_WORK: &[&str] = &["Classes", "Contributions", "Subjects", "Classification"];
+
+/// `GET /equipe/acervo/instancia/{id}/nova-obra`: the "+ Work" form beside the Work of
+/// Instance `{id}` (items 23 to 25).
+pub(crate) async fn new_work(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Response {
+    if let Some(refused) = refused(&state, &headers) {
+        return refused;
+    }
+    let source = match read(&state, InstanceId(id)).await {
+        Ok(Some(record)) => record,
+        Ok(None) => return (StatusCode::NOT_FOUND, "no such record").into_response(),
+        Err(response) => return response,
+    };
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let Ok(Ok(Some(view))) =
+        tokio::task::spawn_blocking(move || catalog.instance(InstanceId(id))).await
+    else {
+        return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
+    };
+    let t = &state.inner.i18n;
+    render(&work_form(t, view.work, &source))
+}
+
+/// The form: the relation first, then a Work and its first Instance as in a new family.
+fn work_form<'a>(t: &'a I18n, of: WorkId, source: &NewRecord) -> NewRecordForm<'a> {
+    let start = started_from(source);
+    NewRecordForm {
+        t,
+        endpoint: format!("/equipe/acervo/obra/{}/obras", of.0),
+        // Shaped as a family: a Work part and an Instance part.
+        create: "family",
+        heading_key: "new-work-heading",
+        submit_key: "new-create",
+        parts: vec![
+            FormPart {
+                name: "work",
+                heading_key: "new-work-part",
+                sections: mark(
+                    CARRIED_WORK,
+                    work_sections(t, &start),
+                    Some("new-work-inherited"),
+                ),
+            },
+            FormPart {
+                name: "instance",
+                heading_key: "new-instance-part",
+                sections: instance_sections(t, &start),
+            },
+        ],
+        station: None,
+        draft: None,
+        authority_station: None,
+        relation: Some(RelationChoice {
+            work_title: source.work_title.clone(),
+            options: NewWorkKind::ALL.into_iter().map(option).collect(),
+        }),
+    }
+}
+
+/// What the new Work starts with: the stored Work's classes, content, creator and other
+/// contributors, subjects and classification, and the Instance's classes. Its title,
+/// languages and summary are its own, so they start empty.
+fn started_from(source: &NewRecord) -> NewRecord {
+    let mut start = blank();
+    start.work_description = Description {
+        classes: source.work_description.classes.clone(),
+        statements: source
+            .work_description
+            .statements
+            .iter()
+            .filter(|statement| statement.property == "content")
+            .cloned()
+            .collect(),
+    };
+    start.contributions.clone_from(&source.contributions);
+    start.subjects.clone_from(&source.subjects);
+    start.classification.clone_from(&source.classification);
+    start
+        .classification_scheme
+        .clone_from(&source.classification_scheme);
+    start
+        .instance
+        .description
+        .classes
+        .clone_from(&source.instance.description.classes);
+    start
+}
+
+const fn option(kind: NewWorkKind) -> RelationOption {
+    let (label_key, hint_key) = match kind {
+        NewWorkKind::Expression => ("new-work-expression", "new-work-expression-hint"),
+        NewWorkKind::Translation | NewWorkKind::Related(WorkRelationKind::TranslationOf) => {
+            ("new-work-translation", "new-work-translation-hint")
+        }
+        NewWorkKind::Related(WorkRelationKind::AdaptationOf) => {
+            ("new-work-derivative", "new-work-derivative-hint")
+        }
+        NewWorkKind::Related(WorkRelationKind::PartOf) => {
+            ("new-work-part-of", "new-work-part-of-hint")
+        }
+        NewWorkKind::Related(WorkRelationKind::SupplementTo) => {
+            ("new-work-supplement", "new-work-supplement-hint")
+        }
+        NewWorkKind::Related(WorkRelationKind::ContinuationOf) => {
+            ("new-work-continues", "new-work-continues-hint")
+        }
+    };
+    RelationOption {
+        property: kind.property(),
+        label_key,
+        hint_key,
+    }
+}
+
+/// A new Work as the "+ Work" form sends it.
+#[derive(Deserialize)]
+pub(crate) struct NewWorkBody {
+    /// The BIBFRAME property of the relation chosen (item 24).
+    relation: String,
+    #[serde(default)]
+    work: Vec<FormChange<WorkChange>>,
+    #[serde(default)]
+    instance: Vec<FormChange<InstanceChange>>,
+}
+
+/// `POST /equipe/acervo/obra/{id}/obras` (item 26).
+pub(crate) async fn create_work(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Json(body): Json<NewWorkBody>,
+) -> Response {
+    let session = match authorize(&state, &headers) {
+        Ok(session) => session,
+        Err(status) => return status.into_response(),
+    };
+    let Some(kind) = NewWorkKind::parse(&body.relation) else {
+        return invalid(
+            &state,
+            &[FieldError {
+                field: "relation",
+                message_key: "new-work-relation-unknown",
+            }],
+        );
+    };
+    let (work, instance) = match (work_changes(body.work), instance_changes(body.instance)) {
+        (Ok(work), Ok(instance)) => (work, instance),
+        (work, instance) => {
+            let errors: Vec<_> = work
+                .err()
+                .into_iter()
+                .chain(instance.err())
+                .flatten()
+                .collect();
+            return invalid(&state, &errors);
+        }
+    };
+    match new_record(work, instance) {
+        Ok(record) => apply(&state, &session, kind.edit(WorkId(id), record)).await,
+        Err(errors) => invalid(&state, &errors),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_carried_parts_are_fields_of_the_work_form() {
+        let t = I18n::english().unwrap();
+        let form = work_form(&t, WorkId(1), &blank());
+        let work = form.parts.iter().find(|part| part.name == "work").unwrap();
+        let changes: Vec<&str> = work
+            .sections
+            .iter()
+            .flat_map(|section| &section.fields)
+            .map(|field| field.change)
+            .collect();
+        for carried in CARRIED_WORK {
+            assert!(changes.contains(carried), "{carried}");
+        }
+    }
+
+    #[test]
+    fn every_relation_has_its_texts_in_both_languages() {
+        for t in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            for kind in NewWorkKind::ALL {
+                let option = option(kind);
+                for key in [option.label_key, option.hint_key] {
+                    assert_ne!(t.get(key), key, "{key}");
+                }
+            }
+        }
+    }
+}

@@ -2,6 +2,14 @@
       data-failed="{{ t.get("edit-failed") }}" data-new-entity="{{ t.get("edit-new-entity") }}" novalidate>
   <h2 class="new-record-heading">{{ t.get(heading_key) }}</h2>
   <p class="form-alert" role="alert" hidden></p>
+  {% if let Some(relation) = relation %}
+  <fieldset class="new-work-relation">
+    <legend>{{ t.get("new-work-relation") }} <cite>{{ relation.work_title }}</cite></legend>
+    {% for option in relation.options %}
+    <label class="relation-option"><input type="radio" name="relation" value="{{ option.property }}"{% if loop.first %} checked{% endif %}><span class="relation-name">{{ t.get(option.label_key) }} <code>bf:{{ option.property }}</code></span><span class="relation-hint">{{ t.get(option.hint_key) }}</span></label>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
   {% if let Some(draft) = draft %}
   <div class="draft-note" data-draft="{{ draft.key }}">
     <p>{{ t.get("draft-from") }} {{ draft.source }}</p>

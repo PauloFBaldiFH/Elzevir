@@ -43,6 +43,7 @@ mod guarantors;
 pub use elzevir::can_review_mixed_import;
 mod error;
 mod export;
+mod expression;
 mod history;
 mod hold_history;
 mod hold_reasons;

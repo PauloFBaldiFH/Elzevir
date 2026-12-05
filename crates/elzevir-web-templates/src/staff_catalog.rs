@@ -234,6 +234,36 @@ impl CompactMeta {
 }
 
 impl FamilyLine {
+    /// The node the record toolbar names: `bf:Hub/{id}`, else `bf:Work/{id}` of the first
+    /// Work (listing.md, item 45f).
+    #[must_use]
+    pub fn node(&self) -> Option<String> {
+        match &self.hub {
+            Some(hub) => Some(format!("bf:Hub/{}", hub.id)),
+            None => self
+                .works
+                .first()
+                .map(|work| format!("bf:Work/{}", work.id)),
+        }
+    }
+
+    /// The first Work's id, whose history the record toolbar opens.
+    #[must_use]
+    pub fn first_work(&self) -> Option<i64> {
+        self.works.first().map(|work| work.id)
+    }
+
+    /// The first Instance's id: "+ Instance" copies its Work, "+ Item" opens its items
+    /// unless another Instance has the focus (item 45g).
+    #[must_use]
+    pub fn first_instance(&self) -> Option<i64> {
+        self.works
+            .iter()
+            .flat_map(|work| work.instances.iter())
+            .map(|instance| instance.id)
+            .next()
+    }
+
     /// The first [`COMPACT_INSTANCES`] Instances, across its Works, for the compact card.
     #[must_use]
     pub fn compact_instances(&self) -> Vec<&InstanceLine> {
