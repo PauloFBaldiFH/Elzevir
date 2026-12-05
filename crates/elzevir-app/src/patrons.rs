@@ -132,6 +132,9 @@ pub enum PatronCommand {
     /// Brings Koha's relationships and the links of guarantees to guarantors, after the
     /// patrons (docs/specs/circulation/guarantors.md, item 15).
     MigrateKohaGuarantors(Box<crate::koha_migration::KohaGuarantorsBatch>),
+    /// Imports or previews a Koha patron spreadsheet
+    /// (docs/specs/circulation/patron-sheet.md).
+    ImportSheet(Box<crate::patron_sheet::SheetImport>),
 }
 
 /// One change to the patron categories.
@@ -307,6 +310,8 @@ pub enum PatronOutput {
     KohaStatusesMigrated(crate::koha_migration::KohaStatusesMigrated),
     /// What a write of Koha's guarantors did.
     KohaGuarantorsMigrated(crate::koha_migration::KohaGuarantorsMigrated),
+    /// What a Koha patron spreadsheet did, line by line.
+    SheetImported(crate::patron_sheet::SheetReport),
 }
 
 /// A field of the patron form, to name the one refused.

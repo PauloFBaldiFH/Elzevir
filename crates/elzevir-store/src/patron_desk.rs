@@ -37,7 +37,8 @@ fn optional_day(text: Option<&str>) -> rusqlite::Result<Option<Date>> {
     text.map(day).transpose()
 }
 
-const PATRON: &str = "SELECT p.id, p.row_version, p.cardnumber, p.surname, p.first_name, p.cpf,
+pub(crate) const PATRON: &str =
+    "SELECT p.id, p.row_version, p.cardnumber, p.surname, p.first_name, p.cpf,
                              p.date_of_birth, p.email, p.phone, p.address, p.branch_id,
                              p.category_id, p.enrolled, p.expires, p.staff_note,
                              p.reading_history, b.name, c.name,
@@ -47,7 +48,7 @@ const PATRON: &str = "SELECT p.id, p.row_version, p.cardnumber, p.surname, p.fir
                       JOIN patron_categories c ON c.id = p.category_id
                       WHERE p.id = ?1 AND p.anonymized_at IS NULL";
 
-fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
+pub(crate) fn patron_of(row: &Row<'_>) -> rusqlite::Result<Patron> {
     let cpf: Option<String> = row.get(5)?;
     Ok(Patron {
         id: PatronId(row.get(0)?),
