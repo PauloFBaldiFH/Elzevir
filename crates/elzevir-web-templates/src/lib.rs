@@ -50,6 +50,7 @@ pub use staff_repository::{StaffDeposit, StaffDepositFile};
 mod board;
 mod due_notices;
 mod opac_account;
+mod staff_authority_unlink;
 mod staff_bar;
 mod staff_calendar;
 mod staff_card_summary;
@@ -77,6 +78,7 @@ pub use opac_account::{
     OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow, OpacLoan, OpacLogin, OpacNotice,
     OpacRelative, PatronPanel, PickupChoice,
 };
+pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_bar::{BarLink, BarScope, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};

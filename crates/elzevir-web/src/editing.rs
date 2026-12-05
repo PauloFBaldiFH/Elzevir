@@ -195,6 +195,13 @@ struct MovedInstance {
     removed: bool,
 }
 
+/// The answer to an unlinked authority (docs/specs/catalog/authorities.md, item 24).
+#[derive(Serialize)]
+struct UnlinkedAuthority {
+    /// How many Works no longer name it.
+    works: usize,
+}
+
 /// One refused cell of a batch of Items, with its message in the interface language.
 #[derive(Serialize)]
 struct CellMessage {
@@ -510,6 +517,9 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
             removed: removed != Removed::Nothing,
         })
         .into_response(),
+        CatalogOutput::AuthorityUnlinked { works } => {
+            Json(UnlinkedAuthority { works: works.len() }).into_response()
+        }
         CatalogOutput::InstanceAdded { instance, .. } => (
             StatusCode::CREATED,
             Json(Created {
@@ -560,59 +570,10 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             | CatalogRefusal::UnknownSubject(_)
             | CatalogRefusal::UnknownItem(_),
         ))) => StatusCode::NOT_FOUND.into_response(),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::SubjectHeadingTaken(_)))) => invalid(
-            state,
-            &[FieldError {
-                field: "heading",
-                message_key: "edit-error-subject-taken",
-            }],
-        ),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::SubdivisionsChanged(_)))) => invalid(
-            state,
-            &[FieldError {
-                field: "heading",
-                message_key: "edit-error-subdivisions",
-            }],
-        ),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::ItemAlreadyThere(_)))) => invalid(
-            state,
-            &[FieldError {
-                field: "to",
-                message_key: "move-already-there",
-            }],
-        ),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::InstanceAlreadyThere(_)))) => invalid(
-            state,
-            &[FieldError {
-                field: "to",
-                message_key: "move-instance-already-there",
-            }],
-        ),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::WorkStillRelated(_)))) => invalid(
-            state,
-            &[FieldError {
-                field: "emptied",
-                message_key: "move-work-related",
-            }],
-        ),
-        Ok(Err(EditFailed::Refused(CatalogRefusal::AlreadyLinked(_)))) => invalid(
-            state,
-            &[FieldError {
-                field: "link",
-                message_key: "link-error-already-linked",
-            }],
-        ),
-        // Joining two agents is a merge, not a rename (docs/specs/catalog/authorities.md).
-        Ok(Err(EditFailed::Refused(CatalogRefusal::AgentHeadingTaken(_)))) => invalid(
-            state,
-            &[FieldError {
-                field: "heading",
-                message_key: "edit-error-heading-taken",
-            }],
-        ),
-        Ok(Err(EditFailed::Refused(refusal))) => {
-            (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response()
-        }
+        Ok(Err(EditFailed::Refused(refusal))) => match field_refusal(&refusal) {
+            Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
+            None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
+        },
         Ok(Err(EditFailed::Busy)) => (
             StatusCode::SERVICE_UNAVAILABLE,
             [(axum::http::header::RETRY_AFTER, "1")],
@@ -622,6 +583,24 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
     }
+}
+
+/// The field a refusal belongs to and its message, for the refusals shown beside a field
+/// of the form or the dialog.
+const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'static str)> {
+    Some(match refusal {
+        CatalogRefusal::SubjectHeadingTaken(_) => ("heading", "edit-error-subject-taken"),
+        CatalogRefusal::SubdivisionsChanged(_) => ("heading", "edit-error-subdivisions"),
+        CatalogRefusal::ItemAlreadyThere(_) => ("to", "move-already-there"),
+        CatalogRefusal::InstanceAlreadyThere(_) => ("to", "move-instance-already-there"),
+        CatalogRefusal::WorkStillRelated(_) => ("emptied", "move-work-related"),
+        CatalogRefusal::NotLinked(_) => ("works", "unlink-error-not-linked"),
+        CatalogRefusal::NothingToUnlink => ("works", "unlink-error-nothing"),
+        CatalogRefusal::AlreadyLinked(_) => ("link", "link-error-already-linked"),
+        // Joining two agents is a merge, not a rename (docs/specs/catalog/authorities.md).
+        CatalogRefusal::AgentHeadingTaken(_) => ("heading", "edit-error-heading-taken"),
+        _ => return None,
+    })
 }
 
 /// Query string of a suggestion lookup.

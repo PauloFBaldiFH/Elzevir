@@ -319,6 +319,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::EditStatements(_)) => "catalog.edit_statements",
             Self::Catalog(CatalogCommand::UpdateAgent(_)) => "catalog.update_agent",
             Self::Catalog(CatalogCommand::LinkAuthority(_)) => "catalog.link_authority",
+            Self::Catalog(CatalogCommand::UnlinkAuthority(_)) => "catalog.unlink_authority",
             Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
             Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",
             Self::Patrons(PatronCommand::ChangeCategory(change)) => match change {

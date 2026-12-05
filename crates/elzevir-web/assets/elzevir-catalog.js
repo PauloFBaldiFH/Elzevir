@@ -2429,7 +2429,7 @@ async function openMove(endpoint, destination, typed) {
   if (!dialog.open) dialog.showModal();
   // Focus stays in the dialog when its content is replaced: the field, Move, or the
   // first answer to "Remove the Work?".
-  const focus = dialog.querySelector("[autofocus]") ?? dialog.querySelector("[name=emptied]:not(:disabled)") ?? dialog.querySelector(".move-choice") ?? dialog.querySelector("[name=para]");
+  const focus = dialog.querySelector("[autofocus]") ?? dialog.querySelector("[name=emptied]:not(:disabled)") ?? dialog.querySelector(".move-choice") ?? dialog.querySelector("[name=para]") ?? dialog.querySelector("[name=work]") ?? dialog.querySelector("button");
   if (focus instanceof HTMLElement) focus.focus();
 }
 
@@ -2466,7 +2466,13 @@ async function confirmMove(form) {
 }
 
 // The command as the dialog sends it; "Remove the Work?" is answered only when asked.
+// Unlinking sends the checked Works with the versions the dialog read (authorities.md,
+// item 20).
 function moveBody(form) {
+  if (form.classList.contains("unlink-form")) {
+    const works = [...form.querySelectorAll("[name=work]:checked")];
+    return { works: works.map((input) => ({ work: Number(input.value), version: Number(input.dataset.version) })) };
+  }
   const body = { version: Number(form.dataset.version), to: Number(form.dataset.to) };
   const emptied = form.querySelector("[name=emptied]:checked");
   if (emptied) body.emptied = emptied.value;
@@ -2483,6 +2489,12 @@ function goTo(page) {
 
 document.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
+  const unlink = target?.closest('[data-action="unlink-authority"]');
+  if (unlink) {
+    event.preventDefault();
+    openMove(unlinker(unlink));
+    return;
+  }
   const open = target?.closest('[data-action="move-item"], [data-action="move-instance"]');
   if (open) {
     event.preventDefault();
@@ -2495,6 +2507,26 @@ document.addEventListener("click", (event) => {
   if (choice) openMove(form.dataset.endpoint, choice.dataset.choose, form.querySelector("[name=para]")?.value);
   else if (target.closest(".move-search")) openMove(form.dataset.endpoint, form.querySelector("[name=para]").value);
   else if (target.closest(".move-confirm")) confirmMove(form);
+});
+
+// The unlink dialog of an authority block lists the Works of its family that name it
+// (authorities.md, items 17 and 18).
+function unlinker(button) {
+  const family = button.closest(".family-grid");
+  const works = [...(family?.querySelectorAll(".card-work[data-node]") ?? [])].map((card) => card.dataset.node.slice(1));
+  return `${button.dataset.unlink}?obras=${works.slice(0, 64).join(",")}`;
+}
+
+// "Unlink" waits for a Work, and warns when a checked Work loses its main entry
+// (items 18 and 19).
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.name !== "work") return;
+  const form = input.closest("form.unlink-form");
+  if (!form) return;
+  const checked = [...form.querySelectorAll("[name=work]:checked")];
+  form.querySelector(".move-confirm").disabled = checked.length === 0;
+  form.querySelector(".unlink-main").hidden = !checked.some((box) => box.dataset.main);
 });
 
 // "Move" waits for the answer to "Remove the Work?" (moving.md, item 25).

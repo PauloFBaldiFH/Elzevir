@@ -10,6 +10,7 @@ mod api;
 mod assets;
 mod authorities;
 mod authority_station;
+mod authority_unlink;
 mod batch;
 mod board;
 mod calendar;
@@ -762,6 +763,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridade/{id}/campos",
             get(authorities::agent_form),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/desvincular",
+            get(authority_unlink::agent_dialog).post(authority_unlink::unlink_agent),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/desvincular",
+            get(authority_unlink::subject_dialog).post(authority_unlink::unlink_subject),
         )
 }
 

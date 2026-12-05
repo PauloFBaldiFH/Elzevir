@@ -75,6 +75,9 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
             title: title.to_owned(),
             main_contributor: Some((AgentKind::Person, "Assis, Machado de".to_owned())),
             main_agent: Some(elzevir_domain::catalog::AgentId(1)),
+            // The second family's Work has no main entry: its first contributor is shown,
+            // not "written by" (authorities.md, item 21).
+            main_entry: n != 2,
             other_agents: vec![elzevir_app::listing::ShownAgent {
                 id: elzevir_domain::catalog::AgentId(2),
                 kind: AgentKind::Person,
@@ -470,6 +473,7 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     assert!(html.contains("Candido, Antonio"));
     assert!(html.contains(r#"data-parent="a0 a1 a2""#));
     assert!(html.contains(r#"data-cord-label="written by|contribution|about""#));
+    assert!(html.contains(r#"data-cord-label="contribution|contribution|about""#));
     // Toggles for the Hub and Authorities columns stay hidden until the script runs.
     assert!(html.contains(r#"data-toggle="auth" aria-pressed="true" hidden>Authorities</button>"#));
     assert!(html.contains(r#"data-toggle="hub" aria-pressed="true" hidden>Hub</button>"#));
@@ -2857,3 +2861,6 @@ async fn the_authority_form_links_the_approved_identifier() {
 
 #[path = "staff_catalog/moving.rs"]
 mod moving;
+
+#[path = "staff_catalog/unlinking.rs"]
+mod unlinking;
