@@ -24,7 +24,7 @@ use elzevir_app::staff::Permission;
 use elzevir_app::statement_rows::{StatementRows, statements_of};
 use elzevir_app::suggestions::{AuthoritySuggestions, SUGGESTION_LIMIT, lookup_prefix};
 use elzevir_app::worklist::SavedListRefusal;
-use elzevir_domain::catalog::{InstanceId, WorkId};
+use elzevir_domain::catalog::{HubId, InstanceId, WorkId};
 use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 use elzevir_web_templates::url_encode;
 use serde::{Deserialize, Serialize};
@@ -151,6 +151,21 @@ fn family_page(title: &str, work: WorkId) -> String {
         "/equipe/acervo?after={}#f-w{}",
         url_encode(&before.token()),
         work.0
+    )
+}
+
+/// The listing page that starts with the Hub's family, which sorts by the Hub's title
+/// and comes before any Work of that title (docs/specs/catalog/record-creation.md,
+/// item 27).
+fn hub_page(title: &str, hub: HubId) -> String {
+    let before = FamilyCursor {
+        sort_key: sort_key(title),
+        head: FamilyHead::Hub(HubId(hub.0 - 1)),
+    };
+    format!(
+        "/equipe/acervo?after={}#f-h{}",
+        url_encode(&before.token()),
+        hub.0
     )
 }
 
@@ -447,6 +462,19 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
             items,
         })
         .into_response(),
+        CatalogOutput::ExpressionAdded {
+            hub,
+            hub_title,
+            instance,
+            ..
+        } => (
+            StatusCode::CREATED,
+            Json(Created {
+                instance: instance.0,
+                family: Some(hub_page(&hub_title, hub)),
+            }),
+        )
+            .into_response(),
         CatalogOutput::InstanceAdded { instance, .. } => (
             StatusCode::CREATED,
             Json(Created {

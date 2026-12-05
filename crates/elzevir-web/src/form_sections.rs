@@ -413,7 +413,7 @@ pub(crate) fn statement_field(property: &'static Property, statements: &[Stateme
         },
         property: property.name,
         ontology_label: property.label,
-        inherited: false,
+        inherited: None,
     }
 }
 

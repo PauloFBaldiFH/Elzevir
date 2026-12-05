@@ -84,6 +84,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::UpdateWork(update) => crate::editing::update_work(tx, update)?,
         CatalogCommand::UpdateInstance(update) => crate::editing::update_instance(tx, update)?,
         CatalogCommand::AddInstance(new) => add_instance_of_work(tx, new)?,
+        CatalogCommand::AddExpression(new) => crate::expression::add_expression(tx, new)?,
         CatalogCommand::SaveItems(update) => crate::items::save_items(tx, update)?,
         CatalogCommand::ChangeItems(change) => crate::batch::change_items(tx, change)?,
         CatalogCommand::ChangeSavedList(change) => {
@@ -190,6 +191,19 @@ fn add_record(
     connection: &Connection,
     record: &NewRecord,
 ) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let (work, instance, items) = add_record_parts(connection, record)?;
+    Ok(CatalogOutput::Record {
+        work,
+        instance,
+        items,
+    })
+}
+
+/// Stores a record with its Items: the new Work, Instance and Items.
+pub(crate) fn add_record_parts(
+    connection: &Connection,
+    record: &NewRecord,
+) -> Result<(WorkId, InstanceId, Vec<ItemId>), CommandFailed<WriteRefusal>> {
     crate::native_items::check_record(record)?;
     let (work, instance) = add_work_and_instance(connection, record)?;
     let items = record
@@ -207,11 +221,7 @@ fn add_record(
             Some(source),
         )?;
     }
-    Ok(CatalogOutput::Record {
-        work,
-        instance,
-        items,
-    })
+    Ok((work, instance, items))
 }
 
 pub(crate) fn remember_item(

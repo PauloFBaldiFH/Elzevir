@@ -95,7 +95,7 @@ pub struct FormField {
     pub ontology_label: &'static str,
     /// Whether the value came from the previous record and is not confirmed yet
     /// (docs/specs/catalog/record-creation.md, item 17).
-    pub inherited: bool,
+    pub inherited: Option<&'static str>,
 }
 
 impl FormField {
@@ -135,6 +135,29 @@ pub struct NewRecordForm<'a> {
     /// The search of authority sources in the "+ Authority" form, when authority sources
     /// are configured (docs/specs/catalog/authority-sources.md, items 16 to 19).
     pub authority_station: Option<AuthorityStation>,
+    /// How the new Work stands to a stored one, in the "+ Work" form
+    /// (docs/specs/catalog/record-creation.md, item 24).
+    pub relation: Option<RelationChoice>,
+}
+
+/// The choice of how a new Work stands to the stored Work it was opened from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RelationChoice {
+    /// The stored Work's title.
+    pub work_title: String,
+    /// The choices, the first checked.
+    pub options: Vec<RelationOption>,
+}
+
+/// One way a new Work can stand to a stored one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RelationOption {
+    /// The BIBFRAME property, which the form sends.
+    pub property: &'static str,
+    /// Message key of its name.
+    pub label_key: &'static str,
+    /// Message key of what choosing it does.
+    pub hint_key: &'static str,
 }
 
 /// The search of authority sources under the "+ Authority" form's row.

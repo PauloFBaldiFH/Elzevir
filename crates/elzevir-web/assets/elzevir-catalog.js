@@ -292,7 +292,8 @@ function focusLevel(card) {
       }
     }
     layout(grid);
-    loadFields(card);
+    // A cataloguer's block opens its form only through Edit (listagem.md, item 45h).
+    if (!card.querySelector(":scope > .card-top .card-edit")) loadFields(card);
   }
   follow(grid);
   trail(grid.closest(".family-focus"));
@@ -366,6 +367,54 @@ watchSummaries(document);
 document.addEventListener("htmx:afterSwap", (event) => {
   if (event.target instanceof Element) watchSummaries(event.target);
 });
+
+// Edit (listagem.md, item 45h): the block takes the focus, if it has not, and loads its
+// form.
+function editBlock(card) {
+  if (!card) return;
+  if (!card.classList.contains("focused")) focusLevel(card);
+  if (card.classList.contains("focused")) loadFields(card);
+}
+
+// The record toolbar (listagem.md, item 45f).
+function collapseFamily(button) {
+  const details = button.closest(".family-focus");
+  if (!details) return;
+  details.open = false;
+  details.querySelector(":scope > summary")?.focus();
+}
+
+function familyToList(head) {
+  const box = head ? document.querySelector(`.family-select[value="${CSS.escape(head)}"]`) : null;
+  if (!(box instanceof HTMLInputElement)) return;
+  if (!box.checked) {
+    box.checked = true;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  document.getElementById("selection-list")?.focus();
+}
+
+// "+ Item" in the Items header (item 45g): the items of the focused Instance, else the
+// first.
+function itemsButton(header) {
+  const grid = header.closest(".family-grid");
+  const instance = grid?.querySelector(`.card-instance[data-node="i${focusedInstance(header)}"]`);
+  return instance?.querySelector('[data-action="edit-items"]') ?? header;
+}
+
+// The Instance a "+" in a column header starts from: the Instance in focus, the first
+// Instance of the Work in focus, or the one the button names, the family's first
+// (listing.md, item 45h).
+function focusedInstance(button) {
+  const family = button.closest(".family-focus");
+  const card = family?.querySelector(".card.focused");
+  if (card?.dataset.level === "instance") return card.dataset.node.slice(1);
+  if (card?.dataset.level === "work") {
+    const first = family.querySelector(`.card-instance[data-parent~="${card.dataset.node}"]`);
+    if (first) return first.dataset.node.slice(1);
+  }
+  return button.dataset.from;
+}
 
 // Cords follow the columns while they animate.
 function follow(grid) {
@@ -456,6 +505,12 @@ document.addEventListener("keydown", (event) => {
   if (card && event.key === "Enter") {
     event.preventDefault();
     focusLevel(card);
+    return;
+  }
+  // F2 edits the block (listagem.md, item 45h), where the person may catalogue.
+  if (card && event.key === "F2" && card.querySelector(":scope > .card-top .card-edit")) {
+    event.preventDefault();
+    editBlock(card);
     return;
   }
   if (card && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
@@ -634,6 +689,9 @@ function createBody(form) {
   if (form.dataset.create !== "family") return { changes: filled(form) };
   const part = (name) => form.querySelector(`[data-part="${name}"]`);
   const body = { work: filled(part("work")), instance: filled(part("instance")) };
+  // "+ Work" names how the new Work stands to the stored one (criacao.md, item 24).
+  const relation = form.querySelector('input[name="relation"]:checked');
+  if (relation) body.relation = relation.value;
   // The server keeps the draft's MARC; the page only names it (estacao-de-captura.md, item 14).
   const draft = form.querySelector(".draft-note")?.dataset.draft;
   if (draft) body.draft = draft;
@@ -811,6 +869,15 @@ async function newFamily(isbn) {
   }
 }
 
+// "+ Work" beside the Work of Instance `from` (criacao.md, items 23 to 25).
+function newWork(from) {
+  openNew(`/equipe/acervo/instancia/${encodeURIComponent(from)}/nova-obra`, (panel) => {
+    const grid = document.querySelector(".family-focus[open] > .family-grid");
+    if (grid) grid.after(panel);
+    else document.getElementById("families")?.before(panel);
+  });
+}
+
 function newInstance(from, copy) {
   openNew(`/equipe/acervo/instancia/${encodeURIComponent(from)}/nova${copy ? "?copiar=1" : ""}`, (panel) => {
     const grid = document.querySelector(".family-focus[open] > .family-grid");
@@ -867,10 +934,8 @@ function instanceChoice(form, instances, caption) {
 function newFromKey() {
   const open = document.querySelector(".family-focus[open]");
   if (!open) return newFamily();
-  const focusedCard = open.querySelector(".card.focused");
-  if (focusedCard?.dataset.level === "instance") return newInstance(focusedCard.dataset.node.slice(1));
-  const work = focusedCard?.dataset.level === "work" ? focusedCard : open.querySelector(".card-work");
-  const from = work?.querySelector("[data-action=new-instance]")?.dataset.from;
+  const header = open.querySelector("[data-action=new-instance]");
+  const from = header ? focusedInstance(header) : null;
   return from ? newInstance(from) : newFamily();
 }
 
@@ -1081,9 +1146,14 @@ document.addEventListener("click", (event) => {
   const action = target.closest("[data-action]");
   const form = target.closest(".record-form");
   if (action && !form) {
-    if (action.dataset.action === "edit-items" && action.dataset.from) openItemGrid(action);
+    if (action.dataset.action === "edit-items" && action.dataset.pick === "focused") openItemGrid(itemsButton(action));
+    else if (action.dataset.action === "edit-items" && action.dataset.from) openItemGrid(action);
+    else if (action.dataset.action === "edit-block") editBlock(action.closest(".card[data-level]"));
+    else if (action.dataset.action === "collapse-family") collapseFamily(action);
+    else if (action.dataset.action === "family-to-list") familyToList(action.dataset.head);
     if (action.dataset.action === "new-family") newFamily();
-    else if (action.dataset.action === "new-instance" && action.dataset.from) newInstance(action.dataset.from);
+    else if (action.dataset.action === "new-instance" && action.dataset.from) newInstance(focusedInstance(action));
+    else if (action.dataset.action === "new-work" && action.dataset.from) newWork(focusedInstance(action));
     else if (action.dataset.action === "link-authority") linkAuthority(action);
     else if (action.dataset.action === "copy-instance" && action.dataset.from) newInstance(action.dataset.from, true);
     if (action.dataset.action.startsWith("new-") || action.dataset.action === "edit-items" || action.dataset.action === "copy-instance") return;

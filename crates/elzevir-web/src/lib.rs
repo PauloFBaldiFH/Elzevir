@@ -41,6 +41,7 @@ mod inventory_snapshot;
 mod item_status;
 mod items;
 mod new_record;
+mod new_work;
 mod notice_rules;
 mod oai;
 mod opac;
@@ -645,6 +646,14 @@ fn block_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/instancia/{id}/resumo",
             get(card_summary::card_summary),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/nova-obra",
+            get(new_work::new_work),
+        )
+        .route(
+            "/equipe/acervo/obra/{id}/obras",
+            post(new_work::create_work),
         )
 }
 

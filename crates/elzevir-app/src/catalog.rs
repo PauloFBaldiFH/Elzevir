@@ -65,6 +65,10 @@ pub enum CatalogCommand {
     /// Adds an Instance, without Items, to an existing Work
     /// (docs/specs/catalog/record-creation.md).
     AddInstance(Box<NewInstanceOfWork>),
+    /// Adds a Work and its first Instance as another expression of a stored Work, in that
+    /// Work's Hub, creating the Hub when it has none (docs/specs/catalog/
+    /// record-creation.md, items 23 to 28).
+    AddExpression(Box<crate::expression::NewExpression>),
     /// Saves an Instance's Items in one batch, all or nothing
     /// (docs/specs/catalog/items.md).
     SaveItems(Box<ItemsUpdate>),
@@ -1013,6 +1017,17 @@ pub enum CatalogOutput {
         /// The Work.
         work: WorkId,
         /// The new Instance.
+        instance: InstanceId,
+    },
+    /// A Work was added as another expression in a Hub.
+    ExpressionAdded {
+        /// The Hub, new or the stored Work's.
+        hub: HubId,
+        /// The Hub's title, which places its family in the listing.
+        hub_title: String,
+        /// The new Work.
+        work: WorkId,
+        /// Its Instance.
         instance: InstanceId,
     },
 }
