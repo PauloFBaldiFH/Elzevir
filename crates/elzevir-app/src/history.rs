@@ -77,6 +77,14 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
             instance(from.0),
             instance(to.0),
         ],
+        CatalogOutput::InstanceMoved {
+            instance: i,
+            from,
+            to,
+            ..
+        } => {
+            vec![instance(i.0), work(from.0), work(to.0)]
+        }
         CatalogOutput::Item(_) => match command {
             CatalogCommand::AddItem(new) => vec![instance(new.instance.0)],
             _ => Vec::new(),
@@ -136,6 +144,8 @@ pub enum Change {
     BatchItems,
     /// It moved an Item from one Instance to another (docs/specs/catalog/moving.md).
     ItemMoved,
+    /// It moved an Instance from one Work to another (docs/specs/catalog/moving.md, §4).
+    InstanceMoved,
     /// Something this build does not describe.
     Other,
 }
@@ -200,6 +210,7 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::AddItem(_) => Change::Items(1),
         CatalogCommand::ChangeItems(_) => Change::BatchItems,
         CatalogCommand::MoveItem(_) => Change::ItemMoved,
+        CatalogCommand::MoveInstance(_) => Change::InstanceMoved,
         _ => Change::Other,
     }
 }

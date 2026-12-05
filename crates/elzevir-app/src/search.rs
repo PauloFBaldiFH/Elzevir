@@ -720,6 +720,20 @@ mod tests {
             Ok(None)
         }
 
+        fn moving_instance(
+            &self,
+            _: InstanceId,
+        ) -> Result<Option<crate::instance_move::MovingInstance>, CatalogReadError> {
+            Ok(None)
+        }
+
+        fn move_work(
+            &self,
+            _: WorkId,
+        ) -> Result<Option<crate::instance_move::MoveWork>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn recent_instances(
             &self,
             _: usize,

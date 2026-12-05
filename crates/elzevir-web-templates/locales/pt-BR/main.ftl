@@ -2305,3 +2305,27 @@ move-confirm = Mover
 move-cancel = Cancelar
 move-stale = Outra pessoa alterou este exemplar. Recarregue a página e tente de novo.
 move-failed = Não foi possível mover o exemplar. Tente de novo.
+
+## Mover uma instância para outra obra (docs/specs/catalog/moving.md, §4 e §5)
+move-instance-label = Mover esta instância para outra obra
+move-instance-button = Mover para…
+move-instance-title = Mover instância
+move-work-none = Digite para onde ela vai, ou solte a instância sobre uma obra.
+move-work-destination = Número da obra (bf:Work/…), ou código de barras, ISBN ou número de registro de uma instância dela
+move-work-not-found = Nenhuma obra corresponde a este número, código de barras ou ISBN.
+move-instance-already-there = A instância já pertence a esta obra.
+move-work-number = obra { $id }
+move-instance-items = { $count ->
+    [0] Ela não tem exemplares.
+    [one] Seu exemplar vai junto com ela.
+   *[other] Seus { $count } exemplares vão junto com ela.
+}
+move-emptied-question = Deseja remover a obra?
+move-emptied-why = Esta é a última instância da obra. Remover apaga a obra, nunca suas autoridades.
+move-emptied-yes = Sim
+move-emptied-no = Não, manter a obra sem instâncias
+move-work-related = Outra obra se relaciona com esta, então ela fica.
+move-instance-stale = Outra pessoa alterou esta instância. Recarregue a página e tente de novo.
+move-instance-failed = Não foi possível mover a instância. Tente de novo.
+history-instance-moved = Instância movida para outra obra
+staff-work-empty = Nenhuma instância ainda. Solte uma instância aqui ou adicione uma.
