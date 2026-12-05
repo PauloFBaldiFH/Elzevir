@@ -632,3 +632,85 @@ pub struct StaffPatronGuarantors<'a> {
     /// What the patron lets their guarantors see on the OPAC (item 13).
     pub view: crate::OpacGuarantorView,
 }
+
+/// The import of patrons from a Koha spreadsheet
+/// (docs/specs/circulation/patron-sheet.md, item 15).
+#[derive(Template)]
+#[template(path = "staff_patron_sheet.html")]
+pub struct StaffPatronSheet<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// The choices of the form, as sent last.
+    pub choices: &'a SheetChoices,
+    /// What the last preview or import did.
+    pub result: Option<SheetResult>,
+    /// Message key of why the file could not be read.
+    pub refused: Option<&'static str>,
+}
+
+/// The choices of the import form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetChoices {
+    /// `cardnumber`, or the Koha code or name of a unique additional field.
+    pub matchpoint: String,
+    /// `COLUMN=VALUE` lines.
+    pub defaults: String,
+    /// Koha columns a matched patron keeps, separated by commas.
+    pub preserve: String,
+    /// `kept`, `enrolment`, `today` or `existing`.
+    pub expiry: &'static str,
+    /// Whether a matched patron is overwritten.
+    pub overwrite: bool,
+    /// Whether a matched patron's password is overwritten.
+    pub overwrite_passwords: bool,
+    /// Whether the file's additional fields replace only those it names.
+    pub preserve_fields: bool,
+}
+
+impl Default for SheetChoices {
+    fn default() -> Self {
+        Self {
+            matchpoint: "cardnumber".to_owned(),
+            defaults: String::new(),
+            preserve: String::new(),
+            expiry: "kept",
+            overwrite: false,
+            overwrite_passwords: false,
+            preserve_fields: false,
+        }
+    }
+}
+
+/// What a preview or an import did: totals and lines by number, never a value.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetResult {
+    /// Whether it was written.
+    pub written: bool,
+    /// New patrons.
+    pub imported: usize,
+    /// Patrons overwritten.
+    pub overwritten: usize,
+    /// Lines that matched a patron left as it was.
+    pub already: usize,
+    /// Lines refused.
+    pub invalid: usize,
+    /// Restrictions added.
+    pub restrictions: usize,
+    /// Refused lines and guarantors left out, by number.
+    pub lines: Vec<SheetLineView>,
+    /// Columns not kept, with how many lines had them filled.
+    pub not_kept: Vec<(String, usize)>,
+}
+
+/// One line of the report.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SheetLineView {
+    /// Its number in the file.
+    pub number: u64,
+    /// Koha's key of what happened.
+    pub key: &'static str,
+    /// The column it names.
+    pub column: String,
+}

@@ -54,7 +54,7 @@ Task 8.4 is delivered in three parts:
 
 ### The staff page (8.4b)
 
-15. To be specified with 8.4b.
+15. `GET /equipe/leitores/planilha` shows the form to staff with the Patrons permission; the tool sits among the staff tools beside the patron import. The form takes the file and the options of item 5: matchpoint (`cardnumber` or an attribute code), defaults as `COLUMN=VALUE` lines, overwrite, overwrite passwords, preserve fields, the columns to keep and the expiry update. `POST` to the same path sends the form as `multipart/form-data` (at most the file limit plus 64 KiB; each text field at most 16 KiB) with the session's CSRF token. **Preview** (`confirm=0`) runs the import and rolls it back (item 13), so nothing is written; it drops the `password` column before it reaches the writer, because only an import keeps passwords. **Import** (`confirm=1`) sends the same file again, hashes each password with Argon2id and writes. Both show the totals (imported, overwritten, already there, refused, restrictions written), the refused lines by number with Koha's key and column, the guarantors left unlinked, and the columns not kept with their counts; never a value of the file (item 14). The page shows the chosen options again. A file that is not a readable sheet answers 422 with a message; without the Patrons permission the answer is 403, and a wrong CSRF token is 403.
 
 ### The proof (8.4c)
 

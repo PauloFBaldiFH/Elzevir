@@ -112,10 +112,10 @@ pub use staff_notice_rules::{
 pub use staff_patrons::{
     AccountRow, AnonymizeSection, AsideForm, CategoryLine, DeskOption, ExtraInput, GuarantorRow,
     HoldHistoryRow, HoldRow, HoldSuspensionAction, LoanLine, Notice, PasswordSection,
-    PatronFieldForm, PatronFormValues, PatronHeader, PatronLine, RestrictionRow, SlipLine,
-    SlipSection, StaffCheckin, StaffCheckoutSlip, StaffHoldHistory, StaffPatron,
-    StaffPatronCategories, StaffPatronFields, StaffPatronForm, StaffPatronGuarantors, StaffPatrons,
-    StatusChip,
+    PatronFieldForm, PatronFormValues, PatronHeader, PatronLine, RestrictionRow, SheetChoices,
+    SheetLineView, SheetResult, SlipLine, SlipSection, StaffCheckin, StaffCheckoutSlip,
+    StaffHoldHistory, StaffPatron, StaffPatronCategories, StaffPatronFields, StaffPatronForm,
+    StaffPatronGuarantors, StaffPatronSheet, StaffPatrons, StatusChip,
 };
 pub use staff_profiles::{MemberView, PermissionBox, ProfileView, StaffProfilesPage};
 pub use staff_record_fields::{FieldEntry, FieldGroup, FieldValue, ItemFields, RecordFields};
