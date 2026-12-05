@@ -27,6 +27,8 @@
   --elzevir-color-signal-on-hold: #2563eb;
   --elzevir-color-on-hold-bg: #dbeafe;
   --elzevir-color-on-hold-text: #1e3a8a;
+  --elzevir-color-warning-bg: #fef3c7;
+  --elzevir-color-warning-text: #78350f;
   --elzevir-color-signal-in-transit: #0891b2;
   --elzevir-color-in-transit-bg: #cffafe;
   --elzevir-color-in-transit-text: #164e63;
@@ -93,6 +95,8 @@
     --elzevir-color-signal-on-hold: #60a5fa;
     --elzevir-color-on-hold-bg: #172554;
     --elzevir-color-on-hold-text: #bfdbfe;
+    --elzevir-color-warning-bg: #422006;
+    --elzevir-color-warning-text: #fde68a;
     --elzevir-color-signal-in-transit: #22d3ee;
     --elzevir-color-in-transit-bg: #083344;
     --elzevir-color-in-transit-text: #a5f3fc;
@@ -153,6 +157,8 @@
   --elzevir-color-signal-on-hold: #60a5fa;
   --elzevir-color-on-hold-bg: #172554;
   --elzevir-color-on-hold-text: #bfdbfe;
+  --elzevir-color-warning-bg: #422006;
+  --elzevir-color-warning-text: #fde68a;
   --elzevir-color-signal-in-transit: #22d3ee;
   --elzevir-color-in-transit-bg: #083344;
   --elzevir-color-in-transit-text: #a5f3fc;
@@ -1474,6 +1480,28 @@ main:has(.report-studio), main:has(.ready-reports) {max-width:80rem}
 .move-problem { min-height: 1.2em; margin: 8px 0 0; color: var(--elzevir-color-error); font-size: 0.85rem; }
 .move-holds { margin: 6px 0 0; color: var(--text-muted); font-size: 0.85rem; }
 .move-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+/* Turning a Hub into a series (series.md, items 4 to 6). */
+.hub-warning { display: flex; gap: 6px; align-items: flex-start; margin: 8px 0 0; padding: 6px 8px; border-radius: 8px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.78rem; line-height: 1.35; }
+.hub-warning .badge-icon { flex: none; width: 14px; height: 14px; margin-top: 1px; }
+.card-hub .card-actions { margin-top: 8px; justify-content: flex-start; }
+.card-hub .card-actions .card-add {
+  padding: 1px 8px; border: 1px dashed var(--card-border); border-radius: 6px;
+  background: transparent; color: var(--pill-text); font: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer;
+}
+.series-hub { margin: 0 0 6px; font-size: 0.9rem; }
+.series-explain { margin: 0 0 12px; color: var(--text-muted); font-size: 0.85rem; }
+.series-name { display: grid; gap: 4px; font-size: 0.85rem; }
+.series-name label, .series-volumes caption { font-weight: 600; }
+.series-volumes { width: 100%; margin: 12px 0 0; border-collapse: collapse; font-size: 0.85rem; }
+.series-volumes caption { margin-bottom: 4px; text-align: left; }
+.series-volumes thead th { color: var(--text-muted); font-size: 0.78rem; font-weight: 600; text-align: left; }
+.series-volumes th, .series-volumes td { padding: 4px 0; border-bottom: 1px solid var(--elzevir-color-border); vertical-align: middle; }
+.series-volumes tbody th { padding-right: 10px; font-weight: normal; text-align: left; }
+.series-volumes td { width: 6.5rem; }
+.series-volumes input { width: 100%; box-sizing: border-box; }
+.move-dialog:has(.series-form) { max-height: min(90dvh, 44rem); overflow-y: auto; }
+/* A long list of volumes scrolls under the buttons, which stay in view. */
+.series-form .move-actions { position: sticky; bottom: -20px; margin: 14px -20px -20px; padding: 12px 20px 20px; background: var(--card-bg); border-top: 1px solid var(--elzevir-color-border); }
 /* On a phone the dialog sits at the bottom of the visible screen, whatever the page's width. */
 @media (max-width: 40rem) {
   .move-dialog { inset: auto auto 12px 12px; margin: 0; width: calc(100vw - 24px); max-height: calc(100dvh - 24px); }

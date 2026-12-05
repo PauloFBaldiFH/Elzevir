@@ -370,6 +370,9 @@ pub struct HubLine {
     pub id: i64,
     /// Title.
     pub title: String,
+    /// Whether its Works look like volumes of a series (docs/specs/catalog/series.md,
+    /// item 4).
+    pub series_warning: bool,
 }
 
 /// One Work in a row.

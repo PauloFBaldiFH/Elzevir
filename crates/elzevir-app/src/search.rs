@@ -734,6 +734,13 @@ mod tests {
             Ok(None)
         }
 
+        fn series_hub(
+            &self,
+            _: HubId,
+        ) -> Result<Option<crate::hub_series::SeriesHub>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn recent_instances(
             &self,
             _: usize,

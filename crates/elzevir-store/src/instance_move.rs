@@ -136,7 +136,7 @@ fn remove_work(connection: &Connection, work: WorkId) -> Result<Removed, StoreEr
 
 /// Deletes what names an entity by kind and id: its statements (with their nested
 /// statements), its classes and its family in saved lists.
-fn forget(
+pub(crate) fn forget(
     connection: &Connection,
     kind: EntityKind,
     id: i64,

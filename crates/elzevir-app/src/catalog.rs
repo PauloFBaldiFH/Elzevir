@@ -111,6 +111,9 @@ pub enum CatalogCommand {
     /// Unlinks an agent or a subject from Works still at their `row_version`; the
     /// authority stays (docs/specs/catalog/authorities.md, items 17 to 27).
     UnlinkAuthority(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// Turns a Hub whose Works are volumes of a series into a `bf:Series` they relate
+    /// to, deleting the Hub (docs/specs/catalog/series.md).
+    HubToSeries(Box<crate::hub_series::HubToSeries>),
     /// Changes a subject, and so every record that names it, if the subject is still at
     /// `row_version` (docs/specs/catalog/authorities.md).
     UpdateSubject(Box<SubjectUpdate>),
@@ -996,6 +999,13 @@ pub enum CatalogOutput {
         /// The Works, in the order of the command.
         works: Vec<WorkId>,
     },
+    /// A Hub became a series: its Works, which have new versions, left it.
+    HubTurnedSeries {
+        /// The deleted Hub.
+        hub: HubId,
+        /// Its Works, in the order of the command.
+        works: Vec<WorkId>,
+    },
     /// A record was added.
     Record {
         /// The new Work.
@@ -1202,6 +1212,9 @@ pub enum CatalogRefusal {
     /// An unlink named no Work.
     #[error("no work to unlink the authority from")]
     NothingToUnlink,
+    /// The Works sent are not the Hub's Works any more.
+    #[error("the works of hub {} changed; reload", .0.0)]
+    HubWorksChanged(HubId),
     /// The Work already has this authority in this role.
     #[error("the work already names `{0}` in this role")]
     AlreadyLinked(String),
@@ -1489,6 +1502,17 @@ pub trait CatalogReader: Send + Sync {
         &self,
         id: InstanceId,
     ) -> Result<Option<crate::instance_move::MovingInstance>, CatalogReadError>;
+
+    /// A Hub as the series dialog shows it (docs/specs/catalog/series.md, item 5). `None`
+    /// when there is no such Hub.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn series_hub(
+        &self,
+        id: HubId,
+    ) -> Result<Option<crate::hub_series::SeriesHub>, CatalogReadError>;
 
     /// A Work as the move dialog names it (item 25). `None` when there is no such Work.
     ///

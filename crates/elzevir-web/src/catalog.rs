@@ -6,6 +6,7 @@ use elzevir_app::authorities::AuthorityReader;
 use std::sync::Arc;
 
 use elzevir_app::history::HistoryReader;
+use elzevir_app::hub_series::looks_like_series;
 
 use askama::Template;
 use axum::extract::{Path, Query, State};
@@ -666,6 +667,11 @@ fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
         (FamilyHead::Hub(id), Some(title)) => Some(HubLine {
             id: id.0,
             title: title.clone(),
+            series_warning: looks_like_series(
+                row.works
+                    .iter()
+                    .map(|work| (work.title.as_str(), work.languages.as_slice())),
+            ),
         }),
         _ => None,
     };
