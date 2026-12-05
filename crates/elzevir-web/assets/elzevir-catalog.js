@@ -1470,6 +1470,12 @@ function markNew(input, isNew) {
   }
 }
 
+// The stored entity the row links, kept from the chosen suggestion (edicao.md, item 43).
+function setChosen(row, id) {
+  const chosen = row?.querySelector('[data-name="authority"]');
+  if (chosen) chosen.value = id ?? "";
+}
+
 function pick(input, option) {
   const row = input.closest(".form-row");
   input.value = option.dataset.heading;
@@ -1477,7 +1483,10 @@ function pick(input, option) {
   if (kind) kind.value = option.dataset.kind;
   const thesaurus = row?.querySelector('[data-name="thesaurus"]');
   if (thesaurus) thesaurus.value = option.dataset.thesaurus ?? "";
-  markNew(input, false);
+  // "Create … as …" keeps the typed name as a new heading (item 44).
+  const creating = option.dataset.create === "true";
+  setChosen(row, creating ? "" : option.dataset.id);
+  markNew(input, creating);
   closeSuggestions(row);
   input.focus();
 }
@@ -1486,9 +1495,8 @@ function showSuggestions(input, found) {
   const row = input.closest(".form-row");
   closeSuggestions(row);
   const typed = input.value.trim();
-  markNew(input, typed.length > 0 && !found.some((entry) => entry.heading === typed));
+  markNew(input, typed.length > 0 && !found.some((entry) => !entry.create && entry.heading === typed));
   if (!row || found.length === 0) return;
-  const kinds = row.querySelector('[data-name="kind"]');
   const list = document.createElement("ul");
   list.className = "suggestions";
   list.setAttribute("role", "listbox");
@@ -1497,14 +1505,21 @@ function showSuggestions(input, found) {
     option.setAttribute("role", "option");
     option.dataset.heading = entry.heading;
     option.dataset.kind = entry.kind;
+    option.dataset.create = String(Boolean(entry.create));
+    if (entry.id) option.dataset.id = String(entry.id);
     if (entry.thesaurus) option.dataset.thesaurus = entry.thesaurus;
-    option.textContent = entry.heading;
-    const kind = [...(kinds?.options ?? [])].find((choice) => choice.value === entry.kind)?.textContent;
-    if (kind || entry.thesaurus) {
+    if (entry.create) {
+      // The server wrote the whole label, in the screen's language.
+      option.className = "suggestion-create";
+      option.textContent = entry.detail;
+    } else {
+      const heading = document.createElement("span");
+      heading.className = "suggestion-heading";
+      heading.textContent = entry.heading;
       const detail = document.createElement("span");
       detail.className = "suggestion-detail";
-      detail.textContent = [kind, entry.thesaurus].filter(Boolean).join(" · ");
-      option.append(" ", detail);
+      detail.textContent = entry.detail;
+      option.append(heading, detail);
     }
     option.addEventListener("mousedown", (event) => {
       event.preventDefault(); // keep the focus in the input
@@ -1524,7 +1539,8 @@ async function lookup(input) {
     return;
   }
   try {
-    const response = await fetch(`${suggestUrl(input)}?q=${encodeURIComponent(typed)}`, { credentials: "same-origin" });
+    const kind = input.closest(".form-row")?.querySelector('[data-name="kind"]')?.value ?? "";
+    const response = await fetch(`${suggestUrl(input)}?q=${encodeURIComponent(typed)}&kind=${encodeURIComponent(kind)}`, { credentials: "same-origin" });
     if (!response.ok || round !== suggestRound) return;
     showSuggestions(input, await response.json());
   } catch {
@@ -1535,8 +1551,36 @@ async function lookup(input) {
 document.addEventListener("input", (event) => {
   const input = suggestInput(event.target);
   if (!input) return;
+  // A name typed over after the choice is a heading again (item 43).
+  setChosen(input.closest(".form-row"), "");
   clearTimeout(suggestTimer);
   suggestTimer = setTimeout(() => lookup(input), 150);
+});
+
+// Another kind is another entity: the choice goes (item 43).
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLSelectElement && target.matches('.cell[data-name="kind"]')) {
+    setChosen(target.closest(".form-row"), "");
+  }
+});
+
+// The LC relators the relator cells offer, asked once per page (item 45).
+let relatorsAsked = false;
+document.addEventListener("focusin", async (event) => {
+  const target = event.target;
+  if (!(target instanceof HTMLInputElement)) return;
+  const id = target.getAttribute("list");
+  if (id !== "lc-relators" || document.getElementById(id) || relatorsAsked) return;
+  relatorsAsked = true;
+  try {
+    const response = await fetch("/equipe/acervo/relatores", { credentials: "same-origin" });
+    if (response.ok) document.body.insertAdjacentHTML("beforeend", await response.text());
+    else relatorsAsked = false;
+  } catch {
+    // The cell is still free text; the next focus asks again.
+    relatorsAsked = false;
+  }
 });
 
 document.addEventListener("focusout", (event) => {

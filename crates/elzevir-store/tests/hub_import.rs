@@ -44,6 +44,7 @@ fn record(title: &str, uniform: Option<&str>, author: Option<&str>) -> NewRecord
                 name_parts: Vec::new(),
                 role_term: None,
                 identifiers: Vec::new(),
+                authority: None,
             })
             .into_iter()
             .collect(),

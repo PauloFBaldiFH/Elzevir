@@ -252,6 +252,7 @@ fn with_authorities(title: &str) -> NewRecord {
         primary: true,
         name_parts: Vec::new(),
         identifiers: Vec::new(),
+        authority: None,
     }];
     record.subjects = vec![NewSubject {
         kind: SubjectKind::Topic,
@@ -260,6 +261,7 @@ fn with_authorities(title: &str) -> NewRecord {
         subdivisions: Vec::new(),
         name_parts: Vec::new(),
         identifiers: Vec::new(),
+        authority: None,
     }];
     record
 }

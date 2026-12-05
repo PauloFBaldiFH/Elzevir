@@ -166,6 +166,7 @@ fn stored(instance: i64) -> StoredRecord {
                 name_parts: Vec::new(),
                 role_term: None,
                 identifiers: Vec::new(),
+                authority: None,
             }],
             subjects: Vec::new(),
             instance: NewInstance {
@@ -1744,7 +1745,10 @@ async fn suggestions_list_existing_agents_and_subjects_by_prefix() {
     .await;
     assert_eq!(
         agents,
-        r#"[{"heading":"Assis, Machado de, 1839-1908","kind":"person"},{"heading":"Assunção, Maria","kind":"person"}]"#
+        concat!(
+            r#"[{"id":1,"heading":"Assis, Machado de, 1839-1908","kind":"person","detail":"person · LCNAF, VIAF · in 3 Works"},"#,
+            r#"{"id":2,"heading":"Assunção, Maria","kind":"person","detail":"person · local · in 1 Work"}]"#
+        )
     );
     let subjects = body(
         send(
@@ -1760,7 +1764,7 @@ async fn suggestions_list_existing_agents_and_subjects_by_prefix() {
     .await;
     assert_eq!(
         subjects,
-        r#"[{"heading":"Romance brasileiro","kind":"topic","thesaurus":"larpcal"}]"#
+        r#"[{"id":5,"heading":"Romance brasileiro","kind":"topic","thesaurus":"larpcal","detail":"topic · larpcal · local · in 2 Works"}]"#
     );
 }
 
@@ -2880,5 +2884,7 @@ mod moving;
 
 #[path = "staff_catalog/series.rs"]
 mod series;
+#[path = "staff_catalog/suggesting.rs"]
+mod suggesting;
 #[path = "staff_catalog/unlinking.rs"]
 mod unlinking;

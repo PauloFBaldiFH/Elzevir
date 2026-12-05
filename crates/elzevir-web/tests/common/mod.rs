@@ -569,15 +569,32 @@ impl elzevir_app::suggestions::AuthoritySuggestions for Suggestions {
         prefix: &str,
         limit: usize,
     ) -> Result<Vec<elzevir_app::suggestions::AgentSuggestion>, CatalogReadError> {
-        Ok(["Assis, Machado de, 1839-1908", "Assunção, Maria"]
-            .into_iter()
-            .filter(|heading| heading.to_lowercase().starts_with(&prefix.to_lowercase()))
-            .take(limit)
-            .map(|heading| elzevir_app::suggestions::AgentSuggestion {
+        // Machado de Assis is linked to LC and VIAF; Maria Assunção is a local heading.
+        let link = |value: &str| elzevir_app::catalog::AuthorityLink {
+            kind: elzevir_domain::catalog::AuthorityLinkKind::AuthorityRecord,
+            value: value.to_owned(),
+        };
+        let assis = vec![
+            link("http://id.loc.gov/authorities/names/n79029745"),
+            link("https://viaf.org/viaf/49225309"),
+        ];
+        Ok([
+            (1, "Assis, Machado de, 1839-1908", assis, 3),
+            (2, "Assunção, Maria", Vec::new(), 1),
+        ]
+        .into_iter()
+        .filter(|(_, heading, _, _)| heading.to_lowercase().starts_with(&prefix.to_lowercase()))
+        .take(limit)
+        .map(
+            |(id, heading, links, works)| elzevir_app::suggestions::AgentSuggestion {
+                id: elzevir_domain::catalog::AgentId(id),
                 heading: heading.to_owned(),
                 kind: elzevir_domain::catalog::AgentKind::Person,
-            })
-            .collect())
+                links,
+                works,
+            },
+        )
+        .collect())
     }
 
     fn subjects(
@@ -590,9 +607,12 @@ impl elzevir_app::suggestions::AuthoritySuggestions for Suggestions {
             .filter(|heading| heading.to_lowercase().starts_with(&prefix.to_lowercase()))
             .take(limit)
             .map(|heading| elzevir_app::suggestions::SubjectSuggestion {
+                id: elzevir_domain::catalog::SubjectId(5),
                 heading: heading.to_owned(),
                 kind: elzevir_domain::catalog::SubjectKind::Topic,
                 thesaurus: Some("larpcal".to_owned()),
+                links: Vec::new(),
+                works: 2,
             })
             .collect())
     }
