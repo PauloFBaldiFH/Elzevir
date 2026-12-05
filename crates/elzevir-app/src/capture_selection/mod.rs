@@ -34,7 +34,7 @@ pub struct FieldChoices {
 }
 
 /// Evidence for the value selected by the operator.
-#[derive(Debug, Eq, PartialEq)]
+#[derive(serde::Serialize, Debug, Eq, PartialEq)]
 pub enum Origin<'a> {
     /// Photographic transcription.
     Photograph,

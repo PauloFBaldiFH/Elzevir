@@ -209,3 +209,14 @@ uses the existing SQLite match keys and read pool. The next writer change
 must reread the snapshot inside the savepoint, check the staff grant and
 distinct-edition decision, and commit creation, attribution, effects and
 the retry receipt together.
+
+### IA4 writer confirmation
+
+At `2d5f57d4`, #463 was integrated with seven passing checks. Open changes
+to the staff catalog toolbar, Reporting Studio, backups and TUI use other
+paths. [Transactional confirmation](../specs/catalog/ai-proposals.md#transactional-confirmation)
+uses the typed single writer and ordinary catalog creation. Its additive
+migration stores an institution binding and immutable retry receipts.
+The staff integration still owns the session-bound review, ticket issuance,
+expiry and revision checks before dispatch. Recheck server composition and
+the active staff UI work before introducing those entry points.

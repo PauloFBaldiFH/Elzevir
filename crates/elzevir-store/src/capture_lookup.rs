@@ -45,7 +45,7 @@ impl CaptureMatches for ElzevirStore {
 }
 
 /// Also usable on the writer's connection inside its confirmation savepoint.
-fn final_matches(
+pub(crate) fn final_matches(
     conn: &rusqlite::Connection,
     isbns: &FinalIsbns,
 ) -> Result<MatchSnapshot, CatalogReadError> {
