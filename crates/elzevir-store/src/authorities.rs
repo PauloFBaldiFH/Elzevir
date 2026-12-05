@@ -244,6 +244,7 @@ pub(crate) fn link_authority(
                 primary: false,
                 name_parts: Vec::new(),
                 identifiers: authority_record(identifier.as_deref()),
+                authority: None,
             };
             let next = next_position(
                 connection,
@@ -276,6 +277,7 @@ pub(crate) fn link_authority(
                 subdivisions: Vec::new(),
                 name_parts: Vec::new(),
                 identifiers: authority_record(identifier.as_deref()),
+                authority: None,
             };
             let next = next_position(
                 connection,

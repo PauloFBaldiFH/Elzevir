@@ -263,11 +263,13 @@ fn keep_role_terms(
     contributions: &[NewContribution],
 ) -> Result<Vec<(NewContribution, Option<String>)>, StoreError> {
     let mut ids = connection.prepare(
-        "SELECT h.identity FROM contributions r JOIN agents h ON h.id=r.agent_id
+        "SELECT h.identity, h.id FROM contributions r JOIN agents h ON h.id=r.agent_id
         WHERE r.work_id=?1 ORDER BY r.position",
     )?;
     let identities = ids
-        .query_map([work], |row| row.get::<_, String>(0))?
+        .query_map([work], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut current: Vec<_> = crate::export::contributions(connection, work)
         .map_err(store_error)?
@@ -279,15 +281,17 @@ fn keep_role_terms(
         .map(|contribution| {
             let mut contribution = contribution.clone();
             let mut identity = None;
-            let found = current.iter().position(|(present, _)| {
-                (contribution.identifiers.is_empty()
-                    || present.identifiers == contribution.identifiers)
+            // A chosen Agent keeps only its own occurrence (editing.md, item 43).
+            let found = current.iter().position(|(present, (_, id))| {
+                contribution.authority.is_none_or(|agent| agent.0 == *id)
+                    && (contribution.identifiers.is_empty()
+                        || present.identifiers == contribution.identifiers)
                     && present.kind == contribution.kind
                     && present.heading == contribution.heading
                     && present.role == contribution.role
             });
             if let Some(found) = found {
-                let (present, key) = current.remove(found);
+                let (present, (key, _)) = current.remove(found);
                 identity = Some(key);
                 if contribution.name_parts.is_empty() {
                     contribution.name_parts.clone_from(&present.name_parts);
@@ -313,11 +317,13 @@ fn keep_subject_details(
     subjects: &[NewSubject],
 ) -> Result<Vec<(NewSubject, Option<String>)>, StoreError> {
     let mut ids = connection.prepare(
-        "SELECT h.identity FROM work_subjects r JOIN subjects h ON h.id=r.subject_id
+        "SELECT h.identity, h.id FROM work_subjects r JOIN subjects h ON h.id=r.subject_id
         WHERE r.work_id=?1 ORDER BY r.position",
     )?;
     let identities = ids
-        .query_map([work], |row| row.get::<_, String>(0))?
+        .query_map([work], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     let mut current: Vec<_> = crate::export::subjects(connection, work)
         .map_err(store_error)?
@@ -329,14 +335,16 @@ fn keep_subject_details(
         .map(|subject| {
             let mut subject = subject.clone();
             let mut identity = None;
-            let found = current.iter().position(|(present, _)| {
-                (subject.identifiers.is_empty() || present.identifiers == subject.identifiers)
+            let found = current.iter().position(|(present, (_, id))| {
+                subject.authority.is_none_or(|chosen| chosen.0 == *id)
+                    && (subject.identifiers.is_empty()
+                        || present.identifiers == subject.identifiers)
                     && present.kind == subject.kind
                     && present.heading == subject.heading
                     && present.thesaurus == subject.thesaurus
             });
             if let Some(found) = found {
-                let (present, key) = current.remove(found);
+                let (present, (key, _)) = current.remove(found);
                 identity = Some(key);
                 if subject.name_parts.is_empty() {
                     subject.name_parts.clone_from(&present.name_parts);

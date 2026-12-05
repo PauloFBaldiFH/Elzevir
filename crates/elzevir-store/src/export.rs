@@ -268,6 +268,7 @@ pub(crate) fn contributions(
                         work,
                         position,
                     )?,
+                    authority: None,
                 })
             },
         )
@@ -334,6 +335,7 @@ pub(crate) fn subjects(c: &Connection, work: i64) -> Result<Vec<NewSubject>, Rea
                         work,
                         position,
                     )?,
+                    authority: None,
                 })
             },
         )

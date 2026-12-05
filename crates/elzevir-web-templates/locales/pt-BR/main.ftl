@@ -2448,3 +2448,9 @@ duplicates-use-work = Adicionar como instância desta obra
 duplicates-hint = Abra um registro para comparar, ou crie este mesmo assim.
 duplicates-create-anyway = Criar mesmo assim
 isbn-existing = Já está no catálogo:
+authority-local = local
+authority-works = { $count ->
+    [one] em 1 obra
+   *[other] em { $count } obras
+}
+authority-create = Criar “{ $name }” como { $kind }

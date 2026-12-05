@@ -85,6 +85,7 @@ fn a_family_and_an_instance_created_on_screen_export_and_are_found() {
                 name_parts: Vec::new(),
                 role_term: None,
                 identifiers: Vec::new(),
+                authority: None,
             }]),
         ],
         vec![
@@ -243,6 +244,7 @@ fn family_of(title: &str, author: &str, isbn: Option<&str>) -> NewRecord {
                 name_parts: Vec::new(),
                 role_term: None,
                 identifiers: Vec::new(),
+                authority: None,
             }]),
         ],
         identifiers,

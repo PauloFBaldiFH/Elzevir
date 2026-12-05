@@ -443,6 +443,7 @@ fn a_subject_list_edit_keeps_what_the_kept_subdivisions_name() {
             subdivisions: Vec::new(),
             name_parts: Vec::new(),
             identifiers: Vec::new(),
+            authority: None,
         })
         .collect();
     subjects.push(NewSubject {
@@ -452,6 +453,7 @@ fn a_subject_list_edit_keeps_what_the_kept_subdivisions_name() {
         subdivisions: Vec::new(),
         name_parts: Vec::new(),
         identifiers: Vec::new(),
+        authority: None,
     });
     run(
         &store,
@@ -491,6 +493,7 @@ fn a_contribution_typed_as_text_keeps_the_parts_of_its_agent() {
             name_parts: Vec::new(),
             role_term: None,
             identifiers: Vec::new(),
+            authority: None,
         })
         .rev()
         .collect();
@@ -531,6 +534,7 @@ fn a_contribution_list_edit_keeps_the_relator_terms_and_authority_links() {
             name_parts: Vec::new(),
             role_term: None,
             identifiers: Vec::new(),
+            authority: None,
         })
         .collect();
     run(
@@ -573,6 +577,7 @@ fn a_subject_list_edit_keeps_the_parts_and_links_of_a_name() {
             subdivisions: Vec::new(),
             name_parts: Vec::new(),
             identifiers: Vec::new(),
+            authority: None,
         })
         .collect();
     subjects.push(NewSubject {
@@ -582,6 +587,7 @@ fn a_subject_list_edit_keeps_the_parts_and_links_of_a_name() {
         subdivisions: Vec::new(),
         name_parts: Vec::new(),
         identifiers: Vec::new(),
+        authority: None,
     });
     run(
         &store,

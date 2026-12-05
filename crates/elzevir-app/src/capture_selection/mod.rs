@@ -148,6 +148,7 @@ impl CaptureReview {
                         primary: false,
                         name_parts: Vec::new(),
                         identifiers: Vec::new(),
+                        authority: None,
                     })
                     .collect(),
             ));

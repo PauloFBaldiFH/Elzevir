@@ -96,6 +96,7 @@ fn form(
             subdivisions,
             name_parts: parts,
             identifiers: Vec::new(),
+            authority: None,
         },
         additional,
     ))
