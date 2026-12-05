@@ -50,6 +50,16 @@ impl CatalogReader for Catalog {
             .unwrap_or_default())
     }
 
+    fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError> {
+        Ok(self
+            .records
+            .lock()
+            .unwrap()
+            .values()
+            .find(|(_, view, _)| view.work == id)
+            .map(|(_, view, _)| view.work_title.clone()))
+    }
+
     fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError> {
         Ok(self
             .records
@@ -288,7 +298,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::NewInstance(new) if new.work.0 == 404 => {
                 return Err(EditFailed::Refused(CatalogRefusal::UnknownWork(new.work)));
             }
-            Edit::NewExpression(new) if new.of.0 == 404 => {
+            Edit::NewExpression(new) | Edit::NewRelatedWork(new) if new.of.0 == 404 => {
                 return Err(EditFailed::Refused(CatalogRefusal::UnknownWork(new.of)));
             }
             Edit::Registry(change) => {
@@ -332,6 +342,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::NewRecord(_)
             | Edit::NewInstance(_)
             | Edit::NewExpression(_)
+            | Edit::NewRelatedWork(_)
             | Edit::Inventory(_) => 1,
         };
         if read != 1 {
@@ -654,7 +665,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             instance: update.instance,
             row_version: 2,
         },
-        Edit::NewRecord(_) => CatalogOutput::Record {
+        Edit::NewRecord(_) | Edit::NewRelatedWork(_) => CatalogOutput::Record {
             work: WorkId(900),
             instance: InstanceId(901),
             items: Vec::new(),

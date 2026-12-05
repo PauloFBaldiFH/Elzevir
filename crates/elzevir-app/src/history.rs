@@ -162,7 +162,8 @@ fn change_of(command: &WriteCommand) -> Change {
         CatalogCommand::AddRecord(record) if record.source.is_some() => Change::Imported,
         CatalogCommand::AddRecord(_)
         | CatalogCommand::AddInstance(_)
-        | CatalogCommand::AddExpression(_) => Change::Created,
+        | CatalogCommand::AddExpression(_)
+        | CatalogCommand::AddRelatedWork(_) => Change::Created,
         CatalogCommand::ImportRecord(_) | CatalogCommand::ReplaceRecord { .. } => Change::Imported,
         CatalogCommand::UpdateWork(update) => {
             Change::Edited(update.changes.iter().map(part).collect())

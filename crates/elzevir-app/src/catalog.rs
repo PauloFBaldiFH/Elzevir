@@ -68,7 +68,11 @@ pub enum CatalogCommand {
     /// Adds a Work and its first Instance as another expression of a stored Work, in that
     /// Work's Hub, creating the Hub when it has none (docs/specs/catalog/
     /// record-creation.md, items 23 to 28).
-    AddExpression(Box<crate::expression::NewExpression>),
+    AddExpression(Box<crate::expression::NewWorkBeside>),
+    /// Adds a Work and its first Instance related to a stored Work (its relation is in the
+    /// record), outside any Hub, sharing the stored Work's authorities by heading
+    /// (docs/specs/catalog/record-creation.md, items 25 and 26).
+    AddRelatedWork(Box<crate::expression::NewWorkBeside>),
     /// Saves an Instance's Items in one batch, all or nothing
     /// (docs/specs/catalog/items.md).
     SaveItems(Box<ItemsUpdate>),
@@ -1363,6 +1367,13 @@ pub trait CatalogReader: Send + Sync {
     ///
     /// When storage fails.
     fn record_version(&self, id: InstanceId) -> Result<Option<i64>, CatalogReadError>;
+
+    /// A Work's preferred title, or `None` when no Work has this id.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn work_title(&self, id: WorkId) -> Result<Option<String>, CatalogReadError>;
 
     /// The status of every Item of these Instances, in one read, for a page of results.
     ///

@@ -1292,7 +1292,7 @@ fn record_blocks(t: &I18n, record: &NewRecord, codes: Option<&CodeLists>) -> Rec
             .collect()
     });
     RecordBlocks {
-        work: fields(work_group(t, record)),
+        work: fields(work_group(t, record, &[])),
         instance: fields(instance_group(t, record)),
         items: (!items.is_empty()).then(|| {
             render_fragment(&RecordFields {

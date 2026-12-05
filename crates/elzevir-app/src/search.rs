@@ -698,6 +698,10 @@ mod tests {
             Ok(None)
         }
 
+        fn work_title(&self, _: WorkId) -> Result<Option<String>, CatalogReadError> {
+            Ok(None)
+        }
+
         fn item_statuses(
             &self,
             _: &[InstanceId],
