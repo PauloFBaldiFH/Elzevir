@@ -10,8 +10,8 @@
 2. An **Instance** (`instances`) is a published edition of a Work: title as published, edition, place, publisher, date, physical description, series, identifiers (ISBN, ISSN, LCCN, EAN), and notes (`instance_notes`: general, contents, and local, task 2.1). Each Instance belongs to exactly one Work.
 3. In v1, each imported record creates **one Work and one Instance**. The schema already accepts multiple Instances per Work, but nothing merges them automatically.
 4. An **Item** (`items`) is the physical copy of an Instance: barcode, home and current branches, item type, call number, location, collection, status, and prices. It is what circulation lends.
-5. An **Agent** (`agents`) is a person, corporate body, event, or family, identified by type and heading. The same heading of the same type always identifies the same Agent.
-6. A **Subject** (`subjects`) is identified by type, heading, and source thesaurus.
+5. An **Agent** (`agents`) is a person, corporate body, event, or family, identified by type and heading. The same heading of the same type always identifies the same Agent when no authority link (`$0`, `$1`, Koha's `$9`) says otherwise, whether it was typed or imported: one node with an edge to each Work, as in a BIBFRAME graph. Headings imported with links are told apart by their links and their origin, so two Koha authorities with the same heading stay two Agents. Migration 103 joins the Agents earlier imports had created once per occurrence of an unlinked heading.
+6. A **Subject** (`subjects`) is identified by type, heading, source thesaurus and subdivisions, with the same rule for links and the same migration as Agents.
 7. **Source record** (`source_records`): MARC as received, byte for byte, one per Instance. Export of an unedited record returns these bytes.
 8. **Numeric identities**: vocabulary is always stored as numbers, never repeated as text.
    - Branches (`branches`) and item types (`item_types`) have their own tables because circulation depends on them.

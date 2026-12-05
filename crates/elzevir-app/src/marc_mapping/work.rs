@@ -25,10 +25,18 @@ pub(super) fn map(marc: &Marc<'_>) -> Result<Work, MappingError> {
     let uniform = marc
         .first_text(b"130", b'a')
         .or_else(|| marc.first_text(b"240", b'a'));
-    let title = uniform
-        .clone()
-        .or_else(|| marc.first_text(b"245", b'a'))
-        .ok_or(MappingError::MissingTitle)?;
+    // The uniform title names the Hub; the Work of a Hub is told apart from the other
+    // expressions by its own title, the title proper with its parts and subtitle
+    // (marc21-mapping.md, §1.5). A Work with no Hub keeps the title proper alone.
+    let title = if uniform.is_some() {
+        marc.first(b"245")
+            .map(super::instance::title)
+            .filter(|title| !title.is_empty())
+            .or_else(|| uniform.clone())
+    } else {
+        marc.first_text(b"245", b'a')
+    }
+    .ok_or(MappingError::MissingTitle)?;
     let (classification, classification_scheme) = super::classification::main(marc);
     Ok(Work {
         title,

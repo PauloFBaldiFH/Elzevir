@@ -192,25 +192,37 @@ fn write_titles(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>)
     }) {
         write_245(out, model, before, &statement);
     }
-    // A Work of a titled Hub keeps its uniform title even when it repeats the main
-    // title, so the Hub comes back on import (marc21-mapping.md, §1.5).
-    let titled = |record: &NewRecord| matches!(record.hub, Some(HubLink::Titled(_)));
-    let titled_hub = titled(model);
-    if before.is_none_or(|b| b.work_title != model.work_title || (titled_hub && !titled(b))) {
-        let main_title = instance.title.split(" : ").next().unwrap_or_default();
+    // The uniform title (`130`, else `240`) is the Hub's title: a Work of a Hub keeps its
+    // own title in the model, and the Hub comes back on import (marc21-mapping.md, §1.5).
+    let hub_title = |record: &NewRecord| match &record.hub {
+        Some(HubLink::Titled(title)) => Some(title.clone()),
+        _ => None,
+    };
+    let uniform = match (&model.hub, hub_title(model)) {
+        (_, Some(title)) => before
+            .is_none_or(|b| hub_title(b).as_ref() != Some(&title))
+            .then_some(title),
+        // A stored Hub keeps the uniform title the record already has.
+        (Some(_), None) => None,
+        (None, None) => {
+            let main_title = instance.title.split(" : ").next().unwrap_or_default();
+            (before.is_none_or(|b| b.work_title != model.work_title)
+                && (first_index(out, *b"240").is_some() || model.work_title != main_title))
+                .then(|| model.work_title.clone())
+        }
+    };
+    if let Some(uniform) = uniform {
         let main_entry = model.contributions.iter().any(|c| c.primary);
         let tag = if first_index(out, *b"130").is_some() {
-            Some(*b"130")
-        } else if first_index(out, *b"240").is_some() || model.work_title != main_title {
-            Some(*b"240")
-        } else if titled_hub {
-            Some(if main_entry { *b"240" } else { *b"130" })
+            *b"130"
+        } else if first_index(out, *b"240").is_some() || main_entry {
+            *b"240"
         } else {
-            None
+            *b"130"
         };
-        if let Some(tag) = tag {
-            set_subfield(out, tag, *b"10", b'a', Some(&model.work_title));
-        }
+        // `130`: no characters to ignore, second indicator blank; `240`: printed, none.
+        let indicators = if tag == *b"130" { *b"0 " } else { *b"10" };
+        set_subfield(out, tag, indicators, b'a', Some(&uniform));
     }
     let scalar =
         |part: fn(&NewRecord) -> &Option<String>| before.is_none_or(|b| part(b) != part(model));
