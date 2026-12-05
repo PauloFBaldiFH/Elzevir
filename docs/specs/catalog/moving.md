@@ -2,7 +2,7 @@
 
 > Status: v0, catalog UX review PR 6a (Paulo approved the nine-PR plan on 2026-12-04). Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md) §7 and §9, [items](items.md), [holds](../circulation/holds.md), and the [MARC21 mapping](marc21-mapping.md) §1.5. Koha: `Koha::Item::move_to_biblio` (`cataloguing/moveitem.pl`, "Attach item").
 
-An Item catalogued on the wrong record is moved to the right Instance, with its id, barcode, circulation history and holds (§1 to §3, PR 6a). An Instance catalogued under the wrong Work is moved to the right Work, with its Items (§4 to §6, PR 6b). PR 6c unlinks an authority from a Work.
+An Item catalogued on the wrong record is moved to the right Instance, with its id, barcode, circulation history and holds (§1 to §3, PR 6a). An Instance catalogued under the wrong Work is moved to the right Work, with its Items (§4 to §6, PR 6b). PR 6c unlinks an authority from a Work ([authorities](authorities.md), items 17 to 27).
 
 ## 1. Behavior
 
@@ -33,7 +33,7 @@ An Item catalogued on the wrong record is moved to the right Instance, with its 
 
 ## 3. Out of scope
 
-- Unlinking an authority: PR 6c.
+- Unlinking an authority: [authorities](authorities.md), items 17 to 27.
 - Merging two Instances or Works with quarantine (§7.2 to §7.4 of the interaction spec): a later item.
 - Moving several Items at once: the batch screen ([batch](batch.md)) is the place for it.
 - Acquisition orders and tracked links, which Koha also moves: Elzevir has neither yet.

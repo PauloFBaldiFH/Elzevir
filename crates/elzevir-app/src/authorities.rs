@@ -71,6 +71,19 @@ pub trait AuthorityReader: Send + Sync {
     ///
     /// When storage fails.
     fn subject(&self, id: SubjectId) -> Result<Option<SubjectView>, CatalogReadError>;
+
+    /// The authority and those of `works` that name it, in the order given, each once,
+    /// as the unlink dialog shows them (authorities.md, item 18); `None` when the
+    /// authority does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn unlinking(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+        works: &[WorkId],
+    ) -> Result<Option<crate::authority_unlink::UnlinkingAuthority>, CatalogReadError>;
 }
 
 /// Validates and normalizes the changes of an agent edit; every error at once.

@@ -262,7 +262,9 @@ fn works_of(
         // `column` is one of two constants above, never input.
         let sql = format!(
             "SELECT works.id, works.hub_id, works.title, works.classification,
-                    main.kind, main.heading, main.id, works.audience, works.summary
+                    main.kind, main.heading, main.id, works.audience, works.summary,
+                    EXISTS (SELECT 1 FROM contributions
+                            WHERE work_id = works.id AND is_primary = 1)
              FROM works
              LEFT JOIN agents main ON main.id =
                     (SELECT agent_id FROM contributions
@@ -284,6 +286,7 @@ fn works_of(
                         classification: row.get(3)?,
                         main_contributor: main_contributor(row.get(4)?, row.get(5)?)?,
                         main_agent: row.get::<_, Option<i64>>(6)?.map(AgentId),
+                        main_entry: row.get(9)?,
                         other_agents: Vec::new(),
                         languages: Vec::new(),
                         other_titles: Vec::new(),

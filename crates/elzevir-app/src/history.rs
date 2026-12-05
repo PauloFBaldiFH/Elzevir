@@ -6,6 +6,7 @@
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use serde_json::Value as Json;
 
+use crate::authority_unlink::LinkedAuthority;
 use crate::catalog::{
     AuthorityRole, CatalogCommand, CatalogOutput, CatalogReadError, ImportOutcome,
 };
@@ -85,6 +86,7 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         } => {
             vec![instance(i.0), work(from.0), work(to.0)]
         }
+        CatalogOutput::AuthorityUnlinked { works } => works.iter().map(|w| work(w.0)).collect(),
         CatalogOutput::Item(_) => match command {
             CatalogCommand::AddItem(new) => vec![instance(new.instance.0)],
             _ => Vec::new(),
@@ -203,6 +205,13 @@ fn change_of(command: &WriteCommand) -> Change {
                 AuthorityRole::Contribution { .. } => "Contributions",
                 AuthorityRole::Subject { .. } => "Subjects",
                 AuthorityRole::PublicationPlace { .. } => "Place",
+            }
+            .to_owned(),
+        )]),
+        CatalogCommand::UnlinkAuthority(unlink) => Change::Edited(vec![Part::Field(
+            match unlink.authority {
+                LinkedAuthority::Agent(_) => "Contributions",
+                LinkedAuthority::Subject(_) => "Subjects",
             }
             .to_owned(),
         )]),
