@@ -342,6 +342,17 @@ pub struct AuthorityLine {
     pub icon: &'static str,
 }
 
+impl AuthorityLine {
+    /// Where its unlink dialog is read: beside its block's path (authorities.md, item 17).
+    #[must_use]
+    pub fn unlink(&self) -> Option<String> {
+        self.fields
+            .as_deref()
+            .and_then(|fields| fields.strip_suffix("/campos"))
+            .map(|path| format!("{path}/desvincular"))
+    }
+}
+
 /// A cord from a block of the row to a Work: the node it starts at and the message key
 /// of its label.
 #[derive(Debug, Clone, PartialEq, Eq)]

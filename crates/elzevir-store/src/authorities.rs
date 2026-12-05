@@ -512,4 +512,14 @@ impl AuthorityReader for ElzevirStore {
             })
             .transpose()
     }
+
+    fn unlinking(
+        &self,
+        authority: elzevir_app::authority_unlink::LinkedAuthority,
+        works: &[WorkId],
+    ) -> Result<Option<elzevir_app::authority_unlink::UnlinkingAuthority>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_unlink::unlinking(c, authority, works))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
 }

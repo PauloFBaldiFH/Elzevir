@@ -157,6 +157,9 @@ pub struct FamilyWork {
     pub main_contributor: Option<(AgentKind, String)>,
     /// The main contributor's agent, which its authority block edits.
     pub main_agent: Option<AgentId>,
+    /// Whether the main contributor is the Work's main entry, rather than its first
+    /// contributor (authorities.md, item 21): only a main entry is "written by".
+    pub main_entry: bool,
     /// Its other contributors, each agent once, in contribution order.
     pub other_agents: Vec<ShownAgent>,
     /// Classification number.
@@ -402,6 +405,9 @@ pub struct WorkRow {
     pub main_contributor: Option<(AgentKind, String)>,
     /// The main contributor's agent, which its authority block edits.
     pub main_agent: Option<AgentId>,
+    /// Whether the main contributor is the Work's main entry, rather than its first
+    /// contributor (authorities.md, item 21): only a main entry is "written by".
+    pub main_entry: bool,
     /// Its other contributors, each agent once, in contribution order.
     pub other_agents: Vec<ShownAgent>,
     /// Classification number.
@@ -660,6 +666,7 @@ fn work_row(work: FamilyWork, found: &[InstanceId]) -> WorkRow {
         title: work.title,
         main_contributor: work.main_contributor,
         main_agent: work.main_agent,
+        main_entry: work.main_entry,
         other_agents: work.other_agents,
         classification: work.classification,
         languages: work.languages,
@@ -1177,6 +1184,7 @@ mod tests {
                 title: String::new(),
                 main_contributor: None,
                 main_agent: None,
+                main_entry: false,
                 other_agents: Vec::new(),
                 classification: None,
                 languages: Vec::new(),

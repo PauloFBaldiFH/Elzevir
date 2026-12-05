@@ -354,6 +354,15 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::Items(update) => update.row_version,
             Edit::MoveItem(movement) => movement.version,
             Edit::MoveInstance(movement) => movement.version,
+            Edit::Unlink(unlink) => {
+                let Some(first) = unlink.works.first() else {
+                    return Err(EditFailed::Refused(CatalogRefusal::NothingToUnlink));
+                };
+                if let Some(other) = unlink.works.iter().find(|w| w.work.0 > 2) {
+                    return Err(EditFailed::Refused(CatalogRefusal::NotLinked(other.work)));
+                }
+                first.version
+            }
             Edit::Statements(edit) => edit.row_version,
             Edit::Agent(update) => {
                 if renamed_to_taken(&update.changes) {
@@ -474,6 +483,53 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             works: 2,
             instances: 2,
             identifiers: Vec::new(),
+        }))
+    }
+
+    /// Agent 1 is the main entry (author) of Work 1 and illustrator of Work 2; subject 1
+    /// is a subject of both.
+    fn unlinking(
+        &self,
+        authority: elzevir_app::authority_unlink::LinkedAuthority,
+        works: &[WorkId],
+    ) -> Result<Option<elzevir_app::authority_unlink::UnlinkingAuthority>, CatalogReadError> {
+        use elzevir_app::authority_unlink::{LinkedAuthority, UnlinkingKind, UnlinkingWork};
+        let (kind, heading, agent) = match authority {
+            LinkedAuthority::Agent(id) if id.0 == 1 => (
+                UnlinkingKind::Agent(elzevir_domain::catalog::AgentKind::Person),
+                "Assis, Machado de, 1839-1908",
+                true,
+            ),
+            LinkedAuthority::Subject(id) if id.0 == 1 => (
+                UnlinkingKind::Subject(elzevir_domain::catalog::SubjectKind::Topic),
+                "Romance brasileiro",
+                false,
+            ),
+            _ => return Ok(None),
+        };
+        let named = |work: WorkId| -> Option<UnlinkingWork> {
+            let (title, roles, main) = match work.0 {
+                1 => ("Dom Casmurro", vec!["author".to_owned()], agent),
+                2 => (
+                    "Memórias póstumas de Brás Cubas",
+                    vec!["illustrator".to_owned()],
+                    false,
+                ),
+                _ => return None,
+            };
+            Some(UnlinkingWork {
+                work,
+                version: 1,
+                title: title.to_owned(),
+                roles: if agent { roles } else { Vec::new() },
+                main,
+                instances: 2,
+            })
+        };
+        Ok(Some(elzevir_app::authority_unlink::UnlinkingAuthority {
+            kind,
+            heading: heading.to_owned(),
+            works: works.iter().filter_map(|work| named(*work)).collect(),
         }))
     }
 }
@@ -764,6 +820,9 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
                     elzevir_app::instance_move::Removed::Nothing
                 }
             },
+        },
+        Edit::Unlink(unlink) => CatalogOutput::AuthorityUnlinked {
+            works: unlink.works.iter().map(|w| w.work).collect(),
         },
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {
             instances: change.instances.clone(),

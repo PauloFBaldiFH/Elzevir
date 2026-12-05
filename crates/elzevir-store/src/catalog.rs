@@ -104,6 +104,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::EditStatements(edit) => crate::statements::edit_statements(tx, edit)?,
         CatalogCommand::UpdateAgent(update) => crate::authorities::update_agent(tx, update)?,
         CatalogCommand::LinkAuthority(link) => crate::authorities::link_authority(tx, link)?,
+        CatalogCommand::UnlinkAuthority(unlink) => {
+            crate::authority_unlink::unlink_authority(tx, unlink)?
+        }
         CatalogCommand::UpdateSubject(update) => crate::authorities::update_subject(tx, update)?,
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,
         CatalogCommand::AddItem(new) => add_new_item(tx, new)?,

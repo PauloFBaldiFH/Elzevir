@@ -1,0 +1,21 @@
+<form method="dialog" class="move-form unlink-form" data-endpoint="{{ endpoint }}" data-stale="{{ t.get("unlink-stale") }}" data-failed="{{ t.get("unlink-failed") }}">
+  <h2 id="move-title">{{ t.get("unlink-title") }}</h2>
+  <p class="move-item"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ icon }}"></use></svg> <span class="move-title">{{ heading }}</span> <span class="muted">· {{ t.get(kind_key) }}</span></p>
+  {% if works.is_empty() %}
+  <p class="move-problem">{{ t.get("unlink-none") }}</p>
+  {% else %}
+  <fieldset class="unlink-works">
+    <legend>{{ t.get("unlink-works") }}</legend>
+    {% for work in works %}
+    <label class="unlink-work"><input type="checkbox" name="work" value="{{ work.id }}" data-version="{{ work.version }}"{% if work.main %} data-main="1"{% endif %}{% if self.single() %} checked{% endif %}><span><span class="move-title">{{ work.title }}</span> <span class="muted">· {{ work.how }} · {{ self.work_text(work) }} · {{ self.records_text(work) }}</span></span></label>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
+  <p class="unlink-main"{% if !self.main_checked() %} hidden{% endif %}>{{ t.get("unlink-main-warning") }}</p>
+  <p class="muted">{{ t.get("unlink-stays") }}</p>
+  <p class="move-problem" role="alert"></p>
+  <div class="move-actions">
+    <button type="submit" class="quiet" value="cancel" formnovalidate>{{ t.get("move-cancel") }}</button>
+    <button type="button" class="move-confirm"{% if self.single() %} autofocus{% else %} disabled{% endif %}>{{ t.get("unlink-confirm") }}</button>
+  </div>
+</form>

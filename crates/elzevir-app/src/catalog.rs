@@ -108,6 +108,9 @@ pub enum CatalogCommand {
     /// Links an authority, stored or new, to a Work in one role (docs/specs/catalog/
     /// autoridades.md); the Work and its Instances get new versions.
     LinkAuthority(Box<WorkAuthority>),
+    /// Unlinks an agent or a subject from Works still at their `row_version`; the
+    /// authority stays (docs/specs/catalog/authorities.md, items 17 to 27).
+    UnlinkAuthority(Box<crate::authority_unlink::AuthorityUnlink>),
     /// Changes a subject, and so every record that names it, if the subject is still at
     /// `row_version` (docs/specs/catalog/authorities.md).
     UpdateSubject(Box<SubjectUpdate>),
@@ -988,6 +991,11 @@ pub enum CatalogOutput {
         /// What the move deleted with it.
         removed: crate::instance_move::Removed,
     },
+    /// An authority was unlinked from these Works, which have new versions.
+    AuthorityUnlinked {
+        /// The Works, in the order of the command.
+        works: Vec<WorkId>,
+    },
     /// A record was added.
     Record {
         /// The new Work.
@@ -1188,6 +1196,12 @@ pub enum CatalogRefusal {
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]
     SubdivisionsChanged(String),
+    /// The Work does not name the authority being unlinked.
+    #[error("work {} does not name this authority", .0.0)]
+    NotLinked(WorkId),
+    /// An unlink named no Work.
+    #[error("no work to unlink the authority from")]
+    NothingToUnlink,
     /// The Work already has this authority in this role.
     #[error("the work already names `{0}` in this role")]
     AlreadyLinked(String),

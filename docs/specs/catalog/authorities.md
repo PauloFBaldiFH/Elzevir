@@ -1,6 +1,6 @@
 # Authorities (v0)
 
-> Status: v0, task 2.9: rename an agent (2.9a), link an authority by role (2.9b), rename a subject (2.9c), and place of publication and external identifiers (2.9d). Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md), §16.3, and [editing](editing.md). Task criterion: **renaming an agent increments the `row_version` of linked Instances and appears in the OPAC and exported MARC**.
+> Status: v0, task 2.9: rename an agent (2.9a), link an authority by role (2.9b), rename a subject (2.9c), and place of publication and external identifiers (2.9d); unlink an authority from a Work (catalog UX review PR 6c, items 17 to 27). Based on the [interaction spec](../../UI_BIBFRAME_INTERACTION_SPEC.md), §16.3, and [editing](editing.md). Task criterion: **renaming an agent increments the `row_version` of linked Instances and appears in the OPAC and exported MARC**.
 
 ## 1. Behavior
 
@@ -34,9 +34,31 @@
 15. The "+ Authority" panel has a third role, **place of publication** (`bf:place` of `bf:provisionActivity`), which only accepts the place class and applies to **one Instance** of the Work: the first, or the one selected from a panel list when the Work has more than one, using title, publication, and ISBN from the card (`?instancia=` in the panel and on submission). No Instance or a different class is rejected on the field. An Instance from another Work gets 404. The same place already on the Instance gets "already linked." The Instance's place is saved, its version increases, and only that record is reindexed. Its history lists "Place." Exported MARC writes the place to `260`/`264 $a`. The OPAC page still omits the place (showing publisher and date only), as before.
 16. Under the scope, an agent or subject block shows **identifiers in other databases** (`bf:identifiedBy`, MARC `$0` and `$1`) carried by the Works that name it, each once and up to 50, as chips. A web address opens in a new tab with the database name (LC, VIAF, Wikidata, ISNI, ORCID, GND, WorldCat) or domain. A control number appears as is. Identifiers remain attached to each Work's contributions and subjects, as in MARC. They are edited in the Work form.
 
+### Unlink an authority (catalog UX review PR 6c)
+
+An agent or a subject linked to the wrong Work is unlinked from it on the canvas, without opening the Work form. The authority is shared (bibliographic-model.md, item 5), so unlinking removes an edge of the graph, not the node.
+
+17. For catalogers, an agent or subject block that has a stored authority (the blocks that open an editable block, item 2) has an "Unlink…" button in its top bar. It opens the unlink dialog (`GET /equipe/acervo/autoridade/{id}/desvincular?obras=…` for an agent, `GET /equipe/acervo/assunto/{id}/desvincular?obras=…` for a subject). The screen sends the family's Works, at most 64 ids separated by commas; the dialog lists those that name the authority, in the order sent. No session: sign-in page; missing `cataloguing`: 403; unknown authority: 404.
+18. **The dialog** (`<dialog>`, as the move dialogs, [moving](moving.md) item 12) names the authority (icon, class and heading) and lists each Work with a checkbox, its title and Work number, how it names the authority (the contributor roles, such as "author" or "illustrator", or "subject") and how many records it has. When only one Work names it, that Work is checked; with several, none is, so the cataloger chooses. "Unlink" stays disabled until a Work is checked; "Cancel" or `Esc` closes the dialog. When no Work sent names the authority, the dialog says so and offers no checkbox. On a phone the dialog sits at the bottom of the screen.
+19. When the agent is the main entry of a checked Work, the dialog warns that the Work will have no main entry: its title becomes the main entry in MARC, and the call numbers already on its Items do not change. The dialog also says that the authority stays in the catalog.
+20. "Unlink" sends `catalog.unlink_authority` (`CatalogCommand::UnlinkAuthority`, `POST` to the dialog's path with the session and CSRF token) with the authority and the checked Works, each with its `row_version` as the dialog read it. In one transaction, for each Work, it removes every link of the authority: for an agent, each contribution that names it (main or added, whatever its role), with the identifiers the contribution carried (`$0`, `$1`); for a subject, each subject entry that names it, with its identifiers. The Work's other contributions and subjects keep their order.
+21. A Work whose main entry goes keeps no main entry: no other contributor takes its place, because the main entry is chosen in the Work form (item 9). The canvas still shows its first contributor in the Authorities column, but its cord reads "contribution": only a main entry is "written by".
+22. Each Work gets a new `row_version` (an open form cannot write the old list back), and each of its Instances gets a new `row_version` and is reindexed, so search, the OPAC page and the canvas stop showing the authority on those records.
+23. The authority stays, with its id, heading, version and the links of the other Works. An authority no Work names any more is still found by the "+ Authority" panel (item 7).
+24. The audit log records the command, and the history of each Work shows "Contributions" or "Subjects", as linking does (item 10). After unlinking, the page reloads with the family open.
+
+**Refusals (nothing is written).**
+
+25. Unknown agent or subject: `CatalogRefusal::UnknownAgent` or `UnknownSubject` (404). Unknown Work: `UnknownWork` (404). A Work changed after the dialog read it: `Stale` with both versions (409, "changed by someone else, reload"). A Work that does not name the authority: `CatalogRefusal::NotLinked` (422). No Work: `CatalogRefusal::NothingToUnlink` (422). A refusal is shown in the dialog in words.
+26. **MARC.** The exported records of the Works lose the authority's `1XX` or `7XX` (agent) or `6XX` (subject). When the main entry goes, the `245` first indicator becomes `0` unless the Work has a preferred title of its own (`130`/`240`), as for a record catalogued without a main entry.
+27. Readers without the cataloguing permission see no "Unlink…" button, and both routes answer 403.
+
+Out of scope (6c): linking by dragging an authority block onto a Work, and moving a link by dragging a cord's end onto another Work (the "+ Authority" panel links today); deleting authorities that no Work names; unlinking a place of publication (it is edited in the Instance form).
+
 ## 2. Origin in Koha
 
 - `C4::AuthoritiesMarc::merge` propagates an authority change to bibliographic records linked by `$9`, in batches (`AuthorityMergeLimit`, above which it uses the `merge_authorities.pl` cron job). Here the agent is the row that records reference. Renaming changes one row, and only version updates and reindexing propagate.
+- Koha unlinks by deleting the heading field (or its `$9`) in the bibliographic editor, one record at a time; the authority record stays (`C4::AuthoritiesMarc::DelAuthority` is a separate action). Unlinking here removes the Work's edge to the shared authority, which every Instance of the Work exports.
 
 ## 3. Parity
 

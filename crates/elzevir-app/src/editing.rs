@@ -53,6 +53,9 @@ pub enum Edit {
     Agent(Box<AgentUpdate>),
     /// An authority linked to a Work (docs/specs/catalog/authorities.md).
     Link(Box<WorkAuthority>),
+    /// An authority unlinked from Works (docs/specs/catalog/authorities.md, items 17 to
+    /// 27).
+    Unlink(Box<crate::authority_unlink::AuthorityUnlink>),
     /// A subject, and so every record that names it (docs/specs/catalog/authorities.md).
     Subject(Box<SubjectUpdate>),
     /// A reading of the shelf (docs/specs/catalog/inventory.md).
