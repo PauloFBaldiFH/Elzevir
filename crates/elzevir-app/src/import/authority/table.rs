@@ -50,6 +50,7 @@ fn heading(kind: SubjectKind, value: &str) -> NewSubject {
         subdivisions: Vec::new(),
         name_parts: Vec::new(),
         identifiers: Vec::new(),
+        authority: None,
     }
 }
 

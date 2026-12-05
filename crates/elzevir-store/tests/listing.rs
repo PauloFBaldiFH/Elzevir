@@ -132,6 +132,7 @@ fn record(title: &str, hub: Option<HubId>) -> NewRecord {
                 name_parts: Vec::new(),
                 role_term: None,
                 identifiers: Vec::new(),
+                authority: None,
             },
             NewContribution {
                 kind: AgentKind::Person,
@@ -141,6 +142,7 @@ fn record(title: &str, hub: Option<HubId>) -> NewRecord {
                 name_parts: Vec::new(),
                 role_term: None,
                 identifiers: Vec::new(),
+                authority: None,
             },
         ],
         subjects: Vec::new(),

@@ -297,6 +297,7 @@ impl Reader<'_> {
             role_term,
             primary,
             identifiers: links(agent),
+            authority: None,
         })
     }
 
@@ -339,6 +340,7 @@ impl Reader<'_> {
             subdivisions,
             name_parts,
             identifiers: links(node),
+            authority: None,
         })
     }
 

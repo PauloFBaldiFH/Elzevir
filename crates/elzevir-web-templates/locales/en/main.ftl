@@ -2478,3 +2478,9 @@ duplicates-use-work = Add as Instance of this Work
 duplicates-hint = Open a record to compare, or create this one anyway.
 duplicates-create-anyway = Create anyway
 isbn-existing = Already in the catalog:
+authority-local = local
+authority-works = { $count ->
+    [one] in 1 Work
+   *[other] in { $count } Works
+}
+authority-create = Create “{ $name }” as { $kind }

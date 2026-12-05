@@ -68,14 +68,34 @@ const NOTES: &[(NoteKind, &str, &str)] = &[
     (NoteKind::Local, "local", "staff-fields-note-local"),
 ];
 
+/// The id of the page's list of LC relators (editing.md, item 45).
+pub(crate) const RELATORS: &str = "lc-relators";
+
+/// The value of a row's chosen entity: its number, or empty.
+fn chosen(id: Option<i64>) -> String {
+    id.map(|id| id.to_string()).unwrap_or_default()
+}
+
 /// The serde name of an agent kind.
 pub(crate) fn agent_name(kind: AgentKind) -> &'static str {
     name_of(AGENTS, kind)
 }
 
-/// The serde name of a subject kind.
-pub(crate) fn subject_name(kind: SubjectKind) -> &'static str {
-    name_of(SUBJECTS, kind)
+/// The agent class named `name` in the forms, such as `person`, and its label's message
+/// key.
+pub(crate) fn agent_kind(name: &str) -> Option<(AgentKind, &'static str)> {
+    AGENTS
+        .iter()
+        .find(|(_, value, _)| *value == name)
+        .map(|(kind, _, key)| (*kind, *key))
+}
+
+/// The label's message key of an agent kind.
+pub(crate) fn agent_label_key(kind: AgentKind) -> &'static str {
+    AGENTS
+        .iter()
+        .find(|(variant, _, _)| *variant == kind)
+        .map_or("", |(_, _, key)| key)
 }
 
 fn name_of<T: PartialEq + Copy>(
@@ -206,7 +226,12 @@ pub(crate) fn link_field(t: &I18n) -> FormField {
         ),
         column("heading", "edit-column-heading", ColumnKind::Text, false),
         column("role", "link-column-role", ColumnKind::Select(roles), false),
-        column("relator", "link-column-relator", ColumnKind::Text, true),
+        column(
+            "relator",
+            "link-column-relator",
+            ColumnKind::Listed(RELATORS),
+            true,
+        ),
         column("thesaurus", "edit-column-thesaurus", ColumnKind::Text, true),
         // The control number of an authority approved from a source
         // (fontes-de-autoridade.md, item 19).
@@ -387,8 +412,14 @@ fn contributions_field(t: &I18n, record: &NewRecord) -> FormField {
             ColumnKind::Select(options(t, AGENTS)),
             false,
         ),
-        column("role", "edit-column-role", ColumnKind::Text, true),
+        column(
+            "role",
+            "edit-column-role",
+            ColumnKind::Listed(RELATORS),
+            true,
+        ),
         column("primary", "staff-fields-primary", ColumnKind::Check, false),
+        column("authority", "edit-column-heading", ColumnKind::Chosen, true),
     ];
     let stored = record
         .contributions
@@ -399,6 +430,7 @@ fn contributions_field(t: &I18n, record: &NewRecord) -> FormField {
                 name_of(AGENTS, contribution.kind).to_owned(),
                 contribution.role.clone().unwrap_or_default(),
                 contribution.primary.to_string(),
+                chosen(contribution.authority.map(|agent| agent.0)),
             ]
         })
         .collect();
@@ -407,6 +439,7 @@ fn contributions_field(t: &I18n, record: &NewRecord) -> FormField {
         "person".to_owned(),
         String::new(),
         "false".to_owned(),
+        String::new(),
     ];
     field(
         "Contributions",
@@ -445,6 +478,7 @@ fn subjects_field(t: &I18n, record: &NewRecord) -> FormField {
             false,
         ),
         column("thesaurus", "edit-column-thesaurus", ColumnKind::Text, true),
+        column("authority", "edit-column-heading", ColumnKind::Chosen, true),
     ];
     let stored = record
         .subjects
@@ -454,10 +488,16 @@ fn subjects_field(t: &I18n, record: &NewRecord) -> FormField {
                 subject.heading.clone(),
                 name_of(SUBJECTS, subject.kind).to_owned(),
                 subject.thesaurus.clone().unwrap_or_default(),
+                chosen(subject.authority.map(|id| id.0)),
             ]
         })
         .collect();
-    let blank = vec![String::new(), "topic".to_owned(), String::new()];
+    let blank = vec![
+        String::new(),
+        "topic".to_owned(),
+        String::new(),
+        String::new(),
+    ];
     field(
         "Subjects",
         "subjects",

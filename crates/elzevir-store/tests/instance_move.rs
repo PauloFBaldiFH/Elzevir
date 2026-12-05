@@ -88,6 +88,7 @@ fn new_record(title: &str, author: &str) -> NewRecord {
             primary: true,
             name_parts: Vec::new(),
             identifiers: Vec::new(),
+            authority: None,
         }],
         subjects: Vec::new(),
         items: RecordItems::default(),

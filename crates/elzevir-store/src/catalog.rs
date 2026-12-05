@@ -501,7 +501,9 @@ pub(crate) fn link_contributions_at_from(
     origin: HeadingSource<'_>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     for (contribution, position) in contributions.iter().zip(start..) {
-        let agent = if let Some(agent) = authority_matching::resolve(
+        let agent = if let Some(agent) = picked_agent(connection, contribution)? {
+            agent
+        } else if let Some(agent) = authority_matching::resolve(
             connection,
             origin,
             Usage::Contributor(contribution.kind),
@@ -681,7 +683,9 @@ pub(crate) fn link_subjects_at_from(
     origin: HeadingSource<'_>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     for (subject, position) in subjects.iter().zip(start..) {
-        let subject_id = if let Some(id) = authority_matching::resolve(
+        let subject_id = if let Some(id) = picked_subject(connection, subject)? {
+            id
+        } else if let Some(id) = authority_matching::resolve(
             connection,
             origin,
             Usage::Subject(subject),
@@ -727,6 +731,49 @@ pub(crate) fn link_subjects_at_from(
             .map_err(StoreError::from)?;
     }
     Ok(())
+}
+
+/// The Agent the cataloguer chose from the suggestions, while it still has the row's kind
+/// and heading (editing.md, item 43); a row typed over after the choice is a heading.
+fn picked_agent(
+    connection: &Connection,
+    contribution: &NewContribution,
+) -> Result<Option<i64>, StoreError> {
+    let Some(agent) = contribution.authority else {
+        return Ok(None);
+    };
+    Ok(connection
+        .query_row(
+            "SELECT id FROM agents WHERE id = ?1 AND kind = ?2 AND heading = ?3",
+            params![agent.0, contribution.kind.code(), contribution.heading],
+            |row| row.get(0),
+        )
+        .optional()?)
+}
+
+/// The Subject the cataloguer chose from the suggestions, while it still has the row's
+/// kind, heading and thesaurus (editing.md, item 43).
+fn picked_subject(
+    connection: &Connection,
+    subject: &NewSubject,
+) -> Result<Option<i64>, StoreError> {
+    let Some(id) = subject.authority else {
+        return Ok(None);
+    };
+    Ok(connection
+        .query_row(
+            "SELECT subjects.id FROM subjects LEFT JOIN terms ON terms.id = subjects.thesaurus
+             WHERE subjects.id = ?1 AND subjects.kind = ?2 AND subjects.heading = ?3
+               AND terms.code IS ?4",
+            params![
+                id.0,
+                subject.kind.code(),
+                subject.heading,
+                subject.thesaurus
+            ],
+            |row| row.get(0),
+        )
+        .optional()?)
 }
 
 /// The agent of the stored Work beside which `contribution` is typed, when one of its

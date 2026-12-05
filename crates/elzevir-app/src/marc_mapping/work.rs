@@ -129,6 +129,7 @@ fn contribution(tag: [u8; 3], field: DataField<'_>, primary: bool) -> Option<New
         primary,
         name_parts,
         identifiers,
+        authority: None,
     })
 }
 
@@ -273,6 +274,7 @@ fn subject(kind: SubjectKind, field: DataField<'_>) -> Option<NewSubject> {
         subdivisions,
         name_parts,
         identifiers: authority_links(field),
+        authority: None,
     })
 }
 

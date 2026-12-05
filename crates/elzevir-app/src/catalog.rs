@@ -646,6 +646,10 @@ pub struct NewContribution {
     /// The agent's identifiers in other datasets (VIAF, Wikidata, LC names), in order.
     #[serde(default)]
     pub identifiers: Vec<AuthorityLink>,
+    /// The stored Agent the cataloguer chose from the suggestions: the command links it
+    /// while it has this kind and heading (editing.md, item 43). Never set on import.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authority: Option<AgentId>,
 }
 
 /// A link of a name or subject to an authority or another dataset, as an IRI or a
@@ -690,6 +694,10 @@ pub struct NewSubject {
     /// The links the record gives the heading, in order.
     #[serde(default)]
     pub identifiers: Vec<AuthorityLink>,
+    /// The stored Subject the cataloguer chose from the suggestions: the command links it
+    /// while it has this kind, heading and thesaurus (editing.md, item 43).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authority: Option<SubjectId>,
 }
 
 /// An Instance's own data.
