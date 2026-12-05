@@ -19,6 +19,9 @@ use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum WriteCommand {
+    /// Reviewed staff capture, accepted only in process.
+    #[serde(skip)]
+    ConfirmCapture(Box<crate::capture_confirmation::Confirmation>),
     /// Internal, owner-bound report revision. Excluded from generic command input.
     #[serde(skip)]
     SaveReport(StaffId, crate::reports::studio::Draft),
@@ -80,6 +83,7 @@ pub enum StaffCommand {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum AuditPayload<'a> {
+    Capture(&'a serde_json::Value),
     Report {
         report_id: i64,
         previous_revision: i64,
@@ -108,6 +112,8 @@ enum AuditPayload<'a> {
 /// What a successful command returns.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WriteOutput {
+    /// Native family created by staff capture.
+    Capture(crate::capture_confirmation::CreatedFamily),
     /// Identifier of the saved report.
     ReportSaved(i64),
     /// Optional receipt for a repository upload.
@@ -141,6 +147,12 @@ pub enum WriteOutput {
 /// Why a command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum WriteRefusal {
+    /// Capture requires a fresh review.
+    #[error("capture requires a fresh authorized review")]
+    CaptureConflict,
+    /// Replay returns the committed IDs after rolling back the redundant audit.
+    #[error("capture previously confirmed")]
+    CaptureReplay(crate::capture_confirmation::CreatedFamily),
     /// The report changed or this revision cannot be saved.
     #[error("report revision refused")]
     ReportRevision,
@@ -225,6 +237,7 @@ impl WriteCommand {
                     rows: changes.len(),
                 }
             }
+            Self::ConfirmCapture(c) => AuditPayload::Capture(c.origins()),
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }
@@ -260,6 +273,7 @@ impl WriteCommand {
             Self::ImportRegistrations(_) => "registrations.import",
             Self::ImportAuthorities(_) => "authorities.import",
             Self::ImportPatrons(_) => "patrons.import",
+            Self::ConfirmCapture(_) => "catalog.confirm_capture",
             Self::Repository(cmd) => cmd.kind(),
             Self::Staff(StaffCommand::SetReportBranch { .. }) => "staff.report_branch",
             Self::Staff(StaffCommand::Create { .. }) => "staff.create",
@@ -388,6 +402,7 @@ impl WriteCommand {
             // the calendar, and the notices; the nightly runs come with no staff member.
             Self::Circulation(_) | Self::Board(_) => Permission::Administration,
             Self::Catalog(_)
+            | Self::ConfirmCapture(_)
             | Self::Repository(_)
             | Self::ImportAuthorities(_)
             | Self::ImportRegistrations(_) => Permission::Cataloguing,

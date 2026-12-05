@@ -201,3 +201,21 @@ Use the same observation when checking the writer's transaction. Two
 observations agree only if both are complete and their keys and candidates
 agree. Equality permits the next confirmation check. A known match still
 requires the operator's explicit distinct-edition decision.
+
+### Transactional confirmation
+
+The institution writer accepts a server-prepared capture command with a
+16-byte confirmation ID, institution binding, session-bound review ID,
+review revision, operator and expiration. The staff integration must
+authenticate the session, issue unpredictable IDs, check the current review
+revision and authorize submission before dispatch. The internal command is
+excluded from generic serialized command input.
+
+Inside the savepoint, check the live staff account and cataloguing grant.
+An existing receipt returns its Work and Instance IDs for the same approved
+decision. A conflicting fingerprint refuses the request. On a first write,
+check expiry, the reviewed local edition and Work revisions, and the final
+ISBN matches. Use the ordinary catalog insertion, audit entity links and
+reindex effect. Store the field origins in the command audit and commit the
+receipt in that same savepoint. A failed receipt insert rolls back the
+catalog creation. An authorized replay discards its redundant audit entry.
