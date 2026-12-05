@@ -138,6 +138,9 @@ pub enum PatronCommand {
     /// A patron's link to choose a new password, from the OPAC
     /// (docs/specs/opac/patron-account.md, items 28 to 34).
     Recovery(crate::password_recovery::RecoveryCommand),
+    /// A person enrols themselves from the OPAC (docs/specs/opac/patron-account.md,
+    /// items 35 to 40).
+    SelfRegister(Box<crate::self_registration::SelfRegistration>),
 }
 
 /// One change to the patron categories.
@@ -317,6 +320,8 @@ pub enum PatronOutput {
     SheetImported(crate::patron_sheet::SheetReport),
     /// What a password recovery write did.
     Recovery(crate::password_recovery::RecoveryOutput),
+    /// The patron who enrolled themselves.
+    SelfRegistered(crate::self_registration::Registered),
 }
 
 /// A field of the patron form, to name the one refused.
@@ -428,6 +433,13 @@ pub enum PatronRefusal {
         elzevir_domain::patron::PatronFieldId,
         crate::patron_fields::ExtraProblem,
     ),
+    /// A patron on file has the name and date of birth of the person enrolling
+    /// (docs/specs/opac/patron-account.md, item 37).
+    #[error("a patron with these details may already exist")]
+    PossibleDuplicate,
+    /// No card number is left to give (item 38).
+    #[error("no card number is left")]
+    NoCardnumber,
 }
 
 impl PatronRefusal {
@@ -470,6 +482,8 @@ impl PatronRefusal {
             Self::DueNoticeDigest => "due-notices-error-digest",
             Self::BadExtra(_, problem) => problem.message_key(),
             Self::Guarantors(refusal) => crate::guarantors::message_key(refusal),
+            Self::PossibleDuplicate => "opac-registration-duplicate",
+            Self::NoCardnumber => "opac-registration-no-cardnumber",
         }
     }
 }

@@ -1700,6 +1700,13 @@ opac-password-mismatch = The two passwords are not the same.
 opac-password-gone = This link no longer works. Ask for a new one.
 opac-password-ask-again = Ask for a new link
 opac-password-done = Your password changed. You can sign in with it now.
+opac-registration-open = Create an account
+opac-registration-title = Create an account
+opac-registration-hint = Fill in your details and choose a password. The library confirms your registration at your next visit.
+opac-registration-submit = Create account
+opac-registration-done = Your account is ready. Your card number is { $card }: sign in with it and your password.
+opac-registration-duplicate = An account with these details may already exist; ask at the library.
+opac-registration-no-cardnumber = The library cannot give out a card number now; ask at the library.
 opac-password-mail-subject = Choose a new password for the library catalog
 opac-password-mail-body = Someone asked to change the password of your library account. To choose a new one, open this link within 2 days:
 

@@ -1180,6 +1180,13 @@ opac-password-mismatch = As duas senhas não são iguais.
 opac-password-gone = Este link não funciona mais. Peça um novo.
 opac-password-ask-again = Pedir um novo link
 opac-password-done = Sua senha foi trocada. Você já pode entrar com ela.
+opac-registration-open = Criar uma conta
+opac-registration-title = Criar uma conta
+opac-registration-hint = Preencha seus dados e escolha uma senha. A biblioteca confirma o cadastro na sua próxima visita.
+opac-registration-submit = Criar conta
+opac-registration-done = Sua conta está pronta. O número do seu cartão é { $card }: entre com ele e a sua senha.
+opac-registration-duplicate = Talvez já exista uma conta com estes dados; procure a biblioteca.
+opac-registration-no-cardnumber = A biblioteca não consegue dar um número de cartão agora; procure a biblioteca.
 opac-password-mail-subject = Escolha uma nova senha para o catálogo da biblioteca
 opac-password-mail-body = Alguém pediu para trocar a senha da sua conta na biblioteca. Para escolher uma nova, abra este link em até 2 dias:
 

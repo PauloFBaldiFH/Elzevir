@@ -762,6 +762,9 @@ pub(crate) struct Loaded {
     pub(crate) mail: Option<MailSettings>,
     /// The OPAC's public address, when patrons recover their password from it.
     pub(crate) password_reset: Option<String>,
+    /// Self-registration's names, found in the store when the server starts
+    /// (docs/specs/opac/patron-account.md, item 35).
+    pub(crate) self_registration: Option<crate::opac_config::SelfRegistrationNames>,
     /// The country and area code mobile numbers are completed with.
     pub(crate) numbers: NumberDefaults,
     /// The channels to the phone, in the order a notice tries them.
@@ -827,6 +830,10 @@ pub(crate) fn from_text(
         .opac
         .password_reset(mail.is_some())
         .map_err(|e| format!("{}: opac: {e}", path.display()))?;
+    let self_registration = config
+        .opac
+        .self_registration()
+        .map_err(|e| format!("{}: opac: {e}", path.display()))?;
     let templates = elzevir_print::Templates {
         spine_labels: template(data_dir, config.printing.spine_labels.as_deref())?,
         patron_cards: template(data_dir, config.printing.patron_cards.as_deref())?,
@@ -886,6 +893,7 @@ pub(crate) fn from_text(
         retention,
         mail,
         password_reset,
+        self_registration,
         numbers,
         phone,
         templates,

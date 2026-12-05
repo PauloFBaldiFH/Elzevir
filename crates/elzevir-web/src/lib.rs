@@ -61,6 +61,7 @@ mod patron_login;
 mod patron_password;
 mod patron_privacy;
 mod patron_recovery;
+mod patron_registration;
 mod patron_sheet;
 mod patrons;
 mod pill_loans;
@@ -180,6 +181,7 @@ pub struct AppState {
     notices: Option<Arc<dyn elzevir_app::notices::NoticeQueue>>,
     phone: Option<Arc<dyn elzevir_app::notices::PhoneTest>>,
     recovery: Option<Arc<patron_recovery::Recovery>>,
+    registration: Option<Arc<patron_registration::Registration>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
@@ -237,6 +239,7 @@ impl AppState {
             notices: None,
             phone: None,
             recovery: None,
+            registration: None,
             board: None,
             staff_profiles: None,
             pending: None,
@@ -369,6 +372,23 @@ impl AppState {
             links,
             mail,
             address: address.trim_end_matches('/').to_owned(),
+        }));
+        self
+    }
+
+    /// Turns on self-registration from the OPAC (docs/specs/opac/patron-account.md,
+    /// items 35 to 40): the writes, and the category and branches new patrons go to.
+    /// Without it, and without patron accounts, the sign-in panel has no link and
+    /// `/conta/cadastro` answers 404.
+    #[must_use]
+    pub fn with_self_registration(
+        mut self,
+        patrons: Arc<dyn elzevir_app::self_registration::SelfRegistrations>,
+        offer: elzevir_app::self_registration::RegistrationOffer,
+    ) -> Self {
+        self.registration = Some(Arc::new(patron_registration::Registration {
+            patrons,
+            offer,
         }));
         self
     }
@@ -624,6 +644,10 @@ fn patron_routes() -> Router<AppState> {
         .route(
             "/conta/senha/nova",
             get(patron_recovery::new_form).post(patron_recovery::choose),
+        )
+        .route(
+            "/conta/cadastro",
+            get(patron_registration::form).post(patron_registration::register),
         )
         .route(
             "/equipe/leitores/{id}/senha",
