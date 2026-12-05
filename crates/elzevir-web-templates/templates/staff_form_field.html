@@ -1,5 +1,5 @@
-<div class="form-field" data-change="{{ field.change }}" data-error="{{ field.error }}"{% if !field.property.is_empty() %} data-property="{{ field.property }}"{% endif %}{% if field.inherited %} data-inherited{% endif %}>
-  {% if field.inherited %}<span class="inherited-mark">{{ t.get("edit-inherited") }}</span>{% endif %}
+<div class="form-field" data-change="{{ field.change }}" data-error="{{ field.error }}"{% if !field.property.is_empty() %} data-property="{{ field.property }}"{% endif %}{% if field.inherited.is_some() %} data-inherited{% endif %}>
+  {% if let Some(mark_key) = field.inherited %}<span class="inherited-mark">{{ t.get(mark_key) }}</span>{% endif %}
   {% match field.input %}
   {% when FormInput::Text { value, required } %}
   <label class="form-label" data-shape="text"{% if *required %} data-required{% endif %}><span>{{ field.label(t) }}</span>

@@ -288,6 +288,9 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::NewInstance(new) if new.work.0 == 404 => {
                 return Err(EditFailed::Refused(CatalogRefusal::UnknownWork(new.work)));
             }
+            Edit::NewExpression(new) if new.of.0 == 404 => {
+                return Err(EditFailed::Refused(CatalogRefusal::UnknownWork(new.of)));
+            }
             Edit::Registry(change) => {
                 if let Err(refusal) = elzevir_app::registries::checked(change.clone()) {
                     return Err(EditFailed::Refused(CatalogRefusal::Registry(refusal)));
@@ -326,7 +329,10 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 1
             }
-            Edit::NewRecord(_) | Edit::NewInstance(_) | Edit::Inventory(_) => 1,
+            Edit::NewRecord(_)
+            | Edit::NewInstance(_)
+            | Edit::NewExpression(_)
+            | Edit::Inventory(_) => 1,
         };
         if read != 1 {
             return Err(EditFailed::Refused(CatalogRefusal::Stale {
@@ -681,6 +687,12 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::Agent(update) => CatalogOutput::AgentUpdated {
             agent: update.agent,
             row_version: 2,
+        },
+        Edit::NewExpression(new) => CatalogOutput::ExpressionAdded {
+            hub: elzevir_domain::catalog::HubId(7),
+            hub_title: "Dom Casmurro".to_owned(),
+            work: WorkId(new.of.0 + 902),
+            instance: InstanceId(904),
         },
         Edit::NewInstance(new) => CatalogOutput::InstanceAdded {
             work: new.work,

@@ -44,6 +44,27 @@ pub fn touched(command: &CatalogCommand, output: &CatalogOutput) -> Vec<EntityRe
         | CatalogOutput::InstanceUpdated { instance: i, .. }
         | CatalogOutput::ItemsSaved { instance: i, .. } => vec![instance(i.0)],
         CatalogOutput::WorkUpdated { work: w, .. } => vec![work(w.0)],
+        // The stored Work's history shows that it joined the Hub (record-creation.md,
+        // item 26).
+        CatalogOutput::ExpressionAdded {
+            hub,
+            work: w,
+            instance: i,
+            ..
+        } => {
+            let mut entities = vec![
+                EntityRef {
+                    entity: EntityKind::Hub,
+                    id: hub.0,
+                },
+                work(w.0),
+                instance(i.0),
+            ];
+            if let CatalogCommand::AddExpression(new) = command {
+                entities.push(work(new.of.0));
+            }
+            entities
+        }
         CatalogOutput::ItemsChanged { instances, .. } => {
             instances.iter().map(|i| instance(i.0)).collect()
         }
@@ -139,7 +160,9 @@ fn change_of(command: &WriteCommand) -> Change {
     match command {
         // A record with its source record came from a file.
         CatalogCommand::AddRecord(record) if record.source.is_some() => Change::Imported,
-        CatalogCommand::AddRecord(_) | CatalogCommand::AddInstance(_) => Change::Created,
+        CatalogCommand::AddRecord(_)
+        | CatalogCommand::AddInstance(_)
+        | CatalogCommand::AddExpression(_) => Change::Created,
         CatalogCommand::ImportRecord(_) | CatalogCommand::ReplaceRecord { .. } => Change::Imported,
         CatalogCommand::UpdateWork(update) => {
             Change::Edited(update.changes.iter().map(part).collect())

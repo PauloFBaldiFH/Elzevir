@@ -112,7 +112,7 @@ fn heading_block(
                 },
                 property: "",
                 ontology_label: "",
-                inherited: false,
+                inherited: None,
             }],
         }],
         history: None,
@@ -259,6 +259,7 @@ pub(crate) async fn link_form(
                 sources: sources.authority_sources(),
             })
             .filter(|station| !station.sources.is_empty()),
+        relation: None,
     })
 }
 
