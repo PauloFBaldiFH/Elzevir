@@ -65,24 +65,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::SetReadingHistory {
             patron,
             reading_history,
-        } => {
-            // The version moves, so a staff edit begun before does not undo the choice.
-            let changed = tx
-                .connection()
-                .execute(
-                    "UPDATE patrons SET reading_history = ?1, row_version = row_version + 1
-                     WHERE id = ?2",
-                    params![
-                        i64::from(*reading_history == ReadingHistory::Kept),
-                        patron.0
-                    ],
-                )
-                .map_err(StoreError::from)?;
-            if changed == 0 {
-                return Err(refused(PatronRefusal::UnknownPatron));
-            }
-            PatronOutput::ReadingHistorySet(*patron)
-        }
+        } => set_reading_history(tx.connection(), *patron, *reading_history)?,
         PatronCommand::SetDueNotices { patron, notices } => {
             crate::due_notices::set_patron(tx.connection(), *patron, *notices)?
         }
@@ -119,8 +102,30 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &PatronCommand) -> Applied {
         PatronCommand::Recovery(command) => {
             crate::password_recovery::apply(tx.connection(), command)?
         }
+        PatronCommand::SelfRegister(registration) => {
+            crate::self_registration::apply(tx.connection(), registration)?
+        }
     };
     Ok(WriteOutput::Patrons(output))
+}
+
+fn set_reading_history(
+    connection: &Connection,
+    patron: PatronId,
+    reading_history: ReadingHistory,
+) -> Result<PatronOutput, CommandFailed<WriteRefusal>> {
+    // The version moves, so a staff edit begun before does not undo the choice.
+    let changed = connection
+        .execute(
+            "UPDATE patrons SET reading_history = ?1, row_version = row_version + 1
+             WHERE id = ?2",
+            params![i64::from(reading_history == ReadingHistory::Kept), patron.0],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(PatronRefusal::UnknownPatron));
+    }
+    Ok(PatronOutput::ReadingHistorySet(patron))
 }
 
 fn set_password(

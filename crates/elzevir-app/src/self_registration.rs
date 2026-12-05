@@ -1,0 +1,182 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A person creating their own patron account in the OPAC
+//! (docs/specs/opac/patron-account.md, items 35 to 40).
+//!
+//! Koha: `opac/opac-memberentry.pl` and `Koha::Patron::fixup_cardnumber`.
+
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
+use jiff::civil::Date;
+use serde::{Deserialize, Serialize};
+
+use crate::patron_account::PatronAccountError;
+use crate::patrons::{PatronFields, PatronRefusal, ReadingHistory};
+
+/// What the person typed, with where the library puts them (item 36).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SelfRegistration {
+    /// Surname.
+    pub surname: String,
+    /// Given name.
+    pub first_name: String,
+    /// Date of birth.
+    pub date_of_birth: Option<Date>,
+    /// E-mail address.
+    pub email: Option<String>,
+    /// Phone number.
+    pub phone: Option<String>,
+    /// Postal address.
+    pub address: Option<String>,
+    /// The branch chosen among those offered.
+    pub branch: BranchId,
+    /// The category new patrons wait in.
+    pub category: PatronCategoryId,
+    /// Today in the library's time zone.
+    pub enrolled: Date,
+    /// The Argon2id hash of the password.
+    pub password_hash: String,
+}
+
+impl SelfRegistration {
+    /// The patron's fields with the card number the writer chose (item 38).
+    #[must_use]
+    pub fn fields(&self, cardnumber: String) -> PatronFields {
+        PatronFields {
+            cardnumber,
+            surname: self.surname.clone(),
+            first_name: Some(self.first_name.clone()),
+            cpf: None,
+            date_of_birth: self.date_of_birth,
+            email: self.email.clone(),
+            phone: self.phone.clone(),
+            mobile_number: None,
+            address: self.address.clone(),
+            branch: self.branch,
+            category: self.category,
+            enrolled: self.enrolled,
+            expires: None,
+            staff_note: None,
+            reading_history: ReadingHistory::NotKept,
+            extra: Vec::new(),
+        }
+    }
+}
+
+/// The new patron and the card number they sign in with (item 39).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Registered {
+    /// The patron.
+    pub patron: PatronId,
+    /// Their card number.
+    pub cardnumber: String,
+}
+
+/// A patron already on file, as the duplicate rule compares them (item 37).
+#[derive(Debug, Clone, Copy)]
+pub struct Known<'a> {
+    /// Surname.
+    pub surname: &'a str,
+    /// Given name.
+    pub first_name: Option<&'a str>,
+    /// Date of birth.
+    pub date_of_birth: Option<Date>,
+}
+
+/// Whether `known` may be the person registering: the same surname and given name without
+/// case and, when the person typed a date of birth, the same date or none on file.
+///
+/// Koha: `Koha::Patrons::check_for_existing_matches` with `PatronDuplicateMatchingAddFields`
+/// at its default, `surname|firstname|dateofbirth`; a value missing on file is unknown,
+/// not a difference.
+#[must_use]
+pub fn may_be(known: Known<'_>, registration: &SelfRegistration) -> bool {
+    let same = |on_file: &str, typed: &str| on_file.trim().to_lowercase() == typed.to_lowercase();
+    let first_name = known
+        .first_name
+        .is_none_or(|name| name.trim().is_empty() || same(name, &registration.first_name));
+    let born = match (known.date_of_birth, registration.date_of_birth) {
+        (Some(on_file), Some(typed)) => on_file == typed,
+        _ => true,
+    };
+    same(known.surname, &registration.surname) && first_name && born
+}
+
+/// The card number after `largest`, the largest one made only of digits; `1` without one,
+/// `None` when no number is left (item 38).
+///
+/// Koha: `Koha::Patron::fixup_cardnumber`, with `autoMemberNum` on.
+#[must_use]
+pub fn next_cardnumber(largest: Option<i64>) -> Option<String> {
+    Some(largest.unwrap_or(0).max(0).checked_add(1)?.to_string())
+}
+
+/// Where the OPAC may put a new patron, found when the server starts (item 35).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RegistrationOffer {
+    /// The category new patrons wait in.
+    pub category: PatronCategoryId,
+    /// The branches a patron may choose, with their names, by name.
+    pub branches: Vec<(BranchId, String)>,
+}
+
+/// Self-registration as the OPAC writes it.
+pub trait SelfRegistrations: Send + Sync {
+    /// Enrols the person through the writer, with no staff actor (item 38).
+    ///
+    /// # Errors
+    /// [`PatronAccountError`] when storage fails; the inner [`PatronRefusal`] when a rule
+    /// refuses the person, such as [`PatronRefusal::PossibleDuplicate`].
+    fn register(
+        &self,
+        registration: SelfRegistration,
+    ) -> Result<Result<Registered, PatronRefusal>, PatronAccountError>;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use jiff::civil::date;
+
+    fn typed(surname: &str, first_name: &str, born: Option<Date>) -> SelfRegistration {
+        SelfRegistration {
+            surname: surname.to_owned(),
+            first_name: first_name.to_owned(),
+            date_of_birth: born,
+            email: None,
+            phone: None,
+            address: None,
+            branch: BranchId(1),
+            category: PatronCategoryId(1),
+            enrolled: date(2026, 12, 5),
+            password_hash: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_patron_on_file_may_be_the_person_by_name_and_date_of_birth() {
+        let born = Some(date(2000, 1, 2));
+        let ana = Known {
+            surname: "Silva",
+            first_name: Some("Ana"),
+            date_of_birth: born,
+        };
+        assert!(may_be(ana, &typed("SILVA", "ana", born)));
+        assert!(may_be(ana, &typed("Silva", "Ana", None)));
+        assert!(!may_be(ana, &typed("Silva", "Ana", Some(date(2000, 1, 3)))));
+        assert!(!may_be(ana, &typed("Silva", "Bia", born)));
+        assert!(!may_be(ana, &typed("Souza", "Ana", born)));
+        let unknown = Known {
+            surname: "Ávila",
+            first_name: None,
+            date_of_birth: None,
+        };
+        assert!(may_be(unknown, &typed("ÁVILA", "Ana", born)));
+    }
+
+    #[test]
+    fn the_card_number_follows_the_largest() {
+        assert_eq!(next_cardnumber(None).as_deref(), Some("1"));
+        assert_eq!(next_cardnumber(Some(123)).as_deref(), Some("124"));
+        assert_eq!(next_cardnumber(Some(i64::MAX)), None);
+    }
+}

@@ -506,6 +506,44 @@ fn language_bundle(language: &str) -> Result<I18n, String> {
     .map_err(|error| error.to_string())
 }
 
+/// What the OPAC adds when the library turns it on (docs/specs/opac/patron-account.md,
+/// items 28 and 35).
+struct OpacExtras {
+    recovery: Option<notice_mail::RecoveryMail>,
+    registration: Option<opac_config::SelfRegistrationNames>,
+}
+
+impl OpacExtras {
+    fn of(loaded: &config::Loaded, instance: &str) -> Self {
+        Self {
+            recovery: notice_mail::RecoveryMail::of(loaded, instance),
+            registration: loaded.self_registration.clone(),
+        }
+    }
+
+    /// Turns on what the library asked for; a self-registration name that is not a
+    /// category or a branch stops the server (item 35).
+    fn turn_on(self, state: AppState, store: &Arc<ElzevirStore>) -> Result<AppState, String> {
+        let state = match self.recovery {
+            Some(recovery) => state.with_password_recovery(
+                Arc::clone(store) as _,
+                Arc::new(recovery.mail),
+                &recovery.address,
+            ),
+            None => state,
+        };
+        Ok(match self.registration {
+            Some(names) => state.with_self_registration(
+                Arc::clone(store) as _,
+                store
+                    .registration_offer(&names.category, &names.branches)
+                    .map_err(|e| format!("opac: {e}"))?,
+            ),
+            None => state,
+        })
+    }
+}
+
 /// What the web screens take from the server settings and `elzevir.toml`.
 fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> WebConfig {
     WebConfig {
@@ -529,7 +567,7 @@ fn web_app(
     index: Arc<TantivyIndex>,
     data_dir: &Path,
     (config, history_days): (WebConfig, Option<u32>),
-    (language, recovery): (&str, Option<notice_mail::RecoveryMail>),
+    (language, extras): (&str, OpacExtras),
     (sources, oai, sru, printer, phone): (
         draft_search::ScreenSources,
         Option<elzevir_web::OaiRepository>,
@@ -606,14 +644,7 @@ fn web_app(
     } else {
         state.with_phone(Arc::new(notice_phone::Phone(phone)))
     };
-    let state = match recovery {
-        Some(recovery) => state.with_password_recovery(
-            Arc::clone(store) as _,
-            Arc::new(recovery.mail),
-            &recovery.address,
-        ),
-        None => state,
-    };
+    let state = extras.turn_on(state, store)?;
     let state = match sources.drafts {
         Some(drafts) => state.with_draft_sources(Arc::new(drafts)),
         None => state,
@@ -847,10 +878,7 @@ fn serve_controlled(
                 web_config(settings, &loaded),
                 loaded.retention.reading_history_days,
             ),
-            (
-                &settings.lang,
-                notice_mail::RecoveryMail::of(&loaded, &instance),
-            ),
+            (&settings.lang, OpacExtras::of(&loaded, &instance)),
             (
                 draft_search::ScreenSources::new(drafts, authorities, &instance)?,
                 oai,
