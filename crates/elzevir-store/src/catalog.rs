@@ -504,7 +504,7 @@ pub(crate) fn link_contributions_at_from(
         } else if let Some(agent) = shared_agent(connection, origin, contribution)? {
             agent
         } else {
-            let identity = occurrence_identity(origin, work, position, &contribution.identifiers)?;
+            let identity = heading_identity(origin, &contribution.identifiers)?;
             let args = params![contribution.kind.code(), contribution.heading, identity];
             connection
             .execute(
@@ -689,7 +689,7 @@ pub(crate) fn link_subjects_at_from(
                 Vocabulary::Thesaurus,
                 subject.thesaurus.as_deref(),
             )?;
-            let identity = occurrence_identity(origin, work, position, &subject.identifiers)?;
+            let identity = heading_identity(origin, &subject.identifiers)?;
             let subdivisions = subdivisions_column(&subject.subdivisions);
             let args = params![
                 subject.kind.code(),
@@ -1100,23 +1100,22 @@ impl<'a> HeadingSource<'a> {
     }
 }
 
-fn occurrence_identity(
+/// What tells apart Agents or Subjects of the same heading: nothing for an unlinked
+/// heading, else its links and the origin of the record.
+fn heading_identity(
     source: HeadingSource<'_>,
-    work: i64,
-    position: i64,
     links: &[AuthorityLink],
 ) -> Result<String, StoreError> {
     let origin = match source {
         HeadingSource::Retained(identity) => return Ok(identity.to_owned()),
-        HeadingSource::Catalog | HeadingSource::Beside(_) if links.is_empty() => {
-            return Ok(String::new());
-        }
+        // A heading with no authority link is the same Agent or Subject wherever it is
+        // written, imported or typed (bibliographic-model.md, items 5 and 6).
+        _ if links.is_empty() => return Ok(String::new()),
         HeadingSource::Catalog | HeadingSource::Beside(_) => None,
         HeadingSource::Import(origin) => origin,
     };
-    if links.is_empty() || origin.is_none() {
-        return Ok(serde_json::to_string(&(origin, work, position, links))?);
-    }
+    // Linked headings are the same authority when they carry the same links from the
+    // same origin, and two authorities when their links differ.
     Ok(serde_json::to_string(&(origin, links))?)
 }
 
