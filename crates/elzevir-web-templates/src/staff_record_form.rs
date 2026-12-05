@@ -46,6 +46,17 @@ pub struct IdentifierChip {
     pub href: Option<String>,
 }
 
+/// The LC relators offered by the form's relator cells (docs/specs/catalog/editing.md,
+/// item 45).
+#[derive(Template)]
+#[template(path = "staff_relators.html")]
+pub struct RelatorList {
+    /// The id the form's relator cells name.
+    pub id: &'static str,
+    /// Each relator: its code as the value, its term as the label.
+    pub options: Vec<FormOption>,
+}
+
 /// The history of a Work or an Instance (docs/specs/catalog/history.md).
 #[derive(Template)]
 #[template(path = "staff_history.html")]
@@ -365,6 +376,12 @@ pub enum ColumnKind {
     Details,
     /// Not shown: what the row was drawn from, sent back as it is.
     Hidden,
+    /// Not shown: the number of the stored entity chosen from the suggestions, sent as a
+    /// number (`null` when none was chosen; editing.md, item 43).
+    Chosen,
+    /// Free text offered the values of the page's `<datalist>` with this id, such as the
+    /// LC relators (editing.md, item 45).
+    Listed(&'static str),
 }
 
 /// One choice of a select.

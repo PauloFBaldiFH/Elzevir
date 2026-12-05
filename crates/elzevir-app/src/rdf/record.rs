@@ -422,6 +422,7 @@ pub(super) mod tests {
                         "http://id.loc.gov/authorities/names/n79029745",
                     ),
                 ],
+                authority: None,
             },
             NewContribution {
                 kind: AgentKind::Organization,
@@ -431,6 +432,7 @@ pub(super) mod tests {
                 primary: false,
                 name_parts: Vec::new(),
                 identifiers: vec![link(AuthorityLinkKind::AuthorityRecord, "(BR)123")],
+                authority: None,
             },
         ]
     }
@@ -518,6 +520,7 @@ pub(super) mod tests {
                     subdivisions: vec![SubjectKind::GenreForm],
                     name_parts: Vec::new(),
                     identifiers: Vec::new(),
+                    authority: None,
                 }],
                 instance: NewInstance {
                     origin: None,

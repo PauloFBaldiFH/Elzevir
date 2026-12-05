@@ -571,6 +571,7 @@ fn the_report_counts_one_agent_in_two_contribution_roles() {
             primary,
             identifiers: Vec::new(),
             name_parts: Vec::new(),
+            authority: None,
         })
         .collect();
     let CatalogOutput::Record { work, .. } = run(

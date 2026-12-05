@@ -46,6 +46,7 @@ fn contribution(heading: &str, role: &str, primary: bool) -> NewContribution {
         primary,
         name_parts: Vec::new(),
         identifiers: Vec::new(),
+        authority: None,
     }
 }
 
@@ -57,6 +58,7 @@ fn subject(heading: &str) -> NewSubject {
         subdivisions: Vec::new(),
         name_parts: Vec::new(),
         identifiers: Vec::new(),
+        authority: None,
     }
 }
 

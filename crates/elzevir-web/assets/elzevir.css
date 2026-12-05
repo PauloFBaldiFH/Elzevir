@@ -776,8 +776,20 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .suggestions { position: absolute; top: 100%; left: 0; z-index: 8; margin: 2px 0 0; padding: 4px; list-style: none; min-width: 18rem; max-width: 100%; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; box-shadow: var(--shadow-card); }
 .record-form .suggestions li { padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 0.88rem; }
 .record-form .suggestions li:hover, .record-form .suggestions li.active { background: color-mix(in srgb, var(--pill-text) 12%, transparent); }
-.record-form .suggestion-detail { font-size: 0.75rem; color: var(--text-muted); }
+.record-form .suggestion-heading { display: block; }
+.record-form .suggestion-detail { display: block; font-size: 0.75rem; color: var(--text-muted); }
+/* "Create … as …" closes the list, apart from the stored entities (edicao.md, item 44). */
+.record-form .suggestions li.suggestion-create { margin-top: 4px; border-top: 1px solid var(--card-border); border-radius: 0 0 6px 6px; padding-top: 7px; font-weight: 600; color: var(--pill-text); }
+.record-form .suggestions li.suggestion-create:first-child { margin-top: 0; border-top: 0; border-radius: 6px; padding-top: 5px; }
 .record-form .form-row:has(> .isbn-note) { flex-wrap: wrap; }
+/* On a phone a row of several cells wraps: the name or value takes the whole line and
+   the kind, role and the rest share the next one, each wide enough to read. */
+@media (max-width: 40rem) {
+  .record-form .form-row { flex-wrap: wrap; }
+  .record-form .form-row .cell-heading, .record-form .form-row .cell-text, .record-form .form-row .cell-value { flex: 1 1 100%; min-width: 0; }
+  .record-form .form-row select.cell, .record-form .form-row .cell-role, .record-form .form-row .cell-thesaurus,
+  .record-form .form-row .cell-qualifier, .record-form .form-row .cell-relator { flex: 1 1 7rem; min-width: 7rem; }
+}
 .record-form .isbn-note { flex-basis: 100%; font-size: 0.8rem; color: var(--text-muted); }
 .record-form .isbn-note.error { color: var(--elzevir-color-error); }
 /* Possible duplicates on creation (record-creation.md, items 32 to 35). */

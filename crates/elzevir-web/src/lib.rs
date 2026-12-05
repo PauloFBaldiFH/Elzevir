@@ -85,6 +85,7 @@ mod sru;
 mod staff;
 mod staff_bar;
 mod staff_profiles;
+mod suggesting;
 mod transfer_limits;
 mod transfers;
 
@@ -525,14 +526,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/equipe/acervo/lote/exemplares", post(batch::change_items))
         .route("/equipe/acervo/listas", post(batch::change_list))
-        .route(
-            "/equipe/acervo/sugestoes/agentes",
-            get(editing::suggest_agents),
-        )
-        .route(
-            "/equipe/acervo/sugestoes/assuntos",
-            get(editing::suggest_subjects),
-        )
+        .merge(suggesting::routes())
         .route("/equipe/acervo/isbn", get(editing::check_isbn_field))
         .route(
             "/equipe/acervo/inventario",
