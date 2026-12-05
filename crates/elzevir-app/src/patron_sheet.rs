@@ -131,6 +131,8 @@ pub struct SheetLine {
 /// Why a line was refused, by Koha's key (item 5).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum LineRefusal {
+    /// The line does not parse as CSV.
+    BadParse,
     /// No surname.
     Surname,
     /// No branch, or one the library does not have.
@@ -158,6 +160,7 @@ impl LineRefusal {
     #[must_use]
     pub fn key(&self) -> (&'static str, &str) {
         match self {
+            Self::BadParse => ("badparse", ""),
             Self::Surname => ("missing_criticals", "surname"),
             Self::Branch => ("missing_criticals", "branchcode"),
             Self::Category => ("missing_criticals", "categorycode"),
@@ -275,6 +278,9 @@ pub enum SheetError {
     /// The CSV does not parse, or a limit of a cell or line was passed.
     #[error(transparent)]
     Table(#[from] TableError),
+    /// The file is not UTF-8 text.
+    #[error("the file is not UTF-8 text")]
+    NotText,
     /// More than [`MAX_SHEET_LINES`] patrons or [`MAX_SHEET_BYTES`] bytes.
     #[error("the file has more than {MAX_SHEET_LINES} patrons or {MAX_SHEET_BYTES} bytes")]
     TooLarge,
@@ -313,27 +319,41 @@ pub fn read(
     if bytes.len() as u64 > MAX_SHEET_BYTES {
         return Err(SheetError::TooLarge);
     }
-    let mut rows = TableReader::new(bytes.as_slice(), Delimiter::Comma, Encoding::Utf8)?;
-    let Some(header) = rows.next().transpose()? else {
+    // A file that is not text, such as a workbook, is not a sheet.
+    let text = std::str::from_utf8(&bytes).map_err(|_| SheetError::NotText)?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    // Koha reads one physical line at a time, so a line that does not parse is refused
+    // on its own and keeps its number in the file.
+    let mut physical = text
+        .split('\n')
+        .map(|line| line.strip_suffix('\r').unwrap_or(line));
+    let Some(header) = physical.next().filter(|line| !line.trim().is_empty()) else {
+        return Ok(SheetRead::default());
+    };
+    let Some(header) = cells_of(header).transpose()? else {
         return Ok(SheetRead::default());
     };
     // Koha: `prepare_columns` takes the spaces out of the column names.
-    let header: Vec<String> = header
-        .cells
-        .iter()
-        .map(|name| name.replace(' ', ""))
-        .collect();
+    let header: Vec<String> = header.iter().map(|name| name.replace(' ', "")).collect();
     let mut read = SheetRead::default();
-    for row in rows {
-        let row = row?;
-        if row.cells.iter().all(|cell| cell.trim().is_empty()) {
+    let mut number: u64 = 1;
+    for raw in physical {
+        number += 1;
+        if raw.trim().is_empty() {
             continue;
         }
         if read.lines.len() + read.refused.len() == MAX_SHEET_LINES {
             return Err(SheetError::TooLarge);
         }
+        let Some(Ok(row)) = cells_of(raw) else {
+            read.refused.push((number, LineRefusal::BadParse));
+            continue;
+        };
+        if row.iter().all(|cell| cell.trim().is_empty()) {
+            continue;
+        }
         let mut cells = BTreeMap::new();
-        for (name, value) in header.iter().zip(&row.cells) {
+        for (name, value) in header.iter().zip(&row) {
             let value = value.trim();
             if value.is_empty() {
                 continue;
@@ -347,12 +367,22 @@ pub fn read(
         for (column, value) in defaults {
             cells.entry(column.clone()).or_insert_with(|| value.clone());
         }
-        match line(row.number, cells, numbers) {
+        match line(number, cells, numbers) {
             Ok(line) => read.lines.push(line),
-            Err(why) => read.refused.push((row.number, why)),
+            Err(why) => read.refused.push((number, why)),
         }
     }
     Ok(read)
+}
+
+/// The cells of one physical line, as Koha's `Text::CSV` parses it; `None` for a blank
+/// line.
+fn cells_of(line: &str) -> Option<Result<Vec<String>, TableError>> {
+    let reader = TableReader::new(line.as_bytes(), Delimiter::Comma, Encoding::Utf8);
+    match reader {
+        Ok(mut reader) => reader.next().map(|row| row.map(|row| row.cells)),
+        Err(error) => Some(Err(error)),
+    }
 }
 
 /// The checks of one line that need no store (item 5).
@@ -393,9 +423,11 @@ fn line(
     })
 }
 
-/// A date as `YYYY-MM-DD` or `DD/MM/YYYY`, zero padding optional (item 4).
+/// A date as `YYYY-MM-DD` or `DD/MM/YYYY`, zero padded (item 4).
 fn date(text: &str) -> Option<Date> {
-    let text = text.get(..10.min(text.len())).unwrap_or(text);
+    // Koha: `dt_from_string` wants two digits for the day and month and four for the
+    // year, and refuses a year of zeros; a time after the date is left out.
+    let text = text.get(..10)?;
     let (year, month, day) = if let Some((day, rest)) = text.split_once('/') {
         let (month, year) = rest.split_once('/')?;
         (year, month, day)
@@ -403,6 +435,12 @@ fn date(text: &str) -> Option<Date> {
         let mut parts = text.splitn(3, '-');
         (parts.next()?, parts.next()?, parts.next()?)
     };
+    let digits = |part: &str, length: usize| {
+        part.len() == length && part.bytes().all(|byte| byte.is_ascii_digit())
+    };
+    if !(digits(year, 4) && digits(month, 2) && digits(day, 2)) || year == "0000" {
+        return None;
+    }
     Date::new(year.parse().ok()?, month.parse().ok()?, day.parse().ok()?).ok()
 }
 
@@ -579,7 +617,8 @@ mod tests {
              A2,Lima,,ADU,\n\
              A3,Lima,CTR,,\n\
              A4,Lima,CTR,ADU,31/02/2000\n\
-             A5,Lima,CTR,ADU,5/3/2001\n");
+             A5,Lima,CTR,ADU,5/3/2001\n\
+             A6,Lima,CTR,ADU,05/03/2001 10:00\n");
         assert_eq!(
             read.refused,
             [
@@ -587,12 +626,41 @@ mod tests {
                 (3, LineRefusal::Branch),
                 (4, LineRefusal::Category),
                 (5, LineRefusal::BadDate("dateofbirth".to_owned())),
+                (6, LineRefusal::BadDate("dateofbirth".to_owned())),
             ]
         );
         assert_eq!(
             read.lines.first().unwrap().get("dateofbirth"),
             Some("2001-03-05")
         );
+    }
+
+    #[test]
+    fn a_line_that_does_not_parse_is_refused_alone_and_lines_keep_their_number() {
+        let read = the("cardnumber,surname,branchcode,categorycode\r\n\
+             A1,Li\"ma,CTR,ADU\r\n\
+             \r\n\
+             A2,\"Lima,CTR,ADU\n\
+             A3,Lima,CTR,ADU\n");
+        assert_eq!(
+            read.refused,
+            [(2, LineRefusal::BadParse), (4, LineRefusal::BadParse)]
+        );
+        assert_eq!(
+            read.lines
+                .iter()
+                .map(|line| line.number)
+                .collect::<Vec<_>>(),
+            [5]
+        );
+        assert!(matches!(
+            read_with_defaults(b"PK\x03\x04\xff\xfe"),
+            Err(SheetError::NotText)
+        ));
+    }
+
+    fn read_with_defaults(bytes: &[u8]) -> Result<SheetRead, SheetError> {
+        read(bytes, &BTreeMap::new(), &NumberDefaults::default())
     }
 
     #[test]
