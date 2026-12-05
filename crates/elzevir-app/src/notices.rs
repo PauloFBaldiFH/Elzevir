@@ -167,6 +167,22 @@ pub trait PhoneTest: Send + Sync {
     ) -> Result<PhoneChannel, PhoneTestError>;
 }
 
+/// Why a mail sent at once did not go.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[error("the mail did not go: {0}")]
+pub struct MailNowError(pub String);
+
+/// The library's mail server, for a message that cannot wait for the notice queue: the
+/// link of a password recovery (docs/specs/opac/patron-account.md, item 31).
+pub trait MailNow: Send + Sync {
+    /// Sends a plain text message to `to`.
+    ///
+    /// # Errors
+    ///
+    /// When the address does not read, or the server refuses or cannot be reached.
+    fn send_now(&self, to: &str, subject: &str, body: &str) -> Result<(), MailNowError>;
+}
+
 /// A change the Telegram bot reads (docs/specs/circulation/message-preferences.md, item 26).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TelegramChange {

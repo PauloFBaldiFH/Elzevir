@@ -104,21 +104,37 @@ pub(crate) fn panel(state: &AppState, headers: &HeaderMap) -> (PatronPanel, Opti
         };
         return (panel, None);
     }
-    sign_in_panel(String::new(), None)
+    sign_in_panel(state, String::new(), None)
 }
 
-fn sign_in_panel(card: String, error: Option<&'static str>) -> (PatronPanel, Option<String>) {
+fn sign_in_panel(
+    state: &AppState,
+    card: String,
+    error: Option<&'static str>,
+) -> (PatronPanel, Option<String>) {
     match random_token() {
         Ok(csrf) => (
             PatronPanel::SignIn {
                 csrf: csrf.clone(),
                 card,
                 error,
+                recovery: state.recovery.is_some(),
             },
             Some(csrf),
         ),
         Err(_) => (PatronPanel::Soon, None),
     }
+}
+
+/// A new token for a patron form without a session, which [`with_panel_cookie`] sets.
+pub(crate) fn form_token() -> Option<String> {
+    random_token().ok()
+}
+
+/// Whether `csrf` is the token of the patron form cookie.
+pub(crate) fn form_token_matches(headers: &HeaderMap, csrf: &str) -> bool {
+    let expected = cookie(headers, LOGIN_CSRF_COOKIE).unwrap_or_default();
+    !expected.is_empty() && tokens_match(&expected, csrf)
 }
 
 /// Sends the panel's page with its cookie and no caching.
@@ -143,7 +159,7 @@ fn login_page(
     error: Option<&'static str>,
     status: StatusCode,
 ) -> Response {
-    let (panel, csrf) = sign_in_panel(card, error);
+    let (panel, csrf) = sign_in_panel(state, card, error);
     let mut response = render(&OpacLogin {
         t: &state.inner.i18n,
         panel,
@@ -180,8 +196,7 @@ pub(crate) async fn log_in_patron(
     let Some(accounts) = state.accounts.clone() else {
         return StatusCode::NOT_FOUND.into_response();
     };
-    let expected = cookie(&headers, LOGIN_CSRF_COOKIE).unwrap_or_default();
-    if expected.is_empty() || !tokens_match(&expected, &form.csrf) {
+    if !form_token_matches(&headers, &form.csrf) {
         return (StatusCode::FORBIDDEN, "invalid form token").into_response();
     }
     let card = form.card.trim().to_owned();

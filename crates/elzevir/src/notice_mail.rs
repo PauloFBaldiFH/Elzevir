@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use elzevir_app::circulation_rules::{CirculationCommand, CirculationOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::notices::{NoticeOutcome, NoticeQueue, PendingNotice};
+use elzevir_app::notices::{MailNow, MailNowError, NoticeOutcome, NoticeQueue, PendingNotice};
 use elzevir_store::ElzevirStore;
 use elzevir_web::notice_text;
 use elzevir_web_templates::I18n;
@@ -82,6 +82,61 @@ impl MailSettings {
             None => builder,
         }
         .build())
+    }
+}
+
+/// The mail server for a message that cannot wait for the queue: the link of a password
+/// recovery (docs/specs/opac/patron-account.md, item 31).
+pub(crate) struct MailAtOnce {
+    pub(crate) settings: MailSettings,
+    /// The instance named in the log.
+    pub(crate) instance: String,
+}
+
+impl MailNow for MailAtOnce {
+    fn send_now(&self, to: &str, subject: &str, body: &str) -> Result<(), MailNowError> {
+        let sent = (|| {
+            let to = to.parse::<Mailbox>().map_err(|e| e.to_string())?;
+            let message = Message::builder()
+                .from(self.settings.from.clone())
+                .to(to)
+                .subject(subject)
+                .header(ContentType::TEXT_PLAIN)
+                .body(body.to_owned())
+                .map_err(|e| e.to_string())?;
+            let transport = self.settings.transport().map_err(|e| e.to_string())?;
+            transport.send(&message).map_err(|e| e.to_string())?;
+            Ok(())
+        })();
+        sent.map_err(|reason: String| {
+            logging::emit(&self.instance, Event::RecoveryMailFailed);
+            MailNowError(reason)
+        })
+    }
+}
+
+/// Password recovery's mail server and the OPAC address its links point to.
+pub(crate) struct RecoveryMail {
+    /// The OPAC's public address, without a trailing `/`.
+    pub(crate) address: String,
+    /// The mail server.
+    pub(crate) mail: MailAtOnce,
+}
+
+impl RecoveryMail {
+    /// Password recovery when the library turned it on; it needs the mail server, and the
+    /// configuration refuses one without the other (docs/specs/opac/patron-account.md,
+    /// item 28).
+    pub(crate) fn of(loaded: &crate::config::Loaded, instance: &str) -> Option<Self> {
+        let address = loaded.password_reset.clone()?;
+        let settings = loaded.mail.clone()?;
+        Some(Self {
+            address,
+            mail: MailAtOnce {
+                settings,
+                instance: instance.to_owned(),
+            },
+        })
     }
 }
 

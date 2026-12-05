@@ -135,6 +135,9 @@ pub enum PatronCommand {
     /// Imports or previews a Koha patron spreadsheet
     /// (docs/specs/circulation/patron-sheet.md).
     ImportSheet(Box<crate::patron_sheet::SheetImport>),
+    /// A patron's link to choose a new password, from the OPAC
+    /// (docs/specs/opac/patron-account.md, items 28 to 34).
+    Recovery(crate::password_recovery::RecoveryCommand),
 }
 
 /// One change to the patron categories.
@@ -312,6 +315,8 @@ pub enum PatronOutput {
     KohaGuarantorsMigrated(crate::koha_migration::KohaGuarantorsMigrated),
     /// What a Koha patron spreadsheet did, line by line.
     SheetImported(crate::patron_sheet::SheetReport),
+    /// What a password recovery write did.
+    Recovery(crate::password_recovery::RecoveryOutput),
 }
 
 /// A field of the patron form, to name the one refused.
@@ -630,6 +635,18 @@ pub enum PasswordRefusal {
 /// # Errors
 /// [`PasswordRefusal`] with the rule it breaks.
 pub fn check_password(password: &str, fields: &PatronFields) -> Result<(), PasswordRefusal> {
+    check_password_of(password, &fields.cardnumber, fields.cpf.as_ref())
+}
+
+/// [`check_password`] for the patron with this card number and CPF.
+///
+/// # Errors
+/// [`PasswordRefusal`] when the password breaks the rule.
+pub fn check_password_of(
+    password: &str,
+    cardnumber: &str,
+    cpf: Option<&Cpf>,
+) -> Result<(), PasswordRefusal> {
     let length = password.chars().count();
     if length < MIN_PASSWORD_CHARS {
         return Err(PasswordRefusal::TooShort);
@@ -638,11 +655,8 @@ pub fn check_password(password: &str, fields: &PatronFields) -> Result<(), Passw
         return Err(PasswordRefusal::TooLong);
     }
     let digits: String = password.chars().filter(char::is_ascii_digit).collect();
-    let same_cpf = fields
-        .cpf
-        .as_ref()
-        .is_some_and(|cpf| digits.len() == password.len() && digits == cpf.digits());
-    if password == fields.cardnumber || same_cpf {
+    let same_cpf = cpf.is_some_and(|cpf| digits.len() == password.len() && digits == cpf.digits());
+    if password == cardnumber || same_cpf {
         return Err(PasswordRefusal::Guessable);
     }
     Ok(())

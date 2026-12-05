@@ -75,6 +75,8 @@ pub(crate) fn anonymize(
         // The patron's Telegram chats (docs/specs/circulation/message-preferences.md,
         // item 27).
         "DELETE FROM telegram_links WHERE patron_id = ?1",
+        // A pending link to choose a password (docs/specs/opac/patron-account.md, item 34).
+        "DELETE FROM patron_password_recovery WHERE patron_id = ?1",
         // The links on both sides, with the name of a guarantor outside the library
         // (docs/specs/circulation/guarantors.md, item 7).
         "DELETE FROM patron_guarantors WHERE guarantee_id = ?1 OR guarantor_id = ?1",
