@@ -5,13 +5,14 @@
     <dt>{{ t.get("move-from") }}</dt>
     <dd><span class="move-title">{{ from.title }}</span>{% if let Some(imprint) = from.imprint %} <span class="muted">{{ imprint }}</span>{% endif %} <span class="muted">· {{ self.record_text(from) }}</span></dd>
     <dt>{{ t.get("move-to") }}</dt>
-    <dd>{% if let Some(to) = to %}<span class="move-title">{{ to.title }}</span>{% if let Some(imprint) = to.imprint %} <span class="muted">{{ imprint }}</span>{% endif %} <span class="muted">· {{ self.record_text(to) }}</span>{% else %}<span class="muted">{{ t.get("move-to-none") }}</span>{% endif %}</dd>
+    <dd>{% if let Some(to) = to %}<span class="move-title">{{ to.title }}</span>{% if let Some(imprint) = to.imprint %} <span class="muted">{{ imprint }}</span>{% endif %} <span class="muted">· {{ self.record_text(to) }}</span>{% else if !choices.is_empty() %}<span class="muted">{{ t.get("move-choose") }}</span>{% else %}<span class="muted">{{ t.get("move-to-none") }}</span>{% endif %}</dd>
   </dl>
   <div class="move-find">
     <label for="move-query">{{ t.get("move-destination") }}</label>
-    <input id="move-query" type="text" name="para" value="{{ query }}" maxlength="64" autocomplete="off" spellcheck="false"{% if to.is_none() %} autofocus{% endif %}>
+    <input id="move-query" type="text" name="para" value="{{ query }}" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{ t.get("move-placeholder") }}"{% if to.is_none() %} autofocus{% endif %}>
     <button type="button" class="move-search">{{ t.get("move-find") }}</button>
   </div>
+  {% include "staff_move_choices.html" %}
   <p class="move-problem" role="alert">{% if let Some(problem) = problem %}{{ t.get(problem) }}{% endif %}</p>
   <p class="move-holds">{{ self.holds_text() }}</p>
   <div class="move-actions">

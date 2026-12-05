@@ -2335,10 +2335,10 @@ move-item-label = Move this item to another record
 move-item-title = Move item
 move-from = From
 move-to = To
-move-to-none = Type where it goes, or drop the item on a record.
-move-destination = Barcode, ISBN or record number
+move-to-none = Find where it goes below, or drop the item on a record.
+move-destination = Find the record by title, author, ISBN or barcode
 move-find = Find
-move-not-found = No record has this barcode, ISBN or number.
+move-not-found = Nothing matches. Try other words from the title or the author.
 move-already-there = The item already belongs to this record.
 move-holds = { $count ->
     [0] No holds name this item.
@@ -2350,3 +2350,30 @@ move-confirm = Move
 move-cancel = Cancel
 move-stale = Someone else changed this item. Reload the page and try again.
 move-failed = The item could not be moved. Try again.
+
+## Moving an Instance to another Work (docs/specs/catalog/moving.md, §4 and §5)
+move-instance-label = Move this Instance to another Work
+move-instance-button = Move to…
+move-instance-title = Move Instance
+move-work-none = Find where it goes below, or drop the Instance on a Work.
+move-work-destination = Find the Work by title, author, ISBN or barcode
+move-work-not-found = Nothing matches. Try other words from the title or the author.
+move-instance-already-there = The Instance already belongs to this Work.
+move-work-number = Work { $id }
+move-instance-items = { $count ->
+    [0] It has no items.
+    [one] Its 1 item moves with it.
+   *[other] Its { $count } items move with it.
+}
+move-emptied-question = Remove the Work?
+move-emptied-why = This is the Work's last Instance. Removing it deletes the Work, never its authorities.
+move-emptied-yes = Yes
+move-emptied-no = No, keep it without Instances
+move-work-related = Another Work relates to this Work, so it stays.
+move-instance-stale = Someone else changed this Instance. Reload the page and try again.
+move-instance-failed = The Instance could not be moved. Try again.
+history-instance-moved = Instance moved to another Work
+staff-work-empty = No Instance yet. Drop an Instance here or add one.
+move-placeholder = Title or author
+move-choices = Found
+move-choose = Choose one of those found below.

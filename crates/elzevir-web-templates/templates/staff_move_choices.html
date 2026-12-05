@@ -1,0 +1,3 @@
+{% if !choices.is_empty() %}<ul class="move-choices" aria-label="{{ t.get("move-choices") }}">
+  {% for choice in choices %}<li><button type="button" class="move-choice" data-choose="{{ choice.value }}"><span class="move-title">{{ choice.title }}</span>{% if let Some(detail) = choice.detail %}<span class="muted">{{ detail }}</span>{% endif %}<span class="muted move-number">{{ choice.number }}</span></button></li>
+  {% endfor %}</ul>{% endif %}

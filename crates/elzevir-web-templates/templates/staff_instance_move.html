@@ -1,0 +1,31 @@
+<form method="dialog" class="move-form move-instance-form" data-endpoint="/equipe/acervo/instancia/{{ instance }}/mover" data-version="{{ version }}"{% if let Some(to) = to %} data-to="{{ to.id }}"{% endif %}{% if let Some(family) = family %} data-family="{{ family }}"{% endif %}{% if last %} data-ask="1"{% endif %}{% if self.ready() %} data-ready="1"{% endif %} data-stale="{{ t.get("move-instance-stale") }}" data-failed="{{ t.get("move-instance-failed") }}">
+  <h2 id="move-title">{{ t.get("move-instance-title") }}</h2>
+  <p class="move-item"><span class="move-title">{{ title }}</span>{% if let Some(imprint) = imprint %} <span class="muted">{{ imprint }}</span>{% endif %} <span class="muted">· {{ self.record_text() }}</span></p>
+  <dl class="move-records">
+    <dt>{{ t.get("move-from") }}</dt>
+    <dd><span class="move-title">{{ from.title }}</span>{% if let Some(agent) = from.agent %} <span class="muted">{{ agent }}</span>{% endif %} <span class="muted">· {{ self.work_text(from) }}</span></dd>
+    <dt>{{ t.get("move-to") }}</dt>
+    <dd>{% if let Some(to) = to %}<span class="move-title">{{ to.title }}</span>{% if let Some(agent) = to.agent %} <span class="muted">{{ agent }}</span>{% endif %} <span class="muted">· {{ self.work_text(to) }}</span>{% else if !choices.is_empty() %}<span class="muted">{{ t.get("move-choose") }}</span>{% else %}<span class="muted">{{ t.get("move-work-none") }}</span>{% endif %}</dd>
+  </dl>
+  <div class="move-find">
+    <label for="move-query">{{ t.get("move-work-destination") }}</label>
+    <input id="move-query" type="text" name="para" value="{{ query }}" maxlength="64" autocomplete="off" spellcheck="false" placeholder="{{ t.get("move-placeholder") }}"{% if to.is_none() %} autofocus{% endif %}>
+    <button type="button" class="move-search">{{ t.get("move-find") }}</button>
+  </div>
+  {% include "staff_move_choices.html" %}
+  <p class="move-problem" role="alert">{% if let Some(problem) = problem %}{{ t.get(problem) }}{% endif %}</p>
+  <p class="move-holds">{{ self.items_text() }}</p>
+  {% if last %}
+  <fieldset class="move-emptied">
+    <legend>{{ t.get("move-emptied-question") }}</legend>
+    <p class="muted">{{ t.get("move-emptied-why") }}</p>
+    <label><input type="radio" name="emptied" value="Remove"{% if related %} disabled{% endif %}> {{ t.get("move-emptied-yes") }}</label>
+    <label><input type="radio" name="emptied" value="Keep"> {{ t.get("move-emptied-no") }}</label>
+    {% if related %}<p class="muted">{{ t.get("move-work-related") }}</p>{% endif %}
+  </fieldset>
+  {% endif %}
+  <div class="move-actions">
+    <button type="submit" class="quiet" value="cancel" formnovalidate>{{ t.get("move-cancel") }}</button>
+    <button type="button" class="move-confirm"{% if !self.ready() || last %} disabled{% else %} autofocus{% endif %}>{{ t.get("move-confirm") }}</button>
+  </div>
+</form>

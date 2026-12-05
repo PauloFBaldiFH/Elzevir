@@ -645,6 +645,8 @@ document.addEventListener("keydown", (event) => {
     neighbour(card, event.key === "ArrowLeft" ? -1 : 1)?.focus();
     return;
   }
+  // A dialog closes itself on Esc; the canvas behind it stays as it was.
+  if (event.key === "Escape" && document.querySelector("dialog[open]")) return;
   if (event.key === "Escape") {
     const creating = newPanel()?.querySelector(".record-form");
     if (creating) {
@@ -1006,11 +1008,18 @@ function newWork(from) {
 }
 
 function newInstance(from, copy) {
-  openNew(`/equipe/acervo/instancia/${encodeURIComponent(from)}/nova${copy ? "?copiar=1" : ""}`, (panel) => {
-    const grid = document.querySelector(".family-focus[open] > .family-grid");
-    if (grid) grid.after(panel);
-    else document.getElementById("families")?.before(panel);
-  });
+  openNew(`/equipe/acervo/instancia/${encodeURIComponent(from)}/nova${copy ? "?copiar=1" : ""}`, placeBelowFamily);
+}
+
+// A Work left without Instances gets its first one from its own block (moving.md, item 27).
+function newInstanceOfWork(work) {
+  openNew(`/equipe/acervo/obra/${encodeURIComponent(work)}/nova-instancia`, placeBelowFamily);
+}
+
+function placeBelowFamily(panel) {
+  const grid = document.querySelector(".family-focus[open] > .family-grid");
+  if (grid) grid.after(panel);
+  else document.getElementById("families")?.before(panel);
 }
 
 // "+ Authority" links an authority to the Work in focus, or to the family's first Work
@@ -1283,6 +1292,7 @@ document.addEventListener("click", (event) => {
     else if (action.dataset.action === "new-work" && action.dataset.from) newWork(focusedInstance(action));
     else if (action.dataset.action === "link-authority") linkAuthority(action);
     else if (action.dataset.action === "copy-instance" && action.dataset.from) newInstance(action.dataset.from, true);
+    else if (action.dataset.action === "new-instance-of-work" && action.dataset.work) newInstanceOfWork(action.dataset.work);
     if (action.dataset.action.startsWith("new-") || action.dataset.action === "edit-items" || action.dataset.action === "copy-instance") return;
   }
   if (action && form) {
@@ -2397,20 +2407,29 @@ document.addEventListener("htmx:afterSwap", (event) => {
 // Moving an Item to another record (moving.md, items 10 to 13): the pill is dragged onto
 // an Instance block, or its "Move to…" button asks where it goes. Either way the dialog
 // shows the server's reading of both records and what moves with the Item.
-async function openMove(item, destination) {
+const itemMover = (item) => `/equipe/acervo/exemplar/${encodeURIComponent(item)}/mover`;
+const instanceMover = (instance) => `/equipe/acervo/instancia/${encodeURIComponent(instance)}/mover`;
+
+// A destination chosen from the list or dropped is sent as its record number; the field
+// keeps what the person typed, never that number.
+async function openMove(endpoint, destination, typed) {
   const dialog = document.querySelector("dialog.move-dialog");
-  if (!dialog || !item) return;
+  if (!dialog || !endpoint) return;
   const query = destination ? `?para=${encodeURIComponent(destination)}` : "";
   let response;
   try {
-    response = await fetch(`/equipe/acervo/exemplar/${encodeURIComponent(item)}/mover${query}`, { credentials: "same-origin" });
+    response = await fetch(`${endpoint}${query}`, { credentials: "same-origin" });
   } catch {
     return;
   }
   if (!response.ok) return;
   dialog.innerHTML = await response.text();
+  const field = dialog.querySelector("[name=para]");
+  if (field instanceof HTMLInputElement && destination?.startsWith("bf:")) field.value = typed ?? "";
   if (!dialog.open) dialog.showModal();
-  const focus = dialog.querySelector("[autofocus]");
+  // Focus stays in the dialog when its content is replaced: the field, Move, or the
+  // first answer to "Remove the Work?".
+  const focus = dialog.querySelector("[autofocus]") ?? dialog.querySelector("[name=emptied]:not(:disabled)") ?? dialog.querySelector(".move-choice") ?? dialog.querySelector("[name=para]");
   if (focus instanceof HTMLElement) focus.focus();
 }
 
@@ -2425,7 +2444,7 @@ async function confirmMove(form) {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", "X-Elzevir-Csrf": token },
-      body: JSON.stringify({ version: Number(form.dataset.version), to: Number(form.dataset.to) }),
+      body: JSON.stringify(moveBody(form)),
     });
   } catch {
     problem.textContent = form.dataset.failed;
@@ -2433,8 +2452,10 @@ async function confirmMove(form) {
     return;
   }
   if (response.ok) {
-    // Both records are read again; the open family stays open by its fragment.
-    location.reload();
+    // An Instance opens the destination's family; an Item's records are read again, and
+    // the open family stays open by its fragment.
+    if (form.dataset.family) goTo(form.dataset.family);
+    else location.reload();
     return;
   }
   if (response.status === 409) problem.textContent = form.dataset.stale;
@@ -2444,18 +2465,45 @@ async function confirmMove(form) {
   } else problem.textContent = form.dataset.failed;
 }
 
+// The command as the dialog sends it; "Remove the Work?" is answered only when asked.
+function moveBody(form) {
+  const body = { version: Number(form.dataset.version), to: Number(form.dataset.to) };
+  const emptied = form.querySelector("[name=emptied]:checked");
+  if (emptied) body.emptied = emptied.value;
+  return body;
+}
+
+function goTo(page) {
+  const target = new URL(page, location.href);
+  if (target.pathname === location.pathname && target.search === location.search) {
+    location.hash = target.hash;
+    location.reload();
+  } else location.assign(target);
+}
+
 document.addEventListener("click", (event) => {
   const target = event.target instanceof Element ? event.target : null;
-  const open = target?.closest('[data-action="move-item"]');
+  const open = target?.closest('[data-action="move-item"], [data-action="move-instance"]');
   if (open) {
     event.preventDefault();
-    openMove(open.dataset.item);
+    openMove(open.dataset.item ? itemMover(open.dataset.item) : instanceMover(open.dataset.instance));
     return;
   }
   const form = target?.closest("form.move-form");
   if (!form) return;
-  if (target.closest(".move-search")) openMove(form.dataset.endpoint.split("/").at(-2), form.querySelector("[name=para]").value);
+  const choice = target.closest(".move-choice");
+  if (choice) openMove(form.dataset.endpoint, choice.dataset.choose, form.querySelector("[name=para]")?.value);
+  else if (target.closest(".move-search")) openMove(form.dataset.endpoint, form.querySelector("[name=para]").value);
   else if (target.closest(".move-confirm")) confirmMove(form);
+});
+
+// "Move" waits for the answer to "Remove the Work?" (moving.md, item 25).
+document.addEventListener("change", (event) => {
+  const input = event.target;
+  if (!(input instanceof HTMLInputElement) || input.name !== "emptied") return;
+  const form = input.closest("form.move-form");
+  const confirm = form?.querySelector(".move-confirm");
+  if (confirm && form.dataset.ready) confirm.disabled = false;
 });
 
 document.addEventListener("keydown", (event) => {
@@ -2465,25 +2513,32 @@ document.addEventListener("keydown", (event) => {
   if (!form) return;
   // Enter looks the destination up; it never submits the dialog's cancel.
   event.preventDefault();
-  openMove(form.dataset.endpoint.split("/").at(-2), input.value);
+  openMove(form.dataset.endpoint, input.value);
 });
 
+// An Item pill drops on an Instance block (items 10), an Instance block, by its top bar,
+// on a Work block (item 23).
 let dragged = null;
 
 function dropTarget(event) {
-  const card = event.target instanceof Element ? event.target.closest(".card-instance") : null;
-  if (!card || !dragged || card.dataset.node === dragged.parent) return null;
+  const card = event.target instanceof Element && dragged ? event.target.closest(dragged.targets) : null;
+  if (!card || card.dataset.node === dragged.parent) return null;
   return card;
 }
 
 document.addEventListener("dragstart", (event) => {
-  const pill = event.target instanceof Element ? event.target.closest('li.item-pill[draggable="true"]') : null;
-  if (!pill) return;
-  dragged = { item: pill.dataset.item, parent: pill.dataset.parent };
+  const element = event.target instanceof Element ? event.target : null;
+  const pill = element?.closest('li.item-pill[draggable="true"]');
+  const top = pill ? null : element?.closest('.card-instance > .card-top[draggable="true"]');
+  if (pill) dragged = { mover: itemMover(pill.dataset.item), parent: pill.dataset.parent, targets: ".card-instance", prefix: "bf:Instance/" };
+  else if (top) {
+    const card = top.closest(".card-instance");
+    dragged = { mover: instanceMover(card.dataset.node.slice(1)), parent: card.dataset.parent, targets: ".card-work", prefix: "bf:Work/" };
+  } else return;
   event.dataTransfer.effectAllowed = "move";
-  event.dataTransfer.setData("text/plain", pill.dataset.item);
+  event.dataTransfer.setData("text/plain", dragged.mover);
   document.querySelector(".catalog")?.classList.add("moving-item");
-  for (const card of document.querySelectorAll(".card-instance")) {
+  for (const card of document.querySelectorAll(dragged.targets)) {
     if (card.dataset.node !== dragged.parent) card.classList.add("drop-ready");
   }
 });
@@ -2504,7 +2559,7 @@ document.addEventListener("dragover", (event) => {
 });
 
 document.addEventListener("dragleave", (event) => {
-  const card = event.target instanceof Element ? event.target.closest(".card-instance") : null;
+  const card = event.target instanceof Element ? event.target.closest(".drop-over") : null;
   if (card && !card.contains(event.relatedTarget)) card.classList.remove("drop-over");
 });
 
@@ -2512,7 +2567,5 @@ document.addEventListener("drop", (event) => {
   const card = dropTarget(event);
   if (!card) return;
   event.preventDefault();
-  const item = dragged.item;
-  const instance = card.dataset.node.slice(1);
-  openMove(item, `bf:Instance/${instance}`);
+  openMove(dragged.mover, `${dragged.prefix}${card.dataset.node.slice(1)}`);
 });

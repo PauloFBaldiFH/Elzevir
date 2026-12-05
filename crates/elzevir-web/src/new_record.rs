@@ -13,7 +13,7 @@ use elzevir_app::drafts::approved;
 use elzevir_app::export::stored_record;
 use elzevir_app::listing::{ScanCode, scanned_isbn};
 use elzevir_app::staff::Permission;
-use elzevir_domain::catalog::{IdentifierKind, InstanceId};
+use elzevir_domain::catalog::{IdentifierKind, InstanceId, WorkId};
 use elzevir_domain::statement::Description;
 use elzevir_web_templates::{DraftNote, DraftStation, FormPart, FormSection, I18n, NewRecordForm};
 use serde::Deserialize;
@@ -185,6 +185,43 @@ pub(crate) async fn new_instance(
         } else {
             "new-instance-heading"
         },
+        submit_key: "new-create",
+        parts: vec![FormPart {
+            name: "instance",
+            heading_key: "new-instance-part",
+            sections: instance_sections(t, &start),
+        }],
+        station: None,
+        draft: None,
+        authority_station: None,
+        relation: None,
+    })
+}
+
+/// `GET /equipe/acervo/obra/{id}/nova-instancia`: the form of a first Instance for a Work
+/// left without one (docs/specs/catalog/moving.md, item 27).
+pub(crate) async fn new_instance_of_work(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Response {
+    if let Some(refused) = refused(&state, &headers) {
+        return refused;
+    }
+    let catalog = Arc::clone(&state.inner.opac.catalog);
+    let title = match tokio::task::spawn_blocking(move || catalog.work_title(WorkId(id))).await {
+        Ok(Ok(Some(title))) => title,
+        Ok(Ok(None)) => return (StatusCode::NOT_FOUND, "no such work").into_response(),
+        _ => return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response(),
+    };
+    let mut start = blank();
+    start.instance.title = title;
+    let t = &state.inner.i18n;
+    render(&NewRecordForm {
+        t,
+        endpoint: format!("/equipe/acervo/obra/{id}/instancias"),
+        create: "instance",
+        heading_key: "new-instance-heading",
         submit_key: "new-create",
         parts: vec![FormPart {
             name: "instance",

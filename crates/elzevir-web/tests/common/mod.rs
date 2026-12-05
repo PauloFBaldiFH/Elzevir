@@ -100,6 +100,56 @@ impl CatalogReader for Catalog {
         }))
     }
 
+    fn moving_instance(
+        &self,
+        id: InstanceId,
+    ) -> Result<Option<elzevir_app::instance_move::MovingInstance>, CatalogReadError> {
+        let records = self.records.lock().unwrap();
+        Ok(records.get(&id.0).map(|(version, view, items)| {
+            elzevir_app::instance_move::MovingInstance {
+                instance: id,
+                version: *version,
+                title: view.title.clone(),
+                place: view.place.clone(),
+                publisher: view.publisher.clone(),
+                date: view.date.clone(),
+                items: items.len(),
+                from: elzevir_app::instance_move::MoveWork {
+                    id: view.work,
+                    title: view.work_title.clone(),
+                    agent: None,
+                    family: FamilyHead::Work(view.work),
+                    family_title: view.work_title.clone(),
+                },
+                last: records
+                    .values()
+                    .filter(|(_, other, _)| other.work == view.work)
+                    .count()
+                    == 1,
+                related: false,
+            }
+        }))
+    }
+
+    fn move_work(
+        &self,
+        id: WorkId,
+    ) -> Result<Option<elzevir_app::instance_move::MoveWork>, CatalogReadError> {
+        Ok(self
+            .records
+            .lock()
+            .unwrap()
+            .values()
+            .find(|(_, view, _)| view.work == id)
+            .map(|(_, view, _)| elzevir_app::instance_move::MoveWork {
+                id,
+                title: view.work_title.clone(),
+                agent: None,
+                family: FamilyHead::Work(id),
+                family_title: view.work_title.clone(),
+            }))
+    }
+
     fn codes(&self) -> Result<CodeLists, CatalogReadError> {
         let edge = |table, code: &str, name: &str| NamedCode {
             table,
@@ -303,6 +353,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             Edit::Instance(update) => update.row_version,
             Edit::Items(update) => update.row_version,
             Edit::MoveItem(movement) => movement.version,
+            Edit::MoveInstance(movement) => movement.version,
             Edit::Statements(edit) => edit.row_version,
             Edit::Agent(update) => {
                 if renamed_to_taken(&update.changes) {
@@ -700,6 +751,19 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             from: InstanceId(10),
             to: movement.to,
             holds: 1,
+        },
+        Edit::MoveInstance(movement) => CatalogOutput::InstanceMoved {
+            instance: movement.instance,
+            from: WorkId(2),
+            to: movement.to,
+            removed: match movement.emptied {
+                elzevir_app::instance_move::EmptiedWork::Remove => {
+                    elzevir_app::instance_move::Removed::Work
+                }
+                elzevir_app::instance_move::EmptiedWork::Keep => {
+                    elzevir_app::instance_move::Removed::Nothing
+                }
+            },
         },
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {
             instances: change.instances.clone(),
