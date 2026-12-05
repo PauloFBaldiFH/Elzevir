@@ -2,7 +2,7 @@
 //! `catalog.add_expression`: a new Work in the Hub of a stored one
 //! (docs/specs/catalog/record-creation.md, items 23 to 28).
 
-use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
+use elzevir_app::catalog::{CatalogOutput, CatalogRefusal, HubLink};
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::expression::NewWorkBeside;
 use elzevir_app::listing::sort_key;
@@ -43,7 +43,7 @@ pub(crate) fn add_expression(
         )
         .map_err(StoreError::from)?;
     let mut record = new.record.clone();
-    record.hub = Some(hub);
+    record.hub = Some(HubLink::Stored(hub));
     let (work, instance, _) =
         add_record_parts_from(connection, &record, HeadingSource::Beside(new.of.0))?;
     crate::catalog::reindex(tx, instance)?;

@@ -116,7 +116,7 @@ fn record(title: &str, hub: Option<HubId>) -> NewRecord {
     NewRecord {
         work_title: title.to_owned(),
         work_description: elzevir_domain::statement::Description::default(),
-        hub,
+        hub: hub.map(elzevir_app::catalog::HubLink::Stored),
         relations: Vec::new(),
         classification: Some("869.3".to_owned()),
         classification_scheme: Some("ddc".to_owned()),
