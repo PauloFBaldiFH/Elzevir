@@ -1811,6 +1811,17 @@ staff-items-total = { $count ->
    *[other] { $count } exemplares
 }
 staff-items-summary = Exemplares por situação
+record-toolbar = Ações do registro
+record-collapse = Fechar o registro
+record-soon = Em breve
+record-ai = Catalogar com IA
+record-import = Importar
+record-export = Exportar
+record-card = Ficha / Referências
+record-list = Lista
+record-item = Exemplar
+record-edit = Editar
+record-edit-label = Editar este bloco
 staff-compact-other-title = Outro título
 staff-compact-form = Forma
 staff-compact-audience = Público
