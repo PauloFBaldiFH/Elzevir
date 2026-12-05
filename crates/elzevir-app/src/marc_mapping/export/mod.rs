@@ -8,6 +8,7 @@
 use elzevir_domain::catalog::{
     AgentKind, AuthorityLinkKind, IdentifierKind, NoteKind, SubjectKind,
 };
+use elzevir_domain::statement::{Description, Value};
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use std::borrow::Cow;
 
@@ -19,6 +20,7 @@ use crate::catalog::{
     AuthorityLink, HubLink, ItemData, NamePart, NewContribution, NewIdentifier, NewNote, NewRecord,
     NewSubject,
 };
+use crate::listing::sort_key;
 
 mod admin;
 mod books;
@@ -199,12 +201,31 @@ fn write_titles(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>)
         Some(HubLink::Titled(title)) => Some(title.clone()),
         _ => None,
     };
+    // A Work taken out of its Hub into a series (series.md, item 10) drops the uniform
+    // title that named the Hub, language included; a `240` comes back below only for a
+    // Work title of its own. Records stored before Hubs came from `240` have no Hub either,
+    // so the new series relation is what tells the two apart.
+    let left_hub = model.hub.is_none()
+        && before.is_some_and(|b| {
+            b.hub.is_some()
+                && series_count(&model.work_description) > series_count(&b.work_description)
+        });
+    if left_hub {
+        out.fields
+            .retain(|field| !matches!(field.tag().as_bytes(), b"130" | b"240"));
+    }
     let uniform = match (&model.hub, hub_title(model)) {
         (_, Some(title)) => before
             .is_none_or(|b| hub_title(b).as_ref() != Some(&title))
             .then_some(title),
         // A stored Hub keeps the uniform title the record already has.
         (Some(_), None) => None,
+        (None, None) if left_hub => {
+            let main_title = instance.title.split(" : ").next().unwrap_or_default();
+            let own = sort_key(&model.work_title);
+            (own != sort_key(&instance.title) && own != sort_key(main_title))
+                .then(|| model.work_title.clone())
+        }
         (None, None) => {
             let main_title = instance.title.split(" : ").next().unwrap_or_default();
             (before.is_none_or(|b| b.work_title != model.work_title)
@@ -255,6 +276,22 @@ fn write_titles(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>)
         set_subfield(out, *b"490", *b"0 ", b'v', number);
     }
     classification::write(out, model, before);
+}
+
+/// How many series the Work is in (`relation` of relationship `series`).
+fn series_count(work: &Description) -> usize {
+    work.statements
+        .iter()
+        .filter(|statement| statement.property == "relation")
+        .filter(|statement| match &statement.value {
+            Value::Resource(relation) => relation.statements.iter().any(|part| {
+                part.property == "relationship"
+                    && matches!(&part.value, Value::Concept { scheme, code }
+                        if scheme == "relationship" && code == "series")
+            }),
+            _ => false,
+        })
+        .count()
 }
 
 /// The `245` with the ISBD punctuation of the LC way back: ` :` before the subtitle, ` /`

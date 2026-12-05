@@ -57,6 +57,7 @@ mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
 mod staff_holds_to_pull;
+mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
 mod staff_inventory;
@@ -92,6 +93,7 @@ pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
 };
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
+pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
     BiblivreForm, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail,
     ImportDraft, ImportMatching, ImportPage, ImportPreview, ImportReceipt, ImportRule,

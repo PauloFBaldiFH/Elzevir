@@ -32,6 +32,7 @@ mod history;
 mod hold_history;
 mod hold_reasons;
 mod holds_to_pull;
+mod hub_series;
 mod icons;
 mod import_cells;
 mod import_rules;
@@ -742,6 +743,10 @@ fn block_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/instancia/{id}/mover",
             get(instance_move::dialog).post(instance_move::move_instance),
+        )
+        .route(
+            "/equipe/acervo/matriz/{id}/serie",
+            get(hub_series::dialog).post(hub_series::hub_to_series),
         )
 }
 

@@ -28,6 +28,7 @@ impl CatalogEditor for ElzevirStore {
             Edit::Agent(update) => CatalogCommand::UpdateAgent(update),
             Edit::Link(link) => CatalogCommand::LinkAuthority(link),
             Edit::Unlink(unlink) => CatalogCommand::UnlinkAuthority(unlink),
+            Edit::HubToSeries(change) => CatalogCommand::HubToSeries(change),
             Edit::Subject(update) => CatalogCommand::UpdateSubject(update),
             Edit::Inventory(scan) => CatalogCommand::Inventory(scan),
         };

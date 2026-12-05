@@ -51,6 +51,7 @@ mod hold_reasons;
 mod hold_suspension;
 mod holds;
 mod holds_to_pull;
+mod hub_series;
 mod import;
 mod instance_move;
 mod inventory;
