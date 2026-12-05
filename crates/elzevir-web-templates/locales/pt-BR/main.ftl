@@ -1910,6 +1910,7 @@ link-error-not-a-place = Apenas um lugar pode ser local de publicação.
 link-error-no-instance = A Obra não tem Instância à qual atribuir um local de publicação.
 link-error-already-linked = A Obra já tem esta autoridade vinculada neste papel.
 staff-cord-written-by = escrito por
+staff-cord-contributor = contribuição
 staff-cord-about = sobre
 staff-badge-work = Obra
 staff-badge-instance = Instância

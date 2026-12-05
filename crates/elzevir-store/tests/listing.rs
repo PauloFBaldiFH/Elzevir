@@ -248,6 +248,14 @@ fn a_hub_is_one_family_with_all_its_works_before_a_work_of_the_same_title() {
             .map(|(kind, name)| (*kind, name.as_str())),
         Some((AgentKind::Person, "Assis, Machado de"))
     );
+    // The other contributors come too, each once, so the canvas gives each its own
+    // authority block (listing.md, item 45j).
+    let others: Vec<&str> = family.works[0]
+        .other_agents
+        .iter()
+        .map(|agent| agent.heading.as_str())
+        .collect();
+    assert_eq!(others, ["Bosi, Alfredo"]);
     assert_eq!(
         family.works[0].instances[0].isbn.as_deref(),
         Some("9788535910667")
