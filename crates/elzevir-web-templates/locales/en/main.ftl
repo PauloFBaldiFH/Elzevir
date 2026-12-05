@@ -2452,3 +2452,13 @@ series-failed = The series could not be saved. Try again.
 series-error-title = Type the series title.
 series-error-title-long = The series title is too long (2,000 characters at most).
 series-error-number = A number in the series is too long (64 characters at most).
+
+## Possible duplicates on creation (docs/specs/catalog/record-creation.md, items 29 to 36)
+duplicates-title = This may already be in the catalog
+duplicates-why-isbn = same ISBN
+duplicates-why-title = same title and author
+duplicates-open = Open
+duplicates-use-work = Add as Instance of this Work
+duplicates-hint = Open a record to compare, or create this one anyway.
+duplicates-create-anyway = Create anyway
+isbn-existing = Already in the catalog:

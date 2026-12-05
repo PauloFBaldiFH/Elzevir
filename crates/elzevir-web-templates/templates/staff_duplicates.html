@@ -1,0 +1,12 @@
+<section class="duplicates" role="alert" aria-labelledby="duplicates-title">
+  <h3 id="duplicates-title"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-alert"></use></svg>{{ t.get("duplicates-title") }}</h3>
+  <ul class="duplicates-list">
+  {% for candidate in candidates %}
+    <li class="duplicate">
+      <span class="duplicate-text"><span class="duplicate-title">{{ candidate.title }}</span>{% if let Some(detail) = candidate.detail %} <span class="muted">{{ detail }}</span>{% endif %} <span class="duplicate-why">{{ t.get(candidate.why_key) }}</span></span>
+      <span class="duplicate-actions"><a class="duplicate-open" href="{{ candidate.page }}" target="_blank" rel="noopener">{{ t.get("duplicates-open") }}</a>{% if let Some(work) = candidate.use_work %}<button type="button" class="duplicate-use" data-action="use-work" data-work="{{ work }}" data-family="{{ candidate.page }}">{{ t.get("duplicates-use-work") }}</button>{% endif %}</span>
+    </li>
+  {% endfor %}
+  </ul>
+  <div class="duplicates-footer"><span class="muted">{{ t.get("duplicates-hint") }}</span><button type="button" class="duplicate-anyway" data-action="create-anyway">{{ t.get("duplicates-create-anyway") }}</button></div>
+</section>
