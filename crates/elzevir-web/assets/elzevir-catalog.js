@@ -292,7 +292,8 @@ function focusLevel(card) {
       }
     }
     layout(grid);
-    loadFields(card);
+    // A cataloguer's block opens its form only through Edit (listagem.md, item 45h).
+    if (!card.querySelector(":scope > .card-top .card-edit")) loadFields(card);
   }
   follow(grid);
   trail(grid.closest(".family-focus"));
@@ -366,6 +367,40 @@ watchSummaries(document);
 document.addEventListener("htmx:afterSwap", (event) => {
   if (event.target instanceof Element) watchSummaries(event.target);
 });
+
+// Edit (listagem.md, item 45h): the block takes the focus, if it has not, and loads its
+// form.
+function editBlock(card) {
+  if (!card) return;
+  if (!card.classList.contains("focused")) focusLevel(card);
+  if (card.classList.contains("focused")) loadFields(card);
+}
+
+// The record toolbar (listagem.md, item 45f).
+function collapseFamily(button) {
+  const details = button.closest(".family-focus");
+  if (!details) return;
+  details.open = false;
+  details.querySelector(":scope > summary")?.focus();
+}
+
+function familyToList(head) {
+  const box = head ? document.querySelector(`.family-select[value="${CSS.escape(head)}"]`) : null;
+  if (!(box instanceof HTMLInputElement)) return;
+  if (!box.checked) {
+    box.checked = true;
+    box.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  document.getElementById("selection-list")?.focus();
+}
+
+// "+ Item" in the Items header (item 45g): the items of the focused Instance, else the
+// first.
+function itemsButton(header) {
+  const grid = header.closest(".family-grid");
+  const instance = grid?.querySelector(".card-instance.focused") ?? grid?.querySelector(`.card-instance[data-node="i${header.dataset.from}"]`);
+  return instance?.querySelector('[data-action="edit-items"]') ?? header;
+}
 
 // Cords follow the columns while they animate.
 function follow(grid) {
@@ -456,6 +491,12 @@ document.addEventListener("keydown", (event) => {
   if (card && event.key === "Enter") {
     event.preventDefault();
     focusLevel(card);
+    return;
+  }
+  // F2 edits the block (listagem.md, item 45h), where the person may catalogue.
+  if (card && event.key === "F2" && card.querySelector(":scope > .card-top .card-edit")) {
+    event.preventDefault();
+    editBlock(card);
     return;
   }
   if (card && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
@@ -1081,7 +1122,11 @@ document.addEventListener("click", (event) => {
   const action = target.closest("[data-action]");
   const form = target.closest(".record-form");
   if (action && !form) {
-    if (action.dataset.action === "edit-items" && action.dataset.from) openItemGrid(action);
+    if (action.dataset.action === "edit-items" && action.dataset.pick === "focused") openItemGrid(itemsButton(action));
+    else if (action.dataset.action === "edit-items" && action.dataset.from) openItemGrid(action);
+    else if (action.dataset.action === "edit-block") editBlock(action.closest(".card[data-level]"));
+    else if (action.dataset.action === "collapse-family") collapseFamily(action);
+    else if (action.dataset.action === "family-to-list") familyToList(action.dataset.head);
     if (action.dataset.action === "new-family") newFamily();
     else if (action.dataset.action === "new-instance" && action.dataset.from) newInstance(action.dataset.from);
     else if (action.dataset.action === "link-authority") linkAuthority(action);

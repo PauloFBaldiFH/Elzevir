@@ -805,7 +805,38 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   background: transparent; color: var(--auth-accent); font: inherit; font-size: 0.68rem; font-weight: 700;
   letter-spacing: 0; text-transform: none; cursor: pointer;
 }
+.col-header .card-add.add-instance { border-color: var(--inst-border); color: var(--inst-accent); }
+.col-header .card-add.add-item { border-color: var(--inst-border); color: var(--inst-accent); }
 .glance .card-add, .rail .card-add { display: none; }
+.glance .card-edit, .rail .card-edit { display: none; }
+/* Edit, apart from focus (listagem.md, item 45h). */
+.card-edit {
+  display: inline-flex; align-items: center; gap: 4px; margin-left: auto;
+  padding: 2px 8px; border: 1px solid var(--elzevir-color-border); border-radius: 6px;
+  background: var(--card-bg); color: var(--text-main); font: inherit; font-size: 0.72rem; font-weight: 600; cursor: pointer;
+}
+.card-edit .badge-icon { width: 13px; height: 13px; }
+.card-edit + .card-add { margin-left: 0; }
+.card-edit:hover, .card-edit:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
+/* The record toolbar of an open family (listagem.md, item 45f). */
+.record-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -4px 0 12px; padding: 8px 12px;
+  border: 1.5px solid var(--work-border); border-radius: 10px; background: var(--card-bg);
+}
+.record-crumb { font-weight: 700; font-size: 0.9rem; min-width: 0; overflow-wrap: anywhere; }
+.record-node { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem; color: var(--text-muted); }
+.record-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; align-items: center; }
+.tool-btn, .tool-menu > summary.tool-btn {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
+  border: 1px solid var(--elzevir-color-border); border-radius: 7px; background: var(--card-bg);
+  color: var(--text-main); font: inherit; font-size: 0.75rem; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.tool-btn .badge-icon { width: 14px; height: 14px; }
+.tool-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.tool-btn.tool-ai { border-color: var(--auth-border); background: var(--auth-bg); color: var(--auth-accent); }
+.record-collapse .badge-icon { transform: rotate(180deg); }
+.record-history { position: relative; }
+.record-history .history-body { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; width: min(34rem, 90vw); max-height: 60vh; overflow: auto; padding: 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--card-bg); box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.3); }
 .new-record-panel [data-part="instance"] { --card-border: var(--inst-border); --pill-text: var(--inst-accent); }
 .new-record-panel {
   margin: 12px 0; padding: 14px 18px; border: 2px dashed var(--pill-text); border-radius: 12px; background: var(--card-bg);

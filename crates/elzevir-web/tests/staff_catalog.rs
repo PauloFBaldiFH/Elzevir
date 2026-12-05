@@ -1228,6 +1228,47 @@ async fn an_open_family_shows_every_filled_field_of_its_blocks_in_reading_order(
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
 }
 
+#[tokio::test]
+async fn an_open_family_has_a_record_toolbar_column_adds_and_edit_apart_from_focus() {
+    let app = app();
+    // Ana catalogues: the toolbar, the column adds and an Edit button on each block.
+    let ana = signed_in(&app).await;
+    let page = body(send(&app, get("/equipe/acervo", Some(&ana), None)).await).await;
+    assert!(
+        page.contains(r#"<div class="record-toolbar" role="toolbar" aria-label="Record actions">"#)
+    );
+    assert!(page.contains(r#"<span class="record-node">bf:Work/1</span>"#));
+    assert!(page.contains(r#"<a class="tool-btn" href="/equipe/acervo/importar">"#));
+    assert!(page.contains(
+        r#"href="/equipe/acervo/lote/marc?format=marcxml&amp;head=w1" download>MARCXML</a>"#
+    ));
+    assert!(page.contains(r#"data-action="family-to-list" data-head="w1""#));
+    assert!(page.contains(r#"data-history="/equipe/acervo/obra/1/historico""#));
+    // What is still to come is shown, disabled.
+    assert!(page.contains(
+        r#"<button type="button" class="tool-btn tool-ai" disabled title="Coming soon">"#
+    ));
+    assert!(
+        page.contains(r#"class="card-add add-instance" data-action="new-instance" data-from="10""#)
+    );
+    assert!(page.contains(
+        r#"class="card-add add-item" data-action="edit-items" data-from="10" data-pick="focused""#
+    ));
+    assert!(page.contains(r#"<button type="button" class="card-edit" data-action="edit-block" title="Edit this block">"#));
+    // The toolbar is not part of the <summary>, so its buttons never toggle the family.
+    let (summary, _) = page.split_once("</summary>").unwrap();
+    assert!(!summary.contains("record-toolbar"));
+
+    // Bia only reads: no import, history, adds or Edit.
+    let bia = signed_in_as(&app, "bia").await;
+    let read_only = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
+    assert!(read_only.contains("record-toolbar"));
+    assert!(!read_only.contains("/equipe/acervo/importar"));
+    assert!(!read_only.contains("data-history="));
+    assert!(!read_only.contains("card-edit"));
+    assert!(!read_only.contains("add-instance"));
+}
+
 async fn page_token(app: &Router, session: &str) -> String {
     let page = body(send(app, get("/equipe/acervo", Some(session), None)).await).await;
     page.split(r#"data-csrf=""#)

@@ -251,6 +251,17 @@ staff-items-total = { $count ->
    *[other] { $count } items
 }
 staff-items-summary = Items by status
+record-toolbar = Record actions
+record-collapse = Close the record
+record-soon = Coming soon
+record-ai = Catalog with AI
+record-import = Import
+record-export = Export
+record-card = Catalog card / References
+record-list = List
+record-item = Item
+record-edit = Edit
+record-edit-label = Edit this block
 staff-compact-other-title = Other title
 staff-compact-form = Form
 staff-compact-audience = Audience
