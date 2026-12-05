@@ -91,6 +91,7 @@ mod patron_export;
 mod patron_fields;
 mod patron_import;
 mod patron_sheet;
+mod self_registration;
 mod telegram;
 pub use authority_import::review_authorities;
 pub use movement_import::review_movements;
