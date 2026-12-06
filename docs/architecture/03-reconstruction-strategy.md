@@ -520,7 +520,7 @@ Each task follows the seven method rules, with evidence from a scenario on the o
 
 Order: 9.0 runs first on Paulo's machine, and 9.1 starts while awaiting the report because the copy already shows its 16 rows. Then 9.2 to 9.9 in the order of the table, each finished before the next. Task 9.10 was added on 2026-12-06, and Paulo moved it ahead the same day: it runs alongside 9.1 and before 9.2, each of its parts finished before the next. Task 9.11 was added on 2026-12-06 and runs right after parts a and b of 9.10, each of its parts finished before the next. Task 9.12 was added on 2026-12-06 and runs after 9.8, since it needs covers and lists.
 
-Out of this phase: OPAC tags and comments, ad hoc CSS or JavaScript, and editable MARC frameworks (Block B of the inventory); covers from paid services (Amazon, Syndetics, and others with keys); Koha's easy analytical records (an Item attached to a host record) and item groups; and the parts of the catalog UX review named above.
+Out of this phase: OPAC tags and comments, ad hoc CSS or JavaScript, and editable MARC frameworks (Block B of the inventory); covers from paid services (Syndetics and others with paid keys; Google Books and Amazon join task 9.2 by Paulo's decision of 2026-12-06, shown from the reader's browser); Koha's easy analytical records (an Item attached to a host record) and item groups; and the parts of the catalog UX review named above.
 
 ### Phases 7 through 12 (approved roadmap, with each phase detailed here before it starts)
 

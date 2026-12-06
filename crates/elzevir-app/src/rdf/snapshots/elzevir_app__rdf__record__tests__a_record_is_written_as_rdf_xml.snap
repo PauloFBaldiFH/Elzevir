@@ -140,6 +140,8 @@ expression: "crate::rdf::write_rdf_xml(&graph)"
     </bf:note>
     <bf:dimensions>21 cm</bf:dimensions>
     <bf:instanceOf rdf:resource="https://biblioteca.example/bf/works/3"/>
+    <bf:coverArt rdf:resource="https://biblioteca.example/bf/covers/4"/>
+    <bf:coverArt rdf:resource="https://biblioteca.example/bf/covers/2"/>
     <bf:hasItem rdf:resource="https://biblioteca.example/bf/items/11"/>
     <bf:hasItem rdf:resource="https://biblioteca.example/bf/items/12"/>
   </bf:Instance>
@@ -246,6 +248,12 @@ expression: "crate::rdf::write_rdf_xml(&graph)"
       </madsrdf:DateNameElement>
     </madsrdf:elementList>
   </bf:Person>
+  <bf:CoverArt rdf:about="https://biblioteca.example/bf/covers/4">
+    <bf:electronicLocator rdf:resource="https://biblioteca.example/capa/4"/>
+  </bf:CoverArt>
+  <bf:CoverArt rdf:about="https://biblioteca.example/bf/covers/2">
+    <bf:electronicLocator rdf:resource="https://biblioteca.example/capa/2"/>
+  </bf:CoverArt>
   <bf:Organization rdf:about="https://biblioteca.example/bf/organizations/1">
     <rdfs:label>Biblioteca Central</rdfs:label>
   </bf:Organization>

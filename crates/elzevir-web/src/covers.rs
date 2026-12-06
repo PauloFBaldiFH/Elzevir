@@ -295,6 +295,7 @@ async fn button(
     state: &AppState,
     headers: &HeaderMap,
     csrf: &str,
+    instance: InstanceId,
     command: CoverCommand,
     done: &str,
 ) -> Response {
@@ -305,7 +306,6 @@ async fn button(
     if !tokens_match(&session.csrf, csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let instance = command.instance();
     match apply(covers, &session, command).await {
         Ok(()) => Redirect::to(&format!("{}?feito={done}", page_url(instance))).into_response(),
         Err(error) => refused_answer(&error),
@@ -319,11 +319,20 @@ pub(crate) async fn remove(
     Path((id, cover)): Path<(i64, i64)>,
     Form(fields): Form<ButtonFields>,
 ) -> Response {
+    let instance = InstanceId(id);
     let command = CoverCommand::Remove {
-        instance: InstanceId(id),
+        instance,
         cover: CoverId(cover),
     };
-    button(&state, &headers, &fields.csrf, command, "removida").await
+    button(
+        &state,
+        &headers,
+        &fields.csrf,
+        instance,
+        command,
+        "removida",
+    )
+    .await
 }
 
 /// `POST /equipe/acervo/instancia/{id}/capas/{cover}/principal` (item 6).
@@ -333,11 +342,20 @@ pub(crate) async fn make_main(
     Path((id, cover)): Path<(i64, i64)>,
     Form(fields): Form<ButtonFields>,
 ) -> Response {
+    let instance = InstanceId(id);
     let command = CoverCommand::MakeMain {
-        instance: InstanceId(id),
+        instance,
         cover: CoverId(cover),
     };
-    button(&state, &headers, &fields.csrf, command, "principal").await
+    button(
+        &state,
+        &headers,
+        &fields.csrf,
+        instance,
+        command,
+        "principal",
+    )
+    .await
 }
 
 /// One size of a cover; the cover of an Instance hidden from the OPAC only for a staff

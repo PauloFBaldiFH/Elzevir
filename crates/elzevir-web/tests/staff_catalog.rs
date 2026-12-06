@@ -1033,6 +1033,10 @@ async fn one_record_is_exported_as_bibframe_turtle_or_rdf_xml() {
     let turtle = body(turtle).await;
     assert!(turtle.contains("<http://biblioteca.example/bibframe/instances/10>"));
     assert!(turtle.contains(r#"bf:mainTitle "Dom Casmurro""#));
+    // The cover is named under the base, with the address of its image (covers.md,
+    // item 13).
+    assert!(turtle.contains("bf:coverArt <http://biblioteca.example/bibframe/covers/100>"));
+    assert!(turtle.contains("bf:electronicLocator <http://biblioteca.example/capa/100>"));
 
     let mut request = get(
         "/equipe/acervo/instancia/10/bibframe?format=rdfxml",

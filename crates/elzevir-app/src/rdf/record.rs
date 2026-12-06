@@ -13,12 +13,19 @@ use super::items::{HeldItem, item_node};
 use super::mads::{describe_subject, name_elements};
 use super::{BF, IriBase, MADSRDF, Node, Object, RDF};
 use crate::catalog::{AuthorityLink, HubLink, NewContribution, NewInstance, NewRecord, NewSubject};
+use crate::covers::CoverId;
 use crate::export::StoredRecord;
 
 /// The Work, the Instance and the Items of `stored`, in that order. The Items are `items`,
-/// read by name (item 28b), not the edge-coded ones of `stored`.
+/// read by name (item 28b), not the edge-coded ones of `stored`; the Instance's covers are
+/// `covers`, main cover first (covers.md, item 13).
 #[must_use]
-pub fn record_graph(stored: &StoredRecord, items: &[HeldItem], base: &IriBase) -> Vec<Node> {
+pub fn record_graph(
+    stored: &StoredRecord,
+    items: &[HeldItem],
+    covers: &[CoverId],
+    base: &IriBase,
+) -> Vec<Node> {
     let work_iri = base.entity(entity(EntityKind::Work, stored.work.0));
     let instance_iri = base.entity(entity(EntityKind::Instance, stored.instance.0));
     let mut work = work_node(&stored.record, base);
@@ -26,6 +33,9 @@ pub fn record_graph(stored: &StoredRecord, items: &[HeldItem], base: &IriBase) -
     work.add("hasInstance", Object::Iri(instance_iri.clone()));
     let mut instance = instance_node(&stored.record.instance, base);
     instance.add("instanceOf", Object::Iri(work_iri));
+    for cover in covers {
+        instance.node("coverArt", cover_node(*cover, base));
+    }
     let items = items
         .iter()
         .map(|item| item_node(item, &instance_iri, base))
@@ -39,6 +49,17 @@ pub fn record_graph(stored: &StoredRecord, items: &[HeldItem], base: &IriBase) -
     let mut nodes = vec![work, instance];
     nodes.extend(items);
     nodes
+}
+
+/// A cover as a named `bf:CoverArt`, with the address of its image when the export knows
+/// the server's.
+fn cover_node(cover: CoverId, base: &IriBase) -> Node {
+    let mut node = Node::blank("CoverArt");
+    node.iri = Some(base.cover(cover));
+    if let Some(image) = base.cover_image(cover) {
+        node.add("electronicLocator", Object::Iri(image));
+    }
+    node
 }
 
 const fn entity(entity: EntityKind, id: i64) -> EntityRef {
@@ -564,7 +585,9 @@ pub(super) mod tests {
         let graph = record_graph(
             &record(),
             &items(),
-            &IriBase::new("https://biblioteca.example/bf/"),
+            &[CoverId(4), CoverId(2)],
+            &IriBase::new("https://biblioteca.example/bf/")
+                .with_server("https://biblioteca.example"),
         );
         assert_eq!(foreign_terms(&graph), Vec::<String>::new());
     }
@@ -574,7 +597,9 @@ pub(super) mod tests {
         let graph = record_graph(
             &record(),
             &items(),
-            &IriBase::new("https://biblioteca.example/bf/"),
+            &[CoverId(4), CoverId(2)],
+            &IriBase::new("https://biblioteca.example/bf/")
+                .with_server("https://biblioteca.example"),
         );
         insta::assert_snapshot!(write_turtle(&graph));
     }
@@ -584,7 +609,9 @@ pub(super) mod tests {
         let graph = record_graph(
             &record(),
             &items(),
-            &IriBase::new("https://biblioteca.example/bf/"),
+            &[CoverId(4), CoverId(2)],
+            &IriBase::new("https://biblioteca.example/bf/")
+                .with_server("https://biblioteca.example"),
         );
         insta::assert_snapshot!(crate::rdf::write_rdf_xml(&graph));
     }

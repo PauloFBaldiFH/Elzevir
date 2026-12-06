@@ -22,6 +22,8 @@ use crate::catalog::{
 use crate::statements::read_description;
 use elzevir_domain::statement::{Description, EntityKind, EntityRef};
 
+use elzevir_app::covers::CoverId;
+
 impl RecordSource for ElzevirStore {
     fn records_after(
         &self,
@@ -36,6 +38,12 @@ impl RecordSource for ElzevirStore {
     fn held_items(&self, instance: InstanceId) -> Result<Vec<HeldItem>, CatalogReadError> {
         self.readers()
             .read(|c| held_items(c, instance.0))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn cover_ids(&self, instance: InstanceId) -> Result<Vec<CoverId>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::covers::order(c, instance))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 }

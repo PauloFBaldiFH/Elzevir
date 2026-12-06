@@ -348,6 +348,14 @@ pub enum CoverCommand {
         /// The cover.
         cover: CoverId,
     },
+    /// Replaces the covers an earlier switch brought from Koha with these
+    /// (spec, item 16).
+    MigrateKoha {
+        /// The covers.
+        batch: Box<crate::koha_migration::KohaCoversBatch>,
+        /// When.
+        at: Timestamp,
+    },
 }
 
 impl CoverCommand {
@@ -358,16 +366,18 @@ impl CoverCommand {
             Self::Add { .. } => "covers.add",
             Self::Remove { .. } => "covers.remove",
             Self::MakeMain { .. } => "covers.make_main",
+            Self::MigrateKoha { .. } => "covers.migrate_koha",
         }
     }
 
-    /// The Instance it changes.
+    /// The one Instance it changes; `None` for the switch, which changes many.
     #[must_use]
-    pub const fn instance(&self) -> InstanceId {
+    pub const fn instance(&self) -> Option<InstanceId> {
         match self {
             Self::Add { instance, .. }
             | Self::Remove { instance, .. }
-            | Self::MakeMain { instance, .. } => *instance,
+            | Self::MakeMain { instance, .. } => Some(*instance),
+            Self::MigrateKoha { .. } => None,
         }
     }
 }
@@ -379,6 +389,8 @@ pub enum CoverOutput {
     Added(CoverId),
     /// The cover was removed or moved.
     Changed,
+    /// What the switch wrote.
+    KohaMigrated(crate::koha_migration::KohaCoversMigrated),
 }
 
 /// Why a cover command was refused.

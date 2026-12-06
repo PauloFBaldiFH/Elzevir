@@ -40,6 +40,7 @@ mod koha_appearance_cli;
 mod koha_attributes_cli;
 mod koha_codes;
 mod koha_contents_cli;
+mod koha_covers_cli;
 mod koha_guarantors_cli;
 mod koha_migration_cli;
 mod koha_prefs_cli;
