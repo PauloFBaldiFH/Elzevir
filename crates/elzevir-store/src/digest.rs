@@ -88,6 +88,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // Report definitions, revisions and branch grants, and staff profiles, are staff configuration.
         // Covers are pictures kept beside the records, which no import brings.
         // The serial frequencies and numbering patterns are the library's settings.
+        // Purchase suggestions are readers' requests.
         // The capture confirmations record a reviewer's decisions, and the capture scope is a
         // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
@@ -104,9 +105,10 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests',
                             'board_notes', 'contents', 'content_images', 'appearance', 'page_former_slugs',
                             'item_status_names', 'hold_cancellation_reasons',
-                            'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links',
+                            'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution',
-                            'serial_frequencies', 'serial_patterns', 'serial_pattern_counters')
+                            'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
+                            'suggestions', 'suggestion_reasons')
          ORDER BY name",
     )?;
     statement

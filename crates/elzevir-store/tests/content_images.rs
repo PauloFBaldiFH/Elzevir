@@ -101,7 +101,7 @@ fn an_unused_image_goes_after_a_day_and_a_mentioned_one_stays() {
     let unused = add(&store, png(2), 0).unwrap();
     let fresh = add(&store, png(3), 86_000).unwrap();
     let draft = ContentDraft {
-        dates: ContentDates::Page,
+        dates: ContentDates::listed_page(),
         title: ContentTitle::new("Horário").unwrap(),
         text: ContentText::new(&format!("![Fachada]({})", used.url())).unwrap(),
         audience: ContentAudience::Opac,

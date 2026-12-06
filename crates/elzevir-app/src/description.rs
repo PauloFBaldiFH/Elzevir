@@ -130,6 +130,35 @@ pub fn concept_codes(work: &Description, property: &str, scheme: &str) -> Vec<St
     codes
 }
 
+/// The codes of the languages of the Work's original, in order, each once
+/// (docs/specs/catalog/advanced-search.md, item 29): each `bf:language` whose
+/// `bf:Language` names the part `original` gives its code.
+#[must_use]
+pub fn original_languages(work: &Description) -> Vec<String> {
+    let mut codes: Vec<String> = Vec::new();
+    for statement in &work.statements {
+        let Value::Resource(language) = &statement.value else {
+            continue;
+        };
+        if statement.property != "language" {
+            continue;
+        }
+        let literal = |property: &str| {
+            language.statements.iter().find_map(|s| match &s.value {
+                Value::Literal { text, .. } if s.property == property => Some(text.as_str()),
+                _ => None,
+            })
+        };
+        if literal("part") == Some("original")
+            && let Some(code) = literal("code")
+            && !codes.iter().any(|known| known == code)
+        {
+            codes.push(code.to_owned());
+        }
+    }
+    codes
+}
+
 /// The texts of the typed notes of `descriptions`, in order, for search and display
 /// (bibframe-completo.md, item 29, part 5b).
 #[must_use]
@@ -237,6 +266,37 @@ fn notes_of<'a>(instance: &'a Description, kind: &'a str) -> impl Iterator<Item 
 mod tests {
     use super::*;
     use elzevir_domain::statement::{EntityKind, check_description};
+
+    #[test]
+    fn original_languages_are_the_language_parts_named_original() {
+        let part = |code: &str, part: &str| Statement {
+            property: "language".to_owned(),
+            value: Value::Resource(elzevir_domain::statement::Resource {
+                class: "Language".to_owned(),
+                label: None,
+                statements: [("code", code), ("part", part)]
+                    .into_iter()
+                    .map(|(property, text)| Statement {
+                        property: property.to_owned(),
+                        value: Value::Literal {
+                            text: text.to_owned(),
+                            language: None,
+                        },
+                    })
+                    .collect(),
+            }),
+        };
+        let work = Description {
+            classes: vec!["Text".to_owned()],
+            statements: vec![
+                part("eng", "original"),
+                part("fre", "summary"),
+                part("eng", "original"),
+                part("ger", "original"),
+            ],
+        };
+        assert_eq!(original_languages(&work), ["eng", "ger"]);
+    }
 
     #[test]
     fn concept_codes_keep_one_scheme_and_property_each_once() {

@@ -8,7 +8,7 @@
 )]
 
 use elzevir_app::batch::{ItemSet, ItemsChange, MAX_BATCH_ITEMS};
-use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
+use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader, CatalogRefusal};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::export::item_codes;
@@ -214,6 +214,14 @@ fn every_item_of_the_instances_moves_to_another_branch_at_once() {
         ),
     );
     assert_eq!(moved, items);
+    // The catalog reads both back, as the index's document does (advanced-search.md,
+    // item 30).
+    let read = store.items(instances[0]).unwrap();
+    assert!(!read.is_empty());
+    assert!(
+        read.iter()
+            .all(|item| item.location == Some(location) && item.collection == Some(collection))
+    );
     let n = i64::try_from(instances.len()).unwrap();
     assert_eq!(
         count(

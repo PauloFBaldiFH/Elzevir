@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The news, pages and blocks as readers see them: on the boards of both homes, on pages
 //! of their own and in the blocks' places (docs/specs/interface/news-and-pages.md, items
-//! 11 to 16; appearance.md, items 10 and 11).
+//! 11 to 16; appearance.md, items 10 and 11; page-builder.md, items 2 to 5).
 
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
+use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::contents::{
     BOARD_NEWS, BlockPlace, Content, ContentDates, ContentId, ContentKind, ContentLibrary,
@@ -17,6 +18,7 @@ use elzevir_web_templates::{
     I18n, NewsCard, OpacContentPage, OpacNewsList, PageLink, ReadContent, SiteBlocks,
     StaffContentPage, markdown_excerpt, markdown_html, note_color,
 };
+use jiff::civil::Date;
 
 use crate::patron_login::{current_patron, no_store};
 use crate::patrons::{shown, today};
@@ -100,7 +102,7 @@ async fn visible(state: &AppState, reader: ContentReader) -> Vec<Content> {
 fn publication(t: &I18n, content: &Content) -> Option<String> {
     match content.draft.dates {
         ContentDates::News { published, .. } => Some(shown(t, published)),
-        ContentDates::Page | ContentDates::Block(_) => None,
+        ContentDates::Page { .. } | ContentDates::Block(_) => None,
     }
 }
 
@@ -129,8 +131,10 @@ fn home(
                 color: note_color(index),
             })
             .collect(),
+        // Only the pages ticked for the home's list (page-builder.md, item 5).
         pages: pages
             .into_iter()
+            .filter(|content| content.draft.dates.links().home)
             .map(|content| PageLink {
                 title: content.draft.title.as_str().to_owned(),
                 url: side.url(content),
@@ -168,11 +172,30 @@ async fn blocks(state: &AppState, place: BlockPlace, patron: Option<PatronId>) -
         .unwrap_or_default()
 }
 
-/// The blocks every reader sees, read now.
-fn site_blocks(library: &dyn ContentLibrary) -> SiteBlocks {
+/// The pages linked from the OPAC footer on `today`: published, within their window,
+/// for every branch, in display order (page-builder.md, item 5).
+fn footer_links(library: &dyn ContentLibrary, today: Date) -> Vec<PageLink> {
+    // A reader with no branch sees only the contents for every branch, which is what the
+    // footer may show. The error is the store's to log; the footer goes without links.
+    library
+        .visible(ContentReader::Opac { patron: None }, today)
+        .unwrap_or_default()
+        .iter()
+        .filter(|content| content.draft.dates.links().footer)
+        .map(|content| PageLink {
+            title: content.draft.title.as_str().to_owned(),
+            url: Side::Opac.url(content),
+        })
+        .collect()
+}
+
+/// The blocks and footer links every reader sees on `today`, read now.
+fn site_blocks(library: &dyn ContentLibrary, today: Date) -> SiteBlocks {
     let place = |place| html(&blocks_of(library, place, None));
     SiteBlocks {
         opac_footer: place(BlockPlace::OpacFooter),
+        opac_footer_links: footer_links(library, today),
+        day: today.to_string(),
         opac_sign_in: place(BlockPlace::OpacSignIn),
         staff_sign_in: place(BlockPlace::StaffSignIn),
     }
@@ -180,8 +203,8 @@ fn site_blocks(library: &dyn ContentLibrary) -> SiteBlocks {
 
 /// Reads again the blocks every page draws the same for everyone, so a change shows on
 /// the next page.
-pub(crate) fn load_site_blocks(i18n: &I18n, library: &dyn ContentLibrary) {
-    i18n.set_site_blocks(site_blocks(library));
+pub(crate) fn load_site_blocks(i18n: &I18n, library: &dyn ContentLibrary, today: Date) {
+    i18n.set_site_blocks(site_blocks(library, today));
 }
 
 /// [`load_site_blocks`] off the async runtime, after a change.
@@ -189,9 +212,24 @@ pub(crate) async fn refresh_site_blocks(state: &AppState) {
     let Some(library) = state.contents.clone() else {
         return;
     };
-    if let Ok(blocks) = tokio::task::spawn_blocking(move || site_blocks(&*library)).await {
+    let today = today(state);
+    if let Ok(blocks) = tokio::task::spawn_blocking(move || site_blocks(&*library, today)).await {
         state.inner.i18n.set_site_blocks(blocks);
     }
+}
+
+/// Before any request, reads the site blocks again once the library's day has changed
+/// since they were read, so a footer link follows its page's window
+/// (page-builder.md, item 4).
+pub(crate) async fn keep_site_day(
+    State(state): State<AppState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if state.contents.is_some() && state.inner.i18n.site_day() != today(&state).to_string() {
+        refresh_site_blocks(&state).await;
+    }
+    next.run(request).await
 }
 
 /// The OPAC reader of this request: a signed-in patron sees their branch's contents.
@@ -505,7 +543,15 @@ mod tests {
         let mut contents: Vec<Content> = (1..=7)
             .map(|id| content(id, ContentDates::news(day, None).unwrap(), "**Fechados**."))
             .collect();
-        contents.push(content(8, ContentDates::Page, "Regras"));
+        contents.push(content(8, ContentDates::listed_page(), "Regras"));
+        let standalone = ContentDates::page(
+            elzevir_app::contents::PageState::Published,
+            None,
+            None,
+            elzevir_app::contents::PageLinks::default(),
+        )
+        .unwrap();
+        contents.push(content(9, standalone, "Sozinha"));
         let t = I18n::portuguese().unwrap();
         let opac = home(&t, &contents, &[], Side::Opac, false);
         assert_eq!(opac.news.len(), BOARD_NEWS);
@@ -515,6 +561,8 @@ mod tests {
         assert_eq!(opac.news[0].edit, None);
         assert_eq!(opac.news[1].color, "note-blue");
         assert_eq!(opac.pages[0].url, "/page/8");
+        // A page not ticked for the home's list is left out of it.
+        assert_eq!(opac.pages.len(), 1);
         let staff = home(&t, &contents, &[], Side::Staff, true);
         assert_eq!(staff.news[0].read, "/equipe/noticia/1");
         assert_eq!(staff.news[0].edit.as_deref(), Some("/equipe/conteudo/1"));
@@ -523,7 +571,7 @@ mod tests {
 
     #[test]
     fn a_content_is_found_only_by_its_kind() {
-        let contents = [content(3, ContentDates::Page, "x")];
+        let contents = [content(3, ContentDates::listed_page(), "x")];
         assert!(find(&contents, ContentKind::Page, 3).is_some());
         assert!(find(&contents, ContentKind::News, 3).is_none());
         assert!(find(&contents, ContentKind::Page, 4).is_none());

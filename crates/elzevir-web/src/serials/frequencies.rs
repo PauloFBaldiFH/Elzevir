@@ -1,31 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The staff pages of the serial frequencies (docs/specs/serials/frequencies-and-patterns.md,
-//! items 1 to 5, 13, 14, 16, 17 and 19).
+//! The frequency form and the frequencies' lines of the list
+//! (docs/specs/serials/frequencies-and-patterns.md, items 1 to 5, 16 and 17).
 
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::response::{IntoResponse, Response};
 use elzevir_app::serials::{
-    Frequency, FrequencyDraft, FrequencyId, SerialCommand, SerialRefusal, SerialRow,
-    SerialSettings, SerialSettingsError,
+    Frequency, FrequencyDraft, SerialCommand, SerialRefusal, SerialSettings,
 };
-use elzevir_app::staff::Permission;
 use elzevir_domain::serial::RowState;
 use elzevir_domain::serial::frequency::{Count, FrequencyRule, RuleRefusal, Several, TimeUnit};
-use elzevir_web_templates::{
-    ContentChoice, I18n, SerialRowLine, StaffSerialFrequencies, StaffSerialFrequencyForm,
-};
+use elzevir_web_templates::{ContentChoice, I18n, SerialRowLine, StaffSerialFrequencyForm};
 use serde::Deserialize;
 
+use super::{Kind, change, open, saved};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
-use crate::staff::current_session;
 use crate::{AppState, render};
 
-const FREQUENCIES: &str = "/equipe/periodicos/frequencias";
+const FREQUENCIES: &str = Kind::Frequencies.base();
 
 const UNITS: [TimeUnit; 4] = [
     TimeUnit::Day,
@@ -33,24 +29,6 @@ const UNITS: [TimeUnit; 4] = [
     TimeUnit::Month,
     TimeUnit::Year,
 ];
-
-/// The signed-in staff member who may manage the frequencies and the settings, or the
-/// answer that ends the request (item 19).
-fn open(
-    state: &AppState,
-    headers: &HeaderMap,
-) -> Result<(ActiveSession, Arc<dyn SerialSettings>), Box<Response>> {
-    let Some(session) = current_session(state, headers) else {
-        return Err(Box::new(Redirect::to("/equipe/login").into_response()));
-    };
-    let Some(settings) = state.serials.clone() else {
-        return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
-    };
-    if !session.identity.can(Permission::SerialSettings) {
-        return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
-    }
-    Ok((session, settings))
-}
 
 /// The name shown for `frequency`: the library's, or the factory one in the reader's
 /// language (item 5).
@@ -77,7 +55,10 @@ pub(crate) fn rule_text(t: &I18n, rule: FrequencyRule) -> String {
     }
 }
 
-async fn frequencies(settings: &Arc<dyn SerialSettings>) -> Result<Vec<Frequency>, Box<Response>> {
+/// Every frequency, in the library's order.
+pub(crate) async fn read(
+    settings: &Arc<dyn SerialSettings>,
+) -> Result<Vec<Frequency>, Box<Response>> {
     let settings = Arc::clone(settings);
     match tokio::task::spawn_blocking(move || settings.frequencies()).await {
         Ok(Ok(rows)) => Ok(rows),
@@ -85,72 +66,18 @@ async fn frequencies(settings: &Arc<dyn SerialSettings>) -> Result<Vec<Frequency
     }
 }
 
-async fn list_page(
-    state: &AppState,
-    session: &ActiveSession,
-    settings: &Arc<dyn SerialSettings>,
-    notice: Option<String>,
-    refused: Option<String>,
-) -> Response {
-    let rows = match frequencies(settings).await {
-        Ok(rows) => rows,
-        Err(response) => return *response,
-    };
-    let t = &state.inner.i18n;
-    let count = rows.len();
-    let status = if refused.is_some() {
-        StatusCode::UNPROCESSABLE_ENTITY
-    } else {
-        StatusCode::OK
-    };
-    let body = render(&StaffSerialFrequencies {
-        t,
-        csrf: &session.csrf,
-        rows: rows
-            .iter()
-            .enumerate()
-            .map(|(index, frequency)| SerialRowLine {
-                id: frequency.id.0,
-                url: format!("{FREQUENCIES}/{}", frequency.id.0),
-                name: frequency_name(t, frequency),
-                rule: rule_text(t, frequency.rule),
-                retired: frequency.state == RowState::Retired,
-                first: index == 0,
-                last: index + 1 == count,
-            })
-            .collect(),
-        notice,
-        refused,
-    });
-    (status, body).into_response()
-}
-
-/// Query string of the list: what the last change did.
-#[derive(Deserialize)]
-pub(crate) struct ListParams {
-    #[serde(default)]
-    feito: Option<String>,
-}
-
-/// `GET /equipe/periodicos/frequencias`: the list (item 16).
-pub(crate) async fn list(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Query(params): Query<ListParams>,
-) -> Response {
-    let (session, settings) = match open(&state, &headers) {
-        Ok(opened) => opened,
-        Err(response) => return *response,
-    };
-    let t = &state.inner.i18n;
-    let notice = match params.feito.as_deref() {
-        Some("salva") => Some(t.get("serial-frequency-saved")),
-        Some("apagada") => Some(t.get("serial-frequency-deleted")),
-        Some("retirada") => Some(t.get("serial-frequency-retired")),
-        Some("reativada") => Some(t.get("serial-frequency-restored")),
-        _ => None,
-    };
-    list_page(&state, &session, &settings, notice, None).await
+/// `frequency` as a line of the list (item 16).
+pub(crate) fn line(t: &I18n, frequency: &Frequency) -> SerialRowLine {
+    SerialRowLine {
+        id: frequency.id.0,
+        url: format!("{FREQUENCIES}/{}", frequency.id.0),
+        name: frequency_name(t, frequency),
+        rule: rule_text(t, frequency.rule),
+        sample: String::new(),
+        retired: frequency.state == RowState::Retired,
+        first: false,
+        last: false,
+    }
 }
 
 /// The fields the frequency form posts, as typed.
@@ -300,7 +227,7 @@ fn form_page(
 
 /// The stored frequency `id`, or the answer that ends the request.
 async fn stored(settings: &Arc<dyn SerialSettings>, id: i64) -> Result<Frequency, Box<Response>> {
-    frequencies(settings)
+    read(settings)
         .await?
         .into_iter()
         .find(|frequency| frequency.id.0 == id)
@@ -331,31 +258,6 @@ pub(crate) async fn edit_form(
             form_page(&state, &session, Some(&frequency), fields, None)
         }
         Err(response) => *response,
-    }
-}
-
-/// The message of a refusal.
-fn refusal_text(t: &I18n, refusal: &SerialRefusal) -> String {
-    t.get(refusal.message_key())
-}
-
-/// Sends `command` to the writer as the signed-in staff member.
-async fn change(
-    settings: &Arc<dyn SerialSettings>,
-    session: &ActiveSession,
-    command: SerialCommand,
-) -> Result<(), Result<SerialRefusal, Box<Response>>> {
-    let settings = Arc::clone(settings);
-    let actor = session.identity.id;
-    match tokio::task::spawn_blocking(move || settings.change(actor, command)).await {
-        Ok(Ok(_)) => Ok(()),
-        Ok(Err(SerialSettingsError::Refused(refusal))) => Err(Ok(refusal)),
-        Ok(Err(SerialSettingsError::Busy)) => Err(Err(Box::new(
-            (StatusCode::SERVICE_UNAVAILABLE, "busy").into_response(),
-        ))),
-        Ok(Err(SerialSettingsError::Unavailable(_))) | Err(_) => Err(Err(Box::new(
-            StatusCode::SERVICE_UNAVAILABLE.into_response(),
-        ))),
     }
 }
 
@@ -417,108 +319,10 @@ async fn save(
         Err(refusal) => Err(Ok(SerialRefusal::Rule(refusal))),
     };
     match outcome {
-        Ok(()) => Redirect::to(&format!("{FREQUENCIES}?feito=salva")).into_response(),
+        Ok(()) => saved(Kind::Frequencies),
         Err(Ok(refusal)) => {
-            let message = refusal_text(t, &refusal);
+            let message = t.get(refusal.message_key());
             form_page(&state, &session, existing.as_ref(), fields, Some(message))
-        }
-        Err(Err(response)) => *response,
-    }
-}
-
-/// The fields of a row's buttons on the list.
-#[derive(Deserialize)]
-pub(crate) struct ActionFields {
-    #[serde(default)]
-    csrf: String,
-    #[serde(default)]
-    action: String,
-}
-
-/// `POST /equipe/periodicos/frequencias/{id}/acao`: moves, retires or brings back a row
-/// (items 13 and 16).
-pub(crate) async fn act(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<i64>,
-    Form(fields): Form<ActionFields>,
-) -> Response {
-    let (session, settings) = match open(&state, &headers) {
-        Ok(opened) => opened,
-        Err(response) => return *response,
-    };
-    if !tokens_match(&session.csrf, &fields.csrf) {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    let row = SerialRow::Frequency(FrequencyId(id));
-    let (command, done) = match fields.action.as_str() {
-        "up" => (SerialCommand::Move { row, up: true }, None),
-        "down" => (SerialCommand::Move { row, up: false }, None),
-        "retire" => (
-            SerialCommand::SetState {
-                row,
-                state: RowState::Retired,
-            },
-            Some("retirada"),
-        ),
-        "restore" => (
-            SerialCommand::SetState {
-                row,
-                state: RowState::InUse,
-            },
-            Some("reativada"),
-        ),
-        _ => return StatusCode::BAD_REQUEST.into_response(),
-    };
-    after(&state, &session, &settings, command, done).await
-}
-
-/// The form token of the delete button.
-#[derive(Deserialize)]
-pub(crate) struct TokenField {
-    #[serde(default)]
-    csrf: String,
-}
-
-/// `POST /equipe/periodicos/frequencias/{id}/apagar`: deletes a row (item 14).
-pub(crate) async fn delete(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path(id): Path<i64>,
-    Form(fields): Form<TokenField>,
-) -> Response {
-    let (session, settings) = match open(&state, &headers) {
-        Ok(opened) => opened,
-        Err(response) => return *response,
-    };
-    if !tokens_match(&session.csrf, &fields.csrf) {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    let command = SerialCommand::Delete {
-        row: SerialRow::Frequency(FrequencyId(id)),
-    };
-    after(&state, &session, &settings, command, Some("apagada")).await
-}
-
-/// Applies `command`, then shows the list: with `done` as its notice, or the refusal.
-async fn after(
-    state: &AppState,
-    session: &ActiveSession,
-    settings: &Arc<dyn SerialSettings>,
-    command: SerialCommand,
-    done: Option<&str>,
-) -> Response {
-    match change(settings, session, command).await {
-        Ok(()) => {
-            let target = done.map_or_else(
-                || FREQUENCIES.to_owned(),
-                |done| format!("{FREQUENCIES}?feito={done}"),
-            );
-            Redirect::to(&target).into_response()
-        }
-        Err(Ok(refusal)) => {
-            let message = refusal_text(&state.inner.i18n, &refusal);
-            list_page(state, session, settings, None, Some(message)).await
         }
         Err(Err(response)) => *response,
     }
@@ -527,6 +331,7 @@ async fn after(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use elzevir_app::serials::FrequencyId;
 
     fn fields(rule: &str, per_unit: &str, every: &str, unit: &str) -> FrequencyFields {
         FrequencyFields {

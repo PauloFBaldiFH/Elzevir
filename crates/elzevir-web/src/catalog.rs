@@ -276,9 +276,11 @@ fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, ShownCover>) 
         .iter_mut()
         .flat_map(|work| work.instances.iter_mut())
     {
-        instance.cover_image = covers
-            .get(&InstanceId(instance.id))
-            .map(ShownCover::thumbnail_url);
+        let shown = covers.get(&InstanceId(instance.id));
+        instance.cover_image = shown.map(ShownCover::thumbnail_url);
+        instance.cover_sketch = shown
+            .and_then(ShownCover::sketch)
+            .map(|sketch| sketch.as_str().to_owned());
     }
     line
 }
@@ -1018,6 +1020,7 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         // Neighbouring editions get different colours; the cover itself is a placeholder
         // until real covers arrive (UI spec §6.4).
         cover_image: None,
+        cover_sketch: None,
         items: instance.items,
         signals: instance
             .signals

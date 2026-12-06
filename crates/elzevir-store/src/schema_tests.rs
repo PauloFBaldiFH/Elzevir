@@ -99,6 +99,45 @@ fn migration_108_gives_news_and_pages_to_whoever_administers() {
 }
 
 #[test]
+fn migration_120_gives_purchase_suggestions_to_whoever_administers() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 119, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'admin', ''), (2, 'desk', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'administration'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 119, 120, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'purchase_suggestions'"),
+        [1]
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id FROM staff_profile_permissions
+             WHERE permission = 'purchase_suggestions'"
+        ),
+        [1]
+    );
+}
+
+#[test]
 fn migrations_118_and_119_give_every_page_an_address_name() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
@@ -145,6 +184,76 @@ fn migrations_118_and_119_give_every_page_an_address_name() {
     connection
         .execute(
             "INSERT INTO page_former_slugs (slug, page_id) VALUES ('horario', 1)",
+            [],
+        )
+        .unwrap();
+}
+
+#[test]
+fn migration_124_publishes_every_page_in_its_home_list_and_keeps_its_former_names() {
+    // A content's id, state, `on_home` and `in_footer`.
+    type PageColumns = (i64, Option<String>, Option<i64>, Option<i64>);
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 123, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO contents (id, kind, title, body, audience, published_on, updated_at, slug)
+             VALUES (1, 'page', 'Horário', 'x', 'opac', NULL, 0, 'horario'),
+                    (2, 'news', 'Recesso', 'x', 'opac', '2026-12-01', 0, NULL);
+             INSERT INTO contents (id, kind, title, body, audience, place, updated_at)
+             VALUES (3, 'block', 'Rodapé', 'x', 'opac', 'opac_footer', 0);
+             INSERT INTO page_former_slugs (slug, page_id) VALUES ('horas', 1);
+             INSERT INTO branches (id, name) VALUES (1, 'Centro');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 123, 124, false).unwrap();
+    let mut statement = connection
+        .prepare("SELECT id, state, on_home, in_footer FROM contents ORDER BY id")
+        .unwrap();
+    let rows: Vec<PageColumns> = statement
+        .query_map([], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        rows,
+        [
+            (1, Some("published".to_owned()), Some(1), Some(0)),
+            (2, None, None, None),
+            (3, None, None, None),
+        ]
+    );
+    let former: i64 = connection
+        .query_row(
+            "SELECT page_id FROM page_former_slugs WHERE slug = 'horas'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(former, 1);
+    let page = "INSERT INTO contents (kind, title, body, audience, branch_id, published_on,
+                    expires_on, updated_at, slug, state, on_home, in_footer)
+                VALUES ('page', 'a', 'x', ";
+    // A page without a state, a staff or one-branch page in the footer, a window that
+    // ends before it starts and a news item with a state are refused.
+    for refused in [
+        format!("{page}'opac', NULL, NULL, NULL, 0, 'a', NULL, 1, 0)"),
+        format!("{page}'staff', NULL, NULL, NULL, 0, 'b', 'draft', 0, 1)"),
+        format!("{page}'opac', 1, NULL, NULL, 0, 'c', 'draft', 0, 1)"),
+        format!("{page}'opac', NULL, '2026-12-10', '2026-12-09', 0, 'd', 'draft', 0, 0)"),
+        format!("{page}'opac', NULL, NULL, NULL, 0, 'e', 'hidden', 0, 0)"),
+        "INSERT INTO contents (kind, title, body, audience, published_on, updated_at, state)
+         VALUES ('news', 'a', 'x', 'opac', '2026-12-01', 0, 'draft')"
+            .to_owned(),
+    ] {
+        assert!(connection.execute(&refused, []).is_err(), "{refused}");
+    }
+    connection
+        .execute(
+            &format!("{page}'both', NULL, '2026-12-10', NULL, 0, 'f', 'draft', 0, 1)"),
             [],
         )
         .unwrap();

@@ -56,11 +56,16 @@ fn page_url(instance: InstanceId) -> String {
 
 /// A cover's line on the page.
 fn row(t: &I18n, cover: &CoverSummary, main: bool) -> CoverRow {
-    let source = match cover.source {
+    let source = match &cover.source {
         CoverSource::Local => t.get("covers-source-local"),
         CoverSource::OpenLibrary { cover_number } => t.get_numbers(
             "covers-source-open-library",
-            &[("number", u64::try_from(cover_number).unwrap_or_default())],
+            &[("number", u64::try_from(*cover_number).unwrap_or_default())],
+        ),
+        CoverSource::InternetArchive { identifier } => t.get_with(
+            "covers-source-internet-archive",
+            "identifier",
+            identifier.as_str(),
         ),
     };
     CoverRow {
