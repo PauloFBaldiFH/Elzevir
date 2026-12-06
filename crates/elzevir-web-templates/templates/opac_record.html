@@ -16,6 +16,7 @@
         </ul>
       </details>
       {% if let Some(url) = hold_url %}<a class="tool-btn tool-hold" href="{{ url }}">{{ t.get("opac-hold-place") }}</a>{% endif %}
+      {% if let Some(url) = suggest_url %}<a class="tool-btn tool-suggest" href="{{ url }}">{{ t.get("opac-suggestion-new") }}</a>{% endif %}
     </span>
   </div>
   {% if let Some(family) = family %}{% include "opac_canvas.html" %}{% else %}{% include "opac_canvas_alone.html" %}{% endif %}

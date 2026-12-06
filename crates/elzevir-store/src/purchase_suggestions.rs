@@ -4,13 +4,13 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::purchase_suggestions::{
-    NewSuggestion, PurchaseSuggestions, Reason, ReasonChange, ReasonId, ReasonList, Suggestion,
-    SuggestionCommand, SuggestionFields, SuggestionId, SuggestionOutput, SuggestionRefusal,
-    SuggestionsUnavailable, checked_fields, identical,
+    NewSuggestion, PurchaseSuggestions, ReaderStanding, Reason, ReasonChange, ReasonId, ReasonList,
+    Suggestion, SuggestionCommand, SuggestionFields, SuggestionId, SuggestionOutput,
+    SuggestionRefusal, SuggestionsUnavailable, checked_fields, identical,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{BranchId, InstanceId};
-use elzevir_domain::patron::PatronId;
+use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::suggestion::{OwnSuggestion, SuggestionStatus, check_limits};
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -362,6 +362,25 @@ impl PurchaseSuggestions for ElzevirStore {
     fn own(&self, patron: PatronId) -> Result<Vec<Suggestion>, SuggestionsUnavailable> {
         self.readers()
             .read(|c| suggestions_of(c, Some(patron)))
+            .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+    }
+
+    fn standing(&self, patron: PatronId) -> Result<Option<ReaderStanding>, SuggestionsUnavailable> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT category_id, branch_id FROM patrons
+                     WHERE id = ?1 AND anonymized_at IS NULL",
+                    [patron.0],
+                    |row| {
+                        Ok(ReaderStanding {
+                            category: PatronCategoryId(row.get(0)?),
+                            branch: BranchId(row.get(1)?),
+                        })
+                    },
+                )
+                .optional()
+            })
             .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
     }
 

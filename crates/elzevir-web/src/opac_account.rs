@@ -124,6 +124,7 @@ pub(crate) async fn account(
     };
     let patron = session.identity.id;
     let desk = state.loans.clone();
+    let suggestions = state.suggestions.clone();
     let moment = now(&state);
     let today = moment.date();
     let read = tokio::task::spawn_blocking(move || {
@@ -137,10 +138,15 @@ pub(crate) async fn account(
             circulation(desk.as_deref(), patron, today).map_err(|error| error.to_string())?;
         let relatives =
             relatives(desk.as_deref(), &account.shared).map_err(|error| error.to_string())?;
-        Ok::<_, String>(Some((account, circulation, relatives)))
+        // The link waits on the patron's category (suggestions.md, item 5).
+        let standing = match suggestions {
+            Some(port) => port.standing(patron).map_err(|error| error.to_string())?,
+            None => None,
+        };
+        Ok::<_, String>(Some((account, circulation, relatives, standing)))
     })
     .await;
-    let (account, circulation, relatives) = match read {
+    let (account, circulation, relatives, standing) = match read {
         Ok(Ok(Some(read))) => read,
         // The patron was removed while signed in.
         Ok(Ok(None)) => return Redirect::to("/conta/entrar").into_response(),
@@ -198,6 +204,8 @@ pub(crate) async fn account(
             .collect(),
         details: (state.details.is_some() && state.inner.config.patron_details.is_some())
             .then_some("/conta/dados"),
+        suggestions: crate::opac_suggestions::offers(&state, standing)
+            .then_some("/conta/sugestoes"),
     }))
 }
 

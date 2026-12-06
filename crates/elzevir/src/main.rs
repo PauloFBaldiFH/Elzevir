@@ -86,6 +86,7 @@ mod shutdown;
 mod sip2_server;
 mod sru_config;
 mod status;
+mod suggestions_config;
 mod support_archive;
 mod switch_cli;
 mod tools_cli;
@@ -515,6 +516,8 @@ fn language_bundle(language: &str) -> Result<I18n, String> {
 /// items 28 and 35).
 struct OpacExtras {
     recovery: Option<notice_mail::RecoveryMail>,
+    /// Purchase suggestions, when readers make them.
+    suggestions: Option<suggestions_config::SuggestionNames>,
     /// Self-registration's names and, to verify the e-mail first, the mail server.
     registration: Option<(
         opac_config::SelfRegistrationNames,
@@ -538,6 +541,7 @@ impl OpacExtras {
         });
         Self {
             recovery: notice_mail::RecoveryMail::of(loaded, instance),
+            suggestions: loaded.suggestions.clone(),
             registration,
         }
     }
@@ -551,6 +555,10 @@ impl OpacExtras {
                 Arc::new(recovery.mail),
                 &recovery.address,
             ),
+            None => state,
+        };
+        let state = match self.suggestions {
+            Some(names) => state.with_suggestion_settings(suggestion_settings(store, names)?),
             None => state,
         };
         let Some((names, mail)) = self.registration else {
@@ -567,6 +575,36 @@ impl OpacExtras {
         });
         Ok(state.with_self_registration(Arc::clone(store) as _, offer, verify))
     }
+}
+
+/// `[suggestions]` with its categories found; a name that is not a category stops the
+/// server (docs/specs/acquisitions/suggestions.md, item 4).
+fn suggestion_settings(
+    store: &ElzevirStore,
+    names: suggestions_config::SuggestionNames,
+) -> Result<elzevir_app::purchase_suggestions::SuggestionSettings, String> {
+    use elzevir_app::patrons::PatronDesk as _;
+    let categories = store
+        .categories()
+        .map_err(|e| format!("suggestions: {e}"))?;
+    let excluded_categories = names
+        .excluded_categories
+        .iter()
+        .map(|name| {
+            categories
+                .iter()
+                .find(|category| category.name == *name)
+                .map(|category| category.id)
+                .ok_or_else(|| {
+                    format!("[suggestions]: excluded category `{name}` is not a patron category")
+                })
+        })
+        .collect::<Result<_, _>>()?;
+    Ok(elzevir_app::purchase_suggestions::SuggestionSettings {
+        form: names.form,
+        limits: names.limits,
+        excluded_categories,
+    })
 }
 
 /// What the web screens take from the server settings and `elzevir.toml`.
