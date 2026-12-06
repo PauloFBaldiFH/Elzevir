@@ -6,16 +6,20 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 
 use elzevir_app::serials::{FrequencyId, PatternId};
+use elzevir_app::subscription_search::{SubscriptionDocument, SubscriptionSource};
 use elzevir_app::subscriptions::{
     ExpectedIssueRow, Subscription, SubscriptionDraft, SubscriptionId, SubscriptionLanguage,
+    SubscriptionsError,
 };
-use elzevir_domain::catalog::{BranchId, CollectionId, InstanceId, SublocationId};
+use elzevir_domain::catalog::{BranchId, CollectionId, IdentifierKind, InstanceId, SublocationId};
 use elzevir_domain::serial::frequency::{Count, FrequencyRule};
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::subscription::Terms;
 use jiff::civil::Date;
 use rusqlite::types::Type;
-use rusqlite::{Connection, OptionalExtension, Row};
+use rusqlite::{Connection, OptionalExtension, Row, params};
+
+use crate::ElzevirStore;
 
 const COLUMNS: &str = "SELECT id, instance_id, branch_id, sublocation_id, collection_id,
          call_number, adds_items, frequency_id, pattern_id, language, value_x, value_y,
@@ -179,4 +183,80 @@ pub(crate) fn read_subscriptions_of(
         complete(connection, one)?;
     }
     Ok(found)
+}
+
+/// The index document of subscription `id`, if it exists (item 20.2).
+fn document(
+    connection: &Connection,
+    id: SubscriptionId,
+) -> rusqlite::Result<Option<SubscriptionDocument>> {
+    let mut statement = connection.prepare_cached(
+        "SELECT s.id, s.instance_id, i.title, s.call_number, s.branch_id, s.closed, s.end_date
+         FROM subscriptions s JOIN instances i ON i.id = s.instance_id
+         WHERE s.id = ?1",
+    )?;
+    let Some(mut found) = statement
+        .query_row([id.0], |row| {
+            Ok(SubscriptionDocument {
+                id: SubscriptionId(row.get(0)?),
+                instance: InstanceId(row.get(1)?),
+                title: row.get(2)?,
+                issns: Vec::new(),
+                call_number: row.get(3)?,
+                branch: BranchId(row.get(4)?),
+                closed: row.get(5)?,
+                end_date: optional_date(row, 6)?,
+            })
+        })
+        .optional()?
+    else {
+        return Ok(None);
+    };
+    let mut issns = connection.prepare_cached(
+        "SELECT value FROM instance_identifiers WHERE instance_id = ?1 AND kind = ?2
+         ORDER BY position",
+    )?;
+    found.issns = issns
+        .query_map(
+            params![found.instance.0, i64::from(IdentifierKind::Issn.code())],
+            |row| row.get(0),
+        )?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(Some(found))
+}
+
+/// The documents of `subscriptions` and of the subscriptions of `instances`, by
+/// subscription.
+fn documents(
+    connection: &Connection,
+    subscriptions: &[SubscriptionId],
+    instances: &[InstanceId],
+) -> rusqlite::Result<Vec<SubscriptionDocument>> {
+    let mut ids: BTreeSet<SubscriptionId> = subscriptions.iter().copied().collect();
+    let mut of_instance =
+        connection.prepare_cached("SELECT id FROM subscriptions WHERE instance_id = ?1")?;
+    for instance in instances {
+        for id in of_instance.query_map([instance.0], |row| row.get(0).map(SubscriptionId))? {
+            ids.insert(id?);
+        }
+    }
+    let mut found = Vec::with_capacity(ids.len());
+    for id in ids {
+        if let Some(one) = document(connection, id)? {
+            found.push(one);
+        }
+    }
+    Ok(found)
+}
+
+impl SubscriptionSource for ElzevirStore {
+    fn documents(
+        &self,
+        subscriptions: &[SubscriptionId],
+        instances: &[InstanceId],
+    ) -> Result<Vec<SubscriptionDocument>, SubscriptionsError> {
+        self.readers()
+            .read(|connection| documents(connection, subscriptions, instances))
+            .map_err(|error: rusqlite::Error| SubscriptionsError::Unavailable(error.to_string()))
+    }
 }

@@ -4,6 +4,7 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::StaffId;
+use elzevir_app::subscription_search::REINDEX_SUBSCRIPTION;
 use elzevir_app::subscriptions::{
     Subscription, SubscriptionCommand, SubscriptionDraft, SubscriptionId, SubscriptionLanguage,
     SubscriptionOutput, SubscriptionRefusal, Subscriptions, SubscriptionsError,
@@ -45,6 +46,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SubscriptionCommand) -> Applied 
         } => edit(tx, *id, *row_version, draft, *expected_on)?,
         SubscriptionCommand::Delete { id, row_version } => {
             delete(tx.connection(), *id, *row_version)?;
+            reindex(tx, *id)?;
             SubscriptionOutput::Deleted
         }
     };
@@ -283,6 +285,15 @@ fn mark_serial(tx: &WriteTx<'_>, work: WorkId) -> Result<(), CommandFailed<Write
     Ok(())
 }
 
+/// Asks the subscriptions' index for the document of `id` again (item 20.1).
+fn reindex(tx: &WriteTx<'_>, id: SubscriptionId) -> Result<(), CommandFailed<WriteRefusal>> {
+    tx.emit_effect(
+        REINDEX_SUBSCRIPTION,
+        &serde_json::json!({ "subscription": id.0 }),
+    )?;
+    Ok(())
+}
+
 /// `NewSubscription`: the subscription, its first expected issue and the `bf:Serial`
 /// class (items 13 and 17).
 ///
@@ -312,6 +323,7 @@ fn create(
     write_columns(connection, id, draft, checked.end_date)?;
     set_expected(connection, id, &draft.terms.first_expected())?;
     mark_serial(tx, checked.work)?;
+    reindex(tx, SubscriptionId(id))?;
     Ok(SubscriptionOutput::Saved {
         id: SubscriptionId(id),
         row_version: 1,
@@ -388,6 +400,7 @@ fn edit(
             .map_err(storage)?;
     }
     mark_serial(tx, checked.work)?;
+    reindex(tx, id)?;
     let row_version: i64 = connection
         .query_row(
             "UPDATE subscriptions SET row_version = row_version + 1 WHERE id = ?1

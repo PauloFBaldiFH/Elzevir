@@ -116,7 +116,8 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
 use elzevir_app::staff::{Permission, hash_password};
-use elzevir_search::{AcquisitionsIndex, TantivyIndex};
+use elzevir_app::subscription_search::index_subscriptions_until;
+use elzevir_search::{AcquisitionsIndex, TantivyIndex, TantivySubscriptions};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig};
 use elzevir_web_templates::I18n;
@@ -446,22 +447,39 @@ fn open_acquisitions_index(data_dir: &Path) -> Result<AcquisitionsIndex, String>
     AcquisitionsIndex::open(&directory).map_err(|e| e.to_string())
 }
 
-/// Runs both indexers once over the effects not yet indexed, the catalog's first, and
+/// Opens the subscriptions' index in `data_dir/index/subscriptions`
+/// (docs/specs/serials/subscriptions.md, item 20.1), inside the catalog's directory as
+/// the acquisitions' index is.
+fn open_subscription_index(data_dir: &Path) -> Result<TantivySubscriptions, String> {
+    let directory = data_dir.join("index").join("subscriptions");
+    std::fs::create_dir_all(&directory)
+        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+    TantivySubscriptions::open(&directory).map_err(|e| e.to_string())
+}
+
+/// The catalog's, the acquisitions' and the subscriptions' indexes.
+type Indexes<'a, C> = (&'a C, &'a AcquisitionsIndex, &'a TantivySubscriptions);
+
+/// Runs the indexers once over the effects not yet indexed, the catalog's first, and
 /// counts the effects read. Each keeps its own cursor, so a failure in one loses
-/// nothing in the other. Both read the same outbox, so the count is the larger of the
-/// two, not their sum.
-fn index_once(
+/// nothing in the others. All read the same outbox, so the count is the largest of
+/// them, not their sum.
+fn index_once<C: SearchIndex>(
     store: &ElzevirStore,
-    indexes: (&impl SearchIndex, &AcquisitionsIndex),
+    indexes: Indexes<'_, C>,
     options: &IndexOptions,
     mut should_stop: impl FnMut() -> bool,
 ) -> Result<u64, ()> {
-    let (catalog, acquisitions) = indexes;
+    let (catalog, acquisitions, subscriptions) = indexes;
     let catalog = index_pending_until(store, store, catalog, options, &mut should_stop);
     let acquisitions =
-        index_acquisitions_until(store, store, acquisitions, options.batch, should_stop);
-    match (catalog, acquisitions) {
-        (Ok(catalog), Ok(acquisitions)) => Ok(catalog.effects.max(acquisitions.effects)),
+        index_acquisitions_until(store, store, acquisitions, options.batch, &mut should_stop);
+    let subscriptions =
+        index_subscriptions_until(store, store, subscriptions, options.batch, should_stop);
+    match (catalog, acquisitions, subscriptions) {
+        (Ok(catalog), Ok(acquisitions), Ok(subscriptions)) => {
+            Ok(catalog.effects.max(acquisitions.effects).max(subscriptions))
+        }
         // The errors carry no personal data, but the log only records that a run failed.
         _ => Err(()),
     }
@@ -472,11 +490,15 @@ fn index_once(
 /// only moves with a successful commit, so nothing is lost.
 fn spawn_indexer(
     store: Arc<ElzevirStore>,
-    indexes: (Arc<impl SearchIndex + 'static>, Arc<AcquisitionsIndex>),
+    indexes: (
+        Arc<impl SearchIndex + 'static>,
+        Arc<AcquisitionsIndex>,
+        Arc<TantivySubscriptions>,
+    ),
     options: IndexOptions,
     probe: Arc<health::Probe>,
 ) -> Result<Indexer, String> {
-    let (index, acquisitions) = indexes;
+    let (index, acquisitions, subscriptions) = indexes;
     let (stop, receiver) = mpsc::channel();
     let instance = probe.instance().to_owned();
     let task = std::thread::Builder::new()
@@ -485,7 +507,8 @@ fn spawn_indexer(
             loop {
                 // Dropping the sender wakes an idle worker and stops an active one before
                 // it fetches another batch.
-                let result = index_once(&store, (&*index, &acquisitions), &options, || {
+                let indexes = (&*index, &*acquisitions, &*subscriptions);
+                let result = index_once(&store, indexes, &options, || {
                     matches!(receiver.try_recv(), Err(TryRecvError::Disconnected))
                 });
                 if let Ok(effects) = result {
@@ -1023,9 +1046,10 @@ fn serve_controlled(
         index.complete_words(loaded.complete_words);
         let index = Arc::new(index);
         let acquisitions = Arc::new(open_acquisitions_index(data_dir)?);
+        let subscriptions = Arc::new(open_subscription_index(data_dir)?);
         let indexer = spawn_indexer(
             Arc::clone(&store),
-            (Arc::clone(&index), Arc::clone(&acquisitions)),
+            (Arc::clone(&index), Arc::clone(&acquisitions), subscriptions),
             IndexOptions {
                 parallelism,
                 batch: INDEX_BATCH,
@@ -1369,7 +1393,8 @@ mod indexer_tests {
                 batch: INDEX_BATCH,
             };
             let acquisitions = Arc::new(open_acquisitions_index(root.path()).unwrap());
-            let indexes = (Arc::new(index), acquisitions);
+            let subscriptions = Arc::new(open_subscription_index(root.path()).unwrap());
+            let indexes = (Arc::new(index), acquisitions, subscriptions);
             let _worker = spawn_indexer(store, indexes, options, probe).unwrap();
         }
         assert!(weak.upgrade().is_none());
@@ -1403,7 +1428,8 @@ mod indexer_tests {
             batch: NonZeroUsize::MIN,
         };
         let acquisitions = Arc::new(AcquisitionsIndex::in_memory().unwrap());
-        let indexes = (Arc::clone(&index), acquisitions);
+        let subscriptions = Arc::new(TantivySubscriptions::in_memory().unwrap());
+        let indexes = (Arc::clone(&index), acquisitions, subscriptions);
         let mut worker = spawn_indexer(Arc::clone(&store), indexes, options, probe).unwrap();
 
         started.recv_timeout(Duration::from_secs(5)).unwrap();
