@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Purchase suggestions through the real store: the reader's limits, the identical
 //! suggestion, deleting and the reason lists (docs/specs/acquisitions/suggestions.md, items
-//! 9 to 13 and edge cases 1 to 3 and 6).
+//! 9 to 13 and edge cases 1 to 3 and 6), and what reaches the acquisitions' index (item
+//! 25).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::acquisition_search::{
+    AcquisitionBatch, AcquisitionIndex, SuggestionDocument, index_acquisitions_until,
+};
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog::CatalogReader;
 use elzevir_app::codes::{CodeTable, NamedCode};
@@ -20,6 +24,7 @@ use elzevir_app::purchase_suggestions::{
     NewSuggestion, PurchaseSuggestions, ReasonChange, ReasonList, SuggestionFields, SuggestionId,
     SuggestionRefusal,
 };
+use elzevir_app::search::SearchError;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::suggestion_record::{ManagerChoice, StaffMark, SuggestionUpdate};
 use elzevir_app::suggestion_worklist::{StaffChange, SuggestionBatch, WorklistQuery};
@@ -1077,4 +1082,154 @@ fn retention_deletes_the_suggestions_decided_before_the_period() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(left, [old_pending.0, accepted.0, unmanaged.0]);
+}
+
+/// An acquisitions index that keeps its documents in memory, to read what the indexer
+/// sends from the real outbox.
+#[derive(Default)]
+struct KeptIndex {
+    cursor: std::sync::Mutex<i64>,
+    documents: std::sync::Mutex<std::collections::BTreeMap<i64, SuggestionDocument>>,
+}
+
+impl AcquisitionIndex for KeptIndex {
+    fn cursor(&self) -> Result<i64, SearchError> {
+        Ok(*self.cursor.lock().unwrap())
+    }
+
+    fn apply(&self, batch: AcquisitionBatch) -> Result<(), SearchError> {
+        let mut documents = self.documents.lock().unwrap();
+        for id in batch.removals {
+            documents.remove(&id.0);
+        }
+        for document in batch.upserts {
+            documents.insert(document.id.0, document);
+        }
+        *self.cursor.lock().unwrap() = batch.cursor;
+        Ok(())
+    }
+
+    fn find_suggestions(&self, _: &str) -> Result<Vec<SuggestionId>, SearchError> {
+        Ok(Vec::new())
+    }
+}
+
+impl KeptIndex {
+    fn catch_up(&self, library: &Library) -> u64 {
+        index_acquisitions_until(
+            &library.store,
+            &library.store,
+            self,
+            std::num::NonZeroUsize::MIN,
+            || false,
+        )
+        .unwrap()
+        .effects
+    }
+
+    fn kept(&self) -> Vec<(i64, String, SuggestionStatus, bool)> {
+        self.documents
+            .lock()
+            .unwrap()
+            .values()
+            .map(|d| (d.id.0, d.title.clone(), d.status, d.archived))
+            .collect()
+    }
+}
+
+#[test]
+fn every_change_of_a_suggestion_reaches_the_acquisitions_index() {
+    // Item 25: adding, changing what the index holds and deleting each queue the
+    // suggestion; a change of something the index does not hold queues nothing.
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let index = KeptIndex::default();
+    index.catch_up(&library);
+    let fields = SuggestionFields {
+        author: Some("Clara Mendes".to_owned()),
+        isbn: Some("85-7232-040-x".to_owned()),
+        branch: Some(library.branch),
+        ..titled("Rios do interior")
+    };
+    let rios = library
+        .suggest(fields, today, SuggestionLimits::default())
+        .unwrap();
+    let lagoa = library
+        .suggest(
+            titled("Histórias da lagoa"),
+            today,
+            SuggestionLimits::default(),
+        )
+        .unwrap();
+    assert_eq!(index.catch_up(&library), 2);
+    let pending = SuggestionStatus::Pending;
+    assert_eq!(
+        index.kept(),
+        [
+            (rios.0, "Rios do interior".to_owned(), pending, false),
+            (lagoa.0, "Histórias da lagoa".to_owned(), pending, false),
+        ]
+    );
+    let document = index.documents.lock().unwrap()[&rios.0].clone();
+    assert_eq!(document.isbn.as_deref(), Some("857232040X"));
+    assert_eq!(document.author.as_deref(), Some("Clara Mendes"));
+    assert_eq!(document.branch, Some(library.branch));
+
+    let accepted = SuggestionStatus::Accepted;
+    change(&library, &[rios], status(accepted, Some("Bom")), today).unwrap();
+    change(&library, &[lagoa], StaffChange::Archive(true), today).unwrap();
+    assert_eq!(index.catch_up(&library), 2);
+    assert_eq!(
+        index.kept(),
+        [
+            (rios.0, "Rios do interior".to_owned(), accepted, false),
+            (lagoa.0, "Histórias da lagoa".to_owned(), pending, true),
+        ]
+    );
+    // The manager is not in the index, so choosing one queues nothing.
+    let manager = StaffChange::Manager(Some(library.staff));
+    change(&library, &[rios], manager, today).unwrap();
+    assert_eq!(index.catch_up(&library), 0);
+
+    change(&library, &[lagoa], StaffChange::Delete, today).unwrap();
+    assert_eq!(index.catch_up(&library), 1);
+    assert_eq!(
+        index.kept(),
+        [(rios.0, "Rios do interior".to_owned(), accepted, false)]
+    );
+}
+
+#[test]
+fn suggestions_stored_before_the_index_are_queued_once_by_its_migration() {
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let rios = library
+        .suggest(
+            titled("Rios do interior"),
+            today,
+            SuggestionLimits::default(),
+        )
+        .unwrap();
+    // As a database migrated before item 25: no reindex effects, no triggers.
+    let connection = library.connection();
+    connection
+        .execute_batch(
+            "DELETE FROM effect_outbox WHERE kind = 'acquisitions.reindex_suggestion';
+             DROP TRIGGER suggestion_index_added;
+             DROP TRIGGER suggestion_index_changed;
+             DROP TRIGGER suggestion_index_removed;",
+        )
+        .unwrap();
+    let index = KeptIndex::default();
+    index.catch_up(&library);
+    assert_eq!(index.kept(), []);
+    connection
+        .execute_batch(include_str!("../src/suggestion_index.sql"))
+        .unwrap();
+    index.catch_up(&library);
+    let pending = SuggestionStatus::Pending;
+    assert_eq!(
+        index.kept(),
+        [(rios.0, "Rios do interior".to_owned(), pending, false)]
+    );
 }
