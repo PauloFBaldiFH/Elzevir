@@ -74,6 +74,9 @@ pub(crate) struct Fields {
     pub(crate) original_language: tantivy::schema::Field,
     /// The Items' collections by number (advanced-search.md, item 30).
     pub(crate) collection: tantivy::schema::Field,
+    /// [`AVAILABLE`](elzevir_app::search::AVAILABLE) when an Item can be lent now
+    /// (advanced-search.md, item 32).
+    pub(crate) availability: tantivy::schema::Field,
     /// Each subject heading whole, for its facet; `subject` holds its words.
     pub(crate) subject_heading: tantivy::schema::Field,
     pub(crate) year: tantivy::schema::Field,
@@ -114,6 +117,7 @@ pub(crate) const fn facet_field(facet: Facet) -> &'static str {
         Facet::OriginalLanguage => "original_language",
         Facet::Location => "location",
         Facet::Collection => "collection",
+        Facet::Availability => "availability",
         Facet::Language => "language",
         Facet::Subject => "subject_heading",
         Facet::Year => "year",
@@ -180,6 +184,7 @@ pub(crate) fn build() -> (Schema, Fields) {
         supplement: builder.add_text_field("supplement", facet.clone()),
         original_language: builder.add_text_field("original_language", facet.clone()),
         collection: builder.add_text_field("collection", facet.clone()),
+        availability: builder.add_text_field("availability", facet.clone()),
         // Keep repository-only fields after the catalog query schema, the collection
         // names first: query parsers take a prefix of this schema.
         digital_collection: builder.add_text_field("digital_collection", indexed_words),

@@ -519,6 +519,8 @@ pub enum SuggestionCommand {
     },
     /// Adds, renames or removes a reason (item 13).
     ChangeReason(ReasonChange),
+    /// Changes the selected rows of the worklist (items 17 and 20).
+    Batch(crate::suggestion_worklist::SuggestionBatch),
 }
 
 impl SuggestionCommand {
@@ -529,6 +531,7 @@ impl SuggestionCommand {
             Self::Create(_) => "suggestions.create",
             Self::Delete { .. } => "suggestions.delete",
             Self::ChangeReason(_) => "suggestions.change_reason",
+            Self::Batch(batch) => batch.change.kind(),
         }
     }
 }
@@ -542,6 +545,8 @@ pub enum SuggestionOutput {
     Deleted(SuggestionId),
     /// A reason list changed.
     ReasonChanged,
+    /// The selected rows changed; how many.
+    Changed(usize),
 }
 
 /// Why a suggestion write was refused.
@@ -586,6 +591,15 @@ pub enum SuggestionRefusal {
     /// No such reason.
     #[error("no such reason")]
     UnknownReason,
+    /// The worklist sent no row.
+    #[error("no suggestion selected")]
+    NothingSelected,
+    /// The worklist sent more rows than one change takes.
+    #[error("too many suggestions selected")]
+    TooManySelected,
+    /// Ordered and available come only from the order and the receipt (item 15).
+    #[error("only an order or a receipt sets this status")]
+    NotSetByStaff,
 }
 
 impl SuggestionRefusal {
@@ -607,6 +621,9 @@ impl SuggestionRefusal {
             Self::BadReasonName => "suggestion-reason-error-name",
             Self::ReasonTaken => "suggestion-reason-error-taken",
             Self::UnknownReason => "suggestion-reason-error-unknown",
+            Self::NothingSelected => "suggestion-error-none-selected",
+            Self::TooManySelected => "suggestion-error-too-many",
+            Self::NotSetByStaff => "suggestion-error-not-staff-status",
         }
     }
 }
@@ -685,6 +702,25 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// # Errors
     /// [`SuggestionsUnavailable`] when storage fails.
     fn reasons(&self) -> Result<Vec<Reason>, SuggestionsUnavailable>;
+
+    /// The worklist's tab counts and rows (item 16).
+    ///
+    /// # Errors
+    /// [`SuggestionsUnavailable`] when storage fails.
+    fn worklist(
+        &self,
+        query: crate::suggestion_worklist::WorklistQuery,
+    ) -> Result<crate::suggestion_worklist::Worklist, SuggestionsUnavailable>;
+
+    /// Changes the selected rows, as `staff` (items 17 and 20).
+    ///
+    /// # Errors
+    /// As [`Self::create`].
+    fn change_many(
+        &self,
+        staff: crate::staff::StaffId,
+        batch: crate::suggestion_worklist::SuggestionBatch,
+    ) -> Result<Result<usize, SuggestionRefusal>, SuggestionsUnavailable>;
 
     /// Changes a reason list, as `staff`.
     ///

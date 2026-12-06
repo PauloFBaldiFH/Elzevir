@@ -9,6 +9,7 @@ use elzevir_app::purchase_suggestions::{
     SuggestionRefusal, SuggestionsUnavailable, checked_fields, identical,
 };
 use elzevir_app::staff::StaffId;
+use elzevir_app::suggestion_worklist::{SuggestionBatch, Worklist, WorklistQuery};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::suggestion::{OwnSuggestion, SuggestionStatus, check_limits};
@@ -100,6 +101,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SuggestionCommand) -> Applied {
         SuggestionCommand::ChangeReason(change) => {
             change_reason(connection, change)?;
             SuggestionOutput::ReasonChanged
+        }
+        SuggestionCommand::Batch(batch) => {
+            return crate::suggestion_worklist::apply_batch(tx, batch);
         }
     };
     Ok(WriteOutput::PurchaseSuggestions(output))
@@ -443,6 +447,25 @@ impl PurchaseSuggestions for ElzevirStore {
                 statement.query_map([], reason_of)?.collect()
             })
             .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+    }
+
+    fn worklist(&self, query: WorklistQuery) -> Result<Worklist, SuggestionsUnavailable> {
+        self.readers()
+            .read(|c| crate::suggestion_worklist::worklist(c, query))
+            .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+    }
+
+    fn change_many(
+        &self,
+        staff: StaffId,
+        batch: SuggestionBatch,
+    ) -> Result<Result<usize, SuggestionRefusal>, SuggestionsUnavailable> {
+        Ok(self
+            .send_suggestion(Some(staff), SuggestionCommand::Batch(batch))?
+            .map(|output| match output {
+                SuggestionOutput::Changed(count) => count,
+                _ => 0,
+            }))
     }
 
     fn change_reason(

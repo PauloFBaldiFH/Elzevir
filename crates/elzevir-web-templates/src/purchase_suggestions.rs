@@ -185,3 +185,80 @@ pub struct SuggestionHolder {
     /// The patron's record.
     pub url: String,
 }
+
+/// One status tab of the staff worklist, with its count (item 16).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorklistTab {
+    /// The label.
+    pub label: String,
+    /// How many suggestions it holds under the filters.
+    pub count: u32,
+    /// The tab's address, with the filters.
+    pub url: String,
+    /// Whether it is the tab shown.
+    pub current: bool,
+}
+
+/// The patron of a worklist row, for the staff only.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorklistReader {
+    /// The name, as the staff pages show it.
+    pub name: String,
+    /// The card number.
+    pub card: String,
+    /// The patron's record.
+    pub url: String,
+}
+
+/// One row of the staff worklist (item 16).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorklistLine {
+    /// Which suggestion.
+    pub id: i64,
+    /// The title.
+    pub title: String,
+    /// The author, if typed.
+    pub author: Option<String>,
+    /// The ISBN, if typed.
+    pub isbn: Option<String>,
+    /// The format's icon and label.
+    pub format: Option<(&'static str, String)>,
+    /// The patron, or `None` for a suggestion of the library.
+    pub reader: Option<WorklistReader>,
+    /// The branch's name.
+    pub branch: Option<String>,
+    /// The day it was made, as shown.
+    pub suggested_on: String,
+    /// The manager's login.
+    pub manager: Option<String>,
+    /// The staff reason.
+    pub reason: Option<String>,
+    /// Whether staff archived it.
+    pub archived: bool,
+}
+
+/// `GET /equipe/aquisicao/sugestoes`: the staff worklist (items 15 to 17 and 20).
+#[derive(Template)]
+#[template(path = "staff_suggestions.html")]
+pub struct StaffSuggestions<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last change did.
+    pub notice: Option<Notice>,
+    /// The status tabs.
+    pub tabs: Vec<WorklistTab>,
+    /// The name of the tab shown, sent back with a change.
+    pub status: &'static str,
+    /// The branches of the filter, the chosen one selected.
+    pub branches: Vec<SuggestionChoice>,
+    /// Whether archived suggestions show.
+    pub archived: bool,
+    /// The rows of the tab.
+    pub rows: Vec<WorklistLine>,
+    /// The statuses staff may set.
+    pub statuses: Vec<SuggestionChoice>,
+    /// The staff reasons.
+    pub reasons: Vec<String>,
+}

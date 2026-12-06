@@ -73,104 +73,114 @@ impl CommandHandler for ElzevirHandler {
         command: &WriteCommand,
     ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
         crate::staff_profiles::check_actor(tx, command)?;
-        match command {
-            WriteCommand::SaveReport(owner, draft) => {
-                crate::reports::library::save(tx, *owner, draft)
-            }
-            WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
-            WriteCommand::ImportRegistrations(command) => {
-                let elzevir_app::import::independent::RegistrationCommand {
-                    origin,
-                    patrons,
-                    authorities,
-                    catalog,
-                } = command.as_ref();
-                let actor = tx.actor();
-                let refused = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
-                if !mixed_permissions(tx.connection(), actor.ok_or_else(refused)?)?
-                    || (patrons.is_none() && authorities.is_none() && catalog.is_none())
-                    || patrons
-                        .as_ref()
-                        .is_some_and(|p| !p.mixed || &p.origin != origin)
-                    || authorities.as_ref().is_some_and(|a| &a.origin != origin)
-                {
-                    return Err(refused());
-                }
-                let selection = catalog
+        let output = dispatch(tx, command)?;
+        // Whatever the command, an Item whose availability moved has its Instance
+        // reindexed with it (docs/specs/catalog/advanced-search.md, item 33).
+        crate::availability::announce(tx)?;
+        Ok(output)
+    }
+}
+
+/// Applies one command of the application.
+fn dispatch(
+    tx: &WriteTx<'_>,
+    command: &WriteCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    match command {
+        WriteCommand::SaveReport(owner, draft) => crate::reports::library::save(tx, *owner, draft),
+        WriteCommand::ImportMovements(cmd) => crate::movement_import::apply(tx, cmd),
+        WriteCommand::ImportRegistrations(command) => {
+            let elzevir_app::import::independent::RegistrationCommand {
+                origin,
+                patrons,
+                authorities,
+                catalog,
+            } = command.as_ref();
+            let actor = tx.actor();
+            let refused = || CommandFailed::Rejected(WriteRefusal::AuthorityImport);
+            if !mixed_permissions(tx.connection(), actor.ok_or_else(refused)?)?
+                || (patrons.is_none() && authorities.is_none() && catalog.is_none())
+                || patrons
                     .as_ref()
-                    .map(|c| {
-                        crate::joint_catalog::revalidate(
-                            tx,
-                            origin,
-                            c,
-                            authorities.as_ref().map(|a| &a.document),
-                        )
-                    })
-                    .transpose()?;
-                if let Some(p) = patrons {
-                    crate::patron_import::apply(tx, p)?;
-                }
-                if let Some(a) = authorities {
-                    crate::authority_import::apply(tx, a)?;
-                }
-                if let (Some(command), Some(create)) = (catalog, selection) {
-                    crate::joint_catalog::apply(tx, command, create)?;
-                }
-                Ok(WriteOutput::RegistrationsImported)
+                    .is_some_and(|p| !p.mixed || &p.origin != origin)
+                || authorities.as_ref().is_some_and(|a| &a.origin != origin)
+            {
+                return Err(refused());
             }
-            WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
-            WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
-            WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
-            WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
-            WriteCommand::Staff(StaffCommand::SetReportBranch {
-                login,
-                branch,
-                grant,
-            }) => {
-                let db = tx.connection();
-                let staff: Option<i64> = db
-                    .query_row(
+            let selection = catalog
+                .as_ref()
+                .map(|c| {
+                    crate::joint_catalog::revalidate(
+                        tx,
+                        origin,
+                        c,
+                        authorities.as_ref().map(|a| &a.document),
+                    )
+                })
+                .transpose()?;
+            if let Some(p) = patrons {
+                crate::patron_import::apply(tx, p)?;
+            }
+            if let Some(a) = authorities {
+                crate::authority_import::apply(tx, a)?;
+            }
+            if let (Some(command), Some(create)) = (catalog, selection) {
+                crate::joint_catalog::apply(tx, command, create)?;
+            }
+            Ok(WriteOutput::RegistrationsImported)
+        }
+        WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
+        WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
+        WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
+        WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),
+        WriteCommand::Staff(StaffCommand::SetReportBranch {
+            login,
+            branch,
+            grant,
+        }) => {
+            let db = tx.connection();
+            let staff: Option<i64> = db
+                .query_row(
                     "SELECT s.id FROM staff_accounts s, branches b WHERE s.login=?1 AND b.id=?2",
                     params![login, branch],
                     |r| r.get(0),
                 )
                 .optional()
                 .map_err(StoreError::from)?;
-                let Some(staff) = staff else {
-                    return Err(CommandFailed::Rejected(
-                        WriteRefusal::UnknownReportAssignment,
-                    ));
-                };
-                let sql = if *grant {
-                    "INSERT INTO report_branch_grants(staff_id,branch_id) VALUES(?1,?2) ON CONFLICT DO NOTHING"
-                } else {
-                    "DELETE FROM report_branch_grants WHERE staff_id=?1 AND branch_id=?2"
-                };
-                db.execute(sql, params![staff, branch])
-                    .map_err(StoreError::from)?;
-                Ok(WriteOutput::ReportBranchUpdated)
-            }
-            WriteCommand::Staff(StaffCommand::Create {
-                login,
-                password_hash,
-                permissions,
-            }) => create_staff(tx, login, password_hash, permissions),
-            WriteCommand::Staff(StaffCommand::Profile(command)) => {
-                crate::staff_profiles::apply(tx, command)
-            }
-            WriteCommand::Staff(StaffCommand::MigrateKoha(batch)) => {
-                crate::koha_staff::apply(tx.connection(), batch)
-            }
-            WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
-            WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
-            WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
-            WriteCommand::Board(command) => crate::board::apply(tx, command),
-            WriteCommand::Content(command) => crate::contents::apply(tx, command),
-            WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
-            WriteCommand::Cover(command) => crate::covers::apply(tx, command),
-            WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
-            WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),
+            let Some(staff) = staff else {
+                return Err(CommandFailed::Rejected(
+                    WriteRefusal::UnknownReportAssignment,
+                ));
+            };
+            let sql = if *grant {
+                "INSERT INTO report_branch_grants(staff_id,branch_id) VALUES(?1,?2) ON CONFLICT DO NOTHING"
+            } else {
+                "DELETE FROM report_branch_grants WHERE staff_id=?1 AND branch_id=?2"
+            };
+            db.execute(sql, params![staff, branch])
+                .map_err(StoreError::from)?;
+            Ok(WriteOutput::ReportBranchUpdated)
         }
+        WriteCommand::Staff(StaffCommand::Create {
+            login,
+            password_hash,
+            permissions,
+        }) => create_staff(tx, login, password_hash, permissions),
+        WriteCommand::Staff(StaffCommand::Profile(command)) => {
+            crate::staff_profiles::apply(tx, command)
+        }
+        WriteCommand::Staff(StaffCommand::MigrateKoha(batch)) => {
+            crate::koha_staff::apply(tx.connection(), batch)
+        }
+        WriteCommand::Catalog(command) => crate::catalog::apply(tx, command),
+        WriteCommand::Patrons(command) => crate::patrons::apply(tx, command),
+        WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
+        WriteCommand::Board(command) => crate::board::apply(tx, command),
+        WriteCommand::Content(command) => crate::contents::apply(tx, command),
+        WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
+        WriteCommand::Cover(command) => crate::covers::apply(tx, command),
+        WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
+        WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),
     }
 }
 

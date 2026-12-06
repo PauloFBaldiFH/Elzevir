@@ -213,7 +213,39 @@ pub(super) enum Table {
     ContentTexts,
     /// `cover_images`, the local covers (covers.md, item 14).
     CoverImages,
+    /// `subscription_frequencies` (frequencies-and-patterns.md, item 21).
+    SerialFrequencies,
+    /// `subscription_numberpatterns` (frequencies-and-patterns.md, item 21).
+    SerialPatterns,
 }
+
+/// The columns of `subscription_numberpatterns` kept: all of them, since each says how an
+/// issue is numbered (frequencies-and-patterns.md, item 23).
+const SERIAL_PATTERNS: &[&str] = &[
+    "id",
+    "label",
+    "displayorder",
+    "description",
+    "numberingmethod",
+    "label1",
+    "add1",
+    "every1",
+    "whenmorethan1",
+    "setto1",
+    "numbering1",
+    "label2",
+    "add2",
+    "every2",
+    "whenmorethan2",
+    "setto2",
+    "numbering2",
+    "label3",
+    "add3",
+    "every3",
+    "whenmorethan3",
+    "setto3",
+    "numbering3",
+];
 
 /// The columns of `branchtransfers` kept (transfers.md, item 17).
 const TRANSFERS: &[&str] = &[
@@ -324,6 +356,15 @@ impl Table {
             ],
             Self::ContentTexts => &["id", "additional_content_id", "title", "content", "lang"],
             Self::CoverImages => &["imagenumber", "biblionumber", "itemnumber", "imagefile"],
+            Self::SerialFrequencies => &[
+                "id",
+                "description",
+                "displayorder",
+                "unit",
+                "unitsperissue",
+                "issuesperunit",
+            ],
+            Self::SerialPatterns => SERIAL_PATTERNS,
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -363,7 +404,9 @@ impl Table {
             | Self::AuthorisedValues
             | Self::Rules
             | Self::RepeatableHolidays
-            | Self::SpecialHolidays => "id",
+            | Self::SpecialHolidays
+            | Self::SerialFrequencies
+            | Self::SerialPatterns => "id",
         }
     }
 }
@@ -491,6 +534,8 @@ impl Target for KohaTables {
             "additional_contents" => Some(Table::Contents),
             "additional_contents_localizations" => Some(Table::ContentTexts),
             "cover_images" => Some(Table::CoverImages),
+            "subscription_frequencies" => Some(Table::SerialFrequencies),
+            "subscription_numberpatterns" => Some(Table::SerialPatterns),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
@@ -606,6 +651,8 @@ impl Target for KohaTables {
                 | Table::Contents
                 | Table::ContentTexts
                 | Table::CoverImages
+                | Table::SerialFrequencies
+                | Table::SerialPatterns
         ) {
             MAX_SMALL_ROWS
         } else {
