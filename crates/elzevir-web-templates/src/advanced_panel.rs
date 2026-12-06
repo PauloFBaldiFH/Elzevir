@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The advanced search panel of the staff catalog (docs/specs/catalog/advanced-search.md,
-//! items 13, 14 and 17): one form with the rows, the filter groups, the year range and the
-//! sort, which searches everything it holds.
+//! The advanced search panel of the staff catalog and the OPAC
+//! (docs/specs/catalog/advanced-search.md, items 13, 14, 17 and 38): one form with the
+//! rows, the filter groups, the year range and the sort, which searches everything it
+//! holds.
 
 use crate::I18n;
 
@@ -10,6 +11,14 @@ use crate::I18n;
 pub struct AdvancedPanel {
     /// Whether it opens shown (`advanced=1` in the address).
     pub open: bool,
+    /// Where it searches: the staff listing or the OPAC's search (item 38).
+    pub action: &'static str,
+    /// Where its script asks for the live count (items 15 and 38).
+    pub count_url: &'static str,
+    /// The header bar whose box is row 1, as a CSS selector (item 12).
+    pub bar: &'static str,
+    /// The bar's scopes, space separated, in which its box is row 1.
+    pub scopes: &'static str,
     /// The rows: row 1 and the later rows, then empty rows up to three.
     pub rows: Vec<PanelRow>,
     /// The fields a row may search.

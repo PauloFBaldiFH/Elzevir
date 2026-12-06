@@ -534,6 +534,8 @@ main:has(.wide) { max-width: none; padding: 0; }
   /* While the sheet is open nothing else is laid out, so nothing wider than the phone
      widens the page under it. */
   body:has(#advanced-panel:not([hidden])) #staff-bar,
+  body:has(#advanced-panel:not([hidden])) #opac-bar,
+  main:has(> #advanced-panel:not([hidden])) > :not(#advanced-panel),
   .catalog:has(> #advanced-panel:not([hidden])) > :not(#advanced-panel) { display: none; }
   .advanced-panel { position: fixed; inset: 0; z-index: 60; margin: 0; padding: 14px 14px 88px; border: 0; border-radius: 0; overflow-y: auto; overscroll-behavior: contain; }
   .advanced-row { grid-template-columns: minmax(0, 1fr) 2.5rem; grid-template-areas: "op remove" "field field" "mode mode" "text text"; }
@@ -570,6 +572,9 @@ main:has(.wide) { max-width: none; padding: 0; }
 /* The OPAC's Repository scope reuses the strip outside the staff catalog, whose palette it
    takes from the page (deposit.md, stage 5, item 6). */
 #results > .facet-strip { --card-bg: var(--elzevir-color-surface); --text-muted: var(--elzevir-color-muted); --work-border: var(--elzevir-color-border-strong); margin: 0 0 12px; }
+/* The OPAC's advanced search panel, outside the cards, in the OPAC's palette
+   (advanced-search.md, item 38). */
+main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: var(--elzevir-color-muted); --text-main: var(--elzevir-color-text); --work-border: var(--elzevir-color-border-strong); --work-accent: var(--elzevir-tone-catalog); --work-pill: var(--elzevir-tone-catalog-soft); margin: 0 0 16px; }
 .families { list-style: none; padding: 0; margin: 0; }
 .family { content-visibility: auto; contain-intrinsic-size: auto 3.5rem; }
 /* The compact card (listing.md, item 27; catalog review sketch): the summary of the

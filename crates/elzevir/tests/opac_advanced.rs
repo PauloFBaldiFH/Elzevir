@@ -244,3 +244,49 @@ fn staff_fields_and_repository_filters_do_not_reach_the_public_catalog() {
     assert_eq!(plain, recorded("title"));
     assert_eq!(typed, plain);
 }
+
+#[test]
+fn the_panel_opens_under_the_opac_bar_with_public_fields_only() {
+    let (_dir, app) = opac();
+    // Every OPAC page's bar leads to the panel.
+    let home = get(&app, "/");
+    assert!(home.contains(r#"<a class="search-filter" href="/search?advanced=1" data-advanced aria-keyshortcuts="Alt+K""#));
+    let page = get(&app, "/search?advanced=1");
+    assert!(page.contains(
+        r#"<section class="advanced-panel" id="advanced-panel" aria-labelledby="advanced-title">"#
+    ));
+    assert!(page.contains(r##"action="/search" method="get" role="search" data-count-url="/search/contagem" data-bar="#opac-bar" data-scopes="acervo""##));
+    assert!(page.contains(r#"<option value="title">"#));
+    for staff in ["barcode", "inventory", "record"] {
+        assert!(
+            !page.contains(&format!(r#"<option value="{staff}">"#)),
+            "{staff}"
+        );
+    }
+    // The groups count the whole public catalog: Spanish is offered.
+    assert!(page.contains(r#"data-facet="language""#));
+    assert!(page.contains(r#"value="language:spa""#));
+    assert!(page.contains("/static/elzevir-advanced.js"));
+    // After a search the panel is closed, holds the search, and the bar carries the rows
+    // beyond its own text.
+    let searched = get(&app, &address(query("title and author")));
+    assert!(searched.contains(r#"id="advanced-panel" aria-labelledby="advanced-title" hidden>"#));
+    assert!(searched.contains(r#"<input type="hidden" name="in" value="title">"#));
+    assert!(searched.contains(r#"<input type="hidden" name="q2" value="campos">"#));
+}
+
+#[test]
+fn the_live_count_answers_without_a_sign_in() {
+    let (_dir, app) = opac();
+    let answer: serde_json::Value = serde_json::from_str(&get(
+        &app,
+        "/search/contagem?q=&f=language%3Aspa&f=language%3Afre",
+    ))
+    .unwrap();
+    let families = answer["families"].as_u64().unwrap();
+    assert!(families > 0 && families <= 37, "{answer}");
+    // A group's own filters leave its counts: French and Spanish both counted, and more.
+    assert!(answer["facets"]["language"]["spa"].as_u64().unwrap() > 0);
+    assert!(answer["facets"]["language"]["por"].as_u64().unwrap() > 0);
+    assert_eq!(answer["families_text"], format!("{families} families"));
+}

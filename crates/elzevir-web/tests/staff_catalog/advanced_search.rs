@@ -172,8 +172,11 @@ async fn the_panel_carries_what_its_script_draws_chips_and_rows_from() {
     assert!(page.contains(
         r#"<span class="advanced-stale" role="status" hidden>The list shows the previous search. <button type="submit" form="advanced-form">Search</button></span>"#
     ));
+    // The form names the live count's address; the script reads it from there.
+    assert!(page.contains(r#"data-count-url="/equipe/acervo/contagem""#));
+    assert!(page.contains(r##"data-bar="#staff-bar""##));
     let script = body(send(&app, get("/static/elzevir-advanced.js", None, None)).await).await;
-    assert!(script.contains("/equipe/acervo/contagem"));
+    assert!(script.contains("dataset.countUrl"));
 }
 
 #[tokio::test]

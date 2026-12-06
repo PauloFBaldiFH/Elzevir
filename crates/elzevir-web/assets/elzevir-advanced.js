@@ -6,11 +6,14 @@
 // The list moves only when the form is sent (Search or Enter), and while the form differs
 // from the list's search the strip says so. Without this script the panel is a plain form.
 // No inline script or style: the CSP forbids them.
-const COUNT_URL = "/equipe/acervo/contagem";
 const COUNT_DELAY = 300;
 const ROW_NAMES = ["op", "in", "m", "q"];
 
+// The staff catalog and the OPAC share the panel (item 38): the form names where it counts,
+// which header bar holds row 1 and in which of the bar's scopes.
 const form = document.getElementById("advanced-form");
+const BAR = form?.dataset.bar ?? "#staff-bar";
+const SCOPES = (form?.dataset.scopes ?? "acervo").split(" ");
 
 // Row 1's suffix is empty; row n from 2 on is "n".
 const suffix = (index) => (index === 0 ? "" : String(index + 1));
@@ -127,18 +130,18 @@ function chip(text, remove) {
   return button;
 }
 
-// The header bar is the catalog's only text box: in the Catalog scope, and in the
-// Repository scope that is the same listing with a deposit filter (deposit.md, stage 5,
-// item 15), it is row 1 (item 12). Before htmx brings the full header, the plain one has a
-// scope select.
+// The header bar is the catalog's only text box: in the Catalog scope, and on the staff
+// side in the Repository scope that is the same listing with a deposit filter (deposit.md,
+// stage 5, item 15), it is row 1 (item 12). Before htmx brings the full staff header, the
+// plain one has a scope select.
 function catalogScope() {
-  const chosen = document.querySelector("#staff-bar input[name=escopo]:checked, #staff-bar select[name=escopo]");
+  const chosen = document.querySelector(`${BAR} input[name=escopo]:checked, ${BAR} select[name=escopo]`);
   return !(chosen instanceof HTMLInputElement || chosen instanceof HTMLSelectElement)
-    || chosen.value === "acervo" || chosen.value === "repositorios";
+    || SCOPES.includes(chosen.value);
 }
 
 function box() {
-  const input = document.querySelector("#staff-bar input[name=q]");
+  const input = document.querySelector(`${BAR} input[name=q]`);
   return input instanceof HTMLInputElement && catalogScope() ? input : null;
 }
 
@@ -146,7 +149,7 @@ function box() {
 function drawBar(first) {
   const input = box();
   if (input && first && input.value !== first.text && document.activeElement !== input) input.value = first.text;
-  const field = document.querySelector("#staff-bar .bar-field");
+  const field = document.querySelector(`${BAR} .bar-field`);
   if (!(field instanceof HTMLElement)) return;
   const named = first && first.field.value !== "any" && catalogScope();
   field.textContent = named ? fill(form.dataset.labelBarField, "field", first.field.label) : "";
@@ -262,7 +265,7 @@ async function count() {
   pending = new AbortController();
   let answer;
   try {
-    const response = await fetch(`${COUNT_URL}?${parameters()}`, {
+    const response = await fetch(`${form.dataset.countUrl}?${parameters()}`, {
       credentials: "same-origin",
       headers: { Accept: "application/json" },
       signal: pending.signal,
@@ -367,7 +370,7 @@ function start() {
   document.addEventListener(
     "submit",
     (event) => {
-      if (!(event.target instanceof Element) || !event.target.matches("#staff-bar .search-row")) return;
+      if (!(event.target instanceof Element) || !event.target.matches(`${BAR} .search-row`)) return;
       const input = box();
       const first = rows()[0];
       const text = first ? control(first, "q") : null;
@@ -386,7 +389,7 @@ function start() {
     draw();
     const input = box();
     const panel = document.getElementById("advanced-panel");
-    if (event.target instanceof Element && event.target.id === "staff-bar" && input && panel?.hidden && document.activeElement === document.body) input.focus();
+    if (event.target instanceof Element && event.target.matches(BAR) && input && panel?.hidden && document.activeElement === document.body) input.focus();
   });
   // A scope picked in the bar changes whether it is row 1.
   document.addEventListener("change", (event) => {
