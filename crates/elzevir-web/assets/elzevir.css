@@ -2032,7 +2032,18 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .digital-file-meta { grid-column: 1; color: var(--text-muted); }
 .digital-file-meta .badge-icon { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
 .digital-file-staff { color: var(--text-main); font-weight: 600; }
-.digital-file-action { grid-column: 2; grid-row: 1 / span 3; align-self: center; font-weight: 600; }
+.digital-file-actions { grid-column: 2; grid-row: 1 / span 3; align-self: center; display: flex; gap: 10px; font-weight: 600; white-space: nowrap; }
+/* "View" shows the file inside the card, which grows like the item grid (interface §5.1). */
+.digital-viewer { display: flex; flex-direction: column; gap: 6px; }
+.digital-viewer[hidden] { display: none; }
+.digital-viewer-head { display: flex; align-items: center; gap: 8px; }
+.digital-viewer-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.digital-viewer-body { display: grid; place-items: center; height: max(20rem, calc(100dvh - 14rem)); border-radius: 8px; background: var(--hub-bg); overflow: hidden; }
+.digital-viewer-body iframe { width: 100%; height: 100%; border: 0; }
+.digital-viewer-body img { max-width: 100%; max-height: calc(100dvh - 14rem); object-fit: contain; }
+/* A picture takes its own height; a PDF frame takes the window's. */
+.digital-viewer-body:has(> img) { height: auto; }
+.digital-card.viewing .digital-files { display: none; }
 .digital-manage { align-self: flex-start; margin-left: 0; }
 .digital-offer { display: contents; }
 .catalog-notice { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--hub-border); border-radius: 10px; background: var(--hub-bg); }

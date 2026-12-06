@@ -5,9 +5,13 @@
     <span class="digital-file-label">{{ file.label }}</span>
     <span class="digital-file-meta">{{ t.get(file.role_key) }}{% if file.restricted %} · <span class="digital-file-staff">{{ t.get("desk-staff") }}</span>{% endif %}</span>
     {% if let Some(current) = file.current %}<span class="digital-file-meta"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ current.format.icon }}"></use></svg>{{ t.get(current.format.label_key) }} · {{ current.size }}</span>
-    <a class="digital-file-action" href="{{ current.download_url }}">{{ t.get("digital-card-download") }}</a>{% else %}<span class="digital-file-meta muted">{{ t.get("desk-no-current") }}</span>{% endif %}
+    <span class="digital-file-actions">{% if let Some(view) = current.view %}<a href="{{ view.url }}" data-card-viewer="{{ view.viewer }}" data-label="{{ file.label }}" target="_blank" rel="noopener">{{ t.get("digital-card-view") }}</a>{% endif %}<a href="{{ current.download_url }}">{{ t.get("digital-card-download") }}</a></span>{% else %}<span class="digital-file-meta muted">{{ t.get("desk-no-current") }}</span>{% endif %}
   </li>
 {% endfor %}
 {% if files.is_empty() %}  <li class="digital-file muted">{{ t.get("digital-card-empty") }}</li>
 {% endif %}</ul>
+<div class="digital-viewer" hidden>
+  <div class="digital-viewer-head"><strong class="digital-viewer-title"></strong><button type="button" class="tool-btn" data-card-viewer-close title="{{ t.get("digital-card-close") }}" aria-label="{{ t.get("digital-card-close") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-close"></use></svg></button></div>
+  <div class="digital-viewer-body"></div>
+</div>
 <a class="card-add digital-manage" href="/equipe/acervo/instancia/{{ instance }}/deposito">{{ t.get("digital-card-manage") }}</a>

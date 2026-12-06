@@ -78,4 +78,14 @@ pub struct DepositCardVersion {
     pub size: String,
     /// The staff download address of this version.
     pub download_url: String,
+    /// How the card shows it, for PDF and images only (stage 5, item 13).
+    pub view: Option<DepositCardView>,
+}
+
+/// How the "Digital files" card shows a file inside itself.
+pub struct DepositCardView {
+    /// The staff address that answers inline.
+    pub url: String,
+    /// `document` for a frame, `image` for a picture.
+    pub viewer: &'static str,
 }
