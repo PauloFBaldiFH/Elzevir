@@ -94,9 +94,52 @@ the index or the configuration itself.
 - Text copied to or pasted from the clipboard is limited to 64 KiB.
 - `elzevir stop` gets 60 seconds before the window reports it as failed.
 
+## Packages
+
+The `Desktop packages` workflow builds the installers on GitHub Actions and keeps
+them as run artifacts:
+
+| System | Package | Window built on | Sidecar |
+|---|---|---|---|
+| Windows x64 | NSIS installer, for the current user only | `windows-2025` | `x86_64-pc-windows-msvc`, static C runtime |
+| Linux x86_64 | deb and AppImage | Ubuntu 22.04 (glibc 2.35) | `x86_64-unknown-linux-musl` |
+| macOS arm64 | DMG | macOS 15 | `aarch64-apple-darwin` |
+
+- Each package carries the `elzevir` built from the same commit as
+  `externalBin`, and the release's license text. It sits next to the window's own
+  executable (`/usr/bin` in the deb and the AppImage, `Contents/MacOS` on
+  macOS, the installation folder on Windows), where item 1 finds it.
+- The window always passes `--no-self-update`. On Windows and Linux an
+  `.elzevir-no-self-update` file next to the sidecar also makes `elzevir
+  update` refuse to replace the package's copy when it runs from a terminal
+  ([distribution](distribution.md)). macOS gets no such file, because
+  `Contents/MacOS` may hold only signed code.
+- The sidecar entries live in `desktop/bundle/<system>.json`, passed to
+  `tauri build --config`, so a plain `cargo build` of the window needs no
+  `elzevir` and never puts one next to a development build.
+  `desktop/scripts/sidecar.sh` builds the sidecar and puts it where the
+  package expects it.
+- Windows installs into `%LOCALAPPDATA%\Elzevir`, the parent of the default data
+  directory. Uninstalling removes only the files it installed, so `data` stays.
+  The installer's "Elzevir" shortcuts in the Start menu and on the desktop have
+  the same names as the ones `install.ps1` creates for the panel in a terminal,
+  so the last one installed wins. On Linux both menu entries are called
+  "Elzevir"; `elzevir desktop remove` removes the terminal one.
+- WebView2 comes from the system; the installer downloads Microsoft's
+  bootstrapper only when it is missing. Linux packages depend on WebKitGTK 4.1.
+- The packages are not signed yet (Paulo, 2026-12-06). Windows SmartScreen
+  warns on first run ("More info", "Run anyway"). The macOS application gets
+  only an ad hoc signature, which Apple silicon needs to run it at all;
+  Gatekeeper blocks it until it is allowed under System Settings, Privacy &
+  Security, "Open Anyway". Signing and notarization need a paid Apple developer
+  account.
+
 ## Out of scope for now
 
-Installers, signing and the update channel (steps 7 and 8 of the study).
+Signing, publishing the packages with a release and the update channel (step 8
+of the study). MSI on Windows, which refuses the pre-release version numbers
+Elzevir uses, and rpm and Flathub on Linux.
+
 Printing from the main web view keeps each webview's own behavior (WebView2 and
 WKWebView print with `Ctrl+P` or `Cmd+P`).
 
@@ -106,4 +149,6 @@ Unit tests cover the layout, the address rule, the navigation decision for
 each kind of link, the download names, the decoding of OSC 52 writes, the
 close decision, the transitions between server states, the limits, the
 language choice and the presence of every message in both languages. The
-window itself is checked by hand on each system.
+window itself is checked by hand on each system. The packages workflow checks
+that the deb and the macOS application contain the sidecar, the deb its marker,
+and both the license text.
