@@ -1038,6 +1038,8 @@ fn serve_controlled(
         }
         drop(indexer);
         drop(listeners);
+        // The protocol servers' records hold the store too.
+        drop(catalog);
         // Runtime drop waits for blocking reads; keep the institution lock until all
         // readers are gone and the existing writer has reported its final checkpoint.
         drop(runtime);
