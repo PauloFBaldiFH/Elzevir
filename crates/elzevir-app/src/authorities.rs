@@ -84,6 +84,28 @@ pub trait AuthorityReader: Send + Sync {
         authority: crate::authority_unlink::LinkedAuthority,
         works: &[WorkId],
     ) -> Result<Option<crate::authority_unlink::UnlinkingAuthority>, CatalogReadError>;
+
+    /// How many Works name both authorities of `pair`: those that keep one link where
+    /// they had two (authority-merge.md, items 4 and 14).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn named_by_both(
+        &self,
+        pair: crate::authority_merge::MergedPair,
+    ) -> Result<usize, CatalogReadError>;
+
+    /// The authority a merge kept for `removed`, following later merges, or `None` when
+    /// no merge removed it (authority-merge.md, item 7).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn merged_into(
+        &self,
+        removed: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<crate::authority_unlink::LinkedAuthority>, CatalogReadError>;
 }
 
 /// Validates and normalizes the changes of an agent edit; every error at once.

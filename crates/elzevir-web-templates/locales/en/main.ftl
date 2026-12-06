@@ -2790,6 +2790,49 @@ unlink-failed = The authority could not be unlinked. Try again.
 unlink-error-not-linked = A Work no longer names this authority. Reload the page.
 unlink-error-nothing = Choose a Work.
 
+## Merging two authorities (docs/specs/catalog/authority-merge.md)
+merge-label = Merge this authority into another one
+merge-title = Merge authority
+merge-removed = Removed
+merge-kept = Kept
+merge-choose = Choose the authority to keep below.
+merge-none-chosen = None chosen yet
+merge-find-label = Authority to keep
+merge-placeholder = Heading or variant
+merge-works = { $count ->
+    [one] 1 Work
+   *[other] { $count } Works
+}
+merge-usage = { $works ->
+    [one] 1 Work
+   *[other] { $works } Works
+} · { $records ->
+    [one] 1 record
+   *[other] { $records } records
+}
+merge-moves = { $works ->
+    [one] 1 Work
+   *[other] { $works } Works
+} and { $records ->
+    [one] 1 record
+   *[other] { $records } records
+} change.
+merge-both = { $count ->
+    [one] 1 Work names both and keeps one link.
+   *[other] { $count } Works name both and keep one link each.
+}
+merge-variant = “{ $removed }” becomes a variant form of “{ $kept }”, so searches for it still find these records.
+merge-deleted = The removed authority is deleted, and links to it lead to the kept one.
+merge-swap = Swap
+merge-swap-label = Keep this one and remove the other
+merge-confirm = Merge
+merge-stale = Someone else changed one of these authorities. Reload the page and try again.
+merge-failed = The authorities could not be merged. Try again.
+merge-not-found = No authority of the same class starts with that.
+merge-error-itself = Choose another authority: this is the same one.
+merge-error-kind = Only authorities of the same class merge: a person with a person, a topic with a topic.
+merge-error-records = Both have an authority record. Review the two records before merging them.
+
 ## Turning a Hub into a series (docs/specs/catalog/series.md)
 series-warning = Different titles in one language: these may be volumes of a series.
 series-button = It is a series…

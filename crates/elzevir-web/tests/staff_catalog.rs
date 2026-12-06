@@ -2312,7 +2312,7 @@ async fn a_cataloguer_renames_an_agent_knowing_how_many_records_change() {
     ));
     let missing = send(
         &app,
-        get("/equipe/acervo/autoridade/2/campos", Some(&ana), None),
+        get("/equipe/acervo/autoridade/7/campos", Some(&ana), None),
     )
     .await;
     assert_eq!(missing.status(), StatusCode::NOT_FOUND);
@@ -2923,6 +2923,8 @@ mod looking_for_covers;
 #[path = "staff_catalog/moving.rs"]
 mod moving;
 
+#[path = "staff_catalog/merging.rs"]
+mod merging;
 #[path = "staff_catalog/series.rs"]
 mod series;
 #[path = "staff_catalog/suggesting.rs"]

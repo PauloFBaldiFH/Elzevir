@@ -24,6 +24,7 @@ mod markdown;
 mod opac_account;
 mod patron_details;
 mod purchase_suggestions;
+mod staff_authority_merge;
 mod staff_authority_unlink;
 mod staff_bar;
 mod staff_calendar;
@@ -75,6 +76,7 @@ pub use purchase_suggestions::{
     SuggestionDuplicate, SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine,
     WorklistReader, WorklistTab,
 };
+pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
