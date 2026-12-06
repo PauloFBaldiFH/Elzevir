@@ -1028,3 +1028,78 @@ fn staff_repository_requires_an_authenticated_cataloguer() {
 
 #[path = "repository_staff/mod.rs"]
 mod staff;
+
+#[test]
+fn exports_derive_only_the_published_deposit_of_a_visible_instance() {
+    // deposit.md, stage 5, items 23 to 25 and 29.
+    use elzevir_app::export::RecordSource;
+    use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
+    let fixture = institution();
+    let d = fixture.path();
+    let deposit = run(d, &["draft", "1"]);
+    let primary = run(d, &["add-file", &deposit, "Full text", "primary", "public"]);
+    let tables = run(d, &["add-file", &deposit, "Tables", "supplement", "public"]);
+    let notes = run(d, &["add-file", &deposit, "Notes", "supplement", "staff"]);
+    let collection = run(d, &["collection", "Theses"]);
+    run(d, &["join", &deposit, &collection]);
+    upload_as(
+        d,
+        &deposit,
+        &primary,
+        (1, None),
+        b"%PDF-1",
+        "application/pdf",
+    );
+    upload_as(d, &deposit, &tables, (2, None), b"a,b", "text/csv");
+    upload(d, &deposit, &notes, 3, None, b"staff");
+    let open = || {
+        ElzevirStore::open(
+            &d.join("elzevir.db"),
+            &StoreConfig::default(),
+            ElzevirHandler,
+        )
+        .unwrap()
+    };
+    let instance = elzevir_domain::catalog::InstanceId(1);
+    // A draft is not exported.
+    assert_eq!(open().deposit(instance).unwrap(), None);
+    run(d, &["publish", &deposit]);
+    let exported = open().deposit(instance).unwrap().unwrap();
+    assert_eq!(format!("{:032x}", exported.id.0), deposit);
+    let primary_file = exported.primary.as_ref().unwrap();
+    assert_eq!(
+        (
+            primary_file.media_type.as_str(),
+            primary_file.bytes,
+            primary_file.seq
+        ),
+        ("application/pdf", 6, 1)
+    );
+    let supplements: Vec<_> = exported
+        .supplements
+        .iter()
+        .map(|f| f.label.as_str())
+        .collect();
+    assert_eq!(supplements, ["Tables"]);
+    let collections: Vec<_> = exported.collections.iter().map(|c| c.1.as_str()).collect();
+    assert_eq!(collections, ["Theses"]);
+    let base = IriBase::new("https://library.example/bf").with_server("https://library.example");
+    let turtle = export_rdf(&open(), instance, RdfFormat::Turtle, &base)
+        .unwrap()
+        .unwrap();
+    assert!(turtle.contains(&format!("<https://library.example/bf/deposits/{deposit}>")));
+    assert!(turtle.contains(&format!("<https://library.example/repository/{deposit}>")));
+    assert!(turtle.contains(&format!(
+        "<https://library.example/bf/digital-collections/{collection}>"
+    )));
+    assert!(!turtle.contains(&notes), "{turtle}");
+    // A hidden Instance exports no deposit; a withdrawn deposit neither.
+    let db = rusqlite::Connection::open(d.join("elzevir.db")).unwrap();
+    db.execute("UPDATE instances SET opac_hidden = 1 WHERE id = 1", [])
+        .unwrap();
+    assert_eq!(open().deposit(instance).unwrap(), None);
+    db.execute("UPDATE instances SET opac_hidden = 0 WHERE id = 1", [])
+        .unwrap();
+    run(d, &["withdraw", &deposit]);
+    assert_eq!(open().deposit(instance).unwrap(), None);
+}

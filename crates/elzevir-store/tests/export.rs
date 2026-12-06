@@ -235,7 +235,13 @@ fn every_imported_record_exports_as_bibframe_with_the_ontology_s_terms() {
         // The Items are read by the names of the registries, one for each stored Item.
         assert_eq!(held.len(), stored.record.items.len());
         items += held.len();
-        let graph = record_graph(&stored, &held, &store.cover_ids(instance).unwrap(), &base);
+        let graph = record_graph(
+            &stored,
+            &held,
+            &store.cover_ids(instance).unwrap(),
+            store.deposit(instance).unwrap().as_ref(),
+            &base,
+        );
         assert_eq!(foreign_terms(&graph), Vec::<String>::new(), "record {id}");
         for format in [RdfFormat::Turtle, RdfFormat::RdfXml] {
             let text = export_rdf(&store, instance, format, &base)
@@ -275,6 +281,7 @@ fn every_imported_record_reads_back_from_its_turtle_as_stored() {
             &stored,
             &held,
             &store.cover_ids(instance).unwrap(),
+            None,
             &base,
         ));
         let read = records_from(&read_turtle(&text).unwrap(), &base);
