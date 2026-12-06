@@ -271,6 +271,15 @@ pub enum WriteRefusal {
     Profile(#[from] ProfileRefusal),
 }
 
+/// The audit name of a noticeboard command.
+const fn board_kind(command: &BoardCommand) -> &'static str {
+    match command {
+        BoardCommand::Add(_) => "board.add",
+        BoardCommand::Update { .. } => "board.update",
+        BoardCommand::Remove { .. } => "board.remove",
+    }
+}
+
 impl WriteCommand {
     /// How many rows a batch of the Koha switch brings, the only thing its audit entry
     /// keeps.
@@ -495,9 +504,7 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::Enrolment(command)) => command.kind(),
             Self::Patrons(PatronCommand::Details(command)) => command.kind(),
             Self::Circulation(command) => command.kind(),
-            Self::Board(BoardCommand::Add(_)) => "board.add",
-            Self::Board(BoardCommand::Update { .. }) => "board.update",
-            Self::Board(BoardCommand::Remove { .. }) => "board.remove",
+            Self::Board(command) => board_kind(command),
             Self::Content(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
             Self::Cover(command) => command.kind(),
