@@ -37,6 +37,7 @@ mod form;
 mod locators;
 mod national;
 mod notes;
+mod numbering;
 mod physical;
 mod provision;
 mod relations;
@@ -94,6 +95,11 @@ pub fn bibframe_to_marc(model: &NewRecord, original: Option<&Record>) -> Record 
     write_titles(&mut out, model, before.as_ref());
     write_publication(&mut out, model, before.as_ref());
     provision::write(
+        &mut out,
+        &model.instance.description,
+        before.as_ref().map(|b| &b.instance.description),
+    );
+    numbering::write(
         &mut out,
         &model.instance.description,
         before.as_ref().map(|b| &b.instance.description),

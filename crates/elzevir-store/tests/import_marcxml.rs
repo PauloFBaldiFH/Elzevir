@@ -25,7 +25,7 @@ use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 const SOURCE: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-staff-bibs-1-200.mrc");
 // The unchanged I1 reference in import_digest.rs; never derive the expected value at runtime.
-const I1_DIGEST: &str = "be345d1b35d20930";
+const I1_DIGEST: &str = "2b9c440d464549e6";
 
 fn xml() -> String {
     let mut xml = MARCXML_COLLECTION_HEADER.to_owned();
@@ -129,8 +129,8 @@ fn xml_reimport_uses_the_existing_matching_keys_and_item_actions() {
         assert_eq!(bytes, SOURCE);
     }
     // The captured XML and ISO source evidence has a different serialization.
-    assert_eq!(xml_store.digest().unwrap(), "d1b1281c4e5b93d8");
-    assert_eq!(iso_store.digest().unwrap(), "fc43051a163c48d6");
+    assert_eq!(xml_store.digest().unwrap(), "b3ea32bc1b90f2af");
+    assert_eq!(iso_store.digest().unwrap(), "6bc1d51a641002d7");
 }
 
 #[test]

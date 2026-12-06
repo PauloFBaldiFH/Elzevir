@@ -82,6 +82,17 @@ Evidence for step b2 (items 25 to 28):
 37. **Chips above the results.** The OPAC has no facet strip, so above the results each row the box does not show, each filter and the range is a chip, named as the staff strip names it, whose link drops it and keeps the rest; "Clear" keeps only the box's text. "Previous" and "Next" carry the whole search. With nothing found, the page says that nothing matches the search.
 38. **The panel** (second PR) is the staff panel (items 13 to 18) under the OPAC's header, in the OPAC's palette, wider than the reading column on a wide screen: the bar's filter icon, today disabled, opens it in the Catalog scope (`Alt+K`); elsewhere it leads to `/search?advanced=1`. The panel offers only the public fields and the groups of item 34 and subject (availability, content, carrier, language, language of the original, audience, form and genre, supplementary content, subject, branch, shelving location, collection) with the year range and the sort. Its live count is `GET /search/contagem`, the staff count's twin in the public scope, which needs no sign-in. The bar's form carries the rest of the search as hidden fields, so a new text keeps it (item 12). In the Repository scope the icon is hidden.
 
+### More filters (after the panel's review, 2026-12-06)
+
+39. **Author** (`Autor`) is a new facet, `author`: the heading of each contributor of the Instance and its Work, whatever the agent's kind, in full. Koha's author facet (`au`, from `100`, `110`, `700` and `710`). A subject that is a name stays out: it is the subject facet's.
+40. **Series** (`Série`) is a new facet, `series`: the title of each series the Work belongs to (item 21); an Instance with no series relation gives its series statement up to ` ; `, so the volume number does not split the series. Koha's series facet (`se`, from `440 $a` and `490 $a`).
+41. The panel shows subject, author and series after supplementary content (item 14), and the strip after subject; both facets are of the listing ([facets](facets.md) item 1), so the staff and the OPAC filter by them alike. The schema change rebuilds the index on the next start ([search](search.md) item 11).
+
+Evidence for items 39 to 41:
+
+- `elzevir-app` (unit): `search::document_of` gives the series facet the series titles, or the statement cut before ` ; `, and nothing for a statement that is only a number.
+- `elzevir-search` (unit): authors and series are counted by family, two authors are either, and a series narrows them.
+
 Evidence for step b3 (items 29 to 31):
 
 - `elzevir-app` (unit): `description::original_languages` keeps the language parts named `original`, each once, and leaves out the other parts.

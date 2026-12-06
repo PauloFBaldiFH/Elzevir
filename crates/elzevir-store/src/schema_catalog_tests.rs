@@ -153,6 +153,73 @@ fn migration_19_reads_the_typed_notes_from_the_source_record() {
 }
 
 #[test]
+fn migration_130_reads_a_serials_numbering_and_former_frequency_from_the_source_record() {
+    use elzevir_marc::{Field, Record, Subfield, Tag};
+    let field = |tag: &[u8; 3], indicators: &[u8; 2], text: &str| Field::Data {
+        tag: Tag::new(*tag),
+        indicators: *indicators,
+        subfields: vec![Subfield {
+            code: b'a',
+            value: text.as_bytes().to_vec(),
+        }],
+    };
+    let mut source = Vec::new();
+    let record = Record {
+        leader: *b"00000nas a2200000   4500",
+        fields: vec![
+            field(b"245", b"00", "Revista fictícia"),
+            field(b"321", b"  ", "Trimestral"),
+            field(b"362", b"0 ", "v. 1, n. 1 (2001)-"),
+            field(b"362", b"1 ", "Suspensa em 2005."),
+        ],
+    };
+    record.write_iso2709(&mut source).unwrap();
+    let (_dir, mut connection) = catalog();
+    connection
+        .execute(
+            "UPDATE source_records SET record = ?1 WHERE instance_id = 1",
+            params![source],
+        )
+        .unwrap();
+    rewind(&connection, NUMBERING_VERSION - 1);
+    // Up to this step only: the rewind leaves the circulation tables of an older schema,
+    // which a later migration that rebuilds the notices does not find.
+    migrate_range(
+        &mut connection,
+        NUMBERING_VERSION - 1,
+        NUMBERING_VERSION,
+        false,
+    )
+    .unwrap();
+    let instance = read_description(
+        &connection,
+        EntityRef {
+            entity: EntityKind::Instance,
+            id: 1,
+        },
+    )
+    .unwrap();
+    let properties: Vec<&str> = instance
+        .statements
+        .iter()
+        .map(|statement| statement.property.as_str())
+        .filter(|property| ["firstIssue", "lastIssue", "note", "frequency"].contains(property))
+        .collect();
+    assert_eq!(properties, ["firstIssue", "note", "frequency"]);
+    // Statements a record already has are not added again.
+    backfill_from_source(&connection, source_numbering).unwrap();
+    let again = read_description(
+        &connection,
+        EntityRef {
+            entity: EntityKind::Instance,
+            id: 1,
+        },
+    )
+    .unwrap();
+    assert_eq!(again, instance);
+}
+
+#[test]
 fn migration_20_keeps_every_place_and_the_manufacture_but_not_over_an_edit() {
     use elzevir_marc::{Field, Record, Subfield, Tag};
     let subfield = |code: u8, value: &str| Subfield {

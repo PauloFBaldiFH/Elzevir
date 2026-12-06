@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Notes with a type of their own, custodial history and frequency (docs/specs/catalog/
-//! bibframe-completo.md, item 29, part 5b), after the Library of Congress conversion
+//! Notes with a type of their own, custodial history and current and former frequency
+//! (docs/specs/catalog/complete-bibframe.md, item 29, part 5b, and `321` in 10.2a), after the Library of Congress conversion
 //! (`marc2bibframe2`: `ConvSpec-5XX.xsl` and `ConvSpec-3XX.xsl`).
 //!
 //! A note the conversion gives a `bf:noteType` from the `mnotetype` list becomes a `bf:note`
@@ -14,9 +14,9 @@ use super::titles::Owner;
 use super::{DataField, Marc};
 
 /// The fields this module reads, in tag order.
-pub(super) const TAGS: [&[u8; 3]; 20] = [
-    b"310", b"501", b"504", b"513", b"515", b"516", b"530", b"533", b"534", b"536", b"544", b"545",
-    b"546", b"550", b"555", b"556", b"561", b"581", b"585", b"588",
+pub(super) const TAGS: [&[u8; 3]; 21] = [
+    b"310", b"321", b"501", b"504", b"513", b"515", b"516", b"530", b"533", b"534", b"536", b"544",
+    b"545", b"546", b"550", b"555", b"556", b"561", b"581", b"585", b"588",
 ];
 
 /// Subfields that hold the text of a note: letters only; `$3` to `$8` are control data.
@@ -34,10 +34,15 @@ pub(super) fn of_owner(marc: &Marc<'_>, owner: Owner) -> Vec<Statement> {
 /// The owner and the statement of one field; `None` when it has no text.
 pub(super) fn of_field(tag: [u8; 3], field: DataField<'_>) -> Option<(Owner, Statement)> {
     match &tag {
-        b"310" => {
+        b"310" | b"321" => {
             let mut statements = Vec::new();
             if let Some(date) = field.text(b'b') {
                 statements.push(literal("date", date));
+            }
+            // A former frequency carries the status LC's conversion gives it, which takes
+            // it back to `321`; the current one stays without, as stored before.
+            if tag == *b"321" {
+                statements.push(former_status());
             }
             let frequency = Resource {
                 class: "Frequency".to_owned(),
@@ -102,6 +107,17 @@ pub(super) fn note(code: &str, text: String) -> Statement {
             statements,
         },
     )
+}
+
+/// `bf:status` former, from the `mstatus` list.
+pub(super) fn former_status() -> Statement {
+    Statement {
+        property: "status".to_owned(),
+        value: Value::Concept {
+            scheme: "mstatus".to_owned(),
+            code: "former".to_owned(),
+        },
+    }
 }
 
 fn resource(property: &str, value: Resource) -> Statement {

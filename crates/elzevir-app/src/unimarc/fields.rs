@@ -190,6 +190,11 @@ fn unimarc_target(tag: [u8; 3], indicators: [u8; 2]) -> Option<Target> {
             &[(b'a', b'a'), (b'b', b'c'), (b'c', b'd'), (b'e', b'e')],
         ),
         b"310" => target(*b"326", *b"  ", TERM),
+        b"362" => target(
+            *b"207",
+            [b' ', if first == b'0' { b'0' } else { b'1' }],
+            &[(b'a', b'a'), (b'z', b'z')],
+        ),
         b"336" => target(*b"181", *b"  ", &[(b'b', b'c'), (b'2', b'2')]),
         b"337" => target(*b"182", *b"  ", &[(b'b', b'c'), (b'2', b'2')]),
         b"338" => target(*b"183", *b"  ", &[(b'b', b'a'), (b'2', b'2')]),
@@ -264,6 +269,11 @@ fn marc21_target(tag: [u8; 3], indicators: [u8; 2]) -> Option<Target> {
             unimarc_pairs(*b"245"),
         ),
         b"205" => target(*b"250", *b"  ", unimarc_pairs(*b"250")),
+        b"207" => target(
+            *b"362",
+            [if second == b'0' { b'0' } else { b'1' }, b' '],
+            unimarc_pairs(*b"362"),
+        ),
         b"210" => target(*b"260", *b"  ", PUBLICATION),
         b"214" => target(*b"264", [b' ', second], PUBLICATION),
         b"215" => target(*b"300", *b"  ", unimarc_pairs(*b"300")),

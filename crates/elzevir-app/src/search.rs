@@ -76,6 +76,9 @@ pub struct SearchDocument {
     pub main_contributor: Option<String>,
     /// Every contributor heading, in order.
     pub contributors: Vec<String>,
+    /// The series the Instance belongs to, by title without numbering, for the series
+    /// facet (docs/specs/catalog/advanced-search.md, item 40).
+    pub series_headings: Vec<String>,
     /// The series statement and the titles of the Work's series
     /// (docs/specs/catalog/advanced-search.md, item 21).
     pub series: Vec<String>,
@@ -178,6 +181,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .chain(&instance.series_titles)
             .cloned()
             .collect(),
+        series_headings: series_headings(instance),
         persons: names(instance, &[AgentKind::Person, AgentKind::Family]),
         organizations: names(instance, &[AgentKind::Organization]),
         meetings: names(instance, &[AgentKind::Meeting]),
@@ -256,6 +260,23 @@ fn numbers(rows: impl Iterator<Item = i64>) -> Vec<String> {
     rows.collect::<BTreeSet<_>>()
         .into_iter()
         .map(|number| number.to_string())
+        .collect()
+}
+
+/// The series of an Instance as its facet names them: the titles of the Work's series,
+/// or else the series statement without the numbering after ` ; `, as Koha's series
+/// facet reads `440 $a` and `490 $a` (docs/specs/catalog/advanced-search.md, item 40).
+fn series_headings(instance: &InstanceView) -> Vec<String> {
+    if !instance.series_titles.is_empty() {
+        return instance.series_titles.clone();
+    }
+    instance
+        .series
+        .iter()
+        .filter_map(|statement| {
+            let title = statement.split(" ; ").next().unwrap_or(statement).trim();
+            (!title.is_empty()).then(|| title.to_owned())
+        })
         .collect()
 }
 
@@ -358,6 +379,11 @@ pub enum Facet {
     Availability,
     /// A subject of the Work.
     Subject,
+    /// A contributor of the Instance or its Work, by heading (Koha's `au` facet).
+    Author,
+    /// A series the Instance belongs to, by title, without its numbering (Koha's `se`
+    /// facet).
+    Series,
     /// The year of publication.
     Year,
     /// The state of the Instance's digital deposit: `draft`, `published` or `withdrawn`,
@@ -376,7 +402,7 @@ impl Facet {
     pub const REPOSITORY: [Self; 2] = [Self::DigitalCollection, Self::FileFormat];
 
     /// Every facet a filter may name: the listing's, then the repository's.
-    pub const EVERY: [Self; 16] = [
+    pub const EVERY: [Self; 18] = [
         Self::Availability,
         Self::Branch,
         Self::Location,
@@ -389,6 +415,8 @@ impl Facet {
         Self::Language,
         Self::OriginalLanguage,
         Self::Subject,
+        Self::Author,
+        Self::Series,
         Self::Year,
         Self::Deposit,
         Self::DigitalCollection,
@@ -396,7 +424,7 @@ impl Facet {
     ];
 
     /// Every facet of the listing, in the order it shows them.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 15] = [
         Self::Availability,
         Self::Branch,
         Self::Location,
@@ -409,6 +437,8 @@ impl Facet {
         Self::Language,
         Self::OriginalLanguage,
         Self::Subject,
+        Self::Author,
+        Self::Series,
         Self::Year,
     ];
 
@@ -428,6 +458,8 @@ impl Facet {
             Self::Collection => "collection",
             Self::Availability => "availability",
             Self::Subject => "subject",
+            Self::Author => "author",
+            Self::Series => "series",
             Self::Year => "year",
             Self::Deposit => "deposit",
             Self::DigitalCollection => "digital_collection",
@@ -1204,6 +1236,13 @@ mod tests {
         // Author stays the contributors only; the series stays among the titles.
         assert_eq!(document.contributors.len(), 3);
         assert_eq!(document.other_titles, document.series);
+        // The series facet names the series by its title, without the numbering.
+        assert_eq!(document.series_headings, ["Coleção Farol"]);
+        // An untraced series statement gives its title, cut before ` ; `.
+        view.series_titles = Vec::new();
+        assert_eq!(document_of(&view, &[]).series_headings, ["Coleção Farol"]);
+        view.series = Some(" ; 3".to_owned());
+        assert!(document_of(&view, &[]).series_headings.is_empty());
         // A written audience first, then each coded one with its prefix.
         view.audience = Some("Ensino médio.".to_owned());
         view.audience_codes = vec!["juv".to_owned()];

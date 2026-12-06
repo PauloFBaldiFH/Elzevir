@@ -19,6 +19,7 @@ pub(crate) mod items;
 mod locators;
 mod national;
 mod notes;
+mod numbering;
 mod physical;
 mod provision;
 mod relations;
@@ -223,6 +224,23 @@ pub fn source_typed_notes(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statemen
         notes::of_owner(&marc, titles::Owner::Work),
         notes::of_owner(&marc, titles::Owner::Instance),
     ))
+}
+
+/// The first and last issue, numbering notes and former frequency of a stored source
+/// record, for records stored before the model had them (bibframe-completo.md, item 29,
+/// part 10.2a). The Work gets none.
+#[must_use]
+pub fn source_numbering(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>)> {
+    let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
+    let record = Record::from_ref(&parsed);
+    let marc = Marc(&record);
+    let mut instance = numbering::of_instance(&marc);
+    instance.extend(
+        marc.data(b"321")
+            .filter_map(|field| notes::of_field(*b"321", field))
+            .map(|(_, statement)| statement),
+    );
+    Some((Vec::new(), instance))
 }
 
 /// Production, distribution, manufacture and copyright dates of a stored source record,

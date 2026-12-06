@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 130: the reader's notice of the library's decision on a purchase suggestion
+-- 131: the reader's notice of the library's decision on a purchase suggestion
 -- (docs/specs/acquisitions/suggestions.md, item 24). Notices, texts and short texts take
 -- the four kinds of the decisions, so the three are rebuilt; each notice keeps the title,
 -- author and reason it was queued with, as Koha writes the letter when it queues it.
