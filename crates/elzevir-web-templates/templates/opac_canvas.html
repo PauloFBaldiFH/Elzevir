@@ -59,10 +59,12 @@
                data-parent="w{{ work.id }}" data-cord-label="{{ t.get("staff-cord-edition") }}"{% if instance.found %} aria-current="page"{% endif %}>
         <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-instance") }}{% if let Some(edition) = instance.edition %} • {{ edition }}{% endif %}</span>{% if instance.found %}<span class="canvas-here">{{ t.get("opac-canvas-here") }}</span>{% endif %}</div>
         <div class="instance-body">
-          {% if instance.found && !covers.is_empty() %}{% include "opac_record_covers.html" %}{% else if let Some(src) = instance.cover_image %}<img class="book-cover-image" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}<div class="book-cover cover-{{ instance.cover }}" aria-hidden="true"{% if (instance.found && !covers.is_empty()) || instance.cover_image.is_some() %} hidden{% endif %}>
+          {% if instance.found && !covers.is_empty() %}{% include "opac_record_covers.html" %}<div class="book-cover" aria-hidden="true" hidden>{{ instance.drawn()|safe }}
+            <span>{{ instance.title }}</span>
+          </div>{% else %}<div class="cover-stack card-cover"><div class="book-cover" aria-hidden="true">{{ instance.drawn()|safe }}
             <span>{{ instance.title }}</span>
             {% if let Some(isbn) = instance.isbn %}<span class="isbn-tag">ISBN<br>{{ isbn }}</span>{% endif %}
-          </div>
+          </div>{% if let Some(src) = instance.cover_image %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</div>{% endif %}
           <div class="field-list">
             <div class="field-row">
               <span class="field-label">{{ t.get("staff-field-title") }}</span>

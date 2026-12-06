@@ -12,6 +12,8 @@ mod board;
 mod contents;
 mod covers;
 pub use covers::{CoverRow, LinkRow, StaffCovers};
+mod drawn_cover;
+pub use drawn_cover::drawn_cover;
 mod due_notices;
 mod markdown;
 mod opac_account;
@@ -442,10 +444,10 @@ pub struct ResultLine {
 }
 
 impl ResultLine {
-    /// Which of the cover colours its placeholder gets, so neighbours differ.
+    /// Its drawn cover (docs/specs/catalog/covers.md, item 29).
     #[must_use]
-    pub const fn placeholder(&self) -> i64 {
-        self.instance.rem_euclid(4)
+    pub fn drawn(&self) -> String {
+        drawn_cover(&self.title)
     }
 
     /// CSS signal class of its call number pill: available, or the "on loan" tone when

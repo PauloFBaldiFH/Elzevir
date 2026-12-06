@@ -397,7 +397,6 @@ main:has(.opac-cards) { max-width: 64rem; }
 }
 .opac-hit:hover { border-color: var(--work-accent); }
 .opac-hit-cover { width: 48px; min-width: 48px; height: 68px; font-size: 0.45rem; }
-img.opac-hit-cover { height: auto; max-height: 68px; object-fit: contain; object-position: top; border-radius: 4px; }
 .opac-hit-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .opac-hit .result-title { font-size: 1rem; font-weight: 700; color: var(--text-main); text-decoration: none; }
 .opac-hit .result-title:hover { text-decoration: underline; }
@@ -756,20 +755,25 @@ a.field-value:hover { text-decoration: underline; }
 .card .chip.more { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; font-weight: 700; }
 .instance-body { display: flex; gap: 12px; align-items: flex-start; }
 .book-cover {
+  position: relative; isolation: isolate; background: #1f2937;
   display: flex; flex-direction: column; justify-content: space-between;
   width: 54px; min-width: 54px; height: 80px; padding: 5px;
   overflow: hidden; border-radius: 6px;
   color: #fef2f2; text-align: center; font-size: 0.54rem; font-weight: 700; line-height: 1.2;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22);
 }
-.book-cover > span:first-child { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.book-cover > span:first-of-type { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+/* The drawn cover (covers.md, item 29): a pattern behind the title, made by the server. */
+.book-cover > .drawn-cover { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+/* A picture lies on the drawn cover, which shows until it loads and if it never does. */
+.cover-stack { position: relative; display: block; flex: none; }
+.cover-stack.card-cover { width: 54px; height: 80px; }
+.cover-stack > .book-cover { width: 100%; min-width: 0; height: 100%; font-size: inherit; }
+.cover-stack > .cover-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: top; border-radius: 4px; }
+.cover-stack.is-loaded > .book-cover { visibility: hidden; }
 .book-cover .isbn-tag { font-size: 0.48rem; font-weight: 400; opacity: 0.85; overflow-wrap: anywhere; }
-/* The placeholder waits behind a cover and shows when its picture does not load (covers.md, item 27). */
+/* The record's placeholder shows only when its picture does not load (covers.md, item 27). */
 .book-cover[hidden] { display: none; }
-.cover-0 { background: linear-gradient(135deg, #991b1b 0%, #450a0a 100%); }
-.cover-1 { background: linear-gradient(135deg, #1e3a8a 0%, #172554 100%); }
-.cover-2 { background: linear-gradient(135deg, #166534 0%, #052e16 100%); }
-.cover-3 { background: linear-gradient(135deg, #6b21a8 0%, #3b0764 100%); }
 .items-stack { list-style: none; display: flex; flex-direction: column; gap: 8px; padding: 0; margin: 0; }
 .item-pill {
   position: relative; z-index: 3;
@@ -857,7 +861,7 @@ a.chip-identifier:hover { text-decoration: underline; }
 .family-grid[data-focus] { --catalog-gap: 40px; }
 /* Columns beside the focused one show a glance: the badge and the first field. */
 .card.glance { padding: 10px; font-size: 0.82em; overflow-wrap: break-word; hyphens: auto; }
-.card.glance .field-label, .card.glance .field-row ~ .field-row, .card.glance .card-summary, .card.glance .book-cover, .card.glance .book-cover-image,
+.card.glance .field-label, .card.glance .field-row ~ .field-row, .card.glance .card-summary, .card.glance .book-cover, .card.glance .cover-stack,
 .card.glance .export-menu { display: none; }
 .card.glance .field-value { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 /* A click on a glance or a rail focuses its column first; its links work once focused. */
@@ -1915,7 +1919,6 @@ main:has(.content-reading) { max-width: 46rem; }
 }
 
 /* Covers (docs/specs/catalog/covers.md, items 9 to 11). */
-img.result-cover { background: var(--elzevir-color-border); }
 .record-cover { flex: 0 0 auto; margin: 0; }
 .record-cover > img { display: block; width: 12rem; max-width: 100%; height: auto; border-radius: 6px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22); }
 .record-other-covers { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0.5rem 0 0; }
@@ -1924,8 +1927,6 @@ img.result-cover { background: var(--elzevir-color-border); }
 .opac-canvas .record-cover > img { width: 7rem; }
 .opac-canvas .record-other-covers { gap: 0.35rem; max-width: 7rem; }
 .opac-canvas .record-other-covers img { width: 2.1rem; }
-.book-cover-image { width: 54px; min-width: 54px; height: auto; max-height: 80px; object-fit: contain; object-position: top; border-radius: 6px; }
-img.compact-cover { height: auto; max-height: 68px; object-fit: contain; object-position: top; border-radius: 4px; }
 .covers-record { font-weight: 600; }
 .covers-list { display: flex; flex-direction: column; gap: 0.75rem; list-style: none; padding: 0; }
 .cover-entry { display: flex; gap: 0.75rem; align-items: flex-start; }
