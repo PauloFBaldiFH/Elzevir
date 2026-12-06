@@ -14,7 +14,8 @@
    | Content | `content` | content name (`bf:content`) given by the description |
    | Carrier | `carrier` | carrier name (`bf:carrier`) |
    | Genre | `genre` | label of each `bf:genreForm` of the Work (LCGFT label for an IRI, complete BIBFRAME item 12) |
-   | Audience | `audience` | target audience as written (`521`), in full |
+   | Audience | `audience` | target audience as written (`521`), in full, and `maudience:` followed by the code of each `bf:intendedAudience` of the `maudience` list (`008/22`; [advanced search](advanced-search.md) item 25) |
+   | Supplementary content | `supplement` | code of each `bf:supplementaryContent` of the `msupplcont` list (`008/24-27` and `31`; advanced search item 27) |
    | Language | `language` | code of each language of the Work |
    | Subject | `subject` | heading of each Work subject, in full |
    | Year | `year` | first four consecutive digits in the publication date, from `1000` to `2999` |
@@ -36,7 +37,7 @@
    - the number of matching families;
    - a menu for each facet with values (`<details>`, with no script), each value with its name and family count. Clicking adds the filter, while a value already active is highlighted with no link. With 16 filters, no value can add another;
    - each active filter as a chip that removes only itself on click, and "Clear filters."
-9. Names for each value: the registered branch name, interface labels for content and carrier, the LC name for language, and genre, audience, subject, and year as they are in the index.
+9. Names for each value: the registered branch name, interface labels for content and carrier, the LC name for language, interface labels for a coded audience and a supplementary content, and genre, a written audience, subject, and year as they are in the index.
 10. The search form carries filters as hidden fields, so a new search keeps them. With filters, an entered code is just text (barcode scanning item 8 in [barcode scanning](barcode-scan.md) applies without filters).
 11. The strip appears in listing, search, and filtered search. It does not appear on the page for a scanned code (the family alone) or among the next page's rows. The next page carries the same filters.
 12. Facets for the whole catalog (no text and no filters), shown on every browse page, are cached by index reader generation and recalculated after each commit.

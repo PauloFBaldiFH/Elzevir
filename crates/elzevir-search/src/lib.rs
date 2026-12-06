@@ -240,6 +240,8 @@ impl TantivyIndex {
             (f.language, &source.languages),
             (f.branch, &source.branches),
             (f.genre, &source.genres),
+            (f.audience, &source.audiences),
+            (f.supplement, &source.supplements),
             (f.subject_heading, &source.subjects),
         ];
         for (field, values) in texts {
@@ -257,7 +259,6 @@ impl TantivyIndex {
             (f.summary, &source.summary),
             (f.date, &source.date),
             (f.classification, &source.classification),
-            (f.audience, &source.audience),
             (f.year, &source.year),
         ];
         for (field, value) in optional {
@@ -429,6 +430,7 @@ impl TantivyIndex {
             Facet::Carrier => f.carrier,
             Facet::Genre => f.genre,
             Facet::Audience => f.audience,
+            Facet::Supplement => f.supplement,
             Facet::Language => f.language,
             Facet::Subject => f.subject_heading,
             Facet::Year => f.year,
@@ -785,7 +787,8 @@ mod tests {
             languages: strings(languages),
             branches: strings(branches),
             genres: vec!["Novels".to_owned()],
-            audience: None,
+            audiences: Vec::new(),
+            supplements: Vec::new(),
             year: Some("1998".to_owned()),
             opac_hidden: false,
         }
@@ -897,6 +900,62 @@ mod tests {
             found_by_rows(&index, &[("q", "janeiro"), ("in", "place")]),
             [1]
         );
+    }
+
+    #[test]
+    fn coded_audiences_and_supplements_are_facets_with_or_inside() {
+        let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
+        let index = indexed(vec![
+            SearchDocument {
+                audiences: strings(&["Ensino médio.", "maudience:juv"]),
+                supplements: strings(&["bibliography", "index"]),
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                audiences: strings(&["maudience:adu"]),
+                supplements: strings(&["index"]),
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+            document(3, 3, None, &["por"], &["1"]),
+        ]);
+        let all = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: None,
+            sort: None,
+        };
+        let counts = index.facets(&all, SearchScope::Staff).unwrap();
+        assert_eq!(
+            values(&counts, Facet::Supplement),
+            [("index".to_owned(), 2), ("bibliography".to_owned(), 1)]
+        );
+        assert_eq!(
+            values(&counts, Facet::Audience),
+            [
+                ("Ensino médio.".to_owned(), 1),
+                ("maudience:adu".to_owned(), 1),
+                ("maudience:juv".to_owned(), 1)
+            ]
+        );
+        let found = |filters: &[Filter]| -> Vec<i64> {
+            let asked = SearchQuery { filters, ..all };
+            let mut ids: Vec<i64> = index
+                .search(&asked, SearchScope::Staff, 0, 10)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect();
+            ids.sort_unstable();
+            ids
+        };
+        // Two coded audiences are either; a supplement narrows them.
+        let either = Filter::parse([("audience", "maudience:juv"), ("audience", "maudience:adu")]);
+        assert_eq!(found(&either), [1, 2]);
+        let both = Filter::parse([("audience", "maudience:adu"), ("supplement", "index")]);
+        assert_eq!(found(&both), [2]);
+        assert_eq!(found(&Filter::parse([("supplement", "bibliography")])), [1]);
     }
 
     #[test]
