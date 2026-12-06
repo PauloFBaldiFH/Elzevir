@@ -7,8 +7,8 @@
 mod advanced_panel;
 mod staff_repository;
 pub use staff_repository::{
-    DepositCardFile, DepositCardVersion, DepositCardView, StaffDeposit, StaffDepositCard,
-    StaffDepositFile,
+    DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
+    StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
 mod appearance;
 mod board;

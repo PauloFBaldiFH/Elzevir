@@ -381,6 +381,37 @@ fn desk_instance(conn: &Connection, instance: r::InstanceId) -> r::Result<r::Des
     .ok_or(r::RepositoryError::InstanceNotFound)
 }
 
+/// Every version of a deposit's files, newest first within each file, with who uploaded
+/// it (stage 5, item 19).
+fn desk_versions(conn: &Connection, deposit: r::DepositId) -> r::Result<Vec<r::DeskVersion>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT v.file_id,v.seq,v.display_name,v.media_type,o.bytes,v.created_at,
+             v.actor,s.login,v.withdrawn_at IS NOT NULL
+             FROM repo_versions v JOIN repo_files f ON f.id=v.file_id
+             JOIN repo_objects o ON o.sha256=v.object_hash
+             LEFT JOIN staff_accounts s ON s.id=v.actor
+             WHERE f.deposit_id=?1 ORDER BY v.file_id,v.seq DESC",
+        )
+        .map_err(db)?;
+    let rows = stmt
+        .query_map([deposit.0.to_be_bytes()], |row| {
+            Ok(r::DeskVersion {
+                file: r::FileId(id(row, 0)?),
+                seq: unsigned(row.get(1)?)?,
+                display_name: row.get(2)?,
+                media_type: row.get(3)?,
+                bytes: unsigned(row.get(4)?)?,
+                at: row.get(5)?,
+                actor: StaffId(row.get(6)?),
+                login: row.get(7)?,
+                withdrawn: row.get(8)?,
+            })
+        })
+        .map_err(db)?;
+    rows.collect::<rusqlite::Result<_>>().map_err(db)
+}
+
 impl MetadataStore {
     /// Staff lookup includes drafts and withdrawn deposits.
     ///
@@ -416,6 +447,7 @@ impl MetadataStore {
                 .map_err(db)?;
             let collections = rows.collect::<rusqlite::Result<_>>().map_err(db)?;
             Ok(r::DeskView {
+                versions: desk_versions(&tx, deposit_id)?,
                 deposit,
                 title,
                 opac_visible,
