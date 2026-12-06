@@ -621,6 +621,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
     WebConfig {
         secure_cookies: !settings.insecure_cookies,
         iri_base: settings.iri_base.clone(),
+        public_address: settings.public_address.clone(),
         author_table: loaded.author_table.clone(),
         time_zone: loaded.time_zone.clone(),
         patrons_suspend_holds: loaded.patrons_suspend_holds,
@@ -753,10 +754,23 @@ fn web_app(
     })
 }
 
+/// The records the protocol servers (OAI-PMH, SRU, Z39.50) answer with: the store, with
+/// the configured public address only. A harvester keeps what it read, so a record must
+/// not change with the host name a request happened to use (deposit.md, item 26).
+fn public_catalog(
+    store: &Arc<ElzevirStore>,
+    settings: &server_config::Settings,
+) -> Arc<dyn elzevir_app::oai::OaiCatalog> {
+    Arc::new(elzevir_app::export::Addressed::new(
+        Arc::clone(store),
+        settings.public_address.clone(),
+    ))
+}
+
 /// The OAI-PMH repository and the SRU server that `[oai]` and `[sru]` turn on.
 fn public_services(
     loaded: &config::Loaded,
-    store: &Arc<ElzevirStore>,
+    catalog: &Arc<dyn elzevir_app::oai::OaiCatalog>,
     index: &Arc<TantivyIndex>,
     instance: &str,
 ) -> (
@@ -767,11 +781,11 @@ fn public_services(
         loaded
             .oai
             .as_ref()
-            .map(|settings| oai_config::repository(settings, store, instance)),
+            .map(|settings| oai_config::repository(settings, catalog, instance)),
         loaded
             .sru
             .as_ref()
-            .map(|settings| sru_config::server(settings, store, index, instance)),
+            .map(|settings| sru_config::server(settings, catalog, index, instance)),
     )
 }
 
@@ -785,7 +799,7 @@ struct Listeners {
 impl Listeners {
     fn open(
         loaded: &config::Loaded,
-        store: &Arc<ElzevirStore>,
+        (store, catalog): (&Arc<ElzevirStore>, &Arc<dyn elzevir_app::oai::OaiCatalog>),
         index: &Arc<TantivyIndex>,
         instance: &str,
     ) -> Result<Self, String> {
@@ -800,7 +814,7 @@ impl Listeners {
                 },
                 instance,
             )?,
-            _z3950: z3950_server::open(loaded.z3950.as_ref(), store, index, instance)?,
+            _z3950: z3950_server::open(loaded.z3950.as_ref(), catalog, index, instance)?,
         })
     }
 }
@@ -987,8 +1001,9 @@ fn serve_controlled(
         let drafts = loaded.draft_sources.clone();
         let authorities = loaded.authority_sources.clone();
         let background = Background::from(&loaded);
-        let (oai, sru) = public_services(&loaded, &store, &index, &instance);
-        let listeners = Listeners::open(&loaded, &store, &index, &instance)?;
+        let catalog = public_catalog(&store, settings);
+        let (oai, sru) = public_services(&loaded, &catalog, &index, &instance);
+        let listeners = Listeners::open(&loaded, (&store, &catalog), &index, &instance)?;
         let app = web_app(
             Arc::clone(&lock),
             &store,

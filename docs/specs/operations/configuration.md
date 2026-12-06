@@ -7,8 +7,13 @@
 2. The `[server]` section accepts `data_dir` (the institution
    directory), `listen` (IP and port, including IPv6 in brackets),
    `insecure_cookies` (boolean), `iri_base` (base for BIBFRAME
-   IRIs), and `lang` (`en` or `pt-BR`. `--lang`
-   takes precedence and the system language applies when neither is set).
+   IRIs), `public_address` (the address readers reach the server at,
+   such as `https://biblioteca.example`: `http://` or `https://`, a host,
+   an optional path, no query, fragment, user, space or trailing `/`, at
+   most 200 characters; the exports write a deposit's `856` with it, see
+   [deposit](../repository/deposit.md), item 26), and `lang` (`en` or
+   `pt-BR`. `--lang` takes precedence and the system language applies when
+   neither is set).
    The example file is `elzevir.example.toml`.
 3. Precedence is explicit CLI options, then the file, then internal defaults.
    `listen` defaults to `127.0.0.1:7390` (an available IANA

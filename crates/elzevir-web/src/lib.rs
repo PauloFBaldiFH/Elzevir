@@ -140,6 +140,10 @@ pub struct WebConfig {
     /// Where the IRIs of the BIBFRAME export start; the requested host's `/bibframe` when
     /// `None` (bibframe-completo.md, item 28b).
     pub iri_base: Option<String>,
+    /// The address readers reach the server at, which the staff's MARC downloads write a
+    /// deposit's `856` with; the requested host when `None`
+    /// (docs/specs/repository/deposit.md, item 26).
+    pub public_address: Option<String>,
     /// The library's author table, which the item grid's suggested call number reads
     /// (docs/specs/catalog/call-number.md); no suggestion without one.
     pub author_table: Option<Arc<AuthorTable>>,
@@ -183,6 +187,7 @@ impl Default for WebConfig {
             secure_cookies: true,
             session_idle: Duration::from_hours(8),
             iri_base: None,
+            public_address: None,
             author_table: None,
             time_zone: jiff::tz::TimeZone::UTC,
             patrons_suspend_holds: true,

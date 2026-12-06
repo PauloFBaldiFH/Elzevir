@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use clap::{Args, ValueEnum};
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput, CatalogReader};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::export::{ExportOptions, export_marc21, item_codes};
+use elzevir_app::export::{Addressed, ExportOptions, export_marc21, item_codes};
 use elzevir_app::import::{ImportOptions, ImportReport, Parallelism, import_marc21};
 use elzevir_app::import_detection::{Evidence, ImportFormat, MAX_DETECTION_BYTES, detect_format};
 use elzevir_app::koha_types::{self, TypeTranslationSource};
@@ -71,6 +71,10 @@ pub(crate) struct ExportArgs {
     /// `https://biblioteca.example/bibframe`; needed for `turtle` and `rdfxml`.
     #[arg(long)]
     iri_base: Option<String>,
+    /// The address readers reach the server at, such as `https://biblioteca.example`; the
+    /// MARC21 export writes each published deposit's `856` with it, none without it.
+    #[arg(long)]
+    public_address: Option<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -422,6 +426,15 @@ pub(crate) fn export(args: &ExportArgs) -> Result<(), String> {
         (Some(_), None) => return Err("--iri-base is needed for a BIBFRAME export".to_owned()),
         (_, base) => base.as_deref().map(IriBase::new),
     };
+    if let Some(address) = &args.public_address
+        && !crate::server_config::valid_public_address(address)
+    {
+        return Err(
+            "--public-address must be an http:// or https:// address without a query, \
+             fragment or trailing slash"
+                .to_owned(),
+        );
+    }
     let data = open_store(&args.data_dir)?;
     let mut out: BufWriter<Box<dyn Write>> = BufWriter::new(match &args.output {
         Some(path) => Box::new(
@@ -437,8 +450,9 @@ pub(crate) fn export(args: &ExportArgs) -> Result<(), String> {
         eprintln!("elzevir: {written} records exported");
         return Ok(());
     }
-    let report = export_marc21(&data.store, &mut out, &ExportOptions::default())
-        .map_err(|e| e.to_string())?;
+    let records = Addressed::new(&data.store, args.public_address.clone());
+    let report =
+        export_marc21(&records, &mut out, &ExportOptions::default()).map_err(|e| e.to_string())?;
     for failed in &report.failures {
         eprintln!(
             "elzevir: record {} not exported: {}",
