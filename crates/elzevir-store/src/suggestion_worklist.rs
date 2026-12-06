@@ -156,21 +156,31 @@ pub(crate) fn apply_batch(
     )))
 }
 
-/// The rows of `query`'s tab, newest first, and every tab's count (item 16).
+/// The filters of the worklist on the suggestion `s`: the search (item 25), with the found
+/// ids as a JSON array in `?1` (NULL without a search) and the card number in `?2`; the
+/// branch in `?3` and whether archived rows show in `?4`.
+const FILTERED: &str = "(?1 IS NULL OR s.id IN (SELECT value FROM json_each(?1))
+         OR s.patron_id IN (SELECT id FROM patrons WHERE cardnumber = ?2))
+     AND (?3 IS NULL OR s.branch_id = ?3) AND (?4 OR s.archived = 0)";
+
+/// The rows of `query`'s tab, newest first, and every tab's count (items 16 and 25).
 pub(crate) fn worklist(
     connection: &Connection,
-    query: WorklistQuery,
+    query: &WorklistQuery,
 ) -> rusqlite::Result<Worklist> {
     let branch = query.branch.map(|branch| branch.0);
-    let mut counted = connection.prepare_cached(
-        "SELECT status, count(*) FROM suggestions
-         WHERE (?1 IS NULL OR branch_id = ?1) AND (?2 OR archived = 0)
-         GROUP BY status",
-    )?;
+    let found_ids = query.search.as_ref().map(|search| {
+        let ids: Vec<String> = search.found.iter().map(|id| id.0.to_string()).collect();
+        format!("[{}]", ids.join(","))
+    });
+    let card = query.search.as_ref().map(|search| search.card.as_str());
+    // `FILTERED` is a constant of this module, never external text.
+    let mut counted = connection.prepare_cached(&format!(
+        "SELECT s.status, count(*) FROM suggestions s WHERE {FILTERED} GROUP BY s.status"
+    ))?;
+    let filters = params![found_ids, card, branch, query.archived];
     let found: Vec<(SuggestionStatus, u32)> = counted
-        .query_map(params![branch, query.archived], |row| {
-            Ok((status_at(row, 0)?, row.get(1)?))
-        })?
+        .query_map(filters, |row| Ok((status_at(row, 0)?, row.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?;
     let counts = SuggestionStatus::ALL
         .into_iter()
@@ -182,7 +192,7 @@ pub(crate) fn worklist(
             (status, count)
         })
         .collect();
-    let mut statement = connection.prepare_cached(
+    let mut statement = connection.prepare_cached(&format!(
         "SELECT s.id, s.title, s.author, s.isbn, s.format, p.id, p.surname,
                 p.first_name, p.cardnumber, b.name, s.suggested_on, a.login, s.staff_reason,
                 s.archived
@@ -190,12 +200,18 @@ pub(crate) fn worklist(
          LEFT JOIN patrons p ON p.id = s.patron_id
          LEFT JOIN branches b ON b.id = s.branch_id
          LEFT JOIN staff_accounts a ON a.id = s.manager_id
-         WHERE s.status = ?1 AND (?2 IS NULL OR s.branch_id = ?2) AND (?3 OR s.archived = 0)
-         ORDER BY s.suggested_on DESC, s.id DESC",
-    )?;
+         WHERE {FILTERED} AND s.status = ?5
+         ORDER BY s.suggested_on DESC, s.id DESC"
+    ))?;
     let rows = statement
         .query_map(
-            params![query.status.as_str(), branch, query.archived],
+            params![
+                found_ids,
+                card,
+                branch,
+                query.archived,
+                query.status.as_str()
+            ],
             row_of,
         )?
         .collect::<rusqlite::Result<_>>()?;

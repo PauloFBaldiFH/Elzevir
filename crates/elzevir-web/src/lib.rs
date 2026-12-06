@@ -226,6 +226,8 @@ pub struct AppState {
     suggestions: Option<Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
+    /// The acquisitions' search index, for the suggestion worklist's search box.
+    acquisitions: Option<Arc<dyn elzevir_app::acquisition_search::AcquisitionIndex>>,
     covers: Option<Arc<dyn elzevir_app::covers::CoverLibrary>>,
     /// The network for "Look for covers" (covers.md, item 33).
     cover_finder: Option<Arc<dyn elzevir_app::cover_lookup::search::choices::CoverFinder>>,
@@ -296,6 +298,7 @@ impl AppState {
             contents: None,
             suggestions: None,
             suggestion_settings: None,
+            acquisitions: None,
             covers: None,
             cover_finder: None,
             policy: security::policy(&config.cover_hosts),
@@ -490,6 +493,18 @@ impl AppState {
         suggestions: Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>,
     ) -> Self {
         self.suggestions = Some(suggestions);
+        self
+    }
+
+    /// Connects the acquisitions' search index (docs/specs/acquisitions/suggestions.md,
+    /// item 25). Without it the worklist's search box finds suggestions by card number
+    /// only.
+    #[must_use]
+    pub fn with_acquisitions_index(
+        mut self,
+        index: Arc<dyn elzevir_app::acquisition_search::AcquisitionIndex>,
+    ) -> Self {
+        self.acquisitions = Some(index);
         self
     }
 
