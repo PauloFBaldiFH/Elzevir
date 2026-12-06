@@ -3,6 +3,7 @@
 //! (docs/specs/serials/subscriptions.md, items 20 and 22).
 #![expect(
     clippy::unwrap_used,
+    clippy::panic,
     reason = "integration helpers fail the test on error"
 )]
 
