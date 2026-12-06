@@ -1995,11 +1995,17 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .serial-rule:has(input[value=per-unit]:checked) .serial-every, .serial-rule:has(input[value=every]:checked) .serial-per-unit { display: none; }
 /* Serial numbering patterns (docs/specs/serials/frequencies-and-patterns.md, item 18). */
 .serial-admin textarea { font-family: inherit; font-size: inherit; }
-.content-form input.serial-formula { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.serial-placeholders:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 4px; }
-.serial-placeholders .form-hint { margin: 0 4px 0 0; }
-.serial-chip { padding: 3px 9px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 999px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; cursor: pointer; }
-.serial-chip:hover { border-color: var(--elzevir-color-primary); }
+.serial-builder { margin: 10px 0 0; padding: 10px 14px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 8px; min-width: 0; }
+.serial-builder legend { font-weight: 600; padding: 0 4px; }
+.serial-builder > .form-hint { margin: 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.serial-builder-head, .serial-part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+.serial-builder-head { font-size: 0.85rem; font-weight: 600; }
+.serial-part label { display: block; min-width: 0; }
+.serial-part input, .serial-part select, .serial-tail input { width: 100%; box-sizing: border-box; }
+.serial-tail { display: grid; gap: 3px; font-size: 0.85rem; font-weight: 600; max-width: calc((100% - 8px) * 1 / 2.4); }
+.serial-formula-line { margin: 2px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.serial-formula-line code { color: var(--elzevir-color-text); }
+@media (max-width: 560px) { .serial-tail { max-width: none; } }
 .serial-counters { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 10px; margin-top: 12px; }
 .serial-counter { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 8px; align-content: start; min-width: 0; }
 .serial-counter legend { font-weight: 600; padding: 0 4px; }

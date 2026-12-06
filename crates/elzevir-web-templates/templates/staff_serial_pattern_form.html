@@ -17,13 +17,17 @@
   <label for="serial-description">{{ t.get("serial-field-description") }}</label>
   <textarea id="serial-description" name="description" rows="2" maxlength="500">{{ description }}</textarea>
   {% if refused_at == "description" %}{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}{% endif %}
-  <label for="serial-formula">{{ t.get("serial-field-formula") }}</label>
-  <input id="serial-formula" name="formula" type="text" maxlength="255" value="{{ formula }}" class="serial-formula" aria-describedby="serial-formula-hint"{% if let Some(hint) = formula_hint %} placeholder="{{ hint }}"{% else %} required{% endif %}>
-  <p class="form-hint" id="serial-formula-hint">{% if let Some(hint) = formula_hint %}{{ t.get_with("serial-formula-factory-hint", "formula", hint) }}{% else %}{{ t.get("serial-formula-hint") }}{% endif %}</p>
-  <div class="serial-placeholders" data-placeholders="serial-formula" hidden>
-    <span class="form-hint">{{ t.get("serial-insert") }}</span>
-    {% for word in placeholders %}<button type="button" class="serial-chip" data-insert="{{ "{" }}{{ word }}{{ "}" }}">{{ "{" }}{{ word }}{{ "}" }}</button>{% endfor %}
-  </div>
+  <fieldset class="serial-builder" aria-describedby="serial-builder-hint" data-formula-builder>
+    <legend>{{ t.get("serial-builder") }}</legend>
+    <p class="form-hint" id="serial-builder-hint">{{ t.get("serial-builder-hint") }}</p>
+    <div class="serial-builder-head" aria-hidden="true"><span>{{ t.get("serial-part-text") }}</span><span>{{ t.get("serial-part-value") }}</span></div>
+    {% for part in parts %}<div class="serial-part">
+      <label><span class="visually-hidden">{{ t.get_with("serial-part-text-of", "number", part.number.as_str()) }}</span><input type="text" name="part_text" value="{{ part.text }}" maxlength="100" data-part-text></label>
+      <label><span class="visually-hidden">{{ t.get_with("serial-part-value-of", "number", part.number.as_str()) }}</span><select name="part_value" data-part-value>{% for choice in part.choices %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}</select></label>
+    </div>{% endfor %}
+    <label class="serial-tail">{{ t.get("serial-part-tail") }}<input type="text" name="tail" value="{{ tail }}" maxlength="100" data-part-tail></label>
+    <p class="serial-formula-line">{{ t.get("serial-field-formula") }}: <code data-formula-preview>{{ formula }}</code></p>
+  </fieldset>
   {% if refused_at == "formula" %}{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}{% endif %}
   <div class="serial-counters">
   {% for counter in counters %}
