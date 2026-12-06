@@ -30,8 +30,8 @@
       <div class="search-field">
         {% block scope_chip %}<span class="active-scope tone-catalog" id="opac-scope-label" aria-hidden="true"><svg class="ico" focusable="false"><use href="/static/elzevir-icons.svg#bar-catalog"></use></svg><span>{{ t.get("opac-scope") }}</span></span>{% endblock %}
         <input class="search-input" id="q" name="q" type="search" value="{% block search_value %}{% endblock %}" maxlength="256" enterkeyhint="search" placeholder="{% block search_hint %}{{ t.get("opac-home-search-placeholder") }}{% endblock %}" aria-label="{{ t.get("opac-home-search-label") }}">
-        {# The advanced search, in the Catalog scope (docs/specs/catalog/advanced-search.md, item 38). #}
-        <a class="search-filter" href="/search?advanced=1" data-advanced aria-keyshortcuts="Alt+K" aria-label="{{ t.get("bar-advanced") }} (Alt+K)" title="{{ t.get("bar-advanced") }} · Alt+K"{% block filter_hidden %}{% endblock %}><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-filter"></use></svg></a>
+        {# The advanced search of the scope chosen (docs/specs/catalog/advanced-search.md, item 38; deposit.md, stage 5, item 22). #}
+        <a class="search-filter" href="{% block filter_href %}/search?advanced=1{% endblock %}" data-advanced aria-keyshortcuts="Alt+K" aria-label="{{ t.get("bar-advanced") }} (Alt+K)" title="{{ t.get("bar-advanced") }} · Alt+K"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-filter"></use></svg></a>
         <button type="submit" class="search-submit" aria-label="{{ t.get("opac-home-search-button") }}" title="{{ t.get("opac-home-search-button") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-search"></use></svg></button>
       </div>
       {% block search_kept %}{% endblock %}
