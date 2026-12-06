@@ -242,6 +242,8 @@ impl TantivyIndex {
             (f.genre, &source.genres),
             (f.audience, &source.audiences),
             (f.supplement, &source.supplements),
+            (f.original_language, &source.original_languages),
+            (f.collection, &source.collections),
             (f.subject_heading, &source.subjects),
         ];
         for (field, values) in texts {
@@ -431,6 +433,9 @@ impl TantivyIndex {
             Facet::Genre => f.genre,
             Facet::Audience => f.audience,
             Facet::Supplement => f.supplement,
+            Facet::OriginalLanguage => f.original_language,
+            Facet::Location => f.location,
+            Facet::Collection => f.collection,
             Facet::Language => f.language,
             Facet::Subject => f.subject_heading,
             Facet::Year => f.year,
@@ -789,6 +794,8 @@ mod tests {
             genres: vec!["Novels".to_owned()],
             audiences: Vec::new(),
             supplements: Vec::new(),
+            original_languages: Vec::new(),
+            collections: Vec::new(),
             year: Some("1998".to_owned()),
             opac_hidden: false,
         }
@@ -956,6 +963,67 @@ mod tests {
         let both = Filter::parse([("audience", "maudience:adu"), ("supplement", "index")]);
         assert_eq!(found(&both), [2]);
         assert_eq!(found(&Filter::parse([("supplement", "bibliography")])), [1]);
+    }
+
+    #[test]
+    fn original_language_location_and_collection_are_facets() {
+        let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
+        let index = indexed(vec![
+            SearchDocument {
+                original_languages: strings(&["eng"]),
+                locations: strings(&["4"]),
+                collections: strings(&["7"]),
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                original_languages: strings(&["fre"]),
+                locations: strings(&["4", "5"]),
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+        ]);
+        let all = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: None,
+            sort: None,
+        };
+        let counts = index.facets(&all, SearchScope::Staff).unwrap();
+        assert_eq!(
+            values(&counts, Facet::OriginalLanguage),
+            [("eng".to_owned(), 1), ("fre".to_owned(), 1)]
+        );
+        assert_eq!(
+            values(&counts, Facet::Location),
+            [("4".to_owned(), 2), ("5".to_owned(), 1)]
+        );
+        assert_eq!(values(&counts, Facet::Collection), [("7".to_owned(), 1)]);
+        let narrowed = Filter::parse([("location", "5"), ("original_language", "fre")]);
+        let asked = SearchQuery {
+            filters: &narrowed,
+            ..all
+        };
+        let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        assert_eq!(
+            found
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect::<Vec<_>>(),
+            [2]
+        );
+        let collected = Filter::parse([("collection", "7")]);
+        let asked = SearchQuery {
+            filters: &collected,
+            ..all
+        };
+        assert_eq!(
+            index
+                .search(&asked, SearchScope::Staff, 0, 10)
+                .unwrap()
+                .total,
+            1
+        );
     }
 
     #[test]

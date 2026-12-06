@@ -63,6 +63,19 @@ Evidence for step b2 (items 25 to 28):
 - `elzevir-web` (unit and `tests/staff_catalog.rs`): coded audiences and supplementary contents are named in English and Portuguese, a written audience stays as written, an unknown code stays a code; the panel shows the genre group with its chosen value.
 - `elzevir-store` (`tests/advanced_fields.rs`): a fictional book with `008/22` `j`, `24` `b`, `31` `1`, `33` `1` and `34` `b` gives the juvenile audience, bibliography and index, fiction and biographies.
 
+### Language of the original, shelving location and collection (step b3)
+
+29. **Language of the original** (`Idioma original`) is a new facet, `original_language`: the code of each `bf:language` of the Work whose `bf:Language` names the part `original` (`041 $h`), named as the language facet names its codes. Koha's `language-original` index. The language facet keeps the languages of the text (`041 $a`).
+30. **Shelving location** (`Localização`) is the facet `location`: the number of each Item's shelving place, distinct, named by the place's registered name. **Collection** (`Coleção`) is a new facet, `collection`: the number of each Item's collection, named the same way. A name that two branches use for different places is followed by the branch's name, so the two stay apart. Koha's `mc-loc` and `mc-ccode` limits, which name Koha codes; Elzevir's places are the registered rows a Koha switch maps those codes to ([MARC21 mapping](marc21-mapping.md) §1.4).
+31. The panel shows language of the original after language, and shelving location and collection after branch; the strip shows the three after language and branch. A place or collection deleted from the registry since the Item was indexed is named by its number.
+
+Evidence for step b3 (items 29 to 31):
+
+- `elzevir-app` (unit): `description::original_languages` keeps the language parts named `original`, each once, and leaves out the other parts.
+- `elzevir-search` (unit): language of the original, shelving location and collection are counted as facets and narrow the search together.
+- `elzevir-web` (unit): a place shared by name with another branch is followed by its branch, a place alone is not, a place no longer registered is its number, and a language of the original is named as a language.
+- `elzevir-store` (`tests/advanced_fields.rs` and `tests/batch.rs`): a fictional record with `041 $a por $h eng` gives Portuguese as its language and English as its original; Items moved to a shelving place and a collection read both back, as the index's document does.
+
 ## 2. Origin in Koha
 
 `catalogue/search.pl` with `advsearch.tt` (rows of `idx`, `q` and `op`), `search_indexes.inc` (the indexes), `resort_form.inc` (sort), and `C4::Search::buildQuery` or `Koha::SearchEngine::Elasticsearch::QueryBuilder::build_query_compat`, which joins the rows into one query string and the limits with `AND`, OR-ing the values of one limit field (`_join_queries`), and reads `yr,st-numeric` as a year or a range (`_fix_limit_special_cases`). The oracle runs Zebra.
