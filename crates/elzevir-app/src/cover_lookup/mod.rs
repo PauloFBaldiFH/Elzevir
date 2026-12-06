@@ -10,7 +10,8 @@ use elzevir_domain::catalog::{InstanceId, isbn10, isbn13};
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::covers::{CoverError, CoverSource, PreparedCover, prepare};
+use crate::cover_sketch::CoverSketch;
+use crate::covers::{CoverError, CoverSource, PreparedCover, prepare, sketch};
 
 /// Instances looked up together (spec, item 21).
 pub const LOOKUP_BATCH: usize = 50;
@@ -173,11 +174,13 @@ const AMAZON_SMALL: &str = ".01.TZZZZZZZ.jpg";
 
 /// The address of an Instance's cover at Google Books or Amazon, which the reader's
 /// browser loads; built only from an address of the source's own host, made only of the
-/// characters an address of that kind has.
+/// characters an address of that kind has. It may carry the sketch of the picture the
+/// run saw there (spec, item 29).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct CoverLink {
     source: LinkSource,
     address: String,
+    sketch: Option<CoverSketch>,
 }
 
 impl CoverLink {
@@ -192,6 +195,7 @@ impl CoverLink {
         (plain && !query.is_empty() && address.len() <= 512).then(|| Self {
             source: LinkSource::Google,
             address: address.to_owned(),
+            sketch: None,
         })
     }
 
@@ -205,6 +209,7 @@ impl CoverLink {
         valid.then(|| Self {
             source: LinkSource::Amazon,
             address: format!("{AMAZON_COVERS}{isbn10}{AMAZON_MEDIUM}"),
+            sketch: None,
         })
     }
 
@@ -220,6 +225,18 @@ impl CoverLink {
             ),
             _ => None,
         }
+    }
+
+    /// The link with `sketch`.
+    #[must_use]
+    pub fn with_sketch(self, sketch: Option<CoverSketch>) -> Self {
+        Self { sketch, ..self }
+    }
+
+    /// The sketch of its picture, when the run saw it (spec, item 29).
+    #[must_use]
+    pub const fn sketch(&self) -> Option<&CoverSketch> {
+        self.sketch.as_ref()
     }
 
     /// Its source.
@@ -475,7 +492,28 @@ pub fn amazon(fetch: &mut dyn Fetch, isbn: &str) -> Result<Option<CoverLink>, Ru
     }
     let jpeg = crate::content_images::ImageType::sniff(&answer.body)
         == Some(crate::content_images::ImageType::Jpeg);
-    Ok((answer.status == 200 && jpeg).then_some(link))
+    Ok((answer.status == 200 && jpeg).then(|| link.with_sketch(sketch(&answer.body))))
+}
+
+/// `link` with the sketch of its list picture, which costs one more request; a link whose
+/// picture does not come is kept without one (spec, item 29).
+///
+/// # Errors
+/// The [`RunStop`] that ends the run.
+pub fn sketched(fetch: &mut dyn Fetch, link: CoverLink) -> Result<CoverLink, RunStop> {
+    let answer = fetch.get(
+        &link.thumbnail_url(),
+        crate::content_images::MAX_IMAGE_BYTES,
+    )?;
+    if refused(answer.status) {
+        return Err(RunStop::Refused);
+    }
+    let drawn = if answer.status == 200 {
+        sketch(&answer.body)
+    } else {
+        None
+    };
+    Ok(link.with_sketch(drawn))
 }
 
 /// Looks one batch up in `sources`, in their order, each asked only for the Instances
@@ -514,7 +552,10 @@ pub fn look_up(
                 fill(&mut looked, |entry| found.get(&entry.instance).cloned());
             }
             OutsideSource::Google => {
-                let links = google(fetch, &missing)?;
+                let mut links = BTreeMap::new();
+                for (isbn, link) in google(fetch, &missing)? {
+                    links.insert(isbn, sketched(fetch, link)?);
+                }
                 fill(&mut looked, |entry| {
                     links.get(&entry.isbn).cloned().map(FoundCover::Link)
                 });

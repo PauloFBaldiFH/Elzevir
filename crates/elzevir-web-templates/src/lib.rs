@@ -13,7 +13,9 @@ mod contents;
 mod covers;
 pub use covers::{CoverRow, LinkRow, StaffCovers};
 mod drawn_cover;
+mod sketched_cover;
 pub use drawn_cover::drawn_cover;
+pub use sketched_cover::sketched_cover;
 mod due_notices;
 mod markdown;
 mod opac_account;
@@ -446,13 +448,22 @@ pub struct ResultLine {
     /// The address of its main cover's thumbnail, when it has one
     /// (docs/specs/catalog/covers.md, item 9).
     pub cover: Option<String>,
+    /// The sketch of its main cover, when the server kept one (covers.md, item 29).
+    pub sketch: Option<String>,
 }
 
 impl ResultLine {
-    /// Its drawn cover (docs/specs/catalog/covers.md, item 29).
+    /// What lies under its cover: the sketch of the cover, else the drawing made from its
+    /// title (docs/specs/catalog/covers.md, item 29).
     #[must_use]
     pub fn drawn(&self) -> String {
-        drawn_cover(&self.title)
+        backdrop(self.sketch.as_deref(), &self.title)
+    }
+
+    /// Whether [`Self::drawn`] is the cover's own sketch.
+    #[must_use]
+    pub fn sketched(&self) -> bool {
+        self.sketch.as_deref().and_then(sketched_cover).is_some()
     }
 
     /// CSS signal class of its call number pill: available, or the "on loan" tone when
@@ -668,6 +679,22 @@ pub struct CoverLink {
     pub image: String,
     /// The address of its thumbnail.
     pub thumbnail: String,
+    /// The size of its image, or of a usual cover when it is not known, so the page keeps
+    /// its place before it loads.
+    pub size: (u32, u32),
+    /// Its sketch, as the server kept it (docs/specs/catalog/covers.md, item 29).
+    pub sketch: Option<String>,
+}
+
+impl CoverLink {
+    /// The size of a cover whose image the server never saw: 2 by 3, as most books.
+    pub const USUAL_SIZE: (u32, u32) = (400, 600);
+
+    /// Its sketch drawn, when it has one.
+    #[must_use]
+    pub fn sketched(&self) -> Option<String> {
+        self.sketch.as_deref().and_then(sketched_cover)
+    }
 }
 
 /// One file of the "Digital files" block of a record.
@@ -760,6 +787,15 @@ pub struct PendingChip {
     pub module: &'static str,
     /// The count in words.
     pub text: String,
+}
+
+/// The sketch of a cover when there is a valid one, else the drawing made from `title`
+/// (docs/specs/catalog/covers.md, item 29).
+#[must_use]
+pub fn backdrop(sketch: Option<&str>, title: &str) -> String {
+    sketch
+        .and_then(sketched_cover)
+        .unwrap_or_else(|| drawn_cover(title))
 }
 
 #[cfg(test)]

@@ -482,6 +482,8 @@ pub struct InstanceLine {
     /// The address of its main cover's thumbnail, when it has one
     /// (docs/specs/catalog/covers.md, item 11).
     pub cover_image: Option<String>,
+    /// The sketch of its main cover, when the server kept one (covers.md, item 29).
+    pub cover_sketch: Option<String>,
     /// Items in all.
     pub items: usize,
     /// How many Items show each signal, in the order the listing counts them.
@@ -493,10 +495,20 @@ pub struct InstanceLine {
 }
 
 impl InstanceLine {
-    /// Its drawn cover (docs/specs/catalog/covers.md, item 29).
+    /// What lies under its cover: the sketch of the cover, else the drawing made from its
+    /// title (docs/specs/catalog/covers.md, item 29).
     #[must_use]
     pub fn drawn(&self) -> String {
-        crate::drawn_cover(&self.title)
+        crate::backdrop(self.cover_sketch.as_deref(), &self.title)
+    }
+
+    /// Whether [`Self::drawn`] is the cover's own sketch.
+    #[must_use]
+    pub fn sketched(&self) -> bool {
+        self.cover_sketch
+            .as_deref()
+            .and_then(crate::sketched_cover)
+            .is_some()
     }
 
     /// The first [`COMPACT_PILLS`] pills, for the compact card.
@@ -650,6 +662,7 @@ mod tests {
             icon: "content-text",
             found: false,
             cover_image: None,
+            cover_sketch: None,
             items: 7,
             signals: Vec::new(),
             pills: (1..=5).map(pill).collect(),

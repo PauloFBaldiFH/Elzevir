@@ -7,6 +7,7 @@ use elzevir_app::commands::WriteRefusal;
 use elzevir_app::cover_lookup::{
     CoverCandidate, CoverCandidates, CoverLink, FoundCover, LastLookup, Looked,
 };
+use elzevir_app::cover_sketch::CoverSketch;
 use elzevir_app::covers::CoverError;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use jiff::Timestamp;
@@ -80,7 +81,7 @@ pub(crate) fn keep(
 }
 
 /// Keeps `link` as the outside address of `instance`, with a new version for the
-/// Instance when the address changed.
+/// Instance when the address or its sketch changed.
 fn link_to(
     connection: &Connection,
     instance: InstanceId,
@@ -88,17 +89,19 @@ fn link_to(
     at: Timestamp,
 ) -> rusqlite::Result<()> {
     let changed = connection.execute(
-        "INSERT INTO cover_links (instance_id, source, address, found_at)
-         VALUES (?1, ?2, ?3, ?4)
+        "INSERT INTO cover_links (instance_id, source, address, found_at, sketch)
+         VALUES (?1, ?2, ?3, ?4, ?5)
          ON CONFLICT (instance_id) DO UPDATE SET
              source = excluded.source, address = excluded.address,
-             found_at = excluded.found_at
-         WHERE source <> excluded.source OR address <> excluded.address",
+             found_at = excluded.found_at, sketch = excluded.sketch
+         WHERE source <> excluded.source OR address <> excluded.address
+            OR sketch IS NOT excluded.sketch",
         params![
             instance.0,
             link.source().as_str(),
             link.address(),
-            at.as_second()
+            at.as_second(),
+            link.sketch().map(CoverSketch::as_str)
         ],
     )?;
     if changed > 0 {

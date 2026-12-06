@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::cover_lookup::CoverLink;
+use elzevir_app::cover_sketch::CoverSketch;
 use elzevir_app::covers::{
     CoverCommand, CoverError, CoverFile, CoverFormat, CoverId, CoverLibrary, CoverOutput,
     CoverRefusal, CoverSize, CoverSource, CoverSummary, MAX_COVERS, PreparedCover, ShownCover,
@@ -180,10 +181,10 @@ pub(crate) fn add(
         .execute(
             "INSERT INTO covers (instance_id, position, source, open_library_number, media_type,
                  image, image_width, image_height, thumbnail, thumbnail_width,
-                 thumbnail_height, added_by, added_at)
+                 thumbnail_height, added_by, added_at, sketch)
              VALUES (?1, (SELECT coalesce(max(position), 0) + 1 FROM covers
                           WHERE instance_id = ?1),
-                     ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                     ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
             params![
                 instance.0,
                 source,
@@ -196,7 +197,8 @@ pub(crate) fn add(
                 thumbnail.width,
                 thumbnail.height,
                 author.map(|author| author.0),
-                at.as_second()
+                at.as_second(),
+                cover.sketch().as_str()
             ],
         )
         .map_err(StoreError::from)?;
@@ -254,7 +256,7 @@ impl CoverLibrary for ElzevirStore {
         self.readers()
             .read(|c| {
                 c.prepare(
-                    "SELECT id, source, open_library_number, image_width, image_height
+                    "SELECT id, source, open_library_number, image_width, image_height, sketch
                      FROM covers WHERE instance_id = ?1 ORDER BY position",
                 )?
                 .query_map(params![instance.0], |row| {
@@ -264,6 +266,7 @@ impl CoverLibrary for ElzevirStore {
                         source: source(&name, row.get(2)?)?,
                         width: row.get(3)?,
                         height: row.get(4)?,
+                        sketch: stored_sketch(row.get(5)?),
                     })
                 })?
                 .collect()
@@ -276,12 +279,20 @@ impl CoverLibrary for ElzevirStore {
             .read(|c| {
                 let kept = c
                     .query_row(
-                        "SELECT source, address FROM cover_links WHERE instance_id = ?1",
+                        "SELECT source, address, sketch FROM cover_links WHERE instance_id = ?1",
                         params![instance.0],
-                        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+                        |row| {
+                            Ok((
+                                row.get::<_, String>(0)?,
+                                row.get::<_, String>(1)?,
+                                row.get::<_, Option<String>>(2)?,
+                            ))
+                        },
                     )
                     .optional()?;
-                Ok(kept.and_then(|(source, address)| CoverLink::stored(&source, &address)))
+                Ok(kept.and_then(|(source, address, sketch)| {
+                    Some(CoverLink::stored(&source, &address)?.with_sketch(stored_sketch(sketch)))
+                }))
             })
             .map_err(|error| unavailable(&error))
     }
@@ -297,10 +308,10 @@ impl CoverLibrary for ElzevirStore {
         // main cover comes before an address (covers.md, item 27).
         let placeholders = vec!["?"; instances.len()].join(", ");
         let sql = format!(
-            "SELECT instance_id, id, NULL, NULL FROM covers
+            "SELECT instance_id, id, NULL, NULL, sketch FROM covers
              WHERE position = 1 AND instance_id IN ({placeholders})
              UNION ALL
-             SELECT instance_id, NULL, source, address FROM cover_links
+             SELECT instance_id, NULL, source, address, sketch FROM cover_links
              WHERE instance_id IN ({placeholders})
                AND NOT EXISTS (SELECT 1 FROM covers
                                WHERE covers.instance_id = cover_links.instance_id)"
@@ -316,18 +327,19 @@ impl CoverLibrary for ElzevirStore {
                             row.get::<_, Option<i64>>(1)?,
                             row.get::<_, Option<String>>(2)?,
                             row.get::<_, Option<String>>(3)?,
+                            stored_sketch(row.get(4)?),
                         ))
                     })?
                     .collect::<rusqlite::Result<Vec<_>>>()?;
                 Ok(rows
                     .into_iter()
-                    .filter_map(|(instance, cover, source, address)| {
+                    .filter_map(|(instance, cover, source, address, sketch)| {
                         let shown = match (cover, source, address) {
-                            (Some(cover), _, _) => ShownCover::Kept(CoverId(cover)),
+                            (Some(cover), _, _) => ShownCover::Kept(CoverId(cover), sketch),
                             // An address the rules no longer take is not shown.
-                            (None, Some(source), Some(address)) => {
-                                ShownCover::Outside(CoverLink::stored(&source, &address)?)
-                            }
+                            (None, Some(source), Some(address)) => ShownCover::Outside(
+                                CoverLink::stored(&source, &address)?.with_sketch(sketch),
+                            ),
                             _ => return None,
                         };
                         Some((instance, shown))
@@ -389,4 +401,9 @@ impl CoverLibrary for ElzevirStore {
             Err(failure) => Err(CoverError::Unavailable(failure.to_string())),
         }
     }
+}
+
+/// The sketch a row kept, checked again; one the rules no longer take is left out.
+fn stored_sketch(text: Option<String>) -> Option<CoverSketch> {
+    text.and_then(|text| CoverSketch::try_from(text).ok())
 }

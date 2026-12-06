@@ -61,7 +61,7 @@
         <div class="instance-body">
           {% if instance.found && !covers.is_empty() %}{% include "opac_record_covers.html" %}<div class="book-cover" aria-hidden="true" hidden>{{ instance.drawn()|safe }}
             <span>{{ instance.title }}</span>
-          </div>{% else %}<div class="cover-stack card-cover"><div class="book-cover" aria-hidden="true">{{ instance.drawn()|safe }}
+          </div>{% else %}<div class="cover-stack card-cover{% if instance.sketched() %} has-sketch{% endif %}"><div class="book-cover" aria-hidden="true">{{ instance.drawn()|safe }}
             <span>{{ instance.title }}</span>
             {% if let Some(isbn) = instance.isbn %}<span class="isbn-tag">ISBN<br>{{ isbn }}</span>{% endif %}
           </div>{% if let Some(src) = instance.cover_image %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</div>{% endif %}
