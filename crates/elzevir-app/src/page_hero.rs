@@ -170,6 +170,7 @@ impl From<&PageButton> for TypedButton {
             },
             text: button.destination.text().to_owned(),
             new_tab: button.new_tab,
+            ..Self::default()
         }
     }
 }

@@ -11,6 +11,7 @@ use elzevir_app::page_document::{
     ShortProblem, TypedBlock, TypedButton,
 };
 use elzevir_app::page_hero::{HeroFocus, HeroHeight, HeroTone, MAX_HERO_BUTTONS};
+use elzevir_app::page_links::{LinkStyle, MAX_LINK_ITEMS, PageIcon};
 use elzevir_web_templates::{BlockForm, ButtonForm, ContentChoice, I18n};
 use serde::de::DeserializeOwned;
 
@@ -83,6 +84,8 @@ fn block_field(block: &mut TypedBlock, field: &str, value: String) -> Result<(),
         "tone" => &mut block.tone,
         "height" => &mut block.height,
         "image" => &mut block.image,
+        "heading" => &mut block.heading,
+        "style" => &mut block.style,
         "focus" => &mut block.focus,
         _ => return Err(StatusCode::BAD_REQUEST),
     };
@@ -97,6 +100,8 @@ fn button_field(button: &mut TypedButton, field: &str, value: String) -> Result<
         "kind" => &mut button.kind,
         "page" => &mut button.page,
         "text" => &mut button.text,
+        "description" => &mut button.description,
+        "icon" => &mut button.icon,
         "newtab" => {
             button.new_tab = value == "1";
             return Ok(());
@@ -156,6 +161,7 @@ pub(crate) const fn type_key(kind: BlockType) -> &'static str {
     match kind {
         BlockType::Text => "contents-block-type-text",
         BlockType::Hero => "contents-block-type-hero",
+        BlockType::Links => "contents-block-type-links",
     }
 }
 
@@ -205,9 +211,18 @@ pub(crate) fn block_forms(t: &I18n, blocks: &[TypedBlock], pages: &[PageChoice])
         .map(|(index, block)| {
             let kind = BlockType::from_name(&block.kind).unwrap_or(BlockType::Text);
             let number = index + 1;
-            let slots = match kind {
-                BlockType::Text => 0,
-                BlockType::Hero => MAX_HERO_BUTTONS.max(block.buttons.len()),
+            // A Links block offers one empty slot past its items, and at least three, so
+            // an item is added without scripts (spec, item 18).
+            let (slots, legend) = match kind {
+                BlockType::Text => (0, "contents-button-legend"),
+                BlockType::Hero => (
+                    MAX_HERO_BUTTONS.max(block.buttons.len()),
+                    "contents-button-legend",
+                ),
+                BlockType::Links => (
+                    (block.buttons.len() + 1).clamp(3, MAX_LINK_ITEMS.max(block.buttons.len())),
+                    "contents-item-legend",
+                ),
             };
             let empty = TypedButton::default();
             BlockForm {
@@ -234,6 +249,12 @@ pub(crate) fn block_forms(t: &I18n, blocks: &[TypedBlock], pages: &[PageChoice])
                     t,
                 ),
                 image: block.image.clone(),
+                links_heading: block.heading.clone(),
+                styles: choices(
+                    LinkStyle::ALL.map(|style| (style.as_str(), style_key(style))),
+                    &block.style,
+                    t,
+                ),
                 focuses: choices(
                     HeroFocus::ALL.map(|focus| (focus.as_str(), focus_key(focus))),
                     &block.focus,
@@ -241,17 +262,49 @@ pub(crate) fn block_forms(t: &I18n, blocks: &[TypedBlock], pages: &[PageChoice])
                 ),
                 buttons: (0..slots)
                     .map(|slot| {
-                        button_form(
+                        let mut form = button_form(
                             t,
                             slot + 1,
                             block.buttons.get(slot).unwrap_or(&empty),
                             pages,
-                        )
+                        );
+                        form.legend = t.get_with(legend, "number", &(slot + 1).to_string());
+                        form
                     })
                     .collect(),
             }
         })
         .collect()
+}
+
+const fn style_key(style: LinkStyle) -> &'static str {
+    match style {
+        LinkStyle::Buttons => "contents-style-buttons",
+        LinkStyle::Tiles => "contents-style-tiles",
+        LinkStyle::List => "contents-style-list",
+    }
+}
+
+/// The Fluent key of an icon's name (spec, item 29).
+pub(crate) const fn icon_key(icon: PageIcon) -> &'static str {
+    match icon {
+        PageIcon::Book => "contents-icon-book",
+        PageIcon::Calendar => "contents-icon-calendar",
+        PageIcon::Clock => "contents-icon-clock",
+        PageIcon::News => "contents-icon-news",
+        PageIcon::Lists => "contents-icon-lists",
+        PageIcon::Repository => "contents-icon-repository",
+        PageIcon::Search => "contents-icon-search",
+        PageIcon::Patrons => "contents-icon-patrons",
+        PageIcon::Place => "contents-icon-place",
+        PageIcon::Phone => "contents-icon-phone",
+        PageIcon::Email => "contents-icon-email",
+        PageIcon::Wireless => "contents-icon-wireless",
+        PageIcon::Computer => "contents-icon-computer",
+        PageIcon::Form => "contents-icon-form",
+        PageIcon::Accessibility => "contents-icon-accessibility",
+        PageIcon::Children => "contents-icon-children",
+    }
 }
 
 const fn tone_key(tone: HeroTone) -> &'static str {
@@ -315,6 +368,20 @@ fn button_form(t: &I18n, number: usize, button: &TypedButton, pages: &[PageChoic
         ),
         pages: page_choices,
         text: button.text.clone(),
+        description: button.description.clone(),
+        icons: {
+            let mut icons = vec![ContentChoice {
+                value: String::new(),
+                label: t.get("contents-icon-none"),
+                selected: button.icon.is_empty(),
+            }];
+            icons.extend(PageIcon::ALL.into_iter().map(|icon| ContentChoice {
+                value: icon.as_str().to_owned(),
+                label: t.get(icon_key(icon)),
+                selected: icon.as_str() == button.icon,
+            }));
+            icons
+        },
         new_tab: button.new_tab,
         unavailable: unavailable.then(|| t.get("contents-destination-unavailable")),
     }
@@ -352,9 +419,13 @@ pub(crate) fn refusal_text(
     };
     let number = number.to_string();
     let kind = t.get(type_key(kind));
+    let in_item = match refusal.block {
+        Some((_, BlockType::Links)) => "contents-error-in-item",
+        _ => "contents-error-in-button",
+    };
     Some(match refusal.item {
         Some(button) => t.get_texts(
-            "contents-error-in-button",
+            in_item,
             &[
                 ("number", &number),
                 ("type", &kind),
@@ -379,11 +450,23 @@ const fn block_error_key(error: BlockFieldError) -> &'static str {
             (ShortField::Subtitle, ShortProblem::Empty) => "contents-error-subtitle-empty",
             (ShortField::Subtitle, ShortProblem::TooLong) => "contents-error-subtitle-long",
             (ShortField::Subtitle, ShortProblem::Control) => "contents-error-subtitle-control",
-            (ShortField::Label, ShortProblem::Empty) => "contents-error-label-empty",
+            (ShortField::Label | ShortField::ItemLabel, ShortProblem::Empty) => {
+                "contents-error-label-empty"
+            }
+            (ShortField::Label | ShortField::ItemLabel, ShortProblem::Control) => {
+                "contents-error-label-control"
+            }
             (ShortField::Label, ShortProblem::TooLong) => "contents-error-label-long",
-            (ShortField::Label, ShortProblem::Control) => "contents-error-label-control",
+            (ShortField::ItemLabel, ShortProblem::TooLong) => "contents-error-item-label-long",
+            (ShortField::Description, ShortProblem::Empty) => "contents-error-description-empty",
+            (ShortField::Description, ShortProblem::TooLong) => "contents-error-description-long",
+            (ShortField::Description, ShortProblem::Control) => {
+                "contents-error-description-control"
+            }
         },
         BlockFieldError::TooManyButtons => "contents-error-many-buttons",
+        BlockFieldError::TooManyItems => "contents-error-many-items",
+        BlockFieldError::NoItems => "contents-error-no-items",
         BlockFieldError::Image => "contents-error-hero-image",
         BlockFieldError::Destination(error) => match error {
             // No form sends an unknown kind; it is refused before it is named.
@@ -484,7 +567,7 @@ mod tests {
             Some(StatusCode::PAYLOAD_TOO_LARGE)
         );
         for body in [
-            "block-1-style=x",
+            "block-1-color=x",
             "block-x-text=a",
             "block-1=a",
             "add-type-a=text",
@@ -501,7 +584,7 @@ mod tests {
     }
 
     #[test]
-    fn every_key_the_block_editor_uses_is_translated() {
+    fn every_choice_of_the_block_editor_is_translated() {
         for lang in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
             for kind in BlockType::ALL {
                 assert!(lang.has(type_key(kind)));
@@ -518,7 +601,25 @@ mod tests {
             for focus in HeroFocus::ALL {
                 assert!(lang.has(focus_key(focus)));
             }
-            let fields = [ShortField::Title, ShortField::Subtitle, ShortField::Label];
+            for style in LinkStyle::ALL {
+                assert!(lang.has(style_key(style)));
+            }
+            for icon in PageIcon::ALL {
+                assert!(lang.has(icon_key(icon)));
+            }
+        }
+    }
+
+    #[test]
+    fn every_key_the_block_editor_uses_is_translated() {
+        for lang in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
+            let fields = [
+                ShortField::Title,
+                ShortField::Subtitle,
+                ShortField::Label,
+                ShortField::ItemLabel,
+                ShortField::Description,
+            ];
             let problems = [
                 ShortProblem::Empty,
                 ShortProblem::TooLong,
@@ -536,7 +637,12 @@ mod tests {
                 .into_iter()
                 .flat_map(|field| problems.map(|problem| BlockFieldError::Short(field, problem)))
                 .chain(destinations.map(BlockFieldError::Destination))
-                .chain([BlockFieldError::TooManyButtons, BlockFieldError::Image]);
+                .chain([
+                    BlockFieldError::TooManyButtons,
+                    BlockFieldError::Image,
+                    BlockFieldError::TooManyItems,
+                    BlockFieldError::NoItems,
+                ]);
             for error in errors {
                 assert!(lang.has(block_error_key(error)), "{error:?}");
             }
@@ -563,6 +669,14 @@ mod tests {
                 "contents-hero-tone",
                 "contents-hero-height",
                 "contents-hero-image",
+                "contents-item-legend",
+                "contents-links-heading",
+                "contents-links-style",
+                "contents-links-hint",
+                "contents-item-description",
+                "contents-item-icon",
+                "contents-icon-none",
+                "contents-error-in-item",
                 "contents-hero-image-hint",
                 "contents-hero-focus",
                 "contents-button-legend",

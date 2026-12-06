@@ -1904,6 +1904,7 @@ main:has(.content-form) { max-width: 52rem; }
 .pb-edit-button { display: grid; gap: 6px; margin: 4px 0 0; padding: 8px 10px 10px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 8px; min-width: 0; }
 .pb-edit-button legend { font-size: 0.88rem; font-weight: 700; padding: 0 4px; }
 .pb-edit-button .form-hint { margin: 0; }
+.pb-edit-row-single { display: grid; gap: 4px; margin: 0; max-width: 20rem; }
 .pb-edit-check { display: flex; align-items: center; gap: 6px; margin: 0; }
 .pb-unavailable { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.88rem; }
 /* Hero block (page-builder.md, item 15): the text sits on a solid layer of checked colors.
@@ -1936,6 +1937,25 @@ main:has(.content-form) { max-width: 52rem; }
 .pb-hero .pb-hero-image.pb-focus-bottom { object-position: center bottom; }
 .pb-has-image .pb-hero-body { padding: 18px 22px; border-radius: 12px; background: inherit; }
 .pb-has-image.pb-tone-light .pb-hero-body { background: var(--elzevir-color-surface); }
+/* Links block (page-builder.md, item 27): buttons in a row, tiles drawn as the staff
+   home's module cards in the library's accent, or a list. */
+.content-body .pb-links-heading { margin: 0 0 12px; font-size: 1.25rem; }
+.pb-links-items { margin: 0; padding: 0; list-style: none; }
+.pb-links-buttons .pb-links-items { display: flex; flex-wrap: wrap; gap: 10px; }
+.pb-links-buttons .pb-button { border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary); }
+.pb-links-buttons .pb-button.pb-button-main { background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.pb-links-tiles .pb-tile { height: 100%; }
+.pb-tile .module-name { font-size: 0.95rem; }
+.pb-tile .pb-link-description { color: var(--elzevir-color-muted); font-size: 0.85rem; font-weight: 400; }
+.pb-tile-label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pb-tile .pb-link-icon { color: var(--elzevir-color-muted); }
+.pb-links-list .pb-links-items li + li { border-top: 1px solid var(--elzevir-color-border); }
+.pb-list-link { display: flex; align-items: flex-start; gap: 12px; padding: 12px 4px; color: var(--elzevir-color-text); text-decoration: none; }
+.pb-list-icon { flex: none; width: 22px; height: 22px; margin-top: 1px; color: var(--elzevir-tone-catalog); fill: none; stroke: currentColor; }
+.pb-list-text { display: grid; gap: 2px; min-width: 0; }
+.pb-list-label { display: inline-flex; align-items: center; gap: 6px; color: var(--elzevir-color-primary); font-weight: 650; overflow-wrap: anywhere; }
+.pb-list-link:hover .pb-list-label, .pb-list-link:focus-visible .pb-list-label { text-decoration: underline; text-underline-offset: 3px; }
+.pb-list-link .pb-link-description { color: var(--elzevir-color-muted); font-size: 0.92rem; }
 .pb-link-icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; }
 @media (max-width: 699px) {
   .pb-hero { padding: 22px 18px; }
