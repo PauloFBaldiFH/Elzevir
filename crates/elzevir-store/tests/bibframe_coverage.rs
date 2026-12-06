@@ -592,3 +592,57 @@ fn the_report_counts_one_agent_in_two_contribution_roles() {
             .collect::<Vec<_>>()]
     );
 }
+
+#[test]
+fn two_native_subject_assignments_match_the_same_report_work_once() {
+    use elzevir_app::catalog::NewSubject;
+    use elzevir_app::reports::{ReportReader, studio::Cell};
+    use elzevir_domain::catalog::SubjectKind;
+
+    assert!(bibframe::property("subject").is_some());
+    let catalog = catalog();
+    let mut description = record(
+        "Subject membership",
+        None,
+        printed_book().0,
+        Description::default(),
+    );
+    description.subjects = ["Libraries", "Catalogs"]
+        .map(|heading| NewSubject {
+            kind: SubjectKind::Topic,
+            heading: heading.into(),
+            thesaurus: None,
+            subdivisions: Vec::new(),
+            name_parts: Vec::new(),
+            identifiers: Vec::new(),
+        })
+        .to_vec();
+    let CatalogOutput::Record { work, .. } = run(
+        &catalog.store,
+        CatalogCommand::AddRecord(Box::new(description)),
+    )
+    .unwrap() else {
+        panic!("expected a Work");
+    };
+    let db = rusqlite::Connection::open(&catalog.path).unwrap();
+    let ids: Vec<i64> = db
+        .prepare("SELECT subject_id FROM work_subjects WHERE work_id=?1 ORDER BY position")
+        .unwrap()
+        .query_map([work.0], |r| r.get(0))
+        .unwrap()
+        .collect::<rusqlite::Result<_>>()
+        .unwrap();
+    let [first, second] = ids.as_slice() else {
+        panic!("expected two subjects")
+    };
+    let result = catalog
+        .store
+        .inventory_preview(
+            &format!(
+                "SELECT work_id FROM works_v1 WHERE has_any_subject(work_id, :value, {second})"
+            ),
+            *first,
+        )
+        .unwrap();
+    assert_eq!(result.rows, [vec![Some(Cell::Integer(work.0))]]);
+}

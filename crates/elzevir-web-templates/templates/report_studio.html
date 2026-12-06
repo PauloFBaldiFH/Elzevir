@@ -81,6 +81,7 @@
 <label>{{ t.get("studio-find-operator") }} <input id="studio-operator-search" type="search" aria-controls="studio-palette" autocomplete="off"></label>
 <div class="studio-palette" id="studio-palette">
 {% for (value, key, symbol) in comparisons %}<button type="button" draggable="true" data-op="{{ value }}" data-symbol="{{ symbol }}">{{ t.get(key) }}</button>{% endfor %}
+{% if let Some((op, key)) = subject_filter %}<button type="button" draggable="true" data-op="{{ op }}">{{ t.get(key) }}</button>{% endif %}
 {% for (value, key) in [("and","studio-and"),("or","studio-or"),("not","studio-not")] %}
 <button type="button" draggable="true" data-op="{{ value }}">{{ t.get(key) }}</button>{% endfor %}
 </div>
@@ -145,7 +146,7 @@
 {% else if scope.live() %}<p>{{ t.get("studio-browse-end") }}</p>{% endif %}
 </section>{% endif %}
 <template id="studio-labels">
-{% for (role, key) in [("up","studio-up"),("down","studio-down"),("remove","studio-remove"),("apply","studio-apply"),("socket","studio-socket"),("field","studio-field"),("empty","studio-empty"),("invalid","studio-invalid-blocks")] %}
+{% for (role, key) in [("up","studio-up"),("down","studio-down"),("remove","studio-remove"),("apply","studio-apply"),("socket","studio-socket"),("field","studio-field"),("empty","studio-empty"),("invalid","studio-invalid-blocks"),("subjects","studio-subject-ids")] %}
 <span data-label="{{ role }}">{{ t.get(key) }}</span>{% endfor %}
 </template>
 <p role="status" id="studio-status"></p>

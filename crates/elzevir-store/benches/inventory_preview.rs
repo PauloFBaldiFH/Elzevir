@@ -17,7 +17,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args().find(|arg| {
         matches!(
             arg.as_str(),
-            "--bibliographic" | "--works" | "--instances" | "--contributions"
+            "--bibliographic" | "--works" | "--instances" | "--contributions" | "--subjects"
         )
     });
     let query = match mode.as_deref() {
@@ -28,6 +28,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         Some("--instances") => "SELECT has_items, count(*) FROM instances_v1 GROUP BY has_items",
         Some("--contributions") => {
             "SELECT is_primary, count(DISTINCT agent_id), count(*) FROM contributions_v1 GROUP BY is_primary"
+        }
+        Some("--subjects") => {
+            "SELECT has_items, count(*) FROM works_v1 WHERE has_any_subject(work_id,1,2) GROUP BY has_items"
         }
         _ => QUERY,
     };
@@ -47,11 +50,21 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
               INSERT INTO works(title) VALUES ('Synthetic');
               INSERT INTO instances(work_id,title) VALUES (1,'Synthetic');",
             )?;
-            if matches!(mode.as_deref(), Some("--works" | "--instances")) {
+            if matches!(
+                mode.as_deref(),
+                Some("--works" | "--instances" | "--subjects")
+            ) {
                 // The first parent carries all Items. The other parents are empty.
                 db.execute_batch("WITH RECURSIVE seq(n) AS (VALUES(2) UNION ALL SELECT n+1 FROM seq WHERE n<1001)
                      INSERT INTO works(title) SELECT 'Empty' FROM seq;
                      INSERT INTO instances(work_id,title) SELECT id,'Empty' FROM works WHERE id>1;")?;
+            }
+            if mode.as_deref() == Some("--subjects") {
+                db.execute_batch(
+                    "INSERT INTO subjects(kind,heading) VALUES(1,'First'),(1,'Second');
+                    INSERT INTO work_subjects SELECT id,0,1 FROM works;
+                    INSERT INTO work_subjects SELECT id,1,2 FROM works;",
+                )?;
             }
             if mode.as_deref() == Some("--contributions") {
                 db.execute(
