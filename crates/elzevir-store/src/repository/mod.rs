@@ -175,6 +175,8 @@ fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<Option<r::UploadReceipt>, Re
                 "INSERT INTO repo_deposits(id,instance_id,state,created_at) VALUES(?1,?2,'draft',?3)",
                 params![id.0.to_be_bytes(), instance.0, cmd.at],
             ).map_err(|e| constraint(e, r::RepositoryError::DepositAlreadyExists))?;
+            // The staff's index filters on the new draft state.
+            reindex(tx, *instance)?;
         }
         Action::Download(v) => {
             read::receipt(c, *v)?;

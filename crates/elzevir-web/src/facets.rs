@@ -204,6 +204,9 @@ const fn title_key(facet: Facet) -> &'static str {
         Facet::Language => "facet-language",
         Facet::Subject => "facet-subject",
         Facet::Year => "facet-year",
+        Facet::Deposit => "facet-deposit",
+        Facet::DigitalCollection => "facet-digital-collection",
+        Facet::FileFormat => "facet-file-format",
     }
 }
 
@@ -224,7 +227,19 @@ fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> String {
         Facet::Language => vocabulary::scheme("languages")
             .and_then(|scheme| scheme.concept(value))
             .map(|concept| concept.label.to_owned()),
-        Facet::Genre | Facet::Audience | Facet::Subject | Facet::Year => None,
+        Facet::Deposit => match value {
+            "draft" => Some(t.get("desk-draft")),
+            "published" => Some(t.get("desk-published")),
+            "withdrawn" => Some(t.get("desk-withdrawn")),
+            elzevir_app::search::ANY_DEPOSIT => Some(t.get("facet-deposit-any")),
+            _ => None,
+        },
+        Facet::Genre
+        | Facet::Audience
+        | Facet::Subject
+        | Facet::Year
+        | Facet::DigitalCollection
+        | Facet::FileFormat => None,
     };
     named.unwrap_or_else(|| value.to_owned())
 }
@@ -265,6 +280,8 @@ pub(crate) fn strip(
     let menus = counts
         .facets
         .into_iter()
+        // The repository's menus come with its scope on this screen (task 9.11, part f).
+        .filter(|(facet, _)| Facet::ALL.contains(facet))
         .map(|(facet, values)| FacetMenu {
             name: facet.name(),
             title_key: title_key(facet),

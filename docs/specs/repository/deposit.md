@@ -276,9 +276,15 @@ versions, audit, backup and the publication rules do not change.
     of the current public files of a published deposit. Version history,
     file labels, object contents and administrative data stay outside the
     index. The public filter of item 5 uses only published deposits.
+    Filters name them `f=deposit:…` (`any`, `draft`, `published`, `withdrawn`),
+    `f=digital_collection:…` and `f=file_format:…` (the groups of item 22). The
+    OPAC reads every `deposit` value as `published`. The repository facets are
+    counted only in a search with a `deposit` filter, and no typed field name
+    reaches the deposit fields.
 21. The `ReindexInstance` effect that a deposit command already commits keeps
-    the document current. The schema change rebuilds the index from the
-    outbox, as before.
+    the document current. Creating a draft and every change of state commit
+    it too, hidden Instances included, so the staff filter stays current. The
+    schema change rebuilds the index from the outbox, as before.
 
 ### Advanced search
 
