@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The lookups of covers in outside sources (docs/specs/catalog/covers.md, items 20 to
-//! 22): which Instances are candidates, and what a batch found.
+//! 27): which Instances are candidates, and what a batch found: kept covers and outside
+//! addresses.
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::cover_lookup::{CoverCandidate, CoverCandidates, LastLookup, Looked};
+use elzevir_app::cover_lookup::{
+    CoverCandidate, CoverCandidates, CoverLink, FoundCover, LastLookup, Looked,
+};
 use elzevir_app::covers::CoverError;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use jiff::Timestamp;
 use rusqlite::{Connection, params};
 
-use crate::covers::{add, order, settle};
+use crate::covers::{add, bump, order, settle};
 use crate::{CommandFailed, ElzevirStore, StoreError};
 
 /// Keeps when each Instance was looked up and by which ISBN, and the covers found for
@@ -42,9 +45,6 @@ pub(crate) fn keep(
                 params![looked.instance.0, looked.isbn, at.as_second()],
             )
             .map_err(StoreError::from)?;
-        let Some(found) = &looked.found else {
-            continue;
-        };
         // The library may have sent a cover while the run looked.
         if !order(connection, looked.instance)
             .map_err(StoreError::from)?
@@ -52,18 +52,59 @@ pub(crate) fn keep(
         {
             continue;
         }
-        let id = add(
-            connection,
-            looked.instance,
-            &found.cover,
-            found.source,
-            None,
-            at,
-        )?;
-        settle(connection, looked.instance, &[id]).map_err(StoreError::from)?;
-        kept += 1;
+        match &looked.found {
+            Some(FoundCover::Kept { cover, source }) => {
+                let id = add(connection, looked.instance, cover, *source, None, at)?;
+                settle(connection, looked.instance, &[id]).map_err(StoreError::from)?;
+                kept += 1;
+            }
+            Some(FoundCover::Link(link)) => {
+                link_to(connection, looked.instance, link, at).map_err(StoreError::from)?;
+                kept += 1;
+            }
+            // An address the source no longer has is dropped (covers.md, item 27).
+            None => {
+                let dropped = connection
+                    .execute(
+                        "DELETE FROM cover_links WHERE instance_id = ?1",
+                        params![looked.instance.0],
+                    )
+                    .map_err(StoreError::from)?;
+                if dropped > 0 {
+                    bump(connection, looked.instance).map_err(StoreError::from)?;
+                }
+            }
+        }
     }
     Ok(kept)
+}
+
+/// Keeps `link` as the outside address of `instance`, with a new version for the
+/// Instance when the address changed.
+fn link_to(
+    connection: &Connection,
+    instance: InstanceId,
+    link: &CoverLink,
+    at: Timestamp,
+) -> rusqlite::Result<()> {
+    let changed = connection.execute(
+        "INSERT INTO cover_links (instance_id, source, address, found_at)
+         VALUES (?1, ?2, ?3, ?4)
+         ON CONFLICT (instance_id) DO UPDATE SET
+             source = excluded.source, address = excluded.address,
+             found_at = excluded.found_at
+         WHERE source <> excluded.source OR address <> excluded.address",
+        params![
+            instance.0,
+            link.source().as_str(),
+            link.address(),
+            at.as_second()
+        ],
+    )?;
+    if changed > 0 {
+        bump(connection, instance)?;
+    }
+    Ok(())
 }
 
 fn candidates(

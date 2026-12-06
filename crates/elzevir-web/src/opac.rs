@@ -9,7 +9,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
-use elzevir_app::covers::CoverId;
+use elzevir_app::covers::ShownCover;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::opac::{self, CollectionValue, OpacScope, OpacSearch, RecordPage, ResultsPage};
 use elzevir_app::repository::{
@@ -228,7 +228,7 @@ fn search_url(query: &str, scope: OpacScope, collection: Option<DigitalCollectio
 fn results_page<'a>(
     state: &'a AppState,
     results: &'a ResultsPage,
-    covers: &BTreeMap<InstanceId, CoverId>,
+    covers: &BTreeMap<InstanceId, ShownCover>,
 ) -> OpacResults<'a> {
     let rows = results
         .rows
@@ -243,9 +243,7 @@ fn results_page<'a>(
             call_number: row.hit.call_number.clone(),
             items: row.items,
             available: row.available,
-            cover: covers
-                .get(&row.hit.instance)
-                .map(|cover| cover.thumbnail_url()),
+            cover: covers.get(&row.hit.instance).map(ShownCover::thumbnail_url),
         })
         .collect();
     let t = &state.inner.i18n;
@@ -338,13 +336,14 @@ pub(crate) async fn record_page(
     }
 }
 
-/// The covers of `id`, main cover first; covers that cannot be read leave the record
-/// without them, as the record stays readable (covers.md, item 10).
+/// The covers of `id`, main cover first, or else its outside address; covers that cannot
+/// be read leave the record without them, as the record stays readable (covers.md,
+/// items 10 and 27).
 fn record_covers(state: &AppState, id: InstanceId) -> Vec<CoverLink> {
     let Some(covers) = &state.covers else {
         return Vec::new();
     };
-    covers
+    let kept: Vec<CoverLink> = covers
         .covers(id)
         .unwrap_or_default()
         .into_iter()
@@ -352,6 +351,20 @@ fn record_covers(state: &AppState, id: InstanceId) -> Vec<CoverLink> {
             image: cover.id.url(),
             thumbnail: cover.id.thumbnail_url(),
         })
+        .collect();
+    if !kept.is_empty() {
+        return kept;
+    }
+    // Without a kept cover, the outside address shows (covers.md, item 27).
+    covers
+        .link(id)
+        .ok()
+        .flatten()
+        .map(|link| CoverLink {
+            image: link.url(),
+            thumbnail: link.thumbnail_url(),
+        })
+        .into_iter()
         .collect()
 }
 

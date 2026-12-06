@@ -49,6 +49,18 @@ impl OutsideSource {
         }
     }
 
+    /// The host the reader's browser loads this source's covers from, which the page
+    /// security policy allows; `None` for Open Library, whose covers the server keeps
+    /// (spec, item 12).
+    #[must_use]
+    pub const fn image_host(self) -> Option<&'static str> {
+        match self {
+            Self::OpenLibrary => None,
+            Self::Google => Some("https://books.google.com"),
+            Self::Amazon => Some("https://images-na.ssl-images-amazon.com"),
+        }
+    }
+
     /// The source `name` names, if any.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
@@ -117,11 +129,129 @@ impl CoverCandidate {
 
 /// A cover a source had for an Instance.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FoundCover {
-    /// Its two sizes.
-    pub cover: Box<PreparedCover>,
+pub enum FoundCover {
+    /// An image the server keeps (Open Library).
+    Kept {
+        /// Its two sizes.
+        cover: Box<PreparedCover>,
+        /// Its source.
+        source: CoverSource,
+    },
+    /// An address the reader's browser loads (Google Books or Amazon).
+    Link(CoverLink),
+}
+
+/// The source of an outside address (spec, items 25 and 26).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum LinkSource {
+    /// Google Books.
+    Google,
+    /// Amazon.
+    Amazon,
+}
+
+impl LinkSource {
+    /// The name the database keeps.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Google => "google",
+            Self::Amazon => "amazon",
+        }
+    }
+}
+
+/// Where Google Books' cover addresses start (spec, item 25).
+pub const GOOGLE_COVERS: &str = "https://books.google.com/books/content?";
+
+/// Where Amazon's cover addresses start (spec, item 26).
+pub const AMAZON_COVERS: &str = "https://images-na.ssl-images-amazon.com/images/P/";
+
+/// Amazon's size for the record page and for lists (spec, item 27).
+const AMAZON_MEDIUM: &str = ".01.MZZZZZZZ.jpg";
+const AMAZON_SMALL: &str = ".01.TZZZZZZZ.jpg";
+
+/// The address of an Instance's cover at Google Books or Amazon, which the reader's
+/// browser loads; built only from an address of the source's own host, made only of the
+/// characters an address of that kind has.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct CoverLink {
+    source: LinkSource,
+    address: String,
+}
+
+impl CoverLink {
+    /// Google's `thumbnail_url`, when it is a `books.google.com/books/content` address
+    /// (spec, item 25 and edge case 19).
+    #[must_use]
+    pub fn google(address: &str) -> Option<Self> {
+        let query = address.strip_prefix(GOOGLE_COVERS)?;
+        let plain = query
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b"-_.=&%".contains(&byte));
+        (plain && !query.is_empty() && address.len() <= 512).then(|| Self {
+            source: LinkSource::Google,
+            address: address.to_owned(),
+        })
+    }
+
+    /// Amazon's address of the cover of `isbn10` at the record's size (spec, item 26).
+    #[must_use]
+    pub fn amazon(isbn10: &str) -> Option<Self> {
+        let valid = isbn10.len() == 10
+            && isbn10
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || byte == b'X');
+        valid.then(|| Self {
+            source: LinkSource::Amazon,
+            address: format!("{AMAZON_COVERS}{isbn10}{AMAZON_MEDIUM}"),
+        })
+    }
+
+    /// The link the database kept, checked again.
+    #[must_use]
+    pub fn stored(source: &str, address: &str) -> Option<Self> {
+        match source {
+            "google" => Self::google(address),
+            "amazon" => Self::amazon(
+                address
+                    .strip_prefix(AMAZON_COVERS)?
+                    .strip_suffix(AMAZON_MEDIUM)?,
+            ),
+            _ => None,
+        }
+    }
+
     /// Its source.
-    pub source: CoverSource,
+    #[must_use]
+    pub const fn source(&self) -> LinkSource {
+        self.source
+    }
+
+    /// The address as kept.
+    #[must_use]
+    pub fn address(&self) -> &str {
+        &self.address
+    }
+
+    /// The address lists show: Google's `zoom=5`, Amazon's `TZZZZZZZ` (spec, item 27).
+    #[must_use]
+    pub fn thumbnail_url(&self) -> String {
+        match self.source {
+            LinkSource::Google => self.address.clone(),
+            LinkSource::Amazon => self.address.replace(AMAZON_MEDIUM, AMAZON_SMALL),
+        }
+    }
+
+    /// The address the record page shows: Google's `zoom=1`, Amazon's `MZZZZZZZ`
+    /// (spec, item 27).
+    #[must_use]
+    pub fn url(&self) -> String {
+        match self.source {
+            LinkSource::Google => self.address.replace("zoom=5", "zoom=1"),
+            LinkSource::Amazon => self.address.clone(),
+        }
+    }
 }
 
 /// What one lookup found.
@@ -254,7 +384,7 @@ pub fn open_library(
                 (image.status == 200)
                     .then(|| prepare(&image.body).ok())
                     .flatten()
-                    .map(|cover| FoundCover {
+                    .map(|cover| FoundCover::Kept {
                         cover: Box::new(cover),
                         source: CoverSource::OpenLibrary {
                             cover_number: number,
@@ -270,6 +400,140 @@ pub fn open_library(
         });
     }
     Ok(looked)
+}
+
+/// The Books API address of Google for `isbns`, as Koha's script asks it (spec, item 25).
+#[must_use]
+pub fn google_books_url(isbns: &[&str]) -> String {
+    let keys: Vec<String> = isbns.iter().map(|isbn| format!("ISBN:{isbn}")).collect();
+    format!(
+        "https://books.google.com/books?bibkeys={}&jscmd=viewapi",
+        keys.join(",")
+    )
+}
+
+/// The cover addresses a Google answer gives, by ISBN. The answer is JavaScript that
+/// assigns one JSON object; an address on another host is left out (edge case 19).
+///
+/// # Errors
+/// [`RunStop::Unreadable`] when the answer holds no such object.
+pub fn google_links(body: &[u8]) -> Result<BTreeMap<String, CoverLink>, RunStop> {
+    #[derive(Deserialize)]
+    struct Book {
+        thumbnail_url: Option<String>,
+    }
+    let start = body.iter().position(|&byte| byte == b'{');
+    let end = body.iter().rposition(|&byte| byte == b'}');
+    let object = match (start, end) {
+        (Some(start), Some(end)) if start < end => body.get(start..=end),
+        _ => None,
+    }
+    .ok_or(RunStop::Unreadable)?;
+    let books: BTreeMap<String, Book> =
+        serde_json::from_slice(object).map_err(|_| RunStop::Unreadable)?;
+    Ok(books
+        .into_iter()
+        .filter_map(|(key, book)| {
+            let isbn = key.strip_prefix("ISBN:")?.to_owned();
+            Some((isbn, CoverLink::google(&book.thumbnail_url?)?))
+        })
+        .collect())
+}
+
+/// Asks Google Books once for `batch` (spec, item 25).
+///
+/// # Errors
+/// The [`RunStop`] that ends the run.
+pub fn google(
+    fetch: &mut dyn Fetch,
+    batch: &[(InstanceId, String)],
+) -> Result<BTreeMap<String, CoverLink>, RunStop> {
+    let isbns: Vec<&str> = batch.iter().map(|(_, isbn)| isbn.as_str()).collect();
+    let answer = fetch.get(&google_books_url(&isbns), MAX_ANSWER_BYTES)?;
+    if refused(answer.status) {
+        return Err(RunStop::Refused);
+    }
+    if answer.status != 200 {
+        return Err(RunStop::Unreadable);
+    }
+    google_links(&answer.body)
+}
+
+/// Asks Amazon for the cover of `isbn`, an ISBN-10: its address when the answer is a
+/// JPEG, and `None` for its blank GIF or any other answer (spec, item 26, edge case 18).
+/// An ISBN-13, which has no Amazon address, asks nothing.
+///
+/// # Errors
+/// The [`RunStop`] that ends the run.
+pub fn amazon(fetch: &mut dyn Fetch, isbn: &str) -> Result<Option<CoverLink>, RunStop> {
+    let Some(link) = CoverLink::amazon(isbn) else {
+        return Ok(None);
+    };
+    let answer = fetch.get(link.address(), crate::content_images::MAX_IMAGE_BYTES)?;
+    if refused(answer.status) {
+        return Err(RunStop::Refused);
+    }
+    let jpeg = crate::content_images::ImageType::sniff(&answer.body)
+        == Some(crate::content_images::ImageType::Jpeg);
+    Ok((answer.status == 200 && jpeg).then_some(link))
+}
+
+/// Looks one batch up in `sources`, in their order, each asked only for the Instances
+/// still without a cover (spec, item 21).
+///
+/// # Errors
+/// The [`RunStop`] that ends the run; nothing of the batch is kept then.
+pub fn look_up(
+    fetch: &mut dyn Fetch,
+    sources: &[OutsideSource],
+    batch: &[(InstanceId, String)],
+) -> Result<Vec<Looked>, RunStop> {
+    let mut looked: Vec<Looked> = batch
+        .iter()
+        .map(|(instance, isbn)| Looked {
+            instance: *instance,
+            isbn: isbn.clone(),
+            found: None,
+        })
+        .collect();
+    for source in sources {
+        let missing: Vec<(InstanceId, String)> = looked
+            .iter()
+            .filter(|entry| entry.found.is_none())
+            .map(|entry| (entry.instance, entry.isbn.clone()))
+            .collect();
+        if missing.is_empty() {
+            break;
+        }
+        match source {
+            OutsideSource::OpenLibrary => {
+                let found: BTreeMap<InstanceId, FoundCover> = open_library(fetch, &missing)?
+                    .into_iter()
+                    .filter_map(|entry| Some((entry.instance, entry.found?)))
+                    .collect();
+                fill(&mut looked, |entry| found.get(&entry.instance).cloned());
+            }
+            OutsideSource::Google => {
+                let links = google(fetch, &missing)?;
+                fill(&mut looked, |entry| {
+                    links.get(&entry.isbn).cloned().map(FoundCover::Link)
+                });
+            }
+            OutsideSource::Amazon => {
+                for entry in looked.iter_mut().filter(|entry| entry.found.is_none()) {
+                    entry.found = amazon(fetch, &entry.isbn)?.map(FoundCover::Link);
+                }
+            }
+        }
+    }
+    Ok(looked)
+}
+
+/// Gives each lookup still without a cover what `found` has for it.
+fn fill(looked: &mut [Looked], found: impl Fn(&Looked) -> Option<FoundCover>) {
+    for entry in looked.iter_mut().filter(|entry| entry.found.is_none()) {
+        entry.found = found(entry);
+    }
 }
 
 /// The Instances without a cover that have ISBNs, for the run.

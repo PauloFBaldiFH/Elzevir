@@ -584,6 +584,12 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         enrolment_renewal_base: loaded.enrolment_renewal_base,
         patron_details: loaded.patron_details,
         numbers: loaded.numbers.clone(),
+        cover_hosts: loaded
+            .covers
+            .sources
+            .iter()
+            .filter_map(|source| source.image_host())
+            .collect(),
         ..WebConfig::default()
     }
 }

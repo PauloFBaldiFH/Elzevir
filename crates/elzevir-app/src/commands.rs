@@ -300,7 +300,7 @@ impl WriteCommand {
             Self::Cover(CoverCommand::MigrateKoha { batch, .. }) => AuditPayload::Registration {
                 rows: batch.covers.len(),
             },
-            // Only how many: the images come from Open Library (covers.md, item 22).
+            // Only how many: the covers come from the outside sources (covers.md, item 21).
             Self::Cover(CoverCommand::Looked { results, .. }) => AuditPayload::Registration {
                 rows: results.len(),
             },

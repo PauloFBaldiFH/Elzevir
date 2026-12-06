@@ -1762,7 +1762,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "GoogleJackets",
         default: "0",
-        field: None,
+        field: Some("[covers] sources"),
         secret: false,
     },
     KohaSyspref {
@@ -2668,7 +2668,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OPACAmazonCoverImages",
         default: "0",
-        field: None,
+        field: Some("[covers] sources"),
         secret: false,
     },
     KohaSyspref {
@@ -3364,7 +3364,7 @@ pub const KOHA_SYSPREFS: &[KohaSyspref] = &[
     KohaSyspref {
         name: "OpenLibraryCovers",
         default: "0",
-        field: None,
+        field: Some("[covers] sources"),
         secret: false,
     },
     KohaSyspref {

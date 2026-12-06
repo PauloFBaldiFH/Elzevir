@@ -763,6 +763,8 @@ a.field-value:hover { text-decoration: underline; }
 }
 .book-cover > span:first-child { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .book-cover .isbn-tag { font-size: 0.48rem; font-weight: 400; opacity: 0.85; overflow-wrap: anywhere; }
+/* The placeholder waits behind a cover and shows when its picture does not load (covers.md, item 27). */
+.book-cover[hidden] { display: none; }
 .cover-0 { background: linear-gradient(135deg, #991b1b 0%, #450a0a 100%); }
 .cover-1 { background: linear-gradient(135deg, #1e3a8a 0%, #172554 100%); }
 .cover-2 { background: linear-gradient(135deg, #166534 0%, #052e16 100%); }
