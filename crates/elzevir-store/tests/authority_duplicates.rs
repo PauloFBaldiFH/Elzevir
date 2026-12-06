@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The list of likely duplicate authorities and "Not the same" on the real store
-//! (docs/specs/catalog/authority-merge.md, items 17 and 18). Every name is fictional.
+//! The list of likely duplicate authorities, "Not the same", and the authority a refused
+//! rename names, on the real store (docs/specs/catalog/authority-merge.md, items 15, 17 and
+//! 18). Every name is fictional.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -337,4 +338,65 @@ fn not_the_same_names_existing_authorities_of_one_class() {
         })
         .unwrap();
     assert_eq!(marks, 0);
+}
+
+/// Item 15: a rename to another authority's heading names that authority, so the screen
+/// can offer to merge with it.
+#[test]
+fn a_rename_to_a_taken_heading_names_the_authority_that_has_it() {
+    use elzevir_app::catalog::{AgentChange, AgentUpdate, SubjectUpdate};
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    add(
+        &store,
+        "Contos de exemplo",
+        named(AgentKind::Person, "Ribeyro, Lia", &[]),
+        vec![topic("Hortas", &[]), topic("Jardins", &[])],
+    );
+    add(
+        &store,
+        "Diário",
+        named(AgentKind::Person, "Fontes, Caio", &[]),
+        Vec::new(),
+    );
+    let (LinkedAuthority::Agent(lia), LinkedAuthority::Agent(caio)) =
+        (agent(&store, "Ribeyro, Lia"), agent(&store, "Fontes, Caio"))
+    else {
+        panic!()
+    };
+    let rename = AgentUpdate {
+        agent: caio,
+        row_version: version(&store, LinkedAuthority::Agent(caio)),
+        changes: vec![AgentChange::Heading("Ribeyro, Lia".to_owned())],
+    };
+    assert_eq!(
+        refusal(submit(
+            &store,
+            CatalogCommand::UpdateAgent(Box::new(rename))
+        )),
+        CatalogRefusal::AgentHeadingTaken {
+            heading: "Ribeyro, Lia".to_owned(),
+            other: lia,
+        }
+    );
+    let (LinkedAuthority::Subject(hortas), LinkedAuthority::Subject(jardins)) =
+        (subject(&store, "Hortas"), subject(&store, "Jardins"))
+    else {
+        panic!()
+    };
+    let rename = SubjectUpdate {
+        subject: jardins,
+        row_version: version(&store, LinkedAuthority::Subject(jardins)),
+        changes: vec![AgentChange::Heading("Hortas".to_owned())],
+    };
+    assert_eq!(
+        refusal(submit(
+            &store,
+            CatalogCommand::UpdateSubject(Box::new(rename))
+        )),
+        CatalogRefusal::SubjectHeadingTaken {
+            heading: "Hortas".to_owned(),
+            other: hortas,
+        }
+    );
 }

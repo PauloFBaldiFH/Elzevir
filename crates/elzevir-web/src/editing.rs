@@ -327,6 +327,19 @@ struct Conflict {
 #[derive(Serialize)]
 struct Invalid {
     errors: Vec<FieldMessage>,
+    /// For a rename to another authority's heading, the merge dialog with that authority
+    /// chosen (docs/specs/catalog/authority-merge.md, item 15).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    merge: Option<MergeLink>,
+}
+
+/// "Merge with it…": the dialog of the renamed authority, the one that has the heading
+/// chosen to be kept.
+#[derive(Serialize)]
+struct MergeLink {
+    endpoint: String,
+    choose: String,
+    label: String,
 }
 
 /// `POST /equipe/acervo/obra/{id}`.
@@ -488,7 +501,11 @@ pub(crate) fn invalid(state: &AppState, errors: &[FieldError]) -> Response {
             message: t.get(error.message_key),
         })
         .collect();
-    (StatusCode::UNPROCESSABLE_ENTITY, Json(Invalid { errors })).into_response()
+    let invalid = Invalid {
+        errors,
+        merge: None,
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
 }
 
 /// The answer to a stored edit; `new_title` is the title of a new family, if any.
@@ -584,6 +601,11 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
 pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit) -> Response {
     let editor = Arc::clone(&state.inner.staff_ports.editor);
     let actor = session.identity.id;
+    let renamed = match &edit {
+        Edit::Agent(update) => Some(LinkedAuthority::Agent(update.agent)),
+        Edit::Subject(update) => Some(LinkedAuthority::Subject(update.subject)),
+        _ => None,
+    };
     let new_title = match &edit {
         Edit::NewRecord(record) => Some(record.work_title.clone()),
         Edit::NewRelatedWork(new) => Some(new.record.work_title.clone()),
@@ -623,6 +645,10 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
         Ok(Err(EditFailed::Refused(CatalogRefusal::HubWorksChanged(_)))) => {
             StatusCode::CONFLICT.into_response()
         }
+        Ok(Err(EditFailed::Refused(
+            refusal @ (CatalogRefusal::AgentHeadingTaken { .. }
+            | CatalogRefusal::SubjectHeadingTaken { .. }),
+        ))) => heading_taken(state, &refusal, renamed),
         Ok(Err(EditFailed::Refused(refusal))) => match field_refusal(&refusal) {
             Some((field, message_key)) => invalid(state, &[FieldError { field, message_key }]),
             None => (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
@@ -638,11 +664,43 @@ pub(crate) async fn apply(state: &AppState, session: &ActiveSession, edit: Edit)
     }
 }
 
+/// A rename refused because another authority has the heading: joining two authorities
+/// is a merge, not a rename (docs/specs/catalog/authorities.md). The message goes beside the
+/// field, with "Merge with it…" when the renamed authority is known (item 15).
+fn heading_taken(
+    state: &AppState,
+    refusal: &CatalogRefusal,
+    renamed: Option<LinkedAuthority>,
+) -> Response {
+    let t = &state.inner.i18n;
+    let (key, other) = match refusal {
+        CatalogRefusal::AgentHeadingTaken { other, .. } => {
+            ("edit-error-heading-taken", LinkedAuthority::Agent(*other))
+        }
+        CatalogRefusal::SubjectHeadingTaken { other, .. } => {
+            ("edit-error-subject-taken", LinkedAuthority::Subject(*other))
+        }
+        _ => return (StatusCode::UNPROCESSABLE_ENTITY, refusal.to_string()).into_response(),
+    };
+    let invalid = Invalid {
+        errors: vec![FieldMessage {
+            field: "heading",
+            key,
+            message: t.get(key),
+        }],
+        merge: renamed.map(|renamed| MergeLink {
+            endpoint: crate::authority_merge::endpoint(renamed),
+            choose: crate::authority_merge::chosen(other),
+            label: t.get("merge-with-it"),
+        }),
+    };
+    (StatusCode::UNPROCESSABLE_ENTITY, Json(invalid)).into_response()
+}
+
 /// The field a refusal belongs to and its message, for the refusals shown beside a field
 /// of the form or the dialog.
 const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'static str)> {
     Some(match refusal {
-        CatalogRefusal::SubjectHeadingTaken(_) => ("heading", "edit-error-subject-taken"),
         CatalogRefusal::SubdivisionsChanged(_) => ("heading", "edit-error-subdivisions"),
         CatalogRefusal::ItemAlreadyThere(_) => ("to", "move-already-there"),
         CatalogRefusal::InstanceAlreadyThere(_) => ("to", "move-instance-already-there"),
@@ -650,8 +708,6 @@ const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'stat
         CatalogRefusal::NotLinked(_) => ("works", "unlink-error-not-linked"),
         CatalogRefusal::NothingToUnlink => ("works", "unlink-error-nothing"),
         CatalogRefusal::AlreadyLinked(_) => ("link", "link-error-already-linked"),
-        // Joining two agents is a merge, not a rename (docs/specs/catalog/authorities.md).
-        CatalogRefusal::AgentHeadingTaken(_) => ("heading", "edit-error-heading-taken"),
         CatalogRefusal::MergeIntoItself => ("para", "merge-error-itself"),
         CatalogRefusal::MergeKindDiffers => ("para", "merge-error-kind"),
         CatalogRefusal::MergeBothHaveRecords => ("para", "merge-error-records"),

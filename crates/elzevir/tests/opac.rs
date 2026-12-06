@@ -406,7 +406,7 @@ fn a_renamed_agent_changes_every_record_that_names_it() {
     assert!(matches!(
         rename(2, &other),
         Err(CommandFailed::Rejected(WriteRefusal::Catalog(
-            CatalogRefusal::AgentHeadingTaken(_)
+            CatalogRefusal::AgentHeadingTaken { .. }
         )))
     ));
     index_pending(&*store, &*store, &*index, &options()).unwrap();
