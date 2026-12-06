@@ -93,6 +93,11 @@ const fn status_of(status: SuggestionStatus) -> (&'static str, &'static str) {
     }
 }
 
+/// The CSS class of a status's chip.
+pub(crate) const fn status_class(status: SuggestionStatus) -> &'static str {
+    status_of(status).1
+}
+
 /// What a refusal says to the reader.
 pub(crate) fn refusal_text(t: &I18n, refusal: SuggestionRefusal) -> String {
     let key = refusal.message_key();
@@ -193,6 +198,19 @@ pub(crate) struct FormParams {
 pub(crate) struct Choices {
     reasons: Vec<String>,
     branches: Vec<(BranchId, String)>,
+}
+
+impl Choices {
+    /// The choices with `reason` offered too when the list no longer has it, so that
+    /// saving a suggestion keeps the reason it was made with (item 13).
+    pub(crate) fn keeping(mut self, reason: Option<&str>) -> Self {
+        if let Some(reason) = reason
+            && !self.reasons.iter().any(|name| name == reason)
+        {
+            self.reasons.push(reason.to_owned());
+        }
+        self
+    }
 }
 
 /// Reads the reader reasons and the branches the form offers.

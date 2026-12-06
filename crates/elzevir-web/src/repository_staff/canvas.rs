@@ -100,6 +100,15 @@ pub(super) async fn start(
     Ok(redirect(found))
 }
 
+/// The primary file first, then the rest by label, as the OPAC lists them (stage 5,
+/// item 9); the canvas card and the deposit screen share this order.
+pub(super) fn order(files: &mut [r::FileHead]) {
+    files.sort_by(|a, b| {
+        let primary = |file: &r::FileHead| file.description.role != r::FileRole::Primary;
+        (primary(a), &a.description.label).cmp(&(primary(b), &b.description.label))
+    });
+}
+
 /// `GET /equipe/acervo/instancia/{instance}/deposito/arquivos`: the files of the Instance's
 /// "Digital files" card, with their current versions.
 pub(super) async fn card(
@@ -120,11 +129,7 @@ pub(super) async fn card(
     let t = &state.inner.i18n;
     let deposit = format!("{:032x}", view.deposit.id.0);
     let mut files: Vec<_> = view.deposit.files.into_values().collect();
-    // The primary file first, then the rest by label, as the OPAC lists them.
-    files.sort_by(|a, b| {
-        let primary = |file: &r::FileHead| file.description.role != r::FileRole::Primary;
-        (primary(a), &a.description.label).cmp(&(primary(b), &b.description.label))
-    });
+    order(&mut files);
     let files = files
         .into_iter()
         .map(|file| DepositCardFile {

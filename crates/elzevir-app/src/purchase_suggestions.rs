@@ -519,8 +519,10 @@ pub enum SuggestionCommand {
     },
     /// Adds, renames or removes a reason (item 13).
     ChangeReason(ReasonChange),
-    /// Changes the selected rows of the worklist (items 17 and 20).
+    /// Changes the selected rows of the worklist (items 17, 19 and 20).
     Batch(crate::suggestion_worklist::SuggestionBatch),
+    /// Saves a suggestion from its staff page (item 18).
+    Update(Box<crate::suggestion_record::SuggestionUpdate>),
 }
 
 impl SuggestionCommand {
@@ -532,6 +534,7 @@ impl SuggestionCommand {
             Self::Delete { .. } => "suggestions.delete",
             Self::ChangeReason(_) => "suggestions.change_reason",
             Self::Batch(batch) => batch.change.kind(),
+            Self::Update(_) => "suggestions.update",
         }
     }
 }
@@ -547,6 +550,8 @@ pub enum SuggestionOutput {
     ReasonChanged,
     /// The selected rows changed; how many.
     Changed(usize),
+    /// The suggestion was saved from its page.
+    Updated(SuggestionId),
 }
 
 /// Why a suggestion write was refused.
@@ -600,6 +605,10 @@ pub enum SuggestionRefusal {
     /// Ordered and available come only from the order and the receipt (item 15).
     #[error("only an order or a receipt sets this status")]
     NotSetByStaff,
+    /// The manager is no active staff account with the purchase suggestions permission
+    /// (item 19; Koha `manager_not_enough_permissions`).
+    #[error("this staff account cannot manage purchase suggestions")]
+    UnknownManager,
 }
 
 impl SuggestionRefusal {
@@ -624,6 +633,7 @@ impl SuggestionRefusal {
             Self::NothingSelected => "suggestion-error-none-selected",
             Self::TooManySelected => "suggestion-error-too-many",
             Self::NotSetByStaff => "suggestion-error-not-staff-status",
+            Self::UnknownManager => "suggestion-error-manager",
         }
     }
 }
@@ -721,6 +731,33 @@ pub trait PurchaseSuggestions: Send + Sync {
         staff: crate::staff::StaffId,
         batch: crate::suggestion_worklist::SuggestionBatch,
     ) -> Result<Result<usize, SuggestionRefusal>, SuggestionsUnavailable>;
+
+    /// A suggestion with what only the staff see of it (item 18).
+    ///
+    /// # Errors
+    /// [`SuggestionsUnavailable`] when storage fails.
+    fn record(
+        &self,
+        id: SuggestionId,
+    ) -> Result<Option<crate::suggestion_record::SuggestionRecord>, SuggestionsUnavailable>;
+
+    /// The active staff accounts that may manage suggestions, by login (item 19).
+    ///
+    /// # Errors
+    /// [`SuggestionsUnavailable`] when storage fails.
+    fn managers(
+        &self,
+    ) -> Result<Vec<crate::suggestion_record::ManagerChoice>, SuggestionsUnavailable>;
+
+    /// Saves a suggestion from its page, as `staff` (item 18).
+    ///
+    /// # Errors
+    /// As [`Self::create`].
+    fn update(
+        &self,
+        staff: crate::staff::StaffId,
+        update: crate::suggestion_record::SuggestionUpdate,
+    ) -> Result<Result<(), SuggestionRefusal>, SuggestionsUnavailable>;
 
     /// Changes a reason list, as `staff`.
     ///

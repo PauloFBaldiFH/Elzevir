@@ -237,7 +237,7 @@ pub struct WorklistLine {
     pub archived: bool,
 }
 
-/// `GET /equipe/aquisicao/sugestoes`: the staff worklist (items 15 to 17 and 20).
+/// `GET /equipe/aquisicao/sugestoes`: the staff worklist (items 15 to 17, 19 and 20).
 #[derive(Template)]
 #[template(path = "staff_suggestions.html")]
 pub struct StaffSuggestions<'a> {
@@ -261,4 +261,43 @@ pub struct StaffSuggestions<'a> {
     pub statuses: Vec<SuggestionChoice>,
     /// The staff reasons.
     pub reasons: Vec<String>,
+    /// The staff accounts that may manage suggestions (item 19).
+    pub managers: Vec<SuggestionChoice>,
+}
+
+/// `GET /equipe/aquisicao/sugestoes/{id}`: one suggestion as the staff open and edit it
+/// (item 18).
+#[derive(Template)]
+#[template(path = "staff_suggestion_edit.html")]
+pub struct StaffSuggestionEdit<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last save did.
+    pub notice: Option<Notice>,
+    /// Which suggestion.
+    pub id: i64,
+    /// The title as stored, for the heading.
+    pub heading: String,
+    /// The status's label and CSS class.
+    pub status: (String, &'static str),
+    /// Whether staff archived it.
+    pub archived: bool,
+    /// The staff reason, as it was when chosen.
+    pub reason: Option<String>,
+    /// The patron, or `None` for a suggestion of the library.
+    pub reader: Option<WorklistReader>,
+    /// What happened to it, one line each, oldest first.
+    pub history: Vec<String>,
+    /// Every field.
+    pub inputs: Vec<SuggestionInput>,
+    /// The staff note as stored or typed.
+    pub staff_note: String,
+    /// The most characters of the staff note.
+    pub note_max: usize,
+    /// The staff accounts that may manage it, the current one selected.
+    pub managers: Vec<SuggestionChoice>,
+    /// The worklist's tab of its status.
+    pub back_url: String,
 }

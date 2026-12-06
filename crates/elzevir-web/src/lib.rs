@@ -99,6 +99,7 @@ mod staff;
 mod staff_bar;
 mod staff_profiles;
 mod suggesting;
+mod suggestion_page;
 mod suggestion_worklist;
 mod transfer_limits;
 mod transfers;
@@ -951,6 +952,10 @@ fn suggestion_routes() -> Router<AppState> {
             "/equipe/aquisicao/sugestoes/nova",
             get(purchase_suggestions::new_form).post(purchase_suggestions::create),
         )
+        .route(
+            "/equipe/aquisicao/sugestoes/{id}",
+            get(suggestion_page::edit_form).post(suggestion_page::save),
+        )
 }
 
 /// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8).
@@ -1001,6 +1006,8 @@ fn content_routes() -> Router<AppState> {
         )
         .route("/equipe/conteudo/{id}/remover", post(contents::remove))
         .route("/equipe/conteudo/{id}/estado", post(contents::set_state))
+        .route("/equipe/conteudo/{id}/duplicar", post(contents::duplicate))
+        .route("/equipe/conteudo/{id}/ver", get(contents::view))
         .route("/equipe/noticia/{id}", get(contents_shown::staff_news))
         .route("/equipe/pagina/{address}", get(contents_shown::staff_page))
         .route("/news", get(contents_shown::opac_news_list))

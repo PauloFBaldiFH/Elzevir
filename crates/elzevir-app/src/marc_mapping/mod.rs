@@ -303,6 +303,21 @@ pub fn source_subjects(source: &[u8]) -> Option<Vec<NewSubject>> {
     )
 }
 
+/// Every subject of a stored source record, its uncontrolled terms (`653`) and local
+/// subjects (`690`) in their places, for the records stored before the model read them
+/// (local-subjects.md, item 14).
+#[must_use]
+pub fn source_all_subjects(source: &[u8]) -> Option<Vec<NewSubject>> {
+    let parsed = RecordRef::parse(source, &Limits::default()).ok()?;
+    let record = Record::from_ref(&parsed);
+    let marc = Marc(&record);
+    Some(
+        marc.data_in(&work::ALL_SUBJECT_TAGS)
+            .flat_map(|(tag, field)| work::subjects_in(*tag, field))
+            .collect(),
+    )
+}
+
 /// The administrative metadata of a stored source record, for records stored before the
 /// model had it (bibframe-completo.md, item 29, part 5e). The Work gets none.
 #[must_use]

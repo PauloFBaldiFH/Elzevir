@@ -39,6 +39,8 @@ pub const RDF: &str = "http://www.w3.org/1999/02/22-rdf-syntax-ns#";
 pub const RDFS: &str = "http://www.w3.org/2000/01/rdf-schema#";
 /// The MADS/RDF namespace, for links to authority records.
 pub const MADSRDF: &str = "http://www.loc.gov/mads/rdf/v1#";
+/// The LC BIBFRAME extension namespace, for `bflc:Uncontrolled`.
+pub const BFLC: &str = "http://id.loc.gov/ontologies/bflc/";
 
 /// The syntax of an RDF export.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

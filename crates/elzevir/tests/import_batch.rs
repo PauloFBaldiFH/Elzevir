@@ -795,7 +795,7 @@ fn an_unedited_batch_keeps_the_i1_digest_and_the_original_iso_records() {
     let catalog = store(data);
     // The fifteen records with a uniform title (`130`, `240`) join their Hubs
     // (marc21-mapping.md, §1.2), which the digest counts.
-    assert_eq!(catalog.digest().unwrap(), "2c525dc744a0f779");
+    assert_eq!(catalog.digest().unwrap(), "f10780b2b08d9cd5");
     catalog.shutdown().unwrap();
     assert!(
         export(data) == FIXTURE,

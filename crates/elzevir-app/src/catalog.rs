@@ -679,8 +679,12 @@ pub struct NewSubject {
     pub kind: SubjectKind,
     /// The heading, as written, its subdivisions after ` -- `.
     pub heading: String,
-    /// Thesaurus code, such as `lcsh`.
+    /// Thesaurus code, such as `lcsh`, or `local` for the library's own list.
     pub thesaurus: Option<String>,
+    /// An uncontrolled index term (MARC21 `653`, `bflc:Uncontrolled`): a term taken from no
+    /// list, so it has no thesaurus (local-subjects.md, item 3).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub uncontrolled: bool,
     /// What each subdivision names, in order: the last `subdivisions.len()` parts of the
     /// heading, as the components of a `madsrdf:ComplexSubject` (a topic, a place, a period,
     /// a genre or form). Empty when the heading has no typed subdivisions; a subdivision

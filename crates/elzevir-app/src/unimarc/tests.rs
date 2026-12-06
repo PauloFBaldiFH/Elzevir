@@ -11,7 +11,12 @@ use crate::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
 const SAMPLE: &[u8] = include_bytes!("../../tests/data/koha-staff-bibs-1-200.mrc");
 
 /// The sample records MARC21 cannot hand to UNIMARC whole (item 14), by reason.
-const LOSSES: [(usize, &str); 28] = [
+const LOSSES: [(usize, &str); 29] = [
+    (
+        16,
+        "order of subjects: a local subject (690) is a 606, so it comes back before the \
+         place (651, 607) it followed",
+    ),
     (18, "relator term ($e)"),
     (19, "relator term ($e)"),
     (20, "relator term ($e)"),

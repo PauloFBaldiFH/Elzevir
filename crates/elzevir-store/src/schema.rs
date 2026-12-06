@@ -905,6 +905,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("cover_archive_source.sql"),
     include_str!("page_states.sql"),
     include_str!("availability.sql"),
+    include_str!("local_subjects.sql"),
     include_str!("koha_serial_keys.sql"),
 ];
 
@@ -984,6 +985,8 @@ const OPAC_HIDDEN_VERSION: i64 = 38;
 /// Migration that adds the address name of a page, filled from the titles
 /// (docs/specs/interface/page-builder.md, item 6).
 const PAGE_SLUGS_VERSION: i64 = 118;
+/// Local subjects and uncontrolled terms, taken from the stored source records.
+const LOCAL_SUBJECTS_VERSION: i64 = 126;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1148,6 +1151,9 @@ fn apply_migrations(
             }
             if version == PAGE_SLUGS_VERSION {
                 crate::contents::backfill_slugs(&tx)?;
+            }
+            if version == LOCAL_SUBJECTS_VERSION {
+                crate::local_subjects::backfill(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

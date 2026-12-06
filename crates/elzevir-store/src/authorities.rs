@@ -274,6 +274,7 @@ pub(crate) fn link_authority(
                 kind: *kind,
                 heading: heading.clone(),
                 thesaurus: thesaurus.clone(),
+                uncontrolled: false,
                 subdivisions: Vec::new(),
                 name_parts: Vec::new(),
                 identifiers: authority_record(identifier.as_deref()),

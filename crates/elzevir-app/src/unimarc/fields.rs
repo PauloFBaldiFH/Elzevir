@@ -30,6 +30,14 @@ enum Kind {
 }
 
 const TERM: Pairs = &[(b'a', b'a')];
+/// Title statement: `245 $a $b $n $p $c` to `200 $a $e $h $i $f`.
+const TITLE: Pairs = &[
+    (b'a', b'a'),
+    (b'b', b'e'),
+    (b'n', b'h'),
+    (b'p', b'i'),
+    (b'c', b'f'),
+];
 const NOTE: Pairs = &[(b'a', b'a'), (b'5', b'5')];
 const PERSON: Pairs = &[
     (b'a', b'a'),
@@ -138,7 +146,8 @@ const fn with(mut target: Target, kind: Kind) -> Target {
 }
 
 /// Where a MARC21 data field goes in UNIMARC; `None` for a field UNIMARC has no place
-/// for (item 14).
+/// for (item 14). A local subject (`690`) is a topic like `650`; `to_unimarc` adds its
+/// `$2 local`.
 fn unimarc_target(tag: [u8; 3], indicators: [u8; 2]) -> Option<Target> {
     let [first, second] = indicators;
     let surname = if first == b'0' { b'0' } else { b'1' };
@@ -170,17 +179,7 @@ fn unimarc_target(tag: [u8; 3], indicators: [u8; 2]) -> Option<Target> {
         b"210" => target(*b"531", *b"  ", TERM),
         b"240" => target(*b"500", *b"10", &[(b'a', b'a'), (b'l', b'm')]),
         b"243" => target(*b"501", *b"10", TERM),
-        b"245" => target(
-            *b"200",
-            [if first == b'0' { b'0' } else { b'1' }, b' '],
-            &[
-                (b'a', b'a'),
-                (b'b', b'e'),
-                (b'n', b'h'),
-                (b'p', b'i'),
-                (b'c', b'f'),
-            ],
-        ),
+        b"245" => target(*b"200", [surname, b' '], TITLE),
         b"246" => target(*variant_tag(second), *b"1 ", TERM),
         b"250" => target(*b"205", *b"  ", &[(b'a', b'a'), (b'b', b'f')]),
         b"260" => target(*b"210", *b"  ", PUBLICATION),
@@ -217,8 +216,9 @@ fn unimarc_target(tag: [u8; 3], indicators: [u8; 2]) -> Option<Target> {
         b"610" => with(target(*b"601", *b"02", CORPORATE), Kind::Subject),
         b"611" => with(target(*b"601", *b"12", MEETING), Kind::Subject),
         b"630" => with(target(*b"605", *b"  ", TERM), Kind::Subject),
-        b"650" => with(target(*b"606", *b"  ", TERM), Kind::Subject),
+        b"650" | b"690" => with(target(*b"606", *b"  ", TERM), Kind::Subject),
         b"651" => with(target(*b"607", *b"  ", TERM), Kind::Subject),
+        b"653" => target(*b"610", [first, b' '], TERM),
         b"655" => with(target(*b"608", *b"  ", TERM), Kind::Subject),
         b"700" if first == b'3' => with(target(*b"721", *b"  ", PERSON), Kind::Person),
         b"700" => with(target(*b"701", [b' ', surname], PERSON), Kind::Person),
@@ -304,6 +304,7 @@ fn marc21_target(tag: [u8; 3], indicators: [u8; 2]) -> Option<Target> {
         b"606" => with(target(*b"650", *b"  ", TERM), Kind::Subject),
         b"607" => with(target(*b"651", *b"  ", TERM), Kind::Subject),
         b"608" => with(target(*b"655", *b"  ", TERM), Kind::Subject),
+        b"610" => target(*b"653", [first, b' '], TERM),
         b"660" => target(*b"043", *b"  ", TERM),
         b"661" => target(*b"045", *b"  ", TERM),
         b"675" => target(*b"080", *b"  ", unimarc_pairs(*b"080")),
@@ -387,6 +388,11 @@ pub(super) fn to_unimarc(tag: Tag, indicators: [u8; 2], subfields: &[Subfield]) 
         && let Some(code) = thesaurus_code(indicators[1])
     {
         out.push(sub(b'2', code.as_bytes()));
+    }
+    // A local subject (MARC21 `690`) names its list, `local` unless it has another, so it
+    // comes back as one (local-subjects.md, item 5).
+    if *tag.as_bytes() == *b"690" && !out.iter().any(|s| s.code == b'2') {
+        out.push(sub(b'2', b"local"));
     }
     Some(Field::Data {
         tag: Tag::new(target.tag),

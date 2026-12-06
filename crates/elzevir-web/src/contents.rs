@@ -11,17 +11,18 @@ use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::Named;
 use elzevir_app::contents::{
     BlockPlace, Content, ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError,
-    ContentFieldError, ContentId, ContentKind, ContentLibrary, ContentRefusal, ContentStatus,
-    ContentText, ContentTitle, PageLinks, PageState, Position,
+    ContentFieldError, ContentId, ContentKind, ContentLibrary, ContentOutput, ContentRefusal,
+    ContentStatus, ContentText, ContentTitle, PageLinks, PageState, Position, listed,
 };
 use elzevir_app::page_address::PageSlug;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
-    ContentChoice, ContentPreview, ContentRow, I18n, PageStateForm, StaffContentForm,
+    ContentChoice, ContentPreview, ContentRow, ContentTab, I18n, PageStateForm, StaffContentForm,
     StaffContents, markdown_html,
 };
 use jiff::civil::Date;
+use jiff::tz::TimeZone;
 use serde::Deserialize;
 
 use crate::patrons::{shown, today};
@@ -121,7 +122,22 @@ async fn branches(state: &AppState) -> Vec<Named<BranchId>> {
     }
 }
 
-fn row(t: &I18n, content: &Content, branches: &[Named<BranchId>], on: Date) -> ContentRow {
+/// What the list needs to draw a row: the texts, the branches, today and the library's
+/// time zone.
+struct RowContext<'a> {
+    t: &'a I18n,
+    branches: &'a [Named<BranchId>],
+    on: Date,
+    zone: &'a TimeZone,
+}
+
+fn row(drawn: &RowContext<'_>, content: &Content) -> ContentRow {
+    let RowContext {
+        t,
+        branches,
+        on,
+        zone,
+    } = *drawn;
     let status = Some(status_key(content.draft.dates.status(on)));
     let (period, status) = match content.draft.dates {
         ContentDates::News { published, expires } => (period(t, published, expires), status),
@@ -147,8 +163,18 @@ fn row(t: &I18n, content: &Content, branches: &[Named<BranchId>], on: Date) -> C
             audience_key(content.draft.audience)
         }
     };
+    let id = content.id.0;
+    let (links, view, duplicate) = match content.draft.dates {
+        ContentDates::Page { links, .. } => (
+            link_keys(links),
+            Some(view_url(content, on)),
+            Some(format!("/equipe/conteudo/{id}/duplicar")),
+        ),
+        ContentDates::News { .. } => (Vec::new(), Some(view_url(content, on)), None),
+        ContentDates::Block(_) => (Vec::new(), None, None),
+    };
     ContentRow {
-        url: format!("/equipe/conteudo/{}", content.id.0),
+        url: format!("/equipe/conteudo/{id}"),
         address: crate::contents_shown::page_address(content),
         title: content.draft.title.as_str().to_owned(),
         audience_key,
@@ -156,6 +182,38 @@ fn row(t: &I18n, content: &Content, branches: &[Named<BranchId>], on: Date) -> C
         position: content.draft.position.map(Position::get),
         period,
         status,
+        links,
+        author: content.author.clone(),
+        changed: shown(t, content.updated_at.to_zoned(zone.clone()).date()),
+        view,
+        duplicate,
+    }
+}
+
+/// Fluent keys of where a page is linked; a page linked nowhere is standalone
+/// (page-builder.md, item 8).
+fn link_keys(links: PageLinks) -> Vec<&'static str> {
+    let mut keys = Vec::new();
+    if links.home {
+        keys.push("contents-link-home");
+    }
+    if links.footer {
+        keys.push("contents-link-footer");
+    }
+    if keys.is_empty() {
+        keys.push("contents-link-standalone");
+    }
+    keys
+}
+
+/// Where "View" opens a news item or page: where readers see it when it is published,
+/// otherwise the editor's preview (page-builder.md, item 8).
+fn view_url(content: &Content, on: Date) -> String {
+    match content.draft.dates.status(on) {
+        ContentStatus::Published => crate::contents_shown::reader_url(content),
+        ContentStatus::Draft | ContentStatus::Scheduled | ContentStatus::Expired => {
+            format!("/equipe/conteudo/{}/ver", content.id.0)
+        }
     }
 }
 
@@ -180,20 +238,51 @@ fn branch_name(branches: &[Named<BranchId>], id: BranchId) -> String {
         .map_or_else(|| format!("#{}", id.0), |branch| branch.name.clone())
 }
 
-/// Query string of the list: what the last change did.
+/// Query string of the list: the tab, its filter, and what the last change did
+/// (page-builder.md, item 8).
 #[derive(Deserialize)]
 pub(crate) struct ListParams {
     #[serde(default)]
     feito: Option<String>,
+    #[serde(default)]
+    tab: Option<String>,
+    /// Title words: each must start a word of the title.
+    #[serde(default)]
+    q: String,
+    /// Present when "Show expired" is ticked.
+    #[serde(default)]
+    expiradas: Option<String>,
 }
 
-/// `GET /equipe/conteudo`: the news, the pages and the blocks.
+/// The kind of content a tab lists.
+const fn tab_kind(tab: ContentTab) -> ContentKind {
+    match tab {
+        ContentTab::News => ContentKind::News,
+        ContentTab::Pages => ContentKind::Page,
+        ContentTab::Areas => ContentKind::Block,
+    }
+}
+
+/// What the last change did, as shown at the top of the list.
+fn list_notice(t: &I18n, done: Option<&str>) -> Option<String> {
+    let key = match done? {
+        "salvo" => "contents-saved",
+        "publicado" => "contents-published",
+        "rascunho" => "contents-unpublished",
+        "removido" => "contents-removed",
+        _ => return None,
+    };
+    Some(t.get(key))
+}
+
+/// `GET /equipe/conteudo`: one tab of the news, the pages and the site areas, filtered
+/// by title on the server (page-builder.md, item 8).
 pub(crate) async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
     Query(params): Query<ListParams>,
 ) -> Response {
-    let (_, contents) = match open(&state, &headers) {
+    let (session, contents) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -203,26 +292,37 @@ pub(crate) async fn list(
     let branches = branches(&state).await;
     let t = &state.inner.i18n;
     let on = today(&state);
-    let rows = |kind: ContentKind| -> Vec<_> {
-        stored
-            .iter()
-            .filter(|content| content.draft.dates.kind() == kind)
-            .map(|content| row(t, content, &branches, on))
-            .collect()
+    let tab = params
+        .tab
+        .as_deref()
+        .and_then(ContentTab::from_name)
+        .unwrap_or(ContentTab::News);
+    // Site areas have no window, so nothing of theirs is ever expired.
+    let show_expired = params.expiradas.is_some() || tab == ContentTab::Areas;
+    let context = RowContext {
+        t,
+        branches: &branches,
+        on,
+        zone: &state.inner.config.time_zone,
     };
-    let notice = match params.feito.as_deref() {
-        Some("salvo") => Some(t.get("contents-saved")),
-        Some("publicado") => Some(t.get("contents-published")),
-        Some("rascunho") => Some(t.get("contents-unpublished")),
-        Some("removido") => Some(t.get("contents-removed")),
-        _ => None,
-    };
+    let in_tab: Vec<&Content> = stored
+        .iter()
+        .filter(|content| content.draft.dates.kind() == tab_kind(tab))
+        .collect();
+    let rows = in_tab
+        .iter()
+        .filter(|content| listed(content, on, show_expired, &params.q))
+        .map(|content| row(&context, content))
+        .collect();
     render(&StaffContents {
         t,
-        news: rows(ContentKind::News),
-        pages: rows(ContentKind::Page),
-        blocks: rows(ContentKind::Block),
-        notice,
+        csrf: &session.csrf,
+        tab,
+        rows,
+        total: in_tab.len(),
+        words: params.q.trim().to_owned(),
+        show_expired: params.expiradas.is_some(),
+        notice: list_notice(t, params.feito.as_deref()),
     })
     .into_response()
 }
@@ -266,10 +366,20 @@ pub(crate) struct ContentFields {
 }
 
 /// Why the typed fields are no content: a field's rule, or a day that is no date.
+#[derive(Clone, Copy)]
 enum Typed {
     Field(ContentFieldError),
     Day,
     Malformed,
+}
+
+/// Why the typed fields were refused, as shown; `None` for a form no page sends.
+fn typed_refusal(t: &I18n, typed: Typed) -> Option<String> {
+    match typed {
+        Typed::Field(error) => Some(t.get(field_key(error))),
+        Typed::Day => Some(t.get("contents-error-date")),
+        Typed::Malformed => None,
+    }
 }
 
 /// A day typed in a date field; empty is none.
@@ -415,15 +525,29 @@ fn reach(t: &I18n, subject: Subject, fields: &ContentFields, prefix: &str) -> Ve
 }
 
 /// The form showing `fields` for `subject`.
+/// What the form says above its fields.
+enum Said {
+    Nothing,
+    /// Why the last change was refused.
+    Refused(String),
+    /// What the last change did.
+    Done(String),
+}
+
 async fn form(
     state: &AppState,
     session: &ActiveSession,
     subject: Subject,
     fields: ContentFields,
-    refused: Option<String>,
+    said: Said,
     status: StatusCode,
 ) -> Response {
     let Subject { kind, id, .. } = subject;
+    let (refused, notice) = match said {
+        Said::Nothing => (None, None),
+        Said::Refused(why) => (Some(why), None),
+        Said::Done(what) => (None, Some(what)),
+    };
     let branches = branches(state).await;
     let t = &state.inner.i18n;
     let chosen_branch = fields.branch.trim().to_owned();
@@ -495,6 +619,7 @@ async fn form(
         published: fields.published,
         expires: fields.expires,
         refused,
+        notice,
     };
     (status, render(&page)).into_response()
 }
@@ -538,7 +663,7 @@ pub(crate) async fn new_form(
         &session,
         Subject::new(kind),
         fields,
-        None,
+        Said::Nothing,
         StatusCode::OK,
     )
     .await
@@ -605,11 +730,19 @@ async fn stored(contents: &Arc<dyn ContentLibrary>, id: i64) -> Result<Content, 
     }
 }
 
+/// Query string of the edit form: what the last change did.
+#[derive(Deserialize)]
+pub(crate) struct EditParams {
+    #[serde(default)]
+    feito: Option<String>,
+}
+
 /// `GET /equipe/conteudo/{id}`: a stored content to edit.
 pub(crate) async fn edit_form(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
+    Query(params): Query<EditParams>,
 ) -> Response {
     let (session, contents) = match open(&state, &headers) {
         Ok(opened) => opened,
@@ -620,12 +753,16 @@ pub(crate) async fn edit_form(
         Err(response) => return *response,
     };
     let fields = fields_of(&content);
+    let said = match params.feito.as_deref() {
+        Some("duplicado") => Said::Done(state.inner.i18n.get("contents-duplicated")),
+        _ => Said::Nothing,
+    };
     form(
         &state,
         &session,
         Subject::of(&content),
         fields,
-        None,
+        said,
         StatusCode::OK,
     )
     .await
@@ -688,14 +825,12 @@ async fn save(
         .and_then(|draft| Ok((draft, typed_slug(kind, &fields)?)))
     {
         Ok(draft) => draft,
-        Err(Typed::Malformed) => return (StatusCode::BAD_REQUEST, "bad form").into_response(),
-        Err(Typed::Day) => {
-            let refused = Some(t.get("contents-error-date"));
-            return form(&state, &session, subject, fields, refused, UNPROCESSABLE).await;
-        }
-        Err(Typed::Field(error)) => {
-            let refused = Some(t.get(field_key(error)));
-            return form(&state, &session, subject, fields, refused, UNPROCESSABLE).await;
+        Err(typed) => {
+            let Some(refused) = typed_refusal(t, typed) else {
+                return (StatusCode::BAD_REQUEST, "bad form").into_response();
+            };
+            let said = Said::Refused(refused);
+            return form(&state, &session, subject, fields, said, UNPROCESSABLE).await;
         }
     };
     let author = session.identity.id;
@@ -718,8 +853,8 @@ async fn save(
         },
     };
     match apply(&state, &contents, &session, command).await {
-        Ok(()) if publish => Redirect::to("/equipe/conteudo?feito=publicado").into_response(),
-        Ok(()) => Redirect::to("/equipe/conteudo?feito=salvo").into_response(),
+        Ok(()) if publish => Redirect::to(&done(kind, "publicado")).into_response(),
+        Ok(()) => Redirect::to(&done(kind, "salvo")).into_response(),
         Err(ContentError::Refused(ContentRefusal::NotFound)) => {
             StatusCode::NOT_FOUND.into_response()
         }
@@ -732,8 +867,16 @@ async fn save(
                 // The form now carries the stored version, so saving again replaces it.
                 fields.row_version = content.row_version;
             }
-            let refused = Some(t.get(refusal_key(refusal)));
-            form(&state, &session, subject, fields, refused, UNPROCESSABLE).await
+            let refused = t.get(refusal_key(refusal));
+            form(
+                &state,
+                &session,
+                subject,
+                fields,
+                Said::Refused(refused),
+                UNPROCESSABLE,
+            )
+            .await
         }
         Err(ContentError::Busy | ContentError::Unavailable(_)) => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
@@ -742,6 +885,16 @@ async fn save(
 }
 
 const UNPROCESSABLE: StatusCode = StatusCode::UNPROCESSABLE_ENTITY;
+
+/// The list's tab for a content of `kind`, saying what was `done`.
+fn done(kind: ContentKind, done: &str) -> String {
+    let tab = match kind {
+        ContentKind::News => ContentTab::News,
+        ContentKind::Page => ContentTab::Pages,
+        ContentKind::Block => ContentTab::Areas,
+    };
+    format!("/equipe/conteudo?tab={}&feito={done}", tab.as_str())
+}
 
 /// Fields of the remove button.
 #[derive(Deserialize)]
@@ -765,12 +918,17 @@ pub(crate) async fn remove(
     if !tokens_match(&session.csrf, &fields.csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
+    // The list opens on the tab the content was in.
+    let kind = match stored(&contents, id).await {
+        Ok(content) => content.draft.dates.kind(),
+        Err(response) => return *response,
+    };
     let command = ContentCommand::Remove {
         id: ContentId(id),
         row_version: fields.row_version,
     };
     match apply(&state, &contents, &session, command).await {
-        Ok(()) => Redirect::to("/equipe/conteudo?feito=removido").into_response(),
+        Ok(()) => Redirect::to(&done(kind, "removido")).into_response(),
         Err(ContentError::Refused(ContentRefusal::NotFound)) => {
             StatusCode::NOT_FOUND.into_response()
         }
@@ -818,10 +976,13 @@ pub(crate) async fn set_state(
         state: page_state,
     };
     match apply(&state, &contents, &session, command).await {
-        Ok(()) => Redirect::to(match page_state {
-            PageState::Published => "/equipe/conteudo?feito=publicado",
-            PageState::Draft => "/equipe/conteudo?feito=rascunho",
-        })
+        Ok(()) => Redirect::to(&done(
+            ContentKind::Page,
+            match page_state {
+                PageState::Published => "publicado",
+                PageState::Draft => "rascunho",
+            },
+        ))
         .into_response(),
         Err(ContentError::Refused(ContentRefusal::NotFound)) => {
             StatusCode::NOT_FOUND.into_response()
@@ -833,6 +994,96 @@ pub(crate) async fn set_state(
         Err(ContentError::Busy | ContentError::Unavailable(_)) => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
         }
+    }
+}
+
+/// Fields of the "Duplicate" button.
+#[derive(Deserialize)]
+pub(crate) struct DuplicateFields {
+    csrf: String,
+}
+
+/// `POST /equipe/conteudo/{id}/duplicar`: a new draft page with the same text, window
+/// and links, titled "… (copy)" and named from that title (page-builder.md, item 8).
+pub(crate) async fn duplicate(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(fields): Form<DuplicateFields>,
+) -> Response {
+    let (session, contents) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let content = match stored(&contents, id).await {
+        Ok(content) => content,
+        Err(response) => return *response,
+    };
+    let t = &state.inner.i18n;
+    let suffixed = |title: &str| t.get_with("contents-copy-suffix", "title", title);
+    let Some(draft) = content
+        .draft
+        .title
+        .copied(suffixed)
+        .and_then(|title| content.draft.duplicated(title))
+    else {
+        // Only a page has a "Duplicate" button.
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let command = ContentCommand::Create {
+        draft,
+        slug: None,
+        author: session.identity.id,
+        at: jiff::Timestamp::now(),
+    };
+    let library = Arc::clone(&contents);
+    let actor = session.identity.id;
+    match tokio::task::spawn_blocking(move || library.change(actor, command)).await {
+        Ok(Ok(ContentOutput::Created(copy))) => {
+            Redirect::to(&format!("/equipe/conteudo/{}?feito=duplicado", copy.0)).into_response()
+        }
+        Ok(Err(ContentError::Refused(refusal))) => {
+            let mut fields = fields_of(&content);
+            fields.row_version = content.row_version;
+            let refused = t.get(refusal_key(refusal));
+            let subject = Subject::of(&content);
+            form(
+                &state,
+                &session,
+                subject,
+                fields,
+                Said::Refused(refused),
+                UNPROCESSABLE,
+            )
+            .await
+        }
+        Ok(Ok(_) | Err(ContentError::Busy | ContentError::Unavailable(_))) | Err(_) => {
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
+    }
+}
+
+/// `GET /equipe/conteudo/{id}/ver`: a news item or page as readers will see it, with a
+/// note when they do not see it yet (page-builder.md, item 8). A site area's entry has
+/// no page of its own.
+pub(crate) async fn view(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Response {
+    let (_, contents) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    match stored(&contents, id).await {
+        Ok(content) if content.draft.dates.kind() == ContentKind::Block => {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        Ok(content) => crate::contents_shown::preview(&state, &content),
+        Err(response) => *response,
     }
 }
 
@@ -1050,8 +1301,23 @@ mod tests {
             }
             for key in [
                 "contents-new-block",
-                "contents-blocks",
-                "contents-none-blocks",
+                "contents-areas",
+                "contents-none-areas",
+                "contents-tabs",
+                "contents-filter",
+                "contents-filter-apply",
+                "contents-show-expired",
+                "contents-none-match",
+                "contents-changed",
+                "contents-actions",
+                "contents-view",
+                "contents-duplicate",
+                "contents-copy-suffix",
+                "contents-duplicated",
+                "contents-link-standalone",
+                "contents-preview-draft",
+                "contents-preview-scheduled",
+                "contents-preview-expired",
                 "contents-new-block-title",
                 "contents-edit-block-title",
                 "contents-field-place",

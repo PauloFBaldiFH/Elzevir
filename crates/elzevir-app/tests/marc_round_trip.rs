@@ -603,7 +603,6 @@ const KNOWN_DIFFERENCES: &[(&str, usize, Gap)] = &[
     ("650/ind2 blank", 44, Gap::Blank),
     ("651 punctuation", 1, Gap::Punctuation),
     ("655 punctuation", 1, Gap::Punctuation),
-    ("690", 2, Gap::Local),
     ("695", 2, Gap::Local),
     ("700", 1, Gap::Pending("$2 source of the heading not kept")),
     ("700 punctuation", 23, Gap::Punctuation),
