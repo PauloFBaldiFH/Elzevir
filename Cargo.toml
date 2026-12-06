@@ -2,7 +2,7 @@
 resolver = "3"
 members = ["crates/*", "xtask"]
 default-members = ["crates/*"]
-exclude = ["fuzz", "vendor/x25519-dalek"]
+exclude = ["desktop", "fuzz", "vendor/x25519-dalek"]
 
 [workspace.package]
 version = "0.1.0-alpha.2"

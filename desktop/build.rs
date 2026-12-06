@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Declares the shell's own commands, so only webviews granted them by a
+//! capability may call them (the web view of the server gets none).
+
+/// Commands of the bar webview; see `capabilities/bar.json`.
+const COMMANDS: &[&str] = &[
+    "view_state",
+    "show_panel",
+    "show_web",
+    "panel_start",
+    "panel_write",
+    "panel_resize",
+];
+
+fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let manifest = tauri_build::AppManifest::new().commands(COMMANDS);
+    tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest))?;
+    Ok(())
+}
