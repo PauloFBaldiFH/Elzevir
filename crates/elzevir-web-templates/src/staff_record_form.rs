@@ -185,6 +185,9 @@ pub struct AuthorityApproval {
     pub kind: &'static str,
     /// The heading.
     pub heading: String,
+    /// The kinds of its subdivisions, as the row's pieces name them, separated by spaces
+    /// (editing.md, item 53).
+    pub subdivisions: String,
     /// The control number, possibly empty.
     pub identifier: String,
     /// The source's name.
@@ -424,6 +427,9 @@ pub enum ColumnKind {
     /// A subject's subdivisions as typed pieces, each with one of these kinds
     /// (editing.md, item 46).
     Subdivisions(Vec<FormOption>),
+    /// Not shown: the control number of an authority record approved from a source,
+    /// sent as the heading's one link, nothing when empty (editing.md, item 54).
+    Approved,
     /// Free text with its label shown beside it, and this message as the example
     /// inside, for a short value that means nothing alone, such as an edition `23`
     /// (editing.md, item 50).

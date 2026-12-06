@@ -753,6 +753,11 @@ function rowObject(row) {
       object.subdivisions = main ? typed.map((piece) => piece.kind) : [];
     } else if (cell.dataset.type === "bool") object[cell.dataset.name] = cell.checked;
     else if (cell.dataset.type === "number") object[cell.dataset.name] = cell.value.trim() ? Number(cell.value.trim()) : null;
+    // The control number of a record approved from a source (editing.md, item 54); none
+    // sends nothing, and the heading keeps the links it had.
+    else if (cell.dataset.type === "links") {
+      if (cell.value.trim()) object[cell.dataset.name] = [{ kind: "authority_record", value: cell.value.trim() }];
+    }
     else object[cell.dataset.name] = cell.hasAttribute("data-optional") && !cell.value.trim() ? null : cell.value;
   }
   return object;
@@ -1249,7 +1254,7 @@ function searchStation(form) {
 }
 
 function nextPage(form, button) {
-  const station = button.closest(".draft-station, .authority-station");
+  const station = button.closest(".draft-station, .authority-station, .row-sources");
   const slot = button.closest(".draft-source");
   if (!station || !slot) return;
   const params = new URLSearchParams(slot.dataset.query ?? "");
@@ -1413,7 +1418,11 @@ document.addEventListener("click", (event) => {
         searchAuthorities(form);
         break;
       case "authority-approve":
-        approveAuthority(form, action);
+        if (action.closest(".row-sources")) approveInRow(action);
+        else approveAuthority(form, action);
+        break;
+      case "row-sources-close":
+        closeRowSources(action.closest(".form-row"), true);
         break;
       default:
         break;
@@ -1525,6 +1534,74 @@ function splitHeading(row, heading, kinds, replace) {
   return true;
 }
 
+// The authority sources searched from a form row (editing.md, items 51 to 54): one
+// answer per source under the row; "Approve" fills the row and stores nothing.
+function openRowSources(row, input) {
+  const template = document.getElementById("row-sources");
+  if (!row || !(template instanceof HTMLTemplateElement)) return;
+  closeRowSources(row, false);
+  const box = template.content.firstElementChild.cloneNode(true);
+  row.append(box);
+  const kind = row.querySelector('[data-name="kind"]');
+  const params = new URLSearchParams();
+  params.set("name", input.value.trim());
+  params.set("class", kind?.value ?? "");
+  for (const slot of box.querySelectorAll(".draft-source")) {
+    askSource(box, slot, params).then(() => offerable(kind, slot));
+  }
+}
+
+// A record of a class the row cannot hold, such as a topic in a contribution, cannot be
+// approved there (item 53).
+function offerable(kind, slot) {
+  if (!(kind instanceof HTMLSelectElement)) return;
+  const classes = new Set([...kind.options].map((option) => option.value));
+  for (const button of slot.querySelectorAll('[data-action="authority-approve"]')) {
+    if (!classes.has(button.dataset.kind)) button.remove();
+  }
+}
+
+function closeRowSources(row, refocus) {
+  const box = row?.querySelector(":scope > .row-sources");
+  if (!box) return false;
+  box.remove();
+  if (refocus) row.querySelector('.cell[data-name="heading"]')?.focus();
+  return true;
+}
+
+function approveInRow(button) {
+  const box = button.closest(".row-sources");
+  const row = box?.closest(".form-row");
+  const heading = row?.querySelector('.cell[data-name="heading"]');
+  if (!row || !heading) return;
+  const kind = row.querySelector('[data-name="kind"]');
+  if (kind) kind.value = button.dataset.kind;
+  heading.value = button.dataset.heading;
+  // The record's subfields say the kind of each subdivision.
+  const kinds = (button.dataset.subdivisions ?? "").split(" ").filter(Boolean);
+  splitHeading(row, button.dataset.heading, kinds, true);
+  setChosen(row, "");
+  markNew(heading, false);
+  setLink(row, button.dataset.identifier, `${box.dataset.from} ${button.dataset.source}`);
+  box.remove();
+  heading.focus();
+}
+
+// The control number the row sends, and the line that says where it came from.
+function setLink(row, identifier, from) {
+  const cell = row?.querySelector('[data-type="links"]');
+  if (!cell) return;
+  cell.value = identifier ?? "";
+  let note = row.querySelector(":scope > .row-link-note");
+  if (!cell.value) return note?.remove();
+  if (!note) {
+    note = document.createElement("span");
+    note.className = "row-link-note";
+    row.append(note);
+  }
+  note.textContent = `${from}: ${cell.value}`;
+}
+
 // The stored entity the row links, kept from the chosen suggestion (edicao.md, item 43).
 function setChosen(row, id) {
   const chosen = row?.querySelector('[data-name="authority"]');
@@ -1533,6 +1610,14 @@ function setChosen(row, id) {
 
 function pick(input, option) {
   const row = input.closest(".form-row");
+  if (option.dataset.sources === "true") {
+    closeSuggestions(row);
+    const form = input.closest(".record-form");
+    if (row?.closest('[data-change="Link"]')) {
+      if (form) searchAuthorities(form);
+    } else openRowSources(row, input);
+    return;
+  }
   input.value = option.dataset.heading;
   const kind = row?.querySelector('[data-name="kind"]');
   if (kind) kind.value = option.dataset.kind;
@@ -1565,7 +1650,13 @@ function showSuggestions(input, found) {
     if (entry.id) option.dataset.id = String(entry.id);
     if (entry.thesaurus) option.dataset.thesaurus = entry.thesaurus;
     if (entry.subdivisions) option.dataset.subdivisions = JSON.stringify(entry.subdivisions);
-    if (entry.create) {
+    if (entry.sources) {
+      // Only where the page has the sources, or in the "+ Authority" panel (item 51).
+      if (!document.getElementById("row-sources") && !row.closest('[data-change="Link"]')) continue;
+      option.dataset.sources = "true";
+      option.className = "suggestion-sources";
+      option.textContent = entry.detail;
+    } else if (entry.create) {
       // The server wrote the whole label, in the screen's language.
       option.className = "suggestion-create";
       option.textContent = entry.detail;
@@ -1608,8 +1699,10 @@ async function lookup(input) {
 document.addEventListener("input", (event) => {
   const input = suggestInput(event.target);
   if (!input) return;
-  // A name typed over after the choice is a heading again (item 43).
+  // A name typed over after the choice is a heading again (item 43), and no longer the
+  // approved record's (item 53).
   setChosen(input.closest(".form-row"), "");
+  setLink(input.closest(".form-row"), "", "");
   clearTimeout(suggestTimer);
   suggestTimer = setTimeout(() => lookup(input), 150);
 });
@@ -1619,6 +1712,7 @@ document.addEventListener("change", (event) => {
   const target = event.target;
   if (target instanceof HTMLSelectElement && target.matches('.cell[data-name="kind"]')) {
     setChosen(target.closest(".form-row"), "");
+    setLink(target.closest(".form-row"), "", "");
   }
 });
 
@@ -1678,6 +1772,11 @@ document.addEventListener("keydown", (event) => {
       else other.after(row);
       target.focus();
     }
+    return;
+  }
+  if (event.key === "Escape" && closeRowSources(target.closest(".row-sources")?.closest(".form-row") ?? (suggestInput(target) ? row : null), true)) {
+    event.preventDefault();
+    event.stopPropagation();
     return;
   }
   const list = row?.querySelector(":scope > .suggestions");

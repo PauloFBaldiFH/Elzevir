@@ -756,6 +756,14 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .select-icon { flex: none; width: 18px; height: 18px; align-self: center; color: var(--text-muted); }
 .record-form .row-remove, .record-form .row-add { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
 .record-form .row-add { align-self: flex-start; margin-top: 4px; }
+/* The authority sources searched from a row, and where an approved heading came from
+   (editing.md, items 51 to 53). */
+.record-form .form-row:has(> .row-sources), .record-form .form-row:has(> .row-link-note) { flex-wrap: wrap; }
+.record-form .form-row > .row-sources { order: 3; flex: 1 1 100%; position: relative; padding: 2px 0 4px; }
+.record-form .row-sources .draft-sources { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.record-form .row-sources .row-sources-close { position: absolute; top: 12px; right: 10px; z-index: 1; font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 2px 8px; }
+.record-form .form-row > .row-link-note { order: 2; flex: 1 1 100%; font-size: 0.8rem; color: var(--text-muted); }
+.record-form .suggestions .suggestion-sources { font-style: italic; }
 /* A scheme from the list, or "Other…" with its code beside it (editing.md, item 49). */
 .record-form .form-row .cell-coded { display: flex; flex: 0 1 auto; gap: 6px; align-items: center; }
 .record-form .cell-coded select { flex: 0 0 auto; width: auto; }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The authority component of the form (docs/specs/catalog/editing.md, items 41 to 45).
+//! The authority component of the form (docs/specs/catalog/editing.md, items 41 to 45
+//! and 51 to 54).
 
 use elzevir_app::catalog::WorkChange;
 use elzevir_domain::catalog::AgentId;
@@ -155,4 +156,122 @@ async fn an_edit_carries_the_kind_of_every_subdivision() {
     assert!(body(refused).await.contains(
         r#""field":"subjects","key":"edit-error-subdivision-kind","message":"Each subdivision is a topic, a place, a period or a genre/form.""#
     ));
+}
+
+#[tokio::test]
+async fn with_authority_sources_the_list_ends_with_searching_them() {
+    // Without a source there is nothing to search: no entry, no box to clone.
+    let plain = app();
+    let ana = signed_in(&plain).await;
+    let typed = read(
+        &plain,
+        &ana,
+        "/equipe/acervo/sugestoes/agentes?q=Portinari&kind=person",
+    )
+    .await;
+    assert!(!typed.contains("sources"), "{typed}");
+    let page = read(&plain, &ana, "/equipe/acervo").await;
+    assert!(!page.contains(r#"<template id="row-sources">"#));
+
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(editor).with_authority_sources(Arc::new(Authorities)));
+    let ana = signed_in(&app).await;
+    let typed = read(
+        &app,
+        &ana,
+        "/equipe/acervo/sugestoes/agentes?q=Portinari&kind=person",
+    )
+    .await;
+    assert!(typed.ends_with(
+        r#"{"heading":"Portinari","kind":"person","detail":"Create “Portinari” as person","create":true},{"heading":"Portinari","kind":"person","detail":"Search “Portinari” in the authority sources","sources":true}]"#
+    ), "{typed}");
+    let subject = read(
+        &app,
+        &ana,
+        "/equipe/acervo/sugestoes/assuntos?q=Contos&kind=topic",
+    )
+    .await;
+    assert!(subject.ends_with(
+        r#"{"heading":"Contos","kind":"topic","detail":"Search “Contos” in the authority sources","sources":true}]"#
+    ), "{subject}");
+    // Without a kind the row cannot say what to search for.
+    let unknown = read(
+        &app,
+        &ana,
+        "/equipe/acervo/sugestoes/assuntos?q=Contos&kind=x",
+    )
+    .await;
+    assert_eq!(unknown, "[]");
+    let short = read(
+        &app,
+        &ana,
+        "/equipe/acervo/sugestoes/assuntos?q=C&kind=topic",
+    )
+    .await;
+    assert_eq!(short, "[]");
+    // The page holds one box per source for the rows to clone, and the rows a cell for
+    // the approved record's number.
+    let page = read(&app, &ana, "/equipe/acervo").await;
+    assert!(page.contains(r#"<template id="row-sources">"#));
+    assert!(page.contains(
+        r#"<li class="draft-source" data-source="0">
+        <h4 class="draft-source-name">Nomes</h4>"#
+    ));
+    let form = read(&app, &ana, "/equipe/acervo/instancia/10/campos?level=work").await;
+    assert!(
+        form.contains(
+            r#"<input type="hidden" data-name="identifiers" data-type="links" value="">"#
+        )
+    );
+}
+
+#[tokio::test]
+async fn an_edit_carries_the_approved_control_number() {
+    use elzevir_domain::catalog::AuthorityLinkKind;
+
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    let edit = r#"{"version": 1, "changes": [{"Contributions": [{"heading": "Portinari, Candido, 1903-1962",
+        "kind": "person", "role": "ill", "primary": false, "authority": null,
+        "identifiers": [{"kind": "authority_record", "value": " (XX-Ex)n  00000003 "}]}]}]}"#;
+    let accepted = send(
+        &app,
+        post_json("/equipe/acervo/obra/1", Some(&ana), Some(&token), edit),
+    )
+    .await;
+    assert_eq!(accepted.status(), StatusCode::OK);
+    {
+        let edits = editor.0.lock().unwrap();
+        let Some((_, Edit::Work(update))) = edits.last() else {
+            panic!("not a Work edit");
+        };
+        let WorkChange::Contributions(rows) = &update.changes[0] else {
+            panic!("not the contributions");
+        };
+        assert_eq!(rows[0].identifiers.len(), 1);
+        assert_eq!(
+            rows[0].identifiers[0].kind,
+            AuthorityLinkKind::AuthorityRecord
+        );
+        assert_eq!(rows[0].identifiers[0].value, "(XX-Ex)n  00000003");
+    }
+    // A number longer than any control number is refused, and so is an empty one.
+    let long = "9".repeat(257);
+    for value in [long.as_str(), "  "] {
+        let wrong = format!(
+            r#"{{"version": 1, "changes": [{{"Subjects": [{{"heading": "Contos", "kind": "topic",
+            "thesaurus": null, "identifiers": [{{"kind": "authority_record", "value": "{value}"}}]}}]}}]}}"#
+        );
+        let refused = send(
+            &app,
+            post_json("/equipe/acervo/obra/1", Some(&ana), Some(&token), &wrong),
+        )
+        .await;
+        assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+        assert!(body(refused).await.contains(
+            r#""field":"subjects","key":"edit-error-authority-link","message":"The control number of an approved authority record is empty or longer than 256 characters.""#
+        ));
+    }
 }

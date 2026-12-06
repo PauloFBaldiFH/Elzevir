@@ -27,6 +27,9 @@ pub struct AuthorityHeading {
     pub kind: SubjectKind,
     /// The heading, its subdivisions after ` -- ` (item 10).
     pub heading: String,
+    /// The kind of each subdivision, in order, as import reads them: `$x` topic, `$z`
+    /// place, `$y` period, `$v` genre/form (editing.md, item 53).
+    pub subdivisions: Vec<SubjectKind>,
     /// The dates of a person (`100 $d`, item 12).
     pub dates: Option<String>,
     /// The control number as a MARC21 `$0`: `(<003>)<001>` (item 13).
@@ -66,6 +69,7 @@ pub fn authority_heading(record: &Record) -> Option<AuthorityHeading> {
     Some(AuthorityHeading {
         kind: subject.kind,
         heading: subject.heading,
+        subdivisions: subject.subdivisions,
         dates,
         identifier,
         variants,

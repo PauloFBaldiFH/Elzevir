@@ -2734,6 +2734,7 @@ impl AuthoritySource for Authorities {
                     heading: AuthorityHeading {
                         kind: query.kind(),
                         heading: "Portinari, Candido, 1903-1962".to_owned(),
+                        subdivisions: Vec::new(),
                         dates: Some("1903-1962".to_owned()),
                         identifier: Some("(XX-Ex)n  00000003".to_owned()),
                         variants: vec!["Portinari, C.".to_owned()],
@@ -2825,7 +2826,7 @@ async fn the_authority_form_searches_the_authority_sources() {
         "{found}"
     );
     assert!(found.contains(
-        r#"data-action="authority-approve" data-kind="person" data-heading="Portinari, Candido, 1903-1962" data-identifier="(XX-Ex)n  00000003" data-source="Nomes""#
+        r#"data-action="authority-approve" data-kind="person" data-heading="Portinari, Candido, 1903-1962" data-subdivisions="" data-identifier="(XX-Ex)n  00000003" data-source="Nomes""#
     ));
 }
 

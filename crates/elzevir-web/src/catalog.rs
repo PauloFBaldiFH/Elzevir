@@ -275,14 +275,7 @@ pub(crate) async fn catalog(
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
-    let query = params.q.trim();
-    let strip = match (&page, counts) {
-        (Page::List(list, name), _) if !rows_only => {
-            Some(facets::list_strip(*name, list.rows.is_empty()))
-        }
-        (_, Some(counts)) => Some(facets::strip(query, &params.filters, counts, t, &codes)),
-        _ => None,
-    };
+    let strip = strip_of(&page, counts, &params, t, &codes, rows_only);
     let can_catalogue = session.identity.can(Permission::Cataloguing);
     let can_circulate = state.loans.is_some() && session.identity.can(Permission::Circulation);
     let (strip, batch) = with_saved(strip, &page, &saved, &codes, can_catalogue, rows_only);
@@ -307,6 +300,7 @@ pub(crate) async fn catalog(
             strip,
             batch,
             zoom,
+            authority_sources: source_names(&state),
         },
         Page::Search(page, scan) => StaffCatalog {
             t: &state.inner.i18n,
@@ -326,6 +320,7 @@ pub(crate) async fn catalog(
             strip,
             batch,
             zoom,
+            authority_sources: source_names(&state),
         },
         Page::List(page, list) => StaffCatalog {
             t: &state.inner.i18n,
@@ -342,9 +337,43 @@ pub(crate) async fn catalog(
             strip,
             batch,
             zoom,
+            authority_sources: source_names(&state),
         },
     };
     respond(&page, rows_only)
+}
+
+/// The names of the authority sources a form row searches (editing.md, item 51).
+fn source_names(state: &AppState) -> Vec<String> {
+    state
+        .authority_sources
+        .as_ref()
+        .map(|sources| sources.authority_sources())
+        .unwrap_or_default()
+}
+
+/// The facets strip: a list's, or the search's counts; none for the rows alone of a list.
+fn strip_of(
+    page: &Page,
+    counts: Option<FacetCounts>,
+    params: &CatalogParams,
+    t: &I18n,
+    codes: &CodeLists,
+    rows_only: bool,
+) -> Option<FacetStrip> {
+    match (page, counts) {
+        (Page::List(list, name), _) if !rows_only => {
+            Some(facets::list_strip(*name, list.rows.is_empty()))
+        }
+        (_, Some(counts)) => Some(facets::strip(
+            params.q.trim(),
+            &params.filters,
+            counts,
+            t,
+            codes,
+        )),
+        _ => None,
+    }
 }
 
 /// The search form swaps the whole list and picks it from a full page; the next-page loader
