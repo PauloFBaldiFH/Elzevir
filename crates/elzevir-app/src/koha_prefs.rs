@@ -239,6 +239,11 @@ pub struct PrefsReport {
     pub opac_to_review: bool,
     /// Whether `[opac]` names Koha's codes, the dump lacking `categories` or `branches`.
     pub opac_codes: bool,
+    /// Koha's `LibraryName` as the library's name (appearance.md, item 8).
+    pub library_name: Option<crate::appearance::LibraryName>,
+    /// The style, script and icon preferences set in Koha, which are not carried over
+    /// (appearance.md, item 9).
+    pub appearance_review: Vec<&'static str>,
 }
 
 /// The `elzevir.toml` text and its report.
@@ -602,6 +607,8 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         });
     }
     let mut report = PrefsReport {
+        library_name: crate::appearance::LibraryName::from_koha(values.get("LibraryName")),
+        appearance_review: appearance_review(&values),
         read: preferences.len(),
         oai_to_review,
         opac_to_review: opac.mail,
@@ -614,6 +621,30 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         toml: toml_text(&sections, &legacy),
         report,
     }
+}
+
+/// Koha's style, script and icon preferences and their defaults: Elzevir loads none of
+/// them, so the library picks its logo and accent instead (appearance.md, item 9).
+const APPEARANCE_PREFERENCES: [(&str, &str); 7] = [
+    ("OPACUserCSS", ""),
+    ("OPACUserJS", ""),
+    ("opaclayoutstylesheet", "opac.css"),
+    ("OpacFavicon", ""),
+    ("IntranetUserCSS", ""),
+    ("IntranetUserJS", ""),
+    ("IntranetFavicon", ""),
+];
+
+/// The preferences of [`APPEARANCE_PREFERENCES`] that differ from their default.
+fn appearance_review(values: &Values) -> Vec<&'static str> {
+    APPEARANCE_PREFERENCES
+        .into_iter()
+        .filter(|(name, default)| {
+            let value = values.get(name).trim();
+            !value.is_empty() && value != *default
+        })
+        .map(|(name, _)| name)
+        .collect()
 }
 
 /// `[koha_legacy]`: the preferences no field took, counted in `report`.
@@ -907,6 +938,38 @@ mod tests {
             table(&config.toml)["koha_legacy"]["LibraryName"],
             "Biblioteca".into()
         );
+        assert_eq!(
+            config
+                .report
+                .library_name
+                .as_ref()
+                .map(crate::appearance::LibraryName::as_str),
+            Some("Biblioteca")
+        );
+    }
+
+    #[test]
+    fn styles_and_scripts_are_named_for_review_without_their_values() {
+        let config = prefs_config(&preferences(&[
+            ("opacusercss", "#logo { background: url(x.png) }"),
+            ("OPACUserJS", ""),
+            ("opaclayoutstylesheet", "opac.css"),
+            ("IntranetFavicon", "https://example.org/icon.ico"),
+            ("LibraryName", "<p>Biblioteca</p><br/>Exemplo"),
+        ]));
+        assert_eq!(
+            config.report.appearance_review,
+            ["OPACUserCSS", "IntranetFavicon"]
+        );
+        assert_eq!(
+            config
+                .report
+                .library_name
+                .as_ref()
+                .map(crate::appearance::LibraryName::as_str),
+            Some("Biblioteca Exemplo")
+        );
+        assert_eq!(prefs_config(&preferences(&[])).report.library_name, None);
     }
 
     #[test]

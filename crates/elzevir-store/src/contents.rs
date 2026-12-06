@@ -78,9 +78,9 @@ pub(crate) fn apply(
                 .map_err(StoreError::from)?;
             ContentOutput::Done
         }
-        ContentCommand::AddImage { image, author, at } => {
-            crate::content_images::add(connection, image, Some(*author), *at)?
-        }
+        ContentCommand::AddImage { image, author, at } => ContentOutput::Image(
+            crate::content_images::add(connection, image, Some(*author), *at)?,
+        ),
         ContentCommand::ForgetImages { uploaded_before } => {
             crate::content_images::forget(connection, *uploaded_before)?
         }

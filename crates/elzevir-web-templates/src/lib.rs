@@ -47,6 +47,7 @@ pub struct RepositoryPage<'a> {
 }
 mod staff_repository;
 pub use staff_repository::{StaffDeposit, StaffDepositFile};
+mod appearance;
 mod board;
 mod contents;
 mod due_notices;
@@ -77,6 +78,7 @@ mod staff_registries;
 mod staff_reports;
 mod staff_transfers;
 
+pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
     ContentChoice, ContentPreview, ContentRow, NewsCard, OpacContentPage, OpacNewsList, PageLink,
@@ -150,6 +152,8 @@ pub use staff_reports::{
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 
+use std::sync::RwLock;
+
 use askama::Template;
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentResource, FluentValue};
@@ -159,10 +163,35 @@ use unic_langid::{LanguageIdentifier, langid};
 const EN_MESSAGES: &str = include_str!("../locales/en/main.ftl");
 const PT_BR_MAIN: &str = include_str!("../locales/pt-BR/main.ftl");
 
-/// Interface texts for one language.
+/// Interface texts for one language, and the library's brand they are shown under.
 pub struct I18n {
     lang: LanguageIdentifier,
     bundle: FluentBundle<FluentResource>,
+    // Every page already receives the texts; the brand, one per institution like its
+    // language, travels with them rather than through each page's own fields.
+    brand: RwLock<Brand>,
+}
+
+/// What the library shows of itself on every page
+/// (docs/specs/interface/appearance.md, item 2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Brand {
+    /// The library's name, if set.
+    pub name: Option<String>,
+    /// The logo's address, if set.
+    pub logo: Option<String>,
+    /// The OPAC's accent, as `data-accent` names it.
+    pub accent: &'static str,
+}
+
+impl Default for Brand {
+    fn default() -> Self {
+        Self {
+            name: None,
+            logo: None,
+            accent: "teal",
+        }
+    }
 }
 
 /// The message files could not be loaded.
@@ -219,7 +248,35 @@ impl I18n {
         bundle
             .add_resource(resource)
             .map_err(|errors| error(format!("{errors:?}")))?;
-        Ok(Self { lang, bundle })
+        Ok(Self {
+            lang,
+            bundle,
+            brand: RwLock::new(Brand::default()),
+        })
+    }
+
+    /// The library's brand as the pages show it now.
+    #[must_use]
+    pub fn brand(&self) -> Brand {
+        // A writer that panicked left a whole value behind: `set_brand` replaces it at once.
+        self.brand
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Shows `brand` on every page from now on (appearance.md, item 7).
+    pub fn set_brand(&self, brand: Brand) {
+        *self
+            .brand
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = brand;
+    }
+
+    /// The name in the browser tab and the bars: the library's, or Elzevir's.
+    #[must_use]
+    pub fn site_name(&self) -> String {
+        self.brand().name.unwrap_or_else(|| self.get("app-name"))
     }
 
     /// The language tag, for `<html lang>`.

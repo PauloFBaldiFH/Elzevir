@@ -1,0 +1,78 @@
+# Appearance
+
+> Status: v0, task 9.1, part e, of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9, gap G6, inventory item A25). Part e1: the library's name, logo and color. Part e2: the home page blocks that Koha's HTML customizations fill. Part e3: the new titles strip, proved against the oracle's carousel; it gets its section once the oracle's carousel is read. Based on [news and pages](news-and-pages.md), whose editor, images and switch the blocks reuse. Criterion of 9.1: **the 16 rows of the oracle copy arrive as news, pages and home page blocks, or are listed with the reason**, and **the new titles carousel shows the same records as Koha's for the same date**.
+
+Elzevir serves libraries of every size, many of them small, with one person who is not a designer and a slow connection. So the library changes its face without writing CSS, HTML or code: it gives its name, sends its logo, picks one color from a short list, and writes its home page blocks in the same Markdown as news and pages. Every color on the list was checked for contrast in the light and dark themes, so no choice can make the OPAC hard to read. Nothing here is specific to one library: the product ships with no name, logo, color or text of any institution.
+
+## 1. Behavior
+
+### Name, logo and color (part e1)
+
+1. **What the library sets.** The institution has one appearance:
+   - a **name**, empty or 1 to 80 characters, with spaces at the ends trimmed and no control characters;
+   - a **logo**, empty or an image the server keeps (item 4);
+   - an **accent**, one of the colors of item 3, *teal* by default.
+2. **Where it shows.**
+   - The OPAC bar and the staff bar show the logo and the name in place of Elzevir's mark and name, linking to their home as before. With a name and no logo, the name shows alone; with a logo and no name, the logo shows with the name "Elzevir" as its text alternative; with neither, the bars stay as they are. A long name is cut with "…" on a narrow screen, and its whole text stays in the link's title.
+   - The browser tab reads "page · name" in both interfaces, and "page · Elzevir" without a name.
+   - The logo is the browser icon of both interfaces; without one, Elzevir's mark stays.
+   - The accent colors the OPAC only: its links, buttons, search field and the new titles strip. The staff interface keeps its domain tones (catalog, circulation, patrons, administration), which tell a staff member where they are.
+3. **Accents.** The list is fixed: *teal*, *blue*, *indigo*, *violet*, *rose*, *orange*, *amber*, *green* and *graphite*. Each is a set of design tokens (`--elzevir-color-primary`, `--elzevir-color-primary-text` and the catalog tone with its soft and border shades) with a light and a dark value, written once in `elzevir.css`. A test reads them there and checks, in both themes, a contrast of at least 4.5:1 (WCAG 2.2, level AA, for normal text) between the accent and every page background it is drawn on, between the text on an accent button and the button, and between the accent and its soft shade. A color the library would type freely could fail this, so there is no free color.
+4. **Logo.** The form has "Send logo": the server keeps a PNG, JPEG, GIF or WebP image of up to **1 MiB**, recognised by its first bytes, as the images of news and pages ([news and pages](news-and-pages.md), items 17 and 18), and served at the same `/media/{id}` address. The limit is lower than theirs because the logo is loaded with every page, and many readers come from a phone on a slow connection. SVG is refused, since it can carry a script. "Remove logo" takes it away. The bars draw it at most 40 pixels high and 200 wide, keeping its proportions. The hourly run that removes unused images (item 19 there) keeps the logo.
+5. **Permission and commands.** Changing the appearance needs **administration** (Koha `parameters.manage_sysprefs`). `appearance.save` sets the name and accent with the version it read (`row_version`); a version that changed meanwhile is refused, and the form keeps what was chosen. `appearance.logo` keeps an image and makes it the logo, in one command; `appearance.remove_logo` takes it away. Each goes to `audit_log` with the person who ran it.
+6. **Staff page.** `GET /equipe/admin/aparencia` shows the form: the name, the accents as a group of choices, each with a sample of its color and its name, the current logo with "Send logo" and "Remove logo", and a preview of the OPAC bar. `POST /equipe/admin/aparencia` saves the name and accent, `POST /equipe/admin/aparencia/logo` takes the logo file (`multipart/form-data`) and `POST /equipe/admin/aparencia/logo/remover` removes it. Every `POST` carries the session CSRF token. Without administration every one of them gives 403. The staff bar links the page from the administration menu for whoever has administration.
+7. **Stored once.** The appearance is one row of the `appearance` table (migration 111). A server reads it when it starts and again after each change, so every page shows the current one without reading the database on each request.
+
+### The Koha switch (part e1)
+
+8. **Name.** `switch-from-koha`, which reads Koha's preferences, takes Koha's `LibraryName`, which Koha shows in the OPAC bar and title, as the name: `<br>` and `<p>` tags become spaces, as Koha does before showing it, runs of spaces become one, and the result is cut to 80 characters at a word; empty or absent leaves the name as it was. `migrate-koha` reads no preferences and leaves the appearance as it is. `LibraryName` also keeps feeding the OAI-PMH repository name, as before ([koha-sysprefs](../migration/koha-sysprefs.md)).
+9. **What is listed for review.** Koha has no logo or color setting: libraries draw them with their own CSS (`OPACUserCSS`, `IntranetUserCSS`, `opaclayoutstylesheet`), script (`OPACUserJS`, `IntranetUserJS`) or an outside image (`OpacFavicon`, `IntranetFavicon`). None of these is carried over, since Elzevir's pages load no style, script or image from outside the server. When one is not empty, the report says so by name, without copying its value, so the library picks its logo and color in Elzevir; the values stay in `[koha_legacy]` as today.
+
+### Home page blocks (part e2)
+
+10. **What a block is.** A block is a third kind of content, beside news and pages ([news and pages](news-and-pages.md), items 1 to 9): it has a title, a Markdown text with the same rules, a branch, a position and its author, and no days. In place of an audience it has a **place**:
+    - **OPAC home**, shown on the OPAC home page under the noticeboard (Koha `OpacMainUserBlock`, `OpacNav`, `OpacNavBottom` and `OpacNavRight`);
+    - **OPAC footer**, shown at the foot of every OPAC page (Koha `opaccredits`); Elzevir's OPAC has a footer only when it has such a block;
+    - **OPAC sign-in**, shown in the patron sign-in panel (Koha `OpacLoginInstructions`);
+    - **staff home**, shown on the staff home under the noticeboard (Koha `IntranetmainUserblock`);
+    - **staff sign-in**, shown on the staff sign-in page (Koha `StaffLoginInstructions`).
+11. **Shown.** Each place shows its blocks in the order of item 16 there (position, then the earliest), each with its title as a heading, except the footer and the two sign-in places, which show the text alone. A block of one branch follows item 12 there: on the OPAC, it is shown only to a signed-in patron of that branch; on the staff side, to everyone. The two sign-in places have no signed-in person, so they show only blocks for every branch.
+12. **Editor.** Blocks are written in the news and pages editor, with the same permission, preview and images: the list has a third table, "Blocks", with each block's title, place and branch, and "+ Block" opens an empty form whose place replaces the audience and dates. The 5,000-content limit counts them.
+13. **The Koha switch.** Category `html_customizations` comes as blocks when its location is one of item 10, with the conversion of item 22 there. The other locations, such as `opacheader` (Elzevir draws its own bar, item 2), `OpacCustomSearch`, `OpacMoreSearches`, `OPACResultsSidebar`, `OpacMySummaryNote`, `OpacLibraryInfo`, `OpacSuggestionInstructions`, `OpacMaintenanceNotice`, `OpacSuppressionMessage`, `ArticleRequestsDisclaimerText`, `CatalogConcernHelp`, `CatalogConcernTemplate`, `CookieConsentBar`, `CookieConsentPopup`, `ILLModuleCopyrightClearance`, `PatronSelfRegistrationAdditionalInstructions`, `RoutingListNote`, `SCOMainUserBlock`, `SelfCheckHelpMessage`, `SelfCheckInMainUserBlock` and `StaffReportsHome`, are listed in the report by location, with "no place in Elzevir yet".
+
+## 2. Edge cases
+
+1. A name of 81 characters, a name with a line break, and an accent not on the list are refused with the field and the reason; an empty name is accepted and brings Elzevir's name back.
+2. A logo of 1 MiB and one byte, an SVG, and a text file renamed `.png` are refused with the reason; a PNG renamed `.jpg` is kept as a PNG.
+3. Two administrators open the appearance; the second to save is refused because the version changed.
+4. The logo is never removed by the hourly run, even when no text mentions it; a logo replaced by another is an unused image again, and goes with the next hourly run once it was uploaded more than a day before.
+5. A name with `<script>` shows as that text, escaped, in the bars and the tab.
+6. A staff member without administration gets 403 on every appearance page, and the administration menu does not link it.
+7. A Koha `LibraryName` of 120 characters comes cut at a word under 80; one of spaces leaves the name empty.
+8. A dump with `OPACUserCSS` and `OPACUserJS` set reports both by name and copies neither value into the report.
+9. A block for the OPAC footer appears at the foot of the home, a record page and the search results; with no footer block, the OPAC has no footer.
+10. A branch block for the OPAC home is hidden from a visitor and from a patron of another branch, and shown to a patron of its branch.
+11. A Koha `opacheader` block is listed, not brought; a Koha `OpacNavRight` block comes as an OPAC home block.
+
+## 3. Origin in Koha
+
+- `LibraryName` in `C4::Auth::get_template_and_user` (`LibraryNameTitle`) which turns `<br>` and `<p>` into spaces, and `masthead.inc` (the OPAC bar) and `html_helpers.inc` (the title).
+- `OPACUserCSS`, `OPACUserJS`, `opaclayoutstylesheet`, `OpacFavicon`, `IntranetUserCSS`, `IntranetUserJS` and `IntranetFavicon` in `installer/data/mysql/mandatory/sysprefs.sql`, and their use in `doc-head-close.inc` and `opac-bottom.inc`.
+- The HTML customization locations in `koha-tmpl/intranet-tmpl/prog/en/includes/html-customization-help.inc`, and their use in `opac-main.tt` (`AdditionalContents.get` with `location`), `opac-bottom.inc` (`opaccredits`), `auth.tt` (`StaffLoginInstructions`) and `intranet-main.tt` (`IntranetmainUserblock`).
+
+## 4. Parity
+
+`livre` (interface). The appearance is an area where Elzevir improves on Koha (doc 03, §1): it is not proved against the oracle. The blocks come from Koha's rows by the switch, and the report lists every row left behind, as the 9.1 criterion asks.
+
+## 5. Deviations and choices
+
+- Koha's library styles its OPAC with CSS and script it writes into preferences. Elzevir offers a checked list of colors and a logo instead, and loads no style or script the library writes, so the page security policy holds and every page stays readable.
+- Koha's HTML customizations are HTML; Elzevir's blocks are Markdown, as news and pages.
+- Koha shows the blocks per language; Elzevir keeps one text per block, as news and pages ([news and pages](news-and-pages.md), item 21).
+- The staff interface keeps its domain tones whatever the accent: they mark the module, not the library.
+
+## 6. Out of this version
+
+- A free color, a font choice, or a style editor.
+- A logo per branch, and a different name for the staff interface.
+- The block locations listed in item 13.

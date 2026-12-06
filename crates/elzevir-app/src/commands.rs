@@ -9,6 +9,7 @@ use std::collections::BTreeSet;
 use elzevir_domain::patron::PatronId;
 use serde::{Deserialize, Serialize};
 
+use crate::appearance::{AppearanceCommand, AppearanceOutput, AppearanceRefusal};
 use crate::board::{BoardCommand, BoardOutput, BoardRefusal};
 use crate::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
@@ -53,6 +54,8 @@ pub enum WriteCommand {
     Board(BoardCommand),
     /// Writes the news and pages (docs/specs/interface/news-and-pages.md).
     Content(ContentCommand),
+    /// Changes the library's name, logo and accent (docs/specs/interface/appearance.md).
+    Appearance(AppearanceCommand),
 }
 
 /// Staff account commands.
@@ -155,6 +158,8 @@ pub enum WriteOutput {
     Board(BoardOutput),
     /// A news and pages command succeeded.
     Content(ContentOutput),
+    /// An appearance command succeeded.
+    Appearance(AppearanceOutput),
     /// The accounts whose permissions a profile change replaced.
     Profile(ProfileOutput),
     /// What the switch did with Koha's staff.
@@ -213,6 +218,9 @@ pub enum WriteRefusal {
     /// A news and pages command was refused.
     #[error(transparent)]
     Content(#[from] ContentRefusal),
+    /// An appearance command was refused.
+    #[error(transparent)]
+    Appearance(#[from] AppearanceRefusal),
     /// A staff profile command was refused.
     #[error(transparent)]
     Profile(#[from] ProfileRefusal),
@@ -273,6 +281,10 @@ impl WriteCommand {
             Self::Content(ContentCommand::AddImage { image, .. }) => AuditPayload::Image {
                 sha256: image.sha256(),
                 bytes: image.bytes().len(),
+            },
+            Self::Appearance(AppearanceCommand::SetLogo { image, .. }) => AuditPayload::Image {
+                sha256: image.image().sha256(),
+                bytes: image.image().bytes().len(),
             },
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
@@ -414,6 +426,7 @@ impl WriteCommand {
             Self::Board(BoardCommand::Update { .. }) => "board.update",
             Self::Board(BoardCommand::Remove { .. }) => "board.remove",
             Self::Content(command) => command.kind(),
+            Self::Appearance(command) => command.kind(),
         }
     }
 
@@ -463,7 +476,10 @@ impl WriteCommand {
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `parameters.manage_circ_rules` for the rules, `tools.edit_calendar` for
             // the calendar, and the notices; the nightly runs come with no staff member.
-            Self::Circulation(_) | Self::Board(_) => Permission::Administration,
+            // Koha: `parameters.manage_sysprefs` for the appearance.
+            Self::Circulation(_) | Self::Board(_) | Self::Appearance(_) => {
+                Permission::Administration
+            }
             Self::Catalog(_)
             | Self::ConfirmCapture(_)
             | Self::Repository(_)

@@ -7,6 +7,7 @@
 
 mod access;
 mod api;
+mod appearance;
 mod assets;
 mod authorities;
 mod authority_station;
@@ -202,6 +203,7 @@ pub struct AppState {
     registration: Option<Arc<patron_registration::Registration>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
+    appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
@@ -262,6 +264,7 @@ impl AppState {
             registration: None,
             board: None,
             contents: None,
+            appearance: None,
             staff_profiles: None,
             pending: None,
             accounts: None,
@@ -438,6 +441,19 @@ impl AppState {
         contents: Arc<dyn elzevir_app::contents::ContentLibrary>,
     ) -> Self {
         self.contents = Some(contents);
+        self
+    }
+
+    /// Connects the library's appearance (docs/specs/interface/appearance.md) and shows it
+    /// on every page from now on. Without it the pages show Elzevir's brand and the
+    /// appearance page answers 404.
+    #[must_use]
+    pub fn with_appearance(
+        mut self,
+        appearance: Arc<dyn elzevir_app::appearance::AppearanceSettings>,
+    ) -> Self {
+        appearance::refresh(&self, &*appearance);
+        self.appearance = Some(appearance);
         self
     }
 
@@ -624,6 +640,7 @@ pub fn router(state: AppState) -> Router {
         .merge(block_routes())
         .merge(board_routes())
         .merge(content_routes())
+        .merge(appearance_routes())
         .merge(patron_routes())
         .merge(admin_routes())
         .merge(authority_routes())
@@ -740,6 +757,25 @@ fn board_routes() -> Router<AppState> {
             get(board::edit_note).post(board::update_note),
         )
         .route("/equipe/mural/{id}/remover", post(board::remove_note))
+}
+
+/// The appearance page (docs/specs/interface/appearance.md, item 6).
+fn appearance_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/admin/aparencia",
+            get(appearance::form).post(appearance::save),
+        )
+        .route(
+            "/equipe/admin/aparencia/logo",
+            post(appearance::send_logo).layer(axum::extract::DefaultBodyLimit::max(
+                appearance::MAX_LOGO_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/logo/remover",
+            post(appearance::remove_logo),
+        )
 }
 
 /// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8).

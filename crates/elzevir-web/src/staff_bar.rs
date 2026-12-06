@@ -239,7 +239,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 13] = [
+const TOOLS: [LinkEntry; 14] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -318,6 +318,13 @@ const TOOLS: [LinkEntry; 13] = [
         administers,
     ),
     link(
+        "tool-appearance",
+        "mod-appearance",
+        "admin",
+        Some("/equipe/admin/aparencia"),
+        sets_appearance,
+    ),
+    link(
         "tool-contents",
         "mod-news",
         "admin",
@@ -379,6 +386,10 @@ fn writes_contents(state: &AppState, session: &ActiveSession) -> bool {
 
 fn administers(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::Administration)
+}
+
+fn sets_appearance(state: &AppState, session: &ActiveSession) -> bool {
+    state.appearance.is_some() && session.identity.can(Permission::Administration)
 }
 
 fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool {
