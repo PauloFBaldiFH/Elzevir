@@ -222,8 +222,9 @@ facet-remove = Remove this filter
 facet-clear = Clear filters
 list-label = Work lists
 list-all = Whole catalog
-list-recent = My recent
-list-imported-today = Imported today
+list-newest = Catalogued last
+list-published = Newest published
+list-relevant = Most relevant
 list-empty = Nothing in this list.
 saved-list-menu = Saved lists
 saved-list-none = No saved list yet.
@@ -363,8 +364,9 @@ sort-title = Title (A–Z)
 sort-title-desc = Title (Z–A)
 sort-author = Author (A–Z)
 sort-author-desc = Author (Z–A)
-sort-date = Newest first
-sort-date-asc = Oldest first
+sort-date = Newest published
+sort-date-asc = Oldest published
+sort-newest = Catalogued last
 staff-catalog-count = { $count ->
     [one] One record found
    *[other] { $count } records found

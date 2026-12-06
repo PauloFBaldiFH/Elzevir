@@ -1941,8 +1941,9 @@ facet-remove = Remover este filtro
 facet-clear = Limpar filtros
 list-label = Listas de obras
 list-all = Acervo completo
-list-recent = Meus recentes
-list-imported-today = Importados hoje
+list-newest = Catalogados por último
+list-published = Publicação mais recente
+list-relevant = Mais relevantes
 list-empty = Não há registros nesta lista.
 saved-list-menu = Listas salvas
 saved-list-none = Ainda não há listas salvas.
@@ -2081,8 +2082,9 @@ sort-title = Título (A–Z)
 sort-title-desc = Título (Z–A)
 sort-author = Autor (A–Z)
 sort-author-desc = Autor (Z–A)
-sort-date = Mais recentes
-sort-date-asc = Mais antigos
+sort-date = Publicação mais recente
+sort-date-asc = Publicação mais antiga
+sort-newest = Catalogados por último
 staff-catalog-count = { $count ->
     [one] Um registro encontrado
    *[other] { $count } registros encontrados
