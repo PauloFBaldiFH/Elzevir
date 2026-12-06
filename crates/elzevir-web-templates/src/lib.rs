@@ -59,8 +59,8 @@ pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
     BlockForm, ButtonForm, ContentChoice, ContentPreview, ContentRow, ContentTab, DrawnBlock,
-    DrawnButton, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm,
-    ReadContent, StaffContentForm, StaffContentPage, StaffContents,
+    DrawnButton, DrawnLink, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink,
+    PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};

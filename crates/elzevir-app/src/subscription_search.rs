@@ -220,7 +220,7 @@ where
                 Effect::ReindexInstance(instance) => {
                     instances.insert(instance);
                 }
-                Effect::Other => {}
+                Effect::ReindexSuggestion(_) | Effect::Other => {}
             }
         }
         if subscriptions.is_empty() && instances.is_empty() {

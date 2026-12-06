@@ -46,12 +46,21 @@
         <input type="file" id="block-{{ block.number }}-image-file" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp">
         <p class="content-image-status" role="status" aria-live="polite"></p>
       </div>
+      {% else if block.kind == "links" %}<label for="block-{{ block.number }}-heading-text">{{ t.get("contents-links-heading") }}</label>
+      <input id="block-{{ block.number }}-heading-text" name="block-{{ block.number }}-heading" type="text" maxlength="120" value="{{ block.links_heading }}">
+      <p class="pb-edit-row-single"><label for="block-{{ block.number }}-style">{{ t.get("contents-links-style") }}</label><select id="block-{{ block.number }}-style" name="block-{{ block.number }}-style">{% for style in block.styles %}<option value="{{ style.value }}"{% if style.selected %} selected{% endif %}>{{ style.label }}</option>{% endfor %}</select></p>
+      <p class="form-hint">{{ t.get("contents-links-hint") }}</p>
+      {% endif %}
       {% for button in block.buttons %}{% let field = format!("block-{}-button-{}", block.number, button.number) %}<fieldset class="pb-edit-button">
         <legend>{{ button.legend }}</legend>
         <div class="pb-edit-row">
-          <p><label for="{{ field }}-label">{{ t.get("contents-button-label") }}</label><input id="{{ field }}-label" name="{{ field }}-label" type="text" maxlength="40" value="{{ button.label }}"></p>
+          <p><label for="{{ field }}-label">{{ t.get("contents-button-label") }}</label><input id="{{ field }}-label" name="{{ field }}-label" type="text" maxlength="{% if block.kind == "links" %}60{% else %}40{% endif %}" value="{{ button.label }}"></p>
           <p><label for="{{ field }}-kind">{{ t.get("contents-button-destination") }}</label><select id="{{ field }}-kind" name="{{ field }}-kind">{% for kind in button.kinds %}<option value="{{ kind.value }}"{% if kind.selected %} selected{% endif %}>{{ kind.label }}</option>{% endfor %}</select></p>
         </div>
+        {% if block.kind == "links" %}<div class="pb-edit-row">
+          <p><label for="{{ field }}-description">{{ t.get("contents-item-description") }}</label><input id="{{ field }}-description" name="{{ field }}-description" type="text" maxlength="160" value="{{ button.description }}"></p>
+          <p><label for="{{ field }}-icon">{{ t.get("contents-item-icon") }}</label><select id="{{ field }}-icon" name="{{ field }}-icon">{% for icon in button.icons %}<option value="{{ icon.value }}"{% if icon.selected %} selected{% endif %}>{{ icon.label }}</option>{% endfor %}</select></p>
+        </div>{% endif %}
         <div class="pb-edit-row">
           <p><label for="{{ field }}-page">{{ t.get("contents-button-page") }}</label><select id="{{ field }}-page" name="{{ field }}-page">{% for page in button.pages %}<option value="{{ page.value }}"{% if page.selected %} selected{% endif %}>{{ page.label }}</option>{% endfor %}</select></p>
           <p><label for="{{ field }}-text">{{ t.get("contents-button-text") }}</label><input id="{{ field }}-text" name="{{ field }}-text" type="text" maxlength="2000" value="{{ button.text }}" aria-describedby="{{ field }}-hint"></p>
@@ -60,7 +69,7 @@
         <p class="pb-edit-check"><input type="checkbox" id="{{ field }}-newtab" name="{{ field }}-newtab" value="1"{% if button.new_tab %} checked{% endif %}> <label for="{{ field }}-newtab">{{ t.get("contents-button-new-tab") }}</label></p>
         {% if let Some(unavailable) = button.unavailable %}<p class="pb-unavailable" role="note">{{ unavailable }}</p>{% endif %}
       </fieldset>{% endfor %}
-      {% else %}<label for="block-{{ block.number }}-text">{{ t.get("contents-field-text") }}</label>
+      {% if block.kind == "text" %}<label for="block-{{ block.number }}-text">{{ t.get("contents-field-text") }}</label>
       <textarea id="block-{{ block.number }}-text" name="block-{{ block.number }}-text" rows="8">{{ block.text }}</textarea>
       <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-target="block-{{ block.number }}-text" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
         <label class="tool-btn" for="block-{{ block.number }}-image">{{ t.get("contents-add-image") }}</label>

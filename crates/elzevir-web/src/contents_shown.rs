@@ -19,11 +19,13 @@ use elzevir_app::page_address::page_number;
 use elzevir_app::page_destination::{Destination, DestinationKind};
 use elzevir_app::page_document::PageBlock;
 use elzevir_app::page_hero::{HeroFocus, PageButton};
+use elzevir_app::page_links::{LinkStyle, Links, PageIcon};
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    DrawnBlock, DrawnButton, I18n, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink,
-    ReadContent, SiteBlocks, StaffContentPage, markdown_excerpt, markdown_html, note_color,
+    DrawnBlock, DrawnButton, DrawnLink, I18n, NewsCard, OpacContentPage, OpacNewsList, PageBlocks,
+    PageLink, ReadContent, SiteBlocks, StaffContentPage, markdown_excerpt, markdown_html,
+    note_color,
 };
 use jiff::civil::Date;
 
@@ -223,11 +225,12 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses) -> String 
     let blocks = blocks
         .iter()
         .enumerate()
-        .map(|(index, block)| match block {
-            PageBlock::Text(text) => DrawnBlock::Text {
+        .filter_map(|(index, block)| match block {
+            PageBlock::Text(text) => Some(DrawnBlock::Text {
                 html: markdown_html(text.as_str()),
-            },
-            PageBlock::Hero(hero) => DrawnBlock::Hero {
+            }),
+            PageBlock::Links(links) => drawn_links(t, links, pages),
+            PageBlock::Hero(hero) => Some(DrawnBlock::Hero {
                 first: index == 0,
                 title: hero.title.clone(),
                 subtitle: hero.subtitle.clone(),
@@ -249,11 +252,59 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses) -> String 
                     .iter()
                     .filter_map(|button| drawn_button(t, button, pages))
                     .collect(),
-            },
+            }),
         })
         .collect();
     // Drawing escaped strings into a String cannot fail.
     PageBlocks { blocks }.render().unwrap_or_default()
+}
+
+/// A Links block as drawn; `None` when the reader may follow none of its items, so no
+/// empty heading is left (page-builder.md, item 27).
+fn drawn_links(t: &I18n, links: &Links, pages: &PageAddresses) -> Option<DrawnBlock> {
+    let items: Vec<DrawnLink> = links
+        .items
+        .iter()
+        .filter_map(|item| {
+            Some(DrawnLink {
+                button: drawn_button(t, &item.button, pages)?,
+                description: item.description.clone(),
+                icon: item.icon.map(icon_symbol),
+            })
+        })
+        .collect();
+    (!items.is_empty()).then(|| DrawnBlock::Links {
+        heading: links.heading.clone(),
+        style: match links.style {
+            LinkStyle::Buttons => "pb-links-buttons",
+            LinkStyle::Tiles => "pb-links-tiles",
+            LinkStyle::List => "pb-links-list",
+        },
+        items,
+    })
+}
+
+/// The symbol of `icon` in `elzevir-icons.svg` (page-builder.md, item 29): the
+/// interface's own icons where one fits, and the page icons added for the others.
+pub(crate) const fn icon_symbol(icon: PageIcon) -> &'static str {
+    match icon {
+        PageIcon::Book => "bar-catalog",
+        PageIcon::Calendar => "mod-calendar",
+        PageIcon::Clock => "circ-clock",
+        PageIcon::News => "mod-news",
+        PageIcon::Lists => "tool-lists",
+        PageIcon::Repository => "mod-repositories",
+        PageIcon::Search => "bar-search",
+        PageIcon::Patrons => "bar-patrons",
+        PageIcon::Place => "page-place",
+        PageIcon::Phone => "page-phone",
+        PageIcon::Email => "page-email",
+        PageIcon::Wireless => "page-wireless",
+        PageIcon::Computer => "page-computer",
+        PageIcon::Form => "page-form",
+        PageIcon::Accessibility => "page-accessibility",
+        PageIcon::Children => "page-children",
+    }
 }
 
 /// The class that keeps `focus` of a Hero's image in view.
@@ -758,6 +809,18 @@ mod tests {
         assert!(find(&contents, ContentKind::Page, 3).is_some());
         assert!(find(&contents, ContentKind::News, 3).is_none());
         assert!(find(&contents, ContentKind::Page, 4).is_none());
+    }
+
+    #[test]
+    fn every_page_icon_has_its_symbol() {
+        let icons = include_str!("../assets/elzevir-icons.svg");
+        for icon in PageIcon::ALL {
+            let symbol = icon_symbol(icon);
+            assert!(icons.contains(&format!("id=\"{symbol}\"")), "{symbol}");
+        }
+        for symbol in ["link-outside", "link-new-tab"] {
+            assert!(icons.contains(&format!("id=\"{symbol}\"")), "{symbol}");
+        }
     }
 
     #[test]

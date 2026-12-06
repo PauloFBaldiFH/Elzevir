@@ -213,6 +213,10 @@ pub struct BlockForm {
     pub image: String,
     /// The image focuses a Hero offers, the typed one chosen.
     pub focuses: Vec<ContentChoice>,
+    /// The heading of a Links block, as typed.
+    pub links_heading: String,
+    /// The styles a Links block offers, the typed one chosen.
+    pub styles: Vec<ContentChoice>,
     /// The button slots of a Hero.
     pub buttons: Vec<ButtonForm>,
 }
@@ -232,6 +236,10 @@ pub struct ButtonForm {
     pub pages: Vec<ContentChoice>,
     /// The words, path or address typed.
     pub text: String,
+    /// The description of a Links item, as typed.
+    pub description: String,
+    /// The icons a Links item offers, after "no icon", the typed one chosen.
+    pub icons: Vec<ContentChoice>,
     /// Whether it opens in a new tab.
     pub new_tab: bool,
     /// Why readers would not see it now, for a page they cannot open: "destination
@@ -317,6 +325,16 @@ pub enum DrawnBlock {
         /// The text as safe HTML.
         html: String,
     },
+    /// Links (page-builder.md, item 27); a block whose items the reader may not follow
+    /// is not drawn.
+    Links {
+        /// Its heading; empty for none.
+        heading: String,
+        /// Its style's class, such as `pb-links-tiles`.
+        style: &'static str,
+        /// The items the reader may follow.
+        items: Vec<DrawnLink>,
+    },
     /// A banner (page-builder.md, item 15).
     Hero {
         /// Whether it opens the page, so its title is the page's first-level heading.
@@ -334,6 +352,17 @@ pub enum DrawnBlock {
         /// The buttons a reader may follow, the main one first.
         buttons: Vec<DrawnButton>,
     },
+}
+
+/// A Links item as drawn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnLink {
+    /// Its label, address and how it opens.
+    pub button: DrawnButton,
+    /// Its description; empty for none.
+    pub description: String,
+    /// Its icon's symbol in `elzevir-icons.svg`, if any.
+    pub icon: Option<&'static str>,
 }
 
 /// A button as drawn: every value is already checked and is escaped when drawn.

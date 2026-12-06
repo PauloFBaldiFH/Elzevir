@@ -24,6 +24,9 @@ pub const REINDEX_INSTANCE: &str = "catalog.reindex_instance";
 pub enum Effect {
     /// Rebuild (or remove, if it no longer exists) this Instance's document.
     ReindexInstance(InstanceId),
+    /// Rebuild (or remove) this purchase suggestion's document in the acquisitions index
+    /// (docs/specs/acquisitions/suggestions.md, item 25); the catalog's indexer skips it.
+    ReindexSuggestion(crate::purchase_suggestions::SuggestionId),
     /// Rebuild (or remove) this subscription's document in the subscriptions' index
     /// (docs/specs/serials/subscriptions.md, item 20.1); the catalog skips it.
     ReindexSubscription(crate::subscriptions::SubscriptionId),
@@ -930,7 +933,9 @@ where
             .iter()
             .filter_map(|logged| match logged.effect {
                 Effect::ReindexInstance(instance) => Some(instance),
-                Effect::ReindexSubscription(_) | Effect::Other => None,
+                Effect::ReindexSubscription(_) | Effect::ReindexSuggestion(_) | Effect::Other => {
+                    None
+                }
             })
             .filter(|instance| seen.insert(*instance))
             .collect();
