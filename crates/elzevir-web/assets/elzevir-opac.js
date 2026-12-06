@@ -17,3 +17,19 @@ function bindRecentStrip() {
 }
 bindRecentStrip();
 document.addEventListener("elzevir:navigate", bindRecentStrip);
+
+// The OPAC bar (deposit.md, stage 5, item 4): choosing a scope renames the chip inside the
+// search box and its hint, as in the staff bar. Without this script the radio buttons
+// still send the scope with the form.
+document.addEventListener("change", (event) => {
+  "use strict";
+  const radio = event.target;
+  if (!(radio instanceof HTMLInputElement) || radio.name !== "escopo" || !radio.closest(".opac-bar")) return;
+  const box = document.getElementById("q");
+  if (box && radio.dataset.hint) box.placeholder = radio.dataset.hint;
+  const label = document.getElementById("opac-scope-label");
+  label?.querySelector("use")?.setAttribute("href", `/static/elzevir-icons.svg#${radio.dataset.icon}`);
+  const name = label?.querySelector("span");
+  if (name) name.textContent = radio.dataset.label;
+  box?.focus();
+});

@@ -929,6 +929,14 @@ mod tests {
         {
             Ok(std::collections::BTreeMap::new())
         }
+        fn collection_names(
+            &self,
+            _: &[crate::repository::DigitalCollectionId],
+        ) -> crate::repository::Result<
+            std::collections::BTreeMap<crate::repository::DigitalCollectionId, String>,
+        > {
+            Ok(std::collections::BTreeMap::new())
+        }
     }
     impl CatalogReader for Fake {
         fn instance(&self, id: InstanceId) -> Result<Option<InstanceView>, CatalogReadError> {

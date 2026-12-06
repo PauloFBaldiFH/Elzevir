@@ -210,7 +210,14 @@ async fn search(State(state): State<AppState>, Query(params): Query<SearchParams
         .unwrap_or(1);
     let ports = state.inner.opac.clone();
     let found = tokio::task::spawn_blocking(move || {
-        opac::search(&*ports.index, &*ports.catalog, &params.q, page)
+        // The API searches the catalog; the repository scope is the OPAC's (deposit.md,
+        // stage 5, item 4).
+        let asked = opac::OpacSearch {
+            text: &params.q,
+            page,
+            ..opac::OpacSearch::default()
+        };
+        opac::search(&*ports.index, &*ports.catalog, None, &asked)
     })
     .await;
     match found {

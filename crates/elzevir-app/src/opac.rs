@@ -10,7 +10,10 @@ use std::collections::BTreeMap;
 use elzevir_domain::catalog::InstanceId;
 
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView, RecentInstance};
-use crate::search::{SearchError, SearchHit, SearchIndex, SearchQuery, SearchScope};
+use crate::repository::{DigitalCollectionId, DiscoveryReader, RepositoryError};
+use crate::search::{
+    Facet, FacetCounts, Filter, SearchError, SearchHit, SearchIndex, SearchQuery, SearchScope,
+};
 
 /// Results per page.
 pub const PAGE_SIZE: usize = 20;
@@ -33,6 +36,61 @@ pub const RECENT_COUNT: usize = 12;
 /// When the catalog fails.
 pub fn recent<C: CatalogReader + ?Sized>(catalog: &C) -> Result<Vec<RecentInstance>, OpacError> {
     Ok(catalog.recent_instances(RECENT_COUNT)?)
+}
+
+/// The scopes of the OPAC bar (docs/specs/repository/deposit.md, stage 5, item 4).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum OpacScope {
+    /// The whole public catalog, `escopo=acervo`.
+    #[default]
+    Catalog,
+    /// Instances with a published deposit, `escopo=repositorios`.
+    Repository,
+}
+
+impl OpacScope {
+    /// The scope of an `escopo` value; an unknown value is the catalog (item 4).
+    #[must_use]
+    pub fn from_key(key: &str) -> Self {
+        if key == Self::Repository.key() {
+            Self::Repository
+        } else {
+            Self::Catalog
+        }
+    }
+
+    /// The value of `escopo`.
+    #[must_use]
+    pub const fn key(self) -> &'static str {
+        match self {
+            Self::Catalog => "acervo",
+            Self::Repository => "repositorios",
+        }
+    }
+}
+
+/// What a visitor asked the OPAC search for.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OpacSearch<'a> {
+    /// The words typed.
+    pub text: &'a str,
+    /// The scope chosen in the bar.
+    pub scope: OpacScope,
+    /// The digital collection kept, in the Repository scope only (item 6).
+    pub collection: Option<DigitalCollectionId>,
+    /// The page, from 1.
+    pub page: usize,
+}
+
+/// A value of the "Digital collection" facet, named for display (item 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CollectionValue {
+    /// The collection.
+    pub id: DigitalCollectionId,
+    /// Its name, or `None` when the collection no longer exists.
+    pub name: Option<String>,
+    /// Families of the results that belong to it.
+    pub families: usize,
 }
 
 /// One result with its availability.
@@ -59,6 +117,13 @@ pub struct ResultsPage {
     pub has_next: bool,
     /// The results of this page, best first.
     pub rows: Vec<ResultRow>,
+    /// The scope searched: the Repository scope falls back to the catalog when the
+    /// institution has no repository.
+    pub scope: OpacScope,
+    /// The digital collection kept, if any.
+    pub collection: Option<CollectionValue>,
+    /// The "Digital collection" facet, in the Repository scope only.
+    pub collections: Vec<CollectionValue>,
 }
 
 /// One record: the Instance with its Work, and its Items.
@@ -79,44 +144,146 @@ pub enum OpacError {
     /// The catalog failed.
     #[error(transparent)]
     Catalog(#[from] CatalogReadError),
+    /// The repository's metadata could not be read.
+    #[error(transparent)]
+    Repository(#[from] RepositoryError),
 }
 
-/// A page of results for `query`, with availability read for the whole page at once.
+/// A page of results for `asked`, with availability read for the whole page at once.
 ///
-/// An empty query gives an empty page; a page past [`MAX_PAGE`] is read as the last one.
+/// In the Catalog scope an empty query gives an empty page. The Repository scope keeps
+/// Instances with a published deposit, lists them all without words, confirms each hit
+/// in `repository` before showing it, and counts the "Digital collection" facet
+/// (docs/specs/repository/deposit.md, stage 5, items 5 and 6). Without `repository` it is
+/// the Catalog scope. A page past [`MAX_PAGE`] is read as the last one.
 ///
 /// # Errors
 ///
-/// When the index or the catalog fails.
+/// When the index, the catalog or the repository's metadata fails.
 pub fn search<I, C>(
     index: &I,
     catalog: &C,
-    query: &str,
-    page: usize,
+    repository: Option<&dyn DiscoveryReader>,
+    asked: &OpacSearch<'_>,
 ) -> Result<ResultsPage, OpacError>
 where
     I: SearchIndex + ?Sized,
     C: CatalogReader + ?Sized,
 {
-    let query: String = query.trim().chars().take(MAX_QUERY_CHARS).collect();
-    let page = page.clamp(1, MAX_PAGE);
-    if query.is_empty() {
-        return Ok(ResultsPage {
-            query,
-            total: 0,
-            page,
-            has_next: false,
-            rows: Vec::new(),
-        });
+    let query: String = asked.text.trim().chars().take(MAX_QUERY_CHARS).collect();
+    let page = asked.page.clamp(1, MAX_PAGE);
+    let repository = repository.filter(|_| asked.scope == OpacScope::Repository);
+    let collection = asked.collection.filter(|_| repository.is_some());
+    let mut found = ResultsPage {
+        query,
+        total: 0,
+        page,
+        has_next: false,
+        rows: Vec::new(),
+        scope: if repository.is_some() {
+            OpacScope::Repository
+        } else {
+            OpacScope::Catalog
+        },
+        collection: None,
+        collections: Vec::new(),
+    };
+    if found.query.is_empty() && repository.is_none() {
+        return Ok(found);
     }
+    let filters = repository_filters(repository.is_some(), collection);
+    let words = SearchQuery {
+        filters: &filters,
+        ..SearchQuery::words(&found.query)
+    };
     let offset = (page - 1).saturating_mul(PAGE_SIZE);
-    let results = index.search(
-        &SearchQuery::words(&query),
-        SearchScope::Public,
-        offset,
-        PAGE_SIZE,
-    )?;
-    let instances: Vec<InstanceId> = results.hits.iter().map(|hit| hit.instance).collect();
+    let results = index.search(&words, SearchScope::Public, offset, PAGE_SIZE)?;
+    let mut hits = results.hits;
+    if let Some(reader) = repository {
+        // The index may lag a withdrawal or a change of membership: SQLite decides
+        // (stage 4b).
+        let instances: Vec<InstanceId> = hits.iter().map(|hit| hit.instance).collect();
+        let live = reader.published_deposits(&instances)?;
+        hits.retain(|hit| {
+            live.get(&hit.instance).is_some_and(|deposit| {
+                collection.is_none_or(|id| deposit.collections.iter().any(|(kept, _)| *kept == id))
+            })
+        });
+        let counts = index.facets(&words, SearchScope::Public)?;
+        (found.collections, found.collection) = named_collections(reader, &counts, collection)?;
+    }
+    found.rows = with_availability(catalog, hits)?;
+    found.total = results.total;
+    found.has_next = offset.saturating_add(PAGE_SIZE) < results.total && page < MAX_PAGE;
+    Ok(found)
+}
+
+/// The filters of the Repository scope: published deposits, in one collection if chosen.
+fn repository_filters(repository: bool, collection: Option<DigitalCollectionId>) -> Vec<Filter> {
+    if !repository {
+        return Vec::new();
+    }
+    let mut filters = vec![Filter {
+        facet: Facet::Deposit,
+        value: "published".to_owned(),
+    }];
+    filters.extend(collection.map(|id| Filter {
+        facet: Facet::DigitalCollection,
+        value: format!("{:032x}", id.0),
+    }));
+    filters
+}
+
+/// The collection facet's values with their names, and the chosen one.
+type NamedCollections = (Vec<CollectionValue>, Option<CollectionValue>);
+
+/// The "Digital collection" values of `counts`, named from SQLite, and the chosen one;
+/// a value whose collection no longer exists is left out of the facet.
+fn named_collections(
+    reader: &dyn DiscoveryReader,
+    counts: &FacetCounts,
+    chosen: Option<DigitalCollectionId>,
+) -> Result<NamedCollections, OpacError> {
+    let values: Vec<(DigitalCollectionId, usize)> = counts
+        .facets
+        .iter()
+        .filter(|(facet, _)| *facet == Facet::DigitalCollection)
+        .flat_map(|(_, values)| values)
+        .filter_map(|value| {
+            let id = u128::from_str_radix(&value.value, 16).ok()?;
+            Some((DigitalCollectionId(id), value.families))
+        })
+        .collect();
+    let mut ids: Vec<DigitalCollectionId> = values.iter().map(|(id, _)| *id).collect();
+    ids.extend(chosen);
+    let mut names = reader.collection_names(&ids)?;
+    let chosen = chosen.map(|id| CollectionValue {
+        id,
+        name: names.get(&id).cloned(),
+        families: values
+            .iter()
+            .find(|(value, _)| *value == id)
+            .map_or(0, |(_, families)| *families),
+    });
+    let facet = values
+        .into_iter()
+        .filter_map(|(id, families)| {
+            Some(CollectionValue {
+                id,
+                name: Some(names.remove(&id)?),
+                families,
+            })
+        })
+        .collect();
+    Ok((facet, chosen))
+}
+
+/// The hits with their Items counted, read for all of them at once.
+fn with_availability<C: CatalogReader + ?Sized>(
+    catalog: &C,
+    hits: Vec<SearchHit>,
+) -> Result<Vec<ResultRow>, OpacError> {
+    let instances: Vec<InstanceId> = hits.iter().map(|hit| hit.instance).collect();
     let mut counts: BTreeMap<InstanceId, (u32, u32)> = BTreeMap::new();
     for (instance, state) in catalog.item_statuses(&instances)? {
         let (items, available) = counts.entry(instance).or_default();
@@ -125,8 +292,7 @@ where
             *available = available.saturating_add(1);
         }
     }
-    let rows = results
-        .hits
+    Ok(hits
         .into_iter()
         .map(|hit| {
             let (items, available) = counts.get(&hit.instance).copied().unwrap_or_default();
@@ -136,14 +302,7 @@ where
                 available,
             }
         })
-        .collect();
-    Ok(ResultsPage {
-        query,
-        total: results.total,
-        page,
-        has_next: offset.saturating_add(PAGE_SIZE) < results.total && page < MAX_PAGE,
-        rows,
-    })
+        .collect())
 }
 
 /// The record of one Instance, or `None` if it does not exist.
