@@ -104,6 +104,7 @@ mod patron_import;
 mod patron_merge;
 mod patron_sheet;
 mod self_registration;
+mod serial_settings;
 mod telegram;
 pub use authority_import::review_authorities;
 pub use movement_import::review_movements;

@@ -40,6 +40,7 @@ mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
 mod staff_reports;
+mod staff_serials;
 mod staff_transfers;
 
 pub use advanced_panel::{
@@ -121,6 +122,7 @@ pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
+pub use staff_serials::{SerialRowLine, StaffSerialFrequencies, StaffSerialFrequencyForm};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 
 use std::sync::RwLock;

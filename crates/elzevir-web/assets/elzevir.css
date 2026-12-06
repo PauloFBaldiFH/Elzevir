@@ -1947,3 +1947,21 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .staff-welcome .sign-in-block { margin: 0 0 14px; }
 .staff-welcome .login input { min-height: 42px; border-color: var(--elzevir-color-border-strong); border-radius: 9px; }
 .staff-welcome .login button { width: 100%; min-height: 44px; margin-top: 6px; border-radius: 9px; font-weight: 700; }
+/* Serial frequencies (docs/specs/serials/frequencies-and-patterns.md, items 16 and 17). */
+.serial-table td.serial-actions { text-align: right; white-space: nowrap; }
+.serial-actions form { display: inline-flex; align-items: center; gap: 6px; }
+.serial-actions .icon-btn { width: 32px; height: 32px; font-size: 1rem; }
+.serial-actions button.quiet { height: 32px; padding: 0 12px; border-radius: 9px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.serial-table tr.serial-retired th a, .serial-table tr.serial-retired td:nth-child(2) { color: var(--elzevir-color-muted); }
+.serial-rule { margin: 10px 0 0; padding: 10px 14px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 6px; }
+.serial-rule legend { font-weight: 600; padding: 0 4px; }
+.serial-rule-choice { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.content-form .form-actions a { color: var(--elzevir-color-muted); }
+@media (max-width: 40rem) {
+  .serial-table td.serial-actions { text-align: left; padding-top: 6px; }
+}
+.serial-actions button.quiet { min-width: 7.5rem; }
+.serial-admin form > .form-hint { margin: 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+/* Only the counts of the chosen rule are shown; the server reads only those. */
+.serial-rule:has(input[value=irregular]:checked) .content-fields { display: none; }
+.serial-rule:has(input[value=per-unit]:checked) .serial-every, .serial-rule:has(input[value=every]:checked) .serial-per-unit { display: none; }

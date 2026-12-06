@@ -73,6 +73,7 @@ const EDIT_CATALOGUE: u32 = 9;
 const TOOLS: u32 = 13;
 const UPDATE_CHARGES: u32 = 10;
 const REPORTS: u32 = 16;
+const SERIALS: u32 = 15;
 const STAFF_ACCESS: u32 = 17;
 
 /// What `C4::Auth::haspermission` grants an account with `flags` and the sub-permissions
@@ -99,6 +100,8 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::Patrons => sub(BORROWERS, "edit_borrowers"),
             Permission::ReportStudio | Permission::ReportSql => sub(REPORTS, "create_reports"),
             Permission::ReportExport => sub(REPORTS, "execute_reports"),
+            // Koha: `serials => 1` on `serials/subscription-frequencies.pl`.
+            Permission::SerialSettings => module(SERIALS),
         })
         .collect()
 }

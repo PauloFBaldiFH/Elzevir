@@ -2511,6 +2511,7 @@ staff-permission-holds = Reservas para leitores
 staff-permission-fines = Multas e pagamentos
 staff-permission-staff_accounts = Perfis e contas da equipe
 staff-permission-news_and_pages = Notícias e páginas
+staff-permission-serial_settings = Frequências e padrões de periódicos
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
 staff-account-set-password = Trocar senha
@@ -2766,3 +2767,88 @@ covers-error-too-big = A imagem passa de 5 MB.
 covers-error-kind = O arquivo não é uma imagem PNG, JPEG, GIF ou WebP.
 covers-error-damaged = A imagem está danificada e não pode ser lida.
 covers-error-pixels = A imagem tem { $width } × { $height } pixels: o máximo é 10.000 de lado e 40 milhões no total.
+
+## Frequências de periódicos (docs/specs/serials/frequencies-and-patterns.md).
+tool-serial-frequencies = Frequências de periódicos
+serial-frequencies-title = Frequências de periódicos
+serial-frequencies-intro = Com que frequência cada periódico sai. Cada assinatura escolhe uma, e os próximos fascículos são previstos a partir dela. Uma frequência aposentada continua valendo para as assinaturas que a usam e não aparece para as novas.
+serial-frequencies-none = Nenhuma frequência ainda.
+serial-frequencies-back = Voltar às frequências
+serial-frequency-new = Nova frequência
+serial-frequency-edit = Editar frequência
+serial-frequency-saved = Frequência salva.
+serial-frequency-deleted = Frequência apagada.
+serial-frequency-retired = Frequência aposentada. As assinaturas que a usam continuam com ela.
+serial-frequency-restored = Frequência de volta ao uso.
+serial-field-name = Nome
+serial-field-rule = Regra
+serial-field-state = Situação
+serial-field-actions = Ações
+serial-state-in-use = Em uso
+serial-state-retired = Aposentada
+serial-move-up = Subir { $name }
+serial-move-up-short = Subir
+serial-move-down = Descer { $name }
+serial-move-down-short = Descer
+serial-retire = Aposentar
+serial-restore = Reativar
+serial-name-factory-hint = Deixe vazio para manter o nome padrão, que segue o idioma da interface: { $name }.
+serial-rule-choice-irregular = Irregular: nenhuma data pode ser prevista
+serial-rule-choice-per-unit = Vários fascículos em cada unidade de tempo
+serial-rule-choice-every = Um fascículo a cada tantas unidades de tempo
+serial-field-per-unit = Fascículos por unidade
+serial-per-unit-hint = De 2 a 99.
+serial-field-every = Unidades entre fascículos
+serial-every-hint = De 1 a 99.
+serial-field-unit = Unidade de tempo
+serial-unit-day = Dia
+serial-unit-week = Semana
+serial-unit-month = Mês
+serial-unit-year = Ano
+serial-save = Salvar
+serial-cancel = Cancelar
+serial-delete = Apagar esta frequência
+serial-delete-warning = Apagar não tem volta. Para deixar de oferecê-la sem tirá-la das assinaturas que a usam, aposente-a.
+serial-delete-confirm = Apagar de vez
+serial-rule-irregular = Sem datas previsíveis
+serial-rule-per-day = { $count } fascículos por dia
+serial-rule-per-week = { $count } fascículos por semana
+serial-rule-per-month = { $count } fascículos por mês
+serial-rule-per-year = { $count } fascículos por ano
+serial-rule-every-day = { $count ->
+    [one] 1 fascículo por dia
+   *[other] 1 fascículo a cada { $count } dias
+}
+serial-rule-every-week = { $count ->
+    [one] 1 fascículo por semana
+   *[other] 1 fascículo a cada { $count } semanas
+}
+serial-rule-every-month = { $count ->
+    [one] 1 fascículo por mês
+   *[other] 1 fascículo a cada { $count } meses
+}
+serial-rule-every-year = { $count ->
+    [one] 1 fascículo por ano
+   *[other] 1 fascículo a cada { $count } anos
+}
+serial-frequency-twice-per-day = 2 por dia
+serial-frequency-daily = 1 por dia
+serial-frequency-thrice-per-week = 3 por semana
+serial-frequency-weekly = 1 por semana
+serial-frequency-every-two-weeks = 1 a cada 2 semanas
+serial-frequency-every-three-weeks = 1 a cada 3 semanas
+serial-frequency-monthly = 1 por mês
+serial-frequency-every-two-months = 1 a cada 2 meses
+serial-frequency-every-three-months = 1 a cada 3 meses
+serial-frequency-twice-per-year = 2 por ano
+serial-frequency-yearly = 1 por ano
+serial-frequency-every-two-years = 1 a cada 2 anos
+serial-frequency-irregular = Irregular
+serial-bad-name = O nome precisa ter de 1 a 100 caracteres.
+serial-name-taken = Já existe outra linha com este nome.
+serial-bad-description = A descrição tem no máximo 500 caracteres.
+serial-unknown-row = Esta linha não existe mais.
+serial-stale-row = Alguém mudou esta linha enquanto isso. Abra-a de novo para ver a mudança.
+serial-frequency-bad-count = Fascículos por unidade vão de 2 a 99, e unidades entre fascículos de 1 a 99.
+serial-frequency-both-above-one = Uma frequência não pode ter vários fascículos por unidade e várias unidades por fascículo ao mesmo tempo.
+serial-frequency-unknown-unit = Escolha dia, semana, mês ou ano.
