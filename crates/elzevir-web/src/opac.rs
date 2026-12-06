@@ -303,7 +303,8 @@ pub(crate) async fn record_page(
         };
         let deposit = deposit.or_else(|| published_page(&worker_state, id));
         let covers = record_covers(&worker_state, id);
-        let family = family.map(|line| crate::catalog::with_main_covers(&worker_state, line));
+        let family = family
+            .map(|(line, more)| (crate::catalog::with_main_covers(&worker_state, line), more));
         Ok::<_, ()>(Some((record, items, family, deposit, covers)))
     })
     .await;
@@ -327,7 +328,8 @@ pub(crate) async fn record_page(
                 hold_url: (state.accounts.is_some() && state.loans.is_some() && !items.is_empty())
                     .then(|| format!("/conta/reservar/{}", id.0)),
                 items,
-                family,
+                more_works: family.as_ref().map_or(0, |(_, more)| *more),
+                family: family.map(|(line, _)| line),
                 covers,
             })
         }
@@ -384,6 +386,7 @@ fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
         .filter_map(|(file, current)| {
             let current = current?;
             let version = current.version;
+            let shown = viewable_inline(&current.media_type);
             let url = format!(
                 "/repository/{:032x}/files/{:032x}/versions/{}",
                 version.deposit.0, version.file.0, version.seq
@@ -398,7 +401,12 @@ fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
                 },
                 format: file_format_badge(file_format(&current.media_type)),
                 size: size_text(t, current.bytes),
-                view_url: viewable_inline(&current.media_type).map(|_| format!("{url}?view=1")),
+                view_url: shown.map(|_| format!("{url}?view=1")),
+                viewer: if shown.is_some_and(|media_type| media_type.starts_with("image/")) {
+                    "image"
+                } else {
+                    "document"
+                },
                 download_url: url,
             })
         })
@@ -421,7 +429,10 @@ fn size_text(t: &I18n, bytes: u64) -> String {
 }
 
 /// A record's body, its Items and its family's canvas as shown now.
-type Shown = (Arc<RenderedRecord>, Vec<ItemLine>, Option<FamilyLine>);
+type Shown = (Arc<RenderedRecord>, Vec<ItemLine>, Option<Canvas>);
+
+/// A family's canvas and how many of its public Works it leaves out.
+type Canvas = (FamilyLine, usize);
 
 /// The record from the cache when its version has not changed, or read and rendered, with
 /// its Items and its family's canvas read now: other Instances and Items of the family
@@ -442,10 +453,10 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
             .map(|item| item_line(t, item, &codes))
             .collect()
     };
-    let canvas = |head: FamilyHead| -> Result<Option<FamilyLine>, ()> {
+    let canvas = |head: FamilyHead| -> Result<Option<Canvas>, ()> {
         let listing = &*state.inner.staff_ports.listing;
-        let row = opac::family(listing, head, id).map_err(drop)?;
-        Ok(row.map(|row| family_line(&row, &codes, t)))
+        let family = opac::family(listing, head, id).map_err(drop)?;
+        Ok(family.map(|family| (family_line(&family.row, &codes, t), family.more_works)))
     };
     if let Some(record) = cache.get(id, version) {
         let items = catalog.items(id).map_err(drop)?;

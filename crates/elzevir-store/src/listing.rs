@@ -33,13 +33,34 @@ impl CatalogListing for ElzevirStore {
         limit: NonZeroUsize,
     ) -> Result<Vec<Family>, CatalogReadError> {
         self.readers()
-            .read(|c| load(c, heads_after(c, after, limit)?))
+            .read(|c| load(c, heads_after(c, after, limit)?, None))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
     fn families(&self, heads: &[FamilyHead]) -> Result<Vec<Family>, CatalogReadError> {
         self.readers()
-            .read(|c| load(c, cursors_of(c, heads)?))
+            .read(|c| load(c, cursors_of(c, heads)?, None))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn public_members(
+        &self,
+        hub: HubId,
+    ) -> Result<Vec<(WorkId, Vec<InstanceId>)>, CatalogReadError> {
+        self.readers()
+            .read(|c| public_members(c, hub))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn family_with(
+        &self,
+        head: FamilyHead,
+        works: &[WorkId],
+    ) -> Result<Option<Family>, CatalogReadError> {
+        let only: Vec<i64> = works.iter().map(|work| work.0).collect();
+        self.readers()
+            .read(|c| load(c, cursors_of(c, &[head])?, Some(&only)))
+            .map(|families| families.into_iter().next())
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
@@ -136,8 +157,38 @@ fn cursors_of(c: &Connection, heads: &[FamilyHead]) -> Result<Vec<FamilyCursor>,
         .collect())
 }
 
-/// The families of these heads, complete, in the given order.
-fn load(c: &Connection, heads: Vec<FamilyCursor>) -> Result<Vec<Family>, ReadFailure> {
+/// The Works of `hub` in listing order, each with its Instances not hidden from the OPAC.
+fn public_members(
+    c: &Connection,
+    hub: HubId,
+) -> Result<Vec<(WorkId, Vec<InstanceId>)>, ReadFailure> {
+    let mut statement = c.prepare_cached(
+        "SELECT works.id, instances.id FROM works
+         LEFT JOIN instances ON instances.work_id = works.id AND instances.opac_hidden = 0
+         WHERE works.hub_id = ?1 ORDER BY works.id, instances.id",
+    )?;
+    let mut rows = statement.query(params![hub.0])?;
+    let mut members: Vec<(WorkId, Vec<InstanceId>)> = Vec::new();
+    while let Some(row) = rows.next()? {
+        let work = WorkId(row.get(0)?);
+        let instance: Option<i64> = row.get(1)?;
+        if members.last().is_none_or(|(last, _)| *last != work) {
+            members.push((work, Vec::new()));
+        }
+        if let (Some(instance), Some((_, shown))) = (instance, members.last_mut()) {
+            shown.push(InstanceId(instance));
+        }
+    }
+    Ok(members)
+}
+
+/// The families of these heads in the given order: complete, or with only the Works in
+/// `only` when given.
+fn load(
+    c: &Connection,
+    heads: Vec<FamilyCursor>,
+    only: Option<&[i64]>,
+) -> Result<Vec<Family>, ReadFailure> {
     let hub_ids: Vec<i64> = heads
         .iter()
         .filter_map(|cursor| match cursor.head {
@@ -146,7 +197,7 @@ fn load(c: &Connection, heads: Vec<FamilyCursor>) -> Result<Vec<Family>, ReadFai
         })
         .collect();
     let hub_titles = hub_titles(c, &hub_ids)?;
-    let mut works = works_of(c, &heads, &hub_ids)?;
+    let mut works = works_of(c, &heads, &hub_ids, only)?;
     let mut families = Vec::with_capacity(heads.len());
     for cursor in heads {
         let (hub_title, members) = match cursor.head {
@@ -246,6 +297,7 @@ fn works_of(
     c: &Connection,
     heads: &[FamilyCursor],
     hubs: &[i64],
+    only: Option<&[i64]>,
 ) -> Result<BTreeMap<Owner, Vec<FamilyWork>>, ReadFailure> {
     let lone: Vec<i64> = heads
         .iter()
@@ -270,12 +322,17 @@ fn works_of(
                     (SELECT agent_id FROM contributions
                      WHERE contributions.work_id = works.id
                      ORDER BY is_primary DESC, position LIMIT 1)
-             WHERE works.{column} IN ({}) ORDER BY works.id",
-            placeholders(ids.len())
+             WHERE works.{column} IN ({}){} ORDER BY works.id",
+            placeholders(ids.len()),
+            only.map_or_else(String::new, |only| format!(
+                " AND works.id IN ({})",
+                placeholders(only.len())
+            ))
         );
         let mut statement = c.prepare(&sql)?;
+        let parameters = ids.iter().chain(only.unwrap_or_default());
         let found = statement
-            .query_map(params_from_iter(ids.iter()), |row| {
+            .query_map(params_from_iter(parameters), |row| {
                 let id: i64 = row.get(0)?;
                 let hub: Option<i64> = row.get(1)?;
                 Ok((

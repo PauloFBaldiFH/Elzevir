@@ -15,6 +15,7 @@ use elzevir_app::contents::{
     ContentRefusal, MAX_CONTENTS, Position,
 };
 use elzevir_app::koha_migration::{ContentLeftover, KohaContentsMigrated, KohaPlan, plan};
+use elzevir_app::page_address::PageSlug;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_domain::patron::PatronId;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -163,6 +164,13 @@ fn news_and_pages_arrive_with_their_images_kept_once() {
         "![](/media/1)![](/media/2)\n\n# Prazos"
     );
     assert_eq!(page.author, None);
+    // A page gets its address from its title, and Koha's ids lead to both contents
+    // (page-builder.md, items 36 and 37).
+    assert_eq!(page.slug.as_ref().map(PageSlug::as_str), Some("regras"));
+    assert_eq!(news.slug, None);
+    assert_eq!(store.koha_content(12).unwrap(), Some(page.id));
+    assert_eq!(store.koha_content(11).unwrap(), Some(news.id));
+    assert_eq!(store.koha_content(99).unwrap(), None);
     assert_eq!(
         store
             .image(elzevir_app::content_images::ImageId(2))
@@ -189,7 +197,14 @@ fn switching_again_replaces_what_came_from_koha_and_keeps_the_library_s_own() {
     let again = migrate(&store, &plan).unwrap();
     assert_eq!(again.replaced, 2);
     assert_eq!((again.images_added, again.images_known), (0, 3));
-    assert_eq!(store.contents().unwrap().len(), 2);
+    let contents = store.contents().unwrap();
+    assert_eq!(contents.len(), 2);
+    // The page that came again takes the same address, since the one it replaces went.
+    let slugs: Vec<&str> = contents
+        .iter()
+        .filter_map(|content| content.slug.as_ref().map(PageSlug::as_str))
+        .collect();
+    assert_eq!(slugs, ["regras"]);
 }
 
 #[test]
@@ -198,11 +213,11 @@ fn a_switch_past_the_limit_writes_nothing() {
     let plan = the_plan();
     people(&store, &plan);
     let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
-    for _ in 0..MAX_CONTENTS - 1 {
+    for page in 0..MAX_CONTENTS - 1 {
         db.execute(
-            "INSERT INTO contents (kind, title, body, audience, updated_at)
-             VALUES ('page', 'Própria', 'Texto', 'opac', 0)",
-            [],
+            "INSERT INTO contents (kind, title, body, audience, updated_at, slug)
+             VALUES ('page', 'Própria', 'Texto', 'opac', 0, ?1)",
+            [format!("propria-{page}")],
         )
         .unwrap();
     }

@@ -117,13 +117,20 @@ pub struct SearchDocument {
     pub branches: Vec<String>,
     /// The labels of the Work's genres and forms.
     pub genres: Vec<String>,
-    /// The Work's target audience, as written.
-    pub audience: Option<String>,
+    /// The Work's target audiences: as written (`521`), then each coded one as
+    /// [`CODED_AUDIENCE`] and its code (docs/specs/catalog/advanced-search.md, item 25).
+    pub audiences: Vec<String>,
+    /// The codes of the Work's supplementary contents (`msupplcont`, item 27).
+    pub supplements: Vec<String>,
     /// The year of publication, read from the date.
     pub year: Option<String>,
     /// Hidden from the public catalogue: only the staff finds it.
     pub opac_hidden: bool,
 }
+
+/// What starts an audience facet value that is a `maudience` code rather than a written
+/// audience (docs/specs/catalog/advanced-search.md, item 25).
+pub const CODED_AUDIENCE: &str = "maudience:";
 
 /// Who searches: the public catalogue leaves out hidden Instances, the staff finds them
 /// all (docs/specs/catalog/opac-visibility.md).
@@ -220,7 +227,18 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .into_iter()
             .collect(),
         genres: instance.genres.clone(),
-        audience: instance.audience.clone(),
+        audiences: instance
+            .audience
+            .iter()
+            .cloned()
+            .chain(
+                instance
+                    .audience_codes
+                    .iter()
+                    .map(|code| format!("{CODED_AUDIENCE}{code}")),
+            )
+            .collect(),
+        supplements: instance.supplements.clone(),
         year: instance.date.as_deref().and_then(year_of),
         opac_hidden: instance.opac_hidden,
     }
@@ -311,6 +329,8 @@ pub enum Facet {
     Genre,
     /// The Work's target audience.
     Audience,
+    /// A supplementary content of the Work, by its `msupplcont` code.
+    Supplement,
     /// A language of the Work.
     Language,
     /// A subject of the Work.
@@ -333,12 +353,13 @@ impl Facet {
     pub const REPOSITORY: [Self; 2] = [Self::DigitalCollection, Self::FileFormat];
 
     /// Every facet a filter may name: the listing's, then the repository's.
-    pub const EVERY: [Self; 11] = [
+    pub const EVERY: [Self; 12] = [
         Self::Branch,
         Self::Content,
         Self::Carrier,
         Self::Genre,
         Self::Audience,
+        Self::Supplement,
         Self::Language,
         Self::Subject,
         Self::Year,
@@ -348,12 +369,13 @@ impl Facet {
     ];
 
     /// Every facet of the listing, in the order it shows them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::Branch,
         Self::Content,
         Self::Carrier,
         Self::Genre,
         Self::Audience,
+        Self::Supplement,
         Self::Language,
         Self::Subject,
         Self::Year,
@@ -368,6 +390,7 @@ impl Facet {
             Self::Carrier => "carrier",
             Self::Genre => "genre",
             Self::Audience => "audience",
+            Self::Supplement => "supplement",
             Self::Language => "language",
             Self::Subject => "subject",
             Self::Year => "year",
@@ -998,6 +1021,8 @@ mod tests {
                 summary: None,
                 audience: None,
                 genres: Vec::new(),
+                audience_codes: Vec::new(),
+                supplements: Vec::new(),
                 contributors: Vec::new(),
                 subjects: Vec::new(),
                 identifiers: Vec::new(),
@@ -1143,6 +1168,13 @@ mod tests {
         // Author stays the contributors only; the series stays among the titles.
         assert_eq!(document.contributors.len(), 3);
         assert_eq!(document.other_titles, document.series);
+        // A written audience first, then each coded one with its prefix.
+        view.audience = Some("Ensino médio.".to_owned());
+        view.audience_codes = vec!["juv".to_owned()];
+        view.supplements = vec!["bibliography".to_owned()];
+        let document = document_of(&view, &[]);
+        assert_eq!(document.audiences, ["Ensino médio.", "maudience:juv"]);
+        assert_eq!(document.supplements, ["bibliography"]);
     }
 
     #[test]

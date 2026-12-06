@@ -79,6 +79,8 @@ fn view(id: i64, title: &str) -> InstanceView {
         summary: None,
         audience: Some("Ensino médio.".to_owned()),
         genres: vec!["Romances".to_owned()],
+        audience_codes: Vec::new(),
+        supplements: Vec::new(),
         contributors: vec![(AgentKind::Person, "Silva, Ana".to_owned())],
         subjects: Vec::new(),
         identifiers: Vec::new(),
@@ -213,7 +215,8 @@ async fn results_show_availability_and_escape_titles() {
     // The staff card's visual language (docs/specs/opac/search-and-record.md, item 16).
     assert!(html.contains(r#"<li class="result opac-hit">"#));
     assert!(html.contains(r#"<span class="authority-chip">Prefeitura</span>"#));
-    assert!(html.contains(r#"book-cover cover-1""#));
+    // The drawn cover (covers.md, item 29).
+    assert!(html.contains(r#"<span class="cover-stack opac-hit-cover result-cover"><span class="book-cover" aria-hidden="true"><svg class="drawn-cover""#));
     assert!(html.contains(r#"<span class="opac-call-pill signal-available">310.62 P94</span>"#));
     assert!(html.contains(r#"<span class="opac-call-pill ">310.62 P94</span>"#));
 }
@@ -438,6 +441,10 @@ async fn a_record_draws_its_family_canvas_without_what_the_opac_hides() {
     );
     assert!(html.contains("You are here"));
     assert!(
+        !html.contains("canvas-more"),
+        "a small family is drawn whole"
+    );
+    assert!(
         html.contains(r#"href="/search?q=Estat%C3%ADstica%20%26%20censo""#),
         "{html}"
     );
@@ -457,6 +464,48 @@ async fn a_record_draws_its_family_canvas_without_what_the_opac_hides() {
     assert!(
         html.contains(
             r#"<span class="item-pill-text">Main Library | General stacks | 310.62 P94</span>"#
+        ),
+        "{html}"
+    );
+}
+
+#[tokio::test]
+async fn a_large_family_draws_the_works_around_the_record_and_counts_the_rest() {
+    let catalog = catalog();
+    catalog.records.lock().unwrap().get_mut(&1).unwrap().1.hub = Some(HubId(5));
+    let mut family = hub_family();
+    // Twenty Works; the record's own is the sixteenth.
+    family.works = (0..20)
+        .map(|n| {
+            let instance = if n == 15 { 1 } else { 200 + n };
+            canvas_work(
+                100 + n,
+                &format!("Obra {n}"),
+                vec![canvas_instance(instance, &format!("Edição {n}"), false)],
+            )
+        })
+        .collect();
+    let app = app_with(Arc::new(catalog), Vec::new(), vec![family]);
+    let (status, html) = get(&app, "/record/1", false).await;
+    assert_eq!(status, StatusCode::OK);
+    // The twelve Works up to the end of the family, the record's own among them
+    // (docs/specs/opac/search-and-record.md, item 21).
+    for drawn in 108..120 {
+        assert!(
+            html.contains(&format!(r#"data-node="w{drawn}""#)),
+            "w{drawn}"
+        );
+    }
+    for left in 100..108 {
+        assert!(
+            !html.contains(&format!(r#"data-node="w{left}""#)),
+            "w{left}"
+        );
+    }
+    assert!(html.contains(r#"aria-current="page""#));
+    assert!(
+        html.contains(
+            r#"<a class="canvas-more" href="/search?q=Perfil%20estat%C3%ADstico">8 more works in this family</a>"#
         ),
         "{html}"
     );

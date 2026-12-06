@@ -43,11 +43,20 @@
         <td>{{ t.get(file.role_key) }}</td>
         <td><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ file.format.icon }}"></use></svg>{{ t.get(file.format.label_key) }}</td>
         <td>{{ file.size }}</td>
-        <td class="file-actions">{% if let Some(url) = file.view_url %}<a href="{{ url }}" target="_blank" rel="noopener">{{ t.get("opac-record-file-view") }}</a>{% endif %}<a href="{{ file.download_url }}" download>{{ t.get("opac-record-file-download") }}</a></td>
+        <td class="file-actions">{% if let Some(url) = file.view_url %}<a href="{{ url }}" target="_blank" rel="noopener" data-viewer="{{ file.viewer }}" data-label="{{ file.label }}" data-download="{{ file.download_url }}">{{ t.get("opac-record-file-view") }}</a>{% endif %}<a href="{{ file.download_url }}" download>{{ t.get("opac-record-file-download") }}</a></td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
   {% endif %}
-</section>{% endif %}
+</section>
+{# "View" opens the file over the record; without scripts the link opens it in a new tab (deposit.md, stage 5, item 13). #}
+<dialog class="file-viewer" id="file-viewer" aria-labelledby="file-viewer-title">
+  <div class="file-viewer-head">
+    <h2 id="file-viewer-title"></h2>
+    <a class="file-viewer-download" href="" download>{{ t.get("opac-record-file-download") }}</a>
+    <button type="button" class="icon-btn" data-viewer-close aria-label="{{ t.get("bar-close") }}" title="{{ t.get("bar-close") }} (Esc)"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-close"></use></svg></button>
+  </div>
+  <div class="file-viewer-body"></div>
+</dialog>{% endif %}
 {% endblock %}

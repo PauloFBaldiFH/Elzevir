@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Names and series reach their own search fields from an imported record
-//! (docs/specs/catalog/advanced-search.md, item 21).
+//! What an imported record gives the advanced search's fields and groups
+//! (docs/specs/catalog/advanced-search.md, items 21 to 27).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -8,7 +8,7 @@
 
 use elzevir_app::catalog::CatalogReader;
 use elzevir_app::import::{ImportOptions, import_marc21};
-use elzevir_app::search::document_of;
+use elzevir_app::search::{CODED_AUDIENCE, document_of};
 use elzevir_domain::catalog::InstanceId;
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -30,12 +30,16 @@ fn data(tag: [u8; 3], indicators: [u8; 2], subfields: &[(u8, &str)]) -> Field {
 /// One fictional record with every kind of name, as author and as subject, and a series
 /// both transcribed (`490`) and controlled (`830`).
 fn source() -> Vec<u8> {
+    book(b"200101s2008    bl            000 1 por d")
+}
+
+fn book(fixed: &[u8]) -> Vec<u8> {
     let record = Record {
         leader: *b"00000nam a2200000 a 4500",
         fields: vec![
             Field::Control {
                 tag: Tag::new(*b"008"),
-                value: b"200101s2008    bl            000 1 por d".to_vec(),
+                value: fixed.to_vec(),
             },
             data(
                 *b"100",
@@ -74,8 +78,8 @@ fn source() -> Vec<u8> {
     out
 }
 
-#[test]
-fn an_imported_record_fills_the_name_and_series_fields() {
+/// The search document of the one record in `marc`, imported into a new store.
+fn imported(marc: &[u8]) -> elzevir_app::search::SearchDocument {
     let dir = tempfile::tempdir().unwrap();
     let store = ElzevirStore::open(
         &dir.path().join("elzevir.db"),
@@ -83,10 +87,15 @@ fn an_imported_record_fills_the_name_and_series_fields() {
         ElzevirHandler,
     )
     .unwrap();
-    let report = import_marc21(source().as_slice(), &store, &ImportOptions::default()).unwrap();
+    let report = import_marc21(marc, &store, &ImportOptions::default()).unwrap();
     assert_eq!(report.imported, 1);
     let instance = store.instance(InstanceId(1)).unwrap().unwrap();
-    let document = document_of(&instance, &store.items(instance.id).unwrap());
+    document_of(&instance, &store.items(instance.id).unwrap())
+}
+
+#[test]
+fn an_imported_record_fills_the_name_and_series_fields() {
+    let document = imported(&source());
     let starts = |values: &[String]| -> Vec<String> {
         values
             .iter()
@@ -107,4 +116,16 @@ fn an_imported_record_fills_the_name_and_series_fields() {
         document.series,
         ["Coleção Farol ; 2", "Coleção Farol (Editora Maresia)"]
     );
+}
+
+#[test]
+fn an_imported_book_gives_its_coded_audience_genres_and_supplements() {
+    // `008/22` juvenile, `24` bibliography, `31` index, `33` fiction, `34` biography.
+    let fixed = b"200101s2008    bl     j  b    01 1b por d";
+    assert_eq!(fixed.get(22..35), Some(&b"j  b    01 1b"[..]));
+    let document = imported(&book(fixed));
+    assert_eq!(document.audiences, [format!("{CODED_AUDIENCE}juv")]);
+    assert_eq!(document.supplements, ["bibliography", "index"]);
+    assert!(document.genres.iter().any(|genre| genre == "Fiction"));
+    assert!(document.genres.iter().any(|genre| genre == "Biographies"));
 }

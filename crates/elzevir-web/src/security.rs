@@ -51,8 +51,8 @@ pub(crate) async fn page_headers(
     headers(response).await
 }
 
-/// Adds the security headers every response carries. A response that set a stricter
-/// policy of its own, such as an image shown from the repository, keeps it.
+/// Adds the security headers every response carries. A response that set its own policy
+/// or framing, such as a repository file shown in the record's panel, keeps it.
 pub(crate) async fn headers(mut response: Response) -> Response {
     let headers = response.headers_mut();
     headers
@@ -62,7 +62,9 @@ pub(crate) async fn headers(mut response: Response) -> Response {
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),
     );
-    headers.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("DENY"));
+    headers
+        .entry(header::X_FRAME_OPTIONS)
+        .or_insert(HeaderValue::from_static("DENY"));
     headers.insert(
         header::REFERRER_POLICY,
         HeaderValue::from_static("same-origin"),

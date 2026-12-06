@@ -2,8 +2,8 @@
 // Viewing deposit files in the browser (docs/specs/repository/deposit.md, stage 5, items 13
 // and 14). The script builds its own institution with the CLI, so it needs no account:
 //   node repository-view.mjs ../target/debug/elzevir [chromium|firefox ...]
-// Each named browser opens the record, follows "View" for a PDF and for an image, and
-// checks the headers, that the image is drawn and that the PDF is not blocked.
+// Each named browser opens the record, opens the panel with "View" for an image and for a
+// PDF, and checks the headers, that the image is drawn and that the PDF is not refused.
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -101,31 +101,43 @@ try {
     const browser = await playwright[name].launch();
     try {
       const page = await browser.newPage();
-      await page.goto(`${base}/record/1`);
-      const views = await page.locator(".record-files a[href$='?view=1']").evaluateAll(links => links.map(link => link.getAttribute("href")));
-      assert.equal(views.length, 2, `${name}: PDF and image get "View", the CSV does not`);
-      const [pdfView, imageView] = views;
-
-      const image = await page.goto(base + imageView);
-      assert.equal(image.status(), 200);
-      assert.equal(image.headers()["content-type"], "image/png");
-      assert.match(image.headers()["content-disposition"], /^inline/);
-      assert.match(image.headers()["content-security-policy"], /^sandbox; default-src 'none'/);
-      assert.equal(await page.evaluate(() => document.images[0]?.naturalWidth), 1, `${name}: the image is drawn`);
-
-      // A browser that shows PDFs keeps the page; one that cannot (headless Chromium) starts
-      // a download instead. Either way the answer is inline, unsandboxed and not refused.
-      const opened = page.waitForEvent("response", response => response.url() === base + pdfView);
-      await page.goto(base + pdfView).catch(error => {
-        if (!/Download is starting/.test(error.message)) throw error;
+      const refused = [];
+      page.on("console", message => {
+        if (/Refused|Content.Security.Policy|frame/i.test(message.text()) && message.type() === "error") refused.push(message.text());
       });
-      const document = await opened;
+      await page.goto(`${base}/record/1`);
+      const views = page.locator(".record-files a[data-viewer]");
+      assert.equal(await views.count(), 2, `${name}: PDF and image get "View", the CSV does not`);
+      const viewer = page.locator("#file-viewer");
+
+      // The image opens in the panel over the record, drawn, and Esc closes the panel.
+      await views.nth(1).click();
+      await viewer.locator("img").waitFor();
+      await page.waitForFunction(() => document.querySelector("#file-viewer img")?.naturalWidth === 1);
+      assert.equal(page.url(), `${base}/record/1`, `${name}: the record stays`);
+      await page.keyboard.press("Escape");
+      assert.equal(await viewer.evaluate(dialog => dialog.open), false);
+      assert.equal(await viewer.locator(".file-viewer-body > *").count(), 0, `${name}: a closed panel lets go of the file`);
+
+      // The PDF opens in a frame of the panel. A browser that shows PDFs draws it there; a
+      // headless one may download it instead. Either way the site may frame it, nothing
+      // else may, and it is inline, unsandboxed and not refused.
+      const pdfView = await views.nth(0).getAttribute("href");
+      const framed = page.waitForResponse(response => response.url() === base + pdfView);
+      page.on("download", download => download.cancel().catch(() => {}));
+      await views.nth(0).click();
+      const document = await framed;
+      assert.equal(await viewer.locator("iframe").getAttribute("src"), pdfView);
       assert.equal(document.status(), 200);
       assert.equal(document.headers()["content-type"], "application/pdf");
       assert.match(document.headers()["content-disposition"], /^inline/);
+      assert.equal(document.headers()["x-frame-options"], "SAMEORIGIN");
+      assert.match(document.headers()["content-security-policy"], /frame-ancestors 'self'/);
       assert.doesNotMatch(document.headers()["content-security-policy"], /sandbox/, `${name}: no sandbox on a PDF`);
       assert.equal(document.headers()["x-content-type-options"], "nosniff");
-      console.log(`${name}: image drawn, PDF served inline`);
+      await page.waitForTimeout(300);
+      assert.deepEqual(refused, [], `${name}: the browser refused nothing`);
+      console.log(`${name}: image drawn in the panel, PDF framed inline`);
     } finally {
       await browser.close();
     }

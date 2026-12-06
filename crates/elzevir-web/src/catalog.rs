@@ -955,7 +955,6 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         found: instance.matched == Match::Found,
         // Neighbouring editions get different colours; the cover itself is a placeholder
         // until real covers arrive (UI spec §6.4).
-        cover: u8::try_from(instance.id.0.rem_euclid(4)).unwrap_or(0),
         cover_image: None,
         items: instance.items,
         signals: instance

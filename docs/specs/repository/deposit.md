@@ -243,14 +243,23 @@ versions, audit, backup and the publication rules do not change.
     `/repository/{deposit}/files/{file}/versions/{seq}?view=1`. Only the
     current version of a public file can be viewed, and only when its media
     type is `application/pdf`, `image/png`, `image/jpeg`, `image/gif` or
-    `image/webp`. The answer uses `Content-Disposition: inline` and
-    `X-Content-Type-Options: nosniff`. An image also gets
-    `Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'`,
-    which replaces the policy every page carries. A PDF keeps that policy and
-    gets no `sandbox` directive, because a sandboxed document can stop the browser's
-    PDF viewer; the browser test of part e opens one in Chromium and Firefox.
-    Any other type is sent as an attachment, as before. Koha also opens PDF
-    files inline and sends the rest as attachments
+    `image/webp`. On the record page "View" opens the file in a panel over the
+    record (Paulo, 2026-12-06): a PDF in a frame, for the browser's own viewer,
+    and an image as an image, with the file's label and "Download" above it.
+    `Esc` or the close button closes the panel and lets go of the file. Without
+    scripts the link opens the file in a new tab. The answer uses
+    `Content-Disposition: inline`, `X-Content-Type-Options: nosniff` and
+    `X-Frame-Options: SAMEORIGIN`, so only the site's own pages can frame it.
+    An image gets
+    `Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'self'`.
+    A PDF gets `default-src 'self'; frame-ancestors 'self'; form-action 'none'`,
+    with no `sandbox` directive, because a sandboxed document can stop the
+    browser's PDF viewer. These replace the policy every other page carries,
+    which forbids framing. The browser test of part e opens both in Chromium
+    and Firefox; headless browsers download a PDF instead of drawing it, so for
+    the PDF the test checks the answer and that nothing was refused.
+    Any other type is sent as an attachment, as before, and nothing may frame
+    it. Koha also opens PDF files inline and sends the rest as attachments
     (`Koha::UploadedFile::httpheaders`). Elzevir adds the image types because
     they cannot run scripts.
 14. **Ranges.** A download or a view with one `Range` request answers 206 with

@@ -3,13 +3,14 @@
 //! of their own and in the blocks' places (docs/specs/interface/news-and-pages.md, items
 //! 11 to 16; appearance.md, items 10 and 11).
 
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::contents::{
-    BOARD_NEWS, BlockPlace, Content, ContentDates, ContentKind, ContentLibrary, ContentReader,
-    EXCERPT_CHARS,
+    BOARD_NEWS, BlockPlace, Content, ContentDates, ContentId, ContentKind, ContentLibrary,
+    ContentReader, EXCERPT_CHARS,
 };
+use elzevir_app::page_address::page_number;
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
@@ -32,6 +33,20 @@ pub(crate) struct HomeContents {
     pub(crate) blocks: Vec<String>,
 }
 
+/// Where readers find a page: on the OPAC, or on the staff interface for a page only the
+/// staff sees (page-builder.md, item 8); `None` for news and blocks.
+pub(crate) fn page_address(content: &Content) -> Option<String> {
+    if content.draft.dates.kind() != ContentKind::Page {
+        return None;
+    }
+    let side = if content.draft.audience.on_opac() {
+        Side::Opac
+    } else {
+        Side::Staff
+    };
+    Some(side.url(content))
+}
+
 /// Where a reader opens a content: the OPAC or the staff interface.
 #[derive(Clone, Copy)]
 enum Side {
@@ -40,13 +55,26 @@ enum Side {
 }
 
 impl Side {
+    /// Where pages are read on this side, before their address name.
+    const fn pages(self) -> &'static str {
+        match self {
+            Self::Opac => "/page/",
+            Self::Staff => "/equipe/pagina/",
+        }
+    }
+
     fn url(self, content: &Content) -> String {
         let id = content.id.0;
+        // A page is read at its name; its number only redirects there (page-builder.md,
+        // item 2).
+        let page = content
+            .slug
+            .as_ref()
+            .map_or_else(|| id.to_string(), |slug| slug.as_str().to_owned());
         match (self, content.draft.dates.kind()) {
             (Self::Opac, ContentKind::News) => format!("/news/{id}"),
-            (Self::Opac, ContentKind::Page) => format!("/page/{id}"),
             (Self::Staff, ContentKind::News) => format!("/equipe/noticia/{id}"),
-            (Self::Staff, ContentKind::Page) => format!("/equipe/pagina/{id}"),
+            (side, ContentKind::Page) => format!("{}{page}", side.pages()),
             // A block has no page of its own: it is read where it is shown.
             (Self::Opac, ContentKind::Block) => "/".to_owned(),
             (Self::Staff, ContentKind::Block) => "/equipe".to_owned(),
@@ -250,29 +278,156 @@ pub(crate) async fn opac_news(
     opac_one(&state, &headers, ContentKind::News, id).await
 }
 
-/// `GET /page/{id}`: one page (spec, item 14).
+/// What an address under `/page/` names (page-builder.md, item 2).
+enum Addressed<'a> {
+    /// The page itself, read there.
+    Page(&'a Content),
+    /// A page read elsewhere: its number or a former name was used.
+    Moved(String),
+    /// Nothing this reader may see.
+    Missing,
+}
+
+/// The page `address` names among the pages `contents` this reader may see. A number or a
+/// former name leads to the page's current address only when the reader may see it, so a
+/// hidden page's name is never revealed.
+async fn addressed<'a>(
+    state: &AppState,
+    contents: &'a [Content],
+    side: Side,
+    address: &str,
+) -> Addressed<'a> {
+    let pages = || {
+        contents
+            .iter()
+            .filter(|content| content.draft.dates.kind() == ContentKind::Page)
+    };
+    let moved = |id: ContentId| {
+        pages()
+            .find(|content| content.id == id)
+            .map_or(Addressed::Missing, |content| {
+                Addressed::Moved(side.url(content))
+            })
+    };
+    if let Some(id) = page_number(address) {
+        return moved(id);
+    }
+    if let Some(page) = pages().find(|content| {
+        content
+            .slug
+            .as_ref()
+            .is_some_and(|slug| slug.as_str() == address)
+    }) {
+        return Addressed::Page(page);
+    }
+    let Some(library) = state.contents.clone() else {
+        return Addressed::Missing;
+    };
+    let name = address.to_owned();
+    match tokio::task::spawn_blocking(move || library.former_page(&name)).await {
+        Ok(Ok(Some(id))) => moved(id),
+        // The error is the store's to log; an unreadable name is no page.
+        Ok(Ok(None) | Err(_)) | Err(_) => Addressed::Missing,
+    }
+}
+
+/// `GET /page/{address}`: one page by its name; its number and former names redirect
+/// there (spec, item 14; page-builder.md, item 2).
 pub(crate) async fn opac_page(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
+    Path(address): Path<String>,
 ) -> Response {
-    opac_one(&state, &headers, ContentKind::Page, id).await
+    let contents = visible(&state, opac_reader(&state, &headers)).await;
+    let t = &state.inner.i18n;
+    match addressed(&state, &contents, Side::Opac, &address).await {
+        Addressed::Page(page) => {
+            let content = read(t, page, Side::Opac, false);
+            opac_answer(&state, &headers, render(&OpacContentPage { t, content }))
+        }
+        Addressed::Moved(url) => opac_answer(&state, &headers, moved(&url)),
+        Addressed::Missing => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
-async fn staff_one(state: &AppState, headers: &HeaderMap, kind: ContentKind, id: i64) -> Response {
-    let Some(session) = current_session(state, headers) else {
-        return Redirect::to("/equipe/login").into_response();
+/// `301 Moved Permanently` to `url` (page-builder.md, items 2 and 37). Axum's permanent
+/// redirect is a 308; 301 is what Koha's old links and search engines expect.
+fn moved(url: &str) -> Response {
+    let mut response = StatusCode::MOVED_PERMANENTLY.into_response();
+    // The address is a path of ASCII letters, digits and `-` or `/`, always a valid
+    // header; one that is not leaves the bare 301, which no address could follow.
+    if let Ok(value) = axum::http::HeaderValue::from_str(url) {
+        response
+            .headers_mut()
+            .insert(axum::http::header::LOCATION, value);
+    }
+    response
+}
+
+/// Query string of Koha's old OPAC addresses.
+#[derive(serde::Deserialize)]
+pub(crate) struct KohaParams {
+    #[serde(default)]
+    page_id: Option<String>,
+    #[serde(default)]
+    news_id: Option<String>,
+}
+
+/// The content Koha's id `typed` came to, of `kind`, among those the reader may see.
+async fn from_koha(
+    state: &AppState,
+    headers: &HeaderMap,
+    kind: ContentKind,
+    typed: Option<&str>,
+) -> Response {
+    let (Some(library), Some(koha_id)) = (
+        state.contents.clone(),
+        typed.and_then(|typed| typed.trim().parse::<i64>().ok()),
+    ) else {
+        return StatusCode::NOT_FOUND.into_response();
     };
-    let editor = session.identity.can(Permission::NewsAndPages);
-    let contents = visible(state, ContentReader::Staff).await;
-    let t = &state.inner.i18n;
-    match find(&contents, kind, id) {
-        Some(content) => render(&StaffContentPage {
-            t,
-            content: read(t, content, Side::Staff, editor),
-        }),
+    // The error is the store's to log; an unreadable id is no content.
+    let Ok(Ok(Some(id))) = tokio::task::spawn_blocking(move || library.koha_content(koha_id)).await
+    else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let contents = visible(state, opac_reader(state, headers)).await;
+    match find(&contents, kind, id.0) {
+        Some(content) => opac_answer(state, headers, moved(&Side::Opac.url(content))),
         None => StatusCode::NOT_FOUND.into_response(),
     }
+}
+
+/// `GET /cgi-bin/koha/opac-page.pl?page_id={n}`: Koha's address of a page that came with
+/// the switch (page-builder.md, item 37).
+pub(crate) async fn koha_page(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<KohaParams>,
+) -> Response {
+    from_koha(
+        &state,
+        &headers,
+        ContentKind::Page,
+        params.page_id.as_deref(),
+    )
+    .await
+}
+
+/// `GET /cgi-bin/koha/opac-main.pl?news_id={n}`: Koha's address of a news item that came
+/// with the switch (page-builder.md, item 37).
+pub(crate) async fn koha_news(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<KohaParams>,
+) -> Response {
+    from_koha(
+        &state,
+        &headers,
+        ContentKind::News,
+        params.news_id.as_deref(),
+    )
+    .await
 }
 
 /// `GET /equipe/noticia/{id}`: one news item for the staff (spec, item 15).
@@ -281,16 +436,42 @@ pub(crate) async fn staff_news(
     headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> Response {
-    staff_one(&state, &headers, ContentKind::News, id).await
+    let Some(session) = current_session(&state, &headers) else {
+        return Redirect::to("/equipe/login").into_response();
+    };
+    let editor = session.identity.can(Permission::NewsAndPages);
+    let contents = visible(&state, ContentReader::Staff).await;
+    let t = &state.inner.i18n;
+    match find(&contents, ContentKind::News, id) {
+        Some(content) => render(&StaffContentPage {
+            t,
+            content: read(t, content, Side::Staff, editor),
+        }),
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
-/// `GET /equipe/pagina/{id}`: one page for the staff (spec, item 15).
+/// `GET /equipe/pagina/{address}`: one page for the staff by its name; its number and
+/// former names redirect there (spec, item 15; page-builder.md, item 2).
 pub(crate) async fn staff_page(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
+    Path(address): Path<String>,
 ) -> Response {
-    staff_one(&state, &headers, ContentKind::Page, id).await
+    let Some(session) = current_session(&state, &headers) else {
+        return Redirect::to("/equipe/login").into_response();
+    };
+    let editor = session.identity.can(Permission::NewsAndPages);
+    let contents = visible(&state, ContentReader::Staff).await;
+    let t = &state.inner.i18n;
+    match addressed(&state, &contents, Side::Staff, &address).await {
+        Addressed::Page(page) => render(&StaffContentPage {
+            t,
+            content: read(t, page, Side::Staff, editor),
+        }),
+        Addressed::Moved(url) => moved(&url),
+        Addressed::Missing => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 #[cfg(test)]
@@ -311,6 +492,7 @@ mod tests {
                 branch: None,
                 position: None,
             },
+            slug: None,
             author: Some("ana".to_owned()),
             updated_at: jiff::Timestamp::UNIX_EPOCH,
             row_version: 1,
