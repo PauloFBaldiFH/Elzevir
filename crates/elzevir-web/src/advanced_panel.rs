@@ -323,6 +323,7 @@ const fn sort_key(sort: Sort) -> &'static str {
         Sort::AuthorDesc => "sort-author-desc",
         Sort::Date => "sort-date",
         Sort::DateAsc => "sort-date-asc",
+        Sort::Newest => "sort-newest",
     }
 }
 

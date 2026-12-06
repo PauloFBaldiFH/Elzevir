@@ -426,9 +426,7 @@ fn facet_strip(
     codes: &CodeLists,
 ) -> Option<FacetStrip> {
     match (page, counts) {
-        (Page::List(list, name), _) if !rows_only => {
-            Some(facets::list_strip(*name, list.rows.is_empty()))
-        }
+        (Page::List(list, _), _) if !rows_only => Some(facets::list_strip(list.rows.is_empty())),
         (_, Some(counts)) => Some(facets::strip(
             params.listing(),
             counts,

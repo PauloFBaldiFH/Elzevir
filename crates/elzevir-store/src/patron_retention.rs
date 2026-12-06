@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! `patrons.apply_retention` (docs/specs/circulation/lgpd.md, items 12 to 16): the history
-//! older than the library keeps it loses its patron, and patrons expired long ago are
-//! anonymized.
+//! older than the library keeps it loses its patron, patrons expired long ago are
+//! anonymized, and old purchase suggestions go (docs/specs/acquisitions/suggestions.md,
+//! item 28).
 
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::patrons::{PatronOutput, Retention, RetentionApplied};
@@ -91,6 +92,20 @@ pub(crate) fn apply(
         let (anonymized, kept) = anonymize_free(connection, patrons)?;
         applied.waiting += anonymized;
         applied.kept += kept;
+    }
+    if let Some(cutoff) = retention
+        .suggestions_days
+        .and_then(|days| before(today, days))
+    {
+        // Suggestions, item 28: `managed_on` is the day of the last status change; one
+        // never managed stays, as in Koha (`C4::Suggestions::DelSuggestionsOlderThan`).
+        applied.suggestions = connection
+            .execute(
+                "DELETE FROM suggestions
+                 WHERE status <> 'pending' AND managed_on IS NOT NULL AND managed_on < ?1",
+                [&cutoff],
+            )
+            .map_err(StoreError::from)?;
     }
     if retention.registration_requests
         && let Ok(start) = today.to_zoned(jiff::tz::TimeZone::UTC)

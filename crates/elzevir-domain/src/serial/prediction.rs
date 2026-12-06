@@ -277,7 +277,7 @@ fn add_months(date: Date, months: i64) -> Option<Date> {
 /// last day.
 ///
 /// Koha: `Date::Calc::Add_Delta_YM`
-fn add_years_months(date: Date, years: i64, months: i64) -> Option<Date> {
+pub(super) fn add_years_months(date: Date, years: i64, months: i64) -> Option<Date> {
     let index = i64::from(date.year()) * 12 + i64::from(date.month()) - 1 + years * 12 + months;
     let year = i16::try_from(index.div_euclid(12)).ok()?;
     let month = i8::try_from(index.rem_euclid(12) + 1).ok()?;

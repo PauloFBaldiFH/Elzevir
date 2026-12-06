@@ -265,6 +265,11 @@ pub struct Retention {
     /// Whether registration requests past their time are deleted (item 44).
     #[serde(default)]
     pub registration_requests: bool,
+    /// Days after their last status change after which purchase suggestions that are no
+    /// longer pending are deleted (docs/specs/acquisitions/suggestions.md, item 28; Koha:
+    /// `PurgeSuggestionsOlderThan`).
+    #[serde(default)]
+    pub suggestions_days: Option<u32>,
 }
 
 /// How long a self-registered patron may wait in the waiting category
@@ -291,6 +296,8 @@ pub struct RetentionApplied {
     /// Waiting patrons anonymized (docs/specs/opac/patron-account.md, item 45); the
     /// ones kept count in `kept`.
     pub waiting: usize,
+    /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
+    pub suggestions: usize,
 }
 
 /// What a patron command returns.

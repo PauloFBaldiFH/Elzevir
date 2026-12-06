@@ -2,6 +2,7 @@
 //! The Hero block: a banner with a title, a subtitle and up to two buttons
 //! (docs/specs/interface/page-builder.md, items 12 and 15).
 
+use crate::content_images::ImageId;
 use crate::page_destination::{Destination, DestinationError};
 use crate::page_document::{
     BlockFieldError, DocumentProblem, ShortField, TypedBlock, TypedButton, short_text,
@@ -71,6 +72,60 @@ impl HeroHeight {
     }
 }
 
+/// Which part of a Hero's background image stays in view when it is cut to the banner.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum HeroFocus {
+    /// The top.
+    Top,
+    /// The middle.
+    Center,
+    /// The bottom.
+    Bottom,
+}
+
+impl HeroFocus {
+    /// Every focus, in the order the form offers them.
+    pub const ALL: [Self; 3] = [Self::Top, Self::Center, Self::Bottom];
+
+    /// Its name in the document, the form and the class `pb-focus-{name}`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Top => "top",
+            Self::Center => "center",
+            Self::Bottom => "bottom",
+        }
+    }
+
+    /// The focus named `name`; an empty name is the middle, as for a Hero without image.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        if name.is_empty() {
+            return Some(Self::Center);
+        }
+        Self::ALL.into_iter().find(|focus| focus.as_str() == name)
+    }
+}
+
+/// The image typed for a Hero: empty for none, else an address `/media/{id}` of an image
+/// the server keeps (spec, item 13).
+///
+/// # Errors
+/// [`BlockFieldError::Image`] for any other text.
+pub fn typed_image(typed: &str) -> Result<Option<ImageId>, BlockFieldError> {
+    let typed = typed.trim();
+    if typed.is_empty() {
+        return Ok(None);
+    }
+    typed
+        .strip_prefix("/media/")
+        .filter(|digits| !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit()))
+        .and_then(|digits| digits.parse().ok())
+        .filter(|number| *number > 0)
+        .map(|number| Some(ImageId(number)))
+        .ok_or(BlockFieldError::Image)
+}
+
 /// A button of a block: its label, where it goes, and whether it opens in a new tab.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageButton {
@@ -126,6 +181,10 @@ pub struct Hero {
     pub title: String,
     /// Its subtitle, 0 to 240 characters on one line.
     pub subtitle: String,
+    /// Its background image, decoration only.
+    pub image: Option<ImageId>,
+    /// Which part of the image stays in view.
+    pub focus: HeroFocus,
     /// The layer under its text.
     pub tone: HeroTone,
     /// How tall it is drawn.
@@ -146,6 +205,10 @@ impl Hero {
             .map_err(|error| whole(DocumentProblem::Block(error)))?;
         let subtitle = short_text(&block.subtitle, ShortField::Subtitle, false)
             .map_err(|error| whole(DocumentProblem::Block(error)))?;
+        let image =
+            typed_image(&block.image).map_err(|error| whole(DocumentProblem::Block(error)))?;
+        let focus =
+            HeroFocus::from_name(&block.focus).ok_or(whole(DocumentProblem::UnknownChoice))?;
         let tone = HeroTone::from_name(&block.tone).ok_or(whole(DocumentProblem::UnknownChoice))?;
         let height =
             HeroHeight::from_name(&block.height).ok_or(whole(DocumentProblem::UnknownChoice))?;
@@ -167,6 +230,8 @@ impl Hero {
         Ok(Self {
             title,
             subtitle,
+            image,
+            focus,
             tone,
             height,
             buttons,
@@ -225,6 +290,37 @@ mod tests {
         let back = TypedButton::from(&hero.buttons[0]);
         assert_eq!(back.page, "7");
         assert!(back.new_tab);
+    }
+
+    #[test]
+    fn a_hero_image_is_an_address_of_the_server_with_a_focus() {
+        let mut typed = hero("Agenda", vec![]);
+        typed.image = " /media/12 ".to_owned();
+        typed.focus = "top".to_owned();
+        let shown = Hero::typed(&typed).unwrap();
+        assert_eq!(shown.image, Some(ImageId(12)));
+        assert_eq!(shown.focus, HeroFocus::Top);
+        for image in [
+            "https://outro.example/a.png",
+            "/media/",
+            "/media/0",
+            "/media/12/x",
+            "/media/-1",
+            "media/12",
+        ] {
+            typed.image = image.to_owned();
+            assert_eq!(
+                Hero::typed(&typed).unwrap_err().1,
+                DocumentProblem::Block(BlockFieldError::Image),
+                "{image}"
+            );
+        }
+        typed.image = String::new();
+        typed.focus = "left".to_owned();
+        assert_eq!(
+            Hero::typed(&typed).unwrap_err().1,
+            DocumentProblem::UnknownChoice
+        );
     }
 
     #[test]

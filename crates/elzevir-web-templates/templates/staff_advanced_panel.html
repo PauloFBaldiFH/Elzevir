@@ -34,6 +34,8 @@
       <span class="advanced-filters-title">{{ t.get("advanced-filters") }}</span>
       {% for group in panel.groups %}{% if !group.options.is_empty() %}{% include "staff_advanced_group.html" %}{% endif %}{% endfor %}
     </div>
+    {# The list's strip moves here while the panel is open (item 14). #}
+    <div class="advanced-strip"></div>
     {% for kept in panel.hidden %}<input type="hidden" name="{{ kept.name }}" value="{{ kept.value }}" data-label="{{ kept.label }}">{% endfor %}
     <div class="advanced-actions">
       <label class="advanced-sort">{{ t.get("advanced-sort") }} <select name="sort">{% for choice in panel.sorts %}<option value="{{ choice.value }}"{% if choice.value == panel.sort %} selected{% endif %}>{{ t.get(choice.label_key) }}</option>{% endfor %}</select></label>

@@ -42,33 +42,42 @@ pub(crate) fn list_url(list: WorkList) -> String {
     format!("/equipe/acervo?{LIST_PARAM}={}", list.name())
 }
 
-/// The work lists' buttons, `current` marked; "whole catalog" outside a list.
-fn lists(current: Option<WorkList>) -> Vec<WorkListLink> {
-    let whole = WorkListLink {
-        label_key: "list-all",
-        url: "/equipe/acervo".to_owned(),
-        current: current.is_none(),
+/// The strip's views (facets.md, item 13): the whole catalog, then the search shown with
+/// the records catalogued last first, the newest publications first and the most relevant
+/// first; on a work list's page, the whole catalog in those orders.
+fn views(asked: Option<Asked<'_>>) -> Vec<WorkListLink> {
+    let sort = asked.and_then(|asked| asked.sort);
+    let ordered = |order: Sort, label_key| WorkListLink {
+        label_key,
+        url: asked.map_or_else(
+            || format!("{STAFF_LISTING}?{SORT_PARAM}={}", order.name()),
+            |asked| {
+                Asked {
+                    sort: Some(order),
+                    ..asked
+                }
+                .url()
+            },
+        ),
+        current: sort == Some(order),
     };
-    let fixed = WorkList::ALL.into_iter().filter_map(|list| {
-        let label_key = match list {
-            WorkList::Recent => "list-recent",
-            WorkList::ImportedToday => "list-imported-today",
-            // Saved lists have their own menu, not a button.
-            WorkList::Saved(_) => return None,
-        };
-        Some(WorkListLink {
-            label_key,
-            url: list_url(list),
-            current: current == Some(list),
-        })
-    });
-    std::iter::once(whole).chain(fixed).collect()
+    vec![
+        WorkListLink {
+            label_key: "list-all",
+            url: STAFF_LISTING.to_owned(),
+            current: asked.is_some()
+                && !matches!(sort, Some(Sort::Newest | Sort::Date | Sort::Relevance)),
+        },
+        ordered(Sort::Newest, "list-newest"),
+        ordered(Sort::Date, "list-published"),
+        ordered(Sort::Relevance, "list-relevant"),
+    ]
 }
 
-/// The strip of a work list's page: its buttons alone (facetas.md, item 17).
-pub(crate) fn list_strip(list: WorkList, empty: bool) -> FacetStrip {
+/// The strip of a work list's page: its buttons alone (facets.md, item 17).
+pub(crate) fn list_strip(empty: bool) -> FacetStrip {
     FacetStrip {
-        lists: lists(Some(list)),
+        lists: views(None),
         list_empty: empty,
         ..FacetStrip::default()
     }
@@ -402,7 +411,7 @@ pub(crate) fn strip(
     };
     let deposits = deposit_segments(asked, &deposit, &others, t, codes);
     FacetStrip {
-        lists: lists(None),
+        lists: views(Some(asked)),
         list_empty: false,
         families: Some(counts.families),
         active,
@@ -821,10 +830,23 @@ mod tests {
         );
         assert_eq!(options[1].label, "English");
         let marked: Vec<_> = strip.lists.iter().map(|list| list.current).collect();
-        assert_eq!(marked, [true, false, false]);
-        let list = list_strip(WorkList::Recent, true);
-        assert_eq!(list.lists[1].url, "/equipe/acervo?list=recent");
-        assert!(list.lists[1].current && list.families.is_none() && list.menus.is_empty());
+        assert_eq!(marked, [true, false, false, false]);
+        assert_eq!(
+            strip.lists[1].url,
+            "/equipe/acervo?q=&f=language%3Apor&sort=newest"
+        );
+        assert_eq!(
+            strip.lists[2].url,
+            "/equipe/acervo?q=&f=language%3Apor&sort=date"
+        );
+        assert_eq!(
+            strip.lists[3].url,
+            "/equipe/acervo?q=&f=language%3Apor&sort=relevance"
+        );
+        let list = list_strip(true);
+        assert_eq!(list.lists[1].url, "/equipe/acervo?sort=newest");
+        assert!(!list.lists.iter().any(|link| link.current));
+        assert!(list.families.is_none() && list.menus.is_empty());
     }
 
     #[test]

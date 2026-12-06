@@ -846,6 +846,12 @@ pub enum ContentRefusal {
     /// Another page has the address name (page-builder.md, item 1).
     #[error("another page has this address")]
     SlugTaken,
+    /// A block shows an image the server no longer keeps (page-builder.md, item 13).
+    #[error("block {block} shows an image the server does not keep")]
+    MissingImage {
+        /// The block, counted from 1.
+        block: usize,
+    },
 }
 
 /// A stored content.

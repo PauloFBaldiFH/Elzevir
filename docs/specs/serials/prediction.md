@@ -50,6 +50,6 @@ Prediction says when a subscription's next issue comes out and what number it ca
 
 ## 7. Out of scope
 
-- The subscription, its screen, its preview and the switch (task 10.2c). Koha's preview page (`serials/showpredictionpattern.pl`) finds skipped numbers from the predicted date, one issue later than receiving does (item 12); Elzevir's preview will show what receiving makes.
+- The subscription, its screen, its preview and the switch (task 10.2c). The preview of a subscription ([subscriptions](subscriptions.md), items 8 to 12) lists every position without skipping, as Koha's preview page (`serials/showpredictionpattern.pl`) does, so the order of item 12 does not change it.
 - Expiry of a subscription with an irregular frequency, which Koha counts by the issues received since the start: it needs the issues themselves (task 10.3).
 - Dates before year 1 or after year 9999, which predict nothing.
