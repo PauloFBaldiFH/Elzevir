@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-use super::{ElzevirHandler, ElzevirStore, StoreConfig, WriteCommand, institution, start_http};
+use super::{
+    ElzevirHandler, ElzevirStore, StoreConfig, WriteCommand, institution, run, start_http,
+    upload_as,
+};
 use elzevir_app::{
     commands::StaffCommand,
     staff::{Permission, hash_password},
@@ -407,8 +410,8 @@ fn disconnected_upload_releases_the_slot_and_preserves_the_restricted_version() 
     let fixture = institution();
     let data = fixture.path();
     accounts(data);
-    let deposit = super::run(data, &["draft", "1"]);
-    let file = super::run(
+    let deposit = run(data, &["draft", "1"]);
+    let file = run(
         data,
         &["add-file", &deposit, "Consent", "administrative", "staff"],
     );
@@ -579,11 +582,14 @@ fn the_repository_scope_is_the_catalog_listing_with_a_deposit_filter() {
                 .0
                 .contains("Digital deposit"))
     );
+    // The panel holds the state as its group, chosen, rather than as a hidden field
+    // (item 22).
     assert!(
-        body.contains(
-            "value=\"deposit:any\" data-label=\"Digital deposit: Any state\" data-scope>"
-        )
+        body.contains("<input type=\"radio\" name=\"f\" value=\"deposit:any\" checked> Any state")
     );
+    let panel = body.split_once("id=\"advanced-panel\"").unwrap().1;
+    let panel = panel.split_once("</section>").unwrap().0;
+    assert!(!panel.contains("type=\"hidden\" name=\"f\" value=\"deposit:any\""));
     // The plain listing stays in the Catalog scope.
     let catalog = browser.request("/equipe/acervo?q=thesis", None);
     assert!(
@@ -763,4 +769,87 @@ fn staff_view(browser: &Browser, path: &str, file: &str, card: &str) {
         .unwrap();
     assert_eq!(part.status(), 206);
     assert_eq!(part.into_body().read_to_string().unwrap(), "irs");
+}
+
+#[test]
+fn the_repository_scope_panel_offers_the_state_the_collection_and_the_format() {
+    // deposit.md, stage 5, item 22.
+    let fixture = institution();
+    let d = fixture.path();
+    let deposit = run(d, &["draft", "1"]);
+    let pdf = run(d, &["add-file", &deposit, "PDF", "primary", "public"]);
+    upload_as(d, &deposit, &pdf, (1, None), b"%PDF-1.7", "application/pdf");
+    let collection = run(d, &["collection", "Herbarium sheets"]);
+    run(d, &["join", &deposit, &collection]);
+    run(d, &["publish", &deposit]);
+    accounts(d);
+    let (server, host, _) = start_http(d);
+    let mut browser = Browser::new(host);
+    browser.sign_in("cataloguer");
+    let panel_of = |path: &str| -> String {
+        let page = browser.request(path, None);
+        status(&page, 200);
+        let body = page.body();
+        let panel = body.split_once("id=\"advanced-panel\"").unwrap().1;
+        panel.split_once("</section>").unwrap().0.to_owned()
+    };
+    let scope = "/equipe/acervo?q=&f=deposit%3Apublished&advanced=1";
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let panel = loop {
+        let panel = panel_of(scope);
+        if panel.contains("digital_collection:") {
+            break panel;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "deposit did not reach the index"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(25));
+    };
+    // The state: one choice among every state, the current one chosen, without counts.
+    for (value, name, checked) in [
+        ("any", "Any state", ""),
+        ("draft", "Draft", ""),
+        ("published", "Published", " checked"),
+        ("withdrawn", "Withdrawn", ""),
+    ] {
+        assert!(
+            panel.contains(&format!(
+                "<input type=\"radio\" name=\"f\" value=\"deposit:{value}\"{checked}> {name}</label>"
+            )),
+            "{panel}"
+        );
+    }
+    assert!(panel.contains("Deposit state"));
+    // The digital collection by its name, and the format, with their counts.
+    assert!(panel.contains(&format!(
+        "value=\"digital_collection:{collection}\" data-label=\"Digital collection: Herbarium sheets\"> Herbarium sheets <span class=\"facet-count\">1</span>"
+    )), "{panel}");
+    assert!(panel.contains(
+        "value=\"file_format:pdf\" data-label=\"File format: PDF\"> PDF <span class=\"facet-count\">1</span>"
+    ), "{panel}");
+    // Clearing keeps the Repository scope.
+    assert!(
+        panel.contains("href=\"/equipe/acervo?q=&#38;f=deposit%3Apublished&#38;advanced=1\""),
+        "{panel}"
+    );
+    // A chosen collection's chip names it.
+    let chosen = browser.request(
+        &format!("/equipe/acervo?q=&f=deposit%3Aany&f=digital_collection%3A{collection}"),
+        None,
+    );
+    let chip = chosen
+        .body()
+        .split_once("class=\"chip chip-filter\"")
+        .unwrap()
+        .1
+        .split_once("</a>")
+        .unwrap()
+        .0;
+    assert!(chip.contains("Herbarium sheets"), "{chip}");
+    // The Catalog scope has no Repository group.
+    let catalog = panel_of("/equipe/acervo?q=thesis&advanced=1");
+    assert!(!catalog.contains("deposit:") && !catalog.contains("digital_collection:"));
+    assert!(!catalog.contains("file_format:"));
+    drop(server);
 }
