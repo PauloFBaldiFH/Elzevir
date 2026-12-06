@@ -361,10 +361,10 @@ const TOOLS: [LinkEntry; 18] = [
         sets_serials,
     ),
     link(
-        "tool-suggestion-new",
+        "tool-suggestions",
         "mod-acquisitions",
         "circulation",
-        Some("/equipe/aquisicao/sugestoes/nova"),
+        Some("/equipe/aquisicao/sugestoes"),
         works_suggestions,
     ),
     link(

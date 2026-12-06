@@ -20,6 +20,7 @@ use elzevir_app::purchase_suggestions::{
     SuggestionRefusal,
 };
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::suggestion_worklist::{StaffChange, SuggestionBatch, WorklistQuery};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Enrolment, PatronId};
 use elzevir_domain::suggestion::{LimitRefusal, SuggestionLimits, SuggestionStatus};
@@ -140,7 +141,7 @@ impl Library {
     }
 
     fn set_status(&self, id: SuggestionId, status: SuggestionStatus) {
-        // The worklist's status command comes with task 11.1b.
+        // Ordered and available come from orders and receipts (tasks 11.4 and 11.5).
         self.connection()
             .execute(
                 "UPDATE suggestions SET status = ?2 WHERE id = ?1",
@@ -432,5 +433,216 @@ fn each_reason_list_keeps_its_own_names() {
             name: "Outro".to_owned()
         }),
         Err(SuggestionRefusal::UnknownReason)
+    );
+}
+
+fn change(
+    library: &Library,
+    ids: &[SuggestionId],
+    change: StaffChange,
+    today: Date,
+) -> Result<usize, SuggestionRefusal> {
+    let batch = SuggestionBatch::checked(ids.to_vec(), change, today)?;
+    library.store.change_many(library.staff, batch).unwrap()
+}
+
+fn status(to: SuggestionStatus, reason: Option<&str>) -> StaffChange {
+    StaffChange::Status {
+        status: to,
+        reason: reason.map(str::to_owned),
+        note: None,
+    }
+}
+
+#[test]
+fn a_status_change_records_its_days_once() {
+    // Items 15 and 17: accepted records managed and accepted; a row already accepted keeps
+    // its days when accepted again, but takes the new reason.
+    let library = Library::open();
+    let first = date(2026, 12, 6);
+    let id = library
+        .suggest(titled("Rios"), first, SuggestionLimits::default())
+        .unwrap();
+    let ids = [id];
+    let accepted = status(SuggestionStatus::Accepted, Some("Para o acervo"));
+    assert_eq!(change(&library, &ids, accepted, first), Ok(1));
+    let later = date(2026, 12, 9);
+    let again = status(SuggestionStatus::Accepted, Some("Pedido de professor"));
+    assert_eq!(change(&library, &ids, again, later), Ok(1));
+    let (managed_on, managed_by, accepted_on, reason): (String, i64, String, String) = library
+        .connection()
+        .query_row(
+            "SELECT managed_on, managed_by, accepted_on, staff_reason FROM suggestions
+             WHERE id = ?1",
+            [id.0],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (managed_on.as_str(), accepted_on.as_str()),
+        ("2026-12-06", "2026-12-06")
+    );
+    assert_eq!(managed_by, library.staff.0);
+    assert_eq!(reason, "Pedido de professor");
+    let rejected = status(SuggestionStatus::Rejected, None);
+    assert_eq!(change(&library, &ids, rejected, later), Ok(1));
+    let (status_name, rejected_on, reason): (String, String, String) = library
+        .connection()
+        .query_row(
+            "SELECT status, rejected_on, staff_reason FROM suggestions WHERE id = ?1",
+            [id.0],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(status_name, "rejected");
+    assert_eq!(rejected_on, "2026-12-09");
+    assert_eq!(
+        reason, "Pedido de professor",
+        "no reason keeps the last one"
+    );
+}
+
+#[test]
+fn a_change_of_rows_is_all_or_nothing() {
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let one = library
+        .suggest(titled("Um"), today, SuggestionLimits::default())
+        .unwrap();
+    let two = library
+        .suggest(titled("Dois"), today, SuggestionLimits::default())
+        .unwrap();
+    // An unknown row refuses the whole change.
+    assert_eq!(
+        change(
+            &library,
+            &[one, SuggestionId(999)],
+            StaffChange::Archive(true),
+            today
+        ),
+        Err(SuggestionRefusal::UnknownSuggestion)
+    );
+    // A row with an order cannot be deleted, so neither is the other.
+    library.set_status(two, SuggestionStatus::Ordered);
+    assert_eq!(
+        change(&library, &[one, two], StaffChange::Delete, today),
+        Err(SuggestionRefusal::HasOrder)
+    );
+    assert_eq!(
+        PurchaseSuggestions::own(&library.store, library.ana)
+            .unwrap()
+            .len(),
+        2
+    );
+    // Staff may still bring an ordered one back to accepted by hand (item 15).
+    assert_eq!(
+        change(
+            &library,
+            &[two],
+            status(SuggestionStatus::Accepted, None),
+            today
+        ),
+        Ok(1)
+    );
+    assert_eq!(
+        change(&library, &[one, two], StaffChange::Delete, today),
+        Ok(2)
+    );
+    assert!(
+        PurchaseSuggestions::own(&library.store, library.ana)
+            .unwrap()
+            .is_empty()
+    );
+}
+
+#[test]
+fn the_worklist_counts_each_tab_and_hides_the_archived() {
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let mut ids = Vec::new();
+    for title in ["Um", "Dois", "Três"] {
+        let fields = SuggestionFields {
+            branch: Some(library.branch),
+            ..titled(title)
+        };
+        ids.push(
+            library
+                .suggest(fields, today, SuggestionLimits::default())
+                .unwrap(),
+        );
+    }
+    let (first, rest) = ids.split_first().unwrap();
+    change(
+        &library,
+        rest,
+        status(SuggestionStatus::Checked, None),
+        today,
+    )
+    .unwrap();
+    change(&library, &[*first], StaffChange::Archive(true), today).unwrap();
+    let query = |status, archived| WorklistQuery {
+        status,
+        branch: None,
+        archived,
+    };
+    let pending = library
+        .store
+        .worklist(query(SuggestionStatus::Pending, false))
+        .unwrap();
+    assert!(pending.rows.is_empty(), "the archived one is hidden");
+    assert_eq!(
+        pending.counts.first(),
+        Some(&(SuggestionStatus::Pending, 0))
+    );
+    let with_archived = library
+        .store
+        .worklist(query(SuggestionStatus::Pending, true))
+        .unwrap();
+    let row = with_archived.rows.first().unwrap();
+    assert!(row.archived);
+    let patron = row.patron.as_ref().unwrap();
+    assert_eq!(
+        (patron.surname.as_str(), patron.card.as_str()),
+        ("Ávila", "100")
+    );
+    assert_eq!(row.branch.as_deref(), Some("Central"));
+    let checked = library
+        .store
+        .worklist(query(SuggestionStatus::Checked, false))
+        .unwrap();
+    let titles: Vec<&str> = checked.rows.iter().map(|row| row.title.as_str()).collect();
+    assert_eq!(titles, ["Três", "Dois"], "newest first");
+    assert!(checked.counts.contains(&(SuggestionStatus::Checked, 2)));
+    let elsewhere = WorklistQuery {
+        branch: Some(BranchId(library.branch.0 + 100)),
+        ..query(SuggestionStatus::Checked, false)
+    };
+    assert!(library.store.worklist(elsewhere).unwrap().rows.is_empty());
+}
+
+#[test]
+fn only_staff_with_the_permission_change_rows() {
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let id = library
+        .suggest(titled("Um"), today, SuggestionLimits::default())
+        .unwrap();
+    let WriteOutput::StaffCreated(desk) = submit(
+        &library.store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: "balcao".to_owned(),
+            password_hash: String::new(),
+            permissions: [Permission::StaffInterface, Permission::Circulation].into(),
+        }),
+    ) else {
+        panic!("no staff account");
+    };
+    let batch = SuggestionBatch::checked(vec![id], StaffChange::Delete, today).unwrap();
+    assert!(library.store.change_many(desk, batch).is_err());
+    assert_eq!(
+        PurchaseSuggestions::own(&library.store, library.ana)
+            .unwrap()
+            .len(),
+        1
     );
 }

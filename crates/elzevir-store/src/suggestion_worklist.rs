@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The staff worklist of purchase suggestions on SQLite: the rows of a tab and the changes
+//! of selected rows (docs/specs/acquisitions/suggestions.md, items 15 to 17 and 20).
+
+use elzevir_app::commands::{WriteOutput, WriteRefusal};
+use elzevir_app::purchase_suggestions::{SuggestionId, SuggestionOutput, SuggestionRefusal};
+use elzevir_app::suggestion_worklist::{
+    StaffChange, SuggestionBatch, Worklist, WorklistPatron, WorklistQuery, WorklistRow,
+};
+use elzevir_domain::patron::PatronId;
+use elzevir_domain::suggestion::SuggestionStatus;
+use jiff::civil::Date;
+use rusqlite::types::Type;
+use rusqlite::{Connection, params};
+
+use crate::{CommandFailed, StoreError, WriteTx};
+
+fn refused(refusal: SuggestionRefusal) -> CommandFailed<WriteRefusal> {
+    CommandFailed::Rejected(WriteRefusal::PurchaseSuggestions(refusal))
+}
+
+fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
+    StoreError::from(error).into()
+}
+
+fn status_at(row: &rusqlite::Row<'_>, index: usize) -> rusqlite::Result<SuggestionStatus> {
+    let name: String = row.get(index)?;
+    SuggestionStatus::from_name(&name)
+        .ok_or_else(|| rusqlite::Error::FromSqlConversionFailure(index, Type::Text, name.into()))
+}
+
+/// The status of each selected suggestion, refusing an unknown one.
+fn statuses(
+    connection: &Connection,
+    ids: &[SuggestionId],
+) -> Result<Vec<(SuggestionId, SuggestionStatus)>, CommandFailed<WriteRefusal>> {
+    let mut statement = connection
+        .prepare_cached("SELECT status FROM suggestions WHERE id = ?1")
+        .map_err(storage)?;
+    let mut found = Vec::with_capacity(ids.len());
+    for id in ids {
+        let mut rows = statement.query([id.0]).map_err(storage)?;
+        let Some(row) = rows.next().map_err(storage)? else {
+            return Err(refused(SuggestionRefusal::UnknownSuggestion));
+        };
+        found.push((*id, status_at(row, 0).map_err(storage)?));
+    }
+    Ok(found)
+}
+
+/// Sets a status on the rows not already in it, recording the day and account as managed,
+/// and as accepted or rejected for those two; the reason and note go on every row given
+/// one (item 17).
+///
+/// Koha: `suggestion/suggestion.pl`, `cud-update_status`, which records the days again on
+/// a row already in the status; the Elzevir keeps them (item 17).
+fn set_status(
+    connection: &Connection,
+    actor: Option<i64>,
+    rows: &[(SuggestionId, SuggestionStatus)],
+    change: (SuggestionStatus, Option<&str>, Option<&str>),
+    today: Date,
+) -> rusqlite::Result<()> {
+    let (status, reason, note) = change;
+    let day = today.to_string();
+    let accepted = status == SuggestionStatus::Accepted;
+    let rejected = status == SuggestionStatus::Rejected;
+    for (id, current) in rows {
+        if *current != status {
+            connection.execute(
+                "UPDATE suggestions SET status = ?2, managed_on = ?3, managed_by = ?4,
+                     accepted_on = CASE WHEN ?5 THEN ?3 ELSE accepted_on END,
+                     accepted_by = CASE WHEN ?5 THEN ?4 ELSE accepted_by END,
+                     rejected_on = CASE WHEN ?6 THEN ?3 ELSE rejected_on END,
+                     rejected_by = CASE WHEN ?6 THEN ?4 ELSE rejected_by END
+                 WHERE id = ?1",
+                params![id.0, status.as_str(), day, actor, accepted, rejected],
+            )?;
+        }
+        connection.execute(
+            "UPDATE suggestions SET staff_reason = coalesce(?2, staff_reason),
+                 staff_note = coalesce(?3, staff_note)
+             WHERE id = ?1",
+            params![id.0, reason, note],
+        )?;
+    }
+    Ok(())
+}
+
+/// Applies a change of selected rows (items 17 and 20).
+pub(crate) fn apply_batch(
+    tx: &WriteTx<'_>,
+    batch: &SuggestionBatch,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let rows = statuses(connection, &batch.ids)?;
+    match &batch.change {
+        StaffChange::Status {
+            status,
+            reason,
+            note,
+        } => {
+            if !status.set_by_staff() {
+                return Err(refused(SuggestionRefusal::NotSetByStaff));
+            }
+            let change = (*status, reason.as_deref(), note.as_deref());
+            set_status(connection, tx.actor(), &rows, change, batch.today).map_err(storage)?;
+        }
+        StaffChange::Archive(archived) => {
+            for (id, _) in &rows {
+                connection
+                    .execute(
+                        "UPDATE suggestions SET archived = ?2 WHERE id = ?1",
+                        params![id.0, archived],
+                    )
+                    .map_err(storage)?;
+            }
+        }
+        StaffChange::Delete => {
+            if rows.iter().any(|(_, status)| {
+                matches!(
+                    status,
+                    SuggestionStatus::Ordered | SuggestionStatus::Available
+                )
+            }) {
+                return Err(refused(SuggestionRefusal::HasOrder));
+            }
+            for (id, _) in &rows {
+                connection
+                    .execute("DELETE FROM suggestions WHERE id = ?1", [id.0])
+                    .map_err(storage)?;
+            }
+        }
+    }
+    Ok(WriteOutput::PurchaseSuggestions(SuggestionOutput::Changed(
+        rows.len(),
+    )))
+}
+
+/// The rows of `query`'s tab, newest first, and every tab's count (item 16).
+pub(crate) fn worklist(
+    connection: &Connection,
+    query: WorklistQuery,
+) -> rusqlite::Result<Worklist> {
+    let branch = query.branch.map(|branch| branch.0);
+    let mut counted = connection.prepare_cached(
+        "SELECT status, count(*) FROM suggestions
+         WHERE (?1 IS NULL OR branch_id = ?1) AND (?2 OR archived = 0)
+         GROUP BY status",
+    )?;
+    let found: Vec<(SuggestionStatus, u32)> = counted
+        .query_map(params![branch, query.archived], |row| {
+            Ok((status_at(row, 0)?, row.get(1)?))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    let counts = SuggestionStatus::ALL
+        .into_iter()
+        .map(|status| {
+            let count = found
+                .iter()
+                .find(|(of, _)| *of == status)
+                .map_or(0, |(_, count)| *count);
+            (status, count)
+        })
+        .collect();
+    let mut statement = connection.prepare_cached(
+        "SELECT s.id, s.title, s.author, s.isbn, s.format, p.id, p.surname,
+                p.first_name, p.cardnumber, b.name, s.suggested_on, a.login, s.staff_reason,
+                s.archived
+         FROM suggestions s
+         LEFT JOIN patrons p ON p.id = s.patron_id
+         LEFT JOIN branches b ON b.id = s.branch_id
+         LEFT JOIN staff_accounts a ON a.id = s.manager_id
+         WHERE s.status = ?1 AND (?2 IS NULL OR s.branch_id = ?2) AND (?3 OR s.archived = 0)
+         ORDER BY s.suggested_on DESC, s.id DESC",
+    )?;
+    let rows = statement
+        .query_map(
+            params![query.status.as_str(), branch, query.archived],
+            row_of,
+        )?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(Worklist { counts, rows })
+}
+
+fn row_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<WorklistRow> {
+    let patron = match row.get::<_, Option<i64>>(5)? {
+        Some(id) => Some(WorklistPatron {
+            id: PatronId(id),
+            surname: row.get(6)?,
+            first_name: row.get(7)?,
+            card: row.get(8)?,
+        }),
+        None => None,
+    };
+    let suggested_on = row
+        .get::<_, String>(10)?
+        .parse::<Date>()
+        .map_err(|error| rusqlite::Error::FromSqlConversionFailure(10, Type::Text, error.into()))?;
+    Ok(WorklistRow {
+        id: SuggestionId(row.get(0)?),
+        title: row.get(1)?,
+        author: row.get(2)?,
+        isbn: row.get(3)?,
+        format: row.get(4)?,
+        patron,
+        branch: row.get(9)?,
+        suggested_on,
+        manager: row.get(11)?,
+        staff_reason: row.get(12)?,
+        archived: row.get(13)?,
+    })
+}

@@ -30,7 +30,7 @@ use crate::{AppState, render};
 
 /// The signed-in operator with the purchase suggestions permission and the store, or the
 /// answer that ends the request (item 23).
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn PurchaseSuggestions>), Box<Response>> {
@@ -366,9 +366,7 @@ pub(crate) async fn create(
     let actor = session.identity.id;
     let writer = Arc::clone(&port);
     match tokio::task::spawn_blocking(move || writer.create(Some(actor), new)).await {
-        Ok(Ok(Ok(_))) => {
-            Redirect::to("/equipe/aquisicao/sugestoes/nova?aviso=salva").into_response()
-        }
+        Ok(Ok(Ok(_))) => Redirect::to("/equipe/aquisicao/sugestoes?aviso=salva").into_response(),
         Ok(Ok(Err(refusal))) => {
             let page = refused_page(fields, holder, refusal);
             staff_page(&state, &session, port, page).await
