@@ -61,6 +61,62 @@ pub trait RecordSource {
         &self,
         instance: InstanceId,
     ) -> Result<Vec<crate::covers::CoverId>, CatalogReadError>;
+
+    /// The published deposit of `instance`, when it has one and the Instance is visible in
+    /// the OPAC, with only its current public files (deposit.md, stage 5, item 23).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn deposit(&self, instance: InstanceId) -> Result<Option<ExportedDeposit>, CatalogReadError>;
+}
+
+/// A published deposit as the exports derive it at the boundary, never stored in the
+/// Instance's statements (deposit.md, stage 5, items 23 to 27).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExportedDeposit {
+    /// The deposit.
+    pub id: crate::repository::DepositId,
+    /// Its current public primary file, when its object is sound.
+    pub primary: Option<ExportedFile>,
+    /// Its current public supplements, in their order.
+    pub supplements: Vec<ExportedFile>,
+    /// The digital collections it belongs to, by name.
+    pub collections: Vec<(crate::repository::DigitalCollectionId, String)>,
+}
+
+/// The current public version of a deposit's file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExportedFile {
+    /// The file.
+    pub file: crate::repository::FileId,
+    /// Its current version.
+    pub seq: u64,
+    /// Its label.
+    pub label: String,
+    /// The media type of its current version.
+    pub media_type: String,
+    /// The size of its current version in bytes.
+    pub bytes: u64,
+}
+
+impl ExportedDeposit {
+    /// The path of its stable page, the address citations and OAI-PMH give (item 10).
+    #[must_use]
+    pub fn page_path(&self) -> String {
+        format!("/repository/{:032x}", self.id.0)
+    }
+
+    /// The path a visitor downloads `file` at.
+    #[must_use]
+    pub fn download_path(&self, file: &ExportedFile) -> String {
+        format!(
+            "{}/files/{:032x}/versions/{}",
+            self.page_path(),
+            file.file.0,
+            file.seq
+        )
+    }
 }
 
 /// Settings of one export.
