@@ -482,6 +482,9 @@ main:has(.wide) { max-width: none; padding: 0; }
 .facet-count { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .chip.chip-filter { margin: 0; padding: 2px 10px; border-radius: 999px; border-color: var(--work-border); background: var(--work-bg); color: var(--work-accent); text-decoration: none; }
 .facet-clear { color: var(--text-muted); }
+/* The OPAC's Repository scope reuses the strip outside the staff catalog, whose palette it
+   takes from the page (deposit.md, stage 5, item 6). */
+#results > .facet-strip { --card-bg: var(--elzevir-color-surface); --text-muted: var(--elzevir-color-muted); --work-border: var(--elzevir-color-border-strong); margin: 0 0 12px; }
 .families { list-style: none; padding: 0; margin: 0; }
 .family { content-visibility: auto; contain-intrinsic-size: auto 3.5rem; }
 /* The compact card (listing.md, item 27; catalog review sketch): the summary of the

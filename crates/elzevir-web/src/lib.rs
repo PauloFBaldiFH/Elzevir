@@ -84,7 +84,6 @@ mod report_download;
 mod report_studio;
 mod reports;
 mod repository;
-mod repository_discovery;
 mod repository_staff;
 mod security;
 mod session;
@@ -310,6 +309,7 @@ impl AppState {
         port: Arc<dyn elzevir_app::repository::PublicRepository>,
     ) -> Self {
         self.repository = Some(repository::Access::new(port));
+        self.inner.i18n.set_repository(true);
         self
     }
     /// Connects the prepared imports for this institution.

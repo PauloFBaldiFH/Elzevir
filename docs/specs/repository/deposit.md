@@ -191,6 +191,11 @@ versions, audit, backup and the publication rules do not change.
    and its label is the collection's name, so two collections with the same
    name stay apart. Counts follow the facet rules ([facets](../catalog/facets.md),
    items 2 to 4). The facet is not offered in the Catalog scope.
+   On the OPAC it is a menu in the strip above the results, and the chosen
+   collection is a chip whose × drops it. The OPAC reads one
+   `f=digital_collection:…` value, the last, and only in the Repository scope;
+   other `f` values are ignored there. A chosen collection deleted since keeps
+   the facet's name as its label. The REST API keeps the Catalog scope.
 7. **Results.** A result with a published deposit carries a "Digital" badge
    with the icon of its primary file's format, in both scopes.
 8. **Old address.** `GET /repository?q=&collection=` answers 308 with
