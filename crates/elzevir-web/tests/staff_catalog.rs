@@ -742,6 +742,13 @@ impl elzevir_app::printing::Printer for Labels {
     ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
         Ok(b"%PDF-".to_vec())
     }
+
+    fn catalog_card(
+        &self,
+        card: &elzevir_app::citation::CatalogCard,
+    ) -> Result<Vec<u8>, elzevir_app::printing::PrintError> {
+        Ok(format!("%PDF-\n{}", card.body).into_bytes())
+    }
 }
 
 #[tokio::test]
@@ -788,7 +795,10 @@ async fn the_items_of_the_selection_change_at_once_or_come_back_refused() {
     // Only who may catalogue sees the dialog and may apply it.
     let bia = signed_in_as(&app, "bia").await;
     let page = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    assert!(!page.contains("selection-items") && !page.contains("<dialog"));
+    // The catalog card dialog is for every reader; no dialog that changes the catalog.
+    assert!(!page.contains("selection-items"));
+    assert_eq!(page.matches("<dialog").count(), 1);
+    assert!(page.contains(r#"<dialog class="card-dialog""#));
     let bia_token = page_token(&app, &bia).await;
     let reader = send(&app, post_json(uri, Some(&bia), Some(&bia_token), change)).await;
     assert_eq!(reader.status(), StatusCode::FORBIDDEN);
@@ -2880,8 +2890,12 @@ async fn the_authority_form_links_the_approved_identifier() {
 
 #[path = "staff_catalog/advanced_search.rs"]
 mod advanced_search;
+#[path = "staff_catalog/card.rs"]
+mod card;
 #[path = "staff_catalog/classifying.rs"]
 mod classifying;
+#[path = "staff_catalog/details.rs"]
+mod details;
 #[path = "staff_catalog/duplicates.rs"]
 mod duplicates;
 #[path = "staff_catalog/moving.rs"]

@@ -1,0 +1,11 @@
+---
+source: crates/elzevir-app/tests/citation.rs
+expression: "format!(\"{}\\n\\n{}\\n\", abnt(record).text(), catalog_card(record).text())"
+---
+BRASIL. Presidente (1979-1985 : Figueiredo). Discursos. Brasilia,DF: Presidência da República Secretária de Imprensa e Divulgação, 1984.
+
+F49	Brasil Presidente (1979-1985 : Figueiredo)
+		Discursos Presidente João Figueiredo. – Brasilia,DF: Presidência da República Secretária de Imprensa e Divulgação, 1984.
+		(V. 6)
+
+		1. Administração pública. 2. Discurso. 3. Brasil. I. Título.

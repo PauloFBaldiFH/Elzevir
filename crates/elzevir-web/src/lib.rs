@@ -27,6 +27,7 @@ mod contents_shown;
 mod creating;
 mod credit_receipt;
 mod described;
+mod detail_lines;
 mod draft_station;
 mod due_notices;
 mod duplicates;
@@ -570,6 +571,7 @@ pub fn router(state: AppState) -> Router {
         .route("/equipe/acervo/lote/exemplares", post(batch::change_items))
         .route("/equipe/acervo/listas", post(batch::change_list))
         .merge(suggesting::routes())
+        .merge(detail_lines::routes())
         .route("/equipe/acervo/isbn", get(editing::check_isbn_field))
         .route(
             "/equipe/acervo/inventario",
@@ -791,6 +793,14 @@ fn export_routes() -> Router<AppState> {
             "/equipe/acervo/instancia/{id}/citacao",
             get(citation::staff),
         )
+        .route(
+            "/equipe/acervo/instancia/{id}/ficha",
+            get(citation::card_dialog),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/ficha.pdf",
+            get(citation::card_pdf),
+        )
 }
 
 /// The read-only fields of a Work or Instance block: in the overview and on focus.
@@ -835,6 +845,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
+        .route("/static/elzevir-card.js", get(assets::card_script))
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
         .route("/static/prefetch.js", get(assets::prefetch_script))

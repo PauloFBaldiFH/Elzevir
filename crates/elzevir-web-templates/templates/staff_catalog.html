@@ -1,6 +1,6 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("staff-catalog-title") }}{% endblock %}
-{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script><script type="module" src="/static/elzevir-advanced.js"></script>{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script><script type="module" src="/static/elzevir-card.js"></script><script type="module" src="/static/elzevir-advanced.js"></script>{% endblock %}
 {% block content %}
 <div class="wide catalog" data-csrf="{{ csrf }}" data-zoom="{{ zoom }}" data-zoom-screen="catalog">
 <div class="catalog-bar">
@@ -42,6 +42,7 @@
   <button type="button" class="selection-clear">{{ t.get("selection-clear") }}</button>
 </div>
 {% if can_catalogue %}<dialog class="move-dialog" aria-labelledby="move-title"></dialog>{% endif %}
+<dialog class="card-dialog" aria-labelledby="card-dialog-title"></dialog>
 {% if let Some(batch) = batch %}
 <dialog class="batch-items" aria-labelledby="batch-items-title" data-failed="{{ t.get("batch-items-failed") }}">
   <form method="dialog" class="batch-items-form">
@@ -157,7 +158,7 @@
               <li><a href="/equipe/acervo/lote/marc?format=marcxml&amp;head={{ family.head }}" download>MARCXML</a></li>
             </ul>
           </details>
-          <button type="button" class="tool-btn" disabled title="{{ t.get("record-soon") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-slip"></use></svg>{{ t.get("record-card") }}</button>
+          {% if let Some(first) = family.first_instance() %}<button type="button" class="tool-btn" data-action="card-dialog" data-from="{{ first }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-slip"></use></svg>{{ t.get("record-card") }}</button>{% endif %}
           <button type="button" class="tool-btn" data-action="family-to-list" data-head="{{ family.head }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg>+ {{ t.get("record-list") }}</button>
           {% if can_catalogue %}{% if let Some(work) = family.first_work() %}<section class="history-box record-history" data-history="/equipe/acervo/obra/{{ work }}/historico"><button type="button" class="tool-btn history-toggle" aria-expanded="false"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#circ-clock"></use></svg>{{ t.get("history-heading") }}</button><div class="history-body" hidden></div></section>{% endif %}{% endif %}
         </span>
@@ -245,6 +246,7 @@
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/marc?format=unimarcxml" download>UNIMARC XML</a></li>
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/bibframe?format=turtle" download>BIBFRAME Turtle</a></li>
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/bibframe?format=rdfxml" download>BIBFRAME RDF/XML</a></li>
+                <li><button type="button" class="menu-link" data-action="card-dialog" data-instance="{{ instance.id }}">{{ t.get("card-menu") }}</button></li>
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/citacao?format=ris" download>RIS</a></li>
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/citacao?format=bibtex" download>BibTeX</a></li>
                 <li><a href="/equipe/acervo/instancia/{{ instance.id }}/citacao?format=mods" download>MODS</a></li>

@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The citation and interchange formats of one record: RIS, BibTeX, MODS and Dublin Core
-//! (docs/specs/catalog/citation-and-interchange.md), all from the MARC21 record the export
-//! writes.
+//! (docs/specs/catalog/citation-and-interchange.md), and its ABNT reference and catalog
+//! card (docs/specs/catalog/catalog-card.md), all from the MARC21 record the export writes.
 //!
 //! Koha: `opac/opac-export.pl` with `C4::Ris::marc2ris`, `C4::Record::marc2bibtex`,
 //! `C4::Record::marc2modsxml` and `C4::Record::marc2dcxml`.
 
+mod abnt;
 mod bibtex;
+mod card;
+#[cfg(test)]
+mod card_tests;
 mod mods;
 mod ris;
 #[cfg(test)]
@@ -16,6 +20,9 @@ use elzevir_domain::catalog::InstanceId;
 use elzevir_marc::{Field, Record, Subfield, Tag};
 
 use crate::oai::{DcElement, dc_element, dublin_core};
+
+pub use abnt::{Reference, abnt};
+pub use card::{CatalogCard, catalog_card};
 
 /// The formats a record exports to (item 3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -90,6 +97,22 @@ pub fn cite(
             )
         }
     }
+}
+
+/// The catalog card and the ABNT reference of `instance`, from the MARC21 record the
+/// export writes (docs/specs/catalog/catalog-card.md); `None` when there is no such
+/// Instance.
+///
+/// # Errors
+///
+/// When the record cannot be read or written as MARC21.
+pub fn card_and_reference<S: crate::export::RecordSource + ?Sized>(
+    source: &S,
+    instance: InstanceId,
+    limits: &elzevir_marc::Limits,
+) -> Result<Option<(CatalogCard, Reference)>, crate::export::RecordExportError> {
+    Ok(crate::export::marc_record(source, instance, limits)?
+        .map(|record| (catalog_card(&record), abnt(&record))))
 }
 
 /// One data field: its indicators and subfields.
