@@ -27,20 +27,89 @@ pub struct ContentRow {
     pub period: String,
     /// Fluent key of its status, and the class of its pill; `None` for a block.
     pub status: Option<(&'static str, &'static str)>,
+    /// Fluent keys of where a page is linked: the home list, the footer links, or
+    /// standalone; empty for news and blocks.
+    pub links: Vec<&'static str>,
+    /// Who changed it last, if that account still exists.
+    pub author: Option<String>,
+    /// The day it changed last, as shown.
+    pub changed: String,
+    /// Where it is seen: as the reader sees it, or its preview; `None` for a block.
+    pub view: Option<String>,
+    /// Where "Duplicate" posts; `None` for news and blocks.
+    pub duplicate: Option<String>,
 }
 
-/// `GET /equipe/conteudo`: the news, the pages and the home page blocks.
+/// The tabs of the staff list (page-builder.md, item 8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContentTab {
+    /// The news.
+    News,
+    /// The pages.
+    Pages,
+    /// The site areas' entries.
+    Areas,
+}
+
+impl ContentTab {
+    /// Every tab, in the order they are shown.
+    pub const ALL: [Self; 3] = [Self::News, Self::Pages, Self::Areas];
+
+    /// Its name in the address (`?tab=`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::News => "news",
+            Self::Pages => "pages",
+            Self::Areas => "areas",
+        }
+    }
+
+    /// The tab named `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|tab| tab.as_str() == name)
+    }
+
+    /// Fluent key of its label.
+    #[must_use]
+    pub const fn label_key(self) -> &'static str {
+        match self {
+            Self::News => "contents-news",
+            Self::Pages => "contents-pages",
+            Self::Areas => "contents-areas",
+        }
+    }
+
+    /// Fluent key of what an empty tab says.
+    #[must_use]
+    pub const fn empty_key(self) -> &'static str {
+        match self {
+            Self::News => "contents-none-news",
+            Self::Pages => "contents-none-pages",
+            Self::Areas => "contents-none-areas",
+        }
+    }
+}
+
+/// `GET /equipe/conteudo`: one tab of the news, pages and site areas.
 #[derive(Template)]
 #[template(path = "staff_contents.html")]
 pub struct StaffContents<'a> {
     /// Interface texts.
     pub t: &'a I18n,
-    /// The news, in display order.
-    pub news: Vec<ContentRow>,
-    /// The pages, in display order.
-    pub pages: Vec<ContentRow>,
-    /// The home page blocks, in display order.
-    pub blocks: Vec<ContentRow>,
+    /// Anti-forgery token of the session, for "Duplicate".
+    pub csrf: &'a str,
+    /// The tab shown.
+    pub tab: ContentTab,
+    /// Its contents that pass the filter, in display order.
+    pub rows: Vec<ContentRow>,
+    /// How many contents the tab has before the filter.
+    pub total: usize,
+    /// The title words typed in the filter.
+    pub words: String,
+    /// Whether expired news or pages are shown.
+    pub show_expired: bool,
     /// What the last change did, as shown.
     pub notice: Option<String>,
 }
@@ -108,6 +177,8 @@ pub struct StaffContentForm<'a> {
     pub reach: Vec<String>,
     /// Why the last change was refused, as shown.
     pub refused: Option<String>,
+    /// What the last change did, as shown ("Duplicate", page-builder.md, item 8).
+    pub notice: Option<String>,
 }
 
 /// A page's state in its form (page-builder.md, item 3).
@@ -203,4 +274,6 @@ pub struct StaffContentPage<'a> {
     pub t: &'a I18n,
     /// What is read.
     pub content: ReadContent,
+    /// Why readers do not see it, on an editor's preview (page-builder.md, item 8).
+    pub preview: Option<String>,
 }

@@ -497,6 +497,18 @@ impl ContentTitle {
     pub fn as_str(&self) -> &str {
         &self.0
     }
+
+    /// The title of a copy, as `suffixed` writes it from a title ("{title} (copy)"),
+    /// shortening this title as needed so the copy's fits (page-builder.md, item 8).
+    /// `None` when even an empty title would not fit.
+    #[must_use]
+    pub fn copied(&self, suffixed: impl Fn(&str) -> String) -> Option<Self> {
+        let chars: Vec<char> = self.0.chars().collect();
+        (0..=chars.len()).rev().find_map(|kept| {
+            let shortened: String = chars.iter().take(kept).collect();
+            Self::new(&suffixed(shortened.trim_end())).ok()
+        })
+    }
 }
 
 /// A Markdown text: trimmed, 1 to [`MAX_TEXT_CHARS`] characters, with line breaks as
@@ -577,6 +589,28 @@ impl ContentDraft {
             ContentDates::Block(place) => place.audience(),
             ContentDates::News { .. } | ContentDates::Page { .. } => self.audience,
         }
+    }
+
+    /// A page's duplicate under `title`: the same text, window, links, audience and
+    /// branch, as a draft (page-builder.md, item 8). `None` for news and blocks.
+    #[must_use]
+    pub fn duplicated(&self, title: ContentTitle) -> Option<Self> {
+        let ContentDates::Page {
+            first, last, links, ..
+        } = self.dates
+        else {
+            return None;
+        };
+        Some(Self {
+            dates: ContentDates::Page {
+                state: PageState::Draft,
+                first,
+                last,
+                links,
+            },
+            title,
+            ..self.clone()
+        })
     }
 }
 
@@ -774,6 +808,22 @@ const fn kind_rank(dates: ContentDates) -> u8 {
         ContentDates::Page { .. } => 1,
         ContentDates::Block(_) => 2,
     }
+}
+
+/// Whether the staff list shows `content` on `today` (page-builder.md, item 8): an
+/// expired news item or page only when `show_expired`, and only when its title has every
+/// word of `words`, compared without accents, case or punctuation. Empty `words` keep
+/// every title.
+#[must_use]
+pub fn listed(content: &Content, today: Date, show_expired: bool, words: &str) -> bool {
+    if !show_expired && content.draft.dates.status(today) == ContentStatus::Expired {
+        return false;
+    }
+    let title = crate::suggestion_catalog::folded(content.draft.title.as_str());
+    let title: Vec<&str> = title.split(' ').collect();
+    crate::suggestion_catalog::folded(words)
+        .split_whitespace()
+        .all(|word| title.iter().any(|said| said.starts_with(word)))
 }
 
 /// News and pages failed or refused.
@@ -1076,6 +1126,78 @@ mod tests {
         };
         assert_eq!(command(PageState::Published).kind(), "content.publish");
         assert_eq!(command(PageState::Draft).kind(), "content.unpublish");
+    }
+
+    #[test]
+    fn the_staff_list_hides_expired_contents_and_filters_by_title_words() {
+        let today = date(2026, 12, 6);
+        let past = ContentDates::news(date(2026, 1, 1), Some(date(2026, 1, 2))).unwrap();
+        let expired = content(1, past, "Feira de Ciências", None);
+        assert!(!listed(&expired, today, false, ""));
+        assert!(listed(&expired, today, true, ""));
+        let page = content(
+            2,
+            ContentDates::listed_page(),
+            "Horário de funcionamento",
+            None,
+        );
+        assert!(listed(&page, today, false, ""));
+        // Every word, at the start of a word of the title, without accents or case.
+        assert!(listed(&page, today, false, "HORARIO"));
+        assert!(listed(&page, today, false, "func hor"));
+        assert!(!listed(&page, today, false, "horario sabado"));
+        assert!(!listed(&page, today, false, "cionamento"));
+        assert!(listed(&page, today, false, "  ,  "));
+    }
+
+    #[test]
+    fn a_duplicate_is_a_draft_with_a_title_that_still_fits() {
+        let suffixed = |title: &str| format!("{title} (copy)");
+        let title = ContentTitle::new("Hours").unwrap();
+        assert_eq!(title.copied(suffixed).unwrap().as_str(), "Hours (copy)");
+        let long = ContentTitle::new(&"a".repeat(MAX_TITLE_CHARS)).unwrap();
+        let copied = long.copied(suffixed).unwrap();
+        assert_eq!(copied.as_str().chars().count(), MAX_TITLE_CHARS);
+        assert!(copied.as_str().ends_with("a (copy)"));
+        // A suffix that alone is too long leaves no title.
+        assert_eq!(title.copied(|_| "x".repeat(MAX_TITLE_CHARS + 1)), None);
+        let published = ContentDates::page(
+            PageState::Published,
+            Some(date(2026, 1, 1)),
+            Some(date(2026, 12, 31)),
+            PageLinks {
+                home: true,
+                footer: true,
+            },
+        )
+        .unwrap();
+        let page = content(1, published, "Hours", None);
+        let duplicate = page
+            .draft
+            .duplicated(ContentTitle::new("Hours (copy)").unwrap())
+            .unwrap();
+        assert_eq!(
+            duplicate.dates,
+            ContentDates::page(
+                PageState::Draft,
+                Some(date(2026, 1, 1)),
+                Some(date(2026, 12, 31)),
+                PageLinks {
+                    home: true,
+                    footer: true,
+                },
+            )
+            .unwrap()
+        );
+        assert_eq!(duplicate.text, page.draft.text);
+        assert_eq!(duplicate.title.as_str(), "Hours (copy)");
+        let news = content(
+            2,
+            ContentDates::news(date(2026, 1, 1), None).unwrap(),
+            "x",
+            None,
+        );
+        assert_eq!(news.draft.duplicated(title), None);
     }
 
     #[test]
