@@ -4,7 +4,7 @@ use jiff::civil::date;
 use super::*;
 
 /// English names, as Koha prints them for a subscription without a locale.
-struct English;
+pub(in crate::serial) struct English;
 
 impl CalendarNames for English {
     fn weekday(&self, index: u8, short: bool) -> String {
