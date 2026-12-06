@@ -1814,6 +1814,10 @@ opac-record-contents = Conteúdo
 opac-record-notes = Notas
 opac-record-series = Série
 opac-canvas-here = Você está aqui
+opac-canvas-more-works = { $count ->
+    [one] Mais uma obra nesta família
+   *[other] Mais { $count } obras nesta família
+}
 opac-record-items = Exemplares
 opac-record-no-items = Este registro não tem exemplares.
 opac-record-files = Arquivos digitais

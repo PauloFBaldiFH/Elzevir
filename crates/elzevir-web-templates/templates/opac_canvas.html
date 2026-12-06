@@ -49,6 +49,7 @@
         {% endif %}{% endif %}
       </article>
       {% endfor %}
+      {% if let Some(more) = more_works_text() %}{% if let Some(hub) = family.hub %}<a class="canvas-more" href="{{ search_url(hub.title) }}">{{ more }}</a>{% else %}<p class="canvas-more">{{ more }}</p>{% endif %}{% endif %}
     </div>
     <div class="track track-editions">
       <div class="col-header">{{ t.get("staff-column-instance") }}</div>
