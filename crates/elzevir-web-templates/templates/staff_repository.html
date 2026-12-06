@@ -1,13 +1,10 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("desk-title") }}{% endblock %}
+{% block scope %}repositorios{% endblock %}
 {% macro token() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
 {% block content %}
 <div class="registries">
 <h1>{{ t.get("desk-title") }}</h1>
-<form method="get" action="/equipe/repositorio" class="rules-chooser">
-  <label>{{ t.get("desk-instance") }} <input type="number" name="instance" min="1" required {% if let Some(i)=instance %}value="{{ i }}"{% endif %}></label>
-  <button>{{ t.get("rules-open") }}</button>
-</form>
 {% if !title.is_empty() %}<h2>{{ title }}</h2>{% endif %}
 {% if let Some(key)=id %}
 {% if opac_hidden %}<p class="form-hint">{{ t.get("desk-hidden") }}</p>{% endif %}
@@ -77,8 +74,8 @@
   <button name="action" value="collection">{{ t.get("desk-create-collection") }}</button>
 </form>
 {% else if let Some(i)=instance %}
-<form method="post" action="/equipe/repositorio">
-  {% call token() %}{% endcall %}<input type="hidden" name="instance" value="{{ i }}">
+<form method="post" action="/equipe/acervo/instancia/{{ i }}/deposito">
+  {% call token() %}{% endcall %}
   <button>{{ t.get("desk-create-draft") }}</button>
 </form>
 {% endif %}

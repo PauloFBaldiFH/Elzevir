@@ -171,12 +171,14 @@ const NEW_ENTRIES: [LinkEntry; 5] = [
         None,
         any_staff,
     ),
+    // A deposit belongs to an Instance without one, so the entry opens the catalog with a
+    // notice (deposit.md, stage 5, item 17).
     link(
         "bar-new-repository",
         "mod-repositories",
         "catalog",
-        None,
-        any_staff,
+        Some("/equipe/acervo?novo=deposito"),
+        repository_staff,
     ),
     link(
         "bar-new-subscription",

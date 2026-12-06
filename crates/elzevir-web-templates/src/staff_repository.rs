@@ -44,3 +44,38 @@ pub struct StaffDepositFile {
     /// Retry key for the upload form.
     pub operation: String,
 }
+
+/// The files of an Instance's "Digital files" card in the cataloging canvas, loaded when
+/// its family opens (docs/specs/repository/deposit.md, stage 5, item 16).
+#[derive(askama::Template)]
+#[template(path = "staff_deposit_card.html")]
+pub struct StaffDepositCard<'a> {
+    /// Localized messages.
+    pub t: &'a I18n,
+    /// The Instance, for the deposit screen's address.
+    pub instance: i64,
+    /// The deposit's files, primary first.
+    pub files: Vec<DepositCardFile>,
+}
+
+/// One file of the "Digital files" card.
+pub struct DepositCardFile {
+    /// Its label.
+    pub label: String,
+    /// Message key of its role.
+    pub role_key: &'static str,
+    /// Whether only staff may read it.
+    pub restricted: bool,
+    /// Its current version's format, size and address; `None` without one.
+    pub current: Option<DepositCardVersion>,
+}
+
+/// The current version of a file in the "Digital files" card.
+pub struct DepositCardVersion {
+    /// The format's icon and name.
+    pub format: crate::Badge,
+    /// Its size, as people read it.
+    pub size: String,
+    /// The staff download address of this version.
+    pub download_url: String,
+}

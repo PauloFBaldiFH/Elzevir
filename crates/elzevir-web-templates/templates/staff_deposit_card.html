@@ -1,0 +1,13 @@
+{# The files of an Instance's "Digital files" card, loaded when its family opens (docs/specs/repository/deposit.md, stage 5, item 16). #}
+<ul class="digital-files">
+{% for file in files %}
+  <li class="digital-file">
+    <span class="digital-file-label">{{ file.label }}</span>
+    <span class="digital-file-meta">{{ t.get(file.role_key) }}{% if file.restricted %} · <span class="digital-file-staff">{{ t.get("desk-staff") }}</span>{% endif %}</span>
+    {% if let Some(current) = file.current %}<span class="digital-file-meta"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ current.format.icon }}"></use></svg>{{ t.get(current.format.label_key) }} · {{ current.size }}</span>
+    <a class="digital-file-action" href="{{ current.download_url }}">{{ t.get("digital-card-download") }}</a>{% else %}<span class="digital-file-meta muted">{{ t.get("desk-no-current") }}</span>{% endif %}
+  </li>
+{% endfor %}
+{% if files.is_empty() %}  <li class="digital-file muted">{{ t.get("digital-card-empty") }}</li>
+{% endif %}</ul>
+<a class="card-add digital-manage" href="/equipe/acervo/instancia/{{ instance }}/deposito">{{ t.get("digital-card-manage") }}</a>

@@ -2005,6 +2005,32 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 /* Only the counts of the chosen rule are shown; the server reads only those. */
 .serial-rule:has(input[value=irregular]:checked) .content-fields { display: none; }
 .serial-rule:has(input[value=per-unit]:checked) .serial-every, .serial-rule:has(input[value=every]:checked) .serial-per-unit { display: none; }
+
+/* The "Digital files" card of an Instance in the canvas (deposit.md, stage 5, item 16): a
+   deposit sits beside the physical items, joined to its Instance by its own cord. */
+.digital-card {
+  position: relative; z-index: 3;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  padding: 8px 10px;
+  border: 1.5px solid var(--inst-border, var(--hub-border)); border-radius: 10px;
+  background: var(--card-bg); color: var(--text-main);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.04);
+  font-size: 0.75rem;
+}
+.digital-card-head { display: flex; align-items: center; gap: 6px; }
+.digital-card-head .badge-icon { flex: none; width: 16px; height: 16px; color: var(--inst-accent, var(--text-muted)); }
+.digital-state { margin-left: auto; padding: 1px 8px; border-radius: 999px; background: var(--hub-bg); color: var(--text-muted); font-weight: 600; }
+.digital-card-body { display: flex; flex-direction: column; gap: 6px; }
+.digital-files { list-style: none; display: flex; flex-direction: column; gap: 6px; padding: 0; margin: 0; }
+.digital-file { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding-top: 6px; border-top: 1px solid var(--hub-border); }
+.digital-file-label { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.digital-file-meta { grid-column: 1; color: var(--text-muted); }
+.digital-file-meta .badge-icon { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
+.digital-file-staff { color: var(--text-main); font-weight: 600; }
+.digital-file-action { grid-column: 2; grid-row: 1 / span 3; align-self: center; font-weight: 600; }
+.digital-manage { align-self: flex-start; margin-left: 0; }
+.digital-offer { display: contents; }
+.catalog-notice { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--hub-border); border-radius: 10px; background: var(--hub-bg); }
 /* Serial numbering patterns (docs/specs/serials/frequencies-and-patterns.md, item 18). */
 .serial-admin textarea { font-family: inherit; font-size: inherit; }
 .serial-builder { margin: 10px 0 0; padding: 10px 14px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 10px; min-width: 0; }
