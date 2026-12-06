@@ -915,6 +915,7 @@ const MIGRATIONS: &[&str] = &[
     "SELECT 1;",
     include_str!("authority_merge.sql"),
     include_str!("suggestion_decision_notices.sql"),
+    include_str!("subscriptions.sql"),
     include_str!("suggestion_index.sql"),
 ];
 

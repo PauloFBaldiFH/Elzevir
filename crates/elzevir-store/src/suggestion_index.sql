@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 133: purchase suggestions in the acquisitions' search index
+-- 134: purchase suggestions in the acquisitions' search index
 -- (docs/specs/acquisitions/suggestions.md, item 25). Triggers note every suggestion added,
 -- removed or changed in what the index holds, whichever command or switch makes it; the
 -- command handler turns the notes into reindex effects before the command commits and

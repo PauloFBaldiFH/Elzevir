@@ -130,9 +130,12 @@ const fn refusal_place(refused: &Refused) -> (&'static str, Option<Slot>) {
             | PatternRefusal::OutOfRange(slot),
         )) => ("counter", Some(*slot)),
         Refused::Change(SerialRefusal::Pattern(_)) | Refused::Part(_) => ("parts", None),
-        Refused::Change(SerialRefusal::Rule(_) | SerialRefusal::Unknown | SerialRefusal::Stale) => {
-            ("form", None)
-        }
+        Refused::Change(
+            SerialRefusal::Rule(_)
+            | SerialRefusal::Unknown
+            | SerialRefusal::Stale
+            | SerialRefusal::InUse { .. },
+        ) => ("form", None),
     }
 }
 

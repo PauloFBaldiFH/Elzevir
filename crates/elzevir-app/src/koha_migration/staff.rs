@@ -104,6 +104,9 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::ReportExport => sub(REPORTS, "execute_reports"),
             // Koha: `serials => 1` on `serials/subscription-frequencies.pl`.
             Permission::SerialSettings => module(SERIALS),
+            Permission::CreateSubscriptions => sub(SERIALS, "create_subscription"),
+            Permission::EditSubscriptions => sub(SERIALS, "edit_subscription"),
+            Permission::DeleteSubscriptions => sub(SERIALS, "delete_subscription"),
         })
         .collect()
 }
