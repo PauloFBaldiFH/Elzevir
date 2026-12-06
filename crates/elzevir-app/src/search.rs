@@ -361,21 +361,76 @@ impl Filter {
     }
 }
 
-/// What to look for: words typed and filters; with no words, everything that passes the
-/// filters.
+/// The first and last year a range keeps (docs/specs/catalog/advanced-search.md, item 3).
+pub const YEARS: std::ops::RangeInclusive<u16> = 1000..=2999;
+
+/// Years of publication, both ends included; an end left out is open
+/// (docs/specs/catalog/advanced-search.md, item 3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct YearRange {
+    /// The first year kept, if any.
+    pub from: Option<u16>,
+    /// The last year kept, if any.
+    pub to: Option<u16>,
+}
+
+impl YearRange {
+    /// The range `from`..`to` as typed: each end a year in [`YEARS`] or ignored, the ends
+    /// swapped when the start comes after the end; `None` when neither end is a year.
+    #[must_use]
+    pub fn parse(from: Option<&str>, to: Option<&str>) -> Option<Self> {
+        let year = |text: Option<&str>| {
+            let text = text?.trim();
+            if text.len() != 4 || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+                return None;
+            }
+            text.parse::<u16>().ok().filter(|year| YEARS.contains(year))
+        };
+        match (year(from), year(to)) {
+            (None, None) => None,
+            (Some(from), Some(to)) if from > to => Some(Self {
+                from: Some(to),
+                to: Some(from),
+            }),
+            (from, to) => Some(Self { from, to }),
+        }
+    }
+
+    /// Whether `year` is in the range.
+    #[must_use]
+    pub fn contains(self, year: u16) -> bool {
+        self.from.is_none_or(|from| from <= year) && self.to.is_none_or(|to| year <= to)
+    }
+}
+
+/// What to look for: words typed, filters and a range of years; with no words, everything
+/// that passes the filters and the range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SearchQuery<'a> {
     /// What a person typed.
     pub text: &'a str,
-    /// Filters, all of which must hold.
+    /// Filters: values of one facet are alternatives, facets must all hold
+    /// (docs/specs/catalog/advanced-search.md, item 1).
     pub filters: &'a [Filter],
+    /// The years of publication kept, if limited.
+    pub years: Option<YearRange>,
 }
 
 impl<'a> SearchQuery<'a> {
     /// Words alone, without filters.
     #[must_use]
     pub const fn words(text: &'a str) -> Self {
-        Self { text, filters: &[] }
+        Self {
+            text,
+            filters: &[],
+            years: None,
+        }
+    }
+
+    /// Whether the query asks for nothing: no words, no filter and no range.
+    #[must_use]
+    pub fn is_plain(&self) -> bool {
+        self.text.trim().is_empty() && self.filters.is_empty() && self.years.is_none()
     }
 }
 
@@ -630,6 +685,45 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
+
+    #[test]
+    fn a_year_range_reads_open_ends_swapped_ends_and_ignores_what_is_not_a_year() {
+        let range = |from, to| YearRange::parse(from, to);
+        assert_eq!(
+            range(Some("1950"), Some("1970")),
+            Some(YearRange {
+                from: Some(1950),
+                to: Some(1970)
+            })
+        );
+        assert_eq!(
+            range(Some("1970"), Some(" 1950 ")),
+            Some(YearRange {
+                from: Some(1950),
+                to: Some(1970)
+            })
+        );
+        assert_eq!(
+            range(Some("1950"), Some("")),
+            Some(YearRange {
+                from: Some(1950),
+                to: None
+            })
+        );
+        assert_eq!(
+            range(Some("19a0"), Some("2001")),
+            Some(YearRange {
+                from: None,
+                to: Some(2001)
+            })
+        );
+        for invalid in ["999", "0999", "3000", "12345", "-195", "+1950", ""] {
+            assert_eq!(range(Some(invalid), None), None, "{invalid}");
+        }
+        assert_eq!(range(None, None), None);
+        let open = range(None, Some("2000")).unwrap();
+        assert!(open.contains(1000) && open.contains(2000) && !open.contains(2001));
+    }
 
     /// An outbox, a catalog holding only `existing`, and an index that records batches.
     struct Fake {

@@ -9,7 +9,7 @@
     <label class="visually-hidden" for="q">{{ t.get("staff-catalog-search-label") }}</label>
     <input id="q" name="q" type="search" value="{{ query }}" maxlength="256" autofocus
            placeholder="{{ t.get("staff-catalog-search-placeholder") }}">
-    {% if let Some(strip) = strip %}{% for kept in strip.kept %}<input type="hidden" name="f" value="{{ kept }}">{% endfor %}{% endif %}
+    {% if let Some(strip) = strip %}{% for (name, value) in strip.kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endif %}
     <button type="submit">{{ t.get("staff-catalog-search-button") }}</button>
   </form>
   {% if can_catalogue %}<button type="button" class="new-family" data-action="new-family" aria-keyshortcuts="N">+ {{ t.get("new-family") }} <kbd>{{ t.get("new-family-hint") }}</kbd></button>{% endif %}

@@ -615,6 +615,52 @@ async fn the_facets_strip_adds_and_drops_filters() {
 }
 
 #[tokio::test]
+async fn a_year_range_in_the_address_becomes_one_chip_and_stays_in_every_link() {
+    let app = app();
+    let session = signed_in(&app).await;
+    // Swapped ends are read in order; the range alone searches.
+    let ranged = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?q=&f=language%3Apor&year_from=1970&year_to=1950",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(ranged.contains("One record found"));
+    // The chip names the range, and its link drops only the range.
+    assert!(ranged.contains(
+        r#"<a class="chip chip-filter" href="/equipe/acervo?q=&#38;f=language%3Apor" title="Remove this filter">Years: 1950–1970"#
+    ));
+    // The form keeps the range for the next search.
+    assert!(ranged.contains(r#"<input type="hidden" name="year_from" value="1950">"#));
+    assert!(ranged.contains(r#"<input type="hidden" name="year_to" value="1970">"#));
+    // Another value of the same facet adds to the OR group and keeps the range.
+    assert!(ranged.contains(
+        r#"href="/equipe/acervo?q=&#38;f=language%3Apor&#38;f=language%3Aeng&#38;year_from=1950&#38;year_to=1970""#
+    ));
+    // An open end reads as "from"; a value that is not a year is ignored.
+    let open = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?q=&year_from=1950&year_to=19x0",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(open.contains("Years: from 1950"));
+    assert!(!open.contains(r#"name="year_to""#));
+}
+
+#[tokio::test]
 async fn the_work_lists_show_what_the_person_touched_and_imported_today() {
     let app = app();
     let session = signed_in(&app).await;

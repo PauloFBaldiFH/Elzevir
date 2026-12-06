@@ -23,7 +23,7 @@ use elzevir_app::listing::{
     SignalCount, WorkRow,
 };
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
-use elzevir_app::search::{FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope};
+use elzevir_app::search::{FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope, YearRange};
 use elzevir_app::staff::Permission;
 use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListReader};
@@ -74,6 +74,8 @@ struct CatalogParams {
     from: Option<String>,
     /// The filters in force (facetas.md, item 4).
     filters: Vec<Filter>,
+    /// The years of publication kept (advanced-search.md, item 3).
+    years: Option<YearRange>,
     /// The work list asked for, which text and filters override (facetas.md, item 14).
     list: Option<WorkList>,
 }
@@ -93,6 +95,7 @@ impl CatalogParams {
             after: last("after"),
             from: last("from"),
             filters: facets::filters_of(pairs),
+            years: facets::years_of(pairs),
             list: last(facets::LIST_PARAM)
                 .as_deref()
                 .and_then(WorkList::from_name),
@@ -167,12 +170,12 @@ fn read_rows(
     } else if let Some(from) = &params.from {
         // A later page of a text search: the scan rule saw the first one.
         let from = from.parse::<usize>().unwrap_or(0);
-        listing::search(index, listing, &params.q, filters, from)
+        listing::search(index, listing, &params.q, filters, params.years, from)
             .map(|page| Page::Search(page, Scan::Text))
             .map_err(drop)
-    } else if !filters.is_empty() {
+    } else if !filters.is_empty() || params.years.is_some() {
         // A filtered search lists what passes; a code typed there is just text.
-        listing::search(index, listing, &params.q, filters, 0)
+        listing::search(index, listing, &params.q, filters, params.years, 0)
             .map(|page| Page::Search(page, Scan::Text))
             .map_err(drop)
     } else {
@@ -181,7 +184,7 @@ fn read_rows(
         match &scan {
             Scan::Known(owner) => listing::scanned_page(listing, &params.q, owner).map_err(drop),
             Scan::NewIsbn(_) | Scan::Text => {
-                listing::search(index, listing, &params.q, &[], 0).map_err(drop)
+                listing::search(index, listing, &params.q, &[], None, 0).map_err(drop)
             }
         }
         .map(|page| Page::Search(page, scan))
@@ -205,7 +208,7 @@ fn read_page(
     } = *readers;
     let codes = catalog.codes().map_err(drop)?;
     let filters = &params.filters;
-    let plain = params.q.trim().is_empty() && filters.is_empty();
+    let plain = params.q.trim().is_empty() && filters.is_empty() && params.years.is_none();
     // The facets are counted on other cores while the page is read: over a filter that
     // matches most of a large catalog they take as long as the rest of the page
     // (facetas.md, item 12). A work list has none; a scanned code's are dropped.
@@ -213,6 +216,7 @@ fn read_page(
     let asked = SearchQuery {
         text: &params.q,
         filters,
+        years: params.years,
     };
     let (page, counts) = std::thread::scope(|scope| {
         let counting = faceted.then(|| scope.spawn(|| index.facets(&asked, SearchScope::Staff)));
@@ -240,7 +244,33 @@ fn read_page(
     })
 }
 
-/// `GET /equipe/acervo?q=&after=&from=&f=`: the listing, or a search when `q` or a filter
+/// The strip over a page: a work list's menu, or the facets of a search or browse page
+/// when they were counted.
+fn facet_strip(
+    page: &Page,
+    counts: Option<FacetCounts>,
+    params: &CatalogParams,
+    rows_only: bool,
+    t: &I18n,
+    codes: &CodeLists,
+) -> Option<FacetStrip> {
+    match (page, counts) {
+        (Page::List(list, name), _) if !rows_only => {
+            Some(facets::list_strip(*name, list.rows.is_empty()))
+        }
+        (_, Some(counts)) => Some(facets::strip(
+            params.q.trim(),
+            &params.filters,
+            params.years,
+            counts,
+            t,
+            codes,
+        )),
+        _ => None,
+    }
+}
+
+/// `GET /equipe/acervo?q=&after=&from=&f=&year_from=&year_to=`: the listing, or a search when `q` or a filter
 /// is given, with the facets strip. An HTMX request for the next page gets only the rows.
 pub(crate) async fn catalog(
     State(state): State<AppState>,
@@ -275,7 +305,7 @@ pub(crate) async fn catalog(
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
-    let strip = strip_of(&page, counts, &params, t, &codes, rows_only);
+    let strip = facet_strip(&page, counts, &params, rows_only, t, &codes);
     let can_catalogue = session.identity.can(Permission::Cataloguing);
     let can_circulate = state.loans.is_some() && session.identity.can(Permission::Circulation);
     let (strip, batch) = with_saved(strip, &page, &saved, &codes, can_catalogue, rows_only);
@@ -314,7 +344,7 @@ pub(crate) async fn catalog(
             next_url: page.next.map(|from| {
                 format!(
                     "{}&from={from}",
-                    facets::listing_url(&page.query, &params.filters)
+                    facets::listing_url(&page.query, &params.filters, params.years)
                 )
             }),
             strip,
@@ -350,30 +380,6 @@ fn source_names(state: &AppState) -> Vec<String> {
         .as_ref()
         .map(|sources| sources.authority_sources())
         .unwrap_or_default()
-}
-
-/// The facets strip: a list's, or the search's counts; none for the rows alone of a list.
-fn strip_of(
-    page: &Page,
-    counts: Option<FacetCounts>,
-    params: &CatalogParams,
-    t: &I18n,
-    codes: &CodeLists,
-    rows_only: bool,
-) -> Option<FacetStrip> {
-    match (page, counts) {
-        (Page::List(list, name), _) if !rows_only => {
-            Some(facets::list_strip(*name, list.rows.is_empty()))
-        }
-        (_, Some(counts)) => Some(facets::strip(
-            params.q.trim(),
-            &params.filters,
-            counts,
-            t,
-            codes,
-        )),
-        _ => None,
-    }
 }
 
 /// The search form swaps the whole list and picks it from a full page; the next-page loader

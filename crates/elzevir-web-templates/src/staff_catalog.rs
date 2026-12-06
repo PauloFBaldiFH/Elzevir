@@ -70,8 +70,9 @@ pub struct FacetStrip {
     pub families: Option<usize>,
     /// The filters in force, each with the address that drops it.
     pub active: Vec<ActiveFilter>,
-    /// The filters as `facet:value`, carried by the search form so a new query keeps them.
-    pub kept: Vec<String>,
+    /// The filters (`f=facet:value`) and the year range's ends as parameter names and
+    /// values, carried by the search form so a new query keeps them.
+    pub kept: Vec<(&'static str, String)>,
     /// The address without any filter, when there is one.
     pub clear_url: Option<String>,
     /// One menu per facet that has values.

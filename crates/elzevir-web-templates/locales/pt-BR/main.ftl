@@ -1898,6 +1898,9 @@ facet-audience = Público
 facet-language = Idioma
 facet-subject = Assunto
 facet-year = Ano
+facet-years = Anos
+facet-years-from = a partir de { $year }
+facet-years-until = até { $year }
 staff-catalog-count = { $count ->
     [one] Um registro encontrado
    *[other] { $count } registros encontrados

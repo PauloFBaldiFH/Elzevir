@@ -13,6 +13,7 @@ mod merge;
 mod schema;
 
 use std::collections::HashSet;
+use std::ops::Bound;
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -20,14 +21,15 @@ use elzevir_app::field_search::{Truncation, WordMatch};
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{
-    Facet, FacetCounts, IndexBatch, SearchDocument, SearchError, SearchHit, SearchIndex,
+    Facet, FacetCounts, Filter, IndexBatch, SearchDocument, SearchError, SearchHit, SearchIndex,
     SearchQuery, SearchResults, SearchScope, normalized_identifier,
 };
 use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
 use tantivy::collector::{Count, TopDocs};
 use tantivy::directory::MmapDirectory;
 use tantivy::query::{
-    AllQuery, BooleanQuery, BoostQuery, Occur, Query, QueryParser, RegexQuery, TermQuery,
+    AllQuery, BooleanQuery, BoostQuery, Occur, Query, QueryParser, RangeQuery, RegexQuery,
+    TermQuery,
 };
 use tantivy::schema::{IndexRecordOption, Schema, Value};
 use tantivy::{
@@ -239,6 +241,13 @@ impl TantivyIndex {
                 document.add_text(field, value);
             }
         }
+        if let Some(year) = source
+            .year
+            .as_deref()
+            .and_then(|year| year.parse::<u64>().ok())
+        {
+            document.add_u64(f.year_number, year);
+        }
         if let Some(content) = source.material.content {
             document.add_text(f.content, content.name());
         }
@@ -325,25 +334,51 @@ impl TantivyIndex {
         Box::new(BooleanQuery::new(clauses))
     }
 
-    /// The query for `asked`: its words (everything when there are none), and every filter.
+    /// The query for `asked`: its words (everything when there are none), its filters
+    /// (each facet's values as alternatives, every facet required) and its range of years
+    /// (docs/specs/catalog/advanced-search.md, items 1 and 3).
     fn filtered(&self, asked: &SearchQuery<'_>, scope: SearchScope) -> Box<dyn Query> {
         let words = if asked.text.trim().is_empty() {
             Box::new(AllQuery)
         } else {
             self.query(asked.text, scope, self.complete_words)
         };
-        if asked.filters.is_empty() {
+        if asked.filters.is_empty() && asked.years.is_none() {
             return words;
         }
         let mut clauses: Vec<(Occur, Box<dyn Query>)> = vec![(Occur::Must, words)];
-        for filter in asked.filters {
-            let field = self.facet(filter.facet);
+        for facet in Facet::ALL {
+            let field = self.facet(facet);
+            let values: Vec<(Occur, Box<dyn Query>)> = asked
+                .filters
+                .iter()
+                .filter(|filter| filter.facet == facet)
+                .map(|filter| -> (Occur, Box<dyn Query>) {
+                    (
+                        Occur::Should,
+                        Box::new(TermQuery::new(
+                            Term::from_field_text(field, &filter.value),
+                            IndexRecordOption::Basic,
+                        )),
+                    )
+                })
+                .collect();
+            if !values.is_empty() {
+                clauses.push((Occur::Must, Box::new(BooleanQuery::new(values))));
+            }
+        }
+        if let Some(years) = asked.years {
+            let end = |year: Option<u16>| {
+                year.map_or(Bound::Unbounded, |year| {
+                    Bound::Included(Term::from_field_u64(
+                        self.fields.year_number,
+                        u64::from(year),
+                    ))
+                })
+            };
             clauses.push((
                 Occur::Must,
-                Box::new(TermQuery::new(
-                    Term::from_field_text(field, &filter.value),
-                    IndexRecordOption::Basic,
-                )),
+                Box::new(RangeQuery::new(end(years.from), end(years.to))),
             ));
         }
         Box::new(BooleanQuery::new(clauses))
@@ -534,8 +569,7 @@ impl SearchIndex for TantivyIndex {
         scope: SearchScope,
     ) -> Result<FacetCounts, SearchError> {
         let searcher = self.reader.searcher();
-        let whole =
-            asked.text.trim().is_empty() && asked.filters.is_empty() && scope == SearchScope::Staff;
+        let whole = asked.is_plain() && scope == SearchScope::Staff;
         let generation = searcher.generation().generation_id();
         if whole {
             // A poisoned cache only holds counts; they are recomputed below.
@@ -546,12 +580,47 @@ impl SearchIndex for TantivyIndex {
                 return Ok(counts.clone());
             }
         }
-        let query = self.scoped(self.filtered(asked, scope), scope);
         let collector = FacetCollector {
             shared: self.shared_families(&searcher)?,
         };
-        let families = searcher.search(&*query, &collector).map_err(error)?;
-        let counts = facets::counts(families, asked.filters);
+        // Every chosen value is kept in the menus, however few families it has.
+        let active = asked.filters;
+        let count = |narrowed: &SearchQuery<'_>| {
+            let query = self.scoped(self.filtered(narrowed, scope), scope);
+            searcher
+                .search(&*query, &collector)
+                .map(|families| facets::counts(families, active))
+                .map_err(error)
+        };
+        let mut counts = count(asked)?;
+        // A facet with chosen values counts without them, so its other values say how
+        // many families they would add (docs/specs/catalog/advanced-search.md, item 2).
+        for facet in Facet::ALL {
+            if !asked.filters.iter().any(|filter| filter.facet == facet) {
+                continue;
+            }
+            let others: Vec<Filter> = asked
+                .filters
+                .iter()
+                .filter(|filter| filter.facet != facet)
+                .cloned()
+                .collect();
+            let without = count(&SearchQuery {
+                filters: &others,
+                ..*asked
+            })?;
+            let mut values = without
+                .facets
+                .into_iter()
+                .find_map(|(counted, values)| (counted == facet).then_some(values))
+                .unwrap_or_default();
+            facets::keep_chosen(&mut values, facet, active);
+            counts.facets.retain(|(counted, _)| *counted != facet);
+            counts.facets.push((facet, values));
+        }
+        counts
+            .facets
+            .sort_by_key(|(facet, _)| Facet::ALL.iter().position(|each| each == facet));
         if whole {
             *self.whole.lock().unwrap_or_else(PoisonError::into_inner) =
                 Some((generation, counts.clone()));
@@ -578,7 +647,7 @@ fn error(e: impl std::fmt::Display) -> SearchError {
 
 #[cfg(test)]
 mod tests {
-    use elzevir_app::search::{FACET_VALUES, Filter};
+    use elzevir_app::search::{FACET_VALUES, YearRange};
 
     use super::*;
 
@@ -708,6 +777,7 @@ mod tests {
         let asked = SearchQuery {
             text: "",
             filters: &one,
+            years: None,
         };
         let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
         let ids: Vec<i64> = found.hits.iter().map(|hit| hit.instance.0).collect();
@@ -718,21 +788,48 @@ mod tests {
             values(&counts, Facet::Branch),
             [("1".to_owned(), 1), ("2".to_owned(), 1)]
         );
-        // Two values of one facet: both must hold.
-        let both = Filter::parse([("language", "por"), ("language", "eng")]);
+        // The language menu counts without its own filter: English would add a family.
+        assert_eq!(
+            values(&counts, Facet::Language),
+            [("eng".to_owned(), 2), ("por".to_owned(), 2)]
+        );
+        // Two values of one facet: either (advanced-search.md, item 1).
+        let either = Filter::parse([("language", "por"), ("language", "eng")]);
         let asked = SearchQuery {
             text: "livro",
-            filters: &both,
+            filters: &either,
+            years: None,
         };
         let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        let mut ids: Vec<i64> = found.hits.iter().map(|h| h.instance.0).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, [1, 2, 3]);
+        // With a second facet, each facet counts under the other's filter only.
+        let mixed = Filter::parse([("language", "eng"), ("branch", "2")]);
+        let asked = SearchQuery {
+            text: "",
+            filters: &mixed,
+            years: None,
+        };
         assert_eq!(
-            found.hits.iter().map(|h| h.instance.0).collect::<Vec<_>>(),
-            [2]
+            index
+                .search(&asked, SearchScope::Staff, 0, 10)
+                .unwrap()
+                .total,
+            2
         );
+        let counts = index.facets(&asked, SearchScope::Staff).unwrap();
+        assert_eq!(counts.families, 2);
+        assert_eq!(
+            values(&counts, Facet::Language),
+            [("eng".to_owned(), 2), ("por".to_owned(), 1)]
+        );
+        assert_eq!(values(&counts, Facet::Branch), [("2".to_owned(), 2)]);
         let none = Filter::parse([("branch", "1"), ("language", "eng")]);
         let asked = SearchQuery {
             text: "",
             filters: &none,
+            years: None,
         };
         assert_eq!(
             index
@@ -741,9 +838,17 @@ mod tests {
                 .total,
             0
         );
+        // Nothing matches, yet each menu shows what its other values would find under the
+        // other facet's filter, the chosen value kept with none.
+        let counts = index.facets(&asked, SearchScope::Staff).unwrap();
+        assert_eq!(counts.families, 0);
         assert_eq!(
-            index.facets(&asked, SearchScope::Staff).unwrap(),
-            FacetCounts::default()
+            values(&counts, Facet::Branch),
+            [("2".to_owned(), 2), ("1".to_owned(), 0)]
+        );
+        assert_eq!(
+            values(&counts, Facet::Language),
+            [("por".to_owned(), 1), ("eng".to_owned(), 0)]
         );
     }
 
@@ -771,9 +876,14 @@ mod tests {
         let asked = SearchQuery {
             text: "",
             filters: &late,
+            years: None,
         };
+        // The year menu counts without its own filter: the top twenty, and the chosen one.
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
-        assert_eq!(values(&counts, Facet::Year), [("1925".to_owned(), 1)]);
+        let years = values(&counts, Facet::Year);
+        assert_eq!(years.len(), FACET_VALUES + 1);
+        assert_eq!(years.last(), Some(&("1925".to_owned(), 1)));
+        assert_eq!(counts.families, 1);
         let searcher = index.reader.searcher();
         let collector = FacetCollector {
             shared: index.shared_families(&searcher).unwrap(),
@@ -782,6 +892,59 @@ mod tests {
         let years = values(&counts, Facet::Year);
         assert_eq!(years.len(), FACET_VALUES + 1);
         assert_eq!(years.last().map(|(v, _)| v.as_str()), Some("1925"));
+    }
+
+    #[test]
+    fn a_year_range_keeps_both_ends_and_narrows_the_facets() {
+        let dated = |instance: i64, year: Option<&str>, language: &str| {
+            let mut document = document(instance, instance, None, &[language], &[]);
+            document.year = year.map(str::to_owned);
+            document
+        };
+        let index = indexed(vec![
+            dated(1, Some("1949"), "por"),
+            dated(2, Some("1950"), "por"),
+            dated(3, Some("1970"), "eng"),
+            dated(4, Some("1971"), "eng"),
+            dated(5, None, "por"),
+        ]);
+        let found = |years: Option<YearRange>, filters: &[Filter]| {
+            let asked = SearchQuery {
+                text: "",
+                filters,
+                years,
+            };
+            let mut ids: Vec<i64> = index
+                .search(&asked, SearchScope::Staff, 0, 10)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect();
+            ids.sort_unstable();
+            ids
+        };
+        let range = YearRange::parse(Some("1950"), Some("1970"));
+        assert_eq!(found(range, &[]), [2, 3]);
+        assert_eq!(found(YearRange::parse(Some("1970"), None), &[]), [3, 4]);
+        assert_eq!(found(YearRange::parse(None, Some("1949")), &[]), [1]);
+        let english = Filter::parse([("language", "eng")]);
+        assert_eq!(found(range, &english), [3]);
+        let asked = SearchQuery {
+            text: "",
+            filters: &[],
+            years: range,
+        };
+        let counts = index.facets(&asked, SearchScope::Staff).unwrap();
+        assert_eq!(counts.families, 2);
+        assert_eq!(
+            values(&counts, Facet::Language),
+            [("eng".to_owned(), 1), ("por".to_owned(), 1)]
+        );
+        assert_eq!(
+            values(&counts, Facet::Year),
+            [("1950".to_owned(), 1), ("1970".to_owned(), 1)]
+        );
     }
 
     #[test]
@@ -803,6 +966,7 @@ mod tests {
         let asked = SearchQuery {
             text: "",
             filters: &filters,
+            years: None,
         };
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
         assert_eq!(counts.families, 2);
