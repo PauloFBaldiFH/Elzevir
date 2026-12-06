@@ -228,7 +228,7 @@ fn a_found_edition_s_cover_is_fetched_by_its_number_and_kept() {
     assert!(matches!(
         found,
         Some(FoundCover::Kept {
-            source: crate::covers::CoverSource::OpenLibrary { cover_number: 4242 },
+            source: CoverSource::OpenLibrary { cover_number: 4242 },
             ..
         })
     ));
@@ -253,4 +253,106 @@ fn a_found_edition_s_cover_is_fetched_by_its_number_and_kept() {
         open_library_search(&mut fake, &key()),
         Err(RunStop::Refused)
     );
+}
+
+#[test]
+fn the_archive_search_names_the_title_and_the_longer_words() {
+    assert_eq!(
+        internet_archive_search_url(&key()),
+        "https://archive.org/advancedsearch.php?q=title%3A%28%22contos+de+exemplo%22%29+AND\
+         +creator%3A%28ana+AND+ficticia+AND+silva%29+AND+publisher%3A%28editora+AND+exemplo%29\
+         +AND+year%3A1998+AND+mediatype%3Atexts&fl%5B%5D=identifier&fl%5B%5D=title\
+         &fl%5B%5D=publisher&fl%5B%5D=year&rows=2&output=json"
+    );
+}
+
+fn archive(found: u64, items: &str) -> Vec<u8> {
+    format!(r#"{{"responseHeader": {{"status": 0}}, "response": {{"numFound": {found}, "start": 0, "docs": [{items}]}}}}"#)
+        .into_bytes()
+}
+
+const ITEM: &str = r#"{"identifier": "contosdeexemplo00silv", "title": "Contos de exemplo",
+    "publisher": "Cidade Fictícia : Editora Exemplo", "year": 1998}"#;
+
+#[test]
+fn only_one_archive_item_that_matches_gives_its_identifier() {
+    let key = key();
+    let found = internet_archive_item(&archive(1, ITEM), &key)
+        .unwrap()
+        .unwrap();
+    assert_eq!(found.as_str(), "contosdeexemplo00silv");
+    // Lists and strings are both read.
+    let listed = ITEM
+        .replace(
+            r#""Cidade Fictícia : Editora Exemplo""#,
+            r#"["Outra", "Editora Exemplo"]"#,
+        )
+        .replace("1998", "\"1998\"");
+    assert!(
+        internet_archive_item(&archive(1, &listed), &key)
+            .unwrap()
+            .is_some()
+    );
+    // Edge case 25: two items match.
+    let two = format!("{ITEM},{ITEM}");
+    assert_eq!(internet_archive_item(&archive(2, &two), &key), Ok(None));
+    // Another publisher, part of a word, another year or title.
+    for other in [
+        ITEM.replace("Editora Exemplo", "Editora Exemplos"),
+        ITEM.replace("1998", "1999"),
+        ITEM.replace(r#""title": "Contos de exemplo""#, r#""title": "Contos""#),
+        ITEM.replace("contosdeexemplo00silv", "contos/../x"),
+    ] {
+        assert_eq!(
+            internet_archive_item(&archive(1, &other), &key),
+            Ok(None),
+            "{other}"
+        );
+    }
+    assert_eq!(internet_archive_item(b"[]", &key), Err(RunStop::Unreadable));
+}
+
+#[test]
+fn the_archive_is_searched_after_open_library_misses() {
+    let mut fake = Fake {
+        answers: VecDeque::from([
+            ok(answer(&work(2, EDITION))),
+            ok(archive(1, ITEM)),
+            ok(jpeg()),
+        ]),
+        asked: Vec::new(),
+    };
+    let found = search(&mut fake, &OutsideSource::ALL, &key()).unwrap();
+    let Some(FoundCover::Kept { source, .. }) = found else {
+        panic!("the Archive's picture is kept");
+    };
+    assert_eq!(
+        source,
+        CoverSource::InternetArchive {
+            identifier: ArchiveIdentifier::parse("contosdeexemplo00silv").unwrap()
+        }
+    );
+    assert!(fake.asked[1].starts_with("https://archive.org/advancedsearch.php?"));
+    assert_eq!(
+        fake.asked[2],
+        "https://archive.org/services/img/contosdeexemplo00silv"
+    );
+    // Only the sources listed are asked, and Open Library's find stops the search.
+    let mut fake = Fake {
+        answers: VecDeque::from([ok(answer(&work(1, EDITION))), ok(jpeg())]),
+        asked: Vec::new(),
+    };
+    assert!(
+        search(&mut fake, &OutsideSource::ALL, &key())
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(fake.asked.len(), 2);
+    let mut fake = Fake {
+        answers: VecDeque::new(),
+        asked: Vec::new(),
+    };
+    let isbn_only = [OutsideSource::Google, OutsideSource::Amazon];
+    assert_eq!(search(&mut fake, &isbn_only, &key()), Ok(None));
+    assert!(fake.asked.is_empty());
 }

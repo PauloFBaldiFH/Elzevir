@@ -7,7 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::cover_lookup::search::{SearchCandidates, Searched, open_library_search};
+use elzevir_app::cover_lookup::search::{SearchCandidates, Searched, search};
 use elzevir_app::cover_lookup::{
     Answer, CoverCandidates, Fetch, LOOKUP_BATCH, OutsideSource, REQUESTS_PER_RUN, RunStop, look_up,
 };
@@ -79,8 +79,8 @@ struct Ran {
     stop: Option<RunStop>,
 }
 
-/// One run: the lookups by ISBN, then, when Open Library is on and the run has not
-/// stopped, the searches without an ISBN (items 20 to 31).
+/// One run: the lookups by ISBN, then, when Open Library or the Internet Archive is on
+/// and the run has not stopped, the searches without an ISBN (items 20 to 34).
 fn run_once(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSource]) -> Ran {
     let mut ran = Ran {
         looked: 0,
@@ -88,8 +88,9 @@ fn run_once(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSourc
         stop: None,
     };
     look_ups(store, network, sources, &mut ran);
-    if ran.stop.is_none() && sources.contains(&OutsideSource::OpenLibrary) {
-        searches(store, network, &mut ran);
+    let searching = [OutsideSource::OpenLibrary, OutsideSource::InternetArchive];
+    if ran.stop.is_none() && sources.iter().any(|source| searching.contains(source)) {
+        searches(store, network, sources, &mut ran);
     }
     ran
 }
@@ -131,9 +132,9 @@ fn look_ups(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSourc
     }
 }
 
-/// The due Instances without an ISBN in Instance order, each searched at Open Library,
-/// kept 50 at a time, until the catalog ends or the run stops (items 30 and 31).
-fn searches(store: &ElzevirStore, network: &mut Network, ran: &mut Ran) {
+/// The due Instances without an ISBN in Instance order, each searched in `sources`, kept
+/// 50 at a time, until the catalog ends or the run stops (items 30 to 34).
+fn searches(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSource], ran: &mut Ran) {
     let mut after: Option<InstanceId> = None;
     let mut results: Vec<Searched> = Vec::with_capacity(LOOKUP_BATCH);
     loop {
@@ -148,7 +149,7 @@ fn searches(store: &ElzevirStore, network: &mut Network, ran: &mut Ran) {
             let Some(key) = candidate.due(now) else {
                 continue;
             };
-            match open_library_search(network, &key) {
+            match search(network, sources, &key) {
                 Ok(found) => results.push(Searched {
                     instance: candidate.instance,
                     fingerprint: key.fingerprint(),

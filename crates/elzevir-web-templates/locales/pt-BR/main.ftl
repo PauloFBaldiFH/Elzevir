@@ -2798,6 +2798,7 @@ covers-add = Adicionar capa
 covers-full = Este registro tem 10 capas, o máximo. Remova uma para adicionar outra.
 covers-source-local = Enviada pela biblioteca
 covers-source-open-library = Open Library, capa { $number }
+covers-source-internet-archive = Internet Archive, item { $identifier }
 covers-source-google = Google Books: o navegador do leitor carrega este endereço
 covers-source-amazon = Amazon: o navegador do leitor carrega este endereço
 covers-size = { $width } × { $height } pixels
