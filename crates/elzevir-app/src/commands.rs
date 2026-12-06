@@ -263,6 +263,13 @@ impl WriteCommand {
                 }
             }
             Self::ConfirmCapture(c) => AuditPayload::Capture(c.origins()),
+            // The texts and images are the library's own, already in the contents: only
+            // how many (news-and-pages.md, item 24).
+            Self::Content(ContentCommand::MigrateKoha { batch, .. }) => {
+                AuditPayload::Registration {
+                    rows: batch.contents.len(),
+                }
+            }
             Self::Content(ContentCommand::AddImage { image, .. }) => AuditPayload::Image {
                 sha256: image.sha256(),
                 bytes: image.bytes().len(),

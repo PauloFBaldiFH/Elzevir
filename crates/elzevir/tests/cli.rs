@@ -261,6 +261,47 @@ fn a_koha_dump_brings_its_patrons_once() {
 }
 
 #[test]
+fn koha_news_come_once_and_the_report_has_no_text() {
+    // docs/specs/interface/news-and-pages.md, items 20 to 24: the news recorded on the
+    // oracle.
+    let dump = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../elzevir-store/tests/data/koha-contents-oracle.sql"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let data = path(dir.path(), "data");
+    let wrong = elzevir(&["migrate-koha", "--data-dir", &data, "--lang", "fr", dump]);
+    assert!(!wrong.status.success());
+    assert!(text(&wrong.stderr).contains("--lang must be en or pt-BR"));
+    let first = elzevir(&["migrate-koha", "--data-dir", &data, "--lang", "pt-BR", dump]);
+    assert!(first.status.success(), "{}", text(&first.stderr));
+    let report = text(&first.stdout);
+    for line in [
+        "news and pages: 11 news and 0 pages migrated, 0 from an earlier switch replaced; \
+         1 images kept, 0 already kept; 0 titled from their text; 5 positions moved to keep \
+         Koha's order; 0 texts in other languages not kept; 0 without their author's staff \
+         account",
+        "news and pages HTML dropped: 1 scripts",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    for text_of_a_news in ["Horário", "Abrimos", "Clube"] {
+        assert!(
+            !report.contains(text_of_a_news),
+            "{text_of_a_news} in the report"
+        );
+    }
+    let again = elzevir(&["migrate-koha", "--data-dir", &data, "--lang", "pt-BR", dump]);
+    assert!(text(&again.stdout).contains(
+        "11 news and 0 pages migrated, 11 from an earlier switch replaced; 0 images kept, \
+         1 already kept"
+    ));
+}
+
+#[test]
 fn koha_preferences_become_an_elzevir_toml() {
     // docs/specs/migration/koha-preferences.md: a whole-database dump, with a table the
     // importer skips.

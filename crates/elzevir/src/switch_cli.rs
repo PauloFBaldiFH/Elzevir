@@ -46,6 +46,9 @@ pub(crate) struct SwitchFromKohaArgs {
     data_dir: PathBuf,
     /// The dump `koha-dump` wrote (`.sql` or `.sql.gz`).
     dump: PathBuf,
+    /// Language of the Koha news and pages kept, `en` or `pt-BR`; the system's without it.
+    #[arg(long)]
+    lang: Option<String>,
 }
 
 /// Everything read from the dump before the first write (item 4).
@@ -60,6 +63,7 @@ struct Read {
 /// (items 2 to 12).
 pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     // Locked first: with a server running on the directory, nothing is read (item 2).
+    let language = crate::koha_contents_cli::language(args.lang.as_deref())?;
     let data = open_store(&args.data_dir)?;
     let store = &data.store;
     if store
@@ -103,6 +107,9 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let guarantors = crate::koha_guarantors_cli::migrate(store, &read.plan)
         .map_err(|e| format!("guarantors: {e}"))?;
     report.push(crate::koha_guarantors_cli::report(&read.plan, &guarantors));
+    let (contents, contents_read) = crate::koha_contents_cli::migrate(store, &read.plan, language)
+        .map_err(|e| format!("news and pages: {e}"))?;
+    report.push(crate::koha_contents_cli::report(&contents, &contents_read));
 
     let started = Instant::now();
     let item_types = create_item_types(store, &read.catalog, &read.plan)

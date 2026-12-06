@@ -26,6 +26,8 @@ mod accounts;
 mod attributes;
 mod calendar;
 mod circulation;
+mod contents;
+mod contents_html;
 mod due_notices;
 mod dump;
 mod ended_holds;
@@ -58,6 +60,11 @@ pub use circulation::{
     KohaHold, KohaHoldState, KohaItem, KohaLoan,
 };
 
+pub use contents::{
+    ContentLeftover, ContentsRead, KohaContent, KohaContentRow, KohaContentText, KohaContentsBatch,
+    KohaContentsMigrated, UNTITLED_CHARS,
+};
+pub use contents_html::{HtmlDropped, KohaHtml, MAX_HTML_DEPTH, html_to_markdown};
 pub use due_notices::DueNoticesRead;
 use dump::{KohaTables, Row, Table};
 pub use dump::{LEFT_OUT_COLUMNS, MAX_KOHA_ROWS};
@@ -430,6 +437,8 @@ pub struct KohaPlan {
     pub links: Vec<KohaLink>,
     /// What reading the guarantors left out.
     pub guarantors_read: GuarantorsRead,
+    /// The news, pages and HTML blocks, with their HTML (news-and-pages.md, item 20).
+    pub contents: Vec<KohaContentRow>,
 }
 
 /// A patron field, ordered for the report.
@@ -527,6 +536,7 @@ pub fn plan_with(
     rules::read(&tables.rows, &mut plan);
     transfer_limits::read(&tables.rows, &mut plan);
     staff::read(&tables.rows, &mut plan);
+    contents::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
