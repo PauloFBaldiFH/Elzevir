@@ -11,6 +11,8 @@ use elzevir_domain::catalog::{
     InstanceId, ItemId, Money, NamePartKind, NoteKind, PolicyId, SubjectId, SubjectKind,
     SublocationId, WorkId, WorkRelationKind,
 };
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +22,7 @@ use crate::koha_types::TypeTranslations;
 use crate::matching::Matching;
 use crate::material::Material;
 use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryRefusal};
+use crate::repository::DigitalCollectionId;
 use elzevir_domain::statement::{Description, EntityRef, Statement, StatementRefusal};
 
 /// Catalog commands.
@@ -1430,6 +1433,10 @@ pub struct CodeLists {
     /// collection or circulation policy it stands for (bibframe-completo.md, items 23b
     /// and 23c).
     pub edge: Vec<NamedCode>,
+    /// The names of the digital collections a search shown counts or filters, read from
+    /// the repository by the screen that shows them (docs/specs/repository/deposit.md,
+    /// stage 5, item 22); empty where no screen asked.
+    pub digital_collections: BTreeMap<DigitalCollectionId, String>,
 }
 
 impl CodeLists {

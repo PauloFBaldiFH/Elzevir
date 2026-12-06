@@ -138,6 +138,8 @@ pub(crate) async fn upload(
     let done = tokio::task::spawn_blocking(move || library.change(actor, command)).await;
     match done {
         Ok(Ok(ContentOutput::Image(id))) => Json(json!({
+            // A block's image field takes the address alone (page-builder.md, item 15).
+            "url": id.url(),
             "markdown": format!(
                 "![{}]({})",
                 state.inner.i18n.get("contents-image-description"),
