@@ -24,6 +24,17 @@ const MAX_COVER_IMAGE_BYTES: usize = 16 * 1024 * 1024;
 /// Most bytes of cover images read from one dump, all together.
 const MAX_COVER_IMAGES_BYTES: usize = 512 * 1024 * 1024;
 
+/// The columns kept of `uploaded_files` (deposit.md, item 28).
+const UPLOADED_FILES: &[&str] = &[
+    "id",
+    "hashvalue",
+    "filename",
+    "dir",
+    "filesize",
+    "public",
+    "permanent",
+];
+
 /// The columns kept of `reserves`.
 const RESERVES: &[&str] = &[
     "reserve_id",
@@ -213,6 +224,8 @@ pub(super) enum Table {
     ContentTexts,
     /// `cover_images`, the local covers (covers.md, item 14).
     CoverImages,
+    /// `uploaded_files`, the files Koha keeps outside the database (deposit.md, item 28).
+    UploadedFiles,
     /// `subscription_frequencies` (frequencies-and-patterns.md, item 21).
     SerialFrequencies,
     /// `subscription_numberpatterns` (frequencies-and-patterns.md, item 21).
@@ -356,6 +369,7 @@ impl Table {
             ],
             Self::ContentTexts => &["id", "additional_content_id", "title", "content", "lang"],
             Self::CoverImages => &["imagenumber", "biblionumber", "itemnumber", "imagefile"],
+            Self::UploadedFiles => UPLOADED_FILES,
             Self::SerialFrequencies => &[
                 "id",
                 "description",
@@ -406,7 +420,8 @@ impl Table {
             | Self::RepeatableHolidays
             | Self::SpecialHolidays
             | Self::SerialFrequencies
-            | Self::SerialPatterns => "id",
+            | Self::SerialPatterns
+            | Self::UploadedFiles => "id",
         }
     }
 }
@@ -534,6 +549,7 @@ impl Target for KohaTables {
             "additional_contents" => Some(Table::Contents),
             "additional_contents_localizations" => Some(Table::ContentTexts),
             "cover_images" => Some(Table::CoverImages),
+            "uploaded_files" => Some(Table::UploadedFiles),
             "subscription_frequencies" => Some(Table::SerialFrequencies),
             "subscription_numberpatterns" => Some(Table::SerialPatterns),
             "circulation_rules" => Some(Table::Rules),
@@ -651,6 +667,7 @@ impl Target for KohaTables {
                 | Table::Contents
                 | Table::ContentTexts
                 | Table::CoverImages
+                | Table::UploadedFiles
                 | Table::SerialFrequencies
                 | Table::SerialPatterns
         ) {

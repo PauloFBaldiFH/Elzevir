@@ -8,6 +8,7 @@ use std::fs::OpenOptions;
 use std::io::Write;
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use clap::Args;
@@ -49,6 +50,14 @@ pub(crate) struct SwitchFromKohaArgs {
     /// Language of the Koha news and pages kept, `en` or `pt-BR`; the system's without it.
     #[arg(long)]
     lang: Option<String>,
+    /// Koha's `upload_path` (`koha-dump --uploaded_files` archives it): the public files
+    /// that records link to become published deposits.
+    #[arg(long)]
+    koha_uploads: Option<PathBuf>,
+    /// Koha's temporary directory (`koha-dump --uploaded_temp_files` archives its
+    /// `koha_<instance>_upload`), for the public temporary uploads records link to.
+    #[arg(long)]
+    koha_temporary_uploads: Option<PathBuf>,
 }
 
 /// Everything read from the dump before the first write (item 4).
@@ -66,8 +75,9 @@ struct Read {
 pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     // Locked first: with a server running on the directory, nothing is read (item 2).
     let language = crate::koha_contents_cli::language(args.lang.as_deref())?;
-    let data = open_store(&args.data_dir)?;
-    let store = &data.store;
+    let crate::DataDir { store, _lock: lock } = open_store(&args.data_dir)?;
+    let (store, lock) = (Arc::new(store), Arc::new(lock));
+    let store = &store;
     if store
         .holds_catalog_or_koha_patrons()
         .map_err(|e| e.to_string())?
@@ -157,21 +167,49 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
         .map_err(|e| format!("item statuses: {e}"))?;
     report.push(crate::koha_statuses_cli::report(&read.plan, &statuses));
 
-    let started = Instant::now();
-    let (covers, covers_read) =
-        crate::koha_covers_cli::migrate(store, &read.plan).map_err(|e| format!("covers: {e}"))?;
-    report.push(step("covers", started.elapsed()));
-    report.push(crate::koha_covers_cli::report(&covers, &covers_read));
-
-    let (serials, serials_read) = crate::koha_serials_cli::migrate(store, &read.plan)
-        .map_err(|e| format!("serial frequencies and patterns: {e}"))?;
-    report.push(crate::koha_serials_cli::report(&serials, &serials_read));
+    migrate_files(store, (args, lock), &read.plan, &mut report)?;
 
     let started = Instant::now();
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;
     report.push(step("search index", started.elapsed()));
     report.push(format!("search index: {indexed} documents\n"));
     print!("{}", report.concat());
+    Ok(())
+}
+
+/// The covers, the serial patterns and the digital files, after the catalog (items 9
+/// and 9a).
+fn migrate_files(
+    store: &Arc<ElzevirStore>,
+    (args, lock): (&SwitchFromKohaArgs, Arc<crate::InstitutionLock>),
+    plan: &KohaPlan,
+    report: &mut Vec<String>,
+) -> Result<(), String> {
+    let started = Instant::now();
+    let (covers, covers_read) =
+        crate::koha_covers_cli::migrate(store, plan).map_err(|e| format!("covers: {e}"))?;
+    report.push(step("covers", started.elapsed()));
+    report.push(crate::koha_covers_cli::report(&covers, &covers_read));
+
+    let (serials, serials_read) = crate::koha_serials_cli::migrate(store, plan)
+        .map_err(|e| format!("serial frequencies and patterns: {e}"))?;
+    report.push(crate::koha_serials_cli::report(&serials, &serials_read));
+
+    let started = Instant::now();
+    let uploads = crate::koha_uploads_cli::migrate(
+        &crate::koha_uploads_cli::Uploads {
+            store,
+            data: (&args.data_dir, lock),
+            koha: crate::koha_uploads_cli::KohaFolders {
+                permanent: args.koha_uploads.as_deref(),
+                temporary: args.koha_temporary_uploads.as_deref(),
+            },
+        },
+        plan,
+    )
+    .map_err(|e| format!("digital files: {e}"))?;
+    report.push(step("digital files", started.elapsed()));
+    report.push(crate::koha_uploads_cli::report(&uploads));
     Ok(())
 }
 

@@ -41,6 +41,7 @@ mod serials;
 mod staff;
 mod transfer_limits;
 mod transfers;
+mod uploads;
 
 pub use accounts::{
     ACCOUNT_LINES_PER_COMMAND, AccountsRead, KohaAccount, KohaAccountBatch, KohaAccountLine,
@@ -95,6 +96,10 @@ pub use serials::{
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use transfer_limits::{KohaTransferLimit, TransferLimitsLeft};
 pub use transfers::{KohaTransfer, TransferLeftover};
+pub use uploads::{
+    KohaUpload, PlannedDeposit, PlannedUpload, UploadLeftover, UploadsPlan, media_type,
+    upload_addresses, upload_hash, without_addresses,
+};
 
 /// Most patrons in one write command (item 16).
 pub const PATRONS_PER_COMMAND: usize = 500;
@@ -457,6 +462,8 @@ pub struct KohaPlan {
     pub serial_frequencies: Vec<KohaFrequencyRow>,
     /// The numbering patterns (frequencies-and-patterns.md, item 21).
     pub serial_patterns: Vec<KohaPatternRow>,
+    /// The uploaded files (deposit.md, item 28).
+    pub uploads: Vec<KohaUpload>,
 }
 
 /// A patron field, ordered for the report.
@@ -556,6 +563,7 @@ pub fn plan_with(
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
+    uploads::read(&tables.rows, &mut plan);
     serials::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
