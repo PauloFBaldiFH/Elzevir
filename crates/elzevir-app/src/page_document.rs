@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! A page written as blocks: an ordered list of typed blocks kept as one JSON document
-//! (docs/specs/interface/page-builder.md, items 10, 11, 14 and 18; ADR 0011).
+//! (docs/specs/interface/page-builder.md, items 10 to 12, 14, 15 and 18; ADR 0011).
 
 use serde::{Deserialize, Serialize};
 
 use crate::contents::{ContentFieldError, ContentText, MAX_TEXT_CHARS};
+use crate::page_destination::{Destination, DestinationError, DestinationKind};
+use crate::page_hero::{Hero, PageButton};
 
 /// The only version of the document (spec, item 10).
 pub const DOCUMENT_VERSION: u8 = 1;
@@ -17,17 +19,20 @@ pub const MAX_BLOCKS: usize = 40;
 pub enum BlockType {
     /// One Markdown text (spec, item 14).
     Text,
+    /// A banner with a title and buttons (spec, item 15).
+    Hero,
 }
 
 impl BlockType {
     /// Every type, in the order "Add block" offers them.
-    pub const ALL: [Self; 1] = [Self::Text];
+    pub const ALL: [Self; 2] = [Self::Text, Self::Hero];
 
     /// Its name in the document and in the form.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Text => "text",
+            Self::Hero => "hero",
         }
     }
 
@@ -43,6 +48,8 @@ impl BlockType {
 pub enum PageBlock {
     /// A Markdown text.
     Text(ContentText),
+    /// A banner.
+    Hero(Hero),
 }
 
 impl PageBlock {
@@ -51,6 +58,7 @@ impl PageBlock {
     pub const fn kind(&self) -> BlockType {
         match self {
             Self::Text(_) => BlockType::Text,
+            Self::Hero(_) => BlockType::Hero,
         }
     }
 
@@ -58,27 +66,48 @@ impl PageBlock {
     fn markdown_chars(&self) -> usize {
         match self {
             Self::Text(text) => text.as_str().chars().count(),
+            Self::Hero(_) => 0,
         }
     }
 }
 
 /// A block as typed in the form, before it is checked: its type's name and its fields.
+/// Each type reads only its own fields.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TypedBlock {
     /// The type's name.
     pub kind: String,
     /// The Markdown text of a Text block.
     pub text: String,
+    /// The title of a Hero.
+    pub title: String,
+    /// The subtitle of a Hero.
+    pub subtitle: String,
+    /// The tone's name of a Hero.
+    pub tone: String,
+    /// The height's name of a Hero.
+    pub height: String,
+    /// The button slots of a Hero, in order; a wholly empty slot is no button.
+    pub buttons: Vec<TypedButton>,
 }
 
 impl TypedBlock {
     /// An empty block of `kind`, as "Add block" puts it.
     #[must_use]
     pub fn empty(kind: BlockType) -> Self {
-        Self {
+        let mut block = Self {
             kind: kind.as_str().to_owned(),
-            text: String::new(),
+            ..Self::default()
+        };
+        if kind == BlockType::Hero {
+            crate::page_hero::HeroTone::Accent
+                .as_str()
+                .clone_into(&mut block.tone);
+            crate::page_hero::HeroHeight::Compact
+                .as_str()
+                .clone_into(&mut block.height);
         }
+        block
     }
 }
 
@@ -88,17 +117,128 @@ impl From<&PageBlock> for TypedBlock {
             PageBlock::Text(text) => Self {
                 kind: BlockType::Text.as_str().to_owned(),
                 text: text.as_str().to_owned(),
+                ..Self::default()
+            },
+            PageBlock::Hero(hero) => Self {
+                kind: BlockType::Hero.as_str().to_owned(),
+                title: hero.title.clone(),
+                subtitle: hero.subtitle.clone(),
+                tone: hero.tone.as_str().to_owned(),
+                height: hero.height.as_str().to_owned(),
+                buttons: hero.buttons.iter().map(TypedButton::from).collect(),
+                ..Self::default()
             },
         }
     }
 }
 
-/// Why a document was refused: which block, if one, and what is wrong.
+/// A button as typed in the form: its label, its destination's kind, the page chosen,
+/// the words, path or address typed, and whether it opens in a new tab.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TypedButton {
+    /// Its label.
+    pub label: String,
+    /// The destination kind's name.
+    pub kind: String,
+    /// The page's number, for a page.
+    pub page: String,
+    /// The search words, path or outside address.
+    pub text: String,
+    /// Whether it opens in a new tab.
+    pub new_tab: bool,
+}
+
+impl TypedButton {
+    /// Whether nothing was typed in it, so it is no button.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        [&self.label, &self.page, &self.text]
+            .iter()
+            .all(|typed| typed.trim().is_empty())
+    }
+}
+
+/// A one-line text field of a block, with its own limit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ShortField {
+    /// A block's title.
+    Title,
+    /// A Hero's subtitle.
+    Subtitle,
+    /// A button's label.
+    Label,
+}
+
+impl ShortField {
+    /// Most characters it takes (spec, item 15).
+    #[must_use]
+    pub const fn max(self) -> usize {
+        match self {
+            Self::Title => 120,
+            Self::Subtitle => 240,
+            Self::Label => 40,
+        }
+    }
+}
+
+/// What is wrong with a one-line text field.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ShortProblem {
+    /// It is nothing but spaces, and is required.
+    Empty,
+    /// It passes its limit.
+    TooLong,
+    /// It has a control character, such as a line break.
+    Control,
+}
+
+/// A field of a block that breaks its rule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum BlockFieldError {
+    /// A one-line text field.
+    #[error("{0:?} {1:?}")]
+    Short(ShortField, ShortProblem),
+    /// More buttons than the block takes.
+    #[error("too many buttons")]
+    TooManyButtons,
+    /// A button's destination.
+    #[error("{0}")]
+    Destination(DestinationError),
+}
+
+/// `typed`, trimmed, when it fits `field`'s rule; an empty one is refused only when
+/// `required`.
+///
+/// # Errors
+/// [`BlockFieldError::Short`] with what is wrong.
+pub fn short_text(
+    typed: &str,
+    field: ShortField,
+    required: bool,
+) -> Result<String, BlockFieldError> {
+    let text = typed.trim();
+    let refused = |problem| Err(BlockFieldError::Short(field, problem));
+    if text.is_empty() && required {
+        return refused(ShortProblem::Empty);
+    }
+    if text.chars().count() > field.max() {
+        return refused(ShortProblem::TooLong);
+    }
+    if text.chars().any(char::is_control) {
+        return refused(ShortProblem::Control);
+    }
+    Ok(text.to_owned())
+}
+
+/// Why a document was refused: which block, if one, which of its buttons or items, if
+/// one, and what is wrong.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[error("{problem}")]
 pub struct DocumentRefusal {
     /// The block, counted from 1, and its type; `None` for the whole document.
     pub block: Option<(usize, BlockType)>,
+    /// The button or item of the block, counted from 1, when the problem is in one.
+    pub item: Option<usize>,
     /// What is wrong.
     pub problem: DocumentProblem,
 }
@@ -118,9 +258,16 @@ pub enum DocumentProblem {
     /// A block's type is unknown.
     #[error("unknown block type")]
     UnknownType,
+    /// A choice of a block, such as its tone or a destination's kind, is none of those
+    /// the form offers.
+    #[error("unknown choice")]
+    UnknownChoice,
     /// A field breaks its rule.
     #[error("{0}")]
     Field(ContentFieldError),
+    /// A field of a block breaks its rule.
+    #[error("{0}")]
+    Block(BlockFieldError),
 }
 
 /// A checked document: 1 to [`MAX_BLOCKS`] blocks whose Markdown together has at most
@@ -140,6 +287,7 @@ impl PageDocument {
     pub fn new(blocks: Vec<PageBlock>) -> Result<Self, DocumentRefusal> {
         let whole = |problem| DocumentRefusal {
             block: None,
+            item: None,
             problem,
         };
         if blocks.is_empty() {
@@ -162,6 +310,7 @@ impl PageDocument {
         if typed.len() > MAX_BLOCKS {
             return Err(DocumentRefusal {
                 block: None,
+                item: None,
                 problem: DocumentProblem::TooManyBlocks,
             });
         }
@@ -229,17 +378,22 @@ fn checked(number: usize, typed: &TypedBlock) -> Result<PageBlock, DocumentRefus
     let Some(kind) = BlockType::from_name(&typed.kind) else {
         return Err(DocumentRefusal {
             block: None,
+            item: None,
             problem: DocumentProblem::UnknownType,
         });
     };
-    let refused = |error| DocumentRefusal {
+    let refused = |item, problem| DocumentRefusal {
         block: Some((number, kind)),
-        problem: DocumentProblem::Field(error),
+        item,
+        problem,
     };
     match kind {
         BlockType::Text => ContentText::new(&typed.text)
             .map(PageBlock::Text)
-            .map_err(refused),
+            .map_err(|error| refused(None, DocumentProblem::Field(error))),
+        BlockType::Hero => Hero::typed(typed)
+            .map(PageBlock::Hero)
+            .map_err(|(item, problem)| refused(item, problem)),
     }
 }
 
@@ -255,7 +409,51 @@ struct Wire {
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 enum WireBlock {
-    Text { text: String },
+    Text {
+        text: String,
+    },
+    Hero {
+        title: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        subtitle: String,
+        tone: String,
+        height: String,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        buttons: Vec<WireButton>,
+    },
+}
+
+/// The stored shape of a button.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireButton {
+    label: String,
+    to: WireDestination,
+    #[serde(default, skip_serializing_if = "is_false")]
+    new_tab: bool,
+}
+
+/// The stored shape of a destination, named by its `kind`.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+// News and Account are empty struct variants, not unit variants: serde lets a unit
+// variant of a tagged enum carry unknown fields, which the document must refuse.
+enum WireDestination {
+    Page { page: i64 },
+    News {},
+    Search { words: String },
+    Account {},
+    Path { path: String },
+    Outside { address: String },
+}
+
+/// Whether `value` is false, so the stored button leaves `new_tab` out.
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's `skip_serializing_if` passes a reference"
+)]
+const fn is_false(value: &bool) -> bool {
+    !*value
 }
 
 impl From<&PageBlock> for WireBlock {
@@ -264,6 +462,56 @@ impl From<&PageBlock> for WireBlock {
             PageBlock::Text(text) => Self::Text {
                 text: text.as_str().to_owned(),
             },
+            PageBlock::Hero(hero) => Self::Hero {
+                title: hero.title.clone(),
+                subtitle: hero.subtitle.clone(),
+                tone: hero.tone.as_str().to_owned(),
+                height: hero.height.as_str().to_owned(),
+                buttons: hero.buttons.iter().map(WireButton::from).collect(),
+            },
+        }
+    }
+}
+
+impl From<&PageButton> for WireButton {
+    fn from(button: &PageButton) -> Self {
+        let to = match &button.destination {
+            Destination::Page(page) => WireDestination::Page { page: page.0 },
+            Destination::News => WireDestination::News {},
+            Destination::Search(words) => WireDestination::Search {
+                words: words.clone(),
+            },
+            Destination::Account => WireDestination::Account {},
+            Destination::Path(path) => WireDestination::Path { path: path.clone() },
+            Destination::Outside(address) => WireDestination::Outside {
+                address: address.clone(),
+            },
+        };
+        Self {
+            label: button.label.clone(),
+            to,
+            new_tab: button.new_tab,
+        }
+    }
+}
+
+impl From<WireButton> for TypedButton {
+    fn from(button: WireButton) -> Self {
+        let none = String::new;
+        let (kind, page, text) = match button.to {
+            WireDestination::Page { page } => (DestinationKind::Page, page.to_string(), none()),
+            WireDestination::News {} => (DestinationKind::News, none(), none()),
+            WireDestination::Search { words } => (DestinationKind::Search, none(), words),
+            WireDestination::Account {} => (DestinationKind::Account, none(), none()),
+            WireDestination::Path { path } => (DestinationKind::Path, none(), path),
+            WireDestination::Outside { address } => (DestinationKind::Outside, none(), address),
+        };
+        Self {
+            label: button.label,
+            kind: kind.as_str().to_owned(),
+            page,
+            text,
+            new_tab: button.new_tab,
         }
     }
 }
@@ -274,6 +522,22 @@ impl From<WireBlock> for TypedBlock {
             WireBlock::Text { text } => Self {
                 kind: BlockType::Text.as_str().to_owned(),
                 text,
+                ..Self::default()
+            },
+            WireBlock::Hero {
+                title,
+                subtitle,
+                tone,
+                height,
+                buttons,
+            } => Self {
+                kind: BlockType::Hero.as_str().to_owned(),
+                title,
+                subtitle,
+                tone,
+                height,
+                buttons: buttons.into_iter().map(TypedButton::from).collect(),
+                ..Self::default()
             },
         }
     }
@@ -338,6 +602,7 @@ mod tests {
         TypedBlock {
             kind: "text".to_owned(),
             text: text.to_owned(),
+            ..TypedBlock::default()
         }
     }
 
@@ -373,6 +638,55 @@ mod tests {
     }
 
     #[test]
+    fn a_hero_round_trips_and_its_stored_shape_is_strict() {
+        let hero = TypedBlock {
+            title: "Clube de leitura".to_owned(),
+            subtitle: "Toda terça".to_owned(),
+            buttons: vec![
+                TypedButton {
+                    label: "Ver livros".to_owned(),
+                    kind: "search".to_owned(),
+                    text: "clube".to_owned(),
+                    new_tab: true,
+                    ..TypedButton::default()
+                },
+                TypedButton {
+                    label: "Notícias".to_owned(),
+                    kind: "news".to_owned(),
+                    ..TypedButton::default()
+                },
+            ],
+            ..TypedBlock::empty(BlockType::Hero)
+        };
+        let document = PageDocument::typed(&[hero, text("x")]).unwrap();
+        let json = document.to_json();
+        assert_eq!(
+            json,
+            r#"{"v":1,"blocks":[{"type":"hero","title":"Clube de leitura","subtitle":"Toda terça","tone":"accent","height":"compact","buttons":[{"label":"Ver livros","to":{"kind":"search","words":"clube"},"new_tab":true},{"label":"Notícias","to":{"kind":"news"}}]},{"type":"text","text":"x"}]}"#
+        );
+        assert_eq!(PageDocument::from_json(&json).unwrap(), document);
+        let hero = |rest: &str| {
+            format!(
+                r#"{{"v":1,"blocks":[{{"type":"hero","title":"T","tone":"dark","height":"tall"{rest}}}]}}"#
+            )
+        };
+        assert!(PageDocument::from_json(&hero("")).is_ok());
+        for rest in [
+            r#","style":"x""#,
+            r#","buttons":[{"label":"a","to":{"kind":"news"},"class":"x"}]"#,
+            r#","buttons":[{"label":"a","to":{"kind":"news","href":"x"}}]"#,
+            r#","buttons":[{"label":"a","to":{"kind":"outside","address":"javascript:x"}}]"#,
+            r#","buttons":[{"label":"a","to":{"kind":"script"}}]"#,
+            r#","buttons":[{"label":"a","to":{"kind":"news"}},{"label":"b","to":{"kind":"news"}},{"label":"c","to":{"kind":"news"}}]"#,
+            r#","subtitle":"a\nb""#,
+        ] {
+            assert!(PageDocument::from_json(&hero(rest)).is_err(), "{rest}");
+        }
+        let pink = hero("").replace("dark", "pink");
+        assert!(PageDocument::from_json(&pink).is_err());
+    }
+
+    #[test]
     fn the_limits_name_the_block_that_breaks_them() {
         let refusal = PageDocument::typed(&[text("a"), text(" ")]).unwrap_err();
         assert_eq!(refusal.block, Some((2, BlockType::Text)));
@@ -401,6 +715,7 @@ mod tests {
         let unknown = TypedBlock {
             kind: "slider".to_owned(),
             text: "x".to_owned(),
+            ..TypedBlock::default()
         };
         assert_eq!(
             PageDocument::typed(&[unknown]).unwrap_err().problem,

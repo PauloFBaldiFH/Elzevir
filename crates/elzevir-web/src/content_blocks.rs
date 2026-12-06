@@ -5,10 +5,13 @@
 use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
+use elzevir_app::page_destination::{DestinationError, DestinationKind};
 use elzevir_app::page_document::{
-    BlockMove, BlockType, DocumentProblem, DocumentRefusal, TypedBlock,
+    BlockFieldError, BlockMove, BlockType, DocumentProblem, DocumentRefusal, ShortField,
+    ShortProblem, TypedBlock, TypedButton,
 };
-use elzevir_web_templates::{BlockForm, ContentChoice, I18n};
+use elzevir_app::page_hero::{HeroHeight, HeroTone, MAX_HERO_BUTTONS};
+use elzevir_web_templates::{BlockForm, ButtonForm, ContentChoice, I18n};
 use serde::de::DeserializeOwned;
 
 /// Most bytes of a content form (spec, item 11).
@@ -25,8 +28,8 @@ pub(crate) struct Posted<T> {
     pub(crate) adding: BTreeMap<usize, String>,
 }
 
-/// Reads a posted content form, whose blocks are fields named `block-{n}-type` and
-/// `block-{n}-text`.
+/// Reads a posted content form, whose blocks are fields named `block-{n}-{field}`, and
+/// their buttons `block-{n}-button-{k}-{field}` (spec, item 18).
 ///
 /// # Errors
 /// 413 past the limits of size or fields, 400 for a form no page sends.
@@ -40,26 +43,66 @@ pub(crate) fn posted<T: DeserializeOwned>(body: &[u8]) -> Result<Posted<T>, Stat
         return Err(StatusCode::PAYLOAD_TOO_LARGE);
     }
     let fields = serde_urlencoded::from_bytes(body).map_err(|_| StatusCode::BAD_REQUEST)?;
-    let mut blocks: BTreeMap<usize, TypedBlock> = BTreeMap::new();
+    let mut blocks: BTreeMap<usize, (TypedBlock, BTreeMap<usize, TypedButton>)> = BTreeMap::new();
     let mut adding = BTreeMap::new();
     for (name, value) in pairs {
         if let Some(gap) = name.strip_prefix("add-type-") {
             adding.insert(number(gap)?, value);
         } else if let Some(rest) = name.strip_prefix("block-") {
             let (number_part, field) = rest.split_once('-').ok_or(StatusCode::BAD_REQUEST)?;
-            let block = blocks.entry(number(number_part)?).or_default();
-            match field {
-                "type" => block.kind = value,
-                "text" => block.text = value,
-                _ => return Err(StatusCode::BAD_REQUEST),
+            let (block, buttons) = blocks.entry(number(number_part)?).or_default();
+            if let Some(button) = field.strip_prefix("button-") {
+                let (slot, field) = button.split_once('-').ok_or(StatusCode::BAD_REQUEST)?;
+                button_field(buttons.entry(number(slot)?).or_default(), field, value)?;
+            } else {
+                block_field(block, field, value)?;
             }
         }
     }
+    let blocks = blocks
+        .into_values()
+        .map(|(mut block, buttons)| {
+            block.buttons = buttons.into_values().collect();
+            block
+        })
+        .collect();
     Ok(Posted {
         fields,
-        blocks: blocks.into_values().collect(),
+        blocks,
         adding,
     })
+}
+
+/// Puts the value of a block's `field` in `block`.
+fn block_field(block: &mut TypedBlock, field: &str, value: String) -> Result<(), StatusCode> {
+    let slot = match field {
+        "type" => &mut block.kind,
+        "text" => &mut block.text,
+        "title" => &mut block.title,
+        "subtitle" => &mut block.subtitle,
+        "tone" => &mut block.tone,
+        "height" => &mut block.height,
+        _ => return Err(StatusCode::BAD_REQUEST),
+    };
+    *slot = value;
+    Ok(())
+}
+
+/// Puts the value of a button's `field` in `button`.
+fn button_field(button: &mut TypedButton, field: &str, value: String) -> Result<(), StatusCode> {
+    let slot = match field {
+        "label" => &mut button.label,
+        "kind" => &mut button.kind,
+        "page" => &mut button.page,
+        "text" => &mut button.text,
+        "newtab" => {
+            button.new_tab = value == "1";
+            return Ok(());
+        }
+        _ => return Err(StatusCode::BAD_REQUEST),
+    };
+    *slot = value;
+    Ok(())
 }
 
 /// A block or gap number of the form.
@@ -110,17 +153,61 @@ pub(crate) fn edit(op: &str, adding: &BTreeMap<usize, String>) -> Result<Option<
 pub(crate) const fn type_key(kind: BlockType) -> &'static str {
     match kind {
         BlockType::Text => "contents-block-type-text",
+        BlockType::Hero => "contents-block-type-hero",
     }
 }
 
-/// The blocks typed, as the form draws them.
-pub(crate) fn block_forms(t: &I18n, blocks: &[TypedBlock]) -> Vec<BlockForm> {
+/// The Fluent key of a destination kind's name.
+const fn destination_key(kind: DestinationKind) -> &'static str {
+    match kind {
+        DestinationKind::Page => "contents-destination-page",
+        DestinationKind::News => "contents-destination-news",
+        DestinationKind::Search => "contents-destination-search",
+        DestinationKind::Account => "contents-destination-account",
+        DestinationKind::Path => "contents-destination-path",
+        DestinationKind::Outside => "contents-destination-outside",
+    }
+}
+
+/// A page a button may go to, as the editor offers it.
+pub(crate) struct PageChoice {
+    /// Its number.
+    pub(crate) id: i64,
+    /// Its title.
+    pub(crate) title: String,
+    /// Whether the readers of the page being edited see it now (spec, item 12).
+    pub(crate) shown: bool,
+}
+
+/// `values` as the options of a `<select>`, `typed` chosen.
+fn choices<const N: usize>(
+    values: [(&'static str, &'static str); N],
+    typed: &str,
+    t: &I18n,
+) -> Vec<ContentChoice> {
+    values
+        .into_iter()
+        .map(|(value, key)| ContentChoice {
+            value: value.to_owned(),
+            label: t.get(key),
+            selected: value == typed,
+        })
+        .collect()
+}
+
+/// The blocks typed, as the form draws them, with the pages their buttons may go to.
+pub(crate) fn block_forms(t: &I18n, blocks: &[TypedBlock], pages: &[PageChoice]) -> Vec<BlockForm> {
     blocks
         .iter()
         .enumerate()
         .map(|(index, block)| {
             let kind = BlockType::from_name(&block.kind).unwrap_or(BlockType::Text);
             let number = index + 1;
+            let slots = match kind {
+                BlockType::Text => 0,
+                BlockType::Hero => MAX_HERO_BUTTONS.max(block.buttons.len()),
+            };
+            let empty = TypedButton::default();
             BlockForm {
                 number,
                 kind: kind.as_str(),
@@ -132,9 +219,89 @@ pub(crate) fn block_forms(t: &I18n, blocks: &[TypedBlock]) -> Vec<BlockForm> {
                     ],
                 ),
                 text: block.text.clone(),
+                title: block.title.clone(),
+                subtitle: block.subtitle.clone(),
+                tones: choices(
+                    HeroTone::ALL.map(|tone| (tone.as_str(), tone_key(tone))),
+                    &block.tone,
+                    t,
+                ),
+                heights: choices(
+                    HeroHeight::ALL.map(|height| (height.as_str(), height_key(height))),
+                    &block.height,
+                    t,
+                ),
+                buttons: (0..slots)
+                    .map(|slot| {
+                        button_form(
+                            t,
+                            slot + 1,
+                            block.buttons.get(slot).unwrap_or(&empty),
+                            pages,
+                        )
+                    })
+                    .collect(),
             }
         })
         .collect()
+}
+
+const fn tone_key(tone: HeroTone) -> &'static str {
+    match tone {
+        HeroTone::Accent => "contents-tone-accent",
+        HeroTone::Dark => "contents-tone-dark",
+        HeroTone::Light => "contents-tone-light",
+    }
+}
+
+const fn height_key(height: HeroHeight) -> &'static str {
+    match height {
+        HeroHeight::Compact => "contents-height-compact",
+        HeroHeight::Tall => "contents-height-tall",
+    }
+}
+
+/// Button slot `number` as the form draws it. A page readers do not see now is marked
+/// "destination unavailable" (spec, item 12).
+fn button_form(t: &I18n, number: usize, button: &TypedButton, pages: &[PageChoice]) -> ButtonForm {
+    let page = button.page.trim();
+    let mut page_choices = vec![ContentChoice {
+        value: String::new(),
+        label: t.get("contents-button-no-page"),
+        selected: page.is_empty(),
+    }];
+    page_choices.extend(pages.iter().map(|choice| ContentChoice {
+        value: choice.id.to_string(),
+        label: if choice.shown {
+            choice.title.clone()
+        } else {
+            t.get_with("contents-button-page-draft", "title", &choice.title)
+        },
+        selected: choice.id.to_string() == page,
+    }));
+    let unavailable = button.kind == DestinationKind::Page.as_str()
+        && !page.is_empty()
+        && !pages
+            .iter()
+            .any(|choice| choice.shown && choice.id.to_string() == page);
+    ButtonForm {
+        number,
+        legend: t.get_with("contents-button-legend", "number", &number.to_string()),
+        label: button.label.clone(),
+        kinds: choices(
+            DestinationKind::ALL.map(|kind| (kind.as_str(), destination_key(kind))),
+            if button.kind.is_empty() {
+                DestinationKind::Page.as_str()
+            } else {
+                &button.kind
+            },
+            t,
+        ),
+        pages: page_choices,
+        text: button.text.clone(),
+        new_tab: button.new_tab,
+        unavailable: unavailable.then(|| t.get("contents-destination-unavailable")),
+    }
 }
 
 /// The types "Add block" offers.
@@ -149,8 +316,8 @@ pub(crate) fn block_types(t: &I18n) -> Vec<ContentChoice> {
         .collect()
 }
 
-/// Why a document is refused, naming the block and its type (spec, item 11); `None`
-/// for an unknown type, which no page sends.
+/// Why a document is refused, naming the block, its type and the button (spec, item
+/// 11); `None` for an unknown type or choice, which no page sends.
 pub(crate) fn refusal_text(
     t: &I18n,
     refusal: DocumentRefusal,
@@ -160,20 +327,57 @@ pub(crate) fn refusal_text(
         DocumentProblem::NoBlocks => t.get("contents-error-no-blocks"),
         DocumentProblem::TooManyBlocks => t.get("contents-error-many-blocks"),
         DocumentProblem::TooLong => t.get("contents-error-blocks-long"),
-        DocumentProblem::UnknownType => return None,
+        DocumentProblem::UnknownType | DocumentProblem::UnknownChoice => return None,
         DocumentProblem::Field(error) => field_text(error),
+        DocumentProblem::Block(error) => t.get(block_error_key(error)),
     };
-    Some(match refusal.block {
-        Some((number, kind)) => t.get_texts(
-            "contents-error-in-block",
+    let Some((number, kind)) = refusal.block else {
+        return Some(problem);
+    };
+    let number = number.to_string();
+    let kind = t.get(type_key(kind));
+    Some(match refusal.item {
+        Some(button) => t.get_texts(
+            "contents-error-in-button",
             &[
-                ("number", &number.to_string()),
-                ("type", &t.get(type_key(kind))),
+                ("number", &number),
+                ("type", &kind),
+                ("button", &button.to_string()),
                 ("problem", &problem),
             ],
         ),
-        None => problem,
+        None => t.get_texts(
+            "contents-error-in-block",
+            &[("number", &number), ("type", &kind), ("problem", &problem)],
+        ),
     })
+}
+
+/// The Fluent key of what is wrong with a block's field.
+const fn block_error_key(error: BlockFieldError) -> &'static str {
+    match error {
+        BlockFieldError::Short(field, problem) => match (field, problem) {
+            (ShortField::Title, ShortProblem::Empty) => "contents-error-block-title-empty",
+            (ShortField::Title, ShortProblem::TooLong) => "contents-error-block-title-long",
+            (ShortField::Title, ShortProblem::Control) => "contents-error-block-title-control",
+            (ShortField::Subtitle, ShortProblem::Empty) => "contents-error-subtitle-empty",
+            (ShortField::Subtitle, ShortProblem::TooLong) => "contents-error-subtitle-long",
+            (ShortField::Subtitle, ShortProblem::Control) => "contents-error-subtitle-control",
+            (ShortField::Label, ShortProblem::Empty) => "contents-error-label-empty",
+            (ShortField::Label, ShortProblem::TooLong) => "contents-error-label-long",
+            (ShortField::Label, ShortProblem::Control) => "contents-error-label-control",
+        },
+        BlockFieldError::TooManyButtons => "contents-error-many-buttons",
+        BlockFieldError::Destination(error) => match error {
+            // No form sends an unknown kind; it is refused before it is named.
+            DestinationError::UnknownKind | DestinationError::NoPage => "contents-error-no-page",
+            DestinationError::SearchEmpty => "contents-error-search-empty",
+            DestinationError::SearchTooLong => "contents-error-search-long",
+            DestinationError::NotSameSite => "contents-error-path",
+            DestinationError::NotSafe => "contents-error-unsafe",
+            DestinationError::AddressTooLong => "contents-error-address-long",
+        },
+    }
 }
 
 #[cfg(test)]
@@ -201,6 +405,56 @@ mod tests {
     }
 
     #[test]
+    fn a_hero_and_its_button_slots_are_read() {
+        let body = b"block-1-type=hero&block-1-title=Clube&block-1-tone=dark&block-1-height=tall&block-1-button-2-label=Agenda&block-1-button-2-kind=search&block-1-button-2-text=clube+de+leitura&block-1-button-2-newtab=1&block-1-button-1-label=&block-1-button-1-kind=page&block-1-button-1-page=";
+        let posted: Posted<Title> = posted(body).unwrap();
+        assert_eq!(posted.blocks.len(), 1);
+        let hero = &posted.blocks[0];
+        assert_eq!((hero.kind.as_str(), hero.title.as_str()), ("hero", "Clube"));
+        assert_eq!((hero.tone.as_str(), hero.height.as_str()), ("dark", "tall"));
+        assert_eq!(hero.buttons.len(), 2);
+        assert!(hero.buttons[0].is_empty());
+        assert_eq!(hero.buttons[1].text, "clube de leitura");
+        assert!(hero.buttons[1].new_tab);
+        assert!(!hero.buttons[0].new_tab);
+    }
+
+    #[test]
+    fn a_page_readers_do_not_see_is_an_unavailable_destination() {
+        let t = I18n::english().unwrap();
+        let pages = [
+            PageChoice {
+                id: 3,
+                title: "Horário".to_owned(),
+                shown: true,
+            },
+            PageChoice {
+                id: 4,
+                title: "Rascunho".to_owned(),
+                shown: false,
+            },
+        ];
+        let to = |page: &str| TypedButton {
+            label: "Ir".to_owned(),
+            kind: "page".to_owned(),
+            page: page.to_owned(),
+            ..TypedButton::default()
+        };
+        let hero = TypedBlock {
+            buttons: vec![to("3"), to("4")],
+            ..TypedBlock::empty(BlockType::Hero)
+        };
+        let forms = block_forms(&t, &[hero, TypedBlock::empty(BlockType::Hero)], &pages);
+        let form = &forms[0];
+        assert_eq!(forms[1].buttons.len(), MAX_HERO_BUTTONS);
+        assert!(form.buttons[0].unavailable.is_none());
+        assert!(form.buttons[1].unavailable.is_some());
+        assert!(form.buttons[1].pages[2].label.contains("not shown"));
+        assert!(form.buttons[1].pages[2].selected);
+        assert!(form.tones[0].selected);
+    }
+
+    #[test]
     fn a_form_past_its_limits_or_with_unknown_block_fields_is_refused() {
         let many = "a=1&".repeat(FORM_FIELDS + 1);
         assert_eq!(
@@ -217,6 +471,9 @@ mod tests {
             "block-x-text=a",
             "block-1=a",
             "add-type-a=text",
+            "block-1-button-1-href=x",
+            "block-1-button-x-label=a",
+            "block-1-button-1=a",
         ] {
             assert_eq!(
                 posted::<Title>(body.as_bytes()).err(),
@@ -231,6 +488,37 @@ mod tests {
         for lang in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
             for kind in BlockType::ALL {
                 assert!(lang.has(type_key(kind)));
+            }
+            for kind in DestinationKind::ALL {
+                assert!(lang.has(destination_key(kind)));
+            }
+            for tone in HeroTone::ALL {
+                assert!(lang.has(tone_key(tone)));
+            }
+            for height in HeroHeight::ALL {
+                assert!(lang.has(height_key(height)));
+            }
+            let fields = [ShortField::Title, ShortField::Subtitle, ShortField::Label];
+            let problems = [
+                ShortProblem::Empty,
+                ShortProblem::TooLong,
+                ShortProblem::Control,
+            ];
+            let destinations = [
+                DestinationError::NoPage,
+                DestinationError::SearchEmpty,
+                DestinationError::SearchTooLong,
+                DestinationError::NotSameSite,
+                DestinationError::NotSafe,
+                DestinationError::AddressTooLong,
+            ];
+            let errors = fields
+                .into_iter()
+                .flat_map(|field| problems.map(|problem| BlockFieldError::Short(field, problem)))
+                .chain(destinations.map(BlockFieldError::Destination))
+                .chain([BlockFieldError::TooManyButtons]);
+            for error in errors {
+                assert!(lang.has(block_error_key(error)), "{error:?}");
             }
             for key in [
                 "contents-blocks-legend",
@@ -249,6 +537,24 @@ mod tests {
                 "contents-error-many-blocks",
                 "contents-error-blocks-long",
                 "contents-error-blocks-here",
+                "contents-error-in-button",
+                "contents-hero-title",
+                "contents-hero-subtitle",
+                "contents-hero-tone",
+                "contents-hero-height",
+                "contents-button-legend",
+                "contents-button-label",
+                "contents-button-destination",
+                "contents-button-page",
+                "contents-button-no-page",
+                "contents-button-page-draft",
+                "contents-button-text",
+                "contents-button-hint",
+                "contents-button-new-tab",
+                "contents-destination-unavailable",
+                "contents-link-new-tab",
+                "contents-link-outside",
+                "contents-link-outside-new-tab",
             ] {
                 assert!(lang.has(key), "{key}");
             }
