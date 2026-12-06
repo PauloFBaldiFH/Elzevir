@@ -266,24 +266,31 @@ async fn a_record_shows_its_items_and_is_rendered_once_per_version() {
     assert!(html.contains("Available"));
     assert!(html.contains("Lost"));
     // Names in place of codes (docs/specs/catalog/items.md, item 29).
-    assert!(html.contains(r#"<span class="opac-copy-branch">Main Library</span>"#));
+    assert!(html.contains(
+        r#"<span class="item-pill-text">Main Library | General stacks | 310.62 P94</span>"#
+    ));
     assert!(html.contains("General stacks"));
     assert!(!html.contains(">1<"));
-    assert!(html.contains("<dt>Contents</dt>\n        <dd>Parte 1 -- Parte 2.</dd>"));
+    assert!(html.contains(
+        "<span class=\"field-label\">Contents</span>\n  <span class=\"field-value\">Parte 1 -- Parte 2.</span>"
+    ));
     // Audience, genre, agents and item status each carry their icon (bibframe-completo.md,
     // item 17b).
     assert!(html.contains(
-        r#"<dt>Audience</dt><dd><span class="chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#audience"></use></svg>Ensino médio.</span></dd>"#
+        r#"<span class="field-label">Audience</span>
+  <span class="field-value chips"><span class="chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#audience"></use></svg>Ensino médio.</span></span>"#
     ));
-    assert!(html.contains("<dt>Genre and form</dt>"));
+    assert!(html.contains(r#"<span class="field-label">Genre and form</span>"#));
     assert!(html.contains(r#"elzevir-icons.svg#genre"></use></svg>Romances</span>"#));
     assert!(html.contains("elzevir-icons.svg#agent-person"));
     assert!(html.contains("elzevir-icons.svg#status-available"));
     assert!(html.contains("elzevir-icons.svg#status-unavailable"));
-    assert!(html.contains("<dt>Notes</dt>\n          <dd>Inclui índice.</dd>"));
+    assert!(html.contains(
+        "<span class=\"field-label\">Notes</span>\n  <span class=\"field-value\">Inclui índice.</span>"
+    ));
     assert!(!html.contains("<Anuário>"));
     // The four citation formats (docs/specs/catalog/citation-and-interchange.md, item 2).
-    assert!(html.contains("<summary>Save record</summary>"));
+    assert!(html.contains(r#"<summary class="tool-btn">Save record</summary>"#));
     for format in ["ris", "bibtex", "mods", "dc"] {
         assert!(html.contains(&format!(r#"href="/record/1/export?format={format}""#)));
     }
@@ -312,23 +319,27 @@ async fn a_record_reads_as_the_staff_card() {
     let app = app(Arc::new(catalog), Vec::new());
     let (status, html) = get(&app, "/record/1", false).await;
     assert_eq!(status, StatusCode::OK);
-    // The Work in its pane, the edition in its own with the placeholder cover
-    // (docs/specs/opac/search-and-record.md, items 17 and 18).
-    assert!(html.contains(r#"<section class="opac-work" aria-labelledby="record-title">"#));
-    assert!(html.contains(r#"<span class="opac-pane-label">The work</span>"#));
-    assert!(html.contains(r#"<section class="opac-edition" aria-label="This edition">"#));
+    // No family in the listing: the Work and the Instance still read as canvas blocks,
+    // with the record's own fields (docs/specs/opac/search-and-record.md, items 17 to 19).
     assert!(html.contains(
-        r#"book-cover cover-1" aria-hidden="true"><span>Perfil &#60;Anuário&#62;</span><span class="isbn-tag">8570414560</span>"#
-    ) || html.contains(
-        r#"book-cover cover-1" aria-hidden="true"><span>Perfil &lt;Anuário&gt;</span><span class="isbn-tag">8570414560</span>"#
-    ), "{html}");
-    assert!(html.contains("<dd>Curitiba : Editora, 1995</dd>"));
-    assert!(html.contains("<dt>Series</dt><dd>Pesquisa ; 103</dd>"));
+        r#"<article class="card card-work" data-level="work" tabindex="0" data-node="w1">"#
+    ));
+    assert!(html.contains(r#"<article class="card card-instance found" data-level="instance" tabindex="0" data-node="i1" data-parent="w1""#));
+    assert!(html.contains(r#"<h1 class="record-crumb">"#));
+    assert!(html.contains("<span class=\"field-value\">Curitiba : Editora, 1995</span>"));
+    assert!(html.contains("<span class=\"field-label\">Series</span>\n  <span class=\"field-value\">Pesquisa ; 103</span>"));
+    assert!(html.contains(r#"<span class="chip mono">8570414560</span>"#));
     assert!(html.contains(
         r#"<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#subject-topic"></use></svg>Democracia -- Paraná</span>"#
     ), "{html}");
     assert!(html.contains(r#"<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#agent-person"></use></svg>Silva, Ana</span>"#));
-    assert!(html.contains(r#"<li class="opac-copy signal-available">"#));
+    assert!(html.contains(
+        r#"<li class="item-pill signal-available" data-parent="i1" data-cord-label="items">"#
+    ));
+    // Nothing of the earlier two-pane card is left.
+    for gone in ["opac-work", "opac-edition", "opac-copy", "<table"] {
+        assert!(!html.contains(gone), "{gone}");
+    }
 }
 
 fn canvas_instance(id: i64, title: &str, hidden: bool) -> FamilyInstance {
@@ -414,10 +425,7 @@ async fn a_record_draws_its_family_canvas_without_what_the_opac_hides() {
     assert_eq!(status, StatusCode::OK);
     // The staff canvas's columns and cords (docs/specs/opac/search-and-record.md, item 21).
     assert!(html.contains(r#"<script type="module" src="/static/elzevir-cords.js"></script>"#));
-    assert!(
-        html.contains(r#"<section class="opac-canvas opac-cards" aria-labelledby="canvas-title">"#)
-    );
-    assert!(html.contains("This work in the library"));
+    assert!(html.contains(r#"<article class="record opac-canvas opac-cards">"#));
     assert!(html.contains(r#"data-node="h5""#) && html.contains("Perfil estatístico"));
     assert!(html.contains(r#"data-node="w1""#) && html.contains(r#"data-node="w9""#));
     assert!(html.contains(r#"data-node="i10""#));
@@ -454,12 +462,13 @@ async fn a_record_draws_its_family_canvas_without_what_the_opac_hides() {
 }
 
 #[tokio::test]
-async fn a_record_outside_any_listed_family_has_no_canvas() {
+async fn a_record_outside_any_listed_family_keeps_its_own_blocks() {
     let app = app(Arc::new(catalog()), Vec::new());
     let (status, html) = get(&app, "/record/1", false).await;
     assert_eq!(status, StatusCode::OK);
-    assert!(!html.contains("opac-canvas"));
-    assert!(!html.contains("elzevir-cords.js"));
+    assert!(html.contains(r#"data-node="w1""#) && html.contains(r#"data-node="i1""#));
+    assert!(!html.contains("track-auth\"><div"), "no authority blocks");
+    assert!(!html.contains(r#"data-node="a"#));
 }
 
 #[tokio::test]
@@ -508,7 +517,9 @@ async fn loans_transfers_and_holds_show_at_once_without_a_new_version() {
     // Each copy pill takes the colour of its shelf signal, as on the staff card.
     for signal in ["on-loan", "in-transit", "on-hold", "out-of-circulation"] {
         assert!(
-            after.contains(&format!(r#"<li class="opac-copy signal-{signal}">"#)),
+            after.contains(&format!(
+                r#"<li class="item-pill signal-{signal}" data-parent="i1""#
+            )),
             "{signal}: {after}"
         );
     }

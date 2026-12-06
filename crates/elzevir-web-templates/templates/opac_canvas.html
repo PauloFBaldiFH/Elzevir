@@ -1,7 +1,4 @@
-<section class="opac-canvas opac-cards" aria-labelledby="canvas-title">
-  <h2 id="canvas-title">{{ t.get("opac-canvas-title") }}</h2>
-  <p class="muted">{{ t.get("opac-canvas-hint") }}</p>
-  <div class="family-grid{% if family.hub.is_none() %} no-hub{% endif %}">
+<div class="family-grid{% if family.hub.is_none() %} no-hub{% endif %}">
     <div class="track track-auth">
       <div class="col-header">{{ t.get("staff-column-authorities") }}</div>
       {% for authority in family.authorities %}
@@ -37,6 +34,7 @@
           <span class="field-label">{{ t.get("staff-field-work-title") }}</span>
           <span class="field-value title-main">{{ work.title }}</span>
         </div>
+        {% if work.id == work_id %}{{ work_fields|safe }}{% else %}
         {% if let Some(contributor) = work.contributor %}
         <div class="field-row">
           <span class="field-label">{{ t.get("staff-field-agents") }}</span>
@@ -48,7 +46,7 @@
           <span class="field-label">{{ t.get("staff-field-classification") }}</span>
           <span class="field-value call-number">{{ classification }}</span>
         </div>
-        {% endif %}
+        {% endif %}{% endif %}
       </article>
       {% endfor %}
     </div>
@@ -69,6 +67,7 @@
               <span class="field-label">{{ t.get("staff-field-title") }}</span>
               <a class="field-value title-main" href="/record/{{ instance.id }}">{{ instance.title }}</a>
             </div>
+            {% if instance.found %}{{ edition_fields|safe }}{% else %}
             {% if let Some(imprint) = instance.imprint %}
             <div class="field-row">
               <span class="field-label">{{ t.get("staff-field-imprint") }}</span>
@@ -80,11 +79,12 @@
               <span class="field-label">{{ t.get("staff-field-material") }}</span>
               <span class="field-value">{% for badge in instance.material %}<span class="material-badge"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ badge.icon }}"></use></svg>{{ t.get(badge.label_key) }}</span>{% endfor %}</span>
             </div>
-            {% endif %}
+            {% endif %}{% endif %}
           </div>
         </div>
       </article>
       <ul class="items-stack">
+        {% if instance.found %}{% include "opac_copy_pills.html" %}{% else %}
         {% if instance.items > 0 %}
         <li class="items-summary"><strong>{{ instance.items_text(t) }}</strong>{% for counted in instance.signals %} <span class="signal-count {{ counted.signal_class }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ counted.signal_icon }}"></use></svg>{{ counted.text }}</span>{% endfor %}</li>
         {% endif %}
@@ -97,8 +97,8 @@
         {% if instance.items == 0 %}
         <li class="item-pill item-none" data-parent="i{{ instance.id }}">{{ t.get("opac-availability-no-items") }}</li>
         {% endif %}
+        {% endif %}
       </ul>
       {% endfor %}{% endfor %}
     </div>
-  </div>
-</section>
+</div>

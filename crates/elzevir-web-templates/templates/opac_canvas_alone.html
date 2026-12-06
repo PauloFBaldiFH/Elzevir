@@ -1,0 +1,26 @@
+<div class="family-grid no-hub">
+  <div class="track track-auth"></div>
+  <div class="track track-hub"></div>
+  <div class="track track-work">
+    <div class="col-header">{{ t.get("staff-column-work") }}</div>
+    <article class="card card-work" data-level="work" tabindex="0" data-node="w{{ work_id }}">
+      <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-work") }}</span></div>
+      {{ work_fields|safe }}
+    </article>
+  </div>
+  <div class="track track-editions">
+    <div class="col-header">{{ t.get("staff-column-instance") }}</div>
+    <div class="col-header">{{ t.get("staff-column-items") }}</div>
+    <article class="card card-instance found" data-level="instance" tabindex="0" data-node="i{{ id }}" data-parent="w{{ work_id }}" data-cord-label="{{ t.get("staff-cord-edition") }}" aria-current="page">
+      <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-instance") }}</span></div>
+      <div class="field-row">
+        <span class="field-label">{{ t.get("staff-field-title") }}</span>
+        <span class="field-value title-main">{{ title }}</span>
+      </div>
+      {{ edition_fields|safe }}
+    </article>
+    <ul class="items-stack">
+      {% include "opac_copy_pills.html" %}
+    </ul>
+  </div>
+</div>

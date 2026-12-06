@@ -12,7 +12,7 @@ use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movem
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::opac::{self, RecordPage, ResultsPage};
 use elzevir_app::search::SearchIndex;
-use elzevir_domain::catalog::{IdentifierKind, InstanceId, NoteKind};
+use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_web_templates::{
     FamilyLine, I18n, IconText, ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
     OpacResults, RecentCard, ResultLine,
@@ -40,7 +40,11 @@ pub struct OpacPorts {
 /// A rendered record: its title, for `<title>`, and its body.
 pub(crate) struct RenderedRecord {
     title: String,
-    body: String,
+    /// Its Work, and the fields its canvas block shows.
+    work: WorkId,
+    work_fields: String,
+    /// The fields of its own Instance's canvas block.
+    edition_fields: String,
     /// The family the record belonged to when rendered, for the canvas. Should the Work
     /// have moved into or out of a Hub since, that family no longer holds the record and
     /// the canvas is left out until the record is rendered again.
@@ -203,7 +207,9 @@ pub(crate) async fn record(State(state): State<AppState>, Path(id): Path<String>
         Ok(Ok(Some((record, items, family, deposit)))) => render(&OpacRecord {
             t: &state.inner.i18n,
             title: &record.title,
-            body: &record.body,
+            work_id: record.work.0,
+            work_fields: &record.work_fields,
+            edition_fields: &record.edition_fields,
             id: id.0,
             deposit_url: deposit.map(|d| format!("/repository/{:032x}", d.0)),
             // The same link for everyone: the hold page asks who is signed in.
@@ -252,11 +258,15 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
     let Some(page) = opac::record(catalog, id).map_err(drop)? else {
         return Ok(None);
     };
-    let body = record_body(state, &page).render().map_err(drop)?;
+    let body = record_body(state, &page);
+    let work_fields = body.as_work().render().map_err(drop)?;
+    let edition_fields = body.as_edition().render().map_err(drop)?;
     let head = opac::head_of(&page.instance);
     let record = Arc::new(RenderedRecord {
-        title: page.instance.title,
-        body,
+        title: page.instance.title.clone(),
+        work: page.instance.work,
+        work_fields,
+        edition_fields,
         head,
     });
     cache.put(id, version, Arc::clone(&record));
@@ -280,7 +290,6 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
     OpacRecordBody {
         t: &state.inner.i18n,
         title: &instance.title,
-        work_title: (instance.work_title != instance.title).then_some(&*instance.work_title),
         other_titles: instance.other_titles.iter().map(String::as_str).collect(),
         contributors: instance
             .contributors
@@ -303,12 +312,6 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
             })
             .collect(),
         series: instance.series.as_deref(),
-        isbn: instance
-            .identifiers
-            .iter()
-            .find(|(kind, _)| *kind == IdentifierKind::Isbn)
-            .map(|(_, value)| value.as_str()),
-        cover: instance.id.0.rem_euclid(4),
         identifiers: instance
             .identifiers
             .iter()

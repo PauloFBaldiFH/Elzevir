@@ -467,17 +467,16 @@ pub struct ItemLine {
     pub signal: &'static str,
 }
 
-/// The body of a record page. It depends only on the record, so it is rendered once per
-/// record version and kept (docs/specs/opac/search-and-record.md).
+/// The fields of a record page, in two blocks: `work` for its Work's canvas block and
+/// `edition` for its Instance's. They depend only on the record, so they are rendered once
+/// per record version and kept (docs/specs/opac/search-and-record.md, items 9 and 17).
 #[derive(Template)]
-#[template(path = "opac_record_body.html")]
+#[template(path = "opac_record_body.html", blocks = ["work", "edition"])]
 pub struct OpacRecordBody<'a> {
     /// Interface texts.
     pub t: &'a I18n,
     /// Title.
     pub title: &'a str,
-    /// The Work's title, when it differs from the Instance's.
-    pub work_title: Option<&'a str>,
     /// Variant, parallel and abbreviated titles.
     pub other_titles: Vec<&'a str>,
     /// Contributor headings, each with the icon of its kind of agent.
@@ -494,10 +493,6 @@ pub struct OpacRecordBody<'a> {
     pub subjects: Vec<IconText<'a>>,
     /// The series statement, as transcribed.
     pub series: Option<&'a str>,
-    /// The first ISBN, printed on the placeholder cover.
-    pub isbn: Option<&'a str>,
-    /// Which of the four placeholder cover colours it gets, the same as on the staff card.
-    pub cover: i64,
     /// Identifiers.
     pub identifiers: Vec<&'a str>,
     /// Language codes.
@@ -524,8 +519,12 @@ pub struct OpacRecord<'a> {
     pub deposit_url: Option<String>,
     /// Title, for `<title>`.
     pub title: &'a str,
-    /// The rendered [`OpacRecordBody`].
-    pub body: &'a str,
+    /// The record's Work, whose canvas block shows `work_fields`.
+    pub work_id: i64,
+    /// The `work` block of the rendered [`OpacRecordBody`].
+    pub work_fields: &'a str,
+    /// The `edition` block of the rendered [`OpacRecordBody`].
+    pub edition_fields: &'a str,
     /// Items, read for each request: loans, transfers and holds change without the record.
     pub items: Vec<ItemLine>,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
@@ -631,6 +630,8 @@ mod tests {
             include_str!("../templates/opac_record.html"),
             include_str!("../templates/opac_record_body.html"),
             include_str!("../templates/opac_canvas.html"),
+            include_str!("../templates/opac_canvas_alone.html"),
+            include_str!("../templates/opac_copy_pills.html"),
             include_str!("../templates/opac_not_found.html"),
             include_str!("../templates/staff_login.html"),
             include_str!("../templates/staff_home.html"),
