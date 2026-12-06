@@ -18,6 +18,7 @@ mod appearance;
 mod authorities;
 mod authority_import;
 mod authority_unlink;
+mod availability;
 mod joint_catalog;
 pub use joint_catalog::{review_joint_catalog, review_joint_catalog_member};
 mod authority_matching;
