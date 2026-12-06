@@ -48,6 +48,32 @@ impl TantivyIndex {
         }
     }
 
+    /// The index fields a word field searches; empty for the search box and for codes.
+    fn word_fields(&self, field: SearchField) -> Vec<Field> {
+        let f = &self.fields;
+        match field {
+            SearchField::Title => vec![f.title, f.work_title, f.other_title],
+            SearchField::Contributor => vec![f.contributor],
+            SearchField::Subject => vec![f.subject],
+            SearchField::Series => vec![f.series],
+            SearchField::Person => vec![f.person],
+            SearchField::Organization => vec![f.organization],
+            SearchField::Meeting => vec![f.meeting],
+            SearchField::Publisher => vec![f.publisher],
+            SearchField::Place => vec![f.place],
+            SearchField::Note => vec![f.summary, f.note],
+            SearchField::Any
+            | SearchField::Identifier
+            | SearchField::Classification
+            | SearchField::Year
+            | SearchField::Language
+            | SearchField::Barcode
+            | SearchField::CallNumber
+            | SearchField::InventoryNumber
+            | SearchField::Record => Vec::new(),
+        }
+    }
+
     fn term(&self, term: &FieldTerm) -> Box<dyn Query> {
         let f = &self.fields;
         let words = plain(&term.text);
@@ -99,24 +125,17 @@ impl TantivyIndex {
                 _ if words.trim().is_empty() => Box::new(EmptyQuery),
                 _ => self.query(&term.text, false, false),
             },
-            SearchField::Title => self.truncated_words(
-                &[f.title, f.work_title, f.other_title],
-                matching,
-                &words,
-                truncation,
-            ),
-            SearchField::Contributor => {
-                self.truncated_words(&[f.contributor], matching, &words, truncation)
-            }
-            SearchField::Subject => {
-                self.truncated_words(&[f.subject], matching, &words, truncation)
-            }
-            SearchField::Publisher => {
-                self.truncated_words(&[f.publisher], matching, &words, truncation)
-            }
-            SearchField::Place => self.truncated_words(&[f.place], matching, &words, truncation),
-            SearchField::Note => {
-                self.truncated_words(&[f.summary, f.note], matching, &words, truncation)
+            SearchField::Title
+            | SearchField::Contributor
+            | SearchField::Subject
+            | SearchField::Series
+            | SearchField::Person
+            | SearchField::Organization
+            | SearchField::Meeting
+            | SearchField::Publisher
+            | SearchField::Place
+            | SearchField::Note => {
+                self.truncated_words(&self.word_fields(term.field), matching, &words, truncation)
             }
             SearchField::Identifier => {
                 let typed = term.text.trim();
