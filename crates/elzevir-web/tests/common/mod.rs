@@ -353,6 +353,14 @@ impl elzevir_app::export::RecordSource for Records {
     ) -> Result<Vec<elzevir_app::rdf::HeldItem>, CatalogReadError> {
         Ok(Vec::new())
     }
+
+    /// Every Instance has one cover, numbered ten times its own number.
+    fn cover_ids(
+        &self,
+        instance: InstanceId,
+    ) -> Result<Vec<elzevir_app::covers::CoverId>, CatalogReadError> {
+        Ok(vec![elzevir_app::covers::CoverId(instance.0 * 10)])
+    }
 }
 
 /// Records edits from the screen. An edit read at version 1 is accepted and moves to 2;

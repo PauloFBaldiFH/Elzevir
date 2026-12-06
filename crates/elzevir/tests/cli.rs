@@ -386,8 +386,25 @@ fn marcxml(biblionumber: u32, title: &str) -> String {
     )
 }
 
-/// The patrons' synthetic dump, with the catalog, the item types and the preferences of
-/// the same database, and the patrons' dump alone.
+/// A PNG of `width` × 40 pixels as an `X'…'` literal of `MySQL`, a fictional cover.
+fn cover_literal(width: u32) -> String {
+    let mut bytes = Vec::new();
+    image::DynamicImage::ImageRgb8(image::RgbImage::from_pixel(
+        width,
+        40,
+        image::Rgb([30, 60, 90]),
+    ))
+    .write_with_encoder(image::codecs::png::PngEncoder::new(&mut bytes))
+    .unwrap();
+    let hex = bytes.iter().fold(String::new(), |mut hex, byte| {
+        std::fmt::Write::write_fmt(&mut hex, format_args!("{byte:02X}")).unwrap();
+        hex
+    });
+    format!("X'{hex}'")
+}
+
+/// The patrons' synthetic dump, with the catalog, the item types, the preferences and the
+/// covers of the same database, and the patrons' dump alone.
 fn switch_dump() -> (String, String) {
     let patrons = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -399,6 +416,9 @@ fn switch_dump() -> (String, String) {
     let rows =
         "(100,10,'B100','CTR'),(101,10,'B101','CTR'),(110,11,'B110','CTR'),(120,11,'B120','CTR')";
     assert!(patrons.contains(rows));
+    let (_, after_covers) = patrons.split_once("CREATE TABLE `cover_images`").unwrap();
+    let (old_covers, _) = after_covers.split_once("UNLOCK TABLES;").unwrap();
+    let old_covers = format!("CREATE TABLE `cover_images`{old_covers}");
     let dump = patrons.clone()
         .replace(
             items,
@@ -465,6 +485,23 @@ fn switch_dump() -> (String, String) {
                 marcxml(11, "O cortiço"),
                 marcxml(12, "Dom Casmurro")
             ),
+        )
+        // Koha 26.05's `cover_images`, in place of the older one the patrons' dump has.
+        .replace(
+            &old_covers,
+            &format!(
+                "CREATE TABLE `cover_images` (`imagenumber` int(11) NOT NULL, `biblionumber` int(11), \
+                 `itemnumber` int(11), `mimetype` varchar(15) NOT NULL, `imagefile` mediumblob NOT NULL, \
+                 `thumbnail` mediumblob NOT NULL, `timestamp` timestamp NOT NULL);\n\
+                 INSERT INTO `cover_images` VALUES (7,10,NULL,'image/png',{},X'00','2026-11-20 10:00:00'),\
+                 (3,10,100,'image/png',{},X'00','2026-11-20 10:00:00'),\
+                 (4,12,NULL,'image/png',{},X'00','2026-11-20 10:00:00'),\
+                 (5,NULL,110,'image/png',{},X'00','2026-11-20 10:00:00');\n",
+                cover_literal(37),
+                cover_literal(33),
+                cover_literal(34),
+                cover_literal(35)
+            ),
         );
     (dump, patrons)
 }
@@ -491,6 +528,26 @@ const SWITCH_LINES: [&str; 12] = [
     "  branchtransfer_id 6: no Item, or two, with its itemnumber or barcode",
     "appearance: the library's name came from LibraryName",
     "appearance: not carried over, pick the logo and color in Elzevir: OPACUserJS",
+];
+
+/// The steps the switch times in its report.
+const SWITCH_STEPS: [&str; 6] = [
+    "reading the dump",
+    "preferences",
+    "catalog",
+    "circulation",
+    "covers",
+    "search index",
+];
+
+/// The covers of `switch_dump`: record 12 was refused (covers.md, items 14 to 17).
+const COVER_LINES: [&str; 4] = [
+    "covers: 2 migrated to 1 Instances, 0 from an earlier switch replaced; 1 of them covers \
+     of an Item, kept on its record",
+    "covers left out: 1 whose record did not come",
+    "covers left out: 1: a cover of an Item without its record",
+    "covers: Koha had local covers off in the staff interface and the OPAC; Elzevir shows \
+     them everywhere",
 ];
 
 /// Koha's codes became the names the switch gave the category and the branch, which the
@@ -560,19 +617,14 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
     ]
     .into_iter()
     .chain(SWITCH_LINES)
+    .chain(COVER_LINES)
     {
         assert!(
             report.lines().any(|found| found == line),
             "{line} not in\n{report}"
         );
     }
-    for step in [
-        "reading the dump",
-        "preferences",
-        "catalog",
-        "circulation",
-        "search index",
-    ] {
+    for step in SWITCH_STEPS {
         assert!(
             report.contains(&format!("== {step} (")),
             "{step} not in\n{report}"

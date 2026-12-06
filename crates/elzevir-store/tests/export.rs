@@ -235,7 +235,7 @@ fn every_imported_record_exports_as_bibframe_with_the_ontology_s_terms() {
         // The Items are read by the names of the registries, one for each stored Item.
         assert_eq!(held.len(), stored.record.items.len());
         items += held.len();
-        let graph = record_graph(&stored, &held, &base);
+        let graph = record_graph(&stored, &held, &store.cover_ids(instance).unwrap(), &base);
         assert_eq!(foreign_terms(&graph), Vec::<String>::new(), "record {id}");
         for format in [RdfFormat::Turtle, RdfFormat::RdfXml] {
             let text = export_rdf(&store, instance, format, &base)
@@ -271,7 +271,12 @@ fn every_imported_record_reads_back_from_its_turtle_as_stored() {
         let instance = InstanceId(id);
         let stored = stored_record(&store, instance).unwrap().unwrap();
         let held = store.held_items(instance).unwrap();
-        let text = write_turtle(&record_graph(&stored, &held, &base));
+        let text = write_turtle(&record_graph(
+            &stored,
+            &held,
+            &store.cover_ids(instance).unwrap(),
+            &base,
+        ));
         let read = records_from(&read_turtle(&text).unwrap(), &base);
         // The Items come back as the export sees them, and the source record stays out.
         let mut record = stored.record;

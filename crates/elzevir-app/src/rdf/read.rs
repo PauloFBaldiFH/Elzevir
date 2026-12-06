@@ -190,7 +190,8 @@ impl Reader<'_> {
         let mut published = false;
         for (name, object) in bf_properties(node) {
             match name {
-                "instanceOf" | "hasItem" => {}
+                // A cover is not fetched from RDF (covers.md, item 13).
+                "instanceOf" | "hasItem" | "coverArt" => {}
                 "title" if !titled && main_title(object).is_some() => {
                     titled = true;
                     main_title(object)
@@ -880,6 +881,7 @@ fn identifier_link(object: &Object) -> Option<AuthorityLink> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::covers::CoverId;
     use crate::rdf::record::tests::{items, record};
     use crate::rdf::{read_turtle, record_graph, write_turtle};
 
@@ -887,7 +889,7 @@ mod tests {
     fn a_written_record_is_read_back_as_it_was() {
         let base = IriBase::new("https://biblioteca.example/bf/");
         let stored = record();
-        let text = write_turtle(&record_graph(&stored, &items(), &base));
+        let text = write_turtle(&record_graph(&stored, &items(), &[CoverId(4)], &base));
         let read = records_from(&read_turtle(&text).unwrap(), &base);
         let mut record = stored.record;
         // Publication permission is local policy and is not asserted by the RDF graph.

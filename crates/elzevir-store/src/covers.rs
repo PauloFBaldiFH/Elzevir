@@ -27,52 +27,64 @@ pub(crate) fn apply(
     command: &CoverCommand,
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
-    let instance = command.instance();
-    let mut order = order(connection, instance).map_err(StoreError::from)?;
     let output = match command {
         CoverCommand::Add {
+            instance,
             cover,
             source,
             first,
             author,
             at,
-            ..
         } => {
+            let mut order = order(connection, *instance).map_err(StoreError::from)?;
             if order.len() >= MAX_COVERS {
                 return Err(refused(CoverRefusal::Full));
             }
-            let id = add(connection, instance, cover, *source, *author, *at)?;
+            let id = add(connection, *instance, cover, *source, *author, *at)?;
             if *first {
                 order.insert(0, id);
             } else {
                 order.push(id);
             }
+            settle(connection, *instance, &order).map_err(StoreError::from)?;
             CoverOutput::Added(id)
         }
-        CoverCommand::Remove { cover, .. } => {
-            let at = position_of(&order, *cover)?;
-            order.remove(at);
+        CoverCommand::Remove { instance, cover } => {
+            let mut order = order(connection, *instance).map_err(StoreError::from)?;
+            order.remove(position_of(&order, *cover)?);
             connection
                 .execute("DELETE FROM covers WHERE id = ?1", params![cover.0])
                 .map_err(StoreError::from)?;
+            settle(connection, *instance, &order).map_err(StoreError::from)?;
             CoverOutput::Changed
         }
-        CoverCommand::MakeMain { cover, .. } => {
-            let at = position_of(&order, *cover)?;
-            order.remove(at);
+        CoverCommand::MakeMain { instance, cover } => {
+            let mut order = order(connection, *instance).map_err(StoreError::from)?;
+            order.remove(position_of(&order, *cover)?);
             order.insert(0, *cover);
+            settle(connection, *instance, &order).map_err(StoreError::from)?;
             CoverOutput::Changed
+        }
+        CoverCommand::MigrateKoha { batch, at } => {
+            CoverOutput::KohaMigrated(crate::koha_covers::migrate(connection, batch, *at)?)
         }
     };
-    renumber(connection, instance, &order).map_err(StoreError::from)?;
-    // The OPAC's cache of the record is keyed by its version (covers.md, item 7).
-    connection
-        .execute(
-            "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
-            params![instance.0],
-        )
-        .map_err(StoreError::from)?;
     Ok(WriteOutput::Cover(output))
+}
+
+/// Gives the covers of `instance` the order `order` and a new version to the Instance,
+/// since the OPAC's cache of the record is keyed by its version (covers.md, item 7).
+pub(crate) fn settle(
+    connection: &Connection,
+    instance: InstanceId,
+    order: &[CoverId],
+) -> rusqlite::Result<()> {
+    renumber(connection, instance, order)?;
+    connection.execute(
+        "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
+        params![instance.0],
+    )?;
+    Ok(())
 }
 
 /// Where `cover` stands in `order`, or the refusal for a cover not among them.
@@ -84,7 +96,10 @@ fn position_of(order: &[CoverId], cover: CoverId) -> Result<usize, CommandFailed
 }
 
 /// The covers of `instance` in their order; an Instance that does not exist is refused.
-fn order(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<CoverId>> {
+pub(crate) fn order(
+    connection: &Connection,
+    instance: InstanceId,
+) -> rusqlite::Result<Vec<CoverId>> {
     connection
         .prepare("SELECT id FROM covers WHERE instance_id = ?1 ORDER BY position")?
         .query_map(params![instance.0], |row| row.get(0).map(CoverId))?
@@ -92,7 +107,7 @@ fn order(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<
 }
 
 /// Keeps `cover` after the others; [`renumber`] then puts it in its place.
-fn add(
+pub(crate) fn add(
     connection: &Connection,
     instance: InstanceId,
     cover: &PreparedCover,

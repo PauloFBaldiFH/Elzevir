@@ -65,7 +65,9 @@ fn add_as(
     };
     match store.change(actor, command)? {
         CoverOutput::Added(id) => Ok(id),
-        other @ CoverOutput::Changed => panic!("a new cover answers its id, not {other:?}"),
+        other @ (CoverOutput::Changed | CoverOutput::KohaMigrated(_)) => {
+            panic!("a new cover answers its id, not {other:?}")
+        }
     }
 }
 
@@ -120,6 +122,11 @@ fn covers_keep_their_order_and_the_first_is_the_main_one() {
         )
         .unwrap();
     assert_eq!(order(&store, NOVEL), [second, first]);
+    // Item 13: the RDF export reads the same order.
+    assert_eq!(
+        elzevir_app::export::RecordSource::cover_ids(&store, NOVEL).unwrap(),
+        [second, first]
+    );
     // Item 7: every change raises the version the OPAC's cache is keyed by.
     assert_eq!(version(&db, NOVEL), before + 5);
     let atlas = add(&store, ATLAS, false);

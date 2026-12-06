@@ -4,7 +4,7 @@
 
 A cover is the first thing a reader recognises in a list of results, and many small libraries have no time to photograph their books. So Elzevir takes covers from two places: a picture the library sends, and Open Library, a free and open catalogue that holds millions of covers by ISBN. Either way the server keeps the image itself, so the reader's browser only ever talks to the library's own server, and a reader's search is never told to a third party.
 
-**What the oracle copy has** (counted on 2026-12-06, counts only): 2 rows in `cover_images`, both on the same record, with no Item: a PNG and a JPEG, each kept at 366 × 534 pixels with a 140 × 204 thumbnail. That record has no ISBN. `LocalCoverImages` and `OPACLocalCoverImages` are off, so Koha shows neither image today; `AllowMultipleCovers` is on. `OpenLibraryCovers` is on, and 9,025 of the copy's 19,079 records have an ISBN. `AmazonCoverImages`, `OPACAmazonCoverImages` and `GoogleJackets` are also on; they are out of this phase (doc 03).
+**What the oracle copy has** (counted on 2026-12-06, counts only): 2 rows in `cover_images`, both on the same record, with no Item: a PNG and a JPEG, each kept at 366 × 534 pixels with a 140 × 204 thumbnail. That record has no ISBN. `LocalCoverImages` and `OPACLocalCoverImages` are off, so Koha shows neither image today; `AllowMultipleCovers` is on. `OpenLibraryCovers` is on, and 9,025 of the copy's 19,079 records have an ISBN. `AmazonCoverImages`, `OPACAmazonCoverImages` and `GoogleJackets` are also on. Open Library has few covers of Brazilian books, so Google Books and Amazon join part b (Paulo, 2026-12-06): Open Library's covers are kept by the server, while for Google and Amazon the server keeps only the address and the reader's browser loads the image from them, as in Koha, since Google's terms forbid keeping copies and Amazon grants no licence for it. Part b's items are rewritten for the three sources before its code.
 
 ## 1. Behavior
 
@@ -36,14 +36,14 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 
 ### RDF (part a2)
 
-13. **Export.** Each cover is written in the Instance's RDF as `bf:coverArt` pointing at a `bf:CoverArt` named `{base}/covers/{id}`, under the same base as the catalogue's other resources. When the export knows the server's address (the staff export), the `bf:CoverArt` also has `bf:electronicLocator` with the image's address. A `bf:coverArt` read from RDF on import is not fetched, and is left out.
+13. **Export.** Each cover is written in the Instance's RDF as `bf:coverArt` pointing at a `bf:CoverArt` named `{base}/covers/{id}`, under the same base as the catalogue's other resources, main cover first. When the export knows the server's address (the staff export, which takes the requested host), the `bf:CoverArt` also has `bf:electronicLocator` with the image's address, `{server}/capa/{id}`; the command-line export has no server address and writes the name only. A `bf:coverArt` read from RDF on import is not fetched, and is left out.
 
 ### The Koha switch (part a2)
 
-14. **What comes.** `migrate-koha` reads `cover_images`. Each row with a record (`biblionumber`) becomes a local cover of the Instance that record became, prepared as in item 2 from the row's `imagefile`, in the order of `imagenumber`, which is the order Koha shows them in. The first is the main cover, as in Koha's OPAC, which shows the first of `$biblio->cover_images` in the results.
-15. **What does not come.** A row is listed in the report with its reason, and without its content, when it has only an Item (`itemnumber` without `biblionumber`: Elzevir has no Item covers), when its record did not come, when the Instance would pass 10 covers, and when its image is refused by item 5.
-16. **Again.** Running `migrate-koha` again replaces the covers that came from Koha (by Koha's `imagenumber`) and leaves the ones the library sent in Elzevir. All the covers are written in one command, so a refusal writes none.
-17. **Koha's settings.** Covers come whatever `LocalCoverImages` and `OPACLocalCoverImages` say, and Elzevir shows a stored cover always (section 5). The report says when Koha had them off, so the library knows the covers will start to show.
+14. **What comes.** `migrate-koha` and `switch-from-koha` read `cover_images` after the catalog. Each row with a record (`biblionumber`) becomes a local cover of the Instance that record became, prepared as in item 2 from the row's `imagefile`, in the order of `imagenumber`. That is the order Koha shows them in: `$biblio->cover_images` lists a record's covers by `imagenumber`, the OPAC record shows them all, and the results show the first. A cover of one of the record's Items (Koha's upload tool fills both `biblionumber` and `itemnumber`) is among them, so it comes as a cover of the Instance too, and the report counts how many did.
+15. **What does not come.** A row is counted in the report with its reason, and without its content, when it has only an Item (`itemnumber` without `biblionumber`: Elzevir has no Item covers), when its record did not become an Instance, when the Instance would pass 10 covers (the first 10 in Koha's order come), and when its image is refused by item 5. The dump's images may total 512 MiB at most; a larger dump is refused before anything is written.
+16. **Again.** Running the switch again removes the covers an earlier run brought (Koha's `imagenumber` is kept at the edge, in `koha_keys`, kind 8) and leaves the ones the library sent in Elzevir, which then come first; Koha's covers follow in their order. All the covers are written in one command, under the cataloguing permission, and the audit log records how many, never an image.
+17. **Koha's settings.** Covers come whatever `LocalCoverImages` and `OPACLocalCoverImages` say (Koha's default for both is off), and Elzevir shows a stored cover always (section 5). The report says when Koha had them off, so the library knows the covers will start to show.
 
 ### Open Library (part b)
 
@@ -65,8 +65,8 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 6. The eleventh cover is refused; removing one lets a new one in.
 7. "Make main" on the third of three covers gives the order 3, 1, 2.
 8. The cover of a record hidden from the OPAC gives 404 to a reader and the image to a staff session.
-9. A record with two Koha covers gets them in the order of `imagenumber`; running the switch again leaves two, not four; a cover the library sent before the second run stays.
-10. A Koha cover on an Item only is listed with its reason.
+9. A record with two Koha covers gets them in the order of `imagenumber`, even when they were stored in another order; running the switch again leaves two, not four; a cover the library sent before the second run stays and comes first.
+10. A Koha cover on an Item only is counted with its reason; a cover of an Item that also names its record comes as a cover of the record, as Koha shows it there.
 11. An Instance whose first ISBN is invalid and second is valid is looked up by the second.
 12. An ISBN-13 starting with 978 is looked up as its ISBN-10; one starting with 979 as itself.
 13. Open Library answers no cover: the Instance is not asked again for 30 days, and is asked again at once if its first valid ISBN changes.
@@ -83,7 +83,7 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 
 ## 4. Parity
 
-`livre` (interface). Two rules follow Koha and are proved on the oracle, inside a transaction undone at the end and with fictional records only: the order of a record's covers (the first of `cover_images` is the one Koha shows), and the ISBN Koha sends to Open Library for each kind of ISBN text (`GetNormalizedISBN` on fictional values: hyphens, ISBN-10 with X, 978, 979, invalid, several values joined by `|`). The answers are recorded in `crates/elzevir-store/tests/data/` and the tests compare Elzevir's choices with them. The criterion's "same cover as Koha" is checked on the copy itself and reported only as counts: for a sample of its ISBNs, the cover number Koha's script would show and the one Elzevir keeps.
+`livre` (interface). Two rules follow Koha and are proved on the oracle, inside a transaction undone at the end and with fictional records only: the order of a record's covers (the first of `cover_images` is the one Koha shows), and the ISBN Koha sends to Open Library for each kind of ISBN text (`GetNormalizedISBN` on fictional values: hyphens, ISBN-10 with X, 978, 979, invalid, several values joined by `|`). The answers are recorded in `crates/elzevir-store/tests/data/` and the tests compare Elzevir's choices with them. The order of covers is recorded in `koha-covers-oracle.sql` (2026-12-06): three fictional records whose covers were stored out of `imagenumber` order come back in `imagenumber` order, a cover of an Item that names its record is among the record's, and a cover of an Item alone is not; the switch gives each Instance the same order. The criterion's "same cover as Koha" is checked on the copy itself and reported only as counts: for a sample of its ISBNs, the cover number Koha's script would show and the one Elzevir keeps.
 
 ## 5. Deviations and choices
 
@@ -98,6 +98,6 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 ## 6. Out of this version
 
 - Covers of Items, Works and Hubs, and Koha's zip of many covers with `idlink.txt`.
-- Covers from Amazon, Google, Syndetics, Coce and custom URLs (doc 03, out of Phase 9).
+- Covers from Syndetics, Coce and custom URLs (doc 03, out of Phase 9). Google Books and Amazon come in part b.
 - Open Library's book search in the OPAC (`OpenLibrarySearch`).
 - Cropping or turning a cover in the browser.
