@@ -13,7 +13,8 @@ use elzevir_app::patron_account::PatronIdentity;
 use elzevir_app::purchase_suggestions::{
     MAX_ISBN_CHARS, MAX_NOTE_CHARS, MAX_QUANTITY, MAX_TEXT_CHARS, MAX_YEAR, NewSuggestion,
     PurchaseSuggestions, ReaderStanding, ReasonList, SuggestionField, SuggestionFields,
-    SuggestionId, SuggestionRefusal, SuggestionSettings, checked_fields, identical,
+    SuggestionForm as ShownFields, SuggestionId, SuggestionRefusal, SuggestionSettings,
+    checked_fields, identical,
 };
 use elzevir_app::suggestion_catalog::{find_duplicate, prefill};
 use elzevir_domain::catalog::{BranchId, InstanceId};
@@ -93,7 +94,7 @@ const fn status_of(status: SuggestionStatus) -> (&'static str, &'static str) {
 }
 
 /// What a refusal says to the reader.
-fn refusal_text(t: &I18n, refusal: SuggestionRefusal) -> String {
+pub(crate) fn refusal_text(t: &I18n, refusal: SuggestionRefusal) -> String {
     let key = refusal.message_key();
     match refusal {
         SuggestionRefusal::BadField(field) | SuggestionRefusal::Missing(field) => {
@@ -189,13 +190,16 @@ pub(crate) struct FormParams {
 
 /// The choices of a select: the formats from the official list with their icons, the
 /// reader reasons, or the branches.
-struct Choices {
+pub(crate) struct Choices {
     reasons: Vec<String>,
     branches: Vec<(BranchId, String)>,
 }
 
 /// Reads the reader reasons and the branches the form offers.
-async fn choices(state: &AppState, port: Arc<dyn PurchaseSuggestions>) -> Option<Choices> {
+pub(crate) async fn choices(
+    state: &AppState,
+    port: Arc<dyn PurchaseSuggestions>,
+) -> Option<Choices> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let read = tokio::task::spawn_blocking(move || {
         let reasons = port.reasons().ok()?;
@@ -216,10 +220,10 @@ async fn choices(state: &AppState, port: Arc<dyn PurchaseSuggestions>) -> Option
     read.await.ok().flatten()
 }
 
-/// The form's inputs for `fields`, as the library shows them (item 7).
-fn inputs(
+/// The form's inputs for `fields`, as `form` shows them (items 7 and 12).
+pub(crate) fn inputs(
     t: &I18n,
-    settings: &SuggestionSettings,
+    form: &ShownFields,
     choices: &Choices,
     fields: &SuggestionFields,
 ) -> Vec<SuggestionInput> {
@@ -227,7 +231,7 @@ fn inputs(
     let number = |value: Option<u16>| value.map(|n| n.to_string()).unwrap_or_default();
     SuggestionField::ALL
         .into_iter()
-        .filter(|field| settings.form.shows(*field))
+        .filter(|field| form.shows(*field))
         .map(|field| {
             let (value, kind) = match field {
                 SuggestionField::Title => (
@@ -304,7 +308,7 @@ fn inputs(
             SuggestionInput {
                 name: field.name(),
                 label: t.get(&field_key(field)),
-                required: settings.form.requires(field),
+                required: form.requires(field),
                 value,
                 kind,
             }
@@ -347,7 +351,7 @@ async fn form_page(state: &AppState, reader: &Reader, page: FormPage) -> Respons
         t,
         csrf: &reader.session.csrf,
         notice: page.notice,
-        inputs: inputs(t, &reader.settings, &choices, &page.fields),
+        inputs: inputs(t, &reader.settings.form, &choices, &page.fields),
         record: page.record.map(|id| id.0),
         duplicate: page.duplicate,
     }));
@@ -368,7 +372,7 @@ async fn from_record(state: &AppState, id: InstanceId) -> Result<SuggestionField
 }
 
 /// The Instance named by `registro`; `Err` for a value that names none, which answers 404.
-fn record_of(text: Option<&str>) -> Result<Option<InstanceId>, std::num::ParseIntError> {
+pub(crate) fn record_of(text: Option<&str>) -> Result<Option<InstanceId>, std::num::ParseIntError> {
     text.map(str::trim)
         .filter(|text| !text.is_empty())
         .map(|text| text.parse::<i64>().map(InstanceId))
@@ -406,10 +410,10 @@ pub(crate) async fn new_form(
     form_page(&state, &reader, page).await
 }
 
-/// The reader's form as sent.
+/// The form as sent, by a reader or, with `cartao`, by the staff (item 12).
 #[derive(Deserialize)]
-pub(crate) struct SuggestionForm {
-    csrf: String,
+pub(crate) struct TypedSuggestion {
+    pub(crate) csrf: String,
     #[serde(default)]
     title: String,
     author: Option<String>,
@@ -424,7 +428,9 @@ pub(crate) struct SuggestionForm {
     note: Option<String>,
     branch: Option<String>,
     registro: Option<String>,
-    confirmar: Option<String>,
+    pub(crate) confirmar: Option<String>,
+    /// The patron's card number on the staff form; the reader's form has none.
+    pub(crate) cartao: Option<String>,
 }
 
 /// A number typed in a field: `None` when empty, refused when not a number in `u16`.
@@ -438,9 +444,9 @@ fn number(text: Option<&str>, field: SuggestionField) -> Result<Option<u16>, Sug
     }
 }
 
-impl SuggestionForm {
+impl TypedSuggestion {
     /// The fields as typed, before the checks; what does not parse is refused.
-    fn typed(&self) -> (SuggestionFields, Option<SuggestionRefusal>) {
+    pub(crate) fn typed(&self) -> (SuggestionFields, Option<SuggestionRefusal>) {
         let empty = |text: &Option<String>| text.clone().filter(|text| !text.trim().is_empty());
         let mut refusal = None;
         let mut parsed = |text: &Option<String>, field| {
@@ -512,7 +518,7 @@ fn pre_checked(
 pub(crate) async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(form): Form<SuggestionForm>,
+    Form(form): Form<TypedSuggestion>,
 ) -> Response {
     let reader = match reader(&state, &headers).await {
         Ok(reader) => reader,
@@ -580,7 +586,7 @@ pub(crate) async fn create(
 }
 
 /// The OPAC record the catalog already has for `fields` (item 9, check 5).
-async fn duplicate(
+pub(crate) async fn duplicate(
     state: &AppState,
     fields: &SuggestionFields,
 ) -> Result<Option<SuggestionDuplicate>, Response> {

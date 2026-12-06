@@ -922,10 +922,15 @@ fn serial_routes() -> Router<AppState> {
 
 /// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
 fn suggestion_routes() -> Router<AppState> {
-    Router::new().route(
-        "/equipe/aquisicao/motivos",
-        get(purchase_suggestions::reasons).post(purchase_suggestions::change),
-    )
+    Router::new()
+        .route(
+            "/equipe/aquisicao/motivos",
+            get(purchase_suggestions::reasons).post(purchase_suggestions::change),
+        )
+        .route(
+            "/equipe/aquisicao/sugestoes/nova",
+            get(purchase_suggestions::new_form).post(purchase_suggestions::create),
+        )
 }
 
 /// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8).
