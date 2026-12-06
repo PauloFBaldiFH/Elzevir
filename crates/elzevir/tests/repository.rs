@@ -593,33 +593,40 @@ fn files_are_viewed_inline_by_type_and_sent_in_one_range() {
             header("content-disposition").unwrap(),
             header("content-security-policy").unwrap(),
             header("x-content-type-options").unwrap(),
+            header("x-frame-options").unwrap(),
         )
     };
-    let (kind, disposition, policy, sniff) = view(file(&pdf, 2));
+    // Shown files open in a panel of the record page, so only the site may frame them.
+    let (kind, disposition, policy, sniff, framing) = view(file(&pdf, 2));
     assert_eq!(
-        (kind.as_str(), sniff.as_str()),
-        ("application/pdf", "nosniff")
+        (kind.as_str(), sniff.as_str(), framing.as_str()),
+        ("application/pdf", "nosniff", "SAMEORIGIN")
     );
     assert!(disposition.starts_with("inline") && !policy.contains("sandbox"));
-    let (kind, disposition, policy, _) = view(file(&image, 1));
+    assert!(policy.contains("frame-ancestors 'self'"));
+    let (kind, disposition, policy, _, _) = view(file(&image, 1));
     assert_eq!(kind, "image/png");
     assert!(disposition.starts_with("inline") && policy.starts_with("sandbox; default-src 'none'"));
-    // Anything else is attached, even when asked to show it.
-    let (kind, disposition, _, _) = view(file(&page, 1));
+    // Anything else is attached, even when asked to show it, and nothing may frame it.
+    let (kind, disposition, policy, _, framing) = view(file(&page, 1));
     assert_eq!(kind, "application/octet-stream");
     assert!(disposition.starts_with("attachment"));
+    assert_eq!(framing, "DENY");
+    assert!(policy.contains("frame-ancestors 'none'"));
     // Only the current version is shown.
     let old = agent
         .get(format!("{}?view=1", file(&pdf, 1)))
         .call()
         .unwrap();
     assert_eq!(old.status(), 404);
+    ranges(&agent, &file(&pdf, 2));
+}
+
+/// One range of the 10-byte file at `url` answers 206, two ranges the whole file, and one
+/// past the end 416 (deposit.md, stage 5, item 14).
+fn ranges(agent: &ureq::Agent, url: &str) {
     let ranged = |range: &str| {
-        let mut response = agent
-            .get(file(&pdf, 2))
-            .header("Range", range)
-            .call()
-            .unwrap();
+        let mut response = agent.get(url).header("Range", range).call().unwrap();
         let content_range = response
             .headers()
             .get("content-range")
