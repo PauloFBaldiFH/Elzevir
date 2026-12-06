@@ -3,6 +3,7 @@
 //! the links of the authority removed move, in place, to the one kept, which takes its
 //! heading as a variant form.
 
+use elzevir_app::authority_duplicates::{AuthorityRow, DistinctAuthorities, DuplicateInput};
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
@@ -137,6 +138,13 @@ pub(crate) fn merge_authorities(
             "INSERT OR REPLACE INTO authority_merges (class, removed, kept, audit_seq)
              VALUES (?1, ?2, ?3, ?4)",
             params![class.name, from, into, tx.audit_seq()],
+        )
+        .map_err(StoreError::from)?;
+    // The removed authority's "Not the same" marks go with it (item 18).
+    connection
+        .execute(
+            "DELETE FROM authority_distinct WHERE class = ?1 AND (low = ?2 OR high = ?2)",
+            params![class.name, from],
         )
         .map_err(StoreError::from)?;
     connection
@@ -446,4 +454,135 @@ pub(crate) fn merged_into(
         LinkedAuthority::Agent(_) => LinkedAuthority::Agent(AgentId(kept)),
         LinkedAuthority::Subject(_) => LinkedAuthority::Subject(SubjectId(kept)),
     }))
+}
+
+/// Marks `marked.others` as not the same as `marked.one` (item 18): every authority must
+/// exist and be of the same class; a pair already marked stays as it is.
+pub(crate) fn mark_distinct(
+    tx: &WriteTx<'_>,
+    marked: &DistinctAuthorities,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let (class, one) = class_of(marked.one);
+    let unknown = |authority: LinkedAuthority| {
+        refused(match authority {
+            LinkedAuthority::Agent(id) => CatalogRefusal::UnknownAgent(id),
+            LinkedAuthority::Subject(id) => CatalogRefusal::UnknownSubject(id),
+        })
+    };
+    for authority in std::iter::once(marked.one).chain(marked.others.iter().copied()) {
+        let (other_class, id) = class_of(authority);
+        if other_class.name != class.name {
+            return Err(refused(CatalogRefusal::MergeKindDiffers));
+        }
+        if row(connection, class, id)?.is_none() {
+            return Err(unknown(authority));
+        }
+    }
+    for other in &marked.others {
+        let (_, other) = class_of(*other);
+        if other == one {
+            return Err(refused(CatalogRefusal::MergeIntoItself));
+        }
+        connection
+            .execute(
+                "INSERT OR IGNORE INTO authority_distinct (class, low, high) VALUES (?1, ?2, ?3)",
+                params![class.name, one.min(other), one.max(other)],
+            )
+            .map_err(StoreError::from)?;
+    }
+    Ok(CatalogOutput::MarkedDistinct)
+}
+
+const fn class_of(authority: LinkedAuthority) -> (&'static Class, i64) {
+    match authority {
+        LinkedAuthority::Agent(id) => (&AGENT, id.0),
+        LinkedAuthority::Subject(id) => (&SUBJECT, id.0),
+    }
+}
+
+/// Every agent and subject with its usage, the external identifiers they carry, and the
+/// pairs marked distinct (items 17 and 18).
+pub(crate) fn duplicate_input(connection: &Connection) -> Result<DuplicateInput, rusqlite::Error> {
+    let mut rows = Vec::new();
+    for (sql, agent) in [
+        (
+            "SELECT a.id, a.kind, a.heading, coalesce(u.works, 0), l.value FROM agents a
+             LEFT JOIN (SELECT agent_id, count(DISTINCT work_id) AS works FROM contributions
+                        GROUP BY agent_id) u ON u.agent_id = a.id
+             LEFT JOIN (SELECT c.agent_id, min(i.value) AS value FROM contribution_identifiers i
+                        JOIN contributions c ON c.work_id = i.work_id
+                         AND c.position = i.contribution
+                        GROUP BY c.agent_id) l ON l.agent_id = a.id",
+            true,
+        ),
+        (
+            "SELECT s.id, s.kind, s.heading, coalesce(u.works, 0), t.code FROM subjects s
+             LEFT JOIN (SELECT subject_id, count(DISTINCT work_id) AS works FROM work_subjects
+                        GROUP BY subject_id) u ON u.subject_id = s.id
+             LEFT JOIN terms t ON t.id = s.thesaurus",
+            false,
+        ),
+    ] {
+        let mut statement = connection.prepare(sql)?;
+        let found = statement.query_map([], |row| {
+            let id: i64 = row.get(0)?;
+            let works: i64 = row.get(3)?;
+            Ok(AuthorityRow {
+                authority: linked(agent, id),
+                kind: row.get(1)?,
+                heading: row.get(2)?,
+                source: row.get(4)?,
+                works: u64::try_from(works).unwrap_or_default(),
+            })
+        })?;
+        for row in found {
+            rows.push(row?);
+        }
+    }
+    let mut identifiers = Vec::new();
+    for (sql, agent) in [
+        (
+            "SELECT DISTINCT i.value, c.agent_id FROM contribution_identifiers i
+             JOIN contributions c ON c.work_id = i.work_id AND c.position = i.contribution
+             UNION SELECT i.value, n.agent_id FROM authority_identifiers i
+             JOIN authority_nodes n ON n.id = i.node_id WHERE n.agent_id IS NOT NULL",
+            true,
+        ),
+        (
+            "SELECT DISTINCT i.value, w.subject_id FROM subject_identifiers i
+             JOIN work_subjects w ON w.work_id = i.work_id AND w.position = i.subject
+             UNION SELECT i.value, n.subject_id FROM authority_identifiers i
+             JOIN authority_nodes n ON n.id = i.node_id WHERE n.agent_id IS NULL",
+            false,
+        ),
+    ] {
+        let mut statement = connection.prepare(sql)?;
+        let found = statement.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, linked(agent, row.get(1)?)))
+        })?;
+        for pair in found {
+            identifiers.push(pair?);
+        }
+    }
+    let mut statement = connection.prepare("SELECT class, low, high FROM authority_distinct")?;
+    let distinct = statement
+        .query_map([], |row| {
+            let agent = row.get::<_, String>(0)? == AGENT.name;
+            Ok((linked(agent, row.get(1)?), linked(agent, row.get(2)?)))
+        })?
+        .collect::<Result<_, _>>()?;
+    Ok(DuplicateInput {
+        rows,
+        identifiers,
+        distinct,
+    })
+}
+
+const fn linked(agent: bool, id: i64) -> LinkedAuthority {
+    if agent {
+        LinkedAuthority::Agent(AgentId(id))
+    } else {
+        LinkedAuthority::Subject(SubjectId(id))
+    }
 }

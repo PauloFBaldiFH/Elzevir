@@ -72,15 +72,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
             CatalogOutput::Imported(crate::matching::import_record(tx, import)?)
         }
         CatalogCommand::ReplaceRecord { instance, record } => {
-            if !exists(
-                connection,
-                "SELECT 1 FROM instances WHERE id = ?1",
-                instance.0,
-            )? {
-                return Err(refused(CatalogRefusal::UnknownInstance(*instance)));
-            }
-            crate::matching::replace_description(tx, *instance, record)?;
-            CatalogOutput::Replaced(*instance)
+            replace_record(tx, *instance, record)?
         }
         CatalogCommand::UpdateWork(update) => crate::editing::update_work(tx, update)?,
         CatalogCommand::UpdateInstance(update) => crate::editing::update_instance(tx, update)?,
@@ -111,6 +103,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::MergeAuthorities(merge) => {
             crate::authority_merge::merge_authorities(tx, merge)?
         }
+        CatalogCommand::MarkDistinct(marked) => crate::authority_merge::mark_distinct(tx, marked)?,
         CatalogCommand::HubToSeries(change) => crate::hub_series::hub_to_series(tx, change)?,
         CatalogCommand::UpdateSubject(update) => crate::authorities::update_subject(tx, update)?,
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,
@@ -130,6 +123,23 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
             .map_err(StoreError::from)?;
     }
     Ok(WriteOutput::Catalog(output))
+}
+
+/// `catalog.replace_record`: a stored Instance's description from an imported record.
+fn replace_record(
+    tx: &WriteTx<'_>,
+    instance: InstanceId,
+    record: &NewRecord,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    if !exists(
+        tx.connection(),
+        "SELECT 1 FROM instances WHERE id = ?1",
+        instance.0,
+    )? {
+        return Err(refused(CatalogRefusal::UnknownInstance(instance)));
+    }
+    crate::matching::replace_description(tx, instance, record)?;
+    Ok(CatalogOutput::Replaced(instance))
 }
 
 /// `catalog.add_item`: one Item on a stored Instance.

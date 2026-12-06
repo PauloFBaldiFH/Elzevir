@@ -436,7 +436,7 @@ main:has(.opac-cards) { max-width: 64rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 main:has(.wide) { max-width: none; padding: 0; }
 /* The entity colours, shared by the staff canvas and the OPAC cards. */
-.catalog, .opac-cards {
+.catalog, .opac-cards, .authority-duplicates {
   --auth-accent: #7e22ce; --auth-bg: #faf5ff; --auth-border: #d8b4fe; --auth-pill: #f3e8ff;
   --hub-accent: #475569; --hub-bg: #f1f5f9; --hub-border: #94a3b8; --hub-pill: #e2e8f0;
   --work-accent: #2563eb; --work-bg: #eff6ff; --work-border: #93c5fd; --work-pill: #dbeafe;
@@ -457,7 +457,7 @@ main:has(.wide) { max-width: none; padding: 0; }
   background-size: 22px 22px;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .catalog, :root:not([data-theme="light"]) .opac-cards {
+  :root:not([data-theme="light"]) .catalog, :root:not([data-theme="light"]) .opac-cards, :root:not([data-theme="light"]) .authority-duplicates {
     --auth-accent: #d8b4fe; --auth-bg: #2a1a3d; --auth-border: #7e22ce; --auth-pill: #3b2157;
     --hub-accent: #cbd5e1; --hub-bg: #1e2533; --hub-border: #64748b; --hub-pill: #334155;
     --work-accent: #93c5fd; --work-bg: #172338; --work-border: #2563eb; --work-pill: #1e3a8a;
@@ -467,7 +467,7 @@ main:has(.wide) { max-width: none; padding: 0; }
     --cord-label-bg: #151b26; --cord-label-border: #334155; --cord-label-text: #cbd5e1;
   }
 }
-:root[data-theme="dark"] .catalog, :root[data-theme="dark"] .opac-cards {
+:root[data-theme="dark"] .catalog, :root[data-theme="dark"] .opac-cards, :root[data-theme="dark"] .authority-duplicates {
   --auth-accent: #d8b4fe; --auth-bg: #2a1a3d; --auth-border: #7e22ce; --auth-pill: #3b2157;
   --hub-accent: #cbd5e1; --hub-bg: #1e2533; --hub-border: #64748b; --hub-pill: #334155;
   --work-accent: #93c5fd; --work-bg: #172338; --work-border: #2563eb; --work-pill: #1e3a8a;
@@ -1167,6 +1167,20 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .merge-decision p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .merge-decision p:last-child { margin-bottom: 0; }
 .merge-swap { margin-left: 6px; font-size: 0.8rem; }
+/* The list of likely duplicate authorities (authority-merge.md, items 17 and 18). */
+.duplicate-groups { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+.duplicate-group { padding: 10px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--card-bg); }
+.duplicate-why { margin: 0 0 6px; font-size: 0.8rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.duplicate-members { list-style: none; margin: 0; padding: 0; }
+.duplicate-member { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
+.duplicate-member:first-child { border-top: 0; }
+.duplicate-name { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.duplicate-name .badge-icon { width: 16px; height: 16px; vertical-align: -3px; color: var(--auth-accent); }
+.duplicate-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.duplicate-actions button { min-height: 0; padding: 4px 10px; font-size: 0.85rem; }
+.duplicate-actions .chip { font-size: 0.8rem; color: var(--text-muted); }
+.duplicate-actions form { margin: 0; }
+.duplicate-pages { display: flex; gap: 16px; }
 /* A narrow authority block has three buttons beside its pill: the pill keeps only its
    icon, which names the kind, and its text stays for screen readers. */
 @container (max-width: 15rem) {
@@ -1956,6 +1970,18 @@ main:has(.content-form) { max-width: 52rem; }
 .pb-list-label { display: inline-flex; align-items: center; gap: 6px; color: var(--elzevir-color-primary); font-weight: 650; overflow-wrap: anywhere; }
 .pb-list-link:hover .pb-list-label, .pb-list-link:focus-visible .pb-list-label { text-decoration: underline; text-underline-offset: 3px; }
 .pb-list-link .pb-link-description { color: var(--elzevir-color-muted); font-size: 0.92rem; }
+/* Cards block (page-builder.md, item 28): a grid of information cards in the style of the
+   staff home's modules, each with its icon, title, short text and link. */
+.content-body .pb-cards-heading { margin: 0 0 12px; font-size: 1.25rem; }
+.pb-cards-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: clamp(11px, 1vw, 18px); margin: 0; padding: 0; list-style: none; }
+.pb-card { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border: 1.5px solid var(--elzevir-tone-catalog-border); border-radius: 14px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); }
+.pb-card-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--elzevir-tone-catalog-border); border-radius: 12px; background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
+.content-body .pb-card-title { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+.pb-card-text { color: var(--elzevir-color-text); font-size: 0.95rem; }
+.pb-card-text > :first-child { margin-top: 0; }
+.pb-card-text > :last-child { margin-bottom: 0; }
+.content-body .pb-card-link { margin: auto 0 0; padding-top: 4px; }
+.pb-card-link a { display: inline-flex; align-items: center; gap: 6px; color: var(--elzevir-color-primary); font-weight: 650; }
 .pb-link-icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; }
 @media (max-width: 699px) {
   .pb-hero { padding: 22px 18px; }
@@ -2382,6 +2408,10 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .worklist-count { min-width: 1.4em; padding: 0 7px; border-radius: 999px; background: var(--elzevir-color-border); font-size: 0.78rem; text-align: center; }
 .worklist-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin: 14px 0 0; }
 .worklist-filter label { display: grid; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+.worklist-filter label.worklist-search { flex: 1 1 100%; }
+.worklist-filter input[type=search] { min-height: 40px; padding: 7px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-weight: 400; }
+.worklist-search-hint { flex: 1 1 100%; margin: -6px 0 0; font-size: 0.85rem; }
+.worklist-filter a { display: inline-flex; align-items: center; min-height: 40px; }
 .worklist-filter label.worklist-archived { display: flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 400; }
 .worklist-filter select, .worklist-actions select, .worklist-actions input[type=text] { min-height: 40px; padding: 7px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-weight: 400; }
 .worklist-filter button, .worklist-actions button { min-height: 40px; padding: 7px 14px; border-radius: 9px; font: inherit; font-weight: 700; cursor: pointer; }

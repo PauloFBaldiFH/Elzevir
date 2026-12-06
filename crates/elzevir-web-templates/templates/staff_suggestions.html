@@ -1,4 +1,4 @@
-{# The staff worklist of purchase suggestions (docs/specs/acquisitions/suggestions.md, items 15 to 17, 19 and 20). #}
+{# The staff worklist of purchase suggestions (docs/specs/acquisitions/suggestions.md, items 15 to 17, 19, 20 and 25). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("worklist-title") }}{% endblock %}
@@ -11,23 +11,29 @@
 <nav class="worklist-tabs" aria-label="{{ t.get("worklist-tabs") }}">
 {% for tab in tabs %}<a href="{{ tab.url }}"{% if tab.current %} aria-current="page"{% endif %}>{{ tab.label }} <span class="worklist-count">{{ tab.count }}</span></a>{% endfor %}
 </nav>
-<form class="worklist-filter" method="get" action="/equipe/aquisicao/sugestoes">
+<form class="worklist-filter" method="get" action="/equipe/aquisicao/sugestoes" role="search">
   <input type="hidden" name="estado" value="{{ status }}">
+  <label class="worklist-search">{{ t.get("worklist-search") }}
+    <input type="search" name="busca" value="{{ search }}" maxlength="200" aria-describedby="worklist-search-hint">
+  </label>
+  <p id="worklist-search-hint" class="muted worklist-search-hint">{{ t.get("worklist-search-hint") }}</p>
   <label>{{ t.get("worklist-branch") }}
     <select name="biblioteca"><option value="">{{ t.get("worklist-branch-any") }}</option>{% for branch in branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select>
   </label>
   <label class="worklist-archived"><input type="checkbox" name="arquivadas" value="1"{% if archived %} checked{% endif %}> {{ t.get("worklist-show-archived") }}</label>
   <button type="submit" class="tool-btn">{{ t.get("worklist-filter") }}</button>
+  {% if !search.is_empty() %}<a href="{{ clear_url }}">{{ t.get("worklist-search-clear") }}</a>{% endif %}
 </form>
 {% if let Some(notice) = notice %}<p class="codes-alert{% if notice.refused %} codes-refused{% else %} codes-saved{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endif %}
 {% if rows.is_empty() %}
-<p class="worklist-empty">{{ t.get("worklist-empty") }}</p>
+<p class="worklist-empty">{% if search.is_empty() %}{{ t.get("worklist-empty") }}{% else %}{{ t.get_with("worklist-empty-search", "search", search) }}{% endif %}</p>
 {% else %}
 <form method="post" action="/equipe/aquisicao/sugestoes" class="worklist-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="estado" value="{{ status }}">
   {% for branch in branches %}{% if branch.selected %}<input type="hidden" name="biblioteca" value="{{ branch.value }}">{% endif %}{% endfor %}
   {% if archived %}<input type="hidden" name="arquivadas" value="1">{% endif %}
+  {% if !search.is_empty() %}<input type="hidden" name="busca" value="{{ search }}">{% endif %}
   <ul class="worklist-rows">
   {% for row in rows %}
     <li class="worklist-row{% if row.archived %} worklist-archived-row{% endif %}">

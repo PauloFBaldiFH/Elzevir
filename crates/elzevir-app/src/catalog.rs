@@ -118,6 +118,9 @@ pub enum CatalogCommand {
     /// `row_version`: the links of one move to the other, which keeps its heading as a
     /// variant (docs/specs/catalog/authority-merge.md, items 1 to 12).
     MergeAuthorities(Box<crate::authority_merge::AuthorityMerge>),
+    /// Marks authorities as not the same as one of their class, so the list of likely
+    /// duplicates leaves them apart (docs/specs/catalog/authority-merge.md, item 18).
+    MarkDistinct(Box<crate::authority_duplicates::DistinctAuthorities>),
     /// Turns a Hub whose Works are volumes of a series into a `bf:Series` they relate
     /// to, deleting the Hub (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
@@ -1025,6 +1028,8 @@ pub enum CatalogOutput {
         /// The Works that named the one removed, by id: their links changed.
         works: Vec<WorkId>,
     },
+    /// Authorities were marked as not the same; nothing else changed.
+    MarkedDistinct,
     /// A Hub became a series: its Works, which have new versions, left it.
     HubTurnedSeries {
         /// The deleted Hub.

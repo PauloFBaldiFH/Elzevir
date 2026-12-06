@@ -2684,6 +2684,21 @@ contents-error-description-long = A descrição passa de 160 caracteres.
 contents-error-description-control = A descrição tem uma quebra de linha.
 contents-error-many-items = Um bloco de Botões tem no máximo 12 itens.
 contents-error-no-items = Preencha ao menos um item.
+contents-block-type-cards = Cartões
+contents-card-legend = Cartão { $number }
+contents-cards-heading = Título (opcional)
+contents-cards-hint = Preencha um cartão por assunto, como horário ou como se inscrever; um cartão sem título, texto e link fica de fora. O link é opcional. Salve para ganhar mais um cartão vazio.
+contents-card-title = Título
+contents-card-text = Texto (Markdown, opcional)
+contents-card-icon = Ícone
+contents-card-link-label = Nome do link (opcional)
+contents-error-in-card = Bloco { $number }, { $type }, cartão { $button }: { $problem }
+contents-error-card-title-empty = Dê um título ao cartão.
+contents-error-card-title-long = O título do cartão tem mais de 80 caracteres.
+contents-error-card-title-control = O título do cartão tem uma quebra de linha.
+contents-error-card-text-long = O texto do cartão tem mais de 2.000 caracteres.
+contents-error-many-cards = Um bloco de Cartões tem no máximo 6 cartões.
+contents-error-no-cards = Preencha ao menos um cartão.
 contents-hero-title = Título
 contents-hero-subtitle = Subtítulo (opcional)
 contents-hero-tone = Cores
@@ -2948,6 +2963,27 @@ merge-not-found = Nenhuma autoridade da mesma classe começa assim.
 merge-error-itself = Escolha outra autoridade: esta é a mesma.
 merge-error-kind = Só autoridades da mesma classe se fundem: pessoa com pessoa, tópico com tópico.
 merge-error-records = As duas têm registro de autoridade. Revise os dois registros antes de fundir.
+
+## Autoridades provavelmente duplicadas (docs/specs/catalog/authority-merge.md, itens 17 e 18)
+tool-authority-duplicates = Autoridades duplicadas
+authority-duplicates-title = Autoridades provavelmente duplicadas
+authority-duplicates-hint = Autoridades da mesma classe cujos nomes coincidem sem contar maiúsculas, acentos e pontuação final, ou que têm o mesmo identificador. Funda-as na mais usada ou marque as que não são a mesma.
+authority-duplicates-none = Nenhuma provável duplicata.
+authority-duplicates-total = { $count ->
+    [one] { $count } grupo
+   *[other] { $count } grupos
+}
+authority-duplicates-same-heading = Mesmo nome
+authority-duplicates-same-identifier = Mesmo identificador { $value }
+authority-duplicates-merge = Fundir na mais usada
+authority-duplicates-most-used = Mais usada
+authority-duplicates-distinct = Não é a mesma
+authority-duplicates-distinct-label = Manter esta autoridade separada das outras do grupo
+authority-duplicates-pages = Páginas de grupos
+authority-duplicates-previous = Página anterior
+authority-duplicates-next = Próxima página
+authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
+authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
 
 ## Hub que vira série (docs/specs/catalog/series.md)
 series-warning = Títulos diferentes no mesmo idioma: podem ser volumes de uma série.
@@ -3415,6 +3451,10 @@ worklist-branch-any = Todas as bibliotecas
 worklist-show-archived = Mostrar arquivadas
 worklist-filter = Filtrar
 worklist-empty = Nenhuma sugestão aqui.
+worklist-search = Buscar
+worklist-search-hint = Palavras do título, autor, editora ou série, um ISBN ou o número do cartão de um leitor
+worklist-search-clear = Limpar busca
+worklist-empty-search = Nenhuma sugestão desta aba corresponde a “{ $search }”.
 worklist-pick = Selecionar “{ $title }”
 worklist-reason = Motivo: { $reason }
 worklist-library-own = Sugerida pela biblioteca

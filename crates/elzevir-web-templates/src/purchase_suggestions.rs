@@ -255,6 +255,10 @@ pub struct StaffSuggestions<'a> {
     pub branches: Vec<SuggestionChoice>,
     /// Whether archived suggestions show.
     pub archived: bool,
+    /// The search box's text; empty without a search (item 25).
+    pub search: String,
+    /// The tab's address without the search.
+    pub clear_url: String,
     /// The rows of the tab.
     pub rows: Vec<WorklistLine>,
     /// The statuses staff may set.

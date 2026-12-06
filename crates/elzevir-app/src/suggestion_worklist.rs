@@ -119,8 +119,8 @@ impl SuggestionBatch {
     }
 }
 
-/// Which rows the worklist shows (item 16).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// Which rows the worklist shows (items 16 and 25).
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct WorklistQuery {
     /// The tab.
     pub status: SuggestionStatus,
@@ -128,6 +128,19 @@ pub struct WorklistQuery {
     pub branch: Option<BranchId>,
     /// Whether archived suggestions show too.
     pub archived: bool,
+    /// Only the suggestions a search found, on every tab and in every count.
+    pub search: Option<WorklistSearch>,
+}
+
+/// What the worklist's search box found (item 25): the suggestions the acquisitions
+/// index matched, and the text again as a card number, so the store adds that reader's
+/// suggestions without any patron data in the index.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorklistSearch {
+    /// The suggestions the index found by words or ISBN.
+    pub found: Vec<SuggestionId>,
+    /// The typed text, trimmed, compared whole with card numbers.
+    pub card: String,
 }
 
 /// One row of the worklist (item 16).

@@ -2698,6 +2698,21 @@ contents-error-description-long = The description is longer than 160 characters.
 contents-error-description-control = The description has a line break.
 contents-error-many-items = A Links block holds at most 12 items.
 contents-error-no-items = Fill at least one item.
+contents-block-type-cards = Cards
+contents-card-legend = Card { $number }
+contents-cards-heading = Heading (optional)
+contents-cards-hint = Fill one card per subject, such as opening hours or how to sign up; a card whose title, text and link are empty is left out. The link is optional. Save to get another empty card.
+contents-card-title = Title
+contents-card-text = Text (Markdown, optional)
+contents-card-icon = Icon
+contents-card-link-label = Link label (optional)
+contents-error-in-card = Block { $number }, { $type }, card { $button }: { $problem }
+contents-error-card-title-empty = Give the card a title.
+contents-error-card-title-long = The card's title has more than 80 characters.
+contents-error-card-title-control = The card's title has a line break.
+contents-error-card-text-long = The card's text has more than 2,000 characters.
+contents-error-many-cards = A Cards block holds at most 6 cards.
+contents-error-no-cards = Fill at least one card.
 contents-hero-title = Title
 contents-hero-subtitle = Subtitle (optional)
 contents-hero-tone = Colors
@@ -2962,6 +2977,27 @@ merge-not-found = No authority of the same class starts with that.
 merge-error-itself = Choose another authority: this is the same one.
 merge-error-kind = Only authorities of the same class merge: a person with a person, a topic with a topic.
 merge-error-records = Both have an authority record. Review the two records before merging them.
+
+## Likely duplicate authorities (docs/specs/catalog/authority-merge.md, items 17 and 18)
+tool-authority-duplicates = Duplicate authorities
+authority-duplicates-title = Likely duplicate authorities
+authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.
+authority-duplicates-none = No likely duplicates.
+authority-duplicates-total = { $count ->
+    [one] { $count } group
+   *[other] { $count } groups
+}
+authority-duplicates-same-heading = Same heading
+authority-duplicates-same-identifier = Same identifier { $value }
+authority-duplicates-merge = Merge into the most used
+authority-duplicates-most-used = Most used
+authority-duplicates-distinct = Not the same
+authority-duplicates-distinct-label = Keep this authority apart from the others of the group
+authority-duplicates-pages = Pages of groups
+authority-duplicates-previous = Previous page
+authority-duplicates-next = Next page
+authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
+authority-duplicates-error = Only authorities of one class can be marked as not the same.
 
 ## Turning a Hub into a series (docs/specs/catalog/series.md)
 series-warning = Different titles in one language: these may be volumes of a series.
@@ -3429,6 +3465,10 @@ worklist-branch-any = Every library
 worklist-show-archived = Show archived
 worklist-filter = Filter
 worklist-empty = No suggestions here.
+worklist-search = Search
+worklist-search-hint = Words of the title, author, publisher or series, an ISBN, or a reader's card number
+worklist-search-clear = Clear search
+worklist-empty-search = No suggestion on this tab matches “{ $search }”.
 worklist-pick = Select “{ $title }”
 worklist-reason = Reason: { $reason }
 worklist-library-own = Suggested by the library

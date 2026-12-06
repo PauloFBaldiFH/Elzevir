@@ -24,6 +24,7 @@ mod markdown;
 mod opac_account;
 mod patron_details;
 mod purchase_suggestions;
+mod staff_authority_duplicates;
 mod staff_authority_merge;
 mod staff_authority_unlink;
 mod staff_bar;
@@ -59,8 +60,8 @@ pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
     BlockForm, ButtonForm, ContentChoice, ContentPreview, ContentRow, ContentTab, DrawnBlock,
-    DrawnButton, DrawnLink, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink,
-    PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents,
+    DrawnButton, DrawnCard, DrawnLink, NewsCard, OpacContentPage, OpacNewsList, PageBlocks,
+    PageLink, PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
@@ -75,6 +76,9 @@ pub use purchase_suggestions::{
     StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions, SuggestionChoice,
     SuggestionDuplicate, SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine,
     WorklistReader, WorklistTab,
+};
+pub use staff_authority_duplicates::{
+    AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};

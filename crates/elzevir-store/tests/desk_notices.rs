@@ -380,7 +380,7 @@ fn migration_132_keeps_the_notices_and_their_items() {
     connection
         // Later migrations run again too, so their tables go as well.
         .execute_batch(
-            "DROP TABLE notice_suggestions;
+            "DROP TABLE notice_suggestions; DROP TABLE authority_distinct;
              DROP TABLE serial_issues; DROP TABLE subscription_irregular;
              DROP TABLE subscriptions;
              PRAGMA user_version = 131;",

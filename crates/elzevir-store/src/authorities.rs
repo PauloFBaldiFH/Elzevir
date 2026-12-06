@@ -543,4 +543,12 @@ impl AuthorityReader for ElzevirStore {
             .read(|c| crate::authority_merge::merged_into(c, removed))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
+
+    fn duplicate_input(
+        &self,
+    ) -> Result<elzevir_app::authority_duplicates::DuplicateInput, CatalogReadError> {
+        self.readers()
+            .read(crate::authority_merge::duplicate_input)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
 }
