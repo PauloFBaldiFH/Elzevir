@@ -18,6 +18,11 @@ function bindRecentStrip() {
 bindRecentStrip();
 document.addEventListener("elzevir:navigate", bindRecentStrip);
 
+// The address of the advanced search of `scope`.
+function advancedUrl(scope) {
+  return scope === "repositorios" ? "/search?escopo=repositorios&advanced=1" : "/search?advanced=1";
+}
+
 // The OPAC bar (deposit.md, stage 5, item 4): choosing a scope renames the chip inside the
 // search box and its hint, as in the staff bar. Without this script the radio buttons
 // still send the scope with the form.
@@ -31,8 +36,8 @@ document.addEventListener("change", (event) => {
   label?.querySelector("use")?.setAttribute("href", `/static/elzevir-icons.svg#${radio.dataset.icon}`);
   const name = label?.querySelector("span");
   if (name) name.textContent = radio.dataset.label;
-  // The advanced search belongs to the Catalog scope (advanced-search.md, item 38).
-  document.querySelector(".opac-bar .search-filter[data-advanced]")?.toggleAttribute("hidden", radio.value !== "acervo");
+  // Each scope has its advanced search (deposit.md, stage 5, item 22).
+  document.querySelector(".opac-bar .search-filter[data-advanced]")?.setAttribute("href", advancedUrl(radio.value));
   box?.focus();
 });
 
@@ -43,10 +48,17 @@ document.addEventListener("change", (event) => {
 (() => {
   "use strict";
   const box = () => document.getElementById("q");
-  const toggle = () => {
+  const scope = () => document.querySelector(".opac-bar input[name=escopo]:checked")?.value ?? "acervo";
+  // The panel on this page, when it is the advanced search of the scope chosen in the bar.
+  const shown = () => {
     const panel = document.getElementById("advanced-panel");
+    const scopes = panel?.querySelector("form")?.dataset.scopes?.split(" ") ?? [];
+    return panel && scopes.includes(scope()) ? panel : null;
+  };
+  const toggle = () => {
+    const panel = shown();
     if (!panel) {
-      window.location.assign("/search?advanced=1");
+      window.location.assign(advancedUrl(scope()));
       return;
     }
     panel.hidden = !panel.hidden;
@@ -55,7 +67,7 @@ document.addEventListener("change", (event) => {
   };
   document.addEventListener("click", (event) => {
     const filter = event.target instanceof Element ? event.target.closest(".opac-bar .search-filter[data-advanced]") : null;
-    if (!filter || !document.getElementById("advanced-panel")) return;
+    if (!filter || !shown()) return;
     event.preventDefault();
     toggle();
   });

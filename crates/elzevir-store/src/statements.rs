@@ -422,6 +422,27 @@ fn insert_level(
     Ok(())
 }
 
+/// Gives `subject` the class `class` after its others, unless it has it already; says
+/// whether it was added.
+pub(crate) fn add_class(
+    connection: &Connection,
+    subject: EntityRef,
+    class: &str,
+) -> Result<bool, StoreError> {
+    let class = name_id(connection, class)?;
+    let added = connection.execute(
+        "INSERT INTO entity_classes (subject_kind, subject_id, position, class)
+         SELECT ?1, ?2,
+                COALESCE((SELECT MAX(position) + 1 FROM entity_classes
+                          WHERE subject_kind = ?1 AND subject_id = ?2), 0),
+                ?3
+         WHERE NOT EXISTS (SELECT 1 FROM entity_classes
+                           WHERE subject_kind = ?1 AND subject_id = ?2 AND class = ?3)",
+        params![kind_number(subject.entity), subject.id, class],
+    )?;
+    Ok(added > 0)
+}
+
 fn name_id(connection: &Connection, name: &str) -> Result<i64, StoreError> {
     connection.execute(
         "INSERT INTO ontology_names (name) VALUES (?1) ON CONFLICT (name) DO NOTHING",

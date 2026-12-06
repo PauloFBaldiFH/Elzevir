@@ -525,6 +525,7 @@ main:has(.wide) { max-width: none; padding: 0; }
 .advanced-values label[hidden] { display: none; }
 .advanced-values .facet-count { margin-left: auto; padding-left: 10px; }
 .advanced-values input[type=checkbox],
+.advanced-values input[type=radio],
 .advanced-toggle input[type=checkbox] { margin: 0; accent-color: var(--work-accent); }
 .advanced-filter { width: 100%; margin: 0 0 4px; }
 .advanced-toggle { display: inline-flex; gap: 6px; align-items: center; padding: 3px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 999px; background: var(--card-bg); cursor: pointer; }

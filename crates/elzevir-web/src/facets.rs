@@ -3,9 +3,12 @@
 //! filters, range and advanced rows of a URL, the addresses that add or drop one, and
 //! each value's name.
 
+use std::collections::BTreeMap;
+
 use elzevir_app::advanced_search::{Mode, Operator, Row, RowField, Rows};
 use elzevir_app::catalog::{CodeLists, Place};
 use elzevir_app::material::{CarrierKind, ContentKind};
+use elzevir_app::repository::{DigitalCollectionId, DiscoveryReader, RepositoryError};
 use elzevir_app::search::{Facet, FacetCounts, Filter, Sort, YearRange};
 use elzevir_app::worklist::{SavedList, WorkList};
 use elzevir_data::vocabulary;
@@ -142,11 +145,16 @@ pub(crate) const STAFF_LISTING: &str = "/equipe/acervo";
 /// The OPAC's search (docs/specs/catalog/advanced-search.md, item 35).
 pub(crate) const OPAC_SEARCH: &str = "/search";
 
+/// The OPAC's search in the Repository scope, whose links keep the scope
+/// (docs/specs/repository/deposit.md, stage 5, item 22).
+pub(crate) const OPAC_REPOSITORY: &str = "/search?escopo=repositorios";
+
 /// What a listing asks: the search box's text, the advanced rows, the filters and the
 /// range (docs/specs/catalog/advanced-search.md, items 5 and 6).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Asked<'a> {
-    /// The address of the search: [`STAFF_LISTING`] or [`OPAC_SEARCH`].
+    /// The address of the search: [`STAFF_LISTING`], [`OPAC_SEARCH`] or
+    /// [`OPAC_REPOSITORY`].
     pub(crate) path: &'static str,
     /// The search box's text, `q` (row 1's text).
     pub(crate) query: &'a str,
@@ -185,7 +193,9 @@ impl Asked<'_> {
 
     /// The search's address, with every parameter.
     pub(crate) fn url(&self) -> String {
-        let mut url = format!("{}?q={}", self.path, url_encode(self.query));
+        // The Repository scope's address already has its scope.
+        let joint = if self.path.contains('?') { '&' } else { '?' };
+        let mut url = format!("{}{joint}q={}", self.path, url_encode(self.query));
         for (name, value) in self.kept() {
             url.push('&');
             url.push_str(&name);
@@ -277,15 +287,49 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
         Facet::Availability => {
             (value == elzevir_app::search::AVAILABLE).then(|| t.get("facet-available-now"))
         }
-        Facet::Genre
-        | Facet::Subject
-        | Facet::Author
-        | Facet::Series
-        | Facet::Year
-        | Facet::DigitalCollection => None,
+        // A digital collection is named from the repository (deposit.md, stage 5,
+        // item 22); one no longer registered stays as its ID.
+        Facet::DigitalCollection => u128::from_str_radix(value, 16)
+            .ok()
+            .and_then(|id| codes.digital_collections.get(&DigitalCollectionId(id)))
+            .cloned(),
+        Facet::Genre | Facet::Subject | Facet::Author | Facet::Series | Facet::Year => None,
         Facet::FileFormat => Some(t.get(crate::icons::file_format_badge(value).label_key)),
     };
     named.unwrap_or_else(|| value.to_owned())
+}
+
+/// The names of the digital collections that `counts` counts and `filters` choose, read
+/// from `repository`, for the labels of their values and chips (deposit.md, stage 5,
+/// item 22); none without a repository or a digital collection.
+///
+/// # Errors
+///
+/// When the repository's metadata cannot be read.
+pub(crate) fn digital_collection_names(
+    repository: Option<&dyn DiscoveryReader>,
+    counts: Option<&FacetCounts>,
+    filters: &[Filter],
+) -> Result<BTreeMap<DigitalCollectionId, String>, RepositoryError> {
+    let counted = counts
+        .into_iter()
+        .flat_map(|counts| &counts.facets)
+        .filter(|(facet, _)| *facet == Facet::DigitalCollection)
+        .flat_map(|(_, values)| values)
+        .map(|value| value.value.as_str());
+    let chosen = filters
+        .iter()
+        .filter(|filter| filter.facet == Facet::DigitalCollection)
+        .map(|filter| filter.value.as_str());
+    let ids: Vec<DigitalCollectionId> = counted
+        .chain(chosen)
+        .filter_map(|value| u128::from_str_radix(value, 16).ok())
+        .map(DigitalCollectionId)
+        .collect();
+    match repository {
+        Some(reader) if !ids.is_empty() => reader.collection_names(&ids),
+        _ => Ok(BTreeMap::new()),
+    }
 }
 
 /// The registered name of a shelving place or collection, followed by its branch when
@@ -427,6 +471,15 @@ pub(crate) fn chips(
     active
 }
 
+/// The values of the deposit filter: every deposit, then each state (deposit.md, stage 5,
+/// item 15).
+pub(crate) const DEPOSIT_STATES: [&str; 4] = [
+    elzevir_app::search::ANY_DEPOSIT,
+    "draft",
+    "published",
+    "withdrawn",
+];
+
 /// The deposit states as segmented buttons when a deposit filter is in force: every
 /// deposit, then each state, each address keeping the other filters.
 fn deposit_segments(
@@ -439,31 +492,26 @@ fn deposit_segments(
     let Some(current) = deposit.last() else {
         return Vec::new();
     };
-    [
-        elzevir_app::search::ANY_DEPOSIT,
-        "draft",
-        "published",
-        "withdrawn",
-    ]
-    .into_iter()
-    .map(|value| {
-        let filter = Filter {
-            facet: Facet::Deposit,
-            value: value.to_owned(),
-        };
-        let mut chosen = others.to_vec();
-        chosen.push(filter);
-        DepositSegment {
-            label: label(Facet::Deposit, value, t, codes),
-            url: Asked {
-                filters: &chosen,
-                ..asked
+    DEPOSIT_STATES
+        .into_iter()
+        .map(|value| {
+            let filter = Filter {
+                facet: Facet::Deposit,
+                value: value.to_owned(),
+            };
+            let mut chosen = others.to_vec();
+            chosen.push(filter);
+            DepositSegment {
+                label: label(Facet::Deposit, value, t, codes),
+                url: Asked {
+                    filters: &chosen,
+                    ..asked
+                }
+                .url(),
+                current: current.value == value,
             }
-            .url(),
-            current: current.value == value,
-        }
-    })
-    .collect()
+        })
+        .collect()
 }
 
 /// A chip for each row the search box does not show: row 1 when its field or mode is

@@ -367,10 +367,31 @@ versions, audit, backup and the publication rules do not change.
 ### Advanced search
 
 22. In the Repository scope, the filter icon opens the advanced search panel
-    ([advanced search](../catalog/advanced-search.md)) with one more group,
-    "Repository": digital collection, file format (PDF, image, audio, video,
-    text, spreadsheet, other) and, for staff only, deposit state. The OPAC
-    refuses the deposit state even when it is typed into the URL.
+    ([advanced search](../catalog/advanced-search.md)) with the Repository's
+    menus after the catalog's: deposit state (staff only), digital collection,
+    and file format (PDF, image, audio, video, text, spreadsheet, other). The
+    OPAC refuses the deposit state even when it is typed into the URL.
+    - **Staff.** The deposit state is one choice among "Any state", "Draft",
+      "Published" and "Withdrawn", as radio buttons without family counts,
+      since the index never counts it; the current state is chosen, and the
+      menu's badge counts a state other than "Any state". It is never a chip,
+      and "Clear" keeps it, as the strip's segmented buttons do (item 15). A
+      digital collection is named from the repository, in its menu and in its
+      chip; one no longer registered shows its ID. In the Catalog scope the
+      Repository's menus are left out, because their facets are counted only
+      with a `deposit` filter (item 20).
+    - **OPAC.** The bar's filter icon is shown in both scopes and leads to
+      the scope chosen: `/search?escopo=repositorios&advanced=1` in the
+      Repository scope. Its panel searches published deposits with the rows,
+      the year range, the sort, the catalog's menus and the digital collection
+      and file format menus, and its live count is `GET /search/contagem`
+      with `escopo=repositorios`. The scope travels with the panel as a
+      hidden field and stays in the chips' and pages' links. Several digital
+      collections keep a deposit in any of them, also when SQLite confirms
+      each hit (item 6). The panel never offers the state, and a `deposit`
+      filter typed into the address is dropped: the scope already keeps
+      published deposits only (item 20). When the institution has no
+      repository, the scope is the Catalog's.
 
 ### BIBFRAME and interchange
 

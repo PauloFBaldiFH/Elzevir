@@ -344,6 +344,7 @@ advanced-show = { $count ->
 }
 advanced-more = { $count } more…
 advanced-filter = Filter
+advanced-deposit-state = Deposit state
 advanced-keys = Alt+K opens and closes · Esc closes and keeps it · Enter searches
 advanced-filters = Filters
 advanced-add-row = Add row
@@ -2751,6 +2752,9 @@ staff-permission-fines = Fines and payments
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
 staff-permission-serial_settings = Serial frequencies and patterns
+staff-permission-create_subscriptions = Create serial subscriptions
+staff-permission-edit_subscriptions = Edit serial subscriptions
+staff-permission-delete_subscriptions = Delete serial subscriptions
 staff-permission-purchase_suggestions = Purchase suggestions
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
@@ -3165,6 +3169,36 @@ serial-name-taken = Another row already has this name.
 serial-bad-description = A description has at most 500 characters.
 serial-unknown-row = This row no longer exists.
 serial-stale-row = Someone changed this row meanwhile. Open it again to see the change.
+serial-row-in-use = { $subscriptions ->
+    [one] A subscription uses this row. Retire it instead: it keeps working for that subscription and leaves the list of choices.
+   *[other] { $subscriptions } subscriptions use this row. Retire it instead: it keeps working for them and leaves the list of choices.
+}
+subscription-unknown = This subscription no longer exists.
+subscription-stale = Someone changed this subscription meanwhile. Open it again to see the change.
+subscription-unknown-instance = This title no longer exists.
+subscription-unknown-branch = Choose a library.
+subscription-sublocation-of-another-branch = Choose a shelving place of the chosen library.
+subscription-collection-of-another-branch = Choose a collection of the chosen library.
+subscription-unknown-frequency = Choose a frequency.
+subscription-unknown-pattern = Choose a numbering.
+subscription-retired-frequency = This frequency was retired. Choose another one.
+subscription-retired-pattern = This numbering was retired. Choose another one.
+subscription-irregular-needs-issues = With an irregular frequency, give the length as a number of issues or type an end date.
+subscription-has-issues = { $issues ->
+    [one] An issue of this subscription was already handled, so it cannot be deleted. Close it instead.
+   *[other] { $issues } issues of this subscription were already handled, so it cannot be deleted. Close it instead.
+}
+subscription-no-first-issue = Type the date of the first issue.
+subscription-no-start = Type the start date.
+subscription-no-length-or-end = Give a length or type an end date.
+subscription-bad-length = The length must be 1 to 9999.
+subscription-end-before-start = The end date comes before the start date.
+subscription-bad-grace-period = The grace period must be 0 to 365 days.
+subscription-bad-irregular = Issues that will not come out are counted from 1, up to 1000 of them.
+subscription-bad-counter = A starting number is out of range.
+subscription-call-number-too-long = The call number has at most 255 characters.
+subscription-note-too-long = The note has at most 2000 characters.
+subscription-staff-note-too-long = The staff note has at most 2000 characters.
 serial-frequency-bad-count = Issues per unit must be 2 to 99, and units between issues 1 to 99.
 serial-frequency-both-above-one = A frequency cannot have several issues per unit and several units per issue.
 serial-frequency-unknown-unit = Choose a day, week, month or year.
