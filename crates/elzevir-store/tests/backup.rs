@@ -136,6 +136,7 @@ fn inventory_report_migration_and_snapshot_keep_private_revisions() {
              ALTER TABLE patron_categories DROP COLUMN may_guarantee;
              DROP TABLE telegram_offset; DROP TABLE telegram_links; DROP TABLE patron_password_recovery;
              DROP TABLE patron_registration_requests; DROP TABLE patron_former_cards; DROP TABLE patron_detail_requests;
+             DROP TABLE authority_merges; DROP TABLE subject_variants; DROP TABLE agent_variants;
              DROP INDEX subjects_identity; ALTER TABLE subjects DROP COLUMN uncontrolled;
              CREATE UNIQUE INDEX subjects_identity ON subjects(kind,heading,coalesce(thesaurus,0),subdivisions,identity);
              DROP TRIGGER availability_loan_added; DROP TRIGGER availability_loan_removed; DROP TRIGGER availability_status_changed; DROP TRIGGER availability_item_moved; DROP TRIGGER availability_hold_added; DROP TRIGGER availability_hold_changed; DROP TRIGGER availability_hold_removed; DROP TRIGGER availability_transfer_added; DROP TRIGGER availability_transfer_changed; DROP TRIGGER availability_transfer_removed; DROP TABLE notice_suggestions; DROP TABLE availability_changes; DROP TABLE suggestion_reasons; DROP TABLE suggestions;

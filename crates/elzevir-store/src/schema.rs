@@ -913,6 +913,7 @@ const MIGRATIONS: &[&str] = &[
     // statements of the Instance (complete-bibframe.md, item 29, part 10.2a); the records
     // already stored get them from their source record after this step.
     "SELECT 1;",
+    include_str!("authority_merge.sql"),
     include_str!("suggestion_decision_notices.sql"),
 ];
 
@@ -1049,7 +1050,7 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
     if current < 60 {
         migrate_range(connection, current, 60, current < POLICIES_VERSION)?;
     }
-    // Migration 131 rebuilds `notices`, which the notices' Items point at, so it runs
+    // Migration 132 rebuilds `notices`, which the notices' Items point at, so it runs
     // with foreign keys off, as SQLite's steps for changing a table ask.
     if current < NOTICE_KINDS_VERSION {
         let before = (NOTICE_KINDS_VERSION - 1).min(supported);
@@ -1064,7 +1065,7 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
 }
 
 /// The migration that rebuilds the notices for the decisions on purchase suggestions.
-const NOTICE_KINDS_VERSION: i64 = 131;
+const NOTICE_KINDS_VERSION: i64 = 132;
 
 fn migrate_range(
     connection: &mut Connection,
