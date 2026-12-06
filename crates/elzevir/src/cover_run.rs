@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The hourly lookup of covers in the outside sources while the server is up
-//! (docs/specs/catalog/covers.md, items 20 to 27). The first run waits ten minutes after
+//! (docs/specs/catalog/covers.md, items 20 to 31). The first run waits ten minutes after
 //! the server starts, so a server opened for a moment, as in a test, asks nobody.
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::cover_lookup::search::{SearchCandidates, Searched, search};
 use elzevir_app::cover_lookup::{
     Answer, CoverCandidates, Fetch, LOOKUP_BATCH, OutsideSource, REQUESTS_PER_RUN, RunStop, look_up,
 };
@@ -78,20 +79,31 @@ struct Ran {
     stop: Option<RunStop>,
 }
 
-/// One run: the due Instances in Instance order, 50 at a time, until the catalog ends or
-/// the run stops (items 20 to 27), asking `sources` in their order.
+/// One run: the lookups by ISBN, then, when Open Library or the Internet Archive is on
+/// and the run has not stopped, the searches without an ISBN (items 20 to 34).
 fn run_once(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSource]) -> Ran {
     let mut ran = Ran {
         looked: 0,
         kept: 0,
         stop: None,
     };
+    look_ups(store, network, sources, &mut ran);
+    let searching = [OutsideSource::OpenLibrary, OutsideSource::InternetArchive];
+    if ran.stop.is_none() && sources.iter().any(|source| searching.contains(source)) {
+        searches(store, network, sources, &mut ran);
+    }
+    ran
+}
+
+/// The due Instances in Instance order, 50 at a time, until the catalog ends or the run
+/// stops (items 20 to 27), asking `sources` in their order.
+fn look_ups(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSource], ran: &mut Ran) {
     let mut after: Option<InstanceId> = None;
     let mut batch: Vec<(InstanceId, String)> = Vec::with_capacity(LOOKUP_BATCH);
     loop {
         let Ok(page) = store.candidates(after, PAGE) else {
             ran.stop = Some(RunStop::Unreadable);
-            return ran;
+            return;
         };
         let last_page = page.len() < PAGE;
         after = page.last().map(|candidate| candidate.instance).or(after);
@@ -110,13 +122,76 @@ fn run_once(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSourc
                 }
                 Err(stop) => {
                     ran.stop = Some(stop);
-                    return ran;
+                    return;
                 }
             }
         }
         if last_page {
-            return ran;
+            return;
         }
+    }
+}
+
+/// The due Instances without an ISBN in Instance order, each searched in `sources`, kept
+/// 50 at a time, until the catalog ends or the run stops (items 30 to 34).
+fn searches(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSource], ran: &mut Ran) {
+    let mut after: Option<InstanceId> = None;
+    let mut results: Vec<Searched> = Vec::with_capacity(LOOKUP_BATCH);
+    loop {
+        let Ok(page) = store.search_candidates(after, PAGE) else {
+            ran.stop = Some(RunStop::Unreadable);
+            return;
+        };
+        let last_page = page.len() < PAGE;
+        after = page.last().map(|candidate| candidate.instance).or(after);
+        let now = jiff::Timestamp::now();
+        for candidate in &page {
+            let Some(key) = candidate.due(now) else {
+                continue;
+            };
+            match search(network, sources, &key) {
+                Ok(found) => results.push(Searched {
+                    instance: candidate.instance,
+                    fingerprint: key.fingerprint(),
+                    found,
+                }),
+                Err(stop) => {
+                    ran.stop = Some(stop);
+                    return;
+                }
+            }
+            if results.len() >= LOOKUP_BATCH && !keep_searches(store, &mut results, ran) {
+                return;
+            }
+        }
+        if last_page {
+            keep_searches(store, &mut results, ran);
+            return;
+        }
+    }
+}
+
+/// Keeps `results` and empties it; `false` when they could not be kept, which stops the
+/// run.
+fn keep_searches(store: &ElzevirStore, results: &mut Vec<Searched>, ran: &mut Ran) -> bool {
+    if results.is_empty() {
+        return true;
+    }
+    let looked = results.len();
+    let command = CoverCommand::Searched {
+        results: std::mem::take(results),
+        at: jiff::Timestamp::now(),
+    };
+    if let Ok(Ok(WriteOutput::Cover(CoverOutput::Looked { kept }))) = store
+        .submit(WriteCommand::Cover(command))
+        .map(elzevir_store::Pending::wait)
+    {
+        ran.looked += looked;
+        ran.kept += kept;
+        true
+    } else {
+        ran.stop = Some(RunStop::Unreadable);
+        false
     }
 }
 

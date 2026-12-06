@@ -131,7 +131,7 @@ fn open_library_gives_covers_by_number_and_misses_the_rest() {
     let found: Vec<Option<CoverSource>> = looked
         .iter()
         .map(|looked| match &looked.found {
-            Some(FoundCover::Kept { source, .. }) => Some(*source),
+            Some(FoundCover::Kept { source, .. }) => Some(source.clone()),
             _ => None,
         })
         .collect();

@@ -34,11 +34,19 @@ pub enum OutsideSource {
     Google,
     /// Amazon: the server keeps the address.
     Amazon,
+    /// The Internet Archive, searched only for Instances without an ISBN: the server
+    /// keeps the image (spec, item 32).
+    InternetArchive,
 }
 
 impl OutsideSource {
     /// Every source, in the default order.
-    pub const ALL: [Self; 3] = [Self::OpenLibrary, Self::Google, Self::Amazon];
+    pub const ALL: [Self; 4] = [
+        Self::OpenLibrary,
+        Self::Google,
+        Self::Amazon,
+        Self::InternetArchive,
+    ];
 
     /// The name `elzevir.toml` uses.
     #[must_use]
@@ -47,16 +55,17 @@ impl OutsideSource {
             Self::OpenLibrary => "open_library",
             Self::Google => "google",
             Self::Amazon => "amazon",
+            Self::InternetArchive => "internet_archive",
         }
     }
 
     /// The host the reader's browser loads this source's covers from, which the page
-    /// security policy allows; `None` for Open Library, whose covers the server keeps
-    /// (spec, item 12).
+    /// security policy allows; `None` for Open Library and the Internet Archive, whose
+    /// covers the server keeps (spec, item 12).
     #[must_use]
     pub const fn image_host(self) -> Option<&'static str> {
         match self {
-            Self::OpenLibrary => None,
+            Self::OpenLibrary | Self::InternetArchive => None,
             Self::Google => Some("https://books.google.com"),
             Self::Amazon => Some("https://images-na.ssl-images-amazon.com"),
         }
@@ -369,6 +378,30 @@ const fn refused(status: u16) -> bool {
     matches!(status, 403 | 429)
 }
 
+/// Fetches Open Library's cover `number` at the medium size and prepares it as an upload;
+/// a picture the upload rules refuse, or one that does not come, is a miss (spec, item 22).
+///
+/// # Errors
+/// The [`RunStop`] that ends the run.
+fn open_library_cover(fetch: &mut dyn Fetch, number: i64) -> Result<Option<FoundCover>, RunStop> {
+    let image = fetch.get(
+        &open_library_cover_url(number),
+        crate::content_images::MAX_IMAGE_BYTES,
+    )?;
+    if refused(image.status) {
+        return Err(RunStop::Refused);
+    }
+    Ok((image.status == 200)
+        .then(|| prepare(&image.body).ok())
+        .flatten()
+        .map(|cover| FoundCover::Kept {
+            cover: Box::new(cover),
+            source: CoverSource::OpenLibrary {
+                cover_number: number,
+            },
+        }))
+}
+
 /// Looks up one batch at Open Library: one Books API request, then one request per cover
 /// it names. A cover whose image is refused by the upload rules is a miss.
 ///
@@ -390,24 +423,7 @@ pub fn open_library(
     let mut looked = Vec::with_capacity(batch.len());
     for (instance, isbn) in batch {
         let found = match numbers.get(isbn) {
-            Some(&number) => {
-                let image = fetch.get(
-                    &open_library_cover_url(number),
-                    crate::content_images::MAX_IMAGE_BYTES,
-                )?;
-                if refused(image.status) {
-                    return Err(RunStop::Refused);
-                }
-                (image.status == 200)
-                    .then(|| prepare(&image.body).ok())
-                    .flatten()
-                    .map(|cover| FoundCover::Kept {
-                        cover: Box::new(cover),
-                        source: CoverSource::OpenLibrary {
-                            cover_number: number,
-                        },
-                    })
-            }
+            Some(&number) => open_library_cover(fetch, number)?,
             None => None,
         };
         looked.push(Looked {
@@ -565,6 +581,8 @@ pub fn look_up(
                     entry.found = amazon(fetch, &entry.isbn)?.map(FoundCover::Link);
                 }
             }
+            // The Archive is searched without an ISBN only (spec, item 32).
+            OutsideSource::InternetArchive => {}
         }
     }
     Ok(looked)
@@ -590,6 +608,8 @@ pub trait CoverCandidates: Send + Sync {
         limit: usize,
     ) -> Result<Vec<CoverCandidate>, CoverError>;
 }
+
+pub mod search;
 
 #[cfg(test)]
 mod tests;

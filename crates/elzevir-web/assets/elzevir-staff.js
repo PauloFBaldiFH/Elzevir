@@ -367,3 +367,28 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
+// The numbering pattern form (docs/specs/serials/frequencies-and-patterns.md, item 18): the
+// formula under the builder follows the parts as they are typed and chosen. Without this
+// script it shows the formula as last saved or previewed.
+(() => {
+  "use strict";
+  const compose = (builder) => {
+    let formula = "";
+    for (const part of builder.querySelectorAll(".serial-part")) {
+      const text = part.querySelector("[data-part-text]");
+      const value = part.querySelector("[data-part-value]");
+      formula += text instanceof HTMLInputElement ? text.value : "";
+      if (value instanceof HTMLSelectElement && value.value) formula += "{" + value.value + "}";
+    }
+    const tail = builder.querySelector("[data-part-tail]");
+    formula += tail instanceof HTMLInputElement ? tail.value : "";
+    const preview = builder.querySelector("[data-formula-preview]");
+    if (preview) preview.textContent = formula;
+  };
+  const changed = (event) => {
+    const builder = event.target instanceof Element ? event.target.closest("[data-formula-builder]") : null;
+    if (builder) compose(builder);
+  };
+  document.addEventListener("input", changed);
+  document.addEventListener("change", changed);
+})();

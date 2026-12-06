@@ -190,12 +190,12 @@ fn migrations_118_and_119_give_every_page_an_address_name() {
 }
 
 #[test]
-fn migration_122_publishes_every_page_in_its_home_list_and_keeps_its_former_names() {
+fn migration_124_publishes_every_page_in_its_home_list_and_keeps_its_former_names() {
     // A content's id, state, `on_home` and `in_footer`.
     type PageColumns = (i64, Option<String>, Option<i64>, Option<i64>);
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
-    migrate_range(&mut connection, 60, 121, false).unwrap();
+    migrate_range(&mut connection, 60, 123, false).unwrap();
     connection
         .execute_batch(
             "INSERT INTO contents (id, kind, title, body, audience, published_on, updated_at, slug)
@@ -207,7 +207,7 @@ fn migration_122_publishes_every_page_in_its_home_list_and_keeps_its_former_name
              INSERT INTO branches (id, name) VALUES (1, 'Centro');",
         )
         .unwrap();
-    migrate_range(&mut connection, 121, 122, false).unwrap();
+    migrate_range(&mut connection, 123, 124, false).unwrap();
     let mut statement = connection
         .prepare("SELECT id, state, on_home, in_footer FROM contents ORDER BY id")
         .unwrap();

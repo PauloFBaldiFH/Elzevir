@@ -60,7 +60,7 @@ impl CoverId {
 }
 
 /// Where a cover came from (spec, item 1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CoverSource {
     /// Sent by the library, or brought by the Koha switch.
     Local,
@@ -69,6 +69,55 @@ pub enum CoverSource {
         /// Open Library's number for the cover.
         cover_number: i64,
     },
+    /// The picture of an Internet Archive item (spec, item 32).
+    InternetArchive {
+        /// The item's identifier.
+        identifier: ArchiveIdentifier,
+    },
+}
+
+/// The identifier of an Internet Archive item: 1 to 100 ASCII letters, digits, `.`, `-`
+/// or `_`, which is all the Archive allows, so it can be written into an address as it is.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct ArchiveIdentifier(String);
+
+impl ArchiveIdentifier {
+    /// The identifier `text`, when it is one.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let valid = (1..=100).contains(&text.len())
+            && text
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte));
+        valid.then(|| Self(text.to_owned()))
+    }
+
+    /// The identifier.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The item's page at the Archive.
+    #[must_use]
+    pub fn page_url(&self) -> String {
+        format!("https://archive.org/details/{}", self.0)
+    }
+}
+
+impl TryFrom<String> for ArchiveIdentifier {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        Self::parse(&text).ok_or("not an Internet Archive identifier")
+    }
+}
+
+impl From<ArchiveIdentifier> for String {
+    fn from(identifier: ArchiveIdentifier) -> Self {
+        identifier.0
+    }
 }
 
 /// The kinds of file a cover is kept as (spec, item 2).
@@ -426,6 +475,15 @@ pub enum CoverCommand {
         /// When.
         at: Timestamp,
     },
+    /// Keeps what a batch of searches without an ISBN found and with which values
+    /// (spec, items 30 and 31). A cover is kept only for an Instance that still has none
+    /// and no outside address.
+    Searched {
+        /// The searches.
+        results: Vec<crate::cover_lookup::search::Searched>,
+        /// When.
+        at: Timestamp,
+    },
     /// Replaces the covers an earlier switch brought from Koha with these
     /// (spec, item 16).
     MigrateKoha {
@@ -446,7 +504,20 @@ impl CoverCommand {
             Self::MakeMain { .. } => "covers.make_main",
             Self::RemoveLink { .. } => "covers.remove_link",
             Self::Looked { .. } => "covers.looked",
+            Self::Searched { .. } => "covers.searched",
             Self::MigrateKoha { .. } => "covers.migrate_koha",
+        }
+    }
+
+    /// How many covers the switch brings, or lookups or searches it keeps; 0 for the
+    /// other commands, which the audit log records one by one.
+    #[must_use]
+    pub const fn registration_rows(&self) -> usize {
+        match self {
+            Self::MigrateKoha { batch, .. } => batch.covers.len(),
+            Self::Looked { results, .. } => results.len(),
+            Self::Searched { results, .. } => results.len(),
+            _ => 0,
         }
     }
 
@@ -458,7 +529,7 @@ impl CoverCommand {
             | Self::Remove { instance, .. }
             | Self::MakeMain { instance, .. }
             | Self::RemoveLink { instance } => Some(*instance),
-            Self::Looked { .. } | Self::MigrateKoha { .. } => None,
+            Self::Looked { .. } | Self::Searched { .. } | Self::MigrateKoha { .. } => None,
         }
     }
 }
