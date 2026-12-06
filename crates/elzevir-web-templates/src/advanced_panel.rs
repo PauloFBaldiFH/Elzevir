@@ -90,6 +90,9 @@ pub struct KeptFilter {
     pub value: String,
     /// The chip's text: the facet's title and the value's name.
     pub label: String,
+    /// Whether it is the Repository scope's deposit filter, which has no chip and stays
+    /// when the filters are cleared (docs/specs/repository/deposit.md, stage 5, item 15).
+    pub scope: bool,
 }
 
 /// One option of a select: its value and the message key of its label.

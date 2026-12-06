@@ -269,6 +269,7 @@ fn items_are_added_and_listed_in_creation_order() {
         policy,
         call_number: Some("869.3 A848d".to_owned()),
         location: Some(stacks),
+        collection: None,
         status: ItemStatus::default(),
         due: None,
         movement: elzevir_app::catalog::Movement::Shelved,

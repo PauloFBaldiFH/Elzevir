@@ -244,6 +244,10 @@ fn results_page<'a>(
             items: row.items,
             available: row.available,
             cover: covers.get(&row.hit.instance).map(ShownCover::thumbnail_url),
+            sketch: covers
+                .get(&row.hit.instance)
+                .and_then(ShownCover::sketch)
+                .map(|sketch| sketch.as_str().to_owned()),
         })
         .collect();
     let t = &state.inner.i18n;
@@ -355,6 +359,8 @@ fn record_covers(state: &AppState, id: InstanceId) -> Vec<CoverLink> {
         .map(|cover| CoverLink {
             image: cover.id.url(),
             thumbnail: cover.id.thumbnail_url(),
+            size: (cover.width, cover.height),
+            sketch: cover.sketch.map(String::from),
         })
         .collect();
     if !kept.is_empty() {
@@ -368,6 +374,8 @@ fn record_covers(state: &AppState, id: InstanceId) -> Vec<CoverLink> {
         .map(|link| CoverLink {
             image: link.url(),
             thumbnail: link.thumbnail_url(),
+            size: CoverLink::USUAL_SIZE,
+            sketch: link.sketch().map(|sketch| sketch.as_str().to_owned()),
         })
         .into_iter()
         .collect()

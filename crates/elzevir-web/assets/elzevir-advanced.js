@@ -127,11 +127,14 @@ function chip(text, remove) {
   return button;
 }
 
-// The header bar is the catalog's only text box: in the Catalog scope it is row 1
-// (item 12). Before htmx brings the full header, the plain one has a scope select.
+// The header bar is the catalog's only text box: in the Catalog scope, and in the
+// Repository scope that is the same listing with a deposit filter (deposit.md, stage 5,
+// item 15), it is row 1 (item 12). Before htmx brings the full header, the plain one has a
+// scope select.
 function catalogScope() {
   const chosen = document.querySelector("#staff-bar input[name=escopo]:checked, #staff-bar select[name=escopo]");
-  return !(chosen instanceof HTMLInputElement || chosen instanceof HTMLSelectElement) || chosen.value === "acervo";
+  return !(chosen instanceof HTMLInputElement || chosen instanceof HTMLSelectElement)
+    || chosen.value === "acervo" || chosen.value === "repositorios";
 }
 
 function box() {
@@ -194,7 +197,9 @@ function filterChips() {
       box.checked = false;
     }),
   );
-  const kept = [...form.querySelectorAll("input[type=hidden][name=f]")].map((input) =>
+  // The Repository scope's deposit filter is the scope itself, shown by the strip's
+  // segmented buttons rather than as a chip (deposit.md, stage 5, item 15).
+  const kept = [...form.querySelectorAll("input[type=hidden][name=f]:not([data-scope])")].map((input) =>
     chip(input.dataset.label ?? input.value, () => input.remove()),
   );
   return [...checked, ...kept];
@@ -207,7 +212,7 @@ function clearButton() {
   button.textContent = form.dataset.labelClear ?? "";
   button.addEventListener("click", () => {
     for (const box of form.querySelectorAll("input[type=checkbox][name=f]")) box.checked = false;
-    for (const input of form.querySelectorAll("input[type=hidden][name=f]")) input.remove();
+    for (const input of form.querySelectorAll("input[type=hidden][name=f]:not([data-scope])")) input.remove();
     for (const input of form.querySelectorAll("input[name=year_from], input[name=year_to]")) input.value = "";
     changed();
   });
