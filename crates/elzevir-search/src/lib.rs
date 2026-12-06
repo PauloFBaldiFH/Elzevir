@@ -241,6 +241,9 @@ impl TantivyIndex {
                 document.add_text(field, value);
             }
         }
+        for key in fields::exact_keys(source) {
+            document.add_text(f.exact_key, key);
+        }
         for call_number in &source.call_numbers {
             document.add_text(f.call_number, call_number);
             document.add_text(f.call_number_key, call_number.to_lowercase());
@@ -958,6 +961,59 @@ mod tests {
             values(&counts, Facet::Subject),
             [("Estatística".to_owned(), 1)]
         );
+    }
+
+    #[test]
+    fn exact_field_matches_a_whole_value_and_approximate_forgives_typos() {
+        let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
+            title: title.to_owned(),
+            work_title: title.to_owned(),
+            main_contributor: Some(author.to_owned()),
+            contributors: vec![author.to_owned(), "Lins, Beatriz".to_owned()],
+            subjects: vec![subject.to_owned()],
+            ..document(instance, instance, None, &["por"], &["1"])
+        };
+        let index = indexed(vec![
+            SearchDocument {
+                series: vec!["Coleção Lanterna ; 3".to_owned()],
+                series_headings: vec!["Coleção Lanterna".to_owned()],
+                publisher: Some("Edições Rezende".to_owned()),
+                ..book(1, "Farol do norte", "Prado, Iolanda", "Poesia brasileira")
+            },
+            book(
+                2,
+                "Farol do norte e do sul",
+                "Nogueira, Caetano",
+                "Poesia brasileira -- História",
+            ),
+            SearchDocument {
+                notes: vec!["Inclui índice remissivo.".to_owned()],
+                ..book(3, "Jardim de inverno", "Machado, Teodora", "Botânica")
+            },
+        ]);
+        let rows = |field: &'static str, mode: &'static str, text: &'static str| {
+            found_by_rows(&index, &[("q", text), ("in", field), ("m", mode)])
+        };
+        // The whole value, without accents, case or punctuation; never a part of it.
+        assert_eq!(rows("title", "exact", "FAROL DO NORTE"), [1]);
+        assert_eq!(rows("title", "exact", "farol"), Vec::<i64>::new());
+        assert_eq!(rows("subject", "exact", "poesia brasileira"), [1]);
+        assert_eq!(rows("subject", "exact", "Poesia brasileira--Historia"), [2]);
+        // Any contributor, not only the main one; a series by its title or statement.
+        assert_eq!(rows("author", "exact", "lins beatriz"), [1, 2, 3]);
+        assert_eq!(rows("author", "exact", "Prado, Iolanda"), [1]);
+        assert_eq!(rows("series", "exact", "colecao lanterna"), [1]);
+        assert_eq!(rows("publisher", "exact", "edicoes rezende"), [1]);
+        // A field without whole values reads "exact" as every word.
+        assert_eq!(rows("note", "exact", "inclui"), [3]);
+        // Approximate: one error up to seven letters, two from eight, none up to three.
+        assert_eq!(rows("title", "approximate", "jardin"), [3]);
+        assert_eq!(rows("author", "approximate", "machdo"), [3]);
+        assert_eq!(rows("subject", "approximate", "botanika"), [3]);
+        assert_eq!(rows("any", "approximate", "farol nrote"), [1, 2]);
+        assert_eq!(rows("title", "approximate", "jardxyz"), Vec::<i64>::new());
+        assert_eq!(rows("title", "approximate", "sol"), Vec::<i64>::new());
+        assert_eq!(rows("title", "approximate", "sul"), [2]);
     }
 
     #[test]
