@@ -678,6 +678,8 @@ pub struct DigitalFile {
     /// Where it is shown in the browser, for PDF and images only
     /// (docs/specs/repository/deposit.md, stage 5, item 13).
     pub view_url: Option<String>,
+    /// How the record's panel shows it: `document` in a frame or `image`.
+    pub viewer: &'static str,
 }
 
 /// The page for a record that does not exist.
