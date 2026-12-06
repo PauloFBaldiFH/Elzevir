@@ -323,6 +323,7 @@ fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
         .filter_map(|(file, current)| {
             let current = current?;
             let version = current.version;
+            let shown = viewable_inline(&current.media_type);
             let url = format!(
                 "/repository/{:032x}/files/{:032x}/versions/{}",
                 version.deposit.0, version.file.0, version.seq
@@ -337,7 +338,12 @@ fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
                 },
                 format: file_format_badge(file_format(&current.media_type)),
                 size: size_text(t, current.bytes),
-                view_url: viewable_inline(&current.media_type).map(|_| format!("{url}?view=1")),
+                view_url: shown.map(|_| format!("{url}?view=1")),
+                viewer: if shown.is_some_and(|media_type| media_type.starts_with("image/")) {
+                    "image"
+                } else {
+                    "document"
+                },
                 download_url: url,
             })
         })

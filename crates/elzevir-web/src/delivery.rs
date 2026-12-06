@@ -118,13 +118,17 @@ pub(crate) fn respond(
         (header::X_CONTENT_TYPE_OPTIONS, "nosniff".to_owned()),
         (header::ACCEPT_RANGES, "bytes".to_owned()),
     ];
-    // An image cannot run scripts, and the sandbox keeps it that way; a sandboxed PDF can
-    // stop the browser's own viewer, so it keeps the policy every page has (item 13).
-    if shown.is_some_and(|media_type| media_type.starts_with("image/")) {
-        headers.push((
-            header::CONTENT_SECURITY_POLICY,
-            "sandbox; default-src 'none'; frame-ancestors 'none'".to_owned(),
-        ));
+    // A file shown inline opens in a panel of the record page, so only this site may frame
+    // it. An image cannot run scripts, and the sandbox keeps it that way; a sandboxed PDF
+    // can stop the browser's own viewer, so it gets none (item 13).
+    if let Some(media_type) = shown {
+        let policy = if media_type.starts_with("image/") {
+            "sandbox; default-src 'none'; frame-ancestors 'self'"
+        } else {
+            "default-src 'self'; frame-ancestors 'self'; form-action 'none'"
+        };
+        headers.push((header::CONTENT_SECURITY_POLICY, policy.to_owned()));
+        headers.push((header::X_FRAME_OPTIONS, "SAMEORIGIN".to_owned()));
     }
     let range = range.and_then(|value| value.to_str().ok());
     let (status, first, count) = match span(range, length) {
