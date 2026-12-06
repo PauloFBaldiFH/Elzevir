@@ -253,7 +253,7 @@ pub(crate) async fn set_due_notices(
             &fields,
             &format!(".{}", category.0),
             due_notices_of(&stored, *category),
-            state.phone.is_some(),
+            crate::due_notices::Boxes::of(&state),
         ) else {
             let shown = Shown {
                 branch: None,
@@ -366,7 +366,7 @@ async fn page(
                     crate::due_notices::form_of(
                         notices,
                         format!(".{}", id.0),
-                        state.phone.is_some(),
+                        crate::due_notices::Boxes::of(state),
                     ),
                 )
             })

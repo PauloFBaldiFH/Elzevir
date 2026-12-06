@@ -152,6 +152,18 @@ fn set_password(
     Ok(PatronOutput::PasswordSet(patron))
 }
 
+/// Gives a new category the suggestion message by e-mail: Koha sends the suggestion
+/// letters by e-mail to every reader (docs/specs/acquisitions/suggestions.md, item 24).
+fn suggestion_message(connection: &Connection, category: i64) -> rusqlite::Result<()> {
+    connection
+        .execute(
+            "INSERT INTO due_notice_preferences (category_id, kind, digest)
+             VALUES (?1, 'SUGGESTION', 0)",
+            [category],
+        )
+        .map(drop)
+}
+
 fn change_category(
     connection: &Connection,
     change: &CategoryChange,
@@ -179,8 +191,10 @@ fn change_category(
                     params![name, months, until],
                 )
                 .map_err(StoreError::from)?;
+            let category = connection.last_insert_rowid();
+            suggestion_message(connection, category).map_err(StoreError::from)?;
             Ok(PatronOutput::CategoryChanged(Some(PatronCategoryId(
-                connection.last_insert_rowid(),
+                category,
             ))))
         }
         CategoryChange::Update {
@@ -218,7 +232,8 @@ fn change_category(
                     "SELECT (SELECT count(*) FROM patrons WHERE category_id = ?1)
                           + (SELECT count(*) FROM circulation_rules WHERE category_id = ?1)
                           + (SELECT count(*) FROM overdue_notice_rules WHERE category_id = ?1)
-                          + (SELECT count(*) FROM due_notice_preferences WHERE category_id = ?1)
+                          + (SELECT count(*) FROM due_notice_preferences
+                             WHERE category_id = ?1 AND kind <> 'SUGGESTION')
                           + (SELECT count(*) FROM patron_fields WHERE category_id = ?1)",
                     [category.0],
                     |row| row.get(0),
@@ -231,6 +246,14 @@ fn change_category(
             connection
                 .execute(
                     "UPDATE returned_loans SET category_id = NULL WHERE category_id = ?1",
+                    [category.0],
+                )
+                .map_err(StoreError::from)?;
+            // Every category starts with the suggestion message (suggestions.md, item 24),
+            // so that one alone does not keep it; it goes with the category.
+            connection
+                .execute(
+                    "DELETE FROM due_notice_preferences WHERE category_id = ?1",
                     [category.0],
                 )
                 .map_err(StoreError::from)?;

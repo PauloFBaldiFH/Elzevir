@@ -1160,6 +1160,7 @@ due-notices-hold = E-mail quando uma reserva estiver disponível
 due-notices-hold-digest = Um e-mail para todas as reservas disponíveis no dia
 due-notices-checkout = E-mail a cada empréstimo e renovação no balcão
 due-notices-checkin = E-mail a cada devolução
+due-notices-suggestion = E-mail com a resposta da biblioteca a cada sugestão de aquisição
 due-notices-mobile = Mensagem no celular
 auto-renew-patron = Renovar automaticamente os empréstimos deste leitor
 auto-renew-own = Renovar meus empréstimos automaticamente

@@ -18,7 +18,7 @@ Task 8.2 is delivered in five parts:
 
 ## 1. Behavior
 
-1. **Messages.** The Elzevir has six messages a patron may want (Koha's `message_attributes`):
+1. **Messages.** The Elzevir has seven messages a patron may want: six of Koha's `message_attributes`, and the library's answer to a purchase suggestion, which Koha sends by e-mail to every reader without a preference ([suggestions](../acquisitions/suggestions.md), item 24):
 
    | Message | Koha | Digest | Days |
    |---|---|---|---|
@@ -28,6 +28,7 @@ Task 8.2 is delivered in five parts:
    | hold waiting | `Hold_Filled` | yes | no |
    | checkout | `Item_Checkout` | no | no |
    | check-in | `Item_Check_in` | no | no |
+   | purchase suggestion | none | no | no |
 
    Koha's other messages (interlibrary loans, recalls, the hold reminder and the expiry notice) belong to modules the Elzevir does not have yet.
 2. **Transports.** Each preference names its transports: e-mail, SMS, or both (Koha's `borrower_message_transport_preferences`). A preference with no transport is no preference. Koha's `phone` and `itiva` transports need telephone services the Elzevir does not have.
