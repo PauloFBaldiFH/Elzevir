@@ -280,11 +280,72 @@ fn the_factory_patterns_are_listed_with_their_formulas_and_samples() {
         assert!(rows.contains(&format!("<td>{formula}</td>")), "{formula}");
         assert!(rows.contains(&format!(">{sample}</td>")), "{sample}");
     }
-    // A factory row's form keeps the name and formula empty, with the standard ones shown.
+    // A factory row's form keeps the name empty, with the standard one shown, and builds
+    // the standard formula in parts.
     let form = request(address, "GET", &format!("{LIST}/1"), &serials, "");
-    assert!(form.contains("placeholder=\"No. {X}\""));
     assert!(form.contains("placeholder=\"Number\""));
+    assert!(form.contains("name=\"part_text\" value=\"No. \""));
+    assert!(form.contains("<option value=\"X\" selected>Counter X (Number)</option>"));
+    assert!(form.contains("<code data-formula-preview>No. {X}</code>"));
     assert!(form.contains("name=\"x_ceiling\" value=\"99999\""));
+    // Two spare rows follow the formula's one part, with nothing chosen.
+    assert_eq!(form.matches("class=\"serial-part\"").count(), 3);
+}
+
+#[test]
+fn the_builder_parts_make_the_formula_that_is_saved() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let serials = sign_in(address, "serials");
+    let token = csrf(&request(address, "GET", LIST, &serials, ""));
+    let mut fields = pattern_fields(&token, "0", "Estação e ano", "");
+    fields.retain(|(name, _)| *name != "formula");
+    fields.extend([
+        ("part_text", ""),
+        ("part_value", "Y"),
+        ("part_text", " de "),
+        ("part_value", "X"),
+        ("part_text", ""),
+        ("part_value", ""),
+        ("tail", "."),
+    ]);
+    let saved = post(address, &serials, LIST, &fields);
+    assert_status(&saved, 303);
+    let page = request(address, "GET", LIST, &serials, "");
+    assert!(page.contains("<td>{Y} de {X}.</td>"), "{page}");
+    assert!(page.contains(">Spring de 2026.</td>"), "{page}");
+    let edit = request(address, "GET", &format!("{LIST}/5"), &serials, "");
+    assert!(edit.contains("name=\"part_text\" value=\" de \""));
+    assert!(edit.contains("<option value=\"Y\" selected>Counter Y (Estação)</option>"));
+    assert!(edit.contains("name=\"tail\" value=\".\""));
+    // A factory row saves with its formula built again in parts.
+    let factory_form = request(address, "GET", &format!("{LIST}/1"), &serials, "");
+    let version = factory_form
+        .split_once("name=\"row_version\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0;
+    let unchanged = [
+        ("csrf", token.as_str()),
+        ("row_version", version),
+        ("name", ""),
+        ("part_text", "No. "),
+        ("part_value", "X"),
+        ("tail", ""),
+        ("x_add", "1"),
+        ("x_every", "1"),
+        ("x_ceiling", "99999"),
+        ("x_reset", "1"),
+    ];
+    assert_status(
+        &post(address, &serials, &format!("{LIST}/1"), &unchanged),
+        303,
+    );
+    let form = request(address, "GET", &format!("{LIST}/1"), &serials, "");
+    assert!(form.contains("<code data-formula-preview>No. {X}</code>"));
 }
 
 #[test]
@@ -311,7 +372,7 @@ fn a_pattern_is_previewed_created_edited_retired_and_deleted() {
     assert!(page.contains(">Spring 2026</td>"));
     let url = format!("{LIST}/5");
     let edit = request(address, "GET", &url, &serials, "");
-    assert!(edit.contains("value=\"{Y} {X}\""));
+    assert!(edit.contains("<code data-formula-preview>{Y} {X}</code>"));
     assert!(edit.contains("<option value=\"season\" selected>"));
     // A stale form is refused; a fresh one saves.
     let stale = pattern_fields(&token, "0", "Estação e ano", "{X} / {Y}");
@@ -359,7 +420,7 @@ fn bad_formulas_and_counters_are_refused_next_to_their_field() {
     let fields = pattern_fields(&token, "0", "Sintético", "{X}-{Z}");
     let refused = post(address, &serials, LIST, &fields);
     assert_status(&refused, 422);
-    let counter_z = refused.split_once("Counter Z").unwrap().1;
+    let counter_z = refused.split_once("<legend>Counter Z</legend>").unwrap().1;
     assert!(
         counter_z
             .split_once("</fieldset>")

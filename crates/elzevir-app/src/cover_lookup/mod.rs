@@ -34,11 +34,19 @@ pub enum OutsideSource {
     Google,
     /// Amazon: the server keeps the address.
     Amazon,
+    /// The Internet Archive, searched only for Instances without an ISBN: the server
+    /// keeps the image (spec, item 32).
+    InternetArchive,
 }
 
 impl OutsideSource {
     /// Every source, in the default order.
-    pub const ALL: [Self; 3] = [Self::OpenLibrary, Self::Google, Self::Amazon];
+    pub const ALL: [Self; 4] = [
+        Self::OpenLibrary,
+        Self::Google,
+        Self::Amazon,
+        Self::InternetArchive,
+    ];
 
     /// The name `elzevir.toml` uses.
     #[must_use]
@@ -47,16 +55,17 @@ impl OutsideSource {
             Self::OpenLibrary => "open_library",
             Self::Google => "google",
             Self::Amazon => "amazon",
+            Self::InternetArchive => "internet_archive",
         }
     }
 
     /// The host the reader's browser loads this source's covers from, which the page
-    /// security policy allows; `None` for Open Library, whose covers the server keeps
-    /// (spec, item 12).
+    /// security policy allows; `None` for Open Library and the Internet Archive, whose
+    /// covers the server keeps (spec, item 12).
     #[must_use]
     pub const fn image_host(self) -> Option<&'static str> {
         match self {
-            Self::OpenLibrary => None,
+            Self::OpenLibrary | Self::InternetArchive => None,
             Self::Google => Some("https://books.google.com"),
             Self::Amazon => Some("https://images-na.ssl-images-amazon.com"),
         }
@@ -572,6 +581,8 @@ pub fn look_up(
                     entry.found = amazon(fetch, &entry.isbn)?.map(FoundCover::Link);
                 }
             }
+            // The Archive is searched without an ISBN only (spec, item 32).
+            OutsideSource::InternetArchive => {}
         }
     }
     Ok(looked)

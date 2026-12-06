@@ -60,7 +60,7 @@ impl CoverId {
 }
 
 /// Where a cover came from (spec, item 1).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum CoverSource {
     /// Sent by the library, or brought by the Koha switch.
     Local,
@@ -69,6 +69,55 @@ pub enum CoverSource {
         /// Open Library's number for the cover.
         cover_number: i64,
     },
+    /// The picture of an Internet Archive item (spec, item 32).
+    InternetArchive {
+        /// The item's identifier.
+        identifier: ArchiveIdentifier,
+    },
+}
+
+/// The identifier of an Internet Archive item: 1 to 100 ASCII letters, digits, `.`, `-`
+/// or `_`, which is all the Archive allows, so it can be written into an address as it is.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub struct ArchiveIdentifier(String);
+
+impl ArchiveIdentifier {
+    /// The identifier `text`, when it is one.
+    #[must_use]
+    pub fn parse(text: &str) -> Option<Self> {
+        let valid = (1..=100).contains(&text.len())
+            && text
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"._-".contains(&byte));
+        valid.then(|| Self(text.to_owned()))
+    }
+
+    /// The identifier.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+
+    /// The item's page at the Archive.
+    #[must_use]
+    pub fn page_url(&self) -> String {
+        format!("https://archive.org/details/{}", self.0)
+    }
+}
+
+impl TryFrom<String> for ArchiveIdentifier {
+    type Error = &'static str;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        Self::parse(&text).ok_or("not an Internet Archive identifier")
+    }
+}
+
+impl From<ArchiveIdentifier> for String {
+    fn from(identifier: ArchiveIdentifier) -> Self {
+        identifier.0
+    }
 }
 
 /// The kinds of file a cover is kept as (spec, item 2).

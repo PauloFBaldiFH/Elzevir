@@ -55,7 +55,7 @@ pub(crate) fn keep(
         }
         match &looked.found {
             Some(FoundCover::Kept { cover, source }) => {
-                let id = add(connection, looked.instance, cover, *source, None, at)?;
+                let id = add(connection, looked.instance, cover, source.clone(), None, at)?;
                 settle(connection, looked.instance, &[id]).map_err(StoreError::from)?;
                 kept += 1;
             }
