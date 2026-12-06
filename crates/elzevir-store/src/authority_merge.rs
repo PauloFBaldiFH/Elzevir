@@ -7,7 +7,7 @@ use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
 use elzevir_app::commands::WriteRefusal;
-use elzevir_domain::catalog::{InstanceId, WorkId};
+use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId, WorkId};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::{record_changed, refused};
@@ -398,4 +398,52 @@ fn add_variants(
         held.push(heading);
     }
     Ok(())
+}
+
+/// How many Works name both authorities of `pair` (items 4 and 14).
+pub(crate) fn named_by_both(
+    connection: &Connection,
+    pair: MergedPair,
+) -> Result<usize, rusqlite::Error> {
+    let (sql, from, into) = match pair {
+        MergedPair::Agents { from, into } => (
+            "SELECT count(DISTINCT a.work_id) FROM contributions a
+             JOIN contributions b ON b.work_id = a.work_id
+             WHERE a.agent_id = ?1 AND b.agent_id = ?2",
+            from.0,
+            into.0,
+        ),
+        MergedPair::Subjects { from, into } => (
+            "SELECT count(DISTINCT a.work_id) FROM work_subjects a
+             JOIN work_subjects b ON b.work_id = a.work_id
+             WHERE a.subject_id = ?1 AND b.subject_id = ?2",
+            from.0,
+            into.0,
+        ),
+    };
+    let count: i64 = connection.query_row(sql, params![from, into], |row| row.get(0))?;
+    Ok(usize::try_from(count).unwrap_or_default())
+}
+
+/// The authority kept for `removed`: one row, since a later merge rewrites the earlier
+/// ones that led to the authority it removes (item 7, edge case 4).
+pub(crate) fn merged_into(
+    connection: &Connection,
+    removed: LinkedAuthority,
+) -> Result<Option<LinkedAuthority>, rusqlite::Error> {
+    let (class, id) = match removed {
+        LinkedAuthority::Agent(id) => (AGENT.name, id.0),
+        LinkedAuthority::Subject(id) => (SUBJECT.name, id.0),
+    };
+    let kept: Option<i64> = connection
+        .query_row(
+            "SELECT kept FROM authority_merges WHERE class = ?1 AND removed = ?2",
+            params![class, id],
+            |row| row.get(0),
+        )
+        .optional()?;
+    Ok(kept.map(|kept| match removed {
+        LinkedAuthority::Agent(_) => LinkedAuthority::Agent(AgentId(kept)),
+        LinkedAuthority::Subject(_) => LinkedAuthority::Subject(SubjectId(kept)),
+    }))
 }

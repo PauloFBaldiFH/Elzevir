@@ -57,6 +57,9 @@ pub enum Edit {
     /// An authority unlinked from Works (docs/specs/catalog/authorities.md, items 17 to
     /// 27).
     Unlink(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// Two authorities merged into one (docs/specs/catalog/authority-merge.md, items 1
+    /// to 16).
+    Merge(Box<crate::authority_merge::AuthorityMerge>),
     /// A Hub turned into a series (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
     /// A subject, and so every record that names it (docs/specs/catalog/authorities.md).

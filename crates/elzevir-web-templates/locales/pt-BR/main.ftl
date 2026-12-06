@@ -2826,6 +2826,49 @@ unlink-failed = Não foi possível desvincular a autoridade. Tente de novo.
 unlink-error-not-linked = Uma obra não cita mais esta autoridade. Recarregue a página.
 unlink-error-nothing = Escolha uma obra.
 
+## Fundir duas autoridades (docs/specs/catalog/authority-merge.md)
+merge-label = Fundir esta autoridade com outra
+merge-title = Fundir autoridade
+merge-removed = Sai
+merge-kept = Fica
+merge-choose = Escolha abaixo a autoridade que fica.
+merge-none-chosen = Nenhuma escolhida ainda
+merge-find-label = Autoridade que fica
+merge-placeholder = Nome ou variante
+merge-works = { $count ->
+    [one] 1 obra
+   *[other] { $count } obras
+}
+merge-usage = { $works ->
+    [one] 1 obra
+   *[other] { $works } obras
+} · { $records ->
+    [one] 1 registro
+   *[other] { $records } registros
+}
+merge-moves = { $works ->
+    [one] 1 obra
+   *[other] { $works } obras
+} e { $records ->
+    [one] 1 registro
+   *[other] { $records } registros
+} mudam.
+merge-both = { $count ->
+    [one] 1 obra cita as duas e fica com um vínculo só.
+   *[other] { $count } obras citam as duas e ficam com um vínculo só cada.
+}
+merge-variant = “{ $removed }” vira forma variante de “{ $kept }”, e a busca por esse nome continua achando estes registros.
+merge-deleted = A autoridade que sai é apagada, e os links para ela levam à que fica.
+merge-swap = Inverter
+merge-swap-label = Manter esta e tirar a outra
+merge-confirm = Fundir
+merge-stale = Outra pessoa alterou uma destas autoridades. Recarregue a página e tente de novo.
+merge-failed = Não foi possível fundir as autoridades. Tente de novo.
+merge-not-found = Nenhuma autoridade da mesma classe começa assim.
+merge-error-itself = Escolha outra autoridade: esta é a mesma.
+merge-error-kind = Só autoridades da mesma classe se fundem: pessoa com pessoa, tópico com tópico.
+merge-error-records = As duas têm registro de autoridade. Revise os dois registros antes de fundir.
+
 ## Hub que vira série (docs/specs/catalog/series.md)
 series-warning = Títulos diferentes no mesmo idioma: podem ser volumes de uma série.
 series-button = É uma série…

@@ -1153,6 +1153,18 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .card-unlink .badge-icon { width: 13px; height: 13px; }
 .card-unlink:hover, .card-unlink:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 .glance .card-unlink, .rail .card-unlink { display: none; }
+/* Merge into another authority, beside Unlink (authority-merge.md, items 13 and 14). */
+.merge-form .move-records .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
+.merge-decision { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; font-size: 0.85rem; }
+.merge-decision p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.merge-decision p:last-child { margin-bottom: 0; }
+.merge-swap { margin-left: 6px; font-size: 0.8rem; }
+/* A narrow authority block has three buttons beside its pill: the pill keeps only its
+   icon, which names the kind, and its text stays for screen readers. */
+@container (max-width: 15rem) {
+  .card-auth .card-top .entity-pill { font-size: 0; }
+  .card-auth .card-top .entity-pill .badge-icon { margin-right: 0; }
+}
 .unlink-form .move-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .unlink-form .move-item .badge-icon { flex: none; width: 16px; height: 16px; color: var(--auth-accent); }
 .unlink-works { display: grid; gap: 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; }

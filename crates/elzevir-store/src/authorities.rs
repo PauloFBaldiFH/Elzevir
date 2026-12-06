@@ -525,4 +525,22 @@ impl AuthorityReader for ElzevirStore {
             .read(|c| crate::authority_unlink::unlinking(c, authority, works))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
+
+    fn named_by_both(
+        &self,
+        pair: elzevir_app::authority_merge::MergedPair,
+    ) -> Result<usize, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_merge::named_by_both(c, pair))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn merged_into(
+        &self,
+        removed: elzevir_app::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<elzevir_app::authority_unlink::LinkedAuthority>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::authority_merge::merged_into(c, removed))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
 }

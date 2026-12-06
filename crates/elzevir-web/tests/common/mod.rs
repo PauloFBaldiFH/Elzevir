@@ -402,6 +402,11 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 first.version
             }
+            // Version 9 of the kept authority stands for one with its own record too.
+            Edit::Merge(merge) if merge.into_version == 9 => {
+                return Err(EditFailed::Refused(CatalogRefusal::MergeBothHaveRecords));
+            }
+            Edit::Merge(merge) => merge.from_version,
             Edit::HubToSeries(change) => change.version,
             Edit::Statements(edit) => edit.row_version,
             Edit::Agent(update) => {
@@ -490,6 +495,30 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
         &self,
         id: elzevir_domain::catalog::AgentId,
     ) -> Result<Option<elzevir_app::authorities::AgentView>, CatalogReadError> {
+        let other = |heading: &str, kind| elzevir_app::authorities::AgentView {
+            id,
+            kind,
+            heading: heading.to_owned(),
+            version: 1,
+            works: 1,
+            instances: 1,
+            identifiers: Vec::new(),
+        };
+        match id.0 {
+            2 => {
+                return Ok(Some(other(
+                    "Assunção, Maria",
+                    elzevir_domain::catalog::AgentKind::Person,
+                )));
+            }
+            3 => {
+                return Ok(Some(other(
+                    "Academia de Exemplo",
+                    elzevir_domain::catalog::AgentKind::Organization,
+                )));
+            }
+            _ => {}
+        }
         Ok((id.0 == 1).then(|| elzevir_app::authorities::AgentView {
             id,
             kind: elzevir_domain::catalog::AgentKind::Person,
@@ -571,6 +600,30 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
             heading: heading.to_owned(),
             works: works.iter().filter_map(|work| named(*work)).collect(),
         }))
+    }
+
+    /// Agents 1 and 2 share Work 1.
+    fn named_by_both(
+        &self,
+        _pair: elzevir_app::authority_merge::MergedPair,
+    ) -> Result<usize, CatalogReadError> {
+        Ok(1)
+    }
+
+    /// A merge removed agent 9 and subject 9, keeping agent 1 and subject 1.
+    fn merged_into(
+        &self,
+        removed: elzevir_app::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<elzevir_app::authority_unlink::LinkedAuthority>, CatalogReadError> {
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        use elzevir_domain::catalog::{AgentId, SubjectId};
+        Ok(match removed {
+            LinkedAuthority::Agent(id) if id.0 == 9 => Some(LinkedAuthority::Agent(AgentId(1))),
+            LinkedAuthority::Subject(id) if id.0 == 9 => {
+                Some(LinkedAuthority::Subject(SubjectId(1)))
+            }
+            _ => None,
+        })
     }
 }
 
@@ -846,6 +899,16 @@ fn batch_refusal(
 }
 
 /// What the fake editor answers to an accepted edit.
+/// A merge changes Work 1.
+fn merged(
+    merge: &elzevir_app::authority_merge::AuthorityMerge,
+) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::AuthoritiesMerged {
+        kept: merge.pair.into(),
+        works: vec![WorkId(1)],
+    }
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
@@ -906,6 +969,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         Edit::Unlink(unlink) => CatalogOutput::AuthorityUnlinked {
             works: unlink.works.iter().map(|w| w.work).collect(),
         },
+        Edit::Merge(merge) => merged(merge),
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {
             instances: change.instances.clone(),
             items: change.instances.len() * 2,

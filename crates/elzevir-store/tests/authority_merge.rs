@@ -7,6 +7,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::authorities::AuthorityReader;
 use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
 use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{
@@ -391,6 +392,15 @@ fn a_work_naming_both_keeps_one_contribution_per_role_with_both_marks() {
         agent(&store, "Ribeyro, Lia"),
         agent(&store, "Ribeiro, Lia, 1950-"),
     );
+    let pair = MergedPair::Agents {
+        from: removed,
+        into: kept,
+    };
+    assert_eq!(
+        store.named_by_both(pair).unwrap(),
+        1,
+        "the dialog's count (item 14)"
+    );
 
     merge(&store, agents(removed, kept, &store)).unwrap();
 
@@ -478,6 +488,20 @@ fn subjects_merge_with_their_identifiers_and_chain_their_redirects() {
             cultivo.0
         );
     }
+    for removed in [hortas, horticultura] {
+        assert_eq!(
+            store
+                .merged_into(LinkedAuthority::Subject(removed))
+                .unwrap(),
+            Some(LinkedAuthority::Subject(cultivo))
+        );
+    }
+    assert_eq!(
+        store
+            .merged_into(LinkedAuthority::Subject(cultivo))
+            .unwrap(),
+        None
+    );
     let view = store.instance(instance).unwrap().unwrap();
     assert_eq!(view.subject_variants, ["Horticultura", "Hortas"]);
     let suggested = store.subjects("hortas", 10).unwrap();
