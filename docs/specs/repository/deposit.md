@@ -319,11 +319,22 @@ versions, audit, backup and the publication rules do not change.
     informative note that the files are a digital copy of a printed edition.
     The note blocks nothing and asks for no other Instance (Paulo,
     2026-12-06).
-19. **Deposit screen.** It uses the staff cards. Each file is a card with its
-    label, role, access, format, size and current version. Its versions are a
-    table, newest first, with date, operator, size and the actions "Download"
-    and "Withdraw" on each row. No action asks for a typed version number.
-    Uploading keeps the operation key and expected revision of stage 4c.
+19. **Deposit screen.** It uses the staff cards. A head card carries the
+    Instance's title, the deposit's state, the hidden-Instance note, the link
+    to the public page of a published deposit, and "Publish" or "Withdraw
+    deposit". Each file is a card with its label, role, access, and the
+    format, size and number of its current version, in the order of item 9.
+    Its versions are a table, newest first, with number, upload date and time
+    in the library's time zone, the operator's login, file name, size and
+    status (current, older or withdrawn), and the actions "Download" and
+    "Withdraw" on each row. Every version can be downloaded, withdrawn ones
+    included (stage 4c). "Withdraw" opens a confirmation in the row and is
+    absent from withdrawn versions; on the current public primary file of a
+    published deposit the confirmation also offers withdrawing the deposit,
+    which stage 4c requires. A file without versions says so. On a narrow
+    screen each row becomes a block with its column names. No action asks for
+    a typed version number. Uploading keeps the operation key and expected
+    revision of stage 4c, and adding files and collections keep their forms.
 
 ### Index
 

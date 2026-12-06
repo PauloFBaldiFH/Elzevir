@@ -2047,6 +2047,72 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .digital-manage { align-self: flex-start; margin-left: 0; }
 .digital-offer { display: contents; }
 .catalog-notice { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--hub-border); border-radius: 10px; background: var(--hub-bg); }
+/* The deposit screen in staff cards (deposit.md, stage 5, item 19). */
+main:has(.deposit-desk) { max-width: 64rem; }
+.deposit-desk { max-width: 60rem; }
+.desk-card { margin: 0 0 14px; padding: 14px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); min-width: 0; }
+.desk-eyebrow { margin: 0 0 2px; font-size: 0.8rem; font-weight: 700; color: var(--elzevir-color-muted); }
+.desk-head h1 { margin: 0; font-size: 1.35rem; }
+.desk-head-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.desk-state { padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; background: var(--elzevir-color-bg); color: var(--elzevir-color-muted); }
+.desk-state-desk-published { background: var(--elzevir-color-available-bg); color: var(--elzevir-color-available-text); }
+.desk-state-desk-withdrawn { background: var(--elzevir-color-out-bg); color: var(--elzevir-color-out-text); }
+.desk-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+.desk-actions form { margin: 0; }
+.deposit-desk a.tool-btn { text-decoration: none; color: var(--elzevir-color-text); }
+.deposit-desk .tool-btn { cursor: pointer; }
+.desk-primary-btn { height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); font: inherit; font-weight: 700; cursor: pointer; }
+.desk-file-head h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.desk-file-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 10px; font-size: 0.85rem; }
+.desk-pill { padding: 1px 9px; border: 1px solid var(--elzevir-color-border); border-radius: 999px; font-weight: 600; }
+.desk-pill-staff { border-color: var(--elzevir-color-warning-text); color: var(--elzevir-color-warning-text); }
+.desk-file-format { color: var(--elzevir-color-muted); }
+.desk-file-format .badge-icon { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
+.desk-empty { margin: 0 0 10px; padding: 10px 12px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 9px; color: var(--elzevir-color-muted); font-size: 0.9rem; }
+/* No overflow box: the withdrawal confirmation floats over the rows below it. */
+.desk-scroll { border: 1px solid var(--elzevir-color-border); border-radius: 10px; }
+.desk-versions { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+.desk-versions th, .desk-versions td { padding: 7px 10px; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--elzevir-color-border); }
+.desk-versions thead th { font-size: 0.76rem; font-weight: 700; color: var(--elzevir-color-muted); white-space: nowrap; }
+.desk-versions tbody tr:last-child > * { border-bottom: 0; }
+.desk-versions .desk-number, .desk-versions tbody th { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.desk-versions .desk-when { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.desk-versions .desk-name { overflow-wrap: anywhere; min-width: 8rem; }
+.desk-status { padding: 1px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 700; white-space: nowrap; background: var(--elzevir-color-bg); color: var(--elzevir-color-muted); }
+.desk-status-current .desk-status { background: var(--elzevir-color-available-bg); color: var(--elzevir-color-available-text); }
+.desk-status-withdrawn .desk-status { background: var(--elzevir-color-out-bg); color: var(--elzevir-color-out-text); }
+.desk-status-withdrawn td:not(.desk-row-actions), .desk-status-withdrawn th { color: var(--elzevir-color-muted); }
+.desk-versions td.desk-row-actions { width: 1%; white-space: nowrap; }
+.desk-row-buttons { display: flex; flex-wrap: nowrap; justify-content: flex-end; align-items: flex-start; gap: 6px; }
+.desk-row-actions .tool-btn { height: 30px; }
+.desk-withdraw > summary { list-style: none; }
+.desk-withdraw > summary::-webkit-details-marker { display: none; }
+.desk-withdraw[open] > summary { border-color: var(--elzevir-color-error); color: var(--elzevir-color-error); }
+.desk-withdraw { position: relative; }
+.desk-withdraw form { position: absolute; right: 0; top: calc(100% + 6px); z-index: 4; display: grid; justify-items: start; gap: 8px; width: 17rem; margin: 0; padding: 10px 12px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-surface); box-shadow: 0 8px 24px rgba(15, 23, 42, 0.16); font-size: 0.82rem; white-space: normal; }
+.desk-withdraw label { display: flex; gap: 6px; align-items: flex-start; }
+.desk-danger { height: 30px; padding: 0 10px; border: 1px solid var(--elzevir-color-error); border-radius: 9px; background: transparent; color: var(--elzevir-color-error); font: inherit; font-weight: 700; cursor: pointer; }
+.desk-upload, .desk-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 10px; margin: 12px 0 0; }
+.desk-upload label { max-width: 100%; }
+.desk-upload input[type=file] { width: 100%; min-width: 0; box-sizing: border-box; }
+.desk-upload label, .desk-fields label { display: grid; gap: 3px; font-size: 0.85rem; font-weight: 600; min-width: 0; }
+.desk-fields input, .desk-fields select { min-height: 36px; padding: 6px 9px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-weight: 400; }
+.desk-fields .form-hint { flex-basis: 100%; margin: 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.desk-add h3 { margin: 0; font-size: 1rem; }
+.desk-joined { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.desk-joined:empty { display: none; }
+.desk-collections .desk-fields:first-of-type { margin-top: 10px; }
+@media (max-width: 40rem) {
+  .desk-versions, .desk-versions tbody, .desk-versions tr, .desk-versions tbody th, .desk-versions td { display: block; }
+  .desk-versions thead { display: none; }
+  .desk-versions tbody tr { padding: 8px 12px; border-bottom: 1px solid var(--elzevir-color-border); }
+  .desk-versions tbody tr:last-child { border-bottom: 0; }
+  .desk-versions tbody th, .desk-versions td, .desk-versions .desk-number { padding: 2px 0; border: 0; text-align: left; white-space: normal; }
+  .desk-versions [data-label]::before { content: attr(data-label) ": "; font-weight: 600; color: var(--elzevir-color-muted); }
+  .desk-versions td.desk-row-actions { width: auto; padding-top: 6px; }
+  .desk-row-buttons { justify-content: flex-start; }
+  .desk-withdraw form { position: static; width: auto; margin-top: 6px; box-shadow: none; }
+}
 /* Serial numbering patterns (docs/specs/serials/frequencies-and-patterns.md, item 18). */
 .serial-admin textarea { font-family: inherit; font-size: inherit; }
 .serial-builder { margin: 10px 0 0; padding: 10px 14px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 10px; min-width: 0; }

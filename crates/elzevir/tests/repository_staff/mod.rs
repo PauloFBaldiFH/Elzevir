@@ -157,16 +157,9 @@ fn prepare_files_and_collections(browser: &Browser, path: &str, csrf: &str) {
         303,
     );
 }
-#[test]
-fn staff_manage_versions_while_the_server_holds_the_institution() {
-    let fixture = institution();
-    accounts(fixture.path());
-    let (server, host, _) = start_http(fixture.path());
-    let mut browser = Browser::new(host);
-    browser.sign_in("reader");
-    status(&browser.request(ROOT, None), 403);
-    browser.sign_in("cataloguer");
-    // The deposit screen is reached from the Instance (deposit.md, stage 5, item 16).
+/// Reaches the deposit screen from the Instance (deposit.md, stage 5, item 16) and starts
+/// its draft, twice; answers the deposit's address and the session's form token.
+fn start_deposit(browser: &Browser) -> (String, String) {
     let lookup = "/equipe/acervo/instancia/1/deposito";
     let moved = browser.request(&format!("{ROOT}?instance=1"), None);
     status(&moved, 308);
@@ -182,12 +175,27 @@ fn staff_manage_versions_while_the_server_holds_the_institution() {
     assert_eq!(browser.request(lookup, None).headers()["location"], path);
     // Starting it again opens the same deposit.
     assert_eq!(browser.change(lookup, csrf, "").headers()["location"], path);
+    (path.to_owned(), csrf.to_owned())
+}
+
+#[test]
+fn staff_manage_versions_while_the_server_holds_the_institution() {
+    let fixture = institution();
+    accounts(fixture.path());
+    let (server, host, _) = start_http(fixture.path());
+    let mut browser = Browser::new(host);
+    browser.sign_in("reader");
+    status(&browser.request(ROOT, None), 403);
+    browser.sign_in("cataloguer");
+    let (path, csrf) = start_deposit(&browser);
+    let (path, csrf) = (path.as_str(), csrf.as_str());
     let (_, deposit) = path.rsplit_once('/').unwrap();
     let public = format!("/repository/{deposit}");
     status(&browser.request(&public, None), 404);
     prepare_files_and_collections(&browser, path, csrf);
     let page = browser.request(path, None);
-    assert!(page.body().contains("<li>Theses</li>"));
+    assert!(page.body().contains("<li class=\"desk-pill\">Theses</li>"));
+    assert!(page.body().contains("No version uploaded yet."));
     let file = page
         .body()
         .split_once("/upload\"")
@@ -229,6 +237,12 @@ fn staff_manage_versions_while_the_server_holds_the_institution() {
     status(&send(csrf, next, "0", "revised", end), 409);
     status(&send(csrf, next, "1", "revised", end), 303);
     status(&browser.change(path, csrf, "action=publish"), 303);
+    history(
+        &browser,
+        path,
+        file,
+        &[("2", "current", true), ("1", "older", false)],
+    );
     status(&browser.request(&public, None), 200);
     status(
         &browser.request(&format!("{public}/files/{file}/versions/1"), None),
@@ -246,6 +260,12 @@ fn staff_manage_versions_while_the_server_holds_the_institution() {
         303,
     );
     status(&browser.request(&public, None), 410);
+    history(
+        &browser,
+        path,
+        file,
+        &[("2", "withdrawn", false), ("1", "older", false)],
+    );
     assert_eq!(
         browser
             .request(&format!("{path}/files/{file}/download?seq=2"), None)
@@ -256,6 +276,34 @@ fn staff_manage_versions_while_the_server_holds_the_institution() {
     status(&browser.request(&download, None), 403);
     drop(server);
     verify_audit(fixture.path());
+}
+
+/// The file's version table on the deposit screen (deposit.md, stage 5, item 19): newest
+/// first, each row with its status, uploader and its own download, and a withdrawal only
+/// for versions still in force, asking to withdraw the deposit too on the current public
+/// primary file of a published deposit. No form asks for a typed version number.
+fn history(browser: &Browser, path: &str, file: &str, expected: &[(&str, &str, bool)]) {
+    let page = browser.request(path, None);
+    let body = page.body();
+    assert!(!body.contains("type=\"number\""), "{body}");
+    let rows: Vec<&str> = body
+        .split("<tr class=\"desk-version ")
+        .skip(1)
+        .map(|row| row.split_once("</tr>").unwrap().0)
+        .collect();
+    assert_eq!(rows.len(), expected.len(), "{body}");
+    for (row, (seq, status, together)) in rows.iter().zip(expected) {
+        assert!(row.starts_with(&format!("desk-status-{status}\"")), "{row}");
+        assert!(row.contains(&format!(">{seq}</th>")), "{row}");
+        assert!(row.contains(">cataloguer</td>"), "{row}");
+        assert!(
+            row.contains(&format!("{path}/files/{file}/download?seq={seq}\"")),
+            "{row}"
+        );
+        let withdrawable = *status != "withdrawn";
+        assert_eq!(row.contains("value=\"retire\""), withdrawable, "{row}");
+        assert_eq!(row.contains("name=\"together\""), *together, "{row}");
+    }
 }
 
 fn verify_audit(path: &Path) {
