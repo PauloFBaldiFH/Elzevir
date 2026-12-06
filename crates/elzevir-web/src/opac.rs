@@ -146,6 +146,9 @@ struct SearchParams {
     /// The rows joined, unless they are the plain search box.
     advanced: Option<FieldQuery>,
     filters: Vec<Filter>,
+    /// What the index is given: `filters`, with the published deposits in the Repository
+    /// scope (deposit.md, stage 5, item 22).
+    searched: Vec<Filter>,
     years: Option<YearRange>,
     sort: Option<Sort>,
     /// Whether the advanced search panel opens shown (`advanced=1`, item 38).
@@ -153,7 +156,9 @@ struct SearchParams {
 }
 
 impl SearchParams {
-    fn from_pairs(pairs: &[(String, String)]) -> Self {
+    /// The search of `pairs`; the Repository scope only when the institution has a
+    /// `repository`.
+    fn from_pairs(pairs: &[(String, String)], repository: bool) -> Self {
         let last = |name: &str| {
             pairs
                 .iter()
@@ -172,21 +177,42 @@ impl SearchParams {
             .map(DigitalCollectionId);
         let rows = Rows::from_pairs(pairs, false);
         let advanced = if rows.is_box() { None } else { rows.query() };
+        let scope = last("escopo")
+            .map(OpacScope::from_key)
+            .filter(|scope| repository || *scope == OpacScope::Catalog)
+            .unwrap_or_default();
+        let shelf = scope == OpacScope::Repository;
+        // Only the listing's facets filter the catalog (advanced-search.md, item 35); the
+        // Repository scope adds its own, never the deposit state (deposit.md, stage 5,
+        // item 22).
+        let filters: Vec<Filter> = facets::filters_of(pairs)
+            .into_iter()
+            .filter(|filter| {
+                Facet::ALL.contains(&filter.facet)
+                    || shelf && Facet::REPOSITORY.contains(&filter.facet)
+            })
+            .collect();
+        let published = Filter {
+            facet: Facet::Deposit,
+            value: "published".to_owned(),
+        };
+        let searched = filters
+            .iter()
+            .cloned()
+            .chain(shelf.then_some(published))
+            .collect();
         Self {
             q: last("q").unwrap_or_default().to_owned(),
             // A page that is not a number is read as the first one.
             page: last("page")
                 .and_then(|page| page.parse::<usize>().ok())
                 .unwrap_or(1),
-            scope: last("escopo").map(OpacScope::from_key).unwrap_or_default(),
+            scope,
             collection,
             rows,
             advanced,
-            // Only the listing's facets filter the catalog (advanced-search.md, item 35).
-            filters: facets::filters_of(pairs)
-                .into_iter()
-                .filter(|filter| Facet::ALL.contains(&filter.facet))
-                .collect(),
+            filters,
+            searched,
             years: facets::years_of(pairs),
             sort: last(facets::SORT_PARAM).and_then(Sort::from_name),
             advanced_open: last("advanced") == Some("1"),
@@ -203,22 +229,25 @@ impl SearchParams {
         }
     }
 
-    /// What the index is asked, as the OPAC's search asks it (item 35).
+    /// What the index is asked, as the OPAC's search asks it (item 35), for the counts.
     fn query(&self) -> SearchQuery<'_> {
         let refined = self.refined();
         SearchQuery {
             text: if refined.rows.is_some() { "" } else { &self.q },
             rows: refined.rows,
-            filters: refined.filters,
+            filters: &self.searched,
             years: refined.years,
             sort: refined.sort,
         }
     }
 
-    /// The search as its chips and links carry it.
+    /// The search as its chips and links carry it, in its scope.
     fn asked(&self) -> facets::Asked<'_> {
         facets::Asked {
-            path: facets::OPAC_SEARCH,
+            path: match self.scope {
+                OpacScope::Catalog => facets::OPAC_SEARCH,
+                OpacScope::Repository => facets::OPAC_REPOSITORY,
+            },
             query: &self.rows.first.text,
             rows: &self.rows,
             filters: &self.filters,
@@ -235,7 +264,7 @@ pub(crate) async fn search(
     headers: HeaderMap,
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
-    let params = SearchParams::from_pairs(&pairs);
+    let params = SearchParams::from_pairs(&pairs, state.repository.is_some());
     let ports = state.inner.opac.clone();
     let repository = state
         .repository
@@ -254,16 +283,13 @@ pub(crate) async fn search(
             refined: params.refined(),
         };
         let results = opac::search(&*ports.index, &*ports.catalog, reader, &asked)?;
-        // The advanced search panel and its counts belong to the Catalog scope (item 38),
-        // with the names of places and collections for its values and the chips.
-        let panel = if results.scope == OpacScope::Catalog {
-            Some((
-                ports.index.facets(&params.query(), SearchScope::Public)?,
-                ports.catalog.codes()?,
-            ))
-        } else {
-            None
-        };
+        // The advanced search panel and its counts, in both scopes (deposit.md, stage 5,
+        // item 22), with the names of places and collections for its values and the chips.
+        let counts = ports.index.facets(&params.query(), SearchScope::Public)?;
+        let mut codes = ports.catalog.codes()?;
+        codes.digital_collections =
+            facets::digital_collection_names(reader, Some(&counts), &params.filters)?;
+        let panel = Some((counts, codes));
         // Covers that cannot be read leave the placeholders (covers.md, item 9).
         let instances: Vec<InstanceId> = results.rows.iter().map(|row| row.hit.instance).collect();
         let covers = covers
@@ -297,8 +323,9 @@ pub(crate) async fn count(
     Query(pairs): Query<Vec<(String, String)>>,
 ) -> Response {
     let index = Arc::clone(&state.inner.opac.index);
+    let repository = state.repository.is_some();
     let counted = tokio::task::spawn_blocking(move || {
-        let params = SearchParams::from_pairs(&pairs);
+        let params = SearchParams::from_pairs(&pairs, repository);
         index.facets(&params.query(), SearchScope::Public)
     })
     .await;
@@ -348,7 +375,7 @@ fn refinement(
     };
     let clear_url = (!chips.is_empty()).then(|| {
         facets::Asked {
-            path: facets::OPAC_SEARCH,
+            path: asked.path,
             query: &params.q,
             rows: &words,
             filters: &[],

@@ -2,7 +2,7 @@
 {% block title %}{{ t.get("opac-results-title") }}{% endblock %}
 {% block head %}{% if panel.is_some() %}<script type="module" src="/static/elzevir-advanced.js"></script>{% endif %}{% endblock %}
 {% block search_value %}{{ query }}{% endblock %}
-{% block filter_hidden %}{% if repository %} hidden{% endif %}{% endblock %}
+{% block filter_href %}/search?{% if repository %}escopo=repositorios&amp;{% endif %}advanced=1{% endblock %}
 {# The bar's text is row 1 of the advanced search, carrying the rest of it (docs/specs/catalog/advanced-search.md, items 12 and 38). #}
 {% block search_kept %}{% for (name, value) in kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endblock %}
 {% block scope_chip %}<span class="active-scope tone-catalog" id="opac-scope-label" aria-hidden="true"><svg class="ico" focusable="false"><use href="/static/elzevir-icons.svg#{% if repository %}mod-repositories{% else %}bar-catalog{% endif %}"></use></svg><span>{% if repository %}{{ t.get("opac-scope-repository") }}{% else %}{{ t.get("opac-scope") }}{% endif %}</span></span>{% endblock %}

@@ -123,29 +123,10 @@ pub(crate) fn panel(
         .chain(deposit_group(asked, t, codes).filter(|_| staff))
         .chain(repository)
         .collect();
-    // The OPAC never reads a deposit filter (deposit.md, stage 5, item 22), and the staff's
-    // is its group.
-    let hidden = asked
-        .filters
-        .iter()
-        .filter(|filter| {
-            !GROUPS.contains(&filter.facet)
-                && !REPOSITORY_GROUPS.contains(&filter.facet)
-                && filter.facet != Facet::Deposit
-        })
-        .map(|filter| KeptFilter {
-            name: facets::FILTER_PARAM.to_owned(),
-            value: format!("{}:{}", filter.facet.name(), filter.value),
-            label: format!(
-                "{}: {}",
-                t.get(facets::title_key(filter.facet)),
-                facets::label(filter.facet, &filter.value, t, codes)
-            ),
-        })
-        .collect();
+    let (action, hidden) = hidden_fields(asked, t, codes);
     let year = |end: Option<u16>| end.map(|year| year.to_string()).unwrap_or_default();
     // Clearing keeps the Repository scope's deposit filter (deposit.md, stage 5, item 15).
-    let scope: Vec<Filter> = asked
+    let deposit: Vec<Filter> = asked
         .filters
         .iter()
         .filter(|filter| filter.facet == Facet::Deposit)
@@ -155,19 +136,21 @@ pub(crate) fn panel(
         path: asked.path,
         query: "",
         rows: &elzevir_app::advanced_search::Rows::default(),
-        filters: &scope,
+        filters: &deposit,
         years: None,
         sort: None,
     };
     AdvancedPanel {
         open,
-        action: asked.path,
+        action,
         count_url: if staff { STAFF_COUNT } else { OPAC_COUNT },
         bar: if staff { "#staff-bar" } else { "#opac-bar" },
         // The staff's Repository scope is the same listing with a deposit filter; the
-        // OPAC's is a search of its own (advanced-search.md, item 38).
+        // OPAC's has a panel of its own (deposit.md, stage 5, item 22).
         scopes: if staff {
             "acervo repositorios"
+        } else if asked.path == facets::OPAC_REPOSITORY {
+            "repositorios"
         } else {
             "acervo"
         },
@@ -207,6 +190,42 @@ pub(crate) fn panel(
         clear_url: format!("{}&advanced=1", emptied.url()),
         close_url: asked.url(),
     }
+}
+
+/// Where the panel searches, and what it sends besides its controls: the filters of facets
+/// it has no group for, named for their chips, and the OPAC's Repository scope, a parameter
+/// of its address (deposit.md, stage 5, item 22). The OPAC never reads a deposit filter,
+/// and the staff's is its group.
+fn hidden_fields(asked: Asked<'_>, t: &I18n, codes: &CodeLists) -> (&'static str, Vec<KeptFilter>) {
+    let (action, scope) = asked.path.split_once('?').unwrap_or((asked.path, ""));
+    let scoped = scope
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .map(|(name, value)| KeptFilter {
+            name: name.to_owned(),
+            value: value.to_owned(),
+            label: String::new(),
+        });
+    let hidden = asked
+        .filters
+        .iter()
+        .filter(|filter| {
+            !GROUPS.contains(&filter.facet)
+                && !REPOSITORY_GROUPS.contains(&filter.facet)
+                && filter.facet != Facet::Deposit
+        })
+        .map(|filter| KeptFilter {
+            name: facets::FILTER_PARAM.to_owned(),
+            value: format!("{}:{}", filter.facet.name(), filter.value),
+            label: format!(
+                "{}: {}",
+                t.get(facets::title_key(filter.facet)),
+                facets::label(filter.facet, &filter.value, t, codes)
+            ),
+        })
+        .chain(scoped)
+        .collect();
+    (action, hidden)
 }
 
 /// The deposit state of the staff's Repository scope as one choice among every state and

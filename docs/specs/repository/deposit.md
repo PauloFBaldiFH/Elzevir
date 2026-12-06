@@ -380,10 +380,18 @@ versions, audit, backup and the publication rules do not change.
       chip; one no longer registered shows its ID. In the Catalog scope the
       Repository's menus are left out, because their facets are counted only
       with a `deposit` filter (item 20).
-    - **OPAC.** The Repository scope's panel (second PR of this item) searches
-      published deposits with the rows, the year range, the sort and the
-      digital collection and file format menus. It never offers the state:
-      every `deposit` value reads as `published` (item 20).
+    - **OPAC.** The bar's filter icon is shown in both scopes and leads to
+      the scope chosen: `/search?escopo=repositorios&advanced=1` in the
+      Repository scope. Its panel searches published deposits with the rows,
+      the year range, the sort, the catalog's menus and the digital collection
+      and file format menus, and its live count is `GET /search/contagem`
+      with `escopo=repositorios`. The scope travels with the panel as a
+      hidden field and stays in the chips' and pages' links. Several digital
+      collections keep a deposit in any of them, also when SQLite confirms
+      each hit (item 6). The panel never offers the state, and a `deposit`
+      filter typed into the address is dropped: the scope already keeps
+      published deposits only (item 20). When the institution has no
+      repository, the scope is the Catalog's.
 
 ### BIBFRAME and interchange
 
