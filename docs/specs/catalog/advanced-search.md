@@ -1,0 +1,59 @@
+# Advanced catalog search
+
+> Status: task 9.10, part a, in four steps: a1 (filters: OR inside a facet and a year range), a2 (rows and sort), a3 (the screen), a4 (oracle proof and benchmark). Based on the [study](../../architecture/advanced-search-study.md) Paulo approved on 2026-12-06 (PR #494), [doc 03](../../architecture/03-reconstruction-strategy.md) row 9.10, [search](search.md), [facets](facets.md) and [listing](listing.md). Parts b and c get their own sections when they start.
+
+## 1. Behavior (part a)
+
+### Filters (step a1)
+
+1. **OR inside a facet, AND between facets.** Two values of one facet ask for families with either (`language=por` and `language=spa`: Portuguese or Spanish); values of different facets must all hold. This replaces [facets](facets.md) item 4, where two values of one facet were combined with AND, in the strip and in the panel alike. Koha combines the values of one advanced search tab the same way (`Koha::SearchEngine::Elasticsearch::QueryBuilder::_join_queries`).
+2. **A facet's counts leave out its own filters.** With `language=por` active, the language menu still counts Spanish and English as if no language were chosen, while every other facet's filters still apply; the other facets count with every filter. Choosing a second value therefore shows how many families it adds. The total of matching families counts with every filter.
+3. **Year range.** `year_from` and `year_to` (four digits, 1000 to 2999) keep the Instances whose year of publication (the `year_of` reading of the date, [facets](facets.md) item 1) falls in the range, both ends included. One end alone is open on the other side. A value that is not a year in that range is ignored, and a range whose start is after its end is read with the two ends swapped. An Instance without a year never passes a range. The range applies with or without text, with the facets, and counts like a filter of its own (it narrows every facet, including year).
+4. **Limits** stay those of facets item 4: up to 16 filter values and 200 characters each; the range counts as one more.
+5. **URL.** Filters stay `f=facet:value`, repeated. The range is `year_from=` and `year_to=`, carried by the search form as hidden fields and by the next page's link, and shown in the strip as one chip ("Year: 1950–1970", or "from 1950", "until 1970") that removes both ends.
+
+### Rows and sort (step a2)
+
+6. **Rows.** A search has 1 to 8 rows. Row 1 is `q` (text), `in` (field) and `m` (match mode); row *n* from 2 to 8 is `qn`, `inn`, `mn` and `opn` (operator: `and`, `or`, `not`). Unknown names, fields, modes and operators are read as the default (`any`, `all`, `and`). A row whose text has no letter or digit is skipped, and an operator then joins the next row with what is above it. Text is trimmed and cut to 256 characters, as the box is ([listing](listing.md)).
+7. **Order.** Rows are read top to bottom and each operator joins its row with everything above: A, `or` B, `and` C is (A or B) and C. `not` keeps what is above and leaves out what the row finds. A first row with nothing above takes `not` as "everything but".
+8. **Fields** (part a): `any` (the box's search: words and codes, [search](search.md) item 5), `title`, `author` (every contributor), `subject`, `publisher`, `place`, `note` (summary and notes), `identifier` (ISBN, ISSN and others, normalized), `classification` (exact, or a prefix with `*`), `call-number`; staff only: `barcode`, `inventory`, `record` (Instance number). They are the `SearchField`s the SRU and Z39.50 servers already use, with `Place`, `Classification` and `InventoryNumber` added.
+9. **Modes:** `all` (every word, each completed at the end when `[search] complete_words` is on, as the box), `phrase` (the words together, in order), `any` (at least one word), `start` (the title or the main author starts with the text, compared without accents, case or punctuation; offered only for `title` and `author`). Code fields compare the whole value and ignore the mode.
+10. **Sort** (`sort=`): `relevance` (default with text), `title` and `title-desc` (default without text, by the family's sort key, [listing](listing.md) item 7), `author` and `author-desc` (main contributor, folded), `date` and `date-asc` (year of publication, newest or oldest first; Instances without a year last). Ties keep the Instance order. Families keep the order of their first hit, so a family sorts by its best Instance.
+11. **One query, one place.** A pure function in `elzevir-app` turns the parameters into rows, filters, range and sort, and those into a `FieldQuery` with the filters, the range and the scope. The listing, the count and the facets all run the same query.
+
+### Screen (step a3)
+
+12. **One search box.** On the catalog screen the header bar is the only text box: the catalog's own search row goes, and the row below the bar keeps "+ New family", the column toggles and Zoom. The bar's form carries the strip's filters, range, rows 2 to 8 and sort as hidden fields, so a search from the bar keeps them.
+13. **The filter icon** in the bar is the "Advanced search" button (`Alt+K`), enabled in the Catalog scope. On the catalog screen it opens and closes the panel below the bar; elsewhere it leads to `/equipe/acervo?advanced=1`, which opens with the panel open.
+14. **Panel.** Rows (operator, field, mode, text, remove), "+ Add row" up to 8, the expression preview, filter groups for material type (content and carrier), language, branch and year range, each value with its family count (item 2), sort, the family count, "Clear", "Close (Esc)" and "Search". The bar's text is row 1's text, and when row 1's field is not `any` the bar names it ("in Title").
+15. **One state.** The panel's state is the only source of truth: the strip's chips, the expression preview, the panel's family count, the strip's count, the group badges and the value counts are drawn from it. A change in the panel updates chips and preview at once and the counts when the server answers (`GET /equipe/acervo/contagem` with the same parameters, returning the family total and the value counts, 300 ms after the last change). A chip's remove button changes the state: the value is unchecked, the range or select cleared, a later row removed, row 1 emptied together with the bar.
+16. **The list moves on Search.** `Enter` in any text field of the bar or the panel, or "Search", runs the search, folds the panel and pushes the URL. While the panel's state differs from the list's search, the strip says the list is from the previous search. `Esc` closes the panel and keeps its state; focus returns to the bar. `Alt+K` toggles the panel from anywhere.
+17. **Without script** the bar and the panel are two forms: the bar searches its text with what the strip holds, the panel searches everything it holds. Three rows are shown; adding rows needs script. Counts appear after a search.
+18. **Phone (under 700 px):** the panel is a full-screen sheet; each row stacks field, mode and text, with the operator between rows; groups are accordions with the number chosen; a fixed bottom button shows "Show N families".
+
+### Proof (step a4)
+
+19. 30 advanced queries recorded from the oracle's staff search (rows with `and`, `or` and `not`, phrases, fields, a year range, two languages) are compared with Elzevir's results, as the 50 reference queries of [search](search.md) §4.
+20. `cargo bench -p elzevir --bench opac` gains an advanced page (three rows with `or`), a year range with two languages, and a facet menu with an active value; p95 stays under 50 ms on 1 million records.
+
+## 2. Origin in Koha
+
+`catalogue/search.pl` with `advsearch.tt` (rows of `idx`, `q` and `op`), `search_indexes.inc` (the indexes), `resort_form.inc` (sort), and `C4::Search::buildQuery` or `Koha::SearchEngine::Elasticsearch::QueryBuilder::build_query_compat`, which joins the rows into one query string and the limits with `AND`, OR-ing the values of one limit field (`_join_queries`), and reads `yr,st-numeric` as a year or a range (`_fix_limit_special_cases`). The oracle runs Zebra.
+
+## 3. Parity
+
+`livre` (search and interface). Evidence for step a1:
+
+- `elzevir-app::search` (unit): parsing the range (open ends, swapped ends, out-of-range years, non-digits).
+- `elzevir-search` (unit): two values of one facet return the union; values of two facets the intersection; a facet's counts leave out its own filters and keep the others; the range keeps both ends and drops Instances without a year; the range narrows the facets.
+- `elzevir-web` (unit and `tests/staff_catalog.rs`): the range from the URL, its chip and hidden fields, the next page's link, and an active value's sibling still linked to add an OR.
+
+## 4. Edge cases
+
+1. A facet with every one of its values chosen equals no filter on it, except for families with no value for that facet, which it leaves out.
+2. A range with only invalid ends is no range.
+3. Removing the last value of a facet leaves its other filters' facets as they were.
+
+## 5. Deviations
+
+None (area with discretion).
