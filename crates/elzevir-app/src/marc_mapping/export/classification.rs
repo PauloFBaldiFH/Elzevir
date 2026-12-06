@@ -10,7 +10,7 @@
 use elzevir_domain::statement::{Resource, Statement, Value};
 use elzevir_marc::{Field, Record};
 
-use super::super::classification::{CLASSIFICATIONS, LIBRARY_OF_CONGRESS, of_field};
+use super::super::classification::{CLASSIFICATIONS, LIBRARY_OF_CONGRESS, of_field, source_code};
 use super::fields::data_field;
 use super::{mapped, rebuild};
 use crate::catalog::NewRecord;
@@ -36,16 +36,22 @@ fn wanted(model: &NewRecord) -> Vec<Statement> {
         .filter(|s| s.property == "classification" && tag_of(s).is_some())
         .cloned()
         .collect();
-    let class = match model.classification_scheme.as_deref() {
-        Some("udc") => "ClassificationUdc",
-        Some("lcc") => "ClassificationLcc",
-        _ => "ClassificationDdc",
+    let scheme = model.classification_scheme.as_deref();
+    // Another scheme than these goes to `084`, named by its source code (editing.md,
+    // item 49); no scheme is the DDC, as before the scheme was chosen.
+    let (class, other) = match scheme {
+        Some("udc") => ("ClassificationUdc", None),
+        Some("lcc") => ("ClassificationLcc", None),
+        Some("ddc") | None => ("ClassificationDdc", None),
+        Some(code) => ("Classification", Some(code)),
     };
     // The rest of the main classification is the statement of its scheme without a number
     // of its own; when the field had only the number, there is none.
-    let found = wanted
-        .iter()
-        .position(|s| class_of(s) == Some(class) && !has_number(s));
+    let found = wanted.iter().position(|s| {
+        class_of(s) == Some(class)
+            && !has_number(s)
+            && other.is_none_or(|code| source_of(s) == Some(code))
+    });
     match (found, model.classification.as_deref()) {
         (Some(at), Some(number)) => {
             if let Some(Statement {
@@ -63,7 +69,7 @@ fn wanted(model: &NewRecord) -> Vec<Statement> {
             let mut resource = Resource {
                 class: class.to_owned(),
                 label: None,
-                statements: Vec::new(),
+                statements: other.map(source).into_iter().collect(),
             };
             set_number(&mut resource, number);
             // First of all, so that it stays the first of its tag after sorting.
@@ -77,6 +83,9 @@ fn wanted(model: &NewRecord) -> Vec<Statement> {
         }
         (None, None) => {}
     }
+    // What is left without a number is the rest of a main classification of another
+    // scheme, after the cataloguer chose a new one: no field is written for it.
+    wanted.retain(has_number);
     // Fields go in tag order; `sort_by_key` keeps the order within a tag.
     wanted.sort_by_key(tag_of);
     wanted
@@ -94,6 +103,32 @@ fn set_number(resource: &mut Resource, number: &str) {
             },
         },
     );
+}
+
+/// The source naming the scheme of an `084`.
+fn source(code: &str) -> Statement {
+    let code = Statement {
+        property: "code".to_owned(),
+        value: Value::Literal {
+            text: code.to_owned(),
+            language: None,
+        },
+    };
+    Statement {
+        property: "source".to_owned(),
+        value: Value::Resource(Resource {
+            class: "Source".to_owned(),
+            label: None,
+            statements: vec![code],
+        }),
+    }
+}
+
+fn source_of(statement: &Statement) -> Option<&str> {
+    match &statement.value {
+        Value::Resource(resource) => source_code(resource),
+        _ => None,
+    }
 }
 
 fn has_number(statement: &Statement) -> bool {
@@ -236,5 +271,45 @@ mod tests {
         let mut wanted = fields("354.8");
         wanted[0] = data_field(*b"082", *b" 4", &[(b'a', "354.8")]);
         assert_eq!(out, record(wanted));
+    }
+
+    #[test]
+    fn another_scheme_is_an_084_named_by_its_code() {
+        let source = record(vec![data_field(
+            *b"084",
+            *b"  ",
+            &[(b'a', "340.08"), (b'2', "cddir")],
+        )]);
+        let mut with_title = source.clone();
+        with_title
+            .fields
+            .push(data_field(*b"245", *b"00", &[(b'a', "Direito")]));
+        let model = marc_to_bibframe(&with_title, None).unwrap();
+        // Without a DDC, UDC, or LCC number, the 084 gives the main one and its scheme.
+        assert_eq!(model.classification.as_deref(), Some("340.08"));
+        assert_eq!(model.classification_scheme.as_deref(), Some("cddir"));
+        let mut out = record(Vec::new());
+        write(&mut out, &model, None);
+        assert_eq!(out, source);
+        // The cataloguer chooses another code: a new 084 names it, and the old one goes.
+        let mut edited = model.clone();
+        edited.classification_scheme = Some("cutterc".to_owned());
+        write(&mut out, &edited, Some(&model));
+        assert_eq!(
+            out,
+            record(vec![data_field(
+                *b"084",
+                *b"  ",
+                &[(b'a', "340.08"), (b'2', "cutterc")]
+            )])
+        );
+        // And then the UDC: the number goes to an 080.
+        let mut udc = edited.clone();
+        udc.classification_scheme = Some("udc".to_owned());
+        write(&mut out, &udc, Some(&edited));
+        assert_eq!(
+            out,
+            record(vec![data_field(*b"080", *b"  ", &[(b'a', "340.08")])])
+        );
     }
 }

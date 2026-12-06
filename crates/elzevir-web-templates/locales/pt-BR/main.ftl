@@ -2548,3 +2548,21 @@ authority-works = { $count ->
    *[other] em { $count } obras
 }
 authority-create = Criar “{ $name }” como { $kind }
+edit-add-subdivision = + Subdivisão
+edit-column-subdivision = Subdivisão
+edit-column-subdivision-kind = Tipo de subdivisão
+edit-remove-subdivision = Remover subdivisão
+edit-error-subdivision-kind = Cada subdivisão é um tópico, um lugar, um período ou um gênero/forma.
+edit-scheme-none = Sem sistema
+edit-scheme-ddc = CDD (Dewey)
+edit-scheme-udc = CDU (Decimal Universal)
+edit-scheme-lcc = LCC (Library of Congress)
+edit-other-code = Outro…
+edit-other-code-label = Código do sistema
+edit-column-edition = Edição
+edit-column-edition-example = ex.: 23
+edit-column-version = Completa ou resumida
+edit-version-none = Completa ou resumida?
+edit-version-full = Completa
+edit-version-abridged = Resumida
+edit-error-classification = Uma classificação não pôde ser guardada: confira o sistema e a edição.

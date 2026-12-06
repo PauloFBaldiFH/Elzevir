@@ -2562,3 +2562,21 @@ authority-works = { $count ->
    *[other] in { $count } Works
 }
 authority-create = Create “{ $name }” as { $kind }
+edit-add-subdivision = + Subdivision
+edit-column-subdivision = Subdivision
+edit-column-subdivision-kind = Kind of subdivision
+edit-remove-subdivision = Remove subdivision
+edit-error-subdivision-kind = Each subdivision is a topic, a place, a period or a genre/form.
+edit-scheme-none = No scheme
+edit-scheme-ddc = DDC (Dewey)
+edit-scheme-udc = UDC (Universal Decimal)
+edit-scheme-lcc = LCC (Library of Congress)
+edit-other-code = Other…
+edit-other-code-label = Scheme code
+edit-column-edition = Edition
+edit-column-edition-example = e.g. 23
+edit-column-version = Full or abridged
+edit-version-none = Full or abridged?
+edit-version-full = Full
+edit-version-abridged = Abridged
+edit-error-classification = A classification cannot be stored: check its scheme and edition.

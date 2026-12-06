@@ -3,7 +3,8 @@
 //! (docs/specs/catalog/editing.md, items 25 to 32). Each field's `change` and each
 //! column's `name` are the edit's own JSON names, so the script sends what the route reads.
 
-use elzevir_app::catalog::NewRecord;
+use elzevir_app::catalog::{NewRecord, NewSubject};
+use elzevir_app::classification_rows;
 use elzevir_app::profiles::{InstanceField, WorkField};
 use elzevir_data::bibframe;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, NoteKind, SubjectKind, WorkRelationKind};
@@ -270,7 +271,7 @@ pub(crate) fn work_field(t: &I18n, record: &NewRecord, part: WorkField) -> FormF
             "staff-fields-work-classes",
         ),
         WorkField::Contributions => contributions_field(t, record),
-        WorkField::Classification => classification_field(record),
+        WorkField::Classification => classification_field(t, record),
         WorkField::Languages => field(
             "Languages",
             "languages",
@@ -279,7 +280,7 @@ pub(crate) fn work_field(t: &I18n, record: &NewRecord, part: WorkField) -> FormF
                 values: record.languages.clone(),
             },
         ),
-        WorkField::Subjects => subjects_field(t, record),
+        WorkField::Subjects => subjects_field(t, &record.subjects),
         WorkField::Relations => relations_field(t, record),
         WorkField::Summary => field(
             "Summary",
@@ -449,26 +450,79 @@ fn contributions_field(t: &I18n, record: &NewRecord) -> FormField {
     )
 }
 
-fn classification_field(record: &NewRecord) -> FormField {
+/// The classification schemes offered by name, after none (editing.md, item 49).
+const SCHEMES: &[((), &str, &str)] = &[
+    ((), "", "edit-scheme-none"),
+    ((), "ddc", "edit-scheme-ddc"),
+    ((), "udc", "edit-scheme-udc"),
+    ((), "lcc", "edit-scheme-lcc"),
+];
+
+/// Whether a DDC or UDC number is of the full or the abridged edition, after none.
+const VERSIONS: &[((), &str, &str)] = &[
+    ((), "", "edit-version-none"),
+    ((), "full", "edit-version-full"),
+    ((), "abridged", "edit-version-abridged"),
+];
+
+/// The Work's classifications, the main one first, each a number, its scheme and, for
+/// the DDC and the UDC, the edition and whether it is full or abridged (editing.md,
+/// item 50).
+fn classification_field(t: &I18n, record: &NewRecord) -> FormField {
     let columns = [
         column("number", "edit-column-number", ColumnKind::Text, true),
-        column("scheme", "edit-column-scheme", ColumnKind::Text, true),
+        column(
+            "scheme",
+            "edit-column-scheme",
+            ColumnKind::Coded(options(t, SCHEMES)),
+            true,
+        ),
+        column(
+            "edition",
+            "edit-column-edition",
+            ColumnKind::Labelled("edit-column-edition-example"),
+            true,
+        ),
+        column(
+            "version",
+            "edit-column-version",
+            ColumnKind::Select(options(t, VERSIONS)),
+            true,
+        ),
+        column("kept", "edit-column-kept", ColumnKind::Hidden, true),
     ];
-    let values = vec![
-        record.classification.clone().unwrap_or_default(),
-        record.classification_scheme.clone().unwrap_or_default(),
+    let mut stored: Vec<Vec<String>> = classification_rows::rows_of(record)
+        .into_iter()
+        .map(|row| {
+            [row.number, row.scheme, row.edition, row.version, row.kept]
+                .map(Option::unwrap_or_default)
+                .to_vec()
+        })
+        .collect();
+    let blank = vec![
+        String::new(),
+        "ddc".to_owned(),
+        String::new(),
+        String::new(),
+        String::new(),
     ];
+    // A Work without a classification shows one row to fill, as the number used to be.
+    if stored.is_empty() {
+        stored.push(blank.clone());
+    }
     field(
-        "Classification",
+        "Classifications",
         "classification",
         "staff-fields-classification",
-        FormInput::Group {
-            cells: cells(&columns, values),
-        },
+        rows(&columns, stored, blank),
     )
 }
 
-fn subjects_field(t: &I18n, record: &NewRecord) -> FormField {
+fn subjects_field(t: &I18n, subjects: &[NewSubject]) -> FormField {
+    let pieces = options(t, SUBJECTS)
+        .into_iter()
+        .filter(|option| SUBDIVISIONS.contains(&option.value.as_str()))
+        .collect();
     let columns = [
         column("heading", "edit-column-heading", ColumnKind::Text, false),
         column(
@@ -479,22 +533,30 @@ fn subjects_field(t: &I18n, record: &NewRecord) -> FormField {
         ),
         column("thesaurus", "edit-column-thesaurus", ColumnKind::Text, true),
         column("authority", "edit-column-heading", ColumnKind::Chosen, true),
+        column(
+            "subdivisions",
+            "edit-column-subdivision",
+            ColumnKind::Subdivisions(pieces),
+            false,
+        ),
     ];
-    let stored = record
-        .subjects
+    let stored = subjects
         .iter()
         .map(|subject| {
+            let (main, pieces) = subject_pieces(subject);
             vec![
-                subject.heading.clone(),
+                main.to_owned(),
                 name_of(SUBJECTS, subject.kind).to_owned(),
                 subject.thesaurus.clone().unwrap_or_default(),
                 chosen(subject.authority.map(|id| id.0)),
+                FormCell::pieces_value(pieces),
             ]
         })
         .collect();
     let blank = vec![
         String::new(),
         "topic".to_owned(),
+        String::new(),
         String::new(),
         String::new(),
     ];
@@ -504,6 +566,26 @@ fn subjects_field(t: &I18n, record: &NewRecord) -> FormField {
         "staff-fields-subjects",
         rows(&columns, stored, blank),
     )
+}
+
+/// The kinds a subdivision can have, by their form names: the components of a
+/// `madsrdf:ComplexSubject` after the first (editing.md, item 46).
+const SUBDIVISIONS: [&str; 4] = ["topic", "place", "temporal", "genre_form"];
+
+/// A subject's main term and its subdivisions, each with its kind's form name: the stored
+/// kinds name the last subdivisions, and one without a kind is a topic.
+fn subject_pieces(subject: &NewSubject) -> (&str, Vec<(&'static str, &str)>) {
+    let mut parts = subject.heading.split(" -- ");
+    let main = parts.next().unwrap_or_default();
+    let texts: Vec<&str> = parts.collect();
+    let untyped = texts.len().saturating_sub(subject.subdivisions.len());
+    let kinds = std::iter::repeat_n("topic", untyped).chain(
+        subject
+            .subdivisions
+            .iter()
+            .map(|kind| name_of(SUBJECTS, *kind)),
+    );
+    (main, kinds.zip(texts).collect())
 }
 
 const RELATIONS: &[(WorkRelationKind, &str, &str)] = &[
@@ -721,5 +803,90 @@ mod tests {
             parses(name, *kind);
         }
         assert_eq!(NOTES.len(), NoteKind::ALL.len());
+    }
+
+    /// A stored subject shows its subdivisions as pieces, the stored kinds naming the last
+    /// ones (editing.md, item 46).
+    #[test]
+    fn a_stored_subject_shows_its_subdivisions_as_pieces() {
+        use askama::Template;
+
+        let stored = NewSubject {
+            kind: SubjectKind::Topic,
+            heading: "Contos -- Crítica -- Brasil -- Século XX".to_owned(),
+            thesaurus: None,
+            subdivisions: vec![SubjectKind::Place, SubjectKind::Temporal],
+            name_parts: Vec::new(),
+            identifiers: Vec::new(),
+            authority: None,
+        };
+        assert_eq!(
+            subject_pieces(&stored),
+            (
+                "Contos",
+                vec![
+                    ("topic", "Crítica"),
+                    ("place", "Brasil"),
+                    ("temporal", "Século XX")
+                ]
+            )
+        );
+        let t = I18n::english().unwrap();
+        let form = RecordForm {
+            t: &t,
+            endpoint: String::new(),
+            version: 1,
+            sections: vec![elzevir_web_templates::FormSection {
+                heading_key: Some("staff-fields-subjects"),
+                fields: vec![subjects_field(&t, &[stored])],
+            }],
+            history: None,
+            authority: None,
+        };
+        let html = form.render().unwrap();
+        assert!(html.contains(r#"data-name="heading" value="Contos""#));
+        assert!(html.contains(r#"<option value="place" selected>"#));
+        assert!(html.contains(r#"<input type="text" class="piece-text" value="Brasil""#));
+        assert!(html.contains(r#"value="Século XX""#));
+        // The kinds a piece offers are the subdivisions', not the subjects'.
+        let pieces = html.split("piece-kind").nth(1).unwrap();
+        assert!(!pieces.split("</select>").next().unwrap().contains("person"));
+    }
+
+    #[test]
+    fn the_classification_scheme_is_chosen_or_typed_as_another_code() {
+        use askama::Template;
+
+        let t = I18n::english().unwrap();
+        let render = |scheme: Option<&str>| {
+            let mut record = crate::new_record::blank();
+            record.classification = Some("340.08".to_owned());
+            record.classification_scheme = scheme.map(str::to_owned);
+            RecordForm {
+                t: &t,
+                endpoint: String::new(),
+                version: 1,
+                sections: vec![elzevir_web_templates::FormSection {
+                    heading_key: None,
+                    fields: vec![classification_field(&t, &record)],
+                }],
+                history: None,
+                authority: None,
+            }
+            .render()
+            .unwrap()
+        };
+        let ddc = render(Some("ddc"));
+        assert!(ddc.contains(r#"<option value="ddc" selected>"#));
+        assert!(ddc.contains(r#"data-name="scheme" data-optional value="ddc""#));
+        assert!(ddc.contains(r#"maxlength="100" hidden>"#));
+        let other = render(Some("cddir"));
+        assert!(other.contains(r#"<option value="*" selected>Other…</option>"#));
+        assert!(other.contains(r#"value="cddir""#));
+        assert!(other.contains(
+            r#"value="cddir" aria-label="Scheme code" placeholder="Scheme code" maxlength="100">"#
+        ));
+        let none = render(None);
+        assert!(none.contains(r#"<option value="" selected>No scheme</option>"#));
     }
 }

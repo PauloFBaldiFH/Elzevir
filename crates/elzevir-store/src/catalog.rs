@@ -683,6 +683,8 @@ pub(crate) fn link_subjects_at_from(
     origin: HeadingSource<'_>,
 ) -> Result<(), CommandFailed<WriteRefusal>> {
     for (subject, position) in subjects.iter().zip(start..) {
+        let subject = as_stored(subject);
+        let subject = subject.as_ref();
         let subject_id = if let Some(id) = picked_subject(connection, subject)? {
             id
         } else if let Some(id) = authority_matching::resolve(
@@ -749,6 +751,24 @@ fn picked_agent(
             |row| row.get(0),
         )
         .optional()?)
+}
+
+/// The subject with subdivisions of topics only stated as none, as import writes them, so
+/// a heading of topics typed with its kinds and the same heading imported are one Subject
+/// (editing.md, item 47).
+fn as_stored(subject: &NewSubject) -> std::borrow::Cow<'_, NewSubject> {
+    if !subject.subdivisions.is_empty()
+        && subject
+            .subdivisions
+            .iter()
+            .all(|kind| *kind == SubjectKind::Topic)
+    {
+        let mut plain = subject.clone();
+        plain.subdivisions.clear();
+        std::borrow::Cow::Owned(plain)
+    } else {
+        std::borrow::Cow::Borrowed(subject)
+    }
 }
 
 /// The Subject the cataloguer chose from the suggestions, while it still has the row's

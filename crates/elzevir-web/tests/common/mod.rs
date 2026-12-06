@@ -611,6 +611,7 @@ impl elzevir_app::suggestions::AuthoritySuggestions for Suggestions {
                 heading: heading.to_owned(),
                 kind: elzevir_domain::catalog::SubjectKind::Topic,
                 thesaurus: Some("larpcal".to_owned()),
+                subdivisions: Vec::new(),
                 links: Vec::new(),
                 works: 2,
             })

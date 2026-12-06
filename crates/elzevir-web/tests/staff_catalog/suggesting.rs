@@ -112,3 +112,47 @@ async fn an_edit_carries_the_chosen_agent_to_the_command() {
     assert_eq!(rows[0].authority, Some(AgentId(1)));
     assert_eq!(rows[1].authority, None);
 }
+
+#[tokio::test]
+async fn an_edit_carries_the_kind_of_every_subdivision() {
+    let editor = Arc::new(common::Editor::default());
+    let app = router(state(Arc::clone(&editor)));
+    let ana = signed_in(&app).await;
+    let token = page_token(&app, &ana).await;
+    let edit = r#"{"version": 1, "changes": [{"Subjects": [{"heading": "Contos -- Brasil -- Século XX",
+        "kind": "topic", "thesaurus": null, "subdivisions": ["place", "temporal"], "authority": null}]}]}"#;
+    let accepted = send(
+        &app,
+        post_json("/equipe/acervo/obra/1", Some(&ana), Some(&token), edit),
+    )
+    .await;
+    assert_eq!(accepted.status(), StatusCode::OK);
+    {
+        let edits = editor.0.lock().unwrap();
+        let Some((_, Edit::Work(update))) = edits.last() else {
+            panic!("not a Work edit");
+        };
+        let WorkChange::Subjects(rows) = &update.changes[0] else {
+            panic!("not the subjects");
+        };
+        assert_eq!(
+            rows[0].subdivisions,
+            [
+                elzevir_domain::catalog::SubjectKind::Place,
+                elzevir_domain::catalog::SubjectKind::Temporal
+            ]
+        );
+    }
+    // A kind for each subdivision, and one a subdivision can have.
+    let wrong = r#"{"version": 1, "changes": [{"Subjects": [{"heading": "Contos -- Brasil",
+        "kind": "topic", "thesaurus": null, "subdivisions": ["place", "temporal"]}]}]}"#;
+    let refused = send(
+        &app,
+        post_json("/equipe/acervo/obra/1", Some(&ana), Some(&token), wrong),
+    )
+    .await;
+    assert_eq!(refused.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert!(body(refused).await.contains(
+        r#""field":"subjects","key":"edit-error-subdivision-kind","message":"Each subdivision is a topic, a place, a period or a genre/form.""#
+    ));
+}

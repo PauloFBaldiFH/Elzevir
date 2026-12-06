@@ -85,8 +85,9 @@ const WORK: Layout<WorkField> = Layout {
         ("supplementTo", &[]),
         ("continues", &[]),
     ],
-    // Variant titles, the languages of parts, described classifications, coded audiences.
-    with_statements: &["title", "language", "classification", "intendedAudience"],
+    // Variant titles, the languages of parts, coded audiences. Classifications are rows of
+    // their own field (editing.md, item 50).
+    with_statements: &["title", "language", "intendedAudience"],
     elsewhere: &["expressionOf", "hasExpression", "hasInstance"],
     pending: &[],
     section_of: work_section,

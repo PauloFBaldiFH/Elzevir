@@ -248,3 +248,64 @@ fn an_edit_relinks_a_row_to_the_chosen_homonym() {
     assert_eq!(agent_of(&store, 4), lc.0);
     assert_eq!(store.agents("silva", 10).unwrap()[0].works, 3);
 }
+
+#[test]
+fn typed_subdivisions_of_topics_are_the_imported_subject_and_others_are_not() {
+    let (_dir, store) = homonyms();
+    let with = |subdivisions: Vec<SubjectKind>| NewSubject {
+        heading: "Contos -- Brasil".to_owned(),
+        subdivisions,
+        ..contos(None, None)
+    };
+    // The form sends the kind of every piece; topics only are stored as no kinds.
+    let topics = create(
+        &store,
+        silva(None, "Silva, Ana"),
+        with(vec![SubjectKind::Topic]),
+    );
+    let plain = create(&store, silva(None, "Silva, Ana"), with(Vec::new()));
+    assert_eq!(subject_of(&store, topics), subject_of(&store, plain));
+    let place = create(
+        &store,
+        silva(None, "Silva, Ana"),
+        with(vec![SubjectKind::Place]),
+    );
+    assert_ne!(subject_of(&store, place), subject_of(&store, plain));
+    let column: String = store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT subdivisions FROM subjects WHERE id = ?1",
+                [subject_of(&store, place)],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    assert_eq!(column, "2");
+
+    // A place made a topic again on screen is a topic: the stored kind does not return.
+    let version: i64 = store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT row_version FROM works WHERE id = ?1",
+                [place],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    let edit = Edit::Work(WorkUpdate {
+        work: WorkId(place),
+        row_version: version,
+        changes: vec![WorkChange::Subjects(vec![with(vec![SubjectKind::Topic])])],
+    });
+    store.apply(CATALOGUER, edit).unwrap();
+    assert_eq!(subject_of(&store, place), subject_of(&store, plain));
+    // A suggestion says the kinds of the last subdivisions.
+    let found = store.subjects("Contos --", 10).unwrap();
+    assert!(
+        found
+            .iter()
+            .any(|subject| subject.subdivisions == [SubjectKind::Place])
+    );
+}
