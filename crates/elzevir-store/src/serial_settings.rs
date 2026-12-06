@@ -66,6 +66,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SerialCommand) -> Applied {
             }
             SerialOutput::Done
         }
+        SerialCommand::MigrateKoha { batch } => {
+            SerialOutput::KohaMigrated(crate::koha_serials::migrate(connection, batch)?)
+        }
         SerialCommand::Delete { row } => {
             let (table, id) = table(*row);
             // The table name is one of two constants above, never outside text.

@@ -2083,6 +2083,13 @@ main:has(.deposit-desk) { max-width: 64rem; }
 .deposit-desk .tool-btn { cursor: pointer; }
 .desk-primary-btn { height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); font: inherit; font-weight: 700; cursor: pointer; }
 .desk-file-head h3 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
+.desk-file-title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.desk-move { display: flex; gap: 4px; margin: 0; }
+.desk-move .tool-btn { width: 32px; height: 32px; justify-content: center; padding: 0; }
+.desk-move .tool-btn:disabled { opacity: 0.4; cursor: default; }
+.desk-move .badge-icon { width: 16px; height: 16px; }
+.desk-move .desk-up { transform: rotate(180deg); }
+.desk-note { margin: 10px 0 0; padding: 8px 12px; border-left: 3px solid var(--elzevir-color-primary); border-radius: 0 8px 8px 0; background: var(--elzevir-color-bg); font-size: 0.9rem; }
 .desk-file-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 10px; font-size: 0.85rem; }
 .desk-pill { padding: 1px 9px; border: 1px solid var(--elzevir-color-border); border-radius: 999px; font-weight: 600; }
 .desk-pill-staff { border-color: var(--elzevir-color-warning-text); color: var(--elzevir-color-warning-text); }
