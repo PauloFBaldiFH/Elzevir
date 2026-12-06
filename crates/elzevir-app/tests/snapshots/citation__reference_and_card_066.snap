@@ -1,0 +1,16 @@
+---
+source: crates/elzevir-app/tests/citation.rs
+expression: "format!(\"{}\\n\\n{}\\n\", abnt(record).text(), catalog_card(record).text())"
+---
+RAMALHO JÚNIOR, Francisco; FERRARO, Nicolau Gilberto; SOARES, Paulo Antônio de Toledo. Os fundamentos da física. 6. ed. São Paulo, SP: Moderna, 1997. 3 v.
+
+R14	Ramalho Júnior, Francisco
+		Os fundamentos da física / Francisco Ramalho Junior, Nicolau Gilberto Ferraro, Paulo Antônio de Toledo Soares. – 6. ed. – São Paulo, SP: Moderna, 1997.
+		3 v.: il.; 24 cm.
+		ISBN 8516009165 (v. 1)
+		ISBN 8516009173 (v. 2)
+		ISBN 8516009181 (v. 3)
+
+		1. Física – Estudo e ensino. I. Ferraro, Nicolau Gilberto, 1940- II. Soares, Paulo Antônio de Toledo. III. Título.
+
+				CDD 530.07

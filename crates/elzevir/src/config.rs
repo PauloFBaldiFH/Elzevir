@@ -685,6 +685,8 @@ struct Printing {
     patron_cards: Option<PathBuf>,
     /// The receipt template, likewise (receipts.md, item 5).
     receipts: Option<PathBuf>,
+    /// The catalog card template, likewise (catalog-card.md, item 18).
+    catalog_card: Option<PathBuf>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -844,6 +846,7 @@ pub(crate) fn from_text(
         spine_labels: template(data_dir, config.printing.spine_labels.as_deref())?,
         patron_cards: template(data_dir, config.printing.patron_cards.as_deref())?,
         receipts: template(data_dir, config.printing.receipts.as_deref())?,
+        catalog_card: template(data_dir, config.printing.catalog_card.as_deref())?,
     };
     let (draft_sources, authority_sources) =
         draft_servers(&config.draft_sources).map_err(|e| format!("{}: {e}", path.display()))?;

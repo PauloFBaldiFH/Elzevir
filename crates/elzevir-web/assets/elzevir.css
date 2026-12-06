@@ -1699,3 +1699,35 @@ main:has(.content-reading) { max-width: 46rem; }
 .content-image-status { flex-basis: 100%; margin: 0; font-size: 0.88rem; }
 .content-image-status:empty { display: none; }
 .content-image-status.is-error { color: var(--elzevir-color-error); }
+
+/* Catalog card and reference (catalog-card.md, items 1 to 3, 14 and 17): the card at its
+   printed proportions, 12.5 by 7.5 cm, growing when the text needs it. */
+.card-dialog { width: min(40rem, calc(100vw - 32px)); max-height: min(92dvh, 52rem); overflow-y: auto; padding: 20px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--card-bg); color: var(--text-main); }
+.card-dialog::backdrop { background: rgb(0 0 0 / 0.35); }
+.card-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.card-dialog-head h2 { margin: 0; font-size: 1.05rem; }
+.card-part { margin-top: 14px; }
+.card-part h3 { margin: 0 0 8px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: var(--text-muted); }
+.card-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.catalog-card {
+  --card-margin: 4.2rem; --card-indent: 1.2rem;
+  aspect-ratio: 125 / 75; width: 100%; box-sizing: border-box; padding: 0.9rem 1rem;
+  border: 1px solid var(--elzevir-color-border); border-radius: 4px; background: var(--card-bg);
+  font-family: "Libertinus Serif", "Times New Roman", Georgia, serif; font-size: 0.92rem; line-height: 1.35;
+}
+.catalog-card p { margin: 0; }
+.catalog-card-top { display: grid; grid-template-columns: var(--card-margin) 1fr; }
+.catalog-card-margin { display: flex; flex-direction: column; }
+.catalog-card-body { text-indent: var(--card-indent); }
+.catalog-card.title-entry .catalog-card-body { text-indent: calc(-1 * var(--card-indent)); padding-left: var(--card-indent); }
+.catalog-card-paragraph { margin-left: var(--card-margin) !important; text-indent: var(--card-indent); margin-top: 0.45em !important; }
+.catalog-card-tracings { margin-top: 0.9em !important; }
+.catalog-card-class { display: flex; justify-content: flex-end; gap: 1.2rem; margin-top: 0.9em !important; }
+.card-reference { margin: 0; padding: 0.7rem 0.9rem; border-left: 3px solid var(--elzevir-color-border); background: var(--work-bg); line-height: 1.45; overflow-wrap: anywhere; }
+.card-copied { min-height: 1.2em; margin: 10px 0 0; font-size: 0.82rem; color: var(--text-muted); }
+.export-menu .menu-link { display: block; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-size: 0.8rem; font-weight: 600; text-align: left; cursor: pointer; }
+.export-menu .menu-link:hover { background: var(--work-bg); }
+@media (max-width: 40rem) {
+  .card-dialog { inset: auto auto 12px 12px; margin: 0; width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 16px; }
+  .catalog-card { --card-margin: 3.2rem; --card-indent: 0.9rem; font-size: 0.85rem; padding: 0.7rem; }
+}

@@ -792,6 +792,14 @@ fn export_routes() -> Router<AppState> {
             "/equipe/acervo/instancia/{id}/citacao",
             get(citation::staff),
         )
+        .route(
+            "/equipe/acervo/instancia/{id}/ficha",
+            get(citation::card_dialog),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/ficha.pdf",
+            get(citation::card_pdf),
+        )
 }
 
 /// The read-only fields of a Work or Instance block: in the overview and on focus.
@@ -835,6 +843,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
+        .route("/static/elzevir-card.js", get(assets::card_script))
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
         .route("/static/prefetch.js", get(assets::prefetch_script))
