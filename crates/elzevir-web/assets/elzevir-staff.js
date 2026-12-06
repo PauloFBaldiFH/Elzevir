@@ -368,25 +368,27 @@
   else start();
 })();
 // The numbering pattern form (docs/specs/serials/frequencies-and-patterns.md, item 18): the
-// placeholder buttons insert their word where the cursor is in the formula. Without this
-// script the buttons stay hidden and the formula is typed.
+// formula under the builder follows the parts as they are typed and chosen. Without this
+// script it shows the formula as last saved or previewed.
 (() => {
   "use strict";
-  const start = () => {
-    for (const box of document.querySelectorAll("[data-placeholders]")) box.hidden = false;
+  const compose = (builder) => {
+    let formula = "";
+    for (const part of builder.querySelectorAll(".serial-part")) {
+      const text = part.querySelector("[data-part-text]");
+      const value = part.querySelector("[data-part-value]");
+      formula += text instanceof HTMLInputElement ? text.value : "";
+      if (value instanceof HTMLSelectElement && value.value) formula += "{" + value.value + "}";
+    }
+    const tail = builder.querySelector("[data-part-tail]");
+    formula += tail instanceof HTMLInputElement ? tail.value : "";
+    const preview = builder.querySelector("[data-formula-preview]");
+    if (preview) preview.textContent = formula;
   };
-  document.addEventListener("click", (event) => {
-    const button = event.target instanceof Element ? event.target.closest("[data-insert]") : null;
-    if (!button) return;
-    const box = button.closest("[data-placeholders]");
-    const field = box ? document.getElementById(box.dataset.placeholders) : null;
-    if (!(field instanceof HTMLInputElement)) return;
-    const word = button.dataset.insert || "";
-    const from = field.selectionStart ?? field.value.length;
-    const to = field.selectionEnd ?? from;
-    field.setRangeText(word, from, to, "end");
-    field.focus();
-  });
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
-  else start();
+  const changed = (event) => {
+    const builder = event.target instanceof Element ? event.target.closest("[data-formula-builder]") : null;
+    if (builder) compose(builder);
+  };
+  document.addEventListener("input", changed);
+  document.addEventListener("change", changed);
 })();

@@ -15,10 +15,9 @@ use elzevir_domain::serial::numbering::{
     Placeholder, Slot,
 };
 use elzevir_web_templates::{
-    ContentChoice, CounterFields, I18n, SerialRowLine, StaffSerialPatternForm,
+    ContentChoice, CounterFields, FormulaPart, I18n, SerialRowLine, StaffSerialPatternForm,
 };
 use jiff::civil::Date;
-use serde::Deserialize;
 
 use super::{Kind, change, open, saved};
 use crate::security::tokens_match;
@@ -165,78 +164,135 @@ impl TypedCounter {
             display: CounterDisplay::from_name(&self.display),
         }))
     }
+
+    /// Sets the field `name` (`label`, `add`, `every`, `ceiling`, `reset` or `display`).
+    fn set(&mut self, name: &str, value: String) {
+        let field = match name {
+            "label" => &mut self.label,
+            "add" => &mut self.add,
+            "every" => &mut self.every,
+            "ceiling" => &mut self.ceiling,
+            "reset" => &mut self.reset_to,
+            "display" => &mut self.display,
+            // Any other field is not the form's: it is dropped, as serde drops unknown keys.
+            _ => return,
+        };
+        *field = value;
+    }
 }
 
-/// The fields the pattern form posts, as typed.
-#[derive(Debug, Clone, Default, Deserialize)]
+/// The formula of the builder's parts (item 18): each part's text, then its value in
+/// braces when one is chosen, then the text after the last part. A value that is not a
+/// placeholder's word is dropped, as the form offers none.
+fn compose(texts: &[String], values: &[String], tail: &str) -> String {
+    let mut formula = String::new();
+    for index in 0..texts.len().max(values.len()) {
+        if let Some(text) = texts.get(index) {
+            formula.push_str(text);
+        }
+        if let Some(placeholder) = values
+            .get(index)
+            .and_then(|value| Placeholder::ALL.into_iter().find(|p| p.word() == value))
+        {
+            formula.push('{');
+            formula.push_str(placeholder.word());
+            formula.push('}');
+        }
+    }
+    formula.push_str(tail);
+    formula
+}
+
+/// The builder's parts of `formula`: each placeholder with the text before it, and the
+/// text after the last one. Braces that are no placeholder stay in the text, so
+/// composing the parts again gives `formula` back.
+fn decompose(formula: &str) -> (Vec<(String, Placeholder)>, String) {
+    let mut parts = Vec::new();
+    let mut text = String::new();
+    let mut rest = formula;
+    'scan: while let Some(open) = rest.find('{') {
+        let (before, from_brace) = rest.split_at(open);
+        text.push_str(before);
+        for placeholder in Placeholder::ALL {
+            let mark = format!("{{{}}}", placeholder.word());
+            if let Some(after) = from_brace.strip_prefix(mark.as_str()) {
+                parts.push((std::mem::take(&mut text), placeholder));
+                rest = after;
+                continue 'scan;
+            }
+        }
+        text.push('{');
+        rest = from_brace.get(1..).unwrap_or("");
+    }
+    text.push_str(rest);
+    (parts, text)
+}
+
+/// The fields the pattern form posts, as typed; the formula is composed from the
+/// builder's parts.
+#[derive(Debug, Clone, Default)]
 pub(crate) struct PatternFields {
-    #[serde(default)]
     csrf: String,
-    #[serde(default)]
     row_version: i64,
-    #[serde(default)]
     intent: String,
-    #[serde(default)]
     name: String,
-    #[serde(default)]
     description: String,
-    #[serde(default)]
     formula: String,
-    #[serde(default)]
-    x_label: String,
-    #[serde(default)]
-    x_add: String,
-    #[serde(default)]
-    x_every: String,
-    #[serde(default)]
-    x_ceiling: String,
-    #[serde(default)]
-    x_reset: String,
-    #[serde(default)]
-    x_display: String,
-    #[serde(default)]
-    y_label: String,
-    #[serde(default)]
-    y_add: String,
-    #[serde(default)]
-    y_every: String,
-    #[serde(default)]
-    y_ceiling: String,
-    #[serde(default)]
-    y_reset: String,
-    #[serde(default)]
-    y_display: String,
-    #[serde(default)]
-    z_label: String,
-    #[serde(default)]
-    z_add: String,
-    #[serde(default)]
-    z_every: String,
-    #[serde(default)]
-    z_ceiling: String,
-    #[serde(default)]
-    z_reset: String,
-    #[serde(default)]
-    z_display: String,
+    counters: [TypedCounter; 3],
 }
 
 impl PatternFields {
-    /// The fields of a stored pattern; a factory row with no text of the library's shows
-    /// the name and formula empty (item 12).
-    fn of(pattern: &Pattern) -> Self {
+    /// The fields of a posted form. The builder's repeated `part_text` and `part_value`
+    /// fields and `tail` make the formula; without them a posted `formula` is read.
+    fn from_pairs(pairs: Vec<(String, String)>) -> Self {
+        let mut fields = Self::default();
+        let mut texts = Vec::new();
+        let mut values = Vec::new();
+        let mut tail = None;
+        for (key, value) in pairs {
+            match key.as_str() {
+                "csrf" => fields.csrf = value,
+                // An unreadable version cannot be the stored one: the store refuses it as
+                // stale.
+                "row_version" => fields.row_version = value.trim().parse().unwrap_or(-1),
+                "intent" => fields.intent = value,
+                "name" => fields.name = value,
+                "description" => fields.description = value,
+                "formula" => fields.formula = value,
+                "part_text" => texts.push(value),
+                "part_value" => values.push(value),
+                "tail" => tail = Some(value),
+                other => {
+                    let slot = match other.get(..2) {
+                        Some("x_") => Slot::X,
+                        Some("y_") => Slot::Y,
+                        Some("z_") => Slot::Z,
+                        // Not a field of the form: dropped.
+                        _ => continue,
+                    };
+                    let name = other.get(2..).unwrap_or_default();
+                    fields.typed_mut(slot).set(name, value);
+                }
+            }
+        }
+        if !texts.is_empty() || !values.is_empty() || tail.is_some() {
+            fields.formula = compose(&texts, &values, tail.as_deref().unwrap_or_default());
+        }
+        fields
+    }
+
+    /// The fields of a stored pattern. A factory row without a formula of the library's
+    /// shows the factory one in the reader's language, `shown_factory` (item 12).
+    fn of(pattern: &Pattern, shown_factory: Option<String>) -> Self {
         let mut fields = Self {
             row_version: pattern.row_version,
             name: pattern.name.clone().unwrap_or_default(),
             description: pattern.description.clone().unwrap_or_default(),
-            formula: if pattern.own_formula || pattern.factory.is_none() {
-                pattern.pattern.formula().to_owned()
-            } else {
-                String::new()
-            },
+            formula: shown_factory.unwrap_or_else(|| pattern.pattern.formula().to_owned()),
             ..Self::default()
         };
         for slot in Slot::ALL {
-            fields.set_counter(slot, TypedCounter::of(pattern.pattern.counter(slot)));
+            *fields.typed_mut(slot) = TypedCounter::of(pattern.pattern.counter(slot));
         }
         fields
     }
@@ -247,101 +303,41 @@ impl PatternFields {
             formula: "{X}".to_owned(),
             ..Self::default()
         };
-        fields.set_counter(
-            Slot::X,
-            TypedCounter {
-                add: "1".to_owned(),
-                every: "1".to_owned(),
-                ceiling: "99999".to_owned(),
-                reset_to: "1".to_owned(),
-                ..TypedCounter::default()
-            },
-        );
+        *fields.typed_mut(Slot::X) = TypedCounter {
+            add: "1".to_owned(),
+            every: "1".to_owned(),
+            ceiling: "99999".to_owned(),
+            reset_to: "1".to_owned(),
+            ..TypedCounter::default()
+        };
         fields
     }
 
-    fn typed(&self, slot: Slot) -> TypedCounter {
-        let (label, add, every, ceiling, reset_to, display) = match slot {
-            Slot::X => (
-                &self.x_label,
-                &self.x_add,
-                &self.x_every,
-                &self.x_ceiling,
-                &self.x_reset,
-                &self.x_display,
-            ),
-            Slot::Y => (
-                &self.y_label,
-                &self.y_add,
-                &self.y_every,
-                &self.y_ceiling,
-                &self.y_reset,
-                &self.y_display,
-            ),
-            Slot::Z => (
-                &self.z_label,
-                &self.z_add,
-                &self.z_every,
-                &self.z_ceiling,
-                &self.z_reset,
-                &self.z_display,
-            ),
-        };
-        TypedCounter {
-            label: label.clone(),
-            add: add.clone(),
-            every: every.clone(),
-            ceiling: ceiling.clone(),
-            reset_to: reset_to.clone(),
-            display: display.clone(),
+    const fn typed(&self, slot: Slot) -> &TypedCounter {
+        let [x, y, z] = &self.counters;
+        match slot {
+            Slot::X => x,
+            Slot::Y => y,
+            Slot::Z => z,
         }
     }
 
-    fn set_counter(&mut self, slot: Slot, typed: TypedCounter) {
-        let fields = match slot {
-            Slot::X => [
-                &mut self.x_label,
-                &mut self.x_add,
-                &mut self.x_every,
-                &mut self.x_ceiling,
-                &mut self.x_reset,
-                &mut self.x_display,
-            ],
-            Slot::Y => [
-                &mut self.y_label,
-                &mut self.y_add,
-                &mut self.y_every,
-                &mut self.y_ceiling,
-                &mut self.y_reset,
-                &mut self.y_display,
-            ],
-            Slot::Z => [
-                &mut self.z_label,
-                &mut self.z_add,
-                &mut self.z_every,
-                &mut self.z_ceiling,
-                &mut self.z_reset,
-                &mut self.z_display,
-            ],
-        };
-        let values = [
-            typed.label,
-            typed.add,
-            typed.every,
-            typed.ceiling,
-            typed.reset_to,
-            typed.display,
-        ];
-        for (field, value) in fields.into_iter().zip(values) {
-            *field = value;
+    fn typed_mut(&mut self, slot: Slot) -> &mut TypedCounter {
+        let [x, y, z] = &mut self.counters;
+        match slot {
+            Slot::X => x,
+            Slot::Y => y,
+            Slot::Z => z,
         }
     }
 
-    /// The pattern the fields describe, and whether its formula is the library's: an
-    /// empty formula on a factory row keeps the factory one (item 12).
+    /// The pattern the fields describe, and whether its formula is the library's. On a
+    /// factory row, an empty formula or the factory one, in Koha's words or in the
+    /// reader's language (`shown_factory`), keeps the factory formula (item 12).
     fn pattern(
         &self,
         factory: Option<FactoryPattern>,
+        shown_factory: Option<&str>,
     ) -> Result<(NumberingPattern, bool), PatternRefusal> {
         let mut counters = [None, None, None];
         for (slot, counter) in Slot::ALL.into_iter().zip(counters.iter_mut()) {
@@ -349,7 +345,11 @@ impl PatternFields {
         }
         let typed = self.formula.trim();
         match factory {
-            Some(factory) if typed.is_empty() => {
+            Some(factory)
+                if typed.is_empty()
+                    || typed == factory.formula()
+                    || shown_factory.is_some_and(|shown| shown.trim() == typed) =>
+            {
                 NumberingPattern::new(factory.formula(), counters).map(|pattern| (pattern, false))
             }
             _ => NumberingPattern::new(typed, counters).map(|pattern| (pattern, true)),
@@ -402,6 +402,82 @@ const fn slot_names(slot: Slot) -> (&'static str, &'static str) {
     }
 }
 
+/// The name of a placeholder in the builder's lists: a counter with its label, when
+/// it has one, or a part of the publication date.
+fn placeholder_label(t: &I18n, placeholder: Placeholder, counters: &[CounterFields]) -> String {
+    let key = match placeholder {
+        Placeholder::Counter(slot) => {
+            let letter = slot_names(slot).1;
+            let counter = t.get_with("serial-counter", "letter", letter);
+            let label = counters
+                .iter()
+                .find(|fields| fields.letter == letter)
+                .and_then(|fields| {
+                    Some(fields.label.trim())
+                        .filter(|label| !label.is_empty())
+                        .or(fields.label_hint.as_deref())
+                });
+            return label.map_or(counter.clone(), |label| {
+                t.get_texts(
+                    "serial-value-counter-named",
+                    &[("counter", counter.as_str()), ("label", label)],
+                )
+            });
+        }
+        Placeholder::Day => "serial-value-day",
+        Placeholder::DayName => "serial-value-day-name",
+        Placeholder::Month => "serial-value-month",
+        Placeholder::MonthName => "serial-value-month-name",
+        Placeholder::Year => "serial-value-year",
+    };
+    t.get(key)
+}
+
+/// Rows the builder offers beyond the formula's own parts, so a part can be added.
+const SPARE_PARTS: usize = 2;
+
+/// The builder's rows for `formula` (item 18), with spare empty rows, and the text after
+/// the last part.
+fn builder_parts(
+    t: &I18n,
+    formula: &str,
+    counters: &[CounterFields],
+) -> (Vec<FormulaPart>, String) {
+    let (parts, tail) = decompose(formula);
+    let rows = parts.len() + SPARE_PARTS;
+    let labels: Vec<(Placeholder, String)> = Placeholder::ALL
+        .into_iter()
+        .map(|placeholder| (placeholder, placeholder_label(t, placeholder, counters)))
+        .collect();
+    let parts = (0..rows)
+        .map(|index| {
+            let (text, chosen) = parts
+                .get(index)
+                .map_or((String::new(), None), |(text, placeholder)| {
+                    (text.clone(), Some(*placeholder))
+                });
+            let nothing = ContentChoice {
+                value: String::new(),
+                label: t.get("serial-value-none"),
+                selected: chosen.is_none(),
+            };
+            let choices = std::iter::once(nothing)
+                .chain(labels.iter().map(|(placeholder, label)| ContentChoice {
+                    value: placeholder.word().to_owned(),
+                    label: label.clone(),
+                    selected: chosen == Some(*placeholder),
+                }))
+                .collect();
+            FormulaPart {
+                number: (index + 1).to_string(),
+                text,
+                choices,
+            }
+        })
+        .collect();
+    (parts, tail)
+}
+
 /// What the form shows besides the fields.
 struct Shown {
     sample: Option<String>,
@@ -423,10 +499,10 @@ fn form_page(
         .refused
         .as_ref()
         .map(|refusal| refusal_text(t, refusal));
-    let counters = Slot::ALL
+    let counters: Vec<CounterFields> = Slot::ALL
         .into_iter()
         .map(|slot| {
-            let typed = fields.typed(slot);
+            let typed = fields.typed(slot).clone();
             let (field, letter) = slot_names(slot);
             let chosen = CounterDisplay::from_name(&typed.display);
             CounterFields {
@@ -455,6 +531,7 @@ fn form_page(
             }
         })
         .collect();
+    let (parts, tail) = builder_parts(t, &fields.formula, &counters);
     let status = if shown.refused.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -478,8 +555,8 @@ fn form_page(
         name_hint: factory.map(|factory| factory_text(t, factory, "")),
         description: fields.description.clone(),
         formula: fields.formula.clone(),
-        formula_hint: factory.map(|factory| factory_text(t, factory, "-formula")),
-        placeholders: Placeholder::ALL.map(Placeholder::word).to_vec(),
+        parts,
+        tail,
         counters,
         sample: shown.sample,
         refused: if refused_slot.is_some() {
@@ -528,7 +605,7 @@ pub(crate) async fn new_form(State(state): State<AppState>, headers: HeaderMap) 
         Ok((session, _)) => {
             let fields = PatternFields::blank();
             let sample = fields
-                .pattern(None)
+                .pattern(None, None)
                 .ok()
                 .map(|(pattern, own)| sample_of(&state, &pattern, None, own));
             form_page(
@@ -558,7 +635,7 @@ pub(crate) async fn edit_form(
     };
     match stored(&settings, id).await {
         Ok(pattern) => {
-            let fields = PatternFields::of(&pattern);
+            let fields = PatternFields::of(&pattern, factory_formula(&state.inner.i18n, &pattern));
             let sample = Some(sample_of(
                 &state,
                 &pattern.pattern,
@@ -584,9 +661,9 @@ pub(crate) async fn edit_form(
 pub(crate) async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(fields): Form<PatternFields>,
+    Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
-    save(state, headers, None, fields).await
+    save(state, headers, None, PatternFields::from_pairs(pairs)).await
 }
 
 /// `POST /equipe/periodicos/padroes/{id}`: rewrites a pattern, or shows its sample.
@@ -594,9 +671,9 @@ pub(crate) async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Form(fields): Form<PatternFields>,
+    Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
-    save(state, headers, Some(id), fields).await
+    save(state, headers, Some(id), PatternFields::from_pairs(pairs)).await
 }
 
 async fn save(
@@ -620,7 +697,8 @@ async fn save(
         None => None,
     };
     let factory = existing.as_ref().and_then(|pattern| pattern.factory);
-    let (pattern, own_formula) = match fields.pattern(factory) {
+    let shown_factory = factory.map(|factory| factory_text(&state.inner.i18n, factory, "-formula"));
+    let (pattern, own_formula) = match fields.pattern(factory, shown_factory.as_deref()) {
         Ok(built) => built,
         Err(refusal) => {
             let shown = Shown {
@@ -712,14 +790,86 @@ mod tests {
     }
 
     #[test]
-    fn an_empty_formula_keeps_the_factory_one_only_on_a_factory_row() {
+    fn the_factory_formula_in_either_language_keeps_the_factory_row() {
         let mut fields = PatternFields::blank();
         fields.formula = String::new();
-        let (pattern, own) = fields.pattern(Some(FactoryPattern::Number)).unwrap();
+        let factory = Some(FactoryPattern::Number);
+        let (pattern, own) = fields.pattern(factory, Some("Nº {X}")).unwrap();
         assert_eq!((pattern.formula(), own), ("No. {X}", false));
-        assert_eq!(fields.pattern(None), Err(PatternRefusal::BadFormula));
+        assert_eq!(fields.pattern(None, None), Err(PatternRefusal::BadFormula));
+        for same in ["Nº {X}", "No. {X}"] {
+            fields.formula = same.to_owned();
+            let (_, own) = fields.pattern(factory, Some("Nº {X}")).unwrap();
+            assert!(!own, "{same}");
+        }
         fields.formula = "n. {X}".to_owned();
-        let (pattern, own) = fields.pattern(Some(FactoryPattern::Number)).unwrap();
+        let (pattern, own) = fields.pattern(factory, Some("Nº {X}")).unwrap();
         assert_eq!((pattern.formula(), own), ("n. {X}", true));
+    }
+
+    fn pairs(list: &[(&str, &str)]) -> Vec<(String, String)> {
+        list.iter()
+            .map(|(key, value)| ((*key).to_owned(), (*value).to_owned()))
+            .collect()
+    }
+
+    #[test]
+    fn the_builder_parts_compose_the_formula() {
+        let fields = PatternFields::from_pairs(pairs(&[
+            ("part_text", "Vol. "),
+            ("part_value", "X"),
+            ("part_text", ", n. "),
+            ("part_value", "Y"),
+            ("part_text", " ("),
+            ("part_value", "MonthName"),
+            ("part_text", ""),
+            ("part_value", ""),
+            ("part_text", "/"),
+            ("part_value", "Nonsense"),
+            ("tail", ")"),
+            ("y_add", "1"),
+            ("y_reset", "1"),
+        ]));
+        assert_eq!(fields.formula, "Vol. {X}, n. {Y} ({MonthName}/)");
+        assert_eq!(fields.typed(Slot::Y).add, "1");
+        assert_eq!(fields.typed(Slot::Y).reset_to, "1");
+    }
+
+    #[test]
+    fn a_posted_formula_is_read_when_the_builder_is_not_posted() {
+        let fields =
+            PatternFields::from_pairs(pairs(&[("formula", "{X} {Y}"), ("row_version", "x")]));
+        assert_eq!(fields.formula, "{X} {Y}");
+        assert_eq!(fields.row_version, -1);
+    }
+
+    #[test]
+    fn decomposing_and_composing_give_the_formula_back() {
+        for formula in [
+            "Vol. {X}, No. {Y}, Issue {Z}",
+            "{X} {Y}",
+            "{Day} de {MonthName} de {Year}",
+            "no placeholder",
+            "{Foo} {X",
+            "{DayName}{Day}{",
+            "",
+        ] {
+            let (parts, tail) = decompose(formula);
+            let texts: Vec<String> = parts.iter().map(|(text, _)| text.clone()).collect();
+            let values: Vec<String> = parts
+                .iter()
+                .map(|(_, placeholder)| placeholder.word().to_owned())
+                .collect();
+            assert_eq!(compose(&texts, &values, &tail), formula);
+        }
+        let (parts, tail) = decompose("Vol. {X}, No. {Y}");
+        assert_eq!(
+            parts,
+            vec![
+                ("Vol. ".to_owned(), Placeholder::Counter(Slot::X)),
+                (", No. ".to_owned(), Placeholder::Counter(Slot::Y)),
+            ]
+        );
+        assert_eq!(tail, "");
     }
 }
