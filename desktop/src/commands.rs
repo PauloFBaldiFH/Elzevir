@@ -24,6 +24,8 @@ pub(crate) struct BarState {
     view: View,
     running: bool,
     labels: Labels,
+    /// The notice of an update found before the bar loaded.
+    update: Option<String>,
 }
 
 /// The view the window shows now, whether a server answers, and the bar's
@@ -37,6 +39,10 @@ pub(crate) fn bar_open(shell: State<'_, Shell>, changes: Channel<Event>) -> BarS
         view: shell.view(),
         running: shell.server().is_some(),
         labels: shell.messages.labels(),
+        update: shell
+            .updates
+            .waiting()
+            .map(|version| shell.messages.update_available(&version)),
     }
 }
 
@@ -155,4 +161,10 @@ pub(crate) fn close_keep(app: AppHandle) {
 #[tauri::command]
 pub(crate) fn close_stop(app: AppHandle) {
     crate::closing::stop_and_close(&app);
+}
+
+/// "Update" pressed: installs the waiting update; the bar hears how it goes.
+#[tauri::command]
+pub(crate) fn update_install(app: AppHandle, shell: State<'_, Shell>) -> Result<(), String> {
+    crate::updates::install(&app).map_err(|error| shell.messages.update_error(&error))
 }

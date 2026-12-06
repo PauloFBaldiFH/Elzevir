@@ -72,7 +72,9 @@ pub(crate) fn stop_and_close(app: &AppHandle) {
     if let Err(error) = started {
         shell.stopping.store(false, Ordering::SeqCst);
         shell.tell(Event::StopFailed {
-            text: shell.messages.stop_error(&sidecar::StopError::Start(error)),
+            text: shell
+                .messages
+                .stop_error(&sidecar::SidecarError::Start(error)),
         });
     }
 }

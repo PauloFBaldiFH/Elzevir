@@ -24,50 +24,73 @@ const STATUS_LIMIT: usize = 64 * 1024;
 /// Time `elzevir stop` gets before the window reports it as failed.
 const STOP_TIMEOUT: Duration = Duration::from_mins(1);
 
-/// Most of the error text of `elzevir stop` shown in the bar.
-const STOP_MESSAGE_LIMIT: usize = 512;
+/// Most of the error text of `elzevir` shown in the bar.
+const MESSAGE_LIMIT: usize = 512;
 
-/// Why the server did not stop.
+/// Why a run of `elzevir` failed.
 #[derive(Debug, thiserror::Error)]
-pub(crate) enum StopError {
-    /// `elzevir stop` could not be started.
+pub(crate) enum SidecarError {
+    /// The program could not be started.
     #[error("{0}")]
     Start(#[from] std::io::Error),
     /// It did not finish in time; it goes on in the background.
-    #[error("no answer in {} seconds", STOP_TIMEOUT.as_secs())]
-    Timeout,
+    #[error("no answer in {} seconds", .0.as_secs())]
+    Timeout(Duration),
     /// It finished with an error, given in its own words.
     #[error("{0}")]
     Refused(String),
+    /// Its report was larger than allowed or not what the window reads.
+    #[error("unexpected report")]
+    Report,
 }
 
 /// Stops the server with `elzevir stop`, the clean shutdown of the
 /// administration channel (ADR 0005).
-pub(crate) fn stop(program: &Path) -> Result<(), StopError> {
+pub(crate) fn stop(program: &Path) -> Result<(), SidecarError> {
+    run(program, &["stop"], STOP_TIMEOUT, 0).map(drop)
+}
+
+/// Runs `elzevir --no-self-update <arguments>` without a console and returns
+/// what it printed, at most `limit` bytes. A run that takes longer than
+/// `timeout` is left to finish on its own.
+pub(crate) fn run(
+    program: &Path,
+    arguments: &[&str],
+    timeout: Duration,
+    limit: usize,
+) -> Result<Vec<u8>, SidecarError> {
     let mut command = Command::new(program);
     command
-        .args(["--no-self-update", "stop"])
+        .arg("--no-self-update")
+        .args(arguments)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
+        .stdout(if limit == 0 {
+            Stdio::null()
+        } else {
+            Stdio::piped()
+        })
         .stderr(Stdio::piped());
     hide_console(&mut command);
     let child = command.spawn()?;
     let (sender, receiver) = mpsc::channel();
     thread::Builder::new()
-        .name("elzevir-stop".into())
+        .name("elzevir-run".into())
         .spawn(move || {
             // The receiver is gone only after a timeout, and then nobody waits.
             drop(sender.send(child.wait_with_output()));
         })?;
     let output = receiver
-        .recv_timeout(STOP_TIMEOUT)
-        .map_err(|_| StopError::Timeout)??;
-    if output.status.success() {
-        return Ok(());
+        .recv_timeout(timeout)
+        .map_err(|_| SidecarError::Timeout(timeout))??;
+    if !output.status.success() {
+        let text = String::from_utf8_lossy(&output.stderr);
+        let text: String = text.trim().chars().take(MESSAGE_LIMIT).collect();
+        return Err(SidecarError::Refused(text));
     }
-    let text = String::from_utf8_lossy(&output.stderr);
-    let text: String = text.trim().chars().take(STOP_MESSAGE_LIMIT).collect();
-    Err(StopError::Refused(text))
+    if output.stdout.len() > limit {
+        return Err(SidecarError::Report);
+    }
+    Ok(output.stdout)
 }
 
 /// The fields of `elzevir status --json` the window needs.
