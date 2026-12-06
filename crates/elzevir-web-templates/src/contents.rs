@@ -179,6 +179,28 @@ pub struct StaffContentForm<'a> {
     pub refused: Option<String>,
     /// What the last change did, as shown ("Duplicate", page-builder.md, item 8).
     pub notice: Option<String>,
+    /// `markdown` or `blocks` (page-builder.md, item 10).
+    pub format: &'static str,
+    /// A page's blocks, in order; empty in Markdown.
+    pub blocks: Vec<BlockForm>,
+    /// The types "Add block" offers.
+    pub block_types: Vec<ContentChoice>,
+    /// Whether "Convert to blocks" is offered: a page in Markdown (page-builder.md,
+    /// item 17).
+    pub can_convert: bool,
+}
+
+/// One block in the editor without scripts (page-builder.md, item 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockForm {
+    /// Its number, from 1.
+    pub number: usize,
+    /// Its type's name in the form.
+    pub kind: &'static str,
+    /// Its heading, as shown: "Block 2: Text".
+    pub heading: String,
+    /// The Markdown of a Text block, as typed.
+    pub text: String,
 }
 
 /// A page's state in its form (page-builder.md, item 3).
@@ -244,6 +266,24 @@ pub struct ReadContent {
     pub html: String,
     /// Where it is edited; `None` on the OPAC and without the permission.
     pub edit: Option<String>,
+}
+
+/// A block of a page as drawn (page-builder.md, item 16): every value is already safe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DrawnBlock {
+    /// A Markdown text, as safe HTML.
+    Text {
+        /// The text as safe HTML.
+        html: String,
+    },
+}
+
+/// A page's blocks in order, as one piece of HTML.
+#[derive(Template)]
+#[template(path = "page_blocks.html")]
+pub struct PageBlocks {
+    /// The blocks, in order.
+    pub blocks: Vec<DrawnBlock>,
 }
 
 /// `GET /news/{id}` and `GET /page/{id}`: one news item or page on the OPAC.

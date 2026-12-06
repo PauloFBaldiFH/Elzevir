@@ -233,6 +233,8 @@ impl TantivyIndex {
             (f.original_language, &source.original_languages),
             (f.collection, &source.collections),
             (f.subject_heading, &source.subjects),
+            (f.author_heading, &source.contributors),
+            (f.series_heading, &source.series_headings),
         ];
         for (field, values) in texts {
             for value in values {
@@ -450,6 +452,8 @@ impl TantivyIndex {
             Facet::Availability => f.availability,
             Facet::Language => f.language,
             Facet::Subject => f.subject_heading,
+            Facet::Author => f.author_heading,
+            Facet::Series => f.series_heading,
             Facet::Year => f.year,
             Facet::Deposit => f.deposit,
             Facet::DigitalCollection => f.digital_collection_id,
@@ -785,6 +789,7 @@ mod tests {
             main_contributor: None,
             contributors: Vec::new(),
             series: Vec::new(),
+            series_headings: Vec::new(),
             persons: Vec::new(),
             organizations: Vec::new(),
             meetings: Vec::new(),
@@ -1069,6 +1074,80 @@ mod tests {
                 .unwrap()
                 .total,
             1
+        );
+    }
+
+    #[test]
+    fn authors_and_series_are_facets_with_or_inside() {
+        let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
+        let index = indexed(vec![
+            SearchDocument {
+                contributors: strings(&["Prado, Iolanda", "Siqueira, Bento"]),
+                series_headings: strings(&["Coleção Lanterna Mágica"]),
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                contributors: strings(&["Prado, Iolanda"]),
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                contributors: strings(&["Nogueira, Caetano"]),
+                series_headings: strings(&["Série Caminhos do Sul"]),
+                ..document(3, 3, None, &["por"], &["1"])
+            },
+        ]);
+        let all = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: None,
+            sort: None,
+        };
+        let counts = index.facets(&all, SearchScope::Staff).unwrap();
+        assert_eq!(
+            values(&counts, Facet::Author),
+            [
+                ("Prado, Iolanda".to_owned(), 2),
+                ("Nogueira, Caetano".to_owned(), 1),
+                ("Siqueira, Bento".to_owned(), 1)
+            ]
+        );
+        assert_eq!(
+            values(&counts, Facet::Series),
+            [
+                ("Coleção Lanterna Mágica".to_owned(), 1),
+                ("Série Caminhos do Sul".to_owned(), 1)
+            ]
+        );
+        // Two authors are either; a series narrows them.
+        let either = Filter::parse([
+            ("author", "Siqueira, Bento"),
+            ("author", "Nogueira, Caetano"),
+        ]);
+        let asked = SearchQuery {
+            filters: &either,
+            ..all
+        };
+        let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        let mut ids: Vec<i64> = found.hits.iter().map(|hit| hit.instance.0).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, [1, 3]);
+        let narrowed = Filter::parse([
+            ("author", "Prado, Iolanda"),
+            ("series", "Coleção Lanterna Mágica"),
+        ]);
+        let asked = SearchQuery {
+            filters: &narrowed,
+            ..all
+        };
+        let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        assert_eq!(
+            found
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect::<Vec<_>>(),
+            [1]
         );
     }
 

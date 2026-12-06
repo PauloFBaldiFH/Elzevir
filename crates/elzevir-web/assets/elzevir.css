@@ -490,43 +490,89 @@ main:has(.wide) { max-width: none; padding: 0; }
 .count { margin: 14px 0 0; font-size: 0.85rem; }
 /* Facets strip (spec de UI §20 item 8): menus with counts and removable chips, one line. */
 /* Advanced search panel (advanced-search.md, item 14): it pushes the list down rather than
-   covering it, and its groups wrap in a grid. */
-.advanced-panel { margin: 12px 0 0; padding: 14px 16px; border: 1px solid var(--work-border); border-radius: 12px; background: var(--card-bg); }
-.advanced-title { margin: 0 0 8px; font-size: 1rem; }
+   covering it. Its own controls are styled here so it looks the same in the staff
+   interface and the OPAC; rows and groups fill the width the panel has. */
+.advanced-panel { container-type: inline-size; margin: 12px 0 0; padding: 16px 18px 0; border: 1px solid var(--work-border); border-radius: 14px; background: var(--card-bg); box-shadow: 0 6px 24px rgba(15, 23, 42, 0.06); }
+.advanced-head { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; margin: 0 0 12px; }
+.advanced-title { margin: 0; font-size: 1.05rem; }
+.advanced-keys { font-size: 0.78rem; color: var(--text-muted); }
 .advanced-form fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
-.advanced-form legend { padding: 0; font-weight: 650; font-size: 0.82rem; color: var(--text-muted); }
-.advanced-rows { display: grid; gap: 6px; }
-.advanced-row { display: grid; grid-template-columns: 5.5rem 12rem 10rem minmax(0, 1fr) 2rem; gap: 6px; align-items: center; }
-.advanced-remove-row { width: 2rem; padding: 4px 0; background: none; border: 1px solid var(--elzevir-color-border); border-radius: 8px; color: var(--text-muted); cursor: pointer; }
-.advanced-remove-row:hover { color: var(--text-main); }
-.advanced-add-row { justify-self: start; padding: 4px 10px; background: none; border: 1px dashed var(--elzevir-color-border); border-radius: 8px; color: var(--text-muted); cursor: pointer; }
-.advanced-preview { margin: 4px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--elzevir-color-surface-alt, rgba(127, 127, 127, 0.08)); font-family: var(--font-mono, monospace); font-size: 0.82rem; overflow-wrap: anywhere; }
+.advanced-form select,
+.advanced-form input[type=search],
+.advanced-form input[type=number] { box-sizing: border-box; height: 2.35rem; min-width: 0; margin: 0; padding: 0 0.7rem; border: 1px solid var(--elzevir-color-border-strong, var(--elzevir-color-border)); border-radius: 9px; background-color: var(--elzevir-color-surface); color: var(--text-main, var(--elzevir-color-text)); font: inherit; font-size: 0.9rem; }
+.advanced-form select { appearance: none; padding-right: 2rem; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238a94a6' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 0.7rem center; cursor: pointer; }
+.advanced-form select:focus-visible,
+.advanced-form input:focus-visible { outline: 2px solid var(--work-accent); outline-offset: 1px; border-color: transparent; }
+.advanced-rows { display: grid; gap: 8px; }
+.advanced-row { display: grid; grid-template-columns: 5.5rem minmax(9rem, 13rem) minmax(8rem, 11rem) minmax(0, 1fr) 2.35rem; gap: 8px; align-items: center; }
+.advanced-row input[type=search] { width: 100%; }
+.advanced-remove-row { box-sizing: border-box; width: 2.35rem; height: 2.35rem; padding: 0; background: none; border: 1px solid transparent; border-radius: 9px; color: var(--text-muted); font-size: 1.1rem; cursor: pointer; }
+.advanced-remove-row:hover { color: var(--text-main); border-color: var(--elzevir-color-border); }
+.advanced-rows-foot { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.advanced-add-row { padding: 0; background: none; border: 0; color: var(--work-accent); font: inherit; font-size: 0.86rem; font-weight: 600; cursor: pointer; }
+.advanced-add-row[hidden] { display: none; }
+.advanced-preview { flex: 1 1 20rem; margin: 0; color: var(--text-muted); font-family: var(--font-mono, ui-monospace, monospace); font-size: 0.78rem; text-align: right; overflow-wrap: anywhere; }
+/* Availability and the material types are chips on one line; the other groups flow in
+   columns, so short and long lists pack without gaps. */
+.advanced-chip-groups { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; margin: 16px 0 0; }
+.advanced-chip-groups > .advanced-group { flex: 1 1 14rem; margin: 0; }
+.advanced-groups { columns: 13.5rem; column-gap: 12px; margin: 12px 0 0; }
+.advanced-group { break-inside: avoid; margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 11px; background: var(--elzevir-color-soft, transparent); }
+.advanced-group > summary { display: flex; gap: 6px; align-items: center; list-style: none; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-muted); cursor: pointer; }
+.advanced-group > summary::-webkit-details-marker { display: none; }
+.advanced-group > summary::after { content: ""; margin-left: auto; width: 0.45rem; height: 0.45rem; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(45deg); transition: transform 0.15s; }
+.advanced-group[open] > summary::after { transform: rotate(-135deg); }
+.advanced-group > fieldset { display: grid; gap: 1px; margin-top: 8px; }
+.advanced-empty { padding-block: 8px; }
+.advanced-empty > summary { flex-wrap: wrap; cursor: default; }
+.advanced-empty > summary::after { display: none; }
+.advanced-none { white-space: nowrap; font-weight: 500; letter-spacing: 0; text-transform: none; opacity: 0.8; }
+.advanced-group label { display: flex; gap: 8px; align-items: center; padding: 3px 4px; border-radius: 6px; font-size: 0.88rem; cursor: pointer; }
+.advanced-group label:hover { background: var(--work-pill); }
+.advanced-group input[type=checkbox] { accent-color: var(--work-accent); }
+.advanced-group .facet-count { margin-left: auto; color: var(--text-muted); font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.advanced-chips > fieldset { display: flex; flex-wrap: wrap; gap: 6px; }
+.advanced-chips label { padding: 4px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 999px; background: var(--elzevir-color-surface); }
+.advanced-chips label:has(input:checked) { border-color: var(--work-accent); background: var(--work-pill); color: var(--work-accent); font-weight: 600; }
+.advanced-chips input[type=checkbox] { position: absolute; opacity: 0; pointer-events: none; }
+.advanced-chips label:has(input:focus-visible) { outline: 2px solid var(--work-accent); outline-offset: 1px; }
+.advanced-chips .facet-count { margin-left: 2px; }
+.advanced-more { margin-top: 4px; }
+.advanced-more > summary { padding: 2px 4px; font-size: 0.82rem; color: var(--work-accent); cursor: pointer; }
+.advanced-filter { width: 100%; margin: 6px 0 4px; }
+.advanced-more-list { display: grid; gap: 1px; max-height: 12rem; overflow-y: auto; }
+.advanced-more-list label[hidden] { display: none; }
+.advanced-chosen { display: inline-block; min-width: 1.1rem; padding: 0 5px; border-radius: 999px; background: var(--work-pill); color: var(--work-accent); font-size: 0.72rem; letter-spacing: 0; text-align: center; }
+.advanced-chosen[hidden] { display: none; }
+/* The footer stays in reach while a long panel scrolls. */
+.advanced-actions { position: sticky; bottom: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin: 2px -18px 0; padding: 12px 18px 14px; border-top: 1px solid var(--elzevir-color-border); border-radius: 0 0 14px 14px; background: var(--card-bg); }
+.advanced-sort { display: inline-flex; gap: 8px; align-items: center; font-size: 0.86rem; color: var(--text-muted); }
+.advanced-years { display: inline-flex; gap: 6px; align-items: center; margin: 0; padding: 0; border: 0; background: none; }
+.advanced-years legend { float: left; margin-right: 8px; padding: 0; font-size: 0.86rem; color: var(--text-muted); }
+.advanced-years input { width: 5.6rem; }
+.advanced-families { margin-left: auto; color: var(--work-accent); font-size: 0.9rem; font-weight: 600; }
+.advanced-button { display: inline-flex; gap: 6px; align-items: center; height: 2.35rem; padding: 0 14px; border: 1px solid var(--elzevir-color-border-strong, var(--elzevir-color-border)); border-radius: 9px; color: var(--text-main, inherit); font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+.advanced-button:hover { border-color: var(--work-accent); }
+.advanced-button kbd { font-size: 0.7rem; color: var(--text-muted); }
+.advanced-submit { height: 2.35rem; padding: 0 20px; border: 0; border-radius: 9px; background: var(--work-accent); color: var(--elzevir-color-primary-text, #fff); font: inherit; font-size: 0.92rem; font-weight: 700; cursor: pointer; }
+.advanced-submit-phone { display: none; }
+/* A narrow panel (the OPAC's column, a half screen) puts each row's text under its
+   operator, field and match. */
+@container (max-width: 760px) {
+  .advanced-row { grid-template-columns: 5rem minmax(0, 1fr) minmax(0, 1fr) 2.35rem; }
+  .advanced-row > input[type=search] { grid-column: 1 / 4; grid-row: 2; }
+  .advanced-row > span.advanced-op { display: none; }
+  .advanced-row:first-child > select[name^=in] { grid-column: 1 / 3; }
+  .advanced-row + .advanced-row { padding-top: 8px; border-top: 1px dashed var(--elzevir-color-border); }
+  .advanced-preview { text-align: left; }
+}
 .facet-chips { display: contents; }
 .facet-chips button.chip-filter, .facet-chips button.facet-clear { font: inherit; cursor: pointer; }
 .facet-chips button.facet-clear { padding: 0; border: 0; background: none; }
 .advanced-stale { display: inline-flex; gap: 8px; align-items: center; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--warning, #c9a227); font-size: 0.82rem; }
 .advanced-stale[hidden] { display: none; }
-.advanced-row input[type=search] { width: 100%; min-width: 0; }
-.advanced-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 10px; margin: 12px 0; }
-.advanced-group { padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; }
-.advanced-group > summary { font-weight: 650; font-size: 0.82rem; color: var(--text-muted); cursor: pointer; }
-.advanced-group > fieldset { display: grid; gap: 2px; margin-top: 4px; }
-.advanced-more { margin-top: 2px; }
-.advanced-more > summary { font-size: 0.82rem; color: var(--work-accent); cursor: pointer; }
-.advanced-filter { width: 100%; margin: 4px 0; }
-.advanced-more-list { display: grid; gap: 2px; max-height: 12rem; overflow-y: auto; }
-.advanced-more-list label[hidden] { display: none; }
-.advanced-chosen { display: inline-block; min-width: 1.2rem; padding: 0 5px; border-radius: 999px; background: var(--work-pill); color: var(--work-accent); font-size: 0.75rem; text-align: center; }
-.advanced-chosen[hidden] { display: none; }
-.advanced-submit-phone { display: none; }
 .bar-field { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--elzevir-color-border); color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
 .bar-field[hidden] { display: none; }
-.advanced-group label { display: flex; gap: 6px; align-items: center; font-size: 0.86rem; }
-.advanced-group .facet-count { margin-left: auto; }
-.advanced-years input { width: 6rem; }
-.advanced-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; }
-.advanced-actions label { margin-right: auto; }
-.advanced-submit { padding: 6px 16px; }
 /* On a phone the panel is a full-screen sheet: each row stacks field, mode and text under
    its operator, groups fold with the number chosen, and the button shows the count
    (advanced-search.md, item 18). */
@@ -546,8 +592,10 @@ main:has(.wide) { max-width: none; padding: 0; }
   .advanced-row > select[name^=m] { grid-area: mode; }
   .advanced-row > input[type=search] { grid-area: text; }
   .advanced-row > .advanced-remove-row { grid-area: remove; width: 2.5rem; }
-  .advanced-groups { grid-template-columns: 1fr; }
-  .advanced-actions { justify-content: stretch; }
+  .advanced-groups { columns: 1; }
+  .advanced-chip-groups { display: block; }
+  .advanced-chip-groups > .advanced-group { margin: 0 0 12px; }
+  .advanced-actions { position: static; margin: 0; padding: 12px 0 0; border-radius: 0; }
   .advanced-submit { position: fixed; left: 12px; bottom: 12px; z-index: 61; width: calc(100% - 24px); padding: 12px 16px; font-weight: 700; }
   .advanced-submit-wide { display: none; }
   .advanced-submit-phone { display: inline; }
@@ -575,6 +623,10 @@ main:has(.wide) { max-width: none; padding: 0; }
 /* The OPAC's advanced search panel, outside the cards, in the OPAC's palette
    (advanced-search.md, item 38). */
 main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: var(--elzevir-color-muted); --text-main: var(--elzevir-color-text); --work-border: var(--elzevir-color-border-strong); --work-accent: var(--elzevir-tone-catalog); --work-pill: var(--elzevir-tone-catalog-soft); margin: 0 0 16px; }
+/* On a wide screen the OPAC's panel is wider than its reading column, centred on it. */
+@media (min-width: 701px) {
+  main > #advanced-panel { margin-inline: min(0px, calc((100% - min(72rem, 100vw - 2rem)) / 2)); }
+}
 .families { list-style: none; padding: 0; margin: 0; }
 .family { content-visibility: auto; contain-intrinsic-size: auto 3.5rem; }
 /* The compact card (listing.md, item 27; catalog review sketch): the summary of the
@@ -1830,6 +1882,18 @@ main:has(.content-form) { max-width: 52rem; }
 .contents-row-actions form { display: inline; margin: 0 0 0 4px; }
 .contents-row-actions .note-mini { border-color: var(--elzevir-color-border); background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font-size: 0.78rem; cursor: pointer; }
 .content-preview-note { margin: 0 0 12px; }
+.pb-block + .pb-block { margin-top: 1.25rem; }
+.pb-editor { margin: 6px 0 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 10px; min-width: 0; }
+.pb-editor legend { font-weight: 700; padding: 0 4px; }
+.pb-editor > .form-hint { margin: 0; }
+.pb-edit-block { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); }
+.pb-edit-block .pb-edit-title { margin: 0; font-size: 0.95rem; }
+.pb-edit-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pb-edit-actions .note-mini, .pb-add .quiet { cursor: pointer; }
+.pb-edit-actions .note-mini { border-color: var(--elzevir-color-border); background: var(--elzevir-color-bg); color: var(--elzevir-color-text); font-size: 0.78rem; }
+.pb-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; font-size: 0.88rem; }
+.pb-add select { padding: 4px 8px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; }
+.pb-convert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 0; }
 .content-reach { margin: 0 0 16px; padding: 10px 14px; border-left: 3px solid var(--elzevir-color-primary); background: var(--elzevir-color-surface); border-radius: 6px; }
 .content-reach p { margin: 0; }
 .content-reach p + p { margin-top: 4px; }

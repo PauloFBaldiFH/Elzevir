@@ -25,9 +25,10 @@ const STAFF_EXPORT: &[u8] =
 // The fixed catalog fixture must still export the same 200 ISO records byte for byte.
 // Since the uniform-title Hubs (marc21-mapping.md, §1.2), the 15 records with `130` or
 // `240` join Hubs and their audited commands name them. Since local subjects
-// (local-subjects.md), the 3 records with `690` keep those headings as Work subjects. Since authority merges
-// (authority-merge.md), the digest also covers the variant and merge tables, empty here.
-const STAFF_EXPORT_DIGEST: &str = "a07284aeb72c29ae";
+// (local-subjects.md), the 3 records with `690` keep those headings as Work subjects.
+// Since serials' numbering (complete-bibframe.md, part 10.2a), the 2 records with `362`
+// keep their first issue as a statement.
+const STAFF_EXPORT_DIGEST: &str = "f679f2cd641d7200";
 
 /// Keep the commands and their order identical to `import.rs`'s
 /// `the_staff_export_imports_whole`, including one `NameCodes` command per code.

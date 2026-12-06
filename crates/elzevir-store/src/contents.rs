@@ -5,9 +5,9 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::content_images::{ContentImage, ImageId};
 use elzevir_app::contents::{
-    BlockBranches, BlockPlace, Content, ContentAudience, ContentCommand, ContentDates,
-    ContentDraft, ContentError, ContentId, ContentKind, ContentLibrary, ContentOutput,
-    ContentReader, ContentRefusal, ContentText, ContentTitle, MAX_CONTENTS, PageLinks, PageState,
+    BlockBranches, BlockPlace, Content, ContentAudience, ContentBody, ContentCommand, ContentDates,
+    ContentDraft, ContentError, ContentFormat, ContentId, ContentKind, ContentLibrary,
+    ContentOutput, ContentReader, ContentRefusal, ContentTitle, MAX_CONTENTS, PageLinks, PageState,
     Position, display_order,
 };
 use elzevir_app::page_address::PageSlug;
@@ -24,7 +24,8 @@ use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 const COLUMNS: &str = "contents.id, contents.kind, contents.title, contents.body,
      contents.audience, contents.branch_id, contents.published_on, contents.expires_on,
      contents.position, staff_accounts.login, contents.updated_at, contents.row_version,
-     contents.place, contents.slug, contents.state, contents.on_home, contents.in_footer
+     contents.place, contents.slug, contents.state, contents.on_home, contents.in_footer,
+     contents.format
      FROM contents LEFT JOIN staff_accounts ON staff_accounts.id = contents.author_id";
 
 fn refused(refusal: ContentRefusal) -> CommandFailed<WriteRefusal> {
@@ -73,12 +74,13 @@ pub(crate) fn apply(
                     "UPDATE contents SET kind = ?1, title = ?2, body = ?3, audience = ?4,
                          branch_id = ?5, published_on = ?6, expires_on = ?7, position = ?8,
                          author_id = ?9, updated_at = ?10, row_version = row_version + 1,
-                         place = ?12, slug = ?13, state = ?14, on_home = ?15, in_footer = ?16
+                         place = ?12, slug = ?13, state = ?14, on_home = ?15, in_footer = ?16,
+                         format = ?17
                      WHERE id = ?11",
                     params![
                         draft.dates.kind().as_str(),
                         draft.title.as_str(),
-                        draft.text.as_str(),
+                        draft.body.stored(),
                         draft.shown_on().as_str(),
                         draft.branch.map(|branch| branch.0),
                         published,
@@ -91,7 +93,8 @@ pub(crate) fn apply(
                         slug.as_ref().map(PageSlug::as_str),
                         state,
                         on_home,
-                        in_footer
+                        in_footer,
+                        draft.body.format().as_str()
                     ],
                 )
                 .map_err(StoreError::from)?;
@@ -177,12 +180,12 @@ fn create(
         .execute(
             "INSERT INTO contents (kind, title, body, audience, branch_id, published_on,
                  expires_on, position, author_id, updated_at, place, slug, state, on_home,
-                 in_footer)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
+                 in_footer, format)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16)",
             params![
                 draft.dates.kind().as_str(),
                 draft.title.as_str(),
-                draft.text.as_str(),
+                draft.body.stored(),
                 draft.shown_on().as_str(),
                 draft.branch.map(|branch| branch.0),
                 published,
@@ -194,7 +197,8 @@ fn create(
                 slug.as_ref().map(PageSlug::as_str),
                 state,
                 on_home,
-                in_footer
+                in_footer,
+                draft.body.format().as_str()
             ],
         )
         .map_err(StoreError::from)?;
@@ -458,6 +462,14 @@ fn dates(row: &Row<'_>) -> rusqlite::Result<ContentDates> {
     }
 }
 
+/// The body column read in the row's format.
+fn body_of(row: &Row<'_>, stored: &str) -> rusqlite::Result<ContentBody> {
+    let format: String = row.get(17)?;
+    let format = ContentFormat::from_name(&format)
+        .ok_or_else(|| unexpected(17, format!("unexpected content format `{format}`")))?;
+    ContentBody::read(format, stored).map_err(|error| unexpected(3, error))
+}
+
 fn content(row: &Row<'_>) -> rusqlite::Result<Content> {
     let title: String = row.get(2)?;
     let body: String = row.get(3)?;
@@ -469,7 +481,7 @@ fn content(row: &Row<'_>) -> rusqlite::Result<Content> {
         draft: ContentDraft {
             dates: dates(row)?,
             title: ContentTitle::new(&title).map_err(|error| unexpected(2, error.to_string()))?,
-            text: ContentText::new(&body).map_err(|error| unexpected(3, error.to_string()))?,
+            body: body_of(row, &body)?,
             audience: ContentAudience::from_name(&audience)
                 .ok_or_else(|| unexpected(4, format!("unexpected audience `{audience}`")))?,
             branch: row.get::<_, Option<i64>>(5)?.map(BranchId),

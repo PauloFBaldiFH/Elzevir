@@ -88,6 +88,13 @@ impl PanelGroup {
     pub fn chosen(&self) -> usize {
         self.options.iter().filter(|option| option.checked).count()
     }
+
+    /// Whether its values are drawn as chips in the panel's first line: availability and
+    /// the material types (content and carrier), whose lists are short (item 14).
+    #[must_use]
+    pub fn chips(&self) -> bool {
+        matches!(self.name, "availability" | "content" | "carrier")
+    }
 }
 
 /// A filter the panel keeps without a group, named for its chip.

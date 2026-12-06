@@ -1,0 +1,13 @@
+{# One filter group of the advanced panel, with its values and family counts (advanced-search.md, item 14); a group without values in the search shown still names itself. #}
+      <details class="advanced-group{% if group.chips() %} advanced-chips{% endif %}{% if group.options.is_empty() %} advanced-empty{% endif %}" data-facet="{{ group.name }}"{% if !group.options.is_empty() %} open{% endif %}>
+        <summary>{{ t.get(group.title_key) }} <span class="advanced-chosen"{% if group.chosen() == 0 %} hidden{% endif %}>{{ group.chosen() }}</span>{% if group.options.is_empty() %} <span class="advanced-none">{{ t.get("advanced-no-values") }}</span>{% endif %}</summary>
+        {% if !group.options.is_empty() %}<fieldset>
+        <legend class="visually-hidden">{{ t.get(group.title_key) }}</legend>
+        {% for option in group.options %}{% include "staff_advanced_option.html" %}{% endfor %}
+        {% if !group.more.is_empty() %}<details class="advanced-more">
+          <summary>{{ t.get_numbers("advanced-more", [("count", group.more.len() as u64)]) }}</summary>
+          <input type="search" class="advanced-filter" placeholder="{{ t.get("advanced-filter") }}" aria-label="{{ t.get("advanced-filter") }}" hidden>
+          <div class="advanced-more-list">{% for option in group.more %}{% include "staff_advanced_option.html" %}{% endfor %}</div>
+        </details>{% endif %}
+        </fieldset>{% endif %}
+      </details>

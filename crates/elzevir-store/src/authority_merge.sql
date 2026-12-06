@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 129: variant forms of agents and subjects, and the merges that removed an authority
+-- 131: variant forms of agents and subjects, and the merges that removed an authority
 -- (docs/specs/catalog/authority-merge.md, items 5 and 7). A variant is only a name, in
 -- the order it was added; the merge keeps the audit entry that removed the authority, so
 -- a link to it can lead to the one kept.

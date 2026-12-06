@@ -67,6 +67,7 @@ pub mod notices;
 pub mod oai;
 pub mod opac;
 pub mod page_address;
+pub mod page_document;
 pub mod parallelism;
 pub mod password_recovery;
 pub mod patron_account;
