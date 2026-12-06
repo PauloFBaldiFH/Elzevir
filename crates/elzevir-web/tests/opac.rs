@@ -81,6 +81,7 @@ fn view(id: i64, title: &str) -> InstanceView {
         genres: vec!["Romances".to_owned()],
         audience_codes: Vec::new(),
         supplements: Vec::new(),
+        original_languages: Vec::new(),
         contributors: vec![(AgentKind::Person, "Silva, Ana".to_owned())],
         subjects: Vec::new(),
         identifiers: Vec::new(),
@@ -102,6 +103,7 @@ fn item(id: i64, status: ItemStatus) -> ItemView {
         policy: PolicyId(1),
         call_number: Some("310.62 P94".to_owned()),
         location: Some(SublocationId(1)),
+        collection: None,
         status,
         due: None,
         movement: Movement::Shelved,
@@ -683,6 +685,7 @@ async fn the_api_gives_a_record_without_who_has_its_items() {
         items.push(ItemView {
             movement: Movement::InTransit,
             location: None,
+            collection: None,
             ..item(3, ItemStatus::default())
         });
         let mut hidden = view(3, "Oculto");

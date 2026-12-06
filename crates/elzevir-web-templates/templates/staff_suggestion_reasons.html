@@ -1,0 +1,49 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("suggestion-reasons-title") }}{% endblock %}
+{% block content %}
+<div class="suggestion-reasons">
+<h1>{{ t.get("suggestion-reasons-title") }}</h1>
+<p class="form-hint">{{ t.get("suggestion-reasons-hint") }}</p>
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<div class="reason-lists">
+{% for list in lists %}
+<section class="reason-list" aria-labelledby="reasons-{{ list.list }}">
+  <h2 id="reasons-{{ list.list }}">{{ list.title }}</h2>
+  <p class="form-hint">{{ list.hint }}</p>
+  {% if list.reasons.is_empty() %}
+  <p class="reason-empty">{{ t.get("suggestion-reasons-empty") }}</p>
+  {% else %}
+  <ul class="reason-rows">
+    {% for (id, name) in list.reasons %}
+    <li class="reason-row">
+      <form method="post" action="/equipe/aquisicao/motivos" class="reason-rename">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ id }}">
+        <input type="text" name="name" value="{{ name }}" maxlength="100" required aria-label="{{ t.get("hold-reasons-name") }}">
+        <button type="submit" class="quiet">{{ t.get("registries-save") }}</button>
+      </form>
+      <form method="post" action="/equipe/aquisicao/motivos" class="reason-remove">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ id }}">
+        <input type="hidden" name="remove" value="1">
+        <button type="submit" class="quiet danger" aria-label="{{ t.get("hold-reasons-remove") }}: {{ name }}">{{ t.get("hold-reasons-remove") }}</button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  <form method="post" action="/equipe/aquisicao/motivos" class="reason-add">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="list" value="{{ list.list }}">
+    <label for="new-{{ list.list }}">{{ t.get("hold-reasons-new") }}</label>
+    <div class="reason-add-row">
+      <input type="text" id="new-{{ list.list }}" name="name" maxlength="100" required>
+      <button type="submit">{{ t.get("hold-reasons-add") }}</button>
+    </div>
+  </form>
+</section>
+{% endfor %}
+</div>
+</div>
+{% endblock %}

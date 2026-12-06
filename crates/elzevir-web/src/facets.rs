@@ -4,12 +4,12 @@
 //! each value's name.
 
 use elzevir_app::advanced_search::{Mode, Operator, Row, RowField, Rows};
-use elzevir_app::catalog::CodeLists;
+use elzevir_app::catalog::{CodeLists, Place};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::search::{Facet, FacetCounts, Filter, Sort, YearRange};
 use elzevir_app::worklist::{SavedList, WorkList};
 use elzevir_data::vocabulary;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, CollectionId, SublocationId};
 use elzevir_web_templates::{
     ActiveFilter, FacetMenu, FacetOption, FacetStrip, I18n, SavedListLink, WorkListLink, url_encode,
 };
@@ -203,6 +203,9 @@ pub(crate) const fn title_key(facet: Facet) -> &'static str {
         Facet::Genre => "facet-genre",
         Facet::Audience => "facet-audience",
         Facet::Supplement => "facet-supplement",
+        Facet::OriginalLanguage => "facet-original-language",
+        Facet::Location => "facet-location",
+        Facet::Collection => "facet-collection",
         Facet::Language => "facet-language",
         Facet::Subject => "facet-subject",
         Facet::Year => "facet-year",
@@ -226,7 +229,15 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
         Facet::Carrier => {
             CarrierKind::from_name(value).map(|kind| t.get(carrier_badge(kind).label_key))
         }
-        Facet::Language => vocabulary::scheme("languages")
+        Facet::Location => value
+            .parse()
+            .ok()
+            .and_then(|id| place_label(&codes.locations, &SublocationId(id), codes)),
+        Facet::Collection => value
+            .parse()
+            .ok()
+            .and_then(|id| place_label(&codes.collections, &CollectionId(id), codes)),
+        Facet::Language | Facet::OriginalLanguage => vocabulary::scheme("languages")
             .and_then(|scheme| scheme.concept(value))
             .map(|concept| concept.label.to_owned()),
         Facet::Deposit => match value {
@@ -246,6 +257,21 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
         Facet::FileFormat => Some(t.get(crate::icons::file_format_badge(value).label_key)),
     };
     named.unwrap_or_else(|| value.to_owned())
+}
+
+/// The registered name of a shelving place or collection, followed by its branch when
+/// another branch has a place of the same name (advanced-search.md, item 30); `None` for a
+/// row no longer registered.
+fn place_label<Id: PartialEq>(places: &[Place<Id>], id: &Id, codes: &CodeLists) -> Option<String> {
+    let place = places.iter().find(|place| &place.id == id)?;
+    let shared = places
+        .iter()
+        .any(|other| other.name == place.name && other.branch != place.branch);
+    Some(if shared {
+        format!("{} ({})", place.name, codes.branch(place.branch))
+    } else {
+        place.name.clone()
+    })
 }
 
 /// The interface's name of a concept, `prefix-code` in the messages, else the Library of
@@ -463,6 +489,50 @@ mod tests {
         raw.iter()
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
             .collect()
+    }
+
+    #[test]
+    fn places_are_named_with_their_branch_only_when_two_branches_share_a_name() {
+        use elzevir_app::catalog::Named;
+        let place = |id: i64, branch: i64, name: &str| Place {
+            id: SublocationId(id),
+            branch: BranchId(branch),
+            name: name.to_owned(),
+        };
+        let codes = CodeLists {
+            branches: vec![
+                Named {
+                    id: BranchId(1),
+                    name: "Central".to_owned(),
+                },
+                Named {
+                    id: BranchId(2),
+                    name: "Leste".to_owned(),
+                },
+            ],
+            locations: vec![
+                place(4, 1, "Infantil"),
+                place(5, 2, "Infantil"),
+                place(6, 1, "Referência"),
+            ],
+            collections: vec![Place {
+                id: CollectionId(7),
+                branch: BranchId(1),
+                name: "Doações".to_owned(),
+            }],
+            ..CodeLists::default()
+        };
+        let t = I18n::english().unwrap();
+        assert_eq!(
+            label(Facet::Location, "4", &t, &codes),
+            "Infantil (Central)"
+        );
+        assert_eq!(label(Facet::Location, "5", &t, &codes), "Infantil (Leste)");
+        assert_eq!(label(Facet::Location, "6", &t, &codes), "Referência");
+        assert_eq!(label(Facet::Collection, "7", &t, &codes), "Doações");
+        // A place no longer registered is named by its number.
+        assert_eq!(label(Facet::Location, "9", &t, &codes), "9");
+        assert_eq!(label(Facet::OriginalLanguage, "eng", &t, &codes), "English");
     }
 
     #[test]

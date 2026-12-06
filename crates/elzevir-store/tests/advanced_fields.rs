@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! What an imported record gives the advanced search's fields and groups
-//! (docs/specs/catalog/advanced-search.md, items 21 to 27).
+//! (docs/specs/catalog/advanced-search.md, items 21 to 29).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
@@ -41,6 +41,7 @@ fn book(fixed: &[u8]) -> Vec<u8> {
                 tag: Tag::new(*b"008"),
                 value: fixed.to_vec(),
             },
+            data(*b"041", *b"1 ", &[(b'a', "por"), (b'h', "eng")]),
             data(
                 *b"100",
                 *b"1 ",
@@ -111,6 +112,9 @@ fn an_imported_record_fills_the_name_and_series_fields() {
         ["Editora Maresia", "Sociedade dos Faroleiros"]
     );
     assert_eq!(document.meetings, ["Encontro de Marinheiros Ilhéus"]);
+    // The translation's original language is its own facet (item 29).
+    assert_eq!(document.original_languages, ["eng"]);
+    assert_eq!(document.languages, ["por"]);
     // The transcribed statement first, then the series relation from `830`.
     assert_eq!(
         document.series,

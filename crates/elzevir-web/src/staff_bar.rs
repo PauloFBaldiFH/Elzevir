@@ -244,7 +244,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 16] = [
+const TOOLS: [LinkEntry; 17] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -351,6 +351,13 @@ const TOOLS: [LinkEntry; 16] = [
         sets_serials,
     ),
     link(
+        "tool-suggestion-reasons",
+        "mod-serials",
+        "circulation",
+        Some("/equipe/aquisicao/motivos"),
+        works_suggestions,
+    ),
+    link(
         "tool-staff-profiles",
         "mod-admin",
         "admin",
@@ -401,6 +408,10 @@ fn manages_staff(_: &AppState, session: &ActiveSession) -> bool {
 
 fn writes_contents(state: &AppState, session: &ActiveSession) -> bool {
     state.contents.is_some() && session.identity.can(Permission::NewsAndPages)
+}
+
+fn works_suggestions(state: &AppState, session: &ActiveSession) -> bool {
+    state.suggestions.is_some() && session.identity.can(Permission::PurchaseSuggestions)
 }
 
 fn administers(_: &AppState, session: &ActiveSession) -> bool {

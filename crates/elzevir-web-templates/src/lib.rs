@@ -18,6 +18,7 @@ mod due_notices;
 mod markdown;
 mod opac_account;
 mod patron_details;
+mod purchase_suggestions;
 mod staff_authority_unlink;
 mod staff_bar;
 mod staff_calendar;
@@ -62,6 +63,7 @@ pub use opac_account::{
     PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
+pub use purchase_suggestions::{ReasonListView, StaffSuggestionReasons};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
