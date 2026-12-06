@@ -888,6 +888,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("former_cards.sql"),
     include_str!("detail_requests.sql"),
     include_str!("contents.sql"),
+    include_str!("content_images.sql"),
 ];
 
 /// The migration that creates `match_keys`.

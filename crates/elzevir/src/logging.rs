@@ -60,6 +60,11 @@ pub(crate) enum Event {
         kept: u64,
     },
     RetentionFailed,
+    /// Images of news and pages no text mentions, removed by the hourly run.
+    ImagesForgotten {
+        removed: u64,
+    },
+    ImagesForgetFailed,
     /// Notices sent and failed in one run, `by` e-mail or to the phone.
     NoticesSent {
         by: &'static str,
@@ -114,6 +119,22 @@ fn registration_mail_failed(instance: &str) {
 
 fn recovery_mail_failed(instance: &str) {
     tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.recovery_mail_failed", "password recovery mail not sent; the link was taken back");
+}
+
+fn runtime_cleanup_failed(instance: &str) {
+    tracing::warn!(target: TARGET, institution = "local", instance, event = "runtime.cleanup_failed", "runtime metadata cleanup failed");
+}
+
+/// The hourly removal of unused images: how many went, or `None` when it failed.
+fn images_forgotten(instance: &str, removed: Option<u64>) {
+    match removed {
+        Some(removed) => {
+            tracing::info!(target: TARGET, institution = "local", instance, event = "contents.images_forgotten", removed, "unused images removed");
+        }
+        None => {
+            tracing::warn!(target: TARGET, institution = "local", instance, event = "contents.images_forget_failed", "removing unused images failed; retried next hour");
+        }
+    }
 }
 
 pub(crate) fn emit(instance: &str, event: Event) {
@@ -191,6 +212,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
         Event::RetentionFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
         }
+        Event::ImagesForgotten { removed } => images_forgotten(instance, Some(removed)),
+        Event::ImagesForgetFailed => images_forgotten(instance, None),
         Event::NoticesSent { by, sent, failed } => {
             tracing::info!(target: TARGET, institution = "local", instance, event = "notices.sent", by, sent, failed, "notices sent");
         }
@@ -213,9 +236,7 @@ pub(crate) fn emit(instance: &str, event: Event) {
         }
         Event::RecoveryMailFailed => recovery_mail_failed(instance),
         Event::RegistrationMailFailed => registration_mail_failed(instance),
-        Event::RuntimeCleanupFailed => {
-            tracing::warn!(target: TARGET, institution = "local", instance, event = "runtime.cleanup_failed", "runtime metadata cleanup failed");
-        }
+        Event::RuntimeCleanupFailed => runtime_cleanup_failed(instance),
     }
 }
 

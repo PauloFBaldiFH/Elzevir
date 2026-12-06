@@ -1636,3 +1636,12 @@ main:has(.content-reading) { max-width: 46rem; }
 .news-entry .content-title { font-size: 1.3rem; }
 .note-links { display: flex; gap: 6px; }
 .note-links .note-mini { font-family: var(--elzevir-font); }
+
+/* Images of news and pages (docs/specs/interface/news-and-pages.md, item 17). */
+.content-image { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 2px 0 6px; }
+.content-image .tool-btn { cursor: pointer; }
+.content-image:focus-within .tool-btn { outline: 2px solid var(--elzevir-tone-catalog); outline-offset: 2px; }
+.content-image .form-hint { margin: 0; }
+.content-image-status { flex-basis: 100%; margin: 0; font-size: 0.88rem; }
+.content-image-status:empty { display: none; }
+.content-image-status.is-error { color: var(--elzevir-color-error); }

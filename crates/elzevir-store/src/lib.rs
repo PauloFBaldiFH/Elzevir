@@ -32,6 +32,7 @@ mod catalog;
 mod circulation_rules;
 mod codes;
 mod config;
+mod content_images;
 mod contents;
 mod desk_day;
 mod desk_notices;

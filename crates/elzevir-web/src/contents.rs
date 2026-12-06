@@ -30,7 +30,7 @@ use crate::{AppState, render};
 
 /// The signed-in operator with the news and pages permission and the store, or the
 /// answer that ends the request (spec, item 8).
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn ContentLibrary>), Box<Response>> {
@@ -81,6 +81,7 @@ const fn refusal_key(refusal: ContentRefusal) -> &'static str {
         ContentRefusal::Full => "contents-error-full",
         ContentRefusal::Stale | ContentRefusal::NotFound => "contents-error-stale",
         ContentRefusal::UnknownBranch => "contents-error-branch",
+        ContentRefusal::ImagesFull => "contents-error-images-full",
     }
 }
 

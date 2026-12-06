@@ -20,6 +20,7 @@ pub mod citation;
 pub mod classification_rows;
 pub mod codes;
 pub mod commands;
+pub mod content_images;
 pub mod contents;
 pub mod creating;
 pub mod description;

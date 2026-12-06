@@ -50,9 +50,9 @@ The library publishes news (dated announcements, such as a holiday closing or a 
 
 ### Images (part c)
 
-17. **Upload.** The form has "Add image": the server keeps a PNG, JPEG, GIF or WebP image of up to 5 MiB, recognised by its first bytes, never by its name, and the form adds `![description](/media/{id})` to the text where the cursor is. SVG is refused, since it can carry a script. The institution keeps at most 10,000 images.
-18. **Serving.** `GET /media/{id}` answers the image with its media type and a cache of one year (an image never changes; a new upload is a new image). An image is the same for the OPAC and the staff interface, and it needs no session, like the page that shows it.
-19. **Kept once.** An image is kept by its SHA-256, so the same image uploaded twice is kept once. An image that no content mentions any more is removed by the daily run.
+17. **Upload.** The form has "Add image": the server keeps a PNG, JPEG, GIF or WebP image of up to 5 MiB, recognised by its first bytes, never by its name or the type the browser declares, and the form adds `![Image description](/media/{id})` to the text where the cursor is, with the description selected so it can be typed over. SVG and anything else are refused, since SVG can carry a script. The institution keeps at most 10,000 images. `POST /equipe/conteudo/imagem` takes the image and the form token, needs the news and pages permission, and answers JSON: `{"markdown": "..."}`, or `{"error": "..."}` with 413 for a file too big and 422 for another kind of file or a full store. Without JavaScript the button is not shown.
+18. **Serving.** `GET /media/{id}` answers the image with its media type, `X-Content-Type-Options: nosniff` and a cache of one year (an image never changes; a new upload is a new image). An image is the same for the OPAC and the staff interface, and it needs no session, like the page that shows it. An unknown image gives 404.
+19. **Kept once.** An image is kept by its SHA-256, so the same image uploaded twice is kept once and gets the same address. The server's hourly run removes an image that no content mentions (`/media/{id}` in any text) and that was uploaded more than a day ago, so an image uploaded into a form not yet saved survives. The images are kept in the database, so the backup carries them.
 
 ### The Koha switch (part d)
 
@@ -75,6 +75,8 @@ The library publishes news (dated announcements, such as a holiday closing or a 
 9. The switch of a dump without `additional_contents` (Koha older than 24.05) reports zero rows and does not fail.
 10. A news text of 1,000 characters shows on the board as its first words up to 280 characters, ending in "…"; one of 280 characters or fewer shows whole, without it. Markdown marks, links and images leave only their text in the excerpt.
 11. A seventh published OPAC news item is not on the board but is on `/news`.
+12. A PNG renamed `.jpg` is kept as a PNG; a JPEG sent with the type `image/svg+xml` is kept as a JPEG; an SVG named `.png` is refused.
+13. An image removed from the only text that mentioned it stays for a day, then goes; a removed image's address gives 404.
 
 ## 3. Origin in Koha
 

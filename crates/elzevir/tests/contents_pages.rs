@@ -639,3 +639,95 @@ fn the_staff_home_shows_staff_news_and_pages_and_edits_for_editors() {
     );
     assert_status(&request(address, "GET", "/equipe/noticia/1", "", ""), 303);
 }
+
+const BOUNDARY: &str = "elzevir-image-boundary";
+
+/// Sends `body` as it is and answers the whole response as bytes.
+fn raw(address: SocketAddr, head: &str, body: &[u8]) -> Vec<u8> {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(stream, "{head}Content-Length: {}\r\n\r\n", body.len()).unwrap();
+    stream.write_all(body).unwrap();
+    let mut response = Vec::new();
+    stream.read_to_end(&mut response).unwrap();
+    response
+}
+
+/// Uploads `image` in `session` with `csrf`; answers the whole response.
+fn upload(address: SocketAddr, session: &str, csrf: &str, image: &[u8]) -> String {
+    let mut body = format!(
+        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"csrf\"\r\n\r\n{csrf}\r\n\
+         --{BOUNDARY}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"foto.png\"\r\n\
+         Content-Type: image/svg+xml\r\n\r\n"
+    )
+    .into_bytes();
+    body.extend_from_slice(image);
+    body.extend_from_slice(format!("\r\n--{BOUNDARY}--\r\n").as_bytes());
+    let head = format!(
+        "POST /equipe/conteudo/imagem HTTP/1.0\r\nHost: localhost\r\n{session}\
+         Content-Type: multipart/form-data; boundary={BOUNDARY}\r\n"
+    );
+    String::from_utf8_lossy(&raw(address, &head, &body)).into_owned()
+}
+
+const PNG: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01";
+
+#[test]
+fn an_image_is_uploaded_by_its_first_bytes_and_served_to_anyone() {
+    let running = running();
+    let address = running.address;
+    // A PNG sent as SVG is kept as a PNG (spec, edge case 12).
+    let kept = upload(address, &running.editor, &running.token, PNG);
+    assert_status(&kept, 200);
+    assert!(
+        kept.contains("{\"markdown\":\"![Image description](/media/1)\"}"),
+        "{kept}"
+    );
+    // The same bytes give the same address.
+    assert!(upload(address, &running.editor, &running.token, PNG).contains("(/media/1)"));
+    let svg = upload(
+        address,
+        &running.editor,
+        &running.token,
+        b"<svg onload=\"alert(1)\"/>",
+    );
+    assert_status(&svg, 422);
+    assert!(svg.contains("Only PNG, JPEG, GIF and WebP"), "{svg}");
+    let mut big = PNG.to_vec();
+    big.resize(5 * 1024 * 1024 + 1, 0);
+    let too_big = upload(address, &running.editor, &running.token, &big);
+    assert_status(&too_big, 413);
+    assert_status(&upload(address, &running.editor, "forged", PNG), 403);
+    // Without the news and pages permission.
+    assert_status(&upload(address, &running.cat, &running.token, PNG), 403);
+
+    // Anyone reads it, with its type and a long cache; an unknown one is 404.
+    let served = raw(address, "GET /media/1 HTTP/1.0\r\nHost: localhost\r\n", b"");
+    let text = String::from_utf8_lossy(&served);
+    assert!(text.starts_with("HTTP/1.0 200 "), "{text}");
+    let lower = text.to_ascii_lowercase();
+    assert!(lower.contains("content-type: image/png"), "{text}");
+    assert!(
+        lower.contains("cache-control: public, max-age=31536000, immutable"),
+        "{text}"
+    );
+    assert!(lower.contains("x-content-type-options: nosniff"), "{text}");
+    assert!(served.ends_with(PNG));
+    assert_status(&request(address, "GET", "/media/2", "", ""), 404);
+    assert_status(&request(address, "GET", "/media/x", "", ""), 400);
+
+    // A text shows a server image in the preview.
+    let preview = post(
+        address,
+        &running.editor,
+        "/equipe/conteudo/previa",
+        &[("csrf", &running.token), ("text", "![Fachada](/media/1)")],
+    );
+    assert_status(&preview, 200);
+    assert!(
+        preview.contains("<img src=\"/media/1\" alt=\"Fachada\""),
+        "{preview}"
+    );
+}
