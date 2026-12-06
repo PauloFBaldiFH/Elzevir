@@ -904,6 +904,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("cover_searches.sql"),
     include_str!("cover_archive_source.sql"),
     include_str!("page_states.sql"),
+    include_str!("availability.sql"),
 ];
 
 /// The migration that creates `match_keys`.

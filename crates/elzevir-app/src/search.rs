@@ -126,11 +126,17 @@ pub struct SearchDocument {
     pub original_languages: Vec<String>,
     /// The collections of the Items, by number, distinct (item 30).
     pub collections: Vec<String>,
+    /// At least one Item can be lent now (item 32).
+    pub available: bool,
     /// The year of publication, read from the date.
     pub year: Option<String>,
     /// Hidden from the public catalogue: only the staff finds it.
     pub opac_hidden: bool,
 }
+
+/// The one value of [`Facet::Availability`]: an Instance with an Item that can be lent now
+/// (docs/specs/catalog/advanced-search.md, item 32).
+pub const AVAILABLE: &str = "available";
 
 /// What starts an audience facet value that is a `maudience` code rather than a written
 /// audience (docs/specs/catalog/advanced-search.md, item 25).
@@ -234,6 +240,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .collect(),
         supplements: instance.supplements.clone(),
         original_languages: instance.original_languages.clone(),
+        available: items.iter().any(|item| item.state().is_available()),
         collections: numbers(
             items
                 .iter()
@@ -347,6 +354,8 @@ pub enum Facet {
     Location,
     /// The collection of an Item, by its number.
     Collection,
+    /// Whether an Item can be lent now: its one value is [`AVAILABLE`].
+    Availability,
     /// A subject of the Work.
     Subject,
     /// The year of publication.
@@ -367,7 +376,8 @@ impl Facet {
     pub const REPOSITORY: [Self; 2] = [Self::DigitalCollection, Self::FileFormat];
 
     /// Every facet a filter may name: the listing's, then the repository's.
-    pub const EVERY: [Self; 15] = [
+    pub const EVERY: [Self; 16] = [
+        Self::Availability,
         Self::Branch,
         Self::Location,
         Self::Collection,
@@ -386,7 +396,8 @@ impl Facet {
     ];
 
     /// Every facet of the listing, in the order it shows them.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
+        Self::Availability,
         Self::Branch,
         Self::Location,
         Self::Collection,
@@ -415,6 +426,7 @@ impl Facet {
             Self::OriginalLanguage => "original_language",
             Self::Location => "location",
             Self::Collection => "collection",
+            Self::Availability => "availability",
             Self::Subject => "subject",
             Self::Year => "year",
             Self::Deposit => "deposit",
@@ -1199,6 +1211,57 @@ mod tests {
         let document = document_of(&view, &[]);
         assert_eq!(document.audiences, ["Ensino médio.", "maudience:juv"]);
         assert_eq!(document.supplements, ["bibliography"]);
+    }
+
+    #[test]
+    fn an_instance_is_available_while_one_item_can_be_lent_now() {
+        use crate::catalog::{ItemStatus, Movement};
+        use elzevir_domain::catalog::{BranchId, ItemId, PolicyId};
+        let fake = Fake {
+            effects: Vec::new(),
+            existing: vec![InstanceId(1)],
+            batches: Mutex::new(Vec::new()),
+        };
+        let view = fake.instance(InstanceId(1)).unwrap().unwrap();
+        let shelved = ItemView {
+            id: ItemId(1),
+            barcode: None,
+            inventory_number: None,
+            home_branch: BranchId(1),
+            policy: PolicyId(1),
+            call_number: None,
+            location: None,
+            collection: None,
+            status: ItemStatus::default(),
+            due: None,
+            movement: Movement::Shelved,
+        };
+        let on_loan = ItemView {
+            due: jiff::civil::Date::new(2026, 12, 20).ok(),
+            ..shelved.clone()
+        };
+        let in_transit = ItemView {
+            movement: Movement::InTransit,
+            ..shelved.clone()
+        };
+        let waiting = ItemView {
+            movement: Movement::OnHoldShelf,
+            ..shelved.clone()
+        };
+        let damaged = ItemView {
+            status: ItemStatus {
+                damaged: 1,
+                ..ItemStatus::default()
+            },
+            ..shelved.clone()
+        };
+        assert!(document_of(&view, std::slice::from_ref(&shelved)).available);
+        assert!(!document_of(&view, &[]).available);
+        for item in [&on_loan, &in_transit, &waiting, &damaged] {
+            assert!(!document_of(&view, std::slice::from_ref(item)).available);
+        }
+        // One Item on the shelf is enough, whatever the others do.
+        assert!(document_of(&view, &[on_loan, damaged, shelved]).available);
     }
 
     #[test]
