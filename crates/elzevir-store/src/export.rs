@@ -309,7 +309,7 @@ fn links(
 pub(crate) fn subjects(c: &Connection, work: i64) -> Result<Vec<NewSubject>, ReadFailure> {
     let mut statement = c.prepare_cached(
         "SELECT subjects.kind, subjects.heading, terms.code, subjects.subdivisions,
-                subjects.name_parts, position
+                subjects.name_parts, position, subjects.uncontrolled
          FROM work_subjects
          JOIN subjects ON subjects.id = work_subjects.subject_id
          LEFT JOIN terms ON terms.id = subjects.thesaurus
@@ -323,17 +323,19 @@ pub(crate) fn subjects(c: &Connection, work: i64) -> Result<Vec<NewSubject>, Rea
                     row.get::<_, String>(3)?,
                     row.get::<_, String>(4)?,
                     row.get::<_, i64>(5)?,
+                    row.get::<_, bool>(6)?,
                 ),
             ))
         })?
         .collect::<Result<Vec<_>, _>>()?;
     rows.into_iter()
         .map(
-            |((kind, heading, thesaurus), (subdivisions, name_parts, position))| {
+            |((kind, heading, thesaurus), (subdivisions, name_parts, position, uncontrolled))| {
                 Ok(NewSubject {
                     kind: required(kind, "subject kind", SubjectKind::from_code)?,
                     heading,
                     thesaurus,
+                    uncontrolled,
                     subdivisions: subdivisions_of_column(&subdivisions)?,
                     name_parts: name_parts_of_column(&name_parts)?,
                     identifiers: links(

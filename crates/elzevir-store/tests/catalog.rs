@@ -89,6 +89,7 @@ fn subject(heading: &str) -> NewSubject {
         kind: SubjectKind::Topic,
         heading: heading.to_owned(),
         thesaurus: Some("lcsh".to_owned()),
+        uncontrolled: false,
         subdivisions: Vec::new(),
         name_parts: Vec::new(),
         identifiers: Vec::new(),

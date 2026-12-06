@@ -5,7 +5,7 @@ mod command;
 pub use command::{RepositoryAction, RepositoryCommand};
 mod deposit;
 mod desk;
-pub use desk::{DeskEdit, DeskInstance, DeskView, RepositoryDesk};
+pub use desk::{DeskEdit, DeskInstance, DeskVersion, DeskView, RepositoryDesk};
 mod discovery;
 pub use discovery::{DiscoveryReader, PublishedDeposit};
 mod public;

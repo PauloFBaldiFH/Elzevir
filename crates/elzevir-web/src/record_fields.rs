@@ -253,6 +253,9 @@ pub(crate) fn work_group(t: &I18n, record: &NewRecord, titles: &[(WorkId, String
                     [
                         Some(t.get(subject_key(subject.kind))),
                         subject.thesaurus.clone(),
+                        subject
+                            .uncontrolled
+                            .then(|| t.get("staff-fields-uncontrolled")),
                     ]
                     .into_iter()
                     .flatten(),

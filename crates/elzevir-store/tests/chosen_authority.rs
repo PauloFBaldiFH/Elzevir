@@ -149,6 +149,7 @@ fn contos(authority: Option<SubjectId>, thesaurus: Option<&str>) -> NewSubject {
         kind: SubjectKind::Topic,
         heading: "Contos".to_owned(),
         thesaurus: thesaurus.map(str::to_owned),
+        uncontrolled: false,
         subdivisions: Vec::new(),
         name_parts: Vec::new(),
         identifiers: Vec::new(),

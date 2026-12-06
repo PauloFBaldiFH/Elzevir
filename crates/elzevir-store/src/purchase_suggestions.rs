@@ -9,6 +9,7 @@ use elzevir_app::purchase_suggestions::{
     SuggestionRefusal, SuggestionsUnavailable, checked_fields, identical,
 };
 use elzevir_app::staff::StaffId;
+use elzevir_app::suggestion_record::{ManagerChoice, SuggestionRecord, SuggestionUpdate};
 use elzevir_app::suggestion_worklist::{SuggestionBatch, Worklist, WorklistQuery};
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::patron::{PatronCategoryId, PatronId};
@@ -21,11 +22,11 @@ use crate::{CommandFailed, ElzevirStore, StoreError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
 
-fn refused(refusal: SuggestionRefusal) -> CommandFailed<WriteRefusal> {
+pub(crate) fn refused(refusal: SuggestionRefusal) -> CommandFailed<WriteRefusal> {
     CommandFailed::Rejected(WriteRefusal::PurchaseSuggestions(refusal))
 }
 
-fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
+pub(crate) fn storage(error: rusqlite::Error) -> CommandFailed<WriteRefusal> {
     StoreError::from(error).into()
 }
 
@@ -37,11 +38,12 @@ fn conversion(
 }
 
 /// The columns [`suggestion_of`] reads, in its order.
-const COLUMNS: &str = "id, patron_id, title, author, publisher, place, series, isbn, year,
+pub(crate) const COLUMNS: &str =
+    "id, patron_id, title, author, publisher, place, series, isbn, year,
     quantity, format, reader_reason, note, branch_id, instance_id, status, suggested_on,
     staff_reason, archived FROM suggestions";
 
-fn suggestion_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Suggestion> {
+pub(crate) fn suggestion_of(row: &rusqlite::Row<'_>) -> rusqlite::Result<Suggestion> {
     let status: String = row.get(15)?;
     let status = SuggestionStatus::from_name(&status)
         .ok_or_else(|| rusqlite::Error::FromSqlConversionFailure(15, Type::Text, status.into()))?;
@@ -104,6 +106,10 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SuggestionCommand) -> Applied {
         }
         SuggestionCommand::Batch(batch) => {
             return crate::suggestion_worklist::apply_batch(tx, batch);
+        }
+        SuggestionCommand::Update(update) => {
+            crate::suggestion_record::update(connection, tx.actor(), update)?;
+            SuggestionOutput::Updated(update.id)
         }
     };
     Ok(WriteOutput::PurchaseSuggestions(output))
@@ -466,6 +472,28 @@ impl PurchaseSuggestions for ElzevirStore {
                 SuggestionOutput::Changed(count) => count,
                 _ => 0,
             }))
+    }
+
+    fn record(&self, id: SuggestionId) -> Result<Option<SuggestionRecord>, SuggestionsUnavailable> {
+        self.readers()
+            .read(|c| crate::suggestion_record::record(c, id))
+            .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+    }
+
+    fn managers(&self) -> Result<Vec<ManagerChoice>, SuggestionsUnavailable> {
+        self.readers()
+            .read(crate::suggestion_record::managers)
+            .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+    }
+
+    fn update(
+        &self,
+        staff: StaffId,
+        update: SuggestionUpdate,
+    ) -> Result<Result<(), SuggestionRefusal>, SuggestionsUnavailable> {
+        Ok(self
+            .send_suggestion(Some(staff), SuggestionCommand::Update(Box::new(update)))?
+            .map(|_| ()))
     }
 
     fn change_reason(

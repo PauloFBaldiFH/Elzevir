@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The staff worklist of purchase suggestions: what it reads and what selected rows take
-//! (docs/specs/acquisitions/suggestions.md, items 15 to 17 and 20).
+//! (docs/specs/acquisitions/suggestions.md, items 15 to 17, 19 and 20).
 
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
@@ -31,6 +31,8 @@ pub enum StaffChange {
     Archive(bool),
     /// Deleted for good (item 20).
     Delete,
+    /// Given a manager, or none (item 19).
+    Manager(Option<crate::staff::StaffId>),
 }
 
 impl StaffChange {
@@ -41,6 +43,7 @@ impl StaffChange {
             Self::Status { .. } => "suggestions.set_status",
             Self::Archive(_) => "suggestions.archive",
             Self::Delete => "suggestions.delete",
+            Self::Manager(_) => "suggestions.set_manager",
         }
     }
 }

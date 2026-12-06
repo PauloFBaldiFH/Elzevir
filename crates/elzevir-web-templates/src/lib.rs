@@ -7,8 +7,8 @@
 mod advanced_panel;
 mod staff_repository;
 pub use staff_repository::{
-    DepositCardFile, DepositCardVersion, DepositCardView, StaffDeposit, StaffDepositCard,
-    StaffDepositFile,
+    DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
+    StaffDeposit, StaffDepositCard, StaffDepositFile,
 };
 mod appearance;
 mod board;
@@ -57,8 +57,8 @@ pub use advanced_panel::{
 pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
-    ContentChoice, ContentPreview, ContentRow, NewsCard, OpacContentPage, OpacNewsList, PageLink,
-    PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents,
+    ContentChoice, ContentPreview, ContentRow, ContentTab, NewsCard, OpacContentPage, OpacNewsList,
+    PageLink, PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
@@ -69,10 +69,10 @@ pub use opac_account::{
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
-    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionForm,
-    StaffSuggestionReasons, StaffSuggestions, SuggestionChoice, SuggestionDuplicate,
-    SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader,
-    WorklistTab,
+    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionEdit,
+    StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions, SuggestionChoice,
+    SuggestionDuplicate, SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine,
+    WorklistReader, WorklistTab,
 };
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};

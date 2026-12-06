@@ -710,10 +710,11 @@ pub(crate) fn link_subjects_at_from(
                 subject.heading,
                 thesaurus,
                 subdivisions,
-                identity
+                identity,
+                subject.uncontrolled
             ];
-            connection.execute("INSERT INTO subjects(kind,heading,thesaurus,subdivisions,identity) VALUES(?1,?2,?3,?4,?5) ON CONFLICT DO NOTHING",args).map_err(StoreError::from)?;
-            let subject_id:i64 = connection.query_row("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5",args,|r|r.get(0)).map_err(StoreError::from)?;
+            connection.execute("INSERT INTO subjects(kind,heading,thesaurus,subdivisions,identity,uncontrolled) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT DO NOTHING",args).map_err(StoreError::from)?;
+            let subject_id:i64 = connection.query_row("SELECT id FROM subjects WHERE kind=?1 AND heading=?2 AND thesaurus IS ?3 AND subdivisions=?4 AND identity=?5 AND uncontrolled=?6",args,|r|r.get(0)).map_err(StoreError::from)?;
             if !subject.name_parts.is_empty() {
                 connection
                     .execute(
@@ -785,12 +786,13 @@ fn picked_subject(
         .query_row(
             "SELECT subjects.id FROM subjects LEFT JOIN terms ON terms.id = subjects.thesaurus
              WHERE subjects.id = ?1 AND subjects.kind = ?2 AND subjects.heading = ?3
-               AND terms.code IS ?4",
+               AND terms.code IS ?4 AND subjects.uncontrolled = ?5",
             params![
                 id.0,
                 subject.kind.code(),
                 subject.heading,
-                subject.thesaurus
+                subject.thesaurus,
+                subject.uncontrolled
             ],
             |row| row.get(0),
         )
@@ -833,13 +835,14 @@ fn shared_subject(
         .query_row(
             "SELECT subjects.id FROM work_subjects JOIN subjects ON subjects.id = work_subjects.subject_id
              WHERE work_subjects.work_id = ?1 AND subjects.kind = ?2 AND subjects.heading = ?3
-               AND subjects.subdivisions = ?4
+               AND subjects.subdivisions = ?4 AND subjects.uncontrolled = ?5
              ORDER BY work_subjects.position LIMIT 1",
             params![
                 work,
                 subject.kind.code(),
                 subject.heading,
-                subdivisions_column(&subject.subdivisions)
+                subdivisions_column(&subject.subdivisions),
+                subject.uncontrolled
             ],
             |row| row.get(0),
         )
@@ -847,7 +850,9 @@ fn shared_subject(
 }
 
 /// The id of `subject`, which is created when no subject has its kind, heading, thesaurus
-/// and subdivisions, and which gets the name parts of `subject` when it has none.
+/// and subdivisions, and which gets the name parts of `subject` when it has none. Only the
+/// backfills of migrations older than local subjects call it, so it never names a term as
+/// uncontrolled.
 pub(crate) fn subject_id(
     connection: &Connection,
     subject: &NewSubject,

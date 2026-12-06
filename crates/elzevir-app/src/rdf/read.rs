@@ -13,7 +13,7 @@ use elzevir_domain::catalog::{
 };
 use elzevir_domain::statement::{Description, EntityKind, Resource, Statement, Value};
 
-use super::{BF, HeldItem, IriBase, MADSRDF, Node, Object, RDF, RDFS};
+use super::{BF, BFLC, HeldItem, IriBase, MADSRDF, Node, Object, RDF, RDFS};
 use crate::catalog::{
     AuthorityLink, ItemStatus, NamePart, NewContribution, NewIdentifier, NewInstance, NewNote,
     NewRecord, NewSubject, NewWorkRelation,
@@ -305,12 +305,18 @@ impl Reader<'_> {
     fn subject(node: &Node) -> Option<NewSubject> {
         let kind = subject_kind(node)?;
         let heading = label(node)?;
+        let uncontrolled = node
+            .types
+            .iter()
+            .any(|iri| *iri == format!("{BFLC}Uncontrolled"));
         let thesaurus = bf_values(node, "source")
             .find_map(|source| match source {
                 Object::Node(source) => bf_values(source, "code").find_map(plain),
                 _ => None,
             })
-            .map(str::to_owned);
+            .map(str::to_owned)
+            // An uncontrolled term names no list (local-subjects.md, item 12).
+            .filter(|_| !uncontrolled);
         let components = mads_list(node, "componentList");
         let (subdivisions, name, elements) = match components {
             Some(components) => {
@@ -338,6 +344,7 @@ impl Reader<'_> {
             kind,
             heading,
             thesaurus,
+            uncontrolled,
             subdivisions,
             name_parts,
             identifiers: links(node),

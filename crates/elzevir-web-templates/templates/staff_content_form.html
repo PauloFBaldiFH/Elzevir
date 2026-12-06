@@ -7,6 +7,7 @@
 <p class="contents-back"><a href="/equipe/conteudo">{{ t.get("contents-back") }}</a></p>
 <h1>{{ t.get(heading_key) }}</h1>
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 {% if !reach.is_empty() %}<div class="content-reach">{% for sentence in reach %}<p>{{ sentence }}</p>{% endfor %}</div>{% endif %}
 <form method="post" action="{{ action }}" id="content-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">

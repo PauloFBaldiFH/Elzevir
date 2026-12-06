@@ -11,7 +11,7 @@ use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, V
 
 use super::items::{HeldItem, item_node};
 use super::mads::{describe_subject, name_elements};
-use super::{BF, IriBase, MADSRDF, Node, Object, RDF};
+use super::{BF, BFLC, IriBase, MADSRDF, Node, Object, RDF};
 use crate::catalog::{AuthorityLink, HubLink, NewContribution, NewInstance, NewRecord, NewSubject};
 use crate::covers::CoverId;
 use crate::export::StoredRecord;
@@ -232,7 +232,12 @@ fn subject_node(subject: &NewSubject) -> Node {
         &subject.identifiers,
     );
     describe_subject(subject, &mut node);
-    if let Some(thesaurus) = &subject.thesaurus {
+    // An uncontrolled term is also `bflc:Uncontrolled`, as LC writes a `653`, and names
+    // no source (local-subjects.md, item 11).
+    if subject.uncontrolled {
+        node.types.push(format!("{BFLC}Uncontrolled"));
+    }
+    if let Some(thesaurus) = subject.thesaurus.as_ref().filter(|_| !subject.uncontrolled) {
         let mut source = Node::blank("Source");
         source.text("code", thesaurus);
         node.node("source", source);
@@ -538,6 +543,7 @@ pub(super) mod tests {
                     kind: SubjectKind::Topic,
                     heading: "Ciúme -- Ficção".to_owned(),
                     thesaurus: Some("larpcal".to_owned()),
+                    uncontrolled: false,
                     subdivisions: vec![SubjectKind::GenreForm],
                     name_parts: Vec::new(),
                     identifiers: Vec::new(),

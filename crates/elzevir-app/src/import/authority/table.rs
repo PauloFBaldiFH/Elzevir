@@ -47,6 +47,7 @@ fn heading(kind: SubjectKind, value: &str) -> NewSubject {
         kind,
         heading: value.into(),
         thesaurus: None,
+        uncontrolled: false,
         subdivisions: Vec::new(),
         name_parts: Vec::new(),
         identifiers: Vec::new(),

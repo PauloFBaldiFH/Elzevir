@@ -41,7 +41,9 @@ Elzevir reads and writes bibliographic UNIMARC through a **MARC21 projection**. 
    | `100` | `700` (family: `720`) | `630` | `605` |
    | `110`, `111` | `710` (1st indicator `0`, `1`) | `650` | `606` |
    | `130`, `240` | `500` | `651` | `607` |
-   | `210` | `531` | `655` | `608` |
+   | `210` | `531` | `653` | `610` (uncontrolled terms; the level kept) |
+   | | | `655` | `608` |
+   | | | `690` | `606` with `$2 local` ([local subjects](local-subjects.md)) |
    | `243` | `501` | `700` | `701` (family: `721`) |
    | `245` | `200` | `710`, `711` | `711` (1st indicator `0`, `1`) |
    | `246` | `510` to `517` (item 8) | `740` | `488`, or `464` with 2nd indicator `2` |

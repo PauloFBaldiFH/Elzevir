@@ -164,6 +164,13 @@ pub fn validate_work_changes(changes: &mut [WorkChange]) -> Result<(), Vec<Field
                 if !subjects.iter_mut().all(|s| links_fit(&mut s.identifiers)) {
                     errors.push(error("subjects", "edit-error-authority-link"));
                 }
+                // A term from no list names no list and has no subdivisions
+                // (local-subjects.md, items 3 and 13).
+                if subjects.iter().any(|s| {
+                    s.uncontrolled && (s.thesaurus.is_some() || s.heading.contains(" -- "))
+                }) {
+                    errors.push(error("subjects", "edit-error-uncontrolled"));
+                }
             }
             // The form's rows were read and checked by `statement_rows`; the store checks
             // the whole description again.
@@ -459,6 +466,7 @@ mod tests {
             kind: SubjectKind::Topic,
             heading: heading.to_owned(),
             thesaurus: None,
+            uncontrolled: false,
             subdivisions,
             name_parts: Vec::new(),
             identifiers: Vec::new(),
