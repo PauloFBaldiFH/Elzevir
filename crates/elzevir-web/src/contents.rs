@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The staff pages that write the news and pages
-//! (docs/specs/interface/news-and-pages.md, items 1 to 9).
+//! The staff pages that write the news, pages and home page blocks
+//! (docs/specs/interface/news-and-pages.md, items 1 to 9; appearance.md, item 12).
 
 use std::sync::Arc;
 
@@ -10,7 +10,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::Named;
 use elzevir_app::contents::{
-    Content, ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError,
+    BlockPlace, Content, ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError,
     ContentFieldError, ContentId, ContentKind, ContentLibrary, ContentRefusal, ContentStatus,
     ContentText, ContentTitle, Position,
 };
@@ -55,6 +55,17 @@ const fn audience_key(audience: ContentAudience) -> &'static str {
     }
 }
 
+/// The Fluent key of a block's place.
+const fn place_key(place: BlockPlace) -> &'static str {
+    match place {
+        BlockPlace::OpacHome => "contents-place-opac-home",
+        BlockPlace::OpacFooter => "contents-place-opac-footer",
+        BlockPlace::OpacSignIn => "contents-place-opac-sign-in",
+        BlockPlace::StaffHome => "contents-place-staff-home",
+        BlockPlace::StaffSignIn => "contents-place-staff-sign-in",
+    }
+}
+
 /// The Fluent key and pill class of a status.
 const fn status_key(status: ContentStatus) -> (&'static str, &'static str) {
     match status {
@@ -73,6 +84,7 @@ const fn field_key(error: ContentFieldError) -> &'static str {
         ContentFieldError::TextTooLong => "contents-error-text-long",
         ContentFieldError::Position => "contents-error-position",
         ContentFieldError::ExpiresBeforePublished => "contents-error-expires",
+        ContentFieldError::BlockBranch => "contents-error-block-branch",
     }
 }
 
@@ -107,12 +119,16 @@ fn row(t: &I18n, content: &Content, branches: &[Named<BranchId>], on: Date) -> C
             period(t, published, expires),
             Some(status_key(content.draft.dates.status(on))),
         ),
-        ContentDates::Page => (String::new(), None),
+        ContentDates::Page | ContentDates::Block(_) => (String::new(), None),
+    };
+    let audience_key = match content.draft.dates {
+        ContentDates::Block(place) => place_key(place),
+        ContentDates::News { .. } | ContentDates::Page => audience_key(content.draft.audience),
     };
     ContentRow {
         url: format!("/equipe/conteudo/{}", content.id.0),
         title: content.draft.title.as_str().to_owned(),
-        audience_key: audience_key(content.draft.audience),
+        audience_key,
         branch: content.draft.branch.map(|id| branch_name(branches, id)),
         position: content.draft.position.map(Position::get),
         period,
@@ -148,7 +164,7 @@ pub(crate) struct ListParams {
     feito: Option<String>,
 }
 
-/// `GET /equipe/conteudo`: the news and the pages.
+/// `GET /equipe/conteudo`: the news, the pages and the blocks.
 pub(crate) async fn list(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -164,9 +180,13 @@ pub(crate) async fn list(
     let branches = branches(&state).await;
     let t = &state.inner.i18n;
     let on = today(&state);
-    let (news, pages): (Vec<_>, Vec<_>) = stored
-        .iter()
-        .partition(|content| content.draft.dates.kind() == ContentKind::News);
+    let rows = |kind: ContentKind| -> Vec<_> {
+        stored
+            .iter()
+            .filter(|content| content.draft.dates.kind() == kind)
+            .map(|content| row(t, content, &branches, on))
+            .collect()
+    };
     let notice = match params.feito.as_deref() {
         Some("salvo") => Some(t.get("contents-saved")),
         Some("removido") => Some(t.get("contents-removed")),
@@ -174,14 +194,9 @@ pub(crate) async fn list(
     };
     render(&StaffContents {
         t,
-        news: news
-            .into_iter()
-            .map(|content| row(t, content, &branches, on))
-            .collect(),
-        pages: pages
-            .into_iter()
-            .map(|content| row(t, content, &branches, on))
-            .collect(),
+        news: rows(ContentKind::News),
+        pages: rows(ContentKind::Page),
+        blocks: rows(ContentKind::Block),
         notice,
     })
     .into_response()
@@ -202,6 +217,8 @@ pub(crate) struct ContentFields {
     text: String,
     #[serde(default)]
     audience: String,
+    #[serde(default)]
+    place: String,
     #[serde(default)]
     branch: String,
     #[serde(default)]
@@ -238,12 +255,24 @@ fn draft(kind: ContentKind, fields: &ContentFields) -> Result<ContentDraft, Type
             ContentDates::news(published, typed_day(&fields.expires)?).map_err(Typed::Field)?
         }
         ContentKind::Page => ContentDates::Page,
+        ContentKind::Block => {
+            ContentDates::Block(BlockPlace::from_name(&fields.place).ok_or(Typed::Malformed)?)
+        }
     };
-    let audience = ContentAudience::from_name(&fields.audience).ok_or(Typed::Malformed)?;
+    let audience = match dates {
+        // A block has no audience field: its place decides it.
+        ContentDates::Block(place) => place.audience(),
+        ContentDates::News { .. } | ContentDates::Page => {
+            ContentAudience::from_name(&fields.audience).ok_or(Typed::Malformed)?
+        }
+    };
     let branch = match fields.branch.trim() {
         "" => None,
         id => Some(BranchId(id.parse().map_err(|_| Typed::Malformed)?)),
     };
+    if let ContentDates::Block(place) = dates {
+        place.takes(branch.is_some()).map_err(Typed::Field)?;
+    }
     let position = match fields.position.trim() {
         "" => None,
         number => Some(
@@ -291,6 +320,8 @@ async fn form(
         (ContentKind::News, true) => "contents-edit-news-title",
         (ContentKind::Page, false) => "contents-new-page-title",
         (ContentKind::Page, true) => "contents-edit-page-title",
+        (ContentKind::Block, false) => "contents-new-block-title",
+        (ContentKind::Block, true) => "contents-edit-block-title",
     };
     let page = StaffContentForm {
         t,
@@ -311,6 +342,14 @@ async fn form(
                 selected: audience.as_str() == fields.audience,
             })
             .collect(),
+        places: BlockPlace::ALL
+            .into_iter()
+            .map(|place| ContentChoice {
+                value: place.as_str().to_owned(),
+                label: t.get(place_key(place)),
+                selected: place.as_str() == fields.place,
+            })
+            .collect(),
         branches: branch_choices,
         title: fields.title,
         text: fields.text,
@@ -329,7 +368,7 @@ pub(crate) struct NewParams {
     kind: String,
 }
 
-/// `GET /equipe/conteudo/nova?kind=news|page`: an empty news item or page.
+/// `GET /equipe/conteudo/nova?kind=news|page|block`: an empty news item, page or block.
 pub(crate) async fn new_form(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -344,6 +383,7 @@ pub(crate) async fn new_form(
     };
     let fields = ContentFields {
         audience: ContentAudience::Opac.as_str().to_owned(),
+        place: BlockPlace::OpacHome.as_str().to_owned(),
         published: today(&state).to_string(),
         ..ContentFields::default()
     };
@@ -357,7 +397,11 @@ fn fields_of(content: &Content) -> ContentFields {
             published.to_string(),
             expires.map(|day| day.to_string()).unwrap_or_default(),
         ),
-        ContentDates::Page => (String::new(), String::new()),
+        ContentDates::Page | ContentDates::Block(_) => (String::new(), String::new()),
+    };
+    let place = match content.draft.dates {
+        ContentDates::Block(place) => place,
+        ContentDates::News { .. } | ContentDates::Page => BlockPlace::OpacHome,
     };
     ContentFields {
         csrf: String::new(),
@@ -366,6 +410,7 @@ fn fields_of(content: &Content) -> ContentFields {
         title: content.draft.title.as_str().to_owned(),
         text: content.draft.text.as_str().to_owned(),
         audience: content.draft.audience.as_str().to_owned(),
+        place: place.as_str().to_owned(),
         branch: content
             .draft
             .branch
@@ -487,7 +532,7 @@ async fn save(
         },
         None => ContentCommand::Create { draft, author, at },
     };
-    match apply(&contents, &session, command).await {
+    match apply(&state, &contents, &session, command).await {
         Ok(()) => Redirect::to("/equipe/conteudo?feito=salvo").into_response(),
         Err(ContentError::Refused(ContentRefusal::NotFound)) => {
             StatusCode::NOT_FOUND.into_response()
@@ -538,7 +583,7 @@ pub(crate) async fn remove(
         id: ContentId(id),
         row_version: fields.row_version,
     };
-    match apply(&contents, &session, command).await {
+    match apply(&state, &contents, &session, command).await {
         Ok(()) => Redirect::to("/equipe/conteudo?feito=removido").into_response(),
         Err(ContentError::Refused(ContentRefusal::NotFound)) => {
             StatusCode::NOT_FOUND.into_response()
@@ -585,15 +630,19 @@ pub(crate) async fn preview(
 }
 
 async fn apply(
+    state: &AppState,
     contents: &Arc<dyn ContentLibrary>,
     session: &ActiveSession,
     command: ContentCommand,
 ) -> Result<(), ContentError> {
-    let contents = Arc::clone(contents);
+    let library = Arc::clone(contents);
     let actor = session.identity.id;
-    tokio::task::spawn_blocking(move || contents.change(actor, command).map(|_| ()))
+    tokio::task::spawn_blocking(move || library.change(actor, command).map(|_| ()))
         .await
-        .map_err(|error| ContentError::Unavailable(error.to_string()))?
+        .map_err(|error| ContentError::Unavailable(error.to_string()))??;
+    // Any change may touch a block that every page draws.
+    crate::contents_shown::refresh_site_blocks(state).await;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -629,6 +678,27 @@ mod tests {
         assert!(matches!(
             draft(ContentKind::News, &undated),
             Err(Typed::Day)
+        ));
+    }
+
+    #[test]
+    fn a_block_takes_its_place_and_its_place_s_audience() {
+        let mut fields = fields("block");
+        fields.place = "staff_home".to_owned();
+        let block = draft(ContentKind::Block, &fields).ok().unwrap();
+        assert_eq!(block.dates, ContentDates::Block(BlockPlace::StaffHome));
+        assert_eq!(block.audience, ContentAudience::Staff);
+        fields.place = "sidebar".to_owned();
+        assert!(matches!(
+            draft(ContentKind::Block, &fields),
+            Err(Typed::Malformed)
+        ));
+        // The footer shows only blocks for every branch (appearance.md, item 11).
+        fields.place = "opac_footer".to_owned();
+        fields.branch = "3".to_owned();
+        assert!(matches!(
+            draft(ContentKind::Block, &fields),
+            Err(Typed::Field(ContentFieldError::BlockBranch))
         ));
     }
 
@@ -683,8 +753,23 @@ mod tests {
                 ContentFieldError::TextTooLong,
                 ContentFieldError::Position,
                 ContentFieldError::ExpiresBeforePublished,
+                ContentFieldError::BlockBranch,
             ] {
                 assert!(lang.has(field_key(error)));
+            }
+            for place in BlockPlace::ALL {
+                assert!(lang.has(place_key(place)));
+            }
+            for key in [
+                "contents-new-block",
+                "contents-blocks",
+                "contents-none-blocks",
+                "contents-new-block-title",
+                "contents-edit-block-title",
+                "contents-field-place",
+                "contents-place-hint",
+            ] {
+                assert!(lang.has(key), "{key}");
             }
             for refusal in [
                 ContentRefusal::Full,

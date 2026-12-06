@@ -1,6 +1,8 @@
 {% extends "base.html" %}
 {# The accent colors the OPAC only; the staff interface keeps its domain tones (appearance.md, item 2). #}
 {% block accent %}{% endblock %}
+{# The footer blocks belong to the OPAC (appearance.md, item 10). #}
+{% block footer %}{% endblock %}
 {% block shell_head %}<script src="/static/elzevir-staff.js" defer></script>{% endblock %}
 {# Same two rows as staff_bar.html, so the page does not jump when htmx swaps the full header in. Without scripts this form still works: the server checks the scope. #}
 {% block header %}<header class="topbar staff-bar" id="staff-bar" hx-get="/equipe/barra?escopo={% block scope %}acervo{% endblock %}" hx-trigger="load" hx-swap="outerHTML">

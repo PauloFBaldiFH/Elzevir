@@ -1,4 +1,4 @@
-{# News and pages (docs/specs/interface/news-and-pages.md, item 8). #}
+{# News, pages and home page blocks (news-and-pages.md, item 8; appearance.md, item 12). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("contents-title") }}{% endblock %}
@@ -6,7 +6,7 @@
 <div class="contents-admin">
 <header class="contents-head">
   <h1>{{ t.get("contents-title") }}</h1>
-  <p class="contents-new"><a class="tool-btn" href="/equipe/conteudo/nova?kind=news">{{ t.get("contents-new-news") }}</a> <a class="tool-btn" href="/equipe/conteudo/nova?kind=page">{{ t.get("contents-new-page") }}</a></p>
+  <p class="contents-new"><a class="tool-btn" href="/equipe/conteudo/nova?kind=news">{{ t.get("contents-new-news") }}</a> <a class="tool-btn" href="/equipe/conteudo/nova?kind=page">{{ t.get("contents-new-page") }}</a> <a class="tool-btn" href="/equipe/conteudo/nova?kind=block">{{ t.get("contents-new-block") }}</a></p>
 </header>
 {% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 <section aria-labelledby="contents-news">
@@ -29,6 +29,18 @@
   <div class="contents-scroll"><table class="codes-table contents-table">
     <thead><tr><th scope="col">{{ t.get("contents-field-title") }}</th><th scope="col">{{ t.get("contents-field-audience") }}</th><th scope="col" class="contents-number">{{ t.get("contents-field-position") }}</th></tr></thead>
     <tbody>{% for row in pages %}<tr>
+      <th scope="row"><a href="{{ row.url }}">{{ row.title }}</a></th>
+      <td>{{ t.get(row.audience_key) }}<span class="contents-branch">{% if let Some(branch) = row.branch %}{{ branch }}{% else %}{{ t.get("contents-every-branch") }}{% endif %}</span></td>
+      <td class="contents-number">{% if let Some(position) = row.position %}<span class="contents-label">{{ t.get("contents-field-position") }}: </span>{{ position }}{% endif %}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>{% endif %}
+</section>
+<section aria-labelledby="contents-blocks">
+  <h2 id="contents-blocks">{{ t.get("contents-blocks") }}</h2>
+  {% if blocks.is_empty() %}<p class="muted">{{ t.get("contents-none-blocks") }}</p>{% else %}
+  <div class="contents-scroll"><table class="codes-table contents-table">
+    <thead><tr><th scope="col">{{ t.get("contents-field-title") }}</th><th scope="col">{{ t.get("contents-field-place") }}</th><th scope="col" class="contents-number">{{ t.get("contents-field-position") }}</th></tr></thead>
+    <tbody>{% for row in blocks %}<tr>
       <th scope="row"><a href="{{ row.url }}">{{ row.title }}</a></th>
       <td>{{ t.get(row.audience_key) }}<span class="contents-branch">{% if let Some(branch) = row.branch %}{{ branch }}{% else %}{{ t.get("contents-every-branch") }}{% endif %}</span></td>
       <td class="contents-number">{% if let Some(position) = row.position %}<span class="contents-label">{{ t.get("contents-field-position") }}: </span>{{ position }}{% endif %}</td>

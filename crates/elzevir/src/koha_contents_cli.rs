@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The news and pages of `migrate-koha` and `switch-from-koha`: Koha's
-//! `additional_contents` (docs/specs/interface/news-and-pages.md, items 20 to 24).
+//! The news, pages and home page blocks of `migrate-koha` and `switch-from-koha`: Koha's
+//! `additional_contents` (docs/specs/interface/news-and-pages.md, items 20 to 24, and
+//! appearance.md, item 13).
 
 use std::fmt::Write as _;
 
@@ -20,13 +21,15 @@ pub(crate) fn language(lang: Option<&str>) -> Result<&str, String> {
     }
 }
 
-/// The news and pages, in one command, with their texts in `language`.
+/// The news, pages and blocks, in one command, with their texts in `language`; `today`
+/// is the library's day, which decides the blocks Koha shows.
 pub(crate) fn migrate(
     store: &ElzevirStore,
     plan: &KohaPlan,
     language: &str,
+    today: jiff::civil::Date,
 ) -> Result<(KohaContentsMigrated, ContentsRead), String> {
-    let (batch, read) = plan.contents_batch(language);
+    let (batch, read) = plan.contents_batch(language, today);
     let answer = store
         .submit(WriteCommand::Content(ContentCommand::MigrateKoha {
             batch: Box::new(batch),
@@ -43,7 +46,11 @@ pub(crate) fn migrate(
 
 fn reason(why: ContentLeftover) -> &'static str {
     match why {
-        ContentLeftover::Appearance => "an appearance block, not brought yet",
+        ContentLeftover::NoPlace => "no place in Elzevir yet",
+        ContentLeftover::NotShownToday => "a block Koha does not show today",
+        ContentLeftover::BranchBlock => {
+            "a branch's block where Elzevir shows only blocks for every branch"
+        }
         ContentLeftover::Slip => "printed on the checkout slip, not kept",
         ContentLeftover::Location => "a location of news and pages the Elzevir does not have",
         ContentLeftover::Category => "a category the Elzevir does not have",
@@ -73,17 +80,20 @@ fn dropped(kind: HtmlDropped) -> &'static str {
 /// (item 22).
 pub(crate) fn report(done: &KohaContentsMigrated, read: &ContentsRead) -> String {
     let mut text = format!(
-        "news and pages: {} news and {} pages migrated, {} from an earlier switch replaced; \
-         {} images kept, {} already kept; {} titled from their text; {} positions moved to \
-         keep Koha's order; {} texts in other languages not kept; {} without their author's \
+        "news and pages: {} news, {} pages and {} home page blocks migrated, {} from an \
+         earlier switch replaced; {} images kept, {} already kept; {} titled from their \
+         text; {} positions moved to keep Koha's order; {} blocks given a position to keep \
+         Koha's order; {} texts in other languages not kept; {} without their author's \
          staff account\n",
         done.news,
         done.pages,
+        done.blocks,
         done.replaced,
         done.images_added,
         done.images_known,
         read.untitled,
         read.positions_moved,
+        read.blocks_placed,
         read.other_languages,
         done.without_author,
     );

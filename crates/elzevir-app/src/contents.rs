@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! News and pages: what the library publishes without writing code
-//! (docs/specs/interface/news-and-pages.md).
+//! News, pages and home page blocks: what the library publishes without writing code
+//! (docs/specs/interface/news-and-pages.md and appearance.md, items 10 to 13).
 
 use std::cmp::Ordering;
 
@@ -35,18 +35,20 @@ pub const MAX_POSITION: u16 = 9_999;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ContentId(pub i64);
 
-/// A news item or a page (spec, item 1).
+/// A news item, a page or a home page block (spec, item 1; appearance.md, item 10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ContentKind {
     /// A dated announcement.
     News,
     /// A lasting text.
     Page,
+    /// A text shown in a place of a page, such as the OPAC footer.
+    Block,
 }
 
 impl ContentKind {
-    /// Both kinds, in the order the staff list shows them.
-    pub const ALL: [Self; 2] = [Self::News, Self::Page];
+    /// Every kind, in the order the staff list shows them.
+    pub const ALL: [Self; 3] = [Self::News, Self::Page, Self::Block];
 
     /// The value stored in `contents.kind` and sent by the form.
     #[must_use]
@@ -54,6 +56,7 @@ impl ContentKind {
         match self {
             Self::News => "news",
             Self::Page => "page",
+            Self::Block => "block",
         }
     }
 
@@ -110,8 +113,118 @@ impl ContentAudience {
     }
 }
 
-/// The kind of a content with the days that belong to it: only news have days
-/// (spec, item 3).
+/// Where a home page block is shown (appearance.md, item 10); Koha's `location` of an
+/// HTML customization.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum BlockPlace {
+    /// The OPAC home, under the noticeboard (Koha `OpacMainUserBlock`, `OpacNav`,
+    /// `OpacNavBottom` and `OpacNavRight`).
+    OpacHome,
+    /// The foot of every OPAC page (Koha `opaccredits`).
+    OpacFooter,
+    /// The OPAC's patron sign-in panel (Koha `OpacLoginInstructions`).
+    OpacSignIn,
+    /// The staff home, under the noticeboard (Koha `IntranetmainUserblock`).
+    StaffHome,
+    /// The staff sign-in page (Koha `StaffLoginInstructions`).
+    StaffSignIn,
+}
+
+impl BlockPlace {
+    /// Every place, in the order the form offers them.
+    pub const ALL: [Self; 5] = [
+        Self::OpacHome,
+        Self::OpacFooter,
+        Self::OpacSignIn,
+        Self::StaffHome,
+        Self::StaffSignIn,
+    ];
+
+    /// The value stored in `contents.place` and sent by the form.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::OpacHome => "opac_home",
+            Self::OpacFooter => "opac_footer",
+            Self::OpacSignIn => "opac_sign_in",
+            Self::StaffHome => "staff_home",
+            Self::StaffSignIn => "staff_sign_in",
+        }
+    }
+
+    /// The place named `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|place| place.as_str() == name)
+    }
+
+    /// The place of a Koha HTML customization's `location`, if Elzevir has one
+    /// (appearance.md, item 13).
+    #[must_use]
+    pub fn from_koha(location: &str) -> Option<Self> {
+        match location {
+            "OpacMainUserBlock" | "OpacNav" | "OpacNavBottom" | "OpacNavRight" => {
+                Some(Self::OpacHome)
+            }
+            "opaccredits" => Some(Self::OpacFooter),
+            "OpacLoginInstructions" => Some(Self::OpacSignIn),
+            "IntranetmainUserblock" => Some(Self::StaffHome),
+            "StaffLoginInstructions" => Some(Self::StaffSignIn),
+            _ => None,
+        }
+    }
+
+    /// The interface the place belongs to.
+    #[must_use]
+    pub const fn audience(self) -> ContentAudience {
+        match self {
+            Self::OpacHome | Self::OpacFooter | Self::OpacSignIn => ContentAudience::Opac,
+            Self::StaffHome | Self::StaffSignIn => ContentAudience::Staff,
+        }
+    }
+
+    /// Which branches' blocks the place shows (appearance.md, item 11): the staff home
+    /// shows every branch's; the OPAC home adds a signed-in patron's branch to the blocks
+    /// for every branch; the footer and the sign-in places, drawn the same for everyone,
+    /// show only the blocks for every branch.
+    #[must_use]
+    pub const fn branches(self) -> BlockBranches {
+        match self {
+            Self::StaffHome => BlockBranches::Any,
+            Self::OpacHome => BlockBranches::Reader,
+            Self::OpacFooter | Self::OpacSignIn | Self::StaffSignIn => BlockBranches::Every,
+        }
+    }
+}
+
+impl BlockPlace {
+    /// Checks that a block would be shown here: `one_branch` when it is for one branch
+    /// only.
+    ///
+    /// # Errors
+    /// [`ContentFieldError::BlockBranch`] for one branch at a place that shows only blocks
+    /// for every branch.
+    pub fn takes(self, one_branch: bool) -> Result<(), ContentFieldError> {
+        if one_branch && self.branches() == BlockBranches::Every {
+            return Err(ContentFieldError::BlockBranch);
+        }
+        Ok(())
+    }
+}
+
+/// The blocks of which branches a place shows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BlockBranches {
+    /// Those of any branch.
+    Any,
+    /// Those for every branch and those of the signed-in patron's branch.
+    Reader,
+    /// Only those for every branch.
+    Every,
+}
+
+/// The kind of a content with what belongs to it: only news have days (spec, item 3),
+/// and only blocks a place (appearance.md, item 10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ContentDates {
     /// A news item, visible from `published` to `expires`, both included.
@@ -123,6 +236,8 @@ pub enum ContentDates {
     },
     /// A page, visible while it exists.
     Page,
+    /// A home page block, shown in its place while it exists.
+    Block(BlockPlace),
 }
 
 /// On a given day, whether a news item is shown (spec, item 4).
@@ -155,6 +270,7 @@ impl ContentDates {
         match self {
             Self::News { .. } => ContentKind::News,
             Self::Page => ContentKind::Page,
+            Self::Block(_) => ContentKind::Block,
         }
     }
 
@@ -171,7 +287,7 @@ impl ContentDates {
                 expires: Some(expires),
                 ..
             } if expires < today => ContentStatus::Expired,
-            Self::News { .. } | Self::Page => ContentStatus::Published,
+            Self::News { .. } | Self::Page | Self::Block(_) => ContentStatus::Published,
         }
     }
 }
@@ -200,6 +316,9 @@ pub enum ContentFieldError {
     /// The expiry day comes before the publication day.
     #[error("the news item would expire before it is published")]
     ExpiresBeforePublished,
+    /// A block of one branch at a place that shows only blocks for every branch.
+    #[error("this place shows only blocks for every branch")]
+    BlockBranch,
 }
 
 /// A title: trimmed, 1 to [`MAX_TITLE_CHARS`] characters, no control characters.
@@ -294,12 +413,23 @@ pub struct ContentDraft {
     pub title: ContentTitle,
     /// Its Markdown text.
     pub text: ContentText,
-    /// Where it shows.
+    /// Where it shows; a block's is its place's, whatever is given here.
     pub audience: ContentAudience,
     /// Its branch; `None` is every branch.
     pub branch: Option<BranchId>,
     /// Its position among the others, if any.
     pub position: Option<Position>,
+}
+
+impl ContentDraft {
+    /// The interface it is shown on: a block's place decides it.
+    #[must_use]
+    pub const fn shown_on(&self) -> ContentAudience {
+        match self.dates {
+            ContentDates::Block(place) => place.audience(),
+            ContentDates::News { .. } | ContentDates::Page => self.audience,
+        }
+    }
 }
 
 /// A change to the news and pages (spec, item 7).
@@ -427,8 +557,9 @@ pub struct Content {
 }
 
 /// The order of contents (spec, item 16): those with a position first, by position;
-/// then news from the latest publication day and pages by title; the earliest id breaks
-/// ties, as the oracle's database returns equal rows in the order they were written.
+/// then news from the latest publication day, pages by title and blocks from the
+/// earliest; the earliest id breaks ties, as the oracle's database returns equal rows in
+/// the order they were written.
 ///
 /// Koha: `Koha::AdditionalContents::search_for_display` (`ISNULL(number)`, `number`,
 /// `published_on DESC`).
@@ -452,11 +583,20 @@ pub fn display_order(left: &Content, right: &Content) -> Ordering {
                 .as_str()
                 .to_lowercase()
                 .cmp(&right.draft.title.as_str().to_lowercase()),
-            // News before pages; the pages and news lists never mix them.
-            (ContentDates::News { .. }, ContentDates::Page) => Ordering::Less,
-            (ContentDates::Page, ContentDates::News { .. }) => Ordering::Greater,
+            // Blocks keep the order they were written in; news come before pages and
+            // pages before blocks, though no list mixes them.
+            (a, b) => kind_rank(a).cmp(&kind_rank(b)),
         })
         .then_with(|| left.id.cmp(&right.id))
+}
+
+/// Where a kind goes when kinds meet in one list.
+const fn kind_rank(dates: ContentDates) -> u8 {
+    match dates {
+        ContentDates::News { .. } => 0,
+        ContentDates::Page => 1,
+        ContentDates::Block(_) => 2,
+    }
 }
 
 /// News and pages failed or refused.
@@ -523,11 +663,23 @@ pub trait ContentLibrary: Send + Sync {
 
     /// The news and pages `reader` sees on `today`, in [`display_order`]: their audience
     /// fits the reader, their branch is every branch, the patron's home branch or, for the
-    /// staff, any branch, and [`Content::shown`] holds.
+    /// staff, any branch, and [`Content::shown`] holds. Blocks are never among them.
     ///
     /// # Errors
     /// [`ContentError::Unavailable`] when storage fails.
     fn visible(&self, reader: ContentReader, today: Date) -> Result<Vec<Content>, ContentError>;
+
+    /// The blocks of `place`, in [`display_order`], with the branches of
+    /// [`BlockPlace::branches`]; `patron` is the signed-in patron, whose home branch the
+    /// OPAC home adds (appearance.md, item 11).
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn blocks(
+        &self,
+        place: BlockPlace,
+        patron: Option<PatronId>,
+    ) -> Result<Vec<Content>, ContentError>;
 
     /// One image, to serve (spec, item 18).
     ///
@@ -667,6 +819,53 @@ mod tests {
         assert!(ContentAudience::Both.on_opac() && ContentAudience::Both.on_staff());
         assert!(!ContentAudience::Staff.on_opac() && !ContentAudience::Opac.on_staff());
         assert_eq!(ContentKind::from_name("slip"), None);
+        for place in BlockPlace::ALL {
+            assert_eq!(BlockPlace::from_name(place.as_str()), Some(place));
+        }
+    }
+
+    #[test]
+    fn a_block_belongs_to_its_place_and_keeps_its_order() {
+        assert_eq!(
+            BlockPlace::from_koha("OpacNavRight"),
+            Some(BlockPlace::OpacHome)
+        );
+        assert_eq!(
+            BlockPlace::from_koha("opaccredits"),
+            Some(BlockPlace::OpacFooter)
+        );
+        assert_eq!(BlockPlace::from_koha("opacheader"), None);
+        assert_eq!(BlockPlace::StaffSignIn.audience(), ContentAudience::Staff);
+        assert_eq!(BlockPlace::StaffHome.branches(), BlockBranches::Any);
+        assert_eq!(BlockPlace::OpacHome.branches(), BlockBranches::Reader);
+        assert_eq!(BlockPlace::OpacFooter.branches(), BlockBranches::Every);
+        assert_eq!(
+            BlockPlace::OpacSignIn.takes(true),
+            Err(ContentFieldError::BlockBranch)
+        );
+        assert!(BlockPlace::OpacSignIn.takes(false).is_ok());
+        assert!(BlockPlace::OpacHome.takes(true).is_ok());
+        let mut footer = content(1, ContentDates::Block(BlockPlace::OpacFooter), "x", None);
+        // The audience given is the place's, whatever the form sent.
+        footer.draft.audience = ContentAudience::Staff;
+        assert_eq!(footer.draft.shown_on(), ContentAudience::Opac);
+        assert!(footer.shown(date(2000, 1, 1)));
+        let block = |id, title, position| {
+            content(
+                id,
+                ContentDates::Block(BlockPlace::OpacHome),
+                title,
+                position,
+            )
+        };
+        let mut blocks = [
+            block(3, "A", None),
+            block(2, "B", None),
+            block(1, "C", Some(5)),
+        ];
+        blocks.sort_by(display_order);
+        let ids: Vec<i64> = blocks.iter().map(|content| content.id.0).collect();
+        assert_eq!(ids, [1, 2, 3]);
     }
 
     #[test]

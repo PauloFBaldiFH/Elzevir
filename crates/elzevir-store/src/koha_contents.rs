@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's news and pages written by the switch (docs/specs/interface/news-and-pages.md,
+//! Koha's news, pages and home page blocks written by the switch (docs/specs/interface/news-and-pages.md,
 //! items 20 to 24). Koha's `id` stays in `koha_keys`, kind 7, never in the content.
 
 use elzevir_app::commands::WriteRefusal;
@@ -12,7 +12,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use crate::places::{Coded, by_code};
 use crate::{CommandFailed, StoreError};
 
-/// `koha_keys.kind` of a news item or page.
+/// `koha_keys.kind` of a news item, page or block.
 const CONTENT_KEY: i64 = 7;
 
 fn refused(refusal: ContentRefusal) -> CommandFailed<WriteRefusal> {
@@ -82,6 +82,7 @@ pub(crate) fn migrate(
         match content.dates {
             ContentDates::News { .. } => done.news += 1,
             ContentDates::Page => done.pages += 1,
+            ContentDates::Block(_) => done.blocks += 1,
         }
     }
     Ok(done)
@@ -120,8 +121,8 @@ fn write(
     connection
         .execute(
             "INSERT INTO contents (kind, title, body, audience, branch_id, published_on,
-                 expires_on, position, author_id, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                 expires_on, position, author_id, updated_at, place)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 content.dates.kind().as_str(),
                 content.title.as_str(),
@@ -132,7 +133,8 @@ fn write(
                 expires,
                 content.position.map(Position::get),
                 author.map(|author| author.0),
-                at.as_second()
+                at.as_second(),
+                crate::contents::place(content.dates)
             ],
         )
         .map_err(StoreError::from)?;

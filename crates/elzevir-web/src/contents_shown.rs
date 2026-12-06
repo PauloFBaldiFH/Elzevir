@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The news and pages as readers see them: on the boards of both homes and on pages of
-//! their own (docs/specs/interface/news-and-pages.md, items 11 to 16).
+//! The news, pages and blocks as readers see them: on the boards of both homes, on pages
+//! of their own and in the blocks' places (docs/specs/interface/news-and-pages.md, items
+//! 11 to 16; appearance.md, items 10 and 11).
 
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::contents::{
-    BOARD_NEWS, Content, ContentDates, ContentKind, ContentReader, EXCERPT_CHARS,
+    BOARD_NEWS, BlockPlace, Content, ContentDates, ContentKind, ContentLibrary, ContentReader,
+    EXCERPT_CHARS,
 };
 use elzevir_app::staff::Permission;
+use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    I18n, NewsCard, OpacContentPage, OpacNewsList, PageLink, ReadContent, StaffContentPage,
-    markdown_excerpt, markdown_html, note_color,
+    I18n, NewsCard, OpacContentPage, OpacNewsList, PageLink, ReadContent, SiteBlocks,
+    StaffContentPage, markdown_excerpt, markdown_html, note_color,
 };
 
 use crate::patron_login::{current_patron, no_store};
@@ -25,6 +28,8 @@ pub(crate) struct HomeContents {
     pub(crate) news: Vec<NewsCard>,
     /// The pages under the board.
     pub(crate) pages: Vec<PageLink>,
+    /// The home's blocks, as safe HTML.
+    pub(crate) blocks: Vec<String>,
 }
 
 /// Where a reader opens a content: the OPAC or the staff interface.
@@ -42,6 +47,9 @@ impl Side {
             (Self::Opac, ContentKind::Page) => format!("/page/{id}"),
             (Self::Staff, ContentKind::News) => format!("/equipe/noticia/{id}"),
             (Self::Staff, ContentKind::Page) => format!("/equipe/pagina/{id}"),
+            // A block has no page of its own: it is read where it is shown.
+            (Self::Opac, ContentKind::Block) => "/".to_owned(),
+            (Self::Staff, ContentKind::Block) => "/equipe".to_owned(),
         }
     }
 }
@@ -64,12 +72,18 @@ async fn visible(state: &AppState, reader: ContentReader) -> Vec<Content> {
 fn publication(t: &I18n, content: &Content) -> Option<String> {
     match content.draft.dates {
         ContentDates::News { published, .. } => Some(shown(t, published)),
-        ContentDates::Page => None,
+        ContentDates::Page | ContentDates::Block(_) => None,
     }
 }
 
 /// The board's news and the pages of `contents`, which are in display order.
-fn home(t: &I18n, contents: &[Content], side: Side, editor: bool) -> HomeContents {
+fn home(
+    t: &I18n,
+    contents: &[Content],
+    blocks: &[Content],
+    side: Side,
+    editor: bool,
+) -> HomeContents {
     let (news, pages): (Vec<&Content>, Vec<&Content>) = contents
         .iter()
         .partition(|content| content.draft.dates.kind() == ContentKind::News);
@@ -94,6 +108,61 @@ fn home(t: &I18n, contents: &[Content], side: Side, editor: bool) -> HomeContent
                 url: side.url(content),
             })
             .collect(),
+        blocks: html(blocks),
+    }
+}
+
+/// The texts of `blocks` as safe HTML, in their order.
+fn html(blocks: &[Content]) -> Vec<String> {
+    blocks
+        .iter()
+        .map(|block| markdown_html(block.draft.text.as_str()))
+        .collect()
+}
+
+/// The blocks of `place` for `patron`; none when they cannot be read, since a page still
+/// works without them.
+fn blocks_of(
+    library: &dyn ContentLibrary,
+    place: BlockPlace,
+    patron: Option<PatronId>,
+) -> Vec<Content> {
+    // The error is the store's to log; the place is left empty.
+    library.blocks(place, patron).unwrap_or_default()
+}
+
+async fn blocks(state: &AppState, place: BlockPlace, patron: Option<PatronId>) -> Vec<Content> {
+    let Some(library) = state.contents.clone() else {
+        return Vec::new();
+    };
+    tokio::task::spawn_blocking(move || blocks_of(&*library, place, patron))
+        .await
+        .unwrap_or_default()
+}
+
+/// The blocks every reader sees, read now.
+fn site_blocks(library: &dyn ContentLibrary) -> SiteBlocks {
+    let place = |place| html(&blocks_of(library, place, None));
+    SiteBlocks {
+        opac_footer: place(BlockPlace::OpacFooter),
+        opac_sign_in: place(BlockPlace::OpacSignIn),
+        staff_sign_in: place(BlockPlace::StaffSignIn),
+    }
+}
+
+/// Reads again the blocks every page draws the same for everyone, so a change shows on
+/// the next page.
+pub(crate) fn load_site_blocks(i18n: &I18n, library: &dyn ContentLibrary) {
+    i18n.set_site_blocks(site_blocks(library));
+}
+
+/// [`load_site_blocks`] off the async runtime, after a change.
+pub(crate) async fn refresh_site_blocks(state: &AppState) {
+    let Some(library) = state.contents.clone() else {
+        return;
+    };
+    if let Ok(blocks) = tokio::task::spawn_blocking(move || site_blocks(&*library)).await {
+        state.inner.i18n.set_site_blocks(blocks);
     }
 }
 
@@ -106,14 +175,21 @@ fn opac_reader(state: &AppState, headers: &HeaderMap) -> ContentReader {
 
 /// What the OPAC home shows of the news and pages (spec, items 11 and 14).
 pub(crate) async fn opac_home(state: &AppState, headers: &HeaderMap) -> HomeContents {
-    let contents = visible(state, opac_reader(state, headers)).await;
-    home(&state.inner.i18n, &contents, Side::Opac, false)
+    let reader = opac_reader(state, headers);
+    let contents = visible(state, reader).await;
+    let patron = match reader {
+        ContentReader::Opac { patron } => patron,
+        ContentReader::Staff => None,
+    };
+    let blocks = blocks(state, BlockPlace::OpacHome, patron).await;
+    home(&state.inner.i18n, &contents, &blocks, Side::Opac, false)
 }
 
 /// What the staff home shows of the news and pages (spec, item 15).
 pub(crate) async fn staff_home(state: &AppState, editor: bool) -> HomeContents {
     let contents = visible(state, ContentReader::Staff).await;
-    home(&state.inner.i18n, &contents, Side::Staff, editor)
+    let blocks = blocks(state, BlockPlace::StaffHome, None).await;
+    home(&state.inner.i18n, &contents, &blocks, Side::Staff, editor)
 }
 
 fn read(t: &I18n, content: &Content, side: Side, editor: bool) -> ReadContent {
@@ -249,7 +325,7 @@ mod tests {
             .collect();
         contents.push(content(8, ContentDates::Page, "Regras"));
         let t = I18n::portuguese().unwrap();
-        let opac = home(&t, &contents, Side::Opac, false);
+        let opac = home(&t, &contents, &[], Side::Opac, false);
         assert_eq!(opac.news.len(), BOARD_NEWS);
         assert_eq!(opac.news[0].read, "/news/1");
         assert_eq!(opac.news[0].excerpt, "Fechados.");
@@ -257,7 +333,7 @@ mod tests {
         assert_eq!(opac.news[0].edit, None);
         assert_eq!(opac.news[1].color, "note-blue");
         assert_eq!(opac.pages[0].url, "/page/8");
-        let staff = home(&t, &contents, Side::Staff, true);
+        let staff = home(&t, &contents, &[], Side::Staff, true);
         assert_eq!(staff.news[0].read, "/equipe/noticia/1");
         assert_eq!(staff.news[0].edit.as_deref(), Some("/equipe/conteudo/1"));
         assert_eq!(staff.pages[0].url, "/equipe/pagina/8");

@@ -731,3 +731,136 @@ fn an_image_is_uploaded_by_its_first_bytes_and_served_to_anyone() {
         "{preview}"
     );
 }
+
+fn block(running: &Running, title: &str, text: &str, place: &str) {
+    write(
+        running,
+        &[
+            ("kind", "block"),
+            ("title", title),
+            ("text", text),
+            ("place", place),
+            // A block has no audience: whatever is sent, its place decides it.
+            ("audience", "staff"),
+        ],
+    );
+}
+
+fn body(response: &str) -> &str {
+    response.split_once("\r\n\r\n").unwrap().1
+}
+
+#[test]
+fn each_block_shows_in_its_place_and_the_footer_on_every_opac_page() {
+    // docs/specs/interface/appearance.md, items 10 to 12 and edge case 9.
+    let running = running();
+    let address = running.address;
+    let home = request(address, "GET", "/", "", "");
+    assert!(
+        !body(&home).contains("site-footer"),
+        "no footer without a block"
+    );
+    block(
+        &running,
+        "Boas-vindas",
+        "Bem-vindo à **Biblioteca Fictícia**.",
+        "opac_home",
+    );
+    block(
+        &running,
+        "Endereço",
+        "Rua Fictícia, 100 · <script>x()</script>",
+        "opac_footer",
+    );
+    block(
+        &running,
+        "Cartão",
+        "Use o número do *cartão*.",
+        "opac_sign_in",
+    );
+    block(&running, "Plantão", "Reunião na sexta.", "staff_home");
+    block(
+        &running,
+        "Rede",
+        "Entre com o login da rede.",
+        "staff_sign_in",
+    );
+
+    let home = request(address, "GET", "/", "", "");
+    let home = body(&home);
+    assert!(home.contains("Bem-vindo à <strong>Biblioteca Fictícia</strong>."));
+    assert!(home.contains("Use o número do <em>cartão</em>."));
+    // Koha never shows a block's title; the editor uses it to name the block.
+    assert!(!home.contains("Boas-vindas"));
+    assert!(!home.contains("Reunião na sexta"));
+    for path in ["/", "/search?q=gato", "/news", "/record/999999"] {
+        let page = request(address, "GET", path, "", "");
+        let page = body(&page);
+        assert!(
+            page.contains("<footer class=\"site-footer\">"),
+            "{path}: {page}"
+        );
+        assert!(
+            page.contains("Rua Fictícia, 100 · &lt;script&gt;"),
+            "{path}"
+        );
+        assert!(!page.contains("<script>x()"), "{path}");
+    }
+
+    let staff_home = request(address, "GET", "/equipe", &running.editor, "");
+    let staff_home = body(&staff_home);
+    assert!(staff_home.contains("Reunião na sexta."));
+    assert!(!staff_home.contains("site-footer"));
+    assert!(!staff_home.contains("Bem-vindo à"));
+    let staff_login = request(address, "GET", "/equipe/login", "", "");
+    let staff_login = body(&staff_login);
+    assert!(staff_login.contains("Entre com o login da rede."));
+    assert!(!staff_login.contains("site-footer"));
+
+    let list = request(address, "GET", "/equipe/conteudo", &running.editor, "");
+    let list = body(&list);
+    for shown in [
+        "Boas-vindas",
+        "Endereço",
+        "Foot of every OPAC page",
+        "Staff sign-in page",
+    ] {
+        assert!(list.contains(shown), "{shown}");
+    }
+}
+
+#[test]
+fn a_branch_block_where_every_reader_sees_the_same_is_refused() {
+    let running = running();
+    let refused = post(
+        running.address,
+        &running.editor,
+        "/equipe/conteudo",
+        &[
+            ("csrf", running.token.as_str()),
+            ("kind", "block"),
+            ("title", "Rodapé da sede"),
+            ("text", "Telefone da sede."),
+            ("place", "opac_footer"),
+            ("branch", "1"),
+        ],
+    );
+    assert_status(&refused, 422);
+    assert!(refused.contains("This place shows only blocks for every branch"));
+    // The form keeps what was typed, with the place chosen.
+    assert!(refused.contains("Telefone da sede."));
+    assert!(refused.contains("<option value=\"opac_footer\" selected>"));
+    let unknown = post(
+        running.address,
+        &running.editor,
+        "/equipe/conteudo",
+        &[
+            ("csrf", running.token.as_str()),
+            ("kind", "block"),
+            ("title", "Lateral"),
+            ("text", "x"),
+            ("place", "sidebar"),
+        ],
+    );
+    assert_status(&unknown, 400);
+}

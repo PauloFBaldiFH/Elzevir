@@ -38,5 +38,6 @@
   <main>
     {% block content %}{% endblock %}
   </main>
+  {% block footer %}{% let footer = t.site_blocks().opac_footer %}{% if !footer.is_empty() %}<footer class="site-footer">{% for html in footer %}<div class="content-body site-block">{{ html|safe }}</div>{% endfor %}</footer>{% endif %}{% endblock %}
 </body>
 </html>

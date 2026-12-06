@@ -14,6 +14,7 @@
     <p class="note-text">{{ t.get("home-welcome-text") }}</p>
     <p class="postit-meta"><span>{{ t.get("home-welcome-author") }}</span><span>{{ t.get("home-welcome-when") }}</span></p>
   </article>{% else %}<div class="note-stack">{% include "board_news.html" %}{% include "board_notes.html" %}</div>{% endif %}
+  {% include "home_blocks.html" %}
   {% include "home_pages.html" %}
 </aside>
 <section class="modules-area" aria-labelledby="modules-title">

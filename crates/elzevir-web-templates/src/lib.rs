@@ -180,6 +180,21 @@ pub struct I18n {
     // Every page already receives the texts; the brand, one per institution like its
     // language, travels with them rather than through each page's own fields.
     brand: RwLock<Brand>,
+    // The blocks drawn the same for every reader, read on every page like the brand.
+    site_blocks: RwLock<SiteBlocks>,
+}
+
+/// The home page blocks drawn the same for every reader, as safe HTML from
+/// [`markdown_html`], in display order (docs/specs/interface/appearance.md, items 10 and
+/// 11).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SiteBlocks {
+    /// The foot of every OPAC page.
+    pub opac_footer: Vec<String>,
+    /// The OPAC's patron sign-in panel.
+    pub opac_sign_in: Vec<String>,
+    /// The staff sign-in page.
+    pub staff_sign_in: Vec<String>,
 }
 
 /// What the library shows of itself on every page
@@ -262,6 +277,7 @@ impl I18n {
             lang,
             bundle,
             brand: RwLock::new(Brand::default()),
+            site_blocks: RwLock::new(SiteBlocks::default()),
         })
     }
 
@@ -281,6 +297,24 @@ impl I18n {
             .brand
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = brand;
+    }
+
+    /// The blocks every reader sees, as the pages show them now.
+    #[must_use]
+    pub fn site_blocks(&self) -> SiteBlocks {
+        // A writer that panicked left a whole value behind: the next change replaces it.
+        self.site_blocks
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Shows `blocks` on every page from now on.
+    pub fn set_site_blocks(&self, blocks: SiteBlocks) {
+        *self
+            .site_blocks
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = blocks;
     }
 
     /// The name in the browser tab and the bars: the library's, or Elzevir's.
@@ -363,6 +397,8 @@ pub struct OpacHome<'a> {
     pub news: Vec<NewsCard>,
     /// The pages the reader may see, under the board.
     pub pages: Vec<PageLink>,
+    /// The home's blocks, as safe HTML, in display order (appearance.md, item 11).
+    pub blocks: Vec<String>,
     /// The "Patron account" panel.
     pub panel: PatronPanel,
 }
@@ -619,6 +655,8 @@ pub struct StaffHome<'a> {
     pub news: Vec<NewsCard>,
     /// The staff pages, under the board.
     pub pages: Vec<PageLink>,
+    /// The home's blocks, as safe HTML, in display order (appearance.md, item 11).
+    pub blocks: Vec<String>,
     /// Whether the board is connected, so notes can be written.
     pub board: bool,
     /// Pending work shown on the module cards; only counts above zero.

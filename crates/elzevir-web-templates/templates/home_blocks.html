@@ -1,0 +1,2 @@
+{# The blocks of a home, under its board (docs/specs/interface/appearance.md, items 10 and 11). Koha never shows a block's title, so only the text is drawn. #}
+{% for html in blocks %}<div class="content-body site-block home-block">{{ html|safe }}</div>{% endfor %}

@@ -277,9 +277,10 @@ fn koha_news_come_once_and_the_report_has_no_text() {
     assert!(first.status.success(), "{}", text(&first.stderr));
     let report = text(&first.stdout);
     for line in [
-        "news and pages: 11 news and 0 pages migrated, 0 from an earlier switch replaced; \
-         1 images kept, 0 already kept; 0 titled from their text; 5 positions moved to keep \
-         Koha's order; 0 texts in other languages not kept; 0 without their author's staff \
+        "news and pages: 11 news, 0 pages and 0 home page blocks migrated, 0 from an \
+         earlier switch replaced; 1 images kept, 0 already kept; 0 titled from their text; \
+         5 positions moved to keep Koha's order; 0 blocks given a position to keep Koha's \
+         order; 0 texts in other languages not kept; 0 without their author's staff \
          account",
         "news and pages HTML dropped: 1 scripts",
     ] {
@@ -296,8 +297,8 @@ fn koha_news_come_once_and_the_report_has_no_text() {
     }
     let again = elzevir(&["migrate-koha", "--data-dir", &data, "--lang", "pt-BR", dump]);
     assert!(text(&again.stdout).contains(
-        "11 news and 0 pages migrated, 11 from an earlier switch replaced; 0 images kept, \
-         1 already kept"
+        "11 news, 0 pages and 0 home page blocks migrated, 11 from an earlier switch \
+         replaced; 0 images kept, 1 already kept"
     ));
 }
 
