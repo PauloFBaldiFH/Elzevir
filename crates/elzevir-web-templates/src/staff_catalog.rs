@@ -65,11 +65,11 @@ pub struct FacetStrip {
     pub list_empty: bool,
     /// Families matching in all; `None` on a work list, which is not counted.
     pub families: Option<usize>,
-    /// The filters in force, each with the address that drops it.
+    /// The advanced rows and filters in force, each with the address that drops it.
     pub active: Vec<ActiveFilter>,
-    /// The filters (`f=facet:value`) and the year range's ends as parameter names and
-    /// values, carried by the search form so a new query keeps them.
-    pub kept: Vec<(&'static str, String)>,
+    /// The advanced rows, the filters (`f=facet:value`) and the year range's ends as
+    /// parameter names and values, carried by the search form so a new query keeps them.
+    pub kept: Vec<(String, String)>,
     /// The address without any filter, when there is one.
     pub clear_url: Option<String>,
     /// One menu per facet that has values.
@@ -129,7 +129,7 @@ pub struct WorkListLink {
 /// One filter in force.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ActiveFilter {
-    /// Message key of its facet.
+    /// Message key of its facet, or of an advanced row's field.
     pub facet_key: &'static str,
     /// The value, named.
     pub label: String,

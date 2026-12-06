@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The facets strip of the staff listing (docs/specs/catalog/facets.md, part b): the
-//! filters of a URL, the addresses that add or drop one, and each value's name.
+//! filters, range and advanced rows of a URL, the addresses that add or drop one, and
+//! each value's name.
 
+use elzevir_app::advanced_search::{Mode, Operator, Row, RowField, Rows};
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::search::{Facet, FacetCounts, Filter, YearRange};
@@ -121,20 +123,50 @@ fn written_years(years: Option<YearRange>) -> Vec<(&'static str, String)> {
         .collect()
 }
 
-/// The listing address for `query`, `filters` and `years`.
-pub(crate) fn listing_url(query: &str, filters: &[Filter], years: Option<YearRange>) -> String {
-    let mut url = format!("/equipe/acervo?q={}", url_encode(query));
-    let pairs = filters
-        .iter()
-        .map(|filter| (FILTER_PARAM, written(filter)))
-        .chain(written_years(years));
-    for (name, value) in pairs {
-        url.push('&');
-        url.push_str(name);
-        url.push('=');
-        url.push_str(&url_encode(&value));
+/// What a listing asks: the search box's text, the advanced rows, the filters and the
+/// range (docs/specs/catalog/advanced-search.md, items 5 and 6).
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Asked<'a> {
+    /// The search box's text, `q` (row 1's text).
+    pub(crate) query: &'a str,
+    /// The rows: row 1's field and mode, and rows 2 on.
+    pub(crate) rows: &'a Rows,
+    /// The filters.
+    pub(crate) filters: &'a [Filter],
+    /// The year range.
+    pub(crate) years: Option<YearRange>,
+}
+
+impl Asked<'_> {
+    /// Every parameter but `q`, as the search form keeps them in hidden fields.
+    pub(crate) fn kept(&self) -> Vec<(String, String)> {
+        self.rows
+            .pairs()
+            .into_iter()
+            .chain(
+                self.filters
+                    .iter()
+                    .map(|filter| (FILTER_PARAM.to_owned(), written(filter))),
+            )
+            .chain(
+                written_years(self.years)
+                    .into_iter()
+                    .map(|(name, value)| (name.to_owned(), value)),
+            )
+            .collect()
     }
-    url
+
+    /// The listing address.
+    pub(crate) fn url(&self) -> String {
+        let mut url = format!("/equipe/acervo?q={}", url_encode(self.query));
+        for (name, value) in self.kept() {
+            url.push('&');
+            url.push_str(&name);
+            url.push('=');
+            url.push_str(&url_encode(&value));
+        }
+        url
+    }
 }
 
 /// A range as the strip's chip says it: "1950–1970", "from 1950", "until 1970".
@@ -189,31 +221,36 @@ fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> String {
     named.unwrap_or_else(|| value.to_owned())
 }
 
-/// The strip for `counts` of `query` under `filters` and `years`.
+/// The strip for `counts` of what was `asked`.
 pub(crate) fn strip(
-    query: &str,
-    filters: &[Filter],
-    years: Option<YearRange>,
+    asked: Asked<'_>,
     counts: FacetCounts,
     t: &I18n,
     codes: &CodeLists,
 ) -> FacetStrip {
-    let mut active: Vec<ActiveFilter> = filters
-        .iter()
-        .map(|filter| {
-            let rest: Vec<Filter> = filters.iter().filter(|f| *f != filter).cloned().collect();
-            ActiveFilter {
-                facet_key: title_key(filter.facet),
-                label: label(filter.facet, &filter.value, t, codes),
-                remove_url: listing_url(query, &rest, years),
+    let filters = asked.filters;
+    let mut active = row_chips(asked, t);
+    active.extend(filters.iter().map(|filter| {
+        let rest: Vec<Filter> = filters.iter().filter(|f| *f != filter).cloned().collect();
+        ActiveFilter {
+            facet_key: title_key(filter.facet),
+            label: label(filter.facet, &filter.value, t, codes),
+            remove_url: Asked {
+                filters: &rest,
+                ..asked
             }
-        })
-        .collect();
-    if let Some(range) = years {
+            .url(),
+        }
+    }));
+    if let Some(range) = asked.years {
         active.push(ActiveFilter {
             facet_key: "facet-years",
             label: years_label(range, t),
-            remove_url: listing_url(query, filters, None),
+            remove_url: Asked {
+                years: None,
+                ..asked
+            }
+            .url(),
         });
     }
     let full = filters.len() >= elzevir_app::search::MAX_FILTERS;
@@ -233,7 +270,11 @@ pub(crate) fn strip(
                     let add_url = (!full && !filters.contains(&filter)).then(|| {
                         let mut more = filters.to_vec();
                         more.push(filter.clone());
-                        listing_url(query, &more, years)
+                        Asked {
+                            filters: &more,
+                            ..asked
+                        }
+                        .url()
                     });
                     FacetOption {
                         label: label(facet, &filter.value, t, codes),
@@ -244,19 +285,103 @@ pub(crate) fn strip(
                 .collect(),
         })
         .collect();
+    let cleared = Asked {
+        filters: &[],
+        years: None,
+        ..asked
+    };
     FacetStrip {
         lists: lists(None),
         list_empty: false,
         families: Some(counts.families),
         active,
-        kept: filters
-            .iter()
-            .map(|filter| (FILTER_PARAM, written(filter)))
-            .chain(written_years(years))
-            .collect(),
-        clear_url: (!filters.is_empty() || years.is_some()).then(|| listing_url(query, &[], None)),
+        kept: asked.kept(),
+        clear_url: (!filters.is_empty() || asked.years.is_some()).then(|| cleared.url()),
         menus,
         ..FacetStrip::default()
+    }
+}
+
+/// A chip for each row the search box does not show: row 1 when its field or mode is
+/// not the default, and every later row; each chip's link drops its row
+/// (docs/specs/catalog/advanced-search.md, item 15).
+fn row_chips(asked: Asked<'_>, t: &I18n) -> Vec<ActiveFilter> {
+    let rows = asked.rows;
+    let mut chips = Vec::new();
+    let first = &rows.first;
+    if first.has_text() && (first.field != RowField::Any || first.mode != Mode::All) {
+        let emptied = Rows {
+            first: Row::default(),
+            later: rows.later.clone(),
+        };
+        chips.push(ActiveFilter {
+            facet_key: field_key(first.field),
+            label: row_label(first, t),
+            remove_url: Asked {
+                query: "",
+                rows: &emptied,
+                ..asked
+            }
+            .url(),
+        });
+    }
+    for (index, row) in rows.later.iter().enumerate() {
+        let fewer = Rows {
+            first: first.clone(),
+            later: rows
+                .later
+                .iter()
+                .enumerate()
+                .filter(|(other, _)| *other != index)
+                .map(|(_, row)| row.clone())
+                .collect(),
+        };
+        let shown = row_label(row, t);
+        let label = match row.operator {
+            Operator::And => shown,
+            Operator::Or => t.get_with("search-row-or", "text", &shown),
+            Operator::Not => t.get_with("search-row-not", "text", &shown),
+        };
+        chips.push(ActiveFilter {
+            facet_key: field_key(row.field),
+            label,
+            remove_url: Asked {
+                rows: &fewer,
+                ..asked
+            }
+            .url(),
+        });
+    }
+    chips
+}
+
+/// A row's text as its chip says it, marked with its mode.
+fn row_label(row: &Row, t: &I18n) -> String {
+    let key = match row.mode {
+        Mode::Phrase if row.field.is_words() => "search-row-phrase",
+        Mode::Any if row.field.is_words() => "search-row-any",
+        Mode::Start if row.field.has_start() => "search-row-start",
+        _ => return row.text.clone(),
+    };
+    t.get_with(key, "text", &row.text)
+}
+
+/// The message key of a row's field.
+const fn field_key(field: RowField) -> &'static str {
+    match field {
+        RowField::Any => "search-field-any",
+        RowField::Title => "search-field-title",
+        RowField::Author => "search-field-author",
+        RowField::Subject => "search-field-subject",
+        RowField::Publisher => "search-field-publisher",
+        RowField::Place => "search-field-place",
+        RowField::Note => "search-field-note",
+        RowField::Identifier => "search-field-identifier",
+        RowField::Classification => "search-field-classification",
+        RowField::CallNumber => "search-field-call-number",
+        RowField::Barcode => "search-field-barcode",
+        RowField::Inventory => "search-field-inventory",
+        RowField::Record => "search-field-record",
     }
 }
 
@@ -265,6 +390,24 @@ mod tests {
     use elzevir_app::search::FacetValue;
 
     use super::*;
+
+    fn asked<'a>(
+        query: &'a str,
+        rows: &'a Rows,
+        filters: &'a [Filter],
+        years: Option<YearRange>,
+    ) -> Asked<'a> {
+        Asked {
+            query,
+            rows,
+            filters,
+            years,
+        }
+    }
+
+    fn kept(raw: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs(raw)
+    }
 
     fn pairs(raw: &[(&str, &str)]) -> Vec<(String, String)> {
         raw.iter()
@@ -284,7 +427,7 @@ mod tests {
         assert_eq!(filters.len(), 2);
         assert_eq!(filters[1].value, "Brasil: história");
         assert_eq!(
-            listing_url("dom casmurro", &filters[..1], None),
+            asked("dom casmurro", &Rows::default(), &filters[..1], None).url(),
             "/equipe/acervo?q=dom%20casmurro&f=language%3Apor"
         );
     }
@@ -308,17 +451,23 @@ mod tests {
         assert_eq!(years_of(&pairs(&[("year_from", "999")])), None);
         let filters = filters_of(&pairs(&[("f", "language:por")]));
         assert_eq!(
-            listing_url("x", &filters, years),
+            asked("x", &Rows::default(), &filters, years).url(),
             "/equipe/acervo?q=x&f=language%3Apor&year_from=1970&year_to=1990"
         );
-        let ranged = strip("x", &filters, years, FacetCounts::default(), &t, &codes);
+        let rows = Rows::default();
+        let ranged = strip(
+            asked("x", &rows, &filters, years),
+            FacetCounts::default(),
+            &t,
+            &codes,
+        );
         assert_eq!(
             ranged.kept,
-            [
-                ("f", "language:por".to_owned()),
-                ("year_from", "1970".to_owned()),
-                ("year_to", "1990".to_owned())
-            ]
+            kept(&[
+                ("f", "language:por"),
+                ("year_from", "1970"),
+                ("year_to", "1990")
+            ])
         );
         let range = &ranged.active[1];
         assert_eq!(
@@ -331,7 +480,12 @@ mod tests {
             "/equipe/acervo?q=x&year_from=1970&year_to=1990"
         );
         let from = YearRange::parse(Some("1950"), None);
-        let open = strip("", &[], from, FacetCounts::default(), &t, &codes);
+        let open = strip(
+            asked("", &rows, &[], from),
+            FacetCounts::default(),
+            &t,
+            &codes,
+        );
         assert_eq!(open.active[0].label, "from 1950");
         assert_eq!(open.clear_url.as_deref(), Some("/equipe/acervo?q="));
     }
@@ -357,8 +511,9 @@ mod tests {
                 ],
             )],
         };
-        let strip = strip("", &filters, None, counts, &t, &codes);
-        assert_eq!(strip.kept, [("f", "language:por".to_owned())]);
+        let rows = Rows::default();
+        let strip = strip(asked("", &rows, &filters, None), counts, &t, &codes);
+        assert_eq!(strip.kept, kept(&[("f", "language:por")]));
         assert_eq!(strip.active[0].label, "Portuguese");
         assert_eq!(strip.active[0].remove_url, "/equipe/acervo?q=");
         assert_eq!(strip.clear_url.as_deref(), Some("/equipe/acervo?q="));
@@ -374,5 +529,62 @@ mod tests {
         let list = list_strip(WorkList::Recent, true);
         assert_eq!(list.lists[1].url, "/equipe/acervo?list=recent");
         assert!(list.lists[1].current && list.families.is_none() && list.menus.is_empty());
+    }
+
+    #[test]
+    fn advanced_rows_become_chips_that_drop_their_row_and_stay_in_every_link() {
+        let t = I18n::english().unwrap();
+        let codes = CodeLists::default();
+        let url = pairs(&[
+            ("q", "machado"),
+            ("in", "author"),
+            ("m", "start"),
+            ("q2", "contos"),
+            ("m2", "phrase"),
+            ("op2", "or"),
+            ("q3", "teatro"),
+            ("in3", "subject"),
+            ("op3", "not"),
+        ]);
+        let rows = Rows::from_pairs(&url, true);
+        let filters = filters_of(&pairs(&[("f", "language:por")]));
+        let strip = strip(
+            asked("machado", &rows, &filters, None),
+            FacetCounts::default(),
+            &t,
+            &codes,
+        );
+        let chips: Vec<(&str, &str)> = strip
+            .active
+            .iter()
+            .map(|chip| (chip.facet_key, chip.label.as_str()))
+            .collect();
+        assert_eq!(
+            chips,
+            [
+                ("search-field-author", "starts with machado"),
+                ("search-field-any", "or “contos”"),
+                ("search-field-subject", "not teatro"),
+                ("facet-language", "Portuguese"),
+            ]
+        );
+        // Dropping row 1 empties the box; dropping row 2 numbers row 3 as row 2.
+        assert_eq!(
+            strip.active[0].remove_url,
+            "/equipe/acervo?q=&in2=any&m2=phrase&op2=or&q2=contos&in3=subject&m3=all&op3=not&q3=teatro&f=language%3Apor"
+        );
+        assert_eq!(
+            strip.active[1].remove_url,
+            "/equipe/acervo?q=machado&in=author&m=start&in2=subject&m2=all&op2=not&q2=teatro&f=language%3Apor"
+        );
+        // Dropping a filter keeps the rows; the form keeps them too.
+        assert!(strip.active[3].remove_url.ends_with("&q3=teatro"));
+        assert_eq!(strip.kept[..2], kept(&[("in", "author"), ("m", "start")]));
+        assert_eq!(
+            strip.clear_url.as_deref(),
+            Some(
+                "/equipe/acervo?q=machado&in=author&m=start&in2=any&m2=phrase&op2=or&q2=contos&in3=subject&m3=all&op3=not&q3=teatro"
+            )
+        );
     }
 }

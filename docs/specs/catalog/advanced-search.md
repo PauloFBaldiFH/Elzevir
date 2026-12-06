@@ -1,6 +1,6 @@
 # Advanced catalog search
 
-> Status: task 9.10, part a, in four steps: a1 (filters: OR inside a facet and a year range), a2 (rows and sort), a3 (the screen), a4 (oracle proof and benchmark). Based on the [study](../../architecture/advanced-search-study.md) Paulo approved on 2026-12-06 (PR #494), [doc 03](../../architecture/03-reconstruction-strategy.md) row 9.10, [search](search.md), [facets](facets.md) and [listing](listing.md). Parts b and c get their own sections when they start.
+> Status: task 9.10, part a, in four steps: a1 (filters: OR inside a facet and a year range), a2 (rows and sort, in two PRs: rows first), a3 (the screen), a4 (oracle proof and benchmark). Based on the [study](../../architecture/advanced-search-study.md) Paulo approved on 2026-12-06 (PR #494), [doc 03](../../architecture/03-reconstruction-strategy.md) row 9.10, [search](search.md), [facets](facets.md) and [listing](listing.md). Parts b and c get their own sections when they start.
 
 ## 1. Behavior (part a)
 
@@ -17,7 +17,7 @@
 6. **Rows.** A search has 1 to 8 rows. Row 1 is `q` (text), `in` (field) and `m` (match mode); row *n* from 2 to 8 is `qn`, `inn`, `mn` and `opn` (operator: `and`, `or`, `not`). Unknown names, fields, modes and operators are read as the default (`any`, `all`, `and`). A row whose text has no letter or digit is skipped, and an operator then joins the next row with what is above it. Text is trimmed and cut to 256 characters, as the box is ([listing](listing.md)).
 7. **Order.** Rows are read top to bottom and each operator joins its row with everything above: A, `or` B, `and` C is (A or B) and C. `not` keeps what is above and leaves out what the row finds. A first row with nothing above takes `not` as "everything but".
 8. **Fields** (part a): `any` (the box's search: words and codes, [search](search.md) item 5), `title`, `author` (every contributor), `subject`, `publisher`, `place`, `note` (summary and notes), `identifier` (ISBN, ISSN and others, normalized), `classification` (exact, or a prefix with `*`), `call-number`; staff only: `barcode`, `inventory`, `record` (Instance number). They are the `SearchField`s the SRU and Z39.50 servers already use, with `Place`, `Classification` and `InventoryNumber` added.
-9. **Modes:** `all` (every word, each completed at the end when `[search] complete_words` is on, as the box), `phrase` (the words together, in order), `any` (at least one word), `start` (the title or the main author starts with the text, compared without accents, case or punctuation; offered only for `title` and `author`). Code fields compare the whole value and ignore the mode.
+9. **Modes:** `all` (every word, each completed at the end when `[search] complete_words` is on, as the box), `phrase` (the words together, in order), `any` (at least one word), `start` (the title or the main author starts with the text, compared without accents, case or punctuation; offered only for `title` and `author`). Code fields compare the whole value and ignore the mode. For `start` the index keeps the Instance's and the Work's titles and the main contributor whole and folded, and the text is folded the same way and compared as their start.
 10. **Sort** (`sort=`): `relevance` (default with text), `title` and `title-desc` (default without text, by the family's sort key, [listing](listing.md) item 7), `author` and `author-desc` (main contributor, folded), `date` and `date-asc` (year of publication, newest or oldest first; Instances without a year last). Ties keep the Instance order. Families keep the order of their first hit, so a family sorts by its best Instance.
 11. **One query, one place.** A pure function in `elzevir-app` turns the parameters into rows, filters, range and sort, and those into a `FieldQuery` with the filters, the range and the scope. The listing, the count and the facets all run the same query.
 
@@ -48,11 +48,20 @@
 - `elzevir-search` (unit): two values of one facet return the union; values of two facets the intersection; a facet's counts leave out its own filters and keep the others; the range keeps both ends and drops Instances without a year; the range narrows the facets.
 - `elzevir-web` (unit and `tests/staff_catalog.rs`): the range from the URL, its chip and hidden fields, the next page's link, and an active value's sibling still linked to add an OR.
 
+Evidence for step a2, rows:
+
+- `elzevir-app::advanced_search` (unit): rows joined top to bottom with `and`, `or` and `not`; empty rows skipped; a leading `not`; unknown names read as defaults; a mode that does not fit its field; staff-only fields outside the staff; a classification prefix; text trimmed and cut; the rows written back to the address.
+- `elzevir-search` (unit): author, subject, title, place and classification rows against an index, with `or`, `not`, a leading `not`, and "starts with" over accents, case and punctuation.
+- `elzevir-web` (unit and `tests/staff_catalog.rs`): each row the box does not show is a chip that drops its row; the form and every filter link keep the rows; the box shows row 1's text.
+
 ## 4. Edge cases
 
 1. A facet with every one of its values chosen equals no filter on it, except for families with no value for that facet, which it leaves out.
 2. A range with only invalid ends is no range.
 3. Removing the last value of a facet leaves its other filters' facets as they were.
+4. Rows that are only the search box (row 1, `any`, `all`) run as the box, with its code scanning ([barcode scanning](barcode-scan.md)); any other rows search without scanning, as filters do.
+5. Removing row 1's chip empties the box and keeps the later rows; removing a later row numbers the rows below it again.
+6. Outside the staff (part b), a staff-only field reads as `any`.
 
 ## 5. Deviations
 

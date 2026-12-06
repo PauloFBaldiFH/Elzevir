@@ -351,6 +351,7 @@ fn facets_count_the_families_the_database_has() {
     let filters = Filter::parse([("language", "por")]);
     let asked = SearchQuery {
         text: "",
+        rows: None,
         filters: &filters,
         years: None,
     };

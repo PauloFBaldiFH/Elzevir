@@ -2,6 +2,7 @@
 //! Use cases and ports (repository, index, clock and mail traits). Knows only traits, never concrete storage.
 
 pub mod accounts;
+pub mod advanced_search;
 pub mod authorities;
 pub mod authority_sources;
 pub mod authority_unlink;

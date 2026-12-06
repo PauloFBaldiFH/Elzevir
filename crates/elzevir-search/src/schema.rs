@@ -57,6 +57,11 @@ pub(crate) struct Fields {
     /// The year of publication as a number, for a range
     /// (docs/specs/catalog/advanced-search.md, item 3).
     pub(crate) year_number: tantivy::schema::Field,
+    /// The Instance's and the Work's titles whole, folded, for "starts with"
+    /// (docs/specs/catalog/advanced-search.md, item 9).
+    pub(crate) title_start: tantivy::schema::Field,
+    /// The main contributor whole, folded, for "starts with".
+    pub(crate) author_start: tantivy::schema::Field,
 }
 
 /// Set in [`Fields::family`] for a Hub, so a Hub and a Work with the same number are
@@ -122,6 +127,8 @@ pub(crate) fn build() -> (Schema, Fields) {
         subject_heading: builder.add_text_field("subject_heading", facet.clone()),
         year: builder.add_text_field("year", facet),
         year_number: builder.add_u64_field("year_number", INDEXED | FAST),
+        title_start: builder.add_text_field("title_start", STRING),
+        author_start: builder.add_text_field("author_start", STRING),
         // Keep repository-only fields after the catalog query schema.
         repository_membership: builder.add_text_field("repository_membership", STRING),
         digital_collection: builder.add_text_field("digital_collection", indexed_words),
