@@ -99,6 +99,12 @@ fn prerelease_identifier(value: &str) -> bool {
 /// precedence: pre-releases are offered only to an installation that already
 /// runs one, so a stable installation is never moved to a pre-release.
 pub(crate) fn latest(source: &impl Download) -> Result<Latest, String> {
+    offered(source)?.ok_or_else(|| "no official release for this version".to_owned())
+}
+
+/// The newest release offered to this installation (the rule of [`latest`]),
+/// or `None` when the list holds none, which is not an error for a check.
+pub(crate) fn offered(source: &impl Download) -> Result<Option<Latest>, String> {
     let mut bytes = Vec::new();
     source.fetch(
         "https://api.github.com/repos/PauloFBaldiFH/Elzevir/releases?per_page=30",
@@ -107,10 +113,12 @@ pub(crate) fn latest(source: &impl Download) -> Result<Latest, String> {
     )?;
     let releases: Vec<Listed> =
         serde_json::from_slice(&bytes).map_err(|_| "invalid release document")?;
-    let mut release = newest(releases, env!("CARGO_PKG_VERSION"))
-        .ok_or("no official release for this version")?;
-    release.body = release.body.map(|body| crate::panel_text(&body, 16_384));
-    Ok(release)
+    Ok(
+        newest(releases, env!("CARGO_PKG_VERSION")).map(|mut release| {
+            release.body = release.body.map(|body| crate::panel_text(&body, 16_384));
+            release
+        }),
+    )
 }
 
 const MAX_RELEASE_LIST: u64 = 2 * 1024 * 1024;
@@ -498,5 +506,21 @@ mod tests {
         }
         let release = latest(&Fixed).unwrap();
         assert_eq!(release.tag_name, format!("v{}", env!("CARGO_PKG_VERSION")));
+    }
+
+    #[test]
+    fn an_empty_release_list_offers_nothing_but_latest_refuses() {
+        struct Empty;
+        impl Download for Empty {
+            fn fetch(&self, _: &str, output: &mut dyn Write, _: u64) -> Result<(), String> {
+                output.write_all(b"[]").unwrap();
+                Ok(())
+            }
+        }
+        assert!(offered(&Empty).unwrap().is_none());
+        assert_eq!(
+            latest(&Empty).unwrap_err(),
+            "no official release for this version"
+        );
     }
 }
