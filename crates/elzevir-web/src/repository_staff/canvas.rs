@@ -13,7 +13,9 @@ use axum::{
 };
 use elzevir_app::repository as r;
 use elzevir_app::search::file_format;
-use elzevir_web_templates::{DepositCardFile, DepositCardVersion, StaffDeposit, StaffDepositCard};
+use elzevir_web_templates::{
+    DepositCardFile, DepositCardVersion, DepositCardView, StaffDeposit, StaffDepositCard,
+};
 use serde::Deserialize;
 
 /// The message key of a deposit's state.
@@ -126,13 +128,25 @@ pub(super) async fn card(
     let files = files
         .into_iter()
         .map(|file| DepositCardFile {
-            current: file.current.map(|current| DepositCardVersion {
-                format: crate::icons::file_format_badge(file_format(&current.upload.media_type)),
-                size: crate::opac::size_text(t, current.object.bytes),
-                download_url: format!(
+            current: file.current.map(|current| {
+                let download_url = format!(
                     "/equipe/repositorio/{deposit}/files/{:032x}/download?seq={}",
                     file.description.id.0, current.version.seq
-                ),
+                );
+                let media_type = &current.upload.media_type;
+                DepositCardVersion {
+                    format: crate::icons::file_format_badge(file_format(media_type)),
+                    size: crate::opac::size_text(t, current.object.bytes),
+                    view: r::viewable_inline(media_type).map(|shown| DepositCardView {
+                        url: format!("{download_url}&view=1"),
+                        viewer: if shown.starts_with("image/") {
+                            "image"
+                        } else {
+                            "document"
+                        },
+                    }),
+                    download_url,
+                }
             }),
             label: file.description.label,
             role_key: super::role_key(file.description.role),

@@ -590,6 +590,7 @@ fn the_canvas_offers_a_deposit_and_draws_its_digital_files_card() {
     assert!(files.contains("PDF · 5 B"), "{files}");
     assert!(files.contains(&format!("href=\"{path}/files/{file}/download?seq=1\"")));
     assert!(files.contains("href=\"/equipe/acervo/instancia/1/deposito\""));
+    staff_view(&browser, &path, &file, files);
     // "New → Digital deposit" opens the catalog with a notice.
     let bar = browser.request("/equipe/barra?escopo=acervo", None);
     assert!(bar.body().contains("href=\"/equipe/acervo?novo=deposito\""));
@@ -604,4 +605,41 @@ fn the_canvas_offers_a_deposit_and_draws_its_digital_files_card() {
     let page = browser.request(listing, None);
     assert!(!page.body().contains("digital-card") && !page.body().contains(offer));
     drop(server);
+}
+
+/// "View" in the card asks the staff route for the file inline, which only the record page's
+/// own origin may frame, with one range honoured (deposit.md, stage 5, items 13, 14 and 16).
+fn staff_view(browser: &Browser, path: &str, file: &str, card: &str) {
+    let view = format!("{path}/files/{file}/download?seq=1&view=1");
+    assert!(card.contains(&format!(
+        "href=\"{}\" data-card-viewer=\"document\" data-label=\"Full text\"",
+        view.replace('&', "&#38;")
+    )));
+    assert!(card.contains("<div class=\"digital-viewer\" hidden>"));
+    let shown = browser.request(&view, None);
+    status(&shown, 200);
+    let header = |name: &str| shown.headers()[name].to_str().unwrap().to_owned();
+    assert_eq!(header("content-type"), "application/pdf");
+    assert!(header("content-disposition").starts_with("inline;"));
+    assert_eq!(header("x-frame-options"), "SAMEORIGIN");
+    assert!(header("content-security-policy").contains("frame-ancestors 'self'"));
+    assert_eq!(shown.body(), "first");
+    let saved = browser.request(&format!("{path}/files/{file}/download?seq=1"), None);
+    assert!(
+        saved.headers()["content-disposition"]
+            .to_str()
+            .unwrap()
+            .starts_with("attachment;")
+    );
+    assert_eq!(saved.headers()["x-frame-options"], "DENY");
+    let url = format!("{}{view}", browser.host);
+    let part = browser
+        .agent
+        .get(url)
+        .header("Cookie", &browser.session)
+        .header("Range", "bytes=1-3")
+        .call()
+        .unwrap();
+    assert_eq!(part.status(), 206);
+    assert_eq!(part.into_body().read_to_string().unwrap(), "irs");
 }

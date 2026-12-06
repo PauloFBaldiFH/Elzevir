@@ -188,6 +188,10 @@ async fn forward(
 #[derive(Deserialize)]
 pub(super) struct Revision {
     seq: u64,
+    /// `1` shows a PDF or an image inline, for the "Digital files" card's viewer
+    /// (deposit.md, stage 5, item 16); anything else is saved as a file.
+    #[serde(default)]
+    view: u8,
 }
 
 pub(super) async fn download(
@@ -197,6 +201,11 @@ pub(super) async fn download(
     Query(revision): Query<Revision>,
     method: Method,
 ) -> Result<Response, Failure> {
+    let delivery = if revision.view == 1 {
+        crate::delivery::Delivery::View
+    } else {
+        crate::delivery::Delivery::Attachment
+    };
     let (desk, actor, _) = authorized(&state, &headers)?;
     if revision.seq == 0 {
         return Err(bad());
@@ -212,7 +221,11 @@ pub(super) async fn download(
         .map_err(|_| error(r::RepositoryError::Unavailable))?;
     let (download, permit) =
         work(move || desk.port.download(actor, version).map(|d| (d, permit))).await?;
-    Ok(crate::repository::download_response(
-        download, permit, &method,
+    Ok(crate::delivery::respond(
+        download,
+        permit,
+        &method,
+        delivery,
+        headers.get(axum::http::header::RANGE),
     ))
 }
