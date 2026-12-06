@@ -29,6 +29,10 @@ pub(crate) struct SuggestionsSection {
     /// `suggestionPatronCategoryExceptions`).
     #[serde(default)]
     excluded_categories: Vec<String>,
+    /// Days after their last status change after which suggestions no longer pending are
+    /// deleted, even with readers' suggestions off (item 28; Koha:
+    /// `PurgeSuggestionsOlderThan`).
+    keep_days: Option<u32>,
 }
 
 /// `[suggestions]` when on, before the categories are found in the store.
@@ -43,6 +47,14 @@ pub(crate) struct SuggestionNames {
 }
 
 impl SuggestionsSection {
+    /// `keep_days`, or what is wrong: at least one day (item 28).
+    pub(crate) fn keep_days(&self) -> Result<Option<u32>, String> {
+        match self.keep_days {
+            Some(0) => Err("[suggestions]: keep_days is at least 1".to_owned()),
+            days => Ok(days),
+        }
+    }
+
     /// The settings when readers suggest, `None` when they do not, or what is wrong: the
     /// server does not start with it (item 4).
     pub(crate) fn settings(&self) -> Result<Option<SuggestionNames>, String> {
@@ -87,6 +99,17 @@ mod tests {
         toml::from_str::<SuggestionsSection>(toml)
             .unwrap()
             .settings()
+    }
+
+    #[test]
+    fn keep_days_is_read_even_with_suggestions_off() {
+        let section = |toml: &str| toml::from_str::<SuggestionsSection>(toml).unwrap();
+        assert_eq!(section("").keep_days(), Ok(None));
+        assert_eq!(
+            section("enabled = false\nkeep_days = 30").keep_days(),
+            Ok(Some(30))
+        );
+        assert!(section("keep_days = 0").keep_days().is_err());
     }
 
     #[test]

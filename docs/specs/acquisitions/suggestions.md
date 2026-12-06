@@ -14,7 +14,10 @@ A reader asks the library to buy a title it does not have; staff check the sugge
   - **11.1b3**: the reader's notice of each decision (item 24), in two parts:
     - **b3a**: the "purchase suggestion" message in the message preferences, with migration 128 and the switch;
     - **b3b**: the notice queued when the status changes, its built-in and library texts, and its short text for the phone.
-- **11.1c**: search, LGPD, retention, and the switch with its proof on the oracle (items 25 to 31).
+- **11.1c**: search, LGPD, retention, and the switch with its proof on the oracle (items 25 to 31), in three parts:
+  - **11.1c1**: the reader's data, anonymizing and retention (items 26 to 28);
+  - **11.1c2**: search (item 25);
+  - **11.1c3**: the switch, `verify-koha` and the proof on the oracle (items 29 to 31).
 
 The order line made from a suggestion and the receipt that makes it available belong to tasks 11.4 and 11.5; items 21 and 22 say what they do to the suggestion.
 
@@ -47,7 +50,8 @@ The order line made from a suggestion and the receipt that makes it available be
    - `required` (default `["title"]`, Koha `OPACSuggestionMandatoryFields`) and `hidden` (default `[]`, `OPACSuggestionUnwantedFields`): field names among `author`, `publisher`, `place`, `series`, `isbn`, `year`, `quantity`, `format`, `reason`, `note` and `branch`. The title is always shown and required. A field both required and hidden, or an unknown name, stops the server at start with the reason;
    - `max_open` (Koha `MaxOpenSuggestions`, none by default): how many pending suggestions a reader may have;
    - `max_total` with `period_days` (Koha `MaxTotalSuggestions` with `NumberOfSuggestionDays`, none by default): how many suggestions a reader may make in that many days. One without the other stops the server at start, where Koha ignores both;
-   - `excluded_categories` (Koha `suggestionPatronCategoryExceptions`, empty by default): patron categories, by name, whose patrons cannot suggest. A name that is not a category stops the server at start.
+   - `excluded_categories` (Koha `suggestionPatronCategoryExceptions`, empty by default): patron categories, by name, whose patrons cannot suggest. A name that is not a category stops the server at start;
+   - `keep_days` (Koha `PurgeSuggestionsOlderThan`, none by default): item 28. It applies even with `enabled = false`, as Koha's cron purges whatever `suggestion` says; 0 stops the server at start.
 
 ### The reader in the OPAC (11.1a)
 
@@ -105,7 +109,7 @@ The order line made from a suggestion and the receipt that makes it available be
 25. **Search.** Suggestions are documents of their own in a Tantivy index beside the catalog's, kept by the same effect outbox, holding only title, author, publisher, series, ISBN, status, branch and archive flag, never the patron. The worklist's search box finds a suggestion by any word of its title, author or publisher, or by ISBN with or without hyphens, with the catalog's word rules (accents and case ignored). A card number in the box finds the patron's suggestions through the store, so no patron data enters the index. Catalog and OPAC searches never return a suggestion. Later tasks of the phase add orders and vendors to the same index.
 26. **The reader's data.** The patron's data export ([LGPD](../circulation/lgpd.md), items 8 and 9) lists their suggestions with every field.
 27. **Anonymizing** a patron removes them from their suggestions and removes the reader's note, which is free text in the reader's words; the rest of the suggestion stays for the library's history (Koha's foreign key sets `suggestedby` to null when a patron is deleted).
-28. **Retention.** `keep_days` in `[suggestions]` (Koha `PurgeSuggestionsOlderThan`, off by default and on the copy) deletes, once a day with the other retention work (LGPD, item 15), the suggestions that are not pending and whose last status change is before today minus that many days (Koha: `DelSuggestionsOlderThan`). A suggestion with an order line stays. The operational log counts what went.
+28. **Retention.** `keep_days` in `[suggestions]` (Koha `PurgeSuggestionsOlderThan`, off by default and on the copy) deletes, once a day with the other retention work (LGPD, item 15), the suggestions that are not pending and whose last status change is before today minus that many days (Koha: `DelSuggestionsOlderThan`). A suggestion with an order line stays. A suggestion never managed (no day of a status change, as one Koha brought without `manageddate`) stays, as in Koha, whose `NULL` date compares false. The run is the daily retention run (`patrons.apply_retention`), and `patrons.retention_applied` counts the suggestions deleted. Order lines arrive with task 11.4, which adds their check to this deletion; until then no suggestion has one.
 29. **The switch.** `switch-from-koha` and `migrate-koha` bring `suggestions`:
     - every built-in status as item 15; a custom `SUGGEST_STATUS` value comes as pending and the report counts it;
     - the patron, branch, Instance and staff accounts through the keys the switch already keeps, or none when Koha's row is gone or was not brought, counted in the report;
