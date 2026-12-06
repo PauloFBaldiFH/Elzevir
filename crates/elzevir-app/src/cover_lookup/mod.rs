@@ -10,7 +10,8 @@ use elzevir_domain::catalog::{InstanceId, isbn10, isbn13};
 use jiff::{SignedDuration, Timestamp};
 use serde::{Deserialize, Serialize};
 
-use crate::covers::{CoverError, CoverSource, PreparedCover, prepare};
+use crate::cover_sketch::CoverSketch;
+use crate::covers::{CoverError, CoverSource, PreparedCover, prepare, sketch};
 
 /// Instances looked up together (spec, item 21).
 pub const LOOKUP_BATCH: usize = 50;
@@ -33,11 +34,19 @@ pub enum OutsideSource {
     Google,
     /// Amazon: the server keeps the address.
     Amazon,
+    /// The Internet Archive, searched only for Instances without an ISBN: the server
+    /// keeps the image (spec, item 32).
+    InternetArchive,
 }
 
 impl OutsideSource {
     /// Every source, in the default order.
-    pub const ALL: [Self; 3] = [Self::OpenLibrary, Self::Google, Self::Amazon];
+    pub const ALL: [Self; 4] = [
+        Self::OpenLibrary,
+        Self::Google,
+        Self::Amazon,
+        Self::InternetArchive,
+    ];
 
     /// The name `elzevir.toml` uses.
     #[must_use]
@@ -46,16 +55,17 @@ impl OutsideSource {
             Self::OpenLibrary => "open_library",
             Self::Google => "google",
             Self::Amazon => "amazon",
+            Self::InternetArchive => "internet_archive",
         }
     }
 
     /// The host the reader's browser loads this source's covers from, which the page
-    /// security policy allows; `None` for Open Library, whose covers the server keeps
-    /// (spec, item 12).
+    /// security policy allows; `None` for Open Library and the Internet Archive, whose
+    /// covers the server keeps (spec, item 12).
     #[must_use]
     pub const fn image_host(self) -> Option<&'static str> {
         match self {
-            Self::OpenLibrary => None,
+            Self::OpenLibrary | Self::InternetArchive => None,
             Self::Google => Some("https://books.google.com"),
             Self::Amazon => Some("https://images-na.ssl-images-amazon.com"),
         }
@@ -173,11 +183,13 @@ const AMAZON_SMALL: &str = ".01.TZZZZZZZ.jpg";
 
 /// The address of an Instance's cover at Google Books or Amazon, which the reader's
 /// browser loads; built only from an address of the source's own host, made only of the
-/// characters an address of that kind has.
+/// characters an address of that kind has. It may carry the sketch of the picture the
+/// run saw there (spec, item 29).
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct CoverLink {
     source: LinkSource,
     address: String,
+    sketch: Option<CoverSketch>,
 }
 
 impl CoverLink {
@@ -192,6 +204,7 @@ impl CoverLink {
         (plain && !query.is_empty() && address.len() <= 512).then(|| Self {
             source: LinkSource::Google,
             address: address.to_owned(),
+            sketch: None,
         })
     }
 
@@ -205,6 +218,7 @@ impl CoverLink {
         valid.then(|| Self {
             source: LinkSource::Amazon,
             address: format!("{AMAZON_COVERS}{isbn10}{AMAZON_MEDIUM}"),
+            sketch: None,
         })
     }
 
@@ -220,6 +234,18 @@ impl CoverLink {
             ),
             _ => None,
         }
+    }
+
+    /// The link with `sketch`.
+    #[must_use]
+    pub fn with_sketch(self, sketch: Option<CoverSketch>) -> Self {
+        Self { sketch, ..self }
+    }
+
+    /// The sketch of its picture, when the run saw it (spec, item 29).
+    #[must_use]
+    pub const fn sketch(&self) -> Option<&CoverSketch> {
+        self.sketch.as_ref()
     }
 
     /// Its source.
@@ -352,6 +378,30 @@ const fn refused(status: u16) -> bool {
     matches!(status, 403 | 429)
 }
 
+/// Fetches Open Library's cover `number` at the medium size and prepares it as an upload;
+/// a picture the upload rules refuse, or one that does not come, is a miss (spec, item 22).
+///
+/// # Errors
+/// The [`RunStop`] that ends the run.
+fn open_library_cover(fetch: &mut dyn Fetch, number: i64) -> Result<Option<FoundCover>, RunStop> {
+    let image = fetch.get(
+        &open_library_cover_url(number),
+        crate::content_images::MAX_IMAGE_BYTES,
+    )?;
+    if refused(image.status) {
+        return Err(RunStop::Refused);
+    }
+    Ok((image.status == 200)
+        .then(|| prepare(&image.body).ok())
+        .flatten()
+        .map(|cover| FoundCover::Kept {
+            cover: Box::new(cover),
+            source: CoverSource::OpenLibrary {
+                cover_number: number,
+            },
+        }))
+}
+
 /// Looks up one batch at Open Library: one Books API request, then one request per cover
 /// it names. A cover whose image is refused by the upload rules is a miss.
 ///
@@ -373,24 +423,7 @@ pub fn open_library(
     let mut looked = Vec::with_capacity(batch.len());
     for (instance, isbn) in batch {
         let found = match numbers.get(isbn) {
-            Some(&number) => {
-                let image = fetch.get(
-                    &open_library_cover_url(number),
-                    crate::content_images::MAX_IMAGE_BYTES,
-                )?;
-                if refused(image.status) {
-                    return Err(RunStop::Refused);
-                }
-                (image.status == 200)
-                    .then(|| prepare(&image.body).ok())
-                    .flatten()
-                    .map(|cover| FoundCover::Kept {
-                        cover: Box::new(cover),
-                        source: CoverSource::OpenLibrary {
-                            cover_number: number,
-                        },
-                    })
-            }
+            Some(&number) => open_library_cover(fetch, number)?,
             None => None,
         };
         looked.push(Looked {
@@ -475,7 +508,28 @@ pub fn amazon(fetch: &mut dyn Fetch, isbn: &str) -> Result<Option<CoverLink>, Ru
     }
     let jpeg = crate::content_images::ImageType::sniff(&answer.body)
         == Some(crate::content_images::ImageType::Jpeg);
-    Ok((answer.status == 200 && jpeg).then_some(link))
+    Ok((answer.status == 200 && jpeg).then(|| link.with_sketch(sketch(&answer.body))))
+}
+
+/// `link` with the sketch of its list picture, which costs one more request; a link whose
+/// picture does not come is kept without one (spec, item 29).
+///
+/// # Errors
+/// The [`RunStop`] that ends the run.
+pub fn sketched(fetch: &mut dyn Fetch, link: CoverLink) -> Result<CoverLink, RunStop> {
+    let answer = fetch.get(
+        &link.thumbnail_url(),
+        crate::content_images::MAX_IMAGE_BYTES,
+    )?;
+    if refused(answer.status) {
+        return Err(RunStop::Refused);
+    }
+    let drawn = if answer.status == 200 {
+        sketch(&answer.body)
+    } else {
+        None
+    };
+    Ok(link.with_sketch(drawn))
 }
 
 /// Looks one batch up in `sources`, in their order, each asked only for the Instances
@@ -514,7 +568,10 @@ pub fn look_up(
                 fill(&mut looked, |entry| found.get(&entry.instance).cloned());
             }
             OutsideSource::Google => {
-                let links = google(fetch, &missing)?;
+                let mut links = BTreeMap::new();
+                for (isbn, link) in google(fetch, &missing)? {
+                    links.insert(isbn, sketched(fetch, link)?);
+                }
                 fill(&mut looked, |entry| {
                     links.get(&entry.isbn).cloned().map(FoundCover::Link)
                 });
@@ -524,6 +581,8 @@ pub fn look_up(
                     entry.found = amazon(fetch, &entry.isbn)?.map(FoundCover::Link);
                 }
             }
+            // The Archive is searched without an ISBN only (spec, item 32).
+            OutsideSource::InternetArchive => {}
         }
     }
     Ok(looked)
@@ -549,6 +608,8 @@ pub trait CoverCandidates: Send + Sync {
         limit: usize,
     ) -> Result<Vec<CoverCandidate>, CoverError>;
 }
+
+pub mod search;
 
 #[cfg(test)]
 mod tests;

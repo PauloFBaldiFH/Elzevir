@@ -61,6 +61,7 @@ mod oai;
 mod opac;
 mod opac_account;
 mod opac_holds;
+mod opac_suggestions;
 mod patron_account;
 mod patron_card;
 mod patron_cards;
@@ -79,6 +80,7 @@ mod patron_sheet;
 mod patrons;
 mod pill_loans;
 mod print_notices;
+mod purchase_suggestions;
 mod record_fields;
 mod record_form;
 mod registries;
@@ -211,6 +213,9 @@ pub struct AppState {
     registration: Option<Arc<patron_registration::Registration>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
+    suggestions: Option<Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>>,
+    /// `[suggestions]` when readers suggest purchases on the OPAC.
+    suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     covers: Option<Arc<dyn elzevir_app::covers::CoverLibrary>>,
     /// The page security policy: images only from the server and from the hosts of the
     /// outside cover sources that are on (covers.md, item 12).
@@ -277,6 +282,8 @@ impl AppState {
             registration: None,
             board: None,
             contents: None,
+            suggestions: None,
+            suggestion_settings: None,
             covers: None,
             policy: security::policy(&config.cover_hosts),
             appearance: None,
@@ -457,8 +464,31 @@ impl AppState {
         mut self,
         contents: Arc<dyn elzevir_app::contents::ContentLibrary>,
     ) -> Self {
-        contents_shown::load_site_blocks(&self.inner.i18n, &*contents);
+        contents_shown::load_site_blocks(&self.inner.i18n, &*contents, patrons::today(&self));
         self.contents = Some(contents);
+        self
+    }
+
+    /// Connects the purchase suggestions (docs/specs/acquisitions/suggestions.md). Without
+    /// them their pages answer 404.
+    #[must_use]
+    pub fn with_suggestions(
+        mut self,
+        suggestions: Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>,
+    ) -> Self {
+        self.suggestions = Some(suggestions);
+        self
+    }
+
+    /// Lets readers suggest purchases on the OPAC with these settings
+    /// (docs/specs/acquisitions/suggestions.md, item 4). Without them the OPAC's suggestion
+    /// pages answer 404 and the record page has no link.
+    #[must_use]
+    pub fn with_suggestion_settings(
+        mut self,
+        settings: elzevir_app::purchase_suggestions::SuggestionSettings,
+    ) -> Self {
+        self.suggestion_settings = Some(Arc::new(settings));
         self
     }
 
@@ -591,7 +621,7 @@ impl AppState {
 
 /// All routes, with security headers on every response.
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let routes = Router::new()
         .route("/", get(opac::home))
         .route("/search", get(opac::search))
         .merge(repository::routes())
@@ -672,25 +702,43 @@ pub fn router(state: AppState) -> Router {
             "/equipe/acervo/exemplar/{id}/campos",
             get(described::item_form),
         )
-        .route("/equipe/login", get(staff::login_form).post(staff::log_in))
-        .route("/equipe/logout", post(staff::log_out))
+        .merge(staff_session_routes())
         .merge(static_routes())
         .merge(export_routes())
         .merge(block_routes())
         .merge(board_routes())
         .merge(content_routes())
+        .merge(suggestion_routes())
         .merge(appearance_routes())
         .merge(patron_routes())
         .merge(admin_routes())
         .merge(authority_routes())
         .merge(importing::routes())
         .merge(circulation::routes())
-        .merge(api::routes())
+        .merge(api::routes());
+    layered(routes, state)
+}
+
+/// What runs around every route: the site blocks follow the library's day, and every
+/// answer gets the page headers.
+fn layered(routes: Router<AppState>, state: AppState) -> Router {
+    routes
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            contents_shown::keep_site_day,
+        ))
         .layer(axum::middleware::map_response_with_state(
             state.clone(),
             security::page_headers,
         ))
         .with_state(state)
+}
+
+/// The staff signing in and out (docs/specs/operations/access-addresses.md).
+fn staff_session_routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/login", get(staff::login_form).post(staff::log_in))
+        .route("/equipe/logout", post(staff::log_out))
 }
 
 /// The patron's side of the OPAC and the staff setting their password
@@ -737,6 +785,15 @@ fn patron_routes() -> Router<AppState> {
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
         .route("/conta/fiadores", post(opac_account::set_guarantor_view))
+        .route("/conta/sugestoes", get(opac_suggestions::list))
+        .route(
+            "/conta/sugestoes/nova",
+            get(opac_suggestions::new_form).post(opac_suggestions::create),
+        )
+        .route(
+            "/conta/sugestoes/{id}/remover",
+            post(opac_suggestions::delete),
+        )
         .route(
             "/conta/dados",
             get(patron_details::own_details).post(patron_details::ask_details),
@@ -822,27 +879,53 @@ fn appearance_routes() -> Router<AppState> {
 
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
+    use serials::{frequencies, patterns};
     Router::new()
         .route(
             "/equipe/periodicos/frequencias",
-            get(serials::list).post(serials::create),
+            get(serials::frequency_list).post(frequencies::create),
         )
         .route(
             "/equipe/periodicos/frequencias/nova",
-            get(serials::new_form),
+            get(frequencies::new_form),
         )
         .route(
             "/equipe/periodicos/frequencias/{id}",
-            get(serials::edit_form).post(serials::update),
+            get(frequencies::edit_form).post(frequencies::update),
         )
         .route(
             "/equipe/periodicos/frequencias/{id}/acao",
-            post(serials::act),
+            post(serials::frequency_action),
         )
         .route(
             "/equipe/periodicos/frequencias/{id}/apagar",
-            post(serials::delete),
+            post(serials::frequency_delete),
         )
+        .route(
+            "/equipe/periodicos/padroes",
+            get(serials::pattern_list).post(patterns::create),
+        )
+        .route("/equipe/periodicos/padroes/nova", get(patterns::new_form))
+        .route(
+            "/equipe/periodicos/padroes/{id}",
+            get(patterns::edit_form).post(patterns::update),
+        )
+        .route(
+            "/equipe/periodicos/padroes/{id}/acao",
+            post(serials::pattern_action),
+        )
+        .route(
+            "/equipe/periodicos/padroes/{id}/apagar",
+            post(serials::pattern_delete),
+        )
+}
+
+/// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
+fn suggestion_routes() -> Router<AppState> {
+    Router::new().route(
+        "/equipe/aquisicao/motivos",
+        get(purchase_suggestions::reasons).post(purchase_suggestions::change),
+    )
 }
 
 /// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8).
@@ -888,6 +971,7 @@ fn content_routes() -> Router<AppState> {
             get(contents::edit_form).post(contents::update),
         )
         .route("/equipe/conteudo/{id}/remover", post(contents::remove))
+        .route("/equipe/conteudo/{id}/estado", post(contents::set_state))
         .route("/equipe/noticia/{id}", get(contents_shown::staff_news))
         .route("/equipe/pagina/{address}", get(contents_shown::staff_page))
         .route("/news", get(contents_shown::opac_news_list))

@@ -44,6 +44,6 @@
   <main>
     {% block content %}{% endblock %}
   </main>
-  {% block footer %}{% let footer = t.site_blocks().opac_footer %}{% if !footer.is_empty() %}<footer class="site-footer">{% for html in footer %}<div class="content-body site-block">{{ html|safe }}</div>{% endfor %}</footer>{% endif %}{% endblock %}
+  {% block footer %}{% let site = t.site_blocks() %}{% if !site.opac_footer.is_empty() || !site.opac_footer_links.is_empty() %}<footer class="site-footer">{% if !site.opac_footer_links.is_empty() %}<nav class="footer-links" aria-label="{{ t.get("footer-links-label") }}"><ul>{% for link in site.opac_footer_links %}<li><a href="{{ link.url }}">{{ link.title }}</a></li>{% endfor %}</ul></nav>{% endif %}{% for html in site.opac_footer %}<div class="content-body site-block">{{ html|safe }}</div>{% endfor %}</footer>{% endif %}{% endblock %}
 </body>
 </html>

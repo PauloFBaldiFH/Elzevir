@@ -1286,6 +1286,8 @@ pub struct InstanceView {
     pub audience_codes: Vec<String>,
     /// The codes of the Work's supplementary contents (`msupplcont`), in order.
     pub supplements: Vec<String>,
+    /// The codes of the languages of the Work's original (`041 $h`), in order.
+    pub original_languages: Vec<String>,
     /// The labels of the Work's genres and forms, in order.
     pub genres: Vec<String>,
     /// Contributor headings with their kind, in order.
@@ -1321,6 +1323,8 @@ pub struct ItemView {
     pub call_number: Option<String>,
     /// Shelving place.
     pub location: Option<SublocationId>,
+    /// Collection.
+    pub collection: Option<CollectionId>,
     /// Circulation status numbers.
     pub status: ItemStatus,
     /// The day it is due, while it is on loan; never who has it.

@@ -279,6 +279,11 @@ fn fixtures(library: &Library, keeper: PatronId, merged: PatronId, child: Patron
     )
     .unwrap();
     db.execute(
+        "INSERT INTO suggestions (patron_id, title, suggested_on) VALUES (?1, 'Rios', '2026-12-01')",
+        [merged.0],
+    )
+    .unwrap();
+    db.execute(
         "INSERT INTO koha_keys (kind, koha_key, local_id) VALUES (2, '5318', ?1)",
         [merged.0],
     )
@@ -311,6 +316,10 @@ fn a_merge_moves_what_the_duplicate_holds_and_deletes_it() {
     let of = |sql: &str| library.count(sql, keeper);
     assert_eq!(of("SELECT count(*) FROM loans WHERE patron_id = ?1"), 2);
     assert_eq!(of("SELECT count(*) FROM holds WHERE patron_id = ?1"), 1);
+    assert_eq!(
+        of("SELECT count(*) FROM suggestions WHERE patron_id = ?1"),
+        1
+    );
     assert_eq!(
         of("SELECT sum(outstanding) FROM account_lines WHERE patron_id = ?1"),
         250

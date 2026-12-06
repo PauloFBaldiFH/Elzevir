@@ -131,8 +131,16 @@ fn covers_keep_their_order_and_the_first_is_the_main_one() {
     assert_eq!(version(&db, NOVEL), before + 5);
     let atlas = add(&store, ATLAS, false);
     let mains = store.main_covers(&[NOVEL, ATLAS, InstanceId(99)]).unwrap();
-    assert_eq!(mains.get(&NOVEL), Some(&ShownCover::Kept(second)));
-    assert_eq!(mains.get(&ATLAS), Some(&ShownCover::Kept(atlas)));
+    // Item 29: each main cover comes with the sketch kept beside it.
+    let sketch = prepare(&png(366, 534)).unwrap().sketch().clone();
+    assert_eq!(
+        mains.get(&NOVEL),
+        Some(&ShownCover::Kept(second, Some(sketch.clone())))
+    );
+    assert_eq!(
+        mains.get(&ATLAS),
+        Some(&ShownCover::Kept(atlas, Some(sketch)))
+    );
     assert_eq!(mains.len(), 2);
     let summary = &store.covers(NOVEL).unwrap()[0];
     assert_eq!((summary.width, summary.height), (366, 534));

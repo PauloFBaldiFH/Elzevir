@@ -18,6 +18,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusa
 use elzevir_app::contents::{ContentCommand, ContentId};
 use elzevir_app::holds::HoldCancellation;
 use elzevir_app::patrons::PatronCommand;
+use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::transfers::TransferId;
@@ -122,6 +123,12 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             row: SerialRow::Frequency(FrequencyId(1)),
             up: false,
         }),
+        Permission::PurchaseSuggestions => {
+            WriteCommand::PurchaseSuggestions(SuggestionCommand::Delete {
+                id: SuggestionId(1),
+                reader: None,
+            })
+        }
         Permission::ReportSql | Permission::ReportExport => {
             panic!("these permissions guard reads, tested with the report studio")
         }
@@ -151,6 +158,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::ReportStudio,
         Permission::NewsAndPages,
         Permission::SerialSettings,
+        Permission::PurchaseSuggestions,
     ];
     for permission in commanded {
         let all_but: BTreeSet<_> = Permission::ALL

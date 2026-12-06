@@ -131,7 +131,7 @@ fn open_library_gives_covers_by_number_and_misses_the_rest() {
     let found: Vec<Option<CoverSource>> = looked
         .iter()
         .map(|looked| match &looked.found {
-            Some(FoundCover::Kept { source, .. }) => Some(*source),
+            Some(FoundCover::Kept { source, .. }) => Some(source.clone()),
             _ => None,
         })
         .collect();
@@ -236,7 +236,9 @@ fn amazon_keeps_an_address_only_for_a_jpeg() {
         asked: Vec::new(),
     };
     assert_eq!(BLANK_GIF.len(), 43);
-    assert!(amazon(&mut fake, "0306406152").unwrap().is_some());
+    let found = amazon(&mut fake, "0306406152").unwrap().unwrap();
+    // The cover is one dark colour, 10 20 30, which is 1 1 2 in four bits.
+    assert_eq!(found.sketch().unwrap().as_str(), "112".repeat(54));
     // Edge case 18.
     assert_eq!(amazon(&mut fake, "8571647593"), Ok(None));
     // An ISBN-13 asks nothing (edge case 12).
@@ -259,6 +261,7 @@ fn the_sources_are_asked_in_order_each_for_what_is_still_missing() {
             Ok(ok(&jpeg())),
             Ok(ok(GOOGLE)),
             Ok(ok(&jpeg())),
+            Ok(ok(&jpeg())),
         ]),
         asked: Vec::new(),
     };
@@ -268,13 +271,15 @@ fn the_sources_are_asked_in_order_each_for_what_is_still_missing() {
         "https://books.google.com/books?bibkeys=ISBN:8571647593,ISBN:080442957X,\
          ISBN:9791090636071&jscmd=viewapi"
     );
+    // Item 29: the list picture of Google's address is asked once, for its sketch.
+    assert!(fake.asked[3].starts_with("https://books.google.com/books/content?id=AbC-12_x"));
     // Edge case 17: Google had 8571647593, so Amazon is asked only for 080442957X, and
     // never for the ISBN-13.
     assert_eq!(
-        fake.asked[3],
+        fake.asked[4],
         "https://images-na.ssl-images-amazon.com/images/P/080442957X.01.MZZZZZZZ.jpg"
     );
-    assert_eq!(fake.asked.len(), 4);
+    assert_eq!(fake.asked.len(), 5);
     let kinds: Vec<Option<&str>> = looked
         .iter()
         .map(|entry| match &entry.found {
@@ -284,6 +289,38 @@ fn the_sources_are_asked_in_order_each_for_what_is_still_missing() {
         })
         .collect();
     assert_eq!(kinds, [Some("kept"), Some("google"), Some("amazon"), None]);
+    let sketches = looked.iter().filter(|entry| match &entry.found {
+        Some(FoundCover::Kept { cover, .. }) => !cover.sketch().as_str().is_empty(),
+        Some(FoundCover::Link(link)) => link.sketch().is_some(),
+        None => false,
+    });
+    assert_eq!(sketches.count(), 3);
+}
+
+#[test]
+fn a_link_whose_picture_does_not_come_is_kept_without_a_sketch() {
+    let link = CoverLink::amazon("0306406152").unwrap();
+    let mut fake = Fake {
+        answers: VecDeque::from([
+            Ok(Answer {
+                status: 404,
+                body: Vec::new(),
+            }),
+            Ok(ok(b"<html>")),
+            Ok(Answer {
+                status: 429,
+                body: Vec::new(),
+            }),
+        ]),
+        asked: Vec::new(),
+    };
+    assert_eq!(sketched(&mut fake, link.clone()), Ok(link.clone()));
+    assert_eq!(sketched(&mut fake, link.clone()), Ok(link.clone()));
+    assert_eq!(sketched(&mut fake, link), Err(RunStop::Refused));
+    assert_eq!(
+        fake.asked[0],
+        "https://images-na.ssl-images-amazon.com/images/P/0306406152.01.TZZZZZZZ.jpg"
+    );
 }
 
 #[test]
