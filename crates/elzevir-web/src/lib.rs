@@ -20,6 +20,7 @@ mod checkout_slip;
 mod circulation;
 mod circulation_rules;
 mod citation;
+mod content_media;
 mod contents;
 mod contents_shown;
 mod creating;
@@ -750,6 +751,13 @@ fn content_routes() -> Router<AppState> {
         )
         .route("/equipe/conteudo/nova", get(contents::new_form))
         .route("/equipe/conteudo/previa", post(contents::preview))
+        .route(
+            "/equipe/conteudo/imagem",
+            post(content_media::upload).layer(axum::extract::DefaultBodyLimit::max(
+                content_media::MAX_IMAGE_UPLOAD,
+            )),
+        )
+        .route("/media/{id}", get(content_media::media))
         .route(
             "/equipe/conteudo/{id}",
             get(contents::edit_form).post(contents::update),

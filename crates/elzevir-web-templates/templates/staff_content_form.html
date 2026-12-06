@@ -16,6 +16,12 @@
   <label for="content-text">{{ t.get("contents-field-text") }}</label>
   <textarea id="content-text" name="text" rows="16" required aria-describedby="content-text-hint">{{ text }}</textarea>
   <p class="form-hint" id="content-text-hint">{{ t.get("contents-text-hint") }}</p>
+  <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
+    <label class="tool-btn" for="content-image">{{ t.get("contents-add-image") }}</label>
+    <input type="file" id="content-image" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="content-image-hint">
+    <span class="form-hint" id="content-image-hint">{{ t.get("contents-image-hint") }}</span>
+    <p class="content-image-status" role="status" aria-live="polite"></p>
+  </div>
   <div class="content-fields">
     {% if kind == "news" %}<label>{{ t.get("contents-field-published") }} <input name="published" type="date" required value="{{ published }}"></label>
     <label>{{ t.get("contents-field-expires") }} <input name="expires" type="date" value="{{ expires }}" aria-describedby="content-expires-hint"><span class="form-hint" id="content-expires-hint">{{ t.get("contents-expires-hint") }}</span></label>{% endif %}

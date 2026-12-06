@@ -2,6 +2,7 @@
 //! News and pages on SQLite (docs/specs/interface/news-and-pages.md).
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::content_images::{ContentImage, ImageId};
 use elzevir_app::contents::{
     Content, ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError, ContentId,
     ContentKind, ContentLibrary, ContentOutput, ContentReader, ContentRefusal, ContentText,
@@ -76,6 +77,12 @@ pub(crate) fn apply(
                 .execute("DELETE FROM contents WHERE id = ?1", params![id.0])
                 .map_err(StoreError::from)?;
             ContentOutput::Done
+        }
+        ContentCommand::AddImage { image, author, at } => {
+            crate::content_images::add(connection, image, *author, *at)?
+        }
+        ContentCommand::ForgetImages { uploaded_before } => {
+            crate::content_images::forget(connection, *uploaded_before)?
         }
     };
     Ok(WriteOutput::Content(output))
@@ -273,6 +280,12 @@ impl ContentLibrary for ElzevirStore {
         contents.retain(|content| content.shown(today));
         contents.sort_by(display_order);
         Ok(contents)
+    }
+
+    fn image(&self, id: ImageId) -> Result<Option<ContentImage>, ContentError> {
+        self.readers()
+            .read(|c| crate::content_images::read(c, id))
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
     }
 
     fn change(

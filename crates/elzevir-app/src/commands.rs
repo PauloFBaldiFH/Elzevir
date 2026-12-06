@@ -116,6 +116,11 @@ enum AuditPayload<'a> {
         patron: PatronId,
         fields: Vec<&'a str>,
     },
+    /// An image's hash and size, never its bytes (news-and-pages.md, item 17).
+    Image {
+        sha256: &'a str,
+        bytes: usize,
+    },
     Command(&'a WriteCommand),
 }
 
@@ -258,6 +263,10 @@ impl WriteCommand {
                 }
             }
             Self::ConfirmCapture(c) => AuditPayload::Capture(c.origins()),
+            Self::Content(ContentCommand::AddImage { image, .. }) => AuditPayload::Image {
+                sha256: image.sha256(),
+                bytes: image.bytes().len(),
+            },
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }

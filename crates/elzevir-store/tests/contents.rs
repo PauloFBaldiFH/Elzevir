@@ -80,7 +80,7 @@ fn create(store: &ElzevirStore, draft: ContentDraft) -> Result<ContentId, Conten
     };
     match store.change(EDITOR, command)? {
         ContentOutput::Created(id) => Ok(id),
-        ContentOutput::Done => panic!("a creation answers its id"),
+        other => panic!("a creation answers its id, not {other:?}"),
     }
 }
 

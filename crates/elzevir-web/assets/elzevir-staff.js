@@ -223,3 +223,63 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
+
+// News and pages: "Add image" sends the chosen file and writes its Markdown where the
+// cursor is, with the description selected to be typed over (docs/specs/interface/
+// news-and-pages.md, item 17). The box stays hidden without scripts.
+(() => {
+  "use strict";
+  const status = (box, text, failed) => {
+    const line = box.querySelector(".content-image-status");
+    if (!line) return;
+    line.textContent = text;
+    line.classList.toggle("is-error", Boolean(failed));
+  };
+  const insert = (markdown) => {
+    const text = document.getElementById("content-text");
+    if (!(text instanceof HTMLTextAreaElement)) return;
+    const start = text.selectionStart;
+    const before = text.value.slice(0, start);
+    const after = text.value.slice(text.selectionEnd);
+    // The image is a paragraph of its own: a blank line before and after it.
+    const breaks = (side) => (side.match(/\n*$/)?.[0].length ?? 0);
+    const gap = before ? "\n".repeat(Math.max(0, 2 - breaks(before))) : "";
+    const trail = "\n".repeat(Math.max(0, 2 - (after.match(/^\n*/)?.[0].length ?? 0)));
+    text.value = `${before}${gap}${markdown}${trail}${after}`;
+    const open = before.length + gap.length + 2;
+    const close = open + markdown.indexOf("](") - 2;
+    text.focus();
+    text.setSelectionRange(open, close);
+  };
+  const send = async (box, input) => {
+    const file = input.files?.[0];
+    if (!file) return;
+    status(box, box.dataset.sending, false);
+    const body = new FormData();
+    body.append("csrf", box.dataset.csrf || "");
+    body.append("image", file);
+    try {
+      const answer = await fetch(box.dataset.imageUpload, { method: "POST", body, credentials: "same-origin" });
+      const reply = await answer.json().catch(() => ({}));
+      if (answer.ok && typeof reply.markdown === "string") {
+        status(box, "", false);
+        insert(reply.markdown);
+      } else {
+        status(box, typeof reply.error === "string" ? reply.error : box.dataset.failed, true);
+      }
+    } catch {
+      status(box, box.dataset.failed, true);
+    } finally {
+      input.value = "";
+    }
+  };
+  const start = () => {
+    document.querySelectorAll("[data-image-upload]").forEach((box) => {
+      box.hidden = false;
+      const input = box.querySelector("input[type=file]");
+      if (input instanceof HTMLInputElement) input.addEventListener("change", () => send(box, input));
+    });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();

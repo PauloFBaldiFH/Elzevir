@@ -10,6 +10,7 @@ use jiff::Timestamp;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
+use crate::content_images::{ContentImage, ImageBytes, ImageId};
 use crate::staff::StaffId;
 
 /// Most contents an institution keeps (spec, item 5).
@@ -333,6 +334,21 @@ pub enum ContentCommand {
         /// The version the person saw.
         row_version: i64,
     },
+    /// An image for the texts (spec, item 17); the same bytes give the image kept before.
+    AddImage {
+        /// The image.
+        image: ImageBytes,
+        /// Who sent it.
+        author: StaffId,
+        /// When.
+        at: Timestamp,
+    },
+    /// The hourly run: removes the images no text mentions that were uploaded before
+    /// `uploaded_before` (spec, item 19).
+    ForgetImages {
+        /// Images uploaded since are kept, mentioned or not.
+        uploaded_before: Timestamp,
+    },
 }
 
 impl ContentCommand {
@@ -342,6 +358,8 @@ impl ContentCommand {
         match self {
             Self::Create { .. } | Self::Update { .. } => "content.save",
             Self::Remove { .. } => "content.remove",
+            Self::AddImage { .. } => "content.image",
+            Self::ForgetImages { .. } => "content.forget_images",
         }
     }
 }
@@ -353,6 +371,10 @@ pub enum ContentOutput {
     Created(ContentId),
     /// The content changed or removed.
     Done,
+    /// The image kept, new or the one with the same bytes.
+    Image(ImageId),
+    /// How many unused images went.
+    Forgotten(usize),
 }
 
 /// Why a content change was refused.
@@ -370,6 +392,12 @@ pub enum ContentRefusal {
     /// The branch does not exist.
     #[error("no such branch")]
     UnknownBranch,
+    /// The institution already keeps [`crate::content_images::MAX_IMAGES`] images.
+    #[error(
+        "the institution keeps at most {} images",
+        crate::content_images::MAX_IMAGES
+    )]
+    ImagesFull,
 }
 
 /// A stored content.
@@ -489,6 +517,12 @@ pub trait ContentLibrary: Send + Sync {
     /// # Errors
     /// [`ContentError::Unavailable`] when storage fails.
     fn visible(&self, reader: ContentReader, today: Date) -> Result<Vec<Content>, ContentError>;
+
+    /// One image, to serve (spec, item 18).
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn image(&self, id: ImageId) -> Result<Option<ContentImage>, ContentError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///
