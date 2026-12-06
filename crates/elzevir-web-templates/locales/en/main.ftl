@@ -142,6 +142,10 @@ opac-record-contents = Contents
 opac-record-notes = Notes
 opac-record-series = Series
 opac-canvas-here = You are here
+opac-canvas-more-works = { $count ->
+    [one] One more work in this family
+   *[other] { $count } more works in this family
+}
 opac-record-items = Copies
 opac-record-no-items = This record has no copies.
 opac-record-files = Digital files

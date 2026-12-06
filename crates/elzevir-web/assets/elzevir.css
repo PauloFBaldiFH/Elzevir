@@ -420,6 +420,7 @@ img.opac-hit-cover { height: auto; max-height: 68px; object-fit: contain; object
 .record-tools .record-export > ul { right: 0; left: auto; }
 .tool-btn.tool-hold { border-color: var(--elzevir-color-primary); background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
 .canvas-here { margin-left: auto; padding: 1px 8px; border-radius: 999px; background: var(--elzevir-color-found); color: var(--text-main); font-size: 0.68rem; font-weight: 800; white-space: nowrap; }
+.opac-canvas .canvas-more { margin: 0; font-size: 0.82rem; color: var(--text-muted); }
 .card .chip.authority-chip { padding: 2px 8px; border-color: var(--auth-border); background: var(--auth-bg); color: var(--auth-accent); }
 .card .chip.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
 .opac-canvas .card .chip:not(.authority-chip) { border-color: var(--hub-border); background: var(--hub-bg); color: var(--text-main); }

@@ -259,6 +259,51 @@ pub trait CatalogListing: Send + Sync {
     /// When storage fails or holds a value this build does not understand.
     fn families(&self, heads: &[FamilyHead]) -> Result<Vec<Family>, CatalogReadError>;
 
+    /// The Works of `hub`, in listing order, each with its Instances shown in the OPAC
+    /// (not `opac_hidden`). Lighter than [`CatalogListing::families`]: the OPAC canvas
+    /// reads it to choose which Works of a large Hub to draw.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails or holds a value this build does not understand.
+    fn public_members(
+        &self,
+        hub: HubId,
+    ) -> Result<Vec<(WorkId, Vec<InstanceId>)>, CatalogReadError> {
+        let families = self.families(&[FamilyHead::Hub(hub)])?;
+        Ok(families
+            .into_iter()
+            .flat_map(|family| family.works)
+            .map(|work| {
+                let shown = work
+                    .instances
+                    .iter()
+                    .filter(|instance| !instance.opac_hidden)
+                    .map(|instance| instance.id)
+                    .collect();
+                (work.id, shown)
+            })
+            .collect())
+    }
+
+    /// The family of `head` with only the Works in `works`, in listing order. `None`
+    /// when the head does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails or holds a value this build does not understand.
+    fn family_with(
+        &self,
+        head: FamilyHead,
+        works: &[WorkId],
+    ) -> Result<Option<Family>, CatalogReadError> {
+        let mut family = self.families(&[head])?.into_iter().next();
+        if let Some(family) = &mut family {
+            family.works.retain(|work| works.contains(&work.id));
+        }
+        Ok(family)
+    }
+
     /// Whose code this is, read straight from the catalog
     /// (docs/specs/catalog/barcode-scan.md, item 11). `None` when nothing has it.
     ///

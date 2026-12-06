@@ -440,6 +440,10 @@ async fn a_record_draws_its_family_canvas_without_what_the_opac_hides() {
     );
     assert!(html.contains("You are here"));
     assert!(
+        !html.contains("canvas-more"),
+        "a small family is drawn whole"
+    );
+    assert!(
         html.contains(r#"href="/search?q=Estat%C3%ADstica%20%26%20censo""#),
         "{html}"
     );
@@ -459,6 +463,48 @@ async fn a_record_draws_its_family_canvas_without_what_the_opac_hides() {
     assert!(
         html.contains(
             r#"<span class="item-pill-text">Main Library | General stacks | 310.62 P94</span>"#
+        ),
+        "{html}"
+    );
+}
+
+#[tokio::test]
+async fn a_large_family_draws_the_works_around_the_record_and_counts_the_rest() {
+    let catalog = catalog();
+    catalog.records.lock().unwrap().get_mut(&1).unwrap().1.hub = Some(HubId(5));
+    let mut family = hub_family();
+    // Twenty Works; the record's own is the sixteenth.
+    family.works = (0..20)
+        .map(|n| {
+            let instance = if n == 15 { 1 } else { 200 + n };
+            canvas_work(
+                100 + n,
+                &format!("Obra {n}"),
+                vec![canvas_instance(instance, &format!("Edição {n}"), false)],
+            )
+        })
+        .collect();
+    let app = app_with(Arc::new(catalog), Vec::new(), vec![family]);
+    let (status, html) = get(&app, "/record/1", false).await;
+    assert_eq!(status, StatusCode::OK);
+    // The twelve Works up to the end of the family, the record's own among them
+    // (docs/specs/opac/search-and-record.md, item 21).
+    for drawn in 108..120 {
+        assert!(
+            html.contains(&format!(r#"data-node="w{drawn}""#)),
+            "w{drawn}"
+        );
+    }
+    for left in 100..108 {
+        assert!(
+            !html.contains(&format!(r#"data-node="w{left}""#)),
+            "w{left}"
+        );
+    }
+    assert!(html.contains(r#"aria-current="page""#));
+    assert!(
+        html.contains(
+            r#"<a class="canvas-more" href="/search?q=Perfil%20estat%C3%ADstico">8 more works in this family</a>"#
         ),
         "{html}"
     );
