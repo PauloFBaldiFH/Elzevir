@@ -21,6 +21,9 @@ pub enum TimeUnit {
 }
 
 impl TimeUnit {
+    /// Every unit, shortest first.
+    pub const ALL: [Self; 4] = [Self::Day, Self::Week, Self::Month, Self::Year];
+
     /// The unit as stored, Koha's name.
     #[must_use]
     pub const fn as_str(self) -> &'static str {

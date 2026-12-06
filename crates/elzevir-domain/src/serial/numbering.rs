@@ -663,4 +663,4 @@ pub fn counter_text(value: i64, display: CounterDisplay, names: &dyn CalendarNam
 
 #[cfg(test)]
 #[path = "numbering_tests.rs"]
-mod tests;
+pub(in crate::serial) mod tests;
