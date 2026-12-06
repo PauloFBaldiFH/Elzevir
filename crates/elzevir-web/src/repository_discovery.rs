@@ -29,11 +29,9 @@ pub(super) async fn search(
         .transpose()?
         .map(DigitalCollectionId);
     let access = state.repository.as_ref().ok_or(StatusCode::NOT_FOUND)?;
-    let permit = access.slot()?;
     let port = Arc::clone(&access.port);
     let index = Arc::clone(&state.inner.opac.index);
     let page = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
         discover(
             index.as_ref(),
             port.as_ref(),

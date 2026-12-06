@@ -103,7 +103,8 @@ const SCOPES: [ScopeEntry; 6] = [
         label_key: "bar-scope-repositories",
         hint_key: "bar-hint-repositories",
         icon: "mod-repositories",
-        tone: "patrons",
+        // The repository is part of the catalog (§22 item 8).
+        tone: "catalog",
         shortcut: 'p',
         target: None,
         operation: false,
@@ -160,7 +161,7 @@ const NEW_ENTRIES: [LinkEntry; 5] = [
     link(
         "bar-new-repository",
         "mod-repositories",
-        "patrons",
+        "catalog",
         None,
         any_staff,
     ),
@@ -174,7 +175,7 @@ const NEW_ENTRIES: [LinkEntry; 5] = [
 ];
 
 /// The main modules of the home and the drawer, in the draft's order and tones.
-const MODULES: [LinkEntry; 10] = [
+const MODULES: [LinkEntry; 9] = [
     link(
         "module-circulation",
         "bar-circulation",
@@ -203,15 +204,10 @@ const MODULES: [LinkEntry; 10] = [
         None,
         any_staff,
     ),
+    // One Repositories module (§22 item 11), leading to the deposit screen until the
+    // Repository scope of the catalog exists (deposit.md, stage 5, item 17).
     link(
         "module-repositories",
-        "mod-repositories",
-        "patrons",
-        None,
-        any_staff,
-    ),
-    link(
-        "desk-title",
         "mod-repositories",
         "catalog",
         Some("/equipe/repositorio"),
@@ -533,6 +529,29 @@ mod tests {
                 assert_ne!(entry.shortcut, other.shortcut);
             }
         }
+    }
+
+    #[test]
+    fn each_module_appears_once_and_the_repository_keeps_the_catalog_tone() {
+        for (index, entry) in MODULES.iter().enumerate() {
+            for other in &MODULES[index + 1..] {
+                assert_ne!(entry.label_key, other.label_key);
+                assert_ne!(entry.icon, other.icon, "{}", entry.label_key);
+            }
+        }
+        let tones = SCOPES
+            .iter()
+            .filter(|entry| entry.icon == "mod-repositories")
+            .map(|entry| entry.tone)
+            .chain(
+                MODULES
+                    .iter()
+                    .chain(&NEW_ENTRIES)
+                    .filter(|entry| entry.icon == "mod-repositories")
+                    .map(|entry| entry.tone),
+            )
+            .collect::<Vec<_>>();
+        assert_eq!(tones, ["catalog"; 3]);
     }
 
     #[test]

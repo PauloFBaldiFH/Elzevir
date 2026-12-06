@@ -217,7 +217,11 @@ versions, audit, backup and the publication rules do not change.
 12. **Slots.** Search, the record page and the deposit page no longer take a
     repository slot. Only file transfers do, with two slots per institution as
     in stage 4a. A busy transfer slot answers 503 to a download, never to a
-    page.
+    page. Since pages are no longer bounded, a page lists a current public file
+    when its object is present with the recorded size, without reading its
+    bytes. The download still checks size and SHA-256 before its headers
+    (stage 4a), so a damaged file of the right size is listed and its download
+    answers 503.
 13. **Viewing in the browser.** "View" uses
     `/repository/{deposit}/files/{file}/versions/{seq}?view=1`. Only the
     current version of a public file can be viewed, and only when its media

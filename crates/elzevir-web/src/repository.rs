@@ -20,17 +20,19 @@ use tokio::sync::{OwnedSemaphorePermit, Semaphore};
 #[derive(Clone)]
 pub(super) struct Access {
     pub(super) port: Arc<dyn PublicRepository>,
-    slots: Arc<Semaphore>,
+    /// File transfers only: pages and search never wait on a download (deposit.md, stage 5,
+    /// item 12).
+    transfers: Arc<Semaphore>,
 }
 impl Access {
     pub(super) fn new(port: Arc<dyn PublicRepository>) -> Self {
         Self {
             port,
-            slots: Arc::new(Semaphore::new(2)),
+            transfers: Arc::new(Semaphore::new(2)),
         }
     }
-    pub(super) fn slot(&self) -> Result<OwnedSemaphorePermit, StatusCode> {
-        Arc::clone(&self.slots)
+    fn transfer_slot(&self) -> Result<OwnedSemaphorePermit, StatusCode> {
+        Arc::clone(&self.transfers)
             .try_acquire_owned()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)
     }
@@ -77,15 +79,11 @@ async fn page(
 ) -> Result<Response, StatusCode> {
     let deposit = DepositId(id(&deposit)?);
     let access = state.repository.as_ref().ok_or(StatusCode::NOT_FOUND)?;
-    let permit = access.slot()?;
     let port = Arc::clone(&access.port);
-    let page = tokio::task::spawn_blocking(move || {
-        let _permit = permit;
-        port.page(deposit)
-    })
-    .await
-    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
-    .map_err(status)?;
+    let page = tokio::task::spawn_blocking(move || port.page(deposit))
+        .await
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+        .map_err(status)?;
     let files = page
         .files
         .into_iter()
@@ -123,7 +121,7 @@ async fn download(
         seq,
     };
     let access = state.repository.as_ref().ok_or(StatusCode::NOT_FOUND)?;
-    let permit = access.slot()?;
+    let permit = access.transfer_slot()?;
     let port = Arc::clone(&access.port);
     let (download, permit) =
         tokio::task::spawn_blocking(move || port.download(version).map(|d| (d, permit)))
