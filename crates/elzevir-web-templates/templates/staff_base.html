@@ -5,7 +5,7 @@
 {% block footer %}{% endblock %}
 {% block shell_head %}<script src="/static/elzevir-staff.js" defer></script>{% endblock %}
 {# Same two rows as staff_bar.html, so the page does not jump when htmx swaps the full header in. Without scripts this form still works: the server checks the scope. #}
-{% block header %}<header class="topbar staff-bar" id="staff-bar" hx-get="/equipe/barra?escopo={% block scope %}acervo{% endblock %}" hx-trigger="load" hx-swap="outerHTML">
+{% block header %}<header class="topbar staff-bar" id="staff-bar" hx-get="/equipe/barra?escopo={% block scope %}acervo{% endblock %}{% block bar_state %}{% endblock %}" hx-trigger="load" hx-swap="outerHTML">
   <div class="top-row">
     <div class="brand-side">
       <span class="icon-btn" aria-hidden="true"><svg class="ico" focusable="false"><use href="/static/elzevir-icons.svg#bar-menu"></use></svg></span>
@@ -17,7 +17,7 @@
   <form class="search-row" action="/equipe/busca" method="get" role="search">
     <div class="search-field">
       <select class="scope-fallback" name="escopo" aria-label="{{ t.get("bar-scopes") }}"><option value="acervo">{{ t.get("bar-scope-catalog") }}</option><option value="leitores">{{ t.get("bar-scope-patrons") }}</option><option value="devolucao">{{ t.get("bar-scope-checkin") }}</option></select>
-      <input class="search-input" type="search" name="q" maxlength="200" aria-label="{{ t.get("bar-query") }}">
+      <input class="search-input" type="search" name="q" maxlength="200"{% block bar_query %}{% endblock %} aria-label="{{ t.get("bar-query") }}">{% block bar_kept %}{% endblock %}
       <button type="submit" class="search-submit" aria-label="{{ t.get("bar-search") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-search"></use></svg></button>
     </div>
   </form>

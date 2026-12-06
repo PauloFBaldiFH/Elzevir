@@ -7,7 +7,7 @@ mod deposit;
 mod desk;
 pub use desk::{DeskEdit, DeskInstance, DeskView, RepositoryDesk};
 mod discovery;
-pub use discovery::{DiscoveryPage, DiscoveryReader, PublishedDeposit, discover};
+pub use discovery::{DiscoveryReader, PublishedDeposit};
 mod public;
 pub use public::PublicRepository;
 mod types;

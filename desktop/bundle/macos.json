@@ -1,0 +1,10 @@
+{
+  "bundle": {
+    "externalBin": ["binaries/elzevir"],
+    "licenseFile": "binaries/LICENSE",
+    "macOS": {
+      "files": { "Resources/LICENSE": "binaries/LICENSE" },
+      "signingIdentity": "-"
+    }
+  }
+}

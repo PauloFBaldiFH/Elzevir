@@ -60,6 +60,27 @@ impl AdvancedPanel {
     }
 }
 
+impl AdvancedPanel {
+    /// The phone sheet's button: "Show 8 families" (item 18).
+    #[must_use]
+    pub fn show_text(&self, t: &I18n) -> Option<String> {
+        self.families.map(|families| {
+            t.get_numbers(
+                "advanced-show",
+                &[("count", u64::try_from(families).unwrap_or(u64::MAX))],
+            )
+        })
+    }
+}
+
+impl PanelGroup {
+    /// How many of its values are chosen, for its badge on the phone (item 18).
+    #[must_use]
+    pub fn chosen(&self) -> usize {
+        self.options.iter().filter(|option| option.checked).count()
+    }
+}
+
 /// A filter the panel keeps without a group, named for its chip.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeptFilter {
@@ -110,8 +131,10 @@ pub struct PanelGroup {
     pub name: &'static str,
     /// The message key of its title.
     pub title_key: &'static str,
-    /// Its values.
+    /// The values shown: those with most families and the chosen ones.
     pub options: Vec<PanelOption>,
+    /// The other values counted, in a list with a filter box.
+    pub more: Vec<PanelOption>,
 }
 
 /// One value of a group.

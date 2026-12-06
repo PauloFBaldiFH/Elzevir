@@ -4,13 +4,15 @@ use crate::{AppState, render};
 use axum::{
     Router,
     body::Body,
-    extract::{Path, State},
+    extract::{Path, Query, State},
     http::{Method, StatusCode, header},
     middleware,
-    response::{IntoResponse, Response},
+    response::{IntoResponse, Redirect, Response},
     routing::get,
 };
+use elzevir_app::opac::OpacScope;
 use elzevir_app::repository::{DepositId, FileId, PublicRepository, RepositoryError, VersionRef};
+use elzevir_web_templates::url_encode;
 use std::{
     io::{self, Read},
     sync::Arc,
@@ -39,7 +41,7 @@ impl Access {
 }
 pub(super) fn routes() -> Router<AppState> {
     Router::new()
-        .route("/repository", get(crate::repository_discovery::search))
+        .route("/repository", get(old_search))
         .route("/repository/{deposit}", get(page))
         .route(
             "/repository/{deposit}/files/{file}/versions/{seq}",
@@ -54,6 +56,39 @@ pub(super) fn routes() -> Router<AppState> {
                 response
             },
         ))
+}
+
+/// `GET /repository?q=&collection=&page=`: the address of the former repository search,
+/// sent to the OPAC search in the Repository scope with 308. An invalid collection ID is
+/// dropped (docs/specs/repository/deposit.md, stage 5, item 8).
+async fn old_search(
+    State(state): State<AppState>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Result<Redirect, StatusCode> {
+    if state.repository.is_none() {
+        return Err(StatusCode::NOT_FOUND);
+    }
+    let last = |name: &str| {
+        pairs
+            .iter()
+            .rev()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    };
+    let collection = last("collection")
+        .and_then(|value| id(value).ok())
+        .map(|collection| format!("&f=digital_collection:{collection:032x}"))
+        .unwrap_or_default();
+    let page = last("page")
+        .and_then(|page| page.parse::<usize>().ok())
+        .map(|page| format!("&page={page}"))
+        .unwrap_or_default();
+    let target = format!(
+        "/search?escopo={}&q={}{collection}{page}",
+        OpacScope::Repository.key(),
+        url_encode(last("q").unwrap_or_default())
+    );
+    Ok(Redirect::permanent(&target))
 }
 
 pub(super) fn id(value: &str) -> Result<u128, StatusCode> {
@@ -142,10 +177,7 @@ pub(super) fn download_response(
         .next()
         .filter(|s| !s.is_empty() && s.len() <= 255 && !s.chars().any(char::is_control))
         .unwrap_or("download");
-    let disposition = format!(
-        "attachment; filename*=UTF-8''{}",
-        elzevir_web_templates::url_encode(name)
-    );
+    let disposition = format!("attachment; filename*=UTF-8''{}", url_encode(name));
     let body = if method == Method::HEAD {
         Body::empty()
     } else {

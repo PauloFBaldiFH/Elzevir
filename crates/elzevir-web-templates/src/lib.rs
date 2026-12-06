@@ -4,36 +4,6 @@
 //! Templates never contain interface text: every string comes from Fluent through [`I18n`]
 //! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
-/// One authorized public result with navigable collection identities.
-pub struct DiscoveryResult {
-    /// Bibliographic title.
-    pub title: String,
-    /// Canonical deposit identifier.
-    pub id: String,
-    /// Collection identifiers and display names.
-    pub collections: Vec<(String, String)>,
-}
-
-/// Search form and results for the institutional repository.
-#[derive(askama::Template)]
-#[template(path = "repository_search.html")]
-pub struct RepositorySearch<'a> {
-    /// Localized messages.
-    pub t: &'a I18n,
-    /// Current search text.
-    pub query: String,
-    /// Active collection filter.
-    pub selected: Option<String>,
-    /// Same search across collections.
-    pub clear_url: String,
-    /// Confirmed public hits.
-    pub rows: Vec<DiscoveryResult>,
-    /// Previous page.
-    pub previous: Option<String>,
-    /// Next page.
-    pub next: Option<String>,
-}
-
 /// Public digital deposit and its authorized file links.
 #[derive(askama::Template)]
 #[template(path = "repository.html")]
@@ -99,7 +69,7 @@ pub use opac_account::{
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
-pub use staff_bar::{BarLink, BarScope, ScopeKind, StaffBar};
+pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
@@ -163,6 +133,7 @@ pub use staff_reports::{
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 
 use std::sync::RwLock;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use askama::Template;
 use fluent_bundle::concurrent::FluentBundle;
@@ -182,6 +153,9 @@ pub struct I18n {
     brand: RwLock<Brand>,
     // The blocks drawn the same for every reader, read on every page like the brand.
     site_blocks: RwLock<SiteBlocks>,
+    // Whether the institution has the repository, which adds the Repository scope to the
+    // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
+    repository: AtomicBool,
 }
 
 /// The home page blocks drawn the same for every reader, as safe HTML from
@@ -278,6 +252,7 @@ impl I18n {
             bundle,
             brand: RwLock::new(Brand::default()),
             site_blocks: RwLock::new(SiteBlocks::default()),
+            repository: AtomicBool::new(false),
         })
     }
 
@@ -315,6 +290,17 @@ impl I18n {
             .site_blocks
             .write()
             .unwrap_or_else(std::sync::PoisonError::into_inner) = blocks;
+    }
+
+    /// Whether the OPAC bar offers the Repository scope.
+    #[must_use]
+    pub fn repository(&self) -> bool {
+        self.repository.load(Ordering::Relaxed)
+    }
+
+    /// Offers the Repository scope in the OPAC bar from now on, or stops offering it.
+    pub fn set_repository(&self, enabled: bool) {
+        self.repository.store(enabled, Ordering::Relaxed);
     }
 
     /// The name in the browser tab and the bars: the library's, or Elzevir's.
@@ -385,8 +371,6 @@ impl I18n {
 #[derive(Template)]
 #[template(path = "opac_home.html")]
 pub struct OpacHome<'a> {
-    /// Whether repository discovery is available.
-    pub repository: bool,
     /// Interface texts.
     pub t: &'a I18n,
     /// The Instances catalogued last, newest first.
@@ -505,6 +489,25 @@ pub struct OpacResults<'a> {
     pub has_next: bool,
     /// The results of this page.
     pub rows: Vec<ResultLine>,
+    /// Whether this is the Repository scope.
+    pub repository: bool,
+    /// This search's address without a page, for the page links.
+    pub page_base: String,
+    /// The digital collection kept, with the address that drops it.
+    pub collection: Option<FacetLink>,
+    /// The "Digital collection" facet's values, each with the address that keeps it.
+    pub collections: Vec<FacetLink>,
+}
+
+/// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FacetLink {
+    /// What the value is called.
+    pub label: String,
+    /// Families of the results that have it.
+    pub families: usize,
+    /// Where choosing it, or dropping it when chosen, leads.
+    pub url: String,
 }
 
 impl OpacResults<'_> {
@@ -515,12 +518,6 @@ impl OpacResults<'_> {
             "opac-results-count",
             &[("count", u64::try_from(self.total).unwrap_or(u64::MAX))],
         )
-    }
-
-    /// The query, encoded for a URL.
-    #[must_use]
-    pub fn query_url(&self) -> String {
-        url_encode(self.query)
     }
 }
 
@@ -685,7 +682,6 @@ mod tests {
             include_str!("../templates/opac_home.html"),
             include_str!("../templates/repository.html"),
             include_str!("../templates/staff_repository.html"),
-            include_str!("../templates/repository_search.html"),
             include_str!("../templates/opac_results.html"),
             include_str!("../templates/opac_results_list.html"),
             include_str!("../templates/opac_record.html"),

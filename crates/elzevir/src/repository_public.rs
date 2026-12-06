@@ -56,4 +56,10 @@ impl r::DiscoveryReader for Public {
     ) -> r::Result<std::collections::BTreeMap<r::InstanceId, r::DepositState>> {
         self.store.deposit_states(instances)
     }
+    fn collection_names(
+        &self,
+        collections: &[r::DigitalCollectionId],
+    ) -> r::Result<std::collections::BTreeMap<r::DigitalCollectionId, String>> {
+        self.store.collection_names(collections)
+    }
 }

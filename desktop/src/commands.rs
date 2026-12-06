@@ -11,7 +11,7 @@ use std::path::Path;
 
 use serde::Serialize;
 use tauri::ipc::{Channel, InvokeResponseBody};
-use tauri::{State, Window};
+use tauri::{AppHandle, State, Window};
 
 use crate::layout::View;
 use crate::messages::Labels;
@@ -115,4 +115,44 @@ pub(crate) fn panel_resize(shell: State<'_, Shell>, columns: u16, rows: u16) -> 
     Size::new(columns, rows)
         .and_then(|size| shell.panel.resize(size))
         .map_err(|error| shell.messages.panel_error(&error))
+}
+
+/// The panel's OSC 52 write (`selection;base64`), from its "Copy" buttons.
+/// Read requests are refused.
+#[tauri::command]
+pub(crate) fn panel_copy(shell: State<'_, Shell>, payload: &str) -> Result<(), String> {
+    let Some(text) = crate::clipboard::osc52(payload) else {
+        return Ok(());
+    };
+    clipboard_write(shell, &text)
+}
+
+/// Copies the text selected in the panel.
+#[tauri::command]
+pub(crate) fn clipboard_write(shell: State<'_, Shell>, text: &str) -> Result<(), String> {
+    shell
+        .clipboard
+        .write(text)
+        .map_err(|error| shell.messages.clipboard_error(&error))
+}
+
+/// The clipboard's text, for pasting into the panel.
+#[tauri::command]
+pub(crate) fn clipboard_read(shell: State<'_, Shell>) -> Result<String, String> {
+    shell
+        .clipboard
+        .read()
+        .map_err(|error| shell.messages.clipboard_error(&error))
+}
+
+/// Closes the window and leaves the server running.
+#[tauri::command]
+pub(crate) fn close_keep(app: AppHandle) {
+    app.exit(0);
+}
+
+/// Stops the server, then closes the window.
+#[tauri::command]
+pub(crate) fn close_stop(app: AppHandle) {
+    crate::closing::stop_and_close(&app);
 }

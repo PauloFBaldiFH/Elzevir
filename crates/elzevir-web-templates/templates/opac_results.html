@@ -1,6 +1,10 @@
 {% extends "base.html" %}
 {% block title %}{{ t.get("opac-results-title") }}{% endblock %}
 {% block search_value %}{{ query }}{% endblock %}
+{% block scope_chip %}<span class="active-scope tone-catalog" id="opac-scope-label" aria-hidden="true"><svg class="ico" focusable="false"><use href="/static/elzevir-icons.svg#{% if repository %}mod-repositories{% else %}bar-catalog{% endif %}"></use></svg><span>{% if repository %}{{ t.get("opac-scope-repository") }}{% else %}{{ t.get("opac-scope") }}{% endif %}</span></span>{% endblock %}
+{% block search_hint %}{% if repository %}{{ t.get("opac-hint-repository") }}{% else %}{{ t.get("opac-home-search-placeholder") }}{% endif %}{% endblock %}
+{% block catalog_checked %}{% if !repository %} checked{% endif %}{% endblock %}
+{% block repository_checked %}{% if repository %} checked{% endif %}{% endblock %}
 {# On the results page the header form swaps only the list (spec busca-e-registro item 6). #}
 {% block search_hx %} hx-get="/search" hx-target="#results" hx-select="#results" hx-swap="outerHTML" hx-push-url="true"{% endblock %}
 {% block content %}

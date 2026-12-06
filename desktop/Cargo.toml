@@ -27,6 +27,11 @@ fluent-bundle = "0.16"
 unic-langid = { version = "0.9", features = ["macros"] }
 # The system language when LC_ALL is unset, as `elzevir` reads it; MIT or Apache-2.0.
 sys-locale = "0.3.2"
+# The system clipboard for the panel's copy and paste (text only); MIT or
+# Apache-2.0.
+arboard = { version = "3", default-features = false }
+# Decodes the panel's OSC 52 clipboard writes; MIT or Apache-2.0.
+base64 = "0.22"
 # Hands external links and downloaded files to the system's programs; MIT.
 open = "5"
 serde = { version = "1", features = ["derive"] }

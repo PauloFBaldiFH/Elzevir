@@ -325,6 +325,32 @@ impl r::DiscoveryReader for crate::ElzevirStore {
             Ok(states)
         })
     }
+
+    fn collection_names(
+        &self,
+        collections: &[r::DigitalCollectionId],
+    ) -> r::Result<std::collections::BTreeMap<r::DigitalCollectionId, String>> {
+        let mut names = std::collections::BTreeMap::new();
+        if collections.is_empty() {
+            return Ok(names);
+        }
+        self.readers().read(|c| {
+            // A facet shows a few values, so one cached lookup each is enough.
+            let mut statement = c
+                .prepare_cached("SELECT name FROM repo_collections WHERE id=?1")
+                .map_err(db)?;
+            for id in collections {
+                if let Some(name) = statement
+                    .query_row([id.0.to_be_bytes()], |row| row.get::<_, String>(0))
+                    .optional()
+                    .map_err(db)?
+                {
+                    names.insert(*id, name);
+                }
+            }
+            Ok(names)
+        })
+    }
 }
 
 fn desk_instance(conn: &Connection, instance: r::InstanceId) -> r::Result<r::DeskInstance> {

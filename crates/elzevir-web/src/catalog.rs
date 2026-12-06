@@ -135,7 +135,7 @@ impl CatalogParams {
     }
 
     /// What the strip and the next page's link carry.
-    fn listing(&self) -> facets::Asked<'_> {
+    pub(crate) fn listing(&self) -> facets::Asked<'_> {
         facets::Asked {
             query: &self.rows.first.text,
             rows: &self.rows,

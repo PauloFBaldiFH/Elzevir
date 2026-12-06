@@ -127,8 +127,28 @@ function chip(text, remove) {
   return button;
 }
 
-// The bar's text box mirrors row 1 until the catalog row goes (item 12).
-const box = () => document.querySelector(".catalog-search input[name=q]");
+// The header bar is the catalog's only text box: in the Catalog scope it is row 1
+// (item 12). Before htmx brings the full header, the plain one has a scope select.
+function catalogScope() {
+  const chosen = document.querySelector("#staff-bar input[name=escopo]:checked, #staff-bar select[name=escopo]");
+  return !(chosen instanceof HTMLInputElement || chosen instanceof HTMLSelectElement) || chosen.value === "acervo";
+}
+
+function box() {
+  const input = document.querySelector("#staff-bar input[name=q]");
+  return input instanceof HTMLInputElement && catalogScope() ? input : null;
+}
+
+// The bar names row 1's field when it is not "any" ("in Title", item 14), and shows its text.
+function drawBar(first) {
+  const input = box();
+  if (input && first && input.value !== first.text && document.activeElement !== input) input.value = first.text;
+  const field = document.querySelector("#staff-bar .bar-field");
+  if (!(field instanceof HTMLElement)) return;
+  const named = first && first.field.value !== "any" && catalogScope();
+  field.textContent = named ? fill(form.dataset.labelBarField, "field", first.field.label) : "";
+  field.hidden = !named;
+}
 
 function rowChips(read) {
   const chips = [];
@@ -198,7 +218,9 @@ function clearButton() {
 let shownSearch = "";
 
 function draw() {
-  const read = rows().map(readRow).filter((row) => hasText(row.text));
+  const all = rows().map(readRow);
+  drawBar(all[0]);
+  const read = all.filter((row) => hasText(row.text));
   const preview = form.querySelector(".advanced-preview");
   if (preview instanceof HTMLElement) {
     preview.textContent = expression(read);
@@ -212,6 +234,15 @@ function draw() {
     // is down on a chip, and a replaced chip would lose that click.
     const same = (node, index) => node.textContent === drawn[index]?.textContent && node.tagName === "BUTTON";
     if (chips.children.length !== drawn.length || ![...chips.children].every(same)) chips.replaceChildren(...drawn);
+  }
+  // Each group's badge counts what it has chosen, for the folded groups on a phone.
+  for (const group of form.querySelectorAll(".advanced-group")) {
+    const badge = group.querySelector(".advanced-chosen");
+    if (!(badge instanceof HTMLElement)) continue;
+    const years = [...group.querySelectorAll("input[type=number]")].some((input) => input.value.trim() !== "");
+    const chosen = group.classList.contains("advanced-years") ? Number(years) : group.querySelectorAll("input:checked").length;
+    badge.textContent = String(chosen);
+    badge.hidden = chosen === 0;
   }
   const stale = document.querySelector(".facet-strip .advanced-stale");
   if (stale instanceof HTMLElement) stale.hidden = parameters().toString() === shownSearch;
@@ -241,6 +272,8 @@ async function count() {
   for (const target of document.querySelectorAll(".advanced-families, .facet-strip .facet-families")) {
     target.textContent = answer.families_text ?? "";
   }
+  const show = form.querySelector(".advanced-submit-phone");
+  if (show && answer.show_text) show.textContent = answer.show_text;
   for (const box of form.querySelectorAll("input[type=checkbox][name=f]")) {
     const [facet, ...rest] = box.value.split(":");
     const families = answer.facets?.[facet]?.[rest.join(":")];
@@ -255,13 +288,49 @@ function changed() {
   timer = window.setTimeout(count, COUNT_DELAY);
 }
 
+// A group's longer list is narrowed by its filter box, ignoring case and accents (item 14).
+const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+function filterValues(input) {
+  const wanted = folded(input.value.trim());
+  const list = input.closest(".advanced-more")?.querySelector(".advanced-more-list");
+  for (const label of list?.querySelectorAll("label") ?? []) {
+    label.hidden = wanted !== "" && !folded(label.textContent ?? "").includes(wanted);
+  }
+}
+
+// The phone sheet starts with its groups folded (item 18).
+const PHONE = "(max-width: 700px)";
+
 function start() {
+  if (window.matchMedia(PHONE).matches) {
+    for (const group of form.querySelectorAll("details.advanced-group")) group.open = false;
+  }
   for (const button of form.querySelectorAll(".advanced-remove-row")) {
     if (button instanceof HTMLElement) button.hidden = false;
   }
   renumber();
   shownSearch = parameters().toString();
+  for (const input of form.querySelectorAll(".advanced-filter")) {
+    if (input instanceof HTMLElement) input.hidden = false;
+  }
+  form.addEventListener("toggle", (event) => {
+    const more = event.target;
+    if (more instanceof HTMLDetailsElement && more.matches(".advanced-more") && more.open) {
+      more.querySelector(".advanced-filter")?.focus();
+    }
+  }, true);
+  form.addEventListener("keydown", (event) => {
+    // Enter in a filter box narrows the list; it does not send the search.
+    if (event.key === "Enter" && event.target instanceof Element && event.target.matches(".advanced-filter")) {
+      event.preventDefault();
+    }
+  });
   form.addEventListener("input", (event) => {
+    if (event.target instanceof HTMLInputElement && event.target.matches(".advanced-filter")) {
+      filterValues(event.target);
+      return;
+    }
     const first = rows()[0];
     const mirrored = box();
     if (first && mirrored && event.target === control(first, "q")) mirrored.value = event.target.value;
@@ -281,7 +350,7 @@ function start() {
     for (const name of [...new Set(event.formData.keys())]) event.formData.delete(name);
     for (const [name, value] of sent) event.formData.append(name, value);
   });
-  // Typing in the catalog's box types row 1, and Enter there searches the whole state.
+  // Typing in the bar types row 1, and Enter there searches the whole state.
   document.addEventListener("input", (event) => {
     const first = rows()[0];
     const text = first ? control(first, "q") : null;
@@ -293,16 +362,31 @@ function start() {
   document.addEventListener(
     "submit",
     (event) => {
-      if (!(event.target instanceof Element) || !event.target.matches(".catalog-search")) return;
-      // Before htmx sees it: the panel's form sends the box's text with everything else.
+      if (!(event.target instanceof Element) || !event.target.matches("#staff-bar .search-row")) return;
+      const input = box();
+      const first = rows()[0];
+      const text = first ? control(first, "q") : null;
+      if (!input || !text) return;
+      // The panel's form sends the bar's text with everything else.
       event.preventDefault();
       event.stopPropagation();
+      text.value = input.value;
       form.requestSubmit();
     },
     true,
   );
-  // A page of the same search swapped in by htmx brings the server's chips back.
-  document.addEventListener("htmx:afterSettle", draw);
+  // A page of the same search swapped in by htmx brings the server's chips back; the
+  // full header arrives the same way, and takes the focus the catalog's box had.
+  document.addEventListener("htmx:afterSettle", (event) => {
+    draw();
+    const input = box();
+    const panel = document.getElementById("advanced-panel");
+    if (event.target instanceof Element && event.target.id === "staff-bar" && input && panel?.hidden && document.activeElement === document.body) input.focus();
+  });
+  // A scope picked in the bar changes whether it is row 1.
+  document.addEventListener("change", (event) => {
+    if (event.target instanceof HTMLInputElement && event.target.name === "escopo") draw();
+  });
   draw();
 }
 

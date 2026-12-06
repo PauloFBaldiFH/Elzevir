@@ -453,17 +453,47 @@ main:has(.wide) { max-width: none; padding: 0; }
 .advanced-stale[hidden] { display: none; }
 .advanced-row input[type=search] { width: 100%; min-width: 0; }
 .advanced-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 10px; margin: 12px 0; }
-.advanced-group { padding: 8px 10px !important; border: 1px solid var(--elzevir-color-border) !important; border-radius: 10px; }
+.advanced-group { padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; }
+.advanced-group > summary { font-weight: 650; font-size: 0.82rem; color: var(--text-muted); cursor: pointer; }
+.advanced-group > fieldset { display: grid; gap: 2px; margin-top: 4px; }
+.advanced-more { margin-top: 2px; }
+.advanced-more > summary { font-size: 0.82rem; color: var(--work-accent); cursor: pointer; }
+.advanced-filter { width: 100%; margin: 4px 0; }
+.advanced-more-list { display: grid; gap: 2px; max-height: 12rem; overflow-y: auto; }
+.advanced-more-list label[hidden] { display: none; }
+.advanced-chosen { display: inline-block; min-width: 1.2rem; padding: 0 5px; border-radius: 999px; background: var(--work-pill); color: var(--work-accent); font-size: 0.75rem; text-align: center; }
+.advanced-chosen[hidden] { display: none; }
+.advanced-submit-phone { display: none; }
+.bar-field { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--elzevir-color-border); color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
+.bar-field[hidden] { display: none; }
 .advanced-group label { display: flex; gap: 6px; align-items: center; font-size: 0.86rem; }
 .advanced-group .facet-count { margin-left: auto; }
 .advanced-years input { width: 6rem; }
 .advanced-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; }
 .advanced-actions label { margin-right: auto; }
 .advanced-submit { padding: 6px 16px; }
+/* On a phone the panel is a full-screen sheet: each row stacks field, mode and text under
+   its operator, groups fold with the number chosen, and the button shows the count
+   (advanced-search.md, item 18). */
 @media (max-width: 700px) {
-  .advanced-row { grid-template-columns: 1fr; }
+  /* While the sheet is open nothing else is laid out, so nothing wider than the phone
+     widens the page under it. */
+  body:has(#advanced-panel:not([hidden])) #staff-bar,
+  .catalog:has(> #advanced-panel:not([hidden])) > :not(#advanced-panel) { display: none; }
+  .advanced-panel { position: fixed; inset: 0; z-index: 60; margin: 0; padding: 14px 14px 88px; border: 0; border-radius: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .advanced-row { grid-template-columns: minmax(0, 1fr) 2.5rem; grid-template-areas: "op remove" "field field" "mode mode" "text text"; }
+  .advanced-row + .advanced-row { padding-top: 6px; border-top: 1px solid var(--elzevir-color-border); }
+  .advanced-row > .advanced-op { grid-area: op; justify-self: start; }
+  .advanced-row > span.advanced-op { display: none; }
+  .advanced-row > select[name^=in] { grid-area: field; }
+  .advanced-row > select[name^=m] { grid-area: mode; }
+  .advanced-row > input[type=search] { grid-area: text; }
+  .advanced-row > .advanced-remove-row { grid-area: remove; width: 2.5rem; }
+  .advanced-groups { grid-template-columns: 1fr; }
   .advanced-actions { justify-content: stretch; }
-  .advanced-submit { flex: 1 0 100%; }
+  .advanced-submit { position: fixed; left: 12px; bottom: 12px; z-index: 61; width: calc(100% - 24px); padding: 12px 16px; font-weight: 700; }
+  .advanced-submit-wide { display: none; }
+  .advanced-submit-phone { display: inline; }
 }
 .facet-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; font-size: 0.82rem; }
 .work-lists { display: inline-flex; border: 1px solid var(--elzevir-color-border); border-radius: 8px; overflow: hidden; }
@@ -482,6 +512,9 @@ main:has(.wide) { max-width: none; padding: 0; }
 .facet-count { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .chip.chip-filter { margin: 0; padding: 2px 10px; border-radius: 999px; border-color: var(--work-border); background: var(--work-bg); color: var(--work-accent); text-decoration: none; }
 .facet-clear { color: var(--text-muted); }
+/* The OPAC's Repository scope reuses the strip outside the staff catalog, whose palette it
+   takes from the page (deposit.md, stage 5, item 6). */
+#results > .facet-strip { --card-bg: var(--elzevir-color-surface); --text-muted: var(--elzevir-color-muted); --work-border: var(--elzevir-color-border-strong); margin: 0 0 12px; }
 .families { list-style: none; padding: 0; margin: 0; }
 .family { content-visibility: auto; contain-intrinsic-size: auto 3.5rem; }
 /* The compact card (listing.md, item 27; catalog review sketch): the summary of the

@@ -440,13 +440,12 @@ fn public_http_exposes_only_the_current_authorized_version() {
                 host.strip_prefix("http://").unwrap()
             ))
     );
+    // The home page offers the Repository scope in the bar, not a separate link
+    // (deposit.md, stage 5, items 4 and 11).
     let mut home = agent.get(format!("{host}/")).call().unwrap();
-    assert!(
-        home.body_mut()
-            .read_to_string()
-            .unwrap()
-            .contains(r#"<a href="/repository">"#)
-    );
+    let home = home.body_mut().read_to_string().unwrap();
+    assert!(home.contains(r#"value="repositorios""#));
+    assert!(!home.contains(r#"<a href="/repository">"#));
     let mut page = agent.get(&url).call().unwrap();
     assert_eq!(page.status(), 200);
     assert_eq!(page.headers()["cache-control"], "no-store");
@@ -630,7 +629,7 @@ fn long_downloads_hold_only_transfer_slots_and_never_block_pages() {
     );
     for path in [
         format!("/repository/{deposit}"),
-        "/repository?q=thesis".to_owned(),
+        "/search?escopo=repositorios&q=thesis".to_owned(),
         "/record/1".to_owned(),
     ] {
         let status = agent.get(format!("{host}{path}")).call().unwrap().status();
@@ -650,9 +649,11 @@ fn long_downloads_hold_only_transfer_slots_and_never_block_pages() {
 }
 
 #[test]
-fn repository_discovery_searches_public_collections_and_filters_exact_id() {
+fn repository_scope_of_the_opac_search_keeps_published_deposits_only() {
+    // deposit.md, stage 5, items 1 to 8 and 11.
     let fixture = institution();
     let d = fixture.path();
+    add_record(d, "Printed atlas");
     let deposit = run(d, &["draft", "1"]);
     let pdf = run(d, &["add-file", &deposit, "PDF", "primary", "public"]);
     let term = run(
@@ -672,28 +673,86 @@ fn repository_discovery_searches_public_collections_and_filters_exact_id() {
     run(d, &["join", &deposit, &collection]);
     run(d, &["publish", &deposit]);
     let (_server, host, agent) = start_http(d);
-    let get = |query: &str| {
-        let mut res = agent
-            .get(format!("{host}/repository{query}"))
-            .call()
-            .unwrap();
-        assert_eq!(res.status(), 200);
+    let get = |path: &str| {
+        let mut res = agent.get(format!("{host}{path}")).call().unwrap();
+        assert_eq!(res.status(), 200, "{path}");
         res.body_mut().read_to_string().unwrap()
     };
-    let link = format!("/repository/{deposit}");
+    let search = |query: &str| get(&format!("/search?escopo=repositorios{query}"));
+    let (thesis, atlas) = ("href=\"/record/1\"", "href=\"/record/2\"");
     let deadline = Instant::now() + Duration::from_secs(30);
-    while !get("?q=paleobotanica").contains(&link) {
+    while !search("&q=paleobotanica").contains(thesis) {
         assert!(
             Instant::now() < deadline,
             "deposit did not reach the search index"
         );
         thread::sleep(Duration::from_millis(25));
     }
-    assert!(get("").contains("Paleobotânica"));
-    assert!(get("?q=thesis").contains(&link));
-    assert!(get(&format!("?collection={collection}&q=thesis")).contains(&link));
-    assert!(!get(&format!("?collection={other}")).contains(&link));
-    assert!(!get("?q=Privateconsent").contains(&link));
+    // Without words the scope lists every published deposit, with the collection facet.
+    let all = search("");
+    assert!(all.contains(thesis) && !all.contains(atlas));
+    assert!(all.contains(&format!("f=digital_collection:{collection}")));
+    assert!(!all.contains(&other));
+    assert!(search("&q=thesis").contains(thesis));
+    assert!(!search("&q=atlas").contains(atlas));
+    assert!(!search("&q=Privateconsent").contains(thesis));
+    let kept = search(&format!("&q=thesis&f=digital_collection:{collection}"));
+    assert!(kept.contains(thesis) && kept.contains("chip-filter"));
+    assert!(!search(&format!("&f=digital_collection:{other}")).contains(thesis));
+    // The catalog scope, also for an unknown scope, searches everything but not the
+    // names of digital collections.
+    for scope in ["", "&escopo=acervo", "&escopo=other"] {
+        assert!(get(&format!("/search?q=atlas{scope}")).contains(atlas));
+        assert!(!get(&format!("/search?q=paleobotanica{scope}")).contains(thesis));
+    }
+    // One search box, with the scopes as radio buttons, and no separate repository link.
+    let home = get("/");
+    assert_eq!(home.matches("type=\"search\"").count(), 1);
+    assert!(home.contains("name=\"escopo\" value=\"repositorios\""));
+    assert!(!home.contains("href=\"/repository\""));
+    let stay = ureq::Agent::new_with_config(
+        ureq::Agent::config_builder()
+            .proxy(None)
+            .max_redirects(0)
+            .http_status_as_error(false)
+            .build(),
+    );
+    let moved = |path: &str| {
+        let res = stay.get(format!("{host}{path}")).call().unwrap();
+        assert_eq!(res.status(), 308, "{path}");
+        res.headers()["location"].to_str().unwrap().to_owned()
+    };
+    assert_eq!(
+        moved(&format!(
+            "/repository?q=digital+thesis&collection={collection}&page=2"
+        )),
+        format!(
+            "/search?escopo=repositorios&q=digital%20thesis&f=digital_collection:{collection}&page=2"
+        )
+    );
+    assert_eq!(
+        moved("/repository?collection=zz"),
+        "/search?escopo=repositorios&q="
+    );
+}
+
+/// Adds a record titled `title` to the institution in `dir`.
+fn add_record(dir: &Path, title: &str) {
+    let store = ElzevirStore::open(
+        &dir.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let record = new_record(vec![WorkChange::Title(title.into())], vec![]).unwrap();
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(
+            record,
+        ))))
+        .unwrap()
+        .wait()
+        .unwrap();
+    store.shutdown().unwrap();
 }
 
 /// How many Instances a deposit filter on `state` finds in `scope`.
@@ -717,8 +776,9 @@ fn deposits(
 #[test]
 fn withdrawal_is_effective_in_discovery_before_and_after_outbox_replay() {
     use elzevir_app::{
+        opac::{self, OpacScope, OpacSearch},
         parallelism::Parallelism,
-        repository::{DiscoveryReader, discover},
+        repository::DiscoveryReader,
         search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending},
     };
     let fixture = institution();
@@ -736,6 +796,17 @@ fn withdrawal_is_effective_in_discovery_before_and_after_outbox_replay() {
     let count = || deposits(&index, "published", SearchScope::Public);
     // The staff filter on every state (deposit.md, stage 5, items 15 and 20).
     let staff = |state: &str| deposits(&index, state, SearchScope::Staff);
+    // The OPAC's Repository scope, confirmed in SQLite (stage 5, item 5).
+    let herbarium = |store: &ElzevirStore| {
+        let asked = OpacSearch {
+            text: "herbarium",
+            scope: OpacScope::Repository,
+            ..OpacSearch::default()
+        };
+        opac::search(&index, store, Some(store as &dyn DiscoveryReader), &asked)
+            .unwrap()
+            .rows
+    };
     let deposit = run(d, &["draft", "1"]);
     let file = run(d, &["add-file", &deposit, "PDF", "primary", "public"]);
     upload(d, &deposit, &file, 1, None, b"article");
@@ -765,13 +836,7 @@ fn withdrawal_is_effective_in_discovery_before_and_after_outbox_replay() {
     run(d, &["join", &deposit, &coll]);
     let store = open();
     index_pending(&store, &store, &index, &options).unwrap();
-    assert_eq!(
-        discover(&index, &store, "herbarium", None, 1)
-            .unwrap()
-            .rows
-            .len(),
-        1
-    );
+    assert_eq!(herbarium(&store).len(), 1);
     assert_eq!(
         index
             .search(
@@ -788,12 +853,7 @@ fn withdrawal_is_effective_in_discovery_before_and_after_outbox_replay() {
     run(d, &["withdraw", &deposit]);
     let store = open();
     assert_eq!(count(), 1); // the index intentionally lags the committed withdrawal
-    assert!(
-        discover(&index, &store, "herbarium", None, 1)
-            .unwrap()
-            .rows
-            .is_empty()
-    );
+    assert!(herbarium(&store).is_empty());
     index_pending(&store, &store, &index, &options).unwrap();
     assert_eq!(count(), 0);
     assert_eq!((staff("withdrawn"), staff("any")), (1, 1));

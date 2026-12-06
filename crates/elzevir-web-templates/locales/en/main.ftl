@@ -25,6 +25,7 @@ bar-hint-checkin = Scan or type the item barcode…
 bar-hint-renewal = Scan or type the barcode to renew…
 bar-soon = coming soon
 bar-advanced = Advanced search
+bar-field = in { $field }
 bar-new = New
 bar-new-record = New record
 bar-new-patron = New patron
@@ -76,6 +77,9 @@ opac-home-search-label = Search the catalog
 opac-home-search-placeholder = Title, author, subject or ISBN…
 opac-home-search-button = Search
 opac-scope = Catalog
+opac-scope-repository = Repository
+opac-hint-repository = Title, author, subject or digital collection…
+opac-repository-none = No published digital deposits.
 opac-recent = Last catalogued
 opac-recent-none = Nothing catalogued yet.
 opac-recent-previous = Previous titles
@@ -176,9 +180,6 @@ carrier-disc = Disc
 # Staff catalog listing
 staff-home-catalog = Catalog
 staff-catalog-title = Catalog
-staff-catalog-search-label = Search the catalog
-staff-catalog-search-placeholder = Title, author, subject, ISBN, call number, barcode
-staff-catalog-search-button = Search
 staff-catalog-next = More records
 staff-catalog-empty = Nothing to show.
 facet-strip-label = Narrow the listing
@@ -268,6 +269,12 @@ advanced-sort = Sort
 advanced-clear = Clear
 advanced-close = Close
 advanced-search = Search
+advanced-show = { $count ->
+    [one] Show one family
+   *[other] Show { $count } families
+}
+advanced-more = { $count } more…
+advanced-filter = Filter
 advanced-add-row = Add row
 advanced-remove-row = Remove row
 advanced-stale = The list shows the previous search.
@@ -1907,9 +1914,6 @@ repository-title = Digital deposit
 repository-record = Bibliographic record
 repository-no-files = No files are currently available for download.
 repository-search-title = Institutional repository
-repository-search-label = Search deposits and digital collections
-repository-all-collections = Search all collections
-repository-search-empty = No public deposits on this page.
 
 desk-title = Institutional repository
 desk-instance = Instance number

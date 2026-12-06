@@ -5,6 +5,9 @@
 use std::env;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::thread;
+use std::time::Duration;
 
 use serde::Deserialize;
 use tauri::Url;
@@ -17,6 +20,55 @@ const PROGRAM: &str = if cfg!(windows) {
 
 /// Largest status report read; a real one is a few hundred bytes.
 const STATUS_LIMIT: usize = 64 * 1024;
+
+/// Time `elzevir stop` gets before the window reports it as failed.
+const STOP_TIMEOUT: Duration = Duration::from_mins(1);
+
+/// Most of the error text of `elzevir stop` shown in the bar.
+const STOP_MESSAGE_LIMIT: usize = 512;
+
+/// Why the server did not stop.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum StopError {
+    /// `elzevir stop` could not be started.
+    #[error("{0}")]
+    Start(#[from] std::io::Error),
+    /// It did not finish in time; it goes on in the background.
+    #[error("no answer in {} seconds", STOP_TIMEOUT.as_secs())]
+    Timeout,
+    /// It finished with an error, given in its own words.
+    #[error("{0}")]
+    Refused(String),
+}
+
+/// Stops the server with `elzevir stop`, the clean shutdown of the
+/// administration channel (ADR 0005).
+pub(crate) fn stop(program: &Path) -> Result<(), StopError> {
+    let mut command = Command::new(program);
+    command
+        .args(["--no-self-update", "stop"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::piped());
+    hide_console(&mut command);
+    let child = command.spawn()?;
+    let (sender, receiver) = mpsc::channel();
+    thread::Builder::new()
+        .name("elzevir-stop".into())
+        .spawn(move || {
+            // The receiver is gone only after a timeout, and then nobody waits.
+            drop(sender.send(child.wait_with_output()));
+        })?;
+    let output = receiver
+        .recv_timeout(STOP_TIMEOUT)
+        .map_err(|_| StopError::Timeout)??;
+    if output.status.success() {
+        return Ok(());
+    }
+    let text = String::from_utf8_lossy(&output.stderr);
+    let text: String = text.trim().chars().take(STOP_MESSAGE_LIMIT).collect();
+    Err(StopError::Refused(text))
+}
 
 /// The fields of `elzevir status --json` the window needs.
 #[derive(Deserialize)]
