@@ -555,6 +555,9 @@ main:has(.wide) { max-width: none; padding: 0; }
 .facet-chips { display: contents; }
 .facet-chips button.chip-filter, .facet-chips button.facet-clear { font: inherit; cursor: pointer; }
 .facet-chips button.facet-clear { padding: 0; border: 0; background: none; }
+/* While the panel is open its filter menus are the strip's, so the strip keeps only its
+   lists and chips (advanced-search.md, item 14). */
+.catalog:has(> #advanced-panel:not([hidden])) .facet-strip > details.facet-menu[data-facet] { display: none; }
 .advanced-stale { display: inline-flex; gap: 8px; align-items: center; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--warning, #c9a227); font-size: 0.82rem; }
 .advanced-stale[hidden] { display: none; }
 .bar-field { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--elzevir-color-border); color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }

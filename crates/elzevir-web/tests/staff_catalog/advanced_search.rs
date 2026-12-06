@@ -144,6 +144,8 @@ async fn the_advanced_panel_holds_the_search_shown_and_opens_when_asked() {
     assert!(open.contains(
         r#"<section class="advanced-panel" id="advanced-panel" aria-labelledby="advanced-title">"#
     ));
+    // The panel comes before the catalog's own buttons.
+    assert!(open.find(r#"id="advanced-panel""#) < open.find(r#"class="catalog-bar""#));
     // Row 1 holds the box's text and field; row 2 its operator; row 3 is empty.
     assert!(open.contains(r#"<option value="author" selected>Author</option>"#));
     assert!(open.contains(r#"<option value="or" selected>or</option>"#));
