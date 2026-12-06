@@ -2,6 +2,7 @@
 {% block title %}{{ t.get("staff-catalog-title") }}{% endblock %}
 {% block head %}<script type="module" src="/static/elzevir-catalog.js"></script><script type="module" src="/static/elzevir-card.js"></script><script type="module" src="/static/elzevir-advanced.js"></script>{% endblock %}
 {# The header bar is the catalog's only text box: row 1 of the advanced search, carrying the rest of it (docs/specs/catalog/advanced-search.md, item 12). #}
+{% block scope %}{{ self.scope() }}{% endblock %}
 {% block bar_state %}{{ self.bar_state() }}{% endblock %}
 {% block bar_query %} value="{{ query }}"{% endblock %}
 {% block bar_kept %}{% if let Some(strip) = strip %}{% for (name, value) in strip.kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endif %}{% endblock %}
@@ -77,6 +78,7 @@
       </ul>
     </details>
     {% if let Some(list) = strip.deletable %}<button type="button" class="saved-list-delete" data-list="{{ list }}" data-confirm="{{ t.get("saved-list-delete-confirm") }}">{{ t.get("saved-list-delete") }}</button>{% endif %}
+    {% if !strip.deposits.is_empty() %}<nav class="work-lists deposit-states" aria-label="{{ t.get("facet-deposit") }}">{% for segment in strip.deposits %}<a href="{{ segment.url }}"{% if segment.current %} aria-current="page"{% endif %}>{{ segment.label }}</a>{% endfor %}</nav>{% endif %}
     {% if let Some(text) = strip.families_text(t) %}<span class="facet-families muted">{{ text }}</span>{% endif %}
     {% for menu in strip.menus %}
     <details class="facet-menu" data-facet="{{ menu.name }}">

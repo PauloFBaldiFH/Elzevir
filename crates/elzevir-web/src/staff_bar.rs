@@ -21,6 +21,13 @@ use crate::{AppState, render};
 /// The catalog's scope, whose bar carries the advanced search's other rows and filters.
 const CATALOG_SCOPE: &str = "acervo";
 
+/// The repository's scope: the catalog listing kept to Instances with a deposit
+/// (docs/specs/repository/deposit.md, stage 5, item 15).
+const REPOSITORY_SCOPE: &str = "repositorios";
+
+/// The Repository scope with every deposit, whatever its state.
+const REPOSITORY_LISTING: &str = "/equipe/acervo?f=deposit%3Aany";
+
 /// Who may use an entry, judged on the server for the header and again for the dispatch.
 type Allowed = fn(&AppState, &ActiveSession) -> bool;
 
@@ -104,16 +111,17 @@ const SCOPES: [ScopeEntry; 6] = [
         allowed: any_staff,
     },
     ScopeEntry {
-        key: "repositorios",
+        key: REPOSITORY_SCOPE,
         label_key: "bar-scope-repositories",
         hint_key: "bar-hint-repositories",
         icon: "mod-repositories",
         // The repository is part of the catalog (§22 item 8).
         tone: "catalog",
         shortcut: 'p',
-        target: None,
+        // The catalog listing with a deposit filter (deposit.md, stage 5, item 15).
+        target: Some(("/equipe/acervo", "q")),
         operation: false,
-        allowed: any_staff,
+        allowed: repository_staff,
     },
     ScopeEntry {
         key: "devolucao",
@@ -209,13 +217,13 @@ const MODULES: [LinkEntry; 9] = [
         None,
         any_staff,
     ),
-    // One Repositories module (§22 item 11), leading to the deposit screen until the
-    // Repository scope of the catalog exists (deposit.md, stage 5, item 17).
+    // One Repositories module (§22 item 11), leading to the Repository scope of the
+    // catalog (deposit.md, stage 5, item 17).
     link(
         "module-repositories",
         "mod-repositories",
         "catalog",
-        Some("/equipe/repositorio"),
+        Some(REPOSITORY_LISTING),
         repository_staff,
     ),
     link(
@@ -508,7 +516,7 @@ pub(crate) async fn bar(
         new_entries: links(&NEW_ENTRIES, &state, &session),
         modules: links(&MODULES, &state, &session),
         tools: links(&TOOLS, &state, &session),
-        search: if chosen == Some(CATALOG_SCOPE) {
+        search: if chosen == Some(CATALOG_SCOPE) || chosen == Some(REPOSITORY_SCOPE) {
             catalog_search(&pairs, &state.inner.i18n)
         } else {
             BarSearch::default()
@@ -539,8 +547,11 @@ pub(crate) async fn search(
         return StatusCode::NOT_FOUND.into_response();
     };
     // On the catalog the bar is row 1 of the advanced search and carries the rest of it
-    // (docs/specs/catalog/advanced-search.md, items 12 and 17).
-    if entry.key == CATALOG_SCOPE {
+    // (docs/specs/catalog/advanced-search.md, items 12 and 17). The Repository scope is the
+    // same listing with a deposit filter, which the Catalog scope drops (deposit.md,
+    // stage 5, item 15).
+    if entry.key == CATALOG_SCOPE || entry.key == REPOSITORY_SCOPE {
+        let pairs = scoped(pairs, entry.key == REPOSITORY_SCOPE);
         let catalog = CatalogParams::from_pairs(&pairs);
         let asked = catalog.listing();
         if !asked.kept().is_empty() {
@@ -552,6 +563,23 @@ pub(crate) async fn search(
         return Redirect::to(target).into_response();
     }
     Redirect::to(&format!("{target}?{parameter}={}", query_value(query))).into_response()
+}
+
+/// The search's parameters for the catalog listing: in the Repository scope with a deposit
+/// filter, `any` unless it names one; in the Catalog scope without one.
+fn scoped(mut pairs: Vec<(String, String)>, repository: bool) -> Vec<(String, String)> {
+    let deposit = |(name, value): &(String, String)| {
+        name == facets::FILTER_PARAM && value.starts_with("deposit:")
+    };
+    if !repository {
+        pairs.retain(|pair| !deposit(pair));
+    } else if !pairs.iter().any(deposit) {
+        pairs.push((
+            facets::FILTER_PARAM.to_owned(),
+            format!("deposit:{}", elzevir_app::search::ANY_DEPOSIT),
+        ));
+    }
+    pairs
 }
 
 /// `value` percent-encoded for a query string: everything but the unreserved characters of

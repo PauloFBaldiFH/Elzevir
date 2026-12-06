@@ -111,6 +111,7 @@ pub(crate) fn panel(
                 t.get(facets::title_key(filter.facet)),
                 facets::label(filter.facet, &filter.value, t, codes)
             ),
+            scope: filter.facet == Facet::Deposit,
         })
         .collect();
     let year = |end: Option<u16>| end.map(|year| year.to_string()).unwrap_or_default();

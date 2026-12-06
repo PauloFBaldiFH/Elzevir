@@ -49,7 +49,7 @@
         </fieldset>
       </details>
     </div>
-    {% for kept in panel.hidden %}<input type="hidden" name="{{ kept.name }}" value="{{ kept.value }}" data-label="{{ kept.label }}">{% endfor %}
+    {% for kept in panel.hidden %}<input type="hidden" name="{{ kept.name }}" value="{{ kept.value }}" data-label="{{ kept.label }}"{% if kept.scope %} data-scope{% endif %}>{% endfor %}
     <div class="advanced-actions">
       <label>{{ t.get("advanced-sort") }} <select name="sort">{% for choice in panel.sorts %}<option value="{{ choice.value }}"{% if choice.value == panel.sort %} selected{% endif %}>{{ t.get(choice.label_key) }}</option>{% endfor %}</select></label>
       <span class="advanced-families muted" role="status">{% if let Some(text) = panel.families_text(t) %}{{ text }}{% endif %}</span>

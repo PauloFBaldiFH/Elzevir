@@ -68,9 +68,9 @@ pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
-    ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, FacetMenu, FacetOption,
-    FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine, SavedListLink, ScanLine,
-    SignalCountLine, StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
+    ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, FacetMenu,
+    FacetOption, FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine,
+    SavedListLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
