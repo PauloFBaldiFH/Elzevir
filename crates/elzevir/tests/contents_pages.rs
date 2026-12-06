@@ -254,7 +254,23 @@ fn others_are_kept_out_and_a_refusal_keeps_what_was_typed() {
     let empty = request(address, "GET", "/equipe/conteudo", editor, "");
     assert_status(&empty, 200);
     assert!(empty.contains("No news yet"), "{empty}");
-    assert!(empty.contains("No pages yet"), "{empty}");
+    // One tab at a time, News first, each a plain link.
+    assert!(!empty.contains("No pages yet"), "{empty}");
+    assert!(
+        empty.contains("<a href=\"/equipe/conteudo?tab=news\" aria-current=\"page\">News</a>"),
+        "{empty}"
+    );
+    for tab in ["pages", "areas"] {
+        assert!(
+            empty.contains(&format!("href=\"/equipe/conteudo?tab={tab}\">")),
+            "{empty}"
+        );
+    }
+    let pages = request(address, "GET", "/equipe/conteudo?tab=pages", editor, "");
+    assert!(pages.contains("No pages yet"), "{pages}");
+    // An unknown tab is the first.
+    let unknown = request(address, "GET", "/equipe/conteudo?tab=x", editor, "");
+    assert!(unknown.contains("No news yet"), "{unknown}");
     assert_status(
         &request(
             address,
@@ -338,7 +354,7 @@ fn news_and_pages_are_listed_in_order_and_previewed_safely() {
     let saved = news("Recesso de fim de ano", "2026-12-20", "2027-01-05");
     assert_status(&saved, 303);
     assert!(
-        saved.contains("location: /equipe/conteudo?feito=salvo"),
+        saved.contains("location: /equipe/conteudo?tab=news&feito=salvo"),
         "{saved}"
     );
     assert_status(&news("Feira do livro", "2099-05-01", ""), 303);
@@ -359,13 +375,22 @@ fn news_and_pages_are_listed_in_order_and_previewed_safely() {
     );
     assert_status(&page, 303);
 
-    let list = request(address, "GET", "/equipe/conteudo?feito=salvo", editor, "");
+    let list = request(
+        address,
+        "GET",
+        "/equipe/conteudo?feito=salvo&expiradas=1",
+        editor,
+        "",
+    );
     assert!(list.contains(">Saved.<"), "{list}");
     assert!(list.contains("status-scheduled\">Scheduled<"), "{list}");
     assert!(list.contains("status-expired\">Expired<"), "{list}");
     assert!(list.contains("OPAC and staff interface"), "{list}");
-    assert!(list.contains("Regras de empréstimo"), "{list}");
-    assert!(!list.contains("No pages yet"), "{list}");
+    // The news tab lists only news.
+    assert!(!list.contains("Regras de empréstimo"), "{list}");
+    let pages = request(address, "GET", "/equipe/conteudo?tab=pages", editor, "");
+    assert!(pages.contains("Regras de empréstimo"), "{pages}");
+    assert!(!pages.contains("No pages yet"), "{pages}");
     // The scheduled news item comes before the older ones.
     let feira = list.find("Feira do livro").unwrap();
     let recesso = list.find("Recesso de fim de ano").unwrap();
@@ -465,7 +490,7 @@ fn a_stale_edit_or_removal_is_refused() {
     );
     let removed = remove("2");
     assert!(
-        removed.contains("location: /equipe/conteudo?feito=removido"),
+        removed.contains("location: /equipe/conteudo?tab=news&feito=removido"),
         "{removed}"
     );
     assert_status(&remove("2"), 404);
@@ -847,7 +872,13 @@ fn each_block_shows_in_its_place_and_the_footer_on_every_opac_page() {
     assert!(opac_login.contains("search-row"), "{opac_login}");
     assert!(!opac_login.contains("elzevir-welcome-crab"));
 
-    let list = request(address, "GET", "/equipe/conteudo", &running.editor, "");
+    let list = request(
+        address,
+        "GET",
+        "/equipe/conteudo?tab=areas",
+        &running.editor,
+        "",
+    );
     let list = body(&list);
     for shown in [
         "Boas-vindas",
@@ -949,7 +980,7 @@ fn a_page_is_read_at_its_name_and_old_addresses_lead_there() {
     );
 
     // The staff list shows the address with its copy button (item 8).
-    let list = request(address, "GET", "/equipe/conteudo", editor, "");
+    let list = request(address, "GET", "/equipe/conteudo?tab=pages", editor, "");
     assert!(
         list.contains("<code>/page/regras-de-emprestimo</code>"),
         "{list}"
@@ -1026,11 +1057,11 @@ fn a_new_page_is_a_draft_until_published() {
         ],
     );
     assert_status(&saved, 303);
-    assert_eq!(location(&saved), "/equipe/conteudo?feito=salvo");
+    assert_eq!(location(&saved), "/equipe/conteudo?tab=pages&feito=salvo");
     assert_status(&read("/page/clube-de-leitura"), 404);
     assert_status(&read("/page/1"), 404);
     assert!(!read("/").contains("Clube de leitura"));
-    let list = request(address, "GET", "/equipe/conteudo", editor, "");
+    let list = request(address, "GET", "/equipe/conteudo?tab=pages", editor, "");
     assert!(list.contains("status-draft\">Draft<"), "{list}");
     let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
     assert!(
@@ -1050,7 +1081,10 @@ fn a_new_page_is_a_draft_until_published() {
             ("action", "publish"),
         ],
     );
-    assert_eq!(location(&published), "/equipe/conteudo?feito=publicado");
+    assert_eq!(
+        location(&published),
+        "/equipe/conteudo?tab=pages&feito=publicado"
+    );
     assert_status(&read("/page/clube-de-leitura"), 200);
     assert!(read("/").contains("href=\"/page/clube-de-leitura\">Clube de leitura<"));
     let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
@@ -1131,14 +1165,17 @@ fn a_footer_link_is_on_every_opac_page_until_its_page_returns_to_draft() {
     let stale = set_state("1", "7", "draft");
     assert_eq!(location(&stale), "/equipe/conteudo/1");
     let unpublished = set_state("1", "1", "draft");
-    assert_eq!(location(&unpublished), "/equipe/conteudo?feito=rascunho");
+    assert_eq!(
+        location(&unpublished),
+        "/equipe/conteudo?tab=pages&feito=rascunho"
+    );
     assert_status(&read("/page/acessibilidade"), 404);
     assert!(!read("/").contains("footer-links"));
     assert!(
         request(
             address,
             "GET",
-            "/equipe/conteudo?feito=rascunho",
+            "/equipe/conteudo?tab=pages&feito=rascunho",
             editor,
             ""
         )
@@ -1185,7 +1222,13 @@ fn a_published_page_is_seen_only_within_its_window() {
         assert_status(&windowed, 303);
         let slug = title.to_lowercase().replace(' ', "-");
         assert_status(&read(&format!("/page/{slug}")), 404);
-        let list = request(address, "GET", "/equipe/conteudo", editor, "");
+        let list = request(
+            address,
+            "GET",
+            "/equipe/conteudo?tab=pages&expiradas=1",
+            editor,
+            "",
+        );
         assert!(list.contains(&format!("\">{status}<")), "{list}");
     }
     let backwards = send(
@@ -1218,4 +1261,199 @@ fn state_as(running: &Running, id: &str, row_version: &str) -> String {
             ("state", "published"),
         ],
     )
+}
+
+/// The id in "/equipe/conteudo/{id}?feito=duplicado".
+fn duplicated_id(response: &str) -> String {
+    let path = location(response);
+    let id = path
+        .strip_prefix("/equipe/conteudo/")
+        .and_then(|rest| rest.strip_suffix("?feito=duplicado"));
+    assert!(id.is_some(), "{response}");
+    id.unwrap().to_owned()
+}
+
+#[test]
+fn the_list_shows_one_tab_filtered_by_title_and_hides_what_expired() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let list = |query: &str| {
+        request(
+            address,
+            "GET",
+            &format!("/equipe/conteudo{query}"),
+            editor,
+            "",
+        )
+    };
+    news_item(
+        &running,
+        "Feira de Ciências",
+        "both",
+        "2000-01-01",
+        "2000-01-02",
+    );
+    news_item(&running, "Recesso de fim de ano", "both", "2000-01-01", "");
+    // Expired news is left out until "Show expired" is ticked (page-builder.md, item 8).
+    let news = list("");
+    assert!(news.contains("Recesso de fim de ano"), "{news}");
+    assert!(!news.contains("Feira de Ciências"), "{news}");
+    assert!(
+        !news.contains("name=\"expiradas\" value=\"1\" checked"),
+        "{news}"
+    );
+    let all = list("?tab=news&expiradas=1");
+    assert!(all.contains("Feira de Ciências"), "{all}");
+    assert!(
+        all.contains("name=\"expiradas\" value=\"1\" checked"),
+        "{all}"
+    );
+    // Every word typed starts a word of the title, without accents or case.
+    let found = list("?tab=news&expiradas=1&q=CIENCIAS+fei");
+    assert!(found.contains("Feira de Ciências"), "{found}");
+    assert!(!found.contains("Recesso de fim de ano"), "{found}");
+    assert!(found.contains("value=\"CIENCIAS fei\""), "{found}");
+    let none = list("?tab=news&q=sabado");
+    assert!(none.contains("Nothing here matches the filter."), "{none}");
+    assert!(!none.contains("No news yet"), "{none}");
+    // Site areas hold the area entries and have no "Show expired".
+    block(
+        &running,
+        "Avisos do rodapé",
+        "Rua Fictícia, 100",
+        "opac_footer",
+    );
+    let areas = list("?tab=areas");
+    assert!(areas.contains("Avisos do rodapé"), "{areas}");
+    assert!(!areas.contains("name=\"expiradas\""), "{areas}");
+    assert!(!areas.contains("Recesso de fim de ano"), "{areas}");
+    assert!(!areas.contains("/ver\""), "{areas}");
+}
+
+#[test]
+fn the_pages_tab_says_where_each_page_is_linked_and_who_changed_it() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let send = |fields: &[(&str, &str)]| {
+        assert_status(&send_page(&running, "/equipe/conteudo", fields), 303);
+    };
+    send(&[
+        ("title", "Horário de funcionamento"),
+        ("text", "Segunda a sexta."),
+        ("on_home", "1"),
+        ("in_footer", "1"),
+        ("action", "publish"),
+    ]);
+    send(&[("title", "Regras de empréstimo"), ("text", "14 dias.")]);
+    let pages = request(address, "GET", "/equipe/conteudo?tab=pages", editor, "");
+    assert!(pages.contains("<span class=\"contents-chip\">Home list</span><span class=\"contents-chip\">Footer links</span>"), "{pages}");
+    assert!(
+        pages.contains("<span class=\"contents-chip\">Standalone</span>"),
+        "{pages}"
+    );
+    assert!(pages.contains("status-draft\">Draft<"), "{pages}");
+    assert!(
+        pages.contains("editor<span class=\"contents-branch\">"),
+        "{pages}"
+    );
+    // "View" opens a published page where readers see it, and a draft's preview.
+    assert!(
+        pages.contains("href=\"/page/horario-de-funcionamento\">View"),
+        "{pages}"
+    );
+    assert!(
+        pages.contains("href=\"/equipe/conteudo/2/ver\">View"),
+        "{pages}"
+    );
+    assert!(
+        pages.contains("action=\"/equipe/conteudo/2/duplicar\""),
+        "{pages}"
+    );
+    let preview = request(address, "GET", "/equipe/conteudo/2/ver", editor, "");
+    assert_status(&preview, 200);
+    assert!(
+        preview.contains("Preview: readers do not see this page until it is published."),
+        "{preview}"
+    );
+    assert!(preview.contains("14 dias."), "{preview}");
+    let published = request(address, "GET", "/equipe/conteudo/1/ver", editor, "");
+    assert!(!published.contains("Preview:"), "{published}");
+    assert_status(
+        &request(address, "GET", "/equipe/conteudo/2/ver", &running.cat, ""),
+        403,
+    );
+    assert_status(
+        &request(address, "GET", "/equipe/conteudo/2/ver", "", ""),
+        303,
+    );
+    assert_status(
+        &request(address, "GET", "/equipe/conteudo/9/ver", editor, ""),
+        404,
+    );
+}
+
+#[test]
+fn a_duplicate_is_a_new_draft_with_its_own_address() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let send = |fields: &[(&str, &str)]| send_page(&running, "/equipe/conteudo", fields);
+    assert_status(
+        &send(&[
+            ("title", "Horário de funcionamento"),
+            ("text", "Segunda a sexta."),
+            ("on_home", "1"),
+            ("published", "2026-01-01"),
+            ("action", "publish"),
+        ]),
+        303,
+    );
+    let duplicate = |session: &str, token: &str, id: &str| {
+        post(
+            address,
+            session,
+            &format!("/equipe/conteudo/{id}/duplicar"),
+            &[("csrf", token)],
+        )
+    };
+    assert_status(&duplicate(editor, "forged", "1"), 403);
+    assert_status(&duplicate(&running.cat, &running.token, "1"), 403);
+    assert_status(&duplicate(editor, &running.token, "9"), 404);
+    let made = duplicate(editor, &running.token, "1");
+    assert_status(&made, 303);
+    let id = duplicated_id(&made);
+    let form = request(address, "GET", location(&made), editor, "");
+    assert!(
+        form.contains("A draft copy was made. Change what you need and publish it."),
+        "{form}"
+    );
+    assert!(
+        form.contains("value=\"Horário de funcionamento (copy)\""),
+        "{form}"
+    );
+    assert!(
+        form.contains("value=\"horario-de-funcionamento-copy\""),
+        "{form}"
+    );
+    assert!(form.contains("value=\"2026-01-01\""), "{form}");
+    assert!(form.contains("Segunda a sexta."), "{form}");
+    assert!(form.contains("name=\"action\" value=\"publish\""), "{form}");
+    // A draft: readers see the original only.
+    let read = |path: &str| request(address, "GET", path, "", "");
+    assert_status(&read("/page/horario-de-funcionamento-copy"), 404);
+    assert_status(&read("/page/horario-de-funcionamento"), 200);
+    // A second copy takes the next free name.
+    let again = duplicate(editor, &running.token, "1");
+    let second = request(address, "GET", location(&again), editor, "");
+    assert!(
+        second.contains("value=\"horario-de-funcionamento-copy-2\""),
+        "{second}"
+    );
+    assert_ne!(duplicated_id(&again), id);
+    // News has no duplicate.
+    news_item(&running, "Recesso", "both", "2026-01-01", "");
+    let news = request(address, "GET", "/equipe/conteudo?tab=news", editor, "");
+    assert!(!news.contains("/duplicar"), "{news}");
+    // The page and its two copies come first.
+    assert!(news.contains("href=\"/equipe/conteudo/4\""), "{news}");
+    assert_status(&duplicate(editor, &running.token, "4"), 404);
 }

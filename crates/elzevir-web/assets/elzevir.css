@@ -1810,6 +1810,21 @@ main:has(.content-form) { max-width: 52rem; }
 .contents-status.status-expired { background: var(--elzevir-color-out-bg); color: var(--elzevir-color-out-text); }
 .contents-status.status-draft { background: var(--elzevir-color-soft); color: var(--elzevir-color-text); border: 1px dashed var(--elzevir-color-border-strong); }
 .contents-window { display: block; margin-top: 2px; }
+.contents-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 18px 0 0; border-bottom: 1px solid var(--elzevir-color-border); }
+.contents-tabs a { padding: 8px 14px; margin-bottom: -1px; border: 1px solid transparent; border-radius: 8px 8px 0 0; color: var(--elzevir-color-muted); text-decoration: none; font-weight: 600; }
+.contents-tabs a:hover { color: var(--elzevir-color-text); }
+.contents-tabs a[aria-current="page"] { border-color: var(--elzevir-color-border); border-bottom-color: var(--elzevir-color-bg); background: var(--elzevir-color-bg); color: var(--elzevir-color-text); }
+.contents-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 14px 0 12px; font-size: 0.9rem; }
+.contents-filter label[for] { font-weight: 600; }
+.contents-filter input[type=search] { padding: 6px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; min-width: 0; flex: 1 1 12rem; max-width: 22rem; }
+.contents-expired { display: inline-flex; gap: 6px; align-items: center; }
+.contents-links { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.contents-chip { display: inline-block; padding: 0 7px; border: 1px solid var(--elzevir-color-border); border-radius: 999px; font-size: 0.76rem; color: var(--elzevir-color-muted); white-space: nowrap; }
+.contents-table td.contents-changed { white-space: nowrap; }
+.contents-row-actions { white-space: nowrap; }
+.contents-row-actions form { display: inline; margin: 0 0 0 4px; }
+.contents-row-actions .note-mini { border-color: var(--elzevir-color-border); background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font-size: 0.78rem; cursor: pointer; }
+.content-preview-note { margin: 0 0 12px; }
 .content-reach { margin: 0 0 16px; padding: 10px 14px; border-left: 3px solid var(--elzevir-color-primary); background: var(--elzevir-color-surface); border-radius: 6px; }
 .content-reach p { margin: 0; }
 .content-reach p + p { margin-top: 4px; }
