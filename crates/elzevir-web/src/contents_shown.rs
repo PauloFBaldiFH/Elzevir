@@ -16,6 +16,7 @@ use elzevir_app::contents::{
     ContentKind, ContentLibrary, ContentReader, ContentStatus, EXCERPT_CHARS,
 };
 use elzevir_app::page_address::page_number;
+use elzevir_app::page_cards::Cards;
 use elzevir_app::page_destination::{Destination, DestinationKind};
 use elzevir_app::page_document::PageBlock;
 use elzevir_app::page_hero::{HeroFocus, PageButton};
@@ -23,9 +24,9 @@ use elzevir_app::page_links::{LinkStyle, Links, PageIcon};
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    DrawnBlock, DrawnButton, DrawnLink, I18n, NewsCard, OpacContentPage, OpacNewsList, PageBlocks,
-    PageLink, ReadContent, SiteBlocks, StaffContentPage, markdown_excerpt, markdown_html,
-    note_color,
+    DrawnBlock, DrawnButton, DrawnCard, DrawnLink, I18n, NewsCard, OpacContentPage, OpacNewsList,
+    PageBlocks, PageLink, ReadContent, SiteBlocks, StaffContentPage, markdown_excerpt,
+    markdown_html, note_color,
 };
 use jiff::civil::Date;
 
@@ -230,6 +231,7 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses) -> String 
                 html: markdown_html(text.as_str()),
             }),
             PageBlock::Links(links) => drawn_links(t, links, pages),
+            PageBlock::Cards(cards) => Some(drawn_cards(t, cards, pages)),
             PageBlock::Hero(hero) => Some(DrawnBlock::Hero {
                 first: index == 0,
                 title: hero.title.clone(),
@@ -282,6 +284,31 @@ fn drawn_links(t: &I18n, links: &Links, pages: &PageAddresses) -> Option<DrawnBl
         },
         items,
     })
+}
+
+/// A Cards block as drawn: a card's link to a page the reader may not see is left out,
+/// and the card stays (page-builder.md, item 28).
+fn drawn_cards(t: &I18n, cards: &Cards, pages: &PageAddresses) -> DrawnBlock {
+    DrawnBlock::Cards {
+        heading: cards.heading.clone(),
+        cards: cards
+            .cards
+            .iter()
+            .map(|card| DrawnCard {
+                icon: card.icon.map(icon_symbol),
+                title: card.title.clone(),
+                html: if card.text.is_empty() {
+                    String::new()
+                } else {
+                    markdown_html(&card.text)
+                },
+                link: card
+                    .link
+                    .as_ref()
+                    .and_then(|link| drawn_button(t, link, pages)),
+            })
+            .collect(),
+    }
 }
 
 /// The symbol of `icon` in `elzevir-icons.svg` (page-builder.md, item 29): the
