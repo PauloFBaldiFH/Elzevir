@@ -130,11 +130,16 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
             (Message::Advance, None) => {}
         }
     }
+    // Koha sends the suggestion letters by e-mail to every reader, with no preference
+    // (`C4::Suggestions::ModSuggestion`), so everyone gets that message by e-mail
+    // (docs/specs/acquisitions/suggestions.md, item 24).
+    let suggestion = Some(DueNotice::email(false));
     for category in &mut plan.categories {
         if let Some(notices) = wanted.get(&Owner::Category(category.code.clone())) {
             category.due_notices = *notices;
             plan.due_notices_read.categories += 1;
         }
+        category.due_notices.suggestion = suggestion;
     }
     for patron in &mut plan.patrons {
         let owner = Owner::Patron(patron.borrowernumber);
@@ -144,5 +149,6 @@ pub(super) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
         } else if phone_only.contains(&owner) {
             plan.due_notices_read.patrons_phone_only += 1;
         }
+        patron.due_notices.suggestion = suggestion;
     }
 }

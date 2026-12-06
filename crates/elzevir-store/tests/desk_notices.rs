@@ -47,6 +47,7 @@ const BOTH: DueNotices = DueNotices {
     hold: None,
     checkout: Some(DueNotice::email(false)),
     checkin: Some(DueNotice::email(false)),
+    suggestion: None,
 };
 
 struct Library {
