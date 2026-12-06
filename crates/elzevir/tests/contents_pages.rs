@@ -728,7 +728,7 @@ fn an_image_is_uploaded_by_its_first_bytes_and_served_to_anyone() {
     let kept = upload(address, &running.editor, &running.token, PNG);
     assert_status(&kept, 200);
     assert!(
-        kept.contains("{\"markdown\":\"![Image description](/media/1)\"}"),
+        kept.contains("{\"markdown\":\"![Image description](/media/1)\",\"url\":\"/media/1\"}"),
         "{kept}"
     );
     // The same bytes give the same address.
@@ -1805,4 +1805,52 @@ fn a_hero_with_an_unsafe_or_unknown_choice_is_refused() {
         }
         assert_status(&send_page(&running, "/equipe/conteudo", &odd), 400);
     }
+}
+
+#[test]
+fn a_hero_image_is_drawn_as_decoration_and_must_be_kept() {
+    let running = running();
+    assert_status(
+        &upload(running.address, &running.editor, &running.token, PNG),
+        200,
+    );
+    let hero = |image: &str| {
+        let mut fields = hero_fields();
+        fields.retain(|field| !field.0.starts_with("block-2"));
+        fields.extend_from_slice(&[("block-1-image", image), ("block-1-focus", "top")]);
+        send_page(&running, "/equipe/conteudo", &fields)
+    };
+    // An image the server never kept, or one from elsewhere, is refused by its block
+    // (page-builder.md, items 13 and 15).
+    let missing = hero("/media/99");
+    assert_status(&missing, 422);
+    assert!(
+        missing.contains("Block 1: the image is no longer kept; add it again."),
+        "{missing}"
+    );
+    let outside = hero("https://outro.example/foto.png");
+    assert_status(&outside, 422);
+    assert!(
+        outside.contains("Block 1, Hero: The image must be one sent here"),
+        "{outside}"
+    );
+    assert_status(&hero("/media/1"), 303);
+    let shown = request(running.address, "GET", "/page/inicio", "", "");
+    assert!(
+        shown.contains("<section class=\"pb-block pb-hero pb-tone-dark pb-height-tall pb-has-image\"><img class=\"pb-hero-image pb-focus-top\" src=\"/media/1\" alt=\"\" loading=\"lazy\"><div class=\"pb-hero-body\"><h1 class=\"pb-hero-title\">"),
+        "{shown}"
+    );
+    assert!(!body(&shown).contains(" style="), "{shown}");
+    let form = request(
+        running.address,
+        "GET",
+        "/equipe/conteudo/1",
+        &running.editor,
+        "",
+    );
+    assert!(
+        form.contains("name=\"block-1-image\" type=\"text\" maxlength=\"40\" value=\"/media/1\""),
+        "{form}"
+    );
+    assert!(form.contains("<option value=\"top\" selected>"), "{form}");
 }

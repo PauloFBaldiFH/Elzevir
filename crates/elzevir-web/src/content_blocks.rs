@@ -10,7 +10,7 @@ use elzevir_app::page_document::{
     BlockFieldError, BlockMove, BlockType, DocumentProblem, DocumentRefusal, ShortField,
     ShortProblem, TypedBlock, TypedButton,
 };
-use elzevir_app::page_hero::{HeroHeight, HeroTone, MAX_HERO_BUTTONS};
+use elzevir_app::page_hero::{HeroFocus, HeroHeight, HeroTone, MAX_HERO_BUTTONS};
 use elzevir_web_templates::{BlockForm, ButtonForm, ContentChoice, I18n};
 use serde::de::DeserializeOwned;
 
@@ -82,6 +82,8 @@ fn block_field(block: &mut TypedBlock, field: &str, value: String) -> Result<(),
         "subtitle" => &mut block.subtitle,
         "tone" => &mut block.tone,
         "height" => &mut block.height,
+        "image" => &mut block.image,
+        "focus" => &mut block.focus,
         _ => return Err(StatusCode::BAD_REQUEST),
     };
     *slot = value;
@@ -231,6 +233,12 @@ pub(crate) fn block_forms(t: &I18n, blocks: &[TypedBlock], pages: &[PageChoice])
                     &block.height,
                     t,
                 ),
+                image: block.image.clone(),
+                focuses: choices(
+                    HeroFocus::ALL.map(|focus| (focus.as_str(), focus_key(focus))),
+                    &block.focus,
+                    t,
+                ),
                 buttons: (0..slots)
                     .map(|slot| {
                         button_form(
@@ -251,6 +259,14 @@ const fn tone_key(tone: HeroTone) -> &'static str {
         HeroTone::Accent => "contents-tone-accent",
         HeroTone::Dark => "contents-tone-dark",
         HeroTone::Light => "contents-tone-light",
+    }
+}
+
+const fn focus_key(focus: HeroFocus) -> &'static str {
+    match focus {
+        HeroFocus::Top => "contents-focus-top",
+        HeroFocus::Center => "contents-focus-center",
+        HeroFocus::Bottom => "contents-focus-bottom",
     }
 }
 
@@ -368,6 +384,7 @@ const fn block_error_key(error: BlockFieldError) -> &'static str {
             (ShortField::Label, ShortProblem::Control) => "contents-error-label-control",
         },
         BlockFieldError::TooManyButtons => "contents-error-many-buttons",
+        BlockFieldError::Image => "contents-error-hero-image",
         BlockFieldError::Destination(error) => match error {
             // No form sends an unknown kind; it is refused before it is named.
             DestinationError::UnknownKind | DestinationError::NoPage => "contents-error-no-page",
@@ -498,6 +515,9 @@ mod tests {
             for height in HeroHeight::ALL {
                 assert!(lang.has(height_key(height)));
             }
+            for focus in HeroFocus::ALL {
+                assert!(lang.has(focus_key(focus)));
+            }
             let fields = [ShortField::Title, ShortField::Subtitle, ShortField::Label];
             let problems = [
                 ShortProblem::Empty,
@@ -516,7 +536,7 @@ mod tests {
                 .into_iter()
                 .flat_map(|field| problems.map(|problem| BlockFieldError::Short(field, problem)))
                 .chain(destinations.map(BlockFieldError::Destination))
-                .chain([BlockFieldError::TooManyButtons]);
+                .chain([BlockFieldError::TooManyButtons, BlockFieldError::Image]);
             for error in errors {
                 assert!(lang.has(block_error_key(error)), "{error:?}");
             }
@@ -542,6 +562,9 @@ mod tests {
                 "contents-hero-subtitle",
                 "contents-hero-tone",
                 "contents-hero-height",
+                "contents-hero-image",
+                "contents-hero-image-hint",
+                "contents-hero-focus",
                 "contents-button-legend",
                 "contents-button-label",
                 "contents-button-destination",

@@ -112,6 +112,17 @@ const fn refusal_key(refusal: ContentRefusal) -> &'static str {
         ContentRefusal::UnknownBranch => "contents-error-branch",
         ContentRefusal::ImagesFull => "contents-error-images-full",
         ContentRefusal::SlugTaken => "contents-error-slug-taken",
+        ContentRefusal::MissingImage { .. } => "contents-error-missing-image",
+    }
+}
+
+/// Why the store refused a content, as shown; a missing image names its block.
+fn refusal_text(t: &I18n, refusal: ContentRefusal) -> String {
+    match refusal {
+        ContentRefusal::MissingImage { block } => {
+            t.get_with(refusal_key(refusal), "number", &block.to_string())
+        }
+        _ => t.get(refusal_key(refusal)),
     }
 }
 
@@ -1045,7 +1056,7 @@ async fn save(
                 // The form now carries the stored version, so saving again replaces it.
                 fields.row_version = content.row_version;
             }
-            let refused = t.get(refusal_key(refusal));
+            let refused = refusal_text(t, refusal);
             form(
                 &state,
                 &session,
@@ -1226,7 +1237,7 @@ pub(crate) async fn duplicate(
         Ok(Err(ContentError::Refused(refusal))) => {
             let mut fields = fields_of(&content);
             fields.row_version = content.row_version;
-            let refused = t.get(refusal_key(refusal));
+            let refused = refusal_text(t, refusal);
             let subject = Subject::of(&content);
             form(
                 &state,
@@ -1582,6 +1593,7 @@ mod tests {
                 ContentRefusal::Full,
                 ContentRefusal::Stale,
                 ContentRefusal::UnknownBranch,
+                ContentRefusal::MissingImage { block: 1 },
             ] {
                 assert!(lang.has(refusal_key(refusal)));
             }

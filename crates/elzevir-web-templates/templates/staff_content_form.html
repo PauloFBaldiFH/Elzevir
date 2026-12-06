@@ -36,6 +36,16 @@
         <p><label for="block-{{ block.number }}-tone">{{ t.get("contents-hero-tone") }}</label><select id="block-{{ block.number }}-tone" name="block-{{ block.number }}-tone">{% for tone in block.tones %}<option value="{{ tone.value }}"{% if tone.selected %} selected{% endif %}>{{ tone.label }}</option>{% endfor %}</select></p>
         <p><label for="block-{{ block.number }}-height">{{ t.get("contents-hero-height") }}</label><select id="block-{{ block.number }}-height" name="block-{{ block.number }}-height">{% for height in block.heights %}<option value="{{ height.value }}"{% if height.selected %} selected{% endif %}>{{ height.label }}</option>{% endfor %}</select></p>
       </div>
+      <div class="pb-edit-row">
+        <p><label for="block-{{ block.number }}-image">{{ t.get("contents-hero-image") }}</label><input id="block-{{ block.number }}-image" name="block-{{ block.number }}-image" type="text" maxlength="40" value="{{ block.image }}" aria-describedby="block-{{ block.number }}-image-hint"></p>
+        <p><label for="block-{{ block.number }}-focus">{{ t.get("contents-hero-focus") }}</label><select id="block-{{ block.number }}-focus" name="block-{{ block.number }}-focus">{% for focus in block.focuses %}<option value="{{ focus.value }}"{% if focus.selected %} selected{% endif %}>{{ focus.label }}</option>{% endfor %}</select></p>
+      </div>
+      <p class="form-hint" id="block-{{ block.number }}-image-hint">{{ t.get("contents-hero-image-hint") }}</p>
+      <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-target="block-{{ block.number }}-image" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
+        <label class="tool-btn" for="block-{{ block.number }}-image-file">{{ t.get("contents-add-image") }}</label>
+        <input type="file" id="block-{{ block.number }}-image-file" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp">
+        <p class="content-image-status" role="status" aria-live="polite"></p>
+      </div>
       {% for button in block.buttons %}{% let field = format!("block-{}-button-{}", block.number, button.number) %}<fieldset class="pb-edit-button">
         <legend>{{ button.legend }}</legend>
         <div class="pb-edit-row">
