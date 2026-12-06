@@ -34,11 +34,11 @@ document.addEventListener("change", (event) => {
   box?.focus();
 });
 
-// Covers (covers.md, items 27 and 29): a picture lies on the drawn cover, which is hidden
-// once the picture has loaded, so a narrow picture shows no drawing at its sides. A picture
-// that does not load is taken away and leaves the drawn cover; on the record page it puts
-// back the placeholder drawn after it. Without this script the drawn cover stays under
-// the picture.
+// Covers (covers.md, items 27 and 29): a picture lies on the cover's sketch or on the
+// drawn cover, which is hidden once the picture has loaded, so a narrow picture shows no
+// drawing at its sides. A picture that does not load is taken away: a sketch stays, now
+// with the title on it; else the drawn cover stays, and on the record page the placeholder
+// drawn after it comes back. Without this script the drawing stays under the picture.
 function coverLoaded(img) {
   "use strict";
   const stack = img.closest(".cover-stack");
@@ -46,6 +46,12 @@ function coverLoaded(img) {
 }
 function coverFailed(img) {
   "use strict";
+  const sketched = img.closest(".cover-stack.has-sketch");
+  if (sketched) {
+    sketched.classList.add("is-failed");
+    img.remove();
+    return;
+  }
   const shown = img.closest("[data-cover-box]") || img;
   const placeholder = shown.nextElementSibling;
   if (placeholder && placeholder.classList.contains("book-cover")) placeholder.hidden = false;

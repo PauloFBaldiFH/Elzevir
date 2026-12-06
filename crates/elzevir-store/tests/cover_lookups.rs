@@ -9,6 +9,7 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::cover_lookup::{CoverCandidates, CoverLink, FoundCover, Looked};
+use elzevir_app::cover_sketch::CoverSketch;
 use elzevir_app::covers::{
     CoverCommand, CoverError, CoverLibrary, CoverOutput, CoverRefusal, CoverSource, ShownCover,
     prepare,
@@ -302,8 +303,43 @@ fn an_outside_address_shows_until_a_kept_cover_comes() {
     assert_eq!(store.link(ATLAS).unwrap(), None);
     assert_eq!(
         store.main_covers(&[ATLAS]).unwrap().get(&ATLAS),
-        Some(&ShownCover::Kept(id))
+        Some(&ShownCover::Kept(
+            id,
+            Some(prepare(&png()).unwrap().sketch().clone())
+        ))
     );
+}
+
+#[test]
+fn a_new_sketch_of_the_same_address_is_kept() {
+    let (_dir, store, db) = institution();
+    keep(
+        &store,
+        looked(ATLAS, "8571647593", Some(FoundCover::Link(google()))),
+        at(1_800_000_000),
+    );
+    let before = version(&db, ATLAS);
+    let sketch = CoverSketch::parse(&"3a7".repeat(54)).unwrap();
+    let sketched = google().with_sketch(Some(sketch.clone()));
+    keep(
+        &store,
+        looked(
+            ATLAS,
+            "8571647593",
+            Some(FoundCover::Link(sketched.clone())),
+        ),
+        at(1_802_600_000),
+    );
+    assert_eq!(version(&db, ATLAS), before + 1);
+    assert_eq!(store.link(ATLAS).unwrap(), Some(sketched));
+    let shown = store.main_covers(&[ATLAS]).unwrap();
+    assert_eq!(shown.get(&ATLAS).unwrap().sketch(), Some(&sketch));
+    // The database refuses a sketch that is not one.
+    let refused = db.execute(
+        "UPDATE cover_links SET sketch = '\"/><script>' WHERE instance_id = ?1",
+        [ATLAS.0],
+    );
+    assert!(refused.is_err());
 }
 
 #[test]

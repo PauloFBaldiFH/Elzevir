@@ -1,4 +1,4 @@
 {% if let Some((main, others)) = covers.split_first() %}<figure class="record-cover" data-cover-box>
-  <img src="{{ main.image }}" alt="{{ t.get_with("covers-alt", "title", title) }}" referrerpolicy="no-referrer" data-cover>
+  {% if let Some(sketch) = main.sketched() %}<span class="cover-stack record-main has-sketch">{{ sketch|safe }}<img class="cover-picture" src="{{ main.image }}" alt="{{ t.get_with("covers-alt", "title", title) }}" width="{{ main.size.0 }}" height="{{ main.size.1 }}" referrerpolicy="no-referrer" data-cover></span>{% else %}<img src="{{ main.image }}" alt="{{ t.get_with("covers-alt", "title", title) }}" width="{{ main.size.0 }}" height="{{ main.size.1 }}" referrerpolicy="no-referrer" data-cover>{% endif %}
   {% if !others.is_empty() %}<ul class="record-other-covers">{% for cover in others %}<li><a href="{{ cover.image }}"><img src="{{ cover.thumbnail }}" alt="{{ t.get_with("covers-alt", "title", title) }}" loading="lazy"></a></li>{% endfor %}</ul>{% endif %}
 </figure>{% endif %}

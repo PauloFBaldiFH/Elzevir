@@ -296,10 +296,21 @@ fn a_cover_sent_by_the_library_shows_in_the_opac_and_the_staff_catalog() {
     // Items 9 and 10: the results show the thumbnail, the record the image.
     let results = get(address, "/search?q=fictional", "");
     assert!(images(&results).contains(&"/capa/1/miniatura"), "{results}");
-    // Every result draws its cover, and the novel's picture lies on its drawing.
+    // Every result draws its cover: the atlas from its title, the novel as the sketch of
+    // its own picture, one colour (10, 90, 140 is 1, 5, 8 in four bits), on which the
+    // picture lies (item 29).
     assert_eq!(
         results.matches("<svg class=\"drawn-cover\"").count(),
-        2,
+        1,
+        "{results}"
+    );
+    assert!(
+        results.contains(
+            "<span class=\"cover-stack opac-hit-cover result-cover has-sketch\"><span \
+             class=\"book-cover\" aria-hidden=\"true\"><svg class=\"cover-sketch\" \
+             viewBox=\"0 0 6 9\" preserveAspectRatio=\"none\" aria-hidden=\"true\" \
+             focusable=\"false\"><path fill=\"#158\" d=\"M0 0h1v1h-1zM1 0h1v1h-1z"
+        ),
         "{results}"
     );
     assert_eq!(
@@ -313,10 +324,19 @@ fn a_cover_sent_by_the_library_shows_in_the_opac_and_the_staff_catalog() {
         record.contains("alt=\"Cover of A fictional novel\""),
         "{record}"
     );
+    // The record keeps the picture's place with its size, its sketch under it.
+    assert!(
+        record.contains(
+            "<span class=\"cover-stack record-main has-sketch\"><svg class=\"cover-sketch\""
+        ),
+        "{record}"
+    );
+    assert!(record.contains("width=\"600\" height=\"800\""), "{record}");
     assert!(!get(address, "/record/2", "").contains("record-cover"));
     // Item 11: the staff catalog shows the thumbnail in place of the placeholder.
     let catalog = get(address, "/equipe/acervo?q=novel", &running.cat);
     assert!(images(&catalog).contains(&"/capa/1/miniatura"), "{catalog}");
+    assert!(catalog.contains("has-sketch\"><span class=\"book-cover\" aria-hidden=\"true\"><svg class=\"cover-sketch\""), "{catalog}");
 }
 
 #[test]

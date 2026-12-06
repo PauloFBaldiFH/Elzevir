@@ -771,6 +771,16 @@ a.field-value:hover { text-decoration: underline; }
 .cover-stack > .book-cover { width: 100%; min-width: 0; height: 100%; font-size: inherit; }
 .cover-stack > .cover-picture { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: top; border-radius: 4px; }
 .cover-stack.is-loaded > .book-cover { visibility: hidden; }
+/* The cover's own sketch (covers.md, item 29): its colours, blurred, under the picture.
+   It stays when the picture does not load; the title shows on it only then. */
+.book-cover > .cover-sketch { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; transform: scale(1.25); filter: blur(5px); }
+.cover-stack.has-sketch:not(.is-failed) > .book-cover > span { visibility: hidden; }
+/* A light sketch would hide white lettering: the title gets a dark band of its own. */
+.cover-stack.has-sketch.is-failed > .book-cover > span:first-of-type { background: rgba(15, 23, 42, 0.6); border-radius: 3px; padding: 1px 2px; }
+.record-main { width: 12rem; max-width: 100%; overflow: hidden; border-radius: 6px; }
+.record-main > .cover-sketch { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; transform: scale(1.15); filter: blur(14px); }
+.record-main.is-loaded > .cover-sketch { visibility: hidden; }
+.record-main > .cover-picture { border-radius: 6px; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.25)); }
 .book-cover .isbn-tag { font-size: 0.48rem; font-weight: 400; opacity: 0.85; overflow-wrap: anywhere; }
 /* The record's placeholder shows only when its picture does not load (covers.md, item 27). */
 .book-cover[hidden] { display: none; }
@@ -1924,7 +1934,8 @@ main:has(.content-reading) { max-width: 46rem; }
 .record-other-covers { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0.5rem 0 0; }
 .record-other-covers img { display: block; width: 3.5rem; height: auto; border-radius: 4px; }
 /* In the canvas the found Instance's cover takes the placeholder's place, a little larger. */
-.opac-canvas .record-cover > img { width: 7rem; }
+.opac-canvas .record-cover > img, .opac-canvas .record-main { width: 7rem; }
+.opac-canvas .record-main > .cover-sketch { filter: blur(8px); }
 .opac-canvas .record-other-covers { gap: 0.35rem; max-width: 7rem; }
 .opac-canvas .record-other-covers img { width: 2.1rem; }
 .covers-record { font-weight: 600; }
@@ -1936,7 +1947,7 @@ main:has(.content-reading) { max-width: 46rem; }
 .cover-actions form { margin: 0; }
 .cover-upload { display: flex; flex-direction: column; gap: 0.5rem; max-width: 32rem; margin-top: var(--elzevir-space); }
 .cover-first { display: flex; gap: 0.5rem; align-items: center; }
-@media (max-width: 40rem) { .record-cover > img { width: 9rem; } }
+@media (max-width: 40rem) { .record-cover > img, .record-main { width: 9rem; } }
 a.card-add { text-decoration: none; display: inline-flex; align-items: center; }
 /* Staff sign-in (appearance.md, item 14): the brand row alone, then a card that greets the
    staff with the librarian crab above the username and password. */

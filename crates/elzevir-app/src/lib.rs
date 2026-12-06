@@ -25,6 +25,7 @@ pub mod commands;
 pub mod content_images;
 pub mod contents;
 pub mod cover_lookup;
+pub mod cover_sketch;
 pub mod covers;
 pub mod creating;
 pub mod description;
