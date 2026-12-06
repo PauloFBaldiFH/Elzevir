@@ -38,8 +38,8 @@ pub struct SerialListKeys {
     pub none: &'static str,
     /// The button that opens an empty form.
     pub new: &'static str,
-    /// The heading of the rule or formula column.
-    pub rule: &'static str,
+    /// The heading of the rule column, when the list has one.
+    pub rule: Option<&'static str>,
 }
 
 /// `GET /equipe/periodicos/frequencias` or `/padroes`: the rows in the library's order.
@@ -101,8 +101,6 @@ pub struct StaffSerialFrequencyForm<'a> {
 pub struct CounterFields {
     /// `x`, `y` or `z`, for the field names.
     pub slot: &'static str,
-    /// `X`, `Y` or `Z`, as the formula writes it.
-    pub letter: &'static str,
     /// The label as typed.
     pub label: String,
     /// The factory label a factory row keeps when the field is empty.
@@ -111,7 +109,7 @@ pub struct CounterFields {
     pub add: String,
     /// The step as typed.
     pub every: String,
-    /// The ceiling as typed.
+    /// The ceiling as typed, empty for "never".
     pub ceiling: String,
     /// The reset value as typed.
     pub reset_to: String,
@@ -119,6 +117,40 @@ pub struct CounterFields {
     pub displays: Vec<ContentChoice>,
     /// Why this counter was refused, as shown next to it.
     pub refused: Option<String>,
+}
+
+/// What a part of the issue's number is (item 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PartBody {
+    /// A text printed as typed.
+    Text(String),
+    /// A number that moves from issue to issue.
+    Counter(CounterFields),
+    /// The same number as an earlier part, by its name.
+    Repeat(String),
+    /// A part of the publication date, with the chosen one selected.
+    Date(Vec<ContentChoice>),
+}
+
+/// One part of the issue's number on the pattern form (item 18).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PatternPart {
+    /// The part's place, from 0, for its buttons.
+    pub index: usize,
+    /// 1 and up, as read aloud.
+    pub number: String,
+    /// `text`, `counter` or `date`, as posted.
+    pub kind: &'static str,
+    /// `x`, `y` or `z` for a number, empty otherwise.
+    pub slot: &'static str,
+    /// What the part holds.
+    pub body: PartBody,
+    /// Whether it is the first part, which cannot move up.
+    pub first: bool,
+    /// Whether it is the last part, which cannot move down.
+    pub last: bool,
+    /// Whether it was just added, to take the focus.
+    pub fresh: bool,
 }
 
 /// The form of a new or a stored numbering pattern (item 18).
@@ -143,30 +175,15 @@ pub struct StaffSerialPatternForm<'a> {
     pub name_hint: Option<String>,
     /// The description as typed or stored.
     pub description: String,
-    /// The formula the parts make, as shown under them.
-    pub formula: String,
-    /// The parts of the formula: a text and what follows it (item 18).
-    pub parts: Vec<FormulaPart>,
-    /// The text after the last part.
-    pub tail: String,
-    /// The counters X, Y and Z.
-    pub counters: Vec<CounterFields>,
-    /// The sample number of the pattern as shown (item 18), when it is valid.
-    pub sample: Option<String>,
+    /// The parts of the issue's number, in order.
+    pub parts: Vec<PatternPart>,
+    /// Counters no part prints, kept as they are.
+    pub kept: Vec<CounterFields>,
+    /// The first issues' numbers, empty while the parts are incomplete.
+    pub issues: Vec<String>,
     /// Why the last change was refused, as shown next to [`Self::refused_at`].
     pub refused: Option<String>,
-    /// Where the refusal shows: `name`, `description`, `formula` or `form`; a counter's
-    /// refusal is on the counter instead.
+    /// Where the refusal shows: `name`, `description`, `parts` or `form`; a number's
+    /// refusal is on its part instead.
     pub refused_at: &'static str,
-}
-
-/// One part of the formula builder: a text and the value printed after it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FormulaPart {
-    /// 1 and up, for the fields' names read aloud.
-    pub number: String,
-    /// The text before the value, as typed.
-    pub text: String,
-    /// The values, with the chosen one selected; the first is "nothing".
-    pub choices: Vec<ContentChoice>,
 }

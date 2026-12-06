@@ -132,7 +132,7 @@ pub use staff_reports::{
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
 pub use staff_serials::{
-    CounterFields, FormulaPart, SerialListKeys, SerialRowLine, StaffSerialFrequencyForm,
+    CounterFields, PartBody, PatternPart, SerialListKeys, SerialRowLine, StaffSerialFrequencyForm,
     StaffSerialPatternForm, StaffSerialRows,
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
