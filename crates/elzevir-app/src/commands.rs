@@ -294,6 +294,10 @@ impl WriteCommand {
             Self::Serials(SerialCommand::MigrateKoha { batch }) => {
                 Some(batch.frequencies.len() + batch.patterns.len())
             }
+            // Readers' numbers and texts stay out of the audit log (suggestions.md, item 29).
+            Self::PurchaseSuggestions(SuggestionCommand::MigrateKoha(batch)) => {
+                Some(batch.suggestions.len())
+            }
             _ => None,
         }
     }

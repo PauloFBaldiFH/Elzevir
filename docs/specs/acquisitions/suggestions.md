@@ -121,8 +121,8 @@ The order line made from a suggestion and the receipt that makes it available be
     - the year is `publicationyear`, or `copyrightdate` when that is empty or 0; a year or quantity of 0 is none, and one outside item 1's limits comes as none, counted; `collectiontitle` is the series; `volumedesc`, which no field keeps, is counted;
     - a suggestion without a title or without a `suggesteddate` does not come, counted by why;
     - the reason lists take each `OPAC_SUG` and `SUGGEST` value's description, or its code when it has none, cut at 100 characters and once each ignoring case; a reason the list already has is not added again, so switching twice adds nothing;
-    - a suggestion an earlier switch brought is found by its Koha number and left as it is.
-    `verify-koha` compares the suggestions by Koha number. The report names no patron.
+    - a suggestion an earlier switch brought is found by its Koha number (`koha_keys` kind 11) and left as it is; one deleted since then comes again.
+    `verify-koha` compares the suggestions by Koha number: status, title and patron, where a patron that did not come or was anonymized since is expected to be gone; a row left out is explained by its reason, and a suggestion under a Koha number the dump lacks is a difference. The report gives counts only and names no patron or title.
 30. **The proof.** On the oracle's copy, backed up with `mysqldump` and restored afterward, `tools/koha-parity/suggestions-setup.sql` adds fictional patrons and suggestions in every status, and a recorder drives Koha's OPAC form over HTTP with fictional readers: for the same limits, reader and day, the Elzevir accepts and refuses the same suggestions as Koha, and for each status change Koha's `message_queue` and the Elzevir's notices name the same patron and letter. The switch then brings every suggestion of the copy with the same status and links.
 
 ## 2. Edge cases
