@@ -302,7 +302,7 @@ fn a_frequency_is_created_renamed_moved_retired_and_deleted() {
     assert_status(&saved, 303);
     assert_eq!(
         location(&saved),
-        "/equipe/periodicos/frequencias?feito=salva"
+        "/equipe/periodicos/frequencias?feito=salvo"
     );
     let page = request(address, "GET", location(&saved), &serials, "");
     assert!(page.contains("Frequency saved."));

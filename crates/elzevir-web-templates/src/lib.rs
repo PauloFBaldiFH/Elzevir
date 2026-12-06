@@ -131,7 +131,10 @@ pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
-pub use staff_serials::{SerialRowLine, StaffSerialFrequencies, StaffSerialFrequencyForm};
+pub use staff_serials::{
+    CounterFields, SerialListKeys, SerialRowLine, StaffSerialFrequencyForm, StaffSerialPatternForm,
+    StaffSerialRows,
+};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 
 use std::sync::RwLock;
