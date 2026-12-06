@@ -375,6 +375,19 @@ pub struct ReaderStanding {
     pub branch: BranchId,
 }
 
+/// The patron a staff member names by card number on the staff form (item 12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CardHolder {
+    /// The patron.
+    pub patron: PatronId,
+    /// The surname.
+    pub surname: String,
+    /// The first name, when the record has one.
+    pub first_name: Option<String>,
+    /// The patron's branch, the form's default.
+    pub branch: BranchId,
+}
+
 /// Which of the two reason lists (item 13).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum ReasonList {
@@ -638,6 +651,12 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// # Errors
     /// [`SuggestionsUnavailable`] when storage fails.
     fn standing(&self, patron: PatronId) -> Result<Option<ReaderStanding>, SuggestionsUnavailable>;
+
+    /// The patron with this card number; `None` for none or an anonymized one (item 12).
+    ///
+    /// # Errors
+    /// [`SuggestionsUnavailable`] when storage fails.
+    fn card_holder(&self, card: &str) -> Result<Option<CardHolder>, SuggestionsUnavailable>;
 
     /// Stores a suggestion; the reader acts when `staff` is `None`.
     ///

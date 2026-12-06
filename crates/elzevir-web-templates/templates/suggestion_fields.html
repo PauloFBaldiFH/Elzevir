@@ -1,0 +1,17 @@
+{# The fields of a purchase suggestion, on the reader's and the staff form (docs/specs/acquisitions/suggestions.md, items 7 and 12). #}
+    <div class="suggestion-fields">
+    {% for input in inputs %}
+      <label class="suggestion-field suggestion-{{ input.name }}">
+        <span>{{ input.label }}{% if input.required %} <abbr class="required-mark" title="{{ t.get("opac-suggestion-required") }}">*</abbr>{% endif %}</span>
+        {% match input.kind %}
+        {% when SuggestionInputKind::Text(max) %}<input type="text" name="{{ input.name }}" value="{{ input.value }}" maxlength="{{ max }}"{% if input.required %} required{% endif %}>
+        {% when SuggestionInputKind::Number(min, max) %}<input type="number" name="{{ input.name }}" value="{{ input.value }}" min="{{ min }}" max="{{ max }}" inputmode="numeric"{% if input.required %} required{% endif %}>
+        {% when SuggestionInputKind::Note(max) %}<textarea name="{{ input.name }}" maxlength="{{ max }}" rows="4"{% if input.required %} required{% endif %}>{{ input.value }}</textarea>
+        {% when SuggestionInputKind::Select(choices) %}<span class="select-row">{% if input.has_icons() %}<svg class="select-icon" aria-hidden="true" focusable="false"{% if input.chosen_icon().is_none() %} hidden{% endif %}><use href="/static/elzevir-icons.svg#{{ input.chosen_icon().unwrap_or_default() }}"></use></svg>{% endif %}<select name="{{ input.name }}"{% if input.required %} required{% endif %}>
+          <option value="">{{ t.get("opac-suggestion-none") }}</option>
+          {% for choice in choices %}<option value="{{ choice.value }}"{% if let Some(icon) = choice.icon %} data-icon="{{ icon }}"{% endif %}{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select></span>
+        {% endmatch %}
+      </label>
+    {% endfor %}
+    </div>

@@ -1,19 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The staff pages of purchase suggestions (docs/specs/acquisitions/suggestions.md,
-//! items 13 and 23).
+//! items 12, 13 and 23).
 
 use std::sync::Arc;
 
 use axum::Form;
-use axum::extract::State;
+use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
-use elzevir_app::purchase_suggestions::{PurchaseSuggestions, ReasonChange, ReasonId, ReasonList};
+use elzevir_app::purchase_suggestions::{
+    CardHolder, NewSuggestion, PurchaseSuggestions, ReasonChange, ReasonId, ReasonList,
+    SuggestionFields, SuggestionForm as ShownFields, SuggestionRefusal, checked_fields, identical,
+};
 use elzevir_app::staff::Permission;
-use elzevir_web_templates::{Notice, ReasonListView, StaffSuggestionReasons};
+use elzevir_domain::patron::PatronId;
+use elzevir_web_templates::{
+    Notice, ReasonListView, StaffSuggestionForm, StaffSuggestionReasons, SuggestionDuplicate,
+    SuggestionHolder,
+};
 use serde::Deserialize;
 
 use crate::circulation::{ok, refused};
+use crate::opac_suggestions::{TypedSuggestion, choices, duplicate, inputs, refusal_text};
+use crate::patrons::{full_name, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
 use crate::staff::current_session;
@@ -144,4 +153,226 @@ pub(crate) async fn change(
         Ok(Err(_)) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     reasons_page(&state, &session, suggestions, notices).await
+}
+
+/// Query string of the staff form: the patron's record it comes from, or the notice of the
+/// last save.
+#[derive(Deserialize)]
+pub(crate) struct StaffFormParams {
+    leitor: Option<i64>,
+    aviso: Option<String>,
+}
+
+/// What the staff form shows besides the fields.
+struct StaffPage {
+    fields: SuggestionFields,
+    card: String,
+    holder: Option<CardHolder>,
+    notice: Option<Notice>,
+    duplicate: Option<SuggestionDuplicate>,
+    status: StatusCode,
+}
+
+async fn staff_page(
+    state: &AppState,
+    session: &ActiveSession,
+    port: Arc<dyn PurchaseSuggestions>,
+    page: StaffPage,
+) -> Response {
+    let Some(choices) = choices(state, port).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    let t = &state.inner.i18n;
+    let mut response = render(&StaffSuggestionForm {
+        t,
+        csrf: &session.csrf,
+        notice: page.notice,
+        card: page.card,
+        holder: page.holder.map(|holder| SuggestionHolder {
+            name: full_name(&holder.surname, holder.first_name.as_deref()),
+            url: format!("/equipe/leitores/{}", holder.patron.0),
+        }),
+        inputs: inputs(t, &ShownFields::default(), &choices, &page.fields),
+        duplicate: page.duplicate,
+    });
+    if response.status() == StatusCode::OK {
+        *response.status_mut() = page.status;
+    }
+    response
+}
+
+/// The card number of the patron whose record the form comes from (item 12); empty when
+/// there is none or the patron pages are off.
+async fn card_of(state: &AppState, patron: Option<i64>) -> Result<String, Response> {
+    let (Some(id), Some(desk)) = (patron, state.patrons.clone()) else {
+        return Ok(String::new());
+    };
+    match tokio::task::spawn_blocking(move || desk.patron(PatronId(id))).await {
+        Ok(Ok(Some(patron))) => Ok(patron.fields.cardnumber),
+        Ok(Ok(None)) => Err(StatusCode::NOT_FOUND.into_response()),
+        Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    }
+}
+
+/// The patron a card names; `Ok(None)` for an empty card, a refusal for an unknown one.
+async fn holder_of(
+    port: &Arc<dyn PurchaseSuggestions>,
+    card: &str,
+) -> Result<Result<Option<CardHolder>, SuggestionRefusal>, Response> {
+    let card = card.trim().to_owned();
+    if card.is_empty() {
+        return Ok(Ok(None));
+    }
+    let port = Arc::clone(port);
+    match tokio::task::spawn_blocking(move || port.card_holder(&card)).await {
+        Ok(Ok(Some(holder))) => Ok(Ok(Some(holder))),
+        Ok(Ok(None)) => Ok(Err(SuggestionRefusal::UnknownPatron)),
+        Ok(Err(_)) | Err(_) => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    }
+}
+
+/// `GET /equipe/aquisicao/sugestoes/nova` (item 12).
+pub(crate) async fn new_form(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(params): Query<StaffFormParams>,
+) -> Response {
+    let (session, port) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    let card = match card_of(&state, params.leitor).await {
+        Ok(card) => card,
+        Err(response) => return response,
+    };
+    let holder = match holder_of(&port, &card).await {
+        Ok(found) => found.ok().flatten(),
+        Err(response) => return response,
+    };
+    let t = &state.inner.i18n;
+    let page = StaffPage {
+        fields: SuggestionFields {
+            branch: holder.as_ref().map(|holder| holder.branch),
+            ..SuggestionFields::default()
+        },
+        card,
+        holder,
+        notice: (params.aviso.as_deref() == Some("salva"))
+            .then(|| ok(t.get("staff-suggestion-saved"))),
+        duplicate: None,
+        status: StatusCode::OK,
+    };
+    staff_page(&state, &session, port, page).await
+}
+
+/// The checks of item 12 before the writer: the fields and an identical suggestion of the
+/// same patron; the limits are the OPAC's only.
+async fn staff_checked(
+    port: &Arc<dyn PurchaseSuggestions>,
+    typed: SuggestionFields,
+    holder: Option<&CardHolder>,
+) -> Result<Result<SuggestionFields, SuggestionRefusal>, Response> {
+    let fields = match checked_fields(typed) {
+        Ok(fields) => fields,
+        Err(refusal) => return Ok(Err(refusal)),
+    };
+    let Some(holder) = holder else {
+        return Ok(Ok(fields));
+    };
+    let port = Arc::clone(port);
+    let patron = holder.patron;
+    let Ok(Ok(own)) = tokio::task::spawn_blocking(move || port.own(patron)).await else {
+        return Err(StatusCode::SERVICE_UNAVAILABLE.into_response());
+    };
+    Ok(
+        match own.iter().find(|old| identical(&fields, &old.fields)) {
+            Some(same) => Err(SuggestionRefusal::Identical(same.id)),
+            None => Ok(fields),
+        },
+    )
+}
+
+/// `POST /equipe/aquisicao/sugestoes/nova` (item 12).
+pub(crate) async fn create(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Form(form): Form<TypedSuggestion>,
+) -> Response {
+    let (session, port) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &form.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let card = form.cartao.clone().unwrap_or_default();
+    let (typed, unreadable) = form.typed();
+    let t = &state.inner.i18n;
+    let refused_page = |fields, holder, refusal| StaffPage {
+        fields,
+        card: card.clone(),
+        holder,
+        notice: Some(refused(refusal_text(t, refusal))),
+        duplicate: None,
+        status: StatusCode::UNPROCESSABLE_ENTITY,
+    };
+    let holder = match holder_of(&port, &card).await {
+        Ok(Ok(holder)) => holder,
+        Ok(Err(refusal)) => {
+            let page = refused_page(typed, None, refusal);
+            return staff_page(&state, &session, port, page).await;
+        }
+        Err(response) => return response,
+    };
+    if let Some(refusal) = unreadable {
+        let page = refused_page(typed, holder, refusal);
+        return staff_page(&state, &session, port, page).await;
+    }
+    let mut fields = match staff_checked(&port, typed.clone(), holder.as_ref()).await {
+        Ok(Ok(fields)) => fields,
+        Ok(Err(refusal)) => {
+            let page = refused_page(typed, holder, refusal);
+            return staff_page(&state, &session, port, page).await;
+        }
+        Err(response) => return response,
+    };
+    fields.branch = fields
+        .branch
+        .or(holder.as_ref().map(|holder| holder.branch));
+    if form.confirmar.is_none() {
+        match duplicate(&state, &fields).await {
+            Ok(None) => {}
+            Ok(Some(found)) => {
+                let page = StaffPage {
+                    fields,
+                    card,
+                    holder,
+                    notice: None,
+                    duplicate: Some(found),
+                    status: StatusCode::OK,
+                };
+                return staff_page(&state, &session, port, page).await;
+            }
+            Err(response) => return response,
+        }
+    }
+    let new = NewSuggestion {
+        patron: holder.as_ref().map(|holder| holder.patron),
+        fields: fields.clone(),
+        instance: None,
+        today: today(&state),
+        limits: None,
+    };
+    let actor = session.identity.id;
+    let writer = Arc::clone(&port);
+    match tokio::task::spawn_blocking(move || writer.create(Some(actor), new)).await {
+        Ok(Ok(Ok(_))) => {
+            Redirect::to("/equipe/aquisicao/sugestoes/nova?aviso=salva").into_response()
+        }
+        Ok(Ok(Err(refusal))) => {
+            let page = refused_page(fields, holder, refusal);
+            staff_page(&state, &session, port, page).await
+        }
+        Ok(Err(_)) | Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
+    }
 }
