@@ -1,6 +1,6 @@
 # Advanced catalog search
 
-> Status: task 9.10, part a, in four steps: a1 (filters: OR inside a facet and a year range), a2 (rows and sort, in two PRs: rows first), a3 (the screen, in two PRs: the panel that works without script, then the script that keeps one state), a4 (oracle proof and benchmark); part b in six: b1 (name and series fields), b2 (audience, literary form and supplementary content), b3 (language of the original, location and collection), b4 ("available now"), b5 (the OPAC: its search, then its panel), b6 (oracle proof and benchmark). Based on the [study](../../architecture/advanced-search-study.md) Paulo approved on 2026-12-06 (PR #494), [doc 03](../../architecture/03-reconstruction-strategy.md) row 9.10, [search](search.md), [facets](facets.md) and [listing](listing.md). Part c gets its own section when it starts.
+> Status: task 9.10, part a, in four steps: a1 (filters: OR inside a facet and a year range), a2 (rows and sort, in two PRs: rows first), a3 (the screen, in two PRs: the panel that works without script, then the script that keeps one state), a4 (oracle proof and benchmark); part b in six: b1 (name and series fields), b2 (audience, literary form and supplementary content), b3 (language of the original, location and collection), b4 ("available now"), b5 (the OPAC: its search, then its panel), b6 (oracle proof and benchmark); part c in eight (see its section). Based on the [study](../../architecture/advanced-search-study.md) Paulo approved on 2026-12-06 (PR #494), [doc 03](../../architecture/03-reconstruction-strategy.md) row 9.10, [search](search.md), [facets](facets.md) and [listing](listing.md).
 
 ## 1. Behavior
 
@@ -136,6 +136,57 @@ Evidence for the panel's layout (item 14, revised twice on 2026-12-06: Paulo fou
 
 - `elzevir-web` (`tests/staff_catalog.rs`): a chosen subject shows checked in its menu; a group is a menu whose summary counts what is chosen; the years are in the footer with their badge; a group without values in the search is left out.
 - Browser check on a fictional catalog with Items (Playwright, not kept): the staff and OPAC panels on the desktop, light and dark, with a menu open, and at 390 px, with no horizontal scroll and no script error; opening a second menu closes the first, and `Esc` closes the menu and leaves the panel open; screenshots in `/mnt/project-files/elzevir-advanced-search/panel-v3/`.
+
+### Part c: staff extras (approved to start on 2026-12-06)
+
+Part c comes in eight steps, one PR each: c1 (item status and acquisition date), c2 (call number and acquisition sorts), c3 (Koha's search and record addresses), c4 (saved searches), c5 (browse headings), c6 (spelling suggestion), c7 (the API) and c8 (oracle proof and benchmark).
+
+#### Item status and acquisition date (step c1)
+
+45. **Item status** (`Situação do exemplar`) is a new staff facet, `item_status`. Its values are the OPAC's item statuses ([search and record](../opac/search-and-record.md) item 7), without `available`, which is item 32's: `on_loan`, `in_transit`, `on_hold_shelf`, `lost`, `withdrawn`, `damaged`, `restricted` and `not_for_loan`. An Instance has a value while one of its Items has that status, so one Instance can have several. The facet is staff only, like the deposit facet: the OPAC ignores it in the address and never counts it. Koha: `catalogue/itemsearch.pl` (`onloan`, `itemlost`, `withdrawn`, `damaged`, `notforloan`), a separate page there and a panel group here.
+46. The index follows the statuses as it follows availability (item 33): the same triggers note the Instance, and the same reindex effect rewrites it.
+47. **Acquisition date** (`acquired_from`, `acquired_to`, `YYYY-MM-DD`) keeps the families with an Item acquired in the range, ends included. One end alone means "from" or "until". An Item's date is its acquisition date (`952 $d` at the boundary) when it reads as a calendar date. A date that does not read, such as free text from an older system, takes part in no range. A start after the end swaps the two. Staff only, beside the years in the panel's footer, with its own chip and badge. Koha: the `acqdate` index (`952 $d`, `Date-of-acquisition`).
+48. The index keeps each Item's date as a number (`20250324`) in a multi-valued field, so a range is one query.
+
+#### Call number and acquisition sorts (step c2)
+
+49. Four more orders, staff only: `call-number` and `call-number-desc` (the shelf key of the first Item's call number, as the inventory reads call numbers, with Dewey numbers in numeric order), and `acquired` and `acquired-desc` (by the oldest Item's acquisition date ascending, by the newest one descending). Instances without the value come last both ways. Ties keep the Instance order (item 10). Koha: `call_number_asc` and `call_number_dsc` (`1=8007`, `cn-sort`) and `acqdate_asc` and `acqdate_dsc` (`1=32`) in `resort_form.inc` and `C4::Search::getRecords`.
+50. The OPAC ignores the four in its address and keeps its default order.
+
+#### Koha's search and record addresses (step c3)
+
+51. A library that switches from Koha keeps its bookmarks, printed QR codes and links from other sites. `GET /cgi-bin/koha/opac-search.pl` answers `303 See Other` to `/search` with the equivalent search:
+   - `idx` and `q` become rows in order, and `op` the operators. The indexes map to fields: `kw` (or none) is any field, `ti` title, `au` author, `pn` person, `cpn` organization, `cfn` meeting, `se` series, `su` subject, `pb` publisher, `pl` place, `nt` note, `nb`, `ns` and `ident` identifier, `callnum` call number, `bc` barcode.
+   - The suffix `,phr` becomes the phrase mode, `,ext` exact and `,wrdl` all words. An unknown index is any field.
+   - `limit` becomes filters: `ln,rtrn` language, `language-original` original language, `aud` audience, `fic` and `bio` genre and form, `ctype` supplementary content, `mc-loc`, `mc-ccode` and `branch` (also `holdingbranch`, `homebranch`) the location, collection and branch of the switch's Koha codes, and `available` availability. A `limit` without an equivalent (such as `mc-itype`, since Elzevir has no item types) is dropped.
+   - `limit-yr` (`1990`, `1990-2000`, `-2000`, `1990-`) becomes the years, and `sort_by` the order: `pubdate_dsc` is `date`, `title_az` is `title`, `relevance` is relevance, and so on. An order with no OPAC equivalent is dropped.
+   - The result is the OPAC's search, so a staff-only field or filter never reaches it.
+52. `GET /cgi-bin/koha/opac-detail.pl?biblionumber=N` (also `opac-MARCdetail.pl` and `opac-ISBDdetail.pl`) answers `303` to the record page of the Instance the switch brought from that biblionumber. A number the switch did not bring answers `404` with the OPAC's not-found page. Staff addresses (`/cgi-bin/koha/catalogue/detail.pl`, `catalogue/search.pl`) do the same for a signed-in staff member, towards the staff catalog.
+53. The translation is one pure function from Koha's parameters to Elzevir's, shared by step c4's switch.
+
+#### Saved searches (step c4)
+
+54. **Save search** (`Salvar busca`) in the panel's footer saves the search shown under a name, up to 100 characters and unique without regard to case. The saved form is the search's address parameters (rows, filters, years, acquisition dates, order), up to 2,000 characters. Saved searches belong to the library, like saved lists ([batch](batch.md) item 18). A staff member with cataloguing permission saves, renames and deletes them; every staff member uses them.
+55. The "Saved lists" menu of the strip gains a "Saved searches" part. Choosing one opens the listing with its parameters, and the panel shows them, so it can be changed and saved again under the same name or a new one.
+56. Persistence: a migration with the table `saved_searches`, written only through the command `catalog.change_saved_search` (create, rename, replace, delete), recorded in `audit_log`. It does not count as touching a record.
+57. Koha switch: each row of Koha's `search_filters` with `staff_client` becomes a saved search, its `query` and `limits` read by item 53's translation. The oracle copy has none (`SavedSearchFilters` is off), so the switch is proven with fictional rows. Rows that are only for the OPAC are reported and skipped: the OPAC has no saved searches.
+
+#### Browse headings (step c5)
+
+58. **Browse** (`Navegar`) is a mode of row 1 for `title`, `author`, `subject` and `series`. Instead of searching, it lists the field's headings in alphabetical order from the typed text, 20 per page, each with how many Instances carry it. "Previous" and "Next" move along the list. Choosing a heading searches that field in the exact mode (item 42). Headings compare without accents, case or punctuation, as the exact mode does, and show in the form most Instances use. Koha: `scan=1` in `catalogue/search.pl` and `C4::Search::getRecords` (Zebra scan with each term's occurrences).
+59. The index keeps each heading in a term field after its field's name, so a page is a walk along the sorted terms from the typed key.
+
+#### Spelling suggestion (step c6)
+
+60. When a search with words finds no family, the list says "Did you mean …?" with a corrected search. Each word that the index does not hold is replaced by the index word within the approximate mode's distance (item 42) that most Instances carry. The suggestion shows only when the corrected search finds something. This works in the staff listing and the OPAC, and in each row's field. Koha's `OPACdidyoumean` suggests authorities, not spellings, so this is new (search is a room-for-improvement area).
+
+#### The API (step c7)
+
+61. `GET /api/v1/search` accepts the OPAC's advanced parameters (rows, modes, operators, filters, years, order), with the same limits and the same answer, and the OpenAPI contract in [api](../opac/api.md) names them. The API never accepts a staff-only field, filter or order.
+
+#### Proof of part c (step c8)
+
+62. Part c is proven like part b (item 44), on a fictional catalog with Items in the oracle. The recording covers acquisition date ranges and the two acquisition orders from Koha's staff search, call number order, item statuses compared with `itemsearch.pl`, and the redirects of step c3 replayed from recorded Koha OPAC addresses. The OPAC bench gains a status filter, an acquisition range, a call number order and a browse page.
 
 ## 2. Origin in Koha
 
