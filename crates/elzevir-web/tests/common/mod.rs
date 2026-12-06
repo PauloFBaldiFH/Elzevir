@@ -649,7 +649,8 @@ impl elzevir_app::items::ItemGridSource for ItemGrid {
     }
 }
 
-/// Item 3 with one note of custodial history; every other entity unknown.
+/// Item 3 with one note of custodial history and a binding note; every other entity
+/// unknown.
 pub(crate) struct Statements;
 
 impl elzevir_app::catalog::StatementReader for Statements {
@@ -670,13 +671,29 @@ impl elzevir_app::catalog::StatementReader for Statements {
         }
         Ok(Description {
             classes: Vec::new(),
-            statements: vec![Statement {
-                property: "custodialHistory".to_owned(),
-                value: Value::Literal {
-                    text: "Doação da família Baldi".to_owned(),
-                    language: None,
+            statements: vec![
+                Statement {
+                    property: "custodialHistory".to_owned(),
+                    value: Value::Literal {
+                        text: "Doação da família Baldi".to_owned(),
+                        language: None,
+                    },
                 },
-            }],
+                Statement {
+                    property: "note".to_owned(),
+                    value: Value::Resource(elzevir_domain::statement::Resource {
+                        class: "Note".to_owned(),
+                        label: Some("Lombada restaurada".to_owned()),
+                        statements: vec![Statement {
+                            property: "noteType".to_owned(),
+                            value: Value::Literal {
+                                text: "binding".to_owned(),
+                                language: None,
+                            },
+                        }],
+                    }),
+                },
+            ],
         })
     }
 

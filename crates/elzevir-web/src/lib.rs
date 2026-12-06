@@ -27,6 +27,7 @@ mod contents_shown;
 mod creating;
 mod credit_receipt;
 mod described;
+mod detail_lines;
 mod draft_station;
 mod due_notices;
 mod duplicates;
@@ -569,6 +570,7 @@ pub fn router(state: AppState) -> Router {
         .route("/equipe/acervo/lote/exemplares", post(batch::change_items))
         .route("/equipe/acervo/listas", post(batch::change_list))
         .merge(suggesting::routes())
+        .merge(detail_lines::routes())
         .route("/equipe/acervo/isbn", get(editing::check_isbn_field))
         .route(
             "/equipe/acervo/inventario",
