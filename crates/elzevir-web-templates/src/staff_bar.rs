@@ -23,6 +23,20 @@ pub struct StaffBar<'a> {
     pub modules: Vec<BarLink>,
     /// The screens that exist today, listed in the drawer under the modules.
     pub tools: Vec<BarLink>,
+    /// The search the bar holds on the catalog; empty elsewhere.
+    pub search: BarSearch,
+}
+
+/// On the catalog, the bar as row 1 of the advanced search
+/// (docs/specs/catalog/advanced-search.md, items 12 and 14).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct BarSearch {
+    /// Row 1's text.
+    pub query: String,
+    /// Row 1's field as the bar names it ("in Title"), when it is not "any".
+    pub field: Option<String>,
+    /// The rest of the search as hidden fields, so a search from the bar keeps it.
+    pub kept: Vec<(String, String)>,
 }
 
 impl StaffBar<'_> {

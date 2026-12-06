@@ -27,16 +27,22 @@
     </fieldset>
     <div class="advanced-groups">
       {% for group in panel.groups %}{% if !group.options.is_empty() %}
-      <fieldset class="advanced-group" data-facet="{{ group.name }}">
-        <legend>{{ t.get(group.title_key) }}</legend>
+      <details class="advanced-group" data-facet="{{ group.name }}" open>
+        <summary>{{ t.get(group.title_key) }} <span class="advanced-chosen"{% if group.chosen() == 0 %} hidden{% endif %}>{{ group.chosen() }}</span></summary>
+        <fieldset>
+        <legend class="visually-hidden">{{ t.get(group.title_key) }}</legend>
         {% for option in group.options %}<label><input type="checkbox" name="f" value="{{ option.value }}" data-label="{{ t.get(group.title_key) }}: {{ option.label }}"{% if option.checked %} checked{% endif %}> {{ option.label }} <span class="facet-count">{{ option.families }}</span></label>{% endfor %}
-      </fieldset>
+        </fieldset>
+      </details>
       {% endif %}{% endfor %}
-      <fieldset class="advanced-group advanced-years">
-        <legend>{{ t.get("facet-years") }}</legend>
+      <details class="advanced-group advanced-years" open>
+        <summary>{{ t.get("facet-years") }} <span class="advanced-chosen"{% if panel.year_from.is_empty() && panel.year_to.is_empty() %} hidden{% endif %}>1</span></summary>
+        <fieldset>
+        <legend class="visually-hidden">{{ t.get("facet-years") }}</legend>
         <label>{{ t.get("advanced-year-from") }} <input type="number" name="year_from" min="1000" max="2999" inputmode="numeric" value="{{ panel.year_from }}"></label>
         <label>{{ t.get("advanced-year-to") }} <input type="number" name="year_to" min="1000" max="2999" inputmode="numeric" value="{{ panel.year_to }}"></label>
-      </fieldset>
+        </fieldset>
+      </details>
     </div>
     {% for kept in panel.hidden %}<input type="hidden" name="{{ kept.name }}" value="{{ kept.value }}" data-label="{{ kept.label }}">{% endfor %}
     <div class="advanced-actions">
@@ -44,7 +50,7 @@
       <span class="advanced-families muted" role="status">{% if let Some(text) = panel.families_text(t) %}{{ text }}{% endif %}</span>
       <a class="advanced-clear" href="{{ panel.clear_url }}">{{ t.get("advanced-clear") }}</a>
       <a class="advanced-close" href="{{ panel.close_url }}">{{ t.get("advanced-close") }} <kbd>Esc</kbd></a>
-      <button type="submit" class="advanced-submit">{{ t.get("advanced-search") }}</button>
+      <button type="submit" class="advanced-submit"><span class="advanced-submit-wide">{{ t.get("advanced-search") }}</span><span class="advanced-submit-phone">{% if let Some(text) = panel.show_text(t) %}{{ text }}{% else %}{{ t.get("advanced-search") }}{% endif %}</span></button>
     </div>
   </form>
 </section>

@@ -99,7 +99,7 @@ pub use opac_account::{
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
-pub use staff_bar::{BarLink, BarScope, ScopeKind, StaffBar};
+pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};

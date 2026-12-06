@@ -169,6 +169,7 @@ fn script_labels(t: &I18n) -> Vec<(&'static str, String)> {
         ("row-not", text("search-row-not")),
         ("years", t.get("facet-years")),
         ("clear", t.get("facet-clear")),
+        ("bar-field", t.get_with("bar-field", "field", "{field}")),
         ("years-from", year("facet-years-from")),
         ("years-until", year("facet-years-until")),
     ]
@@ -209,7 +210,8 @@ const fn sort_key(sort: Sort) -> &'static str {
 
 /// `GET /equipe/acervo/contagem?…`: the family total and the value counts of the search
 /// the panel holds, with the same parameters as the listing, for the panel's live count
-/// (item 15). JSON: `{"families": 8, "families_text": "8 families", "facets":
+/// (item 15), and the phone sheet's button (item 18). JSON: `{"families": 8,
+/// "families_text": "8 families", "show_text": "Show 8 families", "facets":
 /// {"language": {"por": 6}}}`.
 pub(crate) async fn count(
     State(state): State<AppState>,
@@ -239,13 +241,13 @@ pub(crate) async fn count(
             (facet.name().to_owned(), Value::Object(values))
         })
         .collect();
-    let families_text = state.inner.i18n.get_numbers(
-        "facet-families",
-        &[("count", u64::try_from(counts.families).unwrap_or(u64::MAX))],
-    );
+    let number = [("count", u64::try_from(counts.families).unwrap_or(u64::MAX))];
+    let families_text = state.inner.i18n.get_numbers("facet-families", &number);
+    let show_text = state.inner.i18n.get_numbers("advanced-show", &number);
     Json(json!({
         "families": counts.families,
         "families_text": families_text,
+        "show_text": show_text,
         "facets": facets,
     }))
     .into_response()
