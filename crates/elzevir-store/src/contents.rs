@@ -7,8 +7,8 @@ use elzevir_app::content_images::{ContentImage, ImageId};
 use elzevir_app::contents::{
     BlockBranches, BlockPlace, Content, ContentAudience, ContentCommand, ContentDates,
     ContentDraft, ContentError, ContentId, ContentKind, ContentLibrary, ContentOutput,
-    ContentReader, ContentRefusal, ContentText, ContentTitle, MAX_CONTENTS, Position,
-    display_order,
+    ContentReader, ContentRefusal, ContentText, ContentTitle, MAX_CONTENTS, PageLinks, PageState,
+    Position, display_order,
 };
 use elzevir_app::page_address::PageSlug;
 use elzevir_app::staff::StaffId;
@@ -24,7 +24,7 @@ use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 const COLUMNS: &str = "contents.id, contents.kind, contents.title, contents.body,
      contents.audience, contents.branch_id, contents.published_on, contents.expires_on,
      contents.position, staff_accounts.login, contents.updated_at, contents.row_version,
-     contents.place, contents.slug
+     contents.place, contents.slug, contents.state, contents.on_home, contents.in_footer
      FROM contents LEFT JOIN staff_accounts ON staff_accounts.id = contents.author_id";
 
 fn refused(refusal: ContentRefusal) -> CommandFailed<WriteRefusal> {
@@ -67,12 +67,13 @@ pub(crate) fn apply(
             };
             rename(connection, *id, slug.as_ref())?;
             let (published, expires) = days(draft.dates);
+            let (state, on_home, in_footer) = page_columns(draft.dates);
             connection
                 .execute(
                     "UPDATE contents SET kind = ?1, title = ?2, body = ?3, audience = ?4,
                          branch_id = ?5, published_on = ?6, expires_on = ?7, position = ?8,
                          author_id = ?9, updated_at = ?10, row_version = row_version + 1,
-                         place = ?12, slug = ?13
+                         place = ?12, slug = ?13, state = ?14, on_home = ?15, in_footer = ?16
                      WHERE id = ?11",
                     params![
                         draft.dates.kind().as_str(),
@@ -87,12 +88,20 @@ pub(crate) fn apply(
                         at.as_second(),
                         id.0,
                         place(draft.dates),
-                        slug.as_ref().map(PageSlug::as_str)
+                        slug.as_ref().map(PageSlug::as_str),
+                        state,
+                        on_home,
+                        in_footer
                     ],
                 )
                 .map_err(StoreError::from)?;
             ContentOutput::Done
         }
+        ContentCommand::SetPageState {
+            id,
+            row_version,
+            state,
+        } => set_page_state(connection, *id, *row_version, *state)?,
         ContentCommand::Remove { id, row_version } => {
             if stored_version(connection, *id)? != *row_version {
                 return Err(refused(ContentRefusal::Stale));
@@ -113,6 +122,31 @@ pub(crate) fn apply(
         }
     };
     Ok(WriteOutput::Content(output))
+}
+
+/// Publishes a page or returns it to draft, changing nothing else (page-builder.md,
+/// item 7).
+fn set_page_state(
+    connection: &Connection,
+    id: ContentId,
+    row_version: i64,
+    state: PageState,
+) -> Result<ContentOutput, CommandFailed<WriteRefusal>> {
+    if stored_version(connection, id)? != row_version {
+        return Err(refused(ContentRefusal::Stale));
+    }
+    // Only a page has a state; any other content is no page to publish.
+    let changed = connection
+        .execute(
+            "UPDATE contents SET state = ?1, row_version = row_version + 1
+             WHERE id = ?2 AND kind = 'page'",
+            params![state.as_str(), id.0],
+        )
+        .map_err(StoreError::from)?;
+    if changed == 0 {
+        return Err(refused(ContentRefusal::NotFound));
+    }
+    Ok(ContentOutput::Done)
 }
 
 fn create(
@@ -138,11 +172,13 @@ fn create(
         ContentKind::News | ContentKind::Block => None,
     };
     let (published, expires) = days(draft.dates);
+    let (state, on_home, in_footer) = page_columns(draft.dates);
     connection
         .execute(
             "INSERT INTO contents (kind, title, body, audience, branch_id, published_on,
-                 expires_on, position, author_id, updated_at, place, slug)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                 expires_on, position, author_id, updated_at, place, slug, state, on_home,
+                 in_footer)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
             params![
                 draft.dates.kind().as_str(),
                 draft.title.as_str(),
@@ -155,7 +191,10 @@ fn create(
                 author.0,
                 at.as_second(),
                 place(draft.dates),
-                slug.as_ref().map(PageSlug::as_str)
+                slug.as_ref().map(PageSlug::as_str),
+                state,
+                on_home,
+                in_footer
             ],
         )
         .map_err(StoreError::from)?;
@@ -311,7 +350,24 @@ pub(crate) fn days(dates: ContentDates) -> (Option<String>, Option<String>) {
             Some(published.to_string()),
             expires.map(|day| day.to_string()),
         ),
-        ContentDates::Page | ContentDates::Block(_) => (None, None),
+        ContentDates::Page { first, last, .. } => (
+            first.map(|day| day.to_string()),
+            last.map(|day| day.to_string()),
+        ),
+        ContentDates::Block(_) => (None, None),
+    }
+}
+
+/// A page's `state`, `on_home` and `in_footer`; news and blocks have none
+/// (page-builder.md, item 6).
+pub(crate) fn page_columns(
+    dates: ContentDates,
+) -> (Option<&'static str>, Option<bool>, Option<bool>) {
+    match dates {
+        ContentDates::Page { state, links, .. } => {
+            (Some(state.as_str()), Some(links.home), Some(links.footer))
+        }
+        ContentDates::News { .. } | ContentDates::Block(_) => (None, None, None),
     }
 }
 
@@ -319,7 +375,7 @@ pub(crate) fn days(dates: ContentDates) -> (Option<String>, Option<String>) {
 pub(crate) fn place(dates: ContentDates) -> Option<&'static str> {
     match dates {
         ContentDates::Block(place) => Some(place.as_str()),
-        ContentDates::News { .. } | ContentDates::Page => None,
+        ContentDates::News { .. } | ContentDates::Page { .. } => None,
     }
 }
 
@@ -372,7 +428,19 @@ fn dates(row: &Row<'_>) -> rusqlite::Result<ContentDates> {
             .transpose()
     };
     match ContentKind::from_name(&kind) {
-        Some(ContentKind::Page) => Ok(ContentDates::Page),
+        Some(ContentKind::Page) => {
+            let state: Option<String> = row.get(14)?;
+            let state = state
+                .as_deref()
+                .and_then(PageState::from_name)
+                .ok_or_else(|| unexpected(14, format!("unexpected page state `{state:?}`")))?;
+            let links = PageLinks {
+                home: row.get::<_, Option<bool>>(15)?.unwrap_or(false),
+                footer: row.get::<_, Option<bool>>(16)?.unwrap_or(false),
+            };
+            ContentDates::page(state, day(6)?, day(7)?, links)
+                .map_err(|error| unexpected(7, error.to_string()))
+        }
         Some(ContentKind::Block) => {
             let place: Option<String> = row.get(12)?;
             place

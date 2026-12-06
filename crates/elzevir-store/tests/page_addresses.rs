@@ -64,7 +64,7 @@ fn create(
     typed: Option<PageSlug>,
 ) -> Result<ContentId, ContentError> {
     let command = ContentCommand::Create {
-        draft: draft(title, ContentDates::Page),
+        draft: draft(title, ContentDates::listed_page()),
         slug: typed,
         author: EDITOR,
         at: at(),
@@ -87,7 +87,7 @@ fn rename(
         ContentCommand::Update {
             id,
             row_version,
-            draft: draft(title, ContentDates::Page),
+            draft: draft(title, ContentDates::listed_page()),
             slug: typed,
             author: EDITOR,
             at: at(),

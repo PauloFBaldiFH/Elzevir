@@ -427,7 +427,15 @@ fn covers(values: &mut Values) -> Option<Vec<String>> {
             values.place(name);
         }
     }
-    (sources.len() < COVER_PREFERENCES.len()).then_some(sources)
+    if sources.len() == COVER_PREFERENCES.len() {
+        return None;
+    }
+    // Koha has no Internet Archive switch: it stays on beside the sources Koha had on,
+    // and off with them when Koha had none (covers.md, item 34).
+    if !sources.is_empty() {
+        sources.push(OutsideSource::InternetArchive.as_str().to_owned());
+    }
+    Some(sources)
 }
 
 /// `[opac]` as Koha had password recovery and self-registration, with what to review.
@@ -929,10 +937,14 @@ mod tests {
         let toml = table(&config.toml);
         assert_eq!(
             toml["covers"]["sources"],
-            toml::Value::Array(vec!["open_library".into(), "amazon".into()])
+            toml::Value::Array(vec![
+                "open_library".into(),
+                "amazon".into(),
+                "internet_archive".into()
+            ])
         );
         assert_eq!(config.report.placed.len(), 3);
-        assert_eq!(config.report.cover_sources, Some(2));
+        assert_eq!(config.report.cover_sources, Some(3));
         // The staff interface's own Amazon switch goes to review, not to sources.
         assert_eq!(config.report.legacy, ["AmazonCoverImages"]);
         // None on: written empty, and reported.

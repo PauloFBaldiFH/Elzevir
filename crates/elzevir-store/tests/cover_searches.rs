@@ -10,7 +10,9 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::cover_lookup::FoundCover;
 use elzevir_app::cover_lookup::search::{SearchCandidates, Searched};
-use elzevir_app::covers::{CoverCommand, CoverLibrary, CoverOutput, CoverSource, prepare};
+use elzevir_app::covers::{
+    ArchiveIdentifier, CoverCommand, CoverLibrary, CoverOutput, CoverSource, prepare,
+};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -227,4 +229,41 @@ fn a_changed_value_lifts_the_block_and_a_cover_sent_meanwhile_wins() {
         ),
         0
     );
+}
+
+#[test]
+fn an_archive_cover_keeps_its_identifier_and_the_database_checks_it() {
+    let (_dir, store, db) = institution();
+    let now = at(1_800_000_000);
+    let tales = store.search_candidates(None, 10).unwrap()[0]
+        .due(now)
+        .unwrap();
+    let identifier = ArchiveIdentifier::parse("contosdeexemplo00silv").unwrap();
+    let kept = keep(
+        &store,
+        vec![Searched {
+            instance: TALES,
+            fingerprint: tales.fingerprint(),
+            found: Some(FoundCover::Kept {
+                cover: Box::new(prepare(&png()).unwrap()),
+                source: CoverSource::InternetArchive {
+                    identifier: identifier.clone(),
+                },
+            }),
+        }],
+        now,
+    );
+    assert_eq!(kept, 1);
+    let covers = store.covers(TALES).unwrap();
+    assert_eq!(
+        covers[0].source,
+        CoverSource::InternetArchive { identifier }
+    );
+    for refused in [
+        "UPDATE covers SET archive_identifier = 'a/../b'",
+        "UPDATE covers SET archive_identifier = NULL",
+        "UPDATE covers SET source = 'local'",
+    ] {
+        assert!(db.execute(refused, []).is_err(), "{refused}");
+    }
 }

@@ -1808,6 +1808,18 @@ main:has(.content-form) { max-width: 52rem; }
 .contents-status.status-published { background: var(--elzevir-color-available-bg); color: var(--elzevir-color-available-text); }
 .contents-status.status-scheduled { background: var(--elzevir-color-in-transit-bg); color: var(--elzevir-color-in-transit-text); }
 .contents-status.status-expired { background: var(--elzevir-color-out-bg); color: var(--elzevir-color-out-text); }
+.contents-status.status-draft { background: var(--elzevir-color-soft); color: var(--elzevir-color-text); border: 1px dashed var(--elzevir-color-border-strong); }
+.contents-window { display: block; margin-top: 2px; }
+.content-reach { margin: 0 0 16px; padding: 10px 14px; border-left: 3px solid var(--elzevir-color-primary); background: var(--elzevir-color-surface); border-radius: 6px; }
+.content-reach p { margin: 0; }
+.content-reach p + p { margin-top: 4px; }
+.content-links { margin: 16px 0 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; display: grid; gap: 4px; }
+.content-links legend { font-weight: 700; padding: 0 4px; }
+.content-links label { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.content-links .form-hint { margin: 0 0 6px 26px; }
+.content-unpublish { margin: 16px 0 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.footer-links ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.footer-links a { color: var(--elzevir-color-text); }
 .contents-back { margin: 0 0 6px; font-size: 0.9rem; }
 .content-form form { display: grid; gap: 6px; }
 .content-form input[type=text], .content-form textarea, .content-form select, .content-form input[type=date], .content-form input[type=number] { padding: 8px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; min-width: 0; }
@@ -1995,11 +2007,17 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 .serial-rule:has(input[value=per-unit]:checked) .serial-every, .serial-rule:has(input[value=every]:checked) .serial-per-unit { display: none; }
 /* Serial numbering patterns (docs/specs/serials/frequencies-and-patterns.md, item 18). */
 .serial-admin textarea { font-family: inherit; font-size: inherit; }
-.content-form input.serial-formula { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-.serial-placeholders:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 4px; }
-.serial-placeholders .form-hint { margin: 0 4px 0 0; }
-.serial-chip { padding: 3px 9px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 999px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; cursor: pointer; }
-.serial-chip:hover { border-color: var(--elzevir-color-primary); }
+.serial-builder { margin: 10px 0 0; padding: 10px 14px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 8px; min-width: 0; }
+.serial-builder legend { font-weight: 600; padding: 0 4px; }
+.serial-builder > .form-hint { margin: 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.serial-builder-head, .serial-part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
+.serial-builder-head { font-size: 0.85rem; font-weight: 600; }
+.serial-part label { display: block; min-width: 0; }
+.serial-part input, .serial-part select, .serial-tail input { width: 100%; box-sizing: border-box; }
+.serial-tail { display: grid; gap: 3px; font-size: 0.85rem; font-weight: 600; max-width: calc((100% - 8px) * 1 / 2.4); }
+.serial-formula-line { margin: 2px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.serial-formula-line code { color: var(--elzevir-color-text); }
+@media (max-width: 560px) { .serial-tail { max-width: none; } }
 .serial-counters { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 10px; margin-top: 12px; }
 .serial-counter { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 8px; align-content: start; min-width: 0; }
 .serial-counter legend { font-weight: 600; padding: 0 4px; }

@@ -10,7 +10,10 @@ use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::{FoundCover, MAX_ANSWER_BYTES, REMEMBER, RunStop, first_isbn, open_library_cover};
+use super::{
+    FoundCover, MAX_ANSWER_BYTES, OutsideSource, REMEMBER, RunStop, first_isbn, open_library_cover,
+};
+use crate::covers::{ArchiveIdentifier, CoverSource, prepare};
 use crate::listing::sort_key;
 
 /// The four values an Instance is searched by, each folded to lowercase without accents
@@ -258,6 +261,151 @@ pub fn open_library_search(
         Some(number) => open_library_cover(fetch, number),
         None => Ok(None),
     }
+}
+
+/// The Internet Archive search for the books (`mediatype:texts`) that match `key`
+/// (spec, item 32): the title as a phrase, every word of three letters or more of the
+/// contributor and of the publisher, and the year.
+#[must_use]
+pub fn internet_archive_search_url(key: &SearchKey) -> String {
+    let words = |text: &str| {
+        text.split(' ')
+            .filter(|word| word.chars().count() >= 3)
+            .collect::<Vec<_>>()
+            .join(" AND ")
+    };
+    let mut query = format!("title:(\"{}\")", key.title);
+    for (field, value) in [("creator", &key.author), ("publisher", &key.publisher)] {
+        let words = words(value);
+        if !words.is_empty() {
+            // Writing to a `String` cannot fail.
+            let _written = write!(query, " AND {field}:({words})");
+        }
+    }
+    let _written = write!(query, " AND year:{} AND mediatype:texts", key.year);
+    format!(
+        "https://archive.org/advancedsearch.php?q={}&fl%5B%5D=identifier&fl%5B%5D=title\
+         &fl%5B%5D=publisher&fl%5B%5D=year&rows=2&output=json",
+        query_value(&query)
+    )
+}
+
+/// The texts of a field the Archive gives as one string, a list of strings or a number.
+fn texts(value: Option<&serde_json::Value>) -> Vec<String> {
+    match value {
+        Some(serde_json::Value::String(text)) => vec![text.clone()],
+        Some(serde_json::Value::Number(number)) => vec![number.to_string()],
+        Some(serde_json::Value::Array(values)) => {
+            values.iter().flat_map(|value| texts(Some(value))).collect()
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// The identifier of the one item an Internet Archive answer gives for `key`, when there
+/// is exactly one and its title and year equal `key`'s and one of its publishers holds
+/// `key`'s publisher as whole words, since the Archive writes the place before it
+/// ("São Paulo : Editora Exemplo") (spec, item 32 and edge case 25).
+///
+/// # Errors
+/// [`RunStop::Unreadable`] when the answer is not a search answer.
+pub fn internet_archive_item(
+    body: &[u8],
+    key: &SearchKey,
+) -> Result<Option<ArchiveIdentifier>, RunStop> {
+    #[derive(Deserialize)]
+    struct Answer {
+        response: Response,
+    }
+    #[derive(Deserialize)]
+    #[serde(rename_all = "camelCase")]
+    struct Response {
+        num_found: u64,
+        docs: Vec<serde_json::Map<String, serde_json::Value>>,
+    }
+    let answer: Answer = serde_json::from_slice(body).map_err(|_| RunStop::Unreadable)?;
+    let (1, [item]) = (answer.response.num_found, answer.response.docs.as_slice()) else {
+        return Ok(None);
+    };
+    let same_title = texts(item.get("title"))
+        .iter()
+        .any(|title| sort_key(title) == key.title);
+    let same_year = texts(item.get("year"))
+        .iter()
+        .any(|text| year(text).as_deref() == Some(key.year.as_str()));
+    let publisher = format!(" {} ", key.publisher);
+    let same_publisher = texts(item.get("publisher"))
+        .iter()
+        .any(|text| format!(" {} ", sort_key(text)).contains(&publisher));
+    Ok(texts(item.get("identifier"))
+        .first()
+        .and_then(|identifier| ArchiveIdentifier::parse(identifier))
+        .filter(|_| same_title && same_year && same_publisher))
+}
+
+/// The address of an Internet Archive item's picture.
+#[must_use]
+pub fn internet_archive_picture_url(identifier: &ArchiveIdentifier) -> String {
+    format!("https://archive.org/services/img/{}", identifier.as_str())
+}
+
+/// Searches the Internet Archive for `key`: one search, then the picture of the item it
+/// finds, prepared as an upload; a picture refused by the upload rules is a miss
+/// (spec, item 32).
+///
+/// # Errors
+/// The [`RunStop`] that ends the run.
+pub fn internet_archive_search(
+    fetch: &mut dyn super::Fetch,
+    key: &SearchKey,
+) -> Result<Option<FoundCover>, RunStop> {
+    let answer = fetch.get(&internet_archive_search_url(key), MAX_ANSWER_BYTES)?;
+    if super::refused(answer.status) {
+        return Err(RunStop::Refused);
+    }
+    if answer.status != 200 {
+        return Err(RunStop::Unreadable);
+    }
+    let Some(identifier) = internet_archive_item(&answer.body, key)? else {
+        return Ok(None);
+    };
+    let image = fetch.get(
+        &internet_archive_picture_url(&identifier),
+        crate::content_images::MAX_IMAGE_BYTES,
+    )?;
+    if super::refused(image.status) {
+        return Err(RunStop::Refused);
+    }
+    Ok((image.status == 200)
+        .then(|| prepare(&image.body).ok())
+        .flatten()
+        .map(|cover| FoundCover::Kept {
+            cover: Box::new(cover),
+            source: CoverSource::InternetArchive { identifier },
+        }))
+}
+
+/// Searches `sources` in their order for `key`, each only while no cover was found; the
+/// sources that only take ISBNs are passed over (spec, item 34).
+///
+/// # Errors
+/// The [`RunStop`] that ends the run.
+pub fn search(
+    fetch: &mut dyn super::Fetch,
+    sources: &[OutsideSource],
+    key: &SearchKey,
+) -> Result<Option<FoundCover>, RunStop> {
+    for source in sources {
+        let found = match source {
+            OutsideSource::OpenLibrary => open_library_search(fetch, key)?,
+            OutsideSource::InternetArchive => internet_archive_search(fetch, key)?,
+            OutsideSource::Google | OutsideSource::Amazon => None,
+        };
+        if found.is_some() {
+            return Ok(found);
+        }
+    }
+    Ok(None)
 }
 
 /// The Instances a run may search without an ISBN.

@@ -143,12 +143,12 @@ pub struct StaffSerialPatternForm<'a> {
     pub name_hint: Option<String>,
     /// The description as typed or stored.
     pub description: String,
-    /// The formula as typed or stored.
+    /// The formula the parts make, as shown under them.
     pub formula: String,
-    /// The factory formula a factory row keeps when the formula is empty.
-    pub formula_hint: Option<String>,
-    /// The placeholders the buttons insert.
-    pub placeholders: Vec<&'static str>,
+    /// The parts of the formula: a text and what follows it (item 18).
+    pub parts: Vec<FormulaPart>,
+    /// The text after the last part.
+    pub tail: String,
     /// The counters X, Y and Z.
     pub counters: Vec<CounterFields>,
     /// The sample number of the pattern as shown (item 18), when it is valid.
@@ -158,4 +158,15 @@ pub struct StaffSerialPatternForm<'a> {
     /// Where the refusal shows: `name`, `description`, `formula` or `form`; a counter's
     /// refusal is on the counter instead.
     pub refused_at: &'static str,
+}
+
+/// One part of the formula builder: a text and the value printed after it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FormulaPart {
+    /// 1 and up, for the fields' names read aloud.
+    pub number: String,
+    /// The text before the value, as typed.
+    pub text: String,
+    /// The values, with the chosen one selected; the first is "nothing".
+    pub choices: Vec<ContentChoice>,
 }
