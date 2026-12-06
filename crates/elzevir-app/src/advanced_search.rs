@@ -115,6 +115,24 @@ impl RowField {
         matches!(self, Self::Title | Self::Author)
     }
 
+    /// Whether the "Exact field" mode is offered: the fields whose values are names or
+    /// titles, kept whole (item 42).
+    #[must_use]
+    pub const fn has_exact(self) -> bool {
+        matches!(
+            self,
+            Self::Title
+                | Self::Author
+                | Self::Person
+                | Self::Organization
+                | Self::Meeting
+                | Self::Subject
+                | Self::Series
+                | Self::Publisher
+                | Self::Place
+        )
+    }
+
     /// Whether only the staff may search the field (item 8).
     #[must_use]
     pub const fn is_staff_only(self) -> bool {
@@ -156,11 +174,22 @@ pub enum Mode {
     Any,
     /// The title or the main author starts with the text.
     Start,
+    /// Each word allowed a typing error or two (item 43).
+    Approximate,
+    /// One value of the field is the text, whole (item 42).
+    Exact,
 }
 
 impl Mode {
     /// Every mode, in the order the panel lists them.
-    pub const ALL: [Self; 4] = [Self::All, Self::Phrase, Self::Any, Self::Start];
+    pub const ALL: [Self; 6] = [
+        Self::All,
+        Self::Phrase,
+        Self::Any,
+        Self::Approximate,
+        Self::Start,
+        Self::Exact,
+    ];
 
     /// The name in the address (`m=phrase`).
     #[must_use]
@@ -170,6 +199,8 @@ impl Mode {
             Self::Phrase => "phrase",
             Self::Any => "any",
             Self::Start => "start",
+            Self::Approximate => "approximate",
+            Self::Exact => "exact",
         }
     }
 
@@ -240,6 +271,8 @@ impl Row {
         let words = self.field.is_words();
         let matching = match self.mode {
             Mode::Start if self.field.has_start() => WordMatch::Start,
+            Mode::Exact if self.field.has_exact() => WordMatch::Exact,
+            Mode::Approximate if words => WordMatch::Approximate,
             Mode::Phrase if words => WordMatch::Phrase,
             Mode::Any if words => WordMatch::Any,
             _ => WordMatch::AllCompleted,
@@ -478,6 +511,47 @@ mod tests {
                 WordMatch::Start
             ]
         );
+    }
+
+    #[test]
+    fn exact_fits_name_and_title_fields_and_approximate_word_fields() {
+        let rows = Rows::from_pairs(
+            &pairs(&[
+                ("q", "farol"),
+                ("in", "title"),
+                ("m", "exact"),
+                ("q2", "lanterna"),
+                ("in2", "series"),
+                ("m2", "exact"),
+                ("q3", "mapas"),
+                ("in3", "note"),
+                ("m3", "exact"),
+                ("q4", "lanterma"),
+                ("in4", "any"),
+                ("m4", "approximate"),
+                ("q5", "9786550000172"),
+                ("in5", "identifier"),
+                ("m5", "approximate"),
+            ]),
+            true,
+        );
+        let terms: Vec<WordMatch> = std::iter::once(&rows.first)
+            .chain(&rows.later)
+            .map(|row| row.term().matching)
+            .collect();
+        // A note has no whole value to equal; a code is never approximate.
+        assert_eq!(
+            terms,
+            [
+                WordMatch::Exact,
+                WordMatch::Exact,
+                WordMatch::AllCompleted,
+                WordMatch::Approximate,
+                WordMatch::AllCompleted
+            ]
+        );
+        assert_eq!(rows.first.mode, Mode::Exact);
+        assert!(!rows.is_box());
     }
 
     #[test]

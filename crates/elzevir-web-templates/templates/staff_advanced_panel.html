@@ -1,6 +1,6 @@
 {# The advanced search panel (docs/specs/catalog/advanced-search.md, items 14 and 17): one GET form that searches everything it holds, so it works without scripts. #}
 <section class="advanced-panel" id="advanced-panel" aria-labelledby="advanced-title"{% if !panel.open %} hidden{% endif %}>
-  <form class="advanced-form" id="advanced-form" action="{{ panel.action }}" method="get" role="search" data-count-url="{{ panel.count_url }}" data-bar="{{ panel.bar }}" data-scopes="{{ panel.scopes }}" data-max-rows="{{ panel.max_rows }}" data-remove="{{ t.get("facet-remove") }}" data-word-fields="{{ panel.word_fields }}" data-start-fields="{{ panel.start_fields }}"{% for (name, text) in panel.labels %} data-label-{{ name }}="{{ text }}"{% endfor %}>
+  <form class="advanced-form" id="advanced-form" action="{{ panel.action }}" method="get" role="search" data-count-url="{{ panel.count_url }}" data-bar="{{ panel.bar }}" data-scopes="{{ panel.scopes }}" data-max-rows="{{ panel.max_rows }}" data-remove="{{ t.get("facet-remove") }}" data-word-fields="{{ panel.word_fields }}" data-start-fields="{{ panel.start_fields }}" data-exact-fields="{{ panel.exact_fields }}"{% for (name, text) in panel.labels %} data-label-{{ name }}="{{ text }}"{% endfor %}>
     <div class="advanced-head">
       <h2 class="advanced-title" id="advanced-title">{{ t.get("advanced-title") }}</h2>
       <span class="advanced-keys muted">{{ t.get("advanced-keys") }}</span>
@@ -30,11 +30,9 @@
         <p class="advanced-preview" aria-live="polite" hidden></p>
       </div>
     </fieldset>
-    <div class="advanced-chip-groups">
-      {% for group in panel.groups %}{% if group.chips() %}{% include "staff_advanced_group.html" %}{% endif %}{% endfor %}
-    </div>
-    <div class="advanced-groups">
-      {% for group in panel.groups %}{% if !group.chips() %}{% include "staff_advanced_group.html" %}{% endif %}{% endfor %}
+    <div class="advanced-filters">
+      <span class="advanced-filters-title">{{ t.get("advanced-filters") }}</span>
+      {% for group in panel.groups %}{% if !group.options.is_empty() %}{% include "staff_advanced_group.html" %}{% endif %}{% endfor %}
     </div>
     {% for kept in panel.hidden %}<input type="hidden" name="{{ kept.name }}" value="{{ kept.value }}" data-label="{{ kept.label }}"{% if kept.scope %} data-scope{% endif %}>{% endfor %}
     <div class="advanced-actions">

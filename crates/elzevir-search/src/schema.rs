@@ -79,6 +79,10 @@ pub(crate) struct Fields {
     pub(crate) availability: tantivy::schema::Field,
     /// Each subject heading whole, for its facet; `subject` holds its words.
     pub(crate) subject_heading: tantivy::schema::Field,
+    /// Contributor headings, whole, for the author facet.
+    pub(crate) author_heading: tantivy::schema::Field,
+    /// Series titles, whole, for the series facet.
+    pub(crate) series_heading: tantivy::schema::Field,
     pub(crate) year: tantivy::schema::Field,
     /// The year of publication as a number, for a range
     /// (docs/specs/catalog/advanced-search.md, item 3).
@@ -88,6 +92,10 @@ pub(crate) struct Fields {
     pub(crate) title_start: tantivy::schema::Field,
     /// The main contributor whole, folded, for "starts with".
     pub(crate) author_start: tantivy::schema::Field,
+    /// Each name or title of a row field whole, folded, after its field's name and a
+    /// colon (`subject:poesia brasileira`), for "Exact field"
+    /// (docs/specs/catalog/advanced-search.md, item 42).
+    pub(crate) exact_key: tantivy::schema::Field,
     /// The Work's title sort key, for sorting by title (advanced-search.md, item 10).
     pub(crate) title_sort: tantivy::schema::Field,
     /// The main contributor's sort key, for sorting by author.
@@ -120,6 +128,8 @@ pub(crate) const fn facet_field(facet: Facet) -> &'static str {
         Facet::Availability => "availability",
         Facet::Language => "language",
         Facet::Subject => "subject_heading",
+        Facet::Author => "author_heading",
+        Facet::Series => "series_heading",
         Facet::Year => "year",
         Facet::Deposit => "deposit",
         Facet::DigitalCollection => "digital_collection_id",
@@ -171,6 +181,8 @@ pub(crate) fn build() -> (Schema, Fields) {
         genre: builder.add_text_field("genre", facet.clone()),
         audience: builder.add_text_field("audience", facet.clone()),
         subject_heading: builder.add_text_field("subject_heading", facet.clone()),
+        author_heading: builder.add_text_field("author_heading", facet.clone()),
+        series_heading: builder.add_text_field("series_heading", facet.clone()),
         year: builder.add_text_field("year", facet.clone()),
         year_number: builder.add_u64_field(YEAR_SORT, INDEXED | FAST),
         title_start: builder.add_text_field("title_start", STRING),
@@ -185,6 +197,7 @@ pub(crate) fn build() -> (Schema, Fields) {
         original_language: builder.add_text_field("original_language", facet.clone()),
         collection: builder.add_text_field("collection", facet.clone()),
         availability: builder.add_text_field("availability", facet.clone()),
+        exact_key: builder.add_text_field("exact_key", STRING),
         // Keep repository-only fields after the catalog query schema, the collection
         // names first: query parsers take a prefix of this schema.
         digital_collection: builder.add_text_field("digital_collection", indexed_words),

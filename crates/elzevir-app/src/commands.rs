@@ -435,6 +435,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::UpdateAgent(_)) => "catalog.update_agent",
             Self::Catalog(CatalogCommand::LinkAuthority(_)) => "catalog.link_authority",
             Self::Catalog(CatalogCommand::UnlinkAuthority(_)) => "catalog.unlink_authority",
+            Self::Catalog(CatalogCommand::MergeAuthorities(_)) => "catalog.merge_authorities",
             Self::Catalog(CatalogCommand::HubToSeries(_)) => "catalog.hub_to_series",
             Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
             Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",

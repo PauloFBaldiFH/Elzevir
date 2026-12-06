@@ -4,9 +4,9 @@
 
 use std::sync::Arc;
 
+use elzevir_app::oai::OaiCatalog;
 use elzevir_app::sru::SruSettings;
 use elzevir_search::TantivyIndex;
-use elzevir_store::ElzevirStore;
 use elzevir_web::{SruEvent, SruServer};
 use serde::Deserialize;
 
@@ -89,16 +89,16 @@ fn address(url: &str) -> Option<(String, u16, String)> {
     Some((host.to_owned(), port, path.trim_end_matches('/').to_owned()))
 }
 
-/// The server of `settings` over `store` and `index`, logging as `instance`.
+/// The server of `settings` over `catalog` and `index`, logging as `instance`.
 pub(crate) fn server(
     settings: &SruSettings,
-    store: &Arc<ElzevirStore>,
+    catalog: &Arc<dyn OaiCatalog>,
     index: &Arc<TantivyIndex>,
     instance: &str,
 ) -> SruServer {
     let instance = instance.to_owned();
     SruServer {
-        catalog: Arc::clone(store) as _,
+        catalog: Arc::clone(catalog),
         index: Arc::clone(index) as _,
         settings: Arc::new(settings.clone()),
         log: Arc::new(move |event: SruEvent| logging::sru_request(&instance, &event)),

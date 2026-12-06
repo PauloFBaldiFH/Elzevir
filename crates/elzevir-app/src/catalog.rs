@@ -111,6 +111,10 @@ pub enum CatalogCommand {
     /// Unlinks an agent or a subject from Works still at their `row_version`; the
     /// authority stays (docs/specs/catalog/authorities.md, items 17 to 27).
     UnlinkAuthority(Box<crate::authority_unlink::AuthorityUnlink>),
+    /// Merges two agents or two subjects of the same class, both still at their
+    /// `row_version`: the links of one move to the other, which keeps its heading as a
+    /// variant (docs/specs/catalog/authority-merge.md, items 1 to 12).
+    MergeAuthorities(Box<crate::authority_merge::AuthorityMerge>),
     /// Turns a Hub whose Works are volumes of a series into a `bf:Series` they relate
     /// to, deleting the Hub (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
@@ -1011,6 +1015,13 @@ pub enum CatalogOutput {
         /// The Works, in the order of the command.
         works: Vec<WorkId>,
     },
+    /// Two authorities were merged into `kept`.
+    AuthoritiesMerged {
+        /// The authority kept.
+        kept: crate::authority_unlink::LinkedAuthority,
+        /// The Works that named the one removed, by id: their links changed.
+        works: Vec<WorkId>,
+    },
     /// A Hub became a series: its Works, which have new versions, left it.
     HubTurnedSeries {
         /// The deleted Hub.
@@ -1224,6 +1235,15 @@ pub enum CatalogRefusal {
     /// An unlink named no Work.
     #[error("no work to unlink the authority from")]
     NothingToUnlink,
+    /// A merge named the same authority twice.
+    #[error("an authority cannot be merged into itself")]
+    MergeIntoItself,
+    /// A merge named authorities of different kinds.
+    #[error("only authorities of the same kind can be merged")]
+    MergeKindDiffers,
+    /// Both authorities of a merge have an independent authority record.
+    #[error("both authorities have an authority record")]
+    MergeBothHaveRecords,
     /// The Works sent are not the Hub's Works any more.
     #[error("the works of hub {} changed; reload", .0.0)]
     HubWorksChanged(HubId),
@@ -1298,6 +1318,11 @@ pub struct InstanceView {
     pub contributors: Vec<(AgentKind, String)>,
     /// Subject headings with their kind, in order.
     pub subjects: Vec<(SubjectKind, String)>,
+    /// The variant forms of its contributors' agents, which search finds as contributors
+    /// (docs/specs/catalog/authority-merge.md, item 9).
+    pub contributor_variants: Vec<String>,
+    /// The variant forms of its subjects, which search finds as subjects (item 9).
+    pub subject_variants: Vec<String>,
     /// Identifiers, in order.
     pub identifiers: Vec<(IdentifierKind, String)>,
     /// Notes with their kind, in order.

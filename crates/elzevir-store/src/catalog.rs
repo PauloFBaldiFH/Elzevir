@@ -108,6 +108,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::UnlinkAuthority(unlink) => {
             crate::authority_unlink::unlink_authority(tx, unlink)?
         }
+        CatalogCommand::MergeAuthorities(merge) => {
+            crate::authority_merge::merge_authorities(tx, merge)?
+        }
         CatalogCommand::HubToSeries(change) => crate::hub_series::hub_to_series(tx, change)?,
         CatalogCommand::UpdateSubject(update) => crate::authorities::update_subject(tx, update)?,
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,
@@ -950,7 +953,7 @@ fn add_instance(
             entity: EntityKind::Instance,
             id: instance_id,
         },
-        &instance.description,
+        &crate::statements::without_deposit_pages(connection, &instance.description)?,
     )?;
     Ok(instance_id)
 }
@@ -1496,6 +1499,15 @@ fn instance_row(c: &Connection, id: InstanceId) -> Result<Option<InstanceRow>, r
     .optional()
 }
 
+/// The texts the query gives for `id`, in its order.
+fn texts(c: &Connection, sql: &str, id: i64) -> Result<Vec<String>, ReadFailure> {
+    let mut statement = c.prepare_cached(sql)?;
+    let texts = statement
+        .query_map(params![id], |row| row.get(0))?
+        .collect::<Result<Vec<String>, _>>()?;
+    Ok(texts)
+}
+
 fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>, ReadFailure> {
     let Some(row) = instance_row(c, id)? else {
         return Ok(None);
@@ -1518,6 +1530,18 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         work,
         "subject kind",
         SubjectKind::from_code,
+    )?;
+    let contributor_variants = texts(
+        c,
+        "SELECT v.heading FROM contributions c JOIN agent_variants v ON v.agent_id = c.agent_id
+         WHERE c.work_id = ?1 ORDER BY c.position, v.position",
+        work,
+    )?;
+    let subject_variants = texts(
+        c,
+        "SELECT v.heading FROM work_subjects s JOIN subject_variants v ON v.subject_id = s.subject_id
+         WHERE s.work_id = ?1 ORDER BY s.position, v.position",
+        work,
     )?;
     let identifiers = coded_list(
         c,
@@ -1567,6 +1591,8 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         original_languages: described.original_languages,
         contributors,
         subjects,
+        contributor_variants,
+        subject_variants,
         identifiers,
         notes,
         typed_notes: described.typed_notes,

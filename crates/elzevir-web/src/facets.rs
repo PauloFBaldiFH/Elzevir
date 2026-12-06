@@ -218,6 +218,8 @@ pub(crate) const fn title_key(facet: Facet) -> &'static str {
         Facet::Availability => "facet-availability",
         Facet::Language => "facet-language",
         Facet::Subject => "facet-subject",
+        Facet::Author => "facet-author",
+        Facet::Series => "facet-series",
         Facet::Year => "facet-year",
         Facet::Deposit => "facet-deposit",
         Facet::DigitalCollection => "facet-digital-collection",
@@ -266,7 +268,12 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
         Facet::Availability => {
             (value == elzevir_app::search::AVAILABLE).then(|| t.get("facet-available-now"))
         }
-        Facet::Genre | Facet::Subject | Facet::Year | Facet::DigitalCollection => None,
+        Facet::Genre
+        | Facet::Subject
+        | Facet::Author
+        | Facet::Series
+        | Facet::Year
+        | Facet::DigitalCollection => None,
         Facet::FileFormat => Some(t.get(crate::icons::file_format_badge(value).label_key)),
     };
     named.unwrap_or_else(|| value.to_owned())
@@ -509,6 +516,8 @@ fn row_label(row: &Row, t: &I18n) -> String {
         Mode::Phrase if row.field.is_words() => "search-row-phrase",
         Mode::Any if row.field.is_words() => "search-row-any",
         Mode::Start if row.field.has_start() => "search-row-start",
+        Mode::Approximate if row.field.is_words() => "search-row-approximate",
+        Mode::Exact if row.field.has_exact() => "search-row-exact",
         _ => return row.text.clone(),
     };
     t.get_with(key, "text", &row.text)

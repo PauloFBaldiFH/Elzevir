@@ -213,11 +213,13 @@ impl TantivyIndex {
         let texts = [
             (f.other_title, &source.other_titles),
             (f.contributor, &source.contributors),
+            (f.contributor, &source.contributor_variants),
             (f.series, &source.series),
             (f.person, &source.persons),
             (f.organization, &source.organizations),
             (f.meeting, &source.meetings),
             (f.subject, &source.subjects),
+            (f.subject, &source.subject_variants),
             (f.note, &source.notes),
             (f.identifier, &source.identifiers),
             (f.barcode, &source.barcodes),
@@ -231,11 +233,16 @@ impl TantivyIndex {
             (f.original_language, &source.original_languages),
             (f.collection, &source.collections),
             (f.subject_heading, &source.subjects),
+            (f.author_heading, &source.contributors),
+            (f.series_heading, &source.series_headings),
         ];
         for (field, values) in texts {
             for value in values {
                 document.add_text(field, value);
             }
+        }
+        for key in fields::exact_keys(source) {
+            document.add_text(f.exact_key, key);
         }
         for call_number in &source.call_numbers {
             document.add_text(f.call_number, call_number);
@@ -448,6 +455,8 @@ impl TantivyIndex {
             Facet::Availability => f.availability,
             Facet::Language => f.language,
             Facet::Subject => f.subject_heading,
+            Facet::Author => f.author_heading,
+            Facet::Series => f.series_heading,
             Facet::Year => f.year,
             Facet::Deposit => f.deposit,
             Facet::DigitalCollection => f.digital_collection_id,
@@ -783,10 +792,13 @@ mod tests {
             main_contributor: None,
             contributors: Vec::new(),
             series: Vec::new(),
+            series_headings: Vec::new(),
             persons: Vec::new(),
             organizations: Vec::new(),
             meetings: Vec::new(),
             subjects: vec!["Estatística".to_owned()],
+            contributor_variants: Vec::new(),
+            subject_variants: Vec::new(),
             publisher: None,
             place: None,
             summary: None,
@@ -920,6 +932,90 @@ mod tests {
         );
     }
 
+    /// A merged authority's former heading finds the record in its field, but is not a
+    /// facet value (docs/specs/catalog/authority-merge.md, item 9).
+    #[test]
+    fn variant_forms_are_searched_in_their_field_and_are_not_facet_values() {
+        let index = indexed(vec![SearchDocument {
+            contributors: vec!["Ribeiro, Lia, 1950-".to_owned()],
+            contributor_variants: vec!["Ribeyro, Lia".to_owned()],
+            subject_variants: vec!["Estatistica aplicada".to_owned()],
+            ..document(1, 1, None, &["por"], &["1"])
+        }]);
+        assert_eq!(
+            found_by_rows(&index, &[("q", "ribeyro"), ("in", "author")]),
+            [1]
+        );
+        assert_eq!(
+            found_by_rows(&index, &[("q", "aplicada"), ("in", "subject")]),
+            [1]
+        );
+        assert_eq!(
+            found_by_rows(&index, &[("q", "ribeyro"), ("in", "subject")]),
+            Vec::<i64>::new()
+        );
+        let counts = index
+            .facets(&SearchQuery::words(""), SearchScope::Staff)
+            .unwrap();
+        assert_eq!(
+            values(&counts, Facet::Subject),
+            [("Estatística".to_owned(), 1)]
+        );
+    }
+
+    #[test]
+    fn exact_field_matches_a_whole_value_and_approximate_forgives_typos() {
+        let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
+            title: title.to_owned(),
+            work_title: title.to_owned(),
+            main_contributor: Some(author.to_owned()),
+            contributors: vec![author.to_owned(), "Lins, Beatriz".to_owned()],
+            subjects: vec![subject.to_owned()],
+            ..document(instance, instance, None, &["por"], &["1"])
+        };
+        let index = indexed(vec![
+            SearchDocument {
+                series: vec!["Coleção Lanterna ; 3".to_owned()],
+                series_headings: vec!["Coleção Lanterna".to_owned()],
+                publisher: Some("Edições Rezende".to_owned()),
+                ..book(1, "Farol do norte", "Prado, Iolanda", "Poesia brasileira")
+            },
+            book(
+                2,
+                "Farol do norte e do sul",
+                "Nogueira, Caetano",
+                "Poesia brasileira -- História",
+            ),
+            SearchDocument {
+                notes: vec!["Inclui índice remissivo.".to_owned()],
+                ..book(3, "Jardim de inverno", "Machado, Teodora", "Botânica")
+            },
+        ]);
+        let rows = |field: &'static str, mode: &'static str, text: &'static str| {
+            found_by_rows(&index, &[("q", text), ("in", field), ("m", mode)])
+        };
+        // The whole value, without accents, case or punctuation; never a part of it.
+        assert_eq!(rows("title", "exact", "FAROL DO NORTE"), [1]);
+        assert_eq!(rows("title", "exact", "farol"), Vec::<i64>::new());
+        assert_eq!(rows("subject", "exact", "poesia brasileira"), [1]);
+        assert_eq!(rows("subject", "exact", "Poesia brasileira--Historia"), [2]);
+        // Any contributor, not only the main one; a series by its title or statement.
+        assert_eq!(rows("author", "exact", "lins beatriz"), [1, 2, 3]);
+        assert_eq!(rows("author", "exact", "Prado, Iolanda"), [1]);
+        assert_eq!(rows("series", "exact", "colecao lanterna"), [1]);
+        assert_eq!(rows("publisher", "exact", "edicoes rezende"), [1]);
+        // A field without whole values reads "exact" as every word.
+        assert_eq!(rows("note", "exact", "inclui"), [3]);
+        // Approximate: one error up to seven letters, two from eight, none up to three.
+        assert_eq!(rows("title", "approximate", "jardin"), [3]);
+        assert_eq!(rows("author", "approximate", "machdo"), [3]);
+        assert_eq!(rows("subject", "approximate", "botanika"), [3]);
+        assert_eq!(rows("any", "approximate", "farol nrote"), [1, 2]);
+        assert_eq!(rows("title", "approximate", "jardxyz"), Vec::<i64>::new());
+        assert_eq!(rows("title", "approximate", "sol"), Vec::<i64>::new());
+        assert_eq!(rows("title", "approximate", "sul"), [2]);
+    }
+
     #[test]
     fn coded_audiences_and_supplements_are_facets_with_or_inside() {
         let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
@@ -1034,6 +1130,80 @@ mod tests {
                 .unwrap()
                 .total,
             1
+        );
+    }
+
+    #[test]
+    fn authors_and_series_are_facets_with_or_inside() {
+        let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
+        let index = indexed(vec![
+            SearchDocument {
+                contributors: strings(&["Prado, Iolanda", "Siqueira, Bento"]),
+                series_headings: strings(&["Coleção Lanterna Mágica"]),
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                contributors: strings(&["Prado, Iolanda"]),
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                contributors: strings(&["Nogueira, Caetano"]),
+                series_headings: strings(&["Série Caminhos do Sul"]),
+                ..document(3, 3, None, &["por"], &["1"])
+            },
+        ]);
+        let all = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: None,
+            sort: None,
+        };
+        let counts = index.facets(&all, SearchScope::Staff).unwrap();
+        assert_eq!(
+            values(&counts, Facet::Author),
+            [
+                ("Prado, Iolanda".to_owned(), 2),
+                ("Nogueira, Caetano".to_owned(), 1),
+                ("Siqueira, Bento".to_owned(), 1)
+            ]
+        );
+        assert_eq!(
+            values(&counts, Facet::Series),
+            [
+                ("Coleção Lanterna Mágica".to_owned(), 1),
+                ("Série Caminhos do Sul".to_owned(), 1)
+            ]
+        );
+        // Two authors are either; a series narrows them.
+        let either = Filter::parse([
+            ("author", "Siqueira, Bento"),
+            ("author", "Nogueira, Caetano"),
+        ]);
+        let asked = SearchQuery {
+            filters: &either,
+            ..all
+        };
+        let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        let mut ids: Vec<i64> = found.hits.iter().map(|hit| hit.instance.0).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, [1, 3]);
+        let narrowed = Filter::parse([
+            ("author", "Prado, Iolanda"),
+            ("series", "Coleção Lanterna Mágica"),
+        ]);
+        let asked = SearchQuery {
+            filters: &narrowed,
+            ..all
+        };
+        let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        assert_eq!(
+            found
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect::<Vec<_>>(),
+            [1]
         );
     }
 

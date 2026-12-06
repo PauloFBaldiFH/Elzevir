@@ -18,7 +18,7 @@ use elzevir_app::catalog::{CatalogReader, CodeLists, ShelfSignal, StatementReade
 use elzevir_app::covers::ShownCover;
 use elzevir_app::editing::CatalogEditor;
 use elzevir_app::export::{
-    ExportOptions, RecordExportError, RecordFormat, RecordSource, export_record,
+    Addressed, ExportOptions, RecordExportError, RecordFormat, RecordSource, export_record,
 };
 use elzevir_app::field_search::FieldQuery;
 use elzevir_app::items::ItemGridSource;
@@ -693,10 +693,10 @@ pub(crate) async fn export_marc(
     let Some(format) = RecordFormat::of(params.format.as_deref()) else {
         return (StatusCode::BAD_REQUEST, "unknown format").into_response();
     };
-    let records = Arc::clone(&state.inner.staff_ports.records);
+    let records = addressed_records(&state, &headers);
     let written = tokio::task::spawn_blocking(move || {
         export_record(
-            &*records,
+            &records,
             InstanceId(id),
             format,
             &ExportOptions::default().limits,
@@ -791,6 +791,21 @@ fn iri_base(state: &AppState, headers: &HeaderMap) -> Option<IriBase> {
         Some(origin) => base.with_server(&origin),
         None => base,
     })
+}
+
+/// The staff's records with the address a deposit's `856` is written with: the configured
+/// public address, else the requested host (docs/specs/repository/deposit.md, item 26).
+pub(crate) fn addressed_records(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Addressed<Arc<dyn RecordSource + Send + Sync>> {
+    let address = state
+        .inner
+        .config
+        .public_address
+        .clone()
+        .or_else(|| request_origin(state, headers));
+    Addressed::new(Arc::clone(&state.inner.staff_ports.records), address)
 }
 
 /// `https://` (or `http://` without secure cookies) and the requested host. A host with

@@ -260,6 +260,8 @@ fn catalog_with_record() -> common::Catalog {
         original_languages: Vec::new(),
         contributors: Vec::new(),
         subjects: Vec::new(),
+        contributor_variants: Vec::new(),
+        subject_variants: Vec::new(),
         identifiers: Vec::new(),
         notes: Vec::new(),
         languages: Vec::new(),

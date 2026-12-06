@@ -6,7 +6,7 @@
 
 ### Facets
 
-1. Eight facets, each with a stable name in the URL:
+1. These facets, each with a stable name in the URL:
 
    | Facet | Name | Value in the index |
    |---|---|---|
@@ -22,6 +22,8 @@
    | Collection | `collection` | number of each Item's collection, with no duplicates (advanced search item 30) |
    | Availability | `availability` | `available` while one Item of the Instance can be lent now (advanced search items 32 and 33) |
    | Subject | `subject` | heading of each Work subject, in full |
+   | Author | `author` | heading of each contributor, in full ([advanced search](advanced-search.md) item 39) |
+   | Series | `series` | title of each series of the Work, or else the series statement up to ` ; ` (advanced search item 40) |
    | Year | `year` | first four consecutive digits in the publication date, from `1000` to `2999` |
 
    There is no item type facet because Elzevir has no item type (Paulo, 2026-11-15).

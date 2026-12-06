@@ -13,9 +13,9 @@ use elzevir_app::listing::sort_key;
 use elzevir_app::marc_mapping::{
     source_admin, source_audience, source_books, source_classification, source_content,
     source_contributions, source_description, source_extent, source_fixed, source_forms,
-    source_leader_conventions, source_notes, source_opac_hidden, source_periods_and_numbers,
-    source_physical, source_provision, source_publication, source_relations, source_responsibility,
-    source_subjects, source_titles, source_typed_notes,
+    source_leader_conventions, source_notes, source_numbering, source_opac_hidden,
+    source_periods_and_numbers, source_physical, source_provision, source_publication,
+    source_relations, source_responsibility, source_subjects, source_titles, source_typed_notes,
 };
 use elzevir_app::matching::{identifier_key, koha_biblionumber_key};
 use elzevir_domain::catalog::IdentifierKind;
@@ -909,6 +909,11 @@ const MIGRATIONS: &[&str] = &[
     include_str!("koha_serial_keys.sql"),
     include_str!("suggestion_notices.sql"),
     include_str!("content_formats.sql"),
+    // 130: a serial's first and last issue, numbering notes and former frequency become
+    // statements of the Instance (complete-bibframe.md, item 29, part 10.2a); the records
+    // already stored get them from their source record after this step.
+    "SELECT 1;",
+    include_str!("authority_merge.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -989,6 +994,9 @@ const OPAC_HIDDEN_VERSION: i64 = 38;
 const PAGE_SLUGS_VERSION: i64 = 118;
 /// Local subjects and uncontrolled terms, taken from the stored source records.
 const LOCAL_SUBJECTS_VERSION: i64 = 126;
+/// Migration that fills a serial's first and last issue, numbering notes and former
+/// frequency from the stored source records.
+const NUMBERING_VERSION: i64 = 130;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1060,6 +1068,24 @@ fn migrate_range(
     migrated
 }
 
+/// The migrations that read statements from the stored source records, and what each reads;
+/// these run before any other step of the same migration.
+const FROM_SOURCE: [(i64, FromSource); 13] = [
+    (TITLES_VERSION, source_titles),
+    (TYPED_NOTES_VERSION, source_typed_notes),
+    (PROVISION_VERSION, source_provision),
+    (RELATIONS_VERSION, source_relations),
+    (CONTENT_VERSION, source_content),
+    (ADMIN_VERSION, source_admin),
+    (FIXED_VERSION, source_fixed),
+    (RESPONSIBILITY_VERSION, source_responsibility),
+    (CLASSIFICATIONS_VERSION, source_classification),
+    (BOOKS_VERSION, source_books),
+    (PERIODS_VERSION, source_periods_and_numbers),
+    (FORMS_VERSION, source_forms),
+    (NUMBERING_VERSION, source_numbering),
+];
+
 fn apply_migrations(
     connection: &mut Connection,
     current: i64,
@@ -1072,6 +1098,9 @@ fn apply_migrations(
                 check_extra_is_empty(&tx)?;
             }
             tx.execute_batch(sql)?;
+            if let Some((_, read)) = FROM_SOURCE.iter().find(|(from, _)| *from == version) {
+                backfill_from_source(&tx, *read)?;
+            }
             if version == MATCH_KEYS_VERSION {
                 backfill_match_keys(&tx)?;
             }
@@ -1090,33 +1119,11 @@ fn apply_migrations(
             if version == PLACES_VERSION {
                 crate::places::backfill(&tx)?;
             }
-            if version == TITLES_VERSION {
-                backfill_from_source(&tx, source_titles)?;
-            }
-            if version == TYPED_NOTES_VERSION {
-                backfill_from_source(&tx, source_typed_notes)?;
-            }
             if version == PROVISION_VERSION {
-                backfill_from_source(&tx, source_provision)?;
                 backfill_publication(&tx)?;
-            }
-            if version == RELATIONS_VERSION {
-                backfill_from_source(&tx, source_relations)?;
-            }
-            if version == CONTENT_VERSION {
-                backfill_from_source(&tx, source_content)?;
             }
             if version == PHYSICAL_VERSION {
                 backfill_physical(&tx)?;
-            }
-            if version == ADMIN_VERSION {
-                backfill_from_source(&tx, source_admin)?;
-            }
-            if version == FIXED_VERSION {
-                backfill_from_source(&tx, source_fixed)?;
-            }
-            if version == RESPONSIBILITY_VERSION {
-                backfill_from_source(&tx, source_responsibility)?;
             }
             if version == SUBDIVISIONS_VERSION {
                 backfill_subdivisions(&tx)?;
@@ -1132,18 +1139,6 @@ fn apply_migrations(
             }
             if version == LEADER_CONVENTIONS_VERSION {
                 backfill_leader_conventions(&tx)?;
-            }
-            if version == CLASSIFICATIONS_VERSION {
-                backfill_from_source(&tx, source_classification)?;
-            }
-            if version == BOOKS_VERSION {
-                backfill_from_source(&tx, source_books)?;
-            }
-            if version == PERIODS_VERSION {
-                backfill_from_source(&tx, source_periods_and_numbers)?;
-            }
-            if version == FORMS_VERSION {
-                backfill_from_source(&tx, source_forms)?;
             }
             if version == OPAC_HIDDEN_VERSION {
                 backfill_opac_hidden(&tx)?;

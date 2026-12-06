@@ -20,7 +20,7 @@ use crate::facets::{self, Asked};
 use crate::staff::current_session;
 
 /// The facets the panel has a group for, in its order (item 14).
-const GROUPS: [Facet; 12] = [
+const GROUPS: [Facet; 14] = [
     Facet::Availability,
     Facet::Content,
     Facet::Carrier,
@@ -30,6 +30,8 @@ const GROUPS: [Facet; 12] = [
     Facet::Genre,
     Facet::Supplement,
     Facet::Subject,
+    Facet::Author,
+    Facet::Series,
     Facet::Branch,
     Facet::Location,
     Facet::Collection,
@@ -167,6 +169,7 @@ pub(crate) fn panel(
         max_rows: MAX_ROWS,
         word_fields: field_names(RowField::is_words),
         start_fields: field_names(RowField::has_start),
+        exact_fields: field_names(RowField::has_exact),
         labels: script_labels(t),
         year_from: year(asked.years.and_then(|years| years.from)),
         year_to: year(asked.years.and_then(|years| years.to)),
@@ -229,6 +232,8 @@ fn script_labels(t: &I18n) -> Vec<(&'static str, String)> {
         ("row-phrase", text("search-row-phrase")),
         ("row-any", text("search-row-any")),
         ("row-start", text("search-row-start")),
+        ("row-approximate", text("search-row-approximate")),
+        ("row-exact", text("search-row-exact")),
         ("row-or", text("search-row-or")),
         ("row-not", text("search-row-not")),
         ("years", t.get("facet-years")),
@@ -249,6 +254,8 @@ const fn mode_key(mode: Mode) -> &'static str {
         Mode::Phrase => "search-mode-phrase",
         Mode::Any => "search-mode-any",
         Mode::Start => "search-mode-start",
+        Mode::Approximate => "search-mode-approximate",
+        Mode::Exact => "search-mode-exact",
     }
 }
 

@@ -11,7 +11,7 @@ use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::statement::{
     self, Description, EntityKind, EntityRef, Resource, Statement, StatementRefusal, Value,
 };
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::{record_changed, refused};
 use crate::editing::{bump, check_version, instances_of, version};
@@ -231,8 +231,48 @@ pub(crate) fn store_record_descriptions(
     store_description(
         connection,
         subject(EntityKind::Instance, instance),
-        &record.instance.description,
+        &without_deposit_pages(connection, &record.instance.description)?,
     )
+}
+
+/// `description` without the `bf:electronicLocator`s that are the stable page of a
+/// deposit in this catalog: the MARC export derives that `856` from the repository, so a
+/// record imported back from it never keeps the page as a statement of its own
+/// (docs/specs/repository/deposit.md, stage 5, item 26).
+pub(crate) fn without_deposit_pages(
+    connection: &Connection,
+    description: &Description,
+) -> Result<Description, StoreError> {
+    let mut kept = Vec::with_capacity(description.statements.len());
+    for statement in &description.statements {
+        if !is_deposit_page(connection, statement)? {
+            kept.push(statement.clone());
+        }
+    }
+    Ok(Description {
+        classes: description.classes.clone(),
+        statements: kept,
+    })
+}
+
+fn is_deposit_page(connection: &Connection, statement: &Statement) -> Result<bool, StoreError> {
+    let deposit = match &statement.value {
+        Value::Iri(address) if statement.property == "electronicLocator" => {
+            elzevir_app::export::deposit_of_page(address)
+        }
+        _ => None,
+    };
+    let Some(deposit) = deposit else {
+        return Ok(false);
+    };
+    Ok(connection
+        .query_row(
+            "SELECT 1 FROM repo_deposits WHERE id = ?1",
+            params![deposit.0.to_be_bytes().as_slice()],
+            |_| Ok(()),
+        )
+        .optional()?
+        .is_some())
 }
 
 /// The classes and statements of `subject` (item 10h).

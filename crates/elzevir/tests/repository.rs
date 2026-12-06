@@ -1103,3 +1103,144 @@ fn exports_derive_only_the_published_deposit_of_a_visible_instance() {
     run(d, &["withdraw", &deposit]);
     assert_eq!(open().deposit(instance).unwrap(), None);
 }
+
+#[test]
+fn the_marc_export_writes_the_deposit_page_once_across_a_round_trip() {
+    // deposit.md, stage 5, items 26 and 29.
+    use elzevir_app::catalog::StatementReader;
+    use elzevir_app::export::{Addressed, RecordFormat, export_record};
+    use elzevir_app::marc_mapping::marc_to_bibframe;
+    use elzevir_app::oai::DcElement;
+    use elzevir_domain::catalog::InstanceId;
+    use elzevir_domain::statement::{EntityKind, EntityRef};
+    use elzevir_marc::{Limits, Record, RecordRef};
+    let fixture = institution();
+    let d = fixture.path();
+    let deposit = published_pdf(d);
+    let page = format!("https://library.example/repository/{deposit}");
+    let store = ElzevirStore::open(
+        &d.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let addressed = Addressed::new(&store, Some("https://library.example/".to_owned()));
+    let export = |instance: i64, format| {
+        export_record(&addressed, InstanceId(instance), format, &Limits::default())
+            .unwrap()
+            .unwrap()
+    };
+    let expected = vec![(
+        b"40".to_vec(),
+        vec![
+            (b'u', page.clone()),
+            (b'q', "application/pdf".to_owned()),
+            (b's', "6".to_owned()),
+        ],
+    )];
+    let marc21 = export(1, RecordFormat::Marc21);
+    assert_eq!(locators(&marc21), expected);
+    let unimarc = export(1, RecordFormat::Unimarc);
+    assert_eq!(locators(&unimarc)[0].0, b"4 ");
+    let xml = String::from_utf8(export(1, RecordFormat::MarcXml)).unwrap();
+    assert!(xml.contains(&page), "{xml}");
+    // Without the server's address, no 856.
+    let plain = Addressed::new(&store, None);
+    let bytes = export_record(
+        &plain,
+        InstanceId(1),
+        RecordFormat::Marc21,
+        &Limits::default(),
+    )
+    .unwrap()
+    .unwrap();
+    assert!(locators(&bytes).is_empty());
+    // OAI-PMH and SRU read the same record: Dublin Core gains the page and the media type
+    // (item 27).
+    let marc = elzevir_app::oai::marc(&addressed, InstanceId(1))
+        .unwrap()
+        .unwrap();
+    let dc = elzevir_app::oai::dublin_core(&marc);
+    assert!(
+        dc.contains(&(DcElement::Identifier, page.clone())),
+        "{dc:?}"
+    );
+    assert!(dc.contains(&(DcElement::Format, "application/pdf".to_owned())));
+    // The export read back replaces the record: the page is no statement of the
+    // Instance, and the next export still has it once.
+    let parsed = Record::from_ref(&RecordRef::parse(&marc21, &Limits::default()).unwrap());
+    let record = marc_to_bibframe(&parsed, Some(marc21.clone())).unwrap();
+    let submit = |command| {
+        store
+            .submit(WriteCommand::Catalog(command))
+            .unwrap()
+            .wait()
+            .unwrap()
+    };
+    submit(CatalogCommand::ReplaceRecord {
+        instance: InstanceId(1),
+        record: Box::new(record.clone()),
+    });
+    submit(CatalogCommand::AddRecord(Box::new(record)));
+    for instance in [1, 2] {
+        let statements = store
+            .statements(EntityRef {
+                entity: EntityKind::Instance,
+                id: instance,
+            })
+            .unwrap();
+        assert!(
+            statements
+                .iter()
+                .all(|statement| statement.property != "electronicLocator"),
+            "{statements:?}"
+        );
+    }
+    assert_eq!(locators(&export(1, RecordFormat::Marc21)), expected);
+    // A copy of the record is not the deposit's: it names no page.
+    assert!(locators(&export(2, RecordFormat::Marc21)).is_empty());
+    store.shutdown().unwrap();
+}
+
+/// A published deposit of Instance 1 with a six-byte PDF as its public primary file.
+fn published_pdf(d: &Path) -> String {
+    let deposit = run(d, &["draft", "1"]);
+    let primary = run(d, &["add-file", &deposit, "Full text", "primary", "public"]);
+    upload_as(
+        d,
+        &deposit,
+        &primary,
+        (1, None),
+        b"%PDF-1",
+        "application/pdf",
+    );
+    run(d, &["publish", &deposit]);
+    deposit
+}
+
+/// The indicators and subfields of one `856`.
+type Locator = (Vec<u8>, Vec<(u8, String)>);
+
+/// The `856` fields of an ISO 2709 record.
+fn locators(bytes: &[u8]) -> Vec<Locator> {
+    use elzevir_marc::{Field, Limits, Record, RecordRef};
+    let record = Record::from_ref(&RecordRef::parse(bytes, &Limits::default()).unwrap());
+    record
+        .fields
+        .into_iter()
+        .filter_map(|field| match field {
+            Field::Data {
+                tag,
+                indicators,
+                subfields,
+            } if tag.as_bytes() == b"856" => Some((
+                indicators.to_vec(),
+                subfields
+                    .into_iter()
+                    .map(|s| (s.code, String::from_utf8(s.value).unwrap()))
+                    .collect(),
+            )),
+            _ => None,
+        })
+        .collect()
+}
