@@ -34,6 +34,7 @@ Library notes are kept on the server and shown on the staff home page and, when 
    - `POST /equipe/mural/{id}/remover` removes a note.
    - Every `POST` carries the session CSRF token. A missing note returns 404, and missing permission returns 403.
 8. **Audit.** The `board.add`, `board.update`, and `board.remove` commands go to `audit_log` with the person who ran them, like other commands.
+9. **News.** Published news ([news-and-pages.md](news-and-pages.md), items 11 and 15) appear on the board before the notes, as notes of the "News" type. They have their own form, dates and permission, and the limit of 50 notes does not count them.
 
 ## 2. Origin in Koha
 
@@ -41,6 +42,6 @@ Corresponds to Koha news (`Koha::AdditionalContents`, the "News" tool), which ha
 
 ## 3. Outside this version
 
-- Validity, with publication and expiry dates.
+- Validity, with publication and expiry dates, for notes (news have it).
 - Notes by branch and language.
 - Pinned notes.
