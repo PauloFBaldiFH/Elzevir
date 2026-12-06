@@ -207,10 +207,10 @@ versions, audit, backup and the publication rules do not change.
    `/search?escopo=repositorios&q=…&f=digital_collection:…`. An invalid
    collection ID is dropped from the redirect. `page` is kept.
 9. **Record page.** `/record/{id}` gains a "Digital files" block after the
-   item table. It lists the current public files of a published deposit:
+   family canvas. It lists the current public files of a published deposit:
    label, role (primary first, then supplements in their order), format, size,
    and the actions "View" (item 13) and "Download". Labels and administrative
-   files never appear. Like the item table, the block is read on each request
+   files never appear. Like the copies, the block is read on each request
    and is never part of the body cached by record version
    ([OPAC search and record](../opac/search-and-record.md), item 9), because a
    deposit changes without changing the Instance. Within each role, files

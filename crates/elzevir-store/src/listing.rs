@@ -441,7 +441,7 @@ fn instances_of(
                 (SELECT value FROM instance_identifiers
                  WHERE instance_id = instances.id AND kind = ?
                  ORDER BY position LIMIT 1),
-                place, extent, series
+                place, extent, series, opac_hidden
          FROM instances WHERE work_id IN ({}) ORDER BY id",
         placeholders(works.len())
     );
@@ -467,6 +467,7 @@ fn instances_of(
                 material: Material::default(),
                 isbn: row.get(7)?,
                 items: Vec::new(),
+                opac_hidden: row.get(11)?,
             },
         ));
     }

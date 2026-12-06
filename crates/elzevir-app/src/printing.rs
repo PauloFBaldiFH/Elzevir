@@ -266,6 +266,7 @@ mod tests {
                 coverage: Vec::new(),
                 subjects: Vec::new(),
                 instances: vec![FamilyInstance {
+                    opac_hidden: false,
                     id: InstanceId(1),
                     version: 1,
                     title: "Dom Casmurro".to_owned(),
