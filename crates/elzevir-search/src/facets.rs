@@ -43,15 +43,18 @@ struct Tally {
 
 /// Every facet's values, and the families seen.
 pub(crate) struct Families {
+    facets: Vec<Facet>,
     single: usize,
     shared: HashSet<u64>,
     by_value: Vec<HashMap<String, Tally>>,
 }
 
-/// Counts the families of the documents it is given, for every facet.
+/// Counts the families of the documents it is given, for each of its facets.
 pub(crate) struct FacetCollector {
     /// The families with more than one Instance.
     pub(crate) shared: Arc<HashSet<u64>>,
+    /// The facets counted, in order.
+    pub(crate) facets: Vec<Facet>,
 }
 
 impl Collector for FacetCollector {
@@ -64,8 +67,8 @@ impl Collector for FacetCollector {
         segment: &SegmentReader,
     ) -> tantivy::Result<SegmentFacets> {
         let fast = segment.fast_fields();
-        let mut columns = Vec::with_capacity(Facet::ALL.len());
-        for facet in Facet::ALL {
+        let mut columns = Vec::with_capacity(self.facets.len());
+        for &facet in &self.facets {
             let column = fast.str(facet_field(facet))?;
             let terms = column.as_ref().map_or(0, |column| column.num_terms());
             columns.push(SegmentColumn {
@@ -75,6 +78,7 @@ impl Collector for FacetCollector {
             });
         }
         Ok(SegmentFacets {
+            facets: self.facets.clone(),
             family: fast.u64("family")?,
             shared_families: Arc::clone(&self.shared),
             columns,
@@ -89,9 +93,10 @@ impl Collector for FacetCollector {
 
     fn merge_fruits(&self, segments: Vec<Families>) -> tantivy::Result<Families> {
         let mut merged = Families {
+            facets: self.facets.clone(),
             single: 0,
             shared: HashSet::new(),
-            by_value: (0..Facet::ALL.len()).map(|_| HashMap::new()).collect(),
+            by_value: (0..self.facets.len()).map(|_| HashMap::new()).collect(),
         };
         for segment in segments {
             merged.single += segment.single;
@@ -117,6 +122,7 @@ struct SegmentColumn {
 
 /// The counts of one segment, named at harvest.
 pub(crate) struct SegmentFacets {
+    facets: Vec<Facet>,
     family: Column<u64>,
     shared_families: Arc<HashSet<u64>>,
     columns: Vec<SegmentColumn>,
@@ -185,6 +191,7 @@ impl SegmentCollector for SegmentFacets {
             by_value.push(values);
         }
         Families {
+            facets: self.facets,
             single: self.single,
             shared: self.shared,
             by_value,
@@ -196,7 +203,7 @@ impl SegmentCollector for SegmentFacets {
 /// by value), plus any value `filters` names; facets without values are left out.
 pub(crate) fn counts(families: Families, filters: &[Filter]) -> FacetCounts {
     let mut facets = Vec::new();
-    for (facet, values) in Facet::ALL.into_iter().zip(families.by_value) {
+    for (facet, values) in families.facets.into_iter().zip(families.by_value) {
         let mut ranked: Vec<FacetValue> = values
             .into_iter()
             .map(|(value, tally)| FacetValue {

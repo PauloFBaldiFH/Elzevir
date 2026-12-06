@@ -696,11 +696,29 @@ fn repository_discovery_searches_public_collections_and_filters_exact_id() {
     assert!(!get("?q=Privateconsent").contains(&link));
 }
 
+/// How many Instances a deposit filter on `state` finds in `scope`.
+fn deposits(
+    index: &elzevir_search::TantivyIndex,
+    state: &str,
+    scope: elzevir_app::search::SearchScope,
+) -> usize {
+    use elzevir_app::search::{Facet, Filter, SearchIndex, SearchQuery};
+    let filters = [Filter {
+        facet: Facet::Deposit,
+        value: state.to_owned(),
+    }];
+    let asked = SearchQuery {
+        filters: &filters,
+        ..SearchQuery::words("")
+    };
+    index.search(&asked, scope, 0, 0).unwrap().total
+}
+
 #[test]
 fn withdrawal_is_effective_in_discovery_before_and_after_outbox_replay() {
     use elzevir_app::{
         parallelism::Parallelism,
-        repository::discover,
+        repository::{DiscoveryReader, discover},
         search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending},
     };
     let fixture = institution();
@@ -715,20 +733,33 @@ fn withdrawal_is_effective_in_discovery_before_and_after_outbox_replay() {
     };
     let index = elzevir_search::TantivyIndex::in_memory(Parallelism::Serial).unwrap();
     let options = IndexOptions::default();
-    let query = SearchQuery::words("");
-    let scope = SearchScope::Repository(None);
-    let count = || index.search(&query, scope, 0, 0).unwrap().total;
+    let count = || deposits(&index, "published", SearchScope::Public);
+    // The staff filter on every state (deposit.md, stage 5, items 15 and 20).
+    let staff = |state: &str| deposits(&index, state, SearchScope::Staff);
     let deposit = run(d, &["draft", "1"]);
     let file = run(d, &["add-file", &deposit, "PDF", "primary", "public"]);
     upload(d, &deposit, &file, 1, None, b"article");
     let store = open();
     index_pending(&store, &store, &index, &options).unwrap();
     assert_eq!(count(), 0);
+    assert_eq!(
+        (staff("draft"), staff("any"), staff("published")),
+        (1, 1, 0)
+    );
     store.shutdown().unwrap();
     run(d, &["publish", &deposit]);
     let store = open();
     index_pending(&store, &store, &index, &options).unwrap();
     assert_eq!(count(), 1); // a published deposit need not belong to a collection
+    assert_eq!((staff("draft"), staff("published")), (0, 1));
+    // The format filter reads the current public files' media types.
+    let published = store
+        .published_deposits(&[elzevir_domain::catalog::InstanceId(1)])
+        .unwrap();
+    assert_eq!(
+        published.values().next().unwrap().media_types,
+        ["application/octet-stream"]
+    );
     store.shutdown().unwrap();
     let coll = run(d, &["collection", "Herbarium"]);
     run(d, &["join", &deposit, &coll]);
@@ -765,9 +796,10 @@ fn withdrawal_is_effective_in_discovery_before_and_after_outbox_replay() {
     );
     index_pending(&store, &store, &index, &options).unwrap();
     assert_eq!(count(), 0);
+    assert_eq!((staff("withdrawn"), staff("any")), (1, 1));
     assert_eq!(
         index
-            .search(&query, SearchScope::Public, 0, 0)
+            .search(&SearchQuery::words(""), SearchScope::Public, 0, 0)
             .unwrap()
             .total,
         1

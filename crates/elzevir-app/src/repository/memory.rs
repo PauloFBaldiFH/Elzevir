@@ -128,6 +128,8 @@ impl RepositoryWrite for MemoryMetadata {
                 return Err(RepositoryError::DepositAlreadyExists);
             }
             rows.deposits.insert(id, Deposit::draft(id, instance));
+            // The staff's index filters on the new draft state.
+            rows.outbox.push(Effect::ReindexInstance(instance));
             rows.audit.push((actor.id(), at));
             Ok(())
         })

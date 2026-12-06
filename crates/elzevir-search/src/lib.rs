@@ -21,9 +21,10 @@ use elzevir_app::field_search::{Truncation, WordMatch};
 use elzevir_app::listing::sort_key;
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::parallelism::Parallelism;
+use elzevir_app::repository::DepositState;
 use elzevir_app::search::{
-    Facet, FacetCounts, Filter, IndexBatch, SearchDocument, SearchError, SearchHit, SearchIndex,
-    SearchQuery, SearchResults, SearchScope, Sort, normalized_identifier,
+    ANY_DEPOSIT, Facet, FacetCounts, Filter, IndexBatch, SearchDocument, SearchError, SearchHit,
+    SearchIndex, SearchQuery, SearchResults, SearchScope, Sort, file_format, normalized_identifier,
 };
 use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
 use tantivy::collector::sort_key::{SortByStaticFastValue, SortByString};
@@ -53,6 +54,8 @@ pub struct TantivyIndex {
     index: Index,
     fields: Fields,
     catalog_query_schema: Schema,
+    /// The catalog's fields and the digital collection names, for a repository search.
+    repository_query_schema: Schema,
     writer: Mutex<IndexWriter>,
     reader: IndexReader,
     /// The facets of the whole catalog for the staff, by searcher generation: every
@@ -129,18 +132,18 @@ impl TantivyIndex {
             .reload_policy(ReloadPolicy::Manual)
             .try_into()
             .map_err(error)?;
-        // Field-qualified catalog queries must not bypass the live repository visibility check.
-        // Catalog fields form a prefix, so the parser uses the same Tantivy field IDs.
-        let mut catalog_schema = Schema::builder();
-        for (_, field) in index
-            .schema()
-            .fields()
-            .take_while(|(id, _)| *id != fields.repository_membership)
-        {
-            catalog_schema.add_field(field.clone());
-        }
+        // Field-qualified queries must not reach the deposit fields (a visitor could ask for
+        // drafts). Both schemas are prefixes, so the parser uses the same Tantivy field IDs.
+        let prefix = |last| {
+            let mut schema = Schema::builder();
+            for (_, field) in index.schema().fields().take_while(|(id, _)| *id != last) {
+                schema.add_field(field.clone());
+            }
+            schema.build()
+        };
         Ok(Self {
-            catalog_query_schema: catalog_schema.build(),
+            catalog_query_schema: prefix(fields.digital_collection),
+            repository_query_schema: prefix(fields.deposit),
             index,
             fields,
             writer: Mutex::new(writer),
@@ -194,11 +197,19 @@ impl TantivyIndex {
                 .map_or(id(source.work.0), |hub| id(hub.0) | HUB_FAMILY),
         );
         document.add_u64(f.opac_hidden, u64::from(source.opac_hidden));
+        if let Some(state) = source.deposit {
+            document.add_text(f.deposit, ANY_DEPOSIT);
+            document.add_text(f.deposit, deposit_state(state));
+        }
         if let Some(deposit) = &source.repository {
-            document.add_text(f.repository_membership, "published");
             for (collection, name) in &deposit.collections {
-                document.add_text(f.repository_membership, format!("{:032x}", collection.0));
+                document.add_text(f.digital_collection_id, format!("{:032x}", collection.0));
                 document.add_text(f.digital_collection, name);
+            }
+            let formats: std::collections::BTreeSet<_> =
+                deposit.media_types.iter().map(|t| file_format(t)).collect();
+            for format in formats {
+                document.add_text(f.file_format, format);
             }
         }
         document.add_text(f.title, &source.title);
@@ -269,7 +280,7 @@ impl TantivyIndex {
     /// The query for what a person typed: words over the descriptive fields, plus exact
     /// matches on codes (ISBN, barcode, tombo, call number) and a classification prefix
     /// (`82*`).
-    fn query(&self, text: &str, scope: SearchScope, complete: bool) -> Box<dyn Query> {
+    fn query(&self, text: &str, repository: bool, complete: bool) -> Box<dyn Query> {
         let f = &self.fields;
         let mut fields = vec![
             f.title,
@@ -282,9 +293,10 @@ impl TantivyIndex {
             f.summary,
             f.note,
         ];
-        let schema = if matches!(scope, SearchScope::Repository(_)) {
+        // A repository search also finds the names of digital collections (stage 4b).
+        let schema = if repository {
             fields.push(f.digital_collection);
-            self.index.schema()
+            self.repository_query_schema.clone()
         } else {
             self.catalog_query_schema.clone()
         };
@@ -297,7 +309,7 @@ impl TantivyIndex {
         let (mut words, _ignored) = parser.parse_query_lenient(text);
         // Koha completes every word but those of a phrase in quotes. The completed words
         // must all be there; the words as typed still weigh in the ranking.
-        if complete && !text.contains('"') && !matches!(scope, SearchScope::Repository(_)) {
+        if complete && !text.contains('"') {
             let completed = self.truncated_words(
                 &fields,
                 WordMatch::All,
@@ -348,29 +360,37 @@ impl TantivyIndex {
     /// (docs/specs/catalog/advanced-search.md, items 1 and 3).
     fn filtered(&self, asked: &SearchQuery<'_>, scope: SearchScope) -> Box<dyn Query> {
         let mut clauses: Vec<(Occur, Box<dyn Query>)> = Vec::new();
+        let repository = is_repository(asked);
         if !asked.text.trim().is_empty() {
             clauses.push((
                 Occur::Must,
-                self.query(asked.text, scope, self.complete_words),
+                self.query(asked.text, repository, self.complete_words),
             ));
         }
         if let Some(rows) = asked.rows {
-            clauses.push((Occur::Must, self.tree(rows, scope)));
+            clauses.push((Occur::Must, self.tree(rows)));
         }
         if clauses.is_empty() {
             clauses.push((Occur::Must, Box::new(AllQuery)));
         }
-        for facet in Facet::ALL {
+        for facet in Facet::EVERY {
             let field = self.facet(facet);
             let values: Vec<(Occur, Box<dyn Query>)> = asked
                 .filters
                 .iter()
                 .filter(|filter| filter.facet == facet)
                 .map(|filter| -> (Occur, Box<dyn Query>) {
+                    // The OPAC sees published deposits only, whatever state is asked for
+                    // (docs/specs/repository/deposit.md, stage 5, items 5 and 22).
+                    let value = if facet == Facet::Deposit && scope != SearchScope::Staff {
+                        "published"
+                    } else {
+                        filter.value.as_str()
+                    };
                     (
                         Occur::Should,
                         Box::new(TermQuery::new(
-                            Term::from_field_text(field, &filter.value),
+                            Term::from_field_text(field, value),
                             IndexRecordOption::Basic,
                         )),
                     )
@@ -408,6 +428,9 @@ impl TantivyIndex {
             Facet::Language => f.language,
             Facet::Subject => f.subject_heading,
             Facet::Year => f.year,
+            Facet::Deposit => f.deposit,
+            Facet::DigitalCollection => f.digital_collection_id,
+            Facet::FileFormat => f.file_format,
         }
     }
 
@@ -436,20 +459,10 @@ impl TantivyIndex {
             Term::from_field_u64(self.fields.opac_hidden, 1),
             IndexRecordOption::Basic,
         );
-        let mut clauses: Vec<(Occur, Box<dyn Query>)> =
-            vec![(Occur::Must, query), (Occur::MustNot, Box::new(hidden))];
-        if let SearchScope::Repository(collection) = scope {
-            let key =
-                collection.map_or_else(|| "published".to_owned(), |id| format!("{:032x}", id.0));
-            clauses.push((
-                Occur::Must,
-                Box::new(TermQuery::new(
-                    Term::from_field_text(self.fields.repository_membership, &key),
-                    IndexRecordOption::Basic,
-                )),
-            ));
-        }
-        Box::new(BooleanQuery::new(clauses))
+        Box::new(BooleanQuery::new(vec![
+            (Occur::Must, query),
+            (Occur::MustNot, Box::new(hidden)),
+        ]))
     }
 
     fn hit(&self, score: f32, document: &TantivyDocument) -> Option<SearchHit> {
@@ -615,8 +628,15 @@ impl SearchIndex for TantivyIndex {
                 return Ok(counts.clone());
             }
         }
+        // The repository's facets are counted only in a repository search (stage 5, item 6).
+        let counted: Vec<Facet> = if is_repository(asked) {
+            Facet::ALL.into_iter().chain(Facet::REPOSITORY).collect()
+        } else {
+            Facet::ALL.to_vec()
+        };
         let collector = FacetCollector {
             shared: self.shared_families(&searcher)?,
+            facets: counted.clone(),
         };
         // Every chosen value is kept in the menus, however few families it has.
         let active = asked.filters;
@@ -630,7 +650,7 @@ impl SearchIndex for TantivyIndex {
         let mut counts = count(asked)?;
         // A facet with chosen values counts without them, so its other values say how
         // many families they would add (docs/specs/catalog/advanced-search.md, item 2).
-        for facet in Facet::ALL {
+        for facet in counted {
             if !asked.filters.iter().any(|filter| filter.facet == facet) {
                 continue;
             }
@@ -655,12 +675,29 @@ impl SearchIndex for TantivyIndex {
         }
         counts
             .facets
-            .sort_by_key(|(facet, _)| Facet::ALL.iter().position(|each| each == facet));
+            .sort_by_key(|(facet, _)| Facet::EVERY.iter().position(|each| each == facet));
         if whole {
             *self.whole.lock().unwrap_or_else(PoisonError::into_inner) =
                 Some((generation, counts.clone()));
         }
         Ok(counts)
+    }
+}
+
+/// Whether `asked` searches the repository: it has a deposit filter.
+fn is_repository(asked: &SearchQuery<'_>) -> bool {
+    asked
+        .filters
+        .iter()
+        .any(|filter| filter.facet == Facet::Deposit)
+}
+
+/// The value of a deposit state in the index, as [`Facet::Deposit`] filters name it.
+const fn deposit_state(state: DepositState) -> &'static str {
+    match state {
+        DepositState::Draft => "draft",
+        DepositState::Published => "published",
+        DepositState::Withdrawn => "withdrawn",
     }
 }
 
@@ -715,6 +752,7 @@ mod tests {
         let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
         SearchDocument {
             repository: None,
+            deposit: None,
             instance: InstanceId(instance),
             work: WorkId(work),
             hub: hub.map(HubId),
@@ -1083,6 +1121,7 @@ mod tests {
         let searcher = index.reader.searcher();
         let collector = FacetCollector {
             shared: index.shared_families(&searcher).unwrap(),
+            facets: Facet::ALL.to_vec(),
         };
         let counts = facets::counts(searcher.search(&AllQuery, &collector).unwrap(), &late);
         let years = values(&counts, Facet::Year);
@@ -1191,6 +1230,121 @@ mod tests {
         let counts = index.facets(&all, SearchScope::Staff).unwrap();
         assert_eq!(counts.families, 2);
         assert_eq!(values(&counts, Facet::Language).len(), 2);
+    }
+
+    /// Instances 1 to 5: a published deposit in a collection named "Herbário" with a PDF,
+    /// a draft, a withdrawn deposit, none, and a published deposit of a hidden Instance.
+    fn repository_index() -> (TantivyIndex, String) {
+        use elzevir_app::repository::{DepositId, DigitalCollectionId, PublishedDeposit};
+        let herbarium = DigitalCollectionId(0xab);
+        let states = [
+            Some(DepositState::Published),
+            Some(DepositState::Draft),
+            Some(DepositState::Withdrawn),
+            None,
+            Some(DepositState::Published),
+        ];
+        let documents = (1..=5)
+            .zip(states)
+            .map(|(instance, state)| {
+                let mut document = document(instance, instance, None, &["por"], &[]);
+                document.deposit = state;
+                document.opac_hidden = instance == 5;
+                if instance == 1 {
+                    document.repository = Some(PublishedDeposit {
+                        id: DepositId(1),
+                        collections: vec![(herbarium, "Herbário".to_owned())],
+                        media_types: vec!["application/pdf".to_owned()],
+                    });
+                }
+                document
+            })
+            .collect();
+        let mut index = indexed(documents);
+        index.complete_words(true);
+        (index, format!("{:032x}", herbarium.0))
+    }
+
+    fn found(
+        index: &TantivyIndex,
+        text: &str,
+        filters: &[(&str, &str)],
+        scope: SearchScope,
+    ) -> Vec<i64> {
+        let filters = Filter::parse(filters.iter().copied());
+        let asked = SearchQuery {
+            filters: &filters,
+            ..SearchQuery::words(text)
+        };
+        let mut found: Vec<i64> = index
+            .search(&asked, scope, 0, 10)
+            .unwrap()
+            .hits
+            .iter()
+            .map(|hit| hit.instance.0)
+            .collect();
+        found.sort_unstable();
+        found
+    }
+
+    #[test]
+    fn the_repository_is_a_filter_of_the_catalog_search() {
+        // docs/specs/repository/deposit.md, stage 5, items 2, 5, 15 and 20.
+        let (index, herbarium) = repository_index();
+        let staff = |filters: &[(&str, &str)]| found(&index, "", filters, SearchScope::Staff);
+        assert_eq!(staff(&[("deposit", "any")]), [1, 2, 3, 5]);
+        assert_eq!(staff(&[("deposit", "draft")]), [2]);
+        assert_eq!(
+            staff(&[("deposit", "withdrawn"), ("deposit", "draft")]),
+            [2, 3]
+        );
+        // The OPAC turns every state into "published" and leaves hidden Instances out.
+        let public = |text: &str, filters: &[(&str, &str)]| {
+            found(&index, text, filters, SearchScope::Public)
+        };
+        assert_eq!(public("", &[("deposit", "draft")]), [1]);
+        assert_eq!(public("", &[("deposit", "any")]), [1]);
+        assert_eq!(public("", &[("digital_collection", &herbarium)]), [1]);
+        assert_eq!(public("", &[("file_format", "pdf")]), [1]);
+        assert!(public("", &[("file_format", "image")]).is_empty());
+        // Collection names are words of a repository search only, completed like the rest.
+        assert_eq!(public("herb", &[("deposit", "published")]), [1]);
+        assert!(public("herbario", &[]).is_empty());
+        // Typed field names never reach the deposit fields.
+        assert!(public("deposit:draft", &[]).is_empty());
+        assert!(public("deposit:draft", &[("deposit", "published")]).is_empty());
+        assert!(public("digital_collection:herbario", &[]).is_empty());
+    }
+
+    #[test]
+    fn repository_facets_are_counted_in_a_repository_search_only() {
+        let (index, herbarium) = repository_index();
+        let counts = |filters: &[(&str, &str)]| {
+            let filters = Filter::parse(filters.iter().copied());
+            let asked = SearchQuery {
+                filters: &filters,
+                ..SearchQuery::words("")
+            };
+            index.facets(&asked, SearchScope::Public).unwrap()
+        };
+        let repository = counts(&[("deposit", "published")]);
+        assert_eq!(repository.families, 1);
+        assert_eq!(
+            values(&repository, Facet::DigitalCollection),
+            [(herbarium.clone(), 1)]
+        );
+        assert_eq!(
+            values(&repository, Facet::FileFormat),
+            [("pdf".to_owned(), 1)]
+        );
+        assert!(values(&repository, Facet::Deposit).is_empty());
+        let catalog = counts(&[]);
+        assert_eq!(catalog.families, 4);
+        assert!(values(&catalog, Facet::DigitalCollection).is_empty());
+        assert!(values(&catalog, Facet::FileFormat).is_empty());
+        // A chosen collection still counts its own facet without itself (item 6).
+        let chosen = counts(&[("deposit", "published"), ("digital_collection", &herbarium)]);
+        assert_eq!(values(&chosen, Facet::DigitalCollection), [(herbarium, 1)]);
     }
 
     #[test]

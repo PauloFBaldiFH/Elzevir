@@ -82,7 +82,8 @@ impl Deposit {
             .ok_or(RepositoryError::InvalidState)
     }
 
-    /// Apply inside the writer transaction. Returns whether the public projection changed.
+    /// Apply inside the writer transaction. Returns whether the index projection changed:
+    /// the public one, or the deposit state the staff filter on.
     /// The adapter checks collection existence, persists version withdrawals and appends audit and effects.
     ///
     /// # Errors
@@ -129,7 +130,8 @@ impl Deposit {
                     return Err(RepositoryError::InvalidState);
                 }
                 self.state = DepositState::Withdrawn;
-                Ok(public)
+                // The staff's index keeps every state, hidden Instances included.
+                Ok(true)
             }
             Edit::Retire(version, withdraw) => {
                 let file = self
@@ -152,7 +154,7 @@ impl Deposit {
                 if current {
                     file.current = None;
                 }
-                Ok(current && public && file.description.access == FileAccess::Public)
+                Ok(*withdraw || current && public && file.description.access == FileAccess::Public)
             }
         }
     }
