@@ -60,7 +60,10 @@ pub use opac_account::{
     PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
-pub use purchase_suggestions::{ReasonListView, StaffSuggestionReasons};
+pub use purchase_suggestions::{
+    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionReasons,
+    SuggestionChoice, SuggestionDuplicate, SuggestionInput, SuggestionInputKind,
+};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
@@ -623,6 +626,9 @@ pub struct OpacRecord<'a> {
     pub items: Vec<ItemLine>,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
     pub hold_url: Option<String>,
+    /// Where a reader suggests buying this title, while suggestions are on
+    /// (docs/specs/acquisitions/suggestions.md, items 8 and 14).
+    pub suggest_url: Option<String>,
     /// The record's family as the canvas draws it (search-and-record.md, item 21).
     pub family: Option<FamilyLine>,
     /// Its covers, main cover first, read for each request like the Items

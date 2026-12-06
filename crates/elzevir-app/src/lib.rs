@@ -88,6 +88,7 @@ pub mod sru;
 pub mod staff;
 pub mod staff_profiles;
 pub mod statement_rows;
+pub mod suggestion_catalog;
 pub mod suggestions;
 pub mod transfers;
 pub mod typed_names;

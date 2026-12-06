@@ -4,9 +4,10 @@
 
 A reader asks the library to buy a title it does not have; staff check the suggestion, accept or reject it, and later order and receive it (Koha's purchase suggestions, `suggestion` on by default and on in the copy). Task 11.1 is delivered in three parts:
 
-- **11.1a**: the suggestion, the reader's form and list in the OPAC, staff suggesting for a patron, the reason lists, and the permission they need (items 1 to 14 and 23), in two pull requests:
+- **11.1a**: the suggestion, the reader's form and list in the OPAC, staff suggesting for a patron, the reason lists, and the permission they need (items 1 to 14 and 23), in three pull requests:
   - **11.1a1**: the suggestion's table (migration 118), its rules and writes, the permission, and the reasons page (items 1 to 3, 11 to 13 in the writer, and 23);
-  - **11.1a2**: `[suggestions]`, the reader's pages in the OPAC, the record's link, and the staff form (items 4 to 10, 12 and 14).
+  - **11.1a2**: `[suggestions]`, the reader's pages in the OPAC and the record's link (items 4 to 11 and 14);
+  - **11.1a3**: the staff form for a patron or for the library itself (item 12).
 - **11.1b**: the staff worklist: statuses, manager, archive, and the reader's notice of each decision (items 15 to 22 and 24).
 - **11.1c**: search, LGPD, retention, and the switch with its proof on the oracle (items 25 to 31).
 
@@ -54,7 +55,7 @@ The order line made from a suggestion and the receipt that makes it available be
    2. with `max_total`, refuses when the reader's suggestions made today and in the `period_days - 1` days before reach it ("You have reached the number of suggestions allowed for this period"). Koha compares the stored day with the moment `NumberOfSuggestionDays` ago, so the day at the start of the period counts only at midnight; counting whole days gives the same answer for every suggestion made after midnight;
    3. with `max_open`, refuses when the reader's pending suggestions (status pending, item 15) reach it ("You have reached the number of open suggestions allowed");
    4. refuses an identical suggestion: one of the reader's own with the same value in every field the form sent (Koha: `Koha::Suggestions->search($suggestion)`), and names it;
-   5. when the suggestion does not come from a record, looks for the title in the catalog: by ISBN when the suggestion has one, otherwise by title and author (Koha: `C4::Search::FindDuplicate`). A match shows the record found, with its link, and a "Suggest anyway" button that sends the form again with confirmation (Koha's `need_confirm`). The look-up uses the OPAC search, so hidden Instances are never shown.
+   5. when the suggestion does not come from a record, looks for the title in the catalog: by ISBN when the suggestion has one, otherwise by title and author (Koha: `C4::Search::FindDuplicate`). Titles compare without accents, case or punctuation; the author matches a contributor when every word of one is a word of the other, in any order, so "Machado de Assis" finds "Assis, Machado de, 1839-1908". A match shows the record found, with its link, and a "Suggest anyway" button that sends the form again with confirmation (Koha's `need_confirm`). The look-up uses the OPAC search, so hidden Instances are never shown.
 10. **Saving.** A suggestion that passes is stored as pending, on today's date in the library time zone, with the chosen branch or the patron's, and the page returns to the list with "Your suggestion was sent". Fields the configuration hides are not stored even when a forged form sends them (Koha deletes `OPACSuggestionUnwantedFields` before storing).
 11. **Deleting.** The list offers "Delete" for the reader's own pending suggestions. `POST /conta/sugestoes/{id}/remover` with the session token deletes it with `suggestions.delete`. Koha lets the reader delete their own suggestion in any status (`DelSuggestion`); the Elzevir keeps a suggestion that staff have started working on, so that an order or a decision never loses its origin. A suggestion of another reader answers 404.
 
