@@ -201,9 +201,9 @@ function filterChips() {
       box.checked = false;
     }),
   );
-  // The Repository scope's deposit filter is the scope itself, shown by the strip's
-  // segmented buttons rather than as a chip (deposit.md, stage 5, item 15).
-  const kept = [...form.querySelectorAll("input[type=hidden][name=f]:not([data-scope])")].map((input) =>
+  // The staff's deposit state is a radio, never a chip: the strip shows it as segmented
+  // buttons (deposit.md, stage 5, items 15 and 22).
+  const kept = [...form.querySelectorAll("input[type=hidden][name=f]")].map((input) =>
     chip(input.dataset.label ?? input.value, () => input.remove()),
   );
   return [...checked, ...kept];
@@ -216,7 +216,7 @@ function clearButton() {
   button.textContent = form.dataset.labelClear ?? "";
   button.addEventListener("click", () => {
     for (const box of form.querySelectorAll("input[type=checkbox][name=f]")) box.checked = false;
-    for (const input of form.querySelectorAll("input[type=hidden][name=f]:not([data-scope])")) input.remove();
+    for (const input of form.querySelectorAll("input[type=hidden][name=f]")) input.remove();
     for (const input of form.querySelectorAll("input[name=year_from], input[name=year_to]")) input.value = "";
     changed();
   });
@@ -249,7 +249,7 @@ function draw() {
     const badge = group.querySelector(".advanced-chosen");
     if (!(badge instanceof HTMLElement)) continue;
     const years = [...group.querySelectorAll("input[type=number]")].some((input) => input.value.trim() !== "");
-    const chosen = group.classList.contains("advanced-years") ? Number(years) : group.querySelectorAll("input:checked").length;
+    const chosen = group.classList.contains("advanced-years") ? Number(years) : group.querySelectorAll("input:checked:not([value='deposit:any'])").length;
     badge.textContent = String(chosen);
     badge.hidden = chosen === 0;
     group.classList.toggle("advanced-active", chosen > 0);

@@ -367,10 +367,23 @@ versions, audit, backup and the publication rules do not change.
 ### Advanced search
 
 22. In the Repository scope, the filter icon opens the advanced search panel
-    ([advanced search](../catalog/advanced-search.md)) with one more group,
-    "Repository": digital collection, file format (PDF, image, audio, video,
-    text, spreadsheet, other) and, for staff only, deposit state. The OPAC
-    refuses the deposit state even when it is typed into the URL.
+    ([advanced search](../catalog/advanced-search.md)) with the Repository's
+    menus after the catalog's: deposit state (staff only), digital collection,
+    and file format (PDF, image, audio, video, text, spreadsheet, other). The
+    OPAC refuses the deposit state even when it is typed into the URL.
+    - **Staff.** The deposit state is one choice among "Any state", "Draft",
+      "Published" and "Withdrawn", as radio buttons without family counts,
+      since the index never counts it; the current state is chosen, and the
+      menu's badge counts a state other than "Any state". It is never a chip,
+      and "Clear" keeps it, as the strip's segmented buttons do (item 15). A
+      digital collection is named from the repository, in its menu and in its
+      chip; one no longer registered shows its ID. In the Catalog scope the
+      Repository's menus are left out, because their facets are counted only
+      with a `deposit` filter (item 20).
+    - **OPAC.** The Repository scope's panel (second PR of this item) searches
+      published deposits with the rows, the year range, the sort and the
+      digital collection and file format menus. It never offers the state:
+      every `deposit` value reads as `published` (item 20).
 
 ### BIBFRAME and interchange
 

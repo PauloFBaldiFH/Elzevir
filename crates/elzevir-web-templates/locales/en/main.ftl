@@ -344,6 +344,7 @@ advanced-show = { $count ->
 }
 advanced-more = { $count } more…
 advanced-filter = Filter
+advanced-deposit-state = Deposit state
 advanced-keys = Alt+K opens and closes · Esc closes and keeps it · Enter searches
 advanced-filters = Filters
 advanced-add-row = Add row

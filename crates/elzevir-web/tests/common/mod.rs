@@ -208,6 +208,7 @@ impl CatalogReader for Catalog {
                 edge(CodeTable::Location, "STACKS", "General stacks"),
                 edge(CodeTable::ItemType, "T1", "Normal loan"),
             ],
+            digital_collections: BTreeMap::new(),
         })
     }
 
