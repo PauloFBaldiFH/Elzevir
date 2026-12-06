@@ -4,27 +4,35 @@
 
 use std::sync::Arc;
 
+use std::collections::BTreeMap;
+
 use axum::Form;
+use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::Named;
 use elzevir_app::contents::{
-    BlockPlace, Content, ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError,
-    ContentFieldError, ContentId, ContentKind, ContentLibrary, ContentOutput, ContentRefusal,
-    ContentStatus, ContentText, ContentTitle, PageLinks, PageState, Position, listed,
+    BlockPlace, Content, ContentAudience, ContentBody, ContentCommand, ContentDates, ContentDraft,
+    ContentError, ContentFieldError, ContentFormat, ContentId, ContentKind, ContentLibrary,
+    ContentOutput, ContentRefusal, ContentStatus, ContentText, ContentTitle, PageLinks, PageState,
+    Position, listed,
 };
 use elzevir_app::page_address::PageSlug;
+use elzevir_app::page_document::{
+    BlockType, DocumentProblem, DocumentRefusal, PageDocument, TypedBlock,
+};
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     ContentChoice, ContentPreview, ContentRow, ContentTab, I18n, PageStateForm, StaffContentForm,
-    StaffContents, markdown_html,
+    StaffContents,
 };
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
+use crate::content_blocks::{self, Edit};
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -93,6 +101,7 @@ const fn field_key(error: ContentFieldError) -> &'static str {
         ContentFieldError::SlugTooLong => "contents-error-slug-long",
         ContentFieldError::SlugCharacters => "contents-error-slug-characters",
         ContentFieldError::SlugDigits => "contents-error-slug-digits",
+        ContentFieldError::BlocksNotHere => "contents-error-blocks-here",
     }
 }
 
@@ -363,12 +372,42 @@ pub(crate) struct ContentFields {
     /// `1` when the page is ticked for the footer links.
     #[serde(default)]
     in_footer: String,
+    /// `markdown` or `blocks` (page-builder.md, item 10).
+    #[serde(default)]
+    format: String,
+    /// The editor button pressed, other than saving (page-builder.md, items 17 and 18).
+    #[serde(default)]
+    op: String,
+    /// The blocks typed, read from their own fields.
+    #[serde(skip)]
+    blocks: Vec<TypedBlock>,
+    /// The type picked beside each "Add block".
+    #[serde(skip)]
+    adding: BTreeMap<usize, String>,
+}
+
+impl ContentFields {
+    /// Reads a posted form, with its blocks.
+    fn posted(body: &[u8]) -> Result<Self, StatusCode> {
+        let posted = content_blocks::posted::<Self>(body)?;
+        Ok(Self {
+            blocks: posted.blocks,
+            adding: posted.adding,
+            ..posted.fields
+        })
+    }
+
+    /// Whether the form holds blocks.
+    fn in_blocks(&self) -> bool {
+        self.format == ContentFormat::Blocks.as_str()
+    }
 }
 
 /// Why the typed fields are no content: a field's rule, or a day that is no date.
 #[derive(Clone, Copy)]
 enum Typed {
     Field(ContentFieldError),
+    Document(DocumentRefusal),
     Day,
     Malformed,
 }
@@ -377,6 +416,9 @@ enum Typed {
 fn typed_refusal(t: &I18n, typed: Typed) -> Option<String> {
     match typed {
         Typed::Field(error) => Some(t.get(field_key(error))),
+        Typed::Document(refusal) => {
+            content_blocks::refusal_text(t, refusal, |error| t.get(field_key(error)))
+        }
         Typed::Day => Some(t.get("contents-error-date")),
         Typed::Malformed => None,
     }
@@ -402,6 +444,21 @@ fn typed_slug(kind: ContentKind, fields: &ContentFields) -> Result<Option<PageSl
     }
 }
 
+/// The text typed: Markdown, or a page's blocks.
+fn typed_body(fields: &ContentFields) -> Result<ContentBody, Typed> {
+    match ContentFormat::from_name(&fields.format).unwrap_or(ContentFormat::Markdown) {
+        ContentFormat::Markdown => ContentText::new(&fields.text)
+            .map(ContentBody::Markdown)
+            .map_err(Typed::Field),
+        ContentFormat::Blocks => PageDocument::typed(&fields.blocks)
+            .map(ContentBody::Blocks)
+            .map_err(|refusal| match refusal.problem {
+                DocumentProblem::UnknownType => Typed::Malformed,
+                _ => Typed::Document(refusal),
+            }),
+    }
+}
+
 /// The draft the fields describe for a content of `kind`; a page takes `state`.
 fn draft(
     kind: ContentKind,
@@ -409,7 +466,8 @@ fn draft(
     fields: &ContentFields,
 ) -> Result<ContentDraft, Typed> {
     let title = ContentTitle::new(&fields.title).map_err(Typed::Field)?;
-    let text = ContentText::new(&fields.text).map_err(Typed::Field)?;
+    let body = typed_body(fields)?;
+    body.takes(kind).map_err(Typed::Field)?;
     let dates = match kind {
         ContentKind::News => {
             let published = typed_day(&fields.published)?.ok_or(Typed::Day)?;
@@ -459,7 +517,7 @@ fn draft(
     Ok(ContentDraft {
         dates,
         title,
-        text,
+        body,
         audience,
         branch,
         position,
@@ -548,6 +606,8 @@ async fn form(
         Said::Refused(why) => (Some(why), None),
         Said::Done(what) => (None, Some(what)),
     };
+    let in_blocks = fields.in_blocks();
+    let blocks = fields.blocks.clone();
     let branches = branches(state).await;
     let t = &state.inner.i18n;
     let chosen_branch = fields.branch.trim().to_owned();
@@ -620,6 +680,14 @@ async fn form(
         expires: fields.expires,
         refused,
         notice,
+        format: if in_blocks {
+            ContentFormat::Blocks.as_str()
+        } else {
+            ContentFormat::Markdown.as_str()
+        },
+        blocks: content_blocks::block_forms(t, &blocks),
+        block_types: content_blocks::block_types(t),
+        can_convert: kind == ContentKind::Page && !in_blocks,
     };
     (status, render(&page)).into_response()
 }
@@ -694,7 +762,12 @@ fn fields_of(content: &Content) -> ContentFields {
         kind: content.draft.dates.kind().as_str().to_owned(),
         row_version: content.row_version,
         title: content.draft.title.as_str().to_owned(),
-        text: content.draft.text.as_str().to_owned(),
+        text: content
+            .draft
+            .body
+            .markdown()
+            .map(|text| text.as_str().to_owned())
+            .unwrap_or_default(),
         audience: content.draft.audience.as_str().to_owned(),
         place: place.as_str().to_owned(),
         branch: content
@@ -717,6 +790,15 @@ fn fields_of(content: &Content) -> ContentFields {
         action: String::new(),
         on_home: ticked(links.home),
         in_footer: ticked(links.footer),
+        format: content.draft.body.format().as_str().to_owned(),
+        op: String::new(),
+        blocks: match &content.draft.body {
+            ContentBody::Blocks(document) => {
+                document.blocks().iter().map(TypedBlock::from).collect()
+            }
+            ContentBody::Markdown(_) => Vec::new(),
+        },
+        adding: BTreeMap::new(),
     }
 }
 
@@ -768,23 +850,75 @@ pub(crate) async fn edit_form(
     .await
 }
 
-/// `POST /equipe/conteudo`: creates a content.
+/// `POST /equipe/conteudo`: creates a content, or redraws its form after an editor
+/// button.
 pub(crate) async fn create(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(fields): Form<ContentFields>,
+    body: Bytes,
 ) -> Response {
-    save(state, headers, None, fields).await
+    match ContentFields::posted(&body) {
+        Ok(fields) => save(state, headers, None, fields).await,
+        Err(status) => status.into_response(),
+    }
 }
 
-/// `POST /equipe/conteudo/{id}`: rewrites a content.
+/// `POST /equipe/conteudo/{id}`: rewrites a content, or redraws its form after an
+/// editor button.
 pub(crate) async fn update(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Form(fields): Form<ContentFields>,
+    body: Bytes,
 ) -> Response {
-    save(state, headers, Some(id), fields).await
+    match ContentFields::posted(&body) {
+        Ok(fields) => save(state, headers, Some(id), fields).await,
+        Err(status) => status.into_response(),
+    }
+}
+
+/// Applies an editor button to the fields typed and answers with the form drawn again,
+/// saving nothing (page-builder.md, items 17 and 18); the fields come back unchanged when
+/// the form was sent to be saved.
+async fn edited(
+    state: &AppState,
+    session: &ActiveSession,
+    subject: Subject,
+    mut fields: ContentFields,
+) -> Result<ContentFields, Response> {
+    let edit = match content_blocks::edit(&fields.op, &fields.adding) {
+        Ok(Some(edit)) => edit,
+        Ok(None) => return Ok(fields),
+        Err(status) => return Err(status.into_response()),
+    };
+    let said = match edit {
+        // Only a page in Markdown has the button.
+        Edit::Convert if subject.kind == ContentKind::Page && !fields.in_blocks() => {
+            fields.blocks = vec![TypedBlock {
+                kind: BlockType::Text.as_str().to_owned(),
+                text: std::mem::take(&mut fields.text),
+            }];
+            ContentFormat::Blocks
+                .as_str()
+                .clone_into(&mut fields.format);
+            Said::Nothing
+        }
+        Edit::Convert => return Err(StatusCode::BAD_REQUEST.into_response()),
+        Edit::Move(_) if !fields.in_blocks() => return Err(StatusCode::BAD_REQUEST.into_response()),
+        Edit::Move(moved) => match moved.apply(&mut fields.blocks) {
+            Ok(()) => Said::Nothing,
+            Err(problem) => {
+                let refusal = DocumentRefusal {
+                    block: None,
+                    problem,
+                };
+                let t = &state.inner.i18n;
+                content_blocks::refusal_text(t, refusal, |error| t.get(field_key(error)))
+                    .map_or(Said::Nothing, Said::Refused)
+            }
+        },
+    };
+    Err(form(state, session, subject, fields, said, StatusCode::OK).await)
 }
 
 async fn save(
@@ -810,6 +944,10 @@ async fn save(
             Some(kind) => Subject::new(kind),
             None => return (StatusCode::BAD_REQUEST, "unknown kind").into_response(),
         },
+    };
+    let fields = match edited(&state, &session, subject, fields).await {
+        Ok(fields) => fields,
+        Err(redrawn) => return redrawn,
     };
     let Subject { kind, id: was, .. } = subject;
     // "Publish" publishes; "Save" keeps the page's state, and a new page is a draft
@@ -1092,8 +1230,12 @@ pub(crate) async fn view(
 pub(crate) async fn preview(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Form(fields): Form<ContentFields>,
+    body: Bytes,
 ) -> Response {
+    let fields = match ContentFields::posted(&body) {
+        Ok(fields) => fields,
+        Err(status) => return status.into_response(),
+    };
     let (session, _) = match open(&state, &headers) {
         Ok(opened) => opened,
         Err(response) => return *response,
@@ -1104,10 +1246,13 @@ pub(crate) async fn preview(
     let t = &state.inner.i18n;
     // The preview shows what saving would store, so a text past the limit is refused the
     // same way rather than rendered.
-    let html = match ContentText::new(&fields.text) {
-        Ok(text) => markdown_html(text.as_str()),
-        Err(error) => {
-            return (StatusCode::UNPROCESSABLE_ENTITY, t.get(field_key(error))).into_response();
+    let html = match typed_body(&fields) {
+        Ok(body) => crate::contents_shown::body_html(&body),
+        Err(typed) => {
+            let Some(refused) = typed_refusal(t, typed) else {
+                return StatusCode::BAD_REQUEST.into_response();
+            };
+            return (StatusCode::UNPROCESSABLE_ENTITY, refused).into_response();
         }
     };
     render(&ContentPreview {
@@ -1147,6 +1292,46 @@ mod tests {
             published: "2026-12-05".to_owned(),
             ..ContentFields::default()
         }
+    }
+
+    #[test]
+    fn a_page_in_blocks_is_its_document_and_news_stay_in_markdown() {
+        let block = |text: &str| TypedBlock {
+            kind: "text".to_owned(),
+            text: text.to_owned(),
+        };
+        let mut page = fields("page");
+        page.format = "blocks".to_owned();
+        page.blocks = vec![block("## Semana"), block("Segunda a sexta.")];
+        let drafted = draft(ContentKind::Page, PageState::Draft, &page)
+            .ok()
+            .unwrap();
+        assert!(
+            matches!(&drafted.body, ContentBody::Blocks(document) if document.blocks().len() == 2)
+        );
+        page.blocks.push(block("  "));
+        assert!(matches!(
+            draft(ContentKind::Page, PageState::Draft, &page),
+            Err(Typed::Document(DocumentRefusal {
+                block: Some((3, BlockType::Text)),
+                ..
+            }))
+        ));
+        page.blocks = vec![TypedBlock {
+            kind: "slider".to_owned(),
+            text: "x".to_owned(),
+        }];
+        assert!(matches!(
+            draft(ContentKind::Page, PageState::Draft, &page),
+            Err(Typed::Malformed)
+        ));
+        let mut news = fields("news");
+        news.format = "blocks".to_owned();
+        news.blocks = vec![block("x")];
+        assert!(matches!(
+            draft(ContentKind::News, PageState::Draft, &news),
+            Err(Typed::Field(ContentFieldError::BlocksNotHere))
+        ));
     }
 
     #[test]
@@ -1293,6 +1478,7 @@ mod tests {
                 ContentFieldError::ExpiresBeforePublished,
                 ContentFieldError::BlockBranch,
                 ContentFieldError::FooterPage,
+                ContentFieldError::BlocksNotHere,
             ] {
                 assert!(lang.has(field_key(error)));
             }

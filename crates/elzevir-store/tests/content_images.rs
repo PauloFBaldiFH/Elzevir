@@ -10,8 +10,8 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::content_images::{ImageBytes, ImageId, ImageType, MAX_IMAGES, unused_before};
 use elzevir_app::contents::{
-    ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError, ContentLibrary,
-    ContentOutput, ContentRefusal, ContentText, ContentTitle,
+    ContentAudience, ContentBody, ContentCommand, ContentDates, ContentDraft, ContentError,
+    ContentLibrary, ContentOutput, ContentRefusal, ContentText, ContentTitle,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -103,7 +103,9 @@ fn an_unused_image_goes_after_a_day_and_a_mentioned_one_stays() {
     let draft = ContentDraft {
         dates: ContentDates::listed_page(),
         title: ContentTitle::new("Horário").unwrap(),
-        text: ContentText::new(&format!("![Fachada]({})", used.url())).unwrap(),
+        body: ContentBody::Markdown(
+            ContentText::new(&format!("![Fachada]({})", used.url())).unwrap(),
+        ),
         audience: ContentAudience::Opac,
         branch: None,
         position: None,

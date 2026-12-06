@@ -3,20 +3,22 @@
 //! of their own and in the blocks' places (docs/specs/interface/news-and-pages.md, items
 //! 11 to 16; appearance.md, items 10 and 11; page-builder.md, items 2 to 5).
 
+use askama::Template;
 use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::contents::{
-    BOARD_NEWS, BlockPlace, Content, ContentDates, ContentId, ContentKind, ContentLibrary,
-    ContentReader, ContentStatus, EXCERPT_CHARS,
+    BOARD_NEWS, BlockPlace, Content, ContentBody, ContentDates, ContentId, ContentKind,
+    ContentLibrary, ContentReader, ContentStatus, EXCERPT_CHARS,
 };
 use elzevir_app::page_address::page_number;
+use elzevir_app::page_document::PageBlock;
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    I18n, NewsCard, OpacContentPage, OpacNewsList, PageLink, ReadContent, SiteBlocks,
-    StaffContentPage, markdown_excerpt, markdown_html, note_color,
+    DrawnBlock, I18n, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink, ReadContent,
+    SiteBlocks, StaffContentPage, markdown_excerpt, markdown_html, note_color,
 };
 use jiff::civil::Date;
 
@@ -144,7 +146,7 @@ fn home(
             .enumerate()
             .map(|(index, content)| NewsCard {
                 title: content.draft.title.as_str().to_owned(),
-                excerpt: markdown_excerpt(content.draft.text.as_str(), EXCERPT_CHARS),
+                excerpt: markdown_excerpt(&content.draft.body.stored(), EXCERPT_CHARS),
                 day: publication(t, content).unwrap_or_default(),
                 read: side.url(content),
                 edit: editor.then(|| format!("/equipe/conteudo/{}", content.id.0)),
@@ -164,11 +166,34 @@ fn home(
     }
 }
 
+/// A content's text as safe HTML: its Markdown, or its blocks in order
+/// (page-builder.md, item 16).
+pub(crate) fn body_html(body: &ContentBody) -> String {
+    match body {
+        ContentBody::Markdown(text) => markdown_html(text.as_str()),
+        ContentBody::Blocks(document) => blocks_html(document.blocks()),
+    }
+}
+
+/// `blocks` drawn in order.
+pub(crate) fn blocks_html(blocks: &[PageBlock]) -> String {
+    let blocks = blocks
+        .iter()
+        .map(|block| match block {
+            PageBlock::Text(text) => DrawnBlock::Text {
+                html: markdown_html(text.as_str()),
+            },
+        })
+        .collect();
+    // Drawing escaped strings into a String cannot fail.
+    PageBlocks { blocks }.render().unwrap_or_default()
+}
+
 /// The texts of `blocks` as safe HTML, in their order.
 fn html(blocks: &[Content]) -> Vec<String> {
     blocks
         .iter()
-        .map(|block| markdown_html(block.draft.text.as_str()))
+        .map(|block| body_html(&block.draft.body))
         .collect()
 }
 
@@ -283,7 +308,7 @@ fn read(t: &I18n, content: &Content, side: Side, editor: bool) -> ReadContent {
         title: content.draft.title.as_str().to_owned(),
         url: side.url(content),
         day: publication(t, content),
-        html: markdown_html(content.draft.text.as_str()),
+        html: body_html(&content.draft.body),
         edit: editor.then(|| format!("/equipe/conteudo/{}", content.id.0)),
     }
 }
@@ -547,7 +572,7 @@ mod tests {
             draft: ContentDraft {
                 dates,
                 title: ContentTitle::new(&format!("Título {id}")).unwrap(),
-                text: ContentText::new(text).unwrap(),
+                body: ContentBody::Markdown(ContentText::new(text).unwrap()),
                 audience: ContentAudience::Both,
                 branch: None,
                 position: None,

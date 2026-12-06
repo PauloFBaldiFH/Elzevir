@@ -4,11 +4,12 @@
 # fictional catalog of fictional.py (task 9.10a4).
 #
 #   perl tools/advanced-search-recorder/record.pl http://127.0.0.1 FIRST_BIBLIONUMBER \
-#       tools/advanced-search-recorder/queries.tsv \
+#       tools/advanced-search-recorder/queries.tsv [COUNT] \
 #       > crates/elzevir/tests/data/koha-advanced-search.tsv
 #
 # The fictional records are imported with bulkmarcimport.pl into an empty stretch of
-# biblionumbers, FIRST to FIRST + 159, in file order. Only hits in that stretch are kept,
+# biblionumbers, FIRST to FIRST + COUNT - 1 (COUNT is 160 when left out), in file order.
+# Task 9.3b reuses it for tools/local-subjects-recorder (24 records). Only hits in that stretch are kept,
 # as their position in the file from 1, so the output says nothing about the rest of the
 # Koha catalogue. Only the public OPAC is used: no login, no patron data. Output is TSV:
 # name, positions (comma-separated).
@@ -20,10 +21,10 @@ use Encode qw(encode);
 
 sub escape { encode('UTF-8', shift) =~ s/([^A-Za-z0-9\-._~])/sprintf('%%%02X', ord $1)/ger }
 
-my ($base, $first, $queries) = @ARGV;
-die "usage: record.pl OPAC_BASE_URL FIRST_BIBLIONUMBER QUERIES_FILE\n" unless $base && $first && $queries;
+my ($base, $first, $queries, $count) = @ARGV;
+die "usage: record.pl OPAC_BASE_URL FIRST_BIBLIONUMBER QUERIES_FILE [COUNT]\n" unless $base && $first && $queries;
 $base =~ s{/*$}{};
-my $last = $first + 159;
+my $last = $first + ($count // 160) - 1;
 
 open my $in, '<:encoding(UTF-8)', $queries or die "$queries: $!\n";
 for my $line (<$in>) {

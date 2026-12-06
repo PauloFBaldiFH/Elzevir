@@ -386,7 +386,15 @@ versions, audit, backup and the publication rules do not change.
     `bf:FileSize` (bytes). Public access is a `bf:usageAndAccessPolicy` with
     `bf:AccessPolicy` "open access". A supplement is a
     `bf:supplementaryContent` of the Instance, a `bf:SupplementaryContent`
-    with the file label and its `bf:electronicLocator`.
+    with the IRI `<base>/deposits/{deposit}/files/{file}`, the file label
+    and its `bf:electronicLocator`. The Instance lists the deposit's Item in
+    `bf:hasItem`. The addresses of the stable page and the downloads appear
+    only when the export knows the server's address, as for covers; the
+    IRIs are always there. A file is exported only while its object passed
+    its last integrity check. Reading the RDF back keeps neither the
+    deposit's Item (its IRI is not an Item of the catalogue) nor the
+    supplements whose IRI is under `<base>/deposits/`, so a round trip never
+    turns them into Items or statements.
 25. **Digital collections.** Each digital collection keeps its own registry
     (Paulo, 2026-12-06) and is exported as a `bf:Collection` with the IRI
     `<base>/digital-collections/{id}`, its name in `rdfs:label`, and
