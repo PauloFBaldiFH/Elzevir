@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
+use elzevir_app::page_cards::MAX_CARDS;
 use elzevir_app::page_destination::{DestinationError, DestinationKind};
 use elzevir_app::page_document::{
     BlockFieldError, BlockMove, BlockType, DocumentProblem, DocumentRefusal, ShortField,
@@ -102,6 +103,8 @@ fn button_field(button: &mut TypedButton, field: &str, value: String) -> Result<
         "text" => &mut button.text,
         "description" => &mut button.description,
         "icon" => &mut button.icon,
+        "title" => &mut button.title,
+        "body" => &mut button.body,
         "newtab" => {
             button.new_tab = value == "1";
             return Ok(());
@@ -162,6 +165,7 @@ pub(crate) const fn type_key(kind: BlockType) -> &'static str {
         BlockType::Text => "contents-block-type-text",
         BlockType::Hero => "contents-block-type-hero",
         BlockType::Links => "contents-block-type-links",
+        BlockType::Cards => "contents-block-type-cards",
     }
 }
 
@@ -211,8 +215,8 @@ pub(crate) fn block_forms(t: &I18n, blocks: &[TypedBlock], pages: &[PageChoice])
         .map(|(index, block)| {
             let kind = BlockType::from_name(&block.kind).unwrap_or(BlockType::Text);
             let number = index + 1;
-            // A Links block offers one empty slot past its items, and at least three, so
-            // an item is added without scripts (spec, item 18).
+            // A Links or Cards block offers one empty slot past its items or cards, and at
+            // least three or two, so one is added without scripts (spec, item 18).
             let (slots, legend) = match kind {
                 BlockType::Text => (0, "contents-button-legend"),
                 BlockType::Hero => (
@@ -222,6 +226,10 @@ pub(crate) fn block_forms(t: &I18n, blocks: &[TypedBlock], pages: &[PageChoice])
                 BlockType::Links => (
                     (block.buttons.len() + 1).clamp(3, MAX_LINK_ITEMS.max(block.buttons.len())),
                     "contents-item-legend",
+                ),
+                BlockType::Cards => (
+                    (block.buttons.len() + 1).clamp(2, MAX_CARDS.max(block.buttons.len())),
+                    "contents-card-legend",
                 ),
             };
             let empty = TypedButton::default();
@@ -369,6 +377,8 @@ fn button_form(t: &I18n, number: usize, button: &TypedButton, pages: &[PageChoic
         pages: page_choices,
         text: button.text.clone(),
         description: button.description.clone(),
+        title: button.title.clone(),
+        body: button.body.clone(),
         icons: {
             let mut icons = vec![ContentChoice {
                 value: String::new(),
@@ -421,6 +431,7 @@ pub(crate) fn refusal_text(
     let kind = t.get(type_key(kind));
     let in_item = match refusal.block {
         Some((_, BlockType::Links)) => "contents-error-in-item",
+        Some((_, BlockType::Cards)) => "contents-error-in-card",
         _ => "contents-error-in-button",
     };
     Some(match refusal.item {
@@ -463,10 +474,16 @@ const fn block_error_key(error: BlockFieldError) -> &'static str {
             (ShortField::Description, ShortProblem::Control) => {
                 "contents-error-description-control"
             }
+            (ShortField::CardTitle, ShortProblem::Empty) => "contents-error-card-title-empty",
+            (ShortField::CardTitle, ShortProblem::TooLong) => "contents-error-card-title-long",
+            (ShortField::CardTitle, ShortProblem::Control) => "contents-error-card-title-control",
         },
         BlockFieldError::TooManyButtons => "contents-error-many-buttons",
         BlockFieldError::TooManyItems => "contents-error-many-items",
         BlockFieldError::NoItems => "contents-error-no-items",
+        BlockFieldError::TooManyCards => "contents-error-many-cards",
+        BlockFieldError::NoCards => "contents-error-no-cards",
+        BlockFieldError::CardTextTooLong => "contents-error-card-text-long",
         BlockFieldError::Image => "contents-error-hero-image",
         BlockFieldError::Destination(error) => match error {
             // No form sends an unknown kind; it is refused before it is named.
@@ -619,6 +636,7 @@ mod tests {
                 ShortField::Label,
                 ShortField::ItemLabel,
                 ShortField::Description,
+                ShortField::CardTitle,
             ];
             let problems = [
                 ShortProblem::Empty,
@@ -642,6 +660,9 @@ mod tests {
                     BlockFieldError::Image,
                     BlockFieldError::TooManyItems,
                     BlockFieldError::NoItems,
+                    BlockFieldError::TooManyCards,
+                    BlockFieldError::NoCards,
+                    BlockFieldError::CardTextTooLong,
                 ]);
             for error in errors {
                 assert!(lang.has(block_error_key(error)), "{error:?}");
@@ -677,6 +698,14 @@ mod tests {
                 "contents-item-icon",
                 "contents-icon-none",
                 "contents-error-in-item",
+                "contents-card-legend",
+                "contents-cards-heading",
+                "contents-cards-hint",
+                "contents-card-title",
+                "contents-card-text",
+                "contents-card-icon",
+                "contents-card-link-label",
+                "contents-error-in-card",
                 "contents-hero-image-hint",
                 "contents-hero-focus",
                 "contents-button-legend",

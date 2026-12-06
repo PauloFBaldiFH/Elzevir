@@ -1966,3 +1966,74 @@ fn links_are_drawn_as_buttons_tiles_or_a_list() {
     assert_status(&send_page(&running, "/equipe/conteudo", &hidden), 303);
     assert!(!read("/page/so-rascunho").contains("Nada aqui"));
 }
+
+#[test]
+fn cards_show_a_title_a_short_text_and_a_link() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let read = |path: &str| request(address, "GET", path, "", "");
+    assert_status(
+        &send_page(
+            &running,
+            "/equipe/conteudo",
+            &[("title", "Rascunho"), ("text", "Ainda não.")],
+        ),
+        303,
+    );
+    let cards = [
+        ("title", "Visite-nos"),
+        ("format", "blocks"),
+        ("action", "publish"),
+        ("block-1-type", "cards"),
+        ("block-1-heading", "Antes de vir"),
+        ("block-1-button-1-title", "Horário"),
+        ("block-1-button-1-icon", "clock"),
+        (
+            "block-1-button-1-body",
+            "- Segunda a sexta: 8h às 20h\n- <script>alert(1)</script>",
+        ),
+        ("block-1-button-1-kind", "page"),
+        ("block-1-button-2-title", "Clube de leitura"),
+        ("block-1-button-2-label", "Ver notícias"),
+        ("block-1-button-2-kind", "news"),
+        ("block-1-button-3-title", "Rascunho escondido"),
+        ("block-1-button-3-label", "Ir ao rascunho"),
+        ("block-1-button-3-kind", "page"),
+        ("block-1-button-3-page", "1"),
+    ];
+    assert_status(&send_page(&running, "/equipe/conteudo", &cards), 303);
+    // A card's text is Markdown, escaped; its link to a page the reader may not see is
+    // left out and the card stays (page-builder.md, item 28).
+    let page = read("/page/visite-nos");
+    assert!(
+        page.contains("<section class=\"pb-block pb-cards\"><h2 class=\"pb-cards-heading\">Antes de vir</h2><ul class=\"pb-cards-items\"><li class=\"pb-card\"><span class=\"pb-card-icon\"><svg class=\"ico\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/static/elzevir-icons.svg#circ-clock\"></use></svg></span><h3 class=\"pb-card-title\">Horário</h3><div class=\"pb-card-text\"><ul>"),
+        "{page}"
+    );
+    assert!(
+        page.contains("<li>Segunda a sexta: 8h às 20h</li>"),
+        "{page}"
+    );
+    assert!(!body(&page).contains("<script>alert"), "{page}");
+    assert!(
+        page.contains("<p class=\"pb-card-link\"><a href=\"/news\">Ver notícias</a></p>"),
+        "{page}"
+    );
+    assert!(page.contains("Rascunho escondido"), "{page}");
+    assert!(!page.contains("Ir ao rascunho"), "{page}");
+    assert!(!body(&page).contains(" style="), "{page}");
+    // The editor shows the three cards and one empty slot past them.
+    let form = request(address, "GET", "/equipe/conteudo/2", editor, "");
+    assert!(form.contains("name=\"block-1-button-4-title\""), "{form}");
+    assert!(!form.contains("name=\"block-1-button-5-title\""), "{form}");
+    assert!(form.contains("Card 3"), "{form}");
+    // Refusals name the card.
+    let mut untitled = cards.to_vec();
+    untitled.push(("row_version", "1"));
+    untitled.push(("block-1-button-4-body", "Sem título"));
+    let refused = send_page(&running, "/equipe/conteudo/2", &untitled);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Block 1, Cards, card 4: Give the card a title."),
+        "{refused}"
+    );
+}
