@@ -3,7 +3,7 @@
 //! address its `status --json` reports. The shell never opens the database.
 
 use std::env;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
+use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -23,7 +23,7 @@ const STATUS_LIMIT: usize = 64 * 1024;
 #[derive(Deserialize)]
 struct Status {
     state: String,
-    listen: Option<SocketAddr>,
+    catalog_url: Option<String>,
 }
 
 /// Finds the program: `ELZEVIR_BIN` (absolute), then next to this executable,
@@ -53,8 +53,7 @@ pub(crate) fn locate() -> Option<PathBuf> {
 pub(crate) fn catalog(program: &Path) -> Option<Url> {
     let mut command = Command::new(program);
     command
-        .args(["status", "--json", "--data-dir"])
-        .arg(data_dir()?)
+        .args(["status", "--json"])
         .stdin(Stdio::null())
         .stderr(Stdio::null());
     hide_console(&mut command);
@@ -63,39 +62,22 @@ pub(crate) fn catalog(program: &Path) -> Option<Url> {
         return None;
     }
     let status: Status = serde_json::from_slice(&output.stdout).ok()?;
-    address(&status.state, status.listen)
+    address(&status)
 }
 
-/// The personal installation's data directory, as `elzevir` chooses it when
-/// none is given. `status` requires one, so this mirrors `first_use::data_dir`
-/// until step 3 of the study lets `status --json` find it by itself.
-fn data_dir() -> Option<PathBuf> {
-    let absolute = |key| {
-        env::var_os(key)
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-    };
-    if cfg!(windows) {
-        return absolute("LOCALAPPDATA").map(|path| path.join("Elzevir").join("data"));
-    }
-    absolute("XDG_DATA_HOME")
-        .or_else(|| absolute("HOME").map(|home| home.join(".local/share")))
-        .map(|path| path.join("elzevir"))
-}
-
-/// Loopback address of a server that answers; an unspecified listen address
-/// (all interfaces) is reached through loopback of the same family.
-fn address(state: &str, listen: Option<SocketAddr>) -> Option<Url> {
-    if !matches!(state, "running" | "degraded") {
+/// The catalog of a server that answers. `elzevir` computes the address
+/// (the rule the tray uses); the window only checks that it is plain HTTP on
+/// this computer, the only origin its web view may show.
+fn address(status: &Status) -> Option<Url> {
+    if !matches!(status.state.as_str(), "running" | "degraded") {
         return None;
     }
-    let listen = listen?;
-    let host = match listen.ip() {
-        IpAddr::V4(ip) if ip.is_unspecified() => IpAddr::V4(Ipv4Addr::LOCALHOST),
-        IpAddr::V6(ip) if ip.is_unspecified() => IpAddr::V6(Ipv6Addr::LOCALHOST),
-        ip => ip,
-    };
-    Url::parse(&format!("http://{}/", SocketAddr::new(host, listen.port()))).ok()
+    let url = Url::parse(status.catalog_url.as_deref()?).ok()?;
+    let host = url.host_str()?;
+    // An IPv6 host keeps its brackets in the URL.
+    let bare = host.trim_start_matches('[').trim_end_matches(']');
+    let local = host == "localhost" || bare.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback());
+    (url.scheme() == "http" && local).then_some(url)
 }
 
 #[cfg(windows)]
@@ -114,37 +96,40 @@ fn hide_console(_: &mut Command) {}
 mod tests {
     use super::*;
 
-    #[test]
-    fn only_a_server_that_answers_has_an_address() {
-        let listen = Some("127.0.0.1:7390".parse().unwrap());
-        assert_eq!(
-            address("running", listen).unwrap().as_str(),
-            "http://127.0.0.1:7390/"
-        );
-        assert!(address("degraded", listen).is_some());
-        assert!(address("stopped", listen).is_none());
-        assert!(address("unavailable", listen).is_none());
-        assert!(address("running", None).is_none());
+    fn status(state: &str, catalog: Option<&str>) -> Status {
+        Status {
+            state: state.to_owned(),
+            catalog_url: catalog.map(str::to_owned),
+        }
     }
 
     #[test]
-    fn all_interfaces_are_reached_through_loopback() {
-        let any4 = Some("0.0.0.0:8080".parse().unwrap());
+    fn only_a_server_that_answers_has_an_address() {
+        let catalog = Some("http://127.0.0.1:7390/");
         assert_eq!(
-            address("running", any4).unwrap().as_str(),
-            "http://127.0.0.1:8080/"
+            address(&status("running", catalog)).unwrap().as_str(),
+            "http://127.0.0.1:7390/"
         );
-        let any6 = Some("[::]:8080".parse().unwrap());
-        assert_eq!(
-            address("running", any6).unwrap().as_str(),
-            "http://[::1]:8080/"
-        );
+        assert!(address(&status("degraded", catalog)).is_some());
+        assert!(address(&status("stopped", catalog)).is_none());
+        assert!(address(&status("unavailable", None)).is_none());
+        assert!(address(&status("running", None)).is_none());
+    }
+
+    #[test]
+    fn only_plain_http_on_this_computer_is_shown() {
+        assert!(address(&status("running", Some("http://[::1]:8080/"))).is_some());
+        assert!(address(&status("running", Some("http://localhost:8080/"))).is_some());
+        assert!(address(&status("running", Some("http://192.0.2.10:8080/"))).is_none());
+        assert!(address(&status("running", Some("http://catalog.example:8080/"))).is_none());
+        assert!(address(&status("running", Some("https://127.0.0.1:8080/"))).is_none());
+        assert!(address(&status("running", Some("not a url"))).is_none());
     }
 
     #[test]
     fn the_report_ignores_fields_the_window_does_not_use() {
-        let report = r#"{"schema":1,"state":"running","health":null,"listen":"127.0.0.1:7390","staff":null,"reason":null}"#;
+        let report = r#"{"schema":1,"state":"running","health":null,"listen":"127.0.0.1:7390","staff":null,"catalog_url":"http://127.0.0.1:7390/","staff_url":"http://127.0.0.1:7390/equipe","reason":null}"#;
         let status: Status = serde_json::from_str(report).unwrap();
-        assert!(address(&status.state, status.listen).is_some());
+        assert!(address(&status).is_some());
     }
 }
