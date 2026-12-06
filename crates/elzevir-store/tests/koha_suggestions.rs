@@ -16,13 +16,14 @@ use elzevir_app::koha_verify::{Cause, Table, Unexplained, verify};
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionOutput};
 use elzevir_domain::catalog::MatchRule;
-use elzevir_domain::suggestion::SuggestionStatus;
+use elzevir_domain::suggestion::{SuggestionDecision, SuggestionStatus, notice_for};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::date;
 use jiff::tz::TimeZone;
 use rusqlite::Connection;
 
 const PATRONS: &str = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
+const ORACLE: &str = include_str!("data/koha-suggestions-oracle.sql");
 
 /// Borrower 1 suggests and the staff member 2 (`escola`) manages; borrower 99 is not in the dump; record 501
 /// came, 999 did not; branch `ZZZ` and type `DVD` are unknown to the library.
@@ -64,8 +65,9 @@ fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
     store.submit(command).unwrap().wait().unwrap()
 }
 
-/// A library with Koha's patrons and branches, a staff account `escola`, the record of
-/// Koha's 501, and a translation of the type `LIVRO`.
+/// A library with Koha's patrons and branches, the staff accounts `escola` and
+/// `compras.ficticia`, the record of Koha's 501 and 990001, and a translation of the types
+/// `LIVRO` and `BOOK`.
 fn institution(plan: &KohaPlan) -> (tempfile::TempDir, ElzevirStore, Connection) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("library.db");
@@ -79,18 +81,19 @@ fn institution(plan: &KohaPlan) -> (tempfile::TempDir, ElzevirStore, Connection)
     submit(
         &store,
         WriteCommand::Catalog(CatalogCommand::SetTypeTranslations(
-            parse("LIVRO\twork\tclass\tText\n").unwrap(),
+            parse("LIVRO\twork\tclass\tText\nBOOK\twork\tclass\tText\n").unwrap(),
         )),
     );
     let db = Connection::open(path).unwrap();
     db.execute_batch(
-        "INSERT OR IGNORE INTO staff_accounts (login, password_hash) VALUES ('escola', 'fixture');
+        "INSERT OR IGNORE INTO staff_accounts (login, password_hash)
+             VALUES ('escola', 'fixture'), ('compras.ficticia', 'fixture');
          INSERT INTO works (id, title) VALUES (1, 'Rios do interior');
          INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'Rios do interior');",
     )
     .unwrap();
     db.execute(
-        "INSERT INTO match_keys (rule, key, instance_id) VALUES (?1, '501', 10)",
+        "INSERT INTO match_keys (rule, key, instance_id) VALUES (?1, '501', 10), (?1, '990001', 10)",
         [MatchRule::KohaBiblionumber.code()],
     )
     .unwrap();
@@ -293,4 +296,187 @@ fn the_check_finds_the_suggestions_and_their_differences() {
             ("77".to_owned(), Unexplained::Extra),
         ]
     );
+}
+
+fn oracle_plan() -> KohaPlan {
+    plan(
+        ORACLE.as_bytes(),
+        date(2026, 12, 6),
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+    )
+    .unwrap()
+}
+
+/// Day the decision was taken and by whom, as stored: on, by.
+fn mark(db: &Connection, koha_id: &str, mark: &str) -> (Option<String>, Option<String>) {
+    db.query_row(
+        &format!(
+            "SELECT s.{mark}_on, a.login FROM suggestions s
+             LEFT JOIN staff_accounts a ON a.id = s.{mark}_by WHERE s.id = ?1"
+        ),
+        [local(db, koha_id)],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )
+    .unwrap()
+}
+
+/// The suggestions Koha's own code made on the oracle come with the same status,
+/// reader, branch, record and staff marks (item 30).
+#[test]
+fn the_oracle_s_suggestions_come_as_koha_left_them() {
+    let plan = oracle_plan();
+    let (_dir, store, db) = institution(&plan);
+    let done = switch(&store, &plan);
+    assert_eq!(
+        done,
+        KohaSuggestionsMigrated {
+            suggestions: 4,
+            reasons: 4,
+            ..KohaSuggestionsMigrated::default()
+        }
+    );
+    let patron = |borrowernumber: &str| {
+        one(
+            &db,
+            &format!(
+                "SELECT local_id FROM koha_keys WHERE kind = 2 AND koha_key = '{borrowernumber}'"
+            ),
+        )
+    };
+    let branch = one(
+        &db,
+        "SELECT local_id FROM koha_codes WHERE kind = 1 AND code = 'FIC'",
+    );
+    let staff = one(
+        &db,
+        "SELECT id FROM staff_accounts WHERE login = 'compras.ficticia'",
+    );
+    let some = |text: &str| Some(text.to_owned());
+    // 1: the library's own, accepted; 2: rejected, back to pending, then accepted;
+    // 3: pending and archived; 4: bought as record 990001 and available.
+    assert_eq!(
+        stored(&db, "1"),
+        (
+            None,
+            None,
+            None,
+            None,
+            "accepted".to_owned(),
+            Some(staff),
+            Some(staff),
+            some("2026-11-06"),
+            false
+        )
+    );
+    assert_eq!(
+        stored(&db, "2"),
+        (
+            Some(patron("990002")),
+            Some(branch),
+            None,
+            None,
+            "accepted".to_owned(),
+            Some(staff),
+            Some(staff),
+            some("2026-11-09"),
+            false
+        )
+    );
+    assert_eq!(
+        stored(&db, "3"),
+        (
+            Some(patron("990001")),
+            Some(branch),
+            None,
+            None,
+            "pending".to_owned(),
+            None,
+            None,
+            None,
+            true
+        )
+    );
+    assert_eq!(
+        stored(&db, "4"),
+        (
+            Some(patron("990001")),
+            Some(branch),
+            Some(10),
+            some("text"),
+            "available".to_owned(),
+            Some(staff),
+            Some(staff),
+            some("2026-11-07"),
+            false
+        )
+    );
+    // Koha keeps the rejection's day and staff member after the later acceptance.
+    assert_eq!(
+        mark(&db, "2", "rejected"),
+        (some("2026-11-06"), some("compras.ficticia"))
+    );
+    assert_eq!(
+        mark(&db, "4", "managed"),
+        (some("2026-11-20"), some("compras.ficticia"))
+    );
+}
+
+/// `verify-koha` finds every suggestion of the oracle's recording, with no difference.
+#[test]
+fn the_check_finds_no_difference_in_the_oracle_s_suggestions() {
+    let plan = oracle_plan();
+    let (_dir, store, _db) = institution(&plan);
+    switch(&store, &plan);
+    let checks = verify(&plan, &[], &store.koha_footprint().unwrap());
+    let check = checks
+        .iter()
+        .find(|check| check.table == Table::Suggestions)
+        .unwrap();
+    assert_eq!((check.in_dump, check.arrived), (4, 4));
+    assert!(
+        check.explained.is_empty() && check.unexplained.is_empty(),
+        "{check:?}"
+    );
+}
+
+/// For each change of status Koha made on the oracle, the Elzevir's rule names the same
+/// letter, and none when Koha queued none: no letter for checked or back to pending, no
+/// change, or no reader (item 24).
+#[test]
+fn each_change_of_status_sends_the_letter_koha_queued() {
+    let readers: Vec<(&str, bool)> = ORACLE
+        .lines()
+        .filter_map(|line| line.strip_prefix("-- made: "))
+        .map(|made| {
+            let name = made.split(' ').next().unwrap();
+            // Only the library's own suggestion, `acervo`, has no reader.
+            (name, name != "acervo")
+        })
+        .collect();
+    let mut changes = 0;
+    for line in ORACLE
+        .lines()
+        .filter_map(|line| line.strip_prefix("-- change: "))
+    {
+        let (what, queued) = line.split_once(": ").unwrap();
+        let mut words = what.split(' ');
+        let (name, from, _, to) = (
+            words.next().unwrap(),
+            words.next().unwrap(),
+            words.next().unwrap(),
+            words.next().unwrap(),
+        );
+        let has_reader = readers.iter().any(|&(made, reader)| made == name && reader);
+        let status = |code| SuggestionStatus::from_koha(code).unwrap();
+        let expected = notice_for(status(from), status(to))
+            .filter(|_| has_reader)
+            .map(SuggestionDecision::status);
+        let koha = match queued {
+            "nothing" => None,
+            letter => Some(status(letter.split(' ').next().unwrap())),
+        };
+        assert_eq!(expected, koha, "{line}");
+        changes += 1;
+    }
+    assert_eq!(changes, 9);
 }
