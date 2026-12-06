@@ -244,7 +244,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 14] = [
+const TOOLS: [LinkEntry; 15] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -337,6 +337,13 @@ const TOOLS: [LinkEntry; 14] = [
         writes_contents,
     ),
     link(
+        "tool-serial-frequencies",
+        "mod-serials",
+        "circulation",
+        Some("/equipe/periodicos/frequencias"),
+        sets_serials,
+    ),
+    link(
         "tool-staff-profiles",
         "mod-admin",
         "admin",
@@ -395,6 +402,10 @@ fn administers(_: &AppState, session: &ActiveSession) -> bool {
 
 fn sets_appearance(state: &AppState, session: &ActiveSession) -> bool {
     state.appearance.is_some() && session.identity.can(Permission::Administration)
+}
+
+fn sets_serials(state: &AppState, session: &ActiveSession) -> bool {
+    state.serials.is_some() && session.identity.can(Permission::SerialSettings)
 }
 
 fn manages_patrons(state: &AppState, session: &ActiveSession) -> bool {
