@@ -2727,6 +2727,9 @@ staff-permission-fines = Multas e pagamentos
 staff-permission-staff_accounts = Perfis e contas da equipe
 staff-permission-news_and_pages = Notícias e páginas
 staff-permission-serial_settings = Frequências e padrões de periódicos
+staff-permission-create_subscriptions = Criar assinaturas de periódicos
+staff-permission-edit_subscriptions = Editar assinaturas de periódicos
+staff-permission-delete_subscriptions = Apagar assinaturas de periódicos
 staff-permission-purchase_suggestions = Sugestões de aquisição
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
@@ -3120,6 +3123,36 @@ serial-name-taken = Já existe outra linha com este nome.
 serial-bad-description = A descrição tem no máximo 500 caracteres.
 serial-unknown-row = Esta linha não existe mais.
 serial-stale-row = Alguém mudou esta linha enquanto isso. Abra-a de novo para ver a mudança.
+serial-row-in-use = { $subscriptions ->
+    [one] Uma assinatura usa esta linha. Aposente-a: ela continua valendo para essa assinatura e sai da lista de escolhas.
+   *[other] { $subscriptions } assinaturas usam esta linha. Aposente-a: ela continua valendo para elas e sai da lista de escolhas.
+}
+subscription-unknown = Esta assinatura não existe mais.
+subscription-stale = Alguém mudou esta assinatura enquanto isso. Abra-a de novo para ver a mudança.
+subscription-unknown-instance = Este título não existe mais.
+subscription-unknown-branch = Escolha uma biblioteca.
+subscription-sublocation-of-another-branch = Escolha uma localização da biblioteca escolhida.
+subscription-collection-of-another-branch = Escolha uma coleção da biblioteca escolhida.
+subscription-unknown-frequency = Escolha uma frequência.
+subscription-unknown-pattern = Escolha uma numeração.
+subscription-retired-frequency = Esta frequência foi aposentada. Escolha outra.
+subscription-retired-pattern = Esta numeração foi aposentada. Escolha outra.
+subscription-irregular-needs-issues = Com frequência irregular, informe a duração em número de fascículos ou digite uma data de término.
+subscription-has-issues = { $issues ->
+    [one] Um fascículo desta assinatura já foi tratado, então ela não pode ser apagada. Encerre-a.
+   *[other] { $issues } fascículos desta assinatura já foram tratados, então ela não pode ser apagada. Encerre-a.
+}
+subscription-no-first-issue = Digite a data do primeiro fascículo.
+subscription-no-start = Digite a data de início.
+subscription-no-length-or-end = Informe uma duração ou digite uma data de término.
+subscription-bad-length = A duração deve ser de 1 a 9999.
+subscription-end-before-start = A data de término vem antes da data de início.
+subscription-bad-grace-period = O prazo de tolerância deve ser de 0 a 365 dias.
+subscription-bad-irregular = Os fascículos que não sairão são contados a partir de 1, até 1000 deles.
+subscription-bad-counter = Um número inicial está fora do intervalo.
+subscription-call-number-too-long = O número de chamada tem no máximo 255 caracteres.
+subscription-note-too-long = A nota tem no máximo 2000 caracteres.
+subscription-staff-note-too-long = A nota interna tem no máximo 2000 caracteres.
 serial-frequency-bad-count = Fascículos por unidade vão de 2 a 99, e unidades entre fascículos de 1 a 99.
 serial-frequency-both-above-one = Uma frequência não pode ter vários fascículos por unidade e várias unidades por fascículo ao mesmo tempo.
 serial-frequency-unknown-unit = Escolha dia, semana, mês ou ano.

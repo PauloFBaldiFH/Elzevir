@@ -70,6 +70,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SerialCommand) -> Applied {
             SerialOutput::KohaMigrated(crate::koha_serials::migrate(connection, batch)?)
         }
         SerialCommand::Delete { row } => {
+            refuse_in_use(connection, *row)?;
             let (table, id) = table(*row);
             // The table name is one of two constants above, never outside text.
             let sql = format!("DELETE FROM {table} WHERE id = ?1");
@@ -80,6 +81,32 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SerialCommand) -> Applied {
         }
     };
     Ok(WriteOutput::Serials(output))
+}
+
+/// Refuses to delete a frequency or pattern that subscriptions use.
+fn refuse_in_use(
+    connection: &Connection,
+    row: SerialRow,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let (sql, id) = match row {
+        SerialRow::Frequency(id) => (
+            "SELECT count(*) FROM subscriptions WHERE frequency_id = ?1",
+            id.0,
+        ),
+        SerialRow::Pattern(id) => (
+            "SELECT count(*) FROM subscriptions WHERE pattern_id = ?1",
+            id.0,
+        ),
+    };
+    let count: i64 = connection
+        .query_row(sql, [id], |row| row.get(0))
+        .map_err(storage)?;
+    match usize::try_from(count) {
+        Ok(0) => Ok(()),
+        Ok(subscriptions) => Err(refused(SerialRefusal::InUse { subscriptions })),
+        // A negative count cannot come from `count(*)`.
+        Err(_) => Ok(()),
+    }
 }
 
 /// The factory key of a frequency, or none; refuses an unknown id.

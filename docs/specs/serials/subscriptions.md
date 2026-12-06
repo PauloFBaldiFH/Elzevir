@@ -60,14 +60,14 @@ The preview is proved against Koha's preview page on the oracle: `tools/koha-par
 ## 5. The first expected issue
 
 13. Saving a new subscription creates its first **expected issue**: dated the first issue's date (planned and published), numbered from the starting values (Koha: `GetSeq`, with the subscription's counters, and `serialseq_x` to `z` keeping the values). Its issue of its unit is 1 ([prediction](prediction.md), item 4). Koha creates it even when position 1 is irregular, and so does Elzevir. Receiving it, and the next expected issue, are task 10.3.
-14. The edit form shows the expected issue's date (Koha: "next issue publication date"). Changing it moves the expected issue, planned and published date alike (`ModNextExpected`), and when the expected issue is still the first one, the first issue's date moves with it, as Koha's form does. Its number does not change; numbers are edited on the receiving screen (task 10.3).
+14. The edit form shows the expected issue's date (Koha: "next issue publication date"). Changing it moves the expected issue, planned and published date alike (`ModNextExpected`), and when the expected issue is still the first one, the first issue's date moves with it, as Koha's form does. Once an issue has arrived its number does not change; numbers are edited on the receiving screen (task 10.3). While no issue has arrived, saving the form makes the expected issue again from the starting values and the first issue's date, so that it agrees with the preview; Koha keeps the expected issue as it was and only the next ones follow the new values. This is an intentional difference.
 
 ## 6. Storage, catalog and permissions (10.2c2)
 
-15. Every change goes through the writer thread and the audit log, with the staff member and the subscription before and after (Koha's `SubscriptionLog` is always on).
+15. Every change goes through the writer thread and the audit log, with the staff member and the change (Koha's `SubscriptionLog` is always on).
 16. Deleting a subscription deletes its expected issue. Deleting one with arrived, missing or other issues is refused with their count, and the hint to close it instead (task 10.6); Koha deletes them all (`DelSubscription`). Elzevir refuses, since those issues are the library's record of what it received; this is an intentional difference.
 17. Saving a subscription gives the Instance's Work the `bf:Serial` class when it lacks it, as Koha sets `biblio.serial` (`NewSubscription`); the Work's version moves, so the OPAC shows it again. Deleting the last subscription leaves the class, as Koha leaves `biblio.serial`.
-18. A frequency or pattern in use by a subscription cannot be deleted ([frequencies and patterns](frequencies-and-patterns.md), item 14), and the frequency and pattern lists show how many subscriptions use each.
+18. A frequency or pattern in use by a subscription cannot be deleted ([frequencies and patterns](frequencies-and-patterns.md), item 14), and the frequency and pattern lists show how many subscriptions use each (with the screens, 10.2c3).
 19. Three new staff permissions, "Create subscriptions", "Edit subscriptions" and "Delete subscriptions" ([staff profiles](../operations/staff-profiles.md)); Koha's `serials` sub-permissions `create_subscription`, `edit_subscription` and `delete_subscription` map to them in the switch, and its whole `serials` module gives all three.
 
 ## 7. Search (10.2c2)

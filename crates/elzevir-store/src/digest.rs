@@ -87,7 +87,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // The OAI-PMH datestamps follow the clock, not the records; the Koha keys are patrons'.
         // Report definitions, revisions and branch grants, and staff profiles, are staff configuration.
         // Covers are pictures kept beside the records, which no import brings.
-        // The serial frequencies and numbering patterns are the library's settings.
+        // The serial frequencies and numbering patterns are the library's settings, and its
+        // subscriptions and their issues are the library's own work, which no import brings.
         // Purchase suggestions are readers' requests.
         // The availability notes are a working table, empty once each command commits.
         // The capture confirmations record a reviewer's decisions, and the capture scope is a
@@ -109,6 +110,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
+                            'subscriptions', 'subscription_irregular', 'serial_issues',
                             'suggestions', 'suggestion_reasons', 'availability_changes')
          ORDER BY name",
     )?;

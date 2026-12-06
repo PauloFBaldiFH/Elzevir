@@ -7,7 +7,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::serials::{FrequencyId, SerialCommand, SerialRow};
+use elzevir_app::serials::{FrequencyId, PatternId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{AccountLineId, VoidRequest};
@@ -21,10 +21,12 @@ use elzevir_app::patrons::PatronCommand;
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
+use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
 use elzevir_app::transfers::TransferId;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
 fn open(dir: &tempfile::TempDir) -> ElzevirStore {
@@ -123,6 +125,23 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             row: SerialRow::Frequency(FrequencyId(1)),
             up: false,
         }),
+        Permission::CreateSubscriptions => {
+            WriteCommand::Subscriptions(SubscriptionCommand::Create {
+                draft: Box::new(subscription_draft()),
+            })
+        }
+        Permission::EditSubscriptions => WriteCommand::Subscriptions(SubscriptionCommand::Edit {
+            id: SubscriptionId(1),
+            row_version: 1,
+            draft: Box::new(subscription_draft()),
+            expected_on: None,
+        }),
+        Permission::DeleteSubscriptions => {
+            WriteCommand::Subscriptions(SubscriptionCommand::Delete {
+                id: SubscriptionId(1),
+                row_version: 1,
+            })
+        }
         Permission::PurchaseSuggestions => {
             WriteCommand::PurchaseSuggestions(SuggestionCommand::Delete {
                 id: SuggestionId(1),
@@ -132,6 +151,35 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::ReportSql | Permission::ReportExport => {
             panic!("these permissions guard reads, tested with the report studio")
         }
+    }
+}
+
+/// A subscription that the store refuses for its unknown title, after the permission.
+fn subscription_draft() -> SubscriptionDraft {
+    let day = jiff::civil::date(2026, 1, 1);
+    SubscriptionDraft {
+        instance: InstanceId(1),
+        branch: BranchId(1),
+        sublocation: None,
+        collection: None,
+        adds_items: false,
+        frequency: FrequencyId(1),
+        pattern: PatternId(1),
+        language: None,
+        terms: Terms {
+            first_issue: day,
+            start: day,
+            length: None,
+            typed_end: Some(day),
+            grace_days: 0,
+            irregular: BTreeSet::new(),
+            skip_numbers: false,
+            values: [1, 0, 0],
+            inner: [0, 0, 0],
+            call_number: None,
+            note: None,
+            staff_note: None,
+        },
     }
 }
 
@@ -158,6 +206,9 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::ReportStudio,
         Permission::NewsAndPages,
         Permission::SerialSettings,
+        Permission::CreateSubscriptions,
+        Permission::EditSubscriptions,
+        Permission::DeleteSubscriptions,
         Permission::PurchaseSuggestions,
     ];
     for permission in commanded {
