@@ -99,6 +99,10 @@ Evidence for items 42 and 43:
 - `elzevir-search` (unit): `exact` finds a whole title or name and not a part of it; `approximate` finds a word with one or two typing errors and not a short word with one.
 - `elzevir-web` (`tests/staff_catalog.rs`): both modes show as chips, are kept in the panel's rows, and the form names the fields that take `exact`; an exact note row reads as words.
 
+### Proof of part b (step b6)
+
+44. Part b is proven like part a (item 19): a fictional catalog of 120 records with Items in a fictional branch, imported into the oracle and recorded from its OPAC, and the same queries run against Elzevir's index. They cover the name and series rows, audience, literary form and biography, supplementary content, language of the original, shelving location, collection, "available now" and the exact mode. The approximate mode has no counterpart to record: Koha's `QueryFuzzy` only adds `wrdl,fuzzy` to the relevance weighting of a keyword search, so it is not a separate search. `cargo bench -p elzevir --bench opac` gains a page with an approximate and an exact row, and the live count of a name row available now.
+
 Evidence for items 39 to 41:
 
 - `elzevir-app` (unit): `search::document_of` gives the series facet the series titles, or the statement cut before ` ; `, and nothing for a statement that is only a number.
@@ -137,7 +141,7 @@ Evidence for the panel's layout (item 14, revised twice on 2026-12-06: Paulo fou
 
 `catalogue/search.pl` with `advsearch.tt` (rows of `idx`, `q` and `op`), `search_indexes.inc` (the indexes), `resort_form.inc` (sort), and `C4::Search::buildQuery` or `Koha::SearchEngine::Elasticsearch::QueryBuilder::build_query_compat`, which joins the rows into one query string and the limits with `AND`, OR-ing the values of one limit field (`_join_queries`), and reads `yr,st-numeric` as a year or a range (`_fix_limit_special_cases`). The oracle runs Zebra.
 
-`limit=available` is read by `C4::Search::buildQuery` as `(not-onloan-count,st-numeric >= 1) and (lost,st-numeric=0)`: a record with an Item not on loan and an Item not lost, which need not be the same Item, and which leaves damaged, withdrawn, not-for-loan, in-transit and waiting Items in. Elzevir keeps the rule the record page shows (item 32), so a family it calls available has an Item a patron can take now; step b6 records where the two differ.
+`limit=available` is read by `C4::Search::buildQuery` as `(not-onloan-count,st-numeric >= 1) and (lost,st-numeric=0)`: a record with an Item not on loan and an Item not lost, which need not be the same Item, and which leaves damaged, withdrawn, not-for-loan, in-transit and waiting Items in. Elzevir keeps the rule the record page shows (item 32), so a family it calls available has an Item a patron can take now. Step b6 found exactly this difference (§3).
 
 ## 3. Parity
 
@@ -183,6 +187,9 @@ Evidence for step a4, the proof:
 
 - `crates/elzevir/tests/advanced_search.rs` imports the fictional catalog (`crates/elzevir/tests/data/advanced-search-fictional.mrc`) and runs the 30 queries of `tools/advanced-search-recorder/queries.tsv` against `crates/elzevir/tests/data/koha-advanced-search.tsv`, recorded from Koha 26.05.05 on 2026-12-06. **29 of the 30 find exactly what Koha finds.** The one difference is listed in the test: `marés` not in subject `navegação` also finds the 16 records published by "Edições Maré", because Elzevir's Portuguese stemmer joins `marés` and `maré` and Zebra does not ([search](search.md) §4).
 - How Koha was asked: the OPAC's advanced search (`idx`, `q`, `op`, `limit`, `limit-yr`), in RSS. Zebra joins two values of one limit with AND, so "two languages" is two searches whose hits are joined, which is what Elzevir's OR inside a group means (item 1). The oracle's OPAC finds nothing by `Dewey-classification`, so the classification row was left for part b; ISBNs are given without hyphens, as Koha's `nb` index needs.
+- `crates/elzevir/tests/advanced_filters.rs` (step b6, item 44) imports the fictional catalog of `tools/advanced-search-recorder/fictional_b.py` (`crates/elzevir/tests/data/advanced-search-fictional-b.mrc`), with its codes named and each Item with `952 $q` lent through a checkout. It runs the 33 queries of `tools/advanced-search-recorder/queries-b.tsv` against `crates/elzevir/tests/data/koha-advanced-filters.tsv`, recorded from Koha 26.05.05 on 2026-12-06. **30 of the 33 find exactly what Koha finds**, including the exact title and author rows. The three differences are the "available now" queries, listed in the test: Koha also finds 35 records (7 with the name row, 11 with location and years) that have no Item on the shelf. In 33 of them an Item is damaged, withdrawn or not for loan, which Koha counts as available. In the other 2, one Item is on loan and the other lost, and Koha's two conditions are met by different Items. A check over the file confirmed Koha's set is exactly "an Item not on loan and an Item not lost" (§2). The oracle copy was left as it was: the branch, item type, records and their queue rows were removed. Koha's own log keeps the 283 deletion entries.
+- The whole-catalog "available" query was asked within the fictional branch (`limit=branch:FICB`), because paging through the oracle's 18,919 records took too long; the fictional records are all in that branch.
+- `cargo bench -p elzevir --bench opac` on 200,000 records (step b6, same machine and catalog as step a4): the live count of an approximate and an exact title row p50 0.67 ms, p95 1.69 ms; the live count of a name row available now p50 0.66 ms, p95 1.56 ms; the page with the approximate and exact rows p50 11.90 ms, p95 827 ms. As in step a4, the page's tail is the bench's 15 Hubs of 1,000 Works each, not the search, which the counts show. The earlier measures did not move (live count p95 3.96 ms, year range p95 32.43 ms). The run measured only the advanced search: on this machine the work list page of the full bench ran past 40 minutes, and that measure is not this task's.
 - `cargo bench -p elzevir --bench opac` on 200,000 records (`ELZEVIR_BENCH_RECORDS=200000`, a 4-core cloud machine): live count p50 1.89 ms, p95 4.70 ms; year range with two languages p50 18.56 ms, p95 44.22 ms; advanced page with three `or` rows p50 18.69 ms, p95 695 ms. The slow tail is not the search: the bench repeats the 200-record export 1,000 times, so 15 Hubs hold 1,000 Works each, and a page that shows one of them loads the whole family. The plain search page has the same tail on this catalog (p50 17.26 ms, p95 595 ms), and the live count, which runs the same query without loading families, stays under 5 ms.
 
 Evidence for step b1, names and series (items 21 to 24):
@@ -190,7 +197,7 @@ Evidence for step b1, names and series (items 21 to 24):
 - `elzevir-app` (unit): `description::series_titles` reads only the relations of relationship `series`, with part numbers and names, and skips one without a main title; `search::document_of` sends persons and families, organizations and meetings, as contributors and as subjects, to their fields, and the series statement and titles to `series` and to the titles.
 - `elzevir-search` (unit): each name row and the series row find only their own field (a title is not a series, a contributor kept only as author is not a person), with the `phrase` and `any` modes.
 - `elzevir-store` (`tests/advanced_fields.rs`): a fictional record with `100`, `490`, `600` (person and family), `610`, `650`, `710`, `711` and `830` fills the four fields.
-- The oracle proof of these fields comes with step b6.
+- The oracle proof of these fields is step b6's (§3).
 
 ## 4. Edge cases
 

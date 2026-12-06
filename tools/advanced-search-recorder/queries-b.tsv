@@ -1,0 +1,37 @@
+# The part b queries of task 9.10b6 (docs/specs/catalog/advanced-search.md, items 22 to 34 and 42), over
+# the fictional catalog of fictional_b.py. Columns as in queries.tsv: name, Koha OPAC
+# advanced search parameters, Elzevir catalog parameters. `{location:CODE}` and
+# `{collection:CODE}` stand for the number of the place the Koha code was imported as.
+series	idx=se&q=lanterna	q=lanterna&in=series
+series phrase	idx=se,phr&q=caminhos do sul	q=caminhos do sul&in=series&m=phrase
+series word	idx=se&q=navegante	q=navegante&in=series
+person	idx=pn&q=prado	q=prado&in=person
+person two words	idx=pn&q=rezende lia	q=rezende lia&in=person
+person phrase	idx=pn,phr&q=Queiroz, Otávio Sá	q=Queiroz, Otávio Sá&in=person&m=phrase
+family	idx=pn&q=tavares	q=tavares&in=person
+organization	idx=cpn&q=lanterna	q=lanterna&in=organization
+organization phrase	idx=cpn,phr&q=instituto vale verde	q=instituto vale verde&in=organization&m=phrase
+meeting	idx=cfn&q=bibliotecas	q=bibliotecas&in=meeting
+meeting phrase	idx=cfn,phr&q=seminário de botânica andina	q=seminário de botânica andina&in=meeting&m=phrase
+person or organization	idx=pn&q=siqueira&op=or&idx=cpn&q=fundação	q=siqueira&in=person&op2=or&q2=fundação&in2=organization
+series and person	idx=se&q=varanda&op=and&idx=pn&q=moraes	q=varanda&in=series&op2=and&q2=moraes&in2=person
+person not meeting	idx=pn&q=nogueira&op=not&idx=cfn&q=congresso	q=nogueira&in=person&op2=not&q2=congresso&in2=meeting
+juvenile	idx=kw&q=&limit=aud:j	q=&f=audience:maudience:juv
+two audiences	idx=kw&q=&limit=aud:d | idx=kw&q=&limit=aud:a	q=&f=audience:maudience:ado&f=audience:maudience:pre
+fiction	idx=kw&q=&limit=fic:1	q=&f=genre:Fiction
+poetry or drama	idx=kw&q=&limit=fic:p | idx=kw&q=&limit=fic:d	q=&f=genre:Poetry&f=genre:Drama
+biography	idx=kw&q=&limit=bio:b	q=&f=genre:Biographies
+bibliography	idx=kw&q=&limit=ctype:b	q=&f=supplement:bibliography
+discography and title	idx=ti&q=vento&limit=ctype:k	q=vento&in=title&f=supplement:discography
+original language	idx=kw&q=&limit=language-original:eng	q=&f=original_language:eng
+original and language	idx=kw&q=&limit=language-original:fre&limit=ln,rtrn:spa	q=&f=original_language:fre&f=language:spa
+location	idx=kw&q=&limit=mc-loc:FICI	q=&f=location:{location:FICI}
+two locations	idx=kw&q=&limit=mc-loc:FICI | idx=kw&q=&limit=mc-loc:FICR	q=&f=location:{location:FICI}&f=location:{location:FICR}
+collection	idx=kw&q=&limit=mc-ccode:FICX	q=&f=collection:{collection:FICX}
+collection and audience	idx=kw&q=&limit=mc-ccode:FICY&limit=aud:j	q=&f=collection:{collection:FICY}&f=audience:maudience:juv
+available	idx=kw&q=&limit=available&limit=branch:FICB	q=&f=availability:available
+available and person	idx=pn&q=prado&limit=available	q=prado&in=person&f=availability:available
+available location years	idx=kw&q=&limit=available&limit=mc-loc:FICA&limit-yr=1980-2024	q=&f=availability:available&f=location:{location:FICA}&year_from=1980&year_to=2024
+title exact	idx=ti,ext&q=Farol azul	q=Farol azul&in=title&m=exact
+title exact not a part	idx=ti,ext&q=Farol	q=Farol&in=title&m=exact
+author exact	idx=au,ext&q=Prado, Iolanda	q=Prado, Iolanda&in=author&m=exact
