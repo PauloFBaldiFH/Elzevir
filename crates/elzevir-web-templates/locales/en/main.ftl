@@ -2812,6 +2812,7 @@ covers-add = Add cover
 covers-full = This record has 10 covers, the most it can have. Remove one to add another.
 covers-source-local = Sent by the library
 covers-source-open-library = Open Library, cover { $number }
+covers-source-internet-archive = Internet Archive, item { $identifier }
 covers-source-google = Google Books: the reader's browser loads this address
 covers-source-amazon = Amazon: the reader's browser loads this address
 covers-size = { $width } × { $height } pixels
