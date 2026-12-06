@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The window's own text in English or Brazilian Portuguese, chosen as the
+//! panel chooses its language, so both speak the same one.
+
+use fluent_bundle::concurrent::FluentBundle;
+use fluent_bundle::{FluentArgs, FluentResource};
+use serde::Serialize;
+use unic_langid::langid;
+
+use crate::panel::PanelError;
+
+/// A language of the window.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Language {
+    /// English, the default.
+    English,
+    /// Brazilian Portuguese.
+    Portuguese,
+}
+
+impl Language {
+    /// Portuguese for any `pt` locale, English otherwise. `LC_ALL` wins over
+    /// the system locale, as in `elzevir` itself.
+    pub(crate) fn choose(lc_all: Option<&str>, system: Option<&str>) -> Self {
+        let locale = lc_all.filter(|value| !value.is_empty()).or(system);
+        let portuguese = locale.is_some_and(|value| {
+            value
+                .split(['-', '_', '.', '@'])
+                .next()
+                .is_some_and(|code| code.eq_ignore_ascii_case("pt"))
+        });
+        if portuguese {
+            Self::Portuguese
+        } else {
+            Self::English
+        }
+    }
+
+    /// The language of this session.
+    pub(crate) fn current() -> Self {
+        let lc_all = std::env::var("LC_ALL").ok();
+        Self::choose(lc_all.as_deref(), sys_locale::get_locale().as_deref())
+    }
+}
+
+/// Labels the bar shows, already in the window's language.
+#[derive(Clone, Debug, Serialize)]
+pub(crate) struct Labels {
+    /// Name of the gear while the web view is shown.
+    pub(crate) show_panel: String,
+    /// Name of the gear while the panel is shown.
+    pub(crate) show_catalog: String,
+}
+
+/// Formatted messages of one language.
+pub(crate) struct Messages(FluentBundle<FluentResource>);
+
+impl Messages {
+    /// Loads the embedded translation of `language`.
+    pub(crate) fn new(language: Language) -> Result<Self, String> {
+        let (id, source) = match language {
+            Language::English => (langid!("en"), include_str!("../locales/en.ftl")),
+            Language::Portuguese => (langid!("pt-BR"), include_str!("../locales/pt-BR.ftl")),
+        };
+        let resource = FluentResource::try_new(source.to_owned())
+            .map_err(|(_, errors)| format!("{errors:?}"))?;
+        let mut bundle = FluentBundle::new_concurrent(vec![id]);
+        // The text goes into a terminal and into attributes, where the
+        // invisible isolation marks would show or be read aloud.
+        bundle.set_use_isolating(false);
+        bundle
+            .add_resource(resource)
+            .map_err(|errors| format!("{errors:?}"))?;
+        Ok(Self(bundle))
+    }
+
+    fn format(&self, key: &str, arguments: &[(&str, String)]) -> String {
+        let Some(pattern) = self.0.get_message(key).and_then(|message| message.value()) else {
+            // Every key is checked in both languages by the tests below.
+            return key.to_owned();
+        };
+        let mut args = FluentArgs::new();
+        for (name, value) in arguments {
+            args.set(*name, value.as_str());
+        }
+        let args = (!arguments.is_empty()).then_some(&args);
+        self.0
+            .format_pattern(pattern, args, &mut Vec::new())
+            .into_owned()
+    }
+
+    /// The labels of the bar.
+    pub(crate) fn labels(&self) -> Labels {
+        Labels {
+            show_panel: self.format("gear-show-panel", &[]),
+            show_catalog: self.format("gear-show-catalog", &[]),
+        }
+    }
+
+    /// A panel error in words for the operator.
+    pub(crate) fn panel_error(&self, error: &PanelError) -> String {
+        match error {
+            PanelError::MissingProgram => self.format("error-missing-program", &[]),
+            PanelError::AlreadyOpen => self.format("error-already-open", &[]),
+            PanelError::NotOpen => self.format("error-not-open", &[]),
+            PanelError::Size { columns, rows } => self.format(
+                "error-size",
+                &[("columns", columns.to_string()), ("rows", rows.to_string())],
+            ),
+            PanelError::InputTooLarge(bytes) => {
+                self.format("error-input-too-large", &[("bytes", bytes.to_string())])
+            }
+            PanelError::Terminal(reason) => {
+                self.format("error-terminal", &[("reason", reason.clone())])
+            }
+            PanelError::Io(error) => self.format("error-io", &[("reason", error.to_string())]),
+        }
+    }
+
+    /// A failure of the window itself, such as placing a webview.
+    pub(crate) fn window_error(&self, error: &tauri::Error) -> String {
+        self.format("error-window", &[("reason", error.to_string())])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const KEYS: [&str; 10] = [
+        "gear-show-panel",
+        "gear-show-catalog",
+        "error-missing-program",
+        "error-already-open",
+        "error-not-open",
+        "error-size",
+        "error-input-too-large",
+        "error-terminal",
+        "error-io",
+        "error-window",
+    ];
+
+    #[test]
+    fn portuguese_locales_choose_portuguese_and_lc_all_wins() {
+        let choose = Language::choose;
+        assert_eq!(choose(None, Some("pt-BR")), Language::Portuguese);
+        assert_eq!(choose(None, Some("pt_PT.UTF-8")), Language::Portuguese);
+        assert_eq!(choose(None, Some("en-US")), Language::English);
+        assert_eq!(choose(None, None), Language::English);
+        assert_eq!(choose(Some("C"), Some("pt-BR")), Language::English);
+        assert_eq!(
+            choose(Some("pt_BR.UTF-8"), Some("en-US")),
+            Language::Portuguese
+        );
+        assert_eq!(choose(Some(""), Some("pt-BR")), Language::Portuguese);
+    }
+
+    #[test]
+    fn every_message_exists_in_both_languages() {
+        for language in [Language::English, Language::Portuguese] {
+            let messages = Messages::new(language).unwrap();
+            for key in KEYS {
+                assert!(
+                    messages.0.get_message(key).is_some(),
+                    "{key} missing in {language:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn errors_carry_their_values_without_isolation_marks() {
+        let messages = Messages::new(Language::Portuguese).unwrap();
+        let text = messages.panel_error(&PanelError::Size {
+            columns: 1001,
+            rows: 24,
+        });
+        assert_eq!(text, "O tamanho do terminal 1001x24 está fora do limite.");
+        let labels = Messages::new(Language::English).unwrap().labels();
+        assert_eq!(labels.show_panel, "Show the panel");
+        assert_eq!(labels.show_catalog, "Show the catalog");
+    }
+}

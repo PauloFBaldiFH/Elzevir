@@ -1,11 +1,10 @@
 # Elzevir desktop window
 
 A Tauri v2 window that drives the `elzevir` program as a sidecar
-([ADR 0010](../docs/adr/0010-desktop-shell.md)). This first version is the risk
-test from step 2 of the
-[study](../docs/architecture/tauri-v2-study.md): it opens the terminal panel in
-a pseudo-terminal with xterm.js, and the web interface of a running server in a
-second webview without IPC access.
+([ADR 0010](../docs/adr/0010-desktop-shell.md)). Its behavior is specified in
+[desktop-app.md](../docs/specs/operations/desktop-app.md): the terminal panel
+runs in a pseudo-terminal with xterm.js, and the web interface of the running
+server in a second webview without IPC access.
 
 The directory is a Cargo workspace of its own. The root workspace excludes it,
 so `cargo build` at the root and the musl release never need WebKitGTK.
@@ -21,9 +20,15 @@ so `cargo build` at the root and the musl release never need WebKitGTK.
    `PATH`.
 
 When `elzevir status --json` reports a running server, the window opens on its
-catalog. Otherwise it opens on the panel. The gear in the top-left corner
-switches between the two. The panel is always `elzevir panel --demo` in this
-version, so the window never changes institution data.
+catalog. Otherwise it opens on the panel, which is `elzevir --no-self-update
+start`: on first use it creates the institution, then it starts the server, and
+the window switches to the catalog by itself. The gear in the top-left corner
+switches between the two. The window checks the server every two seconds and
+follows it when it stops, starts again or moves to another address.
+
+To try it without touching a real institution, point the data directory
+somewhere disposable first, for example `XDG_DATA_HOME=/tmp/elzevir-try` on
+Linux or `LOCALAPPDATA` on Windows.
 
 ## What the risk test checks
 

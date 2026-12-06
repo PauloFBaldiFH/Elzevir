@@ -42,7 +42,7 @@ body {
   outline: none;
 }
 
-.gear[aria-pressed="true"] {
+[data-view="panel"] .gear {
   background: rgb(255 255 255 / 20%);
 }
 

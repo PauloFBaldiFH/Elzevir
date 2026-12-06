@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Elzevir desktop window (risk test for ADR 0010).
+//! Elzevir desktop window (ADR 0010, `docs/specs/operations/desktop-app.md`).
 //!
 //! The window drives the `elzevir` program as a sidecar and never opens the
 //! database itself. A local bar webview holds the gear and, when the panel is
-//! shown, xterm.js connected to `elzevir panel --demo` in a pseudo-terminal. A
-//! second webview shows the web interface of a running server and has no IPC
-//! permission.
+//! shown, xterm.js connected to `elzevir --no-self-update start` in a
+//! pseudo-terminal. A second webview shows the web interface of the running
+//! server, follows it as it starts and stops, and has no IPC permission.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 #![expect(
     clippy::print_stderr,
@@ -14,13 +14,16 @@
 
 mod commands;
 mod layout;
+mod messages;
 mod panel;
 mod sidecar;
+mod watch;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Arc, Mutex, PoisonError};
 
+use tauri::ipc::Channel;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
 use tauri::{
@@ -29,17 +32,24 @@ use tauri::{
 };
 
 use layout::{Bounds, View};
+use messages::{Language, Messages};
 use panel::Panel;
+use watch::Step;
 
 const MAIN: &str = "main";
 const BAR: &str = "bar";
 const WEB: &str = "web";
 
-/// State shared by the commands of the bar webview.
+/// State shared by the commands of the bar webview and the status thread.
 pub(crate) struct Shell {
     view: Mutex<View>,
+    /// Where the bar learns of views the window switched to by itself.
+    changes: Mutex<Option<Channel<View>>>,
+    /// The catalog the web view may show; read by its navigation guard.
+    catalog: Arc<Mutex<Option<Url>>>,
     pub(crate) program: Option<PathBuf>,
     pub(crate) panel: Panel,
+    pub(crate) messages: Messages,
 }
 
 impl Shell {
@@ -49,6 +59,22 @@ impl Shell {
 
     fn set_view(&self, view: View) {
         *self.view.lock().unwrap_or_else(PoisonError::into_inner) = view;
+    }
+
+    /// Replaces the channel of a bar that loaded again.
+    pub(crate) fn follow(&self, changes: Channel<View>) {
+        *self.changes.lock().unwrap_or_else(PoisonError::into_inner) = Some(changes);
+    }
+
+    fn tell(&self, view: View) {
+        if let Some(changes) = &*self.changes.lock().unwrap_or_else(PoisonError::into_inner) {
+            // Fails only while the bar reloads; it asks for the view again.
+            drop(changes.send(view));
+        }
+    }
+
+    fn set_catalog(&self, catalog: Option<Url>) {
+        *self.catalog.lock().unwrap_or_else(PoisonError::into_inner) = catalog;
     }
 }
 
@@ -66,7 +92,8 @@ fn main() -> ExitCode {
     clippy::exit,
     reason = "`tauri::generate_context!` expands to code that exits when the embedded configuration is invalid"
 )]
-fn run() -> tauri::Result<()> {
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let messages = Messages::new(Language::current())?;
     let program = sidecar::locate();
     let catalog = program.as_deref().and_then(sidecar::catalog);
     // Without a running server the panel comes first: there the operator
@@ -76,14 +103,18 @@ fn run() -> tauri::Result<()> {
     } else {
         View::Panel
     };
+    let watched = program.clone().map(|program| (program, catalog.clone()));
     let app = tauri::Builder::default()
         .manage(Shell {
             view: Mutex::new(view),
+            changes: Mutex::new(None),
+            catalog: Arc::new(Mutex::new(catalog)),
             program,
             panel: Panel::default(),
+            messages,
         })
         .invoke_handler(tauri::generate_handler![
-            commands::view_state,
+            commands::bar_open,
             commands::show_panel,
             commands::show_web,
             commands::panel_start,
@@ -91,7 +122,15 @@ fn run() -> tauri::Result<()> {
             commands::panel_resize
         ])
         .setup(move |app| {
-            open_window(app.handle(), catalog)?;
+            open_window(app.handle())?;
+            if let Some((program, catalog)) = watched {
+                let handle = app.handle().clone();
+                watch::spawn(program, catalog, move |step| {
+                    if let Err(error) = apply(&handle, step) {
+                        eprintln!("elzevir-desktop: {error}");
+                    }
+                })?;
+            }
             Ok(())
         })
         .build(tauri::generate_context!())?;
@@ -103,7 +142,7 @@ fn run() -> tauri::Result<()> {
     Ok(())
 }
 
-fn open_window(app: &AppHandle, catalog: Option<Url>) -> tauri::Result<()> {
+fn open_window(app: &AppHandle) -> tauri::Result<()> {
     let window = WindowBuilder::new(app, MAIN)
         .title("Elzevir")
         .inner_size(1100.0, 720.0)
@@ -116,15 +155,21 @@ fn open_window(app: &AppHandle, catalog: Option<Url>) -> tauri::Result<()> {
         position(start.bar),
         size(start.bar),
     )?;
-    let allowed = catalog.as_ref().map(Url::origin);
+    let allowed = Arc::clone(&app.state::<Shell>().catalog);
+    let catalog = allowed
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone();
     let address = catalog.map_or_else(|| WebviewUrl::App("idle.html".into()), WebviewUrl::External);
     let web = WebviewBuilder::new(WEB, address).on_navigation(move |url| {
-        // Only the server's own pages and the local idle page; anything else
-        // would run outside the server's security headers.
+        // Only the current server's own pages and the local idle page;
+        // anything else would run outside the server's security headers.
         local(url)
             || allowed
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
                 .as_ref()
-                .is_some_and(|origin| *origin == url.origin())
+                .is_some_and(|catalog| catalog.origin() == url.origin())
     });
     let bounds = start.web.unwrap_or(start.bar);
     window.add_child(web, position(bounds), size(bounds))?;
@@ -136,6 +181,42 @@ fn open_window(app: &AppHandle, catalog: Option<Url>) -> tauri::Result<()> {
             drop(arrange(&resized));
         }
     });
+    Ok(())
+}
+
+/// Follows the server: loads its catalog when it appears or moves, and the
+/// idle page when it stops.
+fn apply(app: &AppHandle, step: Step) -> tauri::Result<()> {
+    let Some(window) = app.get_window(MAIN) else {
+        return Ok(());
+    };
+    let Some(web) = window.get_webview(WEB) else {
+        return Ok(());
+    };
+    let shell = app.state::<Shell>();
+    match step {
+        Step::Load { url, show } => {
+            // The guard must accept the new origin before the web view goes there.
+            shell.set_catalog(Some(url.clone()));
+            web.navigate(url)?;
+            if show {
+                switch(&window, &shell, View::Web)?;
+                shell.tell(View::Web);
+            }
+        }
+        Step::Idle => {
+            shell.set_catalog(None);
+            // The shell's own pages have a different origin on each system;
+            // the bar's address gives it.
+            let idle = window
+                .get_webview(BAR)
+                .and_then(|bar| bar.url().ok())
+                .and_then(|bar| bar.join("idle.html").ok());
+            if let Some(idle) = idle {
+                web.navigate(idle)?;
+            }
+        }
+    }
     Ok(())
 }
 

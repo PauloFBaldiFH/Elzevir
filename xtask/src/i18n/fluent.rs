@@ -13,17 +13,22 @@ pub(crate) fn run(root: &Path) -> Result<(), String> {
     for (area, en, pt) in [
         (
             "web",
-            "elzevir-web-templates/locales/en/main.ftl",
-            "elzevir-web-templates/locales/pt-BR/main.ftl",
+            "crates/elzevir-web-templates/locales/en/main.ftl",
+            "crates/elzevir-web-templates/locales/pt-BR/main.ftl",
         ),
         (
             "panel",
-            "elzevir-panel/locales/en.ftl",
-            "elzevir-panel/locales/pt-BR.ftl",
+            "crates/elzevir-panel/locales/en.ftl",
+            "crates/elzevir-panel/locales/pt-BR.ftl",
+        ),
+        (
+            "desktop",
+            "desktop/locales/en.ftl",
+            "desktop/locales/pt-BR.ftl",
         ),
     ] {
-        let english = read(&root.join("crates").join(en))?;
-        let portuguese = read(&root.join("crates").join(pt))?;
+        let english = read(&root.join(en))?;
+        let portuguese = read(&root.join(pt))?;
         let english = messages(&english).map_err(|e| format!("{en}: {e}"))?;
         let portuguese = messages(&portuguese).map_err(|e| format!("{pt}: {e}"))?;
         for (key, variables) in &english {
