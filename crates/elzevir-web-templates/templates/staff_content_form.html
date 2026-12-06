@@ -25,8 +25,8 @@
     <legend>{{ t.get("contents-blocks-legend") }}</legend>
     <p class="form-hint" id="pb-editor-hint">{{ t.get("contents-blocks-hint") }}</p>
     <div class="pb-add"><label for="add-type-0" class="visually-hidden">{{ t.get("contents-block-add-type") }}</label><select id="add-type-0" name="add-type-0">{% for kind in block_types %}<option value="{{ kind.value }}"{% if kind.selected %} selected{% endif %}>{{ kind.label }}</option>{% endfor %}</select> <button type="submit" name="op" value="add-0" class="quiet" formnovalidate>{{ t.get("contents-block-add") }}</button></div>
-    {% for block in blocks %}<section class="pb-edit-block" aria-labelledby="block-{{ block.number }}-title">
-      <h2 class="pb-edit-title" id="block-{{ block.number }}-title">{{ block.heading }}</h2>
+    {% for block in blocks %}<section class="pb-edit-block" aria-labelledby="block-{{ block.number }}-heading">
+      <h2 class="pb-edit-title" id="block-{{ block.number }}-heading">{{ block.heading }}</h2>
       <input type="hidden" name="block-{{ block.number }}-type" value="{{ block.kind }}">
       {% if block.kind == "hero" %}<label for="block-{{ block.number }}-title">{{ t.get("contents-hero-title") }}</label>
       <input id="block-{{ block.number }}-title" name="block-{{ block.number }}-title" type="text" maxlength="120" value="{{ block.title }}">

@@ -1853,4 +1853,7 @@ fn a_hero_image_is_drawn_as_decoration_and_must_be_kept() {
         "{form}"
     );
     assert!(form.contains("<option value=\"top\" selected>"), "{form}");
+    // Every field of the editor has an id of its own, which its label names.
+    assert_eq!(form.matches("id=\"block-1-title\"").count(), 1, "{form}");
+    assert!(form.contains("aria-labelledby=\"block-1-heading\""), "{form}");
 }
