@@ -7,7 +7,7 @@ use elzevir_app::circulation_rules::DueNoticeOwner;
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::koha_migration::{KohaBatch, KohaBranch, KohaCategory, KohaMigrated, KohaPatron};
 use elzevir_app::patrons::{CategoryChange, PatronOutput, checked_category};
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::due_notice::DueNotices;
 use elzevir_domain::patron::PatronCategoryId;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -297,6 +297,29 @@ impl crate::ElzevirStore {
                     params![Keyed::Patron as i64],
                     |row| row.get(0),
                 )
+            })
+            .map_err(StoreError::from)
+    }
+
+    /// The Instances whose statements hold an address of Koha's `opac-retrieve-file.pl`,
+    /// as a locator of their own or of a supplementary content, in Instance order
+    /// (deposit.md, item 28).
+    ///
+    /// # Errors
+    /// The database could not be read.
+    pub fn koha_upload_instances(&self) -> Result<Vec<InstanceId>, StoreError> {
+        self.readers()
+            .read(|connection| {
+                connection
+                    .prepare(
+                        "SELECT DISTINCT coalesce(s.subject_id, p.subject_id)
+                         FROM statements s LEFT JOIN statements p ON p.id = s.parent
+                         WHERE s.iri LIKE '%opac-retrieve-file.pl%'
+                           AND coalesce(s.subject_kind, p.subject_kind) = 3
+                         ORDER BY 1",
+                    )?
+                    .query_map([], |row| row.get(0).map(InstanceId))?
+                    .collect()
             })
             .map_err(StoreError::from)
     }
