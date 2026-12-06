@@ -266,60 +266,116 @@ fn the_factory_patterns_are_listed_with_their_formulas_and_samples() {
     let page = request(address, "GET", LIST, &serials, "");
     let rows = rows(&page);
     assert_eq!(rows.matches("<tr").count(), 4);
-    for (name, formula, sample) in [
-        ("Number", "No. {X}", "No. 1"),
-        (
-            "Volume, number, issue",
-            "Vol. {X}, Number {Y}, Issue {Z}",
-            "Vol. 1, Number 1, Issue 1",
-        ),
-        ("Volume, number", "Vol. {X}, No. {Y}", "Vol. 1, No. 1"),
-        ("Seasonal", "{X} {Y}", "Spring 1"),
+    for (name, sample) in [
+        ("Number", "No. 1"),
+        ("Volume, number, issue", "Vol. 1, Number 1, Issue 1"),
+        ("Volume, number", "Vol. 1, No. 1"),
+        ("Seasonal", "Spring 1"),
     ] {
         assert!(rows.contains(&format!(">{name}</a>")), "{name}");
-        assert!(rows.contains(&format!("<td>{formula}</td>")), "{formula}");
         assert!(rows.contains(&format!(">{sample}</td>")), "{sample}");
     }
-    // A factory row's form keeps the name empty, with the standard one shown, and builds
-    // the standard formula in parts.
+    // No formula in braces reaches the list or the form.
+    assert!(!page.contains("{X}"));
+    // A factory row's form keeps the name empty, with the standard one shown, and shows
+    // the standard number as a text and a number that moves.
     let form = request(address, "GET", &format!("{LIST}/1"), &serials, "");
+    assert!(!form.contains("{X}"));
     assert!(form.contains("placeholder=\"Number\""));
     assert!(form.contains("name=\"part_text\" value=\"No. \""));
-    assert!(form.contains("<option value=\"X\" selected>Counter X (Number)</option>"));
-    assert!(form.contains("<code data-formula-preview>No. {X}</code>"));
-    assert!(form.contains("name=\"x_ceiling\" value=\"99999\""));
-    // Two spare rows follow the formula's one part, with nothing chosen.
-    assert_eq!(form.matches("class=\"serial-part\"").count(), 3);
+    assert!(form.contains("name=\"part_slot\" value=\"x\""));
+    assert!(form.contains("name=\"x_label\" maxlength=\"100\" value=\"\" placeholder=\"Number\""));
+    // 99999 is "never": the field shows empty.
+    assert!(form.contains("name=\"x_ceiling\" value=\"\""));
+    assert!(form.contains("<li class=\"serial-sample-text\">No. 1</li><li>No. 2</li>"));
+}
+
+/// The fields a part posts, in order.
+fn part<'a>(kind: &'a str, slot: &'a str, text: &'a str, date: &'a str) -> [(&'a str, &'a str); 4] {
+    [
+        ("part_kind", kind),
+        ("part_slot", slot),
+        ("part_text", text),
+        ("part_date", date),
+    ]
 }
 
 #[test]
-fn the_builder_parts_make_the_formula_that_is_saved() {
+fn parts_are_added_moved_removed_and_saved() {
     let data = tempfile::tempdir().unwrap();
     library(data.path());
     let (_server, address) = start(data.path());
     let serials = sign_in(address, "serials");
-    let token = csrf(&request(address, "GET", LIST, &serials, ""));
-    let mut fields = pattern_fields(&token, "0", "Estação e ano", "");
-    fields.retain(|(name, _)| *name != "formula");
+    let form = request(address, "GET", &format!("{LIST}/nova"), &serials, "");
+    let token = csrf(&form);
+    // A new pattern starts as "No. " and a number from 1.
+    assert!(form.contains("name=\"part_text\" value=\"No. \""));
+    let mut fields = vec![
+        ("csrf", token.as_str()),
+        ("row_version", "0"),
+        ("name", "Revista mensal"),
+    ];
+    fields.extend(part("text", "", "v. ", ""));
+    fields.extend(part("counter", "x", "", ""));
+    fields.extend(part("text", "", ", n. ", ""));
+    fields.extend(part("counter", "y", "", ""));
     fields.extend([
-        ("part_text", ""),
-        ("part_value", "Y"),
-        ("part_text", " de "),
-        ("part_value", "X"),
-        ("part_text", ""),
-        ("part_value", ""),
-        ("tail", "."),
+        ("x_label", "Volume"),
+        ("x_reset", "12"),
+        ("x_add", "1"),
+        ("x_every", "3"),
+        ("x_ceiling", ""),
+        ("y_reset", "1"),
+        ("y_add", "1"),
+        ("y_every", "1"),
+        ("y_ceiling", "3"),
     ]);
-    let saved = post(address, &serials, LIST, &fields);
-    assert_status(&saved, 303);
+    // Adding a date part answers the form with the part added and the first issues.
+    let mut add = fields.clone();
+    add.push(("intent", "add-date"));
+    let added = post(address, &serials, LIST, &add);
+    assert_status(&added, 200);
+    assert!(added.contains("class=\"serial-part serial-part-date\" data-fresh"));
+    assert!(added.contains("<option value=\"Year\" selected>"));
+    assert!(
+        added.contains("<li class=\"serial-sample-text\">v. 12, n. 1"),
+        "{added}"
+    );
+    // A fourth number is refused next to the parts.
+    let mut full = fields.clone();
+    full.extend(part("counter", "z", "", ""));
+    full.extend([("z_reset", "1"), ("z_add", "1"), ("z_every", "1")]);
+    full.push(("intent", "add-counter"));
+    let refused = post(address, &serials, LIST, &full);
+    assert_status(&refused, 422);
+    assert!(refused.contains("A pattern has at most three numbers that move."));
+    // Moving the first part down swaps it with the number.
+    let mut moved = fields.clone();
+    moved.push(("intent", "down-0"));
+    let moved = post(address, &serials, LIST, &moved);
+    assert!(
+        moved.contains("<li class=\"serial-sample-text\">12v. , n. 1</li>"),
+        "{moved}"
+    );
+    // Removing the second number frees its slot: its fields go.
+    let mut removed = fields.clone();
+    removed.push(("intent", "remove-3"));
+    let removed = post(address, &serials, LIST, &removed);
+    assert!(!removed.contains("name=\"y_reset\""));
+    assert!(
+        removed.contains("<li class=\"serial-sample-text\">v. 12, n. </li>"),
+        "{removed}"
+    );
+    // Saved, the list shows the first issue and the form the parts again.
+    assert_status(&post(address, &serials, LIST, &fields), 303);
     let page = request(address, "GET", LIST, &serials, "");
-    assert!(page.contains("<td>{Y} de {X}.</td>"), "{page}");
-    assert!(page.contains(">Spring de 2026.</td>"), "{page}");
+    assert!(page.contains(">v. 12, n. 1</td>"), "{page}");
     let edit = request(address, "GET", &format!("{LIST}/5"), &serials, "");
-    assert!(edit.contains("name=\"part_text\" value=\" de \""));
-    assert!(edit.contains("<option value=\"Y\" selected>Counter Y (Estação)</option>"));
-    assert!(edit.contains("name=\"tail\" value=\".\""));
-    // A factory row saves with its formula built again in parts.
+    assert!(edit.contains("name=\"part_text\" value=\", n. \""));
+    assert!(edit.contains(
+        "<li class=\"serial-sample-text\">v. 12, n. 1</li><li>v. 12, n. 2</li><li>v. 12, n. 3</li><li>v. 13, n. 1</li>"
+    ));
+    // A factory row saves from its parts in the reader's language.
     let factory_form = request(address, "GET", &format!("{LIST}/1"), &serials, "");
     let version = factory_form
         .split_once("name=\"row_version\" value=\"")
@@ -328,24 +384,23 @@ fn the_builder_parts_make_the_formula_that_is_saved() {
         .split_once('"')
         .unwrap()
         .0;
-    let unchanged = [
+    let mut unchanged = vec![
         ("csrf", token.as_str()),
         ("row_version", version),
         ("name", ""),
-        ("part_text", "No. "),
-        ("part_value", "X"),
-        ("tail", ""),
+    ];
+    unchanged.extend(part("text", "", "No. ", ""));
+    unchanged.extend(part("counter", "x", "", ""));
+    unchanged.extend([
         ("x_add", "1"),
         ("x_every", "1"),
-        ("x_ceiling", "99999"),
+        ("x_ceiling", ""),
         ("x_reset", "1"),
-    ];
+    ]);
     assert_status(
         &post(address, &serials, &format!("{LIST}/1"), &unchanged),
         303,
     );
-    let form = request(address, "GET", &format!("{LIST}/1"), &serials, "");
-    assert!(form.contains("<code data-formula-preview>No. {X}</code>"));
 }
 
 #[test]
@@ -361,7 +416,7 @@ fn a_pattern_is_previewed_created_edited_retired_and_deleted() {
     fields.push(("intent", "preview"));
     let preview = post(address, &serials, LIST, &fields);
     assert_status(&preview, 200);
-    assert!(preview.contains(">Spring 2026</p>"), "{preview}");
+    assert!(preview.contains(">Spring 2026</li>"), "{preview}");
     assert!(!request(address, "GET", LIST, &serials, "").contains("Estação e ano"));
     fields.pop();
     let saved = post(address, &serials, LIST, &fields);
@@ -372,7 +427,7 @@ fn a_pattern_is_previewed_created_edited_retired_and_deleted() {
     assert!(page.contains(">Spring 2026</td>"));
     let url = format!("{LIST}/5");
     let edit = request(address, "GET", &url, &serials, "");
-    assert!(edit.contains("<code data-formula-preview>{Y} {X}</code>"));
+    assert!(edit.contains("name=\"part_slot\" value=\"y\""));
     assert!(edit.contains("<option value=\"season\" selected>"));
     // A stale form is refused; a fresh one saves.
     let stale = pattern_fields(&token, "0", "Estação e ano", "{X} / {Y}");
@@ -412,21 +467,24 @@ fn bad_formulas_and_counters_are_refused_next_to_their_field() {
     let refused = post(address, &serials, LIST, &fields);
     assert_status(&refused, 422);
     assert!(
-        refused.contains("The formula has {x}, which is not a placeholder."),
+        refused.contains("A text has {x} in braces, which Elzevir does not use."),
         "{refused}"
     );
-    assert!(refused.contains("value=\"Vol. {x}\""));
+    assert!(refused.contains("name=\"part_text\" value=\"Vol. {x}\""));
     // The formula names Z, whose numbers are empty: the refusal is on counter Z.
     let fields = pattern_fields(&token, "0", "Sintético", "{X}-{Z}");
     let refused = post(address, &serials, LIST, &fields);
     assert_status(&refused, 422);
-    let counter_z = refused.split_once("<legend>Counter Z</legend>").unwrap().1;
+    let counter_z = refused
+        .split_once("name=\"part_slot\" value=\"z\"")
+        .unwrap()
+        .1;
     assert!(
         counter_z
-            .split_once("</fieldset>")
+            .split_once("</li>")
             .unwrap()
             .0
-            .contains("This counter needs add")
+            .contains("This number needs")
     );
     let mut fields = pattern_fields(&token, "0", "Sintético", "{X}");
     fields.retain(|(name, _)| *name != "x_every");

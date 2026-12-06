@@ -252,3 +252,50 @@ fn the_factory_patterns_are_valid_and_number_as_koha() {
         ]
     );
 }
+
+fn monthly_volume() -> NumberingPattern {
+    let volume = Counter {
+        label: Some("Volume".to_owned()),
+        add: 1,
+        every: 3,
+        ceiling: 99_999,
+        reset_to: 12,
+        display: CounterDisplay::Number,
+    };
+    let number = Counter {
+        label: None,
+        add: 1,
+        every: 1,
+        ceiling: 3,
+        reset_to: 1,
+        display: CounterDisplay::Number,
+    };
+    NumberingPattern::new("v. {X}, n. {Y}", [Some(volume), Some(number), None]).unwrap()
+}
+
+#[test]
+fn the_counters_move_every_n_issues_and_reset_past_the_ceiling() {
+    let pattern = monthly_volume();
+    let days: Vec<_> = (1..=7).map(|day| date(2026, 1, day)).collect();
+    assert_eq!(
+        pattern.first_issues(&days, &English),
+        [
+            "v. 12, n. 1",
+            "v. 12, n. 2",
+            "v. 12, n. 3",
+            "v. 13, n. 1",
+            "v. 13, n. 2",
+            "v. 13, n. 3",
+            "v. 14, n. 1",
+        ]
+    );
+}
+
+#[test]
+fn a_counter_the_formula_does_not_name_stays_still() {
+    let pattern = monthly_volume();
+    let unnamed = NumberingPattern::new("n. {Y}", pattern.counters().clone()).unwrap();
+    assert_eq!(unnamed.next([12, 1, 0], [0, 0, 0]), ([12, 2, 0], [0, 0, 0]));
+    assert_eq!(pattern.next([12, 3, 0], [2, 0, 0]), ([13, 1, 0], [0, 0, 0]));
+    assert!(pattern.first_issues(&[], &English).is_empty());
+}

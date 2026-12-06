@@ -369,6 +369,48 @@ impl NumberingPattern {
         text
     }
 
+    /// The counters one issue later. `values` are the counters' values and `inner` the
+    /// issues counted since each last moved. A counter the formula names counts the
+    /// issue, moves by its step once `every` issues are counted, and goes back to its
+    /// reset value when it passes the ceiling; any other counter stays as it is.
+    ///
+    /// Koha: `C4::Serials::GetNextSeq` (the loop over X, Y and Z).
+    #[must_use]
+    pub fn next(&self, values: [i64; 3], inner: [i64; 3]) -> ([i64; 3], [i64; 3]) {
+        let mut values = values;
+        let mut inner = inner;
+        for ((slot, value), counted) in Slot::ALL.into_iter().zip(&mut values).zip(&mut inner) {
+            let Some(counter) = self.counter(slot).filter(|_| self.names(slot)) else {
+                continue;
+            };
+            *counted = counted.saturating_add(1);
+            if *counted >= counter.every {
+                *counted = 0;
+                *value = value.saturating_add(counter.add);
+            }
+            if *value > counter.ceiling {
+                *value = counter.reset_to;
+            }
+        }
+        (values, inner)
+    }
+
+    /// The first issues as item 18 previews them: the sample's values, then each next
+    /// issue, published `published` and the dates after it, one per `published` step.
+    #[must_use]
+    pub fn first_issues(&self, published: &[Date], names: &dyn CalendarNames) -> Vec<String> {
+        let mut values = Slot::ALL.map(|slot| self.counter(slot).map_or(0, |c| c.reset_to));
+        let mut inner = [0; 3];
+        let mut issues = Vec::with_capacity(published.len());
+        for (index, date) in published.iter().enumerate() {
+            if index > 0 {
+                (values, inner) = self.next(values, inner);
+            }
+            issues.push(self.render(values, *date, names));
+        }
+        issues
+    }
+
     /// The sample of item 18: each counter at its reset value, on `published`.
     #[must_use]
     pub fn sample(&self, published: Date, names: &dyn CalendarNames) -> String {
