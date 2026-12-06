@@ -12,6 +12,9 @@ const terminal = new Terminal({
   fontFamily: "'Cascadia Mono', Consolas, 'DejaVu Sans Mono', ui-monospace, monospace",
   fontSize: 14,
   theme: { background: "#1b1917" },
+  // The panel uses the mouse; Option-drag on macOS (Shift-drag elsewhere)
+  // still selects text to copy.
+  macOptionClickForcesSelection: true,
 });
 const fit = new FitAddon();
 terminal.loadAddon(fit);
@@ -21,14 +24,11 @@ let open = false;
 let starting = false;
 let labels = { show_panel: "", show_catalog: "" };
 let running = false;
-// The download the notice's buttons act on; the window keeps the path.
-let download = null;
+// A notice the operator must answer or dismiss; it hides the server notice.
+let pending = false;
 
 const notice = document.getElementById("notice");
 const actions = document.getElementById("actions");
-const openButton = document.getElementById("open");
-const folderButton = document.getElementById("folder");
-const dismissButton = document.getElementById("dismiss");
 
 function report(error) {
   console.error(error);
@@ -49,6 +49,39 @@ function send(data) {
 
 terminal.onData(send);
 terminal.onBinary(send);
+
+// The panel's "Copy" buttons write the clipboard with OSC 52; reads are
+// refused by the window.
+terminal.parser.registerOscHandler(52, (payload) => {
+  invoke("panel_copy", { payload }).catch(report);
+  return true;
+});
+
+// Keys the window keeps for itself; every other key goes to the panel.
+// F12 returns to the catalog; Ctrl+Shift+C and Ctrl+Shift+V copy and paste.
+function windowKey(event) {
+  const key = event.key.toLowerCase();
+  if (event.key === "F12") return () => showWeb();
+  if (!event.ctrlKey || !event.shiftKey) return null;
+  if (key === "c") {
+    return async () => {
+      const text = terminal.getSelection();
+      if (text) await invoke("clipboard_write", { text });
+    };
+  }
+  if (key === "v") return async () => terminal.paste(await invoke("clipboard_read"));
+  return null;
+}
+
+terminal.attachCustomKeyEventHandler((event) => {
+  const action = windowKey(event);
+  if (action === null) return true;
+  // The webview's own action for these keys (WebKitGTK pastes on
+  // Ctrl+Shift+V) would repeat or undo the window's.
+  event.preventDefault();
+  if (event.type === "keydown") action().catch(report);
+  return false;
+});
 // The pseudo-terminal must always have xterm.js's size. If they differ, ConPTY
 // wraps lines at another column and leaves stray letters on screen.
 function syncSize() {
@@ -117,32 +150,44 @@ window.addEventListener("resize", () => {
   if (!area.hidden) fit.fit();
 });
 
-// A download notice wins over the server notice until it is dismissed.
-function showNotice() {
-  if (download !== null) return;
-  notice.textContent = running ? "" : labels.server_stopped;
-  actions.hidden = true;
-}
-
-function showDownload(id, text) {
-  download = id;
+// The notice of the bar: its text and, when it needs an answer, its buttons.
+function say(text, buttons = []) {
+  pending = buttons.length > 0;
   notice.textContent = text;
-  actions.hidden = id === null;
+  actions.replaceChildren(...buttons.map(([label, run]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "action";
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      Promise.resolve(run()).catch((error) => say(`${error}`, [[labels.dismiss, idle]]));
+    });
+    return button;
+  }));
+  actions.hidden = !pending;
 }
 
-function onDownload(command) {
-  if (download === null) return;
-  invoke(command, { id: download }).catch((error) => {
-    notice.textContent = `${error}`;
-  });
+// Back to the server notice, which shows only while no server answers.
+function idle() {
+  say(running ? "" : labels.server_stopped);
 }
 
-openButton.addEventListener("click", () => onDownload("download_open"));
-folderButton.addEventListener("click", () => onDownload("download_folder"));
-dismissButton.addEventListener("click", () => {
-  download = null;
-  showNotice();
-});
+function savedFile(id, text) {
+  // The window keeps the path; the bar only passes the number back.
+  say(text, [
+    [labels.open, () => invoke("download_open", { id })],
+    [labels.folder, () => invoke("download_folder", { id })],
+    [labels.dismiss, idle],
+  ]);
+}
+
+function askOnClose() {
+  say(labels.close_question, [
+    [labels.close_keep, () => invoke("close_keep")],
+    [labels.close_stop, () => invoke("close_stop")],
+    [labels.close_cancel, idle],
+  ]);
+}
 
 // What the window does by itself: it switches to the catalog once a first
 // server comes up (the panel keeps running behind it), follows the server
@@ -155,24 +200,29 @@ changes.onmessage = (event) => {
       break;
     case "server":
       running = event.running;
-      showNotice();
+      if (!pending) idle();
       break;
     case "saved":
-      showDownload(event.id, event.text);
+      savedFile(event.id, event.text);
       break;
     case "failed":
-      download = null;
-      notice.textContent = event.text;
-      actions.hidden = true;
+      say(event.text, [[labels.dismiss, idle]]);
+      break;
+    case "closing":
+      askOnClose();
+      break;
+    case "stopping":
+      say(labels.stopping);
+      pending = true;
+      break;
+    case "stop_failed":
+      say(event.text, [[labels.dismiss, idle]]);
       break;
   }
 };
 const state = await invoke("bar_open", { changes });
 labels = state.labels;
 running = state.running;
-openButton.textContent = labels.open;
-folderButton.textContent = labels.folder;
-dismissButton.textContent = labels.dismiss;
-showNotice();
+idle();
 markView("web");
 if (state.view === "panel") await showPanel();
