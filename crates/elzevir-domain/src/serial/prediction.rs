@@ -105,8 +105,12 @@ impl Schedule {
         let Some(start) = start else {
             return 1;
         };
-        let skipped = (start + 1..)
-            .take_while(|position| self.irregular.contains(position))
+        // Bounded by the irregular positions: the count stops at the first one missing.
+        let skipped = self
+            .irregular
+            .range(start + 1..)
+            .zip(start + 1..)
+            .take_while(|(irregular, position)| *irregular == position)
             .count();
         u32::try_from(skipped).map_or(u32::MAX, |skipped| skipped.saturating_add(1))
     }
