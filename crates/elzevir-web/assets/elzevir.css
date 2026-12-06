@@ -762,6 +762,11 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .form-row:has(.cell-coded) .cell-number { flex: 0 0 14rem; }
 .record-form .coded-code { flex: 0 0 10rem; width: 10rem; min-width: 0; }
 .record-form .coded-code[hidden] { display: none; }
+/* Only the DDC and the UDC have an edition and a full or abridged version (editing.md, item 50). */
+.record-form .form-row:not(:has(.coded-choice :is(option[value="ddc"], option[value="udc"]):checked)) :is(.cell-edition, .cell-version) { display: none; }
+.record-form .form-row .cell-labelled { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; font-size: 0.8rem; color: var(--text-muted); white-space: nowrap; }
+.record-form .cell-labelled input { width: 6rem; min-width: 0; }
+.record-form .form-row select.cell-version { flex: 0 0 auto; width: auto; }
 /* A subject's subdivisions as typed pieces, on their own line under the main term
    (editing.md, items 46-48). */
 .record-form .form-row .cell-subdivisions { order: 1; flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-left: 1.2rem; }
@@ -807,6 +812,8 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   .record-form .piece-text { flex: 1 1 auto; width: auto; min-width: 0; }
   .record-form .form-row:has(.cell-coded) .cell-number, .record-form .form-row .cell-coded { flex: 1 1 100%; }
   .record-form .coded-code { flex: 1 1 auto; width: auto; min-width: 0; }
+  /* Each classification wraps on several lines: a rule tells one from the next. */
+  .record-form .form-row:has(.cell-coded) + .form-row:has(.cell-coded) { border-top: 1px solid var(--card-border); padding-top: 8px; }
 }
 .record-form .isbn-note { flex-basis: 100%; font-size: 0.8rem; color: var(--text-muted); }
 .record-form .isbn-note.error { color: var(--elzevir-color-error); }

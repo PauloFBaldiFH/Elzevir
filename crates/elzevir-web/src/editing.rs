@@ -13,6 +13,7 @@ use elzevir_app::catalog::{
     CatalogOutput, CatalogRefusal, InstanceChange, InstanceUpdate, PropertyEdit,
     PropertyStatements, WorkChange, WorkUpdate,
 };
+use elzevir_app::classification_rows::{ClassificationRow, changes_of};
 use elzevir_app::editing::{
     Edit, EditFailed, FieldError, IsbnCheck, check_isbn, validate_instance_changes,
     validate_work_changes,
@@ -54,6 +55,11 @@ pub(crate) enum FormChange<C> {
         #[serde(rename = "Statements")]
         rows: StatementRows,
     },
+    /// `{"Classifications": [...]}`: a Work's classifications (editing.md, item 50).
+    Classifications {
+        #[serde(rename = "Classifications")]
+        rows: Vec<ClassificationRow>,
+    },
     /// Any other change.
     Model(C),
 }
@@ -65,12 +71,17 @@ fn read_rows<M, C>(
     changes: Vec<FormChange<M>>,
     model: fn(M) -> C,
     statements: fn(String, Vec<Statement>) -> C,
+    classifications: fn(&[ClassificationRow]) -> Result<Vec<C>, FieldError>,
 ) -> Result<Vec<C>, Vec<FieldError>> {
     let mut errors = Vec::new();
     let mut read = Vec::new();
     for change in changes {
         match change {
             FormChange::Model(change) => read.push(model(change)),
+            FormChange::Classifications { rows } => match classifications(&rows) {
+                Ok(changes) => read.extend(changes),
+                Err(error) => errors.push(error),
+            },
             FormChange::Statements { rows } => match statements_of(kind, &rows) {
                 Ok((property, list)) => read.push(statements(property.to_owned(), list)),
                 Err(error) => errors.push(error),
@@ -96,7 +107,17 @@ pub(crate) fn work_changes(
             property,
             statements,
         },
+        |rows| changes_of(rows).map(Vec::from),
     )
+}
+
+/// Classification rows sent for anything but a Work: only the Work's form has them, and
+/// the rows of other entities' classifications are statements.
+fn not_of_a_work<C>(_: &[ClassificationRow]) -> Result<Vec<C>, FieldError> {
+    Err(FieldError {
+        field: "classification",
+        message_key: "edit-error-statement",
+    })
 }
 
 /// The changes of an Instance as the screen sends them, the rows of each property read.
@@ -111,6 +132,7 @@ pub(crate) fn instance_changes(
             property,
             statements,
         },
+        not_of_a_work,
     )
 }
 
@@ -386,6 +408,7 @@ pub(crate) async fn edit_described(
             property,
             statements,
         },
+        not_of_a_work,
     );
     let changes = match read {
         Ok(changes) => changes,

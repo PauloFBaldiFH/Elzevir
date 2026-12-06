@@ -25,7 +25,7 @@ use crate::{AppState, render};
 /// The parts of the stored Work the new one starts with, marked "inherited" until the
 /// cataloguer confirms them (item 25): an expression keeps its creator, subjects and
 /// classification, and a related Work most often shares them too.
-const CARRIED_WORK: &[&str] = &["Classes", "Contributions", "Subjects", "Classification"];
+const CARRIED_WORK: &[&str] = &["Classes", "Contributions", "Subjects", "Classifications"];
 
 /// `GET /equipe/acervo/instancia/{id}/nova-obra`: the "+ Work" form beside the Work of
 /// Instance `{id}` (items 23 to 25).
@@ -99,7 +99,8 @@ fn started_from(source: &NewRecord) -> NewRecord {
             .work_description
             .statements
             .iter()
-            .filter(|statement| statement.property == "content")
+            // The classifications go with the main number, so its edition goes too.
+            .filter(|statement| matches!(statement.property.as_str(), "content" | "classification"))
             .cloned()
             .collect(),
     };

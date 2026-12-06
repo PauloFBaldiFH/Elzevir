@@ -4,6 +4,7 @@
 //! column's `name` are the edit's own JSON names, so the script sends what the route reads.
 
 use elzevir_app::catalog::{NewRecord, NewSubject};
+use elzevir_app::classification_rows;
 use elzevir_app::profiles::{InstanceField, WorkField};
 use elzevir_data::bibframe;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, NoteKind, SubjectKind, WorkRelationKind};
@@ -457,6 +458,16 @@ const SCHEMES: &[((), &str, &str)] = &[
     ((), "lcc", "edit-scheme-lcc"),
 ];
 
+/// Whether a DDC or UDC number is of the full or the abridged edition, after none.
+const VERSIONS: &[((), &str, &str)] = &[
+    ((), "", "edit-version-none"),
+    ((), "full", "edit-version-full"),
+    ((), "abridged", "edit-version-abridged"),
+];
+
+/// The Work's classifications, the main one first, each a number, its scheme and, for
+/// the DDC and the UDC, the edition and whether it is full or abridged (editing.md,
+/// item 50).
 fn classification_field(t: &I18n, record: &NewRecord) -> FormField {
     let columns = [
         column("number", "edit-column-number", ColumnKind::Text, true),
@@ -466,18 +477,44 @@ fn classification_field(t: &I18n, record: &NewRecord) -> FormField {
             ColumnKind::Coded(options(t, SCHEMES)),
             true,
         ),
+        column(
+            "edition",
+            "edit-column-edition",
+            ColumnKind::Labelled("edit-column-edition-example"),
+            true,
+        ),
+        column(
+            "version",
+            "edit-column-version",
+            ColumnKind::Select(options(t, VERSIONS)),
+            true,
+        ),
+        column("kept", "edit-column-kept", ColumnKind::Hidden, true),
     ];
-    let values = vec![
-        record.classification.clone().unwrap_or_default(),
-        record.classification_scheme.clone().unwrap_or_default(),
+    let mut stored: Vec<Vec<String>> = classification_rows::rows_of(record)
+        .into_iter()
+        .map(|row| {
+            [row.number, row.scheme, row.edition, row.version, row.kept]
+                .map(Option::unwrap_or_default)
+                .to_vec()
+        })
+        .collect();
+    let blank = vec![
+        String::new(),
+        "ddc".to_owned(),
+        String::new(),
+        String::new(),
+        String::new(),
     ];
+    // A Work without a classification shows one row to fill, as the number used to be.
+    if stored.is_empty() {
+        stored.push(blank.clone());
+    }
     field(
-        "Classification",
+        "Classifications",
         "classification",
         "staff-fields-classification",
-        FormInput::Group {
-            cells: cells(&columns, values),
-        },
+        rows(&columns, stored, blank),
     )
 }
 
@@ -846,7 +883,9 @@ mod tests {
         let other = render(Some("cddir"));
         assert!(other.contains(r#"<option value="*" selected>Other…</option>"#));
         assert!(other.contains(r#"value="cddir""#));
-        assert!(!other.contains(r#"maxlength="100" hidden>"#));
+        assert!(other.contains(
+            r#"value="cddir" aria-label="Scheme code" placeholder="Scheme code" maxlength="100">"#
+        ));
         let none = render(None);
         assert!(none.contains(r#"<option value="" selected>No scheme</option>"#));
     }

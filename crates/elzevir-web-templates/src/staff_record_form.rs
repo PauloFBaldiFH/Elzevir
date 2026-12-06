@@ -424,6 +424,10 @@ pub enum ColumnKind {
     /// A subject's subdivisions as typed pieces, each with one of these kinds
     /// (editing.md, item 46).
     Subdivisions(Vec<FormOption>),
+    /// Free text with its label shown beside it, and this message as the example
+    /// inside, for a short value that means nothing alone, such as an edition `23`
+    /// (editing.md, item 50).
+    Labelled(&'static str),
     /// One of `options`, or "Other…" with a code typed, such as the source code of a
     /// classification scheme (editing.md, item 49). The value sent is the code.
     Coded(Vec<FormOption>),

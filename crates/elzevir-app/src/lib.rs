@@ -17,6 +17,7 @@ pub mod capture_selection;
 pub mod catalog;
 pub mod circulation_rules;
 pub mod citation;
+pub mod classification_rows;
 pub mod codes;
 pub mod commands;
 pub mod creating;
