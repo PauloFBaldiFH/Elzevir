@@ -9,6 +9,7 @@
 {% block content %}
 <div class="wide catalog" data-csrf="{{ csrf }}" data-zoom="{{ zoom }}" data-zoom-screen="catalog">
 {% if let Some(key) = notice_key %}<p class="catalog-notice" role="status">{{ t.get(key) }}</p>{% endif %}
+{% if let Some(strip) = strip %}{% if let Some(panel) = strip.panel %}{% include "staff_advanced_panel.html" %}{% endif %}{% endif %}
 <div class="catalog-bar">
   {% if can_catalogue %}<button type="button" class="new-family" data-action="new-family" aria-keyshortcuts="N">+ {{ t.get("new-family") }} <kbd>{{ t.get("new-family-hint") }}</kbd></button>{% endif %}
   <div class="column-toggles" role="group" aria-label="{{ t.get("staff-catalog-columns") }}">
@@ -17,7 +18,6 @@
   </div>
   {% include "zoom_toggle.html" %}
 </div>
-{% if let Some(strip) = strip %}{% if let Some(panel) = strip.panel %}{% include "staff_advanced_panel.html" %}{% endif %}{% endif %}
 <nav class="trail" aria-label="{{ t.get("staff-catalog-focus-label") }}" hidden><span>{{ t.get("staff-catalog-title") }}</span> › <strong class="trail-family"></strong> <span class="trail-level" hidden></span></nav>
 <div class="selection-bar" role="region" aria-label="{{ t.get("selection-label") }}" hidden>
   <span>{{ t.get("selection-count") }} <strong class="selection-count">0</strong></span>
