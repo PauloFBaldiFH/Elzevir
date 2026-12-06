@@ -85,5 +85,6 @@ pub mod staff_profiles;
 pub mod statement_rows;
 pub mod suggestions;
 pub mod transfers;
+pub mod typed_names;
 pub mod unimarc;
 pub mod worklist;

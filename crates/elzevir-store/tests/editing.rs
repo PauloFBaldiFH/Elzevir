@@ -14,9 +14,10 @@ use elzevir_app::catalog::{
     InstanceView, NewContribution, NewIdentifier, NewSubject, WorkChange, WorkUpdate,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::editing::validate_work_changes;
 use elzevir_app::export::{ExportOptions, export_marc21, item_codes};
 use elzevir_app::import::{ImportOptions, import_marc21};
-use elzevir_domain::catalog::{IdentifierKind, InstanceId, SubjectKind, WorkId};
+use elzevir_domain::catalog::{AgentKind, IdentifierKind, InstanceId, SubjectKind, WorkId};
 use elzevir_marc::{Limits, MarcReader};
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -511,6 +512,58 @@ fn a_contribution_typed_as_text_keeps_the_parts_of_its_agent() {
     assert!(
         names.contains("Figueirêdo, Argemiro de,\u{1f}d1901-1982"),
         "{names}"
+    );
+}
+
+#[test]
+fn a_name_typed_with_its_dates_exports_them_apart() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = imported(&dir);
+    let before = view(&store, 12);
+    // The form's rows, read as the screen sends them (editing.md, item 56).
+    let mut changes = vec![
+        WorkChange::Contributions(vec![NewContribution {
+            kind: AgentKind::Person,
+            heading: "Portinari, Candido, 1903-1962".to_owned(),
+            role: None,
+            primary: true,
+            name_parts: Vec::new(),
+            role_term: None,
+            identifiers: Vec::new(),
+            authority: None,
+        }]),
+        WorkChange::Subjects(vec![NewSubject {
+            kind: SubjectKind::Person,
+            heading: "Smith, J. R. (John Robert), 1900-1980 -- Criticism and interpretation"
+                .to_owned(),
+            thesaurus: Some("lcsh".to_owned()),
+            subdivisions: Vec::new(),
+            name_parts: Vec::new(),
+            identifiers: Vec::new(),
+            authority: None,
+        }]),
+    ];
+    validate_work_changes(&mut changes).unwrap();
+    run(&store, update_work(&before, changes)).unwrap();
+    let edited = fields(&export(&store));
+    let field = |tag: &str| -> String {
+        edited[11]
+            .iter()
+            .filter(|field| field.0 == tag)
+            .map(|field| String::from_utf8_lossy(&field.1).into_owned())
+            .collect()
+    };
+    assert!(
+        field("100").contains("\u{1f}aPortinari, Candido,\u{1f}d1903-1962"),
+        "{}",
+        field("100")
+    );
+    assert!(
+        field("600").contains(
+            "\u{1f}aSmith, J. R.\u{1f}q(John Robert),\u{1f}d1900-1980\u{1f}xCriticism and interpretation"
+        ),
+        "{}",
+        field("600")
     );
 }
 
