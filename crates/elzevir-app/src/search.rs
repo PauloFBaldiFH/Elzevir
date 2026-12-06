@@ -11,6 +11,7 @@ use std::num::NonZeroUsize;
 use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
 
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView};
+use crate::field_search::FieldQuery;
 use crate::material::Material;
 use crate::parallelism::Parallelism;
 use crate::repository::{DigitalCollectionId, DiscoveryReader, PublishedDeposit};
@@ -403,12 +404,15 @@ impl YearRange {
     }
 }
 
-/// What to look for: words typed, filters and a range of years; with no words, everything
-/// that passes the filters and the range.
+/// What to look for: words typed, advanced rows, filters and a range of years; with no
+/// words or rows, everything that passes the filters and the range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SearchQuery<'a> {
     /// What a person typed.
     pub text: &'a str,
+    /// The rows of an advanced search, joined; they and `text` must both hold
+    /// (docs/specs/catalog/advanced-search.md, item 11).
+    pub rows: Option<&'a FieldQuery>,
     /// Filters: values of one facet are alternatives, facets must all hold
     /// (docs/specs/catalog/advanced-search.md, item 1).
     pub filters: &'a [Filter],
@@ -422,15 +426,19 @@ impl<'a> SearchQuery<'a> {
     pub const fn words(text: &'a str) -> Self {
         Self {
             text,
+            rows: None,
             filters: &[],
             years: None,
         }
     }
 
-    /// Whether the query asks for nothing: no words, no filter and no range.
+    /// Whether the query asks for nothing: no words, no rows, no filter and no range.
     #[must_use]
     pub fn is_plain(&self) -> bool {
-        self.text.trim().is_empty() && self.filters.is_empty() && self.years.is_none()
+        self.text.trim().is_empty()
+            && self.rows.is_none()
+            && self.filters.is_empty()
+            && self.years.is_none()
     }
 }
 

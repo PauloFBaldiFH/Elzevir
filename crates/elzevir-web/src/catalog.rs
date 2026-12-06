@@ -12,11 +12,13 @@ use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
+use elzevir_app::advanced_search::Rows;
 use elzevir_app::catalog::{CatalogReader, CodeLists, ShelfSignal, StatementReader};
 use elzevir_app::editing::CatalogEditor;
 use elzevir_app::export::{
     ExportOptions, RecordExportError, RecordFormat, RecordSource, export_record,
 };
+use elzevir_app::field_search::FieldQuery;
 use elzevir_app::items::ItemGridSource;
 use elzevir_app::listing::{
     self, CatalogListing, FamilyCursor, FamilyHead, FamilyRow, InstanceRow, ItemPill, Match, Scan,
@@ -76,6 +78,10 @@ struct CatalogParams {
     filters: Vec<Filter>,
     /// The years of publication kept (advanced-search.md, item 3).
     years: Option<YearRange>,
+    /// The advanced rows (advanced-search.md, item 6).
+    rows: Rows,
+    /// The rows joined, unless they are the plain search box (advanced-search.md, item 11).
+    advanced: Option<FieldQuery>,
     /// The work list asked for, which text and filters override (facetas.md, item 14).
     list: Option<WorkList>,
 }
@@ -90,15 +96,40 @@ impl CatalogParams {
                 .find(|(key, _)| key == name)
                 .map(|(_, value)| value.clone())
         };
+        let rows = Rows::from_pairs(pairs, true);
+        let advanced = if rows.is_box() { None } else { rows.query() };
         Self {
             q: last("q").unwrap_or_default(),
             after: last("after"),
             from: last("from"),
             filters: facets::filters_of(pairs),
             years: facets::years_of(pairs),
+            rows,
+            advanced,
             list: last(facets::LIST_PARAM)
                 .as_deref()
                 .and_then(WorkList::from_name),
+        }
+    }
+
+    /// What the index is asked: the box's text, or the rows joined when they are more
+    /// than the box, with the filters and the range.
+    fn asked(&self) -> SearchQuery<'_> {
+        SearchQuery {
+            text: if self.advanced.is_some() { "" } else { &self.q },
+            rows: self.advanced.as_ref(),
+            filters: &self.filters,
+            years: self.years,
+        }
+    }
+
+    /// What the strip and the next page's link carry.
+    fn listing(&self) -> facets::Asked<'_> {
+        facets::Asked {
+            query: &self.rows.first.text,
+            rows: &self.rows,
+            filters: &self.filters,
+            years: self.years,
         }
     }
 }
@@ -170,12 +201,12 @@ fn read_rows(
     } else if let Some(from) = &params.from {
         // A later page of a text search: the scan rule saw the first one.
         let from = from.parse::<usize>().unwrap_or(0);
-        listing::search(index, listing, &params.q, filters, params.years, from)
+        listing::search(index, listing, &params.asked(), from)
             .map(|page| Page::Search(page, Scan::Text))
             .map_err(drop)
-    } else if !filters.is_empty() || params.years.is_some() {
-        // A filtered search lists what passes; a code typed there is just text.
-        listing::search(index, listing, &params.q, filters, params.years, 0)
+    } else if !filters.is_empty() || params.years.is_some() || params.advanced.is_some() {
+        // A filtered or advanced search lists what passes; a code typed there is just text.
+        listing::search(index, listing, &params.asked(), 0)
             .map(|page| Page::Search(page, Scan::Text))
             .map_err(drop)
     } else {
@@ -184,7 +215,7 @@ fn read_rows(
         match &scan {
             Scan::Known(owner) => listing::scanned_page(listing, &params.q, owner).map_err(drop),
             Scan::NewIsbn(_) | Scan::Text => {
-                listing::search(index, listing, &params.q, &[], None, 0).map_err(drop)
+                listing::search(index, listing, &SearchQuery::words(&params.q), 0).map_err(drop)
             }
         }
         .map(|page| Page::Search(page, scan))
@@ -207,17 +238,12 @@ fn read_page(
         ..
     } = *readers;
     let codes = catalog.codes().map_err(drop)?;
-    let filters = &params.filters;
-    let plain = params.q.trim().is_empty() && filters.is_empty() && params.years.is_none();
+    let asked = params.asked();
+    let plain = asked.is_plain();
     // The facets are counted on other cores while the page is read: over a filter that
     // matches most of a large catalog they take as long as the rest of the page
     // (facetas.md, item 12). A work list has none; a scanned code's are dropped.
     let faceted = !(rows_only || plain && list.is_some());
-    let asked = SearchQuery {
-        text: &params.q,
-        filters,
-        years: params.years,
-    };
     let (page, counts) = std::thread::scope(|scope| {
         let counting = faceted.then(|| scope.spawn(|| index.facets(&asked, SearchScope::Staff)));
         let page = read_rows(readers, &params, list, plain);
@@ -258,14 +284,7 @@ fn facet_strip(
         (Page::List(list, name), _) if !rows_only => {
             Some(facets::list_strip(*name, list.rows.is_empty()))
         }
-        (_, Some(counts)) => Some(facets::strip(
-            params.q.trim(),
-            &params.filters,
-            params.years,
-            counts,
-            t,
-            codes,
-        )),
+        (_, Some(counts)) => Some(facets::strip(params.listing(), counts, t, codes)),
         _ => None,
     }
 }
@@ -337,16 +356,18 @@ pub(crate) async fn catalog(
             csrf: &session.csrf,
             can_catalogue,
             can_circulate,
-            query: &page.query,
+            // An advanced search's box shows row 1's text.
+            query: if params.advanced.is_some() {
+                &params.rows.first.text
+            } else {
+                &page.query
+            },
             total: Some(page.total),
             scan: scan_line(scan, can_catalogue),
             rows: opened(lines(&page.rows)),
-            next_url: page.next.map(|from| {
-                format!(
-                    "{}&from={from}",
-                    facets::listing_url(&page.query, &params.filters, params.years)
-                )
-            }),
+            next_url: page
+                .next
+                .map(|from| format!("{}&from={from}", params.listing().url())),
             strip,
             batch,
             zoom,

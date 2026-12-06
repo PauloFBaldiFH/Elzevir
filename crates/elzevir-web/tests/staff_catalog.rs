@@ -661,6 +661,39 @@ async fn a_year_range_in_the_address_becomes_one_chip_and_stays_in_every_link() 
 }
 
 #[tokio::test]
+async fn advanced_rows_in_the_address_search_and_show_as_chips() {
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?q=machado&in=author&q2=contos&op2=or&f=language%3Apor",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(page.contains("One record found"));
+    // The box shows row 1's text; the form keeps its field and the later rows.
+    assert!(page.contains(r#"<input id="q" name="q" type="search" value="machado""#));
+    assert!(page.contains(r#"<input type="hidden" name="in" value="author">"#));
+    assert!(page.contains(r#"<input type="hidden" name="op2" value="or">"#));
+    assert!(page.contains(r#"<input type="hidden" name="q2" value="contos">"#));
+    // Each row the box does not show is a chip that drops it.
+    assert!(page.contains(
+        r#"<a class="chip chip-filter" href="/equipe/acervo?q=machado&#38;in=author&#38;f=language%3Apor" title="Remove this filter">Any field: or contos"#
+    ));
+    assert!(page.contains(">Author: machado <span"));
+    // A filter link keeps the rows.
+    assert!(page.contains(
+        r#"href="/equipe/acervo?q=machado&#38;in=author&#38;in2=any&#38;m2=all&#38;op2=or&#38;q2=contos""#
+    ));
+}
+
+#[tokio::test]
 async fn the_work_lists_show_what_the_person_touched_and_imported_today() {
     let app = app();
     let session = signed_in(&app).await;

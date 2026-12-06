@@ -7,7 +7,9 @@ use elzevir_app::field_search::{
 use elzevir_app::search::{SearchError, SearchResults, SearchScope, normalized_identifier};
 use elzevir_domain::catalog::IdentifierKind;
 use tantivy::Term;
-use tantivy::query::{BooleanQuery, EmptyQuery, Occur, Query, QueryParser, RegexQuery, TermQuery};
+use tantivy::query::{
+    AllQuery, BooleanQuery, EmptyQuery, Occur, Query, QueryParser, RegexQuery, TermQuery,
+};
 use tantivy::schema::{Field, IndexRecordOption};
 use tantivy::tokenizer::{AsciiFoldingFilter, LowerCaser, SimpleTokenizer, TextAnalyzer};
 
@@ -27,7 +29,7 @@ impl FieldSearch for TantivyIndex {
 }
 
 impl TantivyIndex {
-    fn tree(&self, query: &FieldQuery, scope: SearchScope) -> Box<dyn Query> {
+    pub(crate) fn tree(&self, query: &FieldQuery, scope: SearchScope) -> Box<dyn Query> {
         let both = |occur: Occur, left: &FieldQuery, right: &FieldQuery| -> Box<dyn Query> {
             Box::new(BooleanQuery::new(vec![
                 (Occur::Must, self.tree(left, scope)),
@@ -36,6 +38,7 @@ impl TantivyIndex {
         };
         match query {
             FieldQuery::Term(term) => self.term(term, scope),
+            FieldQuery::Everything => Box::new(AllQuery),
             FieldQuery::And(left, right) => both(Occur::Must, left, right),
             FieldQuery::Not(left, right) => both(Occur::MustNot, left, right),
             FieldQuery::Or(left, right) => Box::new(BooleanQuery::new(vec![
@@ -48,13 +51,25 @@ impl TantivyIndex {
     fn term(&self, term: &FieldTerm, scope: SearchScope) -> Box<dyn Query> {
         let f = &self.fields;
         let words = plain(&term.text);
-        let truncation = term.truncation;
+        let (matching, truncation) = match (term.matching, term.field) {
+            // Rows of an advanced search complete their words as the search box does
+            // (docs/specs/catalog/advanced-search.md, item 9).
+            (WordMatch::AllCompleted, field) if self.complete_words && field.is_words() => {
+                (WordMatch::All, Truncation::Right)
+            }
+            (WordMatch::Start, SearchField::Title) => {
+                return exact(f.title_start, &start_key(&term.text), Truncation::Right);
+            }
+            (WordMatch::Start, SearchField::Contributor) => {
+                return exact(f.author_start, &start_key(&term.text), Truncation::Right);
+            }
+            (WordMatch::AllCompleted | WordMatch::Start, _) => (WordMatch::All, term.truncation),
+            (matching, _) => (matching, term.truncation),
+        };
         match term.field {
             // A term of every field truncated on the right is the search box with each
             // word completed, codes included (docs/specs/catalog/search.md, item 5a).
-            SearchField::Any
-                if truncation == Truncation::Right && term.matching != WordMatch::Any =>
-            {
+            SearchField::Any if truncation == Truncation::Right && matching != WordMatch::Any => {
                 self.query(&term.text, scope, true)
             }
             SearchField::Any if truncation != Truncation::None => self.truncated_words(
@@ -69,38 +84,39 @@ impl TantivyIndex {
                     f.summary,
                     f.note,
                 ],
-                term.matching,
+                matching,
                 &words,
                 truncation,
             ),
-            SearchField::Any => match term.matching {
+            SearchField::Any => match matching {
                 WordMatch::Any => any_of(
                     words
                         .split_whitespace()
                         .map(|word| self.query(word, scope, false)),
                 ),
-                WordMatch::All | WordMatch::Phrase if words.trim().is_empty() => {
-                    Box::new(EmptyQuery)
-                }
-                WordMatch::All | WordMatch::Phrase => self.query(&term.text, scope, false),
+                // Every word or the phrase: `AllCompleted` and `Start` were read as `All`
+                // above.
+                _ if words.trim().is_empty() => Box::new(EmptyQuery),
+                _ => self.query(&term.text, scope, false),
             },
             SearchField::Title => self.truncated_words(
                 &[f.title, f.work_title, f.other_title],
-                term.matching,
+                matching,
                 &words,
                 truncation,
             ),
             SearchField::Contributor => {
-                self.truncated_words(&[f.contributor], term.matching, &words, truncation)
+                self.truncated_words(&[f.contributor], matching, &words, truncation)
             }
             SearchField::Subject => {
-                self.truncated_words(&[f.subject], term.matching, &words, truncation)
+                self.truncated_words(&[f.subject], matching, &words, truncation)
             }
             SearchField::Publisher => {
-                self.truncated_words(&[f.publisher], term.matching, &words, truncation)
+                self.truncated_words(&[f.publisher], matching, &words, truncation)
             }
+            SearchField::Place => self.truncated_words(&[f.place], matching, &words, truncation),
             SearchField::Note => {
-                self.truncated_words(&[f.summary, f.note], term.matching, &words, truncation)
+                self.truncated_words(&[f.summary, f.note], matching, &words, truncation)
             }
             SearchField::Identifier => {
                 let typed = term.text.trim();
@@ -115,6 +131,8 @@ impl TantivyIndex {
                     .map(|value| exact(f.identifier, &value, truncation)),
                 )
             }
+            SearchField::Classification => exact(f.classification, term.text.trim(), truncation),
+            SearchField::InventoryNumber => exact(f.inventory_number, term.text.trim(), truncation),
             SearchField::Year => exact(f.year, term.text.trim(), truncation),
             SearchField::Language => {
                 exact(f.language, &term.text.trim().to_lowercase(), truncation)
@@ -206,6 +224,22 @@ fn fold(word: &str) -> String {
         folded.push_str(&token.text);
     }
     folded
+}
+
+/// `text` as its "starts with" key: its words lower-cased and without accents, joined by
+/// one space, so punctuation and spacing do not count (docs/specs/catalog/advanced-search.md,
+/// item 9).
+pub(crate) fn start_key(text: &str) -> String {
+    let mut analyzer = TextAnalyzer::builder(SimpleTokenizer::default())
+        .filter(LowerCaser)
+        .filter(AsciiFoldingFilter)
+        .build();
+    let mut stream = analyzer.token_stream(text);
+    let mut words: Vec<String> = Vec::new();
+    while let Some(token) = stream.next() {
+        words.push(token.text.clone());
+    }
+    words.join(" ")
 }
 
 /// The text with every character that is not a letter or a digit made a space, so the

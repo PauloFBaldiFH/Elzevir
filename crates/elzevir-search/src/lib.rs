@@ -201,8 +201,13 @@ impl TantivyIndex {
         }
         document.add_text(f.title, &source.title);
         document.add_text(f.work_title, &source.work_title);
+        document.add_text(f.title_start, fields::start_key(&source.title));
+        if source.work_title != source.title {
+            document.add_text(f.title_start, fields::start_key(&source.work_title));
+        }
         if let Some(main) = &source.main_contributor {
             document.add_text(f.main_contributor, main);
+            document.add_text(f.author_start, fields::start_key(main));
         }
         let texts = [
             (f.other_title, &source.other_titles),
@@ -338,15 +343,19 @@ impl TantivyIndex {
     /// (each facet's values as alternatives, every facet required) and its range of years
     /// (docs/specs/catalog/advanced-search.md, items 1 and 3).
     fn filtered(&self, asked: &SearchQuery<'_>, scope: SearchScope) -> Box<dyn Query> {
-        let words = if asked.text.trim().is_empty() {
-            Box::new(AllQuery)
-        } else {
-            self.query(asked.text, scope, self.complete_words)
-        };
-        if asked.filters.is_empty() && asked.years.is_none() {
-            return words;
+        let mut clauses: Vec<(Occur, Box<dyn Query>)> = Vec::new();
+        if !asked.text.trim().is_empty() {
+            clauses.push((
+                Occur::Must,
+                self.query(asked.text, scope, self.complete_words),
+            ));
         }
-        let mut clauses: Vec<(Occur, Box<dyn Query>)> = vec![(Occur::Must, words)];
+        if let Some(rows) = asked.rows {
+            clauses.push((Occur::Must, self.tree(rows, scope)));
+        }
+        if clauses.is_empty() {
+            clauses.push((Occur::Must, Box::new(AllQuery)));
+        }
         for facet in Facet::ALL {
             let field = self.facet(facet);
             let values: Vec<(Occur, Box<dyn Query>)> = asked
@@ -560,7 +569,8 @@ impl SearchIndex for TantivyIndex {
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
         let query = self.scoped(self.filtered(asked, scope), scope);
-        self.run(&*query, asked.text.trim().is_empty(), offset, limit)
+        let unranked = asked.text.trim().is_empty() && asked.rows.is_none();
+        self.run(&*query, unranked, offset, limit)
     }
 
     fn facets(
@@ -647,6 +657,7 @@ fn error(e: impl std::fmt::Display) -> SearchError {
 
 #[cfg(test)]
 mod tests {
+    use elzevir_app::advanced_search::Rows;
     use elzevir_app::search::{FACET_VALUES, YearRange};
 
     use super::*;
@@ -727,6 +738,87 @@ mod tests {
             .unwrap_or_default()
     }
 
+    /// The Instances an advanced search finds, by number.
+    fn found_by_rows(index: &TantivyIndex, url: &[(&str, &str)]) -> Vec<i64> {
+        let pairs: Vec<(String, String)> = url
+            .iter()
+            .map(|(name, value)| ((*name).to_owned(), (*value).to_owned()))
+            .collect();
+        let rows = Rows::from_pairs(&pairs, true).query();
+        let asked = SearchQuery {
+            text: "",
+            rows: rows.as_ref(),
+            filters: &[],
+            years: None,
+        };
+        let mut found: Vec<i64> = index
+            .search(&asked, SearchScope::Staff, 0, 10)
+            .unwrap()
+            .hits
+            .iter()
+            .map(|hit| hit.instance.0)
+            .collect();
+        found.sort_unstable();
+        found
+    }
+
+    #[test]
+    fn advanced_rows_join_fields_top_to_bottom() {
+        let book = |instance: i64, title: &str, author: &str, subject: &str| SearchDocument {
+            title: title.to_owned(),
+            work_title: title.to_owned(),
+            main_contributor: Some(author.to_owned()),
+            contributors: vec![author.to_owned()],
+            subjects: vec![subject.to_owned()],
+            ..document(instance, instance, None, &["por"], &["1"])
+        };
+        let index = indexed(vec![
+            SearchDocument {
+                place: Some("Rio de Janeiro".to_owned()),
+                classification: Some("869.3".to_owned()),
+                ..book(1, "Dom Casmurro", "Assis, Machado de", "Ficção")
+            },
+            SearchDocument {
+                classification: Some("869.31".to_owned()),
+                ..book(2, "Contos fluminenses", "Assis, Machado de", "Contos")
+            },
+            book(3, "O cortiço", "Azevedo, Aluísio", "Teatro"),
+        ]);
+        let author = [("q", "assis"), ("in", "author")];
+        assert_eq!(found_by_rows(&index, &author), [1, 2]);
+        let either = [
+            author[0],
+            author[1],
+            ("q2", "teatro"),
+            ("in2", "subject"),
+            ("op2", "or"),
+        ];
+        assert_eq!(found_by_rows(&index, &either), [1, 2, 3]);
+        let mut without = either.to_vec();
+        without.extend([("q3", "contos"), ("in3", "title"), ("op3", "not")]);
+        assert_eq!(found_by_rows(&index, &without), [1, 3]);
+        // A leading `not` leaves out of everything.
+        let but = [("q2", "assis"), ("in2", "author"), ("op2", "not")];
+        assert_eq!(found_by_rows(&index, &but), [3]);
+        // "Starts with" ignores accents, case and punctuation, and only at the start.
+        let start = |field: &'static str, text: &'static str| {
+            found_by_rows(&index, &[("q", text), ("in", field), ("m", "start")])
+        };
+        assert_eq!(start("title", "dom casm"), [1]);
+        assert_eq!(start("title", "casmurro"), Vec::<i64>::new());
+        assert_eq!(start("author", "ASSIS,  Mach"), [1, 2]);
+        assert_eq!(start("author", "azevedo aluisio"), [3]);
+        // A classification is whole, or a prefix with `*`; a place is words.
+        let class =
+            |text: &'static str| found_by_rows(&index, &[("q", text), ("in", "classification")]);
+        assert_eq!(class("869.3"), [1]);
+        assert_eq!(class("869.3*"), [1, 2]);
+        assert_eq!(
+            found_by_rows(&index, &[("q", "janeiro"), ("in", "place")]),
+            [1]
+        );
+    }
+
     #[test]
     fn facets_count_families_not_instances() {
         let index = indexed(vec![
@@ -776,6 +868,7 @@ mod tests {
         let one = Filter::parse([("language", "por")]);
         let asked = SearchQuery {
             text: "",
+            rows: None,
             filters: &one,
             years: None,
         };
@@ -797,6 +890,7 @@ mod tests {
         let either = Filter::parse([("language", "por"), ("language", "eng")]);
         let asked = SearchQuery {
             text: "livro",
+            rows: None,
             filters: &either,
             years: None,
         };
@@ -808,6 +902,7 @@ mod tests {
         let mixed = Filter::parse([("language", "eng"), ("branch", "2")]);
         let asked = SearchQuery {
             text: "",
+            rows: None,
             filters: &mixed,
             years: None,
         };
@@ -828,6 +923,7 @@ mod tests {
         let none = Filter::parse([("branch", "1"), ("language", "eng")]);
         let asked = SearchQuery {
             text: "",
+            rows: None,
             filters: &none,
             years: None,
         };
@@ -875,6 +971,7 @@ mod tests {
         }];
         let asked = SearchQuery {
             text: "",
+            rows: None,
             filters: &late,
             years: None,
         };
@@ -911,6 +1008,7 @@ mod tests {
         let found = |years: Option<YearRange>, filters: &[Filter]| {
             let asked = SearchQuery {
                 text: "",
+                rows: None,
                 filters,
                 years,
             };
@@ -932,6 +1030,7 @@ mod tests {
         assert_eq!(found(range, &english), [3]);
         let asked = SearchQuery {
             text: "",
+            rows: None,
             filters: &[],
             years: range,
         };
@@ -965,6 +1064,7 @@ mod tests {
         let filters = Filter::parse([("branch", "1")]);
         let asked = SearchQuery {
             text: "",
+            rows: None,
             filters: &filters,
             years: None,
         };

@@ -17,10 +17,14 @@ pub enum SearchField {
     Subject,
     /// The publisher.
     Publisher,
+    /// The place of publication.
+    Place,
     /// The summary and the notes.
     Note,
     /// The identifiers (ISBN without hyphens, ISSN, others as written).
     Identifier,
+    /// A classification number, as written.
+    Classification,
     /// The year of publication.
     Year,
     /// A language code.
@@ -29,6 +33,8 @@ pub enum SearchField {
     Barcode,
     /// An Item's call number.
     CallNumber,
+    /// An Item's inventory number.
+    InventoryNumber,
     /// The Instance's number.
     Record,
 }
@@ -44,6 +50,7 @@ impl SearchField {
                 | Self::Contributor
                 | Self::Subject
                 | Self::Publisher
+                | Self::Place
                 | Self::Note
         )
     }
@@ -54,10 +61,16 @@ impl SearchField {
 pub enum WordMatch {
     /// Every word, in any order.
     All,
+    /// Every word, each completed at its end when the index completes the search box's
+    /// words (`[search] complete_words`; docs/specs/catalog/advanced-search.md, item 9).
+    AllCompleted,
     /// At least one word.
     Any,
     /// The words together, in order. On a code field, the whole value.
     Phrase,
+    /// The title or the main contributor starts with the words, compared without
+    /// accents, case or punctuation. On other fields, every word.
+    Start,
 }
 
 /// Where a code may have more characters than the term (Bib-1 attribute type 5).
@@ -98,6 +111,9 @@ pub enum FieldQuery {
     Or(Box<Self>, Box<Self>),
     /// The first without the second.
     Not(Box<Self>, Box<Self>),
+    /// Every Instance: what a leading `not` row leaves things out of
+    /// (docs/specs/catalog/advanced-search.md, item 7).
+    Everything,
 }
 
 /// Port: the index searched by field. The search index implements it.

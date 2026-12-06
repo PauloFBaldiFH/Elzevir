@@ -1901,6 +1901,24 @@ facet-year = Ano
 facet-years = Anos
 facet-years-from = a partir de { $year }
 facet-years-until = até { $year }
+search-field-any = Qualquer campo
+search-field-title = Título
+search-field-author = Autor
+search-field-subject = Assunto
+search-field-publisher = Editora
+search-field-place = Local de publicação
+search-field-note = Notas
+search-field-identifier = ISBN, ISSN e identificadores
+search-field-classification = Classificação
+search-field-call-number = Número de chamada
+search-field-barcode = Código de barras
+search-field-inventory = Número de tombo
+search-field-record = Número do registro
+search-row-or = ou { $text }
+search-row-not = exceto { $text }
+search-row-phrase = “{ $text }”
+search-row-any = qualquer de { $text }
+search-row-start = começa com { $text }
 staff-catalog-count = { $count ->
     [one] Um registro encontrado
    *[other] { $count } registros encontrados
