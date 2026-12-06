@@ -61,10 +61,11 @@ Differences, by design (interface and model, not a parity area):
 - The merge runs in one transaction whatever the number of Works, because a link is a row and the version updates are cheap. There is no postponed merge.
 - The removed heading is kept as a variant automatically (interaction spec, §16.3), where Koha needs the cataloger to copy it into a `4XX` by hand.
 - A different class is refused (item 2), where Koha can merge across authority types.
+- A record that names both authorities keeps one link per role, or one subject entry (item 4). Koha rewrites each linked field in place and keeps both, so the oracle's record shows the kept person twice as `100` and `700` in the same role, or the kept topic twice as `650` (recorded in task 9.4a3).
 
 ## 4. Proof
 
-- **Oracle (part a).** On the oracle, inside a transaction rolled back at the end, two fictional authorities with fictional records linked to each by `$9` (one record linked to both) are merged with `C4::AuthoritiesMarc::merge`. The recorded result (which records name the kept authority, in which fields and order) is compared with an Elzevir merge of the same fictional catalog.
+- **Oracle (part a), done in task 9.4a3.** `tools/authority-merge-recorder/fictional.py` writes 5 fictional records (`crates/elzevir-store/tests/data/authority-merge-fictional.mrc`) that name the removed person alone, the kept one alone, both in different roles, both in the same role, both topics, and neither. On the oracle, `record.pl` runs inside one transaction rolled back at the end. It creates the four fictional authorities, links the records to them by `$9`, merges "Ribeyro, Lia" into "Ribeiro, Lia, 1950-" and "Hortas" into "Horticultura" as `authorities/merge.pl` does (`C4::AuthoritiesMarc::merge`, then `DelAuthority` with `skip_merge`), and prints every `100`, `700` and `650` with the authority its `$9` names (`crates/elzevir-store/tests/data/koha-authority-merge.tsv`, recorded 2026-12-06). No field links the removed authorities, and the relator terms (`$e`) stay. The store test `the_records_name_what_koha_s_merge_leaves_them_one_link_each` imports the same file, merges in Elzevir, and finds in each exported record the headings and relator terms of Koha's, once the doubled links of the last difference above are joined.
 - **Duplicates (part b).** On the copy (counts only), the duplicate groups are counted on the scratch catalog and compared with the repeated headings of the 9.0 count.
 
 ## 5. Out of this version
