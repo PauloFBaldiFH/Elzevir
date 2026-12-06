@@ -96,8 +96,10 @@ the index or the configuration itself.
 
 ## Packages
 
-The `Desktop packages` workflow builds the installers on GitHub Actions and keeps
-them as run artifacts:
+The `Desktop packages` workflow builds the installers on GitHub Actions. On
+`main` it keeps them as run artifacts; for a release tag the release workflow
+runs it and attaches them to the release, listed in `SHA256SUMS`
+([distribution](distribution.md)):
 
 | System | Package | Window built on | Sidecar |
 |---|---|---|---|
@@ -125,6 +127,16 @@ them as run artifacts:
   the same names as the ones `install.ps1` creates for the panel in a terminal,
   so the last one installed wins. On Linux both menu entries are called
   "Elzevir"; `elzevir desktop remove` removes the terminal one.
+- For a release, the window's version in `tauri.conf.json` and
+  `desktop/Cargo.toml` must equal the tag. With the `TAURI_SIGNING_PRIVATE_KEY`
+  secret (and its password) set, the build also signs the update files of
+  `tauri-plugin-updater`: the NSIS installer, the AppImage and an
+  `.app.tar.gz` of the macOS application, each with a `.sig`. The release then
+  carries `desktop-update.json`, the manifest the window reads, written by
+  `tools/desktop-update-manifest.py`. It lists all three systems or the release
+  fails; without the secret the release has installers but no manifest, so
+  installed windows do not see it. The deb has no update file: the updater
+  cannot install one.
 - WebView2 comes from the system; the installer downloads Microsoft's
   bootstrapper only when it is missing. Linux packages depend on WebKitGTK 4.1.
 - The packages are not signed yet (Paulo, 2026-12-06). Windows SmartScreen
@@ -136,9 +148,9 @@ them as run artifacts:
 
 ## Out of scope for now
 
-Signing, publishing the packages with a release and the update channel (step 8
-of the study). MSI on Windows, which refuses the pre-release version numbers
-Elzevir uses, and rpm and Flathub on Linux.
+The window's own check for updates (next change of step 8 of the study).
+Signing the installers themselves. MSI on Windows, which refuses the
+pre-release version numbers Elzevir uses, and rpm and Flathub on Linux.
 
 Printing from the main web view keeps each webview's own behavior (WebView2 and
 WKWebView print with `Ctrl+P` or `Cmd+P`).
