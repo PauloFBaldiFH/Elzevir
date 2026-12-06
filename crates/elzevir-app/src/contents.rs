@@ -852,6 +852,13 @@ pub enum ContentRefusal {
         /// The block, counted from 1.
         block: usize,
     },
+    /// A card shows the contact of a branch that does not exist (page-builder.md,
+    /// item 28).
+    #[error("block {block} shows a branch that does not exist")]
+    MissingBranch {
+        /// The block, counted from 1.
+        block: usize,
+    },
 }
 
 /// A stored content.

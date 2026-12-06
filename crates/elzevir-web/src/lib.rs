@@ -66,6 +66,7 @@ mod opac;
 mod opac_account;
 mod opac_holds;
 mod opac_suggestions;
+mod page_contact;
 mod patron_account;
 mod patron_card;
 mod patron_cards;

@@ -113,13 +113,14 @@ const fn refusal_key(refusal: ContentRefusal) -> &'static str {
         ContentRefusal::ImagesFull => "contents-error-images-full",
         ContentRefusal::SlugTaken => "contents-error-slug-taken",
         ContentRefusal::MissingImage { .. } => "contents-error-missing-image",
+        ContentRefusal::MissingBranch { .. } => "contents-error-missing-branch",
     }
 }
 
-/// Why the store refused a content, as shown; a missing image names its block.
+/// Why the store refused a content, as shown; a missing image or branch names its block.
 fn refusal_text(t: &I18n, refusal: ContentRefusal) -> String {
     match refusal {
-        ContentRefusal::MissingImage { block } => {
+        ContentRefusal::MissingImage { block } | ContentRefusal::MissingBranch { block } => {
             t.get_with(refusal_key(refusal), "number", &block.to_string())
         }
         _ => t.get(refusal_key(refusal)),
@@ -665,10 +666,10 @@ async fn form(
         label: t.get("contents-every-branch"),
         selected: chosen_branch.is_empty(),
     }];
-    branch_choices.extend(branches.into_iter().map(|branch| ContentChoice {
+    branch_choices.extend(branches.iter().map(|branch| ContentChoice {
         selected: chosen_branch == branch.id.0.to_string(),
         value: branch.id.0.to_string(),
-        label: branch.name,
+        label: branch.name.clone(),
     }));
     let heading_key = match (kind, id.is_some()) {
         (ContentKind::News, false) => "contents-new-news-title",
@@ -734,7 +735,7 @@ async fn form(
         } else {
             ContentFormat::Markdown.as_str()
         },
-        blocks: content_blocks::block_forms(t, &blocks, &pages),
+        blocks: content_blocks::block_forms(t, &blocks, &pages, &branches),
         block_types: content_blocks::block_types(t),
         can_convert: kind == ContentKind::Page && !in_blocks,
     };
@@ -1307,7 +1308,10 @@ pub(crate) async fn preview(
         }
     };
     let audience = ContentAudience::from_name(&fields.audience).unwrap_or(ContentAudience::Opac);
-    let pages = crate::contents_shown::PageAddresses::for_preview(&state, audience).await;
+    let pages = crate::contents_shown::PageAddresses::for_preview(&state, audience)
+        .await
+        .with_branches(&state, &body)
+        .await;
     render(&ContentPreview {
         t,
         title: fields.title.trim().to_owned(),
