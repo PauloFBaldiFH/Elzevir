@@ -36,6 +36,14 @@ pub(crate) struct Fields {
     pub(crate) other_title: tantivy::schema::Field,
     pub(crate) main_contributor: tantivy::schema::Field,
     pub(crate) contributor: tantivy::schema::Field,
+    /// The series statement and series titles, as words (advanced-search.md, item 21).
+    pub(crate) series: tantivy::schema::Field,
+    /// Persons and families, as contributors or subjects, as words.
+    pub(crate) person: tantivy::schema::Field,
+    /// Organizations, as contributors or subjects, as words.
+    pub(crate) organization: tantivy::schema::Field,
+    /// Meetings, as contributors or subjects, as words.
+    pub(crate) meeting: tantivy::schema::Field,
     pub(crate) subject: tantivy::schema::Field,
     pub(crate) publisher: tantivy::schema::Field,
     pub(crate) place: tantivy::schema::Field,
@@ -153,6 +161,10 @@ pub(crate) fn build() -> (Schema, Fields) {
         author_start: builder.add_text_field("author_start", STRING),
         title_sort: builder.add_text_field(TITLE_SORT, STRING | FAST),
         author_sort: builder.add_text_field(AUTHOR_SORT, STRING | FAST),
+        series: builder.add_text_field("series", indexed_words.clone()),
+        person: builder.add_text_field("person", indexed_words.clone()),
+        organization: builder.add_text_field("organization", indexed_words.clone()),
+        meeting: builder.add_text_field("meeting", indexed_words.clone()),
         // Keep repository-only fields after the catalog query schema, the collection
         // names first: query parsers take a prefix of this schema.
         digital_collection: builder.add_text_field("digital_collection", indexed_words),

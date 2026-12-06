@@ -1547,6 +1547,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         title: row.title,
         other_titles: described.other_titles,
         series: row.series,
+        series_titles: described.series_titles,
         place: row.place,
         publisher: row.publisher,
         date: row.date,
@@ -1574,6 +1575,8 @@ struct Described {
     material: Material,
     /// The Work's genres and forms (item 17b).
     genres: Vec<String>,
+    /// The titles of the Work's series (advanced-search.md, item 21).
+    series_titles: Vec<String>,
 }
 
 fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described, ReadFailure> {
@@ -1587,6 +1590,7 @@ fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described
         typed_notes: elzevir_app::description::typed_notes(&both),
         material: material_of(both[0], both[1]),
         genres: elzevir_app::description::genres(both[0]),
+        series_titles: elzevir_app::description::series_titles(both[0]),
     })
 }
 

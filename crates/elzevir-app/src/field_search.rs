@@ -15,6 +15,15 @@ pub enum SearchField {
     Contributor,
     /// The subjects.
     Subject,
+    /// The series statement and the titles of the Work's series
+    /// (docs/specs/catalog/advanced-search.md, item 21).
+    Series,
+    /// Persons and families, as contributors or subjects.
+    Person,
+    /// Organizations, as contributors or subjects.
+    Organization,
+    /// Meetings, as contributors or subjects.
+    Meeting,
     /// The publisher.
     Publisher,
     /// The place of publication.
@@ -49,6 +58,10 @@ impl SearchField {
                 | Self::Title
                 | Self::Contributor
                 | Self::Subject
+                | Self::Series
+                | Self::Person
+                | Self::Organization
+                | Self::Meeting
                 | Self::Publisher
                 | Self::Place
                 | Self::Note
