@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
+{% block head %}{% if family.is_some() %}<script type="module" src="/static/elzevir-cords.js"></script>{% endif %}{% endblock %}
 {% block content %}
 {{ body|safe }}
 <div class="record-actions">
@@ -29,4 +30,5 @@
   </ul>
   {% endif %}
 </section>
+{% if let Some(family) = family %}{% include "opac_canvas.html" %}{% endif %}
 {% endblock %}

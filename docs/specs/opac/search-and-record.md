@@ -28,7 +28,7 @@ Shows search in the header, noticeboard, the 12 newest Instances visible in OPAC
 ### Errors and limits
 
 12. Index or catalog failure returns **503** with short text and no detail for the visitor.
-13. OPAC reads only `SearchIndex` and `CatalogReader`. Neither has access to patrons. A loan supplies only the due date, and transfers and holds only that they exist (vision B.5, LGPD).
+13. OPAC reads only `SearchIndex`, `CatalogReader` and, for the canvas of item 21, `CatalogListing`. None has access to patrons. A loan supplies only the due date, and transfers and holds only that they exist (vision B.5, LGPD).
 14. Reads run off the HTTP server threads (`spawn_blocking`), so SQLite and Tantivy do not block other requests.
 
 ### Server indexer
@@ -44,6 +44,7 @@ The OPAC uses the visual language of the staff compact card and canvas ([listing
 18. **Record card, edition pane.** The right pane, labelled "This edition" in the Instance's green with the staff card's yellow outline, holds the placeholder cover with the first ISBN, then other titles, publication written as "Place : Publisher, Date", type, series statement, identifiers and notes. Below 46rem the panes stack.
 19. **Copies.** Each copy is a pill in the colours and icon of its shelf signal (listing.md, item 20): branch, shelf and call number separated by bars, and the status text of item 7 at the end. The signal is the staff card's (`ItemView::signal`), except that a lost copy shows as lost even while on loan, as its status text does. The icon and text carry the state, so colour is never the only cue.
 20. Real covers replace the placeholder in task 9.2 of doc 03. Until then the placeholder shows the title.
+21. **Family canvas.** Under the copies, "This work in the library" draws the record's family as the staff canvas does ([listing](../catalog/listing.md), items 27 to 45l): Authorities, Hub, Work, Instance and Items columns joined by the same cords and labels, drawn by the module shared with the staff listing (`elzevir-cords.js`), and lit along a block's chain on hover. The family is the record's Hub when it has one, else its Work (`opac::family`, read through `CatalogListing`). Instances hidden from the OPAC are left out, and so is a Work left with none. The visited Instance is marked "You are here" (`aria-current`), the other Instances link to their own records, and each authority links to a search for its heading. The canvas is read only: no edit, move, export or lend actions, and its Item pills carry no barcode and no inventory number. It is read for each request, like the copies, because other Instances and Items of the family change without this record's version. A record whose family is not found (a Work that moved into or out of a Hub since the body was cached) shows no canvas until its body is rendered again.
 
 ## 2. Origin in Koha
 

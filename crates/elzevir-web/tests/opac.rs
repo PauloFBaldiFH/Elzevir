@@ -17,13 +17,16 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{Request, StatusCode};
 use elzevir_app::catalog::{InstanceView, ItemStatus, ItemView, Movement};
+use elzevir_app::listing::{
+    Family, FamilyCursor, FamilyHead, FamilyInstance, FamilyWork, ShownSubject,
+};
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::search::SearchHit;
 use elzevir_app::staff::{StaffAccount, StaffDirectory, StaffDirectoryError};
 use elzevir_domain::catalog::{
-    AgentKind, BranchId, IdentifierKind, InstanceId, ItemId, NoteKind, PolicyId, SubjectKind,
-    SublocationId, WorkId,
+    AgentKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, NoteKind, PolicyId, SubjectId,
+    SubjectKind, SublocationId, WorkId,
 };
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig, router};
 use elzevir_web_templates::I18n;
@@ -128,6 +131,10 @@ const LOST: ItemStatus = ItemStatus {
 };
 
 fn app(catalog: Arc<Catalog>, hits: Vec<SearchHit>) -> Router {
+    app_with(catalog, hits, Vec::new())
+}
+
+fn app_with(catalog: Arc<Catalog>, hits: Vec<SearchHit>, families: Vec<Family>) -> Router {
     router(AppState::new(
         Arc::new(NoStaff),
         Arc::new(NoCounters),
@@ -136,7 +143,7 @@ fn app(catalog: Arc<Catalog>, hits: Vec<SearchHit>) -> Router {
             index: Arc::new(Index(hits)),
         },
         StaffPorts {
-            listing: Arc::new(common::Families::default()),
+            listing: Arc::new(common::Families(families)),
             records: Arc::new(common::Records(Vec::new())),
             editor: Arc::new(common::Editor::default()),
             suggestions: Arc::new(common::Suggestions),
@@ -322,6 +329,137 @@ async fn a_record_reads_as_the_staff_card() {
     ), "{html}");
     assert!(html.contains(r#"<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#agent-person"></use></svg>Silva, Ana</span>"#));
     assert!(html.contains(r#"<li class="opac-copy signal-available">"#));
+}
+
+fn canvas_instance(id: i64, title: &str, hidden: bool) -> FamilyInstance {
+    FamilyInstance {
+        id: InstanceId(id),
+        version: 1,
+        title: title.to_owned(),
+        edition: None,
+        place: Some("Curitiba".to_owned()),
+        publisher: Some("Editora".to_owned()),
+        date: Some("1995".to_owned()),
+        extent: None,
+        responsibility: None,
+        series: None,
+        isbn: None,
+        material: Material::default(),
+        items: vec![ItemView {
+            inventory_number: Some(format!("TOMBO{id}")),
+            barcode: Some(format!("BARRA{id}")),
+            ..item(id, ItemStatus::default())
+        }],
+        opac_hidden: hidden,
+    }
+}
+
+fn canvas_work(id: i64, title: &str, instances: Vec<FamilyInstance>) -> FamilyWork {
+    FamilyWork {
+        id: WorkId(id),
+        title: title.to_owned(),
+        main_contributor: Some((AgentKind::Person, "Silva, Ana".to_owned())),
+        main_agent: None,
+        main_entry: true,
+        other_agents: Vec::new(),
+        classification: Some("310.62".to_owned()),
+        languages: vec!["por".to_owned()],
+        other_titles: Vec::new(),
+        genres: Vec::new(),
+        audience: None,
+        summary: None,
+        coverage: Vec::new(),
+        subjects: vec![ShownSubject {
+            id: SubjectId(1),
+            kind: SubjectKind::Topic,
+            heading: "Estatística & censo".to_owned(),
+        }],
+        instances,
+    }
+}
+
+/// Record 1 in Hub 5, beside a hidden edition and a Work whose only edition is hidden.
+fn hub_family() -> Family {
+    Family {
+        cursor: FamilyCursor {
+            sort_key: "perfil".to_owned(),
+            head: FamilyHead::Hub(HubId(5)),
+        },
+        hub_title: Some("Perfil estatístico".to_owned()),
+        works: vec![
+            canvas_work(
+                1,
+                "Perfil",
+                vec![
+                    canvas_instance(1, "Perfil 1995", false),
+                    canvas_instance(3, "Edição oculta", true),
+                ],
+            ),
+            canvas_work(
+                7,
+                "Obra só oculta",
+                vec![canvas_instance(8, "Também oculta", true)],
+            ),
+            canvas_work(9, "Tradução", vec![canvas_instance(10, "Profile", false)]),
+        ],
+    }
+}
+
+#[tokio::test]
+async fn a_record_draws_its_family_canvas_without_what_the_opac_hides() {
+    let catalog = catalog();
+    catalog.records.lock().unwrap().get_mut(&1).unwrap().1.hub = Some(HubId(5));
+    let app = app_with(Arc::new(catalog), Vec::new(), vec![hub_family()]);
+    let (status, html) = get(&app, "/record/1", false).await;
+    assert_eq!(status, StatusCode::OK);
+    // The staff canvas's columns and cords (docs/specs/opac/search-and-record.md, item 21).
+    assert!(html.contains(r#"<script type="module" src="/static/elzevir-cords.js"></script>"#));
+    assert!(
+        html.contains(r#"<section class="opac-canvas opac-cards" aria-labelledby="canvas-title">"#)
+    );
+    assert!(html.contains("This work in the library"));
+    assert!(html.contains(r#"data-node="h5""#) && html.contains("Perfil estatístico"));
+    assert!(html.contains(r#"data-node="w1""#) && html.contains(r#"data-node="w9""#));
+    assert!(html.contains(r#"data-node="i10""#));
+    assert!(html.contains(r#"href="/record/10""#));
+    // The visited edition is marked; the authorities lead to a search.
+    assert!(
+        html.contains(r#"data-parent="w1" data-cord-label="edition" aria-current="page""#),
+        "{html}"
+    );
+    assert!(html.contains("You are here"));
+    assert!(
+        html.contains(r#"href="/search?q=Estat%C3%ADstica%20%26%20censo""#),
+        "{html}"
+    );
+    // Hidden editions, and a Work left with none, are not drawn.
+    for hidden in [
+        "Edição oculta",
+        "Também oculta",
+        "Obra só oculta",
+        r#"data-node="i3""#,
+    ] {
+        assert!(!html.contains(hidden), "{hidden}");
+    }
+    // No barcode, no inventory number, no staff action.
+    for staff in ["BARRA", "TOMBO", "/equipe/", "data-action", "draggable"] {
+        assert!(!html.contains(staff), "{staff}");
+    }
+    assert!(
+        html.contains(
+            r#"<span class="item-pill-text">Main Library | General stacks | 310.62 P94</span>"#
+        ),
+        "{html}"
+    );
+}
+
+#[tokio::test]
+async fn a_record_outside_any_listed_family_has_no_canvas() {
+    let app = app(Arc::new(catalog()), Vec::new());
+    let (status, html) = get(&app, "/record/1", false).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!html.contains("opac-canvas"));
+    assert!(!html.contains("elzevir-cords.js"));
 }
 
 #[tokio::test]

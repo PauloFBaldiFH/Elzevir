@@ -736,7 +736,7 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>) -> Vec<Cord>
     cords
 }
 
-fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
+pub(crate) fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
     let hub = match (row.cursor.head, &row.hub_title) {
         (FamilyHead::Hub(id), Some(title)) => Some(HubLine {
             id: id.0,

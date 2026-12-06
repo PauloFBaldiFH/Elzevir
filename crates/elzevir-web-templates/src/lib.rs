@@ -530,6 +530,16 @@ pub struct OpacRecord<'a> {
     pub items: Vec<ItemLine>,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
     pub hold_url: Option<String>,
+    /// The record's family as the canvas draws it (search-and-record.md, item 21).
+    pub family: Option<FamilyLine>,
+}
+
+impl OpacRecord<'_> {
+    /// The search for a heading of the canvas's authorities column.
+    #[must_use]
+    pub fn search_url(&self, heading: &str) -> String {
+        format!("/search?q={}", url_encode(heading))
+    }
 }
 
 /// The page for a record that does not exist.
@@ -620,6 +630,7 @@ mod tests {
             include_str!("../templates/opac_results_list.html"),
             include_str!("../templates/opac_record.html"),
             include_str!("../templates/opac_record_body.html"),
+            include_str!("../templates/opac_canvas.html"),
             include_str!("../templates/opac_not_found.html"),
             include_str!("../templates/staff_login.html"),
             include_str!("../templates/staff_home.html"),

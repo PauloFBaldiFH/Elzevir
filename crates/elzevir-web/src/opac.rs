@@ -9,15 +9,17 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
+use elzevir_app::listing::FamilyHead;
 use elzevir_app::opac::{self, RecordPage, ResultsPage};
 use elzevir_app::search::SearchIndex;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId, NoteKind};
 use elzevir_web_templates::{
-    I18n, IconText, ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody, OpacResults,
-    RecentCard, ResultLine,
+    FamilyLine, I18n, IconText, ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
+    OpacResults, RecentCard, ResultLine,
 };
 use serde::Deserialize;
 
+use crate::catalog::family_line;
 use crate::icons::{agent_icon, material_badges, signal_icon, subject_icon};
 use crate::patrons::shown;
 use crate::{AppState, render};
@@ -39,6 +41,10 @@ pub struct OpacPorts {
 pub(crate) struct RenderedRecord {
     title: String,
     body: String,
+    /// The family the record belonged to when rendered, for the canvas. Should the Work
+    /// have moved into or out of a Hub since, that family no longer holds the record and
+    /// the canvas is left out until the record is rendered again.
+    head: FamilyHead,
 }
 
 /// Rendered records, by Instance, with the record version they were rendered for. A body
@@ -183,18 +189,18 @@ pub(crate) async fn record(State(state): State<AppState>, Path(id): Path<String>
     };
     let worker_state = state.clone();
     let rendered = tokio::task::spawn_blocking(move || {
-        let Some((record, items)) = rendered_record(&worker_state, id)? else {
+        let Some((record, items, family)) = rendered_record(&worker_state, id)? else {
             return Ok(None);
         };
         let deposit = worker_state
             .repository
             .as_ref()
             .and_then(|repo| repo.port.for_instance(id).ok().flatten());
-        Ok::<_, ()>(Some((record, items, deposit)))
+        Ok::<_, ()>(Some((record, items, family, deposit)))
     })
     .await;
     match rendered {
-        Ok(Ok(Some((record, items, deposit)))) => render(&OpacRecord {
+        Ok(Ok(Some((record, items, family, deposit)))) => render(&OpacRecord {
             t: &state.inner.i18n,
             title: &record.title,
             body: &record.body,
@@ -204,17 +210,19 @@ pub(crate) async fn record(State(state): State<AppState>, Path(id): Path<String>
             hold_url: (state.accounts.is_some() && state.loans.is_some() && !items.is_empty())
                 .then(|| format!("/conta/reservar/{}", id.0)),
             items,
+            family,
         }),
         Ok(Ok(None)) => not_found(&state),
         _ => unavailable(),
     }
 }
 
-/// A record's body and its Items as shown now.
-type Shown = (Arc<RenderedRecord>, Vec<ItemLine>);
+/// A record's body, its Items and its family's canvas as shown now.
+type Shown = (Arc<RenderedRecord>, Vec<ItemLine>, Option<FamilyLine>);
 
 /// The record from the cache when its version has not changed, or read and rendered, with
-/// its Items read now. `Err` when the catalog or the template failed.
+/// its Items and its family's canvas read now: other Instances and Items of the family
+/// change without this record's version. `Err` when the catalog or the template failed.
 fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()> {
     let catalog = &*state.inner.opac.catalog;
     let cache = &state.inner.records;
@@ -231,20 +239,29 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
             .map(|item| item_line(t, item, &codes))
             .collect()
     };
+    let canvas = |head: FamilyHead| -> Result<Option<FamilyLine>, ()> {
+        let listing = &*state.inner.staff_ports.listing;
+        let row = opac::family(listing, head, id).map_err(drop)?;
+        Ok(row.map(|row| family_line(&row, &codes, t)))
+    };
     if let Some(record) = cache.get(id, version) {
         let items = catalog.items(id).map_err(drop)?;
-        return Ok(Some((record, lines(&items))));
+        let family = canvas(record.head)?;
+        return Ok(Some((record, lines(&items), family)));
     }
     let Some(page) = opac::record(catalog, id).map_err(drop)? else {
         return Ok(None);
     };
     let body = record_body(state, &page).render().map_err(drop)?;
+    let head = opac::head_of(&page.instance);
     let record = Arc::new(RenderedRecord {
         title: page.instance.title,
         body,
+        head,
     });
     cache.put(id, version, Arc::clone(&record));
-    Ok(Some((record, lines(&page.items))))
+    let family = canvas(head)?;
+    Ok(Some((record, lines(&page.items), family)))
 }
 
 fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<'a> {
