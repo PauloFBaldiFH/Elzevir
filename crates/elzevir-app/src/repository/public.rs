@@ -59,9 +59,10 @@ impl Deposit {
     }
 
     pub(super) fn into_page(self) -> DepositPage {
-        let mut files: Vec<_> = self
-            .files
-            .into_values()
+        let mut heads: Vec<_> = self.files.into_values().collect();
+        heads.sort_by(|a, b| a.rank().cmp(&b.rank()));
+        let files = heads
+            .into_iter()
             .map(|f| {
                 let current = f.current.map(|receipt| CurrentVersion {
                     version: receipt.version,
@@ -71,10 +72,6 @@ impl Deposit {
                 (f.description, current)
             })
             .collect();
-        // File positions cannot be edited yet, so the label orders each group.
-        files.sort_by(|(a, _), (b, _)| {
-            (role_rank(a.role), &a.label, a.id).cmp(&(role_rank(b.role), &b.label, b.id))
-        });
         DepositPage {
             id: self.id,
             instance: self.instance,
@@ -115,16 +112,6 @@ impl Download {
             bytes: receipt.object.bytes,
             reader,
         }
-    }
-}
-
-/// The place of a role on a page: primary, supplements, then the rest.
-const fn role_rank(role: FileRole) -> u8 {
-    match role {
-        FileRole::Primary => 0,
-        FileRole::Supplement => 1,
-        FileRole::Administrative => 2,
-        FileRole::Label => 3,
     }
 }
 

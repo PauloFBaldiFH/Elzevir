@@ -15,6 +15,8 @@ pub struct StaffDeposit<'a> {
     pub title: String,
     /// Whether the linked instance is concealed in the OPAC.
     pub opac_hidden: bool,
+    /// Whether the Instance is a `bf:Print`, for the digital copy note (stage 5, item 18).
+    pub print: bool,
     /// Canonical identifier of the open deposit.
     pub id: Option<String>,
     /// Localized state label.
@@ -46,6 +48,10 @@ pub struct StaffDepositFile {
     pub operation: String,
     /// Its versions, newest first.
     pub versions: Vec<DeskVersionRow>,
+    /// Whether it can move one place earlier among the files of its role.
+    pub earlier: bool,
+    /// Whether it can move one place later among the files of its role.
+    pub later: bool,
 }
 
 /// The format and size of a file's current version on its card.
