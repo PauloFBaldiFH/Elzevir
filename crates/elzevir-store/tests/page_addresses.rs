@@ -8,8 +8,8 @@
 )]
 
 use elzevir_app::contents::{
-    ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError, ContentId,
-    ContentLibrary, ContentOutput, ContentRefusal, ContentText, ContentTitle,
+    ContentAudience, ContentBody, ContentCommand, ContentDates, ContentDraft, ContentError,
+    ContentId, ContentLibrary, ContentOutput, ContentRefusal, ContentText, ContentTitle,
 };
 use elzevir_app::page_address::PageSlug;
 use elzevir_app::staff::{Permission, StaffId};
@@ -43,7 +43,7 @@ fn draft(title: &str, dates: ContentDates) -> ContentDraft {
     ContentDraft {
         dates,
         title: ContentTitle::new(title).unwrap(),
-        text: ContentText::new("Aberta de segunda a sexta.").unwrap(),
+        body: ContentBody::Markdown(ContentText::new("Aberta de segunda a sexta.").unwrap()),
         audience: ContentAudience::Opac,
         branch: None,
         position: None,
