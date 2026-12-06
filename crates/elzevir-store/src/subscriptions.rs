@@ -7,7 +7,7 @@ use elzevir_app::staff::StaffId;
 use elzevir_app::subscription_search::REINDEX_SUBSCRIPTION;
 use elzevir_app::subscriptions::{
     Subscription, SubscriptionCommand, SubscriptionDraft, SubscriptionId, SubscriptionLanguage,
-    SubscriptionOutput, SubscriptionRefusal, Subscriptions, SubscriptionsError,
+    SubscriptionLine, SubscriptionOutput, SubscriptionRefusal, Subscriptions, SubscriptionsError,
 };
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::serial::frequency::FrequencyRule;
@@ -18,7 +18,9 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::catalog::record_changed;
 use crate::editing::instances_of;
-use crate::subscription_reads::{frequency_rule, read_subscription, read_subscriptions_of};
+use crate::subscription_reads::{
+    frequency_rule, read_lines, read_subscription, read_subscriptions_of,
+};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -448,6 +450,12 @@ impl Subscriptions for ElzevirStore {
     ) -> Result<Vec<Subscription>, SubscriptionsError> {
         self.readers()
             .read(|connection| read_subscriptions_of(connection, instance))
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn lines(&self, ids: &[SubscriptionId]) -> Result<Vec<SubscriptionLine>, SubscriptionsError> {
+        self.readers()
+            .read(|connection| read_lines(connection, ids))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 

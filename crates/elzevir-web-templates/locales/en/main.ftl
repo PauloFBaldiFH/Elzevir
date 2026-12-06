@@ -3148,6 +3148,41 @@ covers-look-from-open-library = Open Library
 covers-look-from-internet-archive = Internet Archive
 
 ## Serial frequencies (docs/specs/serials/frequencies-and-patterns.md).
+tool-subscriptions = Serial subscriptions
+subscriptions-title = Subscriptions
+subscriptions-intro = The serials the library receives. Each subscription predicts its next issue from its frequency and numbering.
+subscriptions-states = Subscriptions by state
+subscriptions-tab-open = Open
+subscriptions-tab-expired = Expired
+subscriptions-tab-closed = Closed
+subscriptions-tab-all = All
+subscriptions-search = Search subscriptions
+subscriptions-search-hint = Title, ISSN or call number, in any order.
+subscriptions-branch = Library
+subscriptions-branch-any = Every library
+subscriptions-filter = Search
+subscriptions-search-clear = Clear the search
+subscriptions-total = { $count ->
+    [one] { $count } subscription
+   *[other] { $count } subscriptions
+}
+subscriptions-none = No subscription here yet.
+subscriptions-none-search = No subscription matches “{ $search }”.
+subscriptions-field-title = Title
+subscriptions-field-branch = Library and call number
+subscriptions-field-frequency = Frequency
+subscriptions-field-expected = Next issue
+subscriptions-field-end = Ends on
+subscriptions-field-state = State
+subscriptions-no-expected = No expected issue
+subscriptions-no-end = No end date
+subscriptions-no-date = No date
+subscriptions-state-open = Open
+subscriptions-state-expired = Expired
+subscriptions-state-closed = Closed
+subscriptions-pages = Pages of subscriptions
+subscriptions-previous = Previous page
+subscriptions-next = Next page
 tool-serial-frequencies = Serial frequencies
 serial-frequencies-title = Serial frequencies
 serial-frequencies-intro = How often each serial comes out. A subscription picks one, and its next issues are predicted from it. A retired frequency keeps working for the subscriptions that use it and is not offered for new ones.

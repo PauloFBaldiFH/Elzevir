@@ -98,6 +98,17 @@ pub struct Subscription {
     pub row_version: i64,
 }
 
+/// A subscription as the list shows it (item 22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionLine {
+    /// The subscription.
+    pub subscription: Subscription,
+    /// Its Instance's title.
+    pub title: String,
+    /// Its Instance's ISSNs, as written.
+    pub issns: Vec<String>,
+}
+
 /// A change to the subscriptions.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubscriptionCommand {
@@ -247,6 +258,13 @@ pub trait Subscriptions: Send + Sync {
         &self,
         instance: InstanceId,
     ) -> Result<Vec<Subscription>, SubscriptionsError>;
+
+    /// The subscriptions `ids` with their Instance's title and ISSNs, in the order given;
+    /// those that no longer exist are left out (item 22).
+    ///
+    /// # Errors
+    /// [`SubscriptionsError::Unavailable`] when storage fails.
+    fn lines(&self, ids: &[SubscriptionId]) -> Result<Vec<SubscriptionLine>, SubscriptionsError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

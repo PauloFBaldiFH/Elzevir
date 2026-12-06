@@ -5,6 +5,7 @@
 pub(crate) mod frequencies;
 mod pattern_parts;
 pub(crate) mod patterns;
+pub(crate) mod subscriptions;
 
 use std::sync::Arc;
 

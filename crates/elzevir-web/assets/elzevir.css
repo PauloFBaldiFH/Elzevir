@@ -2344,6 +2344,10 @@ main:has(.deposit-desk) { max-width: 64rem; }
 .serial-sample-box .form-hint { margin: 4px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
 .content-form .form-actions button[type=submit].quiet { border: 1px solid var(--elzevir-color-border-strong); background: transparent; color: var(--elzevir-color-text); font-weight: 600; }
 .serial-table td.serial-sample { white-space: nowrap; }
+/* Serial subscriptions list (docs/specs/serials/subscriptions.md, item 22). */
+.subscription-total { margin: 14px 0 8px; }
+.subscription-number { display: block; font-weight: 600; }
+.subscription-pages { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 /* Purchase suggestion reasons (docs/specs/acquisitions/suggestions.md, item 13). */
 main:has(.suggestion-reasons) { max-width: 68rem; }
 .suggestion-reasons { max-width: 64rem; margin: 0 auto; }

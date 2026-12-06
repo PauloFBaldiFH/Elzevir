@@ -9,7 +9,7 @@ use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::subscription_search::{SubscriptionDocument, SubscriptionSource};
 use elzevir_app::subscriptions::{
     ExpectedIssueRow, Subscription, SubscriptionDraft, SubscriptionId, SubscriptionLanguage,
-    SubscriptionsError,
+    SubscriptionLine, SubscriptionsError,
 };
 use elzevir_domain::catalog::{BranchId, CollectionId, IdentifierKind, InstanceId, SublocationId};
 use elzevir_domain::serial::frequency::{Count, FrequencyRule};
@@ -259,4 +259,26 @@ impl SubscriptionSource for ElzevirStore {
             .read(|connection| documents(connection, subscriptions, instances))
             .map_err(|error: rusqlite::Error| SubscriptionsError::Unavailable(error.to_string()))
     }
+}
+
+/// The list lines of `ids`, in that order, without those that no longer exist.
+pub(crate) fn read_lines(
+    connection: &Connection,
+    ids: &[SubscriptionId],
+) -> rusqlite::Result<Vec<SubscriptionLine>> {
+    let mut found = Vec::with_capacity(ids.len());
+    for id in ids {
+        let Some(subscription) = read_subscription(connection, *id)? else {
+            continue;
+        };
+        let Some(document) = document(connection, *id)? else {
+            continue;
+        };
+        found.push(SubscriptionLine {
+            subscription,
+            title: document.title,
+            issns: document.issns,
+        });
+    }
+    Ok(found)
 }

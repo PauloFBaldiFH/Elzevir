@@ -701,7 +701,11 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
 fn web_app(
     lock: Arc<InstitutionLock>,
     store: &Arc<ElzevirStore>,
-    (index, acquisitions): (Arc<TantivyIndex>, Arc<AcquisitionsIndex>),
+    (index, acquisitions, subscriptions): (
+        Arc<TantivyIndex>,
+        Arc<AcquisitionsIndex>,
+        Arc<TantivySubscriptions>,
+    ),
     data_dir: &Path,
     (config, history_days): (WebConfig, Option<u32>),
     (language, extras): (&str, OpacExtras),
@@ -775,6 +779,7 @@ fn web_app(
     .with_covers(Arc::clone(store) as _)
     .with_appearance(Arc::clone(store) as _)
     .with_serial_settings(Arc::clone(store) as _)
+    .with_subscriptions(Arc::clone(store) as _, subscriptions)
     .with_staff_profiles(Arc::clone(store) as _)
     .with_pending(Arc::clone(store) as _)
     .with_patron_accounts(Arc::clone(store) as _)
@@ -1050,7 +1055,11 @@ fn serve_controlled(
         let subscriptions = Arc::new(open_subscription_index(data_dir)?);
         let indexer = spawn_indexer(
             Arc::clone(&store),
-            (Arc::clone(&index), Arc::clone(&acquisitions), subscriptions),
+            (
+                Arc::clone(&index),
+                Arc::clone(&acquisitions),
+                Arc::clone(&subscriptions),
+            ),
             IndexOptions {
                 parallelism,
                 batch: INDEX_BATCH,
@@ -1066,7 +1075,7 @@ fn serve_controlled(
         let app = web_app(
             Arc::clone(&lock),
             &store,
-            (index, acquisitions),
+            (index, acquisitions, subscriptions),
             data_dir,
             (
                 web_config(settings, &loaded),
