@@ -1,0 +1,50 @@
+{# The library's name, accent and logo (docs/specs/interface/appearance.md, items 1 to 6). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("appearance-title") }}{% endblock %}
+{% block content %}
+<div class="content-form appearance-admin">
+<h1>{{ t.get("appearance-title") }}</h1>
+<p class="muted">{{ t.get("appearance-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+<section class="appearance-preview" aria-labelledby="appearance-preview-title">
+  <h2 class="eyebrow" id="appearance-preview-title">{{ t.get("appearance-preview") }}</h2>
+  <div class="appearance-bar" data-accent="{{ accent }}" data-accent-preview>
+    <span class="brand">{% if let Some(logo) = logo %}<img class="brand-logo" src="{{ logo }}" alt="">{% else if name.is_empty() %}<img class="brand-crab" src="/static/elzevir-mark.svg" alt="" width="33" height="33">{% endif %}<span class="brand-name" data-name-preview>{% if name.is_empty() %}{{ t.get("app-name") }}{% else %}{{ name }}{% endif %}</span></span>
+    <span class="product-label tone-catalog">{{ t.get("opac-product") }}</span>
+    <span class="appearance-sample-link">{{ t.get("appearance-sample-link") }}</span>
+    <span class="appearance-sample-button">{{ t.get("opac-home-search-button") }}</span>
+  </div>
+</section>
+<form method="post" action="/equipe/admin/aparencia" id="appearance-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <label for="appearance-name">{{ t.get("appearance-name") }}</label>
+  <input id="appearance-name" name="name" type="text" maxlength="80" value="{{ name }}" aria-describedby="appearance-name-hint" data-name-input data-empty="{{ t.get("app-name") }}">
+  <p class="form-hint" id="appearance-name-hint">{{ t.get("appearance-name-hint") }}</p>
+  <fieldset class="accent-choices" aria-describedby="appearance-accent-hint">
+    <legend>{{ t.get("appearance-accent") }}</legend>
+    {% for choice in accents %}<label class="accent-choice"><input type="radio" name="accent" value="{{ choice.value }}"{% if choice.selected %} checked{% endif %}><span class="accent-swatch" data-accent="{{ choice.value }}" aria-hidden="true"></span>{{ choice.label }}</label>{% endfor %}
+  </fieldset>
+  <p class="form-hint" id="appearance-accent-hint">{{ t.get("appearance-accent-hint") }}</p>
+  <div class="form-actions">
+    <button type="submit">{{ t.get("appearance-save") }}</button>
+  </div>
+</form>
+<section class="appearance-logo" aria-labelledby="appearance-logo-title">
+  <h2 id="appearance-logo-title">{{ t.get("appearance-logo") }}</h2>
+  {% if let Some(logo) = logo %}<p class="appearance-logo-now"><img class="brand-logo" src="{{ logo }}" alt="{{ t.get("appearance-logo-current") }}"></p>{% else %}<p class="muted">{{ t.get("appearance-logo-none") }}</p>{% endif %}
+  <form method="post" action="/equipe/admin/aparencia/logo" enctype="multipart/form-data" class="appearance-logo-send">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="file" id="appearance-logo-file" name="image" required accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="appearance-logo-hint" aria-label="{{ t.get("appearance-logo") }}">
+    <button type="submit" class="quiet">{{ t.get("appearance-logo-send") }}</button>
+  </form>
+  <p class="form-hint" id="appearance-logo-hint">{{ t.get("appearance-logo-hint") }}</p>
+  {% if logo.is_some() %}<form method="post" action="/equipe/admin/aparencia/logo/remover">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <button type="submit" class="danger">{{ t.get("appearance-logo-remove") }}</button>
+  </form>{% endif %}
+</section>
+</div>
+{% endblock %}

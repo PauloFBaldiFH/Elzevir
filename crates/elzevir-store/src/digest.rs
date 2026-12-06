@@ -82,7 +82,7 @@ pub(crate) fn database(connection: &Connection) -> Result<String, crate::StoreEr
 
 fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
     let mut statement = connection.prepare(
-        // The team's saved lists, notice board, news and pages, the patrons, their restrictions, accounts, holds and notices, the circulation rules,
+        // The team's saved lists, notice board, news and pages, the library's appearance, the patrons, their restrictions, accounts, holds and notices, the circulation rules,
         // the calendars, the loans and the transfers are not catalog content: a new table of theirs must not move the digest of an import.
         // The OAI-PMH datestamps follow the clock, not the records; the Koha keys are patrons'.
         // Report definitions, revisions and branch grants, and staff profiles, are staff configuration.
@@ -100,7 +100,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'hold_notice_preferences', 'due_notice_preferences', 'notice_texts', 'notice_short_texts',
                             'telegram_links', 'telegram_offset', 'patron_relationships', 'patron_guarantors',
                             'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests',
-                            'board_notes', 'contents', 'content_images',
+                            'board_notes', 'contents', 'content_images', 'appearance',
                             'item_status_names', 'hold_cancellation_reasons',
                             'instance_datestamps', 'koha_keys',
                             'capture_confirmations', 'capture_institution')

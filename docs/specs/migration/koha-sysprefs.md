@@ -628,7 +628,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `EnableOpacSearchHistory` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `EnableZotero` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `FineNoRenewalsIncludeCredits` | `1` | Fixed behavior: Fixed on, as in Koha by default. The balance deducts unused credits (docs/specs/circulation/renewal.md). |
-| `LibraryName` | (empty) | **`[oai] repository_name`**. The name reported by OAI-PMH Identify. See docs/specs/opac/oai-pmh.md, item 2. |
+| `LibraryName` | (empty) | **`[oai] repository_name`**. The name reported by OAI-PMH Identify (docs/specs/opac/oai-pmh.md, item 2), and the library's name in the OPAC and staff bars, which the switch sets (docs/specs/interface/appearance.md, item 8). |
 | `MaxOpenSuggestions` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `MaxTotalSuggestions` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `NotHighlightedWords` | `and\|or\|not` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -674,8 +674,8 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OPACSuggestionUnwantedFields` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACTableColExpandedByDefault` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACURLOpenInNewWindow` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACUserCSS` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OPACUserJS` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OPACUserCSS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
+| `OPACUserJS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `OPACUserSummary` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACViewOthersSuggestions` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OPACVirtualCard` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -698,7 +698,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `OpacCatalogConcerns` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacCloud` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacExportOptions` | `bibtex,dc,marcxml,marc8,utf8,marcstd,mods,ris,isbd` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `OpacFavicon` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `OpacFavicon` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `OpacHiddenItems` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacHiddenItemsExceptions` | (empty) | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `OpacHiddenItemsHidesRecord` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -760,7 +760,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `hidelostitems` | `0` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `numSearchRSSResults` | `50` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `opacbookbag` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
-| `opaclayoutstylesheet` | `opac.css` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
+| `opaclayoutstylesheet` | `opac.css` | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `opacreadinghistory` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `opacthemes` | `bootstrap` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
 | `opacuserlogin` | `1` | To be decided: Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior. |
@@ -953,11 +953,11 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `IntranetAddMastheadLibraryPulldown` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `IntranetCatalogSearchPulldown` | `0` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `IntranetCirculationHomeHTML` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `IntranetFavicon` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
+| `IntranetFavicon` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `IntranetNav` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `IntranetSlipPrinterJS` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `IntranetUserCSS` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
-| `IntranetUserJS` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
+| `IntranetUserCSS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
+| `IntranetUserJS` | (empty) | Interface: Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9). |
 | `ReportsExportFormatODS` | `1` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `ReportsExportLimit` | (empty) | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |
 | `StaffHighlightedWords` | `1` | Interface: The staff interface is redesigned. Preferences become design tokens or are removed. |

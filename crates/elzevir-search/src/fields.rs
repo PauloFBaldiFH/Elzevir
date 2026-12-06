@@ -23,32 +23,32 @@ impl FieldSearch for TantivyIndex {
         offset: usize,
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
-        let built = self.scoped(self.tree(query, scope), scope);
+        let built = self.scoped(self.tree(query), scope);
         self.run(&*built, Sort::Relevance, offset, limit)
     }
 }
 
 impl TantivyIndex {
-    pub(crate) fn tree(&self, query: &FieldQuery, scope: SearchScope) -> Box<dyn Query> {
+    pub(crate) fn tree(&self, query: &FieldQuery) -> Box<dyn Query> {
         let both = |occur: Occur, left: &FieldQuery, right: &FieldQuery| -> Box<dyn Query> {
             Box::new(BooleanQuery::new(vec![
-                (Occur::Must, self.tree(left, scope)),
-                (occur, self.tree(right, scope)),
+                (Occur::Must, self.tree(left)),
+                (occur, self.tree(right)),
             ]))
         };
         match query {
-            FieldQuery::Term(term) => self.term(term, scope),
+            FieldQuery::Term(term) => self.term(term),
             FieldQuery::Everything => Box::new(AllQuery),
             FieldQuery::And(left, right) => both(Occur::Must, left, right),
             FieldQuery::Not(left, right) => both(Occur::MustNot, left, right),
             FieldQuery::Or(left, right) => Box::new(BooleanQuery::new(vec![
-                (Occur::Should, self.tree(left, scope)),
-                (Occur::Should, self.tree(right, scope)),
+                (Occur::Should, self.tree(left)),
+                (Occur::Should, self.tree(right)),
             ])),
         }
     }
 
-    fn term(&self, term: &FieldTerm, scope: SearchScope) -> Box<dyn Query> {
+    fn term(&self, term: &FieldTerm) -> Box<dyn Query> {
         let f = &self.fields;
         let words = plain(&term.text);
         let (matching, truncation) = match (term.matching, term.field) {
@@ -70,7 +70,7 @@ impl TantivyIndex {
             // A term of every field truncated on the right is the search box with each
             // word completed, codes included (docs/specs/catalog/search.md, item 5a).
             SearchField::Any if truncation == Truncation::Right && matching != WordMatch::Any => {
-                self.query(&term.text, scope, true)
+                self.query(&term.text, false, true)
             }
             SearchField::Any if truncation != Truncation::None => self.truncated_words(
                 &[
@@ -92,12 +92,12 @@ impl TantivyIndex {
                 WordMatch::Any => any_of(
                     words
                         .split_whitespace()
-                        .map(|word| self.query(word, scope, false)),
+                        .map(|word| self.query(word, false, false)),
                 ),
                 // Every word or the phrase: `AllCompleted` and `Start` were read as `All`
                 // above.
                 _ if words.trim().is_empty() => Box::new(EmptyQuery),
-                _ => self.query(&term.text, scope, false),
+                _ => self.query(&term.text, false, false),
             },
             SearchField::Title => self.truncated_words(
                 &[f.title, f.work_title, f.other_title],
@@ -193,8 +193,10 @@ impl TantivyIndex {
         if words.trim().is_empty() {
             return Box::new(EmptyQuery);
         }
+        // `fields` choose where the words go, and `plain` text names no field, so the
+        // schema with the digital collection names is safe for the catalog's fields too.
         let mut parser = QueryParser::new(
-            self.catalog_query_schema.clone(),
+            self.repository_query_schema.clone(),
             fields.to_vec(),
             self.index.tokenizers().clone(),
         );

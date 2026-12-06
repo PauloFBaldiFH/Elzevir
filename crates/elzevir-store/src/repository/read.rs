@@ -10,6 +10,15 @@ const VERSION: &str = "SELECT f.deposit_id,v.file_id,v.seq,v.operation_id,v.expe
  v.display_name,v.media_type,v.actor,v.created_at,v.object_hash,o.bytes
  FROM repo_versions v JOIN repo_files f ON f.id=v.file_id JOIN repo_objects o ON o.sha256=v.object_hash";
 
+fn deposit_state(code: &str) -> Option<r::DepositState> {
+    match code {
+        "draft" => Some(r::DepositState::Draft),
+        "published" => Some(r::DepositState::Published),
+        "withdrawn" => Some(r::DepositState::Withdrawn),
+        _ => None,
+    }
+}
+
 fn id(row: &Row<'_>, column: usize) -> rusqlite::Result<u128> {
     Ok(u128::from_be_bytes(row.get(column)?))
 }
@@ -77,12 +86,7 @@ pub(super) fn snapshot(c: &Connection, deposit: r::DepositId) -> r::Result<(r::D
         .map_err(db)?
         .ok_or(r::RepositoryError::NotVisible)?;
     let mut view = r::Deposit::draft(deposit, r::InstanceId(instance));
-    view.state = match state.as_str() {
-        "draft" => r::DepositState::Draft,
-        "published" => r::DepositState::Published,
-        "withdrawn" => r::DepositState::Withdrawn,
-        _ => return Err(r::RepositoryError::Unavailable),
-    };
+    view.state = deposit_state(&state).ok_or(r::RepositoryError::Unavailable)?;
     let mut collections = c
         .prepare("SELECT collection_id FROM repo_collection_members WHERE deposit_id=?1")
         .map_err(db)?;
@@ -256,7 +260,7 @@ impl r::DiscoveryReader for crate::ElzevirStore {
                 AND d.state='published' AND i.opac_hidden=0 ORDER BY d.instance_id,k.name,k.id",
                 )
                 .map_err(db)?;
-            let mut rows = statement.query([ids]).map_err(db)?;
+            let mut rows = statement.query([&ids]).map_err(db)?;
             while let Some(row) = rows.next().map_err(db)? {
                 let deposit = r::DepositId(id(row, 1).map_err(db)?);
                 let data = deposits
@@ -264,6 +268,7 @@ impl r::DiscoveryReader for crate::ElzevirStore {
                     .or_insert_with(|| r::PublishedDeposit {
                         id: deposit,
                         collections: Vec::new(),
+                        media_types: Vec::new(),
                     });
                 if let Some(key) = row.get::<_, Option<[u8; 16]>>(2).map_err(db)? {
                     data.collections.push((
@@ -272,7 +277,52 @@ impl r::DiscoveryReader for crate::ElzevirStore {
                     ));
                 }
             }
+            let mut formats = c
+                .prepare(
+                    "SELECT DISTINCT d.instance_id,v.media_type FROM repo_deposits d
+                    JOIN repo_files f ON f.deposit_id=d.id AND f.access='public'
+                    JOIN repo_versions v ON v.file_id=f.id AND v.seq=f.current_seq
+                    WHERE d.instance_id IN (SELECT value FROM json_each(?1))
+                    AND d.state='published' ORDER BY d.instance_id,v.media_type",
+                )
+                .map_err(db)?;
+            let mut rows = formats.query([&ids]).map_err(db)?;
+            while let Some(row) = rows.next().map_err(db)? {
+                // Only the deposits read above are visible; the others are left out.
+                if let Some(data) = deposits.get_mut(&r::InstanceId(row.get(0).map_err(db)?)) {
+                    data.media_types.push(row.get(1).map_err(db)?);
+                }
+            }
             Ok(deposits)
+        })
+    }
+
+    fn deposit_states(
+        &self,
+        instances: &[r::InstanceId],
+    ) -> r::Result<std::collections::BTreeMap<r::InstanceId, r::DepositState>> {
+        let mut states = std::collections::BTreeMap::new();
+        if instances.is_empty() {
+            return Ok(states);
+        }
+        let ids: Vec<i64> = instances.iter().map(|i| i.0).collect();
+        let ids = serde_json::to_string(&ids).map_err(|_| r::RepositoryError::Unavailable)?;
+        self.readers().read(|c| {
+            let mut statement = c
+                .prepare(
+                    "SELECT instance_id,state FROM repo_deposits
+                    WHERE instance_id IN (SELECT value FROM json_each(?1))",
+                )
+                .map_err(db)?;
+            let mut rows = statement.query([ids]).map_err(db)?;
+            while let Some(row) = rows.next().map_err(db)? {
+                let state: String = row.get(1).map_err(db)?;
+                states.insert(
+                    r::InstanceId(row.get(0).map_err(db)?),
+                    deposit_state(&state).ok_or(r::RepositoryError::Unavailable)?,
+                );
+            }
+            Ok(states)
         })
     }
 }

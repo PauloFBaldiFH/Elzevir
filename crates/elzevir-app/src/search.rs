@@ -14,7 +14,7 @@ use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView};
 use crate::field_search::FieldQuery;
 use crate::material::Material;
 use crate::parallelism::Parallelism;
-use crate::repository::{DigitalCollectionId, DiscoveryReader, PublishedDeposit};
+use crate::repository::{DepositState, DiscoveryReader, PublishedDeposit};
 
 /// Effect kind asking the index to rebuild one Instance's document after commit.
 pub const REINDEX_INSTANCE: &str = "catalog.reindex_instance";
@@ -57,6 +57,9 @@ pub struct EffectLogError(pub String);
 pub struct SearchDocument {
     /// Visible repository metadata, loaded once per outbox batch.
     pub repository: Option<PublishedDeposit>,
+    /// The state of the Instance's deposit, hidden Instances included, for the staff's
+    /// filter (docs/specs/repository/deposit.md, stage 5, item 20).
+    pub deposit: Option<DepositState>,
     /// The Instance; one document per Instance.
     pub instance: InstanceId,
     /// Its Work.
@@ -119,8 +122,6 @@ pub struct SearchDocument {
 pub enum SearchScope {
     /// The OPAC.
     Public,
-    /// Published deposits, optionally filtered by exact digital collection.
-    Repository(Option<DigitalCollectionId>),
     /// The staff screens.
     Staff,
 }
@@ -130,6 +131,7 @@ pub enum SearchScope {
 pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocument {
     SearchDocument {
         repository: None,
+        deposit: None,
         instance: instance.id,
         work: instance.work,
         hub: instance.hub,
@@ -278,10 +280,37 @@ pub enum Facet {
     Subject,
     /// The year of publication.
     Year,
+    /// The state of the Instance's digital deposit: `draft`, `published` or `withdrawn`,
+    /// and `any` for every deposit. A filter only, never counted; the OPAC turns every
+    /// value into `published` (docs/specs/repository/deposit.md, stage 5, items 5 and 15).
+    Deposit,
+    /// A digital collection of a published deposit, by its 32-digit ID (stage 5, item 6).
+    DigitalCollection,
+    /// The format of a current public file of a published deposit ([`file_format`]).
+    FileFormat,
 }
 
 impl Facet {
-    /// Every facet, in the order the listing shows them.
+    /// The facets counted only in a repository search, one with a [`Facet::Deposit`]
+    /// filter (docs/specs/repository/deposit.md, stage 5, item 6).
+    pub const REPOSITORY: [Self; 2] = [Self::DigitalCollection, Self::FileFormat];
+
+    /// Every facet a filter may name: the listing's, then the repository's.
+    pub const EVERY: [Self; 11] = [
+        Self::Branch,
+        Self::Content,
+        Self::Carrier,
+        Self::Genre,
+        Self::Audience,
+        Self::Language,
+        Self::Subject,
+        Self::Year,
+        Self::Deposit,
+        Self::DigitalCollection,
+        Self::FileFormat,
+    ];
+
+    /// Every facet of the listing, in the order it shows them.
     pub const ALL: [Self; 8] = [
         Self::Branch,
         Self::Content,
@@ -305,13 +334,56 @@ impl Facet {
             Self::Language => "language",
             Self::Subject => "subject",
             Self::Year => "year",
+            Self::Deposit => "deposit",
+            Self::DigitalCollection => "digital_collection",
+            Self::FileFormat => "file_format",
         }
     }
 
     /// The facet called `name`.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|facet| facet.name() == name)
+        Self::EVERY.into_iter().find(|facet| facet.name() == name)
+    }
+}
+
+/// The value of [`Facet::Deposit`] that every deposit has, whatever its state.
+pub const ANY_DEPOSIT: &str = "any";
+
+/// The format group of a media type, as the repository filter offers them
+/// (docs/specs/repository/deposit.md, stage 5, item 22): `pdf`, `image`, `audio`,
+/// `video`, `spreadsheet`, `text` or `other`. Parameters and case are ignored.
+#[must_use]
+pub fn file_format(media_type: &str) -> &'static str {
+    let essence = media_type
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    let (kind, subtype) = essence.split_once('/').unwrap_or((essence.as_str(), ""));
+    match (kind, subtype) {
+        ("application", "pdf") => "pdf",
+        ("image", _) => "image",
+        ("audio", _) => "audio",
+        ("video", _) => "video",
+        ("text", "csv" | "tab-separated-values")
+        | (
+            "application",
+            "vnd.ms-excel"
+            | "vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            | "vnd.oasis.opendocument.spreadsheet",
+        ) => "spreadsheet",
+        ("text", _)
+        | (
+            "application",
+            "msword"
+            | "vnd.openxmlformats-officedocument.wordprocessingml.document"
+            | "vnd.oasis.opendocument.text"
+            | "rtf"
+            | "epub+zip",
+        ) => "text",
+        _ => "other",
     }
 }
 
@@ -721,6 +793,7 @@ where
             .filter(|instance| seen.insert(*instance))
             .collect();
         let mut deposits = catalog.published_deposits(&instances)?;
+        let mut states = catalog.deposit_states(&instances)?;
         let built = options
             .parallelism
             .map(instances, |instance| build(catalog, instance));
@@ -732,6 +805,7 @@ where
         for (instance, document) in built {
             match document? {
                 Some(mut document) => {
+                    document.deposit = states.remove(&instance);
                     if !document.opac_hidden {
                         document.repository = deposits.remove(&instance);
                     }
@@ -845,6 +919,13 @@ mod tests {
             &self,
             _: &[InstanceId],
         ) -> crate::repository::Result<std::collections::BTreeMap<InstanceId, PublishedDeposit>>
+        {
+            Ok(std::collections::BTreeMap::new())
+        }
+        fn deposit_states(
+            &self,
+            _: &[InstanceId],
+        ) -> crate::repository::Result<std::collections::BTreeMap<InstanceId, DepositState>>
         {
             Ok(std::collections::BTreeMap::new())
         }
@@ -1068,8 +1149,31 @@ mod tests {
         let many: Vec<String> = (0..40).map(|n| n.to_string()).collect();
         let pairs = many.iter().map(|value| ("year", value.as_str()));
         assert_eq!(Filter::parse(pairs).len(), MAX_FILTERS);
-        for facet in Facet::ALL {
+        for facet in Facet::EVERY {
             assert_eq!(Facet::from_name(facet.name()), Some(facet));
+        }
+        assert!(Facet::REPOSITORY.iter().all(|f| !Facet::ALL.contains(f)));
+    }
+
+    #[test]
+    fn media_types_fall_into_the_repository_format_groups() {
+        let groups = [
+            ("application/pdf", "pdf"),
+            ("Image/PNG", "image"),
+            ("audio/mpeg", "audio"),
+            ("video/mp4", "video"),
+            ("text/csv; charset=utf-8", "spreadsheet"),
+            (
+                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                "spreadsheet",
+            ),
+            ("text/plain", "text"),
+            ("application/epub+zip", "text"),
+            ("application/octet-stream", "other"),
+            ("", "other"),
+        ];
+        for (media_type, group) in groups {
+            assert_eq!(file_format(media_type), group, "{media_type}");
         }
     }
 

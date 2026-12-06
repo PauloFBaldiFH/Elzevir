@@ -7,6 +7,8 @@
     reason = "Tauri hands command arguments such as `State` and `Window` over by value"
 )]
 
+use std::path::Path;
+
 use serde::Serialize;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tauri::{State, Window};
@@ -14,25 +16,48 @@ use tauri::{State, Window};
 use crate::layout::View;
 use crate::messages::Labels;
 use crate::panel::{PanelError, Size};
-use crate::{Shell, switch};
+use crate::{Event, Shell, switch};
 
 /// What the bar needs when it loads.
 #[derive(Serialize)]
 pub(crate) struct BarState {
     view: View,
+    running: bool,
     labels: Labels,
 }
 
-/// The view the window shows now and the bar's labels. `changes` receives
-/// the views the window switches to by itself, such as the catalog once a
-/// first server comes up.
+/// The view the window shows now, whether a server answers, and the bar's
+/// labels. `changes` receives what the window does by itself: a switch to the
+/// catalog once a first server comes up, the server stopping or starting,
+/// and finished downloads.
 #[tauri::command]
-pub(crate) fn bar_open(shell: State<'_, Shell>, changes: Channel<View>) -> BarState {
+pub(crate) fn bar_open(shell: State<'_, Shell>, changes: Channel<Event>) -> BarState {
     shell.follow(changes);
     BarState {
         view: shell.view(),
+        running: shell.server().is_some(),
         labels: shell.messages.labels(),
     }
+}
+
+/// Opens a downloaded file with the system's program for it.
+#[tauri::command]
+pub(crate) fn download_open(shell: State<'_, Shell>, id: u64) -> Result<(), String> {
+    let file = shell.downloads().file(id).map(Path::to_path_buf);
+    let file = file.ok_or_else(|| shell.messages.forgotten())?;
+    open::that_detached(&file).map_err(|error| shell.messages.open_error(&error))
+}
+
+/// Opens the folder of a downloaded file.
+#[tauri::command]
+pub(crate) fn download_folder(shell: State<'_, Shell>, id: u64) -> Result<(), String> {
+    let folder = shell
+        .downloads()
+        .file(id)
+        .and_then(Path::parent)
+        .map(Path::to_path_buf);
+    let folder = folder.ok_or_else(|| shell.messages.forgotten())?;
+    open::that_detached(&folder).map_err(|error| shell.messages.open_error(&error))
 }
 
 /// Gear pressed in the web view: the panel fills the window.

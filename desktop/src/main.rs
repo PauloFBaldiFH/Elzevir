@@ -13,68 +13,115 @@
 )]
 
 mod commands;
+mod downloads;
 mod layout;
 mod messages;
+mod navigation;
 mod panel;
 mod sidecar;
 mod watch;
+mod web;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::webview::WebviewBuilder;
 use tauri::window::WindowBuilder;
 use tauri::{
-    AppHandle, LogicalPosition, LogicalSize, Manager, RunEvent, Url, WebviewUrl, Window,
-    WindowEvent,
+    AppHandle, LogicalPosition, LogicalSize, Manager, RunEvent, WebviewUrl, Window, WindowEvent,
 };
 
+use downloads::Downloads;
 use layout::{Bounds, View};
 use messages::{Language, Messages};
 use panel::Panel;
-use watch::Step;
+use sidecar::Server;
 
 const MAIN: &str = "main";
 const BAR: &str = "bar";
 const WEB: &str = "web";
 
-/// State shared by the commands of the bar webview and the status thread.
+/// What the window tells the bar on its own initiative.
+#[derive(Clone, Debug, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub(crate) enum Event {
+    /// The window switched views by itself.
+    View {
+        /// The view now shown.
+        view: View,
+    },
+    /// The server started or stopped.
+    Server {
+        /// Whether a server answers.
+        running: bool,
+    },
+    /// A download finished in the download folder.
+    Saved {
+        /// The number to open it by.
+        id: u64,
+        /// The notice naming the file, in the window's language.
+        text: String,
+    },
+    /// A download failed.
+    Failed {
+        /// The notice, in the window's language.
+        text: String,
+    },
+}
+
+/// State shared by the commands of the bar webview, the web views' rules and
+/// the status thread.
 pub(crate) struct Shell {
     view: Mutex<View>,
-    /// Where the bar learns of views the window switched to by itself.
-    changes: Mutex<Option<Channel<View>>>,
-    /// The catalog the web view may show; read by its navigation guard.
-    catalog: Arc<Mutex<Option<Url>>>,
+    /// Where the bar learns what the window did by itself.
+    changes: Mutex<Option<Channel<Event>>>,
+    /// The server the web views may show; read by their navigation rules.
+    server: Mutex<Option<Server>>,
+    downloads: Mutex<Downloads>,
     pub(crate) program: Option<PathBuf>,
     pub(crate) panel: Panel,
     pub(crate) messages: Messages,
 }
 
+/// Every lock here guards plain data that a panicked holder leaves usable.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
 impl Shell {
     pub(crate) fn view(&self) -> View {
-        *self.view.lock().unwrap_or_else(PoisonError::into_inner)
+        *lock(&self.view)
     }
 
     fn set_view(&self, view: View) {
-        *self.view.lock().unwrap_or_else(PoisonError::into_inner) = view;
+        *lock(&self.view) = view;
     }
 
     /// Replaces the channel of a bar that loaded again.
-    pub(crate) fn follow(&self, changes: Channel<View>) {
-        *self.changes.lock().unwrap_or_else(PoisonError::into_inner) = Some(changes);
+    pub(crate) fn follow(&self, changes: Channel<Event>) {
+        *lock(&self.changes) = Some(changes);
     }
 
-    fn tell(&self, view: View) {
-        if let Some(changes) = &*self.changes.lock().unwrap_or_else(PoisonError::into_inner) {
-            // Fails only while the bar reloads; it asks for the view again.
-            drop(changes.send(view));
+    pub(crate) fn tell(&self, event: Event) {
+        if let Some(changes) = &*lock(&self.changes) {
+            // Fails only while the bar reloads; it asks for the state again.
+            drop(changes.send(event));
         }
     }
 
-    fn set_catalog(&self, catalog: Option<Url>) {
-        *self.catalog.lock().unwrap_or_else(PoisonError::into_inner) = catalog;
+    pub(crate) fn server(&self) -> Option<Server> {
+        lock(&self.server).clone()
+    }
+
+    pub(crate) fn set_server(&self, server: Option<Server>) {
+        *lock(&self.server) = server;
+    }
+
+    pub(crate) fn downloads(&self) -> MutexGuard<'_, Downloads> {
+        lock(&self.downloads)
     }
 }
 
@@ -95,26 +142,29 @@ fn main() -> ExitCode {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let messages = Messages::new(Language::current())?;
     let program = sidecar::locate();
-    let catalog = program.as_deref().and_then(sidecar::catalog);
+    let server = program.as_deref().and_then(sidecar::server);
     // Without a running server the panel comes first: there the operator
     // creates the institution or starts the server.
-    let view = if catalog.is_some() {
+    let view = if server.is_some() {
         View::Web
     } else {
         View::Panel
     };
-    let watched = program.clone().map(|program| (program, catalog.clone()));
+    let watched = program.clone().map(|program| (program, server.clone()));
     let app = tauri::Builder::default()
         .manage(Shell {
             view: Mutex::new(view),
             changes: Mutex::new(None),
-            catalog: Arc::new(Mutex::new(catalog)),
+            server: Mutex::new(server),
+            downloads: Mutex::new(Downloads::default()),
             program,
             panel: Panel::default(),
             messages,
         })
         .invoke_handler(tauri::generate_handler![
             commands::bar_open,
+            commands::download_open,
+            commands::download_folder,
             commands::show_panel,
             commands::show_web,
             commands::panel_start,
@@ -123,10 +173,10 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         ])
         .setup(move |app| {
             open_window(app.handle())?;
-            if let Some((program, catalog)) = watched {
+            if let Some((program, server)) = watched {
                 let handle = app.handle().clone();
-                watch::spawn(program, catalog, move |step| {
-                    if let Err(error) = apply(&handle, step) {
+                watch::spawn(program, server, move |step| {
+                    if let Err(error) = web::apply(&handle, step) {
                         eprintln!("elzevir-desktop: {error}");
                     }
                 })?;
@@ -155,22 +205,12 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
         position(start.bar),
         size(start.bar),
     )?;
-    let allowed = Arc::clone(&app.state::<Shell>().catalog);
-    let catalog = allowed
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .clone();
+    let catalog = app.state::<Shell>().server().map(|server| server.catalog);
     let address = catalog.map_or_else(|| WebviewUrl::App("idle.html".into()), WebviewUrl::External);
-    let web = WebviewBuilder::new(WEB, address).on_navigation(move |url| {
-        // Only the current server's own pages and the local idle page;
-        // anything else would run outside the server's security headers.
-        local(url)
-            || allowed
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .as_ref()
-                .is_some_and(|catalog| catalog.origin() == url.origin())
-    });
+    let web = WebviewBuilder::new(WEB, address)
+        .on_navigation(web::guard(app.clone()))
+        .on_new_window(web::new_window(app.clone()))
+        .on_download(web::download(app.clone()));
     let bounds = start.web.unwrap_or(start.bar);
     window.add_child(web, position(bounds), size(bounds))?;
     arrange(&window)?;
@@ -182,47 +222,6 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
         }
     });
     Ok(())
-}
-
-/// Follows the server: loads its catalog when it appears or moves, and the
-/// idle page when it stops.
-fn apply(app: &AppHandle, step: Step) -> tauri::Result<()> {
-    let Some(window) = app.get_window(MAIN) else {
-        return Ok(());
-    };
-    let Some(web) = window.get_webview(WEB) else {
-        return Ok(());
-    };
-    let shell = app.state::<Shell>();
-    match step {
-        Step::Load { url, show } => {
-            // The guard must accept the new origin before the web view goes there.
-            shell.set_catalog(Some(url.clone()));
-            web.navigate(url)?;
-            if show {
-                switch(&window, &shell, View::Web)?;
-                shell.tell(View::Web);
-            }
-        }
-        Step::Idle => {
-            shell.set_catalog(None);
-            // The shell's own pages have a different origin on each system;
-            // the bar's address gives it.
-            let idle = window
-                .get_webview(BAR)
-                .and_then(|bar| bar.url().ok())
-                .and_then(|bar| bar.join("idle.html").ok());
-            if let Some(idle) = idle {
-                web.navigate(idle)?;
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Content served by the shell itself, whose address differs by platform.
-fn local(url: &Url) -> bool {
-    url.scheme() == "tauri" || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost"))
 }
 
 fn logical_size(window: &Window) -> tauri::Result<(u32, u32)> {

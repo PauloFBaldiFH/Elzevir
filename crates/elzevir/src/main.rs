@@ -36,6 +36,7 @@ mod import_service;
 mod init;
 mod installation;
 mod institution_repository;
+mod koha_appearance_cli;
 mod koha_attributes_cli;
 mod koha_codes;
 mod koha_contents_cli;
@@ -656,6 +657,7 @@ fn web_app(
     .with_notices(Arc::clone(store) as _)
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
+    .with_appearance(Arc::clone(store) as _)
     .with_staff_profiles(Arc::clone(store) as _)
     .with_pending(Arc::clone(store) as _)
     .with_patron_accounts(Arc::clone(store) as _)

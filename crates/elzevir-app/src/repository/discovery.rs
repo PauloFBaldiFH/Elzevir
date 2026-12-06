@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Discovery reads metadata only. Search hits are candidates until checked against SQLite.
-use super::{DepositId, DigitalCollectionId, InstanceId, RepositoryError, Result};
+use super::{DepositId, DepositState, DigitalCollectionId, InstanceId, RepositoryError, Result};
 use crate::{
     opac::{MAX_PAGE, MAX_QUERY_CHARS, PAGE_SIZE},
-    search::{SearchIndex, SearchQuery, SearchScope},
+    search::{Facet, Filter, SearchIndex, SearchQuery, SearchScope},
 };
 use std::collections::BTreeMap;
 
@@ -14,6 +14,8 @@ pub struct PublishedDeposit {
     pub id: DepositId,
     /// Collection identifiers and their display names.
     pub collections: Vec<(DigitalCollectionId, String)>,
+    /// The media types of its current public files, distinct, for the format filter.
+    pub media_types: Vec<String>,
 }
 
 /// Batch projection shared by the outbox indexer and public discovery.
@@ -26,6 +28,15 @@ pub trait DiscoveryReader: Send + Sync {
         &self,
         instances: &[InstanceId],
     ) -> Result<BTreeMap<InstanceId, PublishedDeposit>>;
+    /// The state of every deposit of `instances`, hidden Instances included, for the
+    /// staff's filter (docs/specs/repository/deposit.md, stage 5, item 20).
+    ///
+    /// # Errors
+    /// The metadata store could not read this batch.
+    fn deposit_states(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, DepositState>>;
 }
 
 /// One public results page.
@@ -40,7 +51,9 @@ pub struct DiscoveryPage {
     pub has_next: bool,
 }
 
-/// Search public bibliographic terms and digital collection names, optionally within one collection.
+/// Search public bibliographic terms and digital collection names, optionally within one
+/// collection: the catalog search with the repository filter
+/// (docs/specs/repository/deposit.md, stage 5, items 2 and 5).
 ///
 /// # Errors
 /// Searching or confirming live publication failed.
@@ -54,13 +67,20 @@ pub fn discover(
     let query: String = text.trim().chars().take(MAX_QUERY_CHARS).collect();
     let page = page.clamp(1, MAX_PAGE);
     let offset = (page - 1) * PAGE_SIZE;
+    let mut filters = vec![Filter {
+        facet: Facet::Deposit,
+        value: "published".to_owned(),
+    }];
+    filters.extend(collection.map(|id| Filter {
+        facet: Facet::DigitalCollection,
+        value: format!("{:032x}", id.0),
+    }));
+    let asked = SearchQuery {
+        filters: &filters,
+        ..SearchQuery::words(&query)
+    };
     let results = index
-        .search(
-            &SearchQuery::words(&query),
-            SearchScope::Repository(collection),
-            offset,
-            PAGE_SIZE,
-        )
+        .search(&asked, SearchScope::Public, offset, PAGE_SIZE)
         .map_err(|_| RepositoryError::Unavailable)?;
     let ids: Vec<_> = results.hits.iter().map(|hit| hit.instance).collect();
     let mut live = reader.published_deposits(&ids)?;

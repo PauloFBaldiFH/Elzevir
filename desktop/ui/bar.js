@@ -20,6 +20,15 @@ terminal.open(area);
 let open = false;
 let starting = false;
 let labels = { show_panel: "", show_catalog: "" };
+let running = false;
+// The download the notice's buttons act on; the window keeps the path.
+let download = null;
+
+const notice = document.getElementById("notice");
+const actions = document.getElementById("actions");
+const openButton = document.getElementById("open");
+const folderButton = document.getElementById("folder");
+const dismissButton = document.getElementById("dismiss");
 
 function report(error) {
   console.error(error);
@@ -108,11 +117,62 @@ window.addEventListener("resize", () => {
   if (!area.hidden) fit.fit();
 });
 
-// The window switches to the catalog by itself once a first server comes up;
-// the panel keeps running behind it.
+// A download notice wins over the server notice until it is dismissed.
+function showNotice() {
+  if (download !== null) return;
+  notice.textContent = running ? "" : labels.server_stopped;
+  actions.hidden = true;
+}
+
+function showDownload(id, text) {
+  download = id;
+  notice.textContent = text;
+  actions.hidden = id === null;
+}
+
+function onDownload(command) {
+  if (download === null) return;
+  invoke(command, { id: download }).catch((error) => {
+    notice.textContent = `${error}`;
+  });
+}
+
+openButton.addEventListener("click", () => onDownload("download_open"));
+folderButton.addEventListener("click", () => onDownload("download_folder"));
+dismissButton.addEventListener("click", () => {
+  download = null;
+  showNotice();
+});
+
+// What the window does by itself: it switches to the catalog once a first
+// server comes up (the panel keeps running behind it), follows the server
+// and finishes downloads.
 const changes = new Channel();
-changes.onmessage = markView;
+changes.onmessage = (event) => {
+  switch (event.kind) {
+    case "view":
+      markView(event.view);
+      break;
+    case "server":
+      running = event.running;
+      showNotice();
+      break;
+    case "saved":
+      showDownload(event.id, event.text);
+      break;
+    case "failed":
+      download = null;
+      notice.textContent = event.text;
+      actions.hidden = true;
+      break;
+  }
+};
 const state = await invoke("bar_open", { changes });
 labels = state.labels;
+running = state.running;
+openButton.textContent = labels.open;
+folderButton.textContent = labels.folder;
+dismissButton.textContent = labels.dismiss;
+showNotice();
 markView("web");
 if (state.view === "panel") await showPanel();

@@ -321,3 +321,20 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
+// The appearance page (docs/specs/interface/appearance.md, item 6): the OPAC bar sample
+// follows the chosen color and the typed name before saving.
+(() => {
+  "use strict";
+  document.addEventListener("change", (event) => {
+    const radio = event.target;
+    if (!(radio instanceof HTMLInputElement) || radio.name !== "accent") return;
+    const preview = document.querySelector("[data-accent-preview]");
+    if (preview) preview.dataset.accent = radio.value;
+  });
+  document.addEventListener("input", (event) => {
+    const field = event.target;
+    if (!(field instanceof HTMLInputElement) || !field.hasAttribute("data-name-input")) return;
+    const name = document.querySelector("[data-name-preview]");
+    if (name) name.textContent = field.value.trim() || field.dataset.empty || "";
+  });
+})();

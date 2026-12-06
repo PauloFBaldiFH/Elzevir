@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The `elzevir` program the shell drives: where it is, and the catalog
-//! address its `status --json` reports. The shell never opens the database.
+//! The `elzevir` program the shell drives: where it is, and the addresses its
+//! `status --json` reports. The shell never opens the database.
 
 use std::env;
-use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
@@ -24,6 +23,29 @@ const STATUS_LIMIT: usize = 64 * 1024;
 struct Status {
     state: String,
     catalog_url: Option<String>,
+    staff_url: Option<String>,
+}
+
+/// The addresses of a server that answers.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Server {
+    /// Where the web view opens.
+    pub(crate) catalog: Url,
+    /// The staff interface, on another origin in the `Hostname` and
+    /// `SeparateListener` staff modes.
+    pub(crate) staff: Option<Url>,
+}
+
+impl Server {
+    /// Whether `url` belongs to this server, catalog or staff.
+    pub(crate) fn owns(&self, url: &Url) -> bool {
+        let origin = url.origin();
+        self.catalog.origin() == origin
+            || self
+                .staff
+                .as_ref()
+                .is_some_and(|staff| staff.origin() == origin)
+    }
 }
 
 /// Finds the program: `ELZEVIR_BIN` (absolute), then next to this executable,
@@ -48,9 +70,9 @@ pub(crate) fn locate() -> Option<PathBuf> {
     explicit.or_else(beside).or_else(searched)
 }
 
-/// The catalog address of a running server, or `None` when there is no
+/// The addresses of a running server, or `None` when there is no
 /// institution, the server is stopped, or the report cannot be read.
-pub(crate) fn catalog(program: &Path) -> Option<Url> {
+pub(crate) fn server(program: &Path) -> Option<Server> {
     let mut command = Command::new(program);
     command
         .args(["status", "--json"])
@@ -65,19 +87,26 @@ pub(crate) fn catalog(program: &Path) -> Option<Url> {
     address(&status)
 }
 
-/// The catalog of a server that answers. `elzevir` computes the address
-/// (the rule the tray uses); the window only checks that it is plain HTTP on
-/// this computer, the only origin its web view may show.
-fn address(status: &Status) -> Option<Url> {
+/// The addresses of a server that answers. `elzevir` builds them from its
+/// own listen addresses and host names (the rule the tray uses), so they name
+/// this computer; the window only checks that they are plain HTTP without
+/// user information, the only kind its web view may show.
+fn address(status: &Status) -> Option<Server> {
     if !matches!(status.state.as_str(), "running" | "degraded") {
         return None;
     }
-    let url = Url::parse(status.catalog_url.as_deref()?).ok()?;
-    let host = url.host_str()?;
-    // An IPv6 host keeps its brackets in the URL.
-    let bare = host.trim_start_matches('[').trim_end_matches(']');
-    let local = host == "localhost" || bare.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback());
-    (url.scheme() == "http" && local).then_some(url)
+    let catalog = plain(status.catalog_url.as_deref()?)?;
+    let staff = status.staff_url.as_deref().and_then(plain);
+    Some(Server { catalog, staff })
+}
+
+fn plain(text: &str) -> Option<Url> {
+    let url = Url::parse(text).ok()?;
+    let plain = url.scheme() == "http"
+        && url.host_str().is_some()
+        && url.username().is_empty()
+        && url.password().is_none();
+    plain.then_some(url)
 }
 
 #[cfg(windows)]
@@ -100,36 +129,61 @@ mod tests {
         Status {
             state: state.to_owned(),
             catalog_url: catalog.map(str::to_owned),
+            staff_url: None,
         }
+    }
+
+    fn catalog(status: &Status) -> Option<String> {
+        address(status).map(|server| server.catalog.to_string())
     }
 
     #[test]
     fn only_a_server_that_answers_has_an_address() {
-        let catalog = Some("http://127.0.0.1:7390/");
+        let address = Some("http://127.0.0.1:7390/");
         assert_eq!(
-            address(&status("running", catalog)).unwrap().as_str(),
-            "http://127.0.0.1:7390/"
+            catalog(&status("running", address)).as_deref(),
+            Some("http://127.0.0.1:7390/")
         );
-        assert!(address(&status("degraded", catalog)).is_some());
-        assert!(address(&status("stopped", catalog)).is_none());
-        assert!(address(&status("unavailable", None)).is_none());
-        assert!(address(&status("running", None)).is_none());
+        assert!(catalog(&status("degraded", address)).is_some());
+        assert!(catalog(&status("stopped", address)).is_none());
+        assert!(catalog(&status("unavailable", None)).is_none());
+        assert!(catalog(&status("running", None)).is_none());
     }
 
     #[test]
-    fn only_plain_http_on_this_computer_is_shown() {
-        assert!(address(&status("running", Some("http://[::1]:8080/"))).is_some());
-        assert!(address(&status("running", Some("http://localhost:8080/"))).is_some());
-        assert!(address(&status("running", Some("http://192.0.2.10:8080/"))).is_none());
-        assert!(address(&status("running", Some("http://catalog.example:8080/"))).is_none());
-        assert!(address(&status("running", Some("https://127.0.0.1:8080/"))).is_none());
-        assert!(address(&status("running", Some("not a url"))).is_none());
+    fn every_address_of_this_computer_in_plain_http_is_shown() {
+        for shown in [
+            "http://[::1]:8080/",
+            "http://localhost:8080/",
+            "http://192.0.2.10:7390/",
+            "http://catalogo.biblioteca.example:7390/",
+        ] {
+            assert!(
+                catalog(&status("running", Some(shown))).is_some(),
+                "{shown}"
+            );
+        }
+        for refused in [
+            "https://127.0.0.1:8080/",
+            "http://operator:secret@127.0.0.1:8080/",
+            "file:///etc/passwd",
+            "not a url",
+        ] {
+            assert!(
+                catalog(&status("running", Some(refused))).is_none(),
+                "{refused}"
+            );
+        }
     }
 
     #[test]
-    fn the_report_ignores_fields_the_window_does_not_use() {
-        let report = r#"{"schema":1,"state":"running","health":null,"listen":"127.0.0.1:7390","staff":null,"catalog_url":"http://127.0.0.1:7390/","staff_url":"http://127.0.0.1:7390/equipe","reason":null}"#;
+    fn the_staff_address_is_read_and_owned_by_the_server() {
+        let report = r#"{"schema":1,"state":"running","health":null,"listen":"127.0.0.1:7390","staff":null,"catalog_url":"http://127.0.0.1:7390/","staff_url":"http://127.0.0.1:7391/equipe","reason":null}"#;
         let status: Status = serde_json::from_str(report).unwrap();
-        assert!(address(&status).is_some());
+        let server = address(&status).unwrap();
+        assert!(server.owns(&Url::parse("http://127.0.0.1:7390/busca").unwrap()));
+        assert!(server.owns(&Url::parse("http://127.0.0.1:7391/equipe/leitores").unwrap()));
+        assert!(!server.owns(&Url::parse("http://127.0.0.1:7392/").unwrap()));
+        assert!(!server.owns(&Url::parse("https://127.0.0.1:7390/").unwrap()));
     }
 }

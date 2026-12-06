@@ -13,7 +13,7 @@
           <ul class="drawer-list">{% for tool in tools %}<li>{% call entry(tool) %}{% endcall %}</li>{% endfor %}</ul>{% endif %}
         </nav>
       </details>
-      <a class="staff-brand" href="/equipe"><img class="brand-crab" src="/static/elzevir-mark.svg" alt="" width="33" height="33">{{ t.get("app-name") }}</a>
+      <a class="staff-brand" href="/equipe" title="{{ t.site_name() }}">{% include "brand_mark.html" %}</a>
       <span class="product-label">{{ t.get("bar-product") }}</span>
       {% if !new_entries.is_empty() %}<details class="menu bar-new">
         <summary class="new-btn" data-shortcut="n" title="{{ t.get("bar-new") }} (Alt+N)">{% call icon("bar-new") %}{% endcall %}<span>{{ t.get("bar-new") }}</span>{% call icon("bar-chevron") %}{% endcall %}</summary>

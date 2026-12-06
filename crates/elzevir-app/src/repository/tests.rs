@@ -169,7 +169,8 @@ fn draft_identity_membership_and_publication_preconditions() {
         r.publish(actor, THESIS),
         Err(RepositoryError::ObjectUnavailable)
     );
-    assert_eq!(r.metadata.counts().2, 0);
+    // Only the two drafts were reindexed, for the staff's state filter; nothing public.
+    assert_eq!(r.metadata.counts().2, 2);
 }
 
 #[test]
@@ -194,9 +195,10 @@ fn two_collections_and_shared_bytes_never_grant_access_to_the_form() {
             b"shared PDF"
         );
     }
-    assert_eq!(r.metadata.counts().2, 1);
+    // The draft's reindex, then publication's.
+    assert_eq!(r.metadata.counts().2, 2);
     send(&r, FORM, 4, Some(1), b"restricted v2").unwrap();
-    assert_eq!(r.metadata.counts().2, 1);
+    assert_eq!(r.metadata.counts().2, 2);
     for perms in [
         vec![Permission::StaffInterface],
         vec![Permission::Cataloguing],
@@ -297,6 +299,20 @@ fn tombstone_only_for_public_page_and_hidden_instance_has_precedence() {
         r.page(THESIS, PUBLIC).unwrap_err(),
         RepositoryError::NotVisible
     );
+}
+
+#[test]
+fn every_state_change_reindexes_for_the_staff_even_on_a_hidden_instance() {
+    // docs/specs/repository/deposit.md, stage 5, item 20: the staff filter on drafts and
+    // withdrawn deposits, hidden Instances included.
+    let r = setup();
+    assert_eq!(r.metadata.counts().2, 1, "a new draft is reindexed");
+    send(&r, PDF, 1, None, b"thesis").unwrap();
+    r.publish(operator(), THESIS).unwrap();
+    r.metadata.instance(INSTANCE, false);
+    let before = r.metadata.counts().2;
+    r.withdraw(operator(), THESIS).unwrap();
+    assert_eq!(r.metadata.counts().2, before + 1);
 }
 
 #[test]

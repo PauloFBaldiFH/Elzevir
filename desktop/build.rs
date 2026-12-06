@@ -5,6 +5,8 @@
 /// Commands of the bar webview; see `capabilities/bar.json`.
 const COMMANDS: &[&str] = &[
     "bar_open",
+    "download_open",
+    "download_folder",
     "show_panel",
     "show_web",
     "panel_start",

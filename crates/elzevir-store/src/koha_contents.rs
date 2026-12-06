@@ -3,7 +3,7 @@
 //! items 20 to 24). Koha's `id` stays in `koha_keys`, kind 7, never in the content.
 
 use elzevir_app::commands::WriteRefusal;
-use elzevir_app::contents::{ContentDates, ContentOutput, ContentRefusal, MAX_CONTENTS, Position};
+use elzevir_app::contents::{ContentDates, ContentRefusal, MAX_CONTENTS, Position};
 use elzevir_app::koha_migration::{KohaContent, KohaContentsBatch, KohaContentsMigrated};
 use elzevir_app::staff::StaffId;
 use jiff::Timestamp;
@@ -69,11 +69,7 @@ pub(crate) fn migrate(
             } else {
                 &mut done.images_added
             } += 1;
-            let ContentOutput::Image(id) =
-                crate::content_images::add(connection, image, author, at)?
-            else {
-                return Err(refused(ContentRefusal::ImagesFull));
-            };
+            let id = crate::content_images::add(connection, image, author, at)?;
             urls.push(id.url());
         }
         write(

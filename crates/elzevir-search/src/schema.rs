@@ -18,8 +18,16 @@ pub(crate) const FOLDED: &str = "elzevir_folded";
 
 /// The fields of the schema.
 pub(crate) struct Fields {
-    pub(crate) repository_membership: tantivy::schema::Field,
+    /// The names of a published deposit's digital collections, as words; the first field
+    /// after the catalog's, so a repository search parses it and a catalog search cannot.
     pub(crate) digital_collection: tantivy::schema::Field,
+    /// The deposit's state and [`ANY_DEPOSIT`](elzevir_app::search::ANY_DEPOSIT); no text
+    /// query parses it (docs/specs/repository/deposit.md, stage 5, item 20).
+    pub(crate) deposit: tantivy::schema::Field,
+    /// The 32-digit IDs of a published deposit's digital collections.
+    pub(crate) digital_collection_id: tantivy::schema::Field,
+    /// The format groups of a published deposit's current public files.
+    pub(crate) file_format: tantivy::schema::Field,
     pub(crate) instance: tantivy::schema::Field,
     pub(crate) work: tantivy::schema::Field,
     pub(crate) hub: tantivy::schema::Field,
@@ -90,6 +98,9 @@ pub(crate) const fn facet_field(facet: Facet) -> &'static str {
         Facet::Language => "language",
         Facet::Subject => "subject_heading",
         Facet::Year => "year",
+        Facet::Deposit => "deposit",
+        Facet::DigitalCollection => "digital_collection_id",
+        Facet::FileFormat => "file_format",
     }
 }
 
@@ -136,15 +147,18 @@ pub(crate) fn build() -> (Schema, Fields) {
         genre: builder.add_text_field("genre", facet.clone()),
         audience: builder.add_text_field("audience", facet.clone()),
         subject_heading: builder.add_text_field("subject_heading", facet.clone()),
-        year: builder.add_text_field("year", facet),
+        year: builder.add_text_field("year", facet.clone()),
         year_number: builder.add_u64_field(YEAR_SORT, INDEXED | FAST),
         title_start: builder.add_text_field("title_start", STRING),
         author_start: builder.add_text_field("author_start", STRING),
         title_sort: builder.add_text_field(TITLE_SORT, STRING | FAST),
         author_sort: builder.add_text_field(AUTHOR_SORT, STRING | FAST),
-        // Keep repository-only fields after the catalog query schema.
-        repository_membership: builder.add_text_field("repository_membership", STRING),
+        // Keep repository-only fields after the catalog query schema, the collection
+        // names first: query parsers take a prefix of this schema.
         digital_collection: builder.add_text_field("digital_collection", indexed_words),
+        deposit: builder.add_text_field("deposit", STRING),
+        digital_collection_id: builder.add_text_field("digital_collection_id", facet.clone()),
+        file_format: builder.add_text_field("file_format", facet),
     };
     (builder.build(), fields)
 }

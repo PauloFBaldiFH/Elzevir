@@ -6,6 +6,8 @@
   "webviews": ["bar"],
   "permissions": [
     "allow-bar-open",
+    "allow-download-open",
+    "allow-download-folder",
     "allow-show-panel",
     "allow-show-web",
     "allow-panel-start",
