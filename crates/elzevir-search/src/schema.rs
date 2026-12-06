@@ -67,6 +67,9 @@ pub(crate) struct Fields {
     pub(crate) branch: tantivy::schema::Field,
     pub(crate) genre: tantivy::schema::Field,
     pub(crate) audience: tantivy::schema::Field,
+    /// The `msupplcont` codes of the Work's supplementary contents (advanced-search.md,
+    /// item 27).
+    pub(crate) supplement: tantivy::schema::Field,
     /// Each subject heading whole, for its facet; `subject` holds its words.
     pub(crate) subject_heading: tantivy::schema::Field,
     pub(crate) year: tantivy::schema::Field,
@@ -103,6 +106,7 @@ pub(crate) const fn facet_field(facet: Facet) -> &'static str {
         Facet::Carrier => "carrier",
         Facet::Genre => "genre",
         Facet::Audience => "audience",
+        Facet::Supplement => "supplement",
         Facet::Language => "language",
         Facet::Subject => "subject_heading",
         Facet::Year => "year",
@@ -165,6 +169,7 @@ pub(crate) fn build() -> (Schema, Fields) {
         person: builder.add_text_field("person", indexed_words.clone()),
         organization: builder.add_text_field("organization", indexed_words.clone()),
         meeting: builder.add_text_field("meeting", indexed_words.clone()),
+        supplement: builder.add_text_field("supplement", facet.clone()),
         // Keep repository-only fields after the catalog query schema, the collection
         // names first: query parsers take a prefix of this schema.
         digital_collection: builder.add_text_field("digital_collection", indexed_words),

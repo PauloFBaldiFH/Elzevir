@@ -8,7 +8,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField};
 use elzevir_app::catalog::CodeLists;
-use elzevir_app::search::{Facet, FacetCounts, SearchScope, Sort};
+use elzevir_app::search::{Facet, FacetCounts, FacetValue, SearchScope, Sort};
 use elzevir_web_templates::{
     AdvancedPanel, I18n, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow,
 };
@@ -20,10 +20,13 @@ use crate::facets::{self, Asked};
 use crate::staff::current_session;
 
 /// The facets the panel has a group for, in its order (item 14).
-const GROUPS: [Facet; 4] = [
+const GROUPS: [Facet; 7] = [
     Facet::Content,
     Facet::Carrier,
     Facet::Language,
+    Facet::Audience,
+    Facet::Genre,
+    Facet::Supplement,
     Facet::Branch,
 ];
 
@@ -32,6 +35,56 @@ const SHOWN_VALUES: usize = 5;
 
 /// Rows shown at least, so a panel without script can add two (item 17).
 const SHOWN_ROWS: usize = 3;
+
+/// The group of `facet`, with its values' counts and the chosen ones checked (item 14).
+fn group(
+    facet: Facet,
+    asked: Asked<'_>,
+    counts: &FacetCounts,
+    t: &I18n,
+    codes: &CodeLists,
+) -> PanelGroup {
+    let counted: Vec<&FacetValue> = counts
+        .facets
+        .iter()
+        .filter(|(counted, _)| *counted == facet)
+        .flat_map(|(_, values)| values)
+        .collect();
+    // A chosen value the counts left out still shows, checked, so the panel never
+    // drops a filter of the search shown.
+    let missing = asked
+        .filters
+        .iter()
+        .filter(|filter| filter.facet == facet)
+        .filter(|filter| !counted.iter().any(|value| value.value == filter.value))
+        .map(|filter| (filter.value.as_str(), 0));
+    let options: Vec<PanelOption> = counted
+        .iter()
+        .map(|value| (value.value.as_str(), value.families))
+        .chain(missing)
+        .map(|(value, families)| PanelOption {
+            value: format!("{}:{value}", facet.name()),
+            label: facets::label(facet, value, t, codes),
+            families,
+            checked: asked
+                .filters
+                .iter()
+                .any(|filter| filter.facet == facet && filter.value == value),
+        })
+        .collect();
+    // The values with most families and the chosen ones show; the rest wait in a
+    // list with a filter box (item 14).
+    let (options, more) = options
+        .into_iter()
+        .enumerate()
+        .partition::<Vec<_>, _>(|(position, option)| *position < SHOWN_VALUES || option.checked);
+    PanelGroup {
+        name: facet.name(),
+        title_key: facets::title_key(facet),
+        options: options.into_iter().map(|(_, option)| option).collect(),
+        more: more.into_iter().map(|(_, option)| option).collect(),
+    }
+}
 
 /// The panel for what was `asked`, with the value counts of `counts`; `open` when the
 /// address asked for it (`advanced=1`).
@@ -44,38 +97,7 @@ pub(crate) fn panel(
 ) -> AdvancedPanel {
     let groups = GROUPS
         .into_iter()
-        .map(|facet| {
-            let options: Vec<PanelOption> = counts
-                .facets
-                .iter()
-                .filter(|(counted, _)| *counted == facet)
-                .flat_map(|(_, values)| values)
-                .map(|value| PanelOption {
-                    value: format!("{}:{}", facet.name(), value.value),
-                    label: facets::label(facet, &value.value, t, codes),
-                    families: value.families,
-                    checked: asked
-                        .filters
-                        .iter()
-                        .any(|filter| filter.facet == facet && filter.value == value.value),
-                })
-                .collect();
-            // The values with most families and the chosen ones show; the rest wait in a
-            // list with a filter box (item 14).
-            let (options, more) =
-                options
-                    .into_iter()
-                    .enumerate()
-                    .partition::<Vec<_>, _>(|(position, option)| {
-                        *position < SHOWN_VALUES || option.checked
-                    });
-            PanelGroup {
-                name: facet.name(),
-                title_key: facets::title_key(facet),
-                options: options.into_iter().map(|(_, option)| option).collect(),
-                more: more.into_iter().map(|(_, option)| option).collect(),
-            }
-        })
+        .map(|facet| group(facet, asked, counts, t, codes))
         .collect();
     let hidden = asked
         .filters

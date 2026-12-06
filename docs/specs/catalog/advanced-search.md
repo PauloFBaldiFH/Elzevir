@@ -49,6 +49,20 @@ Items 1 to 20 are part a; items 21 onwards are part b.
 23. The index gains four word fields, `series`, `person`, `organization` and `meeting`, indexed and not stored. The schema change rebuilds the index on the next start ([search](search.md) item 11).
 24. Outside this step: series added entries by name (`800` to `811`) are not imported as series relations yet ([MARC21 mapping](marc21-mapping.md) §1.2), so their names and titles are found only where another field holds them; the SRU and Z39.50 servers keep their attribute mapping.
 
+### Audience, form and supplementary content (step b2)
+
+25. **Audience** (`Público-alvo`) holds the target audience as written (`521`, as today) and the coded audience of the Work, each `bf:intendedAudience` of the `maudience` list (from `008/22` of a book), named in the interface's language: preschool, primary, pre-adolescent, adolescent, adult, specialized, general, juvenile. Koha's `aud:a` to `aud:j`. The coded value is indexed as `maudience:` and the code (`maudience:juv`), so it never meets a written audience of the same letters.
+26. **Form and genre** (`Forma e gênero`) is the genre facet as it is ([facets](facets.md) item 1): the label of each `bf:genreForm`, which holds the forms read from `655` and from `008` of a book, among them fiction and the other literary forms (`008/33`, Koha's `fic:1`), biography and autobiography (`008/34` and `24-27`, Koha's `bio`), and the nature of the contents that is a genre (`24-27`, Koha's `ctype`). Non-fiction (Koha's `fic:0`) is not offered: `008/33` `0` names no genre, so it has no value to choose.
+27. **Supplementary content** (`Conteúdo suplementar`) is a new facet, `supplement`: the code of each `bf:supplementaryContent` of the `msupplcont` list (bibliography and discography from `008/24-27`, index from `008/31`, and any the cataloguer chose), named in the interface's language. A supplementary content that is a link (`856` with second indicator `2`) is a resource, not a value of the list, and stays out.
+28. The panel shows these three groups after language, with family counts and "N more…" as the others (item 14); the strip shows the supplementary content facet after audience. Their chips and filters are those of any facet: `f=audience:maudience:juv`, `f=genre:Fiction`, `f=supplement:bibliography`, OR inside a group (item 1). In every group, a chosen value the counts leave out still shows, checked, with 0 families, so the panel never drops a filter of the search shown.
+
+Evidence for step b2 (items 25 to 28):
+
+- `elzevir-app` (unit): `description::concept_codes` keeps one list and property, each code once; `search::document_of` puts the written audience before the coded ones, with their prefix, and passes the supplementary contents.
+- `elzevir-search` (unit): coded audiences and supplementary contents are counted as facets, two audiences are either, and a supplementary content narrows them.
+- `elzevir-web` (unit and `tests/staff_catalog.rs`): coded audiences and supplementary contents are named in English and Portuguese, a written audience stays as written, an unknown code stays a code; the panel shows the genre group with its chosen value.
+- `elzevir-store` (`tests/advanced_fields.rs`): a fictional book with `008/22` `j`, `24` `b`, `31` `1`, `33` `1` and `34` `b` gives the juvenile audience, bibliography and index, fiction and biographies.
+
 ## 2. Origin in Koha
 
 `catalogue/search.pl` with `advsearch.tt` (rows of `idx`, `q` and `op`), `search_indexes.inc` (the indexes), `resort_form.inc` (sort), and `C4::Search::buildQuery` or `Koha::SearchEngine::Elasticsearch::QueryBuilder::build_query_compat`, which joins the rows into one query string and the limits with `AND`, OR-ing the values of one limit field (`_join_queries`), and reads `yr,st-numeric` as a year or a range (`_fix_limit_special_cases`). The oracle runs Zebra.
@@ -103,7 +117,7 @@ Evidence for step b1, names and series (items 21 to 24):
 
 - `elzevir-app` (unit): `description::series_titles` reads only the relations of relationship `series`, with part numbers and names, and skips one without a main title; `search::document_of` sends persons and families, organizations and meetings, as contributors and as subjects, to their fields, and the series statement and titles to `series` and to the titles.
 - `elzevir-search` (unit): each name row and the series row find only their own field (a title is not a series, a contributor kept only as author is not a person), with the `phrase` and `any` modes.
-- `elzevir-store` (`tests/search_names.rs`): a fictional record with `100`, `490`, `600` (person and family), `610`, `650`, `710`, `711` and `830` fills the four fields.
+- `elzevir-store` (`tests/advanced_fields.rs`): a fictional record with `100`, `490`, `600` (person and family), `610`, `650`, `710`, `711` and `830` fills the four fields.
 - The oracle proof of these fields comes with step b6.
 
 ## 4. Edge cases

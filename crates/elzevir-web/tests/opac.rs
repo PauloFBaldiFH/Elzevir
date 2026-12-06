@@ -79,6 +79,8 @@ fn view(id: i64, title: &str) -> InstanceView {
         summary: None,
         audience: Some("Ensino médio.".to_owned()),
         genres: vec!["Romances".to_owned()],
+        audience_codes: Vec::new(),
+        supplements: Vec::new(),
         contributors: vec![(AgentKind::Person, "Silva, Ana".to_owned())],
         subjects: Vec::new(),
         identifiers: Vec::new(),
