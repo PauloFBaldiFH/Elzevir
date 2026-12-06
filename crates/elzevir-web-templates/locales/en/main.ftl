@@ -339,6 +339,8 @@ advanced-show = { $count ->
 }
 advanced-more = { $count } more…
 advanced-filter = Filter
+advanced-keys = Alt+K opens and closes · Esc closes and keeps it · Enter searches
+advanced-no-values = none in this search
 advanced-add-row = Add row
 advanced-remove-row = Remove row
 advanced-stale = The list shows the previous search.
