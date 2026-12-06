@@ -184,15 +184,24 @@ fn main_covers(state: &AppState, page: &Page) -> BTreeMap<InstanceId, ShownCover
     let Some(covers) = &state.covers else {
         return BTreeMap::new();
     };
-    let instances: Vec<InstanceId> = page
-        .rows()
+    covers
+        .main_covers(&page_instances(page))
+        .unwrap_or_default()
+}
+
+/// Every Instance of a page's rows.
+fn page_instances(page: &Page) -> Vec<InstanceId> {
+    page.rows()
         .iter()
         .flat_map(|row| row.works.iter())
         .flat_map(|work| work.instances.iter())
         .map(|instance| instance.id)
-        .collect();
-    covers.main_covers(&instances).unwrap_or_default()
+        .collect()
 }
+
+/// The deposit state of each Instance of a page that has a deposit, read when the canvas
+/// draws digital files (docs/specs/repository/deposit.md, stage 5, item 16).
+pub(crate) type DepositStates = BTreeMap<InstanceId, elzevir_app::repository::DepositState>;
 
 /// `line` with the main cover of each of its Instances, read for all at once: the OPAC
 /// canvas draws them as the staff card does (search-and-record.md, item 21). Covers that
@@ -213,6 +222,54 @@ pub(crate) fn with_main_covers(state: &AppState, line: FamilyLine) -> FamilyLine
 }
 
 /// Puts each Instance's main cover on its line (covers.md, item 11).
+/// The notice "New → Digital deposit" lands with (deposit.md, stage 5, item 17).
+fn new_notice(
+    state: &AppState,
+    can_catalogue: bool,
+    pairs: &[(String, String)],
+) -> Option<&'static str> {
+    let asked = pairs
+        .iter()
+        .any(|(name, value)| name == "novo" && value == "deposito");
+    (asked && can_catalogue && state.desk.is_some()).then_some("digital-card-new-notice")
+}
+
+/// What a page's lines carry besides their rows, read with them.
+struct Decor {
+    /// Each Instance's main cover (covers.md, item 11).
+    covers: BTreeMap<InstanceId, ShownCover>,
+    /// Each Instance's deposit, when the canvas draws digital files.
+    deposits: Option<DepositStates>,
+}
+
+impl Decor {
+    /// A row as the listing draws it.
+    fn line(&self, row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
+        let line = with_covers(family_line(row, codes, t), &self.covers);
+        with_deposits(line, self.deposits.as_ref())
+    }
+}
+
+/// `line` with each Instance's "Digital files" card or offer, when the canvas draws them.
+fn with_deposits(mut line: FamilyLine, deposits: Option<&DepositStates>) -> FamilyLine {
+    let Some(deposits) = deposits else {
+        return line;
+    };
+    for instance in line
+        .works
+        .iter_mut()
+        .flat_map(|work| work.instances.iter_mut())
+    {
+        instance.digital = deposits.get(&InstanceId(instance.id)).map_or(
+            elzevir_web_templates::DigitalFiles::Offer,
+            |state| elzevir_web_templates::DigitalFiles::Deposit {
+                state_key: crate::repository_staff::state_key(*state),
+            },
+        );
+    }
+    line
+}
+
 fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, ShownCover>) -> FamilyLine {
     for instance in line
         .works
@@ -389,6 +446,7 @@ pub(crate) async fn catalog(
     }
     let list = list.flatten();
     let rows_only = rows_only(&headers);
+    let can_catalogue = session.identity.can(Permission::Cataloguing);
     let Some((
         Read {
             page,
@@ -397,21 +455,19 @@ pub(crate) async fn catalog(
             saved,
             params,
         },
-        covers,
-    )) = read_with_covers(&state, params, list, rows_only).await
+        decor,
+    )) = read_with_covers(&state, params, list, rows_only, can_catalogue).await
     else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
     let t = &state.inner.i18n;
     let strip = facet_strip(&page, counts, &params, rows_only, t, &codes);
-    let can_catalogue = session.identity.can(Permission::Cataloguing);
+    let notice_key = new_notice(&state, can_catalogue, &pairs);
     let can_circulate = state.loans.is_some() && session.identity.can(Permission::Circulation);
     let (strip, batch) = with_saved(strip, &page, &saved, &codes, can_catalogue, rows_only);
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
     let lines = |rows: &[FamilyRow]| -> Vec<FamilyLine> {
-        rows.iter()
-            .map(|row| with_covers(family_line(row, &codes, t), &covers))
-            .collect()
+        rows.iter().map(|row| decor.line(row, &codes, t)).collect()
     };
     let page = match &page {
         Page::Browse(page) => StaffCatalog {
@@ -431,6 +487,7 @@ pub(crate) async fn catalog(
             batch,
             zoom,
             authority_sources: source_names(&state),
+            notice_key,
         },
         Page::Search(page, scan) => StaffCatalog {
             t: &state.inner.i18n,
@@ -453,6 +510,7 @@ pub(crate) async fn catalog(
             batch,
             zoom,
             authority_sources: source_names(&state),
+            notice_key,
         },
         Page::List(page, list) => StaffCatalog {
             t: &state.inner.i18n,
@@ -470,6 +528,7 @@ pub(crate) async fn catalog(
             batch,
             zoom,
             authority_sources: source_names(&state),
+            notice_key,
         },
     };
     respond(&page, rows_only)
@@ -481,12 +540,15 @@ async fn read_with_covers(
     params: CatalogParams,
     list: Option<(WorkList, WorkListQuery)>,
     rows_only: bool,
-) -> Option<(Read, BTreeMap<InstanceId, ShownCover>)> {
+    catalogues: bool,
+) -> Option<(Read, Decor)> {
     let reading = state.clone();
     tokio::task::spawn_blocking(move || {
         let read = read_page(&Readers::of(&reading), params, list, rows_only).ok()?;
         let covers = main_covers(&reading, &read.page);
-        Some((read, covers))
+        let instances = page_instances(&read.page);
+        let deposits = crate::repository_staff::deposit_states(&reading, catalogues, &instances);
+        Some((read, Decor { covers, deposits }))
     })
     .await
     .ok()
@@ -971,6 +1033,7 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
             .map(|pill| pill_line(pill, codes, t))
             .collect(),
         more_items: instance.more_items,
+        digital: elzevir_web_templates::DigitalFiles::Hidden,
     }
 }
 

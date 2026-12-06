@@ -4,6 +4,8 @@
 //   node repository-view.mjs ../target/debug/elzevir [chromium|firefox ...]
 // Each named browser opens the record, opens the panel with "View" for an image and for a
 // PDF, and checks the headers, that the image is drawn and that the PDF is not refused.
+// Then a cataloguer opens the same files inside the record's "Digital files" card in the
+// cataloging canvas, where Esc closes the file before it leaves the focus (item 16).
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -82,8 +84,12 @@ upload(deposit, text, "notes.pdf", "application/pdf", pdf());
 upload(deposit, plate, "plate.png", "image/png", PNG);
 upload(deposit, table, "table.csv", "text/csv", "a,b\n1,2\n");
 repository("publish", deposit);
+const staffPassword = "synthetic-staff-password";
+execFileSync(binary, ["staff", "add", "--data-dir", dir, "--login", "cataloguer", "--cataloguing"], {
+  env: { ...process.env, ELZEVIR_STAFF_PASSWORD: staffPassword },
+});
 
-const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0"]);
+const server = spawn(binary, ["serve", "--data-dir", dir, "--listen", "127.0.0.1:0", "--insecure-cookies"]);
 const base = await new Promise((resolve, reject) => {
   let output = "";
   const read = chunk => {
@@ -95,6 +101,44 @@ const base = await new Promise((resolve, reject) => {
   server.stderr.on("data", read);
   server.on("exit", code => reject(new Error(`server exited ${code}: ${output}`)));
 });
+
+/** The files viewed inside the "Digital files" card of the cataloging canvas. */
+async function cardViewer(page, name) {
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", "cataloguer");
+  await page.fill("#password", staffPassword);
+  await page.click("form.login button[type=submit]");
+  await page.waitForURL(url => !url.pathname.endsWith("/login"));
+  await page.goto(`${base}/equipe/acervo?q=Synthetic`);
+  const card = page.locator(".digital-card");
+  await card.locator(".digital-files").waitFor();
+  const views = card.locator("a[data-card-viewer]");
+  assert.equal(await views.count(), 2, `${name}: the card offers "View" for the PDF and the image`);
+  const family = page.locator(".family-focus[open]");
+  assert.equal(await family.count(), 1);
+
+  // The image is drawn inside the card, the page stays, and Esc closes the file first.
+  await views.nth(1).click();
+  await page.waitForFunction(() => document.querySelector(".digital-card.viewing .digital-viewer-body img")?.naturalWidth === 1);
+  assert.match(page.url(), /\/equipe\/acervo\?q=Synthetic$/, `${name}: the canvas stays`);
+  await page.keyboard.press("Escape");
+  assert.equal(await card.evaluate(element => element.classList.contains("viewing")), false);
+  assert.equal(await card.locator(".digital-viewer-body > *").count(), 0, `${name}: a closed viewer lets go of the file`);
+  assert.equal(await family.count(), 1, `${name}: the first Esc keeps the focus`);
+
+  // The PDF is framed inside the card, from the staff route, inline and framable here only.
+  const pdfView = await views.nth(0).getAttribute("href");
+  const framed = page.waitForResponse(response => response.url() === base + pdfView);
+  await views.nth(0).click();
+  const document = await framed;
+  assert.equal(await card.locator(".digital-viewer-body iframe").getAttribute("src"), pdfView);
+  assert.match(document.headers()["content-disposition"], /^inline/);
+  assert.equal(document.headers()["x-frame-options"], "SAMEORIGIN");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  assert.equal(await family.count(), 0, `${name}: the second Esc leaves the focus`);
+  console.log(`${name}: image and PDF viewed inside the digital files card`);
+}
 
 try {
   for (const name of browsers) {
@@ -138,6 +182,7 @@ try {
       await page.waitForTimeout(300);
       assert.deepEqual(refused, [], `${name}: the browser refused nothing`);
       console.log(`${name}: image drawn in the panel, PDF framed inline`);
+      await cardViewer(page, name);
     } finally {
       await browser.close();
     }

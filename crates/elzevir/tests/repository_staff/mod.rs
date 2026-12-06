@@ -166,15 +166,22 @@ fn staff_manage_versions_while_the_server_holds_the_institution() {
     browser.sign_in("reader");
     status(&browser.request(ROOT, None), 403);
     browser.sign_in("cataloguer");
-    let lookup = format!("{ROOT}?instance=1");
-    let form = browser.request(&lookup, None);
+    // The deposit screen is reached from the Instance (deposit.md, stage 5, item 16).
+    let lookup = "/equipe/acervo/instancia/1/deposito";
+    let moved = browser.request(&format!("{ROOT}?instance=1"), None);
+    status(&moved, 308);
+    assert_eq!(moved.headers()["location"], lookup);
+    let form = browser.request(lookup, None);
     assert!(form.body().contains("Digital thesis"));
+    assert!(!form.body().contains("name=\"instance\""));
     let csrf = input(form.body(), "csrf");
-    status(&browser.change(ROOT, "bad", "instance=1"), 403);
-    let draft = browser.change(ROOT, csrf, "instance=1");
+    status(&browser.change(lookup, "bad", ""), 403);
+    let draft = browser.change(lookup, csrf, "");
     status(&draft, 303);
     let path = draft.headers()["location"].to_str().unwrap();
-    assert_eq!(browser.request(&lookup, None).headers()["location"], path);
+    assert_eq!(browser.request(lookup, None).headers()["location"], path);
+    // Starting it again opens the same deposit.
+    assert_eq!(browser.change(lookup, csrf, "").headers()["location"], path);
     let (_, deposit) = path.rsplit_once('/').unwrap();
     let public = format!("/repository/{deposit}");
     status(&browser.request(&public, None), 404);
@@ -499,4 +506,140 @@ fn bar_in_the_repository_scope(browser: &Browser) {
         .0;
     assert!(!filter.contains("hidden"), "{filter}");
     assert!(bar.contains("href=\"/equipe/acervo?f=deposit%3Aany\""));
+}
+
+#[test]
+fn the_canvas_offers_a_deposit_and_draws_its_digital_files_card() {
+    let fixture = institution();
+    accounts(fixture.path());
+    let (server, host, _) = start_http(fixture.path());
+    let mut browser = Browser::new(host);
+    browser.sign_in("cataloguer");
+    let listing = "/equipe/acervo?q=";
+    let offer = "action=\"/equipe/acervo/instancia/1/deposito\"";
+    let page = browser.request(listing, None);
+    assert!(page.body().contains(offer));
+    assert!(!page.body().contains("class=\"digital-card\""));
+    let moved = browser.request(ROOT, None);
+    status(&moved, 308);
+    assert_eq!(
+        moved.headers()["location"],
+        "/equipe/acervo?f=deposit%3Aany"
+    );
+    status(
+        &browser.request("/equipe/acervo/instancia/1/deposito/arquivos", None),
+        404,
+    );
+    // "+ Digital files" starts the draft; the card replaces the offer.
+    let csrf = input(page.body(), "csrf");
+    let draft = browser.change("/equipe/acervo/instancia/1/deposito", csrf, "");
+    let path = draft.headers()["location"].to_str().unwrap().to_owned();
+    let page = browser.request(listing, None);
+    let body = page.body();
+    assert!(!body.contains(offer));
+    let card = body
+        .split_once(
+            "<li class=\"digital-card\" data-parent=\"i1\" data-cord-label=\"digital copy\">",
+        )
+        .unwrap()
+        .1
+        .split_once("</li>")
+        .unwrap()
+        .0;
+    assert!(card.contains("Digital files</strong> <span class=\"digital-state\">Draft</span>"));
+    assert!(card.contains("hx-get=\"/equipe/acervo/instancia/1/deposito/arquivos\""));
+    let files = browser.request("/equipe/acervo/instancia/1/deposito/arquivos", None);
+    assert!(files.body().contains("No files yet"));
+    // A file with a current version shows its format, size and download address.
+    status(
+        &browser.change(
+            &path,
+            csrf,
+            "action=file&name=Full text&role=primary&access=staff",
+        ),
+        303,
+    );
+    let screen = browser.request(&path, None);
+    let file = screen
+        .body()
+        .split_once("/upload\"")
+        .unwrap()
+        .0
+        .rsplit_once("/files/")
+        .unwrap()
+        .1
+        .to_owned();
+    let upload = browser.request(
+        &format!("{path}/files/{file}/upload"),
+        Some((
+            "multipart/form-data; boundary=test",
+            &multipart(
+                csrf,
+                input(screen.body(), "operation"),
+                "0",
+                "first",
+                "\r\n--test--\r\n",
+            ),
+        )),
+    );
+    status(&upload, 303);
+    let files = browser.request("/equipe/acervo/instancia/1/deposito/arquivos", None);
+    let files = files.body();
+    assert!(files.contains("<span class=\"digital-file-label\">Full text</span>"));
+    assert!(files.contains("Primary · <span class=\"digital-file-staff\">Staff only</span>"));
+    assert!(files.contains("PDF · 5 B"), "{files}");
+    assert!(files.contains(&format!("href=\"{path}/files/{file}/download?seq=1\"")));
+    assert!(files.contains("href=\"/equipe/acervo/instancia/1/deposito\""));
+    staff_view(&browser, &path, &file, files);
+    // "New → Digital deposit" opens the catalog with a notice.
+    let bar = browser.request("/equipe/barra?escopo=acervo", None);
+    assert!(bar.body().contains("href=\"/equipe/acervo?novo=deposito\""));
+    let notice = browser.request("/equipe/acervo?novo=deposito", None);
+    assert!(
+        notice
+            .body()
+            .contains("<p class=\"catalog-notice\" role=\"status\">To start a digital deposit")
+    );
+    // A reader sees neither the offer nor the card.
+    browser.sign_in("reader");
+    let page = browser.request(listing, None);
+    assert!(!page.body().contains("digital-card") && !page.body().contains(offer));
+    drop(server);
+}
+
+/// "View" in the card asks the staff route for the file inline, which only the record page's
+/// own origin may frame, with one range honoured (deposit.md, stage 5, items 13, 14 and 16).
+fn staff_view(browser: &Browser, path: &str, file: &str, card: &str) {
+    let view = format!("{path}/files/{file}/download?seq=1&view=1");
+    assert!(card.contains(&format!(
+        "href=\"{}\" data-card-viewer=\"document\" data-label=\"Full text\"",
+        view.replace('&', "&#38;")
+    )));
+    assert!(card.contains("<div class=\"digital-viewer\" hidden>"));
+    let shown = browser.request(&view, None);
+    status(&shown, 200);
+    let header = |name: &str| shown.headers()[name].to_str().unwrap().to_owned();
+    assert_eq!(header("content-type"), "application/pdf");
+    assert!(header("content-disposition").starts_with("inline;"));
+    assert_eq!(header("x-frame-options"), "SAMEORIGIN");
+    assert!(header("content-security-policy").contains("frame-ancestors 'self'"));
+    assert_eq!(shown.body(), "first");
+    let saved = browser.request(&format!("{path}/files/{file}/download?seq=1"), None);
+    assert!(
+        saved.headers()["content-disposition"]
+            .to_str()
+            .unwrap()
+            .starts_with("attachment;")
+    );
+    assert_eq!(saved.headers()["x-frame-options"], "DENY");
+    let url = format!("{}{view}", browser.host);
+    let part = browser
+        .agent
+        .get(url)
+        .header("Cookie", &browser.session)
+        .header("Range", "bytes=1-3")
+        .call()
+        .unwrap();
+    assert_eq!(part.status(), 206);
+    assert_eq!(part.into_body().read_to_string().unwrap(), "irs");
 }

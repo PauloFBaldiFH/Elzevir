@@ -1974,6 +1974,11 @@ main:has(.content-reading) { max-width: 46rem; }
 .cover-actions form { margin: 0; }
 .cover-upload { display: flex; flex-direction: column; gap: 0.5rem; max-width: 32rem; margin-top: var(--elzevir-space); }
 .cover-first { display: flex; gap: 0.5rem; align-items: center; }
+/* "Look for covers" (covers.md, item 33): candidates side by side, each with its keep button. */
+.cover-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 1rem; list-style: none; padding: 0; }
+.cover-choice { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.875rem; }
+.cover-choice img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; background: var(--elzevir-color-border); }
+.cover-choice form { margin: 0.25rem 0 0; }
 @media (max-width: 40rem) { .record-cover > img, .record-main { width: 9rem; } }
 a.card-add { text-decoration: none; display: inline-flex; align-items: center; }
 /* Staff sign-in (appearance.md, item 14): the brand row alone, then a card that greets the
@@ -2005,25 +2010,76 @@ main:has(.staff-welcome) { max-width: 31rem; padding-top: clamp(20px, 5vh, 56px)
 /* Only the counts of the chosen rule are shown; the server reads only those. */
 .serial-rule:has(input[value=irregular]:checked) .content-fields { display: none; }
 .serial-rule:has(input[value=per-unit]:checked) .serial-every, .serial-rule:has(input[value=every]:checked) .serial-per-unit { display: none; }
+
+/* The "Digital files" card of an Instance in the canvas (deposit.md, stage 5, item 16): a
+   deposit sits beside the physical items, joined to its Instance by its own cord. */
+.digital-card {
+  position: relative; z-index: 3;
+  display: flex; flex-direction: column; gap: 6px; min-width: 0;
+  padding: 8px 10px;
+  border: 1.5px solid var(--inst-border, var(--hub-border)); border-radius: 10px;
+  background: var(--card-bg); color: var(--text-main);
+  box-shadow: 0 2px 5px rgba(15, 23, 42, 0.04);
+  font-size: 0.75rem;
+}
+.digital-card-head { display: flex; align-items: center; gap: 6px; }
+.digital-card-head .badge-icon { flex: none; width: 16px; height: 16px; color: var(--inst-accent, var(--text-muted)); }
+.digital-state { margin-left: auto; padding: 1px 8px; border-radius: 999px; background: var(--hub-bg); color: var(--text-muted); font-weight: 600; }
+.digital-card-body { display: flex; flex-direction: column; gap: 6px; }
+.digital-files { list-style: none; display: flex; flex-direction: column; gap: 6px; padding: 0; margin: 0; }
+.digital-file { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; padding-top: 6px; border-top: 1px solid var(--hub-border); }
+.digital-file-label { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.digital-file-meta { grid-column: 1; color: var(--text-muted); }
+.digital-file-meta .badge-icon { width: 13px; height: 13px; margin-right: 4px; vertical-align: -2px; }
+.digital-file-staff { color: var(--text-main); font-weight: 600; }
+.digital-file-actions { grid-column: 2; grid-row: 1 / span 3; align-self: center; display: flex; gap: 10px; font-weight: 600; white-space: nowrap; }
+/* "View" shows the file inside the card, which grows like the item grid (interface §5.1). */
+.digital-viewer { display: flex; flex-direction: column; gap: 6px; }
+.digital-viewer[hidden] { display: none; }
+.digital-viewer-head { display: flex; align-items: center; gap: 8px; }
+.digital-viewer-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.digital-viewer-body { display: grid; place-items: center; height: max(20rem, calc(100dvh - 14rem)); border-radius: 8px; background: var(--hub-bg); overflow: hidden; }
+.digital-viewer-body iframe { width: 100%; height: 100%; border: 0; }
+.digital-viewer-body img { max-width: 100%; max-height: calc(100dvh - 14rem); object-fit: contain; }
+/* A picture takes its own height; a PDF frame takes the window's. */
+.digital-viewer-body:has(> img) { height: auto; }
+.digital-card.viewing .digital-files { display: none; }
+.digital-manage { align-self: flex-start; margin-left: 0; }
+.digital-offer { display: contents; }
+.catalog-notice { margin: 0 0 12px; padding: 10px 14px; border: 1px solid var(--hub-border); border-radius: 10px; background: var(--hub-bg); }
 /* Serial numbering patterns (docs/specs/serials/frequencies-and-patterns.md, item 18). */
 .serial-admin textarea { font-family: inherit; font-size: inherit; }
-.serial-builder { margin: 10px 0 0; padding: 10px 14px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 8px; min-width: 0; }
+.serial-builder { margin: 10px 0 0; padding: 10px 14px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 10px; min-width: 0; }
 .serial-builder legend { font-weight: 600; padding: 0 4px; }
-.serial-builder > .form-hint { margin: 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
-.serial-builder-head, .serial-part { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 8px; }
-.serial-builder-head { font-size: 0.85rem; font-weight: 600; }
-.serial-part label { display: block; min-width: 0; }
-.serial-part input, .serial-part select, .serial-tail input { width: 100%; box-sizing: border-box; }
-.serial-tail { display: grid; gap: 3px; font-size: 0.85rem; font-weight: 600; max-width: calc((100% - 8px) * 1 / 2.4); }
-.serial-formula-line { margin: 2px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
-.serial-formula-line code { color: var(--elzevir-color-text); }
-@media (max-width: 560px) { .serial-tail { max-width: none; } }
-.serial-counters { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 10px; margin-top: 12px; }
-.serial-counter { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 8px; align-content: start; min-width: 0; }
-.serial-counter legend { font-weight: 600; padding: 0 4px; }
-.serial-counter label { display: grid; gap: 3px; font-size: 0.85rem; font-weight: 600; }
-.serial-counter input, .serial-counter select { width: 100%; box-sizing: border-box; }
-.serial-counter .codes-alert { margin: 0; font-size: 0.85rem; }
+.serial-builder .form-hint { margin: 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.serial-builder > .muted { margin: 0; }
+.serial-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: serial-part; }
+.serial-part { counter-increment: serial-part; padding: 8px 12px 12px; border: 1px solid var(--elzevir-color-border); border-left: 4px solid var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-surface); display: grid; gap: 8px; min-width: 0; }
+.serial-part-counter { border-left-color: var(--elzevir-color-primary); }
+.serial-part-date { border-left-color: var(--elzevir-tone-circulation); }
+.serial-part-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.serial-part-kind { font-weight: 600; font-size: 0.9rem; }
+.serial-part-kind::before { content: counter(serial-part) ". "; color: var(--elzevir-color-muted); }
+.serial-part-tools { display: inline-flex; gap: 4px; }
+.serial-part-tools .icon-btn { width: 30px; height: 30px; font-size: 0.95rem; }
+.serial-part-field { display: grid; gap: 3px; font-size: 0.85rem; font-weight: 600; max-width: 22rem; }
+.serial-part-field input, .serial-part-field select { width: 100%; box-sizing: border-box; }
+@media (min-width: 640px) {
+  .serial-part-text, .serial-part-date { grid-template-columns: 12rem minmax(0, 22rem) 1fr; align-items: center; column-gap: 12px; padding-top: 8px; }
+  .serial-part-text .serial-part-head, .serial-part-date .serial-part-head { display: contents; }
+  .serial-part-text .serial-part-tools, .serial-part-date .serial-part-tools { grid-column: 3; grid-row: 1; justify-self: end; }
+  .serial-part-text .serial-part-field, .serial-part-date .serial-part-field { grid-column: 2; grid-row: 1; }
+  .serial-part-text .serial-part-label, .serial-part-date .serial-part-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.serial-part-repeat { margin: 0; color: var(--elzevir-color-muted); }
+.serial-counter-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 8px; }
+.serial-counter-fields label { display: grid; gap: 3px; font-size: 0.85rem; font-weight: 600; min-width: 0; }
+.serial-counter-fields input, .serial-counter-fields select { width: 100%; box-sizing: border-box; }
+.serial-part .codes-alert { margin: 0; font-size: 0.85rem; }
+.serial-part-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.serial-part-add .form-hint { margin-right: 4px; }
+.serial-issues { margin: 4px 0 0; padding-left: 1.4rem; display: grid; gap: 2px; }
+.serial-issues li.serial-sample-text { font-size: 1.15rem; font-weight: 600; }
 #serial-counter-hint { margin: 4px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
 .serial-sample-box { margin-top: 14px; padding: 12px 16px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-surface); }
 .serial-sample-box h2 { margin: 0 0 4px; }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Cataloguer-only interface for a single institution.
+mod canvas;
 mod transfer;
 use crate::{AppState, render, security::tokens_match, staff::current_session};
 use axum::{
@@ -10,6 +11,7 @@ use axum::{
     response::{IntoResponse, Redirect, Response},
     routing::{get, post},
 };
+pub(crate) use canvas::{deposit_states, state_key};
 use elzevir_app::repository as r;
 use elzevir_web_templates::{StaffDeposit, StaffDepositFile};
 use serde::Deserialize;
@@ -97,7 +99,15 @@ fn csrf(expected: &str, supplied: &str) -> Result<(), Failure> {
 pub(super) fn routes(state: &AppState) -> Router<AppState> {
     let inner = Arc::clone(&state.inner);
     Router::new()
-        .route(ROOT, get(home).post(draft))
+        .route(ROOT, get(canvas::moved).post(draft))
+        .route(
+            "/equipe/acervo/instancia/{instance}/deposito",
+            get(canvas::show).post(canvas::start),
+        )
+        .route(
+            "/equipe/acervo/instancia/{instance}/deposito/arquivos",
+            get(canvas::card),
+        )
         .route("/equipe/repositorio/{deposit}", get(view).post(change))
         .route(
             "/equipe/repositorio/{deposit}/files/{file}/upload",
@@ -128,39 +138,20 @@ pub(super) fn routes(state: &AppState) -> Router<AppState> {
 fn redirect(id: r::DepositId) -> Response {
     Redirect::to(&format!("{ROOT}/{:032x}", id.0)).into_response()
 }
+/// The message key of a file's role.
+const fn role_key(role: r::FileRole) -> &'static str {
+    match role {
+        r::FileRole::Primary => "desk-primary",
+        r::FileRole::Supplement => "desk-supplement",
+        r::FileRole::Administrative => "desk-administrative",
+        r::FileRole::Label => "desk-label",
+    }
+}
 #[derive(Default, Deserialize)]
 struct Lookup {
     instance: Option<i64>,
     #[serde(default)]
     filter: String,
-}
-async fn home(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Query(q): Query<Lookup>,
-) -> Result<Response, Failure> {
-    let (desk, actor, token) = authorized(&state, &headers)?;
-    let title = if let Some(instance) = q.instance {
-        let target = work(move || desk.port.find(actor, r::InstanceId(instance))).await?;
-        if let Some(id) = target.deposit {
-            return Ok(redirect(id));
-        }
-        target.title
-    } else {
-        String::new()
-    };
-    Ok(render(&StaffDeposit {
-        t: &state.inner.i18n,
-        csrf: token,
-        instance: q.instance,
-        title,
-        opac_hidden: false,
-        id: None,
-        state_key: "",
-        files: vec![],
-        collections: vec![],
-        filter: String::new(),
-    }))
 }
 #[derive(Deserialize)]
 struct Draft {
@@ -191,11 +182,7 @@ async fn view(
     }
     let filter = q.filter.clone();
     let data = work(move || desk.port.view(actor, deposit, &filter)).await?;
-    let state_key = match data.deposit.state {
-        r::DepositState::Draft => "desk-draft",
-        r::DepositState::Published => "desk-published",
-        r::DepositState::Withdrawn => "desk-withdrawn",
-    };
+    let state_key = state_key(data.deposit.state);
     let files = data
         .deposit
         .files
@@ -204,12 +191,7 @@ async fn view(
             Ok(StaffDepositFile {
                 id: format!("{:032x}", f.description.id.0),
                 label: f.description.label,
-                role: match f.description.role {
-                    r::FileRole::Primary => "desk-primary",
-                    r::FileRole::Supplement => "desk-supplement",
-                    r::FileRole::Administrative => "desk-administrative",
-                    r::FileRole::Label => "desk-label",
-                },
+                role: role_key(f.description.role),
                 restricted: f.description.access == r::FileAccess::Staff,
                 current: f.current.map_or(0, |r| r.version.seq),
                 last: f.last_seq,

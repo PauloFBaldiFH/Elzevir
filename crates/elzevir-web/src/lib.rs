@@ -25,6 +25,7 @@ mod citation;
 mod content_media;
 mod contents;
 mod contents_shown;
+mod cover_choices;
 mod covers;
 mod creating;
 mod credit_receipt;
@@ -218,6 +219,8 @@ pub struct AppState {
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     covers: Option<Arc<dyn elzevir_app::covers::CoverLibrary>>,
+    /// The network for "Look for covers" (covers.md, item 33).
+    cover_finder: Option<Arc<dyn elzevir_app::cover_lookup::search::choices::CoverFinder>>,
     /// The page security policy: images only from the server and from the hosts of the
     /// outside cover sources that are on (covers.md, item 12).
     policy: axum::http::HeaderValue,
@@ -286,6 +289,7 @@ impl AppState {
             suggestions: None,
             suggestion_settings: None,
             covers: None,
+            cover_finder: None,
             policy: security::policy(&config.cover_hosts),
             appearance: None,
             serials: None,
@@ -498,6 +502,17 @@ impl AppState {
     #[must_use]
     pub fn with_covers(mut self, covers: Arc<dyn elzevir_app::covers::CoverLibrary>) -> Self {
         self.covers = Some(covers);
+        self
+    }
+
+    /// Connects the network "Look for covers" asks (docs/specs/catalog/covers.md, item
+    /// 33). Without it the covers page offers no search and its route answers 404.
+    #[must_use]
+    pub fn with_cover_finder(
+        mut self,
+        finder: Arc<dyn elzevir_app::cover_lookup::search::choices::CoverFinder>,
+    ) -> Self {
+        self.cover_finder = Some(finder);
         self
     }
 
@@ -963,6 +978,10 @@ fn content_routes() -> Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(
                     covers::MAX_COVER_UPLOAD,
                 )),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/capas/procurar",
+            get(cover_choices::look).post(cover_choices::choose),
         )
         .route(
             "/equipe/acervo/instancia/{id}/capas/endereco/remover",
