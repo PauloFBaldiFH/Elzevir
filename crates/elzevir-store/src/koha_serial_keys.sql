@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 125: kinds 9 and 10 of `koha_keys`: a serial frequency by `subscription_frequencies.id`
+-- 126: kinds 9 and 10 of `koha_keys`: a serial frequency by `subscription_frequencies.id`
 -- and a numbering pattern by `subscription_numberpatterns.id`, so subscriptions find
 -- them and switching again finds the rows it brought
 -- (docs/specs/serials/frequencies-and-patterns.md, items 21 and 25).
