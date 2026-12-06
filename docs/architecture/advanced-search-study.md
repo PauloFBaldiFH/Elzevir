@@ -68,10 +68,11 @@ These counts decide which filters are worth building first. They come from `koha
 
 ### 3.1 One search, two doors
 
-1. **Catalog screen:** an "Advanced search" toggle at the end of the search row opens a panel directly below it, above the strip. The rows start from what the box holds: text in the box becomes the first row ("Any field").
-2. **Filter icon in the bar** (staff and OPAC): on the catalog screen it opens and closes the same panel. On any other page it goes to the catalog screen with the panel open (`/equipe/acervo?avancada=1`, `/search?avancada=1`). It is enabled only in the Catalog scope; in the Patrons and Check-in scopes it stays disabled until those scopes have their own filters.
-3. **After a search** the panel folds away and the strip shows one chip per row and per filter ("Title: dom casmurro", "Year: 1950–1970", "Language: Portuguese or Spanish"), each removable, plus "Edit advanced search," which reopens the panel filled in.
-4. **The URL is the state.** Every row, filter and sort travels in the query string, so back, reload, bookmarks and shared links work, and the panel works without JavaScript (interface §22 item 10). Script only adds rows beyond the default three, updates the live count and handles shortcuts.
+1. **One search box (Paulo, 2026-12-06).** On the catalog screen the header bar is the only text box: the catalog's own second search row goes, and the bar carries "Search" and "Advanced search" (`Alt+K`). The row below the bar keeps only the view toggles (Authorities, Hub, Zoom). The bar's text **is** the panel's first row, in both directions: typing in either changes both, and when that row's field is not "Any field" the bar names it ("in Title"). The panel opens directly below, above the strip.
+2. **Filter icon in the bar** (staff and OPAC): it is the "Advanced search" control. On the catalog screen it opens and closes the panel. On any other page it goes to the catalog screen with the panel open (`/equipe/acervo?avancada=1`, `/search?avancada=1`). It is enabled only in the Catalog scope; in the Patrons and Check-in scopes it stays disabled until those scopes have their own filters.
+3. **One state, everything drawn from it (Paulo, 2026-12-06).** The panel's state (rows with operator, field, mode and text; every filter group; ranges; sort) is the only source of truth. The chips below the panel, the expression preview beside the rows, the family count in the panel and in the strip, the group badges and the per-value counts are all computed from that state; none keeps a copy. Any change in the panel (text, operator, field, mode, checkbox, select, range) updates chips and preview at once, and the count as soon as the server answers (§6.1). Removing a chip with its `×` changes the state: the matching checkbox is unchecked, the range or select is cleared, a row after the first is removed, the first row is emptied together with the bar, and preview and count follow. Chips are live whether the panel is open or folded.
+4. **The list moves only on "Search."** `Enter` in any text field of the bar or the panel, or the "Search" button, runs the search and folds the panel. While the state differs from the search the list shows, the strip says so ("the list below is from the previous search").
+5. **The URL is the state.** Every row, filter and sort travels in the query string, so back, reload, bookmarks and shared links work, and the panel works without JavaScript (interface §22 item 10). Script only adds rows beyond the default three, updates the live count and handles shortcuts.
 
 ### 3.2 Search rows
 
@@ -211,8 +212,8 @@ The OPAC never offers barcode, inventory number, record number, item status, acq
 ### 6.1 Desktop (staff, catalog screen)
 
 ```text
-┌ Catalog ─[ Title, author, ISBN or subject…                    ](⧩)(🔍)┐   ← bar; ⧩ = filter icon
-[ Title, author, subject, ISBN, call number, barcode       ] [Search] [Advanced ▾] …
+┌ Catalog ─[ dom casmurro                     in Title ][⧩ Advanced search Alt+K][Search]┐  ← the only text box
+[✓ Authorities] [✓ Hub] [Zoom Alt+Z]
 ┌ Advanced search ─────────────────────────────────────────────────────────────────┐
 │ Search for                                                                        │
 │        [Title          ▾] [All words  ▾] [dom casmurro                      ] ✕   │
@@ -239,7 +240,7 @@ The OPAC never offers barcode, inventory number, record number, item status, acq
 - `Enter` in any field searches. `Esc` closes the panel and returns focus to the search box; a filled panel is not cleared by closing (interface §20 item 11: pending edits are never discarded silently). `Alt+K` opens and closes the panel from anywhere: it is not among the shortcuts taken or reserved in interface §22 item 6, and unlike `Alt+F`, `Alt+E`, `Alt+V`, `Alt+S`, `Alt+B`, `Alt+T` and `Alt+H` it opens no browser menu in Firefox on Windows.
 - The live count asks the server for the family total (no rows) 300 ms after the last change, with HTMX. Without script, the count appears after "Search."
 - Colors follow the catalog domain (teal) in light and dark (interface §22 item 8).
-- Static mockups of this layout (desktop and phone, dark theme) are attached to the pull request thread; they are illustrations, not screenshots of the binary.
+- An interactive prototype of this section (one HTML file over a generated fictional catalog, desktop and phone) and its screenshots are attached to the pull request thread; they are illustrations, not the binary. A Playwright script checks the rules of §3.1 items 1 to 4 on it: one visible text box, bar and first row in step, chip `×` unchecking or clearing the panel control, preview and count recomputed after each change, `Esc` keeping the state, `Enter` searching.
 
 ### 6.2 Phone (390 px)
 
