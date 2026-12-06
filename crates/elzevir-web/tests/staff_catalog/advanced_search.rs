@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The advanced search in the catalog listing: the year range, the rows, the sort and the
+//! panel (docs/specs/catalog/advanced-search.md).
+
+use super::*;
+
+#[tokio::test]
+async fn a_year_range_in_the_address_becomes_one_chip_and_stays_in_every_link() {
+    let app = app();
+    let session = signed_in(&app).await;
+    // Swapped ends are read in order; the range alone searches.
+    let ranged = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?q=&f=language%3Apor&year_from=1970&year_to=1950",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(ranged.contains("One record found"));
+    // The chip names the range, and its link drops only the range.
+    assert!(ranged.contains(
+        r#"<a class="chip chip-filter" href="/equipe/acervo?q=&#38;f=language%3Apor" title="Remove this filter">Years: 1950–1970"#
+    ));
+    // The form keeps the range for the next search.
+    assert!(ranged.contains(r#"<input type="hidden" name="year_from" value="1950">"#));
+    assert!(ranged.contains(r#"<input type="hidden" name="year_to" value="1970">"#));
+    // Another value of the same facet adds to the OR group and keeps the range.
+    assert!(ranged.contains(
+        r#"href="/equipe/acervo?q=&#38;f=language%3Apor&#38;f=language%3Aeng&#38;year_from=1950&#38;year_to=1970""#
+    ));
+    // An open end reads as "from"; a value that is not a year is ignored.
+    let open = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?q=&year_from=1950&year_to=19x0",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(open.contains("Years: from 1950"));
+    assert!(!open.contains(r#"<input type="hidden" name="year_to""#));
+}
+
+#[tokio::test]
+async fn advanced_rows_in_the_address_search_and_show_as_chips() {
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?q=machado&in=author&q2=contos&op2=or&f=language%3Apor",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(page.contains("One record found"));
+    // The box shows row 1's text; the form keeps its field and the later rows.
+    assert!(page.contains(r#"<input id="q" name="q" type="search" value="machado""#));
+    assert!(page.contains(r#"<input type="hidden" name="in" value="author">"#));
+    assert!(page.contains(r#"<input type="hidden" name="op2" value="or">"#));
+    assert!(page.contains(r#"<input type="hidden" name="q2" value="contos">"#));
+    // Each row the box does not show is a chip that drops it.
+    assert!(page.contains(
+        r#"<a class="chip chip-filter" href="/equipe/acervo?q=machado&#38;in=author&#38;f=language%3Apor" title="Remove this filter">Any field: or contos"#
+    ));
+    assert!(page.contains(">Author: machado <span"));
+    // A filter link keeps the rows.
+    assert!(page.contains(
+        r#"href="/equipe/acervo?q=machado&#38;in=author&#38;in2=any&#38;m2=all&#38;op2=or&#38;q2=contos""#
+    ));
+}
+
+#[tokio::test]
+async fn a_sort_in_the_address_is_kept_by_the_form_and_the_links() {
+    let app = app();
+    let session = signed_in(&app).await;
+    let sorted = |uri: &'static str| {
+        let app = app.clone();
+        let session = session.clone();
+        async move { body(send(&app, get(uri, Some(&session), None)).await).await }
+    };
+    let page = sorted("/equipe/acervo?q=&f=language%3Apor&sort=date").await;
+    assert!(page.contains(r#"<input type="hidden" name="sort" value="date">"#));
+    assert!(page.contains(r#"href="/equipe/acervo?q=&#38;sort=date" title="Remove this filter""#));
+    // An unknown order is the default and is not carried.
+    let unknown = sorted("/equipe/acervo?q=&f=language%3Apor&sort=price").await;
+    assert!(!unknown.contains(r#"<input type="hidden" name="sort""#));
+}
+
+#[tokio::test]
+async fn the_advanced_panel_holds_the_search_shown_and_opens_when_asked() {
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = |uri: &'static str| {
+        let app = app.clone();
+        let session = session.clone();
+        async move { body(send(&app, get(uri, Some(&session), None)).await).await }
+    };
+    let open = page(
+        "/equipe/acervo?advanced=1&q=machado&in=author&q2=contos&op2=or&f=language%3Apor&f=genre%3ANovels&year_from=1950&sort=date",
+    )
+    .await;
+    assert!(open.contains(
+        r#"<section class="advanced-panel" id="advanced-panel" aria-labelledby="advanced-title">"#
+    ));
+    // Row 1 holds the box's text and field; row 2 its operator; row 3 is empty.
+    assert!(open.contains(r#"<option value="author" selected>Author</option>"#));
+    assert!(open.contains(r#"<option value="or" selected>or</option>"#));
+    assert!(open.contains(r#"name="q" value="machado""#));
+    assert!(open.contains(r#"name="q2" value="contos""#));
+    assert!(open.contains(r#"name="q3" value="""#));
+    // Its groups check the filters shown; a facet without a group stays hidden.
+    assert!(
+        open.contains(
+            r#"<input type="checkbox" name="f" value="language:por" checked> Portuguese"#
+        )
+    );
+    assert!(open.contains(r#"<input type="hidden" name="f" value="genre:Novels">"#));
+    assert!(
+        open.contains(r#"name="year_from" min="1000" max="2999" inputmode="numeric" value="1950""#)
+    );
+    assert!(open.contains(r#"<option value="date" selected>Newest first</option>"#));
+    // Close keeps the search; Clear empties the panel and keeps it open.
+    assert!(open.contains(r#"<a class="advanced-close" href="/equipe/acervo?q=machado&#38;in=author&#38;in2=any&#38;m2=all&#38;op2=or&#38;q2=contos&#38;f=language%3Apor&#38;f=genre%3ANovels&#38;year_from=1950&#38;sort=date">"#));
+    assert!(open.contains(r#"<a class="advanced-clear" href="/equipe/acervo?q=&#38;advanced=1">"#));
+    // Without `advanced=1` the panel is there, closed.
+    let closed = page("/equipe/acervo?q=machado").await;
+    assert!(closed.contains(r#"aria-labelledby="advanced-title" hidden>"#));
+}

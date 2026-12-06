@@ -32,6 +32,13 @@ impl StaffBar<'_> {
         self.scopes.iter().find(|scope| scope.selected)
     }
 
+    /// Whether the Catalog scope is selected, which enables the advanced search button
+    /// (docs/specs/catalog/advanced-search.md, item 13).
+    #[must_use]
+    pub fn catalog_selected(&self) -> bool {
+        self.selected().is_some_and(|scope| scope.key == "acervo")
+    }
+
     /// The hint key of the selected scope, for the search box placeholder.
     #[must_use]
     pub fn hint_key(&self) -> &'static str {

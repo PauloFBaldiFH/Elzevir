@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The advanced search panel of the staff catalog (docs/specs/catalog/advanced-search.md,
+//! items 13, 14 and 17): one form with the rows, the filter groups, the year range and the
+//! sort, which searches everything it holds.
+
+use crate::I18n;
+
+/// The panel, filled from the search shown.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AdvancedPanel {
+    /// Whether it opens shown (`advanced=1` in the address).
+    pub open: bool,
+    /// The rows: row 1 and the later rows, then empty rows up to three.
+    pub rows: Vec<PanelRow>,
+    /// The fields a row may search.
+    pub fields: Vec<PanelChoice>,
+    /// The match modes.
+    pub modes: Vec<PanelChoice>,
+    /// The operators of rows 2 on.
+    pub operators: Vec<PanelChoice>,
+    /// The filter groups with their values and counts.
+    pub groups: Vec<PanelGroup>,
+    /// Filters of facets the panel has no group for, kept as hidden fields.
+    pub hidden: Vec<(String, String)>,
+    /// The range's start as typed back, empty when open.
+    pub year_from: String,
+    /// The range's end as typed back, empty when open.
+    pub year_to: String,
+    /// The orders, the first being the default.
+    pub sorts: Vec<PanelChoice>,
+    /// The order chosen, empty for the default.
+    pub sort: &'static str,
+    /// Families the search shown matches.
+    pub families: Option<usize>,
+    /// The panel emptied and open.
+    pub clear_url: String,
+    /// The search shown, with the panel closed.
+    pub close_url: String,
+}
+
+impl AdvancedPanel {
+    /// The families the search shown matches, as the panel's count says it.
+    #[must_use]
+    pub fn families_text(&self, t: &I18n) -> Option<String> {
+        self.families.map(|families| {
+            t.get_numbers(
+                "facet-families",
+                &[("count", u64::try_from(families).unwrap_or(u64::MAX))],
+            )
+        })
+    }
+}
+
+/// One option of a select: its value and the message key of its label.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PanelChoice {
+    /// The value sent.
+    pub value: &'static str,
+    /// The message key of its label.
+    pub label_key: &'static str,
+}
+
+/// One row as the panel shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PanelRow {
+    /// The parameter suffix: empty for row 1, else its number from 2.
+    pub suffix: String,
+    /// The operator's name (unused on row 1).
+    pub operator: &'static str,
+    /// The field's name.
+    pub field: &'static str,
+    /// The mode's name.
+    pub mode: &'static str,
+    /// The text.
+    pub text: String,
+}
+
+impl PanelRow {
+    /// Whether this is row 1, which has no operator.
+    #[must_use]
+    pub fn is_first(&self) -> bool {
+        self.suffix.is_empty()
+    }
+}
+
+/// One filter group: a facet's values as checkboxes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PanelGroup {
+    /// The facet's name.
+    pub name: &'static str,
+    /// The message key of its title.
+    pub title_key: &'static str,
+    /// Its values.
+    pub options: Vec<PanelOption>,
+}
+
+/// One value of a group.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PanelOption {
+    /// The filter as sent, `facet:value`.
+    pub value: String,
+    /// The value, named.
+    pub label: String,
+    /// Families that have it, counted without the group's own filters.
+    pub families: usize,
+    /// Whether it is chosen.
+    pub checked: bool,
+}

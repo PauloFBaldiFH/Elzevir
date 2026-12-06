@@ -45,6 +45,7 @@ pub struct RepositoryPage<'a> {
     /// Escaped labels and canonical version URLs.
     pub files: Vec<(String, String)>,
 }
+mod advanced_panel;
 mod staff_repository;
 pub use staff_repository::{StaffDeposit, StaffDepositFile};
 mod board;
@@ -77,6 +78,7 @@ mod staff_registries;
 mod staff_reports;
 mod staff_transfers;
 
+pub use advanced_panel::{AdvancedPanel, PanelChoice, PanelGroup, PanelOption, PanelRow};
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
     ContentChoice, ContentPreview, ContentRow, NewsCard, OpacContentPage, OpacNewsList, PageLink,

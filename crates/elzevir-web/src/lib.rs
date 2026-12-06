@@ -6,6 +6,7 @@
 //! `elzevir-app` ports; it never opens the database.
 
 mod access;
+mod advanced_panel;
 mod api;
 mod assets;
 mod authorities;

@@ -19,6 +19,7 @@
   </div>
   {% include "zoom_toggle.html" %}
 </div>
+{% if let Some(strip) = strip %}{% if let Some(panel) = strip.panel %}{% include "staff_advanced_panel.html" %}{% endif %}{% endif %}
 <nav class="trail" aria-label="{{ t.get("staff-catalog-focus-label") }}" hidden><span>{{ t.get("staff-catalog-title") }}</span> › <strong class="trail-family"></strong> <span class="trail-level" hidden></span></nav>
 <div class="selection-bar" role="region" aria-label="{{ t.get("selection-label") }}" hidden>
   <span>{{ t.get("selection-count") }} <strong class="selection-count">0</strong></span>
