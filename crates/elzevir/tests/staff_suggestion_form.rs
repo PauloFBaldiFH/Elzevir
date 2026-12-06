@@ -382,7 +382,11 @@ fn the_staff_change_status_archive_and_delete_selected_rows() {
     );
     let ids = row_ids(&pending);
     assert_eq!(ids.len(), 2, "{pending}");
-    let selected: String = ids.iter().map(|id| format!("&id={id}")).collect();
+    let selected = ids
+        .iter()
+        .map(|id| format!("&id={id}"))
+        .collect::<Vec<_>>()
+        .concat();
 
     let change = |body: &str| post(address, WORKLIST, &buyer, &format!("csrf={token}{body}"));
     assert_status(
