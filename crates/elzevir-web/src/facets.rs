@@ -145,11 +145,16 @@ pub(crate) const STAFF_LISTING: &str = "/equipe/acervo";
 /// The OPAC's search (docs/specs/catalog/advanced-search.md, item 35).
 pub(crate) const OPAC_SEARCH: &str = "/search";
 
+/// The OPAC's search in the Repository scope, whose links keep the scope
+/// (docs/specs/repository/deposit.md, stage 5, item 22).
+pub(crate) const OPAC_REPOSITORY: &str = "/search?escopo=repositorios";
+
 /// What a listing asks: the search box's text, the advanced rows, the filters and the
 /// range (docs/specs/catalog/advanced-search.md, items 5 and 6).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Asked<'a> {
-    /// The address of the search: [`STAFF_LISTING`] or [`OPAC_SEARCH`].
+    /// The address of the search: [`STAFF_LISTING`], [`OPAC_SEARCH`] or
+    /// [`OPAC_REPOSITORY`].
     pub(crate) path: &'static str,
     /// The search box's text, `q` (row 1's text).
     pub(crate) query: &'a str,
@@ -188,7 +193,9 @@ impl Asked<'_> {
 
     /// The search's address, with every parameter.
     pub(crate) fn url(&self) -> String {
-        let mut url = format!("{}?q={}", self.path, url_encode(self.query));
+        // The Repository scope's address already has its scope.
+        let joint = if self.path.contains('?') { '&' } else { '?' };
+        let mut url = format!("{}{joint}q={}", self.path, url_encode(self.query));
         for (name, value) in self.kept() {
             url.push('&');
             url.push_str(&name);
