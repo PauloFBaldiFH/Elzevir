@@ -97,7 +97,7 @@ pub(super) fn snapshot(c: &Connection, deposit: r::DepositId) -> r::Result<(r::D
     let mut files = c
         .prepare(
             "SELECT id,label,role,access,current_seq,
-        coalesce((SELECT max(seq) FROM repo_versions WHERE file_id=f.id),0)
+        coalesce((SELECT max(seq) FROM repo_versions WHERE file_id=f.id),0),position
         FROM repo_files f WHERE deposit_id=?1",
         )
         .map_err(db)?;
@@ -135,6 +135,8 @@ pub(super) fn snapshot(c: &Connection, deposit: r::DepositId) -> r::Result<(r::D
                 current: seq
                     .map(|seq| receipt(c, r::VersionRef { deposit, file, seq }))
                     .transpose()?,
+                position: u32::try_from(row.get::<_, i64>(6).map_err(db)?)
+                    .map_err(|_| r::RepositoryError::Unavailable)?,
             },
         );
     }
@@ -381,6 +383,18 @@ fn desk_instance(conn: &Connection, instance: r::InstanceId) -> r::Result<r::Des
     .ok_or(r::RepositoryError::InstanceNotFound)
 }
 
+/// Whether the Instance carries the class `Print` (bibframe-completo.md, item 10h; an
+/// Instance is subject kind 3).
+fn described_as_print(conn: &Connection, instance: r::InstanceId) -> r::Result<bool> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM entity_classes c JOIN ontology_names n ON n.id=c.class
+         WHERE c.subject_kind=3 AND c.subject_id=?1 AND n.name='Print')",
+        [instance.0],
+        |row| row.get(0),
+    )
+    .map_err(db)
+}
+
 /// Every version of a deposit's files, newest first within each file, with who uploaded
 /// it (stage 5, item 19).
 fn desk_versions(conn: &Connection, deposit: r::DepositId) -> r::Result<Vec<r::DeskVersion>> {
@@ -448,6 +462,7 @@ impl MetadataStore {
             let collections = rows.collect::<rusqlite::Result<_>>().map_err(db)?;
             Ok(r::DeskView {
                 versions: desk_versions(&tx, deposit_id)?,
+                print: described_as_print(&tx, deposit.instance)?,
                 deposit,
                 title,
                 opac_visible,

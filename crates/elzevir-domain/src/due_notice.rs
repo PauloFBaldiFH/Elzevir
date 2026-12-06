@@ -95,7 +95,8 @@ impl DueNotice {
 /// A patron's or a category's message preferences; `None` is no message.
 ///
 /// Koha: `borrower_message_preferences` for `Advance_Notice`, `Item_Due`, `Auto_Renewals`,
-/// `Hold_Filled`, `Item_Checkout` and `Item_Check_in`.
+/// `Hold_Filled`, `Item_Checkout` and `Item_Check_in`; Koha has no preference for the
+/// suggestion letters, which it sends by e-mail to every reader (`ModSuggestion`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DueNotices {
     /// Before the due date.
@@ -115,6 +116,10 @@ pub struct DueNotices {
     /// A check-in; never a digest.
     #[serde(default)]
     pub checkin: Option<DueNotice>,
+    /// The library's answer to a purchase suggestion: accepted, declined, ordered or
+    /// available (docs/specs/acquisitions/suggestions.md, item 24); never a digest.
+    #[serde(default)]
+    pub suggestion: Option<DueNotice>,
 }
 
 /// Why preferences are refused.
@@ -123,8 +128,8 @@ pub enum DueNoticesError {
     /// Days before the due date outside 1 to [`MAX_DAYS_BEFORE`].
     #[error("the days before the due date are 1 to 30")]
     Days,
-    /// A digest of the checkout or check-in message, which has none.
-    #[error("the checkout and check-in messages have no digest")]
+    /// A digest of the checkout, check-in or suggestion message, which have none.
+    #[error("the checkout, check-in and suggestion messages have no digest")]
     Digest,
 }
 
@@ -133,7 +138,7 @@ pub enum DueNoticesError {
 /// # Errors
 ///
 /// [`DueNoticesError::Days`] for days outside 1 to [`MAX_DAYS_BEFORE`], and
-/// [`DueNoticesError::Digest`] for a digest of the checkout or check-in. A preference
+/// [`DueNoticesError::Digest`] for a digest of the checkout, check-in or suggestion. A preference
 /// without a transport is dropped, as no preference.
 pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
     if let Some(AdvanceNotice { days, .. }) = notices.advance
@@ -141,7 +146,7 @@ pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
     {
         return Err(DueNoticesError::Days);
     }
-    if [notices.checkout, notices.checkin]
+    if [notices.checkout, notices.checkin, notices.suggestion]
         .iter()
         .flatten()
         .any(|notice| notice.digest)
@@ -155,6 +160,7 @@ pub fn checked(mut notices: DueNotices) -> Result<DueNotices, DueNoticesError> {
         &mut notices.hold,
         &mut notices.checkout,
         &mut notices.checkin,
+        &mut notices.suggestion,
     ] {
         *notice = notice.filter(|notice| notice.by.any());
     }

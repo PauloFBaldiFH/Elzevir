@@ -77,6 +77,12 @@ impl RecordSource for Empty {
     ) -> Result<Vec<elzevir_app::covers::CoverId>, CatalogReadError> {
         Ok(Vec::new())
     }
+    fn deposit(
+        &self,
+        _instance: InstanceId,
+    ) -> Result<Option<elzevir_app::export::ExportedDeposit>, CatalogReadError> {
+        Ok(None)
+    }
 }
 
 impl OaiCatalog for Empty {

@@ -7,8 +7,9 @@ use elzevir_app::catalog::{
     AuthorityLink, CatalogReadError, HubLink, ItemData, NewContribution, NewIdentifier,
     NewInstance, NewNote, NewRecord, NewSubject, NewWorkRelation,
 };
-use elzevir_app::export::{RecordSource, StoredRecord};
+use elzevir_app::export::{ExportedDeposit, ExportedFile, RecordSource, StoredRecord};
 use elzevir_app::rdf::HeldItem;
+use elzevir_app::repository::{DepositId, DigitalCollectionId, FileId};
 use elzevir_domain::catalog::{
     AgentKind, AuthorityLinkKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, Money,
     NoteKind, SubjectKind, WorkId,
@@ -46,6 +47,83 @@ impl RecordSource for ElzevirStore {
             .read(|c| crate::covers::order(c, instance))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
+
+    fn deposit(&self, instance: InstanceId) -> Result<Option<ExportedDeposit>, CatalogReadError> {
+        self.readers()
+            .read(|c| exported_deposit(c, instance))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+}
+
+/// The published deposit of a visible Instance with its current public primary file and
+/// supplements whose objects are sound, and its digital collections (deposit.md, stage 5,
+/// item 23).
+fn exported_deposit(
+    c: &Connection,
+    instance: InstanceId,
+) -> rusqlite::Result<Option<ExportedDeposit>> {
+    let Some(key) = c
+        .query_row(
+            "SELECT d.id FROM repo_deposits d JOIN instances i ON i.id=d.instance_id
+             WHERE d.instance_id=?1 AND d.state='published' AND i.opac_hidden=0",
+            [instance.0],
+            |row| row.get::<_, [u8; 16]>(0),
+        )
+        .optional()?
+    else {
+        return Ok(None);
+    };
+    let mut deposit = ExportedDeposit {
+        id: DepositId(u128::from_be_bytes(key)),
+        primary: None,
+        supplements: Vec::new(),
+        collections: Vec::new(),
+    };
+    let mut files = c.prepare_cached(
+        "SELECT f.id,f.role='primary',f.label,v.seq,v.media_type,o.bytes
+         FROM repo_files f JOIN repo_versions v ON v.file_id=f.id AND v.seq=f.current_seq
+         JOIN repo_objects o ON o.sha256=v.object_hash
+         WHERE f.deposit_id=?1 AND f.access='public' AND f.role IN ('primary','supplement')
+           AND v.withdrawn_at IS NULL AND o.integrity='ok'
+         ORDER BY f.role!='primary',f.position,f.label,f.id",
+    )?;
+    let rows = files.query_map([key], |row| {
+        let unsigned = |column| {
+            let value: i64 = row.get(column)?;
+            u64::try_from(value)
+                .map_err(|_| rusqlite::Error::IntegralValueOutOfRange(column, value))
+        };
+        Ok((
+            row.get::<_, bool>(1)?,
+            ExportedFile {
+                file: FileId(u128::from_be_bytes(row.get(0)?)),
+                label: row.get(2)?,
+                seq: unsigned(3)?,
+                media_type: row.get(4)?,
+                bytes: unsigned(5)?,
+            },
+        ))
+    })?;
+    for row in rows {
+        match row? {
+            (true, file) => deposit.primary = Some(file),
+            (false, file) => deposit.supplements.push(file),
+        }
+    }
+    let mut collections = c.prepare_cached(
+        "SELECT c.id,c.name FROM repo_collection_members m
+         JOIN repo_collections c ON c.id=m.collection_id
+         WHERE m.deposit_id=?1 ORDER BY c.name,c.id",
+    )?;
+    deposit.collections = collections
+        .query_map([key], |row| {
+            Ok((
+                DigitalCollectionId(u128::from_be_bytes(row.get(0)?)),
+                row.get(1)?,
+            ))
+        })?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(Some(deposit))
 }
 
 /// The Items of an Instance by the names of the registries, for the RDF export

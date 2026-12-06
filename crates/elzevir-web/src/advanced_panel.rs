@@ -34,6 +34,12 @@ const GROUPS: [Facet; 11] = [
     Facet::Collection,
 ];
 
+/// Where the staff panel's script counts (item 15).
+const STAFF_COUNT: &str = "/equipe/acervo/contagem";
+
+/// Where the OPAC panel's script counts (item 38).
+pub(crate) const OPAC_COUNT: &str = "/search/contagem";
+
 /// Values a group shows before its "more" list (item 14).
 const SHOWN_VALUES: usize = 5;
 
@@ -120,17 +126,31 @@ pub(crate) fn panel(
         .collect();
     let year = |end: Option<u16>| end.map(|year| year.to_string()).unwrap_or_default();
     let emptied = Asked {
+        path: asked.path,
         query: "",
         rows: &elzevir_app::advanced_search::Rows::default(),
         filters: &[],
         years: None,
         sort: None,
     };
+    let staff = asked.path == facets::STAFF_LISTING;
     AdvancedPanel {
         open,
+        action: asked.path,
+        count_url: if staff { STAFF_COUNT } else { OPAC_COUNT },
+        bar: if staff { "#staff-bar" } else { "#opac-bar" },
+        // The staff's Repository scope is the same listing with a deposit filter; the
+        // OPAC's is a search of its own (advanced-search.md, item 38).
+        scopes: if staff {
+            "acervo repositorios"
+        } else {
+            "acervo"
+        },
         rows: rows(asked),
+        // The OPAC never offers a staff-only field (item 38).
         fields: RowField::ALL
             .into_iter()
+            .filter(|field| staff || !field.is_staff_only())
             .map(|field| choice(field.name(), facets::field_key(field)))
             .collect(),
         modes: Mode::ALL
@@ -273,6 +293,12 @@ pub(crate) async fn count(
     let Ok(Ok(counts)) = counted else {
         return (StatusCode::SERVICE_UNAVAILABLE, "index unavailable").into_response();
     };
+    count_answer(&state.inner.i18n, &counts)
+}
+
+/// The live count's answer for `counts`: the family total with its texts and each value's
+/// families (items 15 and 38).
+pub(crate) fn count_answer(t: &I18n, counts: &FacetCounts) -> Response {
     let facets: Map<String, Value> = counts
         .facets
         .iter()
@@ -285,8 +311,8 @@ pub(crate) async fn count(
         })
         .collect();
     let number = [("count", u64::try_from(counts.families).unwrap_or(u64::MAX))];
-    let families_text = state.inner.i18n.get_numbers("facet-families", &number);
-    let show_text = state.inner.i18n.get_numbers("advanced-show", &number);
+    let families_text = t.get_numbers("facet-families", &number);
+    let show_text = t.get_numbers("advanced-show", &number);
     Json(json!({
         "families": counts.families,
         "families_text": families_text,
@@ -328,6 +354,7 @@ mod tests {
             value: "jpn".to_owned(),
         }];
         let asked = Asked {
+            path: facets::STAFF_LISTING,
             query: "",
             rows: &rows,
             filters: &filters,

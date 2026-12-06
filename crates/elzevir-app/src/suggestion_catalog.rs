@@ -128,6 +128,7 @@ where
         scope: OpacScope::Catalog,
         collection: None,
         page: 1,
+        refined: opac::Refined::default(),
     };
     let found = opac::search(index, catalog, None, &asked)?;
     for row in found.rows {

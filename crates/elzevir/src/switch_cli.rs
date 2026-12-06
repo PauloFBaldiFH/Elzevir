@@ -163,6 +163,10 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(step("covers", started.elapsed()));
     report.push(crate::koha_covers_cli::report(&covers, &covers_read));
 
+    let (serials, serials_read) = crate::koha_serials_cli::migrate(store, &read.plan)
+        .map_err(|e| format!("serial frequencies and patterns: {e}"))?;
+    report.push(crate::koha_serials_cli::report(&serials, &serials_read));
+
     let started = Instant::now();
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;
     report.push(step("search index", started.elapsed()));

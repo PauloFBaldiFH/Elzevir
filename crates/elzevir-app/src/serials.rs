@@ -126,6 +126,11 @@ pub enum SerialCommand {
         /// The row.
         row: SerialRow,
     },
+    /// Koha's frequencies and patterns from the switch (items 21 to 25).
+    MigrateKoha {
+        /// What each Koha row becomes, in Koha's order.
+        batch: Box<crate::koha_migration::KohaSerialsBatch>,
+    },
 }
 
 impl SerialCommand {
@@ -138,6 +143,7 @@ impl SerialCommand {
             Self::Move { .. } => "serials.move",
             Self::SetState { .. } => "serials.set_state",
             Self::Delete { .. } => "serials.delete",
+            Self::MigrateKoha { .. } => "serials.migrate_koha",
         }
     }
 }
@@ -149,6 +155,8 @@ pub enum SerialOutput {
     Saved(SerialRow),
     /// The change was made.
     Done,
+    /// What the switch did (items 21 to 25).
+    KohaMigrated(crate::koha_migration::KohaSerialsMigrated),
 }
 
 /// Why a serials command was refused.

@@ -65,6 +65,7 @@ pub(super) async fn show(
         instance: Some(instance),
         title: found.title,
         opac_hidden: false,
+        print: false,
         id: None,
         state_key: "",
         files: vec![],
@@ -100,13 +101,10 @@ pub(super) async fn start(
     Ok(redirect(found))
 }
 
-/// The primary file first, then the rest by label, as the OPAC lists them (stage 5,
-/// item 9); the canvas card and the deposit screen share this order.
+/// The order the OPAC lists files in, by role and then position (stage 5, item 9); the
+/// canvas card and the deposit screen share it.
 pub(super) fn order(files: &mut [r::FileHead]) {
-    files.sort_by(|a, b| {
-        let primary = |file: &r::FileHead| file.description.role != r::FileRole::Primary;
-        (primary(a), &a.description.label).cmp(&(primary(b), &b.description.label))
-    });
+    files.sort_by(|a, b| a.rank().cmp(&b.rank()));
 }
 
 /// `GET /equipe/acervo/instancia/{instance}/deposito/arquivos`: the files of the Instance's

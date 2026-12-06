@@ -10,11 +10,12 @@ use std::collections::BTreeMap;
 use elzevir_domain::catalog::{InstanceId, WorkId};
 
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView, RecentInstance};
+use crate::field_search::FieldQuery;
 use crate::listing::{self, CatalogListing, FamilyHead, FamilyRow};
 use crate::repository::{DigitalCollectionId, DiscoveryReader, RepositoryError};
 use crate::search::{
     Facet, FacetCounts, Filter, SearchError, SearchHit, SearchIndex, SearchQuery, SearchScope,
-    file_format,
+    Sort, YearRange, file_format,
 };
 
 /// Results per page.
@@ -82,6 +83,32 @@ pub struct OpacSearch<'a> {
     pub collection: Option<DigitalCollectionId>,
     /// The page, from 1.
     pub page: usize,
+    /// The advanced search's rows, filters, range and sort, in the Catalog scope only
+    /// (docs/specs/catalog/advanced-search.md, item 35).
+    pub refined: Refined<'a>,
+}
+
+/// What an OPAC search asks beyond its words: the advanced search's rows joined, the
+/// filters, the year range and the order (docs/specs/catalog/advanced-search.md,
+/// items 35 and 36).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Refined<'a> {
+    /// The rows joined, when they are more than the search box; they replace the words.
+    pub rows: Option<&'a FieldQuery>,
+    /// The filters; only the listing's facets apply ([`Facet::ALL`]).
+    pub filters: &'a [Filter],
+    /// The years of publication kept.
+    pub years: Option<YearRange>,
+    /// The order asked for.
+    pub sort: Option<Sort>,
+}
+
+impl Refined<'_> {
+    /// Whether it asks anything beyond the words.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.rows.is_none() && self.filters.is_empty() && self.years.is_none()
+    }
 }
 
 /// A value of the "Digital collection" facet, named for display (item 6).
@@ -194,13 +221,37 @@ where
         collection: None,
         collections: Vec::new(),
     };
-    if found.query.is_empty() && scoped.is_none() {
+    // The advanced search belongs to the Catalog scope (item 35 of advanced-search.md).
+    let refined = if scoped.is_some() {
+        Refined::default()
+    } else {
+        asked.refined
+    };
+    if found.query.is_empty() && refined.is_empty() && scoped.is_none() {
         return Ok(found);
     }
-    let filters = repository_filters(scoped.is_some(), collection);
+    let filters = if scoped.is_some() {
+        repository_filters(collection)
+    } else {
+        // A deposit, collection or file format filter is the Repository scope's, never
+        // the catalog's.
+        refined
+            .filters
+            .iter()
+            .filter(|filter| Facet::ALL.contains(&filter.facet))
+            .cloned()
+            .collect()
+    };
     let words = SearchQuery {
+        text: if refined.rows.is_some() {
+            ""
+        } else {
+            &found.query
+        },
+        rows: refined.rows,
         filters: &filters,
-        ..SearchQuery::words(&found.query)
+        years: refined.years,
+        sort: refined.sort,
     };
     let offset = (page - 1).saturating_mul(PAGE_SIZE);
     let results = index.search(&words, SearchScope::Public, offset, PAGE_SIZE)?;
@@ -236,10 +287,7 @@ where
 }
 
 /// The filters of the Repository scope: published deposits, in one collection if chosen.
-fn repository_filters(repository: bool, collection: Option<DigitalCollectionId>) -> Vec<Filter> {
-    if !repository {
-        return Vec::new();
-    }
+fn repository_filters(collection: Option<DigitalCollectionId>) -> Vec<Filter> {
     let mut filters = vec![Filter {
         facet: Facet::Deposit,
         value: "published".to_owned(),

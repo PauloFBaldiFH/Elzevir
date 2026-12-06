@@ -414,7 +414,12 @@ fn a_library_without_suggestions_offers_none() {
     library(data.path(), "[suggestions]\nenabled = false\n");
     let (_server, address) = start(data.path());
     let ana = reader(address, "000123");
-    assert!(!get(address, "/conta", &ana).contains("/conta/sugestoes"));
+    let account = get(address, "/conta", &ana);
+    assert!(!account.contains("/conta/sugestoes"), "{account}");
+    assert!(
+        !account.contains("name=\"sugestao\""),
+        "no suggestion message"
+    );
     assert_status(&get(address, "/conta/sugestoes", &ana), 404);
     assert!(!get(address, "/record/1", &ana).contains("/conta/sugestoes/nova"));
 }
@@ -435,4 +440,35 @@ fn an_unknown_excluded_category_stops_the_server() {
     assert!(!output.status.success());
     let said = String::from_utf8_lossy(&output.stderr);
     assert!(said.contains("Nobody"), "{said}");
+}
+
+/// Suggestions, item 24: every reader starts with the suggestion message by e-mail and may
+/// turn it off on the account page.
+#[test]
+fn the_reader_turns_the_suggestion_message_off() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path(), CONFIG);
+    let (_server, address) = start(data.path());
+    let ana = reader(address, "000123");
+    let account = get(address, "/conta", &ana);
+    assert!(
+        account.contains("name=\"sugestao\" value=\"1\" checked"),
+        "{account}"
+    );
+    let token = csrf(&account).to_owned();
+    let saved = post(address, "/conta/avisos", &ana, &format!("csrf={token}"));
+    assert_status(&saved, 303);
+    let account = get(address, "/conta", &ana);
+    assert!(
+        account.contains("name=\"sugestao\" value=\"1\">"),
+        "{account}"
+    );
+    let again = post(
+        address,
+        "/conta/avisos",
+        &ana,
+        &format!("csrf={token}&sugestao=1"),
+    );
+    assert_status(&again, 303);
+    assert!(get(address, "/conta", &ana).contains("name=\"sugestao\" value=\"1\" checked"));
 }

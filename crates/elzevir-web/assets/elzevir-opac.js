@@ -31,8 +31,50 @@ document.addEventListener("change", (event) => {
   label?.querySelector("use")?.setAttribute("href", `/static/elzevir-icons.svg#${radio.dataset.icon}`);
   const name = label?.querySelector("span");
   if (name) name.textContent = radio.dataset.label;
+  // The advanced search belongs to the Catalog scope (advanced-search.md, item 38).
+  document.querySelector(".opac-bar .search-filter[data-advanced]")?.toggleAttribute("hidden", radio.value !== "acervo");
   box?.focus();
 });
+
+// The advanced search (advanced-search.md, item 38): on the results page the bar's filter
+// icon and Alt+K open and close the panel below the bar, and Esc closes it keeping what it
+// holds; elsewhere they lead to the results page with the panel open. Without this script
+// the icon is a link to that page.
+(() => {
+  "use strict";
+  const box = () => document.getElementById("q");
+  const toggle = () => {
+    const panel = document.getElementById("advanced-panel");
+    if (!panel) {
+      window.location.assign("/search?advanced=1");
+      return;
+    }
+    panel.hidden = !panel.hidden;
+    if (panel.hidden) box()?.focus();
+    else panel.querySelector("input[type=search]")?.focus();
+  };
+  document.addEventListener("click", (event) => {
+    const filter = event.target instanceof Element ? event.target.closest(".opac-bar .search-filter[data-advanced]") : null;
+    if (!filter || !document.getElementById("advanced-panel")) return;
+    event.preventDefault();
+    toggle();
+  });
+  document.addEventListener("keydown", (event) => {
+    const icon = document.querySelector(".opac-bar .search-filter[data-advanced]");
+    if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyK" && icon && !icon.hidden) {
+      // The physical key, so Alt still works where it types accented letters (macOS).
+      event.preventDefault();
+      toggle();
+      return;
+    }
+    const panel = document.getElementById("advanced-panel");
+    if (event.key === "Escape" && panel && !panel.hidden && event.target instanceof Node && panel.contains(event.target)) {
+      event.preventDefault();
+      panel.hidden = true;
+      box()?.focus();
+    }
+  });
+})();
 
 // "View" in the record's files block (deposit.md, stage 5, item 13): the file opens in a
 // panel over the record, a PDF in a frame for the browser's own viewer and an image as an

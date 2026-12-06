@@ -8,23 +8,29 @@ use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
+use elzevir_app::advanced_search::Rows;
 use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
 use elzevir_app::covers::ShownCover;
+use elzevir_app::field_search::FieldQuery;
 use elzevir_app::listing::FamilyHead;
-use elzevir_app::opac::{self, CollectionValue, OpacScope, OpacSearch, RecordPage, ResultsPage};
+use elzevir_app::opac::{
+    self, CollectionValue, OpacScope, OpacSearch, RecordPage, Refined, ResultsPage,
+};
 use elzevir_app::repository::{
     DepositPage, DigitalCollectionId, DiscoveryReader, FileRole, viewable_inline,
 };
-use elzevir_app::search::SearchIndex;
-use elzevir_app::search::file_format;
+use elzevir_app::search::{
+    Facet, FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope, Sort, YearRange, file_format,
+};
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_web_templates::{
-    CoverLink, DigitalFile, FacetLink, FamilyLine, I18n, IconText, ItemLine, OpacHome,
-    OpacNotFound, OpacRecord, OpacRecordBody, OpacResults, RecentCard, ResultLine, url_encode,
+    ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, I18n, IconText,
+    ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody, OpacResults, RecentCard,
+    ResultLine, url_encode,
 };
 
 use crate::catalog::family_line;
-use crate::facets::FILTER_PARAM;
+use crate::facets::{self, FILTER_PARAM};
 use crate::icons::{agent_icon, file_format_badge, material_badges, signal_icon, subject_icon};
 use crate::patrons::shown;
 use crate::{AppState, render};
@@ -127,13 +133,23 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     crate::patron_login::with_panel_cookie(&state, page, csrf.as_deref())
 }
 
-/// The query string of `/search`: `q`, `page`, `escopo` and `f`, the last of each name
-/// winning.
+/// The query string of `/search`: `q`, `page` and `escopo`, the last of each name winning,
+/// with the advanced search's rows, filters, range and sort.
 struct SearchParams {
     q: String,
     page: usize,
     scope: OpacScope,
     collection: Option<DigitalCollectionId>,
+    /// The rows, read as outside the staff: a staff-only field is `any`
+    /// (advanced-search.md, item 35).
+    rows: Rows,
+    /// The rows joined, unless they are the plain search box.
+    advanced: Option<FieldQuery>,
+    filters: Vec<Filter>,
+    years: Option<YearRange>,
+    sort: Option<Sort>,
+    /// Whether the advanced search panel opens shown (`advanced=1`, item 38).
+    advanced_open: bool,
 }
 
 impl SearchParams {
@@ -145,8 +161,8 @@ impl SearchParams {
                 .find(|(key, _)| key == name)
                 .map(|(_, value)| value.as_str())
         };
-        // Only the digital collection is a filter of the OPAC (deposit.md, stage 5, item 6);
-        // a value that is not a collection ID is ignored.
+        // The digital collection is the Repository scope's filter (deposit.md, stage 5,
+        // item 6); a value that is not a collection ID is ignored.
         let collection = pairs
             .iter()
             .rev()
@@ -154,6 +170,8 @@ impl SearchParams {
             .find_map(|(_, value)| value.strip_prefix("digital_collection:"))
             .and_then(|id| crate::repository::id(id).ok())
             .map(DigitalCollectionId);
+        let rows = Rows::from_pairs(pairs, false);
+        let advanced = if rows.is_box() { None } else { rows.query() };
         Self {
             q: last("q").unwrap_or_default().to_owned(),
             // A page that is not a number is read as the first one.
@@ -162,6 +180,50 @@ impl SearchParams {
                 .unwrap_or(1),
             scope: last("escopo").map(OpacScope::from_key).unwrap_or_default(),
             collection,
+            rows,
+            advanced,
+            // Only the listing's facets filter the catalog (advanced-search.md, item 35).
+            filters: facets::filters_of(pairs)
+                .into_iter()
+                .filter(|filter| Facet::ALL.contains(&filter.facet))
+                .collect(),
+            years: facets::years_of(pairs),
+            sort: last(facets::SORT_PARAM).and_then(Sort::from_name),
+            advanced_open: last("advanced") == Some("1"),
+        }
+    }
+
+    /// What the index is asked beyond the words.
+    fn refined(&self) -> Refined<'_> {
+        Refined {
+            rows: self.advanced.as_ref(),
+            filters: &self.filters,
+            years: self.years,
+            sort: self.sort,
+        }
+    }
+
+    /// What the index is asked, as the OPAC's search asks it (item 35).
+    fn query(&self) -> SearchQuery<'_> {
+        let refined = self.refined();
+        SearchQuery {
+            text: if refined.rows.is_some() { "" } else { &self.q },
+            rows: refined.rows,
+            filters: refined.filters,
+            years: refined.years,
+            sort: refined.sort,
+        }
+    }
+
+    /// The search as its chips and links carry it.
+    fn asked(&self) -> facets::Asked<'_> {
+        facets::Asked {
+            path: facets::OPAC_SEARCH,
+            query: &self.rows.first.text,
+            rows: &self.rows,
+            filters: &self.filters,
+            years: self.years,
+            sort: self.sort,
         }
     }
 }
@@ -189,20 +251,34 @@ pub(crate) async fn search(
             scope: params.scope,
             collection: params.collection,
             page: params.page,
+            refined: params.refined(),
         };
         let results = opac::search(&*ports.index, &*ports.catalog, reader, &asked)?;
+        // The advanced search panel and its counts belong to the Catalog scope (item 38),
+        // with the names of places and collections for its values and the chips.
+        let panel = if results.scope == OpacScope::Catalog {
+            Some((
+                ports.index.facets(&params.query(), SearchScope::Public)?,
+                ports.catalog.codes()?,
+            ))
+        } else {
+            None
+        };
         // Covers that cannot be read leave the placeholders (covers.md, item 9).
         let instances: Vec<InstanceId> = results.rows.iter().map(|row| row.hit.instance).collect();
         let covers = covers
             .and_then(|covers| covers.main_covers(&instances).ok())
             .unwrap_or_default();
-        Ok::<_, opac::OpacError>((results, covers))
+        Ok::<_, opac::OpacError>((results, covers, panel, params))
     })
     .await;
-    let Ok(Ok((results, covers))) = found else {
+    let Ok(Ok((results, covers, panel, params))) = found else {
         return unavailable();
     };
-    let page = results_page(&state, &results, &covers);
+    let refined = panel
+        .as_ref()
+        .map(|(counts, codes)| refinement(&state, &params, counts, codes));
+    let page = results_page(&state, &results, &covers, refined);
     if headers.contains_key("hx-request") {
         match page.as_results().render() {
             Ok(html) => Html(html).into_response(),
@@ -211,6 +287,25 @@ pub(crate) async fn search(
     } else {
         render(&page)
     }
+}
+
+/// `GET /search/contagem?…`: the live count of the OPAC's advanced search panel, in the
+/// public scope and without a sign-in, with the same parameters as `/search`
+/// (docs/specs/catalog/advanced-search.md, item 38).
+pub(crate) async fn count(
+    State(state): State<AppState>,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    let index = Arc::clone(&state.inner.opac.index);
+    let counted = tokio::task::spawn_blocking(move || {
+        let params = SearchParams::from_pairs(&pairs);
+        index.facets(&params.query(), SearchScope::Public)
+    })
+    .await;
+    let Ok(Ok(counts)) = counted else {
+        return unavailable();
+    };
+    crate::advanced_panel::count_answer(&state.inner.i18n, &counts)
 }
 
 /// The address of a search for `query` in `scope`, keeping `collection`, without a page.
@@ -225,10 +320,63 @@ fn search_url(query: &str, scope: OpacScope, collection: Option<DigitalCollectio
     format!("/search?q={}{scope}{collection}", url_encode(query))
 }
 
+/// What the Catalog scope adds to the results: the chips, the address that keeps only the
+/// words, the address of the whole search for the page links (advanced-search.md, item 37),
+/// the panel and what the bar's form carries (item 38).
+struct Refinement {
+    chips: Vec<ActiveFilter>,
+    clear_url: Option<String>,
+    url: String,
+    panel: AdvancedPanel,
+    kept: Vec<(String, String)>,
+}
+
+fn refinement(
+    state: &AppState,
+    params: &SearchParams,
+    counts: &FacetCounts,
+    codes: &CodeLists,
+) -> Refinement {
+    let asked = params.asked();
+    let chips = facets::chips(asked, asked.filters, &state.inner.i18n, codes);
+    let words = Rows {
+        first: elzevir_app::advanced_search::Row {
+            text: params.q.clone(),
+            ..elzevir_app::advanced_search::Row::default()
+        },
+        later: Vec::new(),
+    };
+    let clear_url = (!chips.is_empty()).then(|| {
+        facets::Asked {
+            path: facets::OPAC_SEARCH,
+            query: &params.q,
+            rows: &words,
+            filters: &[],
+            years: None,
+            sort: params.sort,
+        }
+        .url()
+    });
+    Refinement {
+        chips,
+        clear_url,
+        url: asked.url(),
+        panel: crate::advanced_panel::panel(
+            asked,
+            counts,
+            params.advanced_open,
+            &state.inner.i18n,
+            codes,
+        ),
+        kept: asked.kept(),
+    }
+}
+
 fn results_page<'a>(
     state: &'a AppState,
     results: &'a ResultsPage,
     covers: &BTreeMap<InstanceId, ShownCover>,
+    refinement: Option<Refinement>,
 ) -> OpacResults<'a> {
     let rows = results
         .rows
@@ -270,7 +418,10 @@ fn results_page<'a>(
         has_next: results.has_next,
         rows,
         repository: scope == OpacScope::Repository,
-        page_base: search_url(&results.query, scope, chosen),
+        page_base: refinement.as_ref().map_or_else(
+            || search_url(&results.query, scope, chosen),
+            |refined| refined.url.clone(),
+        ),
         collection: results
             .collection
             .as_ref()
@@ -281,6 +432,18 @@ fn results_page<'a>(
             .filter(|value| Some(value.id) != chosen)
             .map(|value| link(value, search_url(&results.query, scope, Some(value.id))))
             .collect(),
+        chips: refinement
+            .as_ref()
+            .map(|refined| refined.chips.clone())
+            .unwrap_or_default(),
+        clear_url: refinement
+            .as_ref()
+            .and_then(|refined| refined.clear_url.clone()),
+        kept: refinement
+            .as_ref()
+            .map(|refined| refined.kept.clone())
+            .unwrap_or_default(),
+        panel: refinement.map(|refined| refined.panel),
     }
 }
 
