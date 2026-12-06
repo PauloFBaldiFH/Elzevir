@@ -37,6 +37,8 @@ pub struct AdvancedPanel {
     pub word_fields: String,
     /// The fields offering "Starts with", space separated.
     pub start_fields: String,
+    /// The fields offering "Exact field", space separated (item 42).
+    pub exact_fields: String,
     /// The script's message templates as `data-` attribute names and texts, with
     /// `{text}` or `{year}` where the value goes (item 15).
     pub labels: Vec<(&'static str, String)>,
@@ -89,11 +91,11 @@ impl PanelGroup {
         self.options.iter().filter(|option| option.checked).count()
     }
 
-    /// Whether its values are drawn as chips in the panel's first line: availability and
-    /// the material types (content and carrier), whose lists are short (item 14).
+    /// Whether the group is one checkbox rather than a menu: availability, whose one
+    /// value is "Available now" (item 34).
     #[must_use]
-    pub fn chips(&self) -> bool {
-        matches!(self.name, "availability" | "content" | "carrier")
+    pub fn toggle(&self) -> bool {
+        self.name == "availability"
     }
 }
 

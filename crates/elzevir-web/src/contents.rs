@@ -32,7 +32,7 @@ use jiff::civil::Date;
 use jiff::tz::TimeZone;
 use serde::Deserialize;
 
-use crate::content_blocks::{self, Edit};
+use crate::content_blocks::{self, Edit, PageChoice};
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -123,6 +123,39 @@ async fn read<T: Send + 'static>(
 }
 
 /// The branches, by name; an unreadable catalog leaves only "every branch".
+/// The pages a button may go to, for the editor of a content for `audience`: each marked
+/// shown when it is published today and on the same interface (page-builder.md, item 12).
+async fn page_choices(state: &AppState, audience: &str) -> Vec<PageChoice> {
+    let Some(library) = state.contents.clone() else {
+        return Vec::new();
+    };
+    let on = today(state);
+    let on_opac = ContentAudience::from_name(audience).is_none_or(ContentAudience::on_opac);
+    // The error is the store's to log; the editor then offers no page.
+    let contents = tokio::task::spawn_blocking(move || library.contents())
+        .await
+        .ok()
+        .and_then(Result::ok)
+        .unwrap_or_default();
+    contents
+        .iter()
+        .filter(|content| content.draft.dates.kind() == ContentKind::Page)
+        .map(|content| {
+            let audience = content.draft.audience;
+            let same_side = if on_opac {
+                audience.on_opac()
+            } else {
+                audience.on_staff()
+            };
+            PageChoice {
+                id: content.id.0,
+                title: content.draft.title.as_str().to_owned(),
+                shown: same_side && content.draft.dates.status(on) == ContentStatus::Published,
+            }
+        })
+        .collect()
+}
+
 async fn branches(state: &AppState) -> Vec<Named<BranchId>> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     match tokio::task::spawn_blocking(move || catalog.codes()).await {
@@ -453,7 +486,7 @@ fn typed_body(fields: &ContentFields) -> Result<ContentBody, Typed> {
         ContentFormat::Blocks => PageDocument::typed(&fields.blocks)
             .map(ContentBody::Blocks)
             .map_err(|refusal| match refusal.problem {
-                DocumentProblem::UnknownType => Typed::Malformed,
+                DocumentProblem::UnknownType | DocumentProblem::UnknownChoice => Typed::Malformed,
                 _ => Typed::Document(refusal),
             }),
     }
@@ -608,6 +641,11 @@ async fn form(
     };
     let in_blocks = fields.in_blocks();
     let blocks = fields.blocks.clone();
+    let pages = if in_blocks {
+        page_choices(state, &fields.audience).await
+    } else {
+        Vec::new()
+    };
     let branches = branches(state).await;
     let t = &state.inner.i18n;
     let chosen_branch = fields.branch.trim().to_owned();
@@ -685,7 +723,7 @@ async fn form(
         } else {
             ContentFormat::Markdown.as_str()
         },
-        blocks: content_blocks::block_forms(t, &blocks),
+        blocks: content_blocks::block_forms(t, &blocks, &pages),
         block_types: content_blocks::block_types(t),
         can_convert: kind == ContentKind::Page && !in_blocks,
     };
@@ -897,6 +935,7 @@ async fn edited(
             fields.blocks = vec![TypedBlock {
                 kind: BlockType::Text.as_str().to_owned(),
                 text: std::mem::take(&mut fields.text),
+                ..TypedBlock::default()
             }];
             ContentFormat::Blocks
                 .as_str()
@@ -910,6 +949,7 @@ async fn edited(
             Err(problem) => {
                 let refusal = DocumentRefusal {
                     block: None,
+                    item: None,
                     problem,
                 };
                 let t = &state.inner.i18n;
@@ -1220,7 +1260,7 @@ pub(crate) async fn view(
         Ok(content) if content.draft.dates.kind() == ContentKind::Block => {
             StatusCode::NOT_FOUND.into_response()
         }
-        Ok(content) => crate::contents_shown::preview(&state, &content),
+        Ok(content) => crate::contents_shown::preview(&state, &content).await,
         Err(response) => *response,
     }
 }
@@ -1246,8 +1286,8 @@ pub(crate) async fn preview(
     let t = &state.inner.i18n;
     // The preview shows what saving would store, so a text past the limit is refused the
     // same way rather than rendered.
-    let html = match typed_body(&fields) {
-        Ok(body) => crate::contents_shown::body_html(&body),
+    let body = match typed_body(&fields) {
+        Ok(body) => body,
         Err(typed) => {
             let Some(refused) = typed_refusal(t, typed) else {
                 return StatusCode::BAD_REQUEST.into_response();
@@ -1255,10 +1295,13 @@ pub(crate) async fn preview(
             return (StatusCode::UNPROCESSABLE_ENTITY, refused).into_response();
         }
     };
+    let audience = ContentAudience::from_name(&fields.audience).unwrap_or(ContentAudience::Opac);
+    let pages = crate::contents_shown::PageAddresses::for_preview(&state, audience).await;
     render(&ContentPreview {
         t,
         title: fields.title.trim().to_owned(),
-        html,
+        html: crate::contents_shown::body_html(t, &body, &pages),
+        own_heading: crate::contents_shown::own_heading(&body),
     })
     .into_response()
 }
@@ -1299,6 +1342,7 @@ mod tests {
         let block = |text: &str| TypedBlock {
             kind: "text".to_owned(),
             text: text.to_owned(),
+            ..TypedBlock::default()
         };
         let mut page = fields("page");
         page.format = "blocks".to_owned();
@@ -1320,6 +1364,7 @@ mod tests {
         page.blocks = vec![TypedBlock {
             kind: "slider".to_owned(),
             text: "x".to_owned(),
+            ..TypedBlock::default()
         }];
         assert!(matches!(
             draft(ContentKind::Page, PageState::Draft, &page),

@@ -516,6 +516,8 @@ fn row_label(row: &Row, t: &I18n) -> String {
         Mode::Phrase if row.field.is_words() => "search-row-phrase",
         Mode::Any if row.field.is_words() => "search-row-any",
         Mode::Start if row.field.has_start() => "search-row-start",
+        Mode::Approximate if row.field.is_words() => "search-row-approximate",
+        Mode::Exact if row.field.has_exact() => "search-row-exact",
         _ => return row.text.clone(),
     };
     t.get_with(key, "text", &row.text)

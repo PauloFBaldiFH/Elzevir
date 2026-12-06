@@ -1664,3 +1664,145 @@ fn a_hand_made_document_past_its_rules_is_refused() {
         .collect();
     assert_status(&send_page(&running, path, &crowded), 413);
 }
+
+fn hero_fields() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("title", "Início"),
+        ("format", "blocks"),
+        ("action", "publish"),
+        ("block-1-type", "hero"),
+        ("block-1-title", "Bem-vindos à biblioteca"),
+        ("block-1-subtitle", "Leia, estude & encontre"),
+        ("block-1-tone", "dark"),
+        ("block-1-height", "tall"),
+        ("block-1-button-1-label", "Clube"),
+        ("block-1-button-1-kind", "page"),
+        ("block-1-button-1-page", "1"),
+        ("block-1-button-2-label", "Inscrever"),
+        ("block-1-button-2-kind", "page"),
+        ("block-1-button-2-page", "2"),
+        ("block-2-type", "hero"),
+        ("block-2-title", "Mais"),
+        ("block-2-tone", "accent"),
+        ("block-2-height", "compact"),
+        ("block-2-button-1-label", "Buscar"),
+        ("block-2-button-1-kind", "search"),
+        ("block-2-button-1-text", "clube de leitura"),
+        ("block-2-button-1-newtab", "1"),
+        ("block-2-button-2-label", "Agenda"),
+        ("block-2-button-2-kind", "outside"),
+        ("block-2-button-2-text", "https://biblioteca.example/agenda"),
+    ]
+}
+
+#[test]
+fn a_hero_opens_the_page_and_its_buttons_lead_where_readers_may_go() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let read = |path: &str| request(address, "GET", path, "", "");
+    let page = |title: &str, more: &[(&str, &str)]| {
+        let mut fields = vec![("title", title), ("text", "Texto.")];
+        fields.extend_from_slice(more);
+        assert_status(&send_page(&running, "/equipe/conteudo", &fields), 303);
+    };
+    page("Clube de leitura", &[("action", "publish")]);
+    page("Inscrições", &[]);
+    let hero = hero_fields();
+    assert_status(&send_page(&running, "/equipe/conteudo", &hero), 303);
+    // The first Hero's title is the page's heading; a draft page's button is left out
+    // (page-builder.md, items 12 and 15).
+    let shown = read("/page/inicio");
+    assert!(
+        shown.contains("<section class=\"pb-block pb-hero pb-tone-dark pb-height-tall\"><div class=\"pb-hero-body\"><h1 class=\"pb-hero-title\">Bem-vindos à biblioteca</h1><p class=\"pb-hero-subtitle\">Leia, estude &#38; encontre</p>"),
+        "{shown}"
+    );
+    assert!(!shown.contains("<h1 class=\"content-title\">"), "{shown}");
+    assert!(
+        shown.contains(
+            "<a class=\"pb-button pb-button-main\" href=\"/page/clube-de-leitura\">Clube</a>"
+        ),
+        "{shown}"
+    );
+    assert!(!shown.contains("Inscrever"), "{shown}");
+    assert!(
+        shown.contains("<h2 class=\"pb-hero-title\">Mais</h2>"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("href=\"/search?q=clube+de+leitura\" target=\"_blank\" rel=\"noopener noreferrer\">Buscar"),
+        "{shown}"
+    );
+    assert!(shown.contains("(opens in a new tab)"), "{shown}");
+    assert!(
+        shown.contains(
+            "href=\"https://biblioteca.example/agenda\" rel=\"noopener noreferrer\">Agenda"
+        ),
+        "{shown}"
+    );
+    assert!(shown.contains("(leaves the site)"), "{shown}");
+    assert!(!body(&shown).contains(" style="), "{shown}");
+    // The editor marks the draft page's button; publishing the page brings it back.
+    let form = request(address, "GET", "/equipe/conteudo/3", editor, "");
+    assert!(
+        form.contains("Destination unavailable: readers do not see this page now"),
+        "{form}"
+    );
+    assert!(
+        form.contains("Inscrições (not shown to readers now)"),
+        "{form}"
+    );
+    assert!(
+        form.contains("name=\"block-2-button-1-newtab\" value=\"1\" checked"),
+        "{form}"
+    );
+    let published = send_page(
+        &running,
+        "/equipe/conteudo/2",
+        &[
+            ("row_version", "1"),
+            ("title", "Inscrições"),
+            ("text", "Texto."),
+            ("action", "publish"),
+        ],
+    );
+    assert_status(&published, 303);
+    assert!(read("/page/inicio").contains("href=\"/page/inscricoes\">Inscrever</a>"));
+}
+
+#[test]
+fn a_hero_with_an_unsafe_or_unknown_choice_is_refused() {
+    let running = running();
+    let hero = hero_fields();
+    assert_status(&send_page(&running, "/equipe/conteudo", &hero), 303);
+    // An unsafe address is refused by block and button, with what was typed kept.
+    let mut unsafe_hero = hero.clone();
+    unsafe_hero.push(("row_version", "1"));
+    for field in &mut unsafe_hero {
+        if field.0 == "block-2-button-2-text" {
+            field.1 = "javascript:alert(1)";
+        }
+    }
+    let refused = send_page(&running, "/equipe/conteudo/1", &unsafe_hero);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Block 2, Hero, button 2: The address must start with https://, http://, mailto: or tel:, with no space."),
+        "{refused}"
+    );
+    assert!(
+        refused.contains("value=\"javascript:alert(1)\""),
+        "{refused}"
+    );
+    // A tone or destination kind no form offers is a request no page sends.
+    for (name, value) in [
+        ("block-1-tone", "pink"),
+        ("block-1-button-1-kind", "script"),
+    ] {
+        let mut odd = hero.clone();
+        for field in &mut odd {
+            if field.0 == name {
+                field.1 = value;
+            }
+        }
+        assert_status(&send_page(&running, "/equipe/conteudo", &odd), 400);
+    }
+}
