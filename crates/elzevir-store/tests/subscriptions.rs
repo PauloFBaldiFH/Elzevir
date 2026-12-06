@@ -57,15 +57,15 @@ fn institution() -> (tempfile::TempDir, ElzevirStore, rusqlite::Connection) {
     (dir, store, db)
 }
 
-fn length(issues: u16) -> Option<Length> {
-    Some(Length::Issues(NonZeroU16::new(issues).unwrap()))
+fn issues(count: u16) -> Length {
+    Length::Issues(NonZeroU16::new(count).unwrap())
 }
 
 fn terms(first: Date) -> Terms {
     Terms {
         first_issue: first,
         start: first,
-        length: length(12),
+        length: Some(issues(12)),
         typed_end: None,
         grace_days: 5,
         irregular: BTreeSet::new(),
@@ -116,7 +116,7 @@ fn create(
             assert_eq!(row_version, 1);
             Ok(id)
         }
-        other => panic!("expected a subscription, got {other:?}"),
+        SubscriptionOutput::Deleted => panic!("expected a subscription, got a deletion"),
     }
 }
 
@@ -137,7 +137,7 @@ fn edit(
         },
     )? {
         SubscriptionOutput::Saved { row_version, .. } => Ok(row_version),
-        other => panic!("expected a subscription, got {other:?}"),
+        SubscriptionOutput::Deleted => panic!("expected a subscription, got a deletion"),
     }
 }
 
@@ -232,10 +232,13 @@ fn a_subscription_makes_its_work_a_serial_once_and_refreshes_its_instances() {
     assert!(!work_classes(&store, 2).contains(&"Serial".to_owned()));
 }
 
+/// A change that makes a draft wrong.
+type Spoil = fn(&mut SubscriptionDraft);
+
 #[test]
 fn records_that_do_not_exist_or_do_not_agree_are_refused() {
     let (_dir, store, db) = institution();
-    let cases: Vec<(fn(&mut SubscriptionDraft), SubscriptionRefusal)> = vec![
+    let cases: Vec<(Spoil, SubscriptionRefusal)> = vec![
         (
             |draft| draft.instance = InstanceId(99),
             SubscriptionRefusal::UnknownInstance,

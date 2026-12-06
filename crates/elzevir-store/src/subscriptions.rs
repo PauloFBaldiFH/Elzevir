@@ -5,8 +5,8 @@ use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::{
-    Subscription, SubscriptionCommand, SubscriptionDraft, SubscriptionId, SubscriptionOutput,
-    SubscriptionRefusal, Subscriptions, SubscriptionsError,
+    Subscription, SubscriptionCommand, SubscriptionDraft, SubscriptionId, SubscriptionLanguage,
+    SubscriptionOutput, SubscriptionRefusal, Subscriptions, SubscriptionsError,
 };
 use elzevir_domain::catalog::{InstanceId, WorkId};
 use elzevir_domain::serial::frequency::FrequencyRule;
@@ -187,7 +187,7 @@ fn write_columns(
                 draft.adds_items,
                 draft.frequency.0,
                 draft.pattern.0,
-                draft.language.map(|language| language.tag()),
+                draft.language.map(SubscriptionLanguage::tag),
                 value_x,
                 value_y,
                 value_z,

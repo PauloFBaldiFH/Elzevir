@@ -101,11 +101,10 @@ fn refuse_in_use(
     let count: i64 = connection
         .query_row(sql, [id], |row| row.get(0))
         .map_err(storage)?;
-    match usize::try_from(count) {
-        Ok(0) => Ok(()),
-        Ok(subscriptions) => Err(refused(SerialRefusal::InUse { subscriptions })),
-        // A negative count cannot come from `count(*)`.
-        Err(_) => Ok(()),
+    // A negative count cannot come from `count(*)`; it reads as none.
+    match usize::try_from(count).unwrap_or(0) {
+        0 => Ok(()),
+        subscriptions => Err(refused(SerialRefusal::InUse { subscriptions })),
     }
 }
 
