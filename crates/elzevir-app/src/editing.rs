@@ -15,6 +15,7 @@ use crate::catalog::{
 use crate::items::ItemsUpdate;
 use crate::registries::RegistryChange;
 use crate::staff::StaffId;
+use crate::typed_names::typed_name_parts;
 
 /// One edit from the screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -137,6 +138,10 @@ pub fn validate_work_changes(changes: &mut [WorkChange]) -> Result<(), Vec<Field
                 for contribution in contributions.iter_mut() {
                     trim(&mut contribution.heading);
                     optional(&mut contribution.role);
+                    if contribution.name_parts.is_empty() {
+                        contribution.name_parts =
+                            typed_name_parts(contribution.kind, &contribution.heading);
+                    }
                 }
                 contributions.retain(|contribution| !contribution.heading.is_empty());
                 if !contributions
@@ -150,6 +155,7 @@ pub fn validate_work_changes(changes: &mut [WorkChange]) -> Result<(), Vec<Field
                 for subject in subjects.iter_mut() {
                     trim(&mut subject.heading);
                     optional(&mut subject.thesaurus);
+                    name_subject_parts(subject);
                 }
                 subjects.retain(|subject| !subject.heading.is_empty());
                 if !subjects.iter().all(subdivisions_fit) {
@@ -248,6 +254,21 @@ fn normalize_classes(entity: EntityKind, classes: &mut Vec<ClassChoice>) -> bool
         },
     )
     .is_ok()
+}
+
+/// The parts of a subject that names a person or a family, typed as text: counted in
+/// its name, before the subdivisions (item 56).
+fn name_subject_parts(subject: &mut NewSubject) {
+    if !subject.name_parts.is_empty() {
+        return;
+    }
+    if let Some(agent) = subject.kind.agent() {
+        let name = subject
+            .heading
+            .split_once(" -- ")
+            .map_or(subject.heading.as_str(), |(name, _)| name);
+        subject.name_parts = typed_name_parts(agent, name);
+    }
 }
 
 /// Whether the links a heading carries can be stored, trimmed: each one not empty and no
