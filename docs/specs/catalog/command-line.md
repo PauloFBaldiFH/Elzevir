@@ -25,13 +25,14 @@
 
 5a. This command also covers the private batch stages of [universal import](universal-import.md): `stage`, `edit`, `preview`, `confirm`, and `cancel`. If a stage is specified, direct import options do not apply and the stage goes immediately after `import`. With no stage, direct import behaves as described above. Koha migration scripts continue to write directly. The batch is for review and editing before writing, as on the staff screen.
 
-### `elzevir export --data-dir DIR [--output ARQUIVO] [--format marc21|turtle|rdfxml] [--iri-base URL]`
+### `elzevir export --data-dir DIR [--output ARQUIVO] [--format marc21|turtle|rdfxml] [--iri-base URL] [--public-address URL]`
 
 6. Writes the entire catalog as MARC21 ISO 2709 in UTF-8, in Instance order, to a file or standard output. The count goes to standard error to keep it separate from the MARC data.
 7. The records are read from the database **1,024 at a time** (`RecordSource::records_after`), so memory use does not grow with the catalog.
 8. **Unchanged records are exported with the stored bytes.** When the model still says the same thing as the mapped source record (`marc_to_bibframe`), export writes the original record unchanged. Changed records go through `bibframe_to_marc` starting from the source record ([MARC21 mapping](marc21-mapping.md) §7). This covers records accepted by readers but rejected by the ISO 2709 writer: 8 of the 250,000 LC records have a subfield delimiter inside `001`.
 9. A record with no source (cataloged in Elzevir) is written solely from the model. Records that do not fit in ISO 2709 are reported and skipped.
 9a. With `--format turtle` or `--format rdfxml`, writes the catalog in BIBFRAME as one document, with IRIs under `--iri-base` (required for these formats). See [complete BIBFRAME](complete-bibframe.md), item 28.
+9b. With `--public-address`, each record with a published deposit gets the deposit's `856 40` ([deposit](../repository/deposit.md), item 26), and such a record is rewritten rather than copied from the stored bytes. Without it no record names a server. The address follows the rule of `server.public_address` ([configuration](../operations/configuration.md), item 2).
 
 ### `elzevir koha-codes --data-dir DIR --url URL --user USUÁRIO`
 

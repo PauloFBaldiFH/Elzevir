@@ -403,13 +403,30 @@ versions, audit, backup and the publication rules do not change.
 26. **MARC.** Export writes one `856 40` for the deposit: `$u` the stable
     page, `$q` the primary file's media type and `$s` its size in bytes. It
     writes no `$y`, so the record does not depend on the interface language.
-    Import of an `856` whose `$u` is the stable page of a deposit in this
-    catalog does not become a `bf:electronicLocator`, so a round trip never
-    duplicates it.
+    A deposit whose primary file is missing or failed its integrity check
+    gets `$u` alone. UNIMARC gets the same field with indicators `4#`
+    (UNIMARC defines only the access method). The address comes from
+    `server.public_address` (Paulo, 2026-12-06): the OAI-PMH, SRU and
+    Z39.50 servers use only that setting, since a harvester keeps what it
+    read and a record must not change with the host a request used; the
+    staff's record and selection downloads fall back to the requested host,
+    as the BIBFRAME IRIs do; `elzevir export` takes `--public-address`.
+    Without an address the export writes no `856` for the deposit. Any `856`
+    already in the record whose `$u` ends with the deposit's page path is
+    replaced, so the field is never written twice. Import of an `856` whose
+    `$u` is the stable page of a deposit in this catalog (a web address
+    whose path ends with `/repository/` and the 32 lowercase hexadecimal
+    digits of an existing deposit, whatever the host, since the server may
+    have moved) does not become a `bf:electronicLocator`, so a round trip
+    never duplicates it. A copy of the record on another Instance names no
+    deposit page.
 27. **OAI-PMH and citations.** The Dublin Core of OAI-PMH gains the stable page
     in `dc:identifier` and the primary file's media type in `dc:format`, as
     the citation export already does for `dc:identifier`
     ([citation and interchange](../catalog/citation-and-interchange.md), item 5).
+    Both come from the `856` of item 26, which the Dublin Core of OAI-PMH and
+    SRU already reads (`856 $u` and `856 $q`), so they appear when
+    `server.public_address` is set.
 
 ### Koha migration
 

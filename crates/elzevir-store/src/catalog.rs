@@ -950,7 +950,7 @@ fn add_instance(
             entity: EntityKind::Instance,
             id: instance_id,
         },
-        &instance.description,
+        &crate::statements::without_deposit_pages(connection, &instance.description)?,
     )?;
     Ok(instance_id)
 }

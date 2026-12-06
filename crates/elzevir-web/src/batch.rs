@@ -52,11 +52,11 @@ pub(crate) async fn export_marc(
         return (StatusCode::BAD_REQUEST, "no family selected").into_response();
     }
     let listing = Arc::clone(&state.inner.staff_ports.listing);
-    let records = Arc::clone(&state.inner.staff_ports.records);
+    let records = crate::catalog::addressed_records(&state, &headers);
     let written = tokio::task::spawn_blocking(move || {
         let instances = instances_of(&*listing, &heads)?;
         export_selection(
-            &*records,
+            &records,
             &instances,
             format,
             &ExportOptions::default().limits,
