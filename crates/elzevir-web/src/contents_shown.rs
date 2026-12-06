@@ -11,17 +11,20 @@ use axum::extract::{Path, Query, Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
+use elzevir_app::catalog::CodeLists;
 use elzevir_app::contents::{
     BOARD_NEWS, BlockPlace, Content, ContentAudience, ContentBody, ContentDates, ContentId,
     ContentKind, ContentLibrary, ContentReader, ContentStatus, EXCERPT_CHARS,
 };
 use elzevir_app::page_address::page_number;
-use elzevir_app::page_cards::Cards;
+use elzevir_app::page_cards::{Card, Cards};
 use elzevir_app::page_destination::{Destination, DestinationKind};
 use elzevir_app::page_document::PageBlock;
 use elzevir_app::page_hero::{HeroFocus, PageButton};
 use elzevir_app::page_links::{LinkStyle, Links, PageIcon};
+use elzevir_app::registries::BranchContact;
 use elzevir_app::staff::Permission;
+use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
     DrawnBlock, DrawnButton, DrawnCard, DrawnLink, I18n, NewsCard, OpacContentPage, OpacNewsList,
@@ -65,7 +68,10 @@ pub(crate) fn reader_url(content: &Content) -> String {
 /// An editor's preview of a news item or page, whatever its state: the staff reading page
 /// with a note on why readers do not see it, when they do not (page-builder.md, item 8).
 pub(crate) async fn preview(state: &AppState, content: &Content) -> Response {
-    let pages = PageAddresses::for_preview(state, content.draft.audience).await;
+    let pages = PageAddresses::for_preview(state, content.draft.audience)
+        .await
+        .with_branches(state, &content.draft.body)
+        .await;
     let t = &state.inner.i18n;
     let note = match content.draft.dates.status(today(state)) {
         ContentStatus::Draft => Some("contents-preview-draft"),
@@ -179,18 +185,57 @@ fn home(
 /// leads (page-builder.md, item 12). A page missing here is one the reader may not see,
 /// so its buttons are left out.
 #[derive(Default)]
-pub(crate) struct PageAddresses(HashMap<ContentId, String>);
+pub(crate) struct PageAddresses {
+    pages: HashMap<ContentId, String>,
+    /// The branches contact cards may show, with their names and contact data; empty
+    /// unless the page has such a card.
+    branches: HashMap<BranchId, (String, BranchContact)>,
+}
 
 impl PageAddresses {
     /// The pages among `contents`, read on `side`.
     fn of(contents: &[Content], side: Side) -> Self {
-        Self(
-            contents
+        Self {
+            pages: contents
                 .iter()
                 .filter(|content| content.draft.dates.kind() == ContentKind::Page)
                 .map(|content| (content.id, side.url(content)))
                 .collect(),
-        )
+            branches: HashMap::new(),
+        }
+    }
+
+    /// These addresses with the branches `body`'s contact cards show, read from the
+    /// branch registry now, so a change there shows on the next view (page-builder.md,
+    /// item 28).
+    pub(crate) async fn with_branches(mut self, state: &AppState, body: &ContentBody) -> Self {
+        let ContentBody::Blocks(document) = body else {
+            return self;
+        };
+        if document.branches().is_empty() {
+            return self;
+        }
+        let catalog = Arc::clone(&state.inner.opac.catalog);
+        // An unreadable registry leaves the contact cards out, as a removed branch does;
+        // the rest of the page still shows.
+        let Ok(Ok(codes)) = tokio::task::spawn_blocking(move || catalog.codes()).await else {
+            return self;
+        };
+        let CodeLists {
+            branches, contacts, ..
+        } = codes;
+        self.branches = branches
+            .into_iter()
+            .map(|branch| {
+                let contact = contacts
+                    .iter()
+                    .find(|(id, _)| *id == branch.id)
+                    .map(|(_, contact)| contact.clone())
+                    .unwrap_or_default();
+                (branch.id, (branch.name, contact))
+            })
+            .collect();
+        self
     }
 
     /// The pages the readers of `content` see today, for an editor's preview of it: the
@@ -231,7 +276,7 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses) -> String 
                 html: markdown_html(text.as_str()),
             }),
             PageBlock::Links(links) => drawn_links(t, links, pages),
-            PageBlock::Cards(cards) => Some(drawn_cards(t, cards, pages)),
+            PageBlock::Cards(cards) => drawn_cards(t, cards, pages),
             PageBlock::Hero(hero) => Some(DrawnBlock::Hero {
                 first: index == 0,
                 title: hero.title.clone(),
@@ -287,14 +332,14 @@ fn drawn_links(t: &I18n, links: &Links, pages: &PageAddresses) -> Option<DrawnBl
 }
 
 /// A Cards block as drawn: a card's link to a page the reader may not see is left out,
-/// and the card stays (page-builder.md, item 28).
-fn drawn_cards(t: &I18n, cards: &Cards, pages: &PageAddresses) -> DrawnBlock {
-    DrawnBlock::Cards {
-        heading: cards.heading.clone(),
-        cards: cards
-            .cards
-            .iter()
-            .map(|card| DrawnCard {
+/// and the card stays; a contact card of a branch that no longer exists is left out,
+/// and a block with no card left is not drawn (page-builder.md, item 28).
+fn drawn_cards(t: &I18n, cards: &Cards, pages: &PageAddresses) -> Option<DrawnBlock> {
+    let drawn: Vec<DrawnCard> = cards
+        .cards
+        .iter()
+        .filter_map(|card| match card {
+            Card::Written(card) => Some(DrawnCard {
                 icon: card.icon.map(icon_symbol),
                 title: card.title.clone(),
                 html: if card.text.is_empty() {
@@ -306,9 +351,24 @@ fn drawn_cards(t: &I18n, cards: &Cards, pages: &PageAddresses) -> DrawnBlock {
                     .link
                     .as_ref()
                     .and_then(|link| drawn_button(t, link, pages)),
-            })
-            .collect(),
-    }
+                contact: Vec::new(),
+            }),
+            Card::Branch(branch) => {
+                let (name, contact) = pages.branches.get(branch)?;
+                Some(DrawnCard {
+                    icon: Some(icon_symbol(PageIcon::Place)),
+                    title: name.clone(),
+                    html: String::new(),
+                    link: None,
+                    contact: crate::page_contact::contact_lines(t, contact),
+                })
+            }
+        })
+        .collect();
+    (!drawn.is_empty()).then(|| DrawnBlock::Cards {
+        heading: cards.heading.clone(),
+        cards: drawn,
+    })
 }
 
 /// The symbol of `icon` in `elzevir-icons.svg` (page-builder.md, item 29): the
@@ -346,7 +406,7 @@ const fn focus_class(focus: HeroFocus) -> &'static str {
 /// `button` as drawn; `None` for a page the reader may not see (page-builder.md, item 12).
 fn drawn_button(t: &I18n, button: &PageButton, pages: &PageAddresses) -> Option<DrawnButton> {
     let href = match &button.destination {
-        Destination::Page(page) => pages.0.get(page)?.clone(),
+        Destination::Page(page) => pages.pages.get(page)?.clone(),
         Destination::News => "/news".to_owned(),
         Destination::Account => "/conta".to_owned(),
         // Encoding one pair of strings cannot fail.
@@ -626,7 +686,9 @@ pub(crate) async fn opac_page(
     let t = &state.inner.i18n;
     match addressed(&state, &contents, Side::Opac, &address).await {
         Addressed::Page(page) => {
-            let pages = PageAddresses::of(&contents, Side::Opac);
+            let pages = PageAddresses::of(&contents, Side::Opac)
+                .with_branches(&state, &page.draft.body)
+                .await;
             let content = read(t, page, Side::Opac, false, &pages);
             opac_answer(&state, &headers, render(&OpacContentPage { t, content }))
         }
@@ -757,17 +819,16 @@ pub(crate) async fn staff_page(
     let contents = visible(&state, ContentReader::Staff).await;
     let t = &state.inner.i18n;
     match addressed(&state, &contents, Side::Staff, &address).await {
-        Addressed::Page(page) => render(&StaffContentPage {
-            t,
-            content: read(
+        Addressed::Page(page) => {
+            let pages = PageAddresses::of(&contents, Side::Staff)
+                .with_branches(&state, &page.draft.body)
+                .await;
+            render(&StaffContentPage {
                 t,
-                page,
-                Side::Staff,
-                editor,
-                &PageAddresses::of(&contents, Side::Staff),
-            ),
-            preview: None,
-        }),
+                content: read(t, page, Side::Staff, editor, &pages),
+                preview: None,
+            })
+        }
         Addressed::Moved(url) => moved(&url),
         Addressed::Missing => StatusCode::NOT_FOUND.into_response(),
     }

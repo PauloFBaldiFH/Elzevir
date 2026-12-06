@@ -238,6 +238,9 @@ pub struct ButtonForm {
     pub text: String,
     /// The description of a Links item, as typed.
     pub description: String,
+    /// What a card shows: "Written card" first, then each branch's contact, the typed
+    /// one chosen.
+    pub branches: Vec<ContentChoice>,
     /// The title of a card, as typed.
     pub title: String,
     /// The Markdown text of a card, as typed.
@@ -387,6 +390,21 @@ pub struct DrawnCard {
     pub html: String,
     /// Its link, if it has one the reader may follow.
     pub link: Option<DrawnButton>,
+    /// The lines of a branch's contact card; empty for a written card.
+    pub contact: Vec<DrawnContact>,
+}
+
+/// One line of a branch's contact card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnContact {
+    /// What it is, for screen readers: "Phone".
+    pub label: String,
+    /// Its icon's symbol in `elzevir-icons.svg`.
+    pub icon: &'static str,
+    /// The text as the branch registry has it.
+    pub text: String,
+    /// Where it leads (`tel:`, `mailto:` or the website), when that is safe.
+    pub href: Option<String>,
 }
 
 /// A button as drawn: every value is already checked and is escaped when drawn.

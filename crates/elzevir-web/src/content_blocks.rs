@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 
 use axum::http::StatusCode;
+use elzevir_app::catalog::Named;
 use elzevir_app::page_cards::MAX_CARDS;
 use elzevir_app::page_destination::{DestinationError, DestinationKind};
 use elzevir_app::page_document::{
@@ -13,6 +14,7 @@ use elzevir_app::page_document::{
 };
 use elzevir_app::page_hero::{HeroFocus, HeroHeight, HeroTone, MAX_HERO_BUTTONS};
 use elzevir_app::page_links::{LinkStyle, MAX_LINK_ITEMS, PageIcon};
+use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{BlockForm, ButtonForm, ContentChoice, I18n};
 use serde::de::DeserializeOwned;
 
@@ -105,6 +107,7 @@ fn button_field(button: &mut TypedButton, field: &str, value: String) -> Result<
         "icon" => &mut button.icon,
         "title" => &mut button.title,
         "body" => &mut button.body,
+        "branch" => &mut button.branch,
         "newtab" => {
             button.new_tab = value == "1";
             return Ok(());
@@ -207,8 +210,14 @@ fn choices<const N: usize>(
         .collect()
 }
 
-/// The blocks typed, as the form draws them, with the pages their buttons may go to.
-pub(crate) fn block_forms(t: &I18n, blocks: &[TypedBlock], pages: &[PageChoice]) -> Vec<BlockForm> {
+/// The blocks typed, as the form draws them, with the pages their buttons may go to and
+/// the branches a contact card may show.
+pub(crate) fn block_forms(
+    t: &I18n,
+    blocks: &[TypedBlock],
+    pages: &[PageChoice],
+    branches: &[Named<BranchId>],
+) -> Vec<BlockForm> {
     blocks
         .iter()
         .enumerate()
@@ -275,6 +284,7 @@ pub(crate) fn block_forms(t: &I18n, blocks: &[TypedBlock], pages: &[PageChoice])
                             slot + 1,
                             block.buttons.get(slot).unwrap_or(&empty),
                             pages,
+                            branches,
                         );
                         form.legend = t.get_with(legend, "number", &(slot + 1).to_string());
                         form
@@ -340,7 +350,13 @@ const fn height_key(height: HeroHeight) -> &'static str {
 
 /// Button slot `number` as the form draws it. A page readers do not see now is marked
 /// "destination unavailable" (spec, item 12).
-fn button_form(t: &I18n, number: usize, button: &TypedButton, pages: &[PageChoice]) -> ButtonForm {
+fn button_form(
+    t: &I18n,
+    number: usize,
+    button: &TypedButton,
+    pages: &[PageChoice],
+    branches: &[Named<BranchId>],
+) -> ButtonForm {
     let page = button.page.trim();
     let mut page_choices = vec![ContentChoice {
         value: String::new(),
@@ -379,6 +395,20 @@ fn button_form(t: &I18n, number: usize, button: &TypedButton, pages: &[PageChoic
         description: button.description.clone(),
         title: button.title.clone(),
         body: button.body.clone(),
+        branches: {
+            let chosen = button.branch.trim();
+            let mut choices = vec![ContentChoice {
+                value: String::new(),
+                label: t.get("contents-card-written"),
+                selected: chosen.is_empty(),
+            }];
+            choices.extend(branches.iter().map(|branch| ContentChoice {
+                value: branch.id.0.to_string(),
+                label: t.get_with("contents-card-branch", "branch", &branch.name),
+                selected: branch.id.0.to_string() == chosen,
+            }));
+            choices
+        },
         icons: {
             let mut icons = vec![ContentChoice {
                 value: String::new(),
@@ -484,6 +514,7 @@ const fn block_error_key(error: BlockFieldError) -> &'static str {
         BlockFieldError::TooManyCards => "contents-error-many-cards",
         BlockFieldError::NoCards => "contents-error-no-cards",
         BlockFieldError::CardTextTooLong => "contents-error-card-text-long",
+        BlockFieldError::BranchCardWritten => "contents-error-branch-card-written",
         BlockFieldError::Image => "contents-error-hero-image",
         BlockFieldError::Destination(error) => match error {
             // No form sends an unknown kind; it is refused before it is named.
@@ -561,7 +592,7 @@ mod tests {
             buttons: vec![to("3"), to("4")],
             ..TypedBlock::empty(BlockType::Hero)
         };
-        let forms = block_forms(&t, &[hero, TypedBlock::empty(BlockType::Hero)], &pages);
+        let forms = block_forms(&t, &[hero, TypedBlock::empty(BlockType::Hero)], &pages, &[]);
         let form = &forms[0];
         assert_eq!(forms[1].buttons.len(), MAX_HERO_BUTTONS);
         assert!(form.buttons[0].unavailable.is_none());
@@ -663,10 +694,17 @@ mod tests {
                     BlockFieldError::TooManyCards,
                     BlockFieldError::NoCards,
                     BlockFieldError::CardTextTooLong,
+                    BlockFieldError::BranchCardWritten,
                 ]);
             for error in errors {
                 assert!(lang.has(block_error_key(error)), "{error:?}");
             }
+        }
+    }
+
+    #[test]
+    fn every_label_of_the_block_editor_is_translated() {
+        for lang in [I18n::english().unwrap(), I18n::portuguese().unwrap()] {
             for key in [
                 "contents-blocks-legend",
                 "contents-blocks-hint",
@@ -706,6 +744,12 @@ mod tests {
                 "contents-card-icon",
                 "contents-card-link-label",
                 "contents-error-in-card",
+                "contents-card-shows",
+                "contents-card-written",
+                "contents-card-address",
+                "contents-card-phone",
+                "contents-card-email",
+                "contents-card-site",
                 "contents-hero-image-hint",
                 "contents-hero-focus",
                 "contents-button-legend",
