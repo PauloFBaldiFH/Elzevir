@@ -1,14 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Follows the server through `elzevir status --json` and says what the web
-//! view should do when its catalog address appears, changes or goes away.
+//! view should do when its addresses appear, change or go away.
 
 use std::path::PathBuf;
 use std::thread;
 use std::time::Duration;
 
-use tauri::Url;
-
-use crate::sidecar;
+use crate::sidecar::{self, Server};
 
 /// Time between two status checks.
 const INTERVAL: Duration = Duration::from_secs(2);
@@ -21,11 +19,14 @@ const ABSENT_CHECKS: u8 = 2;
 /// What the web view does after a check.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum Step {
-    /// Load the catalog. `show` brings the web view forward, only for the
+    /// A server answers. `load` is set when its catalog moved, so the web
+    /// view goes there; `show` brings the web view forward, only for the
     /// first server seen by a window that opened without one.
-    Load {
-        /// The catalog address reported by the server.
-        url: Url,
+    Serve {
+        /// The addresses reported by the server.
+        server: Server,
+        /// Whether the web view loads the catalog.
+        load: bool,
         /// Whether the window switches to the web view.
         show: bool,
     },
@@ -33,42 +34,46 @@ pub(crate) enum Step {
     Idle,
 }
 
-/// The catalog the web view shows, and what counts as a change.
+/// The server the web view shows, and what counts as a change.
 #[derive(Debug)]
 pub(crate) struct Watch {
-    catalog: Option<Url>,
+    server: Option<Server>,
     absent: u8,
     first_server: bool,
 }
 
 impl Watch {
-    /// Starts from the address the window opened with.
-    pub(crate) fn new(catalog: Option<Url>) -> Self {
+    /// Starts from the server the window opened with.
+    pub(crate) fn new(server: Option<Server>) -> Self {
         Self {
-            first_server: catalog.is_none(),
-            catalog,
+            first_server: server.is_none(),
+            server,
             absent: 0,
         }
     }
 
-    /// The step for the address of one check, if anything changed.
-    pub(crate) fn observe(&mut self, current: Option<Url>) -> Option<Step> {
-        let Some(url) = current else {
-            self.catalog.as_ref()?;
+    /// The step for the addresses of one check, if anything changed.
+    pub(crate) fn observe(&mut self, current: Option<Server>) -> Option<Step> {
+        let Some(server) = current else {
+            self.server.as_ref()?;
             self.absent = self.absent.saturating_add(1);
             if self.absent < ABSENT_CHECKS {
                 return None;
             }
-            self.catalog = None;
+            self.server = None;
             return Some(Step::Idle);
         };
         self.absent = 0;
-        if self.catalog.as_ref() == Some(&url) {
+        if self.server.as_ref() == Some(&server) {
             return None;
         }
-        self.catalog = Some(url.clone());
+        let load = self
+            .server
+            .as_ref()
+            .is_none_or(|previous| previous.catalog != server.catalog);
+        self.server = Some(server.clone());
         let show = std::mem::take(&mut self.first_server);
-        Some(Step::Load { url, show })
+        Some(Step::Serve { server, load, show })
     }
 }
 
@@ -76,16 +81,16 @@ impl Watch {
 /// step to `apply`. The thread lasts as long as the window.
 pub(crate) fn spawn(
     program: PathBuf,
-    catalog: Option<Url>,
+    server: Option<Server>,
     mut apply: impl FnMut(Step) + Send + 'static,
 ) -> std::io::Result<()> {
-    let mut watch = Watch::new(catalog);
+    let mut watch = Watch::new(server);
     thread::Builder::new()
         .name("elzevir-status".into())
         .spawn(move || {
             loop {
                 thread::sleep(INTERVAL);
-                if let Some(step) = watch.observe(sidecar::catalog(&program)) {
+                if let Some(step) = watch.observe(sidecar::server(&program)) {
                     apply(step);
                 }
             }
@@ -96,22 +101,31 @@ pub(crate) fn spawn(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tauri::Url;
 
-    fn url(text: &str) -> Url {
-        Url::parse(text).unwrap()
+    fn server(catalog: &str) -> Server {
+        Server {
+            catalog: Url::parse(catalog).unwrap(),
+            staff: None,
+        }
+    }
+
+    fn serve(server: &Server, load: bool, show: bool) -> Step {
+        Step::Serve {
+            server: server.clone(),
+            load,
+            show,
+        }
     }
 
     #[test]
     fn the_first_server_after_opening_without_one_brings_the_catalog_forward() {
         let mut watch = Watch::new(None);
         assert_eq!(watch.observe(None), None);
-        let first = url("http://127.0.0.1:7390/");
+        let first = server("http://127.0.0.1:7390/");
         assert_eq!(
             watch.observe(Some(first.clone())),
-            Some(Step::Load {
-                url: first.clone(),
-                show: true
-            })
+            Some(serve(&first, true, true))
         );
         assert_eq!(watch.observe(Some(first.clone())), None);
         assert_eq!(watch.observe(None), None);
@@ -119,31 +133,39 @@ mod tests {
         // A later start loads the catalog but leaves the view alone.
         assert_eq!(
             watch.observe(Some(first.clone())),
-            Some(Step::Load {
-                url: first,
-                show: false
-            })
+            Some(serve(&first, true, false))
         );
     }
 
     #[test]
     fn a_window_that_opened_on_the_catalog_never_switches_by_itself() {
-        let opened = url("http://127.0.0.1:7390/");
+        let opened = server("http://127.0.0.1:7390/");
         let mut watch = Watch::new(Some(opened.clone()));
         assert_eq!(watch.observe(Some(opened)), None);
-        let moved = url("http://127.0.0.1:8080/");
+        let moved = server("http://127.0.0.1:8080/");
         assert_eq!(
             watch.observe(Some(moved.clone())),
-            Some(Step::Load {
-                url: moved,
-                show: false
-            })
+            Some(serve(&moved, true, false))
+        );
+    }
+
+    #[test]
+    fn a_new_staff_address_updates_the_rules_without_reloading() {
+        let opened = server("http://127.0.0.1:7390/");
+        let mut watch = Watch::new(Some(opened.clone()));
+        let separate = Server {
+            staff: Some(Url::parse("http://127.0.0.1:7391/equipe").unwrap()),
+            ..opened
+        };
+        assert_eq!(
+            watch.observe(Some(separate.clone())),
+            Some(serve(&separate, false, false))
         );
     }
 
     #[test]
     fn one_failed_check_keeps_the_catalog() {
-        let opened = url("http://127.0.0.1:7390/");
+        let opened = server("http://127.0.0.1:7390/");
         let mut watch = Watch::new(Some(opened.clone()));
         assert_eq!(watch.observe(None), None);
         assert_eq!(watch.observe(Some(opened.clone())), None);
@@ -153,7 +175,7 @@ mod tests {
 
     #[test]
     fn a_stopped_server_shows_the_idle_page_once() {
-        let mut watch = Watch::new(Some(url("http://[::1]:7390/")));
+        let mut watch = Watch::new(Some(server("http://[::1]:7390/")));
         assert_eq!(watch.observe(None), None);
         assert_eq!(watch.observe(None), Some(Step::Idle));
         for _ in 0..300 {

@@ -13,10 +13,13 @@ the index or the configuration itself.
    says so and nothing else starts.
 2. **Observation.** At start and then every two seconds, the window runs
    `elzevir status --json` for the default data directory
-   ([local status](local-status.md)) in the background. It reads only `state`
-   and `catalog_url`. A catalog address counts only while the state is
-   `running` or `degraded`, and only when it is plain HTTP on loopback or
-   `localhost`.
+   ([local status](local-status.md)) in the background. It reads only `state`,
+   `catalog_url` and `staff_url`. The addresses count only while the state is
+   `running` or `degraded`, and only as plain HTTP without user information.
+   `elzevir` builds them from its own listen addresses and host names
+   ([access addresses](access-addresses.md)), so they always name this
+   computer: loopback, a local network address, or the host names of the
+   `Hostname` staff mode, which must then resolve on this computer.
 3. **Panel.** The panel runs `elzevir --no-self-update start` in a
    pseudo-terminal, so first use creates the institution and starts the
    server exactly as in a terminal ([institution initialization](startup.md)).
@@ -32,11 +35,32 @@ the index or the configuration itself.
    one (first use, or a start from the panel), the window switches to the web
    view by itself; later starts leave the view alone. When two checks in a
    row find no address (one failed check never discards what the operator was
-   editing), the web view shows the local idle page.
-6. **Navigation.** The web view only navigates within the origin of the current
-   catalog address and to the window's own pages. It has no IPC permission;
-   only the local bar webview may call the window's commands.
-7. **Language.** The window's own text (the gear's name and its error messages)
+   editing), the web view shows the local idle page and the bar says that the
+   server is stopped and that the gear opens the panel.
+6. **Navigation.** The web view navigates only within the origins of the
+   current catalog and staff addresses and to the window's own pages. It has
+   no IPC permission; only the local bar webview may call the window's
+   commands.
+   - A link to any other `http`, `https` or `mailto` address opens in the
+     system's browser or mail program, and the web view stays where it was.
+     Other schemes are refused.
+   - A link that opens a new window (`target="_blank"`, such as checkout slips
+     and receipts) opens, within the same origins, in a separate window of the
+     shell that shares the staff session and the same navigation rules. That
+     window has a menu with Print (`Ctrl+P`, `Cmd+P` on macOS) and Close
+     (`Ctrl+W`, `Cmd+W`), because a webview without browser menus offers no
+     other way to print.
+     Outside those origins the link opens in the system's browser.
+   - Downloads from those origins (MARC exports, reports, patron cards and
+     other PDFs) are saved in the user's download folder under the name the
+     server suggests, with a number added instead of overwriting a file. The
+     bar then names the file and offers to open it or its folder. A PDF that
+     the webview cannot show arrives the same way. A separate window that
+     only existed for a download closes when it finishes. WebKitGTK may
+     choose the folder and the number itself without asking the window
+     first; the file and the notice are the same.
+7. **Language.** The window's own text (the gear's name, the bar's notices, the
+   menu of separate windows and the error messages)
    comes from Fluent files in `desktop/locales`, English and pt-BR. The
    language follows `LC_ALL`, then the system locale: Portuguese selects pt-BR,
    anything else English, as the panel chooses it. `cargo xtask check-fluent`
@@ -46,17 +70,20 @@ the index or the configuration itself.
 ## Limits
 
 - Status reports over 64 KiB are ignored.
+- The bar keeps the last 20 finished downloads; it opens only files the window
+  itself saved, never a path that a page names.
 - Input to the panel is limited to 64 KiB per write; the terminal size to 1 to
   1,000 cells on each side.
 
 ## Out of scope for now
 
-Staff login checks in each webview, downloads, PDFs and external links, a
-keyboard shortcut for the gear, the clipboard, the choice to stop the server on
-exit, installers and the update channel (steps 5 to 8 of the study).
+A keyboard shortcut for the gear, the clipboard, the choice to stop the server
+on exit, installers and the update channel (steps 6 to 8 of the study).
+Printing from the main web view keeps each webview's own behavior (WebView2 and
+WKWebView print with `Ctrl+P` or `Cmd+P`).
 
 ## Verification
 
-Unit tests cover the layout, the address rule, the transitions between server
-states, the limits, the language choice and the presence of every message in
+Unit tests cover the layout, the address rule, the navigation decision for
+each kind of link, the download names, the transitions between server states, the limits, the language choice and the presence of every message in
 both languages. The window itself is checked by hand on each system.
