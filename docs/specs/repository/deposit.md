@@ -330,8 +330,8 @@ versions, audit, backup and the publication rules do not change.
     "Withdraw" on each row. Every version can be downloaded, withdrawn ones
     included (stage 4c). "Withdraw" opens a confirmation in the row and is
     absent from withdrawn versions; on the current public primary file of a
-    published deposit the confirmation also offers withdrawing the deposit,
-    which stage 4c requires. A file without versions says so. On a narrow
+    published deposit the confirmation also requires ticking that the deposit
+    is withdrawn too, as stage 4c requires. A file without versions says so. On a narrow
     screen each row becomes a block with its column names. No action asks for
     a typed version number. Uploading keeps the operation key and expected
     revision of stage 4c, and adding files and collections keep their forms.
