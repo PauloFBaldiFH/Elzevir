@@ -295,7 +295,7 @@ fn others_are_kept_out_and_a_refusal_keeps_what_was_typed() {
     );
     assert_status(&early, 422);
     assert!(
-        early.contains("The expiry cannot come before the publication."),
+        early.contains("The last day cannot come before the first."),
         "{early}"
     );
     assert!(early.contains("value=\"Recesso de fim de ano\""), "{early}");
@@ -521,6 +521,8 @@ fn the_opac_board_shows_its_published_news_and_the_home_its_pages() {
                     "| Dia | Horário |\n|---|---|\n| Sábado | 8h às 12h |",
                 ),
                 ("audience", audience),
+                ("action", "publish"),
+                ("on_home", "1"),
             ],
         );
     }
@@ -611,6 +613,8 @@ fn the_staff_home_shows_staff_news_and_pages_and_edits_for_editors() {
             ("title", "Procedimentos do balcão"),
             ("text", "Confira a carteirinha."),
             ("audience", "both"),
+            ("action", "publish"),
+            ("on_home", "1"),
         ],
     );
     let editor_home = request(address, "GET", "/equipe", &running.editor, "");
@@ -907,6 +911,7 @@ fn a_page_is_read_at_its_name_and_old_addresses_lead_there() {
             ("text", "Empréstimo de 14 dias.".to_owned()),
             ("audience", "opac".to_owned()),
             ("slug", slug.to_owned()),
+            ("action", "publish".to_owned()),
         ]
     };
     let send = |path: &str, fields: &[(&str, String)]| {
@@ -991,4 +996,205 @@ fn a_page_is_read_at_its_name_and_old_addresses_lead_there() {
     ] {
         assert_status(&request(address, "GET", path, "", ""), 404);
     }
+}
+
+#[test]
+fn a_draft_is_seen_once_published_within_its_window_and_where_it_is_linked() {
+    let running = running();
+    let (address, editor, token) = (
+        running.address,
+        running.editor.as_str(),
+        running.token.as_str(),
+    );
+    let send = |path: &str, fields: &[(&str, &str)]| {
+        let mut all = vec![("csrf", token), ("kind", "page"), ("audience", "opac")];
+        all.extend_from_slice(fields);
+        post(address, editor, path, &all)
+    };
+    let read = |path: &str| request(address, "GET", path, "", "");
+    // A new page is a draft: no reader sees it, at its address or in a list
+    // (page-builder.md, item 3).
+    let saved = send(
+        "/equipe/conteudo",
+        &[
+            ("title", "Clube de leitura"),
+            ("text", "Encontros na última quinta-feira."),
+            ("on_home", "1"),
+        ],
+    );
+    assert_status(&saved, 303);
+    assert_eq!(location(&saved), "/equipe/conteudo?feito=salvo");
+    assert_status(&read("/page/clube-de-leitura"), 404);
+    assert_status(&read("/page/1"), 404);
+    assert!(!read("/").contains("Clube de leitura"));
+    let list = request(address, "GET", "/equipe/conteudo", editor, "");
+    assert!(list.contains("status-draft\">Draft<"), "{list}");
+    let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
+    assert!(
+        form.contains("Readers do not see this page until it is published."),
+        "{form}"
+    );
+    assert!(form.contains("name=\"action\" value=\"publish\""), "{form}");
+    assert!(!form.contains("/equipe/conteudo/1/estado"), "{form}");
+    // "Publish" saves and publishes.
+    let published = send(
+        "/equipe/conteudo/1",
+        &[
+            ("row_version", "1"),
+            ("title", "Clube de leitura"),
+            ("text", "Encontros na última quinta-feira."),
+            ("on_home", "1"),
+            ("action", "publish"),
+        ],
+    );
+    assert_eq!(location(&published), "/equipe/conteudo?feito=publicado");
+    assert_status(&read("/page/clube-de-leitura"), 200);
+    assert!(read("/").contains("href=\"/page/clube-de-leitura\">Clube de leitura<"));
+    let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
+    assert!(
+        form.contains("Readers find this page at /page/clube-de-leitura.")
+            && form.contains("It is listed under the board of the home page."),
+        "{form}"
+    );
+    assert!(
+        form.contains("action=\"/equipe/conteudo/1/estado\""),
+        "{form}"
+    );
+
+    // A footer link is on every OPAC page, and not in the home's list (item 5).
+    let footer = send(
+        "/equipe/conteudo",
+        &[
+            ("title", "Acessibilidade"),
+            ("text", "Rampa na entrada lateral."),
+            ("in_footer", "1"),
+            ("action", "publish"),
+        ],
+    );
+    assert_status(&footer, 303);
+    let home = read("/");
+    assert!(home.contains("class=\"footer-links\""), "{home}");
+    assert_eq!(
+        home.matches("href=\"/page/acessibilidade\"").count(),
+        1,
+        "{home}"
+    );
+    assert!(read("/news").contains("href=\"/page/acessibilidade\""));
+    // Only an OPAC page for every branch may go there.
+    let staff = post(
+        address,
+        editor,
+        "/equipe/conteudo",
+        &[
+            ("csrf", token),
+            ("kind", "page"),
+            ("audience", "staff"),
+            ("title", "Rotina do balcão"),
+            ("text", "Conferir devoluções."),
+            ("in_footer", "1"),
+        ],
+    );
+    assert_status(&staff, 422);
+    assert!(
+        staff.contains("Only an OPAC page for every branch can go in the footer links."),
+        "{staff}"
+    );
+    assert!(staff.contains("value=\"Rotina do balcão\""), "{staff}");
+
+    // A window: before its first day and after its last, readers get 404 (item 4).
+    for (title, first, last, status) in [
+        ("Feira futura", "2099-01-01", "", "Scheduled"),
+        ("Feira passada", "", "2000-01-02", "Expired"),
+    ] {
+        let windowed = send(
+            "/equipe/conteudo",
+            &[
+                ("title", title),
+                ("text", "Estandes no pátio."),
+                ("published", first),
+                ("expires", last),
+                ("action", "publish"),
+            ],
+        );
+        assert_status(&windowed, 303);
+        let slug = title.to_lowercase().replace(' ', "-");
+        assert_status(&read(&format!("/page/{slug}")), 404);
+        let list = request(address, "GET", "/equipe/conteudo", editor, "");
+        assert!(list.contains(&format!("\">{status}<")), "{list}");
+    }
+    let backwards = send(
+        "/equipe/conteudo",
+        &[
+            ("title", "Feira invertida"),
+            ("text", "x"),
+            ("published", "2026-12-10"),
+            ("expires", "2026-12-09"),
+        ],
+    );
+    assert_status(&backwards, 422);
+    assert!(
+        backwards.contains("The last day cannot come before the first."),
+        "{backwards}"
+    );
+
+    // "Return to draft" changes only the state; an old version goes back to the form.
+    let state = |id: &str, row_version: &str, state: &str| {
+        post(
+            address,
+            editor,
+            &format!("/equipe/conteudo/{id}/estado"),
+            &[
+                ("csrf", token),
+                ("row_version", row_version),
+                ("state", state),
+            ],
+        )
+    };
+    let stale = state("2", "7", "draft");
+    assert_eq!(location(&stale), "/equipe/conteudo/2");
+    let unpublished = state("2", "1", "draft");
+    assert_eq!(location(&unpublished), "/equipe/conteudo?feito=rascunho");
+    assert_status(&read("/page/acessibilidade"), 404);
+    assert!(!read("/").contains("footer-links"));
+    assert!(
+        request(
+            address,
+            "GET",
+            "/equipe/conteudo?feito=rascunho",
+            editor,
+            ""
+        )
+        .contains("The page is a draft again.")
+    );
+    assert_status(&state("2", "2", "hidden"), 400);
+    assert_status(&state("99", "1", "draft"), 404);
+    let forged = post(
+        address,
+        editor,
+        "/equipe/conteudo/2/estado",
+        &[
+            ("csrf", "forged"),
+            ("row_version", "2"),
+            ("state", "published"),
+        ],
+    );
+    assert_status(&forged, 403);
+    let cat = state_as(&running, "2", "2");
+    assert_status(&cat, 403);
+}
+
+/// "Publish" pressed by the cataloguer, who lacks the news and pages permission: the
+/// permission is checked before the form's token, so any token shows it.
+fn state_as(running: &Running, id: &str, row_version: &str) -> String {
+    let token = running.token.clone();
+    post(
+        running.address,
+        &running.cat,
+        &format!("/equipe/conteudo/{id}/estado"),
+        &[
+            ("csrf", &token),
+            ("row_version", row_version),
+            ("state", "published"),
+        ],
+    )
 }
