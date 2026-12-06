@@ -2976,6 +2976,8 @@ async fn the_authority_form_links_the_approved_identifier() {
 
 #[path = "staff_catalog/classifying.rs"]
 mod classifying;
+#[path = "staff_catalog/details.rs"]
+mod details;
 #[path = "staff_catalog/duplicates.rs"]
 mod duplicates;
 #[path = "staff_catalog/moving.rs"]

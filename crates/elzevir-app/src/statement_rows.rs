@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! One BIBFRAME property of an entity as rows of the cataloguing form
-//! (docs/specs/catalog/complete-bibframe.md, items 24 to 26).
+//! (docs/specs/catalog/complete-bibframe.md, items 24 to 26, and editing.md, items 57
+//! to 59).
 //!
 //! Every property gets the same few cells: a literal is a text and its language; any
 //! other value is a concept of the property's vocabulary, an IRI, or a resource named by
@@ -10,7 +11,7 @@
 
 use elzevir_data::bibframe::{self, Property, PropertyKind};
 use elzevir_data::vocabulary;
-use elzevir_domain::statement::{self, EntityKind, EntityRef, Resource, Statement, Value};
+use elzevir_domain::statement::{self, EntityKind, Resource, Statement, Value};
 use serde::{Deserialize, Serialize};
 
 use crate::editing::FieldError;
@@ -38,8 +39,9 @@ pub struct StatementRow {
     pub concept: Option<String>,
     /// An outside resource.
     pub iri: Option<String>,
-    /// A resource's own statements, one per line, as [`details_of`] writes them.
-    pub details: Option<String>,
+    /// A resource's own statements, as the form's detail lines give them (editing.md,
+    /// item 57).
+    pub details: Option<Vec<Statement>>,
     /// The stored value the row was drawn from, as JSON.
     pub kept: Option<String>,
 }
@@ -104,7 +106,7 @@ fn cells_of(value: &Value) -> StatementRow {
         Value::Iri(iri) => row.iri = Some(iri.clone()),
         Value::Resource(resource) => {
             row.text.clone_from(&resource.label);
-            row.details = Some(details_of(&resource.statements)).filter(|d| !d.is_empty());
+            row.details = Some(resource.statements.clone()).filter(|d| !d.is_empty());
         }
         Value::Entity(entity) => {
             row.text = Some(format!(
@@ -185,22 +187,12 @@ fn value_of(
     if cells.text.is_none() && cells.details.is_none() {
         return Ok(None);
     }
-    // A stored resource keeps its class, and its own statements while their lines stay.
-    let (class, statements) = match kept {
-        Some(Value::Resource(resource))
-            if trimmed(&cells_of(&Value::Resource(resource.clone()))).details == cells.details =>
-        {
-            (resource.class, resource.statements)
-        }
-        Some(Value::Resource(resource)) => (
-            resource.class,
-            parse_details(cells.details.as_deref().unwrap_or_default())?,
-        ),
-        _ => (
-            new_class(kind, property).ok_or(())?.to_owned(),
-            parse_details(cells.details.as_deref().unwrap_or_default())?,
-        ),
+    // A stored resource keeps its class; its statements are the lines sent.
+    let class = match kept {
+        Some(Value::Resource(resource)) => resource.class,
+        _ => new_class(kind, property).ok_or(())?.to_owned(),
     };
+    let statements = cells.details.unwrap_or_default();
     Ok(Some(Value::Resource(Resource {
         class,
         label: cells.text,
@@ -217,160 +209,21 @@ fn trimmed(row: &StatementRow) -> StatementRow {
             .filter(|value| !value.is_empty())
             .map(str::to_owned)
     };
-    // The lines of the details without trailing blanks or empty lines; the indentation
-    // that nests them stays.
-    let details = row.details.as_deref().map(|text| {
-        text.lines()
-            .map(str::trim_end)
-            .filter(|line| !line.is_empty())
-            .collect::<Vec<_>>()
-            .join("\n")
-    });
     StatementRow {
         text: cell(&row.text),
         language: cell(&row.language),
         concept: cell(&row.concept),
         iri: cell(&row.iri),
-        details: details.filter(|text| !text.is_empty()),
+        details: row.details.clone().filter(|details| !details.is_empty()),
         kept: None,
     }
 }
 
-/// The statements of a resource as lines of text (bibframe-completo.md, item 26): one
-/// `property: value` a line, the statements of a nested resource two spaces further in.
-/// A concept is `=scheme/code`, an IRI `<…>`, an entity of the catalogue `#Class id`, a
-/// resource its label and `{Class}`, a literal its text and, with a language, ` @tag`.
+/// The class of a new nested resource of `property` (editing.md, item 58): its range,
+/// or the class named like the property; `None` when it has neither, and the line takes
+/// only a link.
 #[must_use]
-pub fn details_of(statements: &[Statement]) -> String {
-    let mut lines = Vec::new();
-    write_details(statements, 0, &mut lines);
-    lines.join("\n")
-}
-
-fn write_details(statements: &[Statement], depth: usize, lines: &mut Vec<String>) {
-    for statement in statements {
-        let indent = "  ".repeat(depth);
-        let value = match &statement.value {
-            Value::Literal { text, language } => match language {
-                Some(language) => format!("{text} @{language}"),
-                None => text.clone(),
-            },
-            Value::Concept { scheme, code } => format!("={scheme}/{code}"),
-            Value::Iri(iri) => format!("<{iri}>"),
-            Value::Entity(entity) => {
-                format!("#{} {}", entity.entity.bibframe().class_name(), entity.id)
-            }
-            Value::Resource(resource) => match &resource.label {
-                Some(label) => format!("{label} {{{}}}", resource.class),
-                None => format!("{{{}}}", resource.class),
-            },
-        };
-        lines.push(format!("{indent}{}: {value}", statement.property));
-        if let Value::Resource(resource) = &statement.value {
-            write_details(&resource.statements, depth + 1, lines);
-        }
-    }
-}
-
-/// The statements written by [`details_of`]; an error for a line it cannot read.
-fn parse_details(text: &str) -> Result<Vec<Statement>, ()> {
-    // The statements read so far at each open level, the outermost first.
-    let mut levels: Vec<Vec<Statement>> = vec![Vec::new()];
-    for line in text.lines().filter(|line| !line.trim().is_empty()) {
-        let spaces = line.len() - line.trim_start_matches(' ').len();
-        let depth = spaces / 2;
-        if spaces % 2 != 0 || depth >= levels.len() {
-            return Err(());
-        }
-        // Closing the deeper levels hands their statements to the resource above them.
-        while levels.len() > depth + 1 {
-            let children = levels.pop().ok_or(())?;
-            attach(levels.last_mut().ok_or(())?, children)?;
-        }
-        let statement = parse_line(line.trim())?;
-        let opens = matches!(statement.value, Value::Resource(_));
-        levels.last_mut().ok_or(())?.push(statement);
-        if opens {
-            levels.push(Vec::new());
-        }
-    }
-    while levels.len() > 1 {
-        let children = levels.pop().ok_or(())?;
-        attach(levels.last_mut().ok_or(())?, children)?;
-    }
-    levels.pop().ok_or(())
-}
-
-/// Gives `children` to the last statement of `level`, which must be a resource.
-fn attach(level: &mut [Statement], children: Vec<Statement>) -> Result<(), ()> {
-    if children.is_empty() {
-        return Ok(());
-    }
-    match level.last_mut().map(|statement| &mut statement.value) {
-        Some(Value::Resource(resource)) => {
-            resource.statements = children;
-            Ok(())
-        }
-        _ => Err(()),
-    }
-}
-
-fn parse_line(line: &str) -> Result<Statement, ()> {
-    let (name, value) = line.split_once(':').ok_or(())?;
-    let property = bibframe::property(name.trim()).ok_or(())?;
-    let value = value.trim();
-    let value = if let Some(concept) = value.strip_prefix('=') {
-        let (scheme, code) = concept.split_once('/').ok_or(())?;
-        Value::Concept {
-            scheme: scheme.to_owned(),
-            code: code.to_owned(),
-        }
-    } else if let Some(iri) = value.strip_prefix('<').and_then(|v| v.strip_suffix('>')) {
-        Value::Iri(iri.to_owned())
-    } else if let Some(entity) = value.strip_prefix('#') {
-        let (class, id) = entity.split_once(' ').ok_or(())?;
-        let entity = EntityKind::ALL
-            .into_iter()
-            .find(|kind| kind.bibframe().class_name() == class)
-            .ok_or(())?;
-        Value::Entity(EntityRef {
-            entity,
-            id: id.trim().parse().map_err(drop)?,
-        })
-    } else if is_literal(property) {
-        let (text, language) = match value.rsplit_once(" @") {
-            Some((text, tag))
-                if (2..=8).contains(&tag.len())
-                    && tag.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') =>
-            {
-                (text, Some(tag.to_owned()))
-            }
-            _ => (value, None),
-        };
-        Value::Literal {
-            text: text.to_owned(),
-            language,
-        }
-    } else {
-        let (label, class) = match value.strip_suffix('}').and_then(|v| v.rsplit_once('{')) {
-            Some((label, class)) => (label.trim(), class.trim().to_owned()),
-            None => (value, nested_class(property).ok_or(())?.to_owned()),
-        };
-        Value::Resource(Resource {
-            class,
-            label: Some(label.to_owned()).filter(|label| !label.is_empty()),
-            statements: Vec::new(),
-        })
-    };
-    Ok(Statement {
-        property: property.name.to_owned(),
-        value,
-    })
-}
-
-/// The class of a nested resource written without one: as for a new resource, without
-/// the entity a relation would take.
-fn nested_class(property: &Property) -> Option<&'static str> {
+pub fn nested_class(property: &Property) -> Option<&'static str> {
     if let Some(range) = property
         .ranges
         .iter()
@@ -385,8 +238,10 @@ fn nested_class(property: &Property) -> Option<&'static str> {
     bibframe::class(&capital).map(|class| class.name)
 }
 
-/// The class of a new resource of `property` named only by its label.
-fn new_class(kind: EntityKind, property: &Property) -> Option<&'static str> {
+/// The class of a new resource of `property` of an entity of `kind`: named only by its
+/// label, or by the lines of its statements (editing.md, item 58).
+#[must_use]
+pub fn new_class(kind: EntityKind, property: &Property) -> Option<&'static str> {
     if let Some((_, class)) = NEW_CLASSES.iter().find(|(name, _)| *name == property.name) {
         return Some(class);
     }
@@ -406,6 +261,30 @@ fn new_class(kind: EntityKind, property: &Property) -> Option<&'static str> {
     }
     // A related resource named only by its label is of the entity's own class.
     is_relation(property).then(|| kind.bibframe().class_name())
+}
+
+/// The properties a nested resource of `class` can take, as "+ Detail" offers them
+/// (editing.md, item 58): first those whose domain, or without one whose suggested use,
+/// is `class` or a class above it; then those the ontology gives to no class. Each list
+/// sorted by name.
+#[must_use]
+pub fn detail_properties(class: &str) -> (Vec<&'static Property>, Vec<&'static Property>) {
+    let own = bibframe::properties()
+        .iter()
+        .filter(|property| {
+            let classes = if property.domains.is_empty() {
+                property.used_with
+            } else {
+                property.domains
+            };
+            classes.iter().any(|named| bibframe::is_a(class, named))
+        })
+        .collect();
+    let anywhere = bibframe::properties()
+        .iter()
+        .filter(|property| property.domains.is_empty() && property.used_with.is_empty())
+        .collect();
+    (own, anywhere)
 }
 
 /// The concepts a row of `property` can choose, as `(scheme/code, label)`.
@@ -543,82 +422,94 @@ mod tests {
     }
 
     #[test]
-    fn the_statements_of_a_resource_are_lines_that_come_back_the_same() {
-        let place = Statement {
-            property: "place".to_owned(),
-            value: Value::Resource(Resource {
+    fn a_nested_group_is_edited_by_its_lines() {
+        let line = |property: &str, value: Value| Statement {
+            property: property.to_owned(),
+            value,
+        };
+        let literal = |text: &str| Value::Literal {
+            text: text.to_owned(),
+            language: None,
+        };
+        let place = line(
+            "place",
+            Value::Resource(Resource {
                 class: "Place".to_owned(),
                 label: Some("Rio de Janeiro".to_owned()),
-                statements: vec![Statement {
-                    property: "code".to_owned(),
-                    value: Value::Literal {
-                        text: "bl".to_owned(),
-                        language: None,
-                    },
-                }],
+                statements: vec![line("code", literal("bl"))],
             }),
-        };
-        let statements = vec![
-            place,
-            Statement {
-                property: "agent".to_owned(),
-                value: Value::Resource(Resource {
-                    class: "Organization".to_owned(),
-                    label: Some("Garnier".to_owned()),
-                    statements: Vec::new(),
-                }),
-            },
-            Statement {
-                property: "date".to_owned(),
-                value: Value::Literal {
-                    text: "1899".to_owned(),
-                    language: Some("por".to_owned()),
-                },
-            },
-            Statement {
-                property: "status".to_owned(),
-                value: Value::Concept {
-                    scheme: "mstatus".to_owned(),
-                    code: "current".to_owned(),
-                },
-            },
-        ];
-        let text = details_of(&statements);
-        assert_eq!(
-            text,
-            "place: Rio de Janeiro {Place}\n  code: bl\nagent: Garnier {Organization}\ndate: 1899 @por\nstatus: =mstatus/current"
         );
-        assert_eq!(parse_details(&text).unwrap(), statements);
-        // A line without a class takes the one the property gives.
-        let typed = parse_details("agent: Garnier\nplace: Paris").unwrap();
-        assert!(matches!(&typed[1].value, Value::Resource(r) if r.class == "Place"));
-        assert!(parse_details("nonsense line").is_err());
-        assert!(parse_details("    date: 1899").is_err());
-    }
-
-    #[test]
-    fn a_nested_group_is_edited_by_its_lines() {
         let publication = Value::Resource(Resource {
             class: "Production".to_owned(),
             label: None,
-            statements: parse_details("place: Rio de Janeiro {Place}\ndate: 1899").unwrap(),
+            statements: vec![place.clone(), line("date", literal("1899"))],
         });
         let mut row = row_of(&publication);
-        assert_eq!(
-            row.details.as_deref(),
-            Some("place: Rio de Janeiro {Place}\ndate: 1899")
-        );
-        row.details = Some("place: Rio de Janeiro {Place}\ndate: 1900\n".to_owned());
+        assert_eq!(row.details.as_ref().map(Vec::len), Some(2));
+        // Left as it was, the row is the stored value.
+        let (_, statements) = statements_of(
+            EntityKind::Instance,
+            &rows("provisionActivity", vec![row.clone()]),
+        )
+        .unwrap();
+        assert_eq!(statements[0].value, publication);
+        // A changed line keeps the class; the lines are the statements.
+        row.details = Some(vec![place, line("date", literal("1900"))]);
         let (_, statements) =
             statements_of(EntityKind::Instance, &rows("provisionActivity", vec![row])).unwrap();
         let Value::Resource(resource) = &statements[0].value else {
             panic!("a resource")
         };
         assert_eq!(resource.class, "Production");
+        assert_eq!(resource.statements[1].value, literal("1900"));
+        // Lines alone make a new resource of the property's class.
+        let lines = StatementRow {
+            details: Some(vec![line("degree", literal("Doutorado"))]),
+            ..StatementRow::default()
+        };
+        let (_, statements) =
+            statements_of(EntityKind::Work, &rows("dissertation", vec![lines])).unwrap();
+        assert!(matches!(&statements[0].value,
+            Value::Resource(resource) if resource.class == "Dissertation" && resource.statements.len() == 1));
+        // A line of a property the ontology does not have is refused at the field.
+        let unknown = StatementRow {
+            details: Some(vec![line("nonsense", literal("x"))]),
+            ..StatementRow::default()
+        };
         assert_eq!(
-            details_of(&resource.statements),
-            "place: Rio de Janeiro {Place}\ndate: 1900"
+            statements_of(
+                EntityKind::Instance,
+                &rows("provisionActivity", vec![unknown])
+            )
+            .unwrap_err()
+            .field,
+            "provisionActivity"
         );
+    }
+
+    #[test]
+    fn a_class_offers_its_own_properties_then_those_of_no_class() {
+        let names = |properties: Vec<&Property>| -> Vec<&str> {
+            properties
+                .into_iter()
+                .map(|property| property.name)
+                .collect()
+        };
+        let (own, anywhere) = detail_properties("AdminMetadata");
+        let own = names(own);
+        assert!(own.contains(&"descriptionConventions"), "{own:?}");
+        assert!(own.contains(&"creationDate"), "{own:?}");
+        assert!(!own.contains(&"date"));
+        let anywhere = names(anywhere);
+        assert!(anywhere.contains(&"date") && anywhere.contains(&"source"));
+        // A subclass takes the properties of the classes above it.
+        let (own, _) = detail_properties("Isbn");
+        assert_eq!(names(own), ["identifies"]);
+        assert_eq!(
+            nested_class(bibframe::property("descriptionLanguage").unwrap()),
+            Some("Language")
+        );
+        assert_eq!(nested_class(bibframe::property("relatedTo").unwrap()), None);
     }
 
     #[test]

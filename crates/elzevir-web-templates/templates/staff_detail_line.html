@@ -1,0 +1,10 @@
+<div class="detail-line" data-depth="{{ line.depth }}" data-property="{{ line.property }}">
+  <span class="detail-label">{{ line.label }}</span>
+  {% match line.value %}
+  {% when DetailValue::Literal with { text, language } %}<input type="text" class="detail-value" data-kind="literal" value="{{ text }}" aria-label="{{ line.label }}" maxlength="10000">{% if !language.is_empty() %}<input type="text" class="detail-language" value="{{ language }}" aria-label="{{ t.get("edit-column-language") }}" title="{{ t.get("edit-column-language") }}" maxlength="8">{% endif %}
+  {% when DetailValue::Concept with { options, chosen } %}<select class="detail-value" data-kind="concept" aria-label="{{ line.label }}">{% for option in options %}<option value="{{ option.value }}"{% if option.value == chosen.as_str() %} selected{% endif %}>{{ option.label }}</option>{% endfor %}</select>
+  {% when DetailValue::Named with { class, name } %}<input type="text" class="detail-value" data-kind="named" data-class="{{ class }}" value="{{ name }}" aria-label="{{ line.label }}" placeholder="{% if class.is_empty() %}{{ t.get("detail-link-example") }}{% else %}{{ t.get("detail-name-example") }}{% endif %}" maxlength="2000"><a class="detail-link" href="{{ name }}" target="_blank" rel="noopener noreferrer" title="{{ t.get("detail-open-link") }}"{% if !line.is_link() %} hidden{% endif %}>↗</a>{% if !class.is_empty() %}<button type="button" class="detail-add detail-add-inner" data-action="detail-add" data-depth="{{ line.inner() }}" data-class="{{ class }}" title="{{ t.get("detail-add-inner") }}" aria-label="{{ t.get("detail-add-inner") }}">+</button>{% endif %}
+  {% when DetailValue::Kept with { shown, json } %}<span class="detail-value detail-kept" data-kind="kept" data-value="{{ json }}">{{ shown }}</span>
+  {% endmatch %}
+  <button type="button" class="detail-remove" data-action="detail-remove" aria-label="{{ t.get("detail-remove") }}" title="{{ t.get("detail-remove") }}">×</button>
+</div>

@@ -10,7 +10,8 @@ use elzevir_data::bibframe;
 use elzevir_domain::catalog::{AgentKind, IdentifierKind, NoteKind, SubjectKind, WorkRelationKind};
 use elzevir_domain::statement::EntityKind;
 use elzevir_web_templates::{
-    ColumnKind, FormCell, FormColumn, FormField, FormInput, FormOption, I18n, RecordForm,
+    ColumnKind, DetailCell, FormCell, FormColumn, FormField, FormInput, FormOption, I18n,
+    RecordForm,
 };
 
 use crate::form_sections::{instance_sections, work_sections};
@@ -155,7 +156,11 @@ fn cells(columns: &[FormColumn], values: Vec<String>) -> Vec<FormCell> {
         .iter()
         .cloned()
         .zip(values)
-        .map(|(column, value)| FormCell { column, value })
+        .map(|(column, value)| FormCell {
+            column,
+            value,
+            details: DetailCell::default(),
+        })
         .collect()
 }
 
