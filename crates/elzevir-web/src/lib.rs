@@ -641,6 +641,7 @@ pub fn router(state: AppState) -> Router {
     let routes = Router::new()
         .route("/", get(opac::home))
         .route("/search", get(opac::search))
+        .route("/search/contagem", get(opac::count))
         .merge(repository::routes())
         .merge(repository_staff::routes(&state))
         .route("/record/{id}", get(opac::record))

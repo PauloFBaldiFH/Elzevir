@@ -15,7 +15,7 @@
   {% block head %}{% endblock %}
 </head>
 <body>
-  {% block header %}<header class="topbar opac-bar">
+  {% block header %}<header class="topbar opac-bar" id="opac-bar">
     <div class="top-row">
       <div class="brand-side">
         <a class="brand" href="/" title="{{ t.site_name() }}">{% include "brand_mark.html" %}</a>
@@ -30,9 +30,11 @@
       <div class="search-field">
         {% block scope_chip %}<span class="active-scope tone-catalog" id="opac-scope-label" aria-hidden="true"><svg class="ico" focusable="false"><use href="/static/elzevir-icons.svg#bar-catalog"></use></svg><span>{{ t.get("opac-scope") }}</span></span>{% endblock %}
         <input class="search-input" id="q" name="q" type="search" value="{% block search_value %}{% endblock %}" maxlength="256" enterkeyhint="search" placeholder="{% block search_hint %}{{ t.get("opac-home-search-placeholder") }}{% endblock %}" aria-label="{{ t.get("opac-home-search-label") }}">
-        <button type="button" class="search-filter" disabled aria-label="{{ t.get("bar-advanced") }} ({{ t.get("bar-soon") }})" title="{{ t.get("bar-advanced") }} · {{ t.get("bar-soon") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-filter"></use></svg></button>
+        {# The advanced search, in the Catalog scope (docs/specs/catalog/advanced-search.md, item 38). #}
+        <a class="search-filter" href="/search?advanced=1" data-advanced aria-keyshortcuts="Alt+K" aria-label="{{ t.get("bar-advanced") }} (Alt+K)" title="{{ t.get("bar-advanced") }} · Alt+K"{% block filter_hidden %}{% endblock %}><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-filter"></use></svg></a>
         <button type="submit" class="search-submit" aria-label="{{ t.get("opac-home-search-button") }}" title="{{ t.get("opac-home-search-button") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-search"></use></svg></button>
       </div>
+      {% block search_kept %}{% endblock %}
       {# The scopes are radio buttons of the same form, so they work without scripts (deposit.md, stage 5, item 4). #}
       {% if t.repository() %}<fieldset class="scope-actions">
         <legend class="visually-hidden">{{ t.get("bar-scopes") }}</legend>
