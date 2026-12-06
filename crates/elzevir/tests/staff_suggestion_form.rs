@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The staff suggesting a purchase for a patron or the library, through the running
-//! server (docs/specs/acquisitions/suggestions.md, item 12).
+//! The staff suggesting a purchase for a patron or the library and working the worklist,
+//! through the running server (docs/specs/acquisitions/suggestions.md, items 12, 15 to 17
+//! and 20).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -254,6 +255,7 @@ fn indexed(address: SocketAddr, query: &str) {
 }
 
 const FORM_PATH: &str = "/equipe/aquisicao/sugestoes/nova";
+const WORKLIST: &str = "/equipe/aquisicao/sugestoes";
 
 #[test]
 fn the_staff_suggest_for_a_patron_and_for_the_library() {
@@ -310,7 +312,7 @@ fn the_staff_suggest_for_a_patron_and_for_the_library() {
         "{warned}"
     );
     let saved = post(address, FORM_PATH, &buyer, &format!("{body}&confirmar=1"));
-    assert_eq!(location(&saved), format!("{FORM_PATH}?aviso=salva"));
+    assert_eq!(location(&saved), format!("{WORKLIST}?aviso=salva"));
     assert!(get(address, location(&saved), &buyer).contains("Suggestion saved."));
     let again = post(address, FORM_PATH, &buyer, &format!("{body}&confirmar=1"));
     assert_status(&again, 422);
@@ -326,14 +328,14 @@ fn the_staff_suggest_for_a_patron_and_for_the_library() {
         &buyer,
         &format!("csrf={token}&cartao=000123&title=Another+title&confirmar=1"),
     );
-    assert_eq!(location(&second), format!("{FORM_PATH}?aviso=salva"));
+    assert_eq!(location(&second), format!("{WORKLIST}?aviso=salva"));
     let library_own = post(
         address,
         FORM_PATH,
         &buyer,
         &format!("csrf={token}&cartao=&title=For+the+library&confirmar=1"),
     );
-    assert_eq!(location(&library_own), format!("{FORM_PATH}?aviso=salva"));
+    assert_eq!(location(&library_own), format!("{WORKLIST}?aviso=salva"));
 
     let reader = reader(address, "000123");
     let list = get(address, "/conta/sugestoes", &reader);
@@ -342,4 +344,111 @@ fn the_staff_suggest_for_a_patron_and_for_the_library() {
         "{list}"
     );
     assert!(!list.contains("For the library"), "{list}");
+}
+
+/// The ids of the worklist rows on `page`, in the order shown.
+fn row_ids(page: &str) -> Vec<String> {
+    page.split("name=\"id\" value=\"")
+        .skip(1)
+        .map(|rest| rest.split_once('"').unwrap().0.to_owned())
+        .collect()
+}
+
+/// The tab of `status` shows `count` suggestions.
+fn counted(page: &str, status: &str, count: u32) -> bool {
+    page.contains(&format!(
+        "{status} <span class=\"worklist-count\">{count}</span>"
+    ))
+}
+
+#[test]
+fn the_staff_change_status_archive_and_delete_selected_rows() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    assert_status(&get(address, WORKLIST, &staff(address, "desk")), 403);
+    let buyer = staff(address, "buyer");
+    let token = csrf(&get(address, FORM_PATH, &buyer)).to_owned();
+    for (card, title) in [("000123", "Livro+um"), ("", "Livro+dois")] {
+        let body = format!("csrf={token}&cartao={card}&title={title}&confirmar=1");
+        assert_status(&post(address, FORM_PATH, &buyer, &body), 303);
+    }
+    let pending = get(address, WORKLIST, &buyer);
+    assert_status(&pending, 200);
+    assert!(counted(&pending, "Pending", 2), "{pending}");
+    assert!(
+        pending.contains("Souza, Ana") && pending.contains("Suggested by the library"),
+        "{pending}"
+    );
+    let ids = row_ids(&pending);
+    assert_eq!(ids.len(), 2, "{pending}");
+    let selected: String = ids.iter().map(|id| format!("&id={id}")).collect();
+
+    let change = |body: &str| post(address, WORKLIST, &buyer, &format!("csrf={token}{body}"));
+    assert_status(
+        &post(
+            address,
+            WORKLIST,
+            &buyer,
+            &format!("csrf=x{selected}&acao=apagar"),
+        ),
+        403,
+    );
+    let none = change("&acao=estado&novo_estado=accepted");
+    assert_status(&none, 422);
+    assert!(none.contains("Select at least one suggestion."), "{none}");
+    let ordered = change(&format!("{selected}&acao=estado&novo_estado=ordered"));
+    assert_status(&ordered, 422);
+    assert!(ordered.contains("only through an order"), "{ordered}");
+    assert_status(&change(&format!("{selected}&acao=voar")), 400);
+
+    let rejected = change(&format!(
+        "{selected}&acao=estado&novo_estado=rejected&motivo=outro&outro_motivo=Fora+do+perfil&nota="
+    ));
+    assert_eq!(
+        location(&rejected),
+        format!("{WORKLIST}?estado=pending&aviso=estado")
+    );
+    let after = get(address, location(&rejected), &buyer);
+    assert!(
+        after.contains("Status changed.") && after.contains("No suggestions here."),
+        "{after}"
+    );
+    assert!(counted(&after, "Declined", 2), "{after}");
+    let declined = get(address, &format!("{WORKLIST}?estado=rejected"), &buyer);
+    assert!(declined.contains("Reason: Fora do perfil"), "{declined}");
+
+    let first = format!("&id={}", ids.first().unwrap());
+    let archived = change(&format!("{first}&estado=rejected&acao=arquivar"));
+    assert_eq!(
+        location(&archived),
+        format!("{WORKLIST}?estado=rejected&aviso=arquivadas")
+    );
+    let shown = get(address, location(&archived), &buyer);
+    assert_eq!(row_ids(&shown).len(), 1, "{shown}");
+    let with_archived = get(
+        address,
+        &format!("{WORKLIST}?estado=rejected&arquivadas=1"),
+        &buyer,
+    );
+    assert_eq!(row_ids(&with_archived).len(), 2, "{with_archived}");
+    assert!(
+        with_archived.contains(">Archived</span>"),
+        "{with_archived}"
+    );
+
+    let deleted = change(&format!(
+        "{selected}&estado=rejected&arquivadas=1&acao=apagar"
+    ));
+    assert_eq!(
+        location(&deleted),
+        format!("{WORKLIST}?estado=rejected&arquivadas=1&aviso=apagadas")
+    );
+    let empty = get(address, location(&deleted), &buyer);
+    assert!(
+        empty.contains("Suggestions deleted.") && row_ids(&empty).is_empty(),
+        "{empty}"
+    );
+    let list = get(address, "/conta/sugestoes", &reader(address, "000123"));
+    assert!(!list.contains("Livro um"), "{list}");
 }

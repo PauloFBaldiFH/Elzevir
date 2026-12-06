@@ -2088,3 +2088,53 @@ main:has(.suggestion-reasons) { max-width: 68rem; }
 .suggestion-duplicate p { margin: 0; }
 .suggestion-duplicate p + p { margin-top: 4px; font-weight: 700; }
 .suggestion-duplicate a { color: inherit; }
+/* The staff worklist of purchase suggestions (docs/specs/acquisitions/suggestions.md, items 15 to 17 and 20). */
+main:has(.suggestion-worklist) { max-width: 72rem; }
+.suggestion-worklist { max-width: 68rem; margin: 0 auto; }
+.worklist-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.worklist-head h1 { margin: 4px 0; font-size: 1.5rem; }
+.worklist-links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; }
+.worklist-links .tool-btn { text-decoration: none; }
+.worklist-tabs { display: flex; gap: 4px; margin: 14px 0 0; overflow-x: auto; border-bottom: 1px solid var(--elzevir-color-border); scrollbar-width: thin; }
+.worklist-tabs a { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 3px solid transparent; color: var(--elzevir-color-muted); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.worklist-tabs a[aria-current=page] { border-bottom-color: var(--elzevir-color-primary); color: var(--elzevir-color-text); }
+.worklist-count { min-width: 1.4em; padding: 0 7px; border-radius: 999px; background: var(--elzevir-color-border); font-size: 0.78rem; text-align: center; }
+.worklist-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 14px; margin: 14px 0 0; }
+.worklist-filter label { display: grid; gap: 4px; font-weight: 600; font-size: 0.9rem; }
+.worklist-filter label.worklist-archived { display: flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 400; }
+.worklist-filter select, .worklist-actions select, .worklist-actions input[type=text] { min-height: 40px; padding: 7px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-weight: 400; }
+.worklist-filter button, .worklist-actions button { min-height: 40px; padding: 7px 14px; border-radius: 9px; font: inherit; font-weight: 700; cursor: pointer; }
+.worklist-empty { margin: 18px 0 0; padding: 14px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 10px; color: var(--elzevir-color-muted); }
+.worklist-rows { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--elzevir-color-border); }
+.worklist-row { display: grid; grid-template-columns: auto minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; gap: 6px 14px; padding: 12px 4px; border-bottom: 1px solid var(--elzevir-color-border); }
+.worklist-archived-row { opacity: 0.8; }
+.worklist-pick { display: flex; align-items: center; min-height: 24px; }
+.worklist-pick input { width: 20px; height: 20px; margin: 0; cursor: pointer; }
+.worklist-what, .worklist-who { display: grid; gap: 2px; min-width: 0; font-size: 0.92rem; }
+.worklist-title { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
+.worklist-format { flex: none; width: 18px; height: 18px; color: var(--elzevir-color-muted); }
+.worklist-reason { font-size: 0.88rem; }
+.worklist-who .suggestion-status { justify-self: start; margin-top: 2px; }
+.worklist-actions { display: grid; gap: 12px; margin: 18px 0 0; padding: 14px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+.worklist-actions legend { padding: 0 6px; font-weight: 700; }
+.worklist-status-change { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); align-items: end; gap: 10px 12px; }
+.worklist-status-change label { display: grid; gap: 4px; min-width: 0; font-weight: 600; font-size: 0.9rem; }
+.worklist-status-change select, .worklist-status-change input[type=text] { width: 100%; min-width: 0; box-sizing: border-box; }
+.worklist-status-change button { justify-self: start; }
+.worklist-status-change .worklist-note { grid-column: span 2; }
+.worklist-status-change button { border: 0; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.worklist-other-actions { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; border-top: 1px solid var(--elzevir-color-border); }
+.worklist-delete { margin-left: auto; }
+.worklist-delete summary { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--elzevir-color-error); border-radius: 9px; color: var(--elzevir-color-error); font-weight: 700; cursor: pointer; list-style: none; }
+.worklist-delete summary::-webkit-details-marker { display: none; }
+.worklist-delete[open] { flex-basis: 100%; margin-left: 0; }
+.worklist-delete[open] summary { margin-bottom: 8px; }
+.worklist-delete p { margin: 0 0 8px; font-size: 0.9rem; }
+.worklist-actions button.danger { border: 0; background: var(--elzevir-color-error); color: #fff; }
+@media (max-width: 40rem) {
+  .worklist-row { grid-template-columns: auto minmax(0, 1fr); }
+  .worklist-who { grid-column: 2; }
+  .worklist-status-change .worklist-note { grid-column: auto; }
+  .worklist-actions { padding: 12px; }
+  .worklist-delete { margin-left: 0; flex-basis: 100%; }
+}

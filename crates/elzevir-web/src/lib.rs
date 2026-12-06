@@ -98,6 +98,7 @@ mod staff;
 mod staff_bar;
 mod staff_profiles;
 mod suggesting;
+mod suggestion_worklist;
 mod transfer_limits;
 mod transfers;
 
@@ -926,6 +927,10 @@ fn suggestion_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/motivos",
             get(purchase_suggestions::reasons).post(purchase_suggestions::change),
+        )
+        .route(
+            "/equipe/aquisicao/sugestoes",
+            get(suggestion_worklist::worklist).post(suggestion_worklist::change),
         )
         .route(
             "/equipe/aquisicao/sugestoes/nova",
