@@ -4,12 +4,13 @@
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::contents::{
     Content, ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError, ContentId,
-    ContentKind, ContentLibrary, ContentOutput, ContentRefusal, ContentText, ContentTitle,
-    MAX_CONTENTS, Position, display_order,
+    ContentKind, ContentLibrary, ContentOutput, ContentReader, ContentRefusal, ContentText,
+    ContentTitle, MAX_CONTENTS, Position, display_order,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
 use jiff::Timestamp;
+use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
@@ -169,7 +170,7 @@ fn unexpected(index: usize, detail: String) -> rusqlite::Error {
 
 fn dates(row: &Row<'_>) -> rusqlite::Result<ContentDates> {
     let kind: String = row.get(1)?;
-    let day = |index: usize| -> rusqlite::Result<Option<jiff::civil::Date>> {
+    let day = |index: usize| -> rusqlite::Result<Option<Date>> {
         row.get::<_, Option<String>>(index)?
             .map(|day| {
                 day.parse()
@@ -241,6 +242,37 @@ impl ContentLibrary for ElzevirStore {
                 .optional()
             })
             .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
+    }
+
+    fn visible(&self, reader: ContentReader, today: Date) -> Result<Vec<Content>, ContentError> {
+        let [first, second] = reader.audiences();
+        let (staff, patron) = match reader {
+            ContentReader::Staff => (true, None),
+            ContentReader::Opac { patron } => (false, patron.map(|patron| patron.0)),
+        };
+        // The audience and the branch are picked here; the days by `Content::shown`, the
+        // one place that rule lives. A patron who is gone has no branch, so they see
+        // only the contents for every branch.
+        let mut contents = self
+            .readers()
+            .read(|c| {
+                let mut statement = c.prepare_cached(&format!(
+                    "SELECT {COLUMNS}
+                     WHERE contents.audience IN (?1, ?2)
+                       AND (?3 OR contents.branch_id IS NULL
+                            OR contents.branch_id = (SELECT branch_id FROM patrons WHERE id = ?4))"
+                ))?;
+                statement
+                    .query_map(
+                        params![first.as_str(), second.as_str(), staff, patron],
+                        content,
+                    )?
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))?;
+        contents.retain(|content| content.shown(today));
+        contents.sort_by(display_order);
+        Ok(contents)
     }
 
     fn change(

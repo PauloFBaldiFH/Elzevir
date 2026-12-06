@@ -97,3 +97,74 @@ pub struct ContentPreview<'a> {
     /// The text turned into safe HTML by [`crate::markdown_html`].
     pub html: String,
 }
+
+/// One news item on a home's board (spec, items 11 and 15).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewsCard {
+    /// Its title.
+    pub title: String,
+    /// Its first words as plain text.
+    pub excerpt: String,
+    /// Its publication day, as shown.
+    pub day: String,
+    /// Where it is read whole.
+    pub read: String,
+    /// Where it is edited; `None` without the news and pages permission.
+    pub edit: Option<String>,
+    /// Its colour class.
+    pub color: &'static str,
+}
+
+/// A link to a page, under a home's board (spec, items 14 and 15).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PageLink {
+    /// The page's title.
+    pub title: String,
+    /// Where it is read.
+    pub url: String,
+}
+
+/// A news item or a page, read whole.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ReadContent {
+    /// Its title.
+    pub title: String,
+    /// Where it is read on its own.
+    pub url: String,
+    /// The publication day of a news item, as shown; `None` for a page.
+    pub day: Option<String>,
+    /// Its text as safe HTML.
+    pub html: String,
+    /// Where it is edited; `None` on the OPAC and without the permission.
+    pub edit: Option<String>,
+}
+
+/// `GET /news/{id}` and `GET /page/{id}`: one news item or page on the OPAC.
+#[derive(Template)]
+#[template(path = "opac_content.html")]
+pub struct OpacContentPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What is read.
+    pub content: ReadContent,
+}
+
+/// `GET /news`: every published news item the reader may see.
+#[derive(Template)]
+#[template(path = "opac_news.html")]
+pub struct OpacNewsList<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The news, in display order.
+    pub news: Vec<ReadContent>,
+}
+
+/// `GET /equipe/noticia/{id}` and `GET /equipe/pagina/{id}`: one news item or page.
+#[derive(Template)]
+#[template(path = "staff_content.html")]
+pub struct StaffContentPage<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// What is read.
+    pub content: ReadContent,
+}

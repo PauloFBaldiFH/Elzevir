@@ -21,12 +21,16 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     let Some(session) = current_session(&state, &headers) else {
         return Redirect::to("/equipe/login").into_response();
     };
-    let notes = crate::board::staff_cards(&state, &session).await;
+    let editor = session.identity.can(Permission::NewsAndPages);
+    let shown = crate::contents_shown::staff_home(&state, editor).await;
+    let notes = crate::board::staff_cards(&state, &session, shown.news.len()).await;
     let pending = pending_chips(&state, &session).await;
     render(&StaffHome {
         t: &state.inner.i18n,
         modules: crate::staff_bar::home_modules(&state, &session),
         notes,
+        news: shown.news,
+        pages: shown.pages,
         board: state.board.is_some(),
         pending,
     })

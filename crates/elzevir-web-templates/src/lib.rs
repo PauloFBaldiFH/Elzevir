@@ -78,9 +78,12 @@ mod staff_reports;
 mod staff_transfers;
 
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
-pub use contents::{ContentChoice, ContentPreview, ContentRow, StaffContentForm, StaffContents};
+pub use contents::{
+    ContentChoice, ContentPreview, ContentRow, NewsCard, OpacContentPage, OpacNewsList, PageLink,
+    ReadContent, StaffContentForm, StaffContentPage, StaffContents,
+};
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
-pub use markdown::markdown_html;
+pub use markdown::{markdown_excerpt, markdown_html};
 pub use opac_account::{
     NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow, OpacLoan,
     OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRegistration, OpacRelative,
@@ -287,8 +290,12 @@ pub struct OpacHome<'a> {
     pub t: &'a I18n,
     /// The Instances catalogued last, newest first.
     pub recent: Vec<RecentCard>,
-    /// The public notes of the board, newest first; empty shows the welcome note.
+    /// The public notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
+    /// The published news on the board, before the notes.
+    pub news: Vec<NewsCard>,
+    /// The pages the reader may see, under the board.
+    pub pages: Vec<PageLink>,
     /// The "Patron account" panel.
     pub panel: PatronPanel,
 }
@@ -539,8 +546,12 @@ pub struct StaffHome<'a> {
     pub t: &'a I18n,
     /// The modules this operator may see, in the draft's order; placeholders have no link.
     pub modules: Vec<BarLink>,
-    /// The notes of the board, newest first; empty shows the welcome note.
+    /// The notes of the board, newest first; with no news either, the welcome note.
     pub notes: Vec<BoardCard>,
+    /// The published news on the board, before the notes.
+    pub news: Vec<NewsCard>,
+    /// The staff pages, under the board.
+    pub pages: Vec<PageLink>,
     /// Whether the board is connected, so notes can be written.
     pub board: bool,
     /// Pending work shown on the module cards; only counts above zero.
