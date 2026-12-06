@@ -1,4 +1,4 @@
-{# An Instance's covers (covers.md, items 4 to 6). Plain forms: it works without JavaScript. #}
+{# An Instance's covers (covers.md, items 4 to 6 and 24). Plain forms: it works without JavaScript. #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("covers-title") }}{% endblock %}
@@ -9,7 +9,22 @@
 <p class="covers-record">{{ title }}</p>
 {% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
-{% if covers.is_empty() %}<p class="muted">{{ t.get("covers-none") }}</p>{% else %}
+{% if let Some(link) = link %}<ol class="covers-list">
+  <li class="cover-entry">
+    <a href="{{ link.image }}"><img src="{{ link.thumbnail }}" alt="{{ t.get_with("covers-alt", "title", title) }}" referrerpolicy="no-referrer" loading="lazy"></a>
+    <div class="cover-entry-body">
+      <strong class="cover-main">{{ t.get("covers-main") }}</strong>
+      <span>{{ link.source }}</span>
+      <span class="muted cover-address">{{ link.image }}</span>
+      <div class="cover-actions">
+        <form method="post" action="/equipe/acervo/instancia/{{ instance }}/capas/endereco/remover">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <button type="submit" class="tool-btn danger">{{ t.get("covers-remove") }}</button>
+        </form>
+      </div>
+    </div>
+  </li>
+</ol>{% else if covers.is_empty() %}<p class="muted">{{ t.get("covers-none") }}</p>{% else %}
 <ol class="covers-list">
   {% for cover in covers %}<li class="cover-entry">
     <a href="{{ cover.image }}"><img src="{{ cover.thumbnail }}" alt="{{ t.get_with("covers-alt", "title", title) }}"></a>

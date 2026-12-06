@@ -259,8 +259,8 @@
       "nota": "External enrichment services (covers, reviews) are deferred until after v1."
     },
     "AmazonCoverImages": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "fixo",
+      "nota": "Elzevir shows the same covers to staff and readers, so OPACAmazonCoverImages decides. See docs/specs/catalog/covers.md, item 28."
     },
     "AmazonLocale": {
       "destino": "fora-v1",
@@ -1281,8 +1281,9 @@
       "nota": "Decide in the authority spec."
     },
     "GoogleJackets": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "config",
+      "campo": "[covers] sources",
+      "nota": "Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28."
     },
     "GoogleOAuth2ClientID": {
       "destino": "plataforma",
@@ -1676,8 +1677,8 @@
       "nota": "Elzevir search uses Tantivy. Decide in the search spec (Phase 1) which settings become options."
     },
     "LocalCoverImages": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "fixo",
+      "nota": "Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17."
     },
     "LocalHoldsPriority": {
       "destino": "revisar",
@@ -2027,8 +2028,9 @@
       "nota": "Fixed on. The patron chooses the pickup branch, with their own branch preselected (docs/specs/opac/patron-account.md)."
     },
     "OPACAmazonCoverImages": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "config",
+      "campo": "[covers] sources",
+      "nota": "Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28."
     },
     "OPACAuthorIdentifiersAndInformation": {
       "destino": "revisar",
@@ -2192,8 +2194,8 @@
       "nota": "Not carried over: Elzevir loads no style, script or outside image the library writes, so the library picks its logo and accent instead. The switch names it for review when set (docs/specs/interface/appearance.md, item 9)."
     },
     "OPACLocalCoverImages": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "fixo",
+      "nota": "Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17."
     },
     "OpacLocationBranchToDisplay": {
       "destino": "revisar",
@@ -2482,8 +2484,9 @@
       "nota": "Decide in the OPAC spec. Appearance goes into design tokens and behavior into elzevir.toml or fixed behavior."
     },
     "OpenLibraryCovers": {
-      "destino": "fora-v1",
-      "nota": "External enrichment services (covers, reviews) are deferred until after v1."
+      "destino": "config",
+      "campo": "[covers] sources",
+      "nota": "Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28."
     },
     "OpenLibrarySearch": {
       "destino": "fora-v1",

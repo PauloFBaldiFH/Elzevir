@@ -33,3 +33,23 @@ document.addEventListener("change", (event) => {
   if (name) name.textContent = radio.dataset.label;
   box?.focus();
 });
+
+// Covers (covers.md, item 27): an outside cover that does not load leaves the placeholder
+// drawn after it, so the page looks as if the record had no cover. Without this script the
+// browser shows its own sign of a missing picture.
+function coverFailed(img) {
+  "use strict";
+  const shown = img.closest("[data-cover-box]") || img;
+  const placeholder = shown.nextElementSibling;
+  if (placeholder && placeholder.classList.contains("book-cover")) placeholder.hidden = false;
+  shown.remove();
+}
+document.addEventListener("error", (event) => {
+  "use strict";
+  const img = event.target;
+  if (img instanceof HTMLImageElement && img.hasAttribute("data-cover")) coverFailed(img);
+}, true);
+// A picture that failed before this script ran.
+for (const img of document.querySelectorAll("img[data-cover]")) {
+  if (img.complete && img.naturalWidth === 0) coverFailed(img);
+}

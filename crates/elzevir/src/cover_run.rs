@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The hourly lookup of covers in the outside sources while the server is up
-//! (docs/specs/catalog/covers.md, items 20 to 23). The first run waits ten minutes after
+//! (docs/specs/catalog/covers.md, items 20 to 27). The first run waits ten minutes after
 //! the server starts, so a server opened for a moment, as in a test, asks nobody.
 
 use std::sync::Arc;
@@ -8,8 +8,7 @@ use std::time::{Duration, Instant};
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::cover_lookup::{
-    Answer, CoverCandidates, Fetch, LOOKUP_BATCH, OutsideSource, REQUESTS_PER_RUN, RunStop,
-    open_library,
+    Answer, CoverCandidates, Fetch, LOOKUP_BATCH, OutsideSource, REQUESTS_PER_RUN, RunStop, look_up,
 };
 use elzevir_app::covers::{CoverCommand, CoverOutput};
 use elzevir_domain::catalog::InstanceId;
@@ -80,8 +79,8 @@ struct Ran {
 }
 
 /// One run: the due Instances in Instance order, 50 at a time, until the catalog ends or
-/// the run stops (items 20 to 23). Only Open Library is asked yet.
-fn run_once(store: &ElzevirStore, network: &mut Network) -> Ran {
+/// the run stops (items 20 to 27), asking `sources` in their order.
+fn run_once(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSource]) -> Ran {
     let mut ran = Ran {
         looked: 0,
         kept: 0,
@@ -104,7 +103,7 @@ fn run_once(store: &ElzevirStore, network: &mut Network) -> Ran {
         while batch.len() >= LOOKUP_BATCH || (last_page && !batch.is_empty()) {
             let take = batch.len().min(LOOKUP_BATCH);
             let chunk: Vec<_> = batch.drain(..take).collect();
-            match look(store, network, &chunk) {
+            match look(store, network, sources, &chunk) {
                 Ok(kept) => {
                     ran.looked += chunk.len();
                     ran.kept += kept;
@@ -125,9 +124,10 @@ fn run_once(store: &ElzevirStore, network: &mut Network) -> Ran {
 fn look(
     store: &ElzevirStore,
     network: &mut Network,
+    sources: &[OutsideSource],
     batch: &[(InstanceId, String)],
 ) -> Result<usize, RunStop> {
-    let results = open_library(network, batch)?;
+    let results = look_up(network, sources, batch)?;
     let command = CoverCommand::Looked {
         results,
         at: jiff::Timestamp::now(),
@@ -151,14 +151,14 @@ const fn stop_name(stop: Option<RunStop>) -> &'static str {
     }
 }
 
-/// Runs the lookups every hour until shutdown; nothing when no source asked yet is on.
+/// Runs the lookups every hour until shutdown; nothing when no source is on (edge case 16).
 pub(crate) async fn run(
     store: Arc<ElzevirStore>,
     settings: CoverSettings,
     instance: String,
     mut shutdown: tokio::sync::watch::Receiver<bool>,
 ) {
-    if !settings.sources.contains(&OutsideSource::OpenLibrary) {
+    if settings.sources.is_empty() {
         return;
     }
     let Ok(agent) = crate::http_client::secure_agent(5, TIMEOUT) else {
@@ -184,7 +184,9 @@ pub(crate) async fn run(
             last: None,
             made: 0,
         };
-        let ran = tokio::task::spawn_blocking(move || run_once(&store, &mut network)).await;
+        let sources = settings.sources.clone();
+        let ran =
+            tokio::task::spawn_blocking(move || run_once(&store, &mut network, &sources)).await;
         if let Ok(ran) = ran {
             crate::logging::covers_looked(
                 &instance,

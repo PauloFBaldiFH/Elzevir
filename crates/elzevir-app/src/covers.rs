@@ -298,6 +298,36 @@ pub struct CoverSummary {
     pub height: u32,
 }
 
+/// What an Instance shows as its cover: one the server keeps, or else an outside address
+/// (spec, item 27).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ShownCover {
+    /// A cover the server keeps.
+    Kept(CoverId),
+    /// An address at Google Books or Amazon.
+    Outside(crate::cover_lookup::CoverLink),
+}
+
+impl ShownCover {
+    /// The address lists show.
+    #[must_use]
+    pub fn thumbnail_url(&self) -> String {
+        match self {
+            Self::Kept(cover) => cover.thumbnail_url(),
+            Self::Outside(link) => link.thumbnail_url(),
+        }
+    }
+
+    /// The address the record page shows.
+    #[must_use]
+    pub fn url(&self) -> String {
+        match self {
+            Self::Kept(cover) => cover.url(),
+            Self::Outside(link) => link.url(),
+        }
+    }
+}
+
 /// Which size of a cover to serve (spec, item 8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CoverSize {
@@ -348,6 +378,11 @@ pub enum CoverCommand {
         /// The cover.
         cover: CoverId,
     },
+    /// Removes the outside address of an Instance and blocks its ISBN (spec, item 24).
+    RemoveLink {
+        /// Whose address.
+        instance: InstanceId,
+    },
     /// Keeps what a batch of lookups found and when it was looked up (spec, items 20 to
     /// 22). A cover is kept only for an Instance that still has none.
     Looked {
@@ -374,6 +409,7 @@ impl CoverCommand {
             Self::Add { .. } => "covers.add",
             Self::Remove { .. } => "covers.remove",
             Self::MakeMain { .. } => "covers.make_main",
+            Self::RemoveLink { .. } => "covers.remove_link",
             Self::Looked { .. } => "covers.looked",
             Self::MigrateKoha { .. } => "covers.migrate_koha",
         }
@@ -385,7 +421,8 @@ impl CoverCommand {
         match self {
             Self::Add { instance, .. }
             | Self::Remove { instance, .. }
-            | Self::MakeMain { instance, .. } => Some(*instance),
+            | Self::MakeMain { instance, .. }
+            | Self::RemoveLink { instance } => Some(*instance),
             Self::Looked { .. } | Self::MigrateKoha { .. } => None,
         }
     }
@@ -443,14 +480,24 @@ pub trait CoverLibrary: Send + Sync {
     /// [`CoverError::Unavailable`] when storage fails.
     fn covers(&self, instance: InstanceId) -> Result<Vec<CoverSummary>, CoverError>;
 
-    /// The main cover of each of `instances` that has one, read for all at once.
+    /// The outside address of `instance`, if it has one (spec, item 24).
+    ///
+    /// # Errors
+    /// [`CoverError::Unavailable`] when storage fails.
+    fn link(
+        &self,
+        instance: InstanceId,
+    ) -> Result<Option<crate::cover_lookup::CoverLink>, CoverError>;
+
+    /// What each of `instances` that has a cover shows: its main cover, or else its
+    /// outside address, read for all at once (spec, item 27).
     ///
     /// # Errors
     /// [`CoverError::Unavailable`] when storage fails.
     fn main_covers(
         &self,
         instances: &[InstanceId],
-    ) -> Result<BTreeMap<InstanceId, CoverId>, CoverError>;
+    ) -> Result<BTreeMap<InstanceId, ShownCover>, CoverError>;
 
     /// One size of a cover, with its Instance's hidden-from-OPAC flag, to serve (spec,
     /// item 8).

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The lookups of covers in outside sources, in the store (docs/specs/catalog/covers.md,
-//! items 20 to 22), with fictional records and images drawn here.
+//! items 20 to 27), with fictional records and images drawn here.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -8,8 +8,11 @@
 )]
 
 use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::cover_lookup::{CoverCandidates, FoundCover, Looked};
-use elzevir_app::covers::{CoverCommand, CoverLibrary, CoverOutput, CoverSource, prepare};
+use elzevir_app::cover_lookup::{CoverCandidates, CoverLink, FoundCover, Looked};
+use elzevir_app::covers::{
+    CoverCommand, CoverError, CoverLibrary, CoverOutput, CoverRefusal, CoverSource, ShownCover,
+    prepare,
+};
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::{IdentifierKind, InstanceId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -74,7 +77,7 @@ fn keep(store: &ElzevirStore, results: Vec<Looked>, when: Timestamp) -> usize {
 }
 
 fn found(number: i64) -> FoundCover {
-    FoundCover {
+    FoundCover::Kept {
         cover: Box::new(prepare(&png()).unwrap()),
         source: CoverSource::OpenLibrary {
             cover_number: number,
@@ -220,5 +223,122 @@ fn a_cover_the_library_sent_meanwhile_wins_and_a_removed_one_never_returns() {
             .as_ref()
             .unwrap()
             .blocked
+    );
+}
+
+fn google() -> CoverLink {
+    CoverLink::google(
+        "https://books.google.com/books/content?id=Fict10n&printsec=frontcover&img=1&zoom=5",
+    )
+    .unwrap()
+}
+
+fn looked(instance: InstanceId, isbn: &str, found: Option<FoundCover>) -> Vec<Looked> {
+    vec![Looked {
+        instance,
+        isbn: isbn.to_owned(),
+        found,
+    }]
+}
+
+fn version(db: &rusqlite::Connection, instance: InstanceId) -> i64 {
+    db.query_row(
+        "SELECT row_version FROM instances WHERE id = ?1",
+        [instance.0],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
+#[test]
+fn an_outside_address_shows_until_a_kept_cover_comes() {
+    let (_dir, store, db) = institution();
+    let before = version(&db, ATLAS);
+    let link = google();
+    let kept = keep(
+        &store,
+        looked(ATLAS, "8571647593", Some(FoundCover::Link(link.clone()))),
+        at(1_800_000_000),
+    );
+    assert_eq!(kept, 1);
+    assert_eq!(version(&db, ATLAS), before + 1);
+    assert_eq!(store.link(ATLAS).unwrap(), Some(link.clone()));
+    let shown = store.main_covers(&[NOVEL, ATLAS]).unwrap();
+    assert_eq!(shown.get(&ATLAS), Some(&ShownCover::Outside(link.clone())));
+    assert_eq!(shown.get(&NOVEL), None);
+    // The Instance is looked up again after 30 days (item 27) ...
+    let listed = store.candidates(Some(NOVEL), 10).unwrap();
+    assert_eq!(listed[0].instance, ATLAS);
+    assert_eq!(listed[0].due(at(1_800_000_100)), None);
+    assert!(listed[0].due(at(1_800_000_000 + 30 * 86_400)).is_some());
+    // ... and the same address again changes nothing; one the source no longer has is
+    // dropped.
+    keep(
+        &store,
+        looked(ATLAS, "8571647593", Some(FoundCover::Link(link))),
+        at(1_802_600_000),
+    );
+    assert_eq!(version(&db, ATLAS), before + 1);
+    keep(&store, looked(ATLAS, "8571647593", None), at(1_805_200_000));
+    assert_eq!(store.link(ATLAS).unwrap(), None);
+    assert_eq!(version(&db, ATLAS), before + 2);
+    // Edge case 20: a cover the library sends replaces the address.
+    keep(
+        &store,
+        looked(ATLAS, "8571647593", Some(FoundCover::Link(google()))),
+        at(1_807_800_000),
+    );
+    let own = CoverCommand::Add {
+        instance: ATLAS,
+        cover: Box::new(prepare(&png()).unwrap()),
+        source: CoverSource::Local,
+        first: true,
+        author: Some(StaffId(1)),
+        at: at(1_807_800_100),
+    };
+    let CoverOutput::Added(id) = store.change(StaffId(1), own).unwrap() else {
+        panic!("a new cover");
+    };
+    assert_eq!(store.link(ATLAS).unwrap(), None);
+    assert_eq!(
+        store.main_covers(&[ATLAS]).unwrap().get(&ATLAS),
+        Some(&ShownCover::Kept(id))
+    );
+}
+
+#[test]
+fn removing_an_outside_address_blocks_its_isbn() {
+    let (_dir, store, db) = institution();
+    keep(
+        &store,
+        looked(
+            ATLAS,
+            "8571647593",
+            Some(FoundCover::Link(CoverLink::amazon("8571647593").unwrap())),
+        ),
+        at(1_800_000_000),
+    );
+    let before = version(&db, ATLAS);
+    store
+        .change(StaffId(1), CoverCommand::RemoveLink { instance: ATLAS })
+        .unwrap();
+    assert_eq!(store.link(ATLAS).unwrap(), None);
+    assert_eq!(version(&db, ATLAS), before + 1);
+    let listed = store.candidates(Some(NOVEL), 10).unwrap();
+    assert!(listed[0].last.as_ref().unwrap().blocked);
+    assert_eq!(listed[0].due(at(1_900_000_000)), None);
+    // Nothing left to remove.
+    assert_eq!(
+        store.change(StaffId(1), CoverCommand::RemoveLink { instance: ATLAS }),
+        Err(CoverError::Refused(CoverRefusal::UnknownCover))
+    );
+    // The table refuses an address on another host, whatever the code says.
+    assert!(
+        db.execute(
+            "INSERT INTO cover_links (instance_id, source, address, found_at)
+             VALUES (10, 'google', 'https://elsewhere.example/x', 0)",
+            [],
+        )
+        .is_err()
     );
 }
