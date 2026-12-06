@@ -1,0 +1,32 @@
+{# The serial frequencies in the library's order (docs/specs/serials/frequencies-and-patterns.md, items 13 and 16). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("serial-frequencies-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin serial-admin">
+<header class="contents-head">
+  <h1>{{ t.get("serial-frequencies-title") }}</h1>
+  <p class="contents-new"><a class="tool-btn" href="/equipe/periodicos/frequencias/nova">{{ t.get("serial-frequency-new") }}</a></p>
+</header>
+<p class="muted">{{ t.get("serial-frequencies-intro") }}</p>
+{% if let Some(message) = notice %}<p class="codes-alert" role="status">{{ message }}</p>{% endif %}
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+{% if rows.is_empty() %}<p class="muted">{{ t.get("serial-frequencies-none") }}</p>{% else %}
+<div class="contents-scroll"><table class="contents-table serial-table">
+  <thead><tr><th scope="col">{{ t.get("serial-field-name") }}</th><th scope="col">{{ t.get("serial-field-rule") }}</th><th scope="col">{{ t.get("serial-field-state") }}</th><th scope="col"><span class="visually-hidden">{{ t.get("serial-field-actions") }}</span></th></tr></thead>
+  <tbody>{% for row in rows %}<tr{% if row.retired %} class="serial-retired"{% endif %}>
+    <th scope="row"><a href="{{ row.url }}">{{ row.name }}</a></th>
+    <td>{{ row.rule }}</td>
+    <td>{% if row.retired %}<span class="contents-status status-expired">{{ t.get("serial-state-retired") }}</span>{% else %}<span class="contents-status status-published">{{ t.get("serial-state-in-use") }}</span>{% endif %}</td>
+    <td class="serial-actions">
+      <form method="post" action="/equipe/periodicos/frequencias/{{ row.id }}/acao">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button type="submit" name="action" value="up" class="icon-btn serial-move"{% if row.first %} disabled{% endif %} aria-label="{{ t.get_with("serial-move-up", "name", row.name) }}" title="{{ t.get("serial-move-up-short") }}"><span aria-hidden="true">↑</span></button>
+        <button type="submit" name="action" value="down" class="icon-btn serial-move"{% if row.last %} disabled{% endif %} aria-label="{{ t.get_with("serial-move-down", "name", row.name) }}" title="{{ t.get("serial-move-down-short") }}"><span aria-hidden="true">↓</span></button>
+        {% if row.retired %}<button type="submit" name="action" value="restore" class="quiet">{{ t.get("serial-restore") }}</button>{% else %}<button type="submit" name="action" value="retire" class="quiet">{{ t.get("serial-retire") }}</button>{% endif %}
+      </form>
+    </td>
+  </tr>{% endfor %}</tbody>
+</table></div>{% endif %}
+</div>
+{% endblock %}

@@ -1,6 +1,6 @@
 # Covers
 
-> Status: v0, task 9.2 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9, gap G7, inventory item A17). Part a1: local covers, uploaded in the staff record, kept by the server and shown in the OPAC and the staff catalog. Part a2: covers in the RDF export, and the Koha switch of `cover_images`. Part b: covers found by ISBN in three outside sources, as Koha's copy shows them: Open Library, kept by the server like a local cover (b1), and Google Books and Amazon, whose address the server keeps and whose image the reader's browser loads from them (b2). Criterion: **the 2 local covers arrive with the switch; records of the copy with an ISBN that an outside source knows show the same cover as Koha; an oversized or invalid image is refused with its reason**.
+> Status: v0, task 9.2 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9, gap G7, inventory item A17). Part a1: local covers, uploaded in the staff record, kept by the server and shown in the OPAC and the staff catalog. Part a2: covers in the RDF export, and the Koha switch of `cover_images`. Part b: covers found by ISBN in three outside sources, as Koha's copy shows them: Open Library, kept by the server like a local cover (b1), and Google Books and Amazon, whose address the server keeps and whose image the reader's browser loads from them (b2). Part c: a cover drawn at once while a picture loads (c1), and covers for records without an ISBN, searched by title, author, publisher and year at Open Library and the Internet Archive, or chosen by the staff (c2). Criterion: **the 2 local covers arrive with the switch; records of the copy with an ISBN that an outside source knows show the same cover as Koha; an oversized or invalid image is refused with its reason**.
 
 A cover is the first thing a reader recognises in a list of results, and many small libraries have no time to photograph their books. So Elzevir takes covers from a picture the library sends and, by ISBN, from three outside sources. Open Library is a free and open catalogue whose covers the server keeps, so showing them tells nobody else what a reader looks at. Open Library has few covers of Brazilian books, so Google Books and Amazon follow it (Paulo, 2026-12-06). Their terms do not let the server keep their images, so, as in Koha, the server keeps only the address and the reader's browser loads the picture from them.
 
@@ -59,6 +59,18 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 27. **Showing an outside address.** A stored cover always comes before an outside address. An Instance with only an outside address shows it where it would show a stored cover (items 9 to 11): Google's `zoom=5` thumbnail in lists and the same address with `zoom=1` on the record page; Amazon's `TZZZZZZZ` size in lists and `MZZZZZZZ` on the record page. The image is loaded with `referrerpolicy="no-referrer"` and `loading="lazy"`, so the source learns which picture is asked for but not the page or the reader's search. If the image does not load, the OPAC's script puts the placeholder back in its place; without scripts the browser shows its own sign of a missing picture. An outside address is checked again after 30 days, and dropped when the source no longer has it.
 28. **Koha's settings.** `import-koha-prefs` and `switch-from-koha` read `OpenLibraryCovers`, `GoogleJackets` and `OPACAmazonCoverImages`. With none of them on, `sources` is written empty and the report says so. `AmazonCoverImages` (the staff interface) is not read: Elzevir shows the same covers to staff and readers.
 
+### The drawn cover and covers without an ISBN (part c)
+
+Paulo asked for both on 2026-12-06: a cover drawn at once while an outside picture loads, and covers for books without an ISBN, matched by title, author, publisher and edition. About half the copy's records have no ISBN (9,025 of 19,079 have one).
+
+29. **The drawn cover.** Every place that shows a cover (items 9 to 11 and 27) draws, at once and in the page itself, a cover made by the server from the Instance: an SVG pattern whose shapes and colors come from a stable hash of the title, so a book gets the same drawing on every page that shows it, with the title over it. The drawing is made of numbers only, never of the record's text, so it is written into the page as it is. The colors come from a fixed palette that keeps the white lettering readable in the light and the dark theme. It is decorative (hidden from screen readers, since the title beside it is the link) and asks the server nothing. A kept cover or an outside address is drawn on top of it: until the picture arrives, and whenever it never does, the drawn cover shows. Once the picture has loaded, the OPAC's script hides the drawn cover, so a picture narrower than the box shows no drawing at its sides; without scripts, the drawing stays around such a picture.
+30. **Which Instances are searched.** An Instance with no valid ISBN, no cover and no outside address is searched when it has a title, a main contributor (a primary Agent of its Work), a publisher and a year of publication, and was not searched with the same text in the last 30 days. The text searched is the title, the contributor's name, the publisher and the year, folded to lowercase without accents; its fingerprint is remembered, so changing any of the four searches again at once. An Instance whose found cover the library removed is not searched again with the same text (item 20).
+31. **Open Library search.** The run asks the Open Library search (`/search.json`) for editions whose title, author, publisher and year of publication match, with one request per Instance. A cover is kept only when exactly one edition matches and has a cover: its title equals the Instance's title, its publisher equals the publisher, and its year equals the year, after folding. It is fetched by its cover number and kept as in item 22. Anything else (no edition, several editions, an edition without a cover) is a miss.
+32. **Internet Archive.** When Open Library misses, the run asks the Internet Archive's search (`/advancedsearch.php`) for books (`mediatype:texts`) with the same four values. A cover is kept only when exactly one item matches. Its picture (`/services/img/{identifier}`) is fetched, prepared and kept as in item 22, as a cover of source Internet Archive with the item's identifier. It is usually the first scanned page.
+33. **The staff chooses.** The staff covers page has "Look for covers" for an Instance without a cover. The server asks both searches with the Instance's values, relaxing the publisher and the year, and shows up to 12 candidates with their picture, title, publisher, year and source; choosing one keeps it as in items 31 and 32. The candidates' pictures are loaded by the staff member's browser, so that page alone lets in images from `covers.openlibrary.org` and `archive.org`. This is the way for the many editions a strict search refuses.
+34. **Sources and politeness.** `"internet_archive"` joins the names of `[covers] sources`, and the default list becomes `open_library`, `google`, `amazon`, `internet_archive`. The searches of items 31 and 32 run only for the sources listed, after the ISBN lookups of the same run, and count toward the same limits (item 23).
+35. **Koha.** Koha has no cover without an ISBN (`OpenLibrarySearch` is a search of Open Library's catalogue, not of covers), so there is nothing to switch and no oracle proof: the rules are proved on recorded answers of both searches.
+
 ## 2. Edge cases
 
 1. An image of 5 MiB and one byte, a text file renamed `.png`, an SVG, and a PNG cut in the middle are refused with their reasons, and nothing is kept.
@@ -81,6 +93,12 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 18. Amazon answers its 43-byte GIF: no address is kept.
 19. A Google answer whose `thumbnail_url` is on another host is not kept.
 20. The library uploads a cover for an Instance that shows a Google address: the uploaded cover shows, and the address is no longer used.
+21. The same title gets the same drawn cover in the OPAC and the staff catalog, whatever its case; changing the title changes it.
+22. An outside picture that never loads, or loads slowly, leaves the drawn cover in its place, with and without scripts.
+23. "Dom Casmurro" by Machado de Assis, published by Ática with no year: not searched (item 30); with a year that four Ática editions share: no cover (item 31), and the staff can choose among them (item 33).
+24. An Open Library edition with the same title, author and year but another publisher is a miss.
+25. Two Internet Archive items match: no cover.
+26. A record without an ISBN that has a cover the library sent is never searched.
 
 ## 3. Origin in Koha
 
@@ -105,6 +123,8 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 - Koha has separate switches for local covers in the staff interface and the OPAC. Elzevir shows a stored cover everywhere: a library that does not want one removes it.
 - Koha's limit on covers per record is none; Elzevir keeps 10.
 - Uploading a cover needs the cataloguing permission rather than a permission of its own.
+- Koha draws a blank image where a record has no cover; Elzevir draws a cover made from the title, so a list never has holes while pictures load (item 29).
+- Koha finds no cover for a record without an ISBN; Elzevir searches by title, author, publisher and year, keeping a cover only on a single exact match, and lets the staff choose otherwise (items 30 to 33).
 
 ## 6. Out of this version
 

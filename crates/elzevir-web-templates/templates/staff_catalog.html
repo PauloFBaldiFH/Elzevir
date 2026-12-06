@@ -122,7 +122,7 @@
         <span class="compact-editions">
           {% for instance in family.compact_instances() %}
           <span class="compact-instance{% if instance.found %} found{% endif %}">
-            {% if let Some(src) = instance.cover_image %}<img class="compact-cover cover-image" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}<span class="compact-cover book-cover cover-{{ instance.cover }}" aria-hidden="true"{% if instance.cover_image.is_some() %} hidden{% endif %}><span>{{ instance.title }}</span>{% if let Some(isbn) = instance.isbn %}<span class="isbn-tag">{{ isbn }}</span>{% endif %}</span>
+            <span class="cover-stack compact-cover"><span class="book-cover" aria-hidden="true">{{ instance.drawn()|safe }}<span>{{ instance.title }}</span>{% if let Some(isbn) = instance.isbn %}<span class="isbn-tag">{{ isbn }}</span>{% endif %}</span>{% if let Some(src) = instance.cover_image %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</span>
             <span class="compact-instance-body">
               <span class="compact-instance-head"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ instance.icon }}"></use></svg><span class="entity-pill">{{ t.get("staff-badge-instance") }}</span> <strong>{{ instance.title }}</strong>{% if let Some(edition) = instance.edition %} <span class="muted">{{ edition }}</span>{% endif %}</span>
               {% if let Some(responsibility) = instance.responsibility %}<span class="compact-responsibility">{{ responsibility }}</span>{% endif %}
@@ -251,10 +251,10 @@
             </details></div>
           </div>
           <div class="instance-body">
-            {% if let Some(src) = instance.cover_image %}<img class="book-cover-image" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}<div class="book-cover cover-{{ instance.cover }}" aria-hidden="true"{% if instance.cover_image.is_some() %} hidden{% endif %}>
+            <div class="cover-stack card-cover"><div class="book-cover" aria-hidden="true">{{ instance.drawn()|safe }}
               <span>{{ instance.title }}</span>
               {% if let Some(isbn) = instance.isbn %}<span class="isbn-tag">ISBN<br>{{ isbn }}</span>{% endif %}
-            </div>
+            </div>{% if let Some(src) = instance.cover_image %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</div>
             <div class="field-list">
               <div class="field-row">
                 <span class="field-label">{{ t.get("staff-field-title") }}</span>
