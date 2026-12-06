@@ -22,9 +22,12 @@ import sys
 REPOSITORY = "https://github.com/PauloFBaldiFH/Elzevir"
 MANIFEST = "desktop-update.json"
 # Platform key of the updater, then the end of the signed file's name.
+# The updater looks for `{os}-{arch}-{installer}`, then `{os}-{arch}`: a deb
+# installation finds its own entry, an AppImage the plain Linux one.
 PLATFORMS = {
     "windows-x86_64": "_x64-setup.exe",
     "linux-x86_64": "_amd64.AppImage",
+    "linux-x86_64-deb": "_amd64.deb",
     "darwin-aarch64": "_aarch64.app.tar.gz",
 }
 TAG = re.compile(r"^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$")

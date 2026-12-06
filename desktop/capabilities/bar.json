@@ -17,6 +17,7 @@
     "allow-show-web",
     "allow-panel-start",
     "allow-panel-write",
-    "allow-panel-resize"
+    "allow-panel-resize",
+    "allow-update-install"
   ]
 }

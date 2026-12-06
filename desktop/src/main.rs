@@ -21,6 +21,7 @@ mod messages;
 mod navigation;
 mod panel;
 mod sidecar;
+mod updates;
 mod watch;
 mod web;
 
@@ -43,6 +44,7 @@ use layout::{Bounds, View};
 use messages::{Language, Messages};
 use panel::Panel;
 use sidecar::Server;
+use updates::Updates;
 
 const MAIN: &str = "main";
 const BAR: &str = "bar";
@@ -84,6 +86,21 @@ pub(crate) enum Event {
         /// Why, in the window's language.
         text: String,
     },
+    /// A newer version can be installed.
+    Update {
+        /// The notice, in the window's language.
+        text: String,
+    },
+    /// The update is downloading and installing.
+    Updating {
+        /// The notice, in the window's language.
+        text: String,
+    },
+    /// The update did not install; the window goes on in this version.
+    UpdateFailed {
+        /// Why, in the window's language.
+        text: String,
+    },
 }
 
 /// State shared by the commands of the bar webview, the web views' rules and
@@ -101,6 +118,7 @@ pub(crate) struct Shell {
     pub(crate) program: Option<PathBuf>,
     pub(crate) panel: Panel,
     pub(crate) messages: Messages,
+    pub(crate) updates: Updates,
 }
 
 /// Every lock here guards plain data that a panicked holder leaves usable.
@@ -168,6 +186,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         View::Panel
     };
     let watched = program.clone().map(|program| (program, server.clone()));
+    let checked = program.clone();
     let app = tauri::Builder::default()
         .manage(Shell {
             view: Mutex::new(view),
@@ -179,7 +198,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             program,
             panel: Panel::default(),
             messages,
+            updates: Updates::default(),
         })
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             commands::bar_open,
             commands::download_open,
@@ -193,7 +214,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::show_web,
             commands::panel_start,
             commands::panel_write,
-            commands::panel_resize
+            commands::panel_resize,
+            commands::update_install
         ])
         .setup(move |app| {
             open_window(app.handle())?;
@@ -204,6 +226,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
                         eprintln!("elzevir-desktop: {error}");
                     }
                 })?;
+            }
+            if let Some(program) = checked {
+                updates::spawn(app.handle().clone(), program)?;
             }
             Ok(())
         })

@@ -9,7 +9,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "tools" / "desktop-update-manifest.py"
-ENDINGS = ["_x64-setup.exe", "_amd64.AppImage", "_aarch64.app.tar.gz"]
+ENDINGS = ["_x64-setup.exe", "_amd64.AppImage", "_amd64.deb", "_aarch64.app.tar.gz"]
 
 
 def run(tag, folder):
@@ -34,7 +34,11 @@ class DesktopUpdateManifestTests(unittest.TestCase):
             manifest = json.loads((folder / "desktop-update.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["version"], "1.2.3-alpha.4")
             self.assertTrue(manifest["pub_date"].endswith("Z"))
-            self.assertEqual(sorted(manifest["platforms"]), ["darwin-aarch64", "linux-x86_64", "windows-x86_64"])
+            self.assertEqual(
+                sorted(manifest["platforms"]),
+                ["darwin-aarch64", "linux-x86_64", "linux-x86_64-deb", "windows-x86_64"],
+            )
+            self.assertTrue(manifest["platforms"]["linux-x86_64-deb"]["url"].endswith("_amd64.deb"))
             windows = manifest["platforms"]["windows-x86_64"]
             self.assertEqual(windows["signature"], "signature of Elzevir_1.2.3-alpha.4_x64-setup.exe")
             self.assertEqual(
@@ -53,7 +57,7 @@ class DesktopUpdateManifestTests(unittest.TestCase):
     def test_a_partial_set_is_refused(self):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
-            release(folder, "1.2.3", ENDINGS[:2])
+            release(folder, "1.2.3", ENDINGS[:3])
             result = run("v1.2.3", folder)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn("darwin-aarch64", result.stderr)

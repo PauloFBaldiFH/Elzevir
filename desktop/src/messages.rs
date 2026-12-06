@@ -75,6 +75,10 @@ pub(crate) struct Labels {
     pub(crate) close_cancel: String,
     /// Notice while the server stops.
     pub(crate) stopping: String,
+    /// Installs a waiting update.
+    pub(crate) update_install: String,
+    /// Leaves the update for later.
+    pub(crate) update_later: String,
 }
 
 /// Formatted messages of one language.
@@ -131,14 +135,38 @@ impl Messages {
             close_stop: self.format("close-stop", &[]),
             close_cancel: self.format("close-cancel", &[]),
             stopping: self.format("close-stopping", &[]),
+            update_install: self.format("update-install", &[]),
+            update_later: self.format("update-later", &[]),
         }
     }
 
     /// The server did not stop.
-    pub(crate) fn stop_error(&self, error: &crate::sidecar::StopError) -> String {
+    pub(crate) fn stop_error(&self, error: &crate::sidecar::SidecarError) -> String {
         match error {
-            crate::sidecar::StopError::Timeout => self.format("error-stop-timeout", &[]),
+            crate::sidecar::SidecarError::Timeout(_) => self.format("error-stop-timeout", &[]),
             other => self.format("error-stop", &[("reason", other.to_string())]),
+        }
+    }
+
+    /// The notice of a newer version.
+    pub(crate) fn update_available(&self, version: &str) -> String {
+        self.format("update-available", &[("version", version.to_owned())])
+    }
+
+    /// The notice while an update installs.
+    pub(crate) fn updating(&self, version: &str) -> String {
+        self.format("update-running", &[("version", version.to_owned())])
+    }
+
+    /// Why an update did not install.
+    pub(crate) fn update_error(&self, error: &crate::updates::UpdateError) -> String {
+        use crate::updates::UpdateError;
+        match error {
+            UpdateError::Install {
+                stopped: true,
+                error,
+            } => self.format("error-update-stopped", &[("reason", error.to_string())]),
+            other => self.format("error-update", &[("reason", other.to_string())]),
         }
     }
 
@@ -204,7 +232,13 @@ impl Messages {
 mod tests {
     use super::*;
 
-    const KEYS: [&str; 29] = [
+    const KEYS: [&str; 35] = [
+        "update-available",
+        "update-install",
+        "update-later",
+        "update-running",
+        "error-update",
+        "error-update-stopped",
         "error-stop-timeout",
         "close-question",
         "close-keep",
