@@ -43,13 +43,28 @@ impl Language {
     }
 }
 
-/// Labels the bar shows, already in the window's language.
+/// Labels of the bar and of the separate windows' menu, already in the
+/// window's language.
 #[derive(Clone, Debug, Serialize)]
 pub(crate) struct Labels {
     /// Name of the gear while the web view is shown.
     pub(crate) show_panel: String,
     /// Name of the gear while the panel is shown.
     pub(crate) show_catalog: String,
+    /// Notice while no server answers.
+    pub(crate) server_stopped: String,
+    /// Opens a downloaded file.
+    pub(crate) open: String,
+    /// Opens the folder of a downloaded file.
+    pub(crate) folder: String,
+    /// Closes the download notice.
+    pub(crate) dismiss: String,
+    /// Menu of a separate window.
+    pub(crate) page: String,
+    /// Prints a separate window.
+    pub(crate) print: String,
+    /// Closes a separate window.
+    pub(crate) close: String,
 }
 
 /// Formatted messages of one language.
@@ -94,7 +109,34 @@ impl Messages {
         Labels {
             show_panel: self.format("gear-show-panel", &[]),
             show_catalog: self.format("gear-show-catalog", &[]),
+            server_stopped: self.format("server-stopped", &[]),
+            open: self.format("download-open", &[]),
+            folder: self.format("download-folder", &[]),
+            dismiss: self.format("download-dismiss", &[]),
+            page: self.format("menu-page", &[]),
+            print: self.format("menu-print", &[]),
+            close: self.format("menu-close", &[]),
         }
+    }
+
+    /// The notice for a finished download.
+    pub(crate) fn saved(&self, name: &str) -> String {
+        self.format("download-saved", &[("name", name.to_owned())])
+    }
+
+    /// The notice for a failed download.
+    pub(crate) fn failed(&self) -> String {
+        self.format("download-failed", &[])
+    }
+
+    /// A file or folder the system could not open.
+    pub(crate) fn open_error(&self, error: &std::io::Error) -> String {
+        self.format("error-open", &[("reason", error.to_string())])
+    }
+
+    /// A download the bar no longer keeps.
+    pub(crate) fn forgotten(&self) -> String {
+        self.format("error-forgotten", &[])
     }
 
     /// A panel error in words for the operator.
@@ -127,9 +169,20 @@ impl Messages {
 mod tests {
     use super::*;
 
-    const KEYS: [&str; 10] = [
+    const KEYS: [&str; 21] = [
         "gear-show-panel",
         "gear-show-catalog",
+        "server-stopped",
+        "download-saved",
+        "download-failed",
+        "download-open",
+        "download-folder",
+        "download-dismiss",
+        "menu-page",
+        "menu-print",
+        "menu-close",
+        "error-open",
+        "error-forgotten",
         "error-missing-program",
         "error-already-open",
         "error-not-open",
@@ -139,6 +192,15 @@ mod tests {
         "error-io",
         "error-window",
     ];
+
+    #[test]
+    fn the_download_notice_names_the_file() {
+        let messages = Messages::new(Language::Portuguese).unwrap();
+        assert_eq!(
+            messages.saved("carteirinhas.pdf"),
+            "Arquivo salvo: carteirinhas.pdf"
+        );
+    }
 
     #[test]
     fn portuguese_locales_choose_portuguese_and_lc_all_wins() {

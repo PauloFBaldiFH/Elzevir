@@ -19,8 +19,45 @@ body {
   height: var(--bar);
   display: flex;
   align-items: center;
+  gap: 8px;
   padding: 0 4px;
   background: var(--ink);
+  color: var(--paper);
+  font: 13px system-ui, sans-serif;
+}
+
+.notice {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.actions {
+  display: flex;
+  gap: 4px;
+}
+
+.actions[hidden] {
+  display: none;
+}
+
+.action {
+  height: 26px;
+  padding: 0 10px;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--paper);
+  font: inherit;
+  cursor: pointer;
+}
+
+.action:hover,
+.action:focus-visible {
+  background: rgb(255 255 255 / 12%);
+  outline: none;
 }
 
 .gear {
