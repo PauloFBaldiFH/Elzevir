@@ -369,6 +369,30 @@ const fn refused(status: u16) -> bool {
     matches!(status, 403 | 429)
 }
 
+/// Fetches Open Library's cover `number` at the medium size and prepares it as an upload;
+/// a picture the upload rules refuse, or one that does not come, is a miss (spec, item 22).
+///
+/// # Errors
+/// The [`RunStop`] that ends the run.
+fn open_library_cover(fetch: &mut dyn Fetch, number: i64) -> Result<Option<FoundCover>, RunStop> {
+    let image = fetch.get(
+        &open_library_cover_url(number),
+        crate::content_images::MAX_IMAGE_BYTES,
+    )?;
+    if refused(image.status) {
+        return Err(RunStop::Refused);
+    }
+    Ok((image.status == 200)
+        .then(|| prepare(&image.body).ok())
+        .flatten()
+        .map(|cover| FoundCover::Kept {
+            cover: Box::new(cover),
+            source: CoverSource::OpenLibrary {
+                cover_number: number,
+            },
+        }))
+}
+
 /// Looks up one batch at Open Library: one Books API request, then one request per cover
 /// it names. A cover whose image is refused by the upload rules is a miss.
 ///
@@ -390,24 +414,7 @@ pub fn open_library(
     let mut looked = Vec::with_capacity(batch.len());
     for (instance, isbn) in batch {
         let found = match numbers.get(isbn) {
-            Some(&number) => {
-                let image = fetch.get(
-                    &open_library_cover_url(number),
-                    crate::content_images::MAX_IMAGE_BYTES,
-                )?;
-                if refused(image.status) {
-                    return Err(RunStop::Refused);
-                }
-                (image.status == 200)
-                    .then(|| prepare(&image.body).ok())
-                    .flatten()
-                    .map(|cover| FoundCover::Kept {
-                        cover: Box::new(cover),
-                        source: CoverSource::OpenLibrary {
-                            cover_number: number,
-                        },
-                    })
-            }
+            Some(&number) => open_library_cover(fetch, number)?,
             None => None,
         };
         looked.push(Looked {
@@ -590,6 +597,8 @@ pub trait CoverCandidates: Send + Sync {
         limit: usize,
     ) -> Result<Vec<CoverCandidate>, CoverError>;
 }
+
+pub mod search;
 
 #[cfg(test)]
 mod tests;

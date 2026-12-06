@@ -868,26 +868,44 @@ fn appearance_routes() -> Router<AppState> {
 
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
+    use serials::{frequencies, patterns};
     Router::new()
         .route(
             "/equipe/periodicos/frequencias",
-            get(serials::list).post(serials::create),
+            get(serials::frequency_list).post(frequencies::create),
         )
         .route(
             "/equipe/periodicos/frequencias/nova",
-            get(serials::new_form),
+            get(frequencies::new_form),
         )
         .route(
             "/equipe/periodicos/frequencias/{id}",
-            get(serials::edit_form).post(serials::update),
+            get(frequencies::edit_form).post(frequencies::update),
         )
         .route(
             "/equipe/periodicos/frequencias/{id}/acao",
-            post(serials::act),
+            post(serials::frequency_action),
         )
         .route(
             "/equipe/periodicos/frequencias/{id}/apagar",
-            post(serials::delete),
+            post(serials::frequency_delete),
+        )
+        .route(
+            "/equipe/periodicos/padroes",
+            get(serials::pattern_list).post(patterns::create),
+        )
+        .route("/equipe/periodicos/padroes/nova", get(patterns::new_form))
+        .route(
+            "/equipe/periodicos/padroes/{id}",
+            get(patterns::edit_form).post(patterns::update),
+        )
+        .route(
+            "/equipe/periodicos/padroes/{id}/acao",
+            post(serials::pattern_action),
+        )
+        .route(
+            "/equipe/periodicos/padroes/{id}/apagar",
+            post(serials::pattern_delete),
         )
 }
 

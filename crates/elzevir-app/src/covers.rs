@@ -426,6 +426,15 @@ pub enum CoverCommand {
         /// When.
         at: Timestamp,
     },
+    /// Keeps what a batch of searches without an ISBN found and with which values
+    /// (spec, items 30 and 31). A cover is kept only for an Instance that still has none
+    /// and no outside address.
+    Searched {
+        /// The searches.
+        results: Vec<crate::cover_lookup::search::Searched>,
+        /// When.
+        at: Timestamp,
+    },
     /// Replaces the covers an earlier switch brought from Koha with these
     /// (spec, item 16).
     MigrateKoha {
@@ -446,7 +455,20 @@ impl CoverCommand {
             Self::MakeMain { .. } => "covers.make_main",
             Self::RemoveLink { .. } => "covers.remove_link",
             Self::Looked { .. } => "covers.looked",
+            Self::Searched { .. } => "covers.searched",
             Self::MigrateKoha { .. } => "covers.migrate_koha",
+        }
+    }
+
+    /// How many covers the switch brings, or lookups or searches it keeps; 0 for the
+    /// other commands, which the audit log records one by one.
+    #[must_use]
+    pub const fn registration_rows(&self) -> usize {
+        match self {
+            Self::MigrateKoha { batch, .. } => batch.covers.len(),
+            Self::Looked { results, .. } => results.len(),
+            Self::Searched { results, .. } => results.len(),
+            _ => 0,
         }
     }
 
@@ -458,7 +480,7 @@ impl CoverCommand {
             | Self::Remove { instance, .. }
             | Self::MakeMain { instance, .. }
             | Self::RemoveLink { instance } => Some(*instance),
-            Self::Looked { .. } | Self::MigrateKoha { .. } => None,
+            Self::Looked { .. } | Self::Searched { .. } | Self::MigrateKoha { .. } => None,
         }
     }
 }
