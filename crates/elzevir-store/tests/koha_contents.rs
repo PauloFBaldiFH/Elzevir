@@ -215,8 +215,9 @@ fn a_switch_past_the_limit_writes_nothing() {
     let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
     for page in 0..MAX_CONTENTS - 1 {
         db.execute(
-            "INSERT INTO contents (kind, title, body, audience, updated_at, slug)
-             VALUES ('page', 'Própria', 'Texto', 'opac', 0, ?1)",
+            "INSERT INTO contents (kind, title, body, audience, updated_at, slug, state,
+                                   on_home, in_footer)
+             VALUES ('page', 'Própria', 'Texto', 'opac', 0, ?1, 'published', 1, 0)",
             [format!("propria-{page}")],
         )
         .unwrap();

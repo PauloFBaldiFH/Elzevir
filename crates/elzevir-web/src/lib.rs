@@ -464,7 +464,7 @@ impl AppState {
         mut self,
         contents: Arc<dyn elzevir_app::contents::ContentLibrary>,
     ) -> Self {
-        contents_shown::load_site_blocks(&self.inner.i18n, &*contents);
+        contents_shown::load_site_blocks(&self.inner.i18n, &*contents, patrons::today(&self));
         self.contents = Some(contents);
         self
     }
@@ -621,7 +621,7 @@ impl AppState {
 
 /// All routes, with security headers on every response.
 pub fn router(state: AppState) -> Router {
-    Router::new()
+    let routes = Router::new()
         .route("/", get(opac::home))
         .route("/search", get(opac::search))
         .merge(repository::routes())
@@ -715,7 +715,18 @@ pub fn router(state: AppState) -> Router {
         .merge(authority_routes())
         .merge(importing::routes())
         .merge(circulation::routes())
-        .merge(api::routes())
+        .merge(api::routes());
+    layered(routes, state)
+}
+
+/// What runs around every route: the site blocks follow the library's day, and every
+/// answer gets the page headers.
+fn layered(routes: Router<AppState>, state: AppState) -> Router {
+    routes
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            contents_shown::keep_site_day,
+        ))
         .layer(axum::middleware::map_response_with_state(
             state.clone(),
             security::page_headers,
@@ -960,6 +971,7 @@ fn content_routes() -> Router<AppState> {
             get(contents::edit_form).post(contents::update),
         )
         .route("/equipe/conteudo/{id}/remover", post(contents::remove))
+        .route("/equipe/conteudo/{id}/estado", post(contents::set_state))
         .route("/equipe/noticia/{id}", get(contents_shown::staff_news))
         .route("/equipe/pagina/{address}", get(contents_shown::staff_page))
         .route("/news", get(contents_shown::opac_news_list))

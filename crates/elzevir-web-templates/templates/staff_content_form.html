@@ -1,4 +1,4 @@
-{# A news item, page or block (news-and-pages.md, items 2, 3, 8 and 9; appearance.md, item 12; page-builder.md, item 1). #}
+{# A news item, page or block (news-and-pages.md, items 2, 3, 8 and 9; appearance.md, item 12; page-builder.md, items 1, 3 to 5 and 9). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get(heading_key) }}{% endblock %}
@@ -7,6 +7,7 @@
 <p class="contents-back"><a href="/equipe/conteudo">{{ t.get("contents-back") }}</a></p>
 <h1>{{ t.get(heading_key) }}</h1>
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
+{% if !reach.is_empty() %}<div class="content-reach">{% for sentence in reach %}<p>{{ sentence }}</p>{% endfor %}</div>{% endif %}
 <form method="post" action="{{ action }}" id="content-form">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="kind" value="{{ kind }}">
@@ -28,13 +29,25 @@
   <div class="content-fields">
     {% if kind == "news" %}<label>{{ t.get("contents-field-published") }} <input name="published" type="date" required value="{{ published }}"></label>
     <label>{{ t.get("contents-field-expires") }} <input name="expires" type="date" value="{{ expires }}" aria-describedby="content-expires-hint"><span class="form-hint" id="content-expires-hint">{{ t.get("contents-expires-hint") }}</span></label>{% endif %}
+    {% if kind == "page" %}<label>{{ t.get("contents-field-first-day") }} <input name="published" type="date" value="{{ published }}" aria-describedby="content-window-hint"></label>
+    <label>{{ t.get("contents-field-last-day") }} <input name="expires" type="date" value="{{ expires }}" aria-describedby="content-window-hint"><span class="form-hint" id="content-window-hint">{{ t.get("contents-window-hint") }}</span></label>{% endif %}
     {% if kind == "block" %}<label>{{ t.get("contents-field-place") }} <select name="place" aria-describedby="content-place-hint">{% for place in places %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</select><span class="form-hint" id="content-place-hint">{{ t.get("contents-place-hint") }}</span></label>
     {% else %}<label>{{ t.get("contents-field-audience") }} <select name="audience">{% for audience in audiences %}<option value="{{ audience.value }}"{% if audience.selected %} selected{% endif %}>{{ audience.label }}</option>{% endfor %}</select></label>{% endif %}
     <label>{{ t.get("contents-field-branch") }} <select name="branch">{% for branch in branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></label>
     <label>{{ t.get("contents-field-position") }} <input name="position" type="number" min="1" max="9999" step="1" inputmode="numeric" value="{{ position }}" aria-describedby="content-position-hint"><span class="form-hint" id="content-position-hint">{{ t.get("contents-position-hint") }}</span></label>
   </div>
+  {% if kind == "page" %}<fieldset class="content-links">
+    <legend>{{ t.get("contents-field-links") }}</legend>
+    <label><input type="checkbox" name="on_home" value="1"{% if on_home %} checked{% endif %} aria-describedby="content-home-hint"> {{ t.get("contents-link-home") }}</label>
+    <span class="form-hint" id="content-home-hint">{{ t.get("contents-link-home-hint") }}</span>
+    <label><input type="checkbox" name="in_footer" value="1"{% if in_footer %} checked{% endif %} aria-describedby="content-footer-hint"> {{ t.get("contents-link-footer") }}</label>
+    <span class="form-hint" id="content-footer-hint">{{ t.get("contents-link-footer-hint") }}</span>
+    <p class="form-hint">{{ t.get("contents-links-standalone") }}</p>
+  </fieldset>{% endif %}
   <div class="form-actions">
-    <button type="submit">{{ t.get("contents-save") }}</button>
+    {% if page_state == Some(PageStateForm::Draft) %}<button type="submit" name="action" value="save" class="quiet">{{ t.get("contents-save-draft") }}</button>
+    <button type="submit" name="action" value="publish">{{ t.get("contents-publish") }}</button>
+    {% else %}<button type="submit">{{ t.get("contents-save") }}</button>{% endif %}
     <button type="button" class="quiet" hx-post="/equipe/conteudo/previa" hx-include="#content-form" hx-target="#content-preview" hx-swap="innerHTML">{{ t.get("contents-preview") }}</button>
     <a href="/equipe/conteudo">{{ t.get("contents-cancel") }}</a>
   </div>
@@ -43,6 +56,15 @@
   <h2 id="content-preview-title" class="eyebrow">{{ t.get("contents-preview") }}</h2>
   <div id="content-preview" aria-live="polite"><p class="muted">{{ t.get("contents-preview-empty") }}</p></div>
 </section>
+{% if let Some(PageStateForm::Published { unpublish }) = page_state %}
+<form method="post" action="{{ unpublish }}" class="content-unpublish">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <input type="hidden" name="state" value="draft">
+  <button type="submit" class="quiet">{{ t.get("contents-unpublish") }}</button>
+  <span class="form-hint">{{ t.get("contents-unpublish-hint") }}</span>
+</form>
+{% endif %}
 {% if let Some(url) = remove %}
 <details class="content-remove">
   <summary>{{ t.get("contents-remove") }}</summary>
