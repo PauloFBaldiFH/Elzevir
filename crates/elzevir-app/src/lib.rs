@@ -70,6 +70,7 @@ pub mod page_address;
 pub mod page_destination;
 pub mod page_document;
 pub mod page_hero;
+pub mod page_links;
 pub mod parallelism;
 pub mod password_recovery;
 pub mod patron_account;
