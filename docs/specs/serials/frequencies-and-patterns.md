@@ -2,7 +2,7 @@
 
 > Status: task 10.1 ([doc 03](../../architecture/03-reconstruction-strategy.md), Phase 10), approved by Paulo on 2026-12-06 (PR #536). Koha 26.05.05: `C4::Serials::Frequency`, `C4::Serials::Numberpattern`, `serials/subscription-frequencies.pl`, `serials/subscription-numberpatterns.pl`, `C4::Serials::_numeration` and `GetNextSeq` (the placeholders), the factory rows in `installer/data/mysql/en/mandatory/sample_frequencies.yml` and `sample_numberpatterns.yml`, and the tests `t/db_dependent/Serials/Frequency.t` and `Numberpattern.t`.
 >
-> Delivered in parts: 10.1a1 the rules (items 1 to 12, in `elzevir-domain`), 10.1a2 storage, retiring, refusals and the permission, 10.1b1 the frequencies page, 10.1b2 the patterns page, and 10.1c the switch.
+> Delivered in parts: 10.1a1 the rules (items 1 to 12, in `elzevir-domain`), 10.1a2 storage, retiring, refusals and the permission, 10.1b1 the frequencies page, 10.1b2 the patterns page (reworked in 10.1b3 and 10.1b4), 10.1c1 reading Koha's rows for the switch, and 10.1c2 writing them, with the oracle proof.
 
 A frequency says when a serial's issues come out. A numbering pattern says how each issue is numbered. Both are records the library creates, and a subscription (task 10.2) picks one of each. Prediction itself, the next number and the next date, belongs to task 10.2; this page covers the records, their rules, their screens and how the switch brings them.
 
@@ -58,7 +58,7 @@ The BIBFRAME ontology has no class for either. They are administrative records o
 21. The switch reads `subscription_frequencies` and `subscription_numberpatterns` and keeps each row's Koha number in `koha_keys`, so subscriptions (task 10.2) find their frequency and pattern.
 22. A Koha **frequency** whose rule equals a factory row's rule becomes that factory row, which takes the Koha row's place in the list; when the names differ, the report lists both. Any other Koha frequency becomes a library row with its own name. A rule with both counts above 1, which Koha's form refuses but the table can hold, is refused with its Koha number in the report.
 23. A Koha **pattern** whose counters, displays and formula equal a factory row's (in English) becomes that factory row. A pattern with the same counters and displays but another formula, as the copy's translated `Não. {X}`, stays a library row with its own formula, so that its subscriptions keep numbering their issues as Koha did; the report names the factory row it resembles, so the library can retire one of them. Any other Koha pattern becomes a library row.
-24. A Koha pattern that item 10 would refuse still arrives, so no subscription loses it: an unknown word in braces is kept as text, an empty or zero step becomes 1, and the report lists it to be fixed.
+24. A Koha pattern that item 10 would refuse still arrives, so no subscription loses it: an unknown word in braces is kept as text, an empty or zero step becomes 1, and the report lists it to be fixed. An empty formula becomes one space, which prints as nothing, as Koha does. A library row's name that is empty, longer than 100 characters or already taken by an earlier row of the switch (ignoring case) comes as "Koha frequency N" or "Koha pattern N", cut, or followed by " (2)"; descriptions and counter labels are cut to the length Elzevir keeps (500 and 100 characters). The report lists each change. The switch keeps Koha's list order: `displayorder`, empty first as MySQL sorts it, then `id`.
 25. Run twice, the switch neither duplicates nor changes rows it already brought.
 
 ## 6. Out of scope

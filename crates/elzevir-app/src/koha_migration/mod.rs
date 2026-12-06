@@ -37,6 +37,7 @@ mod history;
 mod item_statuses;
 mod local_uses;
 mod rules;
+mod serials;
 mod staff;
 mod transfer_limits;
 mod transfers;
@@ -86,6 +87,10 @@ pub use item_statuses::{
 pub use local_uses::KohaLocalUse;
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
+};
+pub use serials::{
+    FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
+    KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
 pub use transfer_limits::{KohaTransferLimit, TransferLimitsLeft};
@@ -448,6 +453,10 @@ pub struct KohaPlan {
     pub covers: Vec<KohaCoverRow>,
     /// Whether Koha showed its local covers (covers.md, item 17).
     pub covers_shown: KohaCoversShown,
+    /// The serial frequencies (frequencies-and-patterns.md, item 21).
+    pub serial_frequencies: Vec<KohaFrequencyRow>,
+    /// The numbering patterns (frequencies-and-patterns.md, item 21).
+    pub serial_patterns: Vec<KohaPatternRow>,
 }
 
 /// A patron field, ordered for the report.
@@ -547,6 +556,7 @@ pub fn plan_with(
     staff::read(&tables.rows, &mut plan);
     contents::read(&tables.rows, &mut plan);
     covers::read(&tables.rows, &mut plan);
+    serials::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
