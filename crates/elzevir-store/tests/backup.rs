@@ -136,6 +136,7 @@ fn inventory_report_migration_and_snapshot_keep_private_revisions() {
              ALTER TABLE patron_categories DROP COLUMN may_guarantee;
              DROP TABLE telegram_offset; DROP TABLE telegram_links; DROP TABLE patron_password_recovery;
              DROP TABLE patron_registration_requests; DROP TABLE patron_former_cards; DROP TABLE patron_detail_requests;
+             DROP TABLE serial_pattern_counters; DROP TABLE serial_patterns; DROP TABLE serial_frequencies;
              DROP TABLE cover_links; DROP TABLE cover_lookups; DROP TABLE covers; DROP TABLE appearance; DROP TABLE content_images;
              DROP TABLE contents;
              DROP TABLE notice_short_texts;
