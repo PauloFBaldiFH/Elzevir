@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The citation and interchange formats of one record, for the staff and for the OPAC
-//! (docs/specs/catalog/citation-and-interchange.md, items 1 to 5).
+//! (docs/specs/catalog/citation-and-interchange.md, items 1 to 5), and its catalog card
+//! and ABNT reference (docs/specs/catalog/catalog-card.md).
 
 use std::sync::Arc;
 
+use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::response::{IntoResponse, Redirect, Response};
+use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::catalog::CatalogReader;
-use elzevir_app::citation::{CitationFormat, cite};
+use elzevir_app::citation::{CatalogCard, CitationFormat, Reference, card_and_reference, cite};
 use elzevir_app::export::{ExportOptions, RecordExportError, RecordSource, marc_record};
 use elzevir_domain::catalog::InstanceId;
+use elzevir_web_templates::{CardDialog, CardView};
 use serde::Deserialize;
 
 use crate::AppState;
@@ -47,16 +50,118 @@ pub(crate) async fn staff(
     };
     match written(&state, &headers, InstanceId(id), format, None).await {
         Ok(text) => attachment(id, format, text),
-        Err(Refusal::Missing) => (StatusCode::NOT_FOUND, "no such record").into_response(),
+        Err(refusal) => staff_refusal(refusal),
+    }
+}
+
+/// What the staff sees when the record did not come out.
+fn staff_refusal(refusal: Refusal) -> Response {
+    match refusal {
+        Refusal::Missing => (StatusCode::NOT_FOUND, "no such record").into_response(),
         // Staff only: the reason helps the cataloguer find what to fix in the record.
-        Err(Refusal::Unwritable(failure)) => (
+        Refusal::Unwritable(failure) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             format!("the record cannot be exported: {failure}"),
         )
             .into_response(),
-        Err(Refusal::Unavailable) => {
+        Refusal::Unavailable => {
             (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response()
         }
+    }
+}
+
+/// `GET /equipe/acervo/instancia/{id}/ficha`: the dialog with the Instance's catalog card
+/// and ABNT reference (docs/specs/catalog/catalog-card.md, items 1 to 3, 14 and 17).
+pub(crate) async fn card_dialog(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Response {
+    if current_session(&state, &headers).is_none() {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let (card, reference) = match card_of(&state, InstanceId(id)).await {
+        Ok(both) => both,
+        Err(refusal) => return staff_refusal(refusal),
+    };
+    let page = CardDialog {
+        t: &state.inner.i18n,
+        id,
+        card_text: card.text(),
+        card: CardView {
+            call_number: card.call_number,
+            heading: card.heading,
+            body: card.body,
+            paragraphs: card.paragraphs,
+            tracings: card.tracings,
+            classification: card.classification,
+        },
+        reference_text: reference.text(),
+        before: reference.before,
+        title: reference.title,
+        after: reference.after,
+    };
+    match page.render() {
+        Ok(html) => Html(html).into_response(),
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// `GET /equipe/acervo/instancia/{id}/ficha.pdf`: the catalog card typeset for printing
+/// (docs/specs/catalog/catalog-card.md, item 17).
+pub(crate) async fn card_pdf(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+) -> Response {
+    if current_session(&state, &headers).is_none() {
+        return Redirect::to("/equipe/login").into_response();
+    }
+    let Some(printer) = state.printer.clone() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let card = match card_of(&state, InstanceId(id)).await {
+        Ok((card, _)) => card,
+        Err(refusal) => return staff_refusal(refusal),
+    };
+    let typeset = tokio::task::spawn_blocking(move || printer.catalog_card(&card)).await;
+    match typeset {
+        Ok(Ok(pdf)) => (
+            [
+                (header::CONTENT_TYPE, "application/pdf".to_owned()),
+                (
+                    header::CONTENT_DISPOSITION,
+                    format!("inline; filename=\"ficha-{id}.pdf\""),
+                ),
+            ],
+            pdf,
+        )
+            .into_response(),
+        Ok(Err(failure)) => {
+            (StatusCode::INTERNAL_SERVER_ERROR, failure.to_string()).into_response()
+        }
+        Err(_) => StatusCode::INTERNAL_SERVER_ERROR.into_response(),
+    }
+}
+
+/// The catalog card and ABNT reference of an Instance, from its staff MARC record.
+async fn card_of(state: &AppState, id: InstanceId) -> Result<(CatalogCard, Reference), Refusal> {
+    let records: Arc<dyn RecordSource + Send + Sync> = Arc::clone(&state.inner.staff_ports.records);
+    tokio::task::spawn_blocking(move || {
+        match card_and_reference(&*records, id, &ExportOptions::default().limits) {
+            Ok(Some(both)) => Ok(both),
+            Ok(None) => Err(Refusal::Missing),
+            Err(error) => Err(export_refusal(error)),
+        }
+    })
+    .await
+    .unwrap_or(Err(Refusal::Unavailable))
+}
+
+fn export_refusal(error: RecordExportError) -> Refusal {
+    match error {
+        RecordExportError::Failure(failure) => Refusal::Unwritable(failure.to_string()),
+        RecordExportError::Read(_) => Refusal::Unavailable,
     }
 }
 
@@ -106,10 +211,7 @@ async fn written(
         let record = match marc_record(&*records, id, &ExportOptions::default().limits) {
             Ok(Some(record)) => record,
             Ok(None) => return Err(Refusal::Missing),
-            Err(RecordExportError::Failure(failure)) => {
-                return Err(Refusal::Unwritable(failure.to_string()));
-            }
-            Err(RecordExportError::Read(_)) => return Err(Refusal::Unavailable),
+            Err(error) => return Err(export_refusal(error)),
         };
         let deposit = origin.and_then(|origin| deposit_url(&worker_state, id, &origin));
         Ok(cite(&record, id, deposit.as_deref(), format))

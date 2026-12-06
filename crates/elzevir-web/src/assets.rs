@@ -55,6 +55,17 @@ pub(crate) async fn report_script() -> impl IntoResponse {
     )
 }
 
+/// The catalog card dialog (docs/specs/catalog/catalog-card.md, items 1 to 3).
+pub(crate) async fn card_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-card.js"),
+    )
+}
+
 pub(crate) async fn import_script() -> impl IntoResponse {
     (
         [

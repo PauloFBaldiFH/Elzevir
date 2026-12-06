@@ -58,6 +58,7 @@ mod patron_details;
 mod staff_authority_unlink;
 mod staff_bar;
 mod staff_calendar;
+mod staff_card_dialog;
 mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
@@ -98,6 +99,7 @@ pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetai
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_bar::{BarLink, BarScope, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
+pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, FacetMenu, FacetOption,

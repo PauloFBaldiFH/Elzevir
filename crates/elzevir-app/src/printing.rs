@@ -208,6 +208,14 @@ pub trait Printer: Send + Sync {
     ///
     /// When the template fails.
     fn receipt(&self, receipt: &Receipt) -> Result<Vec<u8>, PrintError>;
+
+    /// A PDF with `card`, on the catalog card template
+    /// (docs/specs/catalog/catalog-card.md, item 17).
+    ///
+    /// # Errors
+    ///
+    /// When the template fails.
+    fn catalog_card(&self, card: &crate::citation::CatalogCard) -> Result<Vec<u8>, PrintError>;
 }
 
 #[cfg(test)]
