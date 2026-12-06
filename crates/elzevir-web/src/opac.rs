@@ -414,7 +414,7 @@ fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
 }
 
 /// A file size in bytes, or in binary kilo-, mega- or gigabytes with one decimal.
-fn size_text(t: &I18n, bytes: u64) -> String {
+pub(crate) fn size_text(t: &I18n, bytes: u64) -> String {
     const KILO: u64 = 1 << 10;
     const MEGA: u64 = 1 << 20;
     const GIGA: u64 = 1 << 30;

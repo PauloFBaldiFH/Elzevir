@@ -41,6 +41,9 @@ pub struct StaffCatalog<'a> {
     /// The authority sources' names, in the configured order, that a form row searches
     /// (docs/specs/catalog/editing.md, item 51); empty without a source.
     pub authority_sources: Vec<String>,
+    /// The message key of a notice over the listing, such as how to start a digital
+    /// deposit (docs/specs/repository/deposit.md, stage 5, item 17).
+    pub notice_key: Option<&'static str>,
 }
 
 /// The rows the batch change of Items chooses from, each list in name order.
@@ -490,9 +493,44 @@ pub struct InstanceLine {
     pub pills: Vec<PillLine>,
     /// Items not shown.
     pub more_items: usize,
+    /// Its digital deposit in the canvas (docs/specs/repository/deposit.md, stage 5,
+    /// item 16).
+    pub digital: DigitalFiles,
+}
+
+/// What the canvas draws of an Instance's digital deposit (docs/specs/repository/deposit.md,
+/// stage 5, item 16).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DigitalFiles {
+    /// Nothing: the repository is off, or the operator may not catalogue.
+    #[default]
+    Hidden,
+    /// No deposit yet: the Instance block offers "+ Digital files".
+    Offer,
+    /// A deposit: its card in the Items column, with the message key of its state.
+    Deposit {
+        /// The message key of the deposit's state.
+        state_key: &'static str,
+    },
 }
 
 impl InstanceLine {
+    /// The message key of its deposit's state, when the canvas draws its "Digital files"
+    /// card (docs/specs/repository/deposit.md, stage 5, item 16).
+    #[must_use]
+    pub fn digital_state(&self) -> Option<&'static str> {
+        match self.digital {
+            DigitalFiles::Deposit { state_key } => Some(state_key),
+            DigitalFiles::Hidden | DigitalFiles::Offer => None,
+        }
+    }
+
+    /// Whether its block offers "+ Digital files", having no deposit yet.
+    #[must_use]
+    pub fn offers_digital(&self) -> bool {
+        self.digital == DigitalFiles::Offer
+    }
+
     /// Its drawn cover (docs/specs/catalog/covers.md, item 29).
     #[must_use]
     pub fn drawn(&self) -> String {
@@ -654,6 +692,7 @@ mod tests {
             signals: Vec::new(),
             pills: (1..=5).map(pill).collect(),
             more_items: 2,
+            digital: DigitalFiles::Hidden,
         };
         let shown: Vec<i64> = line.compact_pills().iter().map(|pill| pill.item).collect();
         assert_eq!(shown, [1, 2, 3]);

@@ -300,8 +300,10 @@ versions, audit, backup and the publication rules do not change.
       The file comes from the staff download route with `view=1`, under the
       headers of item 13, staff files included. Every other type is only
       downloaded.
-    - "Manage" opens the deposit screen at
-      `/equipe/acervo/instancia/{id}/deposito`.
+    - "Manage" goes to `/equipe/acervo/instancia/{id}/deposito`, which answers
+      303 to the deposit's own screen, `/equipe/repositorio/{deposit}`. For an
+      Instance without a deposit it shows the title and the button that
+      starts one. Starting it twice opens the same deposit.
     - `/equipe/repositorio` without an Instance answers 308 to
       `/equipe/acervo?f=deposit:any`, and `/equipe/repositorio?instance=N`
       answers 308 to the Instance's deposit screen. The Instance number field
