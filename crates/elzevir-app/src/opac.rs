@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use elzevir_domain::catalog::InstanceId;
 
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView, RecentInstance};
+use crate::listing::{self, CatalogListing, FamilyHead, FamilyRow};
 use crate::repository::{DigitalCollectionId, DiscoveryReader, RepositoryError};
 use crate::search::{
     Facet, FacetCounts, Filter, SearchError, SearchHit, SearchIndex, SearchQuery, SearchScope,
@@ -320,6 +321,59 @@ fn with_availability<C: CatalogReader + ?Sized>(
             }
         })
         .collect())
+}
+
+/// The family a record belongs to: its Hub when it has one, else its Work.
+#[must_use]
+pub fn head_of(instance: &InstanceView) -> FamilyHead {
+    instance
+        .hub
+        .map_or(FamilyHead::Work(instance.work), FamilyHead::Hub)
+}
+
+/// The family of Instance `id` as the OPAC canvas draws it
+/// (docs/specs/opac/search-and-record.md, item 21): Instances hidden from the OPAC are
+/// left out, and so is a Work left with none, since a reader reaches a Work only through
+/// its Instances. `id` comes first in its Work, marked as found. Item pills carry no
+/// barcode or inventory number. `None` when the family
+/// does not exist or no longer holds `id` as a public Instance.
+///
+/// # Errors
+///
+/// When the catalog fails.
+pub fn family<L: CatalogListing + ?Sized>(
+    listing: &L,
+    head: FamilyHead,
+    id: InstanceId,
+) -> Result<Option<FamilyRow>, OpacError> {
+    let Some(mut family) = listing.families(&[head])?.into_iter().next() else {
+        return Ok(None);
+    };
+    for work in &mut family.works {
+        work.instances.retain(|instance| !instance.opac_hidden);
+    }
+    family.works.retain(|work| !work.instances.is_empty());
+    let holds = family
+        .works
+        .iter()
+        .flat_map(|work| work.instances.iter())
+        .any(|instance| instance.id == id);
+    if !holds {
+        return Ok(None);
+    }
+    let mut row = listing::row(family, &[id]);
+    // A reader sees where a copy is and whether it is out, never its barcode or its
+    // inventory number, as on the record's copies (item 7).
+    for pill in row
+        .works
+        .iter_mut()
+        .flat_map(|work| work.instances.iter_mut())
+        .flat_map(|instance| instance.pills.iter_mut())
+    {
+        pill.barcode = None;
+        pill.inventory_number = None;
+    }
+    Ok(Some(row))
 }
 
 /// The record of one Instance, or `None` if it does not exist.

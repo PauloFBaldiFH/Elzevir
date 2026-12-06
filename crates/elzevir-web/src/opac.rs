@@ -8,22 +8,24 @@ use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
-use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement, ShelfSignal};
+use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
 use elzevir_app::covers::CoverId;
+use elzevir_app::listing::FamilyHead;
 use elzevir_app::opac::{self, CollectionValue, OpacScope, OpacSearch, RecordPage, ResultsPage};
 use elzevir_app::repository::{
     DepositPage, DigitalCollectionId, DiscoveryReader, FileRole, viewable_inline,
 };
 use elzevir_app::search::SearchIndex;
 use elzevir_app::search::file_format;
-use elzevir_domain::catalog::{InstanceId, NoteKind};
+use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_web_templates::{
-    CoverLink, DigitalFile, FacetLink, I18n, IconText, ItemLine, OpacHome, OpacNotFound,
-    OpacRecord, OpacRecordBody, OpacResults, RecentCard, ResultLine, url_encode,
+    CoverLink, DigitalFile, FacetLink, FamilyLine, I18n, IconText, ItemLine, OpacHome,
+    OpacNotFound, OpacRecord, OpacRecordBody, OpacResults, RecentCard, ResultLine, url_encode,
 };
 
+use crate::catalog::family_line;
 use crate::facets::FILTER_PARAM;
-use crate::icons::{agent_icon, file_format_badge, material_badges, signal_icon};
+use crate::icons::{agent_icon, file_format_badge, material_badges, signal_icon, subject_icon};
 use crate::patrons::shown;
 use crate::{AppState, render};
 
@@ -43,7 +45,15 @@ pub struct OpacPorts {
 /// A rendered record: its title, for `<title>`, and its body.
 pub(crate) struct RenderedRecord {
     title: String,
-    body: String,
+    /// Its Work, and the fields its canvas block shows.
+    work: WorkId,
+    work_fields: String,
+    /// The fields of its own Instance's canvas block.
+    edition_fields: String,
+    /// The family the record belonged to when rendered, for the canvas. Should the Work
+    /// have moved into or out of a Hub since, that family no longer holds the record and
+    /// the canvas is left out until the record is rendered again.
+    head: FamilyHead,
 }
 
 /// Rendered records, by Instance, with the record version they were rendered for. A body
@@ -290,21 +300,24 @@ pub(crate) async fn record_page(
 ) -> Response {
     let worker_state = state.clone();
     let rendered = tokio::task::spawn_blocking(move || {
-        let Some((record, items)) = rendered_record(&worker_state, id)? else {
+        let Some((record, items, family)) = rendered_record(&worker_state, id)? else {
             return Ok(None);
         };
         let deposit = deposit.or_else(|| published_page(&worker_state, id));
         let covers = record_covers(&worker_state, id);
-        Ok::<_, ()>(Some((record, items, deposit, covers)))
+        let family = family.map(|line| crate::catalog::with_main_covers(&worker_state, line));
+        Ok::<_, ()>(Some((record, items, family, deposit, covers)))
     })
     .await;
     match rendered {
-        Ok(Ok(Some((record, items, deposit, covers)))) => {
+        Ok(Ok(Some((record, items, family, deposit, covers)))) => {
             let t = &state.inner.i18n;
             render(&OpacRecord {
                 t,
                 title: &record.title,
-                body: &record.body,
+                work_id: record.work.0,
+                work_fields: &record.work_fields,
+                edition_fields: &record.edition_fields,
                 id: id.0,
                 deposit_url: deposit
                     .as_ref()
@@ -316,6 +329,7 @@ pub(crate) async fn record_page(
                 hold_url: (state.accounts.is_some() && state.loans.is_some() && !items.is_empty())
                     .then(|| format!("/conta/reservar/{}", id.0)),
                 items,
+                family,
                 covers,
             })
         }
@@ -393,11 +407,12 @@ fn size_text(t: &I18n, bytes: u64) -> String {
     t.get_numbers(key, &[("whole", tenths / 10), ("tenth", tenths % 10)])
 }
 
-/// A record's body and its Items as shown now.
-type Shown = (Arc<RenderedRecord>, Vec<ItemLine>);
+/// A record's body, its Items and its family's canvas as shown now.
+type Shown = (Arc<RenderedRecord>, Vec<ItemLine>, Option<FamilyLine>);
 
 /// The record from the cache when its version has not changed, or read and rendered, with
-/// its Items read now. `Err` when the catalog or the template failed.
+/// its Items and its family's canvas read now: other Instances and Items of the family
+/// change without this record's version. `Err` when the catalog or the template failed.
 fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()> {
     let catalog = &*state.inner.opac.catalog;
     let cache = &state.inner.records;
@@ -414,33 +429,51 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
             .map(|item| item_line(t, item, &codes))
             .collect()
     };
+    let canvas = |head: FamilyHead| -> Result<Option<FamilyLine>, ()> {
+        let listing = &*state.inner.staff_ports.listing;
+        let row = opac::family(listing, head, id).map_err(drop)?;
+        Ok(row.map(|row| family_line(&row, &codes, t)))
+    };
     if let Some(record) = cache.get(id, version) {
         let items = catalog.items(id).map_err(drop)?;
-        return Ok(Some((record, lines(&items))));
+        let family = canvas(record.head)?;
+        return Ok(Some((record, lines(&items), family)));
     }
     let Some(page) = opac::record(catalog, id).map_err(drop)? else {
         return Ok(None);
     };
-    let body = record_body(state, &page).render().map_err(drop)?;
+    let body = record_body(state, &page);
+    let work_fields = body.as_work().render().map_err(drop)?;
+    let edition_fields = body.as_edition().render().map_err(drop)?;
+    let head = opac::head_of(&page.instance);
     let record = Arc::new(RenderedRecord {
-        title: page.instance.title,
-        body,
+        title: page.instance.title.clone(),
+        work: page.instance.work,
+        work_fields,
+        edition_fields,
+        head,
     });
     cache.put(id, version, Arc::clone(&record));
-    Ok(Some((record, lines(&page.items))))
+    let family = canvas(head)?;
+    Ok(Some((record, lines(&page.items), family)))
 }
 
 fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<'a> {
     let instance = &page.instance;
-    let publication = match (&instance.publisher, &instance.date) {
+    let publisher = match (&instance.publisher, &instance.date) {
         (Some(publisher), Some(date)) => Some(format!("{publisher}, {date}")),
         (Some(only), None) | (None, Some(only)) => Some(only.clone()),
         (None, None) => None,
     };
+    // The imprint as the staff card writes it: "Place : Publisher, Date".
+    let publication = match (&instance.place, publisher) {
+        (Some(place), Some(rest)) => Some(format!("{place} : {rest}")),
+        (Some(place), None) => Some(place.clone()),
+        (None, rest) => rest,
+    };
     OpacRecordBody {
         t: &state.inner.i18n,
         title: &instance.title,
-        work_title: (instance.work_title != instance.title).then_some(&*instance.work_title),
         other_titles: instance.other_titles.iter().map(String::as_str).collect(),
         contributors: instance
             .contributors
@@ -454,7 +487,15 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
         material: material_badges(instance.material),
         publication,
         classification: instance.classification.as_deref(),
-        subjects: instance.subjects.iter().map(|(_, term)| &**term).collect(),
+        subjects: instance
+            .subjects
+            .iter()
+            .map(|(kind, term)| IconText {
+                icon: subject_icon(*kind),
+                text: term,
+            })
+            .collect(),
+        series: instance.series.as_deref(),
         identifiers: instance
             .identifiers
             .iter()
@@ -483,18 +524,21 @@ fn notes(notes: &[(NoteKind, String)], keep: impl Fn(NoteKind) -> bool) -> Vec<&
 /// One Item, with names in place of codes (exemplares.md, item 29).
 fn item_line(t: &I18n, item: &ItemView, codes: &CodeLists) -> ItemLine {
     let state = item.state();
-    let moving = state.status.lost == 0 && (state.on_loan || state.movement != Movement::Shelved);
+    // The staff card's signal, except that a lost Item reads as lost, as its status
+    // text does, even while on loan.
+    let shelf = if item.status.lost == 0 {
+        item.signal()
+    } else {
+        item.status.signal()
+    };
     ItemLine {
         branch: codes.branch(item.home_branch).to_owned(),
         location: item.location.map(|id| codes.location(id).to_owned()),
         call_number: item.call_number.clone(),
         available: state.is_available(),
         status: status_text(t, item),
-        icon: if moving {
-            signal_icon(ShelfSignal::OnLoan)
-        } else {
-            signal_icon(item.status.signal())
-        },
+        icon: signal_icon(shelf),
+        signal: crate::catalog::signal(shelf).0,
     }
 }
 

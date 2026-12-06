@@ -233,6 +233,8 @@ pub struct FamilyInstance {
     pub material: Material,
     /// Its Items, in creation order.
     pub items: Vec<ItemView>,
+    /// Hidden from the public catalogue: the OPAC canvas leaves it out.
+    pub opac_hidden: bool,
 }
 
 /// Port: reading families for the listing. The store implements it.
@@ -856,6 +858,7 @@ mod tests {
             item(7, "0007", ok),
         ];
         let instance = FamilyInstance {
+            opac_hidden: false,
             id: InstanceId(1),
             version: 1,
             title: "T".to_owned(),
@@ -914,6 +917,7 @@ mod tests {
         };
         let ok = ItemStatus::default();
         let instance = FamilyInstance {
+            opac_hidden: false,
             id: InstanceId(1),
             version: 1,
             title: "T".to_owned(),
@@ -944,6 +948,7 @@ mod tests {
     #[test]
     fn pills_stop_at_the_canvas_limit_and_count_the_rest() {
         let instance = FamilyInstance {
+            opac_hidden: false,
             id: InstanceId(1),
             version: 1,
             title: "T".to_owned(),
@@ -1196,6 +1201,7 @@ mod tests {
                 instances: instances
                     .iter()
                     .map(|id| FamilyInstance {
+                        opac_hidden: false,
                         id: InstanceId(*id),
                         version: 1,
                         title: String::new(),

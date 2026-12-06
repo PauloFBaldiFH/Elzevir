@@ -52,6 +52,15 @@ pub(crate) fn apply(
         CoverCommand::Remove { instance, cover } => {
             let mut order = order(connection, *instance).map_err(StoreError::from)?;
             order.remove(position_of(&order, *cover)?);
+            // A cover from an outside source does not come back for the same ISBN
+            // (covers.md, item 20).
+            connection
+                .execute(
+                    "UPDATE cover_lookups SET blocked = 1 WHERE instance_id = ?1
+                       AND EXISTS (SELECT 1 FROM covers WHERE id = ?2 AND source <> 'local')",
+                    params![instance.0, cover.0],
+                )
+                .map_err(StoreError::from)?;
             connection
                 .execute("DELETE FROM covers WHERE id = ?1", params![cover.0])
                 .map_err(StoreError::from)?;
@@ -65,6 +74,9 @@ pub(crate) fn apply(
             settle(connection, *instance, &order).map_err(StoreError::from)?;
             CoverOutput::Changed
         }
+        CoverCommand::Looked { results, at } => CoverOutput::Looked {
+            kept: crate::cover_lookups::keep(connection, results, *at)?,
+        },
         CoverCommand::MigrateKoha { batch, at } => {
             CoverOutput::KohaMigrated(crate::koha_covers::migrate(connection, batch, *at)?)
         }

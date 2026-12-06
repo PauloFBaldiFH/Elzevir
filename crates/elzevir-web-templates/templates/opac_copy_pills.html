@@ -1,0 +1,4 @@
+{% for item in items %}
+<li class="item-pill {{ item.signal }}" data-parent="i{{ id }}"{% if loop.first %} data-cord-label="{{ t.get("staff-cord-items") }}"{% endif %}><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ item.icon }}"></use></svg><span class="item-pill-text">{{ item.branch }}{% if let Some(location) = item.location %} | {{ location }}{% endif %}{% if let Some(call_number) = item.call_number %} | {{ call_number }}{% endif %}</span><span class="pill-status">{{ item.status }}</span></li>
+{% endfor %}
+{% if items.is_empty() %}<li class="item-pill item-none" data-parent="i{{ id }}">{{ t.get("opac-record-no-items") }}</li>{% endif %}

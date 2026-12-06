@@ -446,6 +446,19 @@ impl ResultLine {
         self.instance.rem_euclid(4)
     }
 
+    /// CSS signal class of its call number pill: available, or the "on loan" tone when
+    /// every copy is out, or none when it has no copies.
+    #[must_use]
+    pub const fn signal_class(&self) -> &'static str {
+        if self.available > 0 {
+            "signal-available"
+        } else if self.items > 0 {
+            "signal-on-loan"
+        } else {
+            ""
+        }
+    }
+
     /// CSS class of the availability line.
     #[must_use]
     pub const fn availability_class(&self) -> &'static str {
@@ -539,19 +552,20 @@ pub struct ItemLine {
     pub status: String,
     /// Symbol of its status's icon in `/static/elzevir-icons.svg`.
     pub icon: &'static str,
+    /// CSS class of its shelf signal, the colours of the staff card's item pills.
+    pub signal: &'static str,
 }
 
-/// The body of a record page. It depends only on the record, so it is rendered once per
-/// record version and kept (docs/specs/opac/search-and-record.md).
+/// The fields of a record page, in two blocks: `work` for its Work's canvas block and
+/// `edition` for its Instance's. They depend only on the record, so they are rendered once
+/// per record version and kept (docs/specs/opac/search-and-record.md, items 9 and 17).
 #[derive(Template)]
-#[template(path = "opac_record_body.html")]
+#[template(path = "opac_record_body.html", blocks = ["work", "edition"])]
 pub struct OpacRecordBody<'a> {
     /// Interface texts.
     pub t: &'a I18n,
     /// Title.
     pub title: &'a str,
-    /// The Work's title, when it differs from the Instance's.
-    pub work_title: Option<&'a str>,
     /// Variant, parallel and abbreviated titles.
     pub other_titles: Vec<&'a str>,
     /// Contributor headings, each with the icon of its kind of agent.
@@ -564,8 +578,10 @@ pub struct OpacRecordBody<'a> {
     pub publication: Option<String>,
     /// Classification number.
     pub classification: Option<&'a str>,
-    /// Subject headings.
-    pub subjects: Vec<&'a str>,
+    /// Subject headings, each with the icon of its kind.
+    pub subjects: Vec<IconText<'a>>,
+    /// The series statement, as transcribed.
+    pub series: Option<&'a str>,
     /// Identifiers.
     pub identifiers: Vec<&'a str>,
     /// Language codes.
@@ -595,15 +611,29 @@ pub struct OpacRecord<'a> {
     pub files: Vec<DigitalFile>,
     /// Title, for `<title>`.
     pub title: &'a str,
-    /// The rendered [`OpacRecordBody`].
-    pub body: &'a str,
+    /// The record's Work, whose canvas block shows `work_fields`.
+    pub work_id: i64,
+    /// The `work` block of the rendered [`OpacRecordBody`].
+    pub work_fields: &'a str,
+    /// The `edition` block of the rendered [`OpacRecordBody`].
+    pub edition_fields: &'a str,
     /// Items, read for each request: loans, transfers and holds change without the record.
     pub items: Vec<ItemLine>,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
     pub hold_url: Option<String>,
+    /// The record's family as the canvas draws it (search-and-record.md, item 21).
+    pub family: Option<FamilyLine>,
     /// Its covers, main cover first, read for each request like the Items
     /// (docs/specs/catalog/covers.md, item 10).
     pub covers: Vec<CoverLink>,
+}
+
+impl OpacRecord<'_> {
+    /// The search for a heading of the canvas's authorities column.
+    #[must_use]
+    pub fn search_url(&self, heading: &str) -> String {
+        format!("/search?q={}", url_encode(heading))
+    }
 }
 
 /// A cover on the OPAC record: its image and its thumbnail.
@@ -721,6 +751,10 @@ mod tests {
             include_str!("../templates/opac_results_list.html"),
             include_str!("../templates/opac_record.html"),
             include_str!("../templates/opac_record_body.html"),
+            include_str!("../templates/opac_canvas.html"),
+            include_str!("../templates/opac_canvas_alone.html"),
+            include_str!("../templates/opac_copy_pills.html"),
+            include_str!("../templates/opac_record_covers.html"),
             include_str!("../templates/opac_not_found.html"),
             include_str!("../templates/staff_login.html"),
             include_str!("../templates/staff_home.html"),

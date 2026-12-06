@@ -194,6 +194,24 @@ fn main_covers(state: &AppState, page: &Page) -> BTreeMap<InstanceId, CoverId> {
     covers.main_covers(&instances).unwrap_or_default()
 }
 
+/// `line` with the main cover of each of its Instances, read for all at once: the OPAC
+/// canvas draws them as the staff card does (search-and-record.md, item 21). Covers that
+/// cannot be read leave the placeholders.
+pub(crate) fn with_main_covers(state: &AppState, line: FamilyLine) -> FamilyLine {
+    let Some(covers) = &state.covers else {
+        return line;
+    };
+    let instances: Vec<InstanceId> = line
+        .works
+        .iter()
+        .flat_map(|work| work.instances.iter())
+        .map(|instance| InstanceId(instance.id))
+        .collect();
+    // Unreadable covers leave the placeholders, as on the staff page (covers.md, item 11).
+    let found = covers.main_covers(&instances).unwrap_or_default();
+    with_covers(line, &found)
+}
+
 /// Puts each Instance's main cover on its line (covers.md, item 11).
 fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, CoverId>) -> FamilyLine {
     for instance in line
@@ -804,7 +822,7 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>) -> Vec<Cord>
     cords
 }
 
-fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
+pub(crate) fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
     let hub = match (row.cursor.head, &row.hub_title) {
         (FamilyHead::Hub(id), Some(title)) => Some(HubLine {
             id: id.0,
