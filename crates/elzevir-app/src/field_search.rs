@@ -84,6 +84,13 @@ pub enum WordMatch {
     /// The title or the main contributor starts with the words, compared without
     /// accents, case or punctuation. On other fields, every word.
     Start,
+    /// One value of the field is the text, whole, compared without accents, case or
+    /// punctuation (docs/specs/catalog/advanced-search.md, item 42). On a field without
+    /// whole values, every word.
+    Exact,
+    /// Every word, each allowed one or two typing errors as it is longer
+    /// (docs/specs/catalog/advanced-search.md, item 43).
+    Approximate,
 }
 
 /// Where a code may have more characters than the term (Bib-1 attribute type 5).

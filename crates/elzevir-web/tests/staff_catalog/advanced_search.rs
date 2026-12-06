@@ -86,6 +86,32 @@ async fn advanced_rows_in_the_address_search_and_show_as_chips() {
 }
 
 #[tokio::test]
+async fn exact_and_approximate_rows_show_as_chips_and_in_the_panel() {
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = |uri: &'static str| {
+        let app = app.clone();
+        let session = session.clone();
+        async move { body(send(&app, get(uri, Some(&session), None)).await).await }
+    };
+    let rows = page(
+        "/equipe/acervo?q=machdo&in=author&m=approximate&q2=Dom%20Casmurro&in2=title&m2=exact&advanced=1",
+    )
+    .await;
+    assert!(rows.contains(">Author: ≈ machdo <span"));
+    assert!(rows.contains("Title: exactly “Dom Casmurro”"));
+    // The panel keeps each row's mode and offers both modes.
+    assert!(rows.contains(r#"<option value="approximate" selected>Approximate</option>"#));
+    assert!(rows.contains(r#"<option value="exact" selected>Exact field</option>"#));
+    // The script learns which fields take the exact mode.
+    assert!(rows.contains(r#"data-exact-fields="title author"#));
+    // In a field without whole values the exact mode reads as all the words.
+    let notes = page("/equipe/acervo?q=x&q2=capa&in2=note&m2=exact").await;
+    assert!(notes.contains(">Notes: capa <span"), "{notes}");
+    assert!(!notes.contains("exactly “capa”"));
+}
+
+#[tokio::test]
 async fn a_sort_in_the_address_is_kept_by_the_form_and_the_links() {
     let app = app();
     let session = signed_in(&app).await;
@@ -287,7 +313,7 @@ async fn the_header_bar_is_row_one_and_carries_the_rest_of_the_search() {
 }
 
 #[tokio::test]
-async fn the_phone_sheet_folds_groups_with_their_count_and_shows_the_total() {
+async fn the_filters_are_menus_that_count_what_is_chosen_and_skip_empty_groups() {
     let app = app();
     let session = signed_in(&app).await;
     let page = body(
@@ -302,14 +328,14 @@ async fn the_phone_sheet_folds_groups_with_their_count_and_shows_the_total() {
         .await,
     )
     .await;
-    assert!(page.contains(r#"<summary>Language <span class="advanced-chosen">1</span></summary>"#));
-    assert!(page.contains(r#"<legend>Years <span class="advanced-chosen">1</span></legend>"#));
-    // A group without values in this search still names itself, folded shut.
-    assert!(
-        page.contains(r#"<details class="advanced-group advanced-empty" data-facet="collection">"#)
-    );
+    // A group is a menu like the strip's; its summary counts what is chosen.
     assert!(page.contains(
-        r#"<summary>Collection <span class="advanced-chosen" hidden>0</span> <span class="advanced-none">none in this search</span></summary>"#
+        r#"<details class="facet-menu advanced-group advanced-active" data-facet="language">"#
     ));
+    assert!(page.contains(r#"<summary>Language<span class="advanced-chosen">1</span></summary>"#));
+    assert!(page.contains(r#"<fieldset class="advanced-values">"#));
+    assert!(page.contains(r#"<legend>Years <span class="advanced-chosen">1</span></legend>"#));
+    // A group without values in this search is left out.
+    assert!(!page.contains(r#"advanced-group" data-facet="collection""#));
     assert!(page.contains(r#"<span class="advanced-submit-phone">Show one family</span>"#));
 }

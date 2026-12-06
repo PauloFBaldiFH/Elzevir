@@ -4,11 +4,13 @@
 use elzevir_app::field_search::{
     FieldQuery, FieldSearch, FieldTerm, SearchField, Truncation, WordMatch,
 };
+use elzevir_app::search::SearchDocument;
 use elzevir_app::search::{SearchError, SearchResults, SearchScope, Sort, normalized_identifier};
 use elzevir_domain::catalog::IdentifierKind;
 use tantivy::Term;
 use tantivy::query::{
-    AllQuery, BooleanQuery, EmptyQuery, Occur, Query, QueryParser, RegexQuery, TermQuery,
+    AllQuery, BooleanQuery, EmptyQuery, FuzzyTermQuery, Occur, Query, QueryParser, RegexQuery,
+    TermQuery,
 };
 use tantivy::schema::{Field, IndexRecordOption};
 use tantivy::tokenizer::{AsciiFoldingFilter, LowerCaser, SimpleTokenizer, TextAnalyzer};
@@ -89,7 +91,25 @@ impl TantivyIndex {
             (WordMatch::Start, SearchField::Contributor) => {
                 return exact(f.author_start, &start_key(&term.text), Truncation::Right);
             }
-            (WordMatch::AllCompleted | WordMatch::Start, _) => (WordMatch::All, term.truncation),
+            (WordMatch::Exact, field) => match exact_name(field) {
+                Some(name) => {
+                    let key = start_key(&term.text);
+                    if key.is_empty() {
+                        return Box::new(EmptyQuery);
+                    }
+                    return exact(f.exact_key, &format!("{name}:{key}"), Truncation::None);
+                }
+                None => (WordMatch::All, term.truncation),
+            },
+            (WordMatch::Approximate, SearchField::Any) => {
+                return self.approximate(&self.any_word_fields(), &words);
+            }
+            (WordMatch::Approximate, field) if field.is_words() => {
+                return self.approximate(&self.word_fields(field), &words);
+            }
+            (WordMatch::AllCompleted | WordMatch::Start | WordMatch::Approximate, _) => {
+                (WordMatch::All, term.truncation)
+            }
             (matching, _) => (matching, term.truncation),
         };
         match term.field {
@@ -98,22 +118,9 @@ impl TantivyIndex {
             SearchField::Any if truncation == Truncation::Right && matching != WordMatch::Any => {
                 self.query(&term.text, false, true)
             }
-            SearchField::Any if truncation != Truncation::None => self.truncated_words(
-                &[
-                    f.title,
-                    f.work_title,
-                    f.other_title,
-                    f.contributor,
-                    f.subject,
-                    f.publisher,
-                    f.place,
-                    f.summary,
-                    f.note,
-                ],
-                matching,
-                &words,
-                truncation,
-            ),
+            SearchField::Any if truncation != Truncation::None => {
+                self.truncated_words(&self.any_word_fields(), matching, &words, truncation)
+            }
             SearchField::Any => match matching {
                 WordMatch::Any => any_of(
                     words
@@ -170,6 +177,50 @@ impl TantivyIndex {
                 Err(_) => Box::new(EmptyQuery),
             },
         }
+    }
+
+    /// The word fields a term of every field searches when it is not the search box.
+    fn any_word_fields(&self) -> Vec<Field> {
+        let f = &self.fields;
+        vec![
+            f.title,
+            f.work_title,
+            f.other_title,
+            f.contributor,
+            f.subject,
+            f.publisher,
+            f.place,
+            f.summary,
+            f.note,
+        ]
+    }
+
+    /// Every word of `words` in one of `fields`, each allowed typing errors as it is longer
+    /// (docs/specs/catalog/advanced-search.md, item 43): the word is read as the index
+    /// keeps it (folded and stemmed), and a stored word within that many edits matches.
+    fn approximate(&self, fields: &[Field], words: &str) -> Box<dyn Query> {
+        let Some(mut analyzer) = self.index.tokenizers().get(crate::schema::FOLDED) else {
+            return Box::new(EmptyQuery);
+        };
+        let mut clauses: Vec<(Occur, Box<dyn Query>)> = Vec::new();
+        for word in words.split_whitespace() {
+            let edits = typing_errors(word);
+            let mut stream = analyzer.token_stream(word);
+            let mut alternatives: Vec<Box<dyn Query>> = Vec::new();
+            while let Some(token) = stream.next() {
+                for field in fields {
+                    let term = Term::from_field_text(*field, &token.text);
+                    alternatives.push(Box::new(FuzzyTermQuery::new(term, edits, true)));
+                }
+            }
+            if !alternatives.is_empty() {
+                clauses.push((Occur::Must, any_of(alternatives.into_iter())));
+            }
+        }
+        if clauses.is_empty() {
+            return Box::new(EmptyQuery);
+        }
+        Box::new(BooleanQuery::new(clauses))
     }
 
     /// `words` in `fields`, each truncated as asked: a truncated word finds the indexed
@@ -245,6 +296,68 @@ fn fold(word: &str) -> String {
         folded.push_str(&token.text);
     }
     folded
+}
+
+/// How many typing errors a word of the "Approximate" mode allows (item 43): none up to
+/// three letters, one up to seven, two from eight, so a short word does not match every
+/// other short word.
+fn typing_errors(word: &str) -> u8 {
+    match word.chars().count() {
+        0..=3 => 0,
+        4..=7 => 1,
+        _ => 2,
+    }
+}
+
+/// The name a row field's whole values carry in the exact key, if the field has them
+/// (docs/specs/catalog/advanced-search.md, item 42).
+const fn exact_name(field: SearchField) -> Option<&'static str> {
+    match field {
+        SearchField::Title => Some("title"),
+        SearchField::Contributor => Some("author"),
+        SearchField::Person => Some("person"),
+        SearchField::Organization => Some("organization"),
+        SearchField::Meeting => Some("meeting"),
+        SearchField::Subject => Some("subject"),
+        SearchField::Series => Some("series"),
+        SearchField::Publisher => Some("publisher"),
+        SearchField::Place => Some("place"),
+        _ => None,
+    }
+}
+
+/// The exact keys of a document: each title, name, subject, series, publisher and place
+/// whole and folded, after its field's name (item 42). The series count among the titles,
+/// as the title field searches them.
+pub(crate) fn exact_keys(source: &SearchDocument) -> Vec<String> {
+    let mut named: Vec<(&str, &String)> =
+        vec![("title", &source.title), ("title", &source.work_title)];
+    let lists: [(&str, &Vec<String>); 8] = [
+        ("title", &source.other_titles),
+        ("author", &source.contributors),
+        ("person", &source.persons),
+        ("organization", &source.organizations),
+        ("meeting", &source.meetings),
+        ("subject", &source.subjects),
+        ("series", &source.series),
+        ("series", &source.series_headings),
+    ];
+    for (name, values) in lists {
+        named.extend(values.iter().map(|value| (name, value)));
+    }
+    for (name, value) in [("publisher", &source.publisher), ("place", &source.place)] {
+        named.extend(value.iter().map(|value| (name, value)));
+    }
+    let mut keys: Vec<String> = named
+        .into_iter()
+        .filter_map(|(name, value)| {
+            let key = start_key(value);
+            (!key.is_empty()).then(|| format!("{name}:{key}"))
+        })
+        .collect();
+    keys.sort_unstable();
+    keys.dedup();
+    keys
 }
 
 /// `text` as its "starts with" key: its words lower-cased and without accents, joined by

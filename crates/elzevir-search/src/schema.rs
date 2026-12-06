@@ -92,6 +92,10 @@ pub(crate) struct Fields {
     pub(crate) title_start: tantivy::schema::Field,
     /// The main contributor whole, folded, for "starts with".
     pub(crate) author_start: tantivy::schema::Field,
+    /// Each name or title of a row field whole, folded, after its field's name and a
+    /// colon (`subject:poesia brasileira`), for "Exact field"
+    /// (docs/specs/catalog/advanced-search.md, item 42).
+    pub(crate) exact_key: tantivy::schema::Field,
     /// The Work's title sort key, for sorting by title (advanced-search.md, item 10).
     pub(crate) title_sort: tantivy::schema::Field,
     /// The main contributor's sort key, for sorting by author.
@@ -193,6 +197,7 @@ pub(crate) fn build() -> (Schema, Fields) {
         original_language: builder.add_text_field("original_language", facet.clone()),
         collection: builder.add_text_field("collection", facet.clone()),
         availability: builder.add_text_field("availability", facet.clone()),
+        exact_key: builder.add_text_field("exact_key", STRING),
         // Keep repository-only fields after the catalog query schema, the collection
         // names first: query parsers take a prefix of this schema.
         digital_collection: builder.add_text_field("digital_collection", indexed_words),

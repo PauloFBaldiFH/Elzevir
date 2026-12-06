@@ -92,7 +92,8 @@ function removeRow(row) {
 function rowLabel(read) {
   const words = (form.dataset.wordFields ?? "").split(" ").includes(read.field.value);
   const start = (form.dataset.startFields ?? "").split(" ").includes(read.field.value);
-  const key = { phrase: words, any: words, start }[read.mode.value] ? `labelRow${read.mode.value[0].toUpperCase()}${read.mode.value.slice(1)}` : "";
+  const exact = (form.dataset.exactFields ?? "").split(" ").includes(read.field.value);
+  const key = { phrase: words, any: words, approximate: words, start, exact }[read.mode.value] ? `labelRow${read.mode.value[0].toUpperCase()}${read.mode.value.slice(1)}` : "";
   return key ? fill(form.dataset[key], "text", read.text) : read.text;
 }
 
@@ -251,6 +252,7 @@ function draw() {
     const chosen = group.classList.contains("advanced-years") ? Number(years) : group.querySelectorAll("input:checked").length;
     badge.textContent = String(chosen);
     badge.hidden = chosen === 0;
+    group.classList.toggle("advanced-active", chosen > 0);
   }
   const stale = document.querySelector(".facet-strip .advanced-stale");
   if (stale instanceof HTMLElement) stale.hidden = parameters().toString() === shownSearch;
@@ -301,7 +303,7 @@ const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCas
 
 function filterValues(input) {
   const wanted = folded(input.value.trim());
-  const list = input.closest(".advanced-more")?.querySelector(".advanced-more-list");
+  const list = input.closest(".advanced-values");
   for (const label of list?.querySelectorAll("label") ?? []) {
     label.hidden = wanted !== "" && !folded(label.textContent ?? "").includes(wanted);
   }
@@ -322,11 +324,30 @@ function start() {
   for (const input of form.querySelectorAll(".advanced-filter")) {
     if (input instanceof HTMLElement) input.hidden = false;
   }
+  // One filter menu open at a time; a long list's filter box takes the focus.
   form.addEventListener("toggle", (event) => {
-    const more = event.target;
-    if (more instanceof HTMLDetailsElement && more.matches(".advanced-more") && more.open) {
-      more.querySelector(".advanced-filter")?.focus();
+    const menu = event.target;
+    if (!(menu instanceof HTMLDetailsElement) || !menu.matches(".advanced-group") || !menu.open) return;
+    for (const other of form.querySelectorAll("details.advanced-group[open]")) {
+      if (other !== menu) other.open = false;
     }
+    if (!window.matchMedia(PHONE).matches) menu.querySelector(".advanced-filter")?.focus();
+  }, true);
+  // A click outside an open menu closes it; Esc closes it before the panel.
+  document.addEventListener("click", (event) => {
+    if (window.matchMedia(PHONE).matches) return;
+    for (const menu of form.querySelectorAll("details.advanced-group[open]")) {
+      if (!(event.target instanceof Node) || !menu.contains(event.target)) menu.open = false;
+    }
+  });
+  form.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const menu = event.target instanceof Element ? event.target.closest("details.advanced-group[open]") : null;
+    if (!menu) return;
+    event.preventDefault();
+    event.stopPropagation();
+    menu.open = false;
+    menu.querySelector(":scope > summary")?.focus();
   }, true);
   form.addEventListener("keydown", (event) => {
     // Enter in a filter box narrows the list; it does not send the search.
