@@ -535,11 +535,7 @@ const KNOWN_DIFFERENCES: &[(&str, usize, Gap)] = &[
     ("336", 13, Gap::Pending("$0 not kept; labels in Portuguese")),
     ("337", 13, Gap::Pending("$0 not kept; labels in Portuguese")),
     ("338", 13, Gap::Pending("$0 not kept")),
-    (
-        "362",
-        2,
-        Gap::Pending("serials: dates of publication not mapped"),
-    ),
+    ("362 punctuation", 1, Gap::Punctuation),
     ("440 punctuation", 2, Gap::Punctuation),
     (
         "440/ind2",
