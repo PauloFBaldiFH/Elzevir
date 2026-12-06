@@ -13,7 +13,7 @@ mod appearance;
 mod board;
 mod contents;
 mod covers;
-pub use covers::{CoverRow, LinkRow, StaffCovers};
+pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
 mod drawn_cover;
 mod sketched_cover;
 pub use drawn_cover::drawn_cover;

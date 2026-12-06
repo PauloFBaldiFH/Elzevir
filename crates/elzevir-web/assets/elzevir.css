@@ -1974,6 +1974,11 @@ main:has(.content-reading) { max-width: 46rem; }
 .cover-actions form { margin: 0; }
 .cover-upload { display: flex; flex-direction: column; gap: 0.5rem; max-width: 32rem; margin-top: var(--elzevir-space); }
 .cover-first { display: flex; gap: 0.5rem; align-items: center; }
+/* "Look for covers" (covers.md, item 33): candidates side by side, each with its keep button. */
+.cover-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: 1rem; list-style: none; padding: 0; }
+.cover-choice { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.875rem; }
+.cover-choice img { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 4px; background: var(--elzevir-color-border); }
+.cover-choice form { margin: 0.25rem 0 0; }
 @media (max-width: 40rem) { .record-cover > img, .record-main { width: 9rem; } }
 a.card-add { text-decoration: none; display: inline-flex; align-items: center; }
 /* Staff sign-in (appearance.md, item 14): the brand row alone, then a card that greets the

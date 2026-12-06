@@ -33,7 +33,7 @@ pub(crate) const MAX_COVER_UPLOAD: usize = MAX_IMAGE_BYTES + 64 * 1024;
 const CACHE_A_YEAR: &str = "public, max-age=31536000, immutable";
 
 /// The staff session that may change covers, and the covers.
-fn open(
+pub(crate) fn open(
     state: &AppState,
     headers: &HeaderMap,
 ) -> Result<(ActiveSession, Arc<dyn CoverLibrary>), Box<Response>> {
@@ -50,7 +50,7 @@ fn open(
 }
 
 /// The page's address.
-fn page_url(instance: InstanceId) -> String {
+pub(crate) fn page_url(instance: InstanceId) -> String {
     format!("/equipe/acervo/instancia/{}/capas", instance.0)
 }
 
@@ -143,6 +143,7 @@ async fn page(
         title: view.title,
         csrf: session.csrf.clone(),
         room: kept.len() < MAX_COVERS,
+        can_look: state.cover_finder.is_some(),
         covers: (0..)
             .zip(&kept)
             .map(|(position, cover)| row(t, cover, position == 0))
@@ -220,7 +221,7 @@ async fn sent(form: &mut Multipart, limit: usize) -> Option<Result<Sent, ()>> {
 }
 
 /// Applies `command` as the session's staff member.
-async fn apply(
+pub(crate) async fn apply(
     covers: Arc<dyn CoverLibrary>,
     session: &ActiveSession,
     command: CoverCommand,
@@ -299,7 +300,7 @@ pub(crate) async fn upload(
 }
 
 /// The answer to a refusal or failure other than a full Instance.
-fn refused_answer(error: &CoverError) -> Response {
+pub(crate) fn refused_answer(error: &CoverError) -> Response {
     match error {
         CoverError::Refused(_) => StatusCode::NOT_FOUND.into_response(),
         CoverError::Busy | CoverError::Unavailable(_) => {

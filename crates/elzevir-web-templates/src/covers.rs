@@ -52,8 +52,43 @@ pub struct StaffCovers<'a> {
     pub link: Option<LinkRow>,
     /// Whether another cover may be added.
     pub room: bool,
+    /// Whether "Look for covers" is on (covers.md, item 33).
+    pub can_look: bool,
     /// What the last change did, as shown.
     pub notice: Option<String>,
     /// Why the last cover sent was refused, as shown.
     pub refused: Option<String>,
+}
+
+/// One cover to choose on "Look for covers" (covers.md, item 33).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChoiceRow {
+    /// What the form sends back to keep it.
+    pub value: String,
+    /// The address of its picture, which the staff member's browser loads.
+    pub picture: String,
+    /// The edition's title.
+    pub title: String,
+    /// Its publisher and year, as shown.
+    pub detail: String,
+    /// Its source, as shown.
+    pub source: String,
+}
+
+/// `GET /equipe/acervo/instancia/{id}/capas/procurar`.
+#[derive(Template)]
+#[template(path = "staff_cover_choices.html")]
+pub struct StaffCoverChoices<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The Instance.
+    pub instance: i64,
+    /// Its title.
+    pub title: String,
+    /// The form token.
+    pub csrf: String,
+    /// The covers to choose.
+    pub choices: Vec<ChoiceRow>,
+    /// Why there is nothing to choose, when the search failed, as shown.
+    pub failed: Option<String>,
 }

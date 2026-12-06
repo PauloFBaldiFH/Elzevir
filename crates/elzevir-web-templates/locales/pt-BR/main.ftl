@@ -2841,6 +2841,16 @@ covers-error-too-big = A imagem passa de 5 MB.
 covers-error-kind = O arquivo não é uma imagem PNG, JPEG, GIF ou WebP.
 covers-error-damaged = A imagem está danificada e não pode ser lida.
 covers-error-pixels = A imagem tem { $width } × { $height } pixels: o máximo é 10.000 de lado e 40 milhões no total.
+covers-look = Procurar capas
+covers-look-title = Procurar capas
+covers-look-back = Voltar às capas
+covers-look-hint = Imagens encontradas na Open Library e no Internet Archive pelo título e pelo autor, primeiro as da mesma editora e ano. Escolha a desta edição.
+covers-look-none = Nenhuma imagem foi encontrada para este título e autor.
+covers-look-failed = Não foi possível consultar as fontes. Tente de novo mais tarde.
+covers-look-choose = Usar esta capa
+covers-look-gone = Não foi possível buscar a imagem escolhida, ou ela não é uma imagem que se possa usar.
+covers-look-from-open-library = Open Library
+covers-look-from-internet-archive = Internet Archive
 
 ## Frequências de periódicos (docs/specs/serials/frequencies-and-patterns.md).
 tool-serial-frequencies = Frequências de periódicos
