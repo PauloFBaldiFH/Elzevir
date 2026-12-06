@@ -48,7 +48,9 @@ pub struct RepositoryPage<'a> {
 mod staff_repository;
 pub use staff_repository::{StaffDeposit, StaffDepositFile};
 mod board;
+mod contents;
 mod due_notices;
+mod markdown;
 mod opac_account;
 mod patron_details;
 mod staff_authority_unlink;
@@ -76,7 +78,9 @@ mod staff_reports;
 mod staff_transfers;
 
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
+pub use contents::{ContentChoice, ContentPreview, ContentRow, StaffContentForm, StaffContents};
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
+pub use markdown::markdown_html;
 pub use opac_account::{
     NewPasswordStep, OpacAccount, OpacGuarantorView, OpacHoldForm, OpacHoldRow, OpacLoan,
     OpacLogin, OpacNotice, OpacPasswordAsk, OpacPasswordNew, OpacRegistration, OpacRelative,

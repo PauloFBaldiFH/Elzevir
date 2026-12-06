@@ -1,0 +1,99 @@
+# News and pages
+
+> Status: v0, task 9.1 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9, gap G6, inventory item A25). Part a: the content, its permission and the staff editor. Part b: news and pages on the OPAC and the staff home. Part c: images kept by the server. Part d: the Koha switch of `additional_contents`. Part e (appearance: logo, colors, home page blocks and the new titles strip) has its own specification. Based on the [noticeboard](noticeboard.md), which stays as it is. Criterion: **the 16 rows of the oracle copy arrive as news and pages, or are listed with the reason, and expired and future news are hidden as in Koha for the same day**.
+
+The library publishes news (dated announcements, such as a holiday closing or a new service) and pages (lasting texts, such as the loan rules or the opening hours) without writing code. The noticeboard keeps its short notes without a title or dates; news and pages are a separate kind of content, with a title, a formatted text and, for news, the days it is visible.
+
+**What the oracle copy has** (counted on 2026-12-05, counts only): 16 rows in `additional_contents`, all with one `default` text: 2 news (one for the OPAC, one for the staff), 8 pages (3 for the OPAC, 3 for both, 2 for the staff) and 6 HTML blocks. No row has a branch; both news are published with no expiry. Two pages carry 29 images written into the HTML (`data:`, up to 6.8 MB per page), and four carry 89 images from other sites; one page has a frame and three have tables. The longest text, without its markup, has 81,234 characters.
+
+## 1. Behavior
+
+### The content (part a)
+
+1. **Kinds.** A content is either a **news item** or a **page**.
+2. **Fields.** Every content has:
+   - a title of 1 to 250 characters, with spaces at the ends trimmed and no control characters;
+   - a text of 1 to 200,000 characters in Markdown (item 9), with spaces at the ends trimmed;
+   - an audience: the staff interface, the OPAC, or both (Koha's `staff_only`, `opac_only` and `staff_and_opac`);
+   - a branch, or every branch (Koha's empty `branchcode`);
+   - a position, empty or a whole number from 1 to 9,999, which orders contents before their dates (item 16);
+   - the staff account that changed it last, and when, in the library's time zone.
+3. **Dates of a news item.** A news item has a publication day, which the form fills with today, and may have an expiry day. It is visible from the publication day to the expiry day, both included, by the library's calendar day. An expiry before the publication is refused. A page has no dates: it is visible while it exists, as in Koha.
+4. **Status.** On a given day a news item is **scheduled** (publication after today), **published**, or **expired** (expiry before today). The staff list shows the status; the OPAC and the staff home show only published news.
+5. **Limit.** The institution holds at most **5,000 contents**. The next one is refused with a message.
+6. **Permission.** Writing news and pages needs a new permission, **news and pages** (Koha `tools.edit_additional_contents`). Migration 108 gives it to every account and profile that has administration, so no one loses what they could do, as with the split of 8.1b ([staff profiles](../operations/staff-profiles.md), item 10). `elzevir init` and `elzevir add-staff` give it along with administration. The Koha switch gives it to whoever Koha lets edit additional contents (staff profiles, item 17).
+7. **Commands.** `content.save` creates a content or changes one with the version it read (`row_version`); a version that changed meanwhile is refused, and the form keeps what was typed. `content.remove` removes one, with its version. Both go to `audit_log` with the person who ran them. A branch that does not exist is refused.
+8. **Staff pages.**
+   - `GET /equipe/conteudo` lists news and pages in two tables. A news row has the title, audience, branch, publication and expiry days and the status; a page row has the title, audience, branch and its OPAC or staff address. Each title opens the form. "+ News" and "+ Page" open an empty form.
+   - `GET /equipe/conteudo/nova?kind=news|page` and `GET /equipe/conteudo/{id}` open the form; `POST /equipe/conteudo` creates, `POST /equipe/conteudo/{id}` saves, and `POST /equipe/conteudo/{id}/remover` removes, after a second click. Every `POST` carries the session CSRF token.
+   - The form has a **Preview** button that shows the text as the reader will see it, rendered by the server with the same rules (`POST /equipe/conteudo/previa`, an HTML fragment).
+   - Every page needs the news and pages permission: without it, 403. An unknown content gives 404, and an unknown `kind` gives 400.
+   - The staff bar links the list from the administration menu for whoever has the permission.
+
+### The text (part a)
+
+9. **Markdown.** The text is CommonMark with tables and strikethrough. The server turns it into HTML when a page is built, with these rules, so the stored text can never bring a script or a style into a page:
+   - HTML written in the text is shown as text, never as markup;
+   - a link keeps its address only when it is `http`, `https`, `mailto` or `tel`, or a path of the same site (it starts with one `/`); any other link becomes its text alone;
+   - an image is shown only when its address is a path of the same site, such as an image the server keeps (part c); otherwise it becomes a link to the address with the image's description, since the page security policy loads images only from the server itself, and an outside image would tell a third party who reads the page;
+   - a heading in the text starts at the second level (`#` is `<h2>`), since the page's own title is the first.
+10. **No search.** News and pages are not indexed, as in Koha, where neither the OPAC nor the staff search finds them. The method rule on search (rule 3) does not apply: nothing here is searched by the reader.
+
+### Where they appear (part b)
+
+11. **OPAC home.** Under the noticeboard, a "News" section lists the published news whose audience includes the OPAC (item 16), up to 10, each with its title as a link, its publication day and its text. With none, the section is left out. "All news" opens `/news`.
+12. **Branch.** A news item or page of one branch is shown only to a signed-in patron of that branch (their home branch). A content for every branch is shown to everyone. This is Koha's rule with `OPAC_BRANCH_DEFAULT` unset.
+13. **News pages.** `GET /news` lists every published OPAC news item for the reader (items 11 and 12). `GET /news/{id}` shows one. A news item that is scheduled, expired, for the staff only or for another branch gives 404.
+14. **OPAC pages.** `GET /page/{id}` shows a page whose audience includes the OPAC, for the reader's branch (item 12); otherwise 404. The OPAC footer links every page the reader can see, in the order of item 16.
+15. **Staff.** The staff home shows the published news whose audience includes the staff interface, after the noticeboard, as on the OPAC. `GET /equipe/pagina/{id}` shows a page whose audience includes the staff interface, to every staff member, whatever their branch.
+16. **Order.** Contents with a position come first, by position; then the rest. Within each group, news go from the latest publication day to the earliest, pages by title; equal ones by their number, the latest first. This is Koha's order (`number`, then `published_on` descending).
+
+### Images (part c)
+
+17. **Upload.** The form has "Add image": the server keeps a PNG, JPEG, GIF or WebP image of up to 5 MiB, recognised by its first bytes, never by its name, and the form adds `![description](/media/{id})` to the text where the cursor is. SVG is refused, since it can carry a script. The institution keeps at most 10,000 images.
+18. **Serving.** `GET /media/{id}` answers the image with its media type and a cache of one year (an image never changes; a new upload is a new image). An image is the same for the OPAC and the staff interface, and it needs no session, like the page that shows it.
+19. **Kept once.** An image is kept by its SHA-256, so the same image uploaded twice is kept once. An image that no content mentions any more is removed by the daily run.
+
+### The Koha switch (part d)
+
+20. **What comes.** `switch-from-koha` and `migrate-koha` read `additional_contents` and `additional_contents_localizations`. Category `news` becomes news and `pages` becomes pages, when the location is `staff_only`, `opac_only` or `staff_and_opac`. The publication and expiry days, branch, position (`number`) and author (`borrowernumber`, when that patron became a staff account) come along.
+21. **Language.** Elzevir serves one language per server, so each content keeps one text: the localization in the server's language (`en` or `pt-BR`) when there is one, else `default`. The other localizations are counted in the report.
+22. **HTML to Markdown.** Koha stores HTML from its editor. The switch turns paragraphs, line breaks, bold, italics, links, lists, headings, block quotes, horizontal rules, tables and images into Markdown, and keeps the text of anything else. An image written into the HTML (`data:`) becomes an image the server keeps (part c); an outside image becomes a link, by item 9. Scripts, styles, frames, objects and forms are dropped with their content, and every attribute but a link's address and an image's address and description. The report counts what was dropped, by kind, without copying any content.
+23. **What stays behind.** Category `html_customizations` (OPAC blocks such as `OpacMainUserBlock` and `opacheader`) goes to part e. Location `slip` (news printed on the checkout slip) is outside this version. A row with an empty title takes the first 80 characters of its text. Each row left behind is counted in the report by category and location, with the reason.
+24. **Again.** Running the switch again replaces the contents that came from Koha (by Koha id) and leaves the ones the library wrote in Elzevir.
+
+## 2. Edge cases
+
+1. A title of 251 characters, an empty text, a position of 0 or 10,000, and a 5,001st content are refused with the field and the reason.
+2. A news item whose expiry is today is still visible today and hidden tomorrow; one published tomorrow is hidden today. Days are civil days in the library's time zone, never UTC.
+3. Two staff members open the same news item; the second to save is refused because the version changed, and keeps what they typed.
+4. `<script>alert(1)</script>` in the text appears as that text, escaped; `[x](javascript:alert(1))` shows `x` without a link; `![logo](https://example.org/a.png)` becomes a link.
+5. A branch removed after its news were written is refused by the database, since a content refers to it.
+6. A signed-in patron of branch A does not see branch B's news on the home page or by `/news/{id}`.
+7. Removing a content that someone else removed first gives 404.
+8. An image of 5 MiB and one byte, a text file renamed `.png`, and an SVG are refused with the reason.
+9. The switch of a dump without `additional_contents` (Koha older than 24.05) reports zero rows and does not fail.
+
+## 3. Origin in Koha
+
+- `Koha::AdditionalContents::search_for_display` and `get_public_query_search_params` (visibility by `published_on`, `expirationdate`, location, branch and language, and the order), `Koha::AdditionalContent::translated_content` (the localization or `default`), `Koha::AdditionalContent::is_expired`.
+- `tools/additional-contents.pl` (the editor, with permission `tools.edit_additional_contents`), `opac/opac-main.pl` and `opac-main.tt` (news on the OPAC home, `news_id`), `opac/opac-page.pl` and `tools/page.pl` (pages, which check location and branch but not dates).
+- Tests: `t/db_dependent/Koha/AdditionalContents.t`.
+
+## 4. Parity
+
+`livre` (interface). The visibility of news by day (items 3, 12 and 16) follows Koha and is proved on the oracle in part d: for the same day, the news the OPAC home shows in Koha and in Elzevir are the same, in the same order.
+
+## 5. Deviations and choices
+
+- Koha shows a news item by its id (`opac-main.pl?news_id=`) even when it is scheduled or expired. Elzevir answers 404, so a news item is never public before its day.
+- Koha stores HTML; Elzevir stores Markdown and renders it with the rules of item 9, so no content can carry a script, as the page security policy requires.
+- Koha keeps a text per language; Elzevir keeps one (item 21), since it serves one language per server.
+- Elzevir refuses an expiry before the publication; Koha accepts it and never shows the news.
+
+## 6. Out of this version
+
+- Several languages per content, and the OPAC branch selector (`OpacNewsLibrarySelect`).
+- The RSS feed of news (`opac-news-rss.pl`) and the author's name on the OPAC (`NewsAuthorDisplay`).
+- News on the checkout slip (`slip`).
+- Fetching outside images into the server during the switch; they stay links (item 22).

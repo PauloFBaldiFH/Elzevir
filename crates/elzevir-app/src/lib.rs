@@ -19,6 +19,7 @@ pub mod circulation_rules;
 pub mod citation;
 pub mod codes;
 pub mod commands;
+pub mod contents;
 pub mod creating;
 pub mod description;
 pub mod desk_day;

@@ -63,14 +63,19 @@ pub enum Permission {
     ///
     /// Koha: the `permissions` and `staffaccess` permissions.
     StaffAccounts,
+    /// May write the news and pages of the OPAC and the staff interface.
+    ///
+    /// Koha: the `tools.edit_additional_contents` permission.
+    NewsAndPages,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 11] = [
+    pub const ALL: [Self; 12] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
+        Self::NewsAndPages,
         Self::Cataloguing,
         Self::Circulation,
         Self::Holds,
@@ -96,6 +101,7 @@ impl Permission {
             Self::Holds => "holds",
             Self::Fines => "fines",
             Self::StaffAccounts => "staff_accounts",
+            Self::NewsAndPages => "news_and_pages",
         }
     }
 
@@ -114,18 +120,19 @@ impl Permission {
             "holds" => Some(Self::Holds),
             "fines" => Some(Self::Fines),
             "staff_accounts" => Some(Self::StaffAccounts),
+            "news_and_pages" => Some(Self::NewsAndPages),
             _ => None,
         }
     }
 
-    /// The permissions split out of this one in task 8.1b, which the command line still
-    /// gives along with it, as migration 91 did for the accounts of that time
-    /// (docs/specs/operations/staff-profiles.md, item 10).
+    /// The permissions split out of this one in task 8.1b (and news and pages in 9.1a),
+    /// which the command line still gives along with it, as migrations 91 and 108 did for
+    /// the accounts of their time (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
     pub const fn split_out(self) -> &'static [Self] {
         match self {
             Self::Circulation => &[Self::Holds, Self::Fines],
-            Self::Administration => &[Self::StaffAccounts],
+            Self::Administration => &[Self::StaffAccounts, Self::NewsAndPages],
             _ => &[],
         }
     }

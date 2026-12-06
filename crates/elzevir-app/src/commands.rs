@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use crate::board::{BoardCommand, BoardOutput, BoardRefusal};
 use crate::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
+use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
@@ -50,6 +51,8 @@ pub enum WriteCommand {
     Circulation(CirculationCommand),
     /// The notice board of the homes.
     Board(BoardCommand),
+    /// Writes the news and pages (docs/specs/interface/news-and-pages.md).
+    Content(ContentCommand),
 }
 
 /// Staff account commands.
@@ -145,6 +148,8 @@ pub enum WriteOutput {
     Circulation(CirculationOutput),
     /// A board command succeeded.
     Board(BoardOutput),
+    /// A news and pages command succeeded.
+    Content(ContentOutput),
     /// The accounts whose permissions a profile change replaced.
     Profile(ProfileOutput),
     /// What the switch did with Koha's staff.
@@ -200,6 +205,9 @@ pub enum WriteRefusal {
     /// A board command was refused.
     #[error(transparent)]
     Board(#[from] BoardRefusal),
+    /// A news and pages command was refused.
+    #[error(transparent)]
+    Content(#[from] ContentRefusal),
     /// A staff profile command was refused.
     #[error(transparent)]
     Profile(#[from] ProfileRefusal),
@@ -389,6 +397,7 @@ impl WriteCommand {
             Self::Board(BoardCommand::Add(_)) => "board.add",
             Self::Board(BoardCommand::Update { .. }) => "board.update",
             Self::Board(BoardCommand::Remove { .. }) => "board.remove",
+            Self::Content(command) => command.kind(),
         }
     }
 
@@ -432,6 +441,8 @@ impl WriteCommand {
             // administration (docs/specs/interface/noticeboard.md, item 3).
             Self::Board(command) if !command.is_public() => Permission::StaffInterface,
             Self::SaveReport(_, _) => Permission::ReportStudio,
+            // Koha: `tools.edit_additional_contents`.
+            Self::Content(_) => Permission::NewsAndPages,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `parameters.manage_circ_rules` for the rules, `tools.edit_calendar` for

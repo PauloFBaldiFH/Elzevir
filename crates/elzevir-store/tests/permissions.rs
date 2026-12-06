@@ -14,6 +14,7 @@ use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::contents::{ContentCommand, ContentId};
 use elzevir_app::holds::HoldCancellation;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::staff::{Permission, StaffId};
@@ -112,6 +113,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
                 body: "{}".to_owned(),
             },
         ),
+        Permission::NewsAndPages => WriteCommand::Content(ContentCommand::Remove {
+            id: ContentId(1),
+            row_version: 1,
+        }),
         Permission::ReportSql | Permission::ReportExport => {
             panic!("these permissions guard reads, tested with the report studio")
         }
@@ -139,6 +144,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::Fines,
         Permission::Patrons,
         Permission::ReportStudio,
+        Permission::NewsAndPages,
     ];
     for permission in commanded {
         let all_but: BTreeSet<_> = Permission::ALL

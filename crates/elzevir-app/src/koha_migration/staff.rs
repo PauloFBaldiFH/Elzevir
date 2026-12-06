@@ -70,6 +70,7 @@ const BORROWERS: u32 = 4;
 const PERMISSIONS: u32 = 5;
 const RESERVE_FOR_OTHERS: u32 = 6;
 const EDIT_CATALOGUE: u32 = 9;
+const TOOLS: u32 = 13;
 const UPDATE_CHARGES: u32 = 10;
 const REPORTS: u32 = 16;
 const STAFF_ACCESS: u32 = 17;
@@ -88,6 +89,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::StaffInterface => module(CATALOGUE),
             Permission::Administration => sub(PARAMETERS, "manage_circ_rules"),
             Permission::StaffAccounts => module(PERMISSIONS) && module(STAFF_ACCESS),
+            Permission::NewsAndPages => sub(TOOLS, "edit_additional_contents"),
             Permission::Cataloguing => sub(EDIT_CATALOGUE, "edit_catalogue"),
             Permission::Circulation => sub(CIRCULATE, "circulate_remaining_permissions"),
             Permission::Holds => sub(RESERVE_FOR_OTHERS, "place_holds"),
