@@ -244,7 +244,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 15] = [
+const TOOLS: [LinkEntry; 16] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -341,6 +341,13 @@ const TOOLS: [LinkEntry; 15] = [
         "mod-serials",
         "circulation",
         Some("/equipe/periodicos/frequencias"),
+        sets_serials,
+    ),
+    link(
+        "tool-serial-patterns",
+        "mod-serials",
+        "circulation",
+        Some("/equipe/periodicos/padroes"),
         sets_serials,
     ),
     link(

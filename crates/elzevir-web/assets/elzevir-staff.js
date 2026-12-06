@@ -338,3 +338,26 @@
     if (name) name.textContent = field.value.trim() || field.dataset.empty || "";
   });
 })();
+// The numbering pattern form (docs/specs/serials/frequencies-and-patterns.md, item 18): the
+// placeholder buttons insert their word where the cursor is in the formula. Without this
+// script the buttons stay hidden and the formula is typed.
+(() => {
+  "use strict";
+  const start = () => {
+    for (const box of document.querySelectorAll("[data-placeholders]")) box.hidden = false;
+  };
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-insert]") : null;
+    if (!button) return;
+    const box = button.closest("[data-placeholders]");
+    const field = box ? document.getElementById(box.dataset.placeholders) : null;
+    if (!(field instanceof HTMLInputElement)) return;
+    const word = button.dataset.insert || "";
+    const from = field.selectionStart ?? field.value.length;
+    const to = field.selectionEnd ?? from;
+    field.setRangeText(word, from, to, "end");
+    field.focus();
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();

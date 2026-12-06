@@ -1954,3 +1954,23 @@ a.card-add { text-decoration: none; display: inline-flex; align-items: center; }
 /* Only the counts of the chosen rule are shown; the server reads only those. */
 .serial-rule:has(input[value=irregular]:checked) .content-fields { display: none; }
 .serial-rule:has(input[value=per-unit]:checked) .serial-every, .serial-rule:has(input[value=every]:checked) .serial-per-unit { display: none; }
+/* Serial numbering patterns (docs/specs/serials/frequencies-and-patterns.md, item 18). */
+.serial-admin textarea { font-family: inherit; font-size: inherit; }
+.content-form input.serial-formula { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.serial-placeholders:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 4px; }
+.serial-placeholders .form-hint { margin: 0 4px 0 0; }
+.serial-chip { padding: 3px 9px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 999px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.82rem; cursor: pointer; }
+.serial-chip:hover { border-color: var(--elzevir-color-primary); }
+.serial-counters { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: 10px; margin-top: 12px; }
+.serial-counter { margin: 0; padding: 10px 12px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.serial-counter legend { font-weight: 600; padding: 0 4px; }
+.serial-counter label { display: grid; gap: 3px; font-size: 0.85rem; font-weight: 600; }
+.serial-counter input, .serial-counter select { width: 100%; box-sizing: border-box; }
+.serial-counter .codes-alert { margin: 0; font-size: 0.85rem; }
+#serial-counter-hint { margin: 4px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.serial-sample-box { margin-top: 14px; padding: 12px 16px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 10px; background: var(--elzevir-color-surface); }
+.serial-sample-box h2 { margin: 0 0 4px; }
+.serial-sample-text { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.serial-sample-box .form-hint { margin: 4px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.content-form .form-actions button[type=submit].quiet { border: 1px solid var(--elzevir-color-border-strong); background: transparent; color: var(--elzevir-color-text); font-weight: 600; }
+.serial-table td.serial-sample { white-space: nowrap; }
