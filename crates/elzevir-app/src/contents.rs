@@ -349,6 +349,14 @@ pub enum ContentCommand {
         /// Images uploaded since are kept, mentioned or not.
         uploaded_before: Timestamp,
     },
+    /// The switch: Koha's news and pages and their images, replacing what an earlier
+    /// switch brought (spec, items 20 to 24).
+    MigrateKoha {
+        /// What comes.
+        batch: Box<crate::koha_migration::KohaContentsBatch>,
+        /// When.
+        at: Timestamp,
+    },
 }
 
 impl ContentCommand {
@@ -360,6 +368,7 @@ impl ContentCommand {
             Self::Remove { .. } => "content.remove",
             Self::AddImage { .. } => "content.image",
             Self::ForgetImages { .. } => "content.forget_images",
+            Self::MigrateKoha { .. } => "content.migrate_koha",
         }
     }
 }
@@ -375,6 +384,8 @@ pub enum ContentOutput {
     Image(ImageId),
     /// How many unused images went.
     Forgotten(usize),
+    /// What the switch wrote.
+    KohaMigrated(crate::koha_migration::KohaContentsMigrated),
 }
 
 /// Why a content change was refused.
@@ -416,8 +427,8 @@ pub struct Content {
 }
 
 /// The order of contents (spec, item 16): those with a position first, by position;
-/// then news from the latest publication day and pages by title; the latest id breaks
-/// ties.
+/// then news from the latest publication day and pages by title; the earliest id breaks
+/// ties, as the oracle's database returns equal rows in the order they were written.
 ///
 /// Koha: `Koha::AdditionalContents::search_for_display` (`ISNULL(number)`, `number`,
 /// `published_on DESC`).
@@ -445,7 +456,7 @@ pub fn display_order(left: &Content, right: &Content) -> Ordering {
             (ContentDates::News { .. }, ContentDates::Page) => Ordering::Less,
             (ContentDates::Page, ContentDates::News { .. }) => Ordering::Greater,
         })
-        .then_with(|| right.id.cmp(&left.id))
+        .then_with(|| left.id.cmp(&right.id))
 }
 
 /// News and pages failed or refused.
@@ -632,7 +643,8 @@ mod tests {
         ];
         contents.sort_by(display_order);
         let ids: Vec<i64> = contents.iter().map(|content| content.id.0).collect();
-        assert_eq!(ids, [4, 3, 5, 2, 1]);
+        // Equal news keep the order they were written in, as on the oracle.
+        assert_eq!(ids, [4, 3, 2, 5, 1]);
         let mut pages = [
             content(1, ContentDates::Page, "rules", None),
             content(2, ContentDates::Page, "Hours", None),

@@ -15,6 +15,8 @@ pub(super) struct Lexer<R> {
     reject_conditional: bool,
     pub(super) offset: u64,
     pub(super) statement: Option<u64>,
+    /// Most bytes kept of the value being read.
+    value_limit: usize,
 }
 
 impl<R: BufRead> Lexer<R> {
@@ -24,6 +26,7 @@ impl<R: BufRead> Lexer<R> {
             ahead: VecDeque::with_capacity(3),
             max_bytes,
             reject_conditional: false,
+            value_limit: MAX_SQL_VALUE_BYTES,
             offset: 0,
             statement: None,
         }
@@ -180,6 +183,18 @@ impl<R: BufRead> Lexer<R> {
             return Err(self.syntax(word));
         }
         Ok(())
+    }
+
+    /// [`Self::literal`], keeping up to `limit` bytes of it.
+    pub(super) fn literal_within(
+        &mut self,
+        keep: bool,
+        limit: usize,
+    ) -> Result<Option<Vec<u8>>, DumpError> {
+        self.value_limit = limit;
+        let value = self.literal(keep);
+        self.value_limit = MAX_SQL_VALUE_BYTES;
+        value
     }
 
     pub(super) fn literal(&mut self, keep: bool) -> Result<Option<Vec<u8>>, DumpError> {
@@ -342,7 +357,7 @@ impl<R: BufRead> Lexer<R> {
 
     fn collect(&self, value: &mut Option<Vec<u8>>, byte: u8) -> Result<(), DumpError> {
         if let Some(value) = value {
-            if value.len() == MAX_SQL_VALUE_BYTES {
+            if value.len() >= self.value_limit {
                 return Err(self.error(DumpProblem::Limit("retained value bytes")));
             }
             value.push(byte);

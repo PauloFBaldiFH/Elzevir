@@ -158,6 +158,11 @@ pub(crate) trait Target {
         cells: Vec<(Self::Column, Option<Vec<u8>>)>,
     ) -> Result<(), DumpError>;
 
+    /// Most bytes kept of one value of `column`.
+    fn max_value_bytes(&self, _column: Self::Column) -> usize {
+        MAX_SQL_VALUE_BYTES
+    }
+
     /// Observe the row count of a skipped INSERT without retaining its cells.
     fn skipped_insert(&mut self, _table: &str, _rows: u64) {}
 

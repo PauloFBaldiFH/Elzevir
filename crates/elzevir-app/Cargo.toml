@@ -28,9 +28,13 @@ unicode-normalization.workspace = true
 jiff = { workspace = true, features = ["serde"] }
 
 sha2 = "0.10"
+html5ever = { version = "0.40", default-features = false }
+base64 = "0.23"
 
 [dev-dependencies]
 insta.workspace = true
+proptest.workspace = true
+pulldown-cmark.workspace = true
 
 [lints]
 workspace = true

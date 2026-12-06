@@ -79,10 +79,13 @@ pub(crate) fn apply(
             ContentOutput::Done
         }
         ContentCommand::AddImage { image, author, at } => {
-            crate::content_images::add(connection, image, *author, *at)?
+            crate::content_images::add(connection, image, Some(*author), *at)?
         }
         ContentCommand::ForgetImages { uploaded_before } => {
             crate::content_images::forget(connection, *uploaded_before)?
+        }
+        ContentCommand::MigrateKoha { batch, at } => {
+            ContentOutput::KohaMigrated(crate::koha_contents::migrate(connection, batch, *at)?)
         }
     };
     Ok(WriteOutput::Content(output))
@@ -127,7 +130,7 @@ fn create(
 }
 
 /// The stored publication and expiry days, as civil dates.
-fn days(dates: ContentDates) -> (Option<String>, Option<String>) {
+pub(crate) fn days(dates: ContentDates) -> (Option<String>, Option<String>) {
     match dates {
         ContentDates::News { published, expires } => (
             Some(published.to_string()),

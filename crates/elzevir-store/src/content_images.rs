@@ -20,7 +20,7 @@ use crate::{CommandFailed, StoreError};
 pub(crate) fn add(
     connection: &Connection,
     image: &ImageBytes,
-    author: StaffId,
+    author: Option<StaffId>,
     at: Timestamp,
 ) -> Result<ContentOutput, CommandFailed<WriteRefusal>> {
     let kept: Option<i64> = connection
@@ -50,7 +50,7 @@ pub(crate) fn add(
                 image.sha256(),
                 image.kind().media_type(),
                 image.bytes(),
-                author.0,
+                author.map(|author| author.0),
                 at.as_second()
             ],
         )

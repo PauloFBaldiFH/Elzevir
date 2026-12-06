@@ -27,10 +27,14 @@ pub(crate) struct MigrateKohaArgs {
     data_dir: PathBuf,
     /// The dump `koha-dump` wrote (`.sql` or `.sql.gz`).
     dump: PathBuf,
+    /// Language of the Koha news and pages kept, `en` or `pt-BR`; the system's without it.
+    #[arg(long)]
+    lang: Option<String>,
 }
 
 /// Reads the dump, writes in batches and prints the report (items 1 to 18).
 pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
+    let language = crate::koha_contents_cli::language(args.lang.as_deref())?;
     // Locked first: with a server running on the directory, nothing is read.
     let data = open_store(&args.data_dir)?;
     let loaded = crate::config::load(&args.data_dir)?;
@@ -43,12 +47,18 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let staff = crate::koha_staff_cli::migrate(&data.store, &plan)?;
     let attributes = crate::koha_attributes_cli::migrate(&data.store, &plan)?;
     let guarantors = crate::koha_guarantors_cli::migrate(&data.store, &plan)?;
+    let (contents, contents_read) =
+        crate::koha_contents_cli::migrate(&data.store, &plan, language)?;
     let (circulation, accounts, history) = migrate_circulation(&data.store, &plan)?;
     let statuses = crate::koha_statuses_cli::migrate(&data.store, &plan)?;
     print!("{}", report(&plan, &done));
     print!("{}", crate::koha_staff_cli::report(&plan, &staff));
     print!("{}", crate::koha_attributes_cli::report(&plan, &attributes));
     print!("{}", crate::koha_guarantors_cli::report(&plan, &guarantors));
+    print!(
+        "{}",
+        crate::koha_contents_cli::report(&contents, &contents_read)
+    );
     print!("{}", circulation_report(&plan, &circulation));
     print!("{}", accounts_report(&plan, &accounts));
     print!("{}", history_report(&plan, &history));

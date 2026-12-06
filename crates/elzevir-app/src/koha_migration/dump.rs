@@ -4,12 +4,20 @@
 
 use std::collections::BTreeMap;
 
-use crate::import::koha_sql::{DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
+use crate::import::koha_sql::{
+    DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, MAX_SQL_VALUE_BYTES, Target,
+};
 
 /// Most patrons, Items, loans, holds or restrictions read from one dump.
 pub const MAX_KOHA_ROWS: usize = 1_000_000;
 /// Most rows read from each of the small tables.
 const MAX_SMALL_ROWS: usize = 100_000;
+/// Most bytes of one news or page text: Koha's editor writes images into the HTML, so a
+/// page can be megabytes long (news-and-pages.md, edge case 14). A statement holds at
+/// most 16 MiB, so no value is longer.
+const MAX_CONTENT_HTML_BYTES: usize = 16 * 1024 * 1024;
+/// Most bytes of news and page texts read from one dump, all together.
+const MAX_CONTENTS_HTML_BYTES: usize = 256 * 1024 * 1024;
 
 /// The columns kept of `reserves`.
 const RESERVES: &[&str] = &[
@@ -193,6 +201,11 @@ pub(super) enum Table {
     /// `borrower_relationships`, the links of guarantees to guarantors (guarantors.md,
     /// item 15).
     Relationships,
+    /// `additional_contents`, the news, pages and HTML blocks (news-and-pages.md,
+    /// item 20).
+    Contents,
+    /// `additional_contents_localizations`, their titles and texts.
+    ContentTexts,
 }
 
 /// The columns of `branchtransfers` kept (transfers.md, item 17).
@@ -290,6 +303,17 @@ impl Table {
             Self::Transfers => TRANSFERS,
             Self::UserPermissions => &["borrowernumber", "module_bit", "code"],
             Self::Relationships => &["id", "guarantor_id", "guarantee_id", "relationship"],
+            Self::Contents => &[
+                "id",
+                "category",
+                "location",
+                "branchcode",
+                "published_on",
+                "expirationdate",
+                "number",
+                "borrowernumber",
+            ],
+            Self::ContentTexts => &["id", "additional_content_id", "title", "content", "lang"],
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -323,6 +347,8 @@ impl Table {
             Self::AccountOffsets
             | Self::Attributes
             | Self::Relationships
+            | Self::Contents
+            | Self::ContentTexts
             | Self::AuthorisedValues
             | Self::Rules
             | Self::RepeatableHolidays
@@ -419,6 +445,8 @@ pub(super) struct KohaTables {
     pub(super) left_out: BTreeMap<&'static str, usize>,
     /// Whether the dump declares `borrowers`, even empty.
     declares_patrons: bool,
+    /// Bytes of news and page texts kept so far.
+    contents_html: usize,
 }
 
 impl Target for KohaTables {
@@ -447,6 +475,8 @@ impl Target for KohaTables {
             "branchtransfers" => Some(Table::Transfers),
             "user_permissions" => Some(Table::UserPermissions),
             "borrower_relationships" => Some(Table::Relationships),
+            "additional_contents" => Some(Table::Contents),
+            "additional_contents_localizations" => Some(Table::ContentTexts),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
@@ -474,6 +504,15 @@ impl Target for KohaTables {
             .chain(left_out)
             .find(|column| **column == name)
             .copied()
+    }
+
+    fn max_value_bytes(&self, column: &'static str) -> usize {
+        // Of the kept columns, only `additional_contents_localizations` has `content`.
+        if column == "content" {
+            MAX_CONTENT_HTML_BYTES
+        } else {
+            MAX_SQL_VALUE_BYTES
+        }
     }
 
     fn has_keys(&self, table: Table, layout: &[Option<&'static str>]) -> bool {
@@ -509,6 +548,19 @@ impl Target for KohaTables {
         {
             return Ok(());
         }
+        if table == Table::ContentTexts {
+            let bytes: usize = cells
+                .iter()
+                .filter_map(|(_, value)| value.as_ref().map(Vec::len))
+                .sum();
+            self.contents_html = self.contents_html.saturating_add(bytes);
+            if self.contents_html > MAX_CONTENTS_HTML_BYTES {
+                return Err(DumpError {
+                    offset,
+                    problem: DumpProblem::Limit("bytes of news and pages"),
+                });
+            }
+        }
         let rows = self.rows.entry(table).or_default();
         let most = if matches!(
             table,
@@ -522,6 +574,8 @@ impl Target for KohaTables {
                 | Table::Currencies
                 | Table::MessageAttributes
                 | Table::Preferences
+                | Table::Contents
+                | Table::ContentTexts
         ) {
             MAX_SMALL_ROWS
         } else {

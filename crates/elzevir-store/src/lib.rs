@@ -43,6 +43,7 @@ mod editor;
 mod effects;
 mod elzevir;
 mod guarantors;
+mod koha_contents;
 pub use elzevir::can_review_mixed_import;
 mod error;
 mod export;
