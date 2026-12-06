@@ -77,6 +77,10 @@ fn status_tracks_live_and_stopped_servers_despite_stale_metadata() {
             assert_eq!(report["state"], "running");
             assert_eq!(report["health"]["database"], "ok");
             assert_eq!(report["health"]["indexer"], "ok");
+            let catalog = report["catalog_url"].as_str().unwrap();
+            let listen = report["listen"].as_str().unwrap();
+            assert_eq!(catalog, format!("http://{listen}/"));
+            assert_eq!(report["staff_url"], format!("http://{listen}/equipe"));
             break;
         }
         assert!(Instant::now() < deadline, "status did not become healthy");
@@ -89,6 +93,26 @@ fn status_tracks_live_and_stopped_servers_despite_stale_metadata() {
     assert!(!output.status.success());
     let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
     assert_eq!(report["state"], "stopped");
+    assert!(report["catalog_url"].is_null() && report["staff_url"].is_null());
+}
+
+#[test]
+fn without_a_directory_status_reads_the_default_one_and_creates_nothing() {
+    let root = tempfile::tempdir().unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_elzevir"))
+        .args(["status", "--json"])
+        .envs([
+            ("HOME", root.path().join("home")),
+            ("XDG_DATA_HOME", root.path().join("data")),
+            ("LOCALAPPDATA", root.path().join("local")),
+        ])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let report: serde_json::Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["state"], "unavailable");
+    assert_eq!(report["reason"], "lock_unavailable");
+    assert_eq!(std::fs::read_dir(root.path()).unwrap().count(), 0);
 }
 
 #[test]
