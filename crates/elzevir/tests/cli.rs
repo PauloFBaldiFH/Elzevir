@@ -976,3 +976,38 @@ fn verify_after_the_switch(dir: &Path, data: &str, sql: &str) {
     assert!(text(&empty.stdout).contains("WITHOUT A CAUSE borrowernumber 1: not in the Elzevir"));
     assert!(text(&empty.stderr).contains("differences without a cause"));
 }
+
+#[test]
+fn the_switch_reports_serial_frequencies_and_patterns() {
+    // frequencies-and-patterns.md, items 21 to 25: the fictional rows recorded on the oracle.
+    let dump = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../elzevir-store/tests/data/koha-serials-oracle.sql"
+    );
+    let dir = tempfile::tempdir().unwrap();
+    let data = path(dir.path(), "data");
+    let first = elzevir(&["migrate-koha", "--data-dir", &data, dump]);
+    assert!(first.status.success(), "{}", text(&first.stderr));
+    let report = text(&first.stdout);
+    for line in [
+        "serial frequencies: 4 as factory rows, 2 of the library; numbering patterns: 3 as \
+         factory rows, 5 of the library; 0 found again from an earlier switch",
+        "serial frequency left out: 6 \"Two every two weeks\": both counts above 1",
+        "serial frequency 7 \"Monthly\" became the factory row monthly",
+        "numbering pattern 14 \"Odd numbers\" repaired: counter X every set to 1; check it",
+        "numbering pattern 15 \"Weekly word\" repaired: {Week} kept as text; check it",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    let again = elzevir(&["migrate-koha", "--data-dir", &data, dump]);
+    assert!(
+        text(&again.stdout).lines().any(|line| line
+            == "serial frequencies: 4 as factory rows, 2 of the library; numbering patterns: \
+                3 as factory rows, 5 of the library; 7 found again from an earlier switch"),
+        "{}",
+        text(&again.stdout)
+    );
+}

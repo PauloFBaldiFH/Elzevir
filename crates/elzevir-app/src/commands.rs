@@ -264,11 +264,31 @@ pub enum WriteRefusal {
 }
 
 impl WriteCommand {
+    /// How many rows a batch of the Koha switch brings, the only thing its audit entry
+    /// keeps.
+    fn switch_rows(&self) -> Option<usize> {
+        match self {
+            // Logins and password hashes stay out of the audit log (item 20).
+            Self::Staff(StaffCommand::MigrateKoha(batch)) => Some(batch.accounts.len()),
+            // The texts and images are the library's own, already in the contents
+            // (news-and-pages.md, item 24).
+            Self::Content(ContentCommand::MigrateKoha { batch, .. }) => Some(batch.contents.len()),
+            // Koha's numbers stay at the edge (frequencies-and-patterns.md, item 21).
+            Self::Serials(SerialCommand::MigrateKoha { batch }) => {
+                Some(batch.frequencies.len() + batch.patterns.len())
+            }
+            _ => None,
+        }
+    }
+
     /// Payload stored alongside the actor and action. Credential changes record the target
     /// and, for patrons, whether OPAC access was enabled. Other commands keep their
     /// existing representation for readers such as the catalog history.
     #[must_use]
     pub fn audit_payload(&self) -> impl Serialize {
+        if let Some(rows) = self.switch_rows() {
+            return AuditPayload::Registration { rows };
+        }
         match self {
             Self::SaveReport(_, draft) => AuditPayload::Report {
                 report_id: draft.id,
@@ -296,10 +316,6 @@ impl WriteCommand {
             Self::Patrons(PatronCommand::ImportSheet(import)) => AuditPayload::Registration {
                 rows: import.lines.len() + import.refused.len(),
             },
-            // Logins and password hashes stay out of the audit log (item 20).
-            Self::Staff(StaffCommand::MigrateKoha(batch)) => AuditPayload::Registration {
-                rows: batch.accounts.len(),
-            },
             // Chats and numbers are personal data: only how many changes (item 27 of
             // message-preferences.md).
             Self::Circulation(CirculationCommand::ReadTelegram { changes, .. }) => {
@@ -308,13 +324,6 @@ impl WriteCommand {
                 }
             }
             Self::ConfirmCapture(c) => AuditPayload::Capture(c.origins()),
-            // The texts and images are the library's own, already in the contents: only
-            // how many (news-and-pages.md, item 24).
-            Self::Content(ContentCommand::MigrateKoha { batch, .. }) => {
-                AuditPayload::Registration {
-                    rows: batch.contents.len(),
-                }
-            }
             Self::Content(ContentCommand::AddImage { image, .. }) => AuditPayload::Image {
                 sha256: image.sha256(),
                 bytes: image.bytes().len(),
