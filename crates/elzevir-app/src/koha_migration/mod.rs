@@ -39,6 +39,7 @@ mod local_uses;
 mod rules;
 mod serials;
 mod staff;
+mod suggestions;
 mod transfer_limits;
 mod transfers;
 mod uploads;
@@ -94,6 +95,10 @@ pub use serials::{
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
 };
 pub use staff::{KohaStaff, KohaStaffBatch, KohaStaffMigrated, StaffLeftover, koha_permissions};
+pub use suggestions::{
+    KohaMark, KohaSuggestion, KohaSuggestionRow, KohaSuggestionsBatch, KohaSuggestionsMigrated,
+    SuggestionLeftover, SuggestionsRead,
+};
 pub use transfer_limits::{KohaTransferLimit, TransferLimitsLeft};
 pub use transfers::{KohaTransfer, TransferLeftover};
 pub use uploads::{
@@ -462,6 +467,12 @@ pub struct KohaPlan {
     pub serial_frequencies: Vec<KohaFrequencyRow>,
     /// The numbering patterns (frequencies-and-patterns.md, item 21).
     pub serial_patterns: Vec<KohaPatternRow>,
+    /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).
+    pub suggestions: Vec<KohaSuggestionRow>,
+    /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
+    pub suggestion_reader_reasons: Vec<String>,
+    /// The `SUGGEST` authorised values, the staff reasons.
+    pub suggestion_staff_reasons: Vec<String>,
     /// The uploaded files (deposit.md, item 28).
     pub uploads: Vec<KohaUpload>,
 }
@@ -565,6 +576,7 @@ pub fn plan_with(
     covers::read(&tables.rows, &mut plan);
     uploads::read(&tables.rows, &mut plan);
     serials::read(&tables.rows, &mut plan);
+    suggestions::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
