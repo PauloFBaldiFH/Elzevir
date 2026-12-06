@@ -153,7 +153,7 @@ fn migration_19_reads_the_typed_notes_from_the_source_record() {
 }
 
 #[test]
-fn migration_129_reads_a_serials_numbering_and_former_frequency_from_the_source_record() {
+fn migration_130_reads_a_serials_numbering_and_former_frequency_from_the_source_record() {
     use elzevir_marc::{Field, Record, Subfield, Tag};
     let field = |tag: &[u8; 3], indicators: &[u8; 2], text: &str| Field::Data {
         tag: Tag::new(*tag),

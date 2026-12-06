@@ -908,7 +908,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("local_subjects.sql"),
     include_str!("koha_serial_keys.sql"),
     include_str!("suggestion_notices.sql"),
-    // 129: a serial's first and last issue, numbering notes and former frequency become
+    include_str!("content_formats.sql"),
+    // 130: a serial's first and last issue, numbering notes and former frequency become
     // statements of the Instance (complete-bibframe.md, item 29, part 10.2a); the records
     // already stored get them from their source record after this step.
     "SELECT 1;",
@@ -994,7 +995,7 @@ const PAGE_SLUGS_VERSION: i64 = 118;
 const LOCAL_SUBJECTS_VERSION: i64 = 126;
 /// Migration that fills a serial's first and last issue, numbering notes and former
 /// frequency from the stored source records.
-const NUMBERING_VERSION: i64 = 129;
+const NUMBERING_VERSION: i64 = 130;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

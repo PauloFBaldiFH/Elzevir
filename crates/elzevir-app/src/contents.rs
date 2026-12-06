@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::content_images::{ContentImage, ImageBytes, ImageId};
 use crate::page_address::PageSlug;
+use crate::page_document::PageDocument;
 use crate::staff::StaffId;
 
 /// Most contents an institution keeps (spec, item 5).
@@ -467,6 +468,9 @@ pub enum ContentFieldError {
     /// The address name is digits only, which is a page number.
     #[error("the address is digits only")]
     SlugDigits,
+    /// Blocks in a content that is written only in Markdown (page-builder.md, item 17).
+    #[error("only a page is written as blocks")]
+    BlocksNotHere,
 }
 
 /// A title: trimmed, 1 to [`MAX_TITLE_CHARS`] characters, no control characters.
@@ -564,6 +568,100 @@ impl Position {
     }
 }
 
+/// How a content's text is written (page-builder.md, item 10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ContentFormat {
+    /// One Markdown text: every news item, and every content written before blocks.
+    Markdown,
+    /// A document of blocks; pages only.
+    Blocks,
+}
+
+impl ContentFormat {
+    /// Its name in the database and the form.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Markdown => "markdown",
+            Self::Blocks => "blocks",
+        }
+    }
+
+    /// The format named `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Markdown, Self::Blocks]
+            .into_iter()
+            .find(|format| format.as_str() == name)
+    }
+}
+
+/// What a content says: a Markdown text, or a page's document of blocks
+/// (page-builder.md, items 10 and 17).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ContentBody {
+    /// A Markdown text.
+    Markdown(ContentText),
+    /// A document of blocks.
+    Blocks(PageDocument),
+}
+
+impl ContentBody {
+    /// How it is written.
+    #[must_use]
+    pub const fn format(&self) -> ContentFormat {
+        match self {
+            Self::Markdown(_) => ContentFormat::Markdown,
+            Self::Blocks(_) => ContentFormat::Blocks,
+        }
+    }
+
+    /// What the `body` column holds: the Markdown, or the document as JSON.
+    #[must_use]
+    pub fn stored(&self) -> String {
+        match self {
+            Self::Markdown(text) => text.as_str().to_owned(),
+            Self::Blocks(document) => document.to_json(),
+        }
+    }
+
+    /// Reads the `body` column as written in `format`.
+    ///
+    /// # Errors
+    /// A description of what is wrong, for a body that breaks its rules.
+    pub fn read(format: ContentFormat, stored: &str) -> Result<Self, String> {
+        match format {
+            ContentFormat::Markdown => ContentText::new(stored)
+                .map(Self::Markdown)
+                .map_err(|error| error.to_string()),
+            ContentFormat::Blocks => PageDocument::from_json(stored).map(Self::Blocks),
+        }
+    }
+
+    /// The Markdown text; `None` for blocks.
+    #[must_use]
+    pub const fn markdown(&self) -> Option<&ContentText> {
+        match self {
+            Self::Markdown(text) => Some(text),
+            Self::Blocks(_) => None,
+        }
+    }
+
+    /// Checks that a content of `kind` may be written this way: only a page has blocks
+    /// in this part (page-builder.md, item 17).
+    ///
+    /// # Errors
+    /// [`ContentFieldError::BlocksNotHere`] for blocks in a news item or area entry.
+    pub fn takes(&self, kind: ContentKind) -> Result<(), ContentFieldError> {
+        match (self, kind) {
+            (Self::Blocks(_), ContentKind::News | ContentKind::Block) => {
+                Err(ContentFieldError::BlocksNotHere)
+            }
+            (Self::Markdown(_), _) | (Self::Blocks(_), ContentKind::Page) => Ok(()),
+        }
+    }
+}
+
 /// What a content says, where it shows and when (spec, item 2).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ContentDraft {
@@ -571,8 +669,8 @@ pub struct ContentDraft {
     pub dates: ContentDates,
     /// Its title.
     pub title: ContentTitle,
-    /// Its Markdown text.
-    pub text: ContentText,
+    /// Its text: Markdown, or a page's blocks.
+    pub body: ContentBody,
     /// Where it shows; a block's is its place's, whatever is given here.
     pub audience: ContentAudience,
     /// Its branch; `None` is every branch.
@@ -1013,7 +1111,7 @@ mod tests {
             draft: ContentDraft {
                 dates,
                 title: ContentTitle::new(title).unwrap(),
-                text: ContentText::new("x").unwrap(),
+                body: ContentBody::Markdown(ContentText::new("x").unwrap()),
                 audience: ContentAudience::Opac,
                 branch: None,
                 position: position.map(|number| Position::new(number).unwrap()),
@@ -1189,7 +1287,7 @@ mod tests {
             )
             .unwrap()
         );
-        assert_eq!(duplicate.text, page.draft.text);
+        assert_eq!(duplicate.body, page.draft.body);
         assert_eq!(duplicate.title.as_str(), "Hours (copy)");
         let news = content(
             2,
