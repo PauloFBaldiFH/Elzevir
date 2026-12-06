@@ -450,8 +450,6 @@ pub struct InstanceLine {
     pub icon: &'static str,
     /// Whether the search found it.
     pub found: bool,
-    /// Which of the cover colours its placeholder gets.
-    pub cover: u8,
     /// The address of its main cover's thumbnail, when it has one
     /// (docs/specs/catalog/covers.md, item 11).
     pub cover_image: Option<String>,
@@ -466,6 +464,12 @@ pub struct InstanceLine {
 }
 
 impl InstanceLine {
+    /// Its drawn cover (docs/specs/catalog/covers.md, item 29).
+    #[must_use]
+    pub fn drawn(&self) -> String {
+        crate::drawn_cover(&self.title)
+    }
+
     /// The first [`COMPACT_PILLS`] pills, for the compact card.
     #[must_use]
     pub fn compact_pills(&self) -> &[PillLine] {
@@ -616,7 +620,6 @@ mod tests {
             material: Vec::new(),
             icon: "content-text",
             found: false,
-            cover: 0,
             cover_image: None,
             items: 7,
             signals: Vec::new(),

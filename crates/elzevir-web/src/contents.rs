@@ -14,6 +14,7 @@ use elzevir_app::contents::{
     ContentFieldError, ContentId, ContentKind, ContentLibrary, ContentRefusal, ContentStatus,
     ContentText, ContentTitle, Position,
 };
+use elzevir_app::page_address::PageSlug;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
@@ -85,6 +86,9 @@ const fn field_key(error: ContentFieldError) -> &'static str {
         ContentFieldError::Position => "contents-error-position",
         ContentFieldError::ExpiresBeforePublished => "contents-error-expires",
         ContentFieldError::BlockBranch => "contents-error-block-branch",
+        ContentFieldError::SlugTooLong => "contents-error-slug-long",
+        ContentFieldError::SlugCharacters => "contents-error-slug-characters",
+        ContentFieldError::SlugDigits => "contents-error-slug-digits",
     }
 }
 
@@ -94,6 +98,7 @@ const fn refusal_key(refusal: ContentRefusal) -> &'static str {
         ContentRefusal::Stale | ContentRefusal::NotFound => "contents-error-stale",
         ContentRefusal::UnknownBranch => "contents-error-branch",
         ContentRefusal::ImagesFull => "contents-error-images-full",
+        ContentRefusal::SlugTaken => "contents-error-slug-taken",
     }
 }
 
@@ -127,6 +132,7 @@ fn row(t: &I18n, content: &Content, branches: &[Named<BranchId>], on: Date) -> C
     };
     ContentRow {
         url: format!("/equipe/conteudo/{}", content.id.0),
+        address: crate::contents_shown::page_address(content),
         title: content.draft.title.as_str().to_owned(),
         audience_key,
         branch: content.draft.branch.map(|id| branch_name(branches, id)),
@@ -227,6 +233,8 @@ pub(crate) struct ContentFields {
     published: String,
     #[serde(default)]
     expires: String,
+    #[serde(default)]
+    slug: String,
 }
 
 /// Why the typed fields are no content: a field's rule, or a day that is no date.
@@ -243,6 +251,17 @@ fn typed_day(typed: &str) -> Result<Option<Date>, Typed> {
         return Ok(None);
     }
     typed.parse().map(Some).map_err(|_| Typed::Day)
+}
+
+/// The address name typed for a page; empty leaves it to the server (page-builder.md,
+/// item 1), and news and blocks have none.
+fn typed_slug(kind: ContentKind, fields: &ContentFields) -> Result<Option<PageSlug>, Typed> {
+    match kind {
+        ContentKind::Page if !fields.slug.trim().is_empty() => {
+            PageSlug::new(&fields.slug).map(Some).map_err(Typed::Field)
+        }
+        ContentKind::Page | ContentKind::News | ContentKind::Block => Ok(None),
+    }
 }
 
 /// The draft the fields describe for a content of `kind`.
@@ -351,8 +370,14 @@ async fn form(
             })
             .collect(),
         branches: branch_choices,
+        address_prefix: if fields.audience == ContentAudience::Staff.as_str() {
+            "/equipe/pagina/"
+        } else {
+            "/page/"
+        },
         title: fields.title,
         text: fields.text,
+        slug: fields.slug,
         position: fields.position,
         published: fields.published,
         expires: fields.expires,
@@ -423,6 +448,11 @@ fn fields_of(content: &Content) -> ContentFields {
             .unwrap_or_default(),
         published,
         expires,
+        slug: content
+            .slug
+            .as_ref()
+            .map(|slug| slug.as_str().to_owned())
+            .unwrap_or_default(),
     }
 }
 
@@ -508,7 +538,8 @@ async fn save(
         },
     };
     let t = &state.inner.i18n;
-    let draft = match draft(kind, &fields) {
+    let draft = match draft(kind, &fields).and_then(|draft| Ok((draft, typed_slug(kind, &fields)?)))
+    {
         Ok(draft) => draft,
         Err(Typed::Malformed) => return (StatusCode::BAD_REQUEST, "bad form").into_response(),
         Err(Typed::Day) => {
@@ -522,15 +553,22 @@ async fn save(
     };
     let author = session.identity.id;
     let at = jiff::Timestamp::now();
+    let (draft, slug) = draft;
     let command = match was {
         Some(id) => ContentCommand::Update {
             id,
             row_version: fields.row_version,
             draft,
+            slug,
             author,
             at,
         },
-        None => ContentCommand::Create { draft, author, at },
+        None => ContentCommand::Create {
+            draft,
+            slug,
+            author,
+            at,
+        },
     };
     match apply(&state, &contents, &session, command).await {
         Ok(()) => Redirect::to("/equipe/conteudo?feito=salvo").into_response(),

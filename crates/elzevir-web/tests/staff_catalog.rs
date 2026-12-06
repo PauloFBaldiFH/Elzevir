@@ -254,6 +254,8 @@ fn catalog_with_record() -> common::Catalog {
         summary: None,
         audience: None,
         genres: Vec::new(),
+        audience_codes: Vec::new(),
+        supplements: Vec::new(),
         contributors: Vec::new(),
         subjects: Vec::new(),
         identifiers: Vec::new(),

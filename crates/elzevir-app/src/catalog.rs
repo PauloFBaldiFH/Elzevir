@@ -1282,6 +1282,10 @@ pub struct InstanceView {
     pub summary: Option<String>,
     /// The Work's target audience.
     pub audience: Option<String>,
+    /// The codes of the Work's coded target audiences (`maudience`), in order.
+    pub audience_codes: Vec<String>,
+    /// The codes of the Work's supplementary contents (`msupplcont`), in order.
+    pub supplements: Vec<String>,
     /// The labels of the Work's genres and forms, in order.
     pub genres: Vec<String>,
     /// Contributor headings with their kind, in order.

@@ -296,9 +296,16 @@ fn a_cover_sent_by_the_library_shows_in_the_opac_and_the_staff_catalog() {
     // Items 9 and 10: the results show the thumbnail, the record the image.
     let results = get(address, "/search?q=fictional", "");
     assert!(images(&results).contains(&"/capa/1/miniatura"), "{results}");
-    assert!(
-        results.contains("result-cover book-cover"),
-        "the atlas keeps its placeholder"
+    // Every result draws its cover, and the novel's picture lies on its drawing.
+    assert_eq!(
+        results.matches("<svg class=\"drawn-cover\"").count(),
+        2,
+        "{results}"
+    );
+    assert_eq!(
+        results.matches("<img class=\"cover-picture\"").count(),
+        1,
+        "the atlas keeps its drawn cover"
     );
     let record = get(address, "/record/1", "");
     assert!(images(&record).contains(&"/capa/1"), "{record}");
@@ -451,9 +458,9 @@ fn an_outside_address_loads_from_its_source_until_the_library_removes_it() {
         )),
         "{results}"
     );
-    // The placeholder waits, hidden, for a picture that does not load.
+    // The drawn cover lies under the picture until it loads (item 29).
     assert!(
-        results.contains("aria-hidden=\"true\" hidden>"),
+        results.contains("<span class=\"cover-stack opac-hit-cover result-cover\"><span class=\"book-cover\" aria-hidden=\"true\"><svg class=\"drawn-cover\""),
         "{results}"
     );
     // Item 12: the page lets in images from the sources that are on, and nothing else.

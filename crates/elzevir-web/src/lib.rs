@@ -89,6 +89,7 @@ mod reports;
 mod repository;
 mod repository_staff;
 mod security;
+mod serials;
 mod session;
 mod short_notices;
 mod sru;
@@ -217,6 +218,7 @@ pub struct AppState {
     /// outside cover sources that are on (covers.md, item 12).
     policy: axum::http::HeaderValue,
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
+    serials: Option<Arc<dyn elzevir_app::serials::SerialSettings>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
@@ -281,6 +283,7 @@ impl AppState {
             covers: None,
             policy: security::policy(&config.cover_hosts),
             appearance: None,
+            serials: None,
             staff_profiles: None,
             pending: None,
             accounts: None,
@@ -491,6 +494,17 @@ impl AppState {
     ) -> Self {
         appearance::refresh(&self, &*appearance);
         self.appearance = Some(appearance);
+        self
+    }
+
+    /// Connects the serial frequencies and numbering patterns
+    /// (docs/specs/serials/frequencies-and-patterns.md). Without them their pages answer 404.
+    #[must_use]
+    pub fn with_serial_settings(
+        mut self,
+        serials: Arc<dyn elzevir_app::serials::SerialSettings>,
+    ) -> Self {
+        self.serials = Some(serials);
         self
     }
 
@@ -827,6 +841,31 @@ fn appearance_routes() -> Router<AppState> {
         )
 }
 
+/// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
+fn serial_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/periodicos/frequencias",
+            get(serials::list).post(serials::create),
+        )
+        .route(
+            "/equipe/periodicos/frequencias/nova",
+            get(serials::new_form),
+        )
+        .route(
+            "/equipe/periodicos/frequencias/{id}",
+            get(serials::edit_form).post(serials::update),
+        )
+        .route(
+            "/equipe/periodicos/frequencias/{id}/acao",
+            post(serials::act),
+        )
+        .route(
+            "/equipe/periodicos/frequencias/{id}/apagar",
+            post(serials::delete),
+        )
+}
+
 /// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
 fn suggestion_routes() -> Router<AppState> {
     Router::new().route(
@@ -879,10 +918,12 @@ fn content_routes() -> Router<AppState> {
         )
         .route("/equipe/conteudo/{id}/remover", post(contents::remove))
         .route("/equipe/noticia/{id}", get(contents_shown::staff_news))
-        .route("/equipe/pagina/{id}", get(contents_shown::staff_page))
+        .route("/equipe/pagina/{address}", get(contents_shown::staff_page))
         .route("/news", get(contents_shown::opac_news_list))
         .route("/news/{id}", get(contents_shown::opac_news))
-        .route("/page/{id}", get(contents_shown::opac_page))
+        .route("/page/{address}", get(contents_shown::opac_page))
+        .route("/cgi-bin/koha/opac-page.pl", get(contents_shown::koha_page))
+        .route("/cgi-bin/koha/opac-main.pl", get(contents_shown::koha_news))
 }
 
 /// The records as files: MARC, BIBFRAME and the citation formats, for the staff and the
@@ -960,6 +1001,10 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-card.js", get(assets::card_script))
         .route("/static/elzevir-icons.svg", get(assets::icons))
         .route("/static/elzevir-mark.svg", get(assets::mark))
+        .route(
+            "/static/elzevir-welcome-crab.svg",
+            get(assets::welcome_crab),
+        )
         .route("/static/prefetch.js", get(assets::prefetch_script))
         .route("/static/elzevir-theme.js", get(assets::theme_script))
         .route("/static/elzevir-staff.js", get(assets::staff_script))
@@ -969,6 +1014,7 @@ fn static_routes() -> Router<AppState> {
 /// Administration: memory report, registries, staff profiles, circulation rules and calendars.
 fn admin_routes() -> Router<AppState> {
     Router::new()
+        .merge(serial_routes())
         .route("/equipe/admin/memory", get(staff::memory))
         .route(
             "/equipe/admin/calendario",

@@ -10,6 +10,7 @@ const ADVANCED_SCRIPT: &str = include_str!("../assets/elzevir-advanced.js");
 const IMPORT_SCRIPT: &str = include_str!("../assets/elzevir-import.js");
 const ICONS: &str = include_str!("../assets/elzevir-icons.svg");
 const MARK: &str = include_str!("../assets/elzevir-mark.svg");
+const WELCOME_CRAB: &str = include_str!("../assets/elzevir-welcome-crab.svg");
 const THEME_SCRIPT: &str = include_str!("../assets/elzevir-theme.js");
 const STAFF_SCRIPT: &str = include_str!("../assets/elzevir-staff.js");
 const OPAC_SCRIPT: &str = include_str!("../assets/elzevir-opac.js");
@@ -116,6 +117,18 @@ pub(crate) async fn mark() -> impl IntoResponse {
             (header::CACHE_CONTROL, CACHE),
         ],
         MARK,
+    )
+}
+
+/// The librarian crab that greets the staff on the sign-in page
+/// (docs/specs/interface/appearance.md, item 14).
+pub(crate) async fn welcome_crab() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "image/svg+xml; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        WELCOME_CRAB,
     )
 }
 

@@ -669,6 +669,7 @@ fn web_app(
     .with_suggestions(Arc::clone(store) as _)
     .with_covers(Arc::clone(store) as _)
     .with_appearance(Arc::clone(store) as _)
+    .with_serial_settings(Arc::clone(store) as _)
     .with_staff_profiles(Arc::clone(store) as _)
     .with_pending(Arc::clone(store) as _)
     .with_patron_accounts(Arc::clone(store) as _)

@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{InstanceId, WorkId};
 
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView, RecentInstance};
 use crate::listing::{self, CatalogListing, FamilyHead, FamilyRow};
@@ -331,10 +331,25 @@ pub fn head_of(instance: &InstanceView) -> FamilyHead {
         .map_or(FamilyHead::Work(instance.work), FamilyHead::Hub)
 }
 
+/// Works the OPAC canvas draws at most (search-and-record.md, item 21): a uniform title
+/// can gather hundreds of Works, and a page of hundreds of blocks is slow to send and to
+/// read.
+pub const CANVAS_WORKS: usize = 12;
+
+/// A family as the OPAC canvas draws it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CanvasFamily {
+    /// The Works drawn, the record's own among them.
+    pub row: FamilyRow,
+    /// Public Works of the family left out of the canvas.
+    pub more_works: usize,
+}
+
 /// The family of Instance `id` as the OPAC canvas draws it
 /// (docs/specs/opac/search-and-record.md, item 21): Instances hidden from the OPAC are
 /// left out, and so is a Work left with none, since a reader reaches a Work only through
-/// its Instances. `id` comes first in its Work, marked as found. Item pills carry no
+/// its Instances. At most [`CANVAS_WORKS`] Works are kept, in listing order around the
+/// record's own. `id` comes first in its Work, marked as found. Item pills carry no
 /// barcode or inventory number. `None` when the family
 /// does not exist or no longer holds `id` as a public Instance.
 ///
@@ -345,10 +360,38 @@ pub fn family<L: CatalogListing + ?Sized>(
     listing: &L,
     head: FamilyHead,
     id: InstanceId,
-) -> Result<Option<FamilyRow>, OpacError> {
-    let Some(mut family) = listing.families(&[head])?.into_iter().next() else {
-        return Ok(None);
+) -> Result<Option<CanvasFamily>, OpacError> {
+    let (family, more_works) = match head {
+        FamilyHead::Work(_) => match listing.families(&[head])?.into_iter().next() {
+            Some(family) => (family, 0),
+            None => return Ok(None),
+        },
+        // Only the chosen Works are read: a Hub can gather hundreds.
+        FamilyHead::Hub(hub) => {
+            let public: Vec<(WorkId, Vec<InstanceId>)> = listing
+                .public_members(hub)?
+                .into_iter()
+                .filter(|(_, instances)| !instances.is_empty())
+                .collect();
+            let Some(own) = public
+                .iter()
+                .position(|(_, instances)| instances.contains(&id))
+            else {
+                return Ok(None);
+            };
+            let chosen: Vec<WorkId> = public
+                .get(canvas_window(own, public.len()))
+                .unwrap_or_default()
+                .iter()
+                .map(|(work, _)| *work)
+                .collect();
+            let Some(family) = listing.family_with(head, &chosen)? else {
+                return Ok(None);
+            };
+            (family, public.len().saturating_sub(chosen.len()))
+        }
     };
+    let mut family = family;
     for work in &mut family.works {
         work.instances.retain(|instance| !instance.opac_hidden);
     }
@@ -373,7 +416,18 @@ pub fn family<L: CatalogListing + ?Sized>(
         pill.barcode = None;
         pill.inventory_number = None;
     }
-    Ok(Some(row))
+    Ok(Some(CanvasFamily { row, more_works }))
+}
+
+/// The positions of the Works the canvas draws when the record's own is at `own` among
+/// `all`: [`CANVAS_WORKS`] of them in listing order, the record's own about the middle, or
+/// as near it as the ends of the family allow.
+fn canvas_window(own: usize, all: usize) -> std::ops::Range<usize> {
+    let end = own
+        .saturating_add(CANVAS_WORKS / 2)
+        .max(CANVAS_WORKS)
+        .min(all);
+    end.saturating_sub(CANVAS_WORKS)..end
 }
 
 /// The record of one Instance, or `None` if it does not exist.
@@ -394,4 +448,26 @@ pub fn record<C: CatalogReader + ?Sized>(
     };
     let items = catalog.items(id)?;
     Ok(Some(RecordPage { instance, items }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{CANVAS_WORKS, canvas_window};
+
+    #[test]
+    fn a_small_family_is_drawn_whole() {
+        assert_eq!(canvas_window(0, 1), 0..1);
+        assert_eq!(canvas_window(4, CANVAS_WORKS), 0..CANVAS_WORKS);
+    }
+
+    #[test]
+    fn a_large_family_is_drawn_around_the_record() {
+        assert_eq!(canvas_window(0, 100), 0..12);
+        assert_eq!(canvas_window(50, 100), 44..56);
+        assert_eq!(canvas_window(99, 100), 88..100);
+        for own in 0..100 {
+            let window = canvas_window(own, 100);
+            assert!(window.contains(&own) && window.len() == CANVAS_WORKS);
+        }
+    }
 }

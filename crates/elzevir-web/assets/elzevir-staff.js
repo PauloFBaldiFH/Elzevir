@@ -338,3 +338,30 @@
     if (name) name.textContent = field.value.trim() || field.dataset.empty || "";
   });
 })();
+// The address of a page in the staff list (docs/specs/interface/page-builder.md, item 8):
+// "Copy address" copies the whole address with this server's origin. Without the
+// clipboard the button stays hidden and the address is still there to select.
+(() => {
+  "use strict";
+  const start = () => {
+    if (!navigator.clipboard) return;
+    document.querySelectorAll("[data-copy-address]").forEach((button) => { button.hidden = false; });
+  };
+  document.addEventListener("click", async (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-copy-address]") : null;
+    if (!(button instanceof HTMLButtonElement)) return;
+    const address = new URL(button.dataset.copyAddress || "/", window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(address);
+    } catch {
+      // A refused clipboard leaves the address on screen to select by hand.
+      return;
+    }
+    const status = button.parentElement?.querySelector(".contents-copied");
+    if (!status) return;
+    status.textContent = button.dataset.copied || "";
+    window.setTimeout(() => { status.textContent = ""; }, 2500);
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
