@@ -903,6 +903,7 @@ mod tests {
             policy: PolicyId(1),
             call_number: None,
             location: None,
+            collection: None,
             status,
             due: None,
             movement: crate::catalog::Movement::Shelved,

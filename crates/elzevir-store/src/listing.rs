@@ -16,8 +16,8 @@ use elzevir_app::listing::{
 use elzevir_app::material::Material;
 use elzevir_app::material::material_of;
 use elzevir_domain::catalog::{
-    AgentId, AgentKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, MatchRule, PolicyId,
-    SubjectId, SubjectKind, SublocationId, WorkId,
+    AgentId, AgentKind, BranchId, CollectionId, HubId, IdentifierKind, InstanceId, ItemId,
+    MatchRule, PolicyId, SubjectId, SubjectKind, SublocationId, WorkId,
 };
 use elzevir_domain::statement::{EntityKind, EntityRef};
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
@@ -517,7 +517,7 @@ fn items_of(
     let sql = format!(
         "SELECT items.instance_id, items.id, barcode, inventory_number, items.home_branch,
                 items.policy_id, call_number, items.sublocation_id, not_for_loan, damaged,
-                lost, withdrawn, restricted, loans.due, {}
+                lost, withdrawn, restricted, loans.due, {}, items.collection_id
          FROM items LEFT JOIN loans ON loans.item_id = items.id
          WHERE items.instance_id IN ({}) ORDER BY items.id",
         crate::catalog::MOVEMENT,
@@ -534,6 +534,7 @@ fn items_of(
             policy: PolicyId(row.get(5)?),
             call_number: row.get(6)?,
             location: row.get::<_, Option<i64>>(7)?.map(SublocationId),
+            collection: row.get::<_, Option<i64>>(15)?.map(CollectionId),
             status: status_at(row, 8)?,
             due: crate::catalog::due_day(row, 13)?,
             movement: crate::catalog::movement_at(row, 14)?,
