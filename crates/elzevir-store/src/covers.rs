@@ -1,0 +1,290 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The covers of Instances on SQLite (docs/specs/catalog/covers.md, items 1 to 8).
+
+use std::collections::BTreeMap;
+
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::covers::{
+    CoverCommand, CoverError, CoverFile, CoverFormat, CoverId, CoverLibrary, CoverOutput,
+    CoverRefusal, CoverSize, CoverSource, CoverSummary, MAX_COVERS, PreparedCover,
+};
+use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::InstanceId;
+use jiff::Timestamp;
+use rusqlite::types::Type;
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
+
+/// A refusal of a cover command.
+const fn refused(refusal: CoverRefusal) -> CommandFailed<WriteRefusal> {
+    CommandFailed::Rejected(WriteRefusal::Cover(refusal))
+}
+
+/// Applies a cover command in the writer's transaction.
+pub(crate) fn apply(
+    tx: &WriteTx<'_>,
+    command: &CoverCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let instance = command.instance();
+    let mut order = order(connection, instance).map_err(StoreError::from)?;
+    let output = match command {
+        CoverCommand::Add {
+            cover,
+            source,
+            first,
+            author,
+            at,
+            ..
+        } => {
+            if order.len() >= MAX_COVERS {
+                return Err(refused(CoverRefusal::Full));
+            }
+            let id = add(connection, instance, cover, *source, *author, *at)?;
+            if *first {
+                order.insert(0, id);
+            } else {
+                order.push(id);
+            }
+            CoverOutput::Added(id)
+        }
+        CoverCommand::Remove { cover, .. } => {
+            let at = position_of(&order, *cover)?;
+            order.remove(at);
+            connection
+                .execute("DELETE FROM covers WHERE id = ?1", params![cover.0])
+                .map_err(StoreError::from)?;
+            CoverOutput::Changed
+        }
+        CoverCommand::MakeMain { cover, .. } => {
+            let at = position_of(&order, *cover)?;
+            order.remove(at);
+            order.insert(0, *cover);
+            CoverOutput::Changed
+        }
+    };
+    renumber(connection, instance, &order).map_err(StoreError::from)?;
+    // The OPAC's cache of the record is keyed by its version (covers.md, item 7).
+    connection
+        .execute(
+            "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
+            params![instance.0],
+        )
+        .map_err(StoreError::from)?;
+    Ok(WriteOutput::Cover(output))
+}
+
+/// Where `cover` stands in `order`, or the refusal for a cover not among them.
+fn position_of(order: &[CoverId], cover: CoverId) -> Result<usize, CommandFailed<WriteRefusal>> {
+    order
+        .iter()
+        .position(|kept| *kept == cover)
+        .ok_or_else(|| refused(CoverRefusal::UnknownCover))
+}
+
+/// The covers of `instance` in their order; an Instance that does not exist is refused.
+fn order(connection: &Connection, instance: InstanceId) -> rusqlite::Result<Vec<CoverId>> {
+    connection
+        .prepare("SELECT id FROM covers WHERE instance_id = ?1 ORDER BY position")?
+        .query_map(params![instance.0], |row| row.get(0).map(CoverId))?
+        .collect()
+}
+
+/// Keeps `cover` after the others; [`renumber`] then puts it in its place.
+fn add(
+    connection: &Connection,
+    instance: InstanceId,
+    cover: &PreparedCover,
+    source: CoverSource,
+    author: Option<StaffId>,
+    at: Timestamp,
+) -> Result<CoverId, CommandFailed<WriteRefusal>> {
+    let exists: bool = connection
+        .query_row(
+            "SELECT EXISTS (SELECT 1 FROM instances WHERE id = ?1)",
+            params![instance.0],
+            |row| row.get(0),
+        )
+        .map_err(StoreError::from)?;
+    if !exists {
+        return Err(refused(CoverRefusal::UnknownInstance));
+    }
+    let (source, number) = match source {
+        CoverSource::Local => ("local", None),
+        CoverSource::OpenLibrary { cover_number } => ("open_library", Some(cover_number)),
+    };
+    let (image, thumbnail) = (cover.image(), cover.thumbnail());
+    connection
+        .execute(
+            "INSERT INTO covers (instance_id, position, source, open_library_number, media_type,
+                 image, image_width, image_height, thumbnail, thumbnail_width,
+                 thumbnail_height, added_by, added_at)
+             VALUES (?1, (SELECT coalesce(max(position), 0) + 1 FROM covers
+                          WHERE instance_id = ?1),
+                     ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            params![
+                instance.0,
+                source,
+                number,
+                cover.format().media_type(),
+                image.bytes,
+                image.width,
+                image.height,
+                thumbnail.bytes,
+                thumbnail.width,
+                thumbnail.height,
+                author.map(|author| author.0),
+                at.as_second()
+            ],
+        )
+        .map_err(StoreError::from)?;
+    Ok(CoverId(connection.last_insert_rowid()))
+}
+
+/// Gives the covers of `instance` the positions 1, 2, … of `order`. The positions are
+/// turned negative first, since `(instance_id, position)` is unique at every row.
+fn renumber(
+    connection: &Connection,
+    instance: InstanceId,
+    order: &[CoverId],
+) -> rusqlite::Result<()> {
+    connection.execute(
+        "UPDATE covers SET position = -position WHERE instance_id = ?1",
+        params![instance.0],
+    )?;
+    let mut statement = connection.prepare("UPDATE covers SET position = ?1 WHERE id = ?2")?;
+    for (position, cover) in (1_i64..).zip(order) {
+        statement.execute(params![position, cover.0])?;
+    }
+    Ok(())
+}
+
+/// The cover's source from its columns.
+fn source(name: &str, number: Option<i64>) -> rusqlite::Result<CoverSource> {
+    match (name, number) {
+        ("local", None) => Ok(CoverSource::Local),
+        ("open_library", Some(cover_number)) => Ok(CoverSource::OpenLibrary { cover_number }),
+        _ => Err(rusqlite::Error::FromSqlConversionFailure(
+            3,
+            Type::Text,
+            format!("unexpected cover source `{name}`").into(),
+        )),
+    }
+}
+
+/// The cover format from its media type.
+fn format(media_type: &str) -> rusqlite::Result<CoverFormat> {
+    CoverFormat::from_media_type(media_type).ok_or_else(|| {
+        rusqlite::Error::FromSqlConversionFailure(
+            0,
+            Type::Text,
+            format!("unexpected media type `{media_type}`").into(),
+        )
+    })
+}
+
+fn unavailable(error: &rusqlite::Error) -> CoverError {
+    CoverError::Unavailable(error.to_string())
+}
+
+impl CoverLibrary for ElzevirStore {
+    fn covers(&self, instance: InstanceId) -> Result<Vec<CoverSummary>, CoverError> {
+        self.readers()
+            .read(|c| {
+                c.prepare(
+                    "SELECT id, source, open_library_number, image_width, image_height
+                     FROM covers WHERE instance_id = ?1 ORDER BY position",
+                )?
+                .query_map(params![instance.0], |row| {
+                    let name: String = row.get(1)?;
+                    Ok(CoverSummary {
+                        id: CoverId(row.get(0)?),
+                        source: source(&name, row.get(2)?)?,
+                        width: row.get(3)?,
+                        height: row.get(4)?,
+                    })
+                })?
+                .collect()
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn main_covers(
+        &self,
+        instances: &[InstanceId],
+    ) -> Result<BTreeMap<InstanceId, CoverId>, CoverError> {
+        if instances.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        // One placeholder per Instance: the values are still bound as parameters.
+        let placeholders = vec!["?"; instances.len()].join(", ");
+        let sql = format!(
+            "SELECT instance_id, id FROM covers
+             WHERE position = 1 AND instance_id IN ({placeholders})"
+        );
+        self.readers()
+            .read(|c| {
+                c.prepare(&sql)?
+                    .query_map(
+                        rusqlite::params_from_iter(instances.iter().map(|id| id.0)),
+                        |row| Ok((InstanceId(row.get(0)?), CoverId(row.get(1)?))),
+                    )?
+                    .collect()
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn file(
+        &self,
+        cover: CoverId,
+        size: CoverSize,
+    ) -> Result<Option<(CoverFile, bool)>, CoverError> {
+        let sql = match size {
+            CoverSize::Image => {
+                "SELECT covers.media_type, covers.image, instances.opac_hidden
+                 FROM covers JOIN instances ON instances.id = covers.instance_id
+                 WHERE covers.id = ?1"
+            }
+            CoverSize::Thumbnail => {
+                "SELECT covers.media_type, covers.thumbnail, instances.opac_hidden
+                 FROM covers JOIN instances ON instances.id = covers.instance_id
+                 WHERE covers.id = ?1"
+            }
+        };
+        self.readers()
+            .read(|c| {
+                c.query_row(sql, params![cover.0], |row| {
+                    let media_type: String = row.get(0)?;
+                    Ok((
+                        CoverFile {
+                            format: format(&media_type)?,
+                            bytes: row.get(1)?,
+                        },
+                        row.get(2)?,
+                    ))
+                })
+                .optional()
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn change(&self, actor: StaffId, command: CoverCommand) -> Result<CoverOutput, CoverError> {
+        let pending = self
+            .submit_as(actor.0, WriteCommand::Cover(command))
+            .map_err(|error| match error {
+                SubmitError::Busy => CoverError::Busy,
+                SubmitError::Closed => CoverError::Unavailable(error.to_string()),
+            })?;
+        match pending.wait() {
+            Ok(WriteOutput::Cover(output)) => Ok(output),
+            Ok(_) => Err(CoverError::Unavailable(
+                "the writer answered with another result".to_owned(),
+            )),
+            Err(CommandFailed::Rejected(WriteRefusal::Cover(refusal))) => {
+                Err(CoverError::Refused(refusal))
+            }
+            Err(failure) => Err(CoverError::Unavailable(failure.to_string())),
+        }
+    }
+}

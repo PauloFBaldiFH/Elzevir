@@ -24,6 +24,7 @@ pub mod codes;
 pub mod commands;
 pub mod content_images;
 pub mod contents;
+pub mod covers;
 pub mod creating;
 pub mod description;
 pub mod desk_day;

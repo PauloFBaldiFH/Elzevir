@@ -144,7 +144,7 @@ impl ImageBytes {
     }
 }
 
-fn hex(digest: &[u8]) -> String {
+pub(crate) fn hex(digest: &[u8]) -> String {
     use std::fmt::Write as _;
     let mut text = String::with_capacity(digest.len() * 2);
     for byte in digest {

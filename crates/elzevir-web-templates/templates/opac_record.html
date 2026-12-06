@@ -1,7 +1,14 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
 {% block content %}
+{% if let Some((main, others)) = covers.split_first() %}<div class="record-with-cover">
+<figure class="record-cover">
+  <img src="{{ main.image }}" alt="{{ t.get_with("covers-alt", "title", title) }}">
+  {% if !others.is_empty() %}<ul class="record-other-covers">{% for cover in others %}<li><a href="{{ cover.image }}"><img src="{{ cover.thumbnail }}" alt="{{ t.get_with("covers-alt", "title", title) }}" loading="lazy"></a></li>{% endfor %}</ul>{% endif %}
+</figure>
 {{ body|safe }}
+</div>{% else %}
+{{ body|safe }}{% endif %}
 <div class="record-actions">
   <details class="record-export">
     <summary>{{ t.get("opac-save-record") }}</summary>
