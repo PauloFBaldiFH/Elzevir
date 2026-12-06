@@ -732,3 +732,119 @@ fn an_imported_record_exports_the_kept_heading_in_its_field_and_the_rest_as_rece
     assert!(!text.contains("Ribeyro"), "{text}");
     assert!(text.contains("Nota de exemplo."), "{text}");
 }
+
+/// A heading field as the proof compares it: tag, heading (`$a` and `$d`, final `.` or `,`
+/// left out) and relator term (`$e`, final `.` left out).
+type Heading = (String, String, String);
+
+fn heading(tag: &str, subfields: &[(char, String)]) -> Heading {
+    let part = |codes: &[char]| {
+        subfields
+            .iter()
+            .filter(|(code, _)| codes.contains(code))
+            .map(|(_, value)| value.as_str())
+            .collect::<Vec<_>>()
+            .join(" ")
+            .trim_end_matches(['.', ','])
+            .to_owned()
+    };
+    (tag.to_owned(), part(&['a', 'd']), part(&['e']))
+}
+
+/// Koha's result (task 9.4a3, `tools/authority-merge-recorder`), one list per record.
+fn koha_after_merge() -> Vec<Vec<(Heading, String)>> {
+    let mut records: Vec<Vec<(Heading, String)>> = vec![Vec::new(); 5];
+    for line in include_str!("data/koha-authority-merge.tsv").lines() {
+        let columns: Vec<&str> = line.split('\t').collect();
+        let [position, tag, subfields, link] = columns.as_slice() else {
+            panic!("{line}");
+        };
+        let subfields: Vec<(char, String)> = subfields
+            .split('|')
+            .map(|pair| {
+                let (code, value) = pair.split_once('=').unwrap();
+                (code.chars().next().unwrap(), value.to_owned())
+            })
+            .collect();
+        let index = position.parse::<usize>().unwrap() - 1;
+        records
+            .get_mut(index)
+            .unwrap()
+            .push((heading(tag, &subfields), (*link).to_owned()));
+    }
+    records
+}
+
+/// Koha keeps both fields where a record named both authorities; Elzevir keeps one link
+/// per role, or per subject, at the first position (item 4, a difference by design).
+fn one_link_each(fields: &[(Heading, String)]) -> Vec<Heading> {
+    let mut kept: Vec<Heading> = Vec::new();
+    for ((tag, name, role), _) in fields {
+        let subject = tag.starts_with('6');
+        let twin = kept.iter().any(|(other_tag, other_name, other_role)| {
+            other_name == name
+                && other_tag.starts_with('6') == subject
+                && (subject || other_role == role)
+        });
+        if !twin {
+            kept.push((tag.clone(), name.clone(), role.clone()));
+        }
+    }
+    kept
+}
+
+#[test]
+fn the_records_name_what_koha_s_merge_leaves_them_one_link_each() {
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    let file: &[u8] = include_bytes!("data/authority-merge-fictional.mrc");
+    let report = import_marc21(file, &store, &ImportOptions::default()).unwrap();
+    assert_eq!(report.imported, 5);
+    merge(
+        &store,
+        agents(
+            agent(&store, "Ribeyro, Lia"),
+            agent(&store, "Ribeiro, Lia, 1950-"),
+            &store,
+        ),
+    )
+    .unwrap();
+    merge(
+        &store,
+        subjects_pair(
+            subject(&store, "Hortas"),
+            subject(&store, "Horticultura"),
+            &store,
+        ),
+    )
+    .unwrap();
+
+    let koha = koha_after_merge();
+    // Koha links no field to an authority it removed.
+    assert!(koha.iter().flatten().all(|(_, link)| link != "removed"));
+    let first = number(&store, "SELECT min(id) FROM instances WHERE ?1", 1);
+    for (offset, expected) in koha.iter().enumerate() {
+        let instance = InstanceId(first + i64::try_from(offset).unwrap());
+        let marc = export_record(&store, instance, RecordFormat::Marc21, &Limits::default())
+            .unwrap()
+            .unwrap();
+        let record = elzevir_marc::RecordRef::parse(&marc, &Limits::default()).unwrap();
+        let mut found: Vec<Heading> = Vec::new();
+        for tag in ["100", "650", "700"] {
+            let bytes: [u8; 3] = tag.as_bytes().try_into().unwrap();
+            for field in record.fields_with_tag(Tag::new(bytes)) {
+                let subfields: Vec<(char, String)> = field
+                    .subfields()
+                    .map(|(code, value)| {
+                        (char::from(code), String::from_utf8(value.to_vec()).unwrap())
+                    })
+                    .collect();
+                found.push(heading(tag, &subfields));
+            }
+        }
+        let mut wanted = one_link_each(expected);
+        wanted.sort();
+        found.sort();
+        assert_eq!(found, wanted, "record {}", offset + 1);
+    }
+}
