@@ -21,6 +21,7 @@ mod circulation;
 mod circulation_rules;
 mod citation;
 mod contents;
+mod contents_shown;
 mod creating;
 mod credit_receipt;
 mod described;
@@ -754,6 +755,11 @@ fn content_routes() -> Router<AppState> {
             get(contents::edit_form).post(contents::update),
         )
         .route("/equipe/conteudo/{id}/remover", post(contents::remove))
+        .route("/equipe/noticia/{id}", get(contents_shown::staff_news))
+        .route("/equipe/pagina/{id}", get(contents_shown::staff_page))
+        .route("/news", get(contents_shown::opac_news_list))
+        .route("/news/{id}", get(contents_shown::opac_news))
+        .route("/page/{id}", get(contents_shown::opac_page))
 }
 
 /// The records as files: MARC, BIBFRAME and the citation formats, for the staff and the

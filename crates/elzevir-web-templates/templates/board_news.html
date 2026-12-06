@@ -1,0 +1,9 @@
+{# The news on a home's board (docs/specs/interface/news-and-pages.md, items 11 and 15). #}
+{% for item in news %}
+  <article class="postit {{ item.color }} postit-news">
+    <p class="note-top"><span>{{ t.get("board-kind-news") }}</span></p>
+    <h3 class="note-title">{{ item.title }}</h3>
+    {% if !item.excerpt.is_empty() %}<p class="note-text">{{ item.excerpt }}</p>{% endif %}
+    <p class="postit-meta"><span>{{ item.day }}</span><span class="note-links">{% if let Some(edit) = item.edit %}<a class="note-mini" href="{{ edit }}">{{ t.get("board-edit") }}<span class="visually-hidden">: {{ item.title }}</span></a>{% endif %}<a class="note-mini" href="{{ item.read }}">{{ t.get("board-news-read") }}<span class="visually-hidden">: {{ item.title }}</span></a></span></p>
+  </article>
+{% endfor %}

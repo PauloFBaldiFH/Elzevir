@@ -136,6 +136,64 @@ fn safe_link(url: &str) -> bool {
                 })
 }
 
+/// The first words of `text` as plain text, up to `max_chars` characters, for a news
+/// item on the board (spec, item 11): Markdown marks go, links and images leave their
+/// text, blocks run on with a space, and a cut text ends at a word with "…".
+#[must_use]
+pub fn markdown_excerpt(text: &str, max_chars: usize) -> String {
+    let mut plain = String::new();
+    for event in Parser::new_ext(text, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH) {
+        match event {
+            Event::Text(words)
+            | Event::Code(words)
+            | Event::Html(words)
+            | Event::InlineHtml(words)
+            | Event::InlineMath(words)
+            | Event::DisplayMath(words) => plain.push_str(&words),
+            Event::SoftBreak
+            | Event::HardBreak
+            | Event::Rule
+            | Event::End(
+                TagEnd::Paragraph
+                | TagEnd::Heading(_)
+                | TagEnd::Item
+                | TagEnd::BlockQuote(_)
+                | TagEnd::CodeBlock
+                | TagEnd::HtmlBlock
+                | TagEnd::List(_)
+                | TagEnd::TableHead
+                | TagEnd::TableRow
+                | TagEnd::TableCell,
+            ) => plain.push(' '),
+            _ => {}
+        }
+    }
+    let words: Vec<&str> = plain.split_whitespace().collect();
+    let whole = words.join(" ");
+    if whole.chars().count() <= max_chars {
+        return whole;
+    }
+    // Room for the "…" that marks the cut.
+    let room = max_chars.saturating_sub(1);
+    let mut cut = String::new();
+    for word in words {
+        let needed = cut.chars().count() + usize::from(!cut.is_empty()) + word.chars().count();
+        if needed > room {
+            break;
+        }
+        if !cut.is_empty() {
+            cut.push(' ');
+        }
+        cut.push_str(word);
+    }
+    if cut.is_empty() {
+        // One word longer than the room: cut inside it.
+        cut = whole.chars().take(room).collect();
+    }
+    let cut = cut.trim_end_matches([',', ';', ':', '.', '-']);
+    format!("{cut}…")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -205,5 +263,28 @@ mod tests {
             markdown_html("![Pixel](data:image/png;base64,AAAA)"),
             "<p>Pixel</p>\n"
         );
+    }
+
+    #[test]
+    fn an_excerpt_is_plain_text_cut_at_a_word() {
+        assert_eq!(
+            markdown_excerpt("## Prazos\n\n- **14** dias\n- [Regras](/page/1) e `x`", 280),
+            "Prazos 14 dias Regras e x"
+        );
+        assert_eq!(markdown_excerpt("<b>oi</b>", 280), "<b>oi</b>");
+        assert_eq!(
+            markdown_excerpt("**Fechados**, *hoje*.", 280),
+            "Fechados, hoje."
+        );
+        let long = "palavra ".repeat(100);
+        let cut = markdown_excerpt(&long, 280);
+        assert!(cut.chars().count() <= 280, "{cut}");
+        assert!(cut.ends_with("palavra…"), "{cut}");
+        assert_eq!(markdown_excerpt("um, dois, três", 10), "um, dois…");
+        assert_eq!(
+            markdown_excerpt(&"a".repeat(20), 10),
+            format!("{}…", "a".repeat(9))
+        );
+        assert_eq!(markdown_excerpt("", 280), "");
     }
 }

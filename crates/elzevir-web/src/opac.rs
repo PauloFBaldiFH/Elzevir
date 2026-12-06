@@ -88,12 +88,15 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
         Ok(Ok(recent)) => recent,
         Ok(Err(_)) | Err(_) => Vec::new(),
     };
-    let notes = crate::board::opac_cards(&state).await;
+    let shown = crate::contents_shown::opac_home(&state, &headers).await;
+    let notes = crate::board::opac_cards(&state, shown.news.len()).await;
     let (panel, csrf) = crate::patron_login::panel(&state, &headers);
     let page = render(&OpacHome {
         repository: state.repository.is_some(),
         t: &state.inner.i18n,
         notes,
+        news: shown.news,
+        pages: shown.pages,
         recent: recent
             .into_iter()
             .map(|instance| RecentCard {

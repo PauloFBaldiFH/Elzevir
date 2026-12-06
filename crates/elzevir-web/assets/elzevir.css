@@ -1617,3 +1617,22 @@ main:has(.content-form) { max-width: 52rem; }
 .content-body th, .content-body td { border: 1px solid var(--elzevir-color-border); padding: 4px 8px; }
 .content-body blockquote { margin: 10px 0; padding: 2px 14px; border-left: 3px solid var(--elzevir-color-border-strong); color: var(--elzevir-color-muted); }
 .content-body pre { overflow-x: auto; padding: 8px 10px; border-radius: 8px; background: var(--elzevir-color-soft); }
+
+/* News on the boards and pages under them (docs/specs/interface/news-and-pages.md, items 11 to 15). */
+.note-title { margin: 0 0 6px; font-size: 1.02rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.postit-news .note-text { white-space: normal; }
+.postit-news .postit-meta { align-items: center; }
+.home-pages { margin-top: 22px; }
+.home-pages .eyebrow { margin: 0 0 8px; }
+.home-pages ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.home-pages a { display: block; padding: 8px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font-weight: 600; text-decoration: none; }
+.home-pages a:hover, .home-pages a:focus-visible { border-color: var(--elzevir-tone-catalog); }
+main:has(.content-reading) { max-width: 46rem; }
+.content-read .content-title { font-size: 1.7rem; line-height: 1.25; }
+.content-day { margin: -4px 0 14px; color: var(--elzevir-color-muted); font-size: 0.9rem; }
+.content-edit { margin-top: 18px; }
+.news-entry { padding: 18px 0; border-bottom: 1px solid var(--elzevir-color-border); }
+.news-entry:last-child { border-bottom: 0; }
+.news-entry .content-title { font-size: 1.3rem; }
+.note-links { display: flex; gap: 6px; }
+.note-links .note-mini { font-family: var(--elzevir-font); }

@@ -5,6 +5,7 @@
 use std::cmp::Ordering;
 
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::PatronId;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -13,6 +14,12 @@ use crate::staff::StaffId;
 
 /// Most contents an institution keeps (spec, item 5).
 pub const MAX_CONTENTS: usize = 5_000;
+
+/// Most news the board of a home shows (spec, items 11 and 15).
+pub const BOARD_NEWS: usize = 6;
+
+/// Most characters of a news item's excerpt on the board (spec, item 11).
+pub const EXCERPT_CHARS: usize = 280;
 
 /// Most characters of a title (spec, item 2).
 pub const MAX_TITLE_CHARS: usize = 250;
@@ -427,6 +434,40 @@ pub enum ContentError {
     Unavailable(String),
 }
 
+/// Who reads the contents (spec, items 11 to 15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ContentReader {
+    /// A staff member, who sees the staff contents of every branch.
+    Staff,
+    /// The OPAC; a signed-in patron also sees the contents of their home branch.
+    Opac {
+        /// The signed-in patron, if any.
+        patron: Option<PatronId>,
+    },
+}
+
+impl ContentReader {
+    /// The audiences this reader sees: a content for both is seen by both.
+    #[must_use]
+    pub const fn audiences(self) -> [ContentAudience; 2] {
+        match self {
+            Self::Staff => [ContentAudience::Staff, ContentAudience::Both],
+            Self::Opac { .. } => [ContentAudience::Opac, ContentAudience::Both],
+        }
+    }
+}
+
+impl Content {
+    /// Whether a reader sees it on `today`: a page always, a news item between its
+    /// publication and its expiry, both included.
+    ///
+    /// Koha: `Koha::AdditionalContents::search_for_display`
+    #[must_use]
+    pub fn shown(&self, today: Date) -> bool {
+        self.draft.dates.status(today) == ContentStatus::Published
+    }
+}
+
 /// The news and pages of the institution.
 pub trait ContentLibrary: Send + Sync {
     /// Every content, in [`display_order`].
@@ -440,6 +481,14 @@ pub trait ContentLibrary: Send + Sync {
     /// # Errors
     /// [`ContentError::Unavailable`] when storage fails.
     fn content(&self, id: ContentId) -> Result<Option<Content>, ContentError>;
+
+    /// The news and pages `reader` sees on `today`, in [`display_order`]: their audience
+    /// fits the reader, their branch is every branch, the patron's home branch or, for the
+    /// staff, any branch, and [`Content::shown`] holds.
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn visible(&self, reader: ContentReader, today: Date) -> Result<Vec<Content>, ContentError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///
@@ -572,5 +621,21 @@ mod tests {
         assert!(ContentAudience::Both.on_opac() && ContentAudience::Both.on_staff());
         assert!(!ContentAudience::Staff.on_opac() && !ContentAudience::Opac.on_staff());
         assert_eq!(ContentKind::from_name("slip"), None);
+    }
+
+    #[test]
+    fn a_reader_sees_its_audiences_and_contents_in_their_days() {
+        assert_eq!(
+            ContentReader::Staff.audiences(),
+            [ContentAudience::Staff, ContentAudience::Both]
+        );
+        let opac = ContentReader::Opac { patron: None }.audiences();
+        assert!(opac.iter().all(|audience| audience.on_opac()));
+        let day = date(2026, 12, 5);
+        let last_day = content(1, ContentDates::news(day, Some(day)).unwrap(), "x", None);
+        assert!(last_day.shown(day));
+        assert!(!last_day.shown(day.tomorrow().unwrap()));
+        assert!(!last_day.shown(day.yesterday().unwrap()));
+        assert!(content(2, ContentDates::Page, "x", None).shown(day));
     }
 }

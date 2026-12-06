@@ -43,9 +43,9 @@ The library publishes news (dated announcements, such as a holiday closing or a 
 
 11. **On the noticeboard.** Published news are shown on the home page's noticeboard ([noticeboard.md](noticeboard.md)), as notes of their own, before the library's notes. A news note has the "News" type, its title, its publication day and the first 280 characters of its text as plain text (Markdown marks removed, cut at a word, with "…" when cut), and "Read" opens the whole news item. It never shows the author. On the OPAC, the board shows up to 6 published news whose audience includes the OPAC, in the order of item 16, then its OPAC notes as before; "All news" beside the board's title opens `/news` when there is at least one. The fixed welcome note appears only when there are neither news nor notes. News are written in their own form (items 1 to 8), never through the note form, and the board's limit of 50 notes does not count them.
 12. **Branch.** A news item or page of one branch is shown only to a signed-in patron of that branch (their home branch). A content for every branch is shown to everyone. This is Koha's rule with `OPAC_BRANCH_DEFAULT` unset.
-13. **News pages.** `GET /news` lists every published OPAC news item for the reader (items 11 and 12), with its whole text. `GET /news/{id}` shows one. A news item that is scheduled, expired, for the staff only or for another branch gives 404.
-14. **OPAC pages.** `GET /page/{id}` shows a page whose audience includes the OPAC, for the reader's branch (item 12); otherwise 404. The OPAC footer links every page the reader can see, in the order of item 16.
-15. **Staff.** The staff home's noticeboard shows, before the notes, up to 6 published news whose audience includes the staff interface, as in item 11, whatever the staff member's branch; "Read" opens `GET /equipe/noticia/{id}`, and "Edit" opens the news form for whoever has the news and pages permission. `GET /equipe/pagina/{id}` shows a page whose audience includes the staff interface, to every staff member, whatever their branch.
+13. **News pages.** `GET /news` lists every published OPAC news item the reader may see (items 11 and 12), with its whole text. `GET /news/{id}` shows one. A news item that is scheduled, expired, for the staff only or for another branch gives 404.
+14. **OPAC pages.** `GET /page/{id}` shows a page whose audience includes the OPAC, for the reader's branch (item 12); otherwise 404. Under the board, the OPAC home links every page the reader may see, in the order of item 16; with none, the list is left out. Elzevir's OPAC has no footer, so the home is where pages are found.
+15. **Staff.** The staff home's noticeboard shows, before the notes, up to 6 published news whose audience includes the staff interface, as in item 11, whatever the staff member's branch; "Read" opens `GET /equipe/noticia/{id}`, and "Edit" opens the news form for whoever has the news and pages permission. Under the board, the staff home links every page whose audience includes the staff interface. `GET /equipe/pagina/{id}` shows such a page to every staff member, whatever their branch. Both staff pages give 404 for what the staff home would not show.
 16. **Order.** Contents with a position come first, by position; then the rest. Within each group, news go from the latest publication day to the earliest, pages by title; equal ones by their number, the latest first. This is Koha's order (`number`, then `published_on` descending).
 
 ### Images (part c)
@@ -73,6 +73,8 @@ The library publishes news (dated announcements, such as a holiday closing or a 
 7. Removing a content that someone else removed first gives 404.
 8. An image of 5 MiB and one byte, a text file renamed `.png`, and an SVG are refused with the reason.
 9. The switch of a dump without `additional_contents` (Koha older than 24.05) reports zero rows and does not fail.
+10. A news text of 1,000 characters shows on the board as its first words up to 280 characters, ending in "…"; one of 280 characters or fewer shows whole, without it. Markdown marks, links and images leave only their text in the excerpt.
+11. A seventh published OPAC news item is not on the board but is on `/news`.
 
 ## 3. Origin in Koha
 

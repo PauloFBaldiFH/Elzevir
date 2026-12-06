@@ -10,11 +10,12 @@ use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::contents::{
     ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError, ContentId,
-    ContentLibrary, ContentOutput, ContentRefusal, ContentText, ContentTitle, MAX_CONTENTS,
-    Position,
+    ContentLibrary, ContentOutput, ContentReader, ContentRefusal, ContentText, ContentTitle,
+    MAX_CONTENTS, Position,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::PatronId;
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::Timestamp;
 use jiff::civil::date;
@@ -205,4 +206,77 @@ fn the_database_refuses_days_on_a_page_and_a_news_item_without_its_day() {
         );
         assert!(inserted.is_err(), "{kind}");
     }
+}
+
+/// A fictional patron of `branch`.
+fn patron(db: &rusqlite::Connection, branch: BranchId) -> PatronId {
+    db.execute(
+        "INSERT OR IGNORE INTO patron_categories (id, name, enrolment_months) VALUES (1, 'Leitor', 12)",
+        [],
+    )
+    .unwrap();
+    db.execute(
+        "INSERT INTO patrons (cardnumber, surname, branch_id, category_id, enrolled, expires)
+         VALUES (?1, 'Silva', ?2, 1, '2026-01-01', '2027-01-01')",
+        rusqlite::params![format!("card-{}", branch.0), branch.0],
+    )
+    .unwrap();
+    PatronId(db.last_insert_rowid())
+}
+
+fn titles(store: &ElzevirStore, reader: ContentReader, day: i8) -> Vec<String> {
+    store
+        .visible(reader, date(2026, 12, day))
+        .unwrap()
+        .into_iter()
+        .map(|content| content.draft.title.as_str().to_owned())
+        .collect()
+}
+
+#[test]
+fn each_reader_sees_its_audience_its_branch_and_what_is_published() {
+    let (_dir, store, db) = institution();
+    let central = branch(&store, "Biblioteca Central");
+    let district = branch(&store, "Biblioteca do Bairro");
+    let mut everyone = draft("Recesso", news(5));
+    everyone.audience = ContentAudience::Both;
+    create(&store, everyone).unwrap();
+    let mut local = draft("Feira no Bairro", news(1));
+    local.branch = Some(district);
+    create(&store, local).unwrap();
+    let mut staff = draft("Inventário", news(1));
+    staff.audience = ContentAudience::Staff;
+    staff.branch = Some(central);
+    create(&store, staff).unwrap();
+    create(&store, draft("Regras", ContentDates::Page)).unwrap();
+    let ended = ContentDates::news(date(2026, 11, 1), Some(date(2026, 11, 30))).unwrap();
+    create(&store, draft("Novembro", ended)).unwrap();
+
+    let anyone = ContentReader::Opac { patron: None };
+    assert_eq!(titles(&store, anyone, 5), ["Recesso", "Regras"]);
+    // Scheduled until the 5th, expired after the 31st (spec, edge case 2).
+    assert_eq!(titles(&store, anyone, 4), ["Regras"]);
+    assert_eq!(titles(&store, anyone, 31), ["Recesso", "Regras"]);
+    let district_reader = ContentReader::Opac {
+        patron: Some(patron(&db, district)),
+    };
+    assert_eq!(
+        titles(&store, district_reader, 5),
+        ["Recesso", "Feira no Bairro", "Regras"]
+    );
+    // A patron of another branch does not see the district's news (edge case 6).
+    let central_reader = ContentReader::Opac {
+        patron: Some(patron(&db, central)),
+    };
+    assert_eq!(titles(&store, central_reader, 5), ["Recesso", "Regras"]);
+    // The staff see their contents of every branch, and none for the OPAC only.
+    assert_eq!(
+        titles(&store, ContentReader::Staff, 5),
+        ["Recesso", "Inventário"]
+    );
+    // A patron who is gone sees only the contents for every branch.
+    let gone = ContentReader::Opac {
+        patron: Some(PatronId(999)),
+    };
+    assert_eq!(titles(&store, gone, 5), ["Recesso", "Regras"]);
 }

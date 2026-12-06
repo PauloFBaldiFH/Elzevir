@@ -1,0 +1,15 @@
+{# docs/specs/interface/news-and-pages.md, item 13. #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("content-all-news") }}{% endblock %}
+{% block content %}
+<div class="content-reading">
+<p class="contents-back"><a href="/">{{ t.get("content-back-home") }}</a></p>
+<h1>{{ t.get("content-all-news") }}</h1>
+{% if news.is_empty() %}<p class="muted">{{ t.get("content-no-news") }}</p>{% endif %}
+{% for item in news %}<article class="content-body content-read news-entry">
+  <h2 class="content-title"><a href="{{ item.url }}">{{ item.title }}</a></h2>
+  {% if let Some(day) = item.day %}<p class="content-day">{{ t.get_with("content-published-on", "day", day) }}</p>{% endif %}
+  {{ item.html|safe }}
+</article>{% endfor %}
+</div>
+{% endblock %}
