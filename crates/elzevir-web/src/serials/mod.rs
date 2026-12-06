@@ -3,6 +3,7 @@
 //! (docs/specs/serials/frequencies-and-patterns.md, items 13 to 19): what both lists share.
 
 pub(crate) mod frequencies;
+mod pattern_parts;
 pub(crate) mod patterns;
 
 use std::sync::Arc;
@@ -55,14 +56,14 @@ impl Kind {
                 intro: "serial-frequencies-intro",
                 none: "serial-frequencies-none",
                 new: "serial-frequency-new",
-                rule: "serial-field-rule",
+                rule: Some("serial-field-rule"),
             },
             Self::Patterns => SerialListKeys {
                 title: "serial-patterns-title",
                 intro: "serial-patterns-intro",
                 none: "serial-patterns-none",
                 new: "serial-pattern-new",
-                rule: "serial-field-formula",
+                rule: None,
             },
         }
     }

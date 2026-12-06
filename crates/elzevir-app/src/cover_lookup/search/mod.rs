@@ -57,7 +57,7 @@ impl SearchKey {
 /// A heading's name as a person writes it: "Assis, Machado de, 1839-1908" becomes
 /// "Machado de Assis". The parts after the second comma (dates, numbers) are dropped; a
 /// heading without a comma, such as a body's name, stays as it is.
-fn person_name(heading: &str) -> String {
+pub(crate) fn person_name(heading: &str) -> String {
     let mut parts = heading.split(',').map(str::trim);
     let surname = parts.next().unwrap_or_default();
     match parts.next() {
@@ -72,7 +72,7 @@ fn person_name(heading: &str) -> String {
 
 /// The first year of a publication date, such as `[1998?]` or `c2019`: four digits from
 /// 1000 to 2999.
-fn year(date: &str) -> Option<String> {
+pub(crate) fn year(date: &str) -> Option<String> {
     let bytes = date.as_bytes();
     (0..bytes.len().saturating_sub(3)).find_map(|start| {
         let digits = bytes.get(start..start + 4)?;
@@ -154,7 +154,7 @@ pub struct Searched {
 
 /// `text` with every byte but ASCII letters, digits and spaces written as `%XX`, and spaces
 /// as `+`, for a query string.
-fn query_value(text: &str) -> String {
+pub(crate) fn query_value(text: &str) -> String {
     let mut encoded = String::with_capacity(text.len());
     for byte in text.bytes() {
         match byte {
@@ -291,7 +291,7 @@ pub fn internet_archive_search_url(key: &SearchKey) -> String {
 }
 
 /// The texts of a field the Archive gives as one string, a list of strings or a number.
-fn texts(value: Option<&serde_json::Value>) -> Vec<String> {
+pub(crate) fn texts(value: Option<&serde_json::Value>) -> Vec<String> {
     match value {
         Some(serde_json::Value::String(text)) => vec![text.clone()],
         Some(serde_json::Value::Number(number)) => vec![number.to_string()],
@@ -421,6 +421,8 @@ pub trait SearchCandidates: Send + Sync {
         limit: usize,
     ) -> Result<Vec<SearchCandidate>, crate::covers::CoverError>;
 }
+
+pub mod choices;
 
 #[cfg(test)]
 mod tests;

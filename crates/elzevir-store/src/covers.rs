@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::cover_lookup::CoverLink;
+use elzevir_app::cover_lookup::search::choices::ChoiceRecord;
 use elzevir_app::cover_sketch::CoverSketch;
 use elzevir_app::covers::{
     ArchiveIdentifier, CoverCommand, CoverError, CoverFile, CoverFormat, CoverId, CoverLibrary,
@@ -316,6 +317,34 @@ impl CoverLibrary for ElzevirStore {
                 Ok(kept.and_then(|(source, address, sketch)| {
                     Some(CoverLink::stored(&source, &address)?.with_sketch(stored_sketch(sketch)))
                 }))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
+    fn choice_record(&self, instance: InstanceId) -> Result<Option<ChoiceRecord>, CoverError> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT instances.title,
+                            (SELECT agents.heading FROM contributions
+                             JOIN agents ON agents.id = contributions.agent_id
+                             WHERE contributions.work_id = instances.work_id
+                               AND contributions.is_primary = 1
+                             ORDER BY contributions.position LIMIT 1),
+                            instances.publisher, instances.date
+                     FROM instances WHERE instances.id = ?1",
+                    params![instance.0],
+                    |row| {
+                        Ok(ChoiceRecord {
+                            instance,
+                            title: row.get(0)?,
+                            author: row.get(1)?,
+                            publisher: row.get(2)?,
+                            date: row.get(3)?,
+                        })
+                    },
+                )
+                .optional()
             })
             .map_err(|error| unavailable(&error))
     }

@@ -224,8 +224,9 @@ pub enum BlockBranches {
     Every,
 }
 
-/// The kind of a content with what belongs to it: only news have days (spec, item 3),
-/// and only blocks a place (appearance.md, item 10).
+/// The kind of a content with what belongs to it: news have days (spec, item 3), pages a
+/// state, an optional window and where they are linked (page-builder.md, items 3 to 5),
+/// and blocks a place (appearance.md, item 10).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ContentDates {
     /// A news item, visible from `published` to `expires`, both included.
@@ -235,15 +236,83 @@ pub enum ContentDates {
         /// Last day it is visible; `None` never expires.
         expires: Option<Date>,
     },
-    /// A page, visible while it exists.
-    Page,
+    /// A page, visible while it is published and within its window.
+    Page {
+        /// Draft or published.
+        state: PageState,
+        /// First day it is visible, if any.
+        first: Option<Date>,
+        /// Last day it is visible, if any.
+        last: Option<Date>,
+        /// Where it is linked.
+        links: PageLinks,
+    },
     /// A home page block, shown in its place while it exists.
     Block(BlockPlace),
 }
 
-/// On a given day, whether a news item is shown (spec, item 4).
+/// Whether readers may see a page at all (page-builder.md, item 3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PageState {
+    /// Seen only by the editors.
+    Draft,
+    /// Seen by readers within its window.
+    Published,
+}
+
+impl PageState {
+    /// The stored name.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Draft => "draft",
+            Self::Published => "published",
+        }
+    }
+
+    /// The state stored as `name`.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        [Self::Draft, Self::Published]
+            .into_iter()
+            .find(|state| state.as_str() == name)
+    }
+}
+
+/// Where a page is linked; with neither it is standalone (page-builder.md, item 5).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
+pub struct PageLinks {
+    /// Listed under the board of its interface's home.
+    pub home: bool,
+    /// Listed in the row of links at the foot of every OPAC page.
+    pub footer: bool,
+}
+
+impl PageLinks {
+    /// Checks that a page shown on `audience`, for `branch`, may be linked this way: the
+    /// footer is drawn the same for every OPAC reader, so only an OPAC page for every
+    /// branch goes there (page-builder.md, item 5).
+    ///
+    /// # Errors
+    /// [`ContentFieldError::FooterPage`] otherwise.
+    pub fn takes(
+        self,
+        audience: ContentAudience,
+        branch: Option<BranchId>,
+    ) -> Result<(), ContentFieldError> {
+        if self.footer && (!audience.on_opac() || branch.is_some()) {
+            return Err(ContentFieldError::FooterPage);
+        }
+        Ok(())
+    }
+}
+
+/// On a given day, whether a news item or a page is shown (spec, item 4;
+/// page-builder.md, item 4).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ContentStatus {
+    /// A page not published.
+    Draft,
     /// Its publication day has not come.
     Scheduled,
     /// Shown.
@@ -265,30 +334,90 @@ impl ContentDates {
         Ok(Self::News { published, expires })
     }
 
+    /// A page's state, window and links.
+    ///
+    /// # Errors
+    /// [`ContentFieldError::ExpiresBeforePublished`] when its last day comes before its
+    /// first.
+    pub fn page(
+        state: PageState,
+        first: Option<Date>,
+        last: Option<Date>,
+        links: PageLinks,
+    ) -> Result<Self, ContentFieldError> {
+        if let (Some(first), Some(last)) = (first, last)
+            && last < first
+        {
+            return Err(ContentFieldError::ExpiresBeforePublished);
+        }
+        Ok(Self::Page {
+            state,
+            first,
+            last,
+            links,
+        })
+    }
+
+    /// A page as every page written before drafts were (page-builder.md, items 6 and
+    /// 36): published, with no window, in its home's list.
+    #[must_use]
+    pub const fn listed_page() -> Self {
+        Self::Page {
+            state: PageState::Published,
+            first: None,
+            last: None,
+            links: PageLinks {
+                home: true,
+                footer: false,
+            },
+        }
+    }
+
     /// Its kind.
     #[must_use]
     pub const fn kind(self) -> ContentKind {
         match self {
             Self::News { .. } => ContentKind::News,
-            Self::Page => ContentKind::Page,
+            Self::Page { .. } => ContentKind::Page,
             Self::Block(_) => ContentKind::Block,
         }
     }
 
-    /// Whether it is shown on `today`, the library's calendar day.
+    /// Whether it is shown on `today`, the library's calendar day: a page's window works
+    /// as a news item's days (page-builder.md, item 4).
     ///
     /// Koha: `Koha::AdditionalContents::get_public_query_search_params` (`published_on`
     /// up to today, `expirationdate` empty or from today) and
     /// `Koha::AdditionalContent::is_expired`.
     #[must_use]
     pub fn status(self, today: Date) -> ContentStatus {
-        match self {
-            Self::News { published, .. } if published > today => ContentStatus::Scheduled,
-            Self::News {
-                expires: Some(expires),
+        let (first, last) = match self {
+            Self::News { published, expires } => (Some(published), expires),
+            Self::Page {
+                state: PageState::Draft,
                 ..
-            } if expires < today => ContentStatus::Expired,
-            Self::News { .. } | Self::Page | Self::Block(_) => ContentStatus::Published,
+            } => return ContentStatus::Draft,
+            Self::Page { first, last, .. } => (first, last),
+            Self::Block(_) => (None, None),
+        };
+        if first.is_some_and(|first| first > today) {
+            ContentStatus::Scheduled
+        } else if last.is_some_and(|last| last < today) {
+            ContentStatus::Expired
+        } else {
+            ContentStatus::Published
+        }
+    }
+
+    /// Where a page is linked; news and blocks are linked nowhere.
+    #[must_use]
+    pub const fn links(self) -> PageLinks {
+        match self {
+            Self::Page { links, .. } => links,
+            Self::News { .. } | Self::Block(_) => PageLinks {
+                home: false,
+                footer: false,
+            },
         }
     }
 }
@@ -314,9 +443,14 @@ pub enum ContentFieldError {
     /// The position is not from 1 to [`MAX_POSITION`].
     #[error("the position is not from 1 to {MAX_POSITION}")]
     Position,
-    /// The expiry day comes before the publication day.
-    #[error("the news item would expire before it is published")]
+    /// The expiry day comes before the publication day, or a page's last day before its
+    /// first.
+    #[error("the last day comes before the first")]
     ExpiresBeforePublished,
+    /// A page for the staff, or for one branch, in the footer links, which every OPAC
+    /// reader sees (page-builder.md, item 5).
+    #[error("only an OPAC page for every branch goes in the footer links")]
+    FooterPage,
     /// A block of one branch at a place that shows only blocks for every branch.
     #[error("this place shows only blocks for every branch")]
     BlockBranch,
@@ -441,7 +575,7 @@ impl ContentDraft {
     pub const fn shown_on(&self) -> ContentAudience {
         match self.dates {
             ContentDates::Block(place) => place.audience(),
-            ContentDates::News { .. } | ContentDates::Page => self.audience,
+            ContentDates::News { .. } | ContentDates::Page { .. } => self.audience,
         }
     }
 }
@@ -476,6 +610,16 @@ pub enum ContentCommand {
         author: StaffId,
         /// When.
         at: Timestamp,
+    },
+    /// A page published or returned to draft, changing nothing else (page-builder.md,
+    /// item 7).
+    SetPageState {
+        /// The page.
+        id: ContentId,
+        /// The version the person saw.
+        row_version: i64,
+        /// Its new state.
+        state: PageState,
     },
     /// A content taken down.
     Remove {
@@ -515,6 +659,14 @@ impl ContentCommand {
     pub const fn kind(&self) -> &'static str {
         match self {
             Self::Create { .. } | Self::Update { .. } => "content.save",
+            Self::SetPageState {
+                state: PageState::Published,
+                ..
+            } => "content.publish",
+            Self::SetPageState {
+                state: PageState::Draft,
+                ..
+            } => "content.unpublish",
             Self::Remove { .. } => "content.remove",
             Self::AddImage { .. } => "content.image",
             Self::ForgetImages { .. } => "content.forget_images",
@@ -602,7 +754,7 @@ pub fn display_order(left: &Content, right: &Content) -> Ordering {
             (ContentDates::News { published: a, .. }, ContentDates::News { published: b, .. }) => {
                 b.cmp(&a)
             }
-            (ContentDates::Page, ContentDates::Page) => left
+            (ContentDates::Page { .. }, ContentDates::Page { .. }) => left
                 .draft
                 .title
                 .as_str()
@@ -619,7 +771,7 @@ pub fn display_order(left: &Content, right: &Content) -> Ordering {
 const fn kind_rank(dates: ContentDates) -> u8 {
     match dates {
         ContentDates::News { .. } => 0,
-        ContentDates::Page => 1,
+        ContentDates::Page { .. } => 1,
         ContentDates::Block(_) => 2,
     }
 }
@@ -795,7 +947,7 @@ mod tests {
         let lasting = ContentDates::news(date(2026, 12, 5), None).unwrap();
         assert_eq!(lasting.status(date(2099, 1, 1)), ContentStatus::Published);
         assert_eq!(
-            ContentDates::Page.status(date(2000, 1, 1)),
+            ContentDates::listed_page().status(date(2000, 1, 1)),
             ContentStatus::Published
         );
         assert_eq!(
@@ -838,11 +990,92 @@ mod tests {
         // Equal news keep the order they were written in, as on the oracle.
         assert_eq!(ids, [4, 3, 2, 5, 1]);
         let mut pages = [
-            content(1, ContentDates::Page, "rules", None),
-            content(2, ContentDates::Page, "Hours", None),
+            content(1, ContentDates::listed_page(), "rules", None),
+            content(2, ContentDates::listed_page(), "Hours", None),
         ];
         pages.sort_by(display_order);
         assert_eq!(pages[0].id, ContentId(2));
+    }
+
+    #[test]
+    fn a_page_shows_only_published_and_within_its_window() {
+        let links = PageLinks::default();
+        let page = |state, first, last| ContentDates::page(state, first, last, links).unwrap();
+        let window = (Some(date(2026, 12, 5)), Some(date(2026, 12, 10)));
+        let draft = page(PageState::Draft, window.0, window.1);
+        assert_eq!(draft.status(date(2026, 12, 7)), ContentStatus::Draft);
+        let published = page(PageState::Published, window.0, window.1);
+        assert_eq!(
+            published.status(date(2026, 12, 4)),
+            ContentStatus::Scheduled
+        );
+        assert_eq!(
+            published.status(date(2026, 12, 5)),
+            ContentStatus::Published
+        );
+        assert_eq!(
+            published.status(date(2026, 12, 10)),
+            ContentStatus::Published
+        );
+        assert_eq!(published.status(date(2026, 12, 11)), ContentStatus::Expired);
+        let open = page(PageState::Published, None, None);
+        assert_eq!(open.status(date(1999, 1, 1)), ContentStatus::Published);
+        let from = page(PageState::Published, window.0, None);
+        assert_eq!(from.status(date(2099, 1, 1)), ContentStatus::Published);
+        let until = page(PageState::Published, None, window.1);
+        assert_eq!(until.status(date(1999, 1, 1)), ContentStatus::Published);
+        // One day is a window too; a last day before the first is refused.
+        assert!(ContentDates::page(PageState::Published, window.0, window.0, links).is_ok());
+        assert_eq!(
+            ContentDates::page(PageState::Draft, window.1, window.0, links),
+            Err(ContentFieldError::ExpiresBeforePublished)
+        );
+        assert!(ContentDates::listed_page().links().home);
+        assert_eq!(
+            ContentDates::news(date(2026, 1, 1), None).unwrap().links(),
+            PageLinks::default()
+        );
+        for state in [PageState::Draft, PageState::Published] {
+            assert_eq!(PageState::from_name(state.as_str()), Some(state));
+        }
+        assert_eq!(PageState::from_name("hidden"), None);
+    }
+
+    #[test]
+    fn only_an_opac_page_for_every_branch_goes_in_the_footer() {
+        let footer = PageLinks {
+            home: false,
+            footer: true,
+        };
+        assert!(footer.takes(ContentAudience::Opac, None).is_ok());
+        assert!(footer.takes(ContentAudience::Both, None).is_ok());
+        assert_eq!(
+            footer.takes(ContentAudience::Staff, None),
+            Err(ContentFieldError::FooterPage)
+        );
+        assert_eq!(
+            footer.takes(ContentAudience::Opac, Some(BranchId(1))),
+            Err(ContentFieldError::FooterPage)
+        );
+        let home = PageLinks {
+            home: true,
+            footer: false,
+        };
+        assert!(
+            home.takes(ContentAudience::Staff, Some(BranchId(1)))
+                .is_ok()
+        );
+    }
+
+    #[test]
+    fn publishing_and_returning_to_draft_are_audited_apart() {
+        let command = |state| ContentCommand::SetPageState {
+            id: ContentId(1),
+            row_version: 1,
+            state,
+        };
+        assert_eq!(command(PageState::Published).kind(), "content.publish");
+        assert_eq!(command(PageState::Draft).kind(), "content.unpublish");
     }
 
     #[test]
@@ -921,6 +1154,6 @@ mod tests {
         assert!(last_day.shown(day));
         assert!(!last_day.shown(day.tomorrow().unwrap()));
         assert!(!last_day.shown(day.yesterday().unwrap()));
-        assert!(content(2, ContentDates::Page, "x", None).shown(day));
+        assert!(content(2, ContentDates::listed_page(), "x", None).shown(day));
     }
 }

@@ -171,12 +171,14 @@ const NEW_ENTRIES: [LinkEntry; 5] = [
         None,
         any_staff,
     ),
+    // A deposit belongs to an Instance without one, so the entry opens the catalog with a
+    // notice (deposit.md, stage 5, item 17).
     link(
         "bar-new-repository",
         "mod-repositories",
         "catalog",
-        None,
-        any_staff,
+        Some("/equipe/acervo?novo=deposito"),
+        repository_staff,
     ),
     link(
         "bar-new-subscription",
@@ -252,7 +254,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 17] = [
+const TOOLS: [LinkEntry; 18] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -359,8 +361,15 @@ const TOOLS: [LinkEntry; 17] = [
         sets_serials,
     ),
     link(
+        "tool-suggestion-new",
+        "mod-acquisitions",
+        "circulation",
+        Some("/equipe/aquisicao/sugestoes/nova"),
+        works_suggestions,
+    ),
+    link(
         "tool-suggestion-reasons",
-        "mod-serials",
+        "mod-acquisitions",
         "circulation",
         Some("/equipe/aquisicao/motivos"),
         works_suggestions,
@@ -418,7 +427,8 @@ fn writes_contents(state: &AppState, session: &ActiveSession) -> bool {
     state.contents.is_some() && session.identity.can(Permission::NewsAndPages)
 }
 
-fn works_suggestions(state: &AppState, session: &ActiveSession) -> bool {
+/// Whether the operator may work the purchase suggestions (suggestions.md, item 23).
+pub(crate) fn works_suggestions(state: &AppState, session: &ActiveSession) -> bool {
     state.suggestions.is_some() && session.identity.can(Permission::PurchaseSuggestions)
 }
 

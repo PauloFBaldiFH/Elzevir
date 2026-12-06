@@ -155,3 +155,33 @@ pub struct OpacSuggestions<'a> {
     /// The suggestions, newest first.
     pub rows: Vec<OwnSuggestionRow>,
 }
+
+/// `GET /equipe/aquisicao/sugestoes/nova`: a suggestion for a patron or for the library
+/// itself (item 12).
+#[derive(Template)]
+#[template(path = "staff_suggestion_form.html")]
+pub struct StaffSuggestionForm<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last send did.
+    pub notice: Option<Notice>,
+    /// The card number as typed or filled in from the patron's record.
+    pub card: String,
+    /// The patron the card names, with a link to their record.
+    pub holder: Option<SuggestionHolder>,
+    /// Every field.
+    pub inputs: Vec<SuggestionInput>,
+    /// The record found in the catalog, offered before sending anyway.
+    pub duplicate: Option<SuggestionDuplicate>,
+}
+
+/// The patron a staff suggestion is for (item 12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionHolder {
+    /// The name, as the staff pages show it.
+    pub name: String,
+    /// The patron's record.
+    pub url: String,
+}

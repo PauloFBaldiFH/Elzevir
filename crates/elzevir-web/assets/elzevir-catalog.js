@@ -371,6 +371,8 @@ document.addEventListener("keydown", (event) => {
   }
   // A dialog closes itself on Esc; the canvas behind it stays as it was.
   if (event.key === "Escape" && document.querySelector("dialog[open]")) return;
+  // A file shown in a "Digital files" card closes before the focus is left.
+  if (event.key === "Escape" && closeCardViewer()) return;
   if (event.key === "Escape") {
     const creating = newPanel()?.querySelector(".record-form");
     if (creating) {
@@ -2765,4 +2767,53 @@ document.addEventListener("input", (event) => {
   const name = field.value.trim();
   link.hidden = !isLink(name);
   if (!link.hidden) link.href = name;
+});
+
+// The viewer inside a "Digital files" card (deposit.md, stage 5, item 16): "View" shows a
+// PDF in a frame for the browser's own viewer, or an image, in the card itself, which grows
+// like the item grid. Esc closes it before anything else. Without this script the link
+// opens the file in a new tab.
+let cardViewerLink = null;
+function closeCardViewer() {
+  const card = document.querySelector(".digital-card.viewing");
+  if (!card) return false;
+  card.classList.remove("viewing");
+  const viewer = card.querySelector(".digital-viewer");
+  if (viewer instanceof HTMLElement) {
+    viewer.hidden = true;
+    // A closed viewer lets go of the file, so a long PDF stops loading.
+    viewer.querySelector(".digital-viewer-body")?.replaceChildren();
+  }
+  if (cardViewerLink?.isConnected) cardViewerLink.focus();
+  cardViewerLink = null;
+  return true;
+}
+document.addEventListener("click", (event) => {
+  const target = event.target instanceof Element ? event.target : null;
+  if (!target) return;
+  if (target.closest("[data-card-viewer-close]")) {
+    closeCardViewer();
+    return;
+  }
+  const link = target.closest("a[data-card-viewer]");
+  if (!(link instanceof HTMLAnchorElement) || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const card = link.closest(".digital-card");
+  const viewer = card?.querySelector(".digital-viewer");
+  const body = viewer?.querySelector(".digital-viewer-body");
+  if (!card || !(viewer instanceof HTMLElement) || !body) return;
+  event.preventDefault();
+  closeCardViewer();
+  const label = link.dataset.label ?? "";
+  const shown = document.createElement(link.dataset.cardViewer === "image" ? "img" : "iframe");
+  shown.setAttribute("src", link.getAttribute("href") ?? link.href);
+  if (shown instanceof HTMLImageElement) shown.alt = label;
+  else shown.title = label;
+  const title = viewer.querySelector(".digital-viewer-title");
+  if (title) title.textContent = label;
+  body.replaceChildren(shown);
+  viewer.hidden = false;
+  card.classList.add("viewing");
+  cardViewerLink = link;
+  const close = viewer.querySelector("[data-card-viewer-close]");
+  if (close instanceof HTMLElement) close.focus();
 });

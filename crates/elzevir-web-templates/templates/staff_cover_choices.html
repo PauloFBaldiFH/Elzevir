@@ -1,0 +1,26 @@
+{# "Look for covers" (covers.md, item 33): pictures found by title and contributor, each with a plain form that keeps it. #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get("covers-look-title") }}{% endblock %}
+{% block content %}
+<div class="contents-admin covers-admin">
+<p class="contents-back"><a href="/equipe/acervo/instancia/{{ instance }}/capas">{{ t.get("covers-look-back") }}</a></p>
+<h1>{{ t.get("covers-look-title") }}</h1>
+<p class="covers-record">{{ title }}</p>
+{% if let Some(message) = failed %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% else if choices.is_empty() %}<p class="muted">{{ t.get("covers-look-none") }}</p>{% else %}
+<p class="form-hint">{{ t.get("covers-look-hint") }}</p>
+<ul class="cover-choices">
+  {% for choice in choices %}<li class="cover-choice">
+    <img src="{{ choice.picture }}" alt="{{ t.get_with("covers-alt", "title", choice.title) }}" referrerpolicy="no-referrer" loading="lazy">
+    <strong>{{ choice.title }}</strong>
+    {% if !choice.detail.is_empty() %}<span>{{ choice.detail }}</span>{% endif %}
+    <span class="muted">{{ choice.source }}</span>
+    <form method="post" action="/equipe/acervo/instancia/{{ instance }}/capas/procurar">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="escolha" value="{{ choice.value }}">
+      <button type="submit" class="tool-btn">{{ t.get("covers-look-choose") }}</button>
+    </form>
+  </li>{% endfor %}
+</ul>{% endif %}
+</div>
+{% endblock %}

@@ -173,15 +173,6 @@ async fn download(
     ))
 }
 
-/// A staff download: the file attached and whole, as before stage 5.
-pub(super) fn download_response(
-    download: elzevir_app::repository::Download,
-    permit: OwnedSemaphorePermit,
-    method: &Method,
-) -> Response {
-    delivery::respond(download, permit, method, Delivery::Attachment, None)
-}
-
 pub(crate) fn stream(reader: io::Take<Box<dyn Read + Send>>, permit: OwnedSemaphorePermit) -> Body {
     // One blocking read per demand from the socket. Dropping the body releases its slot.
     Body::from_stream(futures_util::stream::try_unfold(

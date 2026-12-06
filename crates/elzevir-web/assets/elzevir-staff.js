@@ -368,26 +368,57 @@
   else start();
 })();
 // The numbering pattern form (docs/specs/serials/frequencies-and-patterns.md, item 18): the
-// formula under the builder follows the parts as they are typed and chosen. Without this
-// script it shows the formula as last saved or previewed.
+// buttons that add, move and remove parts, and every change to a field, ask the server
+// for the form again in the background and swap in its parts and its sample, so the page
+// keeps its place. Without this script the same buttons post the form and the page reloads.
 (() => {
   "use strict";
-  const compose = (builder) => {
-    let formula = "";
-    for (const part of builder.querySelectorAll(".serial-part")) {
-      const text = part.querySelector("[data-part-text]");
-      const value = part.querySelector("[data-part-value]");
-      formula += text instanceof HTMLInputElement ? text.value : "";
-      if (value instanceof HTMLSelectElement && value.value) formula += "{" + value.value + "}";
+  let pending = 0;
+  const refresh = async (form, intent, focusAdded) => {
+    const ticket = ++pending;
+    const body = new URLSearchParams();
+    for (const [name, value] of new FormData(form)) {
+      if (name !== "intent" && typeof value === "string") body.append(name, value);
     }
-    const tail = builder.querySelector("[data-part-tail]");
-    formula += tail instanceof HTMLInputElement ? tail.value : "";
-    const preview = builder.querySelector("[data-formula-preview]");
-    if (preview) preview.textContent = formula;
+    body.append("intent", intent);
+    let page;
+    try {
+      const response = await fetch(form.action, { method: "POST", body, credentials: "same-origin" });
+      if (!response.headers.get("content-type")?.startsWith("text/html")) return false;
+      page = new DOMParser().parseFromString(await response.text(), "text/html");
+    } catch {
+      return false;
+    }
+    if (ticket !== pending) return true;
+    for (const selector of intent === "preview" ? ["[data-serial-preview]"] : ["[data-serial-parts]", "[data-serial-preview]"]) {
+      const fresh = page.querySelector(selector);
+      const current = form.querySelector(selector);
+      if (fresh && current) current.replaceWith(document.importNode(fresh, true));
+    }
+    if (focusAdded) {
+      const added = form.querySelector("[data-fresh] input:not([type=hidden]), [data-fresh] select");
+      if (added instanceof HTMLElement) added.focus();
+    }
+    return true;
   };
+  document.addEventListener("click", async (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-part-action]") : null;
+    const form = button?.closest("form");
+    if (!(button instanceof HTMLButtonElement) || !(form instanceof HTMLFormElement)) return;
+    event.preventDefault();
+    const intent = button.value;
+    if (!(await refresh(form, intent, intent.startsWith("add-")))) form.requestSubmit(button);
+    else if (!intent.startsWith("add-")) {
+      const again = form.querySelector(`[data-part-action][value="${intent}"]:not(:disabled)`);
+      if (again instanceof HTMLElement) again.focus();
+    }
+  });
+  let timer = 0;
   const changed = (event) => {
-    const builder = event.target instanceof Element ? event.target.closest("[data-formula-builder]") : null;
-    if (builder) compose(builder);
+    const form = event.target instanceof Element ? event.target.closest("form") : null;
+    if (!(form instanceof HTMLFormElement) || !form.querySelector("[data-serial-preview]")) return;
+    window.clearTimeout(timer);
+    timer = window.setTimeout(() => { refresh(form, "preview", false); }, 350);
   };
   document.addEventListener("input", changed);
   document.addEventListener("change", changed);

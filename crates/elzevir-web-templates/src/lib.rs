@@ -6,12 +6,15 @@
 
 mod advanced_panel;
 mod staff_repository;
-pub use staff_repository::{StaffDeposit, StaffDepositFile};
+pub use staff_repository::{
+    DepositCardFile, DepositCardVersion, DepositCardView, StaffDeposit, StaffDepositCard,
+    StaffDepositFile,
+};
 mod appearance;
 mod board;
 mod contents;
 mod covers;
-pub use covers::{CoverRow, LinkRow, StaffCovers};
+pub use covers::{ChoiceRow, CoverRow, LinkRow, StaffCoverChoices, StaffCovers};
 mod drawn_cover;
 mod sketched_cover;
 pub use drawn_cover::drawn_cover;
@@ -55,7 +58,7 @@ pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
     ContentChoice, ContentPreview, ContentRow, NewsCard, OpacContentPage, OpacNewsList, PageLink,
-    ReadContent, StaffContentForm, StaffContentPage, StaffContents,
+    PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
@@ -66,8 +69,9 @@ pub use opac_account::{
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
-    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionReasons,
-    SuggestionChoice, SuggestionDuplicate, SuggestionInput, SuggestionInputKind,
+    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionForm,
+    StaffSuggestionReasons, SuggestionChoice, SuggestionDuplicate, SuggestionHolder,
+    SuggestionInput, SuggestionInputKind,
 };
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
@@ -75,8 +79,8 @@ pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
-    ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, FacetMenu,
-    FacetOption, FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine,
+    ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
+    FacetMenu, FacetOption, FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine,
     SavedListLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
@@ -132,7 +136,7 @@ pub use staff_reports::{
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
 pub use staff_serials::{
-    CounterFields, FormulaPart, SerialListKeys, SerialRowLine, StaffSerialFrequencyForm,
+    CounterFields, PartBody, PatternPart, SerialListKeys, SerialRowLine, StaffSerialFrequencyForm,
     StaffSerialPatternForm, StaffSerialRows,
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
@@ -170,6 +174,12 @@ pub struct I18n {
 pub struct SiteBlocks {
     /// The foot of every OPAC page.
     pub opac_footer: Vec<String>,
+    /// The pages linked from the foot of every OPAC page, on [`Self::day`]
+    /// (docs/specs/interface/page-builder.md, item 5).
+    pub opac_footer_links: Vec<PageLink>,
+    /// The library's calendar day (`YYYY-MM-DD`) the footer links were chosen for, since
+    /// a page's window opens and closes with the day.
+    pub day: String,
     /// The OPAC's patron sign-in panel.
     pub opac_sign_in: Vec<String>,
     /// The staff sign-in page.
@@ -286,6 +296,17 @@ impl I18n {
         self.site_blocks
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The day the site blocks' footer links were chosen for (`YYYY-MM-DD`), without
+    /// copying the blocks.
+    #[must_use]
+    pub fn site_day(&self) -> String {
+        self.site_blocks
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .day
             .clone()
     }
 
@@ -813,6 +834,7 @@ mod tests {
             include_str!("../templates/base.html"),
             include_str!("../templates/opac_home.html"),
             include_str!("../templates/staff_repository.html"),
+            include_str!("../templates/staff_deposit_card.html"),
             include_str!("../templates/opac_results.html"),
             include_str!("../templates/opac_results_list.html"),
             include_str!("../templates/opac_record.html"),

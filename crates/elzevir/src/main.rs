@@ -19,6 +19,7 @@ mod cloud;
 mod cloud_cli;
 mod cloud_plans;
 mod config;
+mod cover_finder;
 mod cover_run;
 mod covers_config;
 mod desk_day_cli;
@@ -523,6 +524,8 @@ struct OpacExtras {
         opac_config::SelfRegistrationNames,
         Option<notice_mail::MailAtOnce>,
     )>,
+    /// The staff's "Look for covers", when Open Library or the Archive is a source.
+    cover_finder: Option<cover_finder::NetworkFinder>,
 }
 
 impl OpacExtras {
@@ -543,6 +546,7 @@ impl OpacExtras {
             recovery: notice_mail::RecoveryMail::of(loaded, instance),
             suggestions: loaded.suggestions.clone(),
             registration,
+            cover_finder: cover_finder::NetworkFinder::of(&loaded.covers),
         }
     }
 
@@ -559,6 +563,10 @@ impl OpacExtras {
         };
         let state = match self.suggestions {
             Some(names) => state.with_suggestion_settings(suggestion_settings(store, names)?),
+            None => state,
+        };
+        let state = match self.cover_finder {
+            Some(finder) => state.with_cover_finder(Arc::new(finder)),
             None => state,
         };
         let Some((names, mail)) = self.registration else {

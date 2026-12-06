@@ -493,6 +493,8 @@ pub(crate) async fn page(
             .identity
             .can(Permission::Patrons)
             .then(|| format!("/equipe/leitores/{}/editar", id.0)),
+        suggest_url: crate::staff_bar::works_suggestions(state, session)
+            .then(|| format!("/equipe/aquisicao/sugestoes/nova?leitor={}", id.0)),
         id: id.0,
         csrf: &session.csrf,
         restrictions: restriction_rows(t, &suspended),
