@@ -450,8 +450,11 @@ pub struct InstanceLine {
     pub icon: &'static str,
     /// Whether the search found it.
     pub found: bool,
-    /// Which of the cover colours it gets.
+    /// Which of the cover colours its placeholder gets.
     pub cover: u8,
+    /// The address of its main cover's thumbnail, when it has one
+    /// (docs/specs/catalog/covers.md, item 11).
+    pub cover_image: Option<String>,
     /// Items in all.
     pub items: usize,
     /// How many Items show each signal, in the order the listing counts them.
@@ -614,6 +617,7 @@ mod tests {
             icon: "content-text",
             found: false,
             cover: 0,
+            cover_image: None,
             items: 7,
             signals: Vec::new(),
             pills: (1..=5).map(pill).collect(),

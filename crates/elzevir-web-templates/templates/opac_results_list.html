@@ -18,6 +18,8 @@
   <ol class="results">
     {% for row in rows %}
     <li class="result">
+      {% if let Some(src) = row.cover %}<img class="result-cover" src="{{ src }}" alt="" loading="lazy">{% else %}<span class="result-cover book-cover cover-{{ row.placeholder() }}" aria-hidden="true"><span>{{ row.title }}</span></span>{% endif %}
+      <div class="result-body">
       <a class="result-title" href="/record/{{ row.instance }}">{{ row.title }}</a>
       <div class="result-meta">
         {% if let Some(contributor) = row.contributor %}<span>{{ contributor }}</span>{% endif %}
@@ -27,6 +29,7 @@
         {% if let Some(call_number) = row.call_number %}<span class="call-number">{{ call_number }}</span>{% endif %}
       </div>
       <div class="availability {{ row.availability_class() }}">{{ row.availability_text(t) }}</div>
+      </div>
     </li>
     {% endfor %}
   </ol>

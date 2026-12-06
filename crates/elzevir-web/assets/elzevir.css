@@ -799,7 +799,7 @@ a.chip-identifier:hover { text-decoration: underline; }
 .family-grid[data-focus] { --catalog-gap: 40px; }
 /* Columns beside the focused one show a glance: the badge and the first field. */
 .card.glance { padding: 10px; font-size: 0.82em; overflow-wrap: break-word; hyphens: auto; }
-.card.glance .field-label, .card.glance .field-row ~ .field-row, .card.glance .card-summary, .card.glance .book-cover,
+.card.glance .field-label, .card.glance .field-row ~ .field-row, .card.glance .card-summary, .card.glance .book-cover, .card.glance .book-cover-image,
 .card.glance .export-menu { display: none; }
 .card.glance .field-value { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
 /* A click on a glance or a rail focuses its column first; its links work once focused. */
@@ -1853,3 +1853,28 @@ main:has(.content-reading) { max-width: 46rem; }
   .record-files td:first-child { flex-basis: 100%; font-weight: 650; }
   .record-files td:last-child { margin-left: auto; }
 }
+
+/* Covers (docs/specs/catalog/covers.md, items 9 to 11). */
+.result { display: flex; gap: 0.75rem; align-items: flex-start; }
+.result-body { min-width: 0; flex: 1; }
+.result-cover { width: 54px; min-width: 54px; height: 80px; object-fit: contain; object-position: top; border-radius: 4px; }
+img.result-cover { background: var(--elzevir-color-border); }
+.record-with-cover { display: flex; flex-wrap: wrap; gap: var(--elzevir-space); align-items: flex-start; }
+.record-with-cover > .record { flex: 1 1 20rem; min-width: 0; }
+.record-cover { flex: 0 0 auto; margin: 0; }
+.record-cover > img { display: block; width: 12rem; max-width: 100%; height: auto; border-radius: 6px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22); }
+.record-other-covers { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.record-other-covers img { display: block; width: 3.5rem; height: auto; border-radius: 4px; }
+.book-cover-image { width: 54px; min-width: 54px; height: auto; max-height: 80px; object-fit: contain; object-position: top; border-radius: 6px; }
+img.compact-cover { height: auto; max-height: 68px; object-fit: contain; object-position: top; border-radius: 4px; }
+.covers-record { font-weight: 600; }
+.covers-list { display: flex; flex-direction: column; gap: 0.75rem; list-style: none; padding: 0; }
+.cover-entry { display: flex; gap: 0.75rem; align-items: flex-start; }
+.cover-entry img { display: block; width: 70px; height: auto; border-radius: 4px; }
+.cover-entry-body { display: flex; flex-direction: column; gap: 0.25rem; }
+.cover-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.cover-actions form { margin: 0; }
+.cover-upload { display: flex; flex-direction: column; gap: 0.5rem; max-width: 32rem; margin-top: var(--elzevir-space); }
+.cover-first { display: flex; gap: 0.5rem; align-items: center; }
+@media (max-width: 40rem) { .record-cover > img { width: 9rem; } }
+a.card-add { text-decoration: none; display: inline-flex; align-items: center; }

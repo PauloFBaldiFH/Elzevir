@@ -10,6 +10,8 @@ pub use staff_repository::{StaffDeposit, StaffDepositFile};
 mod appearance;
 mod board;
 mod contents;
+mod covers;
+pub use covers::{CoverRow, StaffCovers};
 mod due_notices;
 mod markdown;
 mod opac_account;
@@ -432,9 +434,18 @@ pub struct ResultLine {
     pub items: u32,
     /// Items available.
     pub available: u32,
+    /// The address of its main cover's thumbnail, when it has one
+    /// (docs/specs/catalog/covers.md, item 9).
+    pub cover: Option<String>,
 }
 
 impl ResultLine {
+    /// Which of the cover colours its placeholder gets, so neighbours differ.
+    #[must_use]
+    pub const fn placeholder(&self) -> i64 {
+        self.instance.rem_euclid(4)
+    }
+
     /// CSS class of the availability line.
     #[must_use]
     pub const fn availability_class(&self) -> &'static str {
@@ -590,6 +601,18 @@ pub struct OpacRecord<'a> {
     pub items: Vec<ItemLine>,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
     pub hold_url: Option<String>,
+    /// Its covers, main cover first, read for each request like the Items
+    /// (docs/specs/catalog/covers.md, item 10).
+    pub covers: Vec<CoverLink>,
+}
+
+/// A cover on the OPAC record: its image and its thumbnail.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoverLink {
+    /// The address of its image.
+    pub image: String,
+    /// The address of its thumbnail.
+    pub thumbnail: String,
 }
 
 /// One file of the "Digital files" block of a record.

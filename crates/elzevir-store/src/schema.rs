@@ -892,6 +892,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("koha_content_keys.sql"),
     include_str!("appearance.sql"),
     include_str!("content_blocks.sql"),
+    include_str!("covers.sql"),
 ];
 
 /// The migration that creates `match_keys`.
