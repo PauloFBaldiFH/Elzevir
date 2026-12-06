@@ -20,7 +20,7 @@ use crate::facets::{self, Asked};
 use crate::staff::current_session;
 
 /// The facets the panel has a group for, in its order (item 14).
-const GROUPS: [Facet; 12] = [
+const GROUPS: [Facet; 14] = [
     Facet::Availability,
     Facet::Content,
     Facet::Carrier,
@@ -30,6 +30,8 @@ const GROUPS: [Facet; 12] = [
     Facet::Genre,
     Facet::Supplement,
     Facet::Subject,
+    Facet::Author,
+    Facet::Series,
     Facet::Branch,
     Facet::Location,
     Facet::Collection,
