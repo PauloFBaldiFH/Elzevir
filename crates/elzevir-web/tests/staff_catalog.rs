@@ -694,6 +694,23 @@ async fn advanced_rows_in_the_address_search_and_show_as_chips() {
 }
 
 #[tokio::test]
+async fn a_sort_in_the_address_is_kept_by_the_form_and_the_links() {
+    let app = app();
+    let session = signed_in(&app).await;
+    let sorted = |uri: &'static str| {
+        let app = app.clone();
+        let session = session.clone();
+        async move { body(send(&app, get(uri, Some(&session), None)).await).await }
+    };
+    let page = sorted("/equipe/acervo?q=&f=language%3Apor&sort=date").await;
+    assert!(page.contains(r#"<input type="hidden" name="sort" value="date">"#));
+    assert!(page.contains(r#"href="/equipe/acervo?q=&#38;sort=date" title="Remove this filter""#));
+    // An unknown order is the default and is not carried.
+    let unknown = sorted("/equipe/acervo?q=&f=language%3Apor&sort=price").await;
+    assert!(!unknown.contains(r#"name="sort""#));
+}
+
+#[tokio::test]
 async fn the_work_lists_show_what_the_person_touched_and_imported_today() {
     let app = app();
     let session = signed_in(&app).await;

@@ -4,7 +4,7 @@
 use elzevir_app::field_search::{
     FieldQuery, FieldSearch, FieldTerm, SearchField, Truncation, WordMatch,
 };
-use elzevir_app::search::{SearchError, SearchResults, SearchScope, normalized_identifier};
+use elzevir_app::search::{SearchError, SearchResults, SearchScope, Sort, normalized_identifier};
 use elzevir_domain::catalog::IdentifierKind;
 use tantivy::Term;
 use tantivy::query::{
@@ -24,7 +24,7 @@ impl FieldSearch for TantivyIndex {
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
         let built = self.scoped(self.tree(query, scope), scope);
-        self.run(&*built, false, offset, limit)
+        self.run(&*built, Sort::Relevance, offset, limit)
     }
 }
 

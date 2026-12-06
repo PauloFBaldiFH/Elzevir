@@ -18,13 +18,15 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use elzevir_app::field_search::{Truncation, WordMatch};
+use elzevir_app::listing::sort_key;
 use elzevir_app::material::{CarrierKind, ContentKind, Material};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{
     Facet, FacetCounts, Filter, IndexBatch, SearchDocument, SearchError, SearchHit, SearchIndex,
-    SearchQuery, SearchResults, SearchScope, normalized_identifier,
+    SearchQuery, SearchResults, SearchScope, Sort, normalized_identifier,
 };
 use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
+use tantivy::collector::sort_key::{SortByStaticFastValue, SortByString};
 use tantivy::collector::{Count, TopDocs};
 use tantivy::directory::MmapDirectory;
 use tantivy::query::{
@@ -33,12 +35,12 @@ use tantivy::query::{
 };
 use tantivy::schema::{IndexRecordOption, Schema, Value};
 use tantivy::{
-    Document, Index, IndexReader, IndexSettings, IndexWriter, Order, ReloadPolicy, Searcher,
-    TantivyDocument, Term,
+    DocAddress, Document, Index, IndexReader, IndexSettings, IndexWriter, Order, ReloadPolicy,
+    Score, Searcher, TantivyDocument, Term,
 };
 
 use crate::facets::FacetCollector;
-use crate::schema::{Fields, HUB_FAMILY};
+use crate::schema::{AUTHOR_SORT, Fields, HUB_FAMILY, TITLE_SORT, YEAR_SORT};
 
 /// Index writer memory per indexing thread. Tantivy needs at least 15 MB per thread.
 const MEMORY_PER_THREAD: usize = 32 * 1024 * 1024;
@@ -202,12 +204,14 @@ impl TantivyIndex {
         document.add_text(f.title, &source.title);
         document.add_text(f.work_title, &source.work_title);
         document.add_text(f.title_start, fields::start_key(&source.title));
+        document.add_text(f.title_sort, sort_key(&source.work_title));
         if source.work_title != source.title {
             document.add_text(f.title_start, fields::start_key(&source.work_title));
         }
         if let Some(main) = &source.main_contributor {
             document.add_text(f.main_contributor, main);
             document.add_text(f.author_start, fields::start_key(main));
+            document.add_text(f.author_sort, sort_key(main));
         }
         let texts = [
             (f.other_title, &source.other_titles),
@@ -476,11 +480,12 @@ impl TantivyIndex {
             call_number: text(self.fields.call_number),
         })
     }
-    /// Runs `query`: by relevance, or in Instance order when every score is the same.
+    /// Runs `query` in `order`: by relevance (Instance order among equal scores), or by a
+    /// key with ties in Instance order (docs/specs/catalog/advanced-search.md, item 10).
     fn run(
         &self,
         query: &dyn Query,
-        by_instance: bool,
+        order: Sort,
         offset: usize,
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
@@ -493,23 +498,42 @@ impl TantivyIndex {
             });
         }
         let top = TopDocs::with_limit(limit).and_offset(offset);
-        let (found, total) = if by_instance {
-            // Without words every score is the same: Instance order keeps pages stable.
-            let (found, total) = searcher
-                .search(
-                    query,
-                    &(top.order_by_u64_field("instance", Order::Asc), Count),
-                )
-                .map_err(error)?;
-            let found = found
-                .into_iter()
-                .map(|(_, address)| (1.0, address))
-                .collect();
-            (found, total)
-        } else {
-            searcher
+        let instance = (
+            SortByStaticFastValue::<u64>::for_field("instance"),
+            Order::Asc,
+        );
+        let text = |field: &str, direction| (SortByString::for_field(field), direction);
+        let (found, total) = match order {
+            Sort::Relevance => searcher
                 .search(query, &(top.order_by_score(), Count))
-                .map_err(error)?
+                .map_err(error)?,
+            Sort::Title | Sort::TitleDesc | Sort::Author | Sort::AuthorDesc => {
+                let key = match order {
+                    Sort::TitleDesc => text(TITLE_SORT, Order::Desc),
+                    Sort::Author => text(AUTHOR_SORT, Order::Asc),
+                    Sort::AuthorDesc => text(AUTHOR_SORT, Order::Desc),
+                    _ => text(TITLE_SORT, Order::Asc),
+                };
+                let (found, total) = searcher
+                    .search(query, &(top.order_by((key, instance)), Count))
+                    .map_err(error)?;
+                (unscored(found), total)
+            }
+            Sort::Date | Sort::DateAsc => {
+                let direction = if order == Sort::Date {
+                    Order::Desc
+                } else {
+                    Order::Asc
+                };
+                let key = (
+                    SortByStaticFastValue::<u64>::for_field(YEAR_SORT),
+                    direction,
+                );
+                let (found, total) = searcher
+                    .search(query, &(top.order_by((key, instance)), Count))
+                    .map_err(error)?;
+                (unscored(found), total)
+            }
         };
         let mut hits = Vec::with_capacity(found.len());
         for (score, address) in found {
@@ -518,11 +542,13 @@ impl TantivyIndex {
                 hits.push(hit);
             }
         }
-        hits.sort_by(|a, b| {
-            b.score
-                .total_cmp(&a.score)
-                .then(a.instance.0.cmp(&b.instance.0))
-        });
+        if order == Sort::Relevance {
+            hits.sort_by(|a, b| {
+                b.score
+                    .total_cmp(&a.score)
+                    .then(a.instance.0.cmp(&b.instance.0))
+            });
+        }
         Ok(SearchResults { total, hits })
     }
 }
@@ -569,8 +595,7 @@ impl SearchIndex for TantivyIndex {
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
         let query = self.scoped(self.filtered(asked, scope), scope);
-        let unranked = asked.text.trim().is_empty() && asked.rows.is_none();
-        self.run(&*query, unranked, offset, limit)
+        self.run(&*query, asked.order(), offset, limit)
     }
 
     fn facets(
@@ -653,6 +678,14 @@ fn id(value: i64) -> u64 {
 
 fn error(e: impl std::fmt::Display) -> SearchError {
     SearchError(e.to_string())
+}
+
+/// Hits sorted by a key, each given the same score so the order stays as sorted.
+fn unscored<K>(found: Vec<(K, DocAddress)>) -> Vec<(Score, DocAddress)> {
+    found
+        .into_iter()
+        .map(|(_, address)| (1.0, address))
+        .collect()
 }
 
 #[cfg(test)]
@@ -750,6 +783,7 @@ mod tests {
             rows: rows.as_ref(),
             filters: &[],
             years: None,
+            sort: None,
         };
         let mut found: Vec<i64> = index
             .search(&asked, SearchScope::Staff, 0, 10)
@@ -820,6 +854,66 @@ mod tests {
     }
 
     #[test]
+    fn hits_sort_by_title_author_or_year_with_ties_in_instance_order() {
+        let book =
+            |instance: i64, title: &str, author: Option<&str>, year: Option<&str>| SearchDocument {
+                title: title.to_owned(),
+                work_title: title.to_owned(),
+                main_contributor: author.map(str::to_owned),
+                year: year.map(str::to_owned),
+                ..document(instance, instance, None, &["por"], &["1"])
+            };
+        let index = indexed(vec![
+            book(1, "Zebra", Some("Assis, Machado de"), Some("1990")),
+            book(2, "Ética,", None, Some("2001")),
+            book(3, "[Abelha]", Some("Ávila, Ana"), None),
+            book(4, "ética", Some("Bandeira, Manuel"), Some("1950")),
+        ]);
+        let sorted = |sort: Option<Sort>| -> Vec<i64> {
+            let asked = SearchQuery {
+                text: "",
+                rows: None,
+                filters: &[],
+                years: None,
+                sort,
+            };
+            index
+                .search(&asked, SearchScope::Staff, 0, 10)
+                .unwrap()
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect()
+        };
+        // Without words the default is title; accents, case and punctuation do not count.
+        assert_eq!(sorted(None), [3, 2, 4, 1]);
+        assert_eq!(sorted(Some(Sort::Title)), [3, 2, 4, 1]);
+        assert_eq!(sorted(Some(Sort::TitleDesc)), [1, 2, 4, 3]);
+        // Instances without the key come last both ways.
+        assert_eq!(sorted(Some(Sort::Author)), [1, 3, 4, 2]);
+        assert_eq!(sorted(Some(Sort::AuthorDesc)), [4, 3, 1, 2]);
+        assert_eq!(sorted(Some(Sort::Date)), [2, 1, 4, 3]);
+        assert_eq!(sorted(Some(Sort::DateAsc)), [4, 1, 2, 3]);
+        assert_eq!(sorted(Some(Sort::Relevance)), [1, 2, 3, 4]);
+        // A later page goes on in the same order.
+        let asked = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: None,
+            sort: Some(Sort::Date),
+        };
+        let page: Vec<i64> = index
+            .search(&asked, SearchScope::Staff, 2, 10)
+            .unwrap()
+            .hits
+            .iter()
+            .map(|hit| hit.instance.0)
+            .collect();
+        assert_eq!(page, [4, 3]);
+    }
+
+    #[test]
     fn facets_count_families_not_instances() {
         let index = indexed(vec![
             // A Hub with two Works, three Instances in Portuguese.
@@ -871,6 +965,7 @@ mod tests {
             rows: None,
             filters: &one,
             years: None,
+            sort: None,
         };
         let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
         let ids: Vec<i64> = found.hits.iter().map(|hit| hit.instance.0).collect();
@@ -893,6 +988,7 @@ mod tests {
             rows: None,
             filters: &either,
             years: None,
+            sort: None,
         };
         let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
         let mut ids: Vec<i64> = found.hits.iter().map(|h| h.instance.0).collect();
@@ -905,6 +1001,7 @@ mod tests {
             rows: None,
             filters: &mixed,
             years: None,
+            sort: None,
         };
         assert_eq!(
             index
@@ -926,6 +1023,7 @@ mod tests {
             rows: None,
             filters: &none,
             years: None,
+            sort: None,
         };
         assert_eq!(
             index
@@ -974,6 +1072,7 @@ mod tests {
             rows: None,
             filters: &late,
             years: None,
+            sort: None,
         };
         // The year menu counts without its own filter: the top twenty, and the chosen one.
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
@@ -1011,6 +1110,7 @@ mod tests {
                 rows: None,
                 filters,
                 years,
+                sort: None,
             };
             let mut ids: Vec<i64> = index
                 .search(&asked, SearchScope::Staff, 0, 10)
@@ -1033,6 +1133,7 @@ mod tests {
             rows: None,
             filters: &[],
             years: range,
+            sort: None,
         };
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
         assert_eq!(counts.families, 2);
@@ -1067,6 +1168,7 @@ mod tests {
             rows: None,
             filters: &filters,
             years: None,
+            sort: None,
         };
         let counts = index.facets(&asked, SearchScope::Staff).unwrap();
         assert_eq!(counts.families, 2);

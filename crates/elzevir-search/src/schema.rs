@@ -62,11 +62,22 @@ pub(crate) struct Fields {
     pub(crate) title_start: tantivy::schema::Field,
     /// The main contributor whole, folded, for "starts with".
     pub(crate) author_start: tantivy::schema::Field,
+    /// The Work's title sort key, for sorting by title (advanced-search.md, item 10).
+    pub(crate) title_sort: tantivy::schema::Field,
+    /// The main contributor's sort key, for sorting by author.
+    pub(crate) author_sort: tantivy::schema::Field,
 }
 
 /// Set in [`Fields::family`] for a Hub, so a Hub and a Work with the same number are
 /// different families.
 pub(crate) const HUB_FAMILY: u64 = 1 << 63;
+
+/// The fast field hits are sorted by title on.
+pub(crate) const TITLE_SORT: &str = "title_sort";
+/// The fast field hits are sorted by author on.
+pub(crate) const AUTHOR_SORT: &str = "author_sort";
+/// The fast field hits are sorted by year on.
+pub(crate) const YEAR_SORT: &str = "year_number";
 
 /// The fast field each facet is counted on (docs/specs/catalog/facets.md, item 1).
 pub(crate) const fn facet_field(facet: Facet) -> &'static str {
@@ -126,9 +137,11 @@ pub(crate) fn build() -> (Schema, Fields) {
         audience: builder.add_text_field("audience", facet.clone()),
         subject_heading: builder.add_text_field("subject_heading", facet.clone()),
         year: builder.add_text_field("year", facet),
-        year_number: builder.add_u64_field("year_number", INDEXED | FAST),
+        year_number: builder.add_u64_field(YEAR_SORT, INDEXED | FAST),
         title_start: builder.add_text_field("title_start", STRING),
         author_start: builder.add_text_field("author_start", STRING),
+        title_sort: builder.add_text_field(TITLE_SORT, STRING | FAST),
+        author_sort: builder.add_text_field(AUTHOR_SORT, STRING | FAST),
         // Keep repository-only fields after the catalog query schema.
         repository_membership: builder.add_text_field("repository_membership", STRING),
         digital_collection: builder.add_text_field("digital_collection", indexed_words),
