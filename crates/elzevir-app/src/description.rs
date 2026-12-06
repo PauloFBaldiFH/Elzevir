@@ -62,6 +62,57 @@ pub fn other_titles(descriptions: &[&Description]) -> Vec<String> {
         .collect()
 }
 
+/// The titles of the series the Work belongs to, in order, for search
+/// (docs/specs/catalog/advanced-search.md, item 21): each `bf:relation` whose
+/// `bf:relationship` is `series` gives its associated resource's main title, followed by its
+/// part numbers and part names. A relation without a main title gives nothing.
+#[must_use]
+pub fn series_titles(work: &Description) -> Vec<String> {
+    work.statements
+        .iter()
+        .filter(|statement| statement.property == "relation")
+        .filter_map(|statement| match &statement.value {
+            Value::Resource(relation) if is_series_relation(relation) => {
+                relation.statements.iter().find_map(|s| match &s.value {
+                    Value::Resource(series) if s.property == "associatedResource" => {
+                        resource_title(series)
+                    }
+                    _ => None,
+                })
+            }
+            _ => None,
+        })
+        .collect()
+}
+
+fn is_series_relation(relation: &elzevir_domain::statement::Resource) -> bool {
+    relation.statements.iter().any(|s| {
+        s.property == "relationship"
+            && matches!(&s.value, Value::Concept { code, .. } if code == "series")
+    })
+}
+
+/// A resource's first `bf:title`: its main title, then its part numbers and part names.
+fn resource_title(resource: &elzevir_domain::statement::Resource) -> Option<String> {
+    let title = resource.statements.iter().find_map(|s| match &s.value {
+        Value::Resource(title) if s.property == "title" => Some(title),
+        _ => None,
+    })?;
+    let parts = |property: &'static str| {
+        title.statements.iter().filter_map(move |s| match &s.value {
+            Value::Literal { text, .. } if s.property == property => Some(text.as_str()),
+            _ => None,
+        })
+    };
+    let main = parts("mainTitle").next()?;
+    let mut whole = main.to_owned();
+    for part in parts("partNumber").chain(parts("partName")) {
+        whole.push_str(". ");
+        whole.push_str(part);
+    }
+    Some(whole)
+}
+
 /// The texts of the typed notes of `descriptions`, in order, for search and display
 /// (bibframe-completo.md, item 29, part 5b).
 #[must_use]
@@ -169,6 +220,59 @@ fn notes_of<'a>(instance: &'a Description, kind: &'a str) -> impl Iterator<Item 
 mod tests {
     use super::*;
     use elzevir_domain::statement::{EntityKind, check_description};
+
+    #[test]
+    fn series_titles_come_from_series_relations_only() {
+        let literal = |property: &str, text: &str| Statement {
+            property: property.to_owned(),
+            value: Value::Literal {
+                text: text.to_owned(),
+                language: None,
+            },
+        };
+        let resource = |property: &str, class: &str, statements| Statement {
+            property: property.to_owned(),
+            value: Value::Resource(elzevir_domain::statement::Resource {
+                class: class.to_owned(),
+                label: None,
+                statements,
+            }),
+        };
+        let relation = |relationship: &str, title| {
+            resource(
+                "relation",
+                "Relation",
+                vec![
+                    concept("relationship", "relationship", relationship),
+                    resource(
+                        "associatedResource",
+                        "Series",
+                        vec![resource("title", "Title", title)],
+                    ),
+                ],
+            )
+        };
+        let work = Description {
+            classes: vec!["Text".to_owned()],
+            statements: vec![
+                crate::hub_series::series_relation("Coleção Farol", Some("2")),
+                relation("relatedwork", vec![literal("mainTitle", "Outra obra")]),
+                relation(
+                    "series",
+                    vec![
+                        literal("mainTitle", "Cadernos do Mar"),
+                        literal("partNumber", "Série 2"),
+                        literal("partName", "Ilhas"),
+                    ],
+                ),
+                relation("series", vec![literal("partName", "Sem título")]),
+            ],
+        };
+        assert_eq!(
+            series_titles(&work),
+            ["Coleção Farol", "Cadernos do Mar. Série 2. Ilhas"]
+        );
+    }
 
     #[test]
     fn the_physical_description_reads_as_isbd() {

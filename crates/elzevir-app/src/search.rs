@@ -8,7 +8,7 @@
 use std::collections::BTreeSet;
 use std::num::NonZeroUsize;
 
-use elzevir_domain::catalog::{HubId, IdentifierKind, InstanceId, WorkId};
+use elzevir_domain::catalog::{AgentKind, HubId, IdentifierKind, InstanceId, WorkId};
 
 use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView};
 use crate::field_search::FieldQuery;
@@ -76,6 +76,15 @@ pub struct SearchDocument {
     pub main_contributor: Option<String>,
     /// Every contributor heading, in order.
     pub contributors: Vec<String>,
+    /// The series statement and the titles of the Work's series
+    /// (docs/specs/catalog/advanced-search.md, item 21).
+    pub series: Vec<String>,
+    /// The headings of the contributors and subjects that are persons or families.
+    pub persons: Vec<String>,
+    /// The headings of the contributors and subjects that are organizations.
+    pub organizations: Vec<String>,
+    /// The headings of the contributors and subjects that are meetings.
+    pub meetings: Vec<String>,
     /// Every subject heading, in order.
     pub subjects: Vec<String>,
     /// Publisher.
@@ -143,8 +152,18 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .other_titles
             .iter()
             .chain(&instance.series)
+            .chain(&instance.series_titles)
             .cloned()
             .collect(),
+        series: instance
+            .series
+            .iter()
+            .chain(&instance.series_titles)
+            .cloned()
+            .collect(),
+        persons: names(instance, &[AgentKind::Person, AgentKind::Family]),
+        organizations: names(instance, &[AgentKind::Organization]),
+        meetings: names(instance, &[AgentKind::Meeting]),
         main_contributor: instance
             .contributors
             .first()
@@ -205,6 +224,24 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         year: instance.date.as_deref().and_then(year_of),
         opac_hidden: instance.opac_hidden,
     }
+}
+
+/// The headings of the contributors, then of the subjects, whose agent is one of `kinds`,
+/// as Koha's name indexes hold `1XX`, `6XX` and `7XX` alike
+/// (docs/specs/catalog/advanced-search.md, item 21).
+fn names(instance: &InstanceView, kinds: &[AgentKind]) -> Vec<String> {
+    let contributors = instance
+        .contributors
+        .iter()
+        .filter(|(kind, _)| kinds.contains(kind));
+    let subjects = instance
+        .subjects
+        .iter()
+        .filter(|(kind, _)| kind.agent().is_some_and(|agent| kinds.contains(&agent)));
+    contributors
+        .map(|(_, heading)| heading.clone())
+        .chain(subjects.map(|(_, heading)| heading.clone()))
+        .collect()
 }
 
 /// The first run of four digits in `date` that is a year from 1000 to 2999, so
@@ -952,6 +989,7 @@ mod tests {
                 title: format!("Title {}", id.0),
                 other_titles: Vec::new(),
                 series: None,
+                series_titles: Vec::new(),
                 place: None,
                 typed_notes: Vec::new(),
                 publisher: None,
@@ -1069,6 +1107,42 @@ mod tests {
             id,
             effect: Effect::ReindexInstance(InstanceId(instance)),
         }
+    }
+
+    #[test]
+    fn names_and_series_reach_their_own_fields() {
+        use elzevir_domain::catalog::SubjectKind;
+        let fake = Fake {
+            effects: Vec::new(),
+            existing: vec![InstanceId(1)],
+            batches: Mutex::new(Vec::new()),
+        };
+        let mut view = fake.instance(InstanceId(1)).unwrap().unwrap();
+        let agent = |kind: AgentKind, heading: &str| (kind, heading.to_owned());
+        let subject = |kind: SubjectKind, heading: &str| (kind, heading.to_owned());
+        view.contributors = vec![
+            agent(AgentKind::Person, "Lima, Teodora"),
+            agent(AgentKind::Organization, "Sociedade dos Faroleiros"),
+            agent(AgentKind::Family, "Prado (Família)"),
+        ];
+        view.subjects = vec![
+            subject(SubjectKind::Topic, "Faróis"),
+            subject(SubjectKind::Person, "Souza, Inês"),
+            subject(SubjectKind::Meeting, "Encontro de Marinheiros"),
+        ];
+        view.series = Some("Coleção Farol ; 2".to_owned());
+        view.series_titles = vec!["Coleção Farol".to_owned()];
+        let document = document_of(&view, &[]);
+        assert_eq!(
+            document.persons,
+            ["Lima, Teodora", "Prado (Família)", "Souza, Inês"]
+        );
+        assert_eq!(document.organizations, ["Sociedade dos Faroleiros"]);
+        assert_eq!(document.meetings, ["Encontro de Marinheiros"]);
+        assert_eq!(document.series, ["Coleção Farol ; 2", "Coleção Farol"]);
+        // Author stays the contributors only; the series stays among the titles.
+        assert_eq!(document.contributors.len(), 3);
+        assert_eq!(document.other_titles, document.series);
     }
 
     #[test]

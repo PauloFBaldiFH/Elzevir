@@ -21,8 +21,16 @@ pub enum RowField {
     Title,
     /// Every contributor.
     Author,
+    /// Persons and families, as contributors or subjects (item 21).
+    Person,
+    /// Organizations, as contributors or subjects.
+    Organization,
+    /// Meetings, as contributors or subjects.
+    Meeting,
     /// The subjects.
     Subject,
+    /// The series statement and the Work's series.
+    Series,
     /// The publisher.
     Publisher,
     /// The place of publication.
@@ -45,11 +53,15 @@ pub enum RowField {
 
 impl RowField {
     /// Every field, in the order the panel lists them.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 17] = [
         Self::Any,
         Self::Title,
         Self::Author,
+        Self::Person,
+        Self::Organization,
+        Self::Meeting,
         Self::Subject,
+        Self::Series,
         Self::Publisher,
         Self::Place,
         Self::Note,
@@ -68,7 +80,11 @@ impl RowField {
             Self::Any => "any",
             Self::Title => "title",
             Self::Author => "author",
+            Self::Person => "person",
+            Self::Organization => "organization",
+            Self::Meeting => "meeting",
             Self::Subject => "subject",
+            Self::Series => "series",
             Self::Publisher => "publisher",
             Self::Place => "place",
             Self::Note => "note",
@@ -110,7 +126,11 @@ impl RowField {
             Self::Any => SearchField::Any,
             Self::Title => SearchField::Title,
             Self::Author => SearchField::Contributor,
+            Self::Person => SearchField::Person,
+            Self::Organization => SearchField::Organization,
+            Self::Meeting => SearchField::Meeting,
             Self::Subject => SearchField::Subject,
+            Self::Series => SearchField::Series,
             Self::Publisher => SearchField::Publisher,
             Self::Place => SearchField::Place,
             Self::Note => SearchField::Note,
