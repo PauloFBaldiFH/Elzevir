@@ -2349,6 +2349,11 @@ async fn a_cataloguer_renames_an_agent_knowing_how_many_records_change() {
     )
     .await;
     assert!(duplicate.contains(r#""key":"edit-error-heading-taken""#));
+    // Merge with it… opens this agent's merge dialog with the one that has the heading
+    // chosen (authority-merge.md, item 15).
+    assert!(duplicate.contains(
+        r#""merge":{"endpoint":"/equipe/acervo/autoridade/1/fundir","choose":"bf:Agent/2","label":"Merge with it…"}"#
+    ));
     let stale = send(
         &app,
         post(r#"{"version": 7, "changes": [{"Heading": "Assis, M."}]}"#),
@@ -2506,6 +2511,10 @@ async fn a_cataloguer_renames_a_subject_from_the_authorities_column() {
     )
     .await;
     assert!(duplicate.contains(r#""key":"edit-error-subject-taken""#));
+    assert!(
+        duplicate
+            .contains(r#""endpoint":"/equipe/acervo/assunto/1/fundir","choose":"bf:Subject/2""#)
+    );
     let saved = send(
         &app,
         post(r#"{"version": 1, "changes": [{"Heading": "Ficcao brasileira"}]}"#),
@@ -2928,6 +2937,8 @@ mod looking_for_covers;
 #[path = "staff_catalog/moving.rs"]
 mod moving;
 
+#[path = "staff_catalog/duplicate_authorities.rs"]
+mod duplicate_authorities;
 #[path = "staff_catalog/merging.rs"]
 mod merging;
 #[path = "staff_catalog/series.rs"]

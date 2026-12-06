@@ -213,6 +213,10 @@ pub struct BlockForm {
     pub image: String,
     /// The image focuses a Hero offers, the typed one chosen.
     pub focuses: Vec<ContentChoice>,
+    /// The heading of a Links block, as typed.
+    pub links_heading: String,
+    /// The styles a Links block offers, the typed one chosen.
+    pub styles: Vec<ContentChoice>,
     /// The button slots of a Hero.
     pub buttons: Vec<ButtonForm>,
 }
@@ -232,6 +236,17 @@ pub struct ButtonForm {
     pub pages: Vec<ContentChoice>,
     /// The words, path or address typed.
     pub text: String,
+    /// The description of a Links item, as typed.
+    pub description: String,
+    /// What a card shows: "Written card" first, then each branch's contact, the typed
+    /// one chosen.
+    pub branches: Vec<ContentChoice>,
+    /// The title of a card, as typed.
+    pub title: String,
+    /// The Markdown text of a card, as typed.
+    pub body: String,
+    /// The icons a Links item or a card offers, after "no icon", the typed one chosen.
+    pub icons: Vec<ContentChoice>,
     /// Whether it opens in a new tab.
     pub new_tab: bool,
     /// Why readers would not see it now, for a page they cannot open: "destination
@@ -317,6 +332,23 @@ pub enum DrawnBlock {
         /// The text as safe HTML.
         html: String,
     },
+    /// Links (page-builder.md, item 27); a block whose items the reader may not follow
+    /// is not drawn.
+    Links {
+        /// Its heading; empty for none.
+        heading: String,
+        /// Its style's class, such as `pb-links-tiles`.
+        style: &'static str,
+        /// The items the reader may follow.
+        items: Vec<DrawnLink>,
+    },
+    /// Information cards (page-builder.md, item 28).
+    Cards {
+        /// Its heading; empty for none.
+        heading: String,
+        /// The cards.
+        cards: Vec<DrawnCard>,
+    },
     /// A banner (page-builder.md, item 15).
     Hero {
         /// Whether it opens the page, so its title is the page's first-level heading.
@@ -334,6 +366,45 @@ pub enum DrawnBlock {
         /// The buttons a reader may follow, the main one first.
         buttons: Vec<DrawnButton>,
     },
+}
+
+/// A Links item as drawn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnLink {
+    /// Its label, address and how it opens.
+    pub button: DrawnButton,
+    /// Its description; empty for none.
+    pub description: String,
+    /// Its icon's symbol in `elzevir-icons.svg`, if any.
+    pub icon: Option<&'static str>,
+}
+
+/// A card as drawn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnCard {
+    /// Its icon's symbol in `elzevir-icons.svg`, if any.
+    pub icon: Option<&'static str>,
+    /// Its title.
+    pub title: String,
+    /// Its text as safe HTML; empty for none.
+    pub html: String,
+    /// Its link, if it has one the reader may follow.
+    pub link: Option<DrawnButton>,
+    /// The lines of a branch's contact card; empty for a written card.
+    pub contact: Vec<DrawnContact>,
+}
+
+/// One line of a branch's contact card.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnContact {
+    /// What it is, for screen readers: "Phone".
+    pub label: String,
+    /// Its icon's symbol in `elzevir-icons.svg`.
+    pub icon: &'static str,
+    /// The text as the branch registry has it.
+    pub text: String,
+    /// Where it leads (`tel:`, `mailto:` or the website), when that is safe.
+    pub href: Option<String>,
 }
 
 /// A button as drawn: every value is already checked and is escaped when drawn.

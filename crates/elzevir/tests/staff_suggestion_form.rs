@@ -559,3 +559,63 @@ fn the_staff_edit_a_suggestion_and_choose_its_manager() {
         "{worklist}"
     );
 }
+
+/// Waits until the worklist's search for `query` shows `count` rows, since the server
+/// indexes suggestions after each command.
+fn searched(address: SocketAddr, cookie: &str, query: &str, count: usize) -> String {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let page = get(address, &format!("{WORKLIST}?busca={query}"), cookie);
+        if row_ids(&page).len() == count {
+            return page;
+        }
+        assert!(Instant::now() < deadline, "{query}: {page}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+#[test]
+fn the_staff_search_suggestions_by_words_isbn_and_card() {
+    // Item 25, through the acquisitions index that the server keeps.
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = staff(address, "buyer");
+    let token = csrf(&get(address, FORM_PATH, &buyer)).to_owned();
+    for (card, fields) in [
+        ("000123", "title=Rios+do+interior&author=Clara+Mendes"),
+        ("", "title=Hist%C3%B3rias+da+lagoa&isbn=85-7232-040-x"),
+    ] {
+        let body = format!("csrf={token}&cartao={card}&{fields}&confirmar=1");
+        assert_status(&post(address, FORM_PATH, &buyer, &body), 303);
+    }
+    let found = searched(address, &buyer, "MENDES+rios", 1);
+    assert!(found.contains("Rios do interior"), "{found}");
+    assert!(counted(&found, "Pending", 1), "{found}");
+    assert!(found.contains("value=\"MENDES rios\""), "{found}");
+    let found = searched(address, &buyer, "historias", 1);
+    assert!(found.contains("Histórias da lagoa"), "{found}");
+    let found = searched(address, &buyer, "857232040X", 1);
+    assert!(found.contains("Histórias da lagoa"), "{found}");
+    let found = searched(address, &buyer, "000123", 1);
+    assert!(found.contains("Rios do interior"), "{found}");
+    let none = searched(address, &buyer, "serra", 0);
+    assert!(
+        none.contains("No suggestion on this tab matches “serra”."),
+        "{none}"
+    );
+    assert!(none.contains("Clear search"), "{none}");
+
+    // A change made from a search comes back to it.
+    let id = row_ids(&searched(address, &buyer, "lagoa", 1)).remove(0);
+    let archived = post(
+        address,
+        WORKLIST,
+        &buyer,
+        &format!("csrf={token}&id={id}&estado=pending&busca=lagoa&acao=arquivar"),
+    );
+    assert_eq!(
+        location(&archived),
+        format!("{WORKLIST}?estado=pending&busca=lagoa&aviso=arquivadas")
+    );
+}

@@ -884,6 +884,98 @@ fn repository_scope_of_the_opac_search_keeps_published_deposits_only() {
     );
 }
 
+#[test]
+fn the_opac_repository_scope_has_its_advanced_search_without_the_deposit_state() {
+    // deposit.md, stage 5, item 22.
+    let fixture = institution();
+    let d = fixture.path();
+    add_record(d, "Herbarium plates");
+    add_record(d, "Printed atlas");
+    let thesis = run(d, &["draft", "1"]);
+    let text = run(d, &["add-file", &thesis, "Text", "primary", "public"]);
+    upload_as(d, &thesis, &text, (1, None), b"%PDF-1.7", "application/pdf");
+    let plates = run(d, &["draft", "2"]);
+    let plate = run(d, &["add-file", &plates, "Plate", "primary", "public"]);
+    upload_as(d, &plates, &plate, (2, None), b"plate", "image/png");
+    let dissertations = run(d, &["collection", "Theses"]);
+    let herbarium = run(d, &["collection", "Herbarium"]);
+    run(d, &["join", &thesis, &dissertations]);
+    run(d, &["join", &plates, &herbarium]);
+    run(d, &["publish", &thesis]);
+    run(d, &["publish", &plates]);
+    let (_server, host, agent) = start_http(d);
+    let get = |path: &str| {
+        let mut res = agent.get(format!("{host}{path}")).call().unwrap();
+        assert_eq!(res.status(), 200, "{path}");
+        res.body_mut().read_to_string().unwrap()
+    };
+    let (one, two, atlas) = (
+        "href=\"/record/1\"",
+        "href=\"/record/2\"",
+        "href=\"/record/3\"",
+    );
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !get("/search?escopo=repositorios").contains(two) {
+        assert!(
+            Instant::now() < deadline,
+            "deposits did not reach the index"
+        );
+        thread::sleep(Duration::from_millis(25));
+    }
+    let page = get("/search?escopo=repositorios&advanced=1");
+    let panel = page
+        .split_once("id=\"advanced-panel\"")
+        .unwrap()
+        .1
+        .split_once("</section>")
+        .unwrap()
+        .0;
+    // The panel searches this scope, with the collections named and the formats.
+    assert!(panel.contains("action=\"/search\""), "{panel}");
+    assert!(panel.contains("data-scopes=\"repositorios\""));
+    assert!(panel.contains("<input type=\"hidden\" name=\"escopo\" value=\"repositorios\""));
+    for (value, name) in [
+        (format!("digital_collection:{dissertations}"), "Theses"),
+        (format!("digital_collection:{herbarium}"), "Herbarium"),
+        ("file_format:pdf".to_owned(), "PDF"),
+        ("file_format:image".to_owned(), "Image"),
+    ] {
+        assert!(
+            panel.contains(&format!("value=\"{value}\"")) && panel.contains(&format!("> {name} <")),
+            "{value} {name}: {panel}"
+        );
+    }
+    // Never the deposit state, even typed into the address.
+    assert!(!panel.contains("deposit:"));
+    let typed = get("/search?escopo=repositorios&f=deposit%3Adraft&advanced=1");
+    assert!(typed.contains(one) && typed.contains(two) && !typed.contains("deposit:"));
+    // The bar's filter icon leads to this scope's panel.
+    assert!(page.contains("href=\"/search?escopo=repositorios&amp;advanced=1\""));
+    // A format, two collections (either passes), and the links keep the scope.
+    let pdf = get("/search?escopo=repositorios&f=file_format%3Apdf");
+    assert!(pdf.contains(one) && !pdf.contains(two) && !pdf.contains(atlas));
+    assert!(
+        pdf.contains("href=\"/search?escopo=repositorios&#38;q=\""),
+        "{pdf}"
+    );
+    let both = get(&format!(
+        "/search?escopo=repositorios&f=digital_collection%3A{dissertations}&f=digital_collection%3A{herbarium}"
+    ));
+    assert!(both.contains(one) && both.contains(two));
+    let herbs = get(&format!(
+        "/search?escopo=repositorios&f=digital_collection%3A{herbarium}"
+    ));
+    assert!(!herbs.contains(one) && herbs.contains(two));
+    assert!(herbs.contains("Digital collection: Herbarium"), "{herbs}");
+    // The live count counts published deposits only.
+    let count = get("/search/contagem?escopo=repositorios&f=file_format%3Aimage");
+    assert!(count.contains("\"families\":1"), "{count}");
+    assert!(get("/search/contagem?escopo=repositorios").contains("\"families\":2"));
+    // The Catalog scope drops the repository's filters.
+    let catalog = get("/search?q=atlas&f=file_format%3Apdf");
+    assert!(catalog.contains(atlas));
+}
+
 /// Adds a record titled `title` to the institution in `dir`.
 fn add_record(dir: &Path, title: &str) {
     let store = ElzevirStore::open(

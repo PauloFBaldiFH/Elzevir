@@ -1,0 +1,357 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Authorities that are likely one (docs/specs/catalog/authority-merge.md, items 17 and
+//! 18): the same heading once case, accents, spacing and final punctuation are folded, or
+//! the same external identifier, in one class and kind; pairs a cataloger marked as not the
+//! same stay apart.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
+
+use crate::authority_unlink::LinkedAuthority;
+
+/// Groups shown on one page of the list (item 18).
+pub const GROUPS_PER_PAGE: usize = 50;
+
+/// Most authorities a "Not the same" command names.
+pub const MAX_DISTINCT: usize = 64;
+
+/// An agent or a subject as the list weighs it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AuthorityRow {
+    /// The authority.
+    pub authority: LinkedAuthority,
+    /// Its kind's stable code ([`elzevir_domain::catalog::AgentKind::code`] or
+    /// [`elzevir_domain::catalog::SubjectKind::code`]).
+    pub kind: u8,
+    /// Its heading.
+    pub heading: String,
+    /// What tells it apart from another of the same heading: a subject's vocabulary, or
+    /// the first external identifier an agent's links carry.
+    pub source: Option<String>,
+    /// How many Works name it.
+    pub works: u64,
+}
+
+/// What the list is computed from.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DuplicateInput {
+    /// Every agent and subject.
+    pub rows: Vec<AuthorityRow>,
+    /// External identifiers (`$0`, `$1`, an authority record's) and the authorities that
+    /// carry each.
+    pub identifiers: Vec<(String, LinkedAuthority)>,
+    /// Pairs marked "Not the same".
+    pub distinct: Vec<(LinkedAuthority, LinkedAuthority)>,
+}
+
+/// Why a group is shown.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum GroupReason {
+    /// The headings are equal once folded.
+    SameHeading,
+    /// They carry the same external identifier.
+    SameIdentifier(String),
+}
+
+/// Authorities of one class and kind that are likely one, the most used first.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DuplicateGroup {
+    /// The members, most used first, then by id.
+    pub members: Vec<AuthorityRow>,
+    /// Why they are grouped.
+    pub reasons: Vec<GroupReason>,
+}
+
+impl DuplicateGroup {
+    /// How many Works name its members.
+    #[must_use]
+    pub fn works(&self) -> u64 {
+        self.members.iter().map(|member| member.works).sum()
+    }
+}
+
+/// Authorities a cataloger marked as not the same as `one` (item 18).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DistinctAuthorities {
+    /// The authority marked.
+    pub one: LinkedAuthority,
+    /// The authorities it is not, of its class.
+    pub others: Vec<LinkedAuthority>,
+}
+
+/// A heading as two spellings of one name compare: lower case, without accents, with
+/// one space between words and no final `.`, `,`, `;`, `:` or `/` (item 17).
+#[must_use]
+pub fn folded(heading: &str) -> String {
+    let plain: String = heading
+        .nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .flat_map(char::to_lowercase)
+        .collect();
+    let spaced = plain.split_whitespace().collect::<Vec<_>>().join(" ");
+    spaced
+        .trim_end_matches(|c: char| matches!(c, '.' | ',' | ';' | ':' | '/') || c.is_whitespace())
+        .to_owned()
+}
+
+/// Whether an authority is an agent: agents and subjects never share a group.
+const fn agent(authority: LinkedAuthority) -> bool {
+    matches!(authority, LinkedAuthority::Agent(_))
+}
+
+/// A pair in one order, so `(a, b)` and `(b, a)` are one key.
+fn pair(one: LinkedAuthority, other: LinkedAuthority) -> ((bool, i64), (bool, i64)) {
+    let (one, other) = (key(one), key(other));
+    (one.min(other), one.max(other))
+}
+
+fn key(authority: LinkedAuthority) -> (bool, i64) {
+    match authority {
+        LinkedAuthority::Agent(id) => (true, id.0),
+        LinkedAuthority::Subject(id) => (false, id.0),
+    }
+}
+
+/// Union-find over the rows' positions.
+struct Sets(Vec<usize>);
+
+impl Sets {
+    fn root(&mut self, mut at: usize) -> usize {
+        while let Some(&parent) = self.0.get(at) {
+            if parent == at {
+                break;
+            }
+            // Halving keeps the paths short.
+            let grand = self.0.get(parent).copied().unwrap_or(parent);
+            if let Some(slot) = self.0.get_mut(at) {
+                *slot = grand;
+            }
+            at = grand;
+        }
+        at
+    }
+
+    fn join(&mut self, one: usize, other: usize) {
+        let (one, other) = (self.root(one), self.root(other));
+        if one != other
+            && let Some(slot) = self.0.get_mut(one.max(other))
+        {
+            *slot = one.min(other);
+        }
+    }
+}
+
+/// The groups of likely duplicates, most used first (items 17 and 18).
+#[must_use]
+pub fn groups(input: &DuplicateInput) -> Vec<DuplicateGroup> {
+    let position: BTreeMap<(bool, i64), usize> = input
+        .rows
+        .iter()
+        .enumerate()
+        .map(|(at, row)| (key(row.authority), at))
+        .collect();
+    let distinct: BTreeSet<_> = input.distinct.iter().map(|(a, b)| pair(*a, *b)).collect();
+    let mut sets = Sets((0..input.rows.len()).collect());
+    let mut reasons: BTreeMap<(usize, usize), BTreeSet<GroupReason>> = BTreeMap::new();
+    let mut link = |sets: &mut Sets, one: usize, other: usize, reason: GroupReason| {
+        let (Some(a), Some(b)) = (input.rows.get(one), input.rows.get(other)) else {
+            return;
+        };
+        if a.kind != b.kind
+            || agent(a.authority) != agent(b.authority)
+            || distinct.contains(&pair(a.authority, b.authority))
+        {
+            return;
+        }
+        sets.join(one, other);
+        reasons
+            .entry((one.min(other), one.max(other)))
+            .or_default()
+            .insert(reason);
+    };
+    let mut by_heading: BTreeMap<(bool, u8, String), Vec<usize>> = BTreeMap::new();
+    for (at, row) in input.rows.iter().enumerate() {
+        let bucket = (agent(row.authority), row.kind, folded(&row.heading));
+        by_heading.entry(bucket).or_default().push(at);
+    }
+    for members in by_heading.values() {
+        for (index, one) in members.iter().enumerate() {
+            for other in members.iter().skip(index + 1) {
+                link(&mut sets, *one, *other, GroupReason::SameHeading);
+            }
+        }
+    }
+    let mut by_identifier: BTreeMap<&str, Vec<usize>> = BTreeMap::new();
+    for (value, authority) in &input.identifiers {
+        if let Some(at) = position.get(&key(*authority)) {
+            let carriers = by_identifier.entry(value.as_str()).or_default();
+            if !carriers.contains(at) {
+                carriers.push(*at);
+            }
+        }
+    }
+    for (value, carriers) in &by_identifier {
+        for (index, one) in carriers.iter().enumerate() {
+            for other in carriers.iter().skip(index + 1) {
+                link(
+                    &mut sets,
+                    *one,
+                    *other,
+                    GroupReason::SameIdentifier((*value).to_owned()),
+                );
+            }
+        }
+    }
+    collect(input, &mut sets, &reasons)
+}
+
+fn collect(
+    input: &DuplicateInput,
+    sets: &mut Sets,
+    reasons: &BTreeMap<(usize, usize), BTreeSet<GroupReason>>,
+) -> Vec<DuplicateGroup> {
+    let mut members: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+    for at in 0..input.rows.len() {
+        members.entry(sets.root(at)).or_default().push(at);
+    }
+    let mut groups: Vec<DuplicateGroup> = members
+        .into_values()
+        .filter(|positions| positions.len() > 1)
+        .map(|positions| {
+            let why: BTreeSet<GroupReason> = reasons
+                .iter()
+                .filter(|((one, _), _)| positions.contains(one))
+                .flat_map(|(_, found)| found.iter().cloned())
+                .collect();
+            let mut rows: Vec<AuthorityRow> = positions
+                .iter()
+                .filter_map(|at| input.rows.get(*at).cloned())
+                .collect();
+            rows.sort_by(|a, b| {
+                b.works
+                    .cmp(&a.works)
+                    .then(key(a.authority).cmp(&key(b.authority)))
+            });
+            DuplicateGroup {
+                members: rows,
+                reasons: why.into_iter().collect(),
+            }
+        })
+        .collect();
+    groups.sort_by(|a, b| {
+        b.works().cmp(&a.works()).then_with(|| {
+            let first = |group: &DuplicateGroup| group.members.first().map(|m| key(m.authority));
+            first(a).cmp(&first(b))
+        })
+    });
+    groups
+}
+
+#[cfg(test)]
+mod tests {
+    use elzevir_domain::catalog::{AgentId, SubjectId};
+
+    use super::*;
+
+    fn agent_row(id: i64, kind: u8, heading: &str, works: u64) -> AuthorityRow {
+        AuthorityRow {
+            authority: LinkedAuthority::Agent(AgentId(id)),
+            kind,
+            heading: heading.to_owned(),
+            source: None,
+            works,
+        }
+    }
+
+    fn ids(group: &DuplicateGroup) -> Vec<LinkedAuthority> {
+        group.members.iter().map(|m| m.authority).collect()
+    }
+
+    #[test]
+    fn folding_ignores_case_accents_spacing_and_final_punctuation() {
+        assert_eq!(folded("  Ribeyro,   Lía. "), "ribeyro, lia");
+        assert_eq!(folded("HORTAS;"), "hortas");
+        assert_eq!(folded("São Paulo (SP) /"), "sao paulo (sp)");
+        // Inner punctuation and dates stay: these are other names.
+        assert_ne!(folded("Ribeiro, Lia"), folded("Ribeiro, Lia, 1950-"));
+    }
+
+    #[test]
+    fn spellings_and_shared_identifiers_join_one_group_per_kind() {
+        let input = DuplicateInput {
+            rows: vec![
+                agent_row(1, 0, "Ribeyro, Lia", 1),
+                agent_row(2, 0, "ribeyro,  lia.", 4),
+                agent_row(3, 0, "Ribeiro, Lia, 1950-", 2),
+                // Another kind: an organization of the same words.
+                agent_row(4, 1, "Ribeyro, Lia", 9),
+                agent_row(5, 0, "Fontes, Caio", 3),
+                AuthorityRow {
+                    authority: LinkedAuthority::Subject(SubjectId(1)),
+                    kind: 0,
+                    heading: "Ribeyro, Lia".to_owned(),
+                    source: None,
+                    works: 1,
+                },
+            ],
+            identifiers: vec![
+                (
+                    "http://example.org/1".to_owned(),
+                    LinkedAuthority::Agent(AgentId(3)),
+                ),
+                (
+                    "http://example.org/1".to_owned(),
+                    LinkedAuthority::Agent(AgentId(1)),
+                ),
+                (
+                    "http://example.org/2".to_owned(),
+                    LinkedAuthority::Agent(AgentId(5)),
+                ),
+            ],
+            distinct: Vec::new(),
+        };
+        let found = groups(&input);
+        assert_eq!(found.len(), 1);
+        let group = &found[0];
+        assert_eq!(
+            ids(group),
+            [2, 3, 1].map(|id| LinkedAuthority::Agent(AgentId(id)))
+        );
+        assert_eq!(
+            group.reasons,
+            [
+                GroupReason::SameHeading,
+                GroupReason::SameIdentifier("http://example.org/1".to_owned())
+            ]
+        );
+        assert_eq!(group.works(), 7);
+    }
+
+    #[test]
+    fn a_pair_marked_distinct_leaves_the_list_and_groups_go_most_used_first() {
+        let a = |id| LinkedAuthority::Agent(AgentId(id));
+        let mut input = DuplicateInput {
+            rows: vec![
+                agent_row(1, 0, "Lima, Rui", 1),
+                agent_row(2, 0, "Lima, Rui.", 1),
+                agent_row(3, 0, "Souza, Ana", 5),
+                agent_row(4, 0, "Souza, Ana.", 1),
+            ],
+            ..DuplicateInput::default()
+        };
+        let found = groups(&input);
+        assert_eq!(
+            found.iter().map(ids).collect::<Vec<_>>(),
+            [vec![a(3), a(4)], vec![a(1), a(2)]]
+        );
+        input.distinct.push((a(2), a(1)));
+        let found = groups(&input);
+        assert_eq!(
+            found.iter().map(ids).collect::<Vec<_>>(),
+            [vec![a(3), a(4)]]
+        );
+    }
+}

@@ -106,6 +106,17 @@ pub trait AuthorityReader: Send + Sync {
         &self,
         removed: crate::authority_unlink::LinkedAuthority,
     ) -> Result<Option<crate::authority_unlink::LinkedAuthority>, CatalogReadError>;
+
+    /// Every agent and subject, the identifiers they carry and the pairs marked "Not the
+    /// same": what the list of likely duplicates is computed from (authority-merge.md,
+    /// items 17 and 18).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn duplicate_input(
+        &self,
+    ) -> Result<crate::authority_duplicates::DuplicateInput, CatalogReadError>;
 }
 
 /// Validates and normalizes the changes of an agent edit; every error at once.

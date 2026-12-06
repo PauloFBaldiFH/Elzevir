@@ -11,6 +11,8 @@ use elzevir_domain::catalog::{
     InstanceId, ItemId, Money, NamePartKind, NoteKind, PolicyId, SubjectId, SubjectKind,
     SublocationId, WorkId, WorkRelationKind,
 };
+use std::collections::BTreeMap;
+
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +22,7 @@ use crate::koha_types::TypeTranslations;
 use crate::matching::Matching;
 use crate::material::Material;
 use crate::registries::{BranchContact, RegistryChange, RegistryEntry, RegistryRefusal};
+use crate::repository::DigitalCollectionId;
 use elzevir_domain::statement::{Description, EntityRef, Statement, StatementRefusal};
 
 /// Catalog commands.
@@ -115,6 +118,9 @@ pub enum CatalogCommand {
     /// `row_version`: the links of one move to the other, which keeps its heading as a
     /// variant (docs/specs/catalog/authority-merge.md, items 1 to 12).
     MergeAuthorities(Box<crate::authority_merge::AuthorityMerge>),
+    /// Marks authorities as not the same as one of their class, so the list of likely
+    /// duplicates leaves them apart (docs/specs/catalog/authority-merge.md, item 18).
+    MarkDistinct(Box<crate::authority_duplicates::DistinctAuthorities>),
     /// Turns a Hub whose Works are volumes of a series into a `bf:Series` they relate
     /// to, deleting the Hub (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
@@ -1022,6 +1028,8 @@ pub enum CatalogOutput {
         /// The Works that named the one removed, by id: their links changed.
         works: Vec<WorkId>,
     },
+    /// Authorities were marked as not the same; nothing else changed.
+    MarkedDistinct,
     /// A Hub became a series: its Works, which have new versions, left it.
     HubTurnedSeries {
         /// The deleted Hub.
@@ -1203,9 +1211,15 @@ pub enum CatalogRefusal {
     /// No agent has this id.
     #[error("unknown agent {}", .0.0)]
     UnknownAgent(AgentId),
-    /// Another agent of the same kind has this heading; joining them is a merge.
-    #[error("another agent is already named `{0}`")]
-    AgentHeadingTaken(String),
+    /// Another agent of the same kind has this heading; joining them is a merge
+    /// (docs/specs/catalog/authority-merge.md, item 15).
+    #[error("agent {} is already named `{heading}`", .other.0)]
+    AgentHeadingTaken {
+        /// The heading asked for.
+        heading: String,
+        /// The agent that has it.
+        other: AgentId,
+    },
     /// No subject has this id.
     #[error("unknown subject {}", .0.0)]
     UnknownSubject(SubjectId),
@@ -1222,9 +1236,14 @@ pub enum CatalogRefusal {
     #[error("another work relates to work {}", .0.0)]
     WorkStillRelated(WorkId),
     /// Another subject of the same kind and thesaurus has this heading; joining them is a
-    /// merge.
-    #[error("another subject is already headed `{0}`")]
-    SubjectHeadingTaken(String),
+    /// merge (docs/specs/catalog/authority-merge.md, item 15).
+    #[error("subject {} is already headed `{heading}`", .other.0)]
+    SubjectHeadingTaken {
+        /// The heading asked for.
+        heading: String,
+        /// The subject that has it.
+        other: SubjectId,
+    },
     /// The new heading has a different number of subdivisions than the typed ones the
     /// subject keeps; they are changed in the Work's form.
     #[error("the heading `{0}` does not keep the subject's subdivisions")]
@@ -1430,6 +1449,10 @@ pub struct CodeLists {
     /// collection or circulation policy it stands for (bibframe-completo.md, items 23b
     /// and 23c).
     pub edge: Vec<NamedCode>,
+    /// The names of the digital collections a search shown counts or filters, read from
+    /// the repository by the screen that shows them (docs/specs/repository/deposit.md,
+    /// stage 5, item 22); empty where no screen asked.
+    pub digital_collections: BTreeMap<DigitalCollectionId, String>,
 }
 
 impl CodeLists {

@@ -77,6 +77,9 @@ impl CommandHandler for ElzevirHandler {
         // Whatever the command, an Item whose availability moved has its Instance
         // reindexed with it (docs/specs/catalog/advanced-search.md, item 33).
         crate::availability::announce(tx)?;
+        // And a purchase suggestion that changed is reindexed in the acquisitions' index
+        // (docs/specs/acquisitions/suggestions.md, item 25).
+        crate::suggestion_index::announce(tx)?;
         Ok(output)
     }
 }
@@ -180,6 +183,7 @@ fn dispatch(
         WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         WriteCommand::Cover(command) => crate::covers::apply(tx, command),
         WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
+        WriteCommand::Subscriptions(command) => crate::subscriptions::apply(tx, command),
         WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),
     }
 }

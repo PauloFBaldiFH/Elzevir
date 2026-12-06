@@ -8,7 +8,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField};
 use elzevir_app::catalog::CodeLists;
-use elzevir_app::search::{Facet, FacetCounts, FacetValue, SearchScope, Sort};
+use elzevir_app::search::{Facet, FacetCounts, FacetValue, Filter, SearchScope, Sort};
 use elzevir_web_templates::{
     AdvancedPanel, I18n, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow,
 };
@@ -36,6 +36,10 @@ const GROUPS: [Facet; 14] = [
     Facet::Location,
     Facet::Collection,
 ];
+
+/// The Repository's groups after its deposit state, counted only in the Repository scope
+/// (docs/specs/repository/deposit.md, stage 5, items 20 and 22).
+const REPOSITORY_GROUPS: [Facet; 2] = [Facet::DigitalCollection, Facet::FileFormat];
 
 /// Where the staff panel's script counts (item 15).
 const STAFF_COUNT: &str = "/equipe/acervo/contagem";
@@ -108,44 +112,45 @@ pub(crate) fn panel(
     t: &I18n,
     codes: &CodeLists,
 ) -> AdvancedPanel {
-    let groups = GROUPS
+    let staff = asked.path == facets::STAFF_LISTING;
+    let catalog = GROUPS
         .into_iter()
-        .map(|facet| group(facet, asked, counts, t, codes))
+        .map(|facet| group(facet, asked, counts, t, codes));
+    let repository = REPOSITORY_GROUPS
+        .into_iter()
+        .map(|facet| group(facet, asked, counts, t, codes));
+    let groups = catalog
+        .chain(deposit_group(asked, t, codes).filter(|_| staff))
+        .chain(repository)
         .collect();
-    let hidden = asked
+    let (action, hidden) = hidden_fields(asked, t, codes);
+    let year = |end: Option<u16>| end.map(|year| year.to_string()).unwrap_or_default();
+    // Clearing keeps the Repository scope's deposit filter (deposit.md, stage 5, item 15).
+    let deposit: Vec<Filter> = asked
         .filters
         .iter()
-        .filter(|filter| !GROUPS.contains(&filter.facet))
-        .map(|filter| KeptFilter {
-            name: facets::FILTER_PARAM.to_owned(),
-            value: format!("{}:{}", filter.facet.name(), filter.value),
-            label: format!(
-                "{}: {}",
-                t.get(facets::title_key(filter.facet)),
-                facets::label(filter.facet, &filter.value, t, codes)
-            ),
-            scope: filter.facet == Facet::Deposit,
-        })
+        .filter(|filter| filter.facet == Facet::Deposit)
+        .cloned()
         .collect();
-    let year = |end: Option<u16>| end.map(|year| year.to_string()).unwrap_or_default();
     let emptied = Asked {
         path: asked.path,
         query: "",
         rows: &elzevir_app::advanced_search::Rows::default(),
-        filters: &[],
+        filters: &deposit,
         years: None,
         sort: None,
     };
-    let staff = asked.path == facets::STAFF_LISTING;
     AdvancedPanel {
         open,
-        action: asked.path,
+        action,
         count_url: if staff { STAFF_COUNT } else { OPAC_COUNT },
         bar: if staff { "#staff-bar" } else { "#opac-bar" },
         // The staff's Repository scope is the same listing with a deposit filter; the
-        // OPAC's is a search of its own (advanced-search.md, item 38).
+        // OPAC's has a panel of its own (deposit.md, stage 5, item 22).
         scopes: if staff {
             "acervo repositorios"
+        } else if asked.path == facets::OPAC_REPOSITORY {
+            "repositorios"
         } else {
             "acervo"
         },
@@ -185,6 +190,67 @@ pub(crate) fn panel(
         clear_url: format!("{}&advanced=1", emptied.url()),
         close_url: asked.url(),
     }
+}
+
+/// Where the panel searches, and what it sends besides its controls: the filters of facets
+/// it has no group for, named for their chips, and the OPAC's Repository scope, a parameter
+/// of its address (deposit.md, stage 5, item 22). The OPAC never reads a deposit filter,
+/// and the staff's is its group.
+fn hidden_fields(asked: Asked<'_>, t: &I18n, codes: &CodeLists) -> (&'static str, Vec<KeptFilter>) {
+    let (action, scope) = asked.path.split_once('?').unwrap_or((asked.path, ""));
+    let scoped = scope
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .map(|(name, value)| KeptFilter {
+            name: name.to_owned(),
+            value: value.to_owned(),
+            label: String::new(),
+        });
+    let hidden = asked
+        .filters
+        .iter()
+        .filter(|filter| {
+            !GROUPS.contains(&filter.facet)
+                && !REPOSITORY_GROUPS.contains(&filter.facet)
+                && filter.facet != Facet::Deposit
+        })
+        .map(|filter| KeptFilter {
+            name: facets::FILTER_PARAM.to_owned(),
+            value: format!("{}:{}", filter.facet.name(), filter.value),
+            label: format!(
+                "{}: {}",
+                t.get(facets::title_key(filter.facet)),
+                facets::label(filter.facet, &filter.value, t, codes)
+            ),
+        })
+        .chain(scoped)
+        .collect();
+    (action, hidden)
+}
+
+/// The deposit state of the staff's Repository scope as one choice among every state and
+/// each state (deposit.md, stage 5, items 15 and 22); none outside that scope. The state is
+/// a filter the index never counts, so its values have no family counts.
+fn deposit_group(asked: Asked<'_>, t: &I18n, codes: &CodeLists) -> Option<PanelGroup> {
+    let current = asked
+        .filters
+        .iter()
+        .rev()
+        .find(|filter| filter.facet == Facet::Deposit)?;
+    Some(PanelGroup {
+        name: Facet::Deposit.name(),
+        title_key: "advanced-deposit-state",
+        options: facets::DEPOSIT_STATES
+            .into_iter()
+            .map(|state| PanelOption {
+                value: format!("{}:{state}", Facet::Deposit.name()),
+                label: facets::label(Facet::Deposit, state, t, codes),
+                families: 0,
+                checked: current.value == state,
+            })
+            .collect(),
+        more: Vec::new(),
+    })
 }
 
 /// Row 1 (the box's text), the later rows, then empty rows up to [`SHOWN_ROWS`].
@@ -334,7 +400,6 @@ pub(crate) fn count_answer(t: &I18n, counts: &FacetCounts) -> Response {
 #[cfg(test)]
 mod tests {
     use elzevir_app::advanced_search::Rows;
-    use elzevir_app::search::{FacetValue, Filter};
 
     use super::*;
 
@@ -393,5 +458,55 @@ mod tests {
         );
         assert_eq!(values(&group.more), ["language:ita", "language:lat"]);
         assert_eq!(group.chosen(), 1);
+    }
+
+    #[test]
+    fn only_the_staff_panel_offers_the_deposit_state_and_clearing_keeps_it() {
+        // deposit.md, stage 5, item 22.
+        let t = I18n::english().unwrap();
+        let codes = CodeLists::default();
+        let counts = FacetCounts {
+            families: 1,
+            facets: vec![(
+                Facet::FileFormat,
+                vec![FacetValue {
+                    value: "pdf".to_owned(),
+                    families: 1,
+                }],
+            )],
+        };
+        let rows = Rows::default();
+        let filters = [Filter {
+            facet: Facet::Deposit,
+            value: "draft".to_owned(),
+        }];
+        let asked = |path| Asked {
+            path,
+            query: "",
+            rows: &rows,
+            filters: &filters,
+            years: None,
+            sort: None,
+        };
+        let staff = panel(asked(facets::STAFF_LISTING), &counts, true, &t, &codes);
+        let names: Vec<&str> = staff
+            .groups
+            .iter()
+            .filter(|group| !group.options.is_empty())
+            .map(|group| group.name)
+            .collect();
+        assert_eq!(names, ["deposit", "file_format"]);
+        let state = &staff.groups[GROUPS.len()];
+        assert!(state.single());
+        assert_eq!(state.chosen(), 1);
+        assert!(staff.hidden.is_empty());
+        assert!(
+            staff.clear_url.contains("f=deposit%3Adraft"),
+            "{}",
+            staff.clear_url
+        );
+        let opac = panel(asked(facets::OPAC_SEARCH), &counts, true, &t, &codes);
+        assert!(opac.groups.iter().all(|group| group.name != "deposit"));
+        assert!(opac.hidden.is_empty());
     }
 }

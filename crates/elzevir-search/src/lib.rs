@@ -7,10 +7,14 @@
 //! §2.3). Each commit stores the outbox cursor it reaches as the commit payload, so the
 //! documents and the cursor can never disagree after a crash.
 
+mod acquisitions;
 mod facets;
 mod fields;
 mod merge;
 mod schema;
+mod subscriptions;
+
+pub use acquisitions::AcquisitionsIndex;
 
 use std::collections::HashSet;
 use std::ops::Bound;
@@ -39,6 +43,8 @@ use tantivy::{
     DocAddress, Document, Index, IndexReader, IndexSettings, IndexWriter, Order, ReloadPolicy,
     Score, Searcher, TantivyDocument, Term,
 };
+
+pub use crate::subscriptions::TantivySubscriptions;
 
 use crate::facets::FacetCollector;
 use crate::schema::{AUTHOR_SORT, Fields, HUB_FAMILY, TITLE_SORT, YEAR_SORT};

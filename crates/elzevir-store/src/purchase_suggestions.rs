@@ -111,6 +111,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SuggestionCommand) -> Applied {
             crate::suggestion_record::update(connection, tx.actor(), update)?;
             SuggestionOutput::Updated(update.id)
         }
+        SuggestionCommand::MigrateKoha(batch) => {
+            SuggestionOutput::KohaMigrated(crate::koha_suggestions::migrate(connection, batch)?)
+        }
     };
     Ok(WriteOutput::PurchaseSuggestions(output))
 }
@@ -457,7 +460,7 @@ impl PurchaseSuggestions for ElzevirStore {
 
     fn worklist(&self, query: WorklistQuery) -> Result<Worklist, SuggestionsUnavailable> {
         self.readers()
-            .read(|c| crate::suggestion_worklist::worklist(c, query))
+            .read(|c| crate::suggestion_worklist::worklist(c, &query))
             .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
     }
 

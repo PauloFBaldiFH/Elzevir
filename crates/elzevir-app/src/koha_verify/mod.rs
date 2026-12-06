@@ -19,11 +19,13 @@ mod calendar;
 mod circulation;
 mod rules;
 mod statuses;
+mod suggestions;
 
 /// A rule by its scope as Koha's codes (`None` is "any") and its `rule_name`.
 pub type RuleKey = (Option<String>, Option<String>, Option<String>, String);
 
 pub use circulation::{FoundHold, FoundLoan, HoldState};
+pub use suggestions::FoundSuggestion;
 
 /// What the Elzevir holds under Koha's numbers, read from the edge tables (item 2).
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -58,6 +60,8 @@ pub struct Footprint {
     pub attributes: BTreeMap<String, usize>,
     /// The status names, by kind and number (lost-items.md, item 18).
     pub status_names: BTreeMap<(StatusKind, i64), String>,
+    /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).
+    pub suggestions: BTreeMap<String, FoundSuggestion>,
 }
 
 /// A patron as the Elzevir holds it, with its branch and category as Koha codes.
@@ -131,6 +135,8 @@ pub enum Table {
     StatusNames,
     /// The status dates of `items`, by `itemnumber`.
     StatusDates,
+    /// `suggestions`, by `suggestionid`.
+    Suggestions,
 }
 
 /// Why a number of the dump is not in the Elzevir, found in the dump or the database
@@ -169,6 +175,8 @@ pub enum Cause {
     Attribute(crate::koha_migration::ValueLeftover),
     /// Another number of the same kind has the name.
     StatusNameTaken,
+    /// The suggestion lacks what item 1 requires.
+    Suggestion(crate::koha_migration::SuggestionLeftover),
 }
 
 /// A difference without a cause.
@@ -260,6 +268,7 @@ pub fn verify(
         attributes::attributes(plan, found),
         statuses::names(plan, found),
         statuses::dates(plan, found),
+        suggestions::suggestions(plan, found),
     ]
 }
 

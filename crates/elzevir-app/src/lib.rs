@@ -2,9 +2,11 @@
 //! Use cases and ports (repository, index, clock and mail traits). Knows only traits, never concrete storage.
 
 pub mod accounts;
+pub mod acquisition_search;
 pub mod advanced_search;
 pub mod appearance;
 pub mod authorities;
+pub mod authority_duplicates;
 pub mod authority_merge;
 pub mod authority_sources;
 pub mod authority_unlink;
@@ -67,9 +69,11 @@ pub mod notices;
 pub mod oai;
 pub mod opac;
 pub mod page_address;
+pub mod page_cards;
 pub mod page_destination;
 pub mod page_document;
 pub mod page_hero;
+pub mod page_links;
 pub mod parallelism;
 pub mod password_recovery;
 pub mod patron_account;
@@ -94,6 +98,8 @@ pub mod sru;
 pub mod staff;
 pub mod staff_profiles;
 pub mod statement_rows;
+pub mod subscription_search;
+pub mod subscriptions;
 pub mod suggestion_catalog;
 pub mod suggestion_record;
 pub mod suggestion_worklist;

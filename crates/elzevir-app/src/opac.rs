@@ -83,8 +83,9 @@ pub struct OpacSearch<'a> {
     pub collection: Option<DigitalCollectionId>,
     /// The page, from 1.
     pub page: usize,
-    /// The advanced search's rows, filters, range and sort, in the Catalog scope only
-    /// (docs/specs/catalog/advanced-search.md, item 35).
+    /// The advanced search's rows, filters, range and sort (docs/specs/catalog/
+    /// advanced-search.md, item 35), in both scopes (docs/specs/repository/deposit.md,
+    /// stage 5, item 22).
     pub refined: Refined<'a>,
 }
 
@@ -95,7 +96,8 @@ pub struct OpacSearch<'a> {
 pub struct Refined<'a> {
     /// The rows joined, when they are more than the search box; they replace the words.
     pub rows: Option<&'a FieldQuery>,
-    /// The filters; only the listing's facets apply ([`Facet::ALL`]).
+    /// The filters: the listing's facets ([`Facet::ALL`]) apply, and in the Repository
+    /// scope also the repository's ([`Facet::REPOSITORY`]).
     pub filters: &'a [Filter],
     /// The years of publication kept.
     pub years: Option<YearRange>,
@@ -185,7 +187,10 @@ pub enum OpacError {
 ///
 /// In the Catalog scope an empty query gives an empty page. The Repository scope keeps
 /// Instances with a published deposit, lists them all without words, confirms each hit
-/// in `repository` before showing it, and counts the "Digital collection" facet. In both
+/// (and its chosen digital collections) in `repository` before showing it, and counts
+/// the "Digital collection" facet. Both scopes read the advanced search of
+/// `asked.refined` (item 22); only the Repository scope reads its digital collection and
+/// file format filters. In both
 /// scopes `repository` marks the results that have a published deposit
 /// (docs/specs/repository/deposit.md, stage 5, items 5 to 7). Without `repository` it is
 /// the Catalog scope. A page past [`MAX_PAGE`] is read as the last one.
@@ -221,17 +226,12 @@ where
         collection: None,
         collections: Vec::new(),
     };
-    // The advanced search belongs to the Catalog scope (item 35 of advanced-search.md).
-    let refined = if scoped.is_some() {
-        Refined::default()
-    } else {
-        asked.refined
-    };
+    let refined = asked.refined;
     if found.query.is_empty() && refined.is_empty() && scoped.is_none() {
         return Ok(found);
     }
     let filters = if scoped.is_some() {
-        repository_filters(collection)
+        repository_filters(refined.filters, collection)
     } else {
         // A deposit, collection or file format filter is the Repository scope's, never
         // the catalog's.
@@ -264,9 +264,20 @@ where
         None => BTreeMap::new(),
     };
     if let Some(reader) = scoped {
+        // A deposit in any of the chosen collections passes (OR inside a facet).
+        let chosen: Vec<DigitalCollectionId> = filters
+            .iter()
+            .filter(|filter| filter.facet == Facet::DigitalCollection)
+            .filter_map(|filter| u128::from_str_radix(&filter.value, 16).ok())
+            .map(DigitalCollectionId)
+            .collect();
         hits.retain(|hit| {
             live.get(&hit.instance).is_some_and(|deposit| {
-                collection.is_none_or(|id| deposit.collections.iter().any(|(kept, _)| *kept == id))
+                chosen.is_empty()
+                    || deposit
+                        .collections
+                        .iter()
+                        .any(|(kept, _)| chosen.contains(kept))
             })
         });
         let counts = index.facets(&words, SearchScope::Public)?;
@@ -286,16 +297,27 @@ where
     Ok(found)
 }
 
-/// The filters of the Repository scope: published deposits, in one collection if chosen.
-fn repository_filters(collection: Option<DigitalCollectionId>) -> Vec<Filter> {
+/// The filters of the Repository scope: published deposits, with the listing's and the
+/// repository's filters of `refined` and the `collection` kept; a deposit filter asked for
+/// is read as published (deposit.md, stage 5, items 20 and 22).
+fn repository_filters(refined: &[Filter], collection: Option<DigitalCollectionId>) -> Vec<Filter> {
     let mut filters = vec![Filter {
         facet: Facet::Deposit,
         value: "published".to_owned(),
     }];
-    filters.extend(collection.map(|id| Filter {
+    filters.extend(
+        refined
+            .iter()
+            .filter(|filter| {
+                Facet::ALL.contains(&filter.facet) || Facet::REPOSITORY.contains(&filter.facet)
+            })
+            .cloned(),
+    );
+    let kept = collection.map(|id| Filter {
         facet: Facet::DigitalCollection,
         value: format!("{:032x}", id.0),
-    }));
+    });
+    filters.extend(kept.filter(|kept| !filters.contains(kept)));
     filters
 }
 

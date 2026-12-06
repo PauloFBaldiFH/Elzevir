@@ -58,6 +58,7 @@ pub(crate) fn apply(
             }
             check_branch(connection, draft.branch)?;
             check_images(connection, &draft.body)?;
+            check_card_branches(connection, &draft.body)?;
             let slug = match draft.dates.kind() {
                 ContentKind::Page => Some(page_slug(
                     connection,
@@ -168,6 +169,7 @@ fn create(
     }
     check_branch(connection, draft.branch)?;
     check_images(connection, &draft.body)?;
+    check_card_branches(connection, &draft.body)?;
     let slug = match draft.dates.kind() {
         ContentKind::Page => {
             let slug = page_slug(connection, None, draft.title.as_str(), slug)?;
@@ -402,6 +404,31 @@ fn check_branch(
         .optional()
         .map_err(StoreError::from)?;
     exists.ok_or_else(|| refused(ContentRefusal::UnknownBranch))
+}
+
+/// Refuses a document whose card shows the contact of a branch that does not exist
+/// (page-builder.md, item 28). A branch removed later only leaves its card out.
+fn check_card_branches(
+    connection: &Connection,
+    body: &ContentBody,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let ContentBody::Blocks(document) = body else {
+        return Ok(());
+    };
+    for (block, branch) in document.branches() {
+        let exists = connection
+            .query_row(
+                "SELECT 1 FROM branches WHERE id = ?1",
+                params![branch.0],
+                |_| Ok(()),
+            )
+            .optional()
+            .map_err(StoreError::from)?;
+        if exists.is_none() {
+            return Err(refused(ContentRefusal::MissingBranch { block }));
+        }
+    }
+    Ok(())
 }
 
 /// Refuses a document whose block shows an image the server no longer keeps

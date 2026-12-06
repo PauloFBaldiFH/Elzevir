@@ -336,6 +336,20 @@ pub(crate) async fn pattern_delete(
     delete(state, headers, Kind::Patterns, id, fields).await
 }
 
+/// The message of a refusal, with the count of subscriptions it is about.
+fn refusal_text(t: &elzevir_web_templates::I18n, refusal: &SerialRefusal) -> String {
+    match refusal {
+        SerialRefusal::InUse { subscriptions } => t.get_numbers(
+            refusal.message_key(),
+            &[(
+                "subscriptions",
+                u64::try_from(*subscriptions).unwrap_or(u64::MAX),
+            )],
+        ),
+        other => t.get(other.message_key()),
+    }
+}
+
 /// The list after a successful save: `?feito=salvo`.
 pub(crate) fn saved(kind: Kind) -> Response {
     Redirect::to(&format!("{}?feito=salvo", kind.base())).into_response()
@@ -359,7 +373,7 @@ async fn after(
             Redirect::to(&target).into_response()
         }
         Err(Ok(refusal)) => {
-            let message = state.inner.i18n.get(refusal.message_key());
+            let message = refusal_text(&state.inner.i18n, &refusal);
             list_page(state, session, settings, kind, None, Some(message)).await
         }
         Err(Err(response)) => *response,

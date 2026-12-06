@@ -158,10 +158,12 @@ fn as_before(path: &Path, edited: bool) {
              DROP INDEX subjects_identity;
              DELETE FROM subjects WHERE uncontrolled = 1;
              DROP TABLE notice_suggestions;
+             DROP TABLE serial_issues; DROP TABLE subscription_irregular;
+             DROP TABLE subscriptions;
              ALTER TABLE subjects DROP COLUMN uncontrolled;
              CREATE UNIQUE INDEX subjects_identity
                ON subjects(kind, heading, coalesce(thesaurus, 0), subdivisions, identity);
-             DROP TABLE authority_merges; DROP TABLE subject_variants; DROP TABLE agent_variants;
+             DROP TABLE authority_distinct; DROP TABLE authority_merges; DROP TABLE subject_variants; DROP TABLE agent_variants;
              PRAGMA user_version = 125;",
         )
         .unwrap();

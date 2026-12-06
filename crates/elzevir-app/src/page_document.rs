@@ -2,12 +2,15 @@
 //! A page written as blocks: an ordered list of typed blocks kept as one JSON document
 //! (docs/specs/interface/page-builder.md, items 10 to 12, 14, 15 and 18; ADR 0011).
 
+use elzevir_domain::catalog::BranchId;
 use serde::{Deserialize, Serialize};
 
 use crate::content_images::ImageId;
 use crate::contents::{ContentFieldError, ContentText, MAX_TEXT_CHARS};
+use crate::page_cards::{Card, Cards, WrittenCard};
 use crate::page_destination::{Destination, DestinationError, DestinationKind};
 use crate::page_hero::{Hero, PageButton};
+use crate::page_links::{LinkItem, Links};
 
 /// The only version of the document (spec, item 10).
 pub const DOCUMENT_VERSION: u8 = 1;
@@ -22,11 +25,15 @@ pub enum BlockType {
     Text,
     /// A banner with a title and buttons (spec, item 15).
     Hero,
+    /// Service buttons, tiles or a list of links (spec, item 27).
+    Links,
+    /// Information cards (spec, item 28).
+    Cards,
 }
 
 impl BlockType {
     /// Every type, in the order "Add block" offers them.
-    pub const ALL: [Self; 2] = [Self::Text, Self::Hero];
+    pub const ALL: [Self; 4] = [Self::Text, Self::Hero, Self::Links, Self::Cards];
 
     /// Its name in the document and in the form.
     #[must_use]
@@ -34,6 +41,8 @@ impl BlockType {
         match self {
             Self::Text => "text",
             Self::Hero => "hero",
+            Self::Links => "links",
+            Self::Cards => "cards",
         }
     }
 
@@ -51,6 +60,10 @@ pub enum PageBlock {
     Text(ContentText),
     /// A banner.
     Hero(Hero),
+    /// Links.
+    Links(Links),
+    /// Cards.
+    Cards(Cards),
 }
 
 impl PageBlock {
@@ -60,6 +73,8 @@ impl PageBlock {
         match self {
             Self::Text(_) => BlockType::Text,
             Self::Hero(_) => BlockType::Hero,
+            Self::Links(_) => BlockType::Links,
+            Self::Cards(_) => BlockType::Cards,
         }
     }
 
@@ -67,7 +82,8 @@ impl PageBlock {
     fn markdown_chars(&self) -> usize {
         match self {
             Self::Text(text) => text.as_str().chars().count(),
-            Self::Hero(_) => 0,
+            Self::Cards(cards) => cards.markdown_chars(),
+            Self::Hero(_) | Self::Links(_) => 0,
         }
     }
 }
@@ -92,7 +108,12 @@ pub struct TypedBlock {
     pub image: String,
     /// The image focus's name of a Hero.
     pub focus: String,
-    /// The button slots of a Hero, in order; a wholly empty slot is no button.
+    /// The heading of a Links or Cards block.
+    pub heading: String,
+    /// The style's name of a Links block.
+    pub style: String,
+    /// The button slots of a Hero, the item slots of a Links block, or the card slots of
+    /// a Cards block, in order; a wholly empty slot is no button, item or card.
     pub buttons: Vec<TypedButton>,
 }
 
@@ -114,6 +135,11 @@ impl TypedBlock {
             crate::page_hero::HeroFocus::Center
                 .as_str()
                 .clone_into(&mut block.focus);
+        }
+        if kind == BlockType::Links {
+            crate::page_links::LinkStyle::Buttons
+                .as_str()
+                .clone_into(&mut block.style);
         }
         block
     }
@@ -138,6 +164,59 @@ impl From<&PageBlock> for TypedBlock {
                 buttons: hero.buttons.iter().map(TypedButton::from).collect(),
                 ..Self::default()
             },
+            PageBlock::Links(links) => Self {
+                kind: BlockType::Links.as_str().to_owned(),
+                heading: links.heading.clone(),
+                style: links.style.as_str().to_owned(),
+                buttons: links.items.iter().map(TypedButton::from).collect(),
+                ..Self::default()
+            },
+            PageBlock::Cards(cards) => Self {
+                kind: BlockType::Cards.as_str().to_owned(),
+                heading: cards.heading.clone(),
+                buttons: cards.cards.iter().map(TypedButton::from).collect(),
+                ..Self::default()
+            },
+        }
+    }
+}
+
+impl From<&LinkItem> for TypedButton {
+    fn from(item: &LinkItem) -> Self {
+        Self {
+            description: item.description.clone(),
+            icon: item
+                .icon
+                .map(|icon| icon.as_str().to_owned())
+                .unwrap_or_default(),
+            ..Self::from(&item.button)
+        }
+    }
+}
+
+impl From<&Card> for TypedButton {
+    fn from(card: &Card) -> Self {
+        match card {
+            Card::Written(card) => Self::from(card),
+            Card::Branch(branch) => Self {
+                branch: branch.0.to_string(),
+                ..Self::default()
+            },
+        }
+    }
+}
+
+impl From<&WrittenCard> for TypedButton {
+    fn from(card: &WrittenCard) -> Self {
+        let link = card.link.as_ref().map(Self::from).unwrap_or_default();
+        Self {
+            title: card.title.clone(),
+            body: card.text.clone(),
+            icon: card
+                .icon
+                .map(|icon| icon.as_str().to_owned())
+                .unwrap_or_default(),
+            ..link
         }
     }
 }
@@ -156,15 +235,35 @@ pub struct TypedButton {
     pub text: String,
     /// Whether it opens in a new tab.
     pub new_tab: bool,
+    /// The description of a Links item.
+    pub description: String,
+    /// The icon's name of a Links item or a card; empty for none.
+    pub icon: String,
+    /// The title of a card.
+    pub title: String,
+    /// The Markdown text of a card.
+    pub body: String,
+    /// The branch's number of a contact card; empty for a written card.
+    pub branch: String,
 }
 
 impl TypedButton {
     /// Whether nothing was typed in it, so it is no button.
     #[must_use]
     pub fn is_empty(&self) -> bool {
+        self.title.trim().is_empty()
+            && self.body.trim().is_empty()
+            && self.branch.trim().is_empty()
+            && self.description.trim().is_empty()
+            && !self.has_link()
+    }
+
+    /// Whether a label, page or address was typed, so a card has a link.
+    #[must_use]
+    pub fn has_link(&self) -> bool {
         [&self.label, &self.page, &self.text]
             .iter()
-            .all(|typed| typed.trim().is_empty())
+            .any(|typed| !typed.trim().is_empty())
     }
 }
 
@@ -177,6 +276,12 @@ pub enum ShortField {
     Subtitle,
     /// A button's label.
     Label,
+    /// A Links item's label.
+    ItemLabel,
+    /// A Links item's description.
+    Description,
+    /// A card's title.
+    CardTitle,
 }
 
 impl ShortField {
@@ -187,6 +292,9 @@ impl ShortField {
             Self::Title => 120,
             Self::Subtitle => 240,
             Self::Label => 40,
+            Self::ItemLabel => 60,
+            Self::Description => 160,
+            Self::CardTitle => 80,
         }
     }
 }
@@ -214,6 +322,24 @@ pub enum BlockFieldError {
     /// A button's destination.
     #[error("{0}")]
     Destination(DestinationError),
+    /// More items than a Links block takes.
+    #[error("too many items")]
+    TooManyItems,
+    /// A Links block without an item.
+    #[error("no item")]
+    NoItems,
+    /// More cards than a Cards block takes.
+    #[error("too many cards")]
+    TooManyCards,
+    /// A Cards block without a card.
+    #[error("no card")]
+    NoCards,
+    /// A card's text passes its limit.
+    #[error("the card's text is too long")]
+    CardTextTooLong,
+    /// A branch's contact card with a title, text, icon or link typed in it.
+    #[error("a branch's contact card takes nothing written")]
+    BranchCardWritten,
     /// An image that is no address `/media/{id}` of the server.
     #[error("the image is not one the server keeps")]
     Image,
@@ -358,7 +484,24 @@ impl PageDocument {
             .enumerate()
             .filter_map(|(index, block)| match block {
                 PageBlock::Hero(hero) => hero.image.map(|image| (index + 1, image)),
-                PageBlock::Text(_) => None,
+                PageBlock::Text(_) | PageBlock::Links(_) | PageBlock::Cards(_) => None,
+            })
+            .collect()
+    }
+
+    /// The branches its contact cards show, each with its block's number from 1, in
+    /// order; the store refuses a document whose branch does not exist (spec, item 28).
+    #[must_use]
+    pub fn branches(&self) -> Vec<(usize, BranchId)> {
+        self.blocks
+            .iter()
+            .enumerate()
+            .flat_map(|(index, block)| {
+                let branches: Vec<BranchId> = match block {
+                    PageBlock::Cards(cards) => cards.branches().collect(),
+                    PageBlock::Text(_) | PageBlock::Hero(_) | PageBlock::Links(_) => Vec::new(),
+                };
+                branches.into_iter().map(move |branch| (index + 1, branch))
             })
             .collect()
     }
@@ -421,6 +564,12 @@ fn checked(number: usize, typed: &TypedBlock) -> Result<PageBlock, DocumentRefus
         BlockType::Hero => Hero::typed(typed)
             .map(PageBlock::Hero)
             .map_err(|(item, problem)| refused(item, problem)),
+        BlockType::Links => Links::typed(typed)
+            .map(PageBlock::Links)
+            .map_err(|(item, problem)| refused(item, problem)),
+        BlockType::Cards => Cards::typed(typed)
+            .map(PageBlock::Cards)
+            .map_err(|(item, problem)| refused(item, problem)),
     }
 }
 
@@ -452,6 +601,127 @@ enum WireBlock {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         buttons: Vec<WireButton>,
     },
+    Links {
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        heading: String,
+        style: String,
+        items: Vec<WireItem>,
+    },
+    Cards {
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        heading: String,
+        cards: Vec<WireCard>,
+    },
+}
+
+/// The stored shape of a card, named by its `kind`.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum WireCard {
+    Written {
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        icon: String,
+        title: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        link: Option<WireButton>,
+    },
+    Branch {
+        branch: i64,
+    },
+}
+
+impl From<&Card> for WireCard {
+    fn from(card: &Card) -> Self {
+        match card {
+            Card::Written(card) => Self::from(card),
+            Card::Branch(branch) => Self::Branch { branch: branch.0 },
+        }
+    }
+}
+
+impl From<&WrittenCard> for WireCard {
+    fn from(card: &WrittenCard) -> Self {
+        Self::Written {
+            icon: card
+                .icon
+                .map(|icon| icon.as_str().to_owned())
+                .unwrap_or_default(),
+            title: card.title.clone(),
+            text: card.text.clone(),
+            link: card.link.as_ref().map(WireButton::from),
+        }
+    }
+}
+
+impl From<WireCard> for TypedButton {
+    fn from(card: WireCard) -> Self {
+        match card {
+            WireCard::Written {
+                icon,
+                title,
+                text,
+                link,
+            } => Self {
+                icon,
+                title,
+                body: text,
+                ..link.map(Self::from).unwrap_or_default()
+            },
+            WireCard::Branch { branch } => Self {
+                branch: branch.to_string(),
+                ..Self::default()
+            },
+        }
+    }
+}
+
+/// The stored shape of a Links item.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WireItem {
+    label: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    description: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    icon: String,
+    to: WireDestination,
+    #[serde(default, skip_serializing_if = "is_false")]
+    new_tab: bool,
+}
+
+impl From<&LinkItem> for WireItem {
+    fn from(item: &LinkItem) -> Self {
+        let WireButton { label, to, new_tab } = WireButton::from(&item.button);
+        Self {
+            label,
+            description: item.description.clone(),
+            icon: item
+                .icon
+                .map(|icon| icon.as_str().to_owned())
+                .unwrap_or_default(),
+            to,
+            new_tab,
+        }
+    }
+}
+
+impl From<WireItem> for TypedButton {
+    fn from(item: WireItem) -> Self {
+        let WireItem {
+            label,
+            description,
+            icon,
+            to,
+            new_tab,
+        } = item;
+        Self {
+            description,
+            icon,
+            ..Self::from(WireButton { label, to, new_tab })
+        }
+    }
 }
 
 /// The stored shape of a button.
@@ -507,6 +777,15 @@ impl From<&PageBlock> for WireBlock {
                 height: hero.height.as_str().to_owned(),
                 buttons: hero.buttons.iter().map(WireButton::from).collect(),
             },
+            PageBlock::Links(links) => Self::Links {
+                heading: links.heading.clone(),
+                style: links.style.as_str().to_owned(),
+                items: links.items.iter().map(WireItem::from).collect(),
+            },
+            PageBlock::Cards(cards) => Self::Cards {
+                heading: cards.heading.clone(),
+                cards: cards.cards.iter().map(WireCard::from).collect(),
+            },
         }
     }
 }
@@ -550,6 +829,7 @@ impl From<WireButton> for TypedButton {
             page,
             text,
             new_tab: button.new_tab,
+            ..Self::default()
         }
     }
 }
@@ -579,6 +859,23 @@ impl From<WireBlock> for TypedBlock {
                 tone,
                 height,
                 buttons: buttons.into_iter().map(TypedButton::from).collect(),
+                ..Self::default()
+            },
+            WireBlock::Links {
+                heading,
+                style,
+                items,
+            } => Self {
+                kind: BlockType::Links.as_str().to_owned(),
+                heading,
+                style,
+                buttons: items.into_iter().map(TypedButton::from).collect(),
+                ..Self::default()
+            },
+            WireBlock::Cards { heading, cards } => Self {
+                kind: BlockType::Cards.as_str().to_owned(),
+                heading,
+                buttons: cards.into_iter().map(TypedButton::from).collect(),
                 ..Self::default()
             },
         }

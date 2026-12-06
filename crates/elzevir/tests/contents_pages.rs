@@ -1590,7 +1590,7 @@ fn a_hand_made_document_past_its_rules_is_refused() {
     let path = "/equipe/conteudo";
     // A field no block has, or a block type no page has: no form sends them.
     assert_status(
-        &send_blocks(&running, path, &["x"], &[("block-1-style", "red")]),
+        &send_blocks(&running, path, &["x"], &[("block-1-color", "red")]),
         400,
     );
     let slider = send_page(
@@ -1858,5 +1858,280 @@ fn a_hero_image_is_drawn_as_decoration_and_must_be_kept() {
     assert!(
         form.contains("aria-labelledby=\"block-1-heading\""),
         "{form}"
+    );
+}
+
+#[test]
+fn links_are_drawn_as_buttons_tiles_or_a_list() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let read = |path: &str| request(address, "GET", path, "", "");
+    assert_status(
+        &send_page(
+            &running,
+            "/equipe/conteudo",
+            &[("title", "Rascunho"), ("text", "Ainda não.")],
+        ),
+        303,
+    );
+    let links = |style: &'static str| {
+        vec![
+            ("title", "Serviços"),
+            ("format", "blocks"),
+            ("action", "publish"),
+            ("block-1-type", "links"),
+            ("block-1-heading", "Serviços da biblioteca"),
+            ("block-1-style", style),
+            ("block-1-button-1-label", "Renovar empréstimos"),
+            ("block-1-button-1-description", "Pela sua conta"),
+            ("block-1-button-1-icon", "calendar"),
+            ("block-1-button-1-kind", "account"),
+            ("block-1-button-2-label", "Escondido"),
+            ("block-1-button-2-kind", "page"),
+            ("block-1-button-2-page", "1"),
+            ("block-1-button-3-label", "Mapa"),
+            ("block-1-button-3-icon", "place"),
+            ("block-1-button-3-kind", "outside"),
+            ("block-1-button-3-text", "https://mapa.example/biblioteca"),
+            ("block-1-button-3-newtab", "1"),
+            ("block-1-button-4-label", ""),
+            ("block-1-button-4-kind", "page"),
+        ]
+    };
+    assert_status(
+        &send_page(&running, "/equipe/conteudo", &links("tiles")),
+        303,
+    );
+    // Tiles are the staff home's module cards; an item to a draft page is left out
+    // (page-builder.md, items 12 and 27).
+    let tiles = read("/page/servicos");
+    assert!(
+        tiles.contains("<section class=\"pb-block pb-links pb-links-tiles\"><h2 class=\"pb-links-heading\">Serviços da biblioteca</h2><ul class=\"pb-links-items module-grid\"><li><a class=\"module-card tone-catalog pb-tile\" href=\"/conta\"><span class=\"module-icon\"><svg class=\"ico ico-lg\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/static/elzevir-icons.svg#mod-calendar\"></use></svg></span><span class=\"module-name\"><span class=\"pb-tile-label\">Renovar empréstimos</span><small class=\"pb-link-description\">Pela sua conta</small></span></a></li>"),
+        "{tiles}"
+    );
+    assert!(!tiles.contains("Escondido"), "{tiles}");
+    assert!(
+        tiles.contains("href=\"https://mapa.example/biblioteca\" target=\"_blank\" rel=\"noopener noreferrer\">"),
+        "{tiles}"
+    );
+    assert!(!body(&tiles).contains(" style="), "{tiles}");
+    // The editor keeps the empty slot and one more for a new item.
+    let form = request(address, "GET", "/equipe/conteudo/2", editor, "");
+    assert!(form.contains("name=\"block-1-button-4-label\""), "{form}");
+    assert!(!form.contains("name=\"block-1-button-5-label\""), "{form}");
+    assert!(form.contains("<option value=\"place\" selected>"), "{form}");
+    let mut as_list = links("list");
+    as_list.push(("row_version", "1"));
+    assert_status(&send_page(&running, "/equipe/conteudo/2", &as_list), 303);
+    let list = read("/page/servicos");
+    assert!(
+        list.contains("<a class=\"pb-list-link\" href=\"/conta\"><svg class=\"pb-list-icon\""),
+        "{list}"
+    );
+    assert!(
+        list.contains("<span class=\"pb-link-description\">Pela sua conta</span>"),
+        "{list}"
+    );
+    let mut as_buttons = links("buttons");
+    as_buttons.push(("row_version", "2"));
+    assert_status(&send_page(&running, "/equipe/conteudo/2", &as_buttons), 303);
+    let buttons = read("/page/servicos");
+    assert!(
+        buttons.contains("<li><a class=\"pb-button pb-button-main\" href=\"/conta\">"),
+        "{buttons}"
+    );
+    // Refusals name the item; a block whose items all fail to show draws nothing.
+    let mut long = links("list");
+    long.push(("row_version", "3"));
+    long.push(("block-1-button-4-description", "Sem nome"));
+    let refused = send_page(&running, "/equipe/conteudo/2", &long);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Block 1, Links, item 4: Give the button a label."),
+        "{refused}"
+    );
+    let hidden = [
+        ("title", "Só rascunho"),
+        ("format", "blocks"),
+        ("action", "publish"),
+        ("block-1-type", "links"),
+        ("block-1-heading", "Nada aqui"),
+        ("block-1-style", "list"),
+        ("block-1-button-1-label", "Escondido"),
+        ("block-1-button-1-kind", "page"),
+        ("block-1-button-1-page", "1"),
+        ("block-2-type", "text"),
+        ("block-2-text", "Texto."),
+    ];
+    assert_status(&send_page(&running, "/equipe/conteudo", &hidden), 303);
+    assert!(!read("/page/so-rascunho").contains("Nada aqui"));
+}
+
+#[test]
+fn cards_show_a_title_a_short_text_and_a_link() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let read = |path: &str| request(address, "GET", path, "", "");
+    assert_status(
+        &send_page(
+            &running,
+            "/equipe/conteudo",
+            &[("title", "Rascunho"), ("text", "Ainda não.")],
+        ),
+        303,
+    );
+    let cards = [
+        ("title", "Visite-nos"),
+        ("format", "blocks"),
+        ("action", "publish"),
+        ("block-1-type", "cards"),
+        ("block-1-heading", "Antes de vir"),
+        ("block-1-button-1-title", "Horário"),
+        ("block-1-button-1-icon", "clock"),
+        (
+            "block-1-button-1-body",
+            "- Segunda a sexta: 8h às 20h\n- <script>alert(1)</script>",
+        ),
+        ("block-1-button-1-kind", "page"),
+        ("block-1-button-2-title", "Clube de leitura"),
+        ("block-1-button-2-label", "Ver notícias"),
+        ("block-1-button-2-kind", "news"),
+        ("block-1-button-3-title", "Rascunho escondido"),
+        ("block-1-button-3-label", "Ir ao rascunho"),
+        ("block-1-button-3-kind", "page"),
+        ("block-1-button-3-page", "1"),
+    ];
+    assert_status(&send_page(&running, "/equipe/conteudo", &cards), 303);
+    // A card's text is Markdown, escaped; its link to a page the reader may not see is
+    // left out and the card stays (page-builder.md, item 28).
+    let page = read("/page/visite-nos");
+    assert!(
+        page.contains("<section class=\"pb-block pb-cards\"><h2 class=\"pb-cards-heading\">Antes de vir</h2><ul class=\"pb-cards-items\"><li class=\"pb-card\"><span class=\"pb-card-icon\"><svg class=\"ico\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/static/elzevir-icons.svg#circ-clock\"></use></svg></span><h3 class=\"pb-card-title\">Horário</h3><div class=\"pb-card-text\"><ul>"),
+        "{page}"
+    );
+    assert!(
+        page.contains("<li>Segunda a sexta: 8h às 20h</li>"),
+        "{page}"
+    );
+    assert!(!body(&page).contains("<script>alert"), "{page}");
+    assert!(
+        page.contains("<p class=\"pb-card-link\"><a href=\"/news\">Ver notícias</a></p>"),
+        "{page}"
+    );
+    assert!(page.contains("Rascunho escondido"), "{page}");
+    assert!(!page.contains("Ir ao rascunho"), "{page}");
+    assert!(!body(&page).contains(" style="), "{page}");
+    // The editor shows the three cards and one empty slot past them.
+    let form = request(address, "GET", "/equipe/conteudo/2", editor, "");
+    assert!(form.contains("name=\"block-1-button-4-title\""), "{form}");
+    assert!(!form.contains("name=\"block-1-button-5-title\""), "{form}");
+    assert!(form.contains("Card 3"), "{form}");
+    // Refusals name the card.
+    let mut untitled = cards.to_vec();
+    untitled.push(("row_version", "1"));
+    untitled.push(("block-1-button-4-body", "Sem título"));
+    let refused = send_page(&running, "/equipe/conteudo/2", &untitled);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Block 1, Cards, card 4: Give the card a title."),
+        "{refused}"
+    );
+}
+
+#[test]
+fn a_contact_card_shows_the_branch_as_the_registry_has_it_now() {
+    let running = running();
+    let (address, editor, cat) = (
+        running.address,
+        running.editor.as_str(),
+        running.cat.as_str(),
+    );
+    let read = |path: &str| request(address, "GET", path, "", "");
+    let registries = request(address, "GET", "/equipe/admin/cadastros", cat, "");
+    assert_status(&registries, 200);
+    let cat_token = csrf(&registries);
+    let registry = |fields: &[(&str, &str)]| {
+        let mut all = vec![("csrf", cat_token.as_str()), ("list", "branches")];
+        all.extend_from_slice(fields);
+        assert_status(&post(address, cat, "/equipe/admin/cadastros", &all), 303);
+    };
+    registry(&[("action", "create"), ("name", "Biblioteca Vila Aurora")]);
+    registry(&[("action", "create"), ("name", "Sala do Bairro")]);
+    registry(&[
+        ("action", "contact"),
+        ("id", "1"),
+        ("address", "Rua das Acácias, 100"),
+        ("phone", "+55 (44) 3000-0000"),
+        ("email", "contato@biblioteca.example"),
+        ("url", "https://biblioteca.example/"),
+    ]);
+    registry(&[("action", "contact"), ("id", "2"), ("phone", "ramal 12")]);
+    let cards = [
+        ("title", "Contato"),
+        ("format", "blocks"),
+        ("action", "publish"),
+        ("block-1-type", "cards"),
+        ("block-1-button-1-branch", "1"),
+        ("block-1-button-1-kind", "page"),
+        ("block-1-button-2-branch", "2"),
+        ("block-1-button-2-kind", "page"),
+    ];
+    assert_status(&send_page(&running, "/equipe/conteudo", &cards), 303);
+    // The card reads the branch registry; only safe text becomes a link, and a field the
+    // branch lacks is left out (page-builder.md, item 28; edge case 17).
+    let page = read("/page/contato");
+    assert!(
+        page.contains("<h2 class=\"pb-card-title\">Biblioteca Vila Aurora</h2>"),
+        "{page}"
+    );
+    assert!(page.contains("<span>Rua das Acácias, 100</span>"), "{page}");
+    assert!(page.contains("<a href=\"tel:+554430000000\">"), "{page}");
+    assert!(
+        page.contains("<a href=\"mailto:contato@biblioteca.example\">"),
+        "{page}"
+    );
+    assert!(
+        page.contains("<a href=\"https://biblioteca.example/\" rel=\"noopener noreferrer\">"),
+        "{page}"
+    );
+    assert!(page.contains("<span>ramal 12</span>"), "{page}");
+    assert_eq!(page.matches("pb-contact-icon").count(), 5, "{page}");
+    assert!(!body(&page).contains(" style="), "{page}");
+    registry(&[
+        ("action", "contact"),
+        ("id", "1"),
+        ("address", "Praça Central, 1"),
+    ]);
+    let changed = read("/page/contato");
+    assert!(
+        changed.contains("<span>Praça Central, 1</span>"),
+        "{changed}"
+    );
+    assert!(!changed.contains("tel:+554430000000"), "{changed}");
+    // The editor offers each branch's contact; a branch that does not exist, or a contact
+    // card with something written in it, is refused.
+    let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
+    assert!(
+        form.contains("<option value=\"1\" selected>Contact of Biblioteca Vila Aurora</option>"),
+        "{form}"
+    );
+    let mut missing = cards.to_vec();
+    missing.push(("row_version", "1"));
+    missing.push(("block-1-button-3-branch", "99"));
+    missing.push(("block-1-button-3-kind", "page"));
+    let refused = send_page(&running, "/equipe/conteudo/1", &missing);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Block 1: a card shows a branch that no longer exists"),
+        "{refused}"
+    );
+    let mut written = cards.to_vec();
+    written.push(("row_version", "1"));
+    written.push(("block-1-button-1-title", "Fale conosco"));
+    let refused = send_page(&running, "/equipe/conteudo/1", &written);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Block 1, Cards, card 1: A contact card takes its data from the branch"),
+        "{refused}"
     );
 }

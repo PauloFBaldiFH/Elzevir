@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The staff worklist of purchase suggestions: tabs by status, filters, and the changes
-//! of selected rows (docs/specs/acquisitions/suggestions.md, items 15 to 17, 19 and 20).
+//! of selected rows, and the search box (docs/specs/acquisitions/suggestions.md, items 15
+//! to 17, 19, 20 and 25).
 
 use std::sync::Arc;
 
@@ -15,7 +16,7 @@ use elzevir_app::purchase_suggestions::{
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestion_record::ManagerChoice;
 use elzevir_app::suggestion_worklist::{
-    StaffChange, SuggestionBatch, Worklist, WorklistQuery, WorklistRow,
+    StaffChange, SuggestionBatch, Worklist, WorklistQuery, WorklistRow, WorklistSearch,
 };
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::suggestion::SuggestionStatus;
@@ -36,12 +37,17 @@ use crate::{AppState, render};
 /// The worklist's address.
 const WORKLIST: &str = "/equipe/aquisicao/sugestoes";
 
-/// The filters of the worklist, as its address carries them (item 16).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// The longest search the box takes, in characters; longer text is cut.
+const MAX_SEARCH_CHARS: usize = 200;
+
+/// The filters of the worklist, as its address carries them (items 16 and 25).
+#[derive(Debug, Clone, PartialEq, Eq)]
 struct Filters {
     status: SuggestionStatus,
     branch: Option<BranchId>,
     archived: bool,
+    /// The search box's text, trimmed; `None` when empty.
+    search: Option<String>,
 }
 
 impl Filters {
@@ -49,6 +55,7 @@ impl Filters {
     /// the pending tab, every branch and no archived rows.
     fn read(status: Option<&str>, branch: Option<&str>, archived: Option<&str>) -> Self {
         Self {
+            search: None,
             status: status
                 .and_then(SuggestionStatus::from_name)
                 .unwrap_or(SuggestionStatus::Pending),
@@ -59,8 +66,22 @@ impl Filters {
         }
     }
 
+    /// These filters with the search box's `text`.
+    fn searching(mut self, text: Option<&str>) -> Self {
+        self.search = text
+            .map(|text| {
+                text.trim()
+                    .chars()
+                    .take(MAX_SEARCH_CHARS)
+                    .collect::<String>()
+            })
+            .map(|text| text.trim().to_owned())
+            .filter(|text| !text.is_empty());
+        self
+    }
+
     /// The worklist's address with these filters, on the tab `status`.
-    fn url(self, status: SuggestionStatus, notice: Option<&str>) -> String {
+    fn url(&self, status: SuggestionStatus, notice: Option<&str>) -> String {
         let mut pairs = vec![format!("estado={}", status.as_str())];
         if let Some(branch) = self.branch {
             pairs.push(format!("biblioteca={}", branch.0));
@@ -68,17 +89,26 @@ impl Filters {
         if self.archived {
             pairs.push("arquivadas=1".to_owned());
         }
+        if let Some(search) = &self.search {
+            // Encoding a pair of strings cannot fail.
+            pairs.push(serde_urlencoded::to_string([("busca", search)]).unwrap_or_default());
+        }
         if let Some(notice) = notice {
             pairs.push(format!("aviso={notice}"));
         }
         format!("{WORKLIST}?{}", pairs.join("&"))
     }
 
-    const fn query(self) -> WorklistQuery {
+    /// The query of these filters, with what the index `found` for the search.
+    fn query(&self, found: Vec<SuggestionId>) -> WorklistQuery {
         WorklistQuery {
             status: self.status,
             branch: self.branch,
             archived: self.archived,
+            search: self.search.as_ref().map(|card| WorklistSearch {
+                found,
+                card: card.clone(),
+            }),
         }
     }
 }
@@ -89,6 +119,7 @@ pub(crate) struct WorklistParams {
     estado: Option<String>,
     biblioteca: Option<String>,
     arquivadas: Option<String>,
+    busca: Option<String>,
     aviso: Option<String>,
 }
 
@@ -147,15 +178,21 @@ struct Choices {
     managers: Vec<ManagerChoice>,
 }
 
-/// Reads the worklist, the branches and the staff reasons.
+/// Reads the worklist, the branches and the staff reasons; a search asks the
+/// acquisitions index first (item 25).
 async fn read(
     state: &AppState,
     port: Arc<dyn PurchaseSuggestions>,
     filters: Filters,
 ) -> Option<(Worklist, Choices)> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
+    let index = state.acquisitions.clone();
     let read = tokio::task::spawn_blocking(move || {
-        let worklist = port.worklist(filters.query()).ok()?;
+        let found = match (&filters.search, index) {
+            (Some(text), Some(index)) => index.find_suggestions(text).ok()?,
+            _ => Vec::new(),
+        };
+        let worklist = port.worklist(filters.query(found)).ok()?;
         let reasons = port.reasons().ok()?;
         let codes = catalog.codes().ok()?;
         let choices = Choices {
@@ -184,7 +221,7 @@ async fn page(
     filters: Filters,
     notice: Option<Notice>,
 ) -> Response {
-    let Some((worklist, choices)) = read(state, port, filters).await else {
+    let Some((worklist, choices)) = read(state, port, filters.clone()).await else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
@@ -216,6 +253,12 @@ async fn page(
             })
             .collect(),
         archived: filters.archived,
+        search: filters.search.clone().unwrap_or_default(),
+        clear_url: Filters {
+            search: None,
+            ..filters.clone()
+        }
+        .url(filters.status, None),
         rows: worklist.rows.into_iter().map(|row| line(t, row)).collect(),
         statuses: SuggestionStatus::ALL
             .into_iter()
@@ -275,7 +318,8 @@ pub(crate) async fn worklist(
         params.estado.as_deref(),
         params.biblioteca.as_deref(),
         params.arquivadas.as_deref(),
-    );
+    )
+    .searching(params.busca.as_deref());
     let notice = notice_of(&state.inner.i18n, params.aviso.as_deref());
     page(&state, &session, port, filters, notice).await
 }
@@ -304,7 +348,7 @@ impl Default for Filters {
 impl Posted {
     fn read(pairs: Vec<(String, String)>) -> Self {
         let mut posted = Self::default();
-        let (mut tab, mut branch, mut archived) = (None, None, None);
+        let (mut tab, mut branch, mut archived, mut search) = (None, None, None, None);
         for (name, value) in pairs {
             match name.as_str() {
                 "csrf" => posted.csrf = value,
@@ -321,11 +365,13 @@ impl Posted {
                 "estado" => tab = Some(value),
                 "biblioteca" => branch = Some(value),
                 "arquivadas" => archived = Some(value),
+                "busca" => search = Some(value),
                 // Other fields belong to no page of ours; ignoring them is harmless.
                 _ => {}
             }
         }
-        posted.filters = Filters::read(tab.as_deref(), branch.as_deref(), archived.as_deref());
+        posted.filters = Filters::read(tab.as_deref(), branch.as_deref(), archived.as_deref())
+            .searching(search.as_deref());
         posted
     }
 
@@ -429,6 +475,16 @@ mod tests {
             filters.url(SuggestionStatus::Rejected, Some("estado")),
             "/equipe/aquisicao/sugestoes?estado=rejected&biblioteca=3&arquivadas=1&aviso=estado"
         );
+        let searching = filters.clone().searching(Some("  São & Cia  "));
+        assert_eq!(
+            searching.url(SuggestionStatus::Accepted, None),
+            "/equipe/aquisicao/sugestoes?estado=accepted&biblioteca=3&arquivadas=1\
+             &busca=S%C3%A3o+%26+Cia"
+        );
+        assert_eq!(filters.clone().searching(Some("   ")).search, None);
+        let long = "a".repeat(MAX_SEARCH_CHARS + 5);
+        let cut = filters.searching(Some(&long)).search.unwrap();
+        assert_eq!(cut.chars().count(), MAX_SEARCH_CHARS);
     }
 
     #[test]

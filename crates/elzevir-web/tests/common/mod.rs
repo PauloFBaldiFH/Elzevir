@@ -208,6 +208,7 @@ impl CatalogReader for Catalog {
                 edge(CodeTable::Location, "STACKS", "General stacks"),
                 edge(CodeTable::ItemType, "T1", "Normal loan"),
             ],
+            digital_collections: BTreeMap::new(),
         })
     }
 
@@ -387,6 +388,9 @@ impl elzevir_app::editing::CatalogEditor for Editor {
     ) -> Result<elzevir_app::catalog::CatalogOutput, elzevir_app::editing::EditFailed> {
         use elzevir_app::catalog::CatalogRefusal;
         use elzevir_app::editing::{Edit, EditFailed};
+        if let Some(refusal) = heading_taken(&edit) {
+            return Err(EditFailed::Refused(refusal));
+        }
         let read = match &edit {
             Edit::Work(update) => update.row_version,
             Edit::Instance(update) => update.row_version,
@@ -407,16 +411,19 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 return Err(EditFailed::Refused(CatalogRefusal::MergeBothHaveRecords));
             }
             Edit::Merge(merge) => merge.from_version,
+            // Agent 404 stands for one removed since the list was read.
+            Edit::Distinct(marked) => {
+                use elzevir_app::authority_unlink::LinkedAuthority;
+                if let LinkedAuthority::Agent(id) = marked.one
+                    && id.0 == 404
+                {
+                    return Err(EditFailed::Refused(CatalogRefusal::UnknownAgent(id)));
+                }
+                1
+            }
             Edit::HubToSeries(change) => change.version,
             Edit::Statements(edit) => edit.row_version,
-            Edit::Agent(update) => {
-                if renamed_to_taken(&update.changes) {
-                    return Err(EditFailed::Refused(CatalogRefusal::AgentHeadingTaken(
-                        "Taken".to_owned(),
-                    )));
-                }
-                update.row_version
-            }
+            Edit::Agent(update) => update.row_version,
             Edit::NewInstance(new) if new.work.0 == 404 => {
                 return Err(EditFailed::Refused(CatalogRefusal::UnknownWork(new.work)));
             }
@@ -429,14 +436,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 1
             }
-            Edit::Subject(update) => {
-                if renamed_to_taken(&update.changes) {
-                    return Err(EditFailed::Refused(CatalogRefusal::SubjectHeadingTaken(
-                        "Taken".to_owned(),
-                    )));
-                }
-                update.row_version
-            }
+            Edit::Subject(update) => update.row_version,
             Edit::Link(link) => {
                 use elzevir_app::catalog::AuthorityRole as Role;
                 let (Role::Contribution { heading, .. }
@@ -476,6 +476,30 @@ impl elzevir_app::editing::CatalogEditor for Editor {
         let output = output_of(&edit);
         self.0.lock().unwrap().push((actor, edit));
         Ok(output)
+    }
+}
+
+/// A rename to `Taken`, the heading of agent 2 and subject 2.
+fn heading_taken(
+    edit: &elzevir_app::editing::Edit,
+) -> Option<elzevir_app::catalog::CatalogRefusal> {
+    use elzevir_app::catalog::CatalogRefusal;
+    use elzevir_app::editing::Edit;
+    let heading = "Taken".to_owned();
+    match edit {
+        Edit::Agent(update) if renamed_to_taken(&update.changes) => {
+            Some(CatalogRefusal::AgentHeadingTaken {
+                heading,
+                other: elzevir_domain::catalog::AgentId(2),
+            })
+        }
+        Edit::Subject(update) if renamed_to_taken(&update.changes) => {
+            Some(CatalogRefusal::SubjectHeadingTaken {
+                heading,
+                other: elzevir_domain::catalog::SubjectId(2),
+            })
+        }
+        _ => None,
     }
 }
 
@@ -608,6 +632,63 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
         _pair: elzevir_app::authority_merge::MergedPair,
     ) -> Result<usize, CatalogReadError> {
         Ok(1)
+    }
+
+    /// Agents 1 and 2 are one heading spelled two ways, agent 3 another kind of the same
+    /// words, and subjects 1 and 2 share an identifier.
+    fn duplicate_input(
+        &self,
+    ) -> Result<elzevir_app::authority_duplicates::DuplicateInput, CatalogReadError> {
+        use elzevir_app::authority_duplicates::{AuthorityRow, DuplicateInput};
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        use elzevir_domain::catalog::{AgentId, SubjectId};
+        let row = |authority, kind, heading: &str, works| AuthorityRow {
+            authority,
+            kind,
+            heading: heading.to_owned(),
+            source: (kind == 0 && heading == "Hortas").then(|| "lcsh".to_owned()),
+            works,
+        };
+        Ok(DuplicateInput {
+            rows: vec![
+                row(
+                    LinkedAuthority::Agent(AgentId(1)),
+                    0,
+                    "Assis, Machado de",
+                    3,
+                ),
+                row(
+                    LinkedAuthority::Agent(AgentId(2)),
+                    0,
+                    "ASSIS, Machado de.",
+                    1,
+                ),
+                row(
+                    LinkedAuthority::Agent(AgentId(3)),
+                    1,
+                    "Assis, Machado de",
+                    1,
+                ),
+                row(LinkedAuthority::Subject(SubjectId(1)), 0, "Hortas", 1),
+                row(
+                    LinkedAuthority::Subject(SubjectId(2)),
+                    0,
+                    "Hortas urbanas",
+                    2,
+                ),
+            ],
+            identifiers: vec![
+                (
+                    "http://id.loc.gov/authorities/subjects/sh0001".to_owned(),
+                    LinkedAuthority::Subject(SubjectId(1)),
+                ),
+                (
+                    "http://id.loc.gov/authorities/subjects/sh0001".to_owned(),
+                    LinkedAuthority::Subject(SubjectId(2)),
+                ),
+            ],
+            distinct: Vec::new(),
+        })
     }
 
     /// A merge removed agent 9 and subject 9, keeping agent 1 and subject 1.
@@ -970,6 +1051,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             works: unlink.works.iter().map(|w| w.work).collect(),
         },
         Edit::Merge(merge) => merged(merge),
+        Edit::Distinct(_) => CatalogOutput::MarkedDistinct,
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {
             instances: change.instances.clone(),
             items: change.instances.len() * 2,
