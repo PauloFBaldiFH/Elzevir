@@ -212,7 +212,8 @@ async fn results_show_availability_and_escape_titles() {
     // The staff card's visual language (docs/specs/opac/search-and-record.md, item 16).
     assert!(html.contains(r#"<li class="result opac-hit">"#));
     assert!(html.contains(r#"<span class="authority-chip">Prefeitura</span>"#));
-    assert!(html.contains(r#"book-cover cover-1""#));
+    // The drawn cover (covers.md, item 29).
+    assert!(html.contains(r#"<span class="cover-stack opac-hit-cover result-cover"><span class="book-cover" aria-hidden="true"><svg class="drawn-cover""#));
     assert!(html.contains(r#"<span class="opac-call-pill signal-available">310.62 P94</span>"#));
     assert!(html.contains(r#"<span class="opac-call-pill ">310.62 P94</span>"#));
 }
