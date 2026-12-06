@@ -657,6 +657,7 @@ fn web_app(
     .with_notices(Arc::clone(store) as _)
     .with_board(Arc::clone(store) as _)
     .with_contents(Arc::clone(store) as _)
+    .with_covers(Arc::clone(store) as _)
     .with_appearance(Arc::clone(store) as _)
     .with_staff_profiles(Arc::clone(store) as _)
     .with_pending(Arc::clone(store) as _)

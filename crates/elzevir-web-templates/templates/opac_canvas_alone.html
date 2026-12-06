@@ -13,11 +13,16 @@
     <div class="col-header">{{ t.get("staff-column-items") }}</div>
     <article class="card card-instance found" data-level="instance" tabindex="0" data-node="i{{ id }}" data-parent="w{{ work_id }}" data-cord-label="{{ t.get("staff-cord-edition") }}" aria-current="page">
       <div class="card-top"><span class="entity-pill">{{ t.get("staff-badge-instance") }}</span></div>
-      <div class="field-row">
-        <span class="field-label">{{ t.get("staff-field-title") }}</span>
-        <span class="field-value title-main">{{ title }}</span>
+      <div class="instance-body">
+        {% if !covers.is_empty() %}{% include "opac_record_covers.html" %}{% endif %}
+        <div class="field-list">
+          <div class="field-row">
+            <span class="field-label">{{ t.get("staff-field-title") }}</span>
+            <span class="field-value title-main">{{ title }}</span>
+          </div>
+          {{ edition_fields|safe }}
+        </div>
       </div>
-      {{ edition_fields|safe }}
     </article>
     <ul class="items-stack">
       {% include "opac_copy_pills.html" %}

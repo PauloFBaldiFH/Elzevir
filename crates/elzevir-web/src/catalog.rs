@@ -3,6 +3,7 @@
 //! (docs/specs/catalog/listing.md).
 
 use elzevir_app::authorities::AuthorityReader;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use elzevir_app::history::HistoryReader;
@@ -14,6 +15,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::Rows;
 use elzevir_app::catalog::{CatalogReader, CodeLists, ShelfSignal, StatementReader};
+use elzevir_app::covers::CoverId;
 use elzevir_app::editing::CatalogEditor;
 use elzevir_app::export::{
     ExportOptions, RecordExportError, RecordFormat, RecordSource, export_record,
@@ -163,6 +165,65 @@ enum Page {
     Search(listing::SearchPage, Scan),
     /// A work list.
     List(worklist::ListPage, WorkList),
+}
+
+impl Page {
+    /// The families of the page.
+    fn rows(&self) -> &[FamilyRow] {
+        match self {
+            Self::Browse(page) => &page.rows,
+            Self::Search(page, _) => &page.rows,
+            Self::List(page, _) => &page.rows,
+        }
+    }
+}
+
+/// The main cover of each Instance of `page`, read for all at once. Without covers, or
+/// when they cannot be read, the page shows the placeholders (covers.md, item 11).
+fn main_covers(state: &AppState, page: &Page) -> BTreeMap<InstanceId, CoverId> {
+    let Some(covers) = &state.covers else {
+        return BTreeMap::new();
+    };
+    let instances: Vec<InstanceId> = page
+        .rows()
+        .iter()
+        .flat_map(|row| row.works.iter())
+        .flat_map(|work| work.instances.iter())
+        .map(|instance| instance.id)
+        .collect();
+    covers.main_covers(&instances).unwrap_or_default()
+}
+
+/// `line` with the main cover of each of its Instances, read for all at once: the OPAC
+/// canvas draws them as the staff card does (search-and-record.md, item 21). Covers that
+/// cannot be read leave the placeholders.
+pub(crate) fn with_main_covers(state: &AppState, line: FamilyLine) -> FamilyLine {
+    let Some(covers) = &state.covers else {
+        return line;
+    };
+    let instances: Vec<InstanceId> = line
+        .works
+        .iter()
+        .flat_map(|work| work.instances.iter())
+        .map(|instance| InstanceId(instance.id))
+        .collect();
+    // Unreadable covers leave the placeholders, as on the staff page (covers.md, item 11).
+    let found = covers.main_covers(&instances).unwrap_or_default();
+    with_covers(line, &found)
+}
+
+/// Puts each Instance's main cover on its line (covers.md, item 11).
+fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, CoverId>) -> FamilyLine {
+    for instance in line
+        .works
+        .iter_mut()
+        .flat_map(|work| work.instances.iter_mut())
+    {
+        instance.cover_image = covers
+            .get(&InstanceId(instance.id))
+            .map(|cover| cover.thumbnail_url());
+    }
+    line
 }
 
 /// The ports a page reads, borrowed.
@@ -325,19 +386,17 @@ pub(crate) async fn catalog(
         return (StatusCode::SERVICE_UNAVAILABLE, "clock unavailable").into_response();
     }
     let list = list.flatten();
-    let reading = state.clone();
     let rows_only = rows_only(&headers);
-    let read = tokio::task::spawn_blocking(move || {
-        read_page(&Readers::of(&reading), params, list, rows_only)
-    })
-    .await;
-    let Ok(Ok(Read {
-        page,
-        codes,
-        counts,
-        saved,
-        params,
-    })) = read
+    let Some((
+        Read {
+            page,
+            codes,
+            counts,
+            saved,
+            params,
+        },
+        covers,
+    )) = read_with_covers(&state, params, list, rows_only).await
     else {
         return (StatusCode::SERVICE_UNAVAILABLE, "catalog unavailable").into_response();
     };
@@ -348,7 +407,9 @@ pub(crate) async fn catalog(
     let (strip, batch) = with_saved(strip, &page, &saved, &codes, can_catalogue, rows_only);
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
     let lines = |rows: &[FamilyRow]| -> Vec<FamilyLine> {
-        rows.iter().map(|row| family_line(row, &codes, t)).collect()
+        rows.iter()
+            .map(|row| with_covers(family_line(row, &codes, t), &covers))
+            .collect()
     };
     let page = match &page {
         Page::Browse(page) => StaffCatalog {
@@ -410,6 +471,24 @@ pub(crate) async fn catalog(
         },
     };
     respond(&page, rows_only)
+}
+
+/// The page, and the main cover of each of its Instances, read off the async runtime.
+async fn read_with_covers(
+    state: &AppState,
+    params: CatalogParams,
+    list: Option<(WorkList, WorkListQuery)>,
+    rows_only: bool,
+) -> Option<(Read, BTreeMap<InstanceId, CoverId>)> {
+    let reading = state.clone();
+    tokio::task::spawn_blocking(move || {
+        let read = read_page(&Readers::of(&reading), params, list, rows_only).ok()?;
+        let covers = main_covers(&reading, &read.page);
+        Some((read, covers))
+    })
+    .await
+    .ok()
+    .flatten()
 }
 
 /// The names of the authority sources a form row searches (editing.md, item 51).
@@ -870,6 +949,7 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
         // Neighbouring editions get different colours; the cover itself is a placeholder
         // until real covers arrive (UI spec §6.4).
         cover: u8::try_from(instance.id.0.rem_euclid(4)).unwrap_or(0),
+        cover_image: None,
         items: instance.items,
         signals: instance
             .signals

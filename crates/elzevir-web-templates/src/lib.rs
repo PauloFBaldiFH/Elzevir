@@ -10,6 +10,8 @@ pub use staff_repository::{StaffDeposit, StaffDepositFile};
 mod appearance;
 mod board;
 mod contents;
+mod covers;
+pub use covers::{CoverRow, StaffCovers};
 mod due_notices;
 mod markdown;
 mod opac_account;
@@ -432,12 +434,15 @@ pub struct ResultLine {
     pub items: u32,
     /// Items available.
     pub available: u32,
+    /// The address of its main cover's thumbnail, when it has one
+    /// (docs/specs/catalog/covers.md, item 9).
+    pub cover: Option<String>,
 }
 
 impl ResultLine {
-    /// Which of the four placeholder cover colours it gets, the same as on the staff card.
+    /// Which of the cover colours its placeholder gets, so neighbours differ.
     #[must_use]
-    pub fn cover(&self) -> i64 {
+    pub const fn placeholder(&self) -> i64 {
         self.instance.rem_euclid(4)
     }
 
@@ -618,6 +623,9 @@ pub struct OpacRecord<'a> {
     pub hold_url: Option<String>,
     /// The record's family as the canvas draws it (search-and-record.md, item 21).
     pub family: Option<FamilyLine>,
+    /// Its covers, main cover first, read for each request like the Items
+    /// (docs/specs/catalog/covers.md, item 10).
+    pub covers: Vec<CoverLink>,
 }
 
 impl OpacRecord<'_> {
@@ -626,6 +634,15 @@ impl OpacRecord<'_> {
     pub fn search_url(&self, heading: &str) -> String {
         format!("/search?q={}", url_encode(heading))
     }
+}
+
+/// A cover on the OPAC record: its image and its thumbnail.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CoverLink {
+    /// The address of its image.
+    pub image: String,
+    /// The address of its thumbnail.
+    pub thumbnail: String,
 }
 
 /// One file of the "Digital files" block of a record.
@@ -737,6 +754,7 @@ mod tests {
             include_str!("../templates/opac_canvas.html"),
             include_str!("../templates/opac_canvas_alone.html"),
             include_str!("../templates/opac_copy_pills.html"),
+            include_str!("../templates/opac_record_covers.html"),
             include_str!("../templates/opac_not_found.html"),
             include_str!("../templates/staff_login.html"),
             include_str!("../templates/staff_home.html"),

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The public catalog pages: search and record (docs/specs/opac/search-and-record.md).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use askama::Template;
@@ -9,6 +9,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
+use elzevir_app::covers::CoverId;
 use elzevir_app::listing::FamilyHead;
 use elzevir_app::opac::{self, CollectionValue, OpacScope, OpacSearch, RecordPage, ResultsPage};
 use elzevir_app::repository::{
@@ -18,8 +19,8 @@ use elzevir_app::search::SearchIndex;
 use elzevir_app::search::file_format;
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_web_templates::{
-    DigitalFile, FacetLink, FamilyLine, I18n, IconText, ItemLine, OpacHome, OpacNotFound,
-    OpacRecord, OpacRecordBody, OpacResults, RecentCard, ResultLine, url_encode,
+    CoverLink, DigitalFile, FacetLink, FamilyLine, I18n, IconText, ItemLine, OpacHome,
+    OpacNotFound, OpacRecord, OpacRecordBody, OpacResults, RecentCard, ResultLine, url_encode,
 };
 
 use crate::catalog::family_line;
@@ -178,6 +179,7 @@ pub(crate) async fn search(
         .repository
         .as_ref()
         .map(|access| Arc::clone(&access.port));
+    let covers = state.covers.clone();
     let found = tokio::task::spawn_blocking(move || {
         let reader = repository
             .as_deref()
@@ -188,13 +190,19 @@ pub(crate) async fn search(
             collection: params.collection,
             page: params.page,
         };
-        opac::search(&*ports.index, &*ports.catalog, reader, &asked)
+        let results = opac::search(&*ports.index, &*ports.catalog, reader, &asked)?;
+        // Covers that cannot be read leave the placeholders (covers.md, item 9).
+        let instances: Vec<InstanceId> = results.rows.iter().map(|row| row.hit.instance).collect();
+        let covers = covers
+            .and_then(|covers| covers.main_covers(&instances).ok())
+            .unwrap_or_default();
+        Ok::<_, opac::OpacError>((results, covers))
     })
     .await;
-    let Ok(Ok(results)) = found else {
+    let Ok(Ok((results, covers))) = found else {
         return unavailable();
     };
-    let page = results_page(&state, &results);
+    let page = results_page(&state, &results, &covers);
     if headers.contains_key("hx-request") {
         match page.as_results().render() {
             Ok(html) => Html(html).into_response(),
@@ -217,7 +225,11 @@ fn search_url(query: &str, scope: OpacScope, collection: Option<DigitalCollectio
     format!("/search?q={}{scope}{collection}", url_encode(query))
 }
 
-fn results_page<'a>(state: &'a AppState, results: &'a ResultsPage) -> OpacResults<'a> {
+fn results_page<'a>(
+    state: &'a AppState,
+    results: &'a ResultsPage,
+    covers: &BTreeMap<InstanceId, CoverId>,
+) -> OpacResults<'a> {
     let rows = results
         .rows
         .iter()
@@ -231,6 +243,9 @@ fn results_page<'a>(state: &'a AppState, results: &'a ResultsPage) -> OpacResult
             call_number: row.hit.call_number.clone(),
             items: row.items,
             available: row.available,
+            cover: covers
+                .get(&row.hit.instance)
+                .map(|cover| cover.thumbnail_url()),
         })
         .collect();
     let t = &state.inner.i18n;
@@ -289,11 +304,13 @@ pub(crate) async fn record_page(
             return Ok(None);
         };
         let deposit = deposit.or_else(|| published_page(&worker_state, id));
-        Ok::<_, ()>(Some((record, items, family, deposit)))
+        let covers = record_covers(&worker_state, id);
+        let family = family.map(|line| crate::catalog::with_main_covers(&worker_state, line));
+        Ok::<_, ()>(Some((record, items, family, deposit, covers)))
     })
     .await;
     match rendered {
-        Ok(Ok(Some((record, items, family, deposit)))) => {
+        Ok(Ok(Some((record, items, family, deposit, covers)))) => {
             let t = &state.inner.i18n;
             render(&OpacRecord {
                 t,
@@ -313,11 +330,29 @@ pub(crate) async fn record_page(
                     .then(|| format!("/conta/reservar/{}", id.0)),
                 items,
                 family,
+                covers,
             })
         }
         Ok(Ok(None)) => not_found(&state),
         _ => unavailable(),
     }
+}
+
+/// The covers of `id`, main cover first; covers that cannot be read leave the record
+/// without them, as the record stays readable (covers.md, item 10).
+fn record_covers(state: &AppState, id: InstanceId) -> Vec<CoverLink> {
+    let Some(covers) = &state.covers else {
+        return Vec::new();
+    };
+    covers
+        .covers(id)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|cover| CoverLink {
+            image: cover.id.url(),
+            thumbnail: cover.id.thumbnail_url(),
+        })
+        .collect()
 }
 
 /// The public page of the published deposit of `id`. A deposit that cannot be read now
