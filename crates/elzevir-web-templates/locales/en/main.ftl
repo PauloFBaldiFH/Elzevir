@@ -2977,6 +2977,7 @@ merge-not-found = No authority of the same class starts with that.
 merge-error-itself = Choose another authority: this is the same one.
 merge-error-kind = Only authorities of the same class merge: a person with a person, a topic with a topic.
 merge-error-records = Both have an authority record. Review the two records before merging them.
+merge-with-it = Merge with it…
 
 ## Likely duplicate authorities (docs/specs/catalog/authority-merge.md, items 17 and 18)
 tool-authority-duplicates = Duplicate authorities
