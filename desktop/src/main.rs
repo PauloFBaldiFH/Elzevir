@@ -12,6 +12,8 @@
     reason = "a window that cannot start reports why on the terminal that started it"
 )]
 
+mod clipboard;
+mod closing;
 mod commands;
 mod downloads;
 mod layout;
@@ -24,6 +26,7 @@ mod web;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Serialize;
@@ -34,6 +37,7 @@ use tauri::{
     AppHandle, LogicalPosition, LogicalSize, Manager, RunEvent, WebviewUrl, Window, WindowEvent,
 };
 
+use clipboard::Clipboard;
 use downloads::Downloads;
 use layout::{Bounds, View};
 use messages::{Language, Messages};
@@ -70,6 +74,16 @@ pub(crate) enum Event {
         /// The notice, in the window's language.
         text: String,
     },
+    /// The operator closed the window while a server answers: keep it or
+    /// stop it?
+    Closing,
+    /// The server is stopping before the window closes.
+    Stopping,
+    /// The server did not stop; the window stays open.
+    StopFailed {
+        /// Why, in the window's language.
+        text: String,
+    },
 }
 
 /// State shared by the commands of the bar webview, the web views' rules and
@@ -81,13 +95,16 @@ pub(crate) struct Shell {
     /// The server the web views may show; read by their navigation rules.
     server: Mutex<Option<Server>>,
     downloads: Mutex<Downloads>,
+    /// Set while `elzevir stop` runs before closing.
+    pub(crate) stopping: AtomicBool,
+    pub(crate) clipboard: Clipboard,
     pub(crate) program: Option<PathBuf>,
     pub(crate) panel: Panel,
     pub(crate) messages: Messages,
 }
 
 /// Every lock here guards plain data that a panicked holder leaves usable.
-fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -157,6 +174,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             changes: Mutex::new(None),
             server: Mutex::new(server),
             downloads: Mutex::new(Downloads::default()),
+            stopping: AtomicBool::new(false),
+            clipboard: Clipboard::default(),
             program,
             panel: Panel::default(),
             messages,
@@ -165,6 +184,11 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             commands::bar_open,
             commands::download_open,
             commands::download_folder,
+            commands::panel_copy,
+            commands::clipboard_write,
+            commands::clipboard_read,
+            commands::close_keep,
+            commands::close_stop,
             commands::show_panel,
             commands::show_web,
             commands::panel_start,
@@ -215,11 +239,19 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
     window.add_child(web, position(bounds), size(bounds))?;
     arrange(&window)?;
     let resized = window.clone();
-    window.on_window_event(move |event| {
-        if let WindowEvent::Resized(_) = event {
+    let app = app.clone();
+    window.on_window_event(move |event| match event {
+        WindowEvent::Resized(_) => {
             // A failed placement leaves the previous one until the next resize.
             drop(arrange(&resized));
         }
+        WindowEvent::CloseRequested { api, .. } => {
+            // The whole application closes with the main window, separate
+            // windows included, once the server question is answered.
+            api.prevent_close();
+            closing::requested(&app);
+        }
+        _ => {}
     });
     Ok(())
 }

@@ -26,6 +26,16 @@ the index or the configuration itself.
    Updates inside the window belong to the package, never to the sidecar. The
    panel opens on demand and is kept while hidden. When it exits, the window
    returns to the web view.
+   - `F12`, which the panel does not use, returns from the panel to the web
+     view, like the gear; the gear's name mentions it. The web view has no IPC
+     permission, so from there only the gear opens the panel.
+   - The panel's own "Copy" buttons write to the clipboard with OSC 52; the
+     window takes those writes and puts the text on the system clipboard.
+     Reading the clipboard through OSC 52 is refused.
+   - `Ctrl+Shift+C` copies the selected text and `Ctrl+Shift+V` pastes the
+     clipboard into the panel, bracketed when the panel asks for it. Text is
+     selected with the mouse while holding `Shift` (`Option` on macOS),
+     because the panel uses the mouse itself.
 4. **Views.** Without a running server the window opens on the panel. With one,
    it opens on the catalog. The gear in the top-left corner switches between
    the two. The web view is hidden, never navigated away, when the panel is
@@ -65,7 +75,14 @@ the index or the configuration itself.
    language follows `LC_ALL`, then the system locale: Portuguese selects pt-BR,
    anything else English, as the panel chooses it. `cargo xtask check-fluent`
    compares both files.
-8. **Closing.** Closing the window ends the panel. The server keeps running.
+8. **Closing.** Closing the window ends the panel. With no server answering,
+   the window closes at once. With one, the bar asks first: keep the server
+   running (the default, because the catalog and other staff computers may
+   depend on it, and the tray starts it at login), stop it with
+   `elzevir stop` (the clean shutdown of the
+   [administration channel](administration-channel.md)), or cancel. While the
+   server stops the bar says so; if `elzevir stop` fails, the window stays
+   open and shows why.
 
 ## Limits
 
@@ -74,16 +91,19 @@ the index or the configuration itself.
   itself saved, never a path that a page names.
 - Input to the panel is limited to 64 KiB per write; the terminal size to 1 to
   1,000 cells on each side.
+- Text copied to or pasted from the clipboard is limited to 64 KiB.
+- `elzevir stop` gets 60 seconds before the window reports it as failed.
 
 ## Out of scope for now
 
-A keyboard shortcut for the gear, the clipboard, the choice to stop the server
-on exit, installers and the update channel (steps 6 to 8 of the study).
+Installers, signing and the update channel (steps 7 and 8 of the study).
 Printing from the main web view keeps each webview's own behavior (WebView2 and
 WKWebView print with `Ctrl+P` or `Cmd+P`).
 
 ## Verification
 
 Unit tests cover the layout, the address rule, the navigation decision for
-each kind of link, the download names, the transitions between server states, the limits, the language choice and the presence of every message in
-both languages. The window itself is checked by hand on each system.
+each kind of link, the download names, the decoding of OSC 52 writes, the
+close decision, the transitions between server states, the limits, the
+language choice and the presence of every message in both languages. The
+window itself is checked by hand on each system.
