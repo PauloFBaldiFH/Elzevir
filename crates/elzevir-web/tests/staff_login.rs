@@ -160,6 +160,7 @@ async fn static_assets_are_served() {
     assert_eq!(js.status(), StatusCode::OK);
     for path in [
         "/static/elzevir-mark.svg",
+        "/static/elzevir-welcome-crab.svg",
         "/static/prefetch.js",
         "/static/elzevir-theme.js",
         "/static/elzevir-staff.js",
@@ -181,6 +182,23 @@ async fn staff_screens_load_the_header_and_the_sign_in_form_does_not() {
         send(&app, get("/equipe/barra", None)).await.status(),
         StatusCode::UNAUTHORIZED
     );
+}
+
+/// The staff sign-in greets the staff with the crab above the form and has no search row
+/// (docs/specs/interface/appearance.md, item 14 and edge case 14).
+#[tokio::test]
+async fn the_staff_sign_in_welcomes_without_a_search_bar() {
+    let html = body(send(&app(), get("/equipe/login", None)).await).await;
+    assert!(!html.contains("search-row"), "{html}");
+    assert!(!html.contains(r#"type="search""#), "{html}");
+    assert!(!html.contains("data-accent"), "{html}");
+    let crab = html.find("/static/elzevir-welcome-crab.svg").unwrap();
+    let welcome = html.find("Welcome to the staff area").unwrap();
+    let username = html.find(r#"id="login""#).unwrap();
+    let password = html.find(r#"id="password""#).unwrap();
+    assert!(crab < welcome && welcome < username && username < password);
+    assert!(html.contains("Staff area"));
+    assert!(html.contains("data-theme-toggle"));
 }
 
 #[tokio::test]
@@ -212,6 +230,8 @@ async fn full_sign_in_and_sign_out() {
     let wrong_html = body(wrong).await;
     assert!(wrong_html.contains("Invalid username or password."));
     assert!(wrong_html.contains(r#"value="ana""#));
+    assert!(wrong_html.contains("Welcome to the staff area"));
+    assert!(!wrong_html.contains("search-row"));
     let retry_csrf = hidden_csrf(&wrong_html);
 
     let ok = send(
