@@ -111,11 +111,12 @@ use std::sync::mpsc::{self, RecvTimeoutError, Sender, TryRecvError};
 use std::time::Duration;
 
 use clap::{Parser, Subcommand};
+use elzevir_app::acquisition_search::index_acquisitions_until;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
 use elzevir_app::staff::{Permission, hash_password};
-use elzevir_search::TantivyIndex;
+use elzevir_search::{AcquisitionsIndex, TantivyIndex};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig};
 use elzevir_web_templates::I18n;
@@ -435,15 +436,47 @@ fn open_index(data_dir: &Path) -> Result<(TantivyIndex, Parallelism), String> {
     Ok((index, parallelism))
 }
 
+/// Opens the acquisitions' search index in `data_dir/index/acquisitions`, inside the
+/// catalog's directory so that backups, restores and rebuilds treat both as one: a fresh
+/// or dropped index is filled again from the outbox.
+fn open_acquisitions_index(data_dir: &Path) -> Result<AcquisitionsIndex, String> {
+    let directory = data_dir.join("index").join("acquisitions");
+    std::fs::create_dir_all(&directory)
+        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+    AcquisitionsIndex::open(&directory).map_err(|e| e.to_string())
+}
+
+/// Runs both indexers once over the effects not yet indexed, the catalog's first, and
+/// counts the effects read. Each keeps its own cursor, so a failure in one loses
+/// nothing in the other. Both read the same outbox, so the count is the larger of the
+/// two, not their sum.
+fn index_once(
+    store: &ElzevirStore,
+    indexes: (&impl SearchIndex, &AcquisitionsIndex),
+    options: &IndexOptions,
+    mut should_stop: impl FnMut() -> bool,
+) -> Result<u64, ()> {
+    let (catalog, acquisitions) = indexes;
+    let catalog = index_pending_until(store, store, catalog, options, &mut should_stop);
+    let acquisitions =
+        index_acquisitions_until(store, store, acquisitions, options.batch, should_stop);
+    match (catalog, acquisitions) {
+        (Ok(catalog), Ok(acquisitions)) => Ok(catalog.effects.max(acquisitions.effects)),
+        // The errors carry no personal data, but the log only records that a run failed.
+        _ => Err(()),
+    }
+}
+
 /// Keeps the index up to date with the outbox, in its own thread, for as long as the
 /// process runs. A failed run is reported and tried again on the next tick: the cursor
 /// only moves with a successful commit, so nothing is lost.
 fn spawn_indexer(
     store: Arc<ElzevirStore>,
-    index: Arc<impl SearchIndex + 'static>,
+    indexes: (Arc<impl SearchIndex + 'static>, Arc<AcquisitionsIndex>),
     options: IndexOptions,
     probe: Arc<health::Probe>,
 ) -> Result<Indexer, String> {
+    let (index, acquisitions) = indexes;
     let (stop, receiver) = mpsc::channel();
     let instance = probe.instance().to_owned();
     let task = std::thread::Builder::new()
@@ -452,17 +485,15 @@ fn spawn_indexer(
             loop {
                 // Dropping the sender wakes an idle worker and stops an active one before
                 // it fetches another batch.
-                let result = index_pending_until(&*store, &*store, &*index, &options, || {
+                let result = index_once(&store, (&*index, &acquisitions), &options, || {
                     matches!(receiver.try_recv(), Err(TryRecvError::Disconnected))
                 });
-                if let Ok(report) = result {
+                if let Ok(effects) = result {
                     probe.indexed(true);
-                    if report.effects > 0 {
+                    if effects > 0 {
                         logging::emit(
                             probe.instance(),
-                            logging::Event::IndexerCommitted {
-                                effects: report.effects,
-                            },
+                            logging::Event::IndexerCommitted { effects },
                         );
                     }
                 } else {
@@ -990,9 +1021,10 @@ fn serve_controlled(
         let (mut index, parallelism) = open_index(data_dir)?;
         index.complete_words(loaded.complete_words);
         let index = Arc::new(index);
+        let acquisitions = Arc::new(open_acquisitions_index(data_dir)?);
         let indexer = spawn_indexer(
             Arc::clone(&store),
-            Arc::clone(&index),
+            (Arc::clone(&index), acquisitions),
             IndexOptions {
                 parallelism,
                 batch: INDEX_BATCH,
@@ -1335,7 +1367,9 @@ mod indexer_tests {
                 parallelism,
                 batch: INDEX_BATCH,
             };
-            let _worker = spawn_indexer(store, Arc::new(index), options, probe).unwrap();
+            let acquisitions = Arc::new(open_acquisitions_index(root.path()).unwrap());
+            let indexes = (Arc::new(index), acquisitions);
+            let _worker = spawn_indexer(store, indexes, options, probe).unwrap();
         }
         assert!(weak.upgrade().is_none());
     }
@@ -1367,8 +1401,9 @@ mod indexer_tests {
             parallelism: Parallelism::Serial,
             batch: NonZeroUsize::MIN,
         };
-        let mut worker =
-            spawn_indexer(Arc::clone(&store), Arc::clone(&index), options, probe).unwrap();
+        let acquisitions = Arc::new(AcquisitionsIndex::in_memory().unwrap());
+        let indexes = (Arc::clone(&index), acquisitions);
+        let mut worker = spawn_indexer(Arc::clone(&store), indexes, options, probe).unwrap();
 
         started.recv_timeout(Duration::from_secs(5)).unwrap();
         // Signal before letting the blocked commit complete, without waiting for join yet.

@@ -7,10 +7,13 @@
 //! §2.3). Each commit stores the outbox cursor it reaches as the commit payload, so the
 //! documents and the cursor can never disagree after a crash.
 
+mod acquisitions;
 mod facets;
 mod fields;
 mod merge;
 mod schema;
+
+pub use acquisitions::AcquisitionsIndex;
 
 use std::collections::HashSet;
 use std::ops::Bound;
