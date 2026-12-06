@@ -27,7 +27,9 @@ use elzevir_app::purchase_suggestions::{
 use elzevir_app::search::SearchError;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::suggestion_record::{ManagerChoice, StaffMark, SuggestionUpdate};
-use elzevir_app::suggestion_worklist::{StaffChange, SuggestionBatch, WorklistQuery};
+use elzevir_app::suggestion_worklist::{
+    StaffChange, SuggestionBatch, WorklistQuery, WorklistSearch,
+};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Enrolment, PatronId};
 use elzevir_domain::suggestion::{
@@ -597,6 +599,7 @@ fn the_worklist_counts_each_tab_and_hides_the_archived() {
         status,
         branch: None,
         archived,
+        search: None,
     };
     let pending = library
         .store
@@ -789,6 +792,7 @@ fn the_manager_goes_to_selected_rows_only_if_they_may_manage() {
             status: SuggestionStatus::Pending,
             branch: None,
             archived: false,
+            search: None,
         })
         .unwrap();
     assert!(
@@ -1232,4 +1236,64 @@ fn suggestions_stored_before_the_index_are_queued_once_by_its_migration() {
         index.kept(),
         [(rios.0, "Rios do interior".to_owned(), pending, false)]
     );
+}
+
+#[test]
+fn a_search_keeps_the_found_suggestions_and_the_readers_by_card_number() {
+    // Item 25: the index's ids and the card number, on every tab and in every count.
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let suggest = |title| {
+        library
+            .suggest(titled(title), today, SuggestionLimits::default())
+            .unwrap()
+    };
+    let (rios, lagoa, serra) = (suggest("Rios"), suggest("Lagoa"), suggest("Serra"));
+    change(
+        &library,
+        &[serra],
+        status(SuggestionStatus::Checked, None),
+        today,
+    )
+    .unwrap();
+    let own = library
+        .store
+        .create(
+            Some(library.staff),
+            NewSuggestion {
+                patron: None,
+                fields: titled("Da biblioteca"),
+                instance: None,
+                today,
+                limits: None,
+            },
+        )
+        .unwrap()
+        .unwrap();
+    let searched = |found: Vec<SuggestionId>, card: &str, status| {
+        let worklist = library
+            .store
+            .worklist(WorklistQuery {
+                status,
+                branch: None,
+                archived: false,
+                search: Some(WorklistSearch {
+                    found,
+                    card: card.to_owned(),
+                }),
+            })
+            .unwrap();
+        let ids: Vec<i64> = worklist.rows.iter().map(|row| row.id.0).collect();
+        (ids, worklist.counts)
+    };
+    let pending = SuggestionStatus::Pending;
+    let (ids, counts) = searched(vec![rios, own], "lagoa", pending);
+    assert_eq!(ids, [own.0, rios.0]);
+    assert!(counts.contains(&(pending, 2)) && counts.contains(&(SuggestionStatus::Checked, 0)));
+    // Ana's card finds all her suggestions, on each tab.
+    let (ids, counts) = searched(Vec::new(), "100", pending);
+    assert_eq!(ids, [lagoa.0, rios.0]);
+    assert!(counts.contains(&(SuggestionStatus::Checked, 1)));
+    let (ids, _) = searched(Vec::new(), "999", pending);
+    assert!(ids.is_empty());
 }
