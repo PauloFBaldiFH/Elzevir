@@ -1823,6 +1823,7 @@ opac-record-file-format = Formato
 opac-record-file-size = Tamanho
 opac-record-file-actions = Ações
 opac-record-file-download = Baixar
+opac-record-file-view = Visualizar
 opac-digital = Digital
 file-format-pdf = PDF
 file-format-image = Imagem

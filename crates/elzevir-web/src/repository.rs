@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Anonymous OPAC transport. Every request resolves the link before opening bytes.
 use crate::AppState;
+use crate::delivery::{self, Delivery};
 use axum::{
     Router,
     body::Body,
     extract::{Path, Query, State},
-    http::{Method, StatusCode, header},
+    http::{HeaderMap, Method, StatusCode, header},
     middleware,
-    response::{IntoResponse, Redirect, Response},
+    response::{Redirect, Response},
     routing::get,
 };
 use elzevir_app::opac::OpacScope;
 use elzevir_app::repository::{DepositId, FileId, PublicRepository, RepositoryError, VersionRef};
 use elzevir_web_templates::url_encode;
+use serde::Deserialize;
 use std::{
     io::{self, Read},
     sync::Arc,
@@ -123,10 +125,19 @@ async fn page(
     Ok(crate::opac::record_page(state, page.instance, Some(page)).await)
 }
 
+/// The query of a file address: `view=1` asks to show it in the browser (deposit.md, stage
+/// 5, item 13).
+#[derive(Default, Deserialize)]
+struct Shown {
+    view: Option<String>,
+}
+
 async fn download(
     State(state): State<AppState>,
     Path((deposit, file, seq)): Path<(String, String, String)>,
+    Query(shown): Query<Shown>,
     method: Method,
+    headers: HeaderMap,
 ) -> Result<Response, StatusCode> {
     let seq = seq
         .parse::<u64>()
@@ -141,40 +152,34 @@ async fn download(
     let access = state.repository.as_ref().ok_or(StatusCode::NOT_FOUND)?;
     let permit = access.transfer_slot()?;
     let port = Arc::clone(&access.port);
+    // Authorization and the SHA-256 check of the whole object come before any range
+    // (item 14).
     let (download, permit) =
         tokio::task::spawn_blocking(move || port.download(version).map(|d| (d, permit)))
             .await
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
             .map_err(status)?;
-    Ok(download_response(download, permit, &method))
+    let delivery = if shown.view.as_deref() == Some("1") {
+        Delivery::View
+    } else {
+        Delivery::Attachment
+    };
+    Ok(delivery::respond(
+        download,
+        permit,
+        &method,
+        delivery,
+        headers.get(header::RANGE),
+    ))
 }
 
+/// A staff download: the file attached and whole, as before stage 5.
 pub(super) fn download_response(
     download: elzevir_app::repository::Download,
     permit: OwnedSemaphorePermit,
     method: &Method,
 ) -> Response {
-    let name = download
-        .name
-        .rsplit(['/', '\\'])
-        .next()
-        .filter(|s| !s.is_empty() && s.len() <= 255 && !s.chars().any(char::is_control))
-        .unwrap_or("download");
-    let disposition = format!("attachment; filename*=UTF-8''{}", url_encode(name));
-    let body = if method == Method::HEAD {
-        Body::empty()
-    } else {
-        stream(download.reader.take(download.bytes), permit)
-    };
-    (
-        [
-            (header::CONTENT_TYPE, "application/octet-stream".to_owned()),
-            (header::CONTENT_DISPOSITION, disposition),
-            (header::CONTENT_LENGTH, download.bytes.to_string()),
-        ],
-        body,
-    )
-        .into_response()
+    delivery::respond(download, permit, method, Delivery::Attachment, None)
 }
 
 pub(crate) fn stream(reader: io::Take<Box<dyn Read + Send>>, permit: OwnedSemaphorePermit) -> Body {

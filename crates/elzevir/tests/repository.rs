@@ -76,6 +76,26 @@ fn upload(
     expected: Option<&str>,
     data: &[u8],
 ) -> String {
+    upload_as(
+        dir,
+        deposit,
+        file,
+        (op, expected),
+        data,
+        "application/octet-stream",
+    )
+}
+/// Uploads `data` as `media_type`; `step` is the operation and the expected current
+/// version.
+fn upload_as(
+    dir: &Path,
+    deposit: &str,
+    file: &str,
+    step: (u32, Option<&str>),
+    data: &[u8],
+    media_type: &str,
+) -> String {
+    let (op, expected) = step;
     let input = dir.join("fixture");
     fs::write(&input, data).unwrap();
     let key = format!("{op:032x}");
@@ -87,7 +107,7 @@ fn upload(
         "--name",
         "thesis",
         "--media-type",
-        "application/octet-stream",
+        media_type,
         "--operation",
         &key,
     ];
@@ -527,6 +547,110 @@ impl Drop for HttpServer {
         drop(self.0.kill());
         drop(self.0.wait());
     }
+}
+
+#[test]
+fn files_are_viewed_inline_by_type_and_sent_in_one_range() {
+    // deposit.md, stage 5, items 13 and 14.
+    let fixture = institution();
+    let d = fixture.path();
+    let deposit = run(d, &["draft", "1"]);
+    let pdf = run(d, &["add-file", &deposit, "Text", "primary", "public"]);
+    let image = run(d, &["add-file", &deposit, "Plate", "supplement", "public"]);
+    let page = run(d, &["add-file", &deposit, "Page", "supplement", "public"]);
+    upload_as(
+        d,
+        &deposit,
+        &pdf,
+        (1, None),
+        b"0123456789",
+        "application/pdf",
+    );
+    upload_as(d, &deposit, &image, (2, None), b"png", "image/png");
+    upload_as(d, &deposit, &page, (3, None), b"<script>", "text/html");
+    upload_as(
+        d,
+        &deposit,
+        &pdf,
+        (4, Some("1")),
+        b"final text",
+        "application/pdf",
+    );
+    run(d, &["publish", &deposit]);
+    let (_server, host, agent) = start_http(d);
+    let file =
+        |id: &str, seq: u32| format!("{host}/repository/{deposit}/files/{id}/versions/{seq}");
+    let view = |url: String| {
+        let response = agent.get(format!("{url}?view=1")).call().unwrap();
+        let header = |name: &str| {
+            response
+                .headers()
+                .get(name)
+                .map(|value| value.to_str().unwrap().to_owned())
+        };
+        (
+            header("content-type").unwrap(),
+            header("content-disposition").unwrap(),
+            header("content-security-policy").unwrap(),
+            header("x-content-type-options").unwrap(),
+        )
+    };
+    let (kind, disposition, policy, sniff) = view(file(&pdf, 2));
+    assert_eq!(
+        (kind.as_str(), sniff.as_str()),
+        ("application/pdf", "nosniff")
+    );
+    assert!(disposition.starts_with("inline") && !policy.contains("sandbox"));
+    let (kind, disposition, policy, _) = view(file(&image, 1));
+    assert_eq!(kind, "image/png");
+    assert!(disposition.starts_with("inline") && policy.starts_with("sandbox; default-src 'none'"));
+    // Anything else is attached, even when asked to show it.
+    let (kind, disposition, _, _) = view(file(&page, 1));
+    assert_eq!(kind, "application/octet-stream");
+    assert!(disposition.starts_with("attachment"));
+    // Only the current version is shown.
+    let old = agent
+        .get(format!("{}?view=1", file(&pdf, 1)))
+        .call()
+        .unwrap();
+    assert_eq!(old.status(), 404);
+    let ranged = |range: &str| {
+        let mut response = agent
+            .get(file(&pdf, 2))
+            .header("Range", range)
+            .call()
+            .unwrap();
+        let content_range = response
+            .headers()
+            .get("content-range")
+            .map(|value| value.to_str().unwrap().to_owned());
+        (
+            response.status().as_u16(),
+            content_range,
+            response.body_mut().read_to_string().unwrap(),
+        )
+    };
+    let part = |range: &str| (206, Some(range.to_owned()));
+    let (status, content_range, body) = ranged("bytes=0-4");
+    assert_eq!(
+        ((status, content_range), body.as_str()),
+        (part("bytes 0-4/10"), "final")
+    );
+    let (status, content_range, body) = ranged("bytes=-4");
+    assert_eq!(
+        ((status, content_range), body.as_str()),
+        (part("bytes 6-9/10"), "text")
+    );
+    let (status, content_range, body) = ranged("bytes=0-1,3-4");
+    assert_eq!(
+        (status, content_range, body.as_str()),
+        (200, None, "final text")
+    );
+    let (status, content_range, _) = ranged("bytes=10-");
+    assert_eq!(
+        (status, content_range),
+        (416, Some("bytes */10".to_owned()))
+    );
 }
 
 #[test]

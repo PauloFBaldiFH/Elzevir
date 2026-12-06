@@ -4,13 +4,15 @@
 use axum::http::{HeaderValue, header};
 use axum::response::Response;
 
-/// Adds the security headers every response carries.
+/// Adds the security headers every response carries. A response that set a stricter
+/// policy of its own, such as an image shown from the repository, keeps it.
 pub(crate) async fn headers(mut response: Response) -> Response {
     let headers = response.headers_mut();
-    headers.insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static("default-src 'self'; frame-ancestors 'none'; form-action 'self'"),
-    );
+    headers
+        .entry(header::CONTENT_SECURITY_POLICY)
+        .or_insert(HeaderValue::from_static(
+            "default-src 'self'; frame-ancestors 'none'; form-action 'self'",
+        ));
     headers.insert(
         header::X_CONTENT_TYPE_OPTIONS,
         HeaderValue::from_static("nosniff"),

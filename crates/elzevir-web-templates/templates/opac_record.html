@@ -64,7 +64,7 @@
         <td>{{ t.get(file.role_key) }}</td>
         <td><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ file.format.icon }}"></use></svg>{{ t.get(file.format.label_key) }}</td>
         <td>{{ file.size }}</td>
-        <td><a href="{{ file.download_url }}" download>{{ t.get("opac-record-file-download") }}</a></td>
+        <td class="file-actions">{% if let Some(url) = file.view_url %}<a href="{{ url }}" target="_blank" rel="noopener">{{ t.get("opac-record-file-view") }}</a>{% endif %}<a href="{{ file.download_url }}" download>{{ t.get("opac-record-file-download") }}</a></td>
       </tr>
       {% endfor %}
     </tbody>

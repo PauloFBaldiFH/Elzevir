@@ -10,7 +10,9 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement, ShelfSignal};
 use elzevir_app::opac::{self, CollectionValue, OpacScope, OpacSearch, RecordPage, ResultsPage};
-use elzevir_app::repository::{DepositPage, DigitalCollectionId, DiscoveryReader, FileRole};
+use elzevir_app::repository::{
+    DepositPage, DigitalCollectionId, DiscoveryReader, FileRole, viewable_inline,
+};
 use elzevir_app::search::SearchIndex;
 use elzevir_app::search::file_format;
 use elzevir_domain::catalog::{InstanceId, NoteKind};
@@ -320,6 +322,10 @@ fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
         .filter_map(|(file, current)| {
             let current = current?;
             let version = current.version;
+            let url = format!(
+                "/repository/{:032x}/files/{:032x}/versions/{}",
+                version.deposit.0, version.file.0, version.seq
+            );
             Some(DigitalFile {
                 label: file.label,
                 role_key: match file.role {
@@ -330,10 +336,8 @@ fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
                 },
                 format: file_format_badge(file_format(&current.media_type)),
                 size: size_text(t, current.bytes),
-                download_url: format!(
-                    "/repository/{:032x}/files/{:032x}/versions/{}",
-                    version.deposit.0, version.file.0, version.seq
-                ),
+                view_url: viewable_inline(&current.media_type).map(|_| format!("{url}?view=1")),
+                download_url: url,
             })
         })
         .collect()

@@ -9,7 +9,7 @@ pub use desk::{DeskEdit, DeskInstance, DeskView, RepositoryDesk};
 mod discovery;
 pub use discovery::{DiscoveryReader, PublishedDeposit};
 mod public;
-pub use public::PublicRepository;
+pub use public::{PublicRepository, viewable_inline};
 mod types;
 
 pub use deposit::*;
