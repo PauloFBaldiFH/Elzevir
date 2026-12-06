@@ -31,6 +31,8 @@ Task 8.1 is delivered in four parts:
     - **staff accounts** (Koha `permissions` and `staffaccess`): the profiles page and every staff account command.
 
     Migration 91 gives holds and fines to every account and profile with circulation, and staff accounts to every account and profile with administration, so no one loses what they could do. `elzevir init` and `elzevir add-staff` keep giving them along with circulation and administration; a profile then takes them away where the library wants.
+
+    **News and pages (9.1a)** leaves administration the same way ([news and pages](../interface/news-and-pages.md), item 6; Koha `tools.edit_additional_contents`): migration 108 gives it to every account and profile with administration.
 11. **The writer checks.** Every command a staff member sends carries their account, and the writer refuses it (`NotPermitted`, with the permission it needs) when that account lacks the staff interface or the command's permission (`WriteCommand::permission`). A patron's record opens with circulation or patrons, as its pages do. The check reads the account's permissions in the command's own transaction, so a profile changed a moment before applies. Commands with no account (the command line, the nightly runs, the switch, and a patron's own requests on the OPAC and the API) are not staff requests and pass.
 12. **The pages check.** Each staff page checks the same permission before it builds a command: the hold form of a patron's record needs holds, its account form needs fines, and the profiles page needs staff accounts. A staff member without them sees the record without those buttons, and a forged form gets 403.
 13. **Creating an account (8.1c).** The profiles page creates a staff account with a login, a first password and the profile it follows, in one command (`staff.open_account`). A login has 1 to 64 ASCII letters, digits, dots, underscores or hyphens (the rule of `elzevir init` and `add-staff`) and is unique; a password has 8 characters to 1,024 bytes and is stored only as its Argon2id hash. The audit log records the login, never the hash.
@@ -45,6 +47,7 @@ Task 8.1 is delivered in four parts:
     | staff interface | `catalogue` | every staff page |
     | administration | `parameters.manage_circ_rules` | `admin/smart-rules.pl` |
     | staff accounts | `permissions` and `staffaccess` | `members/member-flags.pl` on a staff patron |
+    | news and pages | `tools.edit_additional_contents` | `tools/additional-contents.pl` |
     | cataloguing | `editcatalogue.edit_catalogue` | `cataloguing/addbiblio.pl` |
     | circulation | `circulate.circulate_remaining_permissions` | `circ/circulation.pl` |
     | holds | `reserveforothers.place_holds` | `reserve/request.pl` |
@@ -53,7 +56,7 @@ Task 8.1 is delivered in four parts:
     | report studio, SQL reports | `reports.create_reports` | `reports/guided_reports.pl` |
     | report export | `reports.execute_reports` | `reports/guided_reports.pl` |
 
-    Koha permissions with no Elzevir work (acquisitions, serials, tools, and the others) give nothing.
+    Koha permissions with no Elzevir work (acquisitions, serials, the other tools, and the rest) give nothing.
 18. **Profiles.** Accounts with the same permissions follow one profile. An existing profile with exactly those permissions is used; otherwise the switch creates `Koha 1`, `Koha 2` and so on, the most followed first, skipping names in use. The library renames them on the profiles page. Past 100 profiles (item 2), an account keeps its own permissions.
 19. **Login and password.** The login is Koha's `userid`, and the password is Koha's bcrypt hash, which the staff login checks as the OPAC does ([koha-patrons.md](../migration/koha-patrons.md), item 12) until someone sets a new one (item 15). An account whose Koha password is missing or older than bcrypt comes without one, and logs in once a password is set for it.
 20. **Left out and report.** An account does not come when its Koha patron cannot log in to the staff interface, has no `userid`, has a `userid` the Elzevir does not accept (item 13), or has a login already in use in the Elzevir, as `elzevir init`'s administrator may have. The report counts the accounts that came, the profiles created and reused, the accounts without a password, and each kind of account left out. It names no one. The `staff.migrate_koha` command goes to `audit_log` with the number of accounts only, never a login or hash.

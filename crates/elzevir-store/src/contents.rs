@@ -1,0 +1,268 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! News and pages on SQLite (docs/specs/interface/news-and-pages.md).
+
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::contents::{
+    Content, ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError, ContentId,
+    ContentKind, ContentLibrary, ContentOutput, ContentRefusal, ContentText, ContentTitle,
+    MAX_CONTENTS, Position, display_order,
+};
+use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::BranchId;
+use jiff::Timestamp;
+use rusqlite::types::Type;
+use rusqlite::{Connection, OptionalExtension, Row, params};
+
+use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
+
+const COLUMNS: &str = "contents.id, contents.kind, contents.title, contents.body,
+     contents.audience, contents.branch_id, contents.published_on, contents.expires_on,
+     contents.position, staff_accounts.login, contents.updated_at, contents.row_version
+     FROM contents LEFT JOIN staff_accounts ON staff_accounts.id = contents.author_id";
+
+fn refused(refusal: ContentRefusal) -> CommandFailed<WriteRefusal> {
+    CommandFailed::Rejected(WriteRefusal::Content(refusal))
+}
+
+/// Applies a news and pages command.
+pub(crate) fn apply(
+    tx: &WriteTx<'_>,
+    command: &ContentCommand,
+) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let output = match command {
+        ContentCommand::Create { draft, author, at } => create(connection, draft, *author, *at)?,
+        ContentCommand::Update {
+            id,
+            row_version,
+            draft,
+            author,
+            at,
+        } => {
+            if stored_version(connection, *id)? != *row_version {
+                return Err(refused(ContentRefusal::Stale));
+            }
+            check_branch(connection, draft.branch)?;
+            let (published, expires) = days(draft.dates);
+            connection
+                .execute(
+                    "UPDATE contents SET kind = ?1, title = ?2, body = ?3, audience = ?4,
+                         branch_id = ?5, published_on = ?6, expires_on = ?7, position = ?8,
+                         author_id = ?9, updated_at = ?10, row_version = row_version + 1
+                     WHERE id = ?11",
+                    params![
+                        draft.dates.kind().as_str(),
+                        draft.title.as_str(),
+                        draft.text.as_str(),
+                        draft.audience.as_str(),
+                        draft.branch.map(|branch| branch.0),
+                        published,
+                        expires,
+                        draft.position.map(Position::get),
+                        author.0,
+                        at.as_second(),
+                        id.0
+                    ],
+                )
+                .map_err(StoreError::from)?;
+            ContentOutput::Done
+        }
+        ContentCommand::Remove { id, row_version } => {
+            if stored_version(connection, *id)? != *row_version {
+                return Err(refused(ContentRefusal::Stale));
+            }
+            connection
+                .execute("DELETE FROM contents WHERE id = ?1", params![id.0])
+                .map_err(StoreError::from)?;
+            ContentOutput::Done
+        }
+    };
+    Ok(WriteOutput::Content(output))
+}
+
+fn create(
+    connection: &Connection,
+    draft: &ContentDraft,
+    author: StaffId,
+    at: Timestamp,
+) -> Result<ContentOutput, CommandFailed<WriteRefusal>> {
+    let count: i64 = connection
+        .query_row("SELECT count(*) FROM contents", [], |row| row.get(0))
+        .map_err(StoreError::from)?;
+    if usize::try_from(count).unwrap_or(usize::MAX) >= MAX_CONTENTS {
+        return Err(refused(ContentRefusal::Full));
+    }
+    check_branch(connection, draft.branch)?;
+    let (published, expires) = days(draft.dates);
+    connection
+        .execute(
+            "INSERT INTO contents (kind, title, body, audience, branch_id, published_on,
+                 expires_on, position, author_id, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                draft.dates.kind().as_str(),
+                draft.title.as_str(),
+                draft.text.as_str(),
+                draft.audience.as_str(),
+                draft.branch.map(|branch| branch.0),
+                published,
+                expires,
+                draft.position.map(Position::get),
+                author.0,
+                at.as_second()
+            ],
+        )
+        .map_err(StoreError::from)?;
+    Ok(ContentOutput::Created(ContentId(
+        connection.last_insert_rowid(),
+    )))
+}
+
+/// The stored publication and expiry days, as civil dates.
+fn days(dates: ContentDates) -> (Option<String>, Option<String>) {
+    match dates {
+        ContentDates::News { published, expires } => (
+            Some(published.to_string()),
+            expires.map(|day| day.to_string()),
+        ),
+        ContentDates::Page => (None, None),
+    }
+}
+
+/// Refuses a branch that does not exist before the foreign key would fail the command.
+fn check_branch(
+    connection: &Connection,
+    branch: Option<BranchId>,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let Some(branch) = branch else {
+        return Ok(());
+    };
+    let exists = connection
+        .query_row(
+            "SELECT 1 FROM branches WHERE id = ?1",
+            params![branch.0],
+            |_| Ok(()),
+        )
+        .optional()
+        .map_err(StoreError::from)?;
+    exists.ok_or_else(|| refused(ContentRefusal::UnknownBranch))
+}
+
+fn stored_version(
+    connection: &Connection,
+    id: ContentId,
+) -> Result<i64, CommandFailed<WriteRefusal>> {
+    connection
+        .query_row(
+            "SELECT row_version FROM contents WHERE id = ?1",
+            params![id.0],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(StoreError::from)?
+        .ok_or_else(|| refused(ContentRefusal::NotFound))
+}
+
+fn unexpected(index: usize, detail: String) -> rusqlite::Error {
+    rusqlite::Error::FromSqlConversionFailure(index, Type::Text, detail.into())
+}
+
+fn dates(row: &Row<'_>) -> rusqlite::Result<ContentDates> {
+    let kind: String = row.get(1)?;
+    let day = |index: usize| -> rusqlite::Result<Option<jiff::civil::Date>> {
+        row.get::<_, Option<String>>(index)?
+            .map(|day| {
+                day.parse()
+                    .map_err(|_| unexpected(index, format!("unexpected content day `{day}`")))
+            })
+            .transpose()
+    };
+    match ContentKind::from_name(&kind) {
+        Some(ContentKind::Page) => Ok(ContentDates::Page),
+        Some(ContentKind::News) => {
+            let published =
+                day(6)?.ok_or_else(|| unexpected(6, "a news item without its day".to_owned()))?;
+            ContentDates::news(published, day(7)?).map_err(|error| unexpected(7, error.to_string()))
+        }
+        None => Err(unexpected(1, format!("unexpected content kind `{kind}`"))),
+    }
+}
+
+fn content(row: &Row<'_>) -> rusqlite::Result<Content> {
+    let title: String = row.get(2)?;
+    let body: String = row.get(3)?;
+    let audience: String = row.get(4)?;
+    let position: Option<i64> = row.get(8)?;
+    let updated_at: i64 = row.get(10)?;
+    Ok(Content {
+        id: ContentId(row.get(0)?),
+        draft: ContentDraft {
+            dates: dates(row)?,
+            title: ContentTitle::new(&title).map_err(|error| unexpected(2, error.to_string()))?,
+            text: ContentText::new(&body).map_err(|error| unexpected(3, error.to_string()))?,
+            audience: ContentAudience::from_name(&audience)
+                .ok_or_else(|| unexpected(4, format!("unexpected audience `{audience}`")))?,
+            branch: row.get::<_, Option<i64>>(5)?.map(BranchId),
+            position: position
+                .map(Position::new)
+                .transpose()
+                .map_err(|error| unexpected(8, error.to_string()))?,
+        },
+        author: row.get(9)?,
+        updated_at: Timestamp::from_second(updated_at)
+            .map_err(|error| unexpected(10, error.to_string()))?,
+        row_version: row.get(11)?,
+    })
+}
+
+impl ContentLibrary for ElzevirStore {
+    fn contents(&self) -> Result<Vec<Content>, ContentError> {
+        let mut contents = self
+            .readers()
+            .read(|c| {
+                let mut statement = c.prepare_cached(&format!("SELECT {COLUMNS}"))?;
+                statement
+                    .query_map([], content)?
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))?;
+        contents.sort_by(display_order);
+        Ok(contents)
+    }
+
+    fn content(&self, id: ContentId) -> Result<Option<Content>, ContentError> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    &format!("SELECT {COLUMNS} WHERE contents.id = ?1"),
+                    params![id.0],
+                    content,
+                )
+                .optional()
+            })
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
+    }
+
+    fn change(
+        &self,
+        actor: StaffId,
+        command: ContentCommand,
+    ) -> Result<ContentOutput, ContentError> {
+        let pending = self
+            .submit_as(actor.0, WriteCommand::Content(command))
+            .map_err(|error| match error {
+                SubmitError::Busy => ContentError::Busy,
+                SubmitError::Closed => ContentError::Unavailable(error.to_string()),
+            })?;
+        match pending.wait() {
+            Ok(WriteOutput::Content(output)) => Ok(output),
+            Ok(_) => Err(ContentError::Unavailable(
+                "the writer answered with another result".to_owned(),
+            )),
+            Err(CommandFailed::Rejected(WriteRefusal::Content(refusal))) => {
+                Err(ContentError::Refused(refusal))
+            }
+            Err(failure) => Err(ContentError::Unavailable(failure.to_string())),
+        }
+    }
+}

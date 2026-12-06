@@ -55,3 +55,45 @@ fn newer_schema_is_refused() {
         Err(StoreError::SchemaTooNew { .. })
     ));
 }
+
+#[test]
+fn migration_108_gives_news_and_pages_to_whoever_administers() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 107, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'admin', ''), (2, 'desk', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'administration'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 107, 108, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted(
+            "SELECT staff_id FROM staff_permissions WHERE permission = 'news_and_pages'
+             ORDER BY staff_id"
+        ),
+        [1]
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id FROM staff_profile_permissions
+             WHERE permission = 'news_and_pages' ORDER BY profile_id"
+        ),
+        [1]
+    );
+}

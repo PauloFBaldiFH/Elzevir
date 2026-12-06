@@ -243,7 +243,7 @@ const MODULES: [LinkEntry; 10] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 12] = [
+const TOOLS: [LinkEntry; 13] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -322,6 +322,13 @@ const TOOLS: [LinkEntry; 12] = [
         administers,
     ),
     link(
+        "tool-contents",
+        "mod-news",
+        "admin",
+        Some("/equipe/conteudo"),
+        writes_contents,
+    ),
+    link(
         "tool-staff-profiles",
         "mod-admin",
         "admin",
@@ -368,6 +375,10 @@ fn patron_imports(state: &AppState, session: &ActiveSession) -> bool {
 
 fn manages_staff(_: &AppState, session: &ActiveSession) -> bool {
     session.identity.can(Permission::StaffAccounts)
+}
+
+fn writes_contents(state: &AppState, session: &ActiveSession) -> bool {
+    state.contents.is_some() && session.identity.can(Permission::NewsAndPages)
 }
 
 fn administers(_: &AppState, session: &ActiveSession) -> bool {

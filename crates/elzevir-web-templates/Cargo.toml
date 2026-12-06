@@ -11,6 +11,7 @@ publish.workspace = true
 [dependencies]
 askama.workspace = true
 fluent-bundle.workspace = true
+pulldown-cmark.workspace = true
 thiserror.workspace = true
 unic-langid.workspace = true
 

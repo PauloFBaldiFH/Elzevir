@@ -54,6 +54,9 @@ quick-xml = { version = "0.41", default-features = false }
 rusqlite = { version = "0.42", features = ["bundled", "hooks", "backup", "limits"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Markdown of the news and pages, rendered with our own link and HTML rules
+# (docs/specs/interface/news-and-pages.md, item 9). Already used by xtask; MIT.
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 # HTTP client of `elzevir koha-codes`, the first role that reads another server. Plain
 # blocking calls, TLS by rustls with the system's certificates (no bundled root list).
 url = "2"

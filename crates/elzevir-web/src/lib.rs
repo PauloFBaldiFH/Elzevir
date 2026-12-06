@@ -20,6 +20,7 @@ mod checkout_slip;
 mod circulation;
 mod circulation_rules;
 mod citation;
+mod contents;
 mod creating;
 mod credit_receipt;
 mod described;
@@ -198,6 +199,7 @@ pub struct AppState {
     recovery: Option<Arc<patron_recovery::Recovery>>,
     registration: Option<Arc<patron_registration::Registration>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
+    contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
@@ -257,6 +259,7 @@ impl AppState {
             recovery: None,
             registration: None,
             board: None,
+            contents: None,
             staff_profiles: None,
             pending: None,
             accounts: None,
@@ -422,6 +425,17 @@ impl AppState {
     #[must_use]
     pub fn with_board(mut self, board: Arc<dyn elzevir_app::board::NoticeBoard>) -> Self {
         self.board = Some(board);
+        self
+    }
+
+    /// Connects the news and pages (docs/specs/interface/news-and-pages.md). Without them
+    /// their staff pages answer 404.
+    #[must_use]
+    pub fn with_contents(
+        mut self,
+        contents: Arc<dyn elzevir_app::contents::ContentLibrary>,
+    ) -> Self {
+        self.contents = Some(contents);
         self
     }
 
@@ -607,6 +621,7 @@ pub fn router(state: AppState) -> Router {
         .merge(export_routes())
         .merge(block_routes())
         .merge(board_routes())
+        .merge(content_routes())
         .merge(patron_routes())
         .merge(admin_routes())
         .merge(authority_routes())
@@ -723,6 +738,22 @@ fn board_routes() -> Router<AppState> {
             get(board::edit_note).post(board::update_note),
         )
         .route("/equipe/mural/{id}/remover", post(board::remove_note))
+}
+
+/// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8).
+fn content_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/conteudo",
+            get(contents::list).post(contents::create),
+        )
+        .route("/equipe/conteudo/nova", get(contents::new_form))
+        .route("/equipe/conteudo/previa", post(contents::preview))
+        .route(
+            "/equipe/conteudo/{id}",
+            get(contents::edit_form).post(contents::update),
+        )
+        .route("/equipe/conteudo/{id}/remover", post(contents::remove))
 }
 
 /// The records as files: MARC, BIBFRAME and the citation formats, for the staff and the
