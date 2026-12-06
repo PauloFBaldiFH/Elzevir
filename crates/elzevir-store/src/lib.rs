@@ -35,6 +35,7 @@ mod codes;
 mod config;
 mod content_images;
 mod contents;
+mod cover_lookups;
 mod covers;
 mod desk_day;
 mod desk_notices;

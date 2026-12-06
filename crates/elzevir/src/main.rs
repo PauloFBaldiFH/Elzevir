@@ -19,6 +19,8 @@ mod cloud;
 mod cloud_cli;
 mod cloud_plans;
 mod config;
+mod cover_run;
+mod covers_config;
 mod desk_day_cli;
 mod desktop;
 mod diagnostic_logs;
@@ -764,6 +766,8 @@ struct Background {
     /// The waiting category of self-registration, by name, and its days
     /// (docs/specs/opac/patron-account.md, item 45).
     waiting: Option<(String, u32)>,
+    /// The outside sources of covers (docs/specs/catalog/covers.md, item 18).
+    covers: covers_config::CoverSettings,
 }
 
 impl From<&config::Loaded> for Background {
@@ -791,6 +795,7 @@ impl From<&config::Loaded> for Background {
                     .waiting_days
                     .map(|days| (names.category.clone(), days))
             }),
+            covers: loaded.covers.clone(),
         }
     }
 }
@@ -827,6 +832,12 @@ impl Background {
             instance.to_owned(),
             control.receiver(),
         ))];
+        runs.push(runtime.spawn(cover_run::run(
+            Arc::clone(store),
+            self.covers,
+            instance.to_owned(),
+            control.receiver(),
+        )));
         let t = Arc::new(language_bundle(language)?);
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(
