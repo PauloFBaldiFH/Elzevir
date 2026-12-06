@@ -19,7 +19,7 @@ use elzevir_marc::{Field, Limits, MarcReader, Record};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
 const SOURCE: &[u8] = include_bytes!("../../elzevir-app/tests/data/koha-staff-bibs-1-200.mrc");
-const I1_DIGEST: &str = "83aaa33331fce935";
+const I1_DIGEST: &str = "7b8a2d8bc6d9418e";
 const PRIVATE: &str = "SYNTHETIC_PRIVATE_READER";
 
 fn quoted(text: &[u8]) -> String {

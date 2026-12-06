@@ -1,0 +1,401 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! `catalog.merge_authorities` (docs/specs/catalog/authority-merge.md, items 1 to 12):
+//! the links of the authority removed move, in place, to the one kept, which takes its
+//! heading as a variant form.
+
+use elzevir_app::authority_merge::{AuthorityMerge, MergedPair};
+use elzevir_app::authority_unlink::LinkedAuthority;
+use elzevir_app::catalog::{CatalogOutput, CatalogRefusal};
+use elzevir_app::commands::WriteRefusal;
+use elzevir_domain::catalog::{InstanceId, WorkId};
+use rusqlite::{Connection, OptionalExtension, params};
+
+use crate::catalog::{record_changed, refused};
+use crate::{CommandFailed, StoreError, WriteTx};
+
+/// The statements of one class of authority: constants, never built from input.
+struct Class {
+    /// Its name in `authority_merges`.
+    name: &'static str,
+    /// `?1` the authority: its kind, `row_version` and heading.
+    row: &'static str,
+    /// `?1` the authority: the Works that name it.
+    works: &'static str,
+    /// `?1` the authority: its independent authority record, if any.
+    record: &'static str,
+    /// `?1` removed, `?2` kept, `?3` kept's new version: moves the record (item 6).
+    move_record: &'static str,
+    /// `?1` the authority: its variant forms, in order.
+    variants: &'static str,
+    /// `?1` the authority, `?2` position, `?3` heading.
+    add_variant: &'static str,
+    /// `?1` the authority: a new `row_version`, returned.
+    bump: &'static str,
+    /// `?1` the authority.
+    delete: &'static str,
+}
+
+const AGENT: Class = Class {
+    name: "agent",
+    row: "SELECT kind, row_version, heading FROM agents WHERE id = ?1",
+    works: "SELECT DISTINCT work_id FROM contributions WHERE agent_id = ?1",
+    record: "SELECT id FROM authority_nodes WHERE agent_id = ?1",
+    move_record: "UPDATE authority_nodes SET agent_id = ?2, agent_version = ?3 WHERE agent_id = ?1",
+    variants: "SELECT heading FROM agent_variants WHERE agent_id = ?1 ORDER BY position",
+    add_variant: "INSERT INTO agent_variants (agent_id, position, heading) VALUES (?1, ?2, ?3)",
+    bump: "UPDATE agents SET row_version = row_version + 1 WHERE id = ?1 RETURNING row_version",
+    delete: "DELETE FROM agents WHERE id = ?1",
+};
+
+const SUBJECT: Class = Class {
+    name: "subject",
+    row: "SELECT kind, row_version, heading FROM subjects WHERE id = ?1",
+    works: "SELECT DISTINCT work_id FROM work_subjects WHERE subject_id = ?1",
+    record: "SELECT id FROM authority_nodes WHERE subject_id = ?1",
+    move_record: "UPDATE authority_nodes SET subject_id = ?2, subject_version = ?3
+                  WHERE subject_id = ?1",
+    variants: "SELECT heading FROM subject_variants WHERE subject_id = ?1 ORDER BY position",
+    add_variant: "INSERT INTO subject_variants (subject_id, position, heading)
+                  VALUES (?1, ?2, ?3)",
+    bump: "UPDATE subjects SET row_version = row_version + 1 WHERE id = ?1
+           RETURNING row_version",
+    delete: "DELETE FROM subjects WHERE id = ?1",
+};
+
+/// An authority as the merge reads it.
+struct Row {
+    kind: u8,
+    version: i64,
+    heading: String,
+}
+
+/// Merges `merge.pair.from` into `merge.pair.into`, all or nothing (items 1 to 12).
+pub(crate) fn merge_authorities(
+    tx: &WriteTx<'_>,
+    merge: &AuthorityMerge,
+) -> Result<CatalogOutput, CommandFailed<WriteRefusal>> {
+    let connection = tx.connection();
+    let (class, from, into) = match merge.pair {
+        MergedPair::Agents { from, into } => (&AGENT, from.0, into.0),
+        MergedPair::Subjects { from, into } => (&SUBJECT, from.0, into.0),
+    };
+    if from == into {
+        return Err(refused(CatalogRefusal::MergeIntoItself));
+    }
+    let unknown = |authority: LinkedAuthority| {
+        refused(match authority {
+            LinkedAuthority::Agent(id) => CatalogRefusal::UnknownAgent(id),
+            LinkedAuthority::Subject(id) => CatalogRefusal::UnknownSubject(id),
+        })
+    };
+    let removed = row(connection, class, from)?.ok_or_else(|| unknown(merge.pair.from()))?;
+    let kept = row(connection, class, into)?.ok_or_else(|| unknown(merge.pair.into()))?;
+    for (read, current) in [
+        (merge.from_version, removed.version),
+        (merge.into_version, kept.version),
+    ] {
+        if read != current {
+            return Err(refused(CatalogRefusal::Stale { read, current }));
+        }
+    }
+    if removed.kind != kept.kind {
+        return Err(refused(CatalogRefusal::MergeKindDiffers));
+    }
+    let records = (
+        record(connection, class, from)?,
+        record(connection, class, into)?,
+    );
+    if records.0.is_some() && records.1.is_some() {
+        return Err(refused(CatalogRefusal::MergeBothHaveRecords));
+    }
+    let changed = works(connection, class, from)?;
+    let touched = works(connection, class, into)?;
+    for work in &changed {
+        match merge.pair {
+            MergedPair::Agents { .. } => merge_contributions(connection, *work, from, into)?,
+            MergedPair::Subjects { .. } => merge_subjects(connection, *work, from, into)?,
+        }
+    }
+    add_variants(connection, class, from, into, &removed, &kept)?;
+    let version: i64 = connection
+        .query_row(class.bump, params![into], |row| row.get(0))
+        .map_err(StoreError::from)?;
+    if records.0.is_some() {
+        connection
+            .execute(class.move_record, params![from, into, version])
+            .map_err(StoreError::from)?;
+    }
+    // Earlier merges into the removed authority now lead to the one kept (edge case 4).
+    connection
+        .execute(
+            "UPDATE authority_merges SET kept = ?3 WHERE class = ?1 AND kept = ?2",
+            params![class.name, from, into],
+        )
+        .map_err(StoreError::from)?;
+    connection
+        .execute(
+            "INSERT OR REPLACE INTO authority_merges (class, removed, kept, audit_seq)
+             VALUES (?1, ?2, ?3, ?4)",
+            params![class.name, from, into, tx.audit_seq()],
+        )
+        .map_err(StoreError::from)?;
+    connection
+        .execute(class.delete, params![from])
+        .map_err(StoreError::from)?;
+    let mut all = changed.clone();
+    all.extend(touched.into_iter().filter(|work| !changed.contains(work)));
+    for work in all {
+        connection
+            .execute(
+                "UPDATE works SET row_version = row_version + 1 WHERE id = ?1",
+                params![work.0],
+            )
+            .map_err(StoreError::from)?;
+        for instance in instances(connection, work)? {
+            record_changed(tx, instance)?;
+        }
+    }
+    Ok(CatalogOutput::AuthoritiesMerged {
+        kept: merge.pair.into(),
+        works: changed,
+    })
+}
+
+fn row(connection: &Connection, class: &Class, id: i64) -> Result<Option<Row>, StoreError> {
+    Ok(connection
+        .query_row(class.row, params![id], |row| {
+            Ok(Row {
+                kind: row.get(0)?,
+                version: row.get(1)?,
+                heading: row.get(2)?,
+            })
+        })
+        .optional()?)
+}
+
+fn record(connection: &Connection, class: &Class, id: i64) -> Result<Option<i64>, StoreError> {
+    Ok(connection
+        .query_row(class.record, params![id], |row| row.get(0))
+        .optional()?)
+}
+
+fn works(connection: &Connection, class: &Class, id: i64) -> Result<Vec<WorkId>, StoreError> {
+    let mut statement = connection.prepare_cached(class.works)?;
+    let mut works: Vec<WorkId> = statement
+        .query_map(params![id], |row| row.get(0).map(WorkId))?
+        .collect::<Result<_, _>>()?;
+    works.sort_by_key(|work| work.0);
+    Ok(works)
+}
+
+fn instances(connection: &Connection, work: WorkId) -> Result<Vec<InstanceId>, StoreError> {
+    let mut statement =
+        connection.prepare_cached("SELECT id FROM instances WHERE work_id = ?1 ORDER BY id")?;
+    let ids = statement
+        .query_map(params![work.0], |row| row.get(0).map(InstanceId))?
+        .collect::<Result<_, _>>()?;
+    Ok(ids)
+}
+
+/// A link of a Work, as the merge reads it: its position, the authority it names and,
+/// for a contribution, its role and main-entry mark.
+#[derive(Clone)]
+struct Link {
+    position: i64,
+    authority: i64,
+    role: Option<i64>,
+    role_term: Option<String>,
+    primary: bool,
+}
+
+/// Which link of a pair stays (the lower position) and which goes (item 4).
+fn stay_and_gone(one: &Link, other: &Link) -> (Link, Link) {
+    if one.position < other.position {
+        (one.clone(), other.clone())
+    } else {
+        (other.clone(), one.clone())
+    }
+}
+
+/// The contributions of `work` naming `from` name `into`, in place; one that doubles a
+/// contribution of `into` in the same role goes (items 3 and 4).
+fn merge_contributions(
+    connection: &Connection,
+    work: WorkId,
+    from: i64,
+    into: i64,
+) -> Result<(), StoreError> {
+    let mut statement = connection.prepare_cached(
+        "SELECT position, agent_id, role, role_term, is_primary FROM contributions
+         WHERE work_id = ?1 ORDER BY position",
+    )?;
+    let mut links: Vec<Link> = statement
+        .query_map(params![work.0], |row| {
+            Ok(Link {
+                position: row.get(0)?,
+                authority: row.get(1)?,
+                role: row.get(2)?,
+                role_term: row.get(3)?,
+                primary: row.get(4)?,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    let moving: Vec<i64> = links
+        .iter()
+        .filter(|link| link.authority == from)
+        .map(|link| link.position)
+        .collect();
+    for position in moving {
+        let Some(link) = links.iter().find(|link| link.position == position).cloned() else {
+            continue;
+        };
+        let twin = links
+            .iter()
+            .find(|other| {
+                other.authority == into
+                    && other.role == link.role
+                    && other.role_term == link.role_term
+            })
+            .cloned();
+        let Some(twin) = twin else {
+            connection.execute(
+                "UPDATE contributions SET agent_id = ?3 WHERE work_id = ?1 AND position = ?2",
+                params![work.0, position, into],
+            )?;
+            if let Some(moved) = links.iter_mut().find(|l| l.position == position) {
+                moved.authority = into;
+            }
+            continue;
+        };
+        let (stay, gone) = stay_and_gone(&link, &twin);
+        connection.execute(
+            "INSERT INTO contribution_identifiers (work_id, contribution, position, kind, value)
+             SELECT ?1, ?2,
+                    (SELECT coalesce(max(position), -1) FROM contribution_identifiers
+                     WHERE work_id = ?1 AND contribution = ?2)
+                    + row_number() OVER (ORDER BY g.position),
+                    g.kind, g.value
+             FROM contribution_identifiers g
+             WHERE g.work_id = ?1 AND g.contribution = ?3
+               AND NOT EXISTS (SELECT 1 FROM contribution_identifiers s
+                               WHERE s.work_id = ?1 AND s.contribution = ?2
+                                 AND s.kind = g.kind AND s.value = g.value)",
+            params![work.0, stay.position, gone.position],
+        )?;
+        connection.execute(
+            "DELETE FROM contributions WHERE work_id = ?1 AND position = ?2",
+            params![work.0, gone.position],
+        )?;
+        connection.execute(
+            "UPDATE contributions SET agent_id = ?3, is_primary = ?4
+             WHERE work_id = ?1 AND position = ?2",
+            params![work.0, stay.position, into, stay.primary || gone.primary],
+        )?;
+        links.retain(|l| l.position != gone.position);
+        if let Some(kept) = links.iter_mut().find(|l| l.position == stay.position) {
+            kept.authority = into;
+            kept.primary = stay.primary || gone.primary;
+        }
+    }
+    Ok(())
+}
+
+/// The subject entries of `work` naming `from` name `into`, in place; one that doubles an
+/// entry of `into` goes (items 3 and 4).
+fn merge_subjects(
+    connection: &Connection,
+    work: WorkId,
+    from: i64,
+    into: i64,
+) -> Result<(), StoreError> {
+    let mut statement = connection.prepare_cached(
+        "SELECT position, subject_id FROM work_subjects WHERE work_id = ?1 ORDER BY position",
+    )?;
+    let mut links: Vec<Link> = statement
+        .query_map(params![work.0], |row| {
+            Ok(Link {
+                position: row.get(0)?,
+                authority: row.get(1)?,
+                role: None,
+                role_term: None,
+                primary: false,
+            })
+        })?
+        .collect::<Result<_, _>>()?;
+    let moving: Vec<i64> = links
+        .iter()
+        .filter(|link| link.authority == from)
+        .map(|link| link.position)
+        .collect();
+    for position in moving {
+        let Some(link) = links.iter().find(|link| link.position == position).cloned() else {
+            continue;
+        };
+        let Some(twin) = links.iter().find(|other| other.authority == into).cloned() else {
+            connection.execute(
+                "UPDATE work_subjects SET subject_id = ?3 WHERE work_id = ?1 AND position = ?2",
+                params![work.0, position, into],
+            )?;
+            if let Some(moved) = links.iter_mut().find(|l| l.position == position) {
+                moved.authority = into;
+            }
+            continue;
+        };
+        let (stay, gone) = stay_and_gone(&link, &twin);
+        connection.execute(
+            "INSERT INTO subject_identifiers (work_id, subject, position, kind, value)
+             SELECT ?1, ?2,
+                    (SELECT coalesce(max(position), -1) FROM subject_identifiers
+                     WHERE work_id = ?1 AND subject = ?2)
+                    + row_number() OVER (ORDER BY g.position),
+                    g.kind, g.value
+             FROM subject_identifiers g
+             WHERE g.work_id = ?1 AND g.subject = ?3
+               AND NOT EXISTS (SELECT 1 FROM subject_identifiers s
+                               WHERE s.work_id = ?1 AND s.subject = ?2
+                                 AND s.kind = g.kind AND s.value = g.value)",
+            params![work.0, stay.position, gone.position],
+        )?;
+        connection.execute(
+            "DELETE FROM work_subjects WHERE work_id = ?1 AND position = ?2",
+            params![work.0, gone.position],
+        )?;
+        connection.execute(
+            "UPDATE work_subjects SET subject_id = ?3 WHERE work_id = ?1 AND position = ?2",
+            params![work.0, stay.position, into],
+        )?;
+        links.retain(|l| l.position != gone.position);
+        if let Some(kept) = links.iter_mut().find(|l| l.position == stay.position) {
+            kept.authority = into;
+        }
+    }
+    Ok(())
+}
+
+/// The heading of the authority removed and its variants become variants of the one kept,
+/// after its own, each once and never its heading (item 5).
+fn add_variants(
+    connection: &Connection,
+    class: &Class,
+    from: i64,
+    into: i64,
+    removed: &Row,
+    kept: &Row,
+) -> Result<(), StoreError> {
+    let mut statement = connection.prepare_cached(class.variants)?;
+    let mut held: Vec<String> = statement
+        .query_map(params![into], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    let theirs: Vec<String> = statement
+        .query_map(params![from], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    for heading in std::iter::once(removed.heading.clone()).chain(theirs) {
+        if heading == kept.heading || held.contains(&heading) {
+            continue;
+        }
+        let position = i64::try_from(held.len()).unwrap_or(i64::MAX);
+        connection.execute(class.add_variant, params![into, position, heading])?;
+        held.push(heading);
+    }
+    Ok(())
+}

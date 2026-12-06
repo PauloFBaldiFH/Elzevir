@@ -87,6 +87,11 @@ pub struct SearchDocument {
     pub meetings: Vec<String>,
     /// Every subject heading, in order.
     pub subjects: Vec<String>,
+    /// The variant forms of the contributors' agents: searched as contributors, never
+    /// shown or faceted (docs/specs/catalog/authority-merge.md, item 9).
+    pub contributor_variants: Vec<String>,
+    /// The variant forms of the subjects: searched as subjects, never faceted (item 9).
+    pub subject_variants: Vec<String>,
     /// Publisher.
     pub publisher: Option<String>,
     /// Place of publication, as written.
@@ -190,11 +195,13 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .iter()
             .map(|(_, heading)| heading.clone())
             .collect(),
+        contributor_variants: instance.contributor_variants.clone(),
         subjects: instance
             .subjects
             .iter()
             .map(|(_, heading)| heading.clone())
             .collect(),
+        subject_variants: instance.subject_variants.clone(),
         publisher: instance.publisher.clone(),
         place: instance.place.clone(),
         summary: instance.summary.clone(),
@@ -1061,6 +1068,8 @@ mod tests {
                 original_languages: Vec::new(),
                 contributors: Vec::new(),
                 subjects: Vec::new(),
+                contributor_variants: Vec::new(),
+                subject_variants: Vec::new(),
                 identifiers: Vec::new(),
                 notes: Vec::new(),
                 languages: Vec::new(),
