@@ -30,9 +30,15 @@ function send(data) {
 
 terminal.onData(send);
 terminal.onBinary(send);
-terminal.onResize(({ cols, rows }) => {
-  if (open) invoke("panel_resize", { columns: cols, rows }).catch(report);
-});
+// The pseudo-terminal must always have xterm.js's size. If they differ, ConPTY
+// wraps lines at another column and leaves stray letters on screen.
+function syncSize() {
+  if (open) {
+    invoke("panel_resize", { columns: terminal.cols, rows: terminal.rows }).catch(report);
+  }
+}
+
+terminal.onResize(syncSize);
 
 // The webview grows after the shell moves it; fit only once it has.
 function resized() {
@@ -59,6 +65,8 @@ async function startPanel() {
   try {
     await invoke("panel_start", { output, closed, columns: terminal.cols, rows: terminal.rows });
     open = true;
+    // A resize while the panel was starting found it closed; send the size now.
+    syncSize();
   } catch (error) {
     report(error);
     terminal.write(`\r\n${error}\r\n`);
