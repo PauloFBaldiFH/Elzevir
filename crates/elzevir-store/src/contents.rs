@@ -57,6 +57,7 @@ pub(crate) fn apply(
                 return Err(refused(ContentRefusal::Stale));
             }
             check_branch(connection, draft.branch)?;
+            check_images(connection, &draft.body)?;
             let slug = match draft.dates.kind() {
                 ContentKind::Page => Some(page_slug(
                     connection,
@@ -166,6 +167,7 @@ fn create(
         return Err(refused(ContentRefusal::Full));
     }
     check_branch(connection, draft.branch)?;
+    check_images(connection, &draft.body)?;
     let slug = match draft.dates.kind() {
         ContentKind::Page => {
             let slug = page_slug(connection, None, draft.title.as_str(), slug)?;
@@ -400,6 +402,32 @@ fn check_branch(
         .optional()
         .map_err(StoreError::from)?;
     exists.ok_or_else(|| refused(ContentRefusal::UnknownBranch))
+}
+
+/// Refuses a document whose block shows an image the server no longer keeps
+/// (page-builder.md, item 13). Markdown keeps its rule: an image it names that is gone
+/// is simply not shown.
+fn check_images(
+    connection: &Connection,
+    body: &ContentBody,
+) -> Result<(), CommandFailed<WriteRefusal>> {
+    let ContentBody::Blocks(document) = body else {
+        return Ok(());
+    };
+    for (block, image) in document.images() {
+        let kept = connection
+            .query_row(
+                "SELECT 1 FROM content_images WHERE id = ?1",
+                params![image.0],
+                |_| Ok(()),
+            )
+            .optional()
+            .map_err(StoreError::from)?;
+        if kept.is_none() {
+            return Err(refused(ContentRefusal::MissingImage { block }));
+        }
+    }
+    Ok(())
 }
 
 fn stored_version(

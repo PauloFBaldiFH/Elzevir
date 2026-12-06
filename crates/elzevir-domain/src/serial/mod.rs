@@ -5,6 +5,7 @@
 pub mod frequency;
 pub mod numbering;
 pub mod prediction;
+pub mod subscription;
 
 /// Most characters of a frequency's or a pattern's name (item 3 and item 10.1).
 pub const MAX_NAME_CHARS: usize = 100;

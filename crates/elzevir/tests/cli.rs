@@ -1011,3 +1011,159 @@ fn the_switch_reports_serial_frequencies_and_patterns() {
         text(&again.stdout)
     );
 }
+
+const PDF: &str = "0123456789abcdef0123456789abcdef";
+const PNG: &str = "11111111111111111111111111111111";
+const PRIVATE: &str = "22222222222222222222222222222222";
+const MISSING: &str = "33333333333333333333333333333333";
+const TEMPORARY: &str = "44444444444444444444444444444444";
+
+#[test]
+fn the_switch_brings_the_public_files_that_records_link_to() {
+    // docs/specs/repository/deposit.md, item 28: fictional uploads, as Koha keeps them
+    // under its `upload_path` and its temporary directory.
+    use elzevir_app::catalog::StatementReader;
+    use elzevir_app::export::RecordSource;
+    use elzevir_domain::catalog::InstanceId;
+    use elzevir_domain::statement::{EntityKind, EntityRef};
+    let dump = uploads_dump();
+    let dir = tempfile::tempdir().unwrap();
+    let sql = path(dir.path(), "library.sql");
+    std::fs::write(&sql, &dump).unwrap();
+    let uploads = dir.path().join("uploads/theses");
+    std::fs::create_dir_all(&uploads).unwrap();
+    std::fs::write(uploads.join(format!("{PDF}_thesis.pdf")), b"%PDF-1.4").unwrap();
+    std::fs::write(
+        uploads.join(format!("{PNG}_plate.png")),
+        b"\x89PNG\r\n\x1a\n",
+    )
+    .unwrap();
+    let temporary = dir.path().join("tmp/koha_library_upload");
+    std::fs::create_dir_all(&temporary).unwrap();
+    std::fs::write(
+        temporary.join(format!("{TEMPORARY}_notes.pdf")),
+        b"%PDF-1.7",
+    )
+    .unwrap();
+    let data = path(dir.path(), "data");
+    let switch = elzevir(&[
+        "switch-from-koha",
+        "--data-dir",
+        &data,
+        "--koha-uploads",
+        &path(dir.path(), "uploads"),
+        "--koha-temporary-uploads",
+        &path(dir.path(), "tmp"),
+        &sql,
+    ]);
+    assert!(switch.status.success(), "{}", text(&switch.stderr));
+    let report = text(&switch.stdout);
+    for line in [
+        "digital files: 1 deposits published with 3 files (24 bytes)",
+        "digital files left out, their link kept on the record: 1: not public in Koha",
+        "digital files left out, their link kept on the record: 1: no file at its path",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    assert!(report.contains("== digital files ("), "{report}");
+    assert!(!report.contains("thesis"), "a file name in the report");
+    let store = elzevir_store::ElzevirStore::open(
+        &dir.path().join("data/elzevir.db"),
+        &elzevir_store::StoreConfig::default(),
+        elzevir_store::ElzevirHandler,
+    )
+    .unwrap();
+    let addresses = |instance: i64| -> String {
+        format!(
+            "{:?}",
+            store
+                .statements(EntityRef {
+                    entity: EntityKind::Instance,
+                    id: instance,
+                })
+                .unwrap()
+        )
+    };
+    let (with, without): (Vec<i64>, Vec<i64>) =
+        (1..=2).partition(|&instance| store.deposit(InstanceId(instance)).unwrap().is_some());
+    let [with] = with[..] else {
+        panic!("one deposit: {with:?}");
+    };
+    let deposit = store.deposit(InstanceId(with)).unwrap().unwrap();
+    let primary = deposit.primary.unwrap();
+    assert_eq!(
+        (
+            primary.label.as_str(),
+            primary.media_type.as_str(),
+            primary.bytes
+        ),
+        ("thesis.pdf", "application/pdf", 8)
+    );
+    let supplements: Vec<_> = deposit
+        .supplements
+        .iter()
+        .map(|file| (file.label.as_str(), file.media_type.as_str()))
+        .collect();
+    assert_eq!(
+        supplements,
+        [("plate.png", "image/png"), ("notes.pdf", "application/pdf")],
+        "in record order"
+    );
+    // The migrated links left the record; the private one stayed, and so did the
+    // missing file's on the other record.
+    let kept = addresses(with);
+    assert!(
+        !kept.contains(PDF) && !kept.contains(PNG) && !kept.contains(TEMPORARY),
+        "{kept}"
+    );
+    assert!(kept.contains(PRIVATE), "{kept}");
+    assert!(addresses(without[0]).contains(MISSING));
+    drop(store);
+}
+
+/// `switch_dump` with records 10 and 11 linking to Koha uploads, and `uploaded_files`.
+fn uploads_dump() -> String {
+    let link = |hash: &str, second: char| {
+        format!(
+            "<datafield tag=\"856\" ind1=\"4\" ind2=\"{second}\"><subfield code=\"u\">\
+             https://old.example/cgi-bin/koha/opac-retrieve-file.pl?id={hash}</subfield></datafield>"
+        )
+    };
+    let last = |biblionumber: u32| {
+        format!("<datafield tag=\"999\" ind1=\" \" ind2=\" \"><subfield code=\"c\">{biblionumber}<")
+    };
+    let (dump, _) = switch_dump();
+    assert!(dump.contains(&last(10)) && dump.contains(&last(11)));
+    dump.replace(
+        &last(10),
+        &format!(
+            "{}{}{}{}{}",
+            link(PDF, ' '),
+            link(PNG, '2'),
+            link(PRIVATE, '0'),
+            link(TEMPORARY, '2'),
+            last(10)
+        ),
+    )
+    .replace(&last(11), &format!("{}{}", link(MISSING, ' '), last(11)))
+    .replace(
+        "-- Dump completed",
+        &format!(
+            "CREATE TABLE `uploaded_files` (`id` int(11) NOT NULL, `hashvalue` char(40) NOT NULL, \
+                 `filename` mediumtext NOT NULL, `dir` mediumtext NOT NULL, `filesize` int(11), \
+                 `dtcreated` timestamp NOT NULL, `uploadcategorycode` text, `owner` int(11), \
+                 `public` tinyint(4), `permanent` tinyint(4));\n\
+                 INSERT INTO `uploaded_files` VALUES \
+                 (1,'{PDF}','thesis.pdf','theses',8,'2026-11-20 10:00:00','theses',NULL,1,1),\
+                 (2,'{PNG}','plate.png','theses',8,'2026-11-20 10:00:00','theses',NULL,1,1),\
+                 (3,'{PRIVATE}','draft.pdf','theses',8,'2026-11-20 10:00:00','theses',NULL,0,1),\
+                 (4,'{MISSING}','gone.pdf','theses',8,'2026-11-20 10:00:00','theses',NULL,1,1),\
+                 (5,'{TEMPORARY}','notes.pdf','koha_library_upload',8,'2026-11-20 10:00:00',\
+                 'koha_library_upload',NULL,1,0);\n\
+                 -- Dump completed"
+        ),
+    )
+}

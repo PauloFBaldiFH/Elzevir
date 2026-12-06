@@ -438,6 +438,55 @@ versions, audit, backup and the publication rules do not change.
     electronic locator. A second file for the same record becomes a
     supplement. A missing file, a private upload, or a record without an
     Instance is listed in the switch report with its reason.
+    - **Where the bytes are.** Koha keeps the files outside the database, at
+      `upload_path/{dir}/{hashvalue}_{filename}` (`Koha::UploadedFile::full_path`;
+      `upload_path` comes from `koha-conf.xml`). `koha-dump --uploaded_files`
+      puts that directory in its archive. `switch-from-koha` takes it as
+      `--koha-uploads DIR`. A temporary upload (`permanent = 0`) is under
+      Koha's temporary directory instead, which Koha still serves while the
+      file exists (it purges them only when `UploadPurgeTemporaryFilesDays`
+      is set, and it is empty by default); `koha-dump --uploaded_temp_files`
+      archives it, and the switch takes it as `--koha-temporary-uploads DIR`.
+      Without the option for a file's kind, that file is not read and the
+      report counts it.
+    - **What is read.** `uploaded_files`: `hashvalue`, `filename`, `dir`,
+      `filesize`, `public` and `permanent`. Only the rows that an Instance's
+      `bf:electronicLocator` (or the locator of a `bf:SupplementaryContent`)
+      names come: an address whose query has `id={hashvalue}` and whose
+      path ends with `opac-retrieve-file.pl`, whatever the host. Several
+      rows with the same hash (Koha refuses this only within one category)
+      take the first by `id`, as `opac-retrieve-file.pl` does with `->next`.
+    - **Left out, by reason:** not public (`opac-retrieve-file.pl` refuses
+      it), no such hash, no file at the path, a file whose size differs
+      from `filesize`, a file larger than the repository's upload limit, a
+      path that leaves the directory (a `dir` or `filename` with `..` or
+      `/`), its folder not given, or refused by the repository. The locator
+      stays on the Instance for each one left out, so nothing the reader
+      had disappears silently. A deposit whose first file cannot be stored,
+      or whose record is hidden from the OPAC, stays a draft for the staff,
+      with every locator kept.
+    - **Media type.** Koha keeps none: it serves a name ending in `.pdf` as
+      `application/pdf` and anything else as `application/octet-stream`
+      (`Koha::UploadedFile::httpheaders`). The switch recognizes PDF, PNG,
+      JPEG, GIF and WebP by their first bytes and keeps
+      `application/octet-stream` for the rest.
+    - **Writing.** Each Instance gets one deposit, recorded as created,
+      published and its files added by the command line (operator 0) at
+      the time of the switch. Files keep the record order of the `856`s:
+      the first is the primary, the others supplements, all public, each
+      labelled with its Koha file name. The deposit is published only
+      after its primary file is stored and verified. Then the migrated
+      locators are removed from the Instance; its MARC export writes the
+      deposit's `856` instead (item 26).
+    - **Oracle.** The oracle copy has no case: 646 uploads, all temporary
+      and none public, and no record links to `opac-retrieve-file.pl`
+      (checked 2026-12-06). The proof is `opac-retrieve-file.pl` recorded on
+      the oracle with five fictional uploads, removed afterwards
+      (`crates/elzevir-app/tests/data/koha-uploads-oracle.tsv`): Koha served
+      the public permanent and the public temporary files and refused the
+      private one and the missing one, and the switch brings exactly the
+      ones Koha served. Koha sent the PNG as `application/octet-stream`;
+      Elzevir keeps `image/png`.
 
 ### Edge cases
 

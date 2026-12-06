@@ -161,3 +161,56 @@ fn the_database_refuses_another_kind_of_file_and_an_empty_one() {
     assert!(insert("image/png", b"").is_err());
     assert!(insert("image/png", b"x").is_ok());
 }
+
+/// A page in blocks whose block 2 is a Hero showing `image`.
+fn hero_page(image: ImageId) -> ContentDraft {
+    use elzevir_app::page_document::{BlockType, PageDocument, TypedBlock};
+    let text = TypedBlock {
+        kind: "text".to_owned(),
+        text: "Bem-vindos.".to_owned(),
+        ..TypedBlock::default()
+    };
+    let hero = TypedBlock {
+        title: "Biblioteca Vila Aurora".to_owned(),
+        image: image.url(),
+        ..TypedBlock::empty(BlockType::Hero)
+    };
+    ContentDraft {
+        dates: ContentDates::listed_page(),
+        title: ContentTitle::new("Início").unwrap(),
+        body: ContentBody::Blocks(PageDocument::typed(&[text, hero]).unwrap()),
+        audience: ContentAudience::Opac,
+        branch: None,
+        position: None,
+    }
+}
+
+#[test]
+fn a_block_image_is_kept_and_one_the_server_lacks_is_refused() {
+    let (_dir, store, _db) = institution();
+    let shown = add(&store, png(1), 0).unwrap();
+    // A Hero's image that no longer exists is refused by its block (page-builder.md,
+    // item 13; edge case 12).
+    let missing = ContentCommand::Create {
+        draft: hero_page(ImageId(99)),
+        slug: None,
+        author: EDITOR,
+        at: at(0),
+    };
+    assert!(matches!(
+        store.change(EDITOR, missing),
+        Err(ContentError::Refused(ContentRefusal::MissingImage {
+            block: 2
+        }))
+    ));
+    let create = ContentCommand::Create {
+        draft: hero_page(shown),
+        slug: None,
+        author: EDITOR,
+        at: at(0),
+    };
+    store.change(EDITOR, create).unwrap();
+    // An image used only in a block is not removed by the hourly run.
+    assert_eq!(forget(&store, at(200_000)), 0);
+    assert!(store.image(shown).unwrap().is_some());
+}

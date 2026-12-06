@@ -1,0 +1,9 @@
+# opac-retrieve-file.pl on the oracle (Koha 26.05.05), 2026-12-06, with fictional uploads
+# written under upload_path (permanent) and the temporary directory, then removed and
+# AUTO_INCREMENT restored. docs/specs/repository/deposit.md, item 28.
+# hashvalue	filename	public	permanent	file_present	first_bytes_hex	served	content_type	disposition
+e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1	thesis.pdf	1	1	1	255044462d312e34	1	application/pdf	inline
+e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2	plate.png	1	1	1	89504e470d0a1a0a	1	application/octet-stream	attachment
+e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3e3	draft.pdf	0	1	1	255044462d312e34	0	-	-
+e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4e4	temp.pdf	1	0	1	255044462d312e34	1	application/pdf	inline
+e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5	gone.pdf	1	1	0	-	0	-	-

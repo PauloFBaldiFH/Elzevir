@@ -626,13 +626,16 @@ pub enum Sort {
     AuthorDesc,
     /// By year of publication, newest first.
     Date,
+    /// The records catalogued or imported last first (Paulo, 2026-12-06: the strip's
+    /// "Newest").
+    Newest,
     /// By year of publication, oldest first.
     DateAsc,
 }
 
 impl Sort {
     /// Every order, as the panel lists them.
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 8] = [
         Self::Relevance,
         Self::Title,
         Self::TitleDesc,
@@ -640,6 +643,7 @@ impl Sort {
         Self::AuthorDesc,
         Self::Date,
         Self::DateAsc,
+        Self::Newest,
     ];
 
     /// The name in the address (`sort=title-desc`).
@@ -653,6 +657,7 @@ impl Sort {
             Self::AuthorDesc => "author-desc",
             Self::Date => "date",
             Self::DateAsc => "date-asc",
+            Self::Newest => "newest",
         }
     }
 
