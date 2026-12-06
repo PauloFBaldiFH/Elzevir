@@ -193,6 +193,41 @@
   color-scheme: dark;
 }
 
+/* Accents (docs/specs/interface/appearance.md, item 3): the OPAC's color, picked by the
+   library from this list; teal repeats the tokens above. Each accent sets the same five tokens
+   in the light theme, in the dark theme the system asks for, and in the dark theme the
+   reader picks, on the page's root or on an element such as a sample in the staff form.
+   A test reads them here and checks their contrast. */
+[data-accent="teal"] { --elzevir-color-primary: #115e59; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #0f766e; --elzevir-tone-catalog-soft: #f0fdfa; --elzevir-tone-catalog-border: #99f6e4; }
+[data-accent="blue"] { --elzevir-color-primary: #1d4ed8; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #1d4ed8; --elzevir-tone-catalog-soft: #eff6ff; --elzevir-tone-catalog-border: #bfdbfe; }
+[data-accent="indigo"] { --elzevir-color-primary: #4338ca; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #4338ca; --elzevir-tone-catalog-soft: #eef2ff; --elzevir-tone-catalog-border: #c7d2fe; }
+[data-accent="violet"] { --elzevir-color-primary: #6d28d9; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #6d28d9; --elzevir-tone-catalog-soft: #f5f3ff; --elzevir-tone-catalog-border: #ddd6fe; }
+[data-accent="rose"] { --elzevir-color-primary: #be123c; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #be123c; --elzevir-tone-catalog-soft: #fff1f2; --elzevir-tone-catalog-border: #fecdd3; }
+[data-accent="orange"] { --elzevir-color-primary: #c2410c; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #c2410c; --elzevir-tone-catalog-soft: #fff7ed; --elzevir-tone-catalog-border: #fed7aa; }
+[data-accent="amber"] { --elzevir-color-primary: #92400e; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #92400e; --elzevir-tone-catalog-soft: #fffbeb; --elzevir-tone-catalog-border: #fde68a; }
+[data-accent="green"] { --elzevir-color-primary: #15803d; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #15803d; --elzevir-tone-catalog-soft: #f0fdf4; --elzevir-tone-catalog-border: #bbf7d0; }
+[data-accent="graphite"] { --elzevir-color-primary: #334155; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #334155; --elzevir-tone-catalog-soft: #f1f5f9; --elzevir-tone-catalog-border: #cbd5e1; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-accent="teal"], :root[data-accent="teal"]:not([data-theme="light"]) { --elzevir-color-primary: #5eead4; --elzevir-color-primary-text: #042f2e; --elzevir-tone-catalog: #36d3c0; --elzevir-tone-catalog-soft: rgba(45, 212, 191, 0.13); --elzevir-tone-catalog-border: rgba(45, 212, 191, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="blue"], :root[data-accent="blue"]:not([data-theme="light"]) { --elzevir-color-primary: #93c5fd; --elzevir-color-primary-text: #172554; --elzevir-tone-catalog: #60a5fa; --elzevir-tone-catalog-soft: rgba(96, 165, 250, 0.13); --elzevir-tone-catalog-border: rgba(96, 165, 250, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="indigo"], :root[data-accent="indigo"]:not([data-theme="light"]) { --elzevir-color-primary: #a5b4fc; --elzevir-color-primary-text: #1e1b4b; --elzevir-tone-catalog: #818cf8; --elzevir-tone-catalog-soft: rgba(129, 140, 248, 0.13); --elzevir-tone-catalog-border: rgba(129, 140, 248, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="violet"], :root[data-accent="violet"]:not([data-theme="light"]) { --elzevir-color-primary: #c4b5fd; --elzevir-color-primary-text: #2e1065; --elzevir-tone-catalog: #a78bfa; --elzevir-tone-catalog-soft: rgba(167, 139, 250, 0.13); --elzevir-tone-catalog-border: rgba(167, 139, 250, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="rose"], :root[data-accent="rose"]:not([data-theme="light"]) { --elzevir-color-primary: #fda4af; --elzevir-color-primary-text: #4c0519; --elzevir-tone-catalog: #fb7185; --elzevir-tone-catalog-soft: rgba(251, 113, 133, 0.13); --elzevir-tone-catalog-border: rgba(251, 113, 133, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="orange"], :root[data-accent="orange"]:not([data-theme="light"]) { --elzevir-color-primary: #fdba74; --elzevir-color-primary-text: #431407; --elzevir-tone-catalog: #fb923c; --elzevir-tone-catalog-soft: rgba(251, 146, 60, 0.13); --elzevir-tone-catalog-border: rgba(251, 146, 60, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="amber"], :root[data-accent="amber"]:not([data-theme="light"]) { --elzevir-color-primary: #fcd34d; --elzevir-color-primary-text: #451a03; --elzevir-tone-catalog: #fbbf24; --elzevir-tone-catalog-soft: rgba(251, 191, 36, 0.13); --elzevir-tone-catalog-border: rgba(251, 191, 36, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="green"], :root[data-accent="green"]:not([data-theme="light"]) { --elzevir-color-primary: #86efac; --elzevir-color-primary-text: #052e16; --elzevir-tone-catalog: #4ade80; --elzevir-tone-catalog-soft: rgba(74, 222, 128, 0.13); --elzevir-tone-catalog-border: rgba(74, 222, 128, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="graphite"], :root[data-accent="graphite"]:not([data-theme="light"]) { --elzevir-color-primary: #cbd5e1; --elzevir-color-primary-text: #0f172a; --elzevir-tone-catalog: #94a3b8; --elzevir-tone-catalog-soft: rgba(148, 163, 184, 0.13); --elzevir-tone-catalog-border: rgba(148, 163, 184, 0.35); }
+}
+:root[data-theme="dark"] [data-accent="teal"], :root[data-theme="dark"][data-accent="teal"] { --elzevir-color-primary: #5eead4; --elzevir-color-primary-text: #042f2e; --elzevir-tone-catalog: #36d3c0; --elzevir-tone-catalog-soft: rgba(45, 212, 191, 0.13); --elzevir-tone-catalog-border: rgba(45, 212, 191, 0.35); }
+:root[data-theme="dark"] [data-accent="blue"], :root[data-theme="dark"][data-accent="blue"] { --elzevir-color-primary: #93c5fd; --elzevir-color-primary-text: #172554; --elzevir-tone-catalog: #60a5fa; --elzevir-tone-catalog-soft: rgba(96, 165, 250, 0.13); --elzevir-tone-catalog-border: rgba(96, 165, 250, 0.35); }
+:root[data-theme="dark"] [data-accent="indigo"], :root[data-theme="dark"][data-accent="indigo"] { --elzevir-color-primary: #a5b4fc; --elzevir-color-primary-text: #1e1b4b; --elzevir-tone-catalog: #818cf8; --elzevir-tone-catalog-soft: rgba(129, 140, 248, 0.13); --elzevir-tone-catalog-border: rgba(129, 140, 248, 0.35); }
+:root[data-theme="dark"] [data-accent="violet"], :root[data-theme="dark"][data-accent="violet"] { --elzevir-color-primary: #c4b5fd; --elzevir-color-primary-text: #2e1065; --elzevir-tone-catalog: #a78bfa; --elzevir-tone-catalog-soft: rgba(167, 139, 250, 0.13); --elzevir-tone-catalog-border: rgba(167, 139, 250, 0.35); }
+:root[data-theme="dark"] [data-accent="rose"], :root[data-theme="dark"][data-accent="rose"] { --elzevir-color-primary: #fda4af; --elzevir-color-primary-text: #4c0519; --elzevir-tone-catalog: #fb7185; --elzevir-tone-catalog-soft: rgba(251, 113, 133, 0.13); --elzevir-tone-catalog-border: rgba(251, 113, 133, 0.35); }
+:root[data-theme="dark"] [data-accent="orange"], :root[data-theme="dark"][data-accent="orange"] { --elzevir-color-primary: #fdba74; --elzevir-color-primary-text: #431407; --elzevir-tone-catalog: #fb923c; --elzevir-tone-catalog-soft: rgba(251, 146, 60, 0.13); --elzevir-tone-catalog-border: rgba(251, 146, 60, 0.35); }
+:root[data-theme="dark"] [data-accent="amber"], :root[data-theme="dark"][data-accent="amber"] { --elzevir-color-primary: #fcd34d; --elzevir-color-primary-text: #451a03; --elzevir-tone-catalog: #fbbf24; --elzevir-tone-catalog-soft: rgba(251, 191, 36, 0.13); --elzevir-tone-catalog-border: rgba(251, 191, 36, 0.35); }
+:root[data-theme="dark"] [data-accent="green"], :root[data-theme="dark"][data-accent="green"] { --elzevir-color-primary: #86efac; --elzevir-color-primary-text: #052e16; --elzevir-tone-catalog: #4ade80; --elzevir-tone-catalog-soft: rgba(74, 222, 128, 0.13); --elzevir-tone-catalog-border: rgba(74, 222, 128, 0.35); }
+:root[data-theme="dark"] [data-accent="graphite"], :root[data-theme="dark"][data-accent="graphite"] { --elzevir-color-primary: #cbd5e1; --elzevir-color-primary-text: #0f172a; --elzevir-tone-catalog: #94a3b8; --elzevir-tone-catalog-soft: rgba(148, 163, 184, 0.13); --elzevir-tone-catalog-border: rgba(148, 163, 184, 0.35); }
+
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -218,6 +253,13 @@ body {
 .tool-link:hover { border-color: var(--elzevir-color-border-strong); color: var(--elzevir-color-text); }
 .brand, .staff-brand { display: inline-flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 760; letter-spacing: -0.7px; text-decoration: none; color: inherit; }
 .brand-crab { width: 33px; height: 33px; flex: none; }
+/* The library's logo and name (appearance.md, item 2): the logo at most 40 by 200 pixels,
+   a long name cut with an ellipsis rather than pushing the bar's tools away. */
+.brand, .staff-brand { min-width: 0; }
+.brand-logo { display: block; flex: none; width: auto; height: auto; max-width: 200px; max-height: 40px; object-fit: contain; }
+.brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The OPAC's two buttons keep their size; the name gives way to them on a phone. */
+.opac-bar .top-tools { flex: none; }
 .product-label { padding: 2px 7px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; background: var(--elzevir-color-soft); color: var(--elzevir-color-muted); font-size: 11px; white-space: nowrap; }
 .product-label.tone-catalog { border-color: var(--tone-border); background: var(--tone-soft); color: var(--tone); font-weight: 650; }
 .ico { width: 18px; height: 18px; flex: none; }
@@ -1699,6 +1741,27 @@ main:has(.content-reading) { max-width: 46rem; }
 .content-image-status { flex-basis: 100%; margin: 0; font-size: 0.88rem; }
 .content-image-status:empty { display: none; }
 .content-image-status.is-error { color: var(--elzevir-color-error); }
+
+/* The appearance page (docs/specs/interface/appearance.md, item 6). */
+.appearance-preview { margin: 14px 0 8px; }
+.appearance-preview .eyebrow { margin: 0 0 6px; }
+.appearance-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); }
+.appearance-bar .brand { max-width: 100%; }
+.appearance-sample-link { color: var(--elzevir-color-primary); font-weight: 600; text-decoration: underline; }
+.appearance-sample-button { padding: 5px 12px; border-radius: 9px; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); font-weight: 700; font-size: 0.9rem; }
+.accent-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; border: 0; }
+.accent-choices legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
+.accent-choice { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 9px; background: var(--elzevir-color-surface); cursor: pointer; font-size: 0.92rem; }
+.accent-choice:has(input:checked) { border-color: var(--elzevir-color-text); box-shadow: 0 0 0 1px var(--elzevir-color-text); }
+.accent-swatch { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--elzevir-tone-catalog); box-shadow: inset 0 0 0 4px var(--elzevir-tone-catalog-soft); border: 1px solid var(--elzevir-tone-catalog-border); }
+.appearance-logo { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--elzevir-color-border); }
+.appearance-logo h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.appearance-logo-now { margin: 0 0 10px; }
+.appearance-logo .appearance-logo-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.appearance-logo .quiet { padding: 7px 14px; border-radius: 9px; font: inherit; cursor: pointer; }
+.appearance-logo .danger { margin-top: 10px; padding: 7px 14px; border-radius: 9px; background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); font: inherit; font-weight: 700; cursor: pointer; }
+.appearance-admin .form-hint { margin: 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.appearance-logo-send input[type=file] { min-width: 0; max-width: 100%; }
 
 /* Catalog card and reference (catalog-card.md, items 1 to 3, 14 and 17): the card at its
    printed proportions, 12.5 by 7.5 cm, growing when the text needs it. */

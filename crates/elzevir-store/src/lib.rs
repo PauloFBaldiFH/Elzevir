@@ -14,6 +14,7 @@
 //!   `effect_outbox` inside the same transaction as the change that causes them.
 
 mod accounts;
+mod appearance;
 mod authorities;
 mod authority_import;
 mod authority_unlink;

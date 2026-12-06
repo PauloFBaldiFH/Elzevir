@@ -24,7 +24,7 @@ const MAX_TOKEN_FIELD: usize = 1024;
 const CACHE_A_YEAR: &str = "public, max-age=31536000, immutable";
 
 /// What the upload sent, or why it cannot be read.
-enum Sent {
+pub(crate) enum Sent {
     Read { csrf: String, image: Vec<u8> },
     TooBig,
     Malformed,
@@ -44,7 +44,9 @@ async fn bytes(mut field: Field<'_>, limit: usize) -> Option<Vec<u8>> {
     }
 }
 
-async fn sent(form: &mut Multipart) -> Sent {
+/// The form token and the `image` field of an upload, reading at most `limit` bytes of
+/// the image, so one past the limit is refused by its checks rather than kept whole.
+pub(crate) async fn sent(form: &mut Multipart, limit: usize) -> Sent {
     let mut csrf = None;
     let mut image = None;
     loop {
@@ -62,8 +64,7 @@ async fn sent(form: &mut Multipart) -> Sent {
                 csrf = String::from_utf8(text).ok();
             }
             Some("image") => {
-                // One byte past the limit lets `ImageBytes` refuse a file too big.
-                let Some(read) = bytes(field, MAX_IMAGE_BYTES + 1).await else {
+                let Some(read) = bytes(field, limit).await else {
                     return Sent::TooBig;
                 };
                 image = Some(read);
@@ -96,7 +97,8 @@ pub(crate) async fn upload(
     let Ok(mut form) = form else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let (csrf, image) = match sent(&mut form).await {
+    // One byte past the limit lets `ImageBytes` refuse a file too big.
+    let (csrf, image) = match sent(&mut form, MAX_IMAGE_BYTES + 1).await {
         Sent::Read { csrf, image } => (csrf, image),
         Sent::TooBig => {
             return error(

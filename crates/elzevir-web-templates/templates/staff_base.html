@@ -1,11 +1,13 @@
 {% extends "base.html" %}
+{# The accent colors the OPAC only; the staff interface keeps its domain tones (appearance.md, item 2). #}
+{% block accent %}{% endblock %}
 {% block shell_head %}<script src="/static/elzevir-staff.js" defer></script>{% endblock %}
 {# Same two rows as staff_bar.html, so the page does not jump when htmx swaps the full header in. Without scripts this form still works: the server checks the scope. #}
 {% block header %}<header class="topbar staff-bar" id="staff-bar" hx-get="/equipe/barra?escopo={% block scope %}acervo{% endblock %}" hx-trigger="load" hx-swap="outerHTML">
   <div class="top-row">
     <div class="brand-side">
       <span class="icon-btn" aria-hidden="true"><svg class="ico" focusable="false"><use href="/static/elzevir-icons.svg#bar-menu"></use></svg></span>
-      <a class="staff-brand" href="/equipe"><img class="brand-crab" src="/static/elzevir-mark.svg" alt="" width="33" height="33">{{ t.get("app-name") }}</a>
+      <a class="staff-brand" href="/equipe" title="{{ t.site_name() }}">{% include "brand_mark.html" %}</a>
       <span class="product-label">{{ t.get("bar-product") }}</span>
     </div>
     <nav class="top-tools"><a class="tool-link" href="/">{{ t.get("nav-catalog") }}</a></nav>

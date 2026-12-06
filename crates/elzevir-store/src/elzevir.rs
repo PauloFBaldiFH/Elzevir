@@ -165,6 +165,7 @@ impl CommandHandler for ElzevirHandler {
             WriteCommand::Circulation(command) => crate::circulation_rules::apply(tx, command),
             WriteCommand::Board(command) => crate::board::apply(tx, command),
             WriteCommand::Content(command) => crate::contents::apply(tx, command),
+            WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
         }
     }
 }

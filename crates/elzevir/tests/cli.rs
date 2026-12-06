@@ -425,7 +425,8 @@ fn switch_dump() -> (String, String) {
                  INSERT INTO `systempreferences` VALUES ('PatronAnonymizeDelay','1095'),('LocalPreference','x'),\
                  ('UseBranchTransferLimits','1'),('BranchTransferLimitsType','itemtype'),\
                  ('PatronSelfRegistration','1'),('PatronSelfRegistrationDefaultCategory','est'),\
-                 ('PatronSelfRegistrationLibraryList','NRT|ZZZ');\n\
+                 ('PatronSelfRegistrationLibraryList','NRT|ZZZ'),('LibraryName','Biblioteca<br>Exemplo'),\
+                 ('OPACUserJS','alert(1)');\n\
                  CREATE TABLE `branch_transfer_limits` (`limitId` int(8) NOT NULL, `toBranch` varchar(10) NOT NULL, \
                  `fromBranch` varchar(10) NOT NULL, `itemtype` varchar(10), `ccode` varchar(80));\n\
                  INSERT INTO `branch_transfer_limits` VALUES (1,'CTR','NRT','LIV',NULL),(2,'LUA','CTR','LIV',NULL),\
@@ -473,9 +474,10 @@ const LIMITS_LINE: &str = "branch transfer limits: 1 set, 0 left out because \
     UseBranchTransferLimits is off, 0 because they limit by collection, 2 incomplete, 1 naming \
     a branch or itemtype not in the Elzevir";
 
-/// The limits, calendar and open transfers of `switch_dump`: transfer 4 arrived, so it is
-/// not read (transfers.md, item 17).
-const SWITCH_LINES: [&str; 10] = [
+/// The limits, calendar, open transfers and appearance of `switch_dump`: transfer 4
+/// arrived, so it is not read (transfers.md, item 17), and the style script is named, not
+/// copied (appearance.md, item 9).
+const SWITCH_LINES: [&str; 12] = [
     LIMITS_LINE,
     "calendar: 4 entries set, 3 rows left out, 1 without a title in Koha, 0 with the description cut",
     "  repeatable_holidays id 3: branchcode not in the Elzevir",
@@ -486,6 +488,8 @@ const SWITCH_LINES: [&str; 10] = [
     "  branchtransfer_id 3: asked for but never sent",
     "  branchtransfer_id 5: branchcode not in branches",
     "  branchtransfer_id 6: no Item, or two, with its itemnumber or barcode",
+    "appearance: the library's name came from LibraryName",
+    "appearance: not carried over, pick the logo and color in Elzevir: OPACUserJS",
 ];
 
 /// Koha's codes became the names the switch gave the category and the branch, which the
@@ -511,6 +515,15 @@ fn self_registration_after_the_switch(dir: &Path, toml: &str) {
         .registration_offer("Estudante", &["Ramal Norte".to_owned()])
         .unwrap();
     assert_eq!(offer.branches.len(), 1);
+    // Koha's `LibraryName` is the library's name (appearance.md, item 8).
+    let appearance = elzevir_app::appearance::AppearanceSettings::appearance(&store).unwrap();
+    assert_eq!(
+        appearance
+            .name
+            .as_ref()
+            .map(elzevir_app::appearance::LibraryName::as_str),
+        Some("Biblioteca Exemplo")
+    );
     drop(store);
 }
 
@@ -564,7 +577,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
             "{step} not in\n{report}"
         );
     }
-    for private in ["Silva", "A0001", "Acácias", "ana@example.org"] {
+    for private in ["Silva", "A0001", "Acácias", "ana@example.org", "alert(1)"] {
         assert!(!report.contains(private), "{private} in the report");
     }
     let toml = std::fs::read_to_string(dir.path().join("data/elzevir.toml")).unwrap();
