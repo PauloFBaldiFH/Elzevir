@@ -370,3 +370,133 @@ fn disconnected_upload_releases_the_slot_and_preserves_the_restricted_version() 
         404,
     );
 }
+
+#[test]
+fn the_repository_scope_is_the_catalog_listing_with_a_deposit_filter() {
+    let fixture = institution();
+    accounts(fixture.path());
+    let (server, host, _) = start_http(fixture.path());
+    let mut browser = Browser::new(host);
+    let location = |response: &Response| {
+        status(response, 303);
+        response.headers()["location"].to_str().unwrap().to_owned()
+    };
+    browser.sign_in("reader");
+    status(
+        &browser.request("/equipe/busca?escopo=repositorios&q=thesis", None),
+        403,
+    );
+    browser.sign_in("cataloguer");
+    // The bar's search gains `deposit:any`, keeps a state it names, and the Catalog scope
+    // drops it (deposit.md, stage 5, item 15).
+    let sent = location(&browser.request("/equipe/busca?escopo=repositorios&q=thesis", None));
+    assert_eq!(sent, "/equipe/acervo?q=thesis&f=deposit%3Aany");
+    assert_eq!(
+        location(&browser.request("/equipe/busca?escopo=repositorios&q=", None)),
+        "/equipe/acervo?q=&f=deposit%3Aany"
+    );
+    assert_eq!(
+        location(&browser.request(
+            "/equipe/busca?escopo=repositorios&q=thesis&f=deposit%3Adraft",
+            None
+        )),
+        "/equipe/acervo?q=thesis&f=deposit%3Adraft"
+    );
+    assert_eq!(
+        location(&browser.request(
+            "/equipe/busca?escopo=acervo&q=thesis&f=deposit%3Adraft",
+            None
+        )),
+        "/equipe/acervo?q=thesis"
+    );
+    // The listing arrives in the Repository scope, with the states as segmented buttons
+    // and no chip for the deposit filter.
+    let page = browser.request(&sent, None);
+    status(&page, 200);
+    let body = page.body();
+    assert!(
+        body.contains(
+            "hx-get=\"/equipe/barra?escopo=repositorios&#38;q=thesis&#38;f=deposit%3Aany\""
+        )
+    );
+    let states = body
+        .split_once("class=\"work-lists deposit-states\"")
+        .unwrap()
+        .1
+        .split_once("</nav>")
+        .unwrap()
+        .0;
+    assert!(states.contains(
+        "href=\"/equipe/acervo?q=thesis&#38;f=deposit%3Aany\" aria-current=\"page\">Any state</a>"
+    ));
+    for (value, name) in [
+        ("draft", "Draft"),
+        ("published", "Published"),
+        ("withdrawn", "Withdrawn"),
+    ] {
+        assert!(
+            states.contains(&format!(
+                "href=\"/equipe/acervo?q=thesis&#38;f=deposit%3A{value}\">{name}</a>"
+            )),
+            "{states}"
+        );
+    }
+    assert!(
+        !body
+            .split("class=\"chip chip-filter\"")
+            .skip(1)
+            .any(|chip| chip
+                .split_once("</a>")
+                .unwrap()
+                .0
+                .contains("Digital deposit"))
+    );
+    assert!(
+        body.contains(
+            "value=\"deposit:any\" data-label=\"Digital deposit: Any state\" data-scope>"
+        )
+    );
+    // The plain listing stays in the Catalog scope.
+    let catalog = browser.request("/equipe/acervo?q=thesis", None);
+    assert!(
+        catalog
+            .body()
+            .contains("hx-get=\"/equipe/barra?escopo=acervo&#38;q=thesis\"")
+    );
+    assert!(!catalog.body().contains("deposit-states"));
+    bar_in_the_repository_scope(&browser);
+    drop(server);
+}
+
+/// The bar shows the Repository scope chosen and ready, with the advanced search button,
+/// and the Repositories module leads to it.
+fn bar_in_the_repository_scope(browser: &Browser) {
+    // The bar shows the scope chosen and ready, with the advanced search button.
+    let bar = browser.request(
+        "/equipe/barra?escopo=repositorios&q=thesis&f=deposit%3Aany",
+        None,
+    );
+    let bar = bar.body();
+    let scope = bar
+        .split_once("value=\"repositorios\"")
+        .unwrap()
+        .1
+        .split_once('>')
+        .unwrap()
+        .0;
+    assert!(
+        scope.contains(" checked") && !scope.contains("disabled"),
+        "{scope}"
+    );
+    assert!(bar.contains("value=\"thesis\""));
+    assert!(bar.contains("name=\"f\" value=\"deposit:any\""));
+    let filter = bar
+        .split_once("class=\"search-filter\"")
+        .unwrap()
+        .1
+        .split_once('>')
+        .unwrap()
+        .0;
+    assert!(!filter.contains("hidden"), "{filter}");
+    assert!(bar.contains("href=\"/equipe/acervo?f=deposit%3Aany\""));
+}

@@ -106,7 +106,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests',
                             'board_notes', 'contents', 'content_images', 'appearance', 'page_former_slugs',
                             'item_status_names', 'hold_cancellation_reasons',
-                            'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links',
+                            'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
                             'suggestions', 'suggestion_reasons', 'availability_changes')

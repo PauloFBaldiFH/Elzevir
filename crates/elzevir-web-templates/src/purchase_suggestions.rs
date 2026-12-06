@@ -31,3 +31,127 @@ pub struct StaffSuggestionReasons<'a> {
     /// The reader list, then the staff list.
     pub lists: Vec<ReasonListView>,
 }
+
+/// A choice of a select of the reader's form.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionChoice {
+    /// The value sent.
+    pub value: String,
+    /// The label shown.
+    pub label: String,
+    /// The symbol of `elzevir-icons.svg` beside the select when chosen, for the formats.
+    pub icon: Option<&'static str>,
+    /// Whether it is the chosen one.
+    pub selected: bool,
+}
+
+/// How a field of the reader's form is typed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SuggestionInputKind {
+    /// One line of at most this many characters.
+    Text(usize),
+    /// A whole number from the first to the second.
+    Number(u16, u16),
+    /// One of these choices, or none.
+    Select(Vec<SuggestionChoice>),
+    /// Several lines of at most this many characters.
+    Note(usize),
+}
+
+/// A field of the reader's form (docs/specs/acquisitions/suggestions.md, item 7).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionInput {
+    /// The form field's name.
+    pub name: &'static str,
+    /// Its label.
+    pub label: String,
+    /// Whether the library requires it.
+    pub required: bool,
+    /// What was typed or read from the record.
+    pub value: String,
+    /// How it is typed.
+    pub kind: SuggestionInputKind,
+}
+
+impl SuggestionInput {
+    /// The icon of the chosen choice, for the select's side.
+    #[must_use]
+    pub fn chosen_icon(&self) -> Option<&'static str> {
+        match &self.kind {
+            SuggestionInputKind::Select(choices) => choices
+                .iter()
+                .find(|choice| choice.selected)
+                .and_then(|choice| choice.icon),
+            _ => None,
+        }
+    }
+
+    /// Whether any choice has an icon.
+    #[must_use]
+    pub fn has_icons(&self) -> bool {
+        matches!(&self.kind, SuggestionInputKind::Select(choices)
+            if choices.iter().any(|choice| choice.icon.is_some()))
+    }
+}
+
+/// The record the catalog already has for a suggestion (item 9, check 5).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionDuplicate {
+    /// Its title.
+    pub title: String,
+    /// Its OPAC page.
+    pub url: String,
+}
+
+/// `GET /conta/sugestoes/nova`: the reader's form (items 7 to 10).
+#[derive(Template)]
+#[template(path = "opac_suggestion_form.html")]
+pub struct OpacSuggestionForm<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// Why the last send was refused.
+    pub notice: Option<Notice>,
+    /// The fields the library shows.
+    pub inputs: Vec<SuggestionInput>,
+    /// The Instance the suggestion comes from, sent back with the form.
+    pub record: Option<i64>,
+    /// The record found in the catalog, offered before sending anyway.
+    pub duplicate: Option<SuggestionDuplicate>,
+}
+
+/// A suggestion on the reader's list (item 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnSuggestionRow {
+    /// Its number, for deleting.
+    pub id: i64,
+    /// The title.
+    pub title: String,
+    /// The author, when typed.
+    pub author: Option<String>,
+    /// The day suggested, as shown.
+    pub suggested_on: String,
+    /// The status in the reader's words.
+    pub status: String,
+    /// The status pill's class.
+    pub status_class: &'static str,
+    /// The staff reason, when there is one.
+    pub reason: Option<String>,
+    /// Whether the reader may delete it: still pending.
+    pub deletable: bool,
+}
+
+/// `GET /conta/sugestoes`: the reader's own suggestions (items 6 and 11).
+#[derive(Template)]
+#[template(path = "opac_suggestions.html")]
+pub struct OpacSuggestions<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// Anti-forgery token of the session.
+    pub csrf: &'a str,
+    /// What the last action did.
+    pub notice: Option<Notice>,
+    /// The suggestions, newest first.
+    pub rows: Vec<OwnSuggestionRow>,
+}

@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::content_images::{ImageType, MAX_IMAGE_BYTES};
+use crate::cover_sketch::CoverSketch;
 use crate::staff::StaffId;
 
 /// Most covers of one Instance (spec, item 1).
@@ -116,6 +117,7 @@ pub struct PreparedCover {
     image: Picture,
     thumbnail: Picture,
     sha256: String,
+    sketch: CoverSketch,
 }
 
 impl PreparedCover {
@@ -141,6 +143,12 @@ impl PreparedCover {
     #[must_use]
     pub fn sha256(&self) -> &str {
         &self.sha256
+    }
+
+    /// Its colours on a small grid (spec, item 29).
+    #[must_use]
+    pub const fn sketch(&self) -> &CoverSketch {
+        &self.sketch
     }
 }
 
@@ -210,6 +218,38 @@ const fn rounded(numerator: u64, denominator: u64) -> u64 {
 /// [`CoverImageError`] for a file too big, of another kind, damaged or with too many
 /// pixels. The pixels are checked from the header, before the picture is decoded.
 pub fn prepare(bytes: &[u8]) -> Result<PreparedCover, CoverImageError> {
+    let (picture, kind) = decoded(bytes)?;
+    let format = if kind == ImageType::Jpeg {
+        CoverFormat::Jpeg
+    } else {
+        CoverFormat::Png
+    };
+    let (width, height) = (picture.width(), picture.height());
+    let image = scaled(&picture, fitted(width, height, IMAGE_BOX));
+    let thumbnail = scaled(&image, fitted(width, height, THUMBNAIL_BOX));
+    let sketch = CoverSketch::of(&thumbnail);
+    let image = encoded(&image, format)?;
+    let thumbnail = encoded(&thumbnail, format)?;
+    let sha256 = crate::content_images::hex(&Sha256::digest(&image.bytes));
+    Ok(PreparedCover {
+        format,
+        image,
+        thumbnail,
+        sha256,
+        sketch,
+    })
+}
+
+/// The sketch of a picture the server does not keep, such as an outside cover the
+/// reader's browser loads; `None` for a file [`prepare`] would refuse (spec, item 29).
+#[must_use]
+pub fn sketch(bytes: &[u8]) -> Option<CoverSketch> {
+    let (picture, _) = decoded(bytes).ok()?;
+    Some(CoverSketch::of(&picture))
+}
+
+/// The picture in `bytes`, upright, checked against item 5, with its kind.
+fn decoded(bytes: &[u8]) -> Result<(DynamicImage, ImageType), CoverImageError> {
     if bytes.len() > MAX_IMAGE_BYTES {
         return Err(CoverImageError::TooBig);
     }
@@ -233,23 +273,7 @@ pub fn prepare(bytes: &[u8]) -> Result<PreparedCover, CoverImageError> {
     if let Some(orientation) = orientation {
         picture.apply_orientation(orientation);
     }
-    let format = if kind == ImageType::Jpeg {
-        CoverFormat::Jpeg
-    } else {
-        CoverFormat::Png
-    };
-    let (width, height) = (picture.width(), picture.height());
-    let image = scaled(&picture, fitted(width, height, IMAGE_BOX));
-    let thumbnail = scaled(&image, fitted(width, height, THUMBNAIL_BOX));
-    let image = encoded(&image, format)?;
-    let thumbnail = encoded(&thumbnail, format)?;
-    let sha256 = crate::content_images::hex(&Sha256::digest(&image.bytes));
-    Ok(PreparedCover {
-        format,
-        image,
-        thumbnail,
-        sha256,
-    })
+    Ok((picture, kind))
 }
 
 /// `picture` at `size`, or itself when it already has it.
@@ -296,24 +320,35 @@ pub struct CoverSummary {
     pub width: u32,
     /// The size of its image.
     pub height: u32,
+    /// Its sketch, when it was kept with one (spec, item 29).
+    pub sketch: Option<CoverSketch>,
 }
 
 /// What an Instance shows as its cover: one the server keeps, or else an outside address
 /// (spec, item 27).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ShownCover {
-    /// A cover the server keeps.
-    Kept(CoverId),
-    /// An address at Google Books or Amazon.
+    /// A cover the server keeps, with its sketch when it was kept with one.
+    Kept(CoverId, Option<CoverSketch>),
+    /// An address at Google Books or Amazon, which carries its own sketch.
     Outside(crate::cover_lookup::CoverLink),
 }
 
 impl ShownCover {
+    /// The sketch a page draws while the picture loads (spec, item 29).
+    #[must_use]
+    pub fn sketch(&self) -> Option<&CoverSketch> {
+        match self {
+            Self::Kept(_, sketch) => sketch.as_ref(),
+            Self::Outside(link) => link.sketch(),
+        }
+    }
+
     /// The address lists show.
     #[must_use]
     pub fn thumbnail_url(&self) -> String {
         match self {
-            Self::Kept(cover) => cover.thumbnail_url(),
+            Self::Kept(cover, _) => cover.thumbnail_url(),
             Self::Outside(link) => link.thumbnail_url(),
         }
     }
@@ -322,7 +357,7 @@ impl ShownCover {
     #[must_use]
     pub fn url(&self) -> String {
         match self {
-            Self::Kept(cover) => cover.url(),
+            Self::Kept(cover, _) => cover.url(),
             Self::Outside(link) => link.url(),
         }
     }
@@ -391,6 +426,15 @@ pub enum CoverCommand {
         /// When.
         at: Timestamp,
     },
+    /// Keeps what a batch of searches without an ISBN found and with which values
+    /// (spec, items 30 and 31). A cover is kept only for an Instance that still has none
+    /// and no outside address.
+    Searched {
+        /// The searches.
+        results: Vec<crate::cover_lookup::search::Searched>,
+        /// When.
+        at: Timestamp,
+    },
     /// Replaces the covers an earlier switch brought from Koha with these
     /// (spec, item 16).
     MigrateKoha {
@@ -411,7 +455,20 @@ impl CoverCommand {
             Self::MakeMain { .. } => "covers.make_main",
             Self::RemoveLink { .. } => "covers.remove_link",
             Self::Looked { .. } => "covers.looked",
+            Self::Searched { .. } => "covers.searched",
             Self::MigrateKoha { .. } => "covers.migrate_koha",
+        }
+    }
+
+    /// How many covers the switch brings, or lookups or searches it keeps; 0 for the
+    /// other commands, which the audit log records one by one.
+    #[must_use]
+    pub const fn registration_rows(&self) -> usize {
+        match self {
+            Self::MigrateKoha { batch, .. } => batch.covers.len(),
+            Self::Looked { results, .. } => results.len(),
+            Self::Searched { results, .. } => results.len(),
+            _ => 0,
         }
     }
 
@@ -423,7 +480,7 @@ impl CoverCommand {
             | Self::Remove { instance, .. }
             | Self::MakeMain { instance, .. }
             | Self::RemoveLink { instance } => Some(*instance),
-            Self::Looked { .. } | Self::MigrateKoha { .. } => None,
+            Self::Looked { .. } | Self::Searched { .. } | Self::MigrateKoha { .. } => None,
         }
     }
 }

@@ -13,7 +13,9 @@ mod contents;
 mod covers;
 pub use covers::{CoverRow, LinkRow, StaffCovers};
 mod drawn_cover;
+mod sketched_cover;
 pub use drawn_cover::drawn_cover;
+pub use sketched_cover::sketched_cover;
 mod due_notices;
 mod markdown;
 mod opac_account;
@@ -63,16 +65,19 @@ pub use opac_account::{
     PatronPanel, PickupChoice, RegistrationStep, RegistrationValues,
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
-pub use purchase_suggestions::{ReasonListView, StaffSuggestionReasons};
+pub use purchase_suggestions::{
+    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionReasons,
+    SuggestionChoice, SuggestionDuplicate, SuggestionInput, SuggestionInputKind,
+};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
-    ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, FacetMenu, FacetOption,
-    FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine, SavedListLink, ScanLine,
-    SignalCountLine, StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
+    ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, FacetMenu,
+    FacetOption, FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine,
+    SavedListLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -126,7 +131,10 @@ pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
-pub use staff_serials::{SerialRowLine, StaffSerialFrequencies, StaffSerialFrequencyForm};
+pub use staff_serials::{
+    CounterFields, SerialListKeys, SerialRowLine, StaffSerialFrequencyForm, StaffSerialPatternForm,
+    StaffSerialRows,
+};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 
 use std::sync::RwLock;
@@ -443,13 +451,22 @@ pub struct ResultLine {
     /// The address of its main cover's thumbnail, when it has one
     /// (docs/specs/catalog/covers.md, item 9).
     pub cover: Option<String>,
+    /// The sketch of its main cover, when the server kept one (covers.md, item 29).
+    pub sketch: Option<String>,
 }
 
 impl ResultLine {
-    /// Its drawn cover (docs/specs/catalog/covers.md, item 29).
+    /// What lies under its cover: the sketch of the cover, else the drawing made from its
+    /// title (docs/specs/catalog/covers.md, item 29).
     #[must_use]
     pub fn drawn(&self) -> String {
-        drawn_cover(&self.title)
+        backdrop(self.sketch.as_deref(), &self.title)
+    }
+
+    /// Whether [`Self::drawn`] is the cover's own sketch.
+    #[must_use]
+    pub fn sketched(&self) -> bool {
+        self.sketch.as_deref().and_then(sketched_cover).is_some()
     }
 
     /// CSS signal class of its call number pill: available, or the "on loan" tone when
@@ -627,6 +644,9 @@ pub struct OpacRecord<'a> {
     pub items: Vec<ItemLine>,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
     pub hold_url: Option<String>,
+    /// Where a reader suggests buying this title, while suggestions are on
+    /// (docs/specs/acquisitions/suggestions.md, items 8 and 14).
+    pub suggest_url: Option<String>,
     /// The record's family as the canvas draws it (search-and-record.md, item 21).
     pub family: Option<FamilyLine>,
     /// Public Works of the family the canvas leaves out.
@@ -662,6 +682,22 @@ pub struct CoverLink {
     pub image: String,
     /// The address of its thumbnail.
     pub thumbnail: String,
+    /// The size of its image, or of a usual cover when it is not known, so the page keeps
+    /// its place before it loads.
+    pub size: (u32, u32),
+    /// Its sketch, as the server kept it (docs/specs/catalog/covers.md, item 29).
+    pub sketch: Option<String>,
+}
+
+impl CoverLink {
+    /// The size of a cover whose image the server never saw: 2 by 3, as most books.
+    pub const USUAL_SIZE: (u32, u32) = (400, 600);
+
+    /// Its sketch drawn, when it has one.
+    #[must_use]
+    pub fn sketched(&self) -> Option<String> {
+        self.sketch.as_deref().and_then(sketched_cover)
+    }
 }
 
 /// One file of the "Digital files" block of a record.
@@ -754,6 +790,15 @@ pub struct PendingChip {
     pub module: &'static str,
     /// The count in words.
     pub text: String,
+}
+
+/// The sketch of a cover when there is a valid one, else the drawing made from `title`
+/// (docs/specs/catalog/covers.md, item 29).
+#[must_use]
+pub fn backdrop(sketch: Option<&str>, title: &str) -> String {
+    sketch
+        .and_then(sketched_cover)
+        .unwrap_or_else(|| drawn_cover(title))
 }
 
 #[cfg(test)]

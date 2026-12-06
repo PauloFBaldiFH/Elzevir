@@ -37,6 +37,7 @@ mod config;
 mod content_images;
 mod contents;
 mod cover_lookups;
+mod cover_searches;
 mod covers;
 mod desk_day;
 mod desk_notices;

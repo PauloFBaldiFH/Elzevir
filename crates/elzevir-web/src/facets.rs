@@ -11,7 +11,8 @@ use elzevir_app::worklist::{SavedList, WorkList};
 use elzevir_data::vocabulary;
 use elzevir_domain::catalog::{BranchId, CollectionId, SublocationId};
 use elzevir_web_templates::{
-    ActiveFilter, FacetMenu, FacetOption, FacetStrip, I18n, SavedListLink, WorkListLink, url_encode,
+    ActiveFilter, DepositSegment, FacetMenu, FacetOption, FacetStrip, I18n, SavedListLink,
+    WorkListLink, url_encode,
 };
 
 use crate::advanced_panel;
@@ -302,7 +303,13 @@ pub(crate) fn strip(
     let filters = asked.filters;
     let panel = advanced_panel::panel(asked, &counts, open, t, codes);
     let mut active = row_chips(asked, t);
-    active.extend(filters.iter().map(|filter| {
+    // The deposit filter is the Repository scope, shown by its segmented buttons rather than
+    // as a chip, and kept when the other filters are cleared (deposit.md, stage 5, item 15).
+    let (deposit, others): (Vec<Filter>, Vec<Filter>) = filters
+        .iter()
+        .cloned()
+        .partition(|filter| filter.facet == Facet::Deposit);
+    active.extend(others.iter().map(|filter| {
         let rest: Vec<Filter> = filters.iter().filter(|f| *f != filter).cloned().collect();
         ActiveFilter {
             facet_key: title_key(filter.facet),
@@ -360,21 +367,62 @@ pub(crate) fn strip(
         })
         .collect();
     let cleared = Asked {
-        filters: &[],
+        filters: &deposit,
         years: None,
         ..asked
     };
+    let deposits = deposit_segments(asked, &deposit, &others, t, codes);
     FacetStrip {
         lists: lists(None),
         list_empty: false,
         families: Some(counts.families),
         active,
         kept: asked.kept(),
-        clear_url: (!filters.is_empty() || asked.years.is_some()).then(|| cleared.url()),
+        clear_url: (!others.is_empty() || asked.years.is_some()).then(|| cleared.url()),
         menus,
         panel: Some(panel),
+        deposits,
         ..FacetStrip::default()
     }
+}
+
+/// The deposit states as segmented buttons when a deposit filter is in force: every
+/// deposit, then each state, each address keeping the other filters.
+fn deposit_segments(
+    asked: Asked<'_>,
+    deposit: &[Filter],
+    others: &[Filter],
+    t: &I18n,
+    codes: &CodeLists,
+) -> Vec<DepositSegment> {
+    let Some(current) = deposit.last() else {
+        return Vec::new();
+    };
+    [
+        elzevir_app::search::ANY_DEPOSIT,
+        "draft",
+        "published",
+        "withdrawn",
+    ]
+    .into_iter()
+    .map(|value| {
+        let filter = Filter {
+            facet: Facet::Deposit,
+            value: value.to_owned(),
+        };
+        let mut chosen = others.to_vec();
+        chosen.push(filter);
+        DepositSegment {
+            label: label(Facet::Deposit, value, t, codes),
+            url: Asked {
+                filters: &chosen,
+                ..asked
+            }
+            .url(),
+            current: current.value == value,
+        }
+    })
+    .collect()
 }
 
 /// A chip for each row the search box does not show: row 1 when its field or mode is

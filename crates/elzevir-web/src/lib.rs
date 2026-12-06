@@ -61,6 +61,7 @@ mod oai;
 mod opac;
 mod opac_account;
 mod opac_holds;
+mod opac_suggestions;
 mod patron_account;
 mod patron_card;
 mod patron_cards;
@@ -213,6 +214,8 @@ pub struct AppState {
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
     suggestions: Option<Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>>,
+    /// `[suggestions]` when readers suggest purchases on the OPAC.
+    suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     covers: Option<Arc<dyn elzevir_app::covers::CoverLibrary>>,
     /// The page security policy: images only from the server and from the hosts of the
     /// outside cover sources that are on (covers.md, item 12).
@@ -280,6 +283,7 @@ impl AppState {
             board: None,
             contents: None,
             suggestions: None,
+            suggestion_settings: None,
             covers: None,
             policy: security::policy(&config.cover_hosts),
             appearance: None,
@@ -473,6 +477,18 @@ impl AppState {
         suggestions: Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>,
     ) -> Self {
         self.suggestions = Some(suggestions);
+        self
+    }
+
+    /// Lets readers suggest purchases on the OPAC with these settings
+    /// (docs/specs/acquisitions/suggestions.md, item 4). Without them the OPAC's suggestion
+    /// pages answer 404 and the record page has no link.
+    #[must_use]
+    pub fn with_suggestion_settings(
+        mut self,
+        settings: elzevir_app::purchase_suggestions::SuggestionSettings,
+    ) -> Self {
+        self.suggestion_settings = Some(Arc::new(settings));
         self
     }
 
@@ -758,6 +774,15 @@ fn patron_routes() -> Router<AppState> {
         .route("/conta/avisos", post(due_notices::set_own_due_notices))
         .route("/conta/renovacao", post(due_notices::set_own_auto_renew))
         .route("/conta/fiadores", post(opac_account::set_guarantor_view))
+        .route("/conta/sugestoes", get(opac_suggestions::list))
+        .route(
+            "/conta/sugestoes/nova",
+            get(opac_suggestions::new_form).post(opac_suggestions::create),
+        )
+        .route(
+            "/conta/sugestoes/{id}/remover",
+            post(opac_suggestions::delete),
+        )
         .route(
             "/conta/dados",
             get(patron_details::own_details).post(patron_details::ask_details),
@@ -843,26 +868,44 @@ fn appearance_routes() -> Router<AppState> {
 
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
+    use serials::{frequencies, patterns};
     Router::new()
         .route(
             "/equipe/periodicos/frequencias",
-            get(serials::list).post(serials::create),
+            get(serials::frequency_list).post(frequencies::create),
         )
         .route(
             "/equipe/periodicos/frequencias/nova",
-            get(serials::new_form),
+            get(frequencies::new_form),
         )
         .route(
             "/equipe/periodicos/frequencias/{id}",
-            get(serials::edit_form).post(serials::update),
+            get(frequencies::edit_form).post(frequencies::update),
         )
         .route(
             "/equipe/periodicos/frequencias/{id}/acao",
-            post(serials::act),
+            post(serials::frequency_action),
         )
         .route(
             "/equipe/periodicos/frequencias/{id}/apagar",
-            post(serials::delete),
+            post(serials::frequency_delete),
+        )
+        .route(
+            "/equipe/periodicos/padroes",
+            get(serials::pattern_list).post(patterns::create),
+        )
+        .route("/equipe/periodicos/padroes/nova", get(patterns::new_form))
+        .route(
+            "/equipe/periodicos/padroes/{id}",
+            get(patterns::edit_form).post(patterns::update),
+        )
+        .route(
+            "/equipe/periodicos/padroes/{id}/acao",
+            post(serials::pattern_action),
+        )
+        .route(
+            "/equipe/periodicos/padroes/{id}/apagar",
+            post(serials::pattern_delete),
         )
 }
 

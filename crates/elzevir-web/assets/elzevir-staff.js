@@ -20,9 +20,11 @@
     const name = label.querySelector("span");
     if (name) name.textContent = radio.dataset.label;
   };
-  // The advanced search button belongs to the Catalog scope (advanced-search.md, item 13).
+  // The advanced search button belongs to the Catalog scope (advanced-search.md, item 13)
+  // and to the Repository scope, the same listing (deposit.md, stage 5, item 15).
   const showFilter = (radio) => {
-    document.querySelector(".search-filter[data-advanced]")?.toggleAttribute("hidden", radio.value !== "acervo");
+    const catalog = radio.value === "acervo" || radio.value === "repositorios";
+    document.querySelector(".search-filter[data-advanced]")?.toggleAttribute("hidden", !catalog);
   };
   // On the catalog screen the button and Alt+K open and close the panel below the bar;
   // elsewhere they lead to the catalog with the panel open.
@@ -361,6 +363,29 @@
     if (!status) return;
     status.textContent = button.dataset.copied || "";
     window.setTimeout(() => { status.textContent = ""; }, 2500);
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+})();
+// The numbering pattern form (docs/specs/serials/frequencies-and-patterns.md, item 18): the
+// placeholder buttons insert their word where the cursor is in the formula. Without this
+// script the buttons stay hidden and the formula is typed.
+(() => {
+  "use strict";
+  const start = () => {
+    for (const box of document.querySelectorAll("[data-placeholders]")) box.hidden = false;
+  };
+  document.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("[data-insert]") : null;
+    if (!button) return;
+    const box = button.closest("[data-placeholders]");
+    const field = box ? document.getElementById(box.dataset.placeholders) : null;
+    if (!(field instanceof HTMLInputElement)) return;
+    const word = button.dataset.insert || "";
+    const from = field.selectionStart ?? field.value.length;
+    const to = field.selectionEnd ?? from;
+    field.setRangeText(word, from, to, "end");
+    field.focus();
   });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
