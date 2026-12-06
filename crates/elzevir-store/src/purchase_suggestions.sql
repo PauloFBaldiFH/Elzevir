@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 116: purchase suggestions and their two reason lists (docs/specs/acquisitions/suggestions.md,
+-- 118: purchase suggestions and their two reason lists (docs/specs/acquisitions/suggestions.md,
 -- items 1, 13 and 15 to 20). A suggestion is what a reader typed, kept apart from the
 -- catalog; it keeps the reasons by name as they were when chosen. The purchase suggestions
 -- permission leaves administration, so every account and profile with administration

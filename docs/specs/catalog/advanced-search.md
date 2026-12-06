@@ -1,8 +1,10 @@
 # Advanced catalog search
 
-> Status: task 9.10, part a, in four steps: a1 (filters: OR inside a facet and a year range), a2 (rows and sort, in two PRs: rows first), a3 (the screen, in two PRs: the panel that works without script, then the script that keeps one state), a4 (oracle proof and benchmark). Based on the [study](../../architecture/advanced-search-study.md) Paulo approved on 2026-12-06 (PR #494), [doc 03](../../architecture/03-reconstruction-strategy.md) row 9.10, [search](search.md), [facets](facets.md) and [listing](listing.md). Parts b and c get their own sections when they start.
+> Status: task 9.10, part a, in four steps: a1 (filters: OR inside a facet and a year range), a2 (rows and sort, in two PRs: rows first), a3 (the screen, in two PRs: the panel that works without script, then the script that keeps one state), a4 (oracle proof and benchmark); part b in six: b1 (name and series fields), b2 (audience, literary form and supplementary content), b3 (language of the original, location and collection), b4 ("available now"), b5 (the OPAC panel), b6 (oracle proof and benchmark). Based on the [study](../../architecture/advanced-search-study.md) Paulo approved on 2026-12-06 (PR #494), [doc 03](../../architecture/03-reconstruction-strategy.md) row 9.10, [search](search.md), [facets](facets.md) and [listing](listing.md). Part c gets its own section when it starts.
 
-## 1. Behavior (part a)
+## 1. Behavior
+
+Items 1 to 20 are part a; items 21 onwards are part b.
 
 ### Filters (step a1)
 
@@ -35,6 +37,17 @@
 
 19. 30 advanced queries (rows with `and`, `or` and `not`, phrases, fields, a year range, two languages) are recorded from the oracle's OPAC advanced search, which builds its query as the staff search does (`C4::Search::buildQuery`), and compared with Elzevir's results, as the 50 reference queries of [search](search.md) §4. The catalog searched is fictional (Paulo, 2026-12-06: no content of a real library in the repository): `tools/advanced-search-recorder/fictional.py` writes 160 invented MARC21 records, which are imported into the oracle with a backup first and removed afterwards, and into Elzevir's test. Only the hits among those records are kept, as their place in the file.
 20. `cargo bench -p elzevir --bench opac` gains an advanced page (three rows with `or`), a year range with two languages, and the panel's live count; p95 stays under 50 ms on 1 million records.
+
+### Names and series (step b1)
+
+21. **Fields** (part b), offered to the staff and the OPAC alike, searched as words with the modes `all`, `phrase` and `any` (item 9):
+    - `series`: the Instance's series statement as transcribed (`490`, otherwise `830` or `440`, [MARC21 mapping](marc21-mapping.md) §1.3) and the title of each series the Work belongs to (a `bf:relation` whose `bf:relationship` is `series`: its associated resource's main title, part numbers and part names, from `440` and `830` or from "It is a series…", [series](series.md) item 2). Koha's `se` (`Title-series`: `440`, `490`, `830` and the titles in `800` to `811`).
+    - `person`: the contributors and the subjects whose agent is a `bf:Person` or a `bf:Family`. Koha's `pn` (`Personal-name`: `100`, `600`, `700` and `800`, whatever the first indicator, so families too).
+    - `organization`: the contributors and subjects that are a `bf:Organization`. Koha's `cpn` (`Corporate-name`: `110`, `610`, `710` and `810`).
+    - `meeting` ("Event" on screen): the contributors and subjects that are a `bf:Meeting`. Koha's `cfn` (`Conference-name`: `111`, `611`, `711` and `811`).
+22. A name field searches the words of the heading as stored (name, dates, numeration). `author` stays every contributor and no subject; `subject` stays every subject, names included; the series stays among the titles (item 8), as Koha's `ti` holds `490` and `830`.
+23. The index gains four word fields, `series`, `person`, `organization` and `meeting`, indexed and not stored. The schema change rebuilds the index on the next start ([search](search.md) item 11).
+24. Outside this step: series added entries by name (`800` to `811`) are not imported as series relations yet ([MARC21 mapping](marc21-mapping.md) §1.2), so their names and titles are found only where another field holds them; the SRU and Z39.50 servers keep their attribute mapping.
 
 ## 2. Origin in Koha
 
@@ -85,6 +98,13 @@ Evidence for step a4, the proof:
 - `crates/elzevir/tests/advanced_search.rs` imports the fictional catalog (`crates/elzevir/tests/data/advanced-search-fictional.mrc`) and runs the 30 queries of `tools/advanced-search-recorder/queries.tsv` against `crates/elzevir/tests/data/koha-advanced-search.tsv`, recorded from Koha 26.05.05 on 2026-12-06. **29 of the 30 find exactly what Koha finds.** The one difference is listed in the test: `marés` not in subject `navegação` also finds the 16 records published by "Edições Maré", because Elzevir's Portuguese stemmer joins `marés` and `maré` and Zebra does not ([search](search.md) §4).
 - How Koha was asked: the OPAC's advanced search (`idx`, `q`, `op`, `limit`, `limit-yr`), in RSS. Zebra joins two values of one limit with AND, so "two languages" is two searches whose hits are joined, which is what Elzevir's OR inside a group means (item 1). The oracle's OPAC finds nothing by `Dewey-classification`, so the classification row was left for part b; ISBNs are given without hyphens, as Koha's `nb` index needs.
 - `cargo bench -p elzevir --bench opac` on 200,000 records (`ELZEVIR_BENCH_RECORDS=200000`, a 4-core cloud machine): live count p50 1.89 ms, p95 4.70 ms; year range with two languages p50 18.56 ms, p95 44.22 ms; advanced page with three `or` rows p50 18.69 ms, p95 695 ms. The slow tail is not the search: the bench repeats the 200-record export 1,000 times, so 15 Hubs hold 1,000 Works each, and a page that shows one of them loads the whole family. The plain search page has the same tail on this catalog (p50 17.26 ms, p95 595 ms), and the live count, which runs the same query without loading families, stays under 5 ms.
+
+Evidence for step b1, names and series (items 21 to 24):
+
+- `elzevir-app` (unit): `description::series_titles` reads only the relations of relationship `series`, with part numbers and names, and skips one without a main title; `search::document_of` sends persons and families, organizations and meetings, as contributors and as subjects, to their fields, and the series statement and titles to `series` and to the titles.
+- `elzevir-search` (unit): each name row and the series row find only their own field (a title is not a series, a contributor kept only as author is not a person), with the `phrase` and `any` modes.
+- `elzevir-store` (`tests/search_names.rs`): a fictional record with `100`, `490`, `600` (person and family), `610`, `650`, `710`, `711` and `830` fills the four fields.
+- The oracle proof of these fields comes with step b6.
 
 ## 4. Edge cases
 

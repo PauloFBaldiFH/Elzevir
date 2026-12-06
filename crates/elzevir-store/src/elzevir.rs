@@ -7,6 +7,7 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusa
 use elzevir_app::staff::{Permission, StaffAccount, StaffDirectory, StaffDirectoryError, StaffId};
 use rusqlite::{ErrorCode, OptionalExtension, params};
 
+use crate::purchase_suggestions;
 use crate::{CommandFailed, CommandHandler, Store, StoreError, WriteTx};
 
 /// Applies [`WriteCommand`]s with SQL. Holds no state: the database is the state.
@@ -167,9 +168,8 @@ impl CommandHandler for ElzevirHandler {
             WriteCommand::Content(command) => crate::contents::apply(tx, command),
             WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
             WriteCommand::Cover(command) => crate::covers::apply(tx, command),
-            WriteCommand::PurchaseSuggestions(command) => {
-                crate::purchase_suggestions::apply(tx, command)
-            }
+            WriteCommand::Serials(command) => crate::serial_settings::apply(tx, command),
+            WriteCommand::PurchaseSuggestions(command) => purchase_suggestions::apply(tx, command),
         }
     }
 }

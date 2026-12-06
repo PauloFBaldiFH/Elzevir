@@ -11,7 +11,7 @@ mod appearance;
 mod board;
 mod contents;
 mod covers;
-pub use covers::{CoverRow, StaffCovers};
+pub use covers::{CoverRow, LinkRow, StaffCovers};
 mod due_notices;
 mod markdown;
 mod opac_account;

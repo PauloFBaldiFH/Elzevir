@@ -479,7 +479,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 |---|---|---|
 | `AllowMultipleCovers` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `AmazonAssocTag` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `AmazonCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `AmazonCoverImages` | `0` | Fixed behavior: Elzevir shows the same covers to staff and readers, so OPACAmazonCoverImages decides. See docs/specs/catalog/covers.md, item 28. |
 | `AmazonLocale` | `US` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `Babeltheque` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `Babeltheque_url_js` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
@@ -489,7 +489,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `CustomCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `CustomCoverImagesURL` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `FRBRizeEditions` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `GoogleJackets` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `GoogleJackets` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
 | `HTML5MediaEnabled` | `not` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `HTML5MediaExtensions` | `webm\|ogg\|ogv\|oga\|vtt` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `HTML5MediaYouTube` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
@@ -499,7 +499,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `LibraryThingForLibrariesEnabled` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `LibraryThingForLibrariesID` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `LibraryThingForLibrariesTabbedView` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `LocalCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `LocalCoverImages` | `0` | Fixed behavior: Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17. |
 | `NovelistSelectEnabled` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `NovelistSelectPassword` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. Password or key: not copied. |
 | `NovelistSelectProfile` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
@@ -507,13 +507,13 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 | `NovelistSelectStaffProfile` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `NovelistSelectStaffView` | `tab` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `NovelistSelectView` | `tab` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OPACAmazonCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OPACAmazonCoverImages` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
 | `OPACCustomCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `OPACFRBRizeEditions` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OPACLocalCoverImages` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OPACLocalCoverImages` | `0` | Fixed behavior: Elzevir always shows a cover it keeps; the switch reports when Koha had this off. See docs/specs/catalog/covers.md, item 17. |
 | `OPACOverDrive` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `OpacCoce` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
-| `OpenLibraryCovers` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
+| `OpenLibraryCovers` | `0` | **`[covers] sources`**. Kept in sources when on, in Elzevir's order. See docs/specs/catalog/covers.md, item 28. |
 | `OpenLibrarySearch` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `OverDriveAuthName` | (empty) | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |
 | `OverDriveCirculation` | `0` | Outside v1: External enrichment services (covers, reviews) are deferred until after v1. |

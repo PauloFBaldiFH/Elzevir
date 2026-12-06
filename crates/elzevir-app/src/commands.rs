@@ -17,6 +17,7 @@ use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
+use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 
@@ -60,6 +61,9 @@ pub enum WriteCommand {
     Appearance(AppearanceCommand),
     /// Adds, removes or reorders an Instance's covers (docs/specs/catalog/covers.md).
     Cover(CoverCommand),
+    /// Edits the serial frequencies and numbering patterns
+    /// (docs/specs/serials/frequencies-and-patterns.md).
+    Serials(SerialCommand),
     /// Purchase suggestions and their reasons (docs/specs/acquisitions/suggestions.md).
     PurchaseSuggestions(SuggestionCommand),
 }
@@ -180,6 +184,8 @@ pub enum WriteOutput {
     Appearance(AppearanceOutput),
     /// A cover command succeeded.
     Cover(CoverOutput),
+    /// A serials command succeeded.
+    Serials(SerialOutput),
     /// A purchase suggestion command succeeded.
     PurchaseSuggestions(SuggestionOutput),
     /// The accounts whose permissions a profile change replaced.
@@ -246,6 +252,9 @@ pub enum WriteRefusal {
     /// A cover command was refused.
     #[error(transparent)]
     Cover(#[from] CoverRefusal),
+    /// A serials command was refused.
+    #[error(transparent)]
+    Serials(#[from] SerialRefusal),
     /// A purchase suggestion command was refused.
     #[error(transparent)]
     PurchaseSuggestions(#[from] SuggestionRefusal),
@@ -314,7 +323,7 @@ impl WriteCommand {
             Self::Cover(CoverCommand::MigrateKoha { batch, .. }) => AuditPayload::Registration {
                 rows: batch.covers.len(),
             },
-            // Only how many: the images come from Open Library (covers.md, item 22).
+            // Only how many: the covers come from the outside sources (covers.md, item 21).
             Self::Cover(CoverCommand::Looked { results, .. }) => AuditPayload::Registration {
                 rows: results.len(),
             },
@@ -472,6 +481,7 @@ impl WriteCommand {
             Self::Content(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
             Self::Cover(command) => command.kind(),
+            Self::Serials(command) => command.kind(),
             Self::PurchaseSuggestions(command) => command.kind(),
         }
     }
@@ -518,6 +528,8 @@ impl WriteCommand {
             Self::SaveReport(_, _) => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_) => Permission::NewsAndPages,
+            // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
+            Self::Serials(_) => Permission::SerialSettings,
             // Koha: the `suggestions` module; a reader's own suggestion on the OPAC comes
             // with no staff account and passes (suggestions.md, item 23).
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,

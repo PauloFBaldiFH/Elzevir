@@ -227,6 +227,10 @@ impl TantivyIndex {
         let texts = [
             (f.other_title, &source.other_titles),
             (f.contributor, &source.contributors),
+            (f.series, &source.series),
+            (f.person, &source.persons),
+            (f.organization, &source.organizations),
+            (f.meeting, &source.meetings),
             (f.subject, &source.subjects),
             (f.note, &source.notes),
             (f.identifier, &source.identifiers),
@@ -761,6 +765,10 @@ mod tests {
             other_titles: Vec::new(),
             main_contributor: None,
             contributors: Vec::new(),
+            series: Vec::new(),
+            persons: Vec::new(),
+            organizations: Vec::new(),
+            meetings: Vec::new(),
             subjects: vec!["Estatística".to_owned()],
             publisher: None,
             place: None,
@@ -889,6 +897,48 @@ mod tests {
             found_by_rows(&index, &[("q", "janeiro"), ("in", "place")]),
             [1]
         );
+    }
+
+    #[test]
+    fn name_and_series_rows_search_their_own_fields() {
+        let strings = |values: &[&str]| values.iter().map(|v| (*v).to_owned()).collect();
+        let index = indexed(vec![
+            SearchDocument {
+                series: strings(&["Coleção Farol ; 2", "Coleção Farol"]),
+                persons: strings(&["Lima, Teodora", "Prado, Família"]),
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                organizations: strings(&["Sociedade dos Faroleiros"]),
+                meetings: strings(&["Encontro de Marinheiros (3. : 1990 : Ilhéus)"]),
+                ..document(2, 2, None, &["por"], &["1"])
+            },
+            SearchDocument {
+                other_titles: strings(&["Farol do norte"]),
+                contributors: strings(&["Lima, Teodora"]),
+                ..document(3, 3, None, &["por"], &["1"])
+            },
+        ]);
+        let row = |field: &'static str, text: &'static str| {
+            found_by_rows(&index, &[("q", text), ("in", field)])
+        };
+        // Each field finds only its own headings: the title "Farol" is not a series, and a
+        // contributor that only `contributors` holds is not a person here.
+        assert_eq!(row("series", "farol"), [1]);
+        assert_eq!(row("person", "teodora lima"), [1]);
+        assert_eq!(row("person", "família prado"), [1]);
+        assert_eq!(row("organization", "faroleiros"), [2]);
+        assert_eq!(row("meeting", "marinheiros ilheus"), [2]);
+        assert_eq!(row("organization", "marinheiros"), Vec::<i64>::new());
+        // Modes apply as on any word field.
+        let phrase = [("q", "farol coleção"), ("in", "series"), ("m", "phrase")];
+        assert_eq!(found_by_rows(&index, &phrase), Vec::<i64>::new());
+        let either = [
+            ("q", "faroleiros teodora"),
+            ("in", "organization"),
+            ("m", "any"),
+        ];
+        assert_eq!(found_by_rows(&index, &either), [2]);
     }
 
     #[test]

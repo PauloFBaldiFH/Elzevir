@@ -83,6 +83,7 @@ pub mod repository;
 pub mod search;
 pub mod self_check;
 pub mod self_registration;
+pub mod serials;
 pub mod sru;
 pub mod staff;
 pub mod staff_profiles;

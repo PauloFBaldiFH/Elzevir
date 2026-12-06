@@ -5,7 +5,7 @@
 A reader asks the library to buy a title it does not have; staff check the suggestion, accept or reject it, and later order and receive it (Koha's purchase suggestions, `suggestion` on by default and on in the copy). Task 11.1 is delivered in three parts:
 
 - **11.1a**: the suggestion, the reader's form and list in the OPAC, staff suggesting for a patron, the reason lists, and the permission they need (items 1 to 14 and 23), in two pull requests:
-  - **11.1a1**: the suggestion's table (migration 116), its rules and writes, the permission, and the reasons page (items 1 to 3, 11 to 13 in the writer, and 23);
+  - **11.1a1**: the suggestion's table (migration 118), its rules and writes, the permission, and the reasons page (items 1 to 3, 11 to 13 in the writer, and 23);
   - **11.1a2**: `[suggestions]`, the reader's pages in the OPAC, the record's link, and the staff form (items 4 to 10, 12 and 14).
 - **11.1b**: the staff worklist: statuses, manager, archive, and the reader's notice of each decision (items 15 to 22 and 24).
 - **11.1c**: search, LGPD, retention, and the switch with its proof on the oracle (items 25 to 31).

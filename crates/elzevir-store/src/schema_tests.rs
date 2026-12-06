@@ -99,10 +99,10 @@ fn migration_108_gives_news_and_pages_to_whoever_administers() {
 }
 
 #[test]
-fn migration_116_gives_purchase_suggestions_to_whoever_administers() {
+fn migration_118_gives_purchase_suggestions_to_whoever_administers() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
-    migrate_range(&mut connection, 60, 115, false).unwrap();
+    migrate_range(&mut connection, 60, 117, false).unwrap();
     connection
         .execute_batch(
             "INSERT INTO staff_accounts (id, login, password_hash) VALUES
@@ -115,7 +115,7 @@ fn migration_116_gives_purchase_suggestions_to_whoever_administers() {
                  (1, 'administration'), (2, 'circulation');",
         )
         .unwrap();
-    migrate_range(&mut connection, 115, 116, false).unwrap();
+    migrate_range(&mut connection, 117, 118, false).unwrap();
     let granted = |sql: &str| -> Vec<i64> {
         let mut statement = connection.prepare(sql).unwrap();
         statement

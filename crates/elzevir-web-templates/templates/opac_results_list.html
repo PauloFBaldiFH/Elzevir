@@ -18,7 +18,7 @@
   <ol class="results opac-cards">
     {% for row in rows %}
     <li class="result opac-hit">
-      {% if let Some(src) = row.cover %}<img class="opac-hit-cover result-cover" src="{{ src }}" alt="" loading="lazy">{% else %}<span class="opac-hit-cover result-cover book-cover cover-{{ row.placeholder() }}" aria-hidden="true"><span>{{ row.title }}</span></span>{% endif %}
+      {% if let Some(src) = row.cover %}<img class="opac-hit-cover result-cover" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}<span class="opac-hit-cover result-cover book-cover cover-{{ row.placeholder() }}" aria-hidden="true"{% if row.cover.is_some() %} hidden{% endif %}><span>{{ row.title }}</span></span>
       <div class="opac-hit-body">
         <a class="result-title" href="/record/{{ row.instance }}">{{ row.title }}</a>
         {% if let Some(contributor) = row.contributor %}<span class="opac-chips"><span class="authority-chip">{{ contributor }}</span></span>{% endif %}

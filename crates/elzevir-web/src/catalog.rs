@@ -15,7 +15,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::Rows;
 use elzevir_app::catalog::{CatalogReader, CodeLists, ShelfSignal, StatementReader};
-use elzevir_app::covers::CoverId;
+use elzevir_app::covers::ShownCover;
 use elzevir_app::editing::CatalogEditor;
 use elzevir_app::export::{
     ExportOptions, RecordExportError, RecordFormat, RecordSource, export_record,
@@ -180,7 +180,7 @@ impl Page {
 
 /// The main cover of each Instance of `page`, read for all at once. Without covers, or
 /// when they cannot be read, the page shows the placeholders (covers.md, item 11).
-fn main_covers(state: &AppState, page: &Page) -> BTreeMap<InstanceId, CoverId> {
+fn main_covers(state: &AppState, page: &Page) -> BTreeMap<InstanceId, ShownCover> {
     let Some(covers) = &state.covers else {
         return BTreeMap::new();
     };
@@ -213,7 +213,7 @@ pub(crate) fn with_main_covers(state: &AppState, line: FamilyLine) -> FamilyLine
 }
 
 /// Puts each Instance's main cover on its line (covers.md, item 11).
-fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, CoverId>) -> FamilyLine {
+fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, ShownCover>) -> FamilyLine {
     for instance in line
         .works
         .iter_mut()
@@ -221,7 +221,7 @@ fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, CoverId>) -> 
     {
         instance.cover_image = covers
             .get(&InstanceId(instance.id))
-            .map(|cover| cover.thumbnail_url());
+            .map(ShownCover::thumbnail_url);
     }
     line
 }
@@ -479,7 +479,7 @@ async fn read_with_covers(
     params: CatalogParams,
     list: Option<(WorkList, WorkListQuery)>,
     rows_only: bool,
-) -> Option<(Read, BTreeMap<InstanceId, CoverId>)> {
+) -> Option<(Read, BTreeMap<InstanceId, ShownCover>)> {
     let reading = state.clone();
     tokio::task::spawn_blocking(move || {
         let read = read_page(&Readers::of(&reading), params, list, rows_only).ok()?;

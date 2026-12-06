@@ -9,6 +9,7 @@ use std::io::BufRead;
 
 use elzevir_data::{KOHA_SYSPREFS, KohaSyspref, koha_syspref};
 
+use crate::cover_lookup::OutsideSource;
 use crate::import::koha_sql::{self, DumpError, DumpProblem, MAX_DATABASE_DUMP_BYTES, Target};
 
 /// Most rows read from `systempreferences`; Koha 26.05 has fewer than a thousand.
@@ -244,6 +245,9 @@ pub struct PrefsReport {
     /// The style, script and icon preferences set in Koha, which are not carried over
     /// (appearance.md, item 9).
     pub appearance_review: Vec<&'static str>,
+    /// How many outside cover sources `[covers] sources` lists, when it is written; `0`
+    /// when Koha had none on, which turns lookups off (covers.md, item 28).
+    pub cover_sources: Option<usize>,
 }
 
 /// The `elzevir.toml` text and its report.
@@ -394,6 +398,36 @@ fn oai(values: &mut Values) -> Option<Vec<(&'static str, Setting)>> {
         settings.push(("max_count", Setting::Integer(i64::from(count))));
     }
     Some(settings)
+}
+
+/// Koha's preference for each outside cover source, in Elzevir's order (covers.md,
+/// item 28). `AmazonCoverImages`, for the staff interface, is not read: Elzevir shows the
+/// same covers to staff and readers.
+const COVER_PREFERENCES: [(&str, OutsideSource); 3] = [
+    ("OpenLibraryCovers", OutsideSource::OpenLibrary),
+    ("GoogleJackets", OutsideSource::Google),
+    ("OPACAmazonCoverImages", OutsideSource::Amazon),
+];
+
+/// `[covers] sources`: the sources Koha had on, in Elzevir's order; nothing when the dump
+/// has none of the three preferences or Koha had all three on, Elzevir's default.
+fn covers(values: &mut Values) -> Option<Vec<String>> {
+    if COVER_PREFERENCES
+        .iter()
+        .all(|(name, _)| values.get(name).trim().is_empty())
+    {
+        return None;
+    }
+    let mut sources = Vec::new();
+    for (name, source) in COVER_PREFERENCES {
+        if is_on(values.get(name).trim()) {
+            sources.push(source.as_str().to_owned());
+        }
+        if !values.get(name).trim().is_empty() {
+            values.place(name);
+        }
+    }
+    (sources.len() < COVER_PREFERENCES.len()).then_some(sources)
 }
 
 /// `[opac]` as Koha had password recovery and self-registration, with what to review.
@@ -594,6 +628,14 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
             settings,
         });
     }
+    let covers = covers(&mut values);
+    let cover_sources = covers.as_ref().map(Vec::len);
+    if let Some(sources) = covers {
+        sections.push(Section::new(
+            "covers",
+            vec![("sources", Setting::Texts(sources))],
+        ));
+    }
     let opac = opac(&mut values, dump);
     if !opac.settings.is_empty() {
         let note = opac.mail.then_some(
@@ -613,6 +655,7 @@ pub fn prefs_config(dump: &PrefsDump) -> PrefsConfig {
         oai_to_review,
         opac_to_review: opac.mail,
         opac_codes: opac.codes,
+        cover_sources,
         ..PrefsReport::default()
     };
     let legacy = legacy(&values, &mut report);
@@ -873,6 +916,45 @@ mod tests {
         );
         assert_eq!(config.report.placed.len(), 14);
         assert!(!toml.contains_key("koha_legacy"));
+    }
+
+    #[test]
+    fn cover_sources_are_those_koha_had_on_in_elzevirs_order() {
+        let config = prefs_config(&preferences(&[
+            ("OPACAmazonCoverImages", "1"),
+            ("GoogleJackets", "0"),
+            ("OpenLibraryCovers", "1"),
+            ("AmazonCoverImages", "1"),
+        ]));
+        let toml = table(&config.toml);
+        assert_eq!(
+            toml["covers"]["sources"],
+            toml::Value::Array(vec!["open_library".into(), "amazon".into()])
+        );
+        assert_eq!(config.report.placed.len(), 3);
+        assert_eq!(config.report.cover_sources, Some(2));
+        // The staff interface's own Amazon switch goes to review, not to sources.
+        assert_eq!(config.report.legacy, ["AmazonCoverImages"]);
+        // None on: written empty, and reported.
+        let config = prefs_config(&preferences(&[
+            ("OpenLibraryCovers", "0"),
+            ("GoogleJackets", "0"),
+            ("OPACAmazonCoverImages", "0"),
+        ]));
+        assert_eq!(
+            table(&config.toml)["covers"]["sources"],
+            toml::Value::Array(Vec::new())
+        );
+        assert_eq!(config.report.cover_sources, Some(0));
+        // All three on is the default, left out.
+        let config = prefs_config(&preferences(&[
+            ("OpenLibraryCovers", "1"),
+            ("GoogleJackets", "1"),
+            ("OPACAmazonCoverImages", "1"),
+        ]));
+        assert!(!table(&config.toml).contains_key("covers"));
+        assert_eq!(config.report.cover_sources, None);
+        assert_eq!(config.report.placed.len(), 3);
     }
 
     #[test]

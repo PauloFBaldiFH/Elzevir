@@ -7,6 +7,7 @@
     reason = "integration test: helper functions fail the test on error"
 )]
 
+use elzevir_app::serials::{FrequencyId, SerialCommand, SerialRow};
 use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{AccountLineId, VoidRequest};
@@ -118,6 +119,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             id: ContentId(1),
             row_version: 1,
         }),
+        Permission::SerialSettings => WriteCommand::Serials(SerialCommand::Move {
+            row: SerialRow::Frequency(FrequencyId(1)),
+            up: false,
+        }),
         Permission::PurchaseSuggestions => {
             WriteCommand::PurchaseSuggestions(SuggestionCommand::Delete {
                 id: SuggestionId(1),
@@ -152,6 +157,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::Patrons,
         Permission::ReportStudio,
         Permission::NewsAndPages,
+        Permission::SerialSettings,
         Permission::PurchaseSuggestions,
     ];
     for permission in commanded {

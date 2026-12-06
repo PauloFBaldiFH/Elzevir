@@ -4,9 +4,10 @@
 use std::collections::BTreeMap;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::cover_lookup::CoverLink;
 use elzevir_app::covers::{
     CoverCommand, CoverError, CoverFile, CoverFormat, CoverId, CoverLibrary, CoverOutput,
-    CoverRefusal, CoverSize, CoverSource, CoverSummary, MAX_COVERS, PreparedCover,
+    CoverRefusal, CoverSize, CoverSource, CoverSummary, MAX_COVERS, PreparedCover, ShownCover,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::InstanceId;
@@ -74,6 +75,26 @@ pub(crate) fn apply(
             settle(connection, *instance, &order).map_err(StoreError::from)?;
             CoverOutput::Changed
         }
+        CoverCommand::RemoveLink { instance } => {
+            let removed = connection
+                .execute(
+                    "DELETE FROM cover_links WHERE instance_id = ?1",
+                    params![instance.0],
+                )
+                .map_err(StoreError::from)?;
+            if removed == 0 {
+                return Err(refused(CoverRefusal::UnknownCover));
+            }
+            // The address does not come back for the same ISBN (covers.md, item 24).
+            connection
+                .execute(
+                    "UPDATE cover_lookups SET blocked = 1 WHERE instance_id = ?1",
+                    params![instance.0],
+                )
+                .map_err(StoreError::from)?;
+            bump(connection, *instance).map_err(StoreError::from)?;
+            CoverOutput::Changed
+        }
         CoverCommand::Looked { results, at } => CoverOutput::Looked {
             kept: crate::cover_lookups::keep(connection, results, *at)?,
         },
@@ -92,6 +113,11 @@ pub(crate) fn settle(
     order: &[CoverId],
 ) -> rusqlite::Result<()> {
     renumber(connection, instance, order)?;
+    bump(connection, instance)
+}
+
+/// A new version for `instance`, so the OPAC's cache shows its new cover.
+pub(crate) fn bump(connection: &Connection, instance: InstanceId) -> rusqlite::Result<()> {
     connection.execute(
         "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
         params![instance.0],
@@ -141,6 +167,14 @@ pub(crate) fn add(
         CoverSource::Local => ("local", None),
         CoverSource::OpenLibrary { cover_number } => ("open_library", Some(cover_number)),
     };
+    // A kept cover always comes before an outside address, which is then dropped
+    // (covers.md, edge case 20).
+    connection
+        .execute(
+            "DELETE FROM cover_links WHERE instance_id = ?1",
+            params![instance.0],
+        )
+        .map_err(StoreError::from)?;
     let (image, thumbnail) = (cover.image(), cover.thumbnail());
     connection
         .execute(
@@ -237,27 +271,68 @@ impl CoverLibrary for ElzevirStore {
             .map_err(|error| unavailable(&error))
     }
 
+    fn link(&self, instance: InstanceId) -> Result<Option<CoverLink>, CoverError> {
+        self.readers()
+            .read(|c| {
+                let kept = c
+                    .query_row(
+                        "SELECT source, address FROM cover_links WHERE instance_id = ?1",
+                        params![instance.0],
+                        |row| Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?)),
+                    )
+                    .optional()?;
+                Ok(kept.and_then(|(source, address)| CoverLink::stored(&source, &address)))
+            })
+            .map_err(|error| unavailable(&error))
+    }
+
     fn main_covers(
         &self,
         instances: &[InstanceId],
-    ) -> Result<BTreeMap<InstanceId, CoverId>, CoverError> {
+    ) -> Result<BTreeMap<InstanceId, ShownCover>, CoverError> {
         if instances.is_empty() {
             return Ok(BTreeMap::new());
         }
-        // One placeholder per Instance: the values are still bound as parameters.
+        // One placeholder per Instance: the values are still bound as parameters. A kept
+        // main cover comes before an address (covers.md, item 27).
         let placeholders = vec!["?"; instances.len()].join(", ");
         let sql = format!(
-            "SELECT instance_id, id FROM covers
-             WHERE position = 1 AND instance_id IN ({placeholders})"
+            "SELECT instance_id, id, NULL, NULL FROM covers
+             WHERE position = 1 AND instance_id IN ({placeholders})
+             UNION ALL
+             SELECT instance_id, NULL, source, address FROM cover_links
+             WHERE instance_id IN ({placeholders})
+               AND NOT EXISTS (SELECT 1 FROM covers
+                               WHERE covers.instance_id = cover_links.instance_id)"
         );
+        let ids = instances.iter().chain(instances).map(|id| id.0);
         self.readers()
             .read(|c| {
-                c.prepare(&sql)?
-                    .query_map(
-                        rusqlite::params_from_iter(instances.iter().map(|id| id.0)),
-                        |row| Ok((InstanceId(row.get(0)?), CoverId(row.get(1)?))),
-                    )?
-                    .collect()
+                let rows = c
+                    .prepare(&sql)?
+                    .query_map(rusqlite::params_from_iter(ids), |row| {
+                        Ok((
+                            InstanceId(row.get(0)?),
+                            row.get::<_, Option<i64>>(1)?,
+                            row.get::<_, Option<String>>(2)?,
+                            row.get::<_, Option<String>>(3)?,
+                        ))
+                    })?
+                    .collect::<rusqlite::Result<Vec<_>>>()?;
+                Ok(rows
+                    .into_iter()
+                    .filter_map(|(instance, cover, source, address)| {
+                        let shown = match (cover, source, address) {
+                            (Some(cover), _, _) => ShownCover::Kept(CoverId(cover)),
+                            // An address the rules no longer take is not shown.
+                            (None, Some(source), Some(address)) => {
+                                ShownCover::Outside(CoverLink::stored(&source, &address)?)
+                            }
+                            _ => return None,
+                        };
+                        Some((instance, shown))
+                    })
+                    .collect())
             })
             .map_err(|error| unavailable(&error))
     }

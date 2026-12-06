@@ -167,6 +167,9 @@ pub struct WebConfig {
     /// The country and area code a typed mobile number is completed with
     /// (docs/specs/circulation/message-preferences.md, item 14).
     pub numbers: elzevir_domain::mobile_number::NumberDefaults,
+    /// The hosts the reader's browser may load covers from: those of the outside cover
+    /// sources that are on (docs/specs/catalog/covers.md, item 12).
+    pub cover_hosts: Vec<&'static str>,
 }
 
 impl Default for WebConfig {
@@ -185,6 +188,7 @@ impl Default for WebConfig {
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
+            cover_hosts: Vec::new(),
         }
     }
 }
@@ -209,6 +213,9 @@ pub struct AppState {
     contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
     suggestions: Option<Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>>,
     covers: Option<Arc<dyn elzevir_app::covers::CoverLibrary>>,
+    /// The page security policy: images only from the server and from the hosts of the
+    /// outside cover sources that are on (covers.md, item 12).
+    policy: axum::http::HeaderValue,
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
@@ -272,6 +279,7 @@ impl AppState {
             contents: None,
             suggestions: None,
             covers: None,
+            policy: security::policy(&config.cover_hosts),
             appearance: None,
             staff_profiles: None,
             pending: None,
@@ -664,8 +672,7 @@ pub fn router(state: AppState) -> Router {
             "/equipe/acervo/exemplar/{id}/campos",
             get(described::item_form),
         )
-        .route("/equipe/login", get(staff::login_form).post(staff::log_in))
-        .route("/equipe/logout", post(staff::log_out))
+        .merge(staff_session_routes())
         .merge(static_routes())
         .merge(export_routes())
         .merge(block_routes())
@@ -679,8 +686,18 @@ pub fn router(state: AppState) -> Router {
         .merge(importing::routes())
         .merge(circulation::routes())
         .merge(api::routes())
-        .layer(axum::middleware::map_response(security::headers))
+        .layer(axum::middleware::map_response_with_state(
+            state.clone(),
+            security::page_headers,
+        ))
         .with_state(state)
+}
+
+/// The staff signing in and out (docs/specs/operations/access-addresses.md).
+fn staff_session_routes() -> Router<AppState> {
+    Router::new()
+        .route("/equipe/login", get(staff::login_form).post(staff::log_in))
+        .route("/equipe/logout", post(staff::log_out))
 }
 
 /// The patron's side of the OPAC and the staff setting their password
@@ -843,6 +860,10 @@ fn content_routes() -> Router<AppState> {
                 .layer(axum::extract::DefaultBodyLimit::max(
                     covers::MAX_COVER_UPLOAD,
                 )),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/capas/endereco/remover",
+            post(covers::remove_link),
         )
         .route(
             "/equipe/acervo/instancia/{id}/capas/{cover}/remover",
