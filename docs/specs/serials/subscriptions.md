@@ -73,6 +73,10 @@ The preview is proved against Koha's preview page on the oracle: `tools/koha-par
 ## 7. Search (10.2c2)
 
 20. Subscriptions are in the Tantivy index. Staff search them by the Instance's title and ISSN, the branch, the call number and the state (open, closed or expired); the vendor joins with task 10.4. The search matches as the catalog search does: words in any order, accents and case ignored.
+    1. The subscriptions have an index of their own, in a folder inside the catalog index's (so a restore sets both aside and rebuilds both), kept by the same indexer from the same effect outbox, with its own cursor: saving or deleting a subscription asks for its document again, and a change to an Instance asks again for the documents of its subscriptions, so a new title or ISSN is found at once. A new or dropped index is rebuilt from the whole outbox.
+    2. The words are those of the Instance's title, its ISSNs (as written and without the hyphen, so `0034-7280` and `00347280` both find it) and the call number. Every word typed must match.
+    3. The branch is a filter by the branch the subscription's Items go to. The state is a filter: closed (task 10.6), expired (not closed, with an end date before today in the library's time zone, as Koha's `HasSubscriptionStrictlyExpired`) or open (the rest). Koha's search splits only open and closed (`serials-search.pl`); the expired state is an addition. Expiry is decided when searching, from today's date, so it needs no reindex as days pass.
+    4. The results come by title, as the catalog listing sorts it (accents and case ignored), then by subscription number, with their total. Koha's `SearchSubscriptions` gives them in table order.
 21. Koha's serials search (`serials-search.pl`) also searches by publisher, vendor, location and expiry date range; the publisher comes from the Instance, and the expiry range comes with task 10.6.
 
 ## 8. Screens (10.2c3)

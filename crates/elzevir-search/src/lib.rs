@@ -12,6 +12,7 @@ mod facets;
 mod fields;
 mod merge;
 mod schema;
+mod subscriptions;
 
 pub use acquisitions::AcquisitionsIndex;
 
@@ -42,6 +43,8 @@ use tantivy::{
     DocAddress, Document, Index, IndexReader, IndexSettings, IndexWriter, Order, ReloadPolicy,
     Score, Searcher, TantivyDocument, Term,
 };
+
+pub use crate::subscriptions::TantivySubscriptions;
 
 use crate::facets::FacetCollector;
 use crate::schema::{AUTHOR_SORT, Fields, HUB_FAMILY, TITLE_SORT, YEAR_SORT};

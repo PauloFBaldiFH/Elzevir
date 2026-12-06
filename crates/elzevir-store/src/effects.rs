@@ -4,6 +4,8 @@
 use elzevir_app::acquisition_search::REINDEX_SUGGESTION;
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::search::{Effect, EffectLog, EffectLogError, LoggedEffect, REINDEX_INSTANCE};
+use elzevir_app::subscription_search::REINDEX_SUBSCRIPTION;
+use elzevir_app::subscriptions::SubscriptionId;
 use elzevir_domain::catalog::InstanceId;
 use rusqlite::params;
 
@@ -19,6 +21,12 @@ struct ReindexPayload {
 #[derive(serde::Deserialize)]
 struct SuggestionPayload {
     suggestion: i64,
+}
+
+/// Payload of [`REINDEX_SUBSCRIPTION`].
+#[derive(serde::Deserialize)]
+struct SubscriptionPayload {
+    subscription: i64,
 }
 
 impl<H: CommandHandler> EffectLog for Store<H>
@@ -56,6 +64,10 @@ where
                     let payload: SuggestionPayload =
                         serde_json::from_str(&payload).map_err(unreadable)?;
                     Effect::ReindexSuggestion(SuggestionId(payload.suggestion))
+                } else if kind == REINDEX_SUBSCRIPTION {
+                    let payload: SubscriptionPayload =
+                        serde_json::from_str(&payload).map_err(unreadable)?;
+                    Effect::ReindexSubscription(SubscriptionId(payload.subscription))
                 } else {
                     Effect::Other
                 };

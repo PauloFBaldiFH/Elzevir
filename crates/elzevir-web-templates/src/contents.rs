@@ -238,7 +238,11 @@ pub struct ButtonForm {
     pub text: String,
     /// The description of a Links item, as typed.
     pub description: String,
-    /// The icons a Links item offers, after "no icon", the typed one chosen.
+    /// The title of a card, as typed.
+    pub title: String,
+    /// The Markdown text of a card, as typed.
+    pub body: String,
+    /// The icons a Links item or a card offers, after "no icon", the typed one chosen.
     pub icons: Vec<ContentChoice>,
     /// Whether it opens in a new tab.
     pub new_tab: bool,
@@ -335,6 +339,13 @@ pub enum DrawnBlock {
         /// The items the reader may follow.
         items: Vec<DrawnLink>,
     },
+    /// Information cards (page-builder.md, item 28).
+    Cards {
+        /// Its heading; empty for none.
+        heading: String,
+        /// The cards.
+        cards: Vec<DrawnCard>,
+    },
     /// A banner (page-builder.md, item 15).
     Hero {
         /// Whether it opens the page, so its title is the page's first-level heading.
@@ -363,6 +374,19 @@ pub struct DrawnLink {
     pub description: String,
     /// Its icon's symbol in `elzevir-icons.svg`, if any.
     pub icon: Option<&'static str>,
+}
+
+/// A card as drawn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnCard {
+    /// Its icon's symbol in `elzevir-icons.svg`, if any.
+    pub icon: Option<&'static str>,
+    /// Its title.
+    pub title: String,
+    /// Its text as safe HTML; empty for none.
+    pub html: String,
+    /// Its link, if it has one the reader may follow.
+    pub link: Option<DrawnButton>,
 }
 
 /// A button as drawn: every value is already checked and is escaped when drawn.

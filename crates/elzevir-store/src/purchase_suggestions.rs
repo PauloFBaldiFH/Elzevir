@@ -457,7 +457,7 @@ impl PurchaseSuggestions for ElzevirStore {
 
     fn worklist(&self, query: WorklistQuery) -> Result<Worklist, SuggestionsUnavailable> {
         self.readers()
-            .read(|c| crate::suggestion_worklist::worklist(c, query))
+            .read(|c| crate::suggestion_worklist::worklist(c, &query))
             .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
     }
 
