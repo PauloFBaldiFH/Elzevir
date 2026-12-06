@@ -167,6 +167,24 @@ pub struct FacetOption {
 }
 
 impl StaffCatalog<'_> {
+    /// The search shown as the header's request continues it (`&q=…&in=…`), so the bar
+    /// arrives holding row 1 and the rest of the search (advanced-search.md, item 12).
+    #[must_use]
+    pub fn bar_state(&self) -> String {
+        let kept = self.strip.iter().flat_map(|strip| &strip.kept);
+        let mut state = String::new();
+        for (name, value) in std::iter::once(("q", self.query))
+            .chain(kept.map(|(name, value)| (name.as_str(), value.as_str())))
+            .filter(|(_, value)| !value.is_empty())
+        {
+            state.push('&');
+            state.push_str(name);
+            state.push('=');
+            state.push_str(&crate::url_encode(value));
+        }
+        state
+    }
+
     /// Whether the page is a work list with nothing in it.
     #[must_use]
     pub fn list_empty(&self) -> bool {

@@ -1,4 +1,4 @@
-{# A news item or page (docs/specs/interface/news-and-pages.md, items 2, 3, 8 and 9). #}
+{# A news item, page or block (news-and-pages.md, items 2, 3, 8 and 9; appearance.md, item 12). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get(heading_key) }}{% endblock %}
@@ -25,7 +25,8 @@
   <div class="content-fields">
     {% if kind == "news" %}<label>{{ t.get("contents-field-published") }} <input name="published" type="date" required value="{{ published }}"></label>
     <label>{{ t.get("contents-field-expires") }} <input name="expires" type="date" value="{{ expires }}" aria-describedby="content-expires-hint"><span class="form-hint" id="content-expires-hint">{{ t.get("contents-expires-hint") }}</span></label>{% endif %}
-    <label>{{ t.get("contents-field-audience") }} <select name="audience">{% for audience in audiences %}<option value="{{ audience.value }}"{% if audience.selected %} selected{% endif %}>{{ audience.label }}</option>{% endfor %}</select></label>
+    {% if kind == "block" %}<label>{{ t.get("contents-field-place") }} <select name="place" aria-describedby="content-place-hint">{% for place in places %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</select><span class="form-hint" id="content-place-hint">{{ t.get("contents-place-hint") }}</span></label>
+    {% else %}<label>{{ t.get("contents-field-audience") }} <select name="audience">{% for audience in audiences %}<option value="{{ audience.value }}"{% if audience.selected %} selected{% endif %}>{{ audience.label }}</option>{% endfor %}</select></label>{% endif %}
     <label>{{ t.get("contents-field-branch") }} <select name="branch">{% for branch in branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></label>
     <label>{{ t.get("contents-field-position") }} <input name="position" type="number" min="1" max="9999" step="1" inputmode="numeric" value="{{ position }}" aria-describedby="content-position-hint"><span class="form-hint" id="content-position-hint">{{ t.get("contents-position-hint") }}</span></label>
   </div>

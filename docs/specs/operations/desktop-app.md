@@ -26,6 +26,16 @@ the index or the configuration itself.
    Updates inside the window belong to the package, never to the sidecar. The
    panel opens on demand and is kept while hidden. When it exits, the window
    returns to the web view.
+   - `F12`, which the panel does not use, returns from the panel to the web
+     view, like the gear; the gear's name mentions it. The web view has no IPC
+     permission, so from there only the gear opens the panel.
+   - The panel's own "Copy" buttons write to the clipboard with OSC 52; the
+     window takes those writes and puts the text on the system clipboard.
+     Reading the clipboard through OSC 52 is refused.
+   - `Ctrl+Shift+C` copies the selected text and `Ctrl+Shift+V` pastes the
+     clipboard into the panel, bracketed when the panel asks for it. Text is
+     selected with the mouse while holding `Shift` (`Option` on macOS),
+     because the panel uses the mouse itself.
 4. **Views.** Without a running server the window opens on the panel. With one,
    it opens on the catalog. The gear in the top-left corner switches between
    the two. The web view is hidden, never navigated away, when the panel is
@@ -65,7 +75,14 @@ the index or the configuration itself.
    language follows `LC_ALL`, then the system locale: Portuguese selects pt-BR,
    anything else English, as the panel chooses it. `cargo xtask check-fluent`
    compares both files.
-8. **Closing.** Closing the window ends the panel. The server keeps running.
+8. **Closing.** Closing the window ends the panel. With no server answering,
+   the window closes at once. With one, the bar asks first: keep the server
+   running (the default, because the catalog and other staff computers may
+   depend on it, and the tray starts it at login), stop it with
+   `elzevir stop` (the clean shutdown of the
+   [administration channel](administration-channel.md)), or cancel. While the
+   server stops the bar says so; if `elzevir stop` fails, the window stays
+   open and shows why.
 
 ## Limits
 
@@ -74,16 +91,76 @@ the index or the configuration itself.
   itself saved, never a path that a page names.
 - Input to the panel is limited to 64 KiB per write; the terminal size to 1 to
   1,000 cells on each side.
+- Text copied to or pasted from the clipboard is limited to 64 KiB.
+- `elzevir stop` gets 60 seconds before the window reports it as failed.
+
+## Packages
+
+The `Desktop packages` workflow builds the installers on GitHub Actions. On
+`main` it keeps them as run artifacts; for a release tag the release workflow
+runs it and attaches them to the release, listed in `SHA256SUMS`
+([distribution](distribution.md)):
+
+| System | Package | Window built on | Sidecar |
+|---|---|---|---|
+| Windows x64 | NSIS installer, for the current user only | `windows-2025` | `x86_64-pc-windows-msvc`, static C runtime |
+| Linux x86_64 | deb and AppImage | Ubuntu 22.04 (glibc 2.35) | `x86_64-unknown-linux-musl` |
+| macOS arm64 | DMG | macOS 15 | `aarch64-apple-darwin` |
+
+- Each package carries the `elzevir` built from the same commit as
+  `externalBin`, and the release's license text. It sits next to the window's own
+  executable (`/usr/bin` in the deb and the AppImage, `Contents/MacOS` on
+  macOS, the installation folder on Windows), where item 1 finds it.
+- The window always passes `--no-self-update`. On Windows and Linux an
+  `.elzevir-no-self-update` file next to the sidecar also makes `elzevir
+  update` refuse to replace the package's copy when it runs from a terminal
+  ([distribution](distribution.md)). macOS gets no such file, because
+  `Contents/MacOS` may hold only signed code.
+- The sidecar entries live in `desktop/bundle/<system>.json`, passed to
+  `tauri build --config`, so a plain `cargo build` of the window needs no
+  `elzevir` and never puts one next to a development build.
+  `desktop/scripts/sidecar.sh` builds the sidecar and puts it where the
+  package expects it.
+- Windows installs into `%LOCALAPPDATA%\Elzevir`, the parent of the default data
+  directory. Uninstalling removes only the files it installed, so `data` stays.
+  The installer's "Elzevir" shortcuts in the Start menu and on the desktop have
+  the same names as the ones `install.ps1` creates for the panel in a terminal,
+  so the last one installed wins. On Linux both menu entries are called
+  "Elzevir"; `elzevir desktop remove` removes the terminal one.
+- For a release, the window's version in `tauri.conf.json` and
+  `desktop/Cargo.toml` must equal the tag. With the `TAURI_SIGNING_PRIVATE_KEY`
+  secret (and its password) set, the build also signs the update files of
+  `tauri-plugin-updater`: the NSIS installer, the AppImage and an
+  `.app.tar.gz` of the macOS application, each with a `.sig`. The release then
+  carries `desktop-update.json`, the manifest the window reads, written by
+  `tools/desktop-update-manifest.py`. It lists all three systems or the release
+  fails; without the secret the release has installers but no manifest, so
+  installed windows do not see it. The deb has no update file: the updater
+  cannot install one.
+- WebView2 comes from the system; the installer downloads Microsoft's
+  bootstrapper only when it is missing. Linux packages depend on WebKitGTK 4.1.
+- The packages are not signed yet (Paulo, 2026-12-06). Windows SmartScreen
+  warns on first run ("More info", "Run anyway"). The macOS application gets
+  only an ad hoc signature, which Apple silicon needs to run it at all;
+  Gatekeeper blocks it until it is allowed under System Settings, Privacy &
+  Security, "Open Anyway". Signing and notarization need a paid Apple developer
+  account.
 
 ## Out of scope for now
 
-A keyboard shortcut for the gear, the clipboard, the choice to stop the server
-on exit, installers and the update channel (steps 6 to 8 of the study).
+The window's own check for updates (next change of step 8 of the study).
+Signing the installers themselves. MSI on Windows, which refuses the
+pre-release version numbers Elzevir uses, and rpm and Flathub on Linux.
+
 Printing from the main web view keeps each webview's own behavior (WebView2 and
 WKWebView print with `Ctrl+P` or `Cmd+P`).
 
 ## Verification
 
 Unit tests cover the layout, the address rule, the navigation decision for
-each kind of link, the download names, the transitions between server states, the limits, the language choice and the presence of every message in
-both languages. The window itself is checked by hand on each system.
+each kind of link, the download names, the decoding of OSC 52 writes, the
+close decision, the transitions between server states, the limits, the
+language choice and the presence of every message in both languages. The
+window itself is checked by hand on each system. The packages workflow checks
+that the deb and the macOS application contain the sidecar, the deb its marker,
+and both the license text.

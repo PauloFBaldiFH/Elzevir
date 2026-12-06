@@ -76,6 +76,26 @@ fn upload(
     expected: Option<&str>,
     data: &[u8],
 ) -> String {
+    upload_as(
+        dir,
+        deposit,
+        file,
+        (op, expected),
+        data,
+        "application/octet-stream",
+    )
+}
+/// Uploads `data` as `media_type`; `step` is the operation and the expected current
+/// version.
+fn upload_as(
+    dir: &Path,
+    deposit: &str,
+    file: &str,
+    step: (u32, Option<&str>),
+    data: &[u8],
+    media_type: &str,
+) -> String {
+    let (op, expected) = step;
     let input = dir.join("fixture");
     fs::write(&input, data).unwrap();
     let key = format!("{op:032x}");
@@ -87,7 +107,7 @@ fn upload(
         "--name",
         "thesis",
         "--media-type",
-        "application/octet-stream",
+        media_type,
         "--operation",
         &key,
     ];
@@ -440,19 +460,31 @@ fn public_http_exposes_only_the_current_authorized_version() {
                 host.strip_prefix("http://").unwrap()
             ))
     );
+    // The home page offers the Repository scope in the bar, not a separate link
+    // (deposit.md, stage 5, items 4 and 11).
     let mut home = agent.get(format!("{host}/")).call().unwrap();
-    assert!(
-        home.body_mut()
-            .read_to_string()
-            .unwrap()
-            .contains(r#"<a href="/repository">"#)
-    );
+    let home = home.body_mut().read_to_string().unwrap();
+    assert!(home.contains(r#"value="repositorios""#));
+    assert!(!home.contains(r#"<a href="/repository">"#));
     let mut page = agent.get(&url).call().unwrap();
     assert_eq!(page.status(), 200);
     assert_eq!(page.headers()["cache-control"], "no-store");
     let html = page.body_mut().read_to_string().unwrap();
     assert!(html.contains("Public thesis") && html.contains(&pdf));
     assert!(!html.contains("Consent") && !html.contains(&consent));
+    // The stable page shows the record with its files, as the record page does; only the
+    // current version is offered (deposit.md, stage 5, items 9 and 10).
+    let mut record = agent.get(format!("{host}/record/1")).call().unwrap();
+    let record = record.body_mut().read_to_string().unwrap();
+    for shown in [&html, &record] {
+        assert!(
+            shown.contains("<h1 class=\"record-crumb\">Digital thesis</h1>")
+                && shown.contains("Digital files")
+        );
+        assert!(shown.contains(&format!("{pdf}/versions/2")));
+        assert!(!shown.contains(&format!("{pdf}/versions/1")));
+        assert!(shown.contains("12 B"));
+    }
     let current = format!("{url}/files/{pdf}/versions/2");
     let mut download = agent.get(&current).call().unwrap();
     assert_eq!(download.status(), 200);
@@ -518,6 +550,110 @@ impl Drop for HttpServer {
         drop(self.0.kill());
         drop(self.0.wait());
     }
+}
+
+#[test]
+fn files_are_viewed_inline_by_type_and_sent_in_one_range() {
+    // deposit.md, stage 5, items 13 and 14.
+    let fixture = institution();
+    let d = fixture.path();
+    let deposit = run(d, &["draft", "1"]);
+    let pdf = run(d, &["add-file", &deposit, "Text", "primary", "public"]);
+    let image = run(d, &["add-file", &deposit, "Plate", "supplement", "public"]);
+    let page = run(d, &["add-file", &deposit, "Page", "supplement", "public"]);
+    upload_as(
+        d,
+        &deposit,
+        &pdf,
+        (1, None),
+        b"0123456789",
+        "application/pdf",
+    );
+    upload_as(d, &deposit, &image, (2, None), b"png", "image/png");
+    upload_as(d, &deposit, &page, (3, None), b"<script>", "text/html");
+    upload_as(
+        d,
+        &deposit,
+        &pdf,
+        (4, Some("1")),
+        b"final text",
+        "application/pdf",
+    );
+    run(d, &["publish", &deposit]);
+    let (_server, host, agent) = start_http(d);
+    let file =
+        |id: &str, seq: u32| format!("{host}/repository/{deposit}/files/{id}/versions/{seq}");
+    let view = |url: String| {
+        let response = agent.get(format!("{url}?view=1")).call().unwrap();
+        let header = |name: &str| {
+            response
+                .headers()
+                .get(name)
+                .map(|value| value.to_str().unwrap().to_owned())
+        };
+        (
+            header("content-type").unwrap(),
+            header("content-disposition").unwrap(),
+            header("content-security-policy").unwrap(),
+            header("x-content-type-options").unwrap(),
+        )
+    };
+    let (kind, disposition, policy, sniff) = view(file(&pdf, 2));
+    assert_eq!(
+        (kind.as_str(), sniff.as_str()),
+        ("application/pdf", "nosniff")
+    );
+    assert!(disposition.starts_with("inline") && !policy.contains("sandbox"));
+    let (kind, disposition, policy, _) = view(file(&image, 1));
+    assert_eq!(kind, "image/png");
+    assert!(disposition.starts_with("inline") && policy.starts_with("sandbox; default-src 'none'"));
+    // Anything else is attached, even when asked to show it.
+    let (kind, disposition, _, _) = view(file(&page, 1));
+    assert_eq!(kind, "application/octet-stream");
+    assert!(disposition.starts_with("attachment"));
+    // Only the current version is shown.
+    let old = agent
+        .get(format!("{}?view=1", file(&pdf, 1)))
+        .call()
+        .unwrap();
+    assert_eq!(old.status(), 404);
+    let ranged = |range: &str| {
+        let mut response = agent
+            .get(file(&pdf, 2))
+            .header("Range", range)
+            .call()
+            .unwrap();
+        let content_range = response
+            .headers()
+            .get("content-range")
+            .map(|value| value.to_str().unwrap().to_owned());
+        (
+            response.status().as_u16(),
+            content_range,
+            response.body_mut().read_to_string().unwrap(),
+        )
+    };
+    let part = |range: &str| (206, Some(range.to_owned()));
+    let (status, content_range, body) = ranged("bytes=0-4");
+    assert_eq!(
+        ((status, content_range), body.as_str()),
+        (part("bytes 0-4/10"), "final")
+    );
+    let (status, content_range, body) = ranged("bytes=-4");
+    assert_eq!(
+        ((status, content_range), body.as_str()),
+        (part("bytes 6-9/10"), "text")
+    );
+    let (status, content_range, body) = ranged("bytes=0-1,3-4");
+    assert_eq!(
+        (status, content_range, body.as_str()),
+        (200, None, "final text")
+    );
+    let (status, content_range, _) = ranged("bytes=10-");
+    assert_eq!(
+        (status, content_range),
+        (416, Some("bytes */10".to_owned()))
+    );
 }
 
 #[test]
@@ -630,7 +766,7 @@ fn long_downloads_hold_only_transfer_slots_and_never_block_pages() {
     );
     for path in [
         format!("/repository/{deposit}"),
-        "/repository?q=thesis".to_owned(),
+        "/search?escopo=repositorios&q=thesis".to_owned(),
         "/record/1".to_owned(),
     ] {
         let status = agent.get(format!("{host}{path}")).call().unwrap().status();
@@ -650,9 +786,11 @@ fn long_downloads_hold_only_transfer_slots_and_never_block_pages() {
 }
 
 #[test]
-fn repository_discovery_searches_public_collections_and_filters_exact_id() {
+fn repository_scope_of_the_opac_search_keeps_published_deposits_only() {
+    // deposit.md, stage 5, items 1 to 8 and 11.
     let fixture = institution();
     let d = fixture.path();
+    add_record(d, "Printed atlas");
     let deposit = run(d, &["draft", "1"]);
     let pdf = run(d, &["add-file", &deposit, "PDF", "primary", "public"]);
     let term = run(
@@ -672,28 +810,90 @@ fn repository_discovery_searches_public_collections_and_filters_exact_id() {
     run(d, &["join", &deposit, &collection]);
     run(d, &["publish", &deposit]);
     let (_server, host, agent) = start_http(d);
-    let get = |query: &str| {
-        let mut res = agent
-            .get(format!("{host}/repository{query}"))
-            .call()
-            .unwrap();
-        assert_eq!(res.status(), 200);
+    let get = |path: &str| {
+        let mut res = agent.get(format!("{host}{path}")).call().unwrap();
+        assert_eq!(res.status(), 200, "{path}");
         res.body_mut().read_to_string().unwrap()
     };
-    let link = format!("/repository/{deposit}");
+    let search = |query: &str| get(&format!("/search?escopo=repositorios{query}"));
+    let (thesis, atlas) = ("href=\"/record/1\"", "href=\"/record/2\"");
     let deadline = Instant::now() + Duration::from_secs(30);
-    while !get("?q=paleobotanica").contains(&link) {
+    while !search("&q=paleobotanica").contains(thesis) {
         assert!(
             Instant::now() < deadline,
             "deposit did not reach the search index"
         );
         thread::sleep(Duration::from_millis(25));
     }
-    assert!(get("").contains("Paleobotânica"));
-    assert!(get("?q=thesis").contains(&link));
-    assert!(get(&format!("?collection={collection}&q=thesis")).contains(&link));
-    assert!(!get(&format!("?collection={other}")).contains(&link));
-    assert!(!get("?q=Privateconsent").contains(&link));
+    // Without words the scope lists every published deposit, with the collection facet.
+    let all = search("");
+    assert!(all.contains(thesis) && !all.contains(atlas));
+    assert!(all.contains(&format!("f=digital_collection:{collection}")));
+    assert!(!all.contains(&other));
+    assert!(search("&q=thesis").contains(thesis));
+    assert!(!search("&q=atlas").contains(atlas));
+    assert!(!search("&q=Privateconsent").contains(thesis));
+    // Both scopes mark a result with a published deposit (item 7).
+    assert!(all.contains("digital-badge"));
+    assert!(get("/search?q=thesis").contains("digital-badge"));
+    assert!(!get("/search?q=atlas").contains("digital-badge"));
+    let kept = search(&format!("&q=thesis&f=digital_collection:{collection}"));
+    assert!(kept.contains(thesis) && kept.contains("chip-filter"));
+    assert!(!search(&format!("&f=digital_collection:{other}")).contains(thesis));
+    // The catalog scope, also for an unknown scope, searches everything but not the
+    // names of digital collections.
+    for scope in ["", "&escopo=acervo", "&escopo=other"] {
+        assert!(get(&format!("/search?q=atlas{scope}")).contains(atlas));
+        assert!(!get(&format!("/search?q=paleobotanica{scope}")).contains(thesis));
+    }
+    // One search box, with the scopes as radio buttons, and no separate repository link.
+    let home = get("/");
+    assert_eq!(home.matches("type=\"search\"").count(), 1);
+    assert!(home.contains("name=\"escopo\" value=\"repositorios\""));
+    assert!(!home.contains("href=\"/repository\""));
+    let stay = ureq::Agent::new_with_config(
+        ureq::Agent::config_builder()
+            .proxy(None)
+            .max_redirects(0)
+            .http_status_as_error(false)
+            .build(),
+    );
+    let moved = |path: &str| {
+        let res = stay.get(format!("{host}{path}")).call().unwrap();
+        assert_eq!(res.status(), 308, "{path}");
+        res.headers()["location"].to_str().unwrap().to_owned()
+    };
+    assert_eq!(
+        moved(&format!(
+            "/repository?q=digital+thesis&collection={collection}&page=2"
+        )),
+        format!(
+            "/search?escopo=repositorios&q=digital%20thesis&f=digital_collection:{collection}&page=2"
+        )
+    );
+    assert_eq!(
+        moved("/repository?collection=zz"),
+        "/search?escopo=repositorios&q="
+    );
+}
+
+/// Adds a record titled `title` to the institution in `dir`.
+fn add_record(dir: &Path, title: &str) {
+    let store = ElzevirStore::open(
+        &dir.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let record = new_record(vec![WorkChange::Title(title.into())], vec![]).unwrap();
+    store
+        .submit(WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(
+            record,
+        ))))
+        .unwrap()
+        .wait()
+        .unwrap();
+    store.shutdown().unwrap();
 }
 
 /// How many Instances a deposit filter on `state` finds in `scope`.
@@ -717,8 +917,9 @@ fn deposits(
 #[test]
 fn withdrawal_is_effective_in_discovery_before_and_after_outbox_replay() {
     use elzevir_app::{
+        opac::{self, OpacScope, OpacSearch},
         parallelism::Parallelism,
-        repository::{DiscoveryReader, discover},
+        repository::DiscoveryReader,
         search::{IndexOptions, SearchIndex, SearchQuery, SearchScope, index_pending},
     };
     let fixture = institution();
@@ -736,6 +937,17 @@ fn withdrawal_is_effective_in_discovery_before_and_after_outbox_replay() {
     let count = || deposits(&index, "published", SearchScope::Public);
     // The staff filter on every state (deposit.md, stage 5, items 15 and 20).
     let staff = |state: &str| deposits(&index, state, SearchScope::Staff);
+    // The OPAC's Repository scope, confirmed in SQLite (stage 5, item 5).
+    let herbarium = |store: &ElzevirStore| {
+        let asked = OpacSearch {
+            text: "herbarium",
+            scope: OpacScope::Repository,
+            ..OpacSearch::default()
+        };
+        opac::search(&index, store, Some(store as &dyn DiscoveryReader), &asked)
+            .unwrap()
+            .rows
+    };
     let deposit = run(d, &["draft", "1"]);
     let file = run(d, &["add-file", &deposit, "PDF", "primary", "public"]);
     upload(d, &deposit, &file, 1, None, b"article");
@@ -765,13 +977,7 @@ fn withdrawal_is_effective_in_discovery_before_and_after_outbox_replay() {
     run(d, &["join", &deposit, &coll]);
     let store = open();
     index_pending(&store, &store, &index, &options).unwrap();
-    assert_eq!(
-        discover(&index, &store, "herbarium", None, 1)
-            .unwrap()
-            .rows
-            .len(),
-        1
-    );
+    assert_eq!(herbarium(&store).len(), 1);
     assert_eq!(
         index
             .search(
@@ -788,12 +994,7 @@ fn withdrawal_is_effective_in_discovery_before_and_after_outbox_replay() {
     run(d, &["withdraw", &deposit]);
     let store = open();
     assert_eq!(count(), 1); // the index intentionally lags the committed withdrawal
-    assert!(
-        discover(&index, &store, "herbarium", None, 1)
-            .unwrap()
-            .rows
-            .is_empty()
-    );
+    assert!(herbarium(&store).is_empty());
     index_pending(&store, &store, &index, &options).unwrap();
     assert_eq!(count(), 0);
     assert_eq!((staff("withdrawn"), staff("any")), (1, 1));

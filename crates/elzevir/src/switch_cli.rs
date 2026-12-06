@@ -57,6 +57,8 @@ struct Read {
     config_path: PathBuf,
     catalog: DatabaseCatalog,
     plan: KohaPlan,
+    /// The library's day the dump was read on.
+    today: jiff::civil::Date,
 }
 
 /// Reads the dump three times, then writes each step in order and prints the report
@@ -107,9 +109,13 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     let guarantors = crate::koha_guarantors_cli::migrate(store, &read.plan)
         .map_err(|e| format!("guarantors: {e}"))?;
     report.push(crate::koha_guarantors_cli::report(&read.plan, &guarantors));
-    let (contents, contents_read) = crate::koha_contents_cli::migrate(store, &read.plan, language)
-        .map_err(|e| format!("news and pages: {e}"))?;
+    let (contents, contents_read) =
+        crate::koha_contents_cli::migrate(store, &read.plan, language, read.today)
+            .map_err(|e| format!("news and pages: {e}"))?;
     report.push(crate::koha_contents_cli::report(&contents, &contents_read));
+    crate::koha_appearance_cli::migrate(store, &read.config.report)
+        .map_err(|e| format!("appearance: {e}"))?;
+    report.push(crate::koha_appearance_cli::report(&read.config.report));
 
     let started = Instant::now();
     let item_types = create_item_types(store, &read.catalog, &read.plan)
@@ -195,6 +201,7 @@ fn read_all(args: &SwitchFromKohaArgs) -> Result<Read, String> {
         config_path,
         catalog,
         plan,
+        today,
     })
 }
 

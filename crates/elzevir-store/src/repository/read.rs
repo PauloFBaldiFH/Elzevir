@@ -269,6 +269,7 @@ impl r::DiscoveryReader for crate::ElzevirStore {
                         id: deposit,
                         collections: Vec::new(),
                         media_types: Vec::new(),
+                        primary_media_type: None,
                     });
                 if let Some(key) = row.get::<_, Option<[u8; 16]>>(2).map_err(db)? {
                     data.collections.push((
@@ -279,7 +280,7 @@ impl r::DiscoveryReader for crate::ElzevirStore {
             }
             let mut formats = c
                 .prepare(
-                    "SELECT DISTINCT d.instance_id,v.media_type FROM repo_deposits d
+                    "SELECT DISTINCT d.instance_id,v.media_type,f.role='primary' FROM repo_deposits d
                     JOIN repo_files f ON f.deposit_id=d.id AND f.access='public'
                     JOIN repo_versions v ON v.file_id=f.id AND v.seq=f.current_seq
                     WHERE d.instance_id IN (SELECT value FROM json_each(?1))
@@ -290,7 +291,15 @@ impl r::DiscoveryReader for crate::ElzevirStore {
             while let Some(row) = rows.next().map_err(db)? {
                 // Only the deposits read above are visible; the others are left out.
                 if let Some(data) = deposits.get_mut(&r::InstanceId(row.get(0).map_err(db)?)) {
-                    data.media_types.push(row.get(1).map_err(db)?);
+                    let media_type: String = row.get(1).map_err(db)?;
+                    if row.get::<_, bool>(2).map_err(db)? {
+                        data.primary_media_type = Some(media_type.clone());
+                    }
+                    // A type shared by the primary file and a supplement comes twice, side
+                    // by side in this order.
+                    if data.media_types.last() != Some(&media_type) {
+                        data.media_types.push(media_type);
+                    }
                 }
             }
             Ok(deposits)
@@ -323,6 +332,32 @@ impl r::DiscoveryReader for crate::ElzevirStore {
                 );
             }
             Ok(states)
+        })
+    }
+
+    fn collection_names(
+        &self,
+        collections: &[r::DigitalCollectionId],
+    ) -> r::Result<std::collections::BTreeMap<r::DigitalCollectionId, String>> {
+        let mut names = std::collections::BTreeMap::new();
+        if collections.is_empty() {
+            return Ok(names);
+        }
+        self.readers().read(|c| {
+            // A facet shows a few values, so one cached lookup each is enough.
+            let mut statement = c
+                .prepare_cached("SELECT name FROM repo_collections WHERE id=?1")
+                .map_err(db)?;
+            for id in collections {
+                if let Some(name) = statement
+                    .query_row([id.0.to_be_bytes()], |row| row.get::<_, String>(0))
+                    .optional()
+                    .map_err(db)?
+                {
+                    names.insert(*id, name);
+                }
+            }
+            Ok(names)
         })
     }
 }

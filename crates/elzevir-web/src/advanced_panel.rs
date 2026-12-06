@@ -2,12 +2,22 @@
 //! The advanced search panel filled from the search shown
 //! (docs/specs/catalog/advanced-search.md, items 13, 14 and 17).
 
+use axum::Json;
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use elzevir_app::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField};
 use elzevir_app::catalog::CodeLists;
-use elzevir_app::search::{Facet, FacetCounts, Sort};
-use elzevir_web_templates::{AdvancedPanel, I18n, PanelChoice, PanelGroup, PanelOption, PanelRow};
+use elzevir_app::search::{Facet, FacetCounts, SearchScope, Sort};
+use elzevir_web_templates::{
+    AdvancedPanel, I18n, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow,
+};
+use serde_json::{Map, Value, json};
 
+use crate::AppState;
+use crate::catalog::CatalogParams;
 use crate::facets::{self, Asked};
+use crate::staff::current_session;
 
 /// The facets the panel has a group for, in its order (item 14).
 const GROUPS: [Facet; 4] = [
@@ -16,6 +26,9 @@ const GROUPS: [Facet; 4] = [
     Facet::Language,
     Facet::Branch,
 ];
+
+/// Values a group shows before its "more" list (item 14).
+const SHOWN_VALUES: usize = 5;
 
 /// Rows shown at least, so a panel without script can add two (item 17).
 const SHOWN_ROWS: usize = 3;
@@ -31,10 +44,8 @@ pub(crate) fn panel(
 ) -> AdvancedPanel {
     let groups = GROUPS
         .into_iter()
-        .map(|facet| PanelGroup {
-            name: facet.name(),
-            title_key: facets::title_key(facet),
-            options: counts
+        .map(|facet| {
+            let options: Vec<PanelOption> = counts
                 .facets
                 .iter()
                 .filter(|(counted, _)| *counted == facet)
@@ -48,18 +59,36 @@ pub(crate) fn panel(
                         .iter()
                         .any(|filter| filter.facet == facet && filter.value == value.value),
                 })
-                .collect(),
+                .collect();
+            // The values with most families and the chosen ones show; the rest wait in a
+            // list with a filter box (item 14).
+            let (options, more) =
+                options
+                    .into_iter()
+                    .enumerate()
+                    .partition::<Vec<_>, _>(|(position, option)| {
+                        *position < SHOWN_VALUES || option.checked
+                    });
+            PanelGroup {
+                name: facet.name(),
+                title_key: facets::title_key(facet),
+                options: options.into_iter().map(|(_, option)| option).collect(),
+                more: more.into_iter().map(|(_, option)| option).collect(),
+            }
         })
         .collect();
     let hidden = asked
         .filters
         .iter()
         .filter(|filter| !GROUPS.contains(&filter.facet))
-        .map(|filter| {
-            (
-                facets::FILTER_PARAM.to_owned(),
-                format!("{}:{}", filter.facet.name(), filter.value),
-            )
+        .map(|filter| KeptFilter {
+            name: facets::FILTER_PARAM.to_owned(),
+            value: format!("{}:{}", filter.facet.name(), filter.value),
+            label: format!(
+                "{}: {}",
+                t.get(facets::title_key(filter.facet)),
+                facets::label(filter.facet, &filter.value, t, codes)
+            ),
         })
         .collect();
     let year = |end: Option<u16>| end.map(|year| year.to_string()).unwrap_or_default();
@@ -87,6 +116,10 @@ pub(crate) fn panel(
             .collect(),
         groups,
         hidden,
+        max_rows: MAX_ROWS,
+        word_fields: field_names(RowField::is_words),
+        start_fields: field_names(RowField::has_start),
+        labels: script_labels(t),
         year_from: year(asked.years.and_then(|years| years.from)),
         year_to: year(asked.years.and_then(|years| years.to)),
         sorts: std::iter::once(choice("", "sort-auto"))
@@ -130,6 +163,34 @@ fn rows(asked: Asked<'_>) -> Vec<PanelRow> {
         .collect()
 }
 
+/// The names of the fields `chosen` picks, space separated.
+fn field_names(chosen: fn(RowField) -> bool) -> String {
+    RowField::ALL
+        .into_iter()
+        .filter(|field| chosen(*field))
+        .map(RowField::name)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The messages the script fills in to draw chips, as the strip's server side draws them.
+fn script_labels(t: &I18n) -> Vec<(&'static str, String)> {
+    let text = |key| t.get_with(key, "text", "{text}");
+    let year = |key| t.get_with(key, "year", "{year}");
+    vec![
+        ("row-phrase", text("search-row-phrase")),
+        ("row-any", text("search-row-any")),
+        ("row-start", text("search-row-start")),
+        ("row-or", text("search-row-or")),
+        ("row-not", text("search-row-not")),
+        ("years", t.get("facet-years")),
+        ("clear", t.get("facet-clear")),
+        ("bar-field", t.get_with("bar-field", "field", "{field}")),
+        ("years-from", year("facet-years-from")),
+        ("years-until", year("facet-years-until")),
+    ]
+}
+
 const fn choice(value: &'static str, label_key: &'static str) -> PanelChoice {
     PanelChoice { value, label_key }
 }
@@ -160,5 +221,114 @@ const fn sort_key(sort: Sort) -> &'static str {
         Sort::AuthorDesc => "sort-author-desc",
         Sort::Date => "sort-date",
         Sort::DateAsc => "sort-date-asc",
+    }
+}
+
+/// `GET /equipe/acervo/contagem?…`: the family total and the value counts of the search
+/// the panel holds, with the same parameters as the listing, for the panel's live count
+/// (item 15), and the phone sheet's button (item 18). JSON: `{"families": 8,
+/// "families_text": "8 families", "show_text": "Show 8 families", "facets":
+/// {"language": {"por": 6}}}`.
+pub(crate) async fn count(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    if current_session(&state, &headers).is_none() {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let index = std::sync::Arc::clone(&state.inner.opac.index);
+    let counted = tokio::task::spawn_blocking(move || {
+        let params = CatalogParams::from_pairs(&pairs);
+        index.facets(&params.asked(), SearchScope::Staff)
+    })
+    .await;
+    let Ok(Ok(counts)) = counted else {
+        return (StatusCode::SERVICE_UNAVAILABLE, "index unavailable").into_response();
+    };
+    let facets: Map<String, Value> = counts
+        .facets
+        .iter()
+        .map(|(facet, values)| {
+            let values: Map<String, Value> = values
+                .iter()
+                .map(|value| (value.value.clone(), json!(value.families)))
+                .collect();
+            (facet.name().to_owned(), Value::Object(values))
+        })
+        .collect();
+    let number = [("count", u64::try_from(counts.families).unwrap_or(u64::MAX))];
+    let families_text = state.inner.i18n.get_numbers("facet-families", &number);
+    let show_text = state.inner.i18n.get_numbers("advanced-show", &number);
+    Json(json!({
+        "families": counts.families,
+        "families_text": families_text,
+        "show_text": show_text,
+        "facets": facets,
+    }))
+    .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use elzevir_app::advanced_search::Rows;
+    use elzevir_app::search::{FacetValue, Filter};
+
+    use super::*;
+
+    #[test]
+    fn a_long_group_shows_its_top_values_and_the_chosen_ones_and_lists_the_rest() {
+        let t = I18n::english().unwrap();
+        let codes = CodeLists::default();
+        let languages = ["por", "eng", "spa", "fre", "ger", "ita", "lat", "jpn"];
+        let counts = FacetCounts {
+            families: 40,
+            facets: vec![(
+                Facet::Language,
+                languages
+                    .iter()
+                    .zip((1..=8).rev())
+                    .map(|(value, families)| FacetValue {
+                        value: (*value).to_owned(),
+                        families,
+                    })
+                    .collect(),
+            )],
+        };
+        let rows = Rows::default();
+        let filters = [Filter {
+            facet: Facet::Language,
+            value: "jpn".to_owned(),
+        }];
+        let asked = Asked {
+            query: "",
+            rows: &rows,
+            filters: &filters,
+            years: None,
+            sort: None,
+        };
+        let shown = panel(asked, &counts, true, &t, &codes);
+        let group = shown
+            .groups
+            .iter()
+            .find(|group| group.name == "language")
+            .unwrap();
+        let values = |options: &[PanelOption]| -> Vec<String> {
+            options.iter().map(|option| option.value.clone()).collect()
+        };
+        // The five with most families, then the chosen one wherever it ranks.
+        assert_eq!(
+            values(&group.options),
+            [
+                "language:por",
+                "language:eng",
+                "language:spa",
+                "language:fre",
+                "language:ger",
+                "language:jpn"
+            ]
+        );
+        assert_eq!(values(&group.more), ["language:ita", "language:lat"]);
+        assert_eq!(group.chosen(), 1);
     }
 }

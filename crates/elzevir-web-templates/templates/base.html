@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="{{ t.lang() }}">
+<html lang="{{ t.lang() }}"{% block accent %} data-accent="{{ t.brand().accent }}"{% endblock %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}{% endblock %} · {{ t.get("app-name") }}</title>
+  <title>{% block title %}{% endblock %} · {{ t.site_name() }}</title>
   <meta name="htmx-config" content='{"includeIndicatorStyles": false}'>
-  <link rel="icon" href="/static/elzevir-mark.svg" type="image/svg+xml">
+  {% if let Some(logo) = t.brand().logo %}<link rel="icon" href="{{ logo }}">{% else %}<link rel="icon" href="/static/elzevir-mark.svg" type="image/svg+xml">{% endif %}
   <link rel="stylesheet" href="/static/elzevir.css">
   <script src="/static/elzevir-theme.js"></script>
   <script src="/static/htmx.min.js" defer></script>
@@ -18,7 +18,7 @@
   {% block header %}<header class="topbar opac-bar">
     <div class="top-row">
       <div class="brand-side">
-        <a class="brand" href="/"><img class="brand-crab" src="/static/elzevir-mark.svg" alt="" width="33" height="33">{{ t.get("app-name") }}</a>
+        <a class="brand" href="/" title="{{ t.site_name() }}">{% include "brand_mark.html" %}</a>
         <span class="product-label tone-catalog">{{ t.get("opac-product") }}</span>
       </div>
       <div class="top-tools">
@@ -28,15 +28,22 @@
     </div>
     <form class="search-row" action="/search" method="get" role="search"{% block search_hx %}{% endblock %}>
       <div class="search-field">
-        <span class="active-scope tone-catalog" aria-hidden="true"><svg class="ico" focusable="false"><use href="/static/elzevir-icons.svg#bar-catalog"></use></svg><span>{{ t.get("opac-scope") }}</span></span>
-        <input class="search-input" id="q" name="q" type="search" value="{% block search_value %}{% endblock %}" maxlength="256" enterkeyhint="search" placeholder="{{ t.get("opac-home-search-placeholder") }}" aria-label="{{ t.get("opac-home-search-label") }}">
+        {% block scope_chip %}<span class="active-scope tone-catalog" id="opac-scope-label" aria-hidden="true"><svg class="ico" focusable="false"><use href="/static/elzevir-icons.svg#bar-catalog"></use></svg><span>{{ t.get("opac-scope") }}</span></span>{% endblock %}
+        <input class="search-input" id="q" name="q" type="search" value="{% block search_value %}{% endblock %}" maxlength="256" enterkeyhint="search" placeholder="{% block search_hint %}{{ t.get("opac-home-search-placeholder") }}{% endblock %}" aria-label="{{ t.get("opac-home-search-label") }}">
         <button type="button" class="search-filter" disabled aria-label="{{ t.get("bar-advanced") }} ({{ t.get("bar-soon") }})" title="{{ t.get("bar-advanced") }} · {{ t.get("bar-soon") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-filter"></use></svg></button>
         <button type="submit" class="search-submit" aria-label="{{ t.get("opac-home-search-button") }}" title="{{ t.get("opac-home-search-button") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-search"></use></svg></button>
       </div>
+      {# The scopes are radio buttons of the same form, so they work without scripts (deposit.md, stage 5, item 4). #}
+      {% if t.repository() %}<fieldset class="scope-actions">
+        <legend class="visually-hidden">{{ t.get("bar-scopes") }}</legend>
+        <label class="scope-btn tone-catalog" data-tooltip="{{ t.get("opac-scope") }}"><input type="radio" name="escopo" value="acervo" data-hint="{{ t.get("opac-home-search-placeholder") }}" data-label="{{ t.get("opac-scope") }}" data-icon="bar-catalog"{% block catalog_checked %} checked{% endblock %}><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-catalog"></use></svg><span class="visually-hidden">{{ t.get("opac-scope") }}</span></label>
+        <label class="scope-btn tone-catalog" data-tooltip="{{ t.get("opac-scope-repository") }}"><input type="radio" name="escopo" value="repositorios" data-hint="{{ t.get("opac-hint-repository") }}" data-label="{{ t.get("opac-scope-repository") }}" data-icon="mod-repositories"{% block repository_checked %}{% endblock %}><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#mod-repositories"></use></svg><span class="visually-hidden">{{ t.get("opac-scope-repository") }}</span></label>
+      </fieldset>{% endif %}
     </form>
   </header>{% endblock %}
   <main>
     {% block content %}{% endblock %}
   </main>
+  {% block footer %}{% let footer = t.site_blocks().opac_footer %}{% if !footer.is_empty() %}<footer class="site-footer">{% for html in footer %}<div class="content-body site-block">{{ html|safe }}</div>{% endfor %}</footer>{% endif %}{% endblock %}
 </body>
 </html>

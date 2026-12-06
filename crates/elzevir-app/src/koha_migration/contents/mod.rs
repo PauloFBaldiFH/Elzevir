@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's news and pages for the switch: `additional_contents` and its localizations
-//! (docs/specs/interface/news-and-pages.md, items 20 to 24).
+//! Koha's news, pages and home page blocks for the switch: `additional_contents` and its
+//! localizations (docs/specs/interface/news-and-pages.md, items 20 to 24, and
+//! appearance.md, item 13).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -10,8 +11,8 @@ use serde::{Deserialize, Serialize};
 use super::dump::{Row, Table};
 use super::{HtmlDropped, KohaHtml, KohaPlan, date, html_to_markdown, text};
 use crate::contents::{
-    ContentAudience, ContentDates, ContentText, ContentTitle, MAX_POSITION, MAX_TITLE_CHARS,
-    Position,
+    BlockPlace, ContentAudience, ContentDates, ContentText, ContentTitle, MAX_POSITION,
+    MAX_TITLE_CHARS, Position,
 };
 
 /// Characters of the text a row without a title takes as its title (item 23).
@@ -58,8 +59,15 @@ pub struct KohaContentRow {
 /// Why a Koha content does not come (item 23).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ContentLeftover {
-    /// `html_customizations`: the appearance's (part e).
-    Appearance,
+    /// `html_customizations` at a location Elzevir has no place for yet
+    /// (appearance.md, item 13).
+    NoPlace,
+    /// `html_customizations` Koha does not show on the day of the switch: not published
+    /// yet, or expired. Elzevir's blocks have no days.
+    NotShownToday,
+    /// `html_customizations` of one branch at a place Elzevir draws the same for every
+    /// reader, which shows only blocks for every branch.
+    BranchBlock,
     /// Location `slip`: news printed on the checkout slip.
     Slip,
     /// Another location of news and pages.
@@ -111,6 +119,8 @@ pub struct KohaContentsMigrated {
     pub news: usize,
     /// Pages written.
     pub pages: usize,
+    /// Home page blocks written.
+    pub blocks: usize,
     /// Contents an earlier switch brought, replaced.
     pub replaced: usize,
     /// Images kept now.
@@ -136,6 +146,9 @@ pub struct ContentsRead {
     pub untitled: usize,
     /// Rows whose position is not Koha's number, moved to keep Koha's order (item 20).
     pub positions_moved: usize,
+    /// Blocks without a number given a position, since Elzevir's blocks have no days to
+    /// keep Koha's order by (appearance.md, item 13).
+    pub blocks_placed: usize,
 }
 
 /// Reads the two tables into `plan.contents`, after the staff (item 20).
@@ -189,10 +202,11 @@ pub(super) fn read(rows: &BTreeMap<Table, Vec<Row>>, plan: &mut KohaPlan) {
 }
 
 impl KohaPlan {
-    /// The news and pages that come, with their texts in `language` when Koha has one
-    /// (item 21), and what was left out.
+    /// The news, pages and blocks that come, with their texts in `language` when Koha has
+    /// one (item 21), and what was left out; `today` is the library's day of the switch,
+    /// which decides the blocks Koha shows.
     #[must_use]
-    pub fn contents_batch(&self, language: &str) -> (KohaContentsBatch, ContentsRead) {
+    pub fn contents_batch(&self, language: &str, today: Date) -> (KohaContentsBatch, ContentsRead) {
         let mut read = ContentsRead::default();
         let branches: BTreeSet<&str> = self
             .branches
@@ -201,7 +215,7 @@ impl KohaPlan {
             .collect();
         let mut kept = Vec::new();
         for row in &self.contents {
-            match content(row, language, &branches, &mut read) {
+            match content(row, language, today, &branches, &mut read) {
                 Ok(content) => kept.push((content, row.number)),
                 Err(why) => {
                     let key = (row.category.clone(), row.location.clone(), why);
@@ -227,25 +241,57 @@ impl KohaPlan {
                 content
             })
             .collect();
-        (KohaContentsBatch { contents }, read)
+        let mut batch = KohaContentsBatch { contents };
+        read.blocks_placed = place_blocks(&mut batch.contents, &self.contents);
+        (batch, read)
     }
+}
+
+/// Gives each block without a position the next position of its place, in Koha's order
+/// (its number, then the latest publication, then the earliest id), so the order Koha
+/// shows survives without days; returns how many got one.
+///
+/// Koha: `Koha::AdditionalContents::search_for_display` (`ISNULL(number)`, `number`,
+/// `published_on DESC`).
+fn place_blocks(contents: &mut [KohaContent], rows: &[KohaContentRow]) -> usize {
+    let published: BTreeMap<u64, Option<Date>> =
+        rows.iter().map(|row| (row.id, row.published)).collect();
+    let mut placed = 0;
+    for place in BlockPlace::ALL {
+        let in_place = |content: &KohaContent| content.dates == ContentDates::Block(place);
+        let mut last = contents
+            .iter()
+            .filter(|content| in_place(content))
+            .filter_map(|content| content.position)
+            .map(Position::get)
+            .max()
+            .unwrap_or(0);
+        let mut unplaced: Vec<&mut KohaContent> = contents
+            .iter_mut()
+            .filter(|content| in_place(content) && content.position.is_none())
+            .collect();
+        unplaced.sort_by(|a, b| {
+            let day = |content: &KohaContent| published.get(&content.koha_id).copied().flatten();
+            day(b).cmp(&day(a)).then(a.koha_id.cmp(&b.koha_id))
+        });
+        for content in unplaced {
+            last = last.saturating_add(1).min(MAX_POSITION);
+            content.position = Position::new(i64::from(last)).ok();
+            placed += 1;
+        }
+    }
+    placed
 }
 
 /// One row as a content, or why it does not come.
 fn content(
     row: &KohaContentRow,
     language: &str,
+    today: Date,
     branches: &BTreeSet<&str>,
     read: &mut ContentsRead,
 ) -> Result<KohaContent, ContentLeftover> {
-    let audience = audience(row)?;
-    let dates = match row.category.as_str() {
-        "news" => {
-            let published = row.published.ok_or(ContentLeftover::NeverShown)?;
-            ContentDates::news(published, row.expires).map_err(|_| ContentLeftover::NeverShown)?
-        }
-        _ => ContentDates::Page,
-    };
+    let (dates, audience) = kind(row, today)?;
     if row
         .branch
         .as_deref()
@@ -292,13 +338,45 @@ fn content(
     })
 }
 
-/// Where a row shows, or why it does not come.
-fn audience(row: &KohaContentRow) -> Result<ContentAudience, ContentLeftover> {
+/// What a row becomes and where it shows, or why it does not come.
+fn kind(
+    row: &KohaContentRow,
+    today: Date,
+) -> Result<(ContentDates, ContentAudience), ContentLeftover> {
     match row.category.as_str() {
-        "news" | "pages" => {}
-        "html_customizations" => return Err(ContentLeftover::Appearance),
-        _ => return Err(ContentLeftover::Category),
+        "news" => {
+            let audience = audience(row)?;
+            let published = row.published.ok_or(ContentLeftover::NeverShown)?;
+            let dates = ContentDates::news(published, row.expires)
+                .map_err(|_| ContentLeftover::NeverShown)?;
+            Ok((dates, audience))
+        }
+        "pages" => Ok((ContentDates::Page, audience(row)?)),
+        "html_customizations" => {
+            let place = BlockPlace::from_koha(&row.location).ok_or(ContentLeftover::NoPlace)?;
+            if !shown_on(row, today) {
+                return Err(ContentLeftover::NotShownToday);
+            }
+            place
+                .takes(row.branch.is_some())
+                .map_err(|_| ContentLeftover::BranchBlock)?;
+            Ok((ContentDates::Block(place), place.audience()))
+        }
+        _ => Err(ContentLeftover::Category),
     }
+}
+
+/// Whether Koha shows an HTML customization on `today`: published on or before it, and
+/// not expired before it.
+///
+/// Koha: `Koha::AdditionalContents::get_public_query_search_params`
+fn shown_on(row: &KohaContentRow, today: Date) -> bool {
+    row.published.is_some_and(|published| published <= today)
+        && row.expires.is_none_or(|expires| expires >= today)
+}
+
+/// Where a news item or page shows, or why it does not come.
+fn audience(row: &KohaContentRow) -> Result<ContentAudience, ContentLeftover> {
     match row.location.as_str() {
         "staff_only" => Ok(ContentAudience::Staff),
         "opac_only" => Ok(ContentAudience::Opac),

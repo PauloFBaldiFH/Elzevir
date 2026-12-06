@@ -21,7 +21,16 @@ pub struct AdvancedPanel {
     /// The filter groups with their values and counts.
     pub groups: Vec<PanelGroup>,
     /// Filters of facets the panel has no group for, kept as hidden fields.
-    pub hidden: Vec<(String, String)>,
+    pub hidden: Vec<KeptFilter>,
+    /// The most rows a search has, for the script's "+ Add row".
+    pub max_rows: usize,
+    /// The fields searched by words, space separated, for the script's chip labels.
+    pub word_fields: String,
+    /// The fields offering "Starts with", space separated.
+    pub start_fields: String,
+    /// The script's message templates as `data-` attribute names and texts, with
+    /// `{text}` or `{year}` where the value goes (item 15).
+    pub labels: Vec<(&'static str, String)>,
     /// The range's start as typed back, empty when open.
     pub year_from: String,
     /// The range's end as typed back, empty when open.
@@ -49,6 +58,38 @@ impl AdvancedPanel {
             )
         })
     }
+}
+
+impl AdvancedPanel {
+    /// The phone sheet's button: "Show 8 families" (item 18).
+    #[must_use]
+    pub fn show_text(&self, t: &I18n) -> Option<String> {
+        self.families.map(|families| {
+            t.get_numbers(
+                "advanced-show",
+                &[("count", u64::try_from(families).unwrap_or(u64::MAX))],
+            )
+        })
+    }
+}
+
+impl PanelGroup {
+    /// How many of its values are chosen, for its badge on the phone (item 18).
+    #[must_use]
+    pub fn chosen(&self) -> usize {
+        self.options.iter().filter(|option| option.checked).count()
+    }
+}
+
+/// A filter the panel keeps without a group, named for its chip.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptFilter {
+    /// The parameter name.
+    pub name: String,
+    /// The parameter value, `facet:value`.
+    pub value: String,
+    /// The chip's text: the facet's title and the value's name.
+    pub label: String,
 }
 
 /// One option of a select: its value and the message key of its label.
@@ -90,8 +131,10 @@ pub struct PanelGroup {
     pub name: &'static str,
     /// The message key of its title.
     pub title_key: &'static str,
-    /// Its values.
+    /// The values shown: those with most families and the chosen ones.
     pub options: Vec<PanelOption>,
+    /// The other values counted, in a list with a filter box.
+    pub more: Vec<PanelOption>,
 }
 
 /// One value of a group.

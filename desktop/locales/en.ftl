@@ -1,7 +1,7 @@
 # Text of the desktop window itself. The panel and the web interface have
 # their own translations.
 gear-show-panel = Show the panel
-gear-show-catalog = Show the catalog
+gear-show-catalog = Show the catalog (F12)
 error-missing-program = The elzevir program was not found. Set ELZEVIR_BIN or put it next to this program.
 error-already-open = The panel is already open.
 error-not-open = The panel is not open.
@@ -21,3 +21,11 @@ menu-print = Print
 menu-close = Close
 error-open = The system could not open it: { $reason }
 error-forgotten = This file is no longer listed. Look for it in the download folder.
+close-question = The server keeps the catalog and the staff interface open for everyone. Keep it running?
+close-keep = Keep it and close
+close-stop = Stop it and close
+close-cancel = Cancel
+close-stopping = Stopping the server…
+error-stop = The server did not stop: { $reason }
+error-clipboard = The clipboard is unavailable: { $reason }
+error-stop-timeout = The server did not answer in a minute. It may still be stopping; check the panel before closing again.

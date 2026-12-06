@@ -1,0 +1,135 @@
+name: Desktop packages
+
+# Installers for the desktop window (desktop-app.md, "Packages"). Each one
+# carries the same static elzevir program as the release, built here from the
+# same commit. Building elzevir in release mode takes a while, so pull requests
+# run this only when they touch the packaging itself. The release workflow calls
+# it with `release: true` to sign the update files and attach everything.
+on:
+  workflow_call:
+    inputs:
+      release:
+        description: Sign the update files with the updater key, as for a release.
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ["desktop/**", ".github/workflows/desktop-bundle.yml", "rust-toolchain.toml"]
+  pull_request:
+    paths:
+      - "desktop/tauri.conf.json"
+      - "desktop/bundle/**"
+      - "desktop/icons/**"
+      - "desktop/scripts/**"
+      - ".github/workflows/desktop-bundle.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  TAURI_CLI: "@tauri-apps/cli@2.13.0"
+
+jobs:
+  bundle:
+    name: packages (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # glibc 2.35, so the window also runs on Ubuntu 22.04; the sidecar is static.
+          - { name: linux-x86_64, os: ubuntu-22.04, sidecar: x86_64-unknown-linux-musl, config: linux, bundles: "deb,appimage" }
+          - { name: windows-x86_64, os: windows-2025, sidecar: x86_64-pc-windows-msvc, config: windows, bundles: nsis }
+          - { name: macos-aarch64, os: macos-15, sidecar: aarch64-apple-darwin, config: macos, bundles: dmg }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the pinned toolchain and the sidecar target
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustup target add '${{ matrix.sidecar }}'
+      - name: Install WebKitGTK, the musl compiler and the AppImage tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libwebkit2gtk-4.1-dev libsoup-3.0-dev librsvg2-dev libxdo-dev libayatana-appindicator3-dev musl-tools patchelf file
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bundle-${{ matrix.sidecar }}
+          workspaces: |
+            . -> target
+            desktop -> target
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check that the window has the release version
+        if: inputs.release
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          window="$(node -p "require('./desktop/tauri.conf.json').version")"
+          crate="$(sed -n 's/^version = "\([0-9][^"]*\)"/\1/p' desktop/Cargo.toml | head -n 1)"
+          test "v$window" = "$RELEASE_TAG"
+          test "v$crate" = "$RELEASE_TAG"
+      - name: Build the elzevir sidecar
+        shell: bash
+        env:
+          CC_x86_64_unknown_linux_musl: musl-gcc
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: musl-gcc
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static' || '' }}
+        run: desktop/scripts/sidecar.sh '${{ matrix.sidecar }}'
+      - name: Build the installers
+        working-directory: desktop
+        shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ inputs.release && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ inputs.release && secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD || '' }}
+        run: |
+          configs=(--config 'bundle/${{ matrix.config }}.json')
+          if [[ '${{ inputs.release }}' == true ]]; then
+            # Without the key, a release still ships installers; installed
+            # windows just never see it as an update.
+            if [[ -n $TAURI_SIGNING_PRIVATE_KEY ]]; then
+              configs+=(--config bundle/updates.json)
+            else
+              echo '::warning::TAURI_SIGNING_PRIVATE_KEY is not set: no update files for this release.'
+            fi
+          fi
+          npx --yes "$TAURI_CLI" build --ci "${configs[@]}" --bundles '${{ matrix.bundles }}'
+      - name: Check that the sidecar and its update marker are inside
+        shell: bash
+        working-directory: desktop/target/release/bundle
+        run: |
+          case '${{ runner.os }}' in
+            Linux)
+              contents=$(dpkg-deb --contents deb/*.deb)
+              grep -E ' (\./)?usr/bin/elzevir$' <<<"$contents"
+              grep -E ' (\./)?usr/bin/\.elzevir-no-self-update$' <<<"$contents"
+              grep -E ' (\./)?usr/share/doc/elzevir/copyright$' <<<"$contents"
+              ls appimage/*.AppImage
+              ;;
+            macOS)
+              test -x macos/Elzevir.app/Contents/MacOS/elzevir
+              test -f macos/Elzevir.app/Contents/Resources/LICENSE
+              ls dmg/*.dmg
+              ;;
+            Windows)
+              ls nsis/*-setup.exe
+              ;;
+          esac
+      - name: Gather the files a release attaches
+        shell: bash
+        run: desktop/scripts/collect.sh desktop/dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: elzevir-desktop-${{ matrix.name }}
+          path: desktop/dist/*
+          if-no-files-found: error

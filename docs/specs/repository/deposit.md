@@ -191,19 +191,36 @@ versions, audit, backup and the publication rules do not change.
    and its label is the collection's name, so two collections with the same
    name stay apart. Counts follow the facet rules ([facets](../catalog/facets.md),
    items 2 to 4). The facet is not offered in the Catalog scope.
+   On the OPAC it is a menu in the strip above the results, and the chosen
+   collection is a chip whose × drops it. The OPAC reads one
+   `f=digital_collection:…` value, the last, and only in the Repository scope;
+   other `f` values are ignored there. A chosen collection deleted since keeps
+   the facet's name as its label. The REST API keeps the Catalog scope.
 7. **Results.** A result with a published deposit carries a "Digital" badge
-   with the icon of its primary file's format, in both scopes.
+   with the icon of its primary file's format, in both scopes. The format
+   groups are those of the `file_format` filter, each shown with the icon of
+   an RDA content type: PDF and text documents as text, images as still image,
+   audio, video as moving image, spreadsheets as dataset, and other files with
+   the online carrier icon. The badge is read from SQLite with the page's
+   results, so a withdrawal removes it before the index catches up.
 8. **Old address.** `GET /repository?q=&collection=` answers 308 with
    `/search?escopo=repositorios&q=…&f=digital_collection:…`. An invalid
    collection ID is dropped from the redirect. `page` is kept.
 9. **Record page.** `/record/{id}` gains a "Digital files" block after the
-   item table. It lists the current public files of a published deposit:
+   family canvas. It lists the current public files of a published deposit:
    label, role (primary first, then supplements in their order), format, size,
    and the actions "View" (item 13) and "Download". Labels and administrative
-   files never appear. Like the item table, the block is read on each request
+   files never appear. Like the copies, the block is read on each request
    and is never part of the body cached by record version
    ([OPAC search and record](../opac/search-and-record.md), item 9), because a
-   deposit changes without changing the Instance.
+   deposit changes without changing the Instance. Within each role, files
+   come by label until their positions can be edited (part g). Sizes are shown
+   in bytes below 1 KB, then in KB, MB or GB (powers of 1,024) with one
+   decimal. The block's heading carries the permanent link to the deposit page
+   (item 10). A published deposit with no listable file, such as one whose
+   object is missing, shows the block with "No files are currently available
+   for download." When the repository's metadata cannot be read, the record
+   is shown without the block.
 10. **Stable deposit page.** `/repository/{deposit}` remains the stable
     address that citations and OAI-PMH give. It shows the record body of its
     Instance with the "Digital files" block, in the OPAC layout. It keeps the
@@ -228,8 +245,9 @@ versions, audit, backup and the publication rules do not change.
     type is `application/pdf`, `image/png`, `image/jpeg`, `image/gif` or
     `image/webp`. The answer uses `Content-Disposition: inline` and
     `X-Content-Type-Options: nosniff`. An image also gets
-    `Content-Security-Policy: sandbox; default-src 'none'`. A PDF gets no
-    `sandbox` directive, because a sandboxed document can stop the browser's
+    `Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'`,
+    which replaces the policy every page carries. A PDF keeps that policy and
+    gets no `sandbox` directive, because a sandboxed document can stop the browser's
     PDF viewer; the browser test of part e opens one in Chromium and Firefox.
     Any other type is sent as an attachment, as before. Koha also opens PDF
     files inline and sends the rest as attachments

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! News and pages in the store (docs/specs/interface/news-and-pages.md, items 1 to 7).
+//! News, pages and blocks in the store (docs/specs/interface/news-and-pages.md, items 1 to
+//! 7; appearance.md, items 10 and 11).
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -9,9 +10,9 @@
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::contents::{
-    ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError, ContentId,
-    ContentLibrary, ContentOutput, ContentReader, ContentRefusal, ContentText, ContentTitle,
-    MAX_CONTENTS, Position,
+    BlockPlace, ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError,
+    ContentId, ContentLibrary, ContentOutput, ContentReader, ContentRefusal, ContentText,
+    ContentTitle, MAX_CONTENTS, Position,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::BranchId;
@@ -279,4 +280,87 @@ fn each_reader_sees_its_audience_its_branch_and_what_is_published() {
         patron: Some(PatronId(999)),
     };
     assert_eq!(titles(&store, gone, 5), ["Recesso", "Regras"]);
+}
+
+fn block_titles(store: &ElzevirStore, place: BlockPlace, patron: Option<PatronId>) -> Vec<String> {
+    store
+        .blocks(place, patron)
+        .unwrap()
+        .into_iter()
+        .map(|content| content.draft.title.as_str().to_owned())
+        .collect()
+}
+
+#[test]
+fn a_block_shows_only_in_its_place_with_its_place_s_branches() {
+    let (_dir, store, db) = institution();
+    let central = branch(&store, "Biblioteca Central");
+    let district = branch(&store, "Biblioteca do Bairro");
+    let block = |title, place| draft(title, ContentDates::Block(place));
+    create(&store, block("Boas-vindas", BlockPlace::OpacHome)).unwrap();
+    let mut local = block("Feira", BlockPlace::OpacHome);
+    local.branch = Some(district);
+    create(&store, local).unwrap();
+    let mut first = block("Primeiro", BlockPlace::OpacHome);
+    first.position = Some(Position::new(1).unwrap());
+    create(&store, first).unwrap();
+    // The form's audience does not matter: the place decides it.
+    let mut footer = block("Endereço", BlockPlace::OpacFooter);
+    footer.audience = ContentAudience::Staff;
+    let footer = create(&store, footer).unwrap();
+    let mut staff = block("Plantão", BlockPlace::StaffHome);
+    staff.branch = Some(central);
+    create(&store, staff).unwrap();
+
+    assert_eq!(
+        block_titles(&store, BlockPlace::OpacHome, None),
+        ["Primeiro", "Boas-vindas"]
+    );
+    // A branch's block is for its patrons (edge case 10).
+    assert_eq!(
+        block_titles(&store, BlockPlace::OpacHome, Some(patron(&db, district))),
+        ["Primeiro", "Boas-vindas", "Feira"]
+    );
+    assert_eq!(
+        block_titles(&store, BlockPlace::OpacHome, Some(patron(&db, central))),
+        ["Primeiro", "Boas-vindas"]
+    );
+    // The staff home shows every branch's blocks.
+    assert_eq!(
+        block_titles(&store, BlockPlace::StaffHome, None),
+        ["Plantão"]
+    );
+    assert_eq!(
+        block_titles(&store, BlockPlace::OpacFooter, None),
+        ["Endereço"]
+    );
+    assert!(block_titles(&store, BlockPlace::StaffSignIn, None).is_empty());
+    let stored = store.content(footer).unwrap().unwrap();
+    assert_eq!(stored.draft.audience, ContentAudience::Opac);
+    assert_eq!(
+        stored.draft.dates,
+        ContentDates::Block(BlockPlace::OpacFooter)
+    );
+    // Blocks are never news or pages, on either side.
+    assert!(titles(&store, ContentReader::Opac { patron: None }, 5).is_empty());
+    assert!(titles(&store, ContentReader::Staff, 5).is_empty());
+}
+
+#[test]
+fn the_database_refuses_a_block_without_its_place_or_on_the_wrong_side() {
+    let (_dir, _store, db) = institution();
+    for (kind, audience, place) in [
+        ("block", "opac", None),
+        ("page", "opac", Some("opac_home")),
+        ("block", "opac", Some("staff_home")),
+        ("block", "both", Some("opac_footer")),
+        ("block", "opac", Some("sidebar")),
+    ] {
+        let inserted = db.execute(
+            "INSERT INTO contents (kind, title, body, audience, place, updated_at)
+             VALUES (?1, 't', 'x', ?2, ?3, 0)",
+            rusqlite::params![kind, audience, place],
+        );
+        assert!(inserted.is_err(), "{kind} {audience} {place:?}");
+    }
 }

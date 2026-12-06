@@ -8,6 +8,7 @@
 mod access;
 mod advanced_panel;
 mod api;
+mod appearance;
 mod assets;
 mod authorities;
 mod authority_station;
@@ -26,6 +27,7 @@ mod contents;
 mod contents_shown;
 mod creating;
 mod credit_receipt;
+mod delivery;
 mod described;
 mod detail_lines;
 mod draft_station;
@@ -83,7 +85,6 @@ mod report_download;
 mod report_studio;
 mod reports;
 mod repository;
-mod repository_discovery;
 mod repository_staff;
 mod security;
 mod session;
@@ -204,6 +205,7 @@ pub struct AppState {
     registration: Option<Arc<patron_registration::Registration>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
+    appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
@@ -264,6 +266,7 @@ impl AppState {
             registration: None,
             board: None,
             contents: None,
+            appearance: None,
             staff_profiles: None,
             pending: None,
             accounts: None,
@@ -307,6 +310,7 @@ impl AppState {
         port: Arc<dyn elzevir_app::repository::PublicRepository>,
     ) -> Self {
         self.repository = Some(repository::Access::new(port));
+        self.inner.i18n.set_repository(true);
         self
     }
     /// Connects the prepared imports for this institution.
@@ -439,7 +443,21 @@ impl AppState {
         mut self,
         contents: Arc<dyn elzevir_app::contents::ContentLibrary>,
     ) -> Self {
+        contents_shown::load_site_blocks(&self.inner.i18n, &*contents);
         self.contents = Some(contents);
+        self
+    }
+
+    /// Connects the library's appearance (docs/specs/interface/appearance.md) and shows it
+    /// on every page from now on. Without it the pages show Elzevir's brand and the
+    /// appearance page answers 404.
+    #[must_use]
+    pub fn with_appearance(
+        mut self,
+        appearance: Arc<dyn elzevir_app::appearance::AppearanceSettings>,
+    ) -> Self {
+        appearance::refresh(&self, &*appearance);
+        self.appearance = Some(appearance);
         self
     }
 
@@ -552,6 +570,7 @@ pub fn router(state: AppState) -> Router {
         .route("/equipe/busca", get(staff_bar::search))
         .route("/equipe", get(staff::home))
         .route("/equipe/acervo", get(catalog::catalog))
+        .route("/equipe/acervo/contagem", get(advanced_panel::count))
         .merge(report_studio::routes())
         .route("/equipe/leitores", get(patrons::search))
         .route("/equipe/leitores/carteirinhas", get(patron_cards::print))
@@ -627,6 +646,7 @@ pub fn router(state: AppState) -> Router {
         .merge(block_routes())
         .merge(board_routes())
         .merge(content_routes())
+        .merge(appearance_routes())
         .merge(patron_routes())
         .merge(admin_routes())
         .merge(authority_routes())
@@ -745,6 +765,25 @@ fn board_routes() -> Router<AppState> {
         .route("/equipe/mural/{id}/remover", post(board::remove_note))
 }
 
+/// The appearance page (docs/specs/interface/appearance.md, item 6).
+fn appearance_routes() -> Router<AppState> {
+    Router::new()
+        .route(
+            "/equipe/admin/aparencia",
+            get(appearance::form).post(appearance::save),
+        )
+        .route(
+            "/equipe/admin/aparencia/logo",
+            post(appearance::send_logo).layer(axum::extract::DefaultBodyLimit::max(
+                appearance::MAX_LOGO_UPLOAD,
+            )),
+        )
+        .route(
+            "/equipe/admin/aparencia/logo/remover",
+            post(appearance::remove_logo),
+        )
+}
+
 /// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8).
 fn content_routes() -> Router<AppState> {
     Router::new()
@@ -842,6 +881,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/htmx.min.js", get(assets::htmx))
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
+        .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))

@@ -86,6 +86,42 @@ pub(crate) fn run(
     Ok(())
 }
 
+/// What [`prepare_package`] did: whether a server was stopped and where the
+/// backup went (none without an institution).
+pub(crate) struct PackagePrepared {
+    pub stopped: bool,
+    pub backup: Option<PathBuf>,
+}
+
+/// Readies the personal institution for a package that is about to replace
+/// this program (the desktop window's update): stops the background server and
+/// takes an authenticated backup, the steps `update` takes before it swaps the
+/// program. Starting the new version is left to the package. Without an
+/// institution there is nothing to keep.
+pub(crate) fn prepare_package(
+    executable: &Path,
+    directory: &Path,
+) -> Result<PackagePrepared, String> {
+    match std::fs::symlink_metadata(directory.join("elzevir.db")) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(PackagePrepared {
+                stopped: false,
+                backup: None,
+            });
+        }
+        _ => {}
+    }
+    let config = directory.join(crate::first_use::CONFIG);
+    let settings = require_personal(executable, directory, &config)?;
+    let stopped = crate::background::stop(directory)?;
+    let _data = crate::backup_cli::lock(directory)?;
+    let backup = crate::update::backup_stopped(directory, &settings)?;
+    Ok(PackagePrepared {
+        stopped,
+        backup: Some(backup),
+    })
+}
+
 pub(crate) fn execute(
     directory: &Path,
     config: &Path,
@@ -309,6 +345,32 @@ mod tests {
             .unwrap()
             .unwrap()
             .path();
+        assert!(crate::backup_archive::extract(&backup, &data.join("backup.key")).is_ok());
+        let stored = crate::open_store(&data).unwrap();
+        assert_eq!(stored.store.digest().unwrap(), digest);
+        stored.store.shutdown().unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_package_update_is_prepared_with_an_authenticated_backup() {
+        let root = tempfile::tempdir().unwrap();
+        let data = root.path().join("data");
+        let program = root.path().join("elzevir");
+        std::fs::write(&program, b"program").unwrap();
+        let nothing = super::prepare_package(&program, &data).unwrap();
+        assert!(!nothing.stopped);
+        assert!(nothing.backup.is_none());
+        let digest = {
+            let setup = crate::open_store(&data).unwrap();
+            let digest = setup.store.digest().unwrap();
+            setup.store.shutdown().unwrap();
+            digest
+        };
+        let prepared = super::prepare_package(&program, &data).unwrap();
+        assert!(!prepared.stopped);
+        let backup = prepared.backup.unwrap();
+        assert!(backup.starts_with(data.join("backups")));
         assert!(crate::backup_archive::extract(&backup, &data.join("backup.key")).is_ok());
         let stored = crate::open_store(&data).unwrap();
         assert_eq!(stored.store.digest().unwrap(), digest);

@@ -22,7 +22,7 @@ pub(crate) fn add(
     image: &ImageBytes,
     author: Option<StaffId>,
     at: Timestamp,
-) -> Result<ContentOutput, CommandFailed<WriteRefusal>> {
+) -> Result<ImageId, CommandFailed<WriteRefusal>> {
     let kept: Option<i64> = connection
         .query_row(
             "SELECT id FROM content_images WHERE sha256 = ?1",
@@ -32,7 +32,7 @@ pub(crate) fn add(
         .optional()
         .map_err(StoreError::from)?;
     if let Some(id) = kept {
-        return Ok(ContentOutput::Image(ImageId(id)));
+        return Ok(ImageId(id));
     }
     let count: i64 = connection
         .query_row("SELECT count(*) FROM content_images", [], |row| row.get(0))
@@ -55,9 +55,7 @@ pub(crate) fn add(
             ],
         )
         .map_err(StoreError::from)?;
-    Ok(ContentOutput::Image(ImageId(
-        connection.last_insert_rowid(),
-    )))
+    Ok(ImageId(connection.last_insert_rowid()))
 }
 
 /// Removes the images uploaded before `before` that no text mentions (item 19).
@@ -65,7 +63,11 @@ pub(crate) fn forget(
     connection: &Connection,
     before: Timestamp,
 ) -> Result<ContentOutput, CommandFailed<WriteRefusal>> {
-    let mut mentioned = BTreeSet::new();
+    // The logo is kept whatever the texts mention (appearance.md, item 4).
+    let mut mentioned: BTreeSet<ImageId> = crate::appearance::logo(connection)
+        .map_err(StoreError::from)?
+        .into_iter()
+        .collect();
     {
         let mut bodies = connection
             .prepare("SELECT body FROM contents")

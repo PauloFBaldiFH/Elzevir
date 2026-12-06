@@ -44,6 +44,10 @@ fn transaction(backend: &impl Backend) -> Result<(), String> {
 }
 
 #[derive(clap::Args)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "independent command-line switches; clap rejects the combinations that conflict"
+)]
 pub(crate) struct Args {
     #[arg(long)]
     config: Option<PathBuf>,
@@ -64,8 +68,43 @@ pub(crate) struct Args {
     confirm_update: bool,
     #[arg(long)]
     wait: bool,
+    /// Print the newest release offered to this version as JSON and change
+    /// nothing; allowed where self-update is disabled (the desktop window).
+    #[arg(
+        long,
+        conflicts_with_all = ["config", "data_dir", "package", "dry_run", "confirm_update", "wait", "version"]
+    )]
+    check: bool,
+    /// Stop the personal server and take a verified backup because a package
+    /// is about to replace this program; prints JSON. For the desktop window.
+    #[arg(
+        long,
+        conflicts_with_all = ["config", "package", "dry_run", "confirm_update", "wait", "version", "check"]
+    )]
+    prepare_package: bool,
 }
 pub(crate) fn run(args: Args, no_self_update: bool) -> Result<(), String> {
+    if args.check {
+        let offered = crate::release::offered(&crate::release::Metadata)?;
+        let report = check_report(
+            offered.map(|release| release.tag_name).as_deref(),
+            env!("CARGO_PKG_VERSION"),
+        );
+        println!("{report}");
+        return Ok(());
+    }
+    if args.prepare_package {
+        let executable = std::env::current_exe()
+            .and_then(|path| path.canonicalize())
+            .map_err(|_| "update executable unavailable")?;
+        let directory = args.data_dir.map_or_else(crate::first_use::data_dir, Ok)?;
+        let prepared = crate::personal_update::prepare_package(&executable, &directory)?;
+        println!(
+            "{}",
+            serde_json::json!({"schema": 1, "stopped": prepared.stopped, "backup": prepared.backup})
+        );
+        return Ok(());
+    }
     let executable = std::env::current_exe()
         .and_then(|path| path.canonicalize())
         .map_err(|_| "update executable unavailable")?;
@@ -115,6 +154,13 @@ pub(crate) fn run(args: Args, no_self_update: bool) -> Result<(), String> {
         crate::host_jobs::wait(&directory, &id)?;
     }
     Ok(())
+}
+
+/// The `update --check` report: the running version, the newest release
+/// offered to it (if any) and whether that release is newer.
+fn check_report(latest: Option<&str>, running: &str) -> serde_json::Value {
+    let newer = latest.is_some_and(|tag| crate::personal_update::newer(tag, running));
+    serde_json::json!({"schema": 1, "current": running, "latest": latest, "newer": newer})
 }
 
 struct Prepared {
@@ -485,6 +531,66 @@ fn backup(directory: &Path, config: &Path, stopped: bool) -> Result<PathBuf, Str
 mod tests {
     use super::*;
     use std::cell::RefCell;
+
+    #[test]
+    fn check_reports_whether_the_offered_release_is_newer() {
+        let newer = check_report(Some("v0.1.0-alpha.3"), "0.1.0-alpha.2");
+        assert_eq!(
+            newer,
+            serde_json::json!({"schema": 1, "current": "0.1.0-alpha.2", "latest": "v0.1.0-alpha.3", "newer": true})
+        );
+        assert_eq!(
+            check_report(Some("v0.1.0-alpha.2"), "0.1.0-alpha.2")["newer"],
+            false
+        );
+        assert_eq!(
+            check_report(Some("v0.1.0-alpha.1"), "0.1.0-alpha.2")["newer"],
+            false
+        );
+        let none = check_report(None, "0.1.0");
+        assert_eq!(none["latest"], serde_json::Value::Null);
+        assert_eq!(none["newer"], false);
+    }
+
+    #[test]
+    fn package_switches_refuse_the_options_of_a_self_update() {
+        use clap::Parser as _;
+        #[derive(clap::Parser)]
+        struct Line {
+            #[command(flatten)]
+            args: Args,
+        }
+        assert!(
+            Line::try_parse_from(["update", "--check"])
+                .unwrap()
+                .args
+                .check
+        );
+        for option in [
+            ["--config", "elzevir.toml"].as_slice(),
+            &["--data-dir", "data"],
+            &["--version", "v1.2.3"],
+            &["--dry-run"],
+            &["--confirm-update"],
+            &["--wait"],
+        ] {
+            let line = ["update", "--check"].iter().chain(option);
+            assert!(Line::try_parse_from(line).is_err(), "{option:?}");
+        }
+        let prepare = Line::try_parse_from(["update", "--prepare-package", "--data-dir", "data"]);
+        assert!(prepare.unwrap().args.prepare_package);
+        for option in [
+            ["--check"].as_slice(),
+            &["--config", "elzevir.toml"],
+            &["--version", "v1.2.3"],
+            &["--dry-run"],
+            &["--confirm-update"],
+            &["--wait"],
+        ] {
+            let line = ["update", "--prepare-package"].iter().chain(option);
+            assert!(Line::try_parse_from(line).is_err(), "{option:?}");
+        }
+    }
     struct Fake {
         calls: RefCell<Vec<&'static str>>,
         fail: &'static str,

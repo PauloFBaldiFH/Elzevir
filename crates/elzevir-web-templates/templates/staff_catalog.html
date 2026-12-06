@@ -1,17 +1,13 @@
 {% extends "staff_base.html" %}
 {% block title %}{{ t.get("staff-catalog-title") }}{% endblock %}
-{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script><script type="module" src="/static/elzevir-card.js"></script>{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-catalog.js"></script><script type="module" src="/static/elzevir-card.js"></script><script type="module" src="/static/elzevir-advanced.js"></script>{% endblock %}
+{# The header bar is the catalog's only text box: row 1 of the advanced search, carrying the rest of it (docs/specs/catalog/advanced-search.md, item 12). #}
+{% block bar_state %}{{ self.bar_state() }}{% endblock %}
+{% block bar_query %} value="{{ query }}"{% endblock %}
+{% block bar_kept %}{% if let Some(strip) = strip %}{% for (name, value) in strip.kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endif %}{% endblock %}
 {% block content %}
 <div class="wide catalog" data-csrf="{{ csrf }}" data-zoom="{{ zoom }}" data-zoom-screen="catalog">
 <div class="catalog-bar">
-  <form class="search catalog-search" action="/equipe/acervo" method="get" role="search"
-        hx-get="/equipe/acervo" hx-target="#families" hx-select="#families" hx-swap="outerHTML" hx-push-url="true">
-    <label class="visually-hidden" for="q">{{ t.get("staff-catalog-search-label") }}</label>
-    <input id="q" name="q" type="search" value="{{ query }}" maxlength="256" autofocus
-           placeholder="{{ t.get("staff-catalog-search-placeholder") }}">
-    {% if let Some(strip) = strip %}{% for (name, value) in strip.kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endif %}
-    <button type="submit">{{ t.get("staff-catalog-search-button") }}</button>
-  </form>
   {% if can_catalogue %}<button type="button" class="new-family" data-action="new-family" aria-keyshortcuts="N">+ {{ t.get("new-family") }} <kbd>{{ t.get("new-family-hint") }}</kbd></button>{% endif %}
   <div class="column-toggles" role="group" aria-label="{{ t.get("staff-catalog-columns") }}">
     <button type="button" class="toggle" data-toggle="auth" aria-pressed="true" hidden>{{ t.get("staff-column-authorities") }}</button>
@@ -92,10 +88,13 @@
       </ul>
     </details>
     {% endfor %}
+    <span class="facet-chips">
     {% for filter in strip.active %}
     <a class="chip chip-filter" href="{{ filter.remove_url }}" title="{{ t.get("facet-remove") }}">{{ t.get(filter.facet_key) }}: {{ filter.label }} <span aria-hidden="true">×</span></a>
     {% endfor %}
     {% if let Some(clear) = strip.clear_url %}<a class="facet-clear" href="{{ clear }}">{{ t.get("facet-clear") }}</a>{% endif %}
+    </span>
+    {% if strip.panel.is_some() %}<span class="advanced-stale" role="status" hidden>{{ t.get("advanced-stale") }} <button type="submit" form="advanced-form">{{ t.get("advanced-search") }}</button></span>{% endif %}
   </div>
   {% endif %}
   {% if list_empty() %}<p class="muted count">{{ t.get("list-empty") }}</p>{% endif %}

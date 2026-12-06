@@ -343,7 +343,7 @@ document.addEventListener("keydown", (event) => {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || typing(event.target)) return;
   if (event.key === "/") {
     event.preventDefault();
-    document.getElementById("q")?.focus();
+    document.getElementById("bar-query")?.focus();
     return;
   }
   // N creates (criacao.md, item 14), where the screen offers it.

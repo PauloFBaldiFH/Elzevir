@@ -4,50 +4,10 @@
 //! Templates never contain interface text: every string comes from Fluent through [`I18n`]
 //! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
-/// One authorized public result with navigable collection identities.
-pub struct DiscoveryResult {
-    /// Bibliographic title.
-    pub title: String,
-    /// Canonical deposit identifier.
-    pub id: String,
-    /// Collection identifiers and display names.
-    pub collections: Vec<(String, String)>,
-}
-
-/// Search form and results for the institutional repository.
-#[derive(askama::Template)]
-#[template(path = "repository_search.html")]
-pub struct RepositorySearch<'a> {
-    /// Localized messages.
-    pub t: &'a I18n,
-    /// Current search text.
-    pub query: String,
-    /// Active collection filter.
-    pub selected: Option<String>,
-    /// Same search across collections.
-    pub clear_url: String,
-    /// Confirmed public hits.
-    pub rows: Vec<DiscoveryResult>,
-    /// Previous page.
-    pub previous: Option<String>,
-    /// Next page.
-    pub next: Option<String>,
-}
-
-/// Public digital deposit and its authorized file links.
-#[derive(askama::Template)]
-#[template(path = "repository.html")]
-pub struct RepositoryPage<'a> {
-    /// Localized interface text.
-    pub t: &'a I18n,
-    /// Bibliographic record identifier.
-    pub instance: i64,
-    /// Escaped labels and canonical version URLs.
-    pub files: Vec<(String, String)>,
-}
 mod advanced_panel;
 mod staff_repository;
 pub use staff_repository::{StaffDeposit, StaffDepositFile};
+mod appearance;
 mod board;
 mod contents;
 mod due_notices;
@@ -80,7 +40,10 @@ mod staff_registries;
 mod staff_reports;
 mod staff_transfers;
 
-pub use advanced_panel::{AdvancedPanel, PanelChoice, PanelGroup, PanelOption, PanelRow};
+pub use advanced_panel::{
+    AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow,
+};
+pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
     ContentChoice, ContentPreview, ContentRow, NewsCard, OpacContentPage, OpacNewsList, PageLink,
@@ -95,7 +58,7 @@ pub use opac_account::{
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
-pub use staff_bar::{BarLink, BarScope, ScopeKind, StaffBar};
+pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
@@ -158,6 +121,9 @@ pub use staff_reports::{
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 
+use std::sync::RwLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use askama::Template;
 use fluent_bundle::concurrent::FluentBundle;
 use fluent_bundle::{FluentResource, FluentValue};
@@ -167,10 +133,53 @@ use unic_langid::{LanguageIdentifier, langid};
 const EN_MESSAGES: &str = include_str!("../locales/en/main.ftl");
 const PT_BR_MAIN: &str = include_str!("../locales/pt-BR/main.ftl");
 
-/// Interface texts for one language.
+/// Interface texts for one language, and the library's brand they are shown under.
 pub struct I18n {
     lang: LanguageIdentifier,
     bundle: FluentBundle<FluentResource>,
+    // Every page already receives the texts; the brand, one per institution like its
+    // language, travels with them rather than through each page's own fields.
+    brand: RwLock<Brand>,
+    // The blocks drawn the same for every reader, read on every page like the brand.
+    site_blocks: RwLock<SiteBlocks>,
+    // Whether the institution has the repository, which adds the Repository scope to the
+    // OPAC bar on every page (docs/specs/repository/deposit.md, stage 5, item 4).
+    repository: AtomicBool,
+}
+
+/// The home page blocks drawn the same for every reader, as safe HTML from
+/// [`markdown_html`], in display order (docs/specs/interface/appearance.md, items 10 and
+/// 11).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SiteBlocks {
+    /// The foot of every OPAC page.
+    pub opac_footer: Vec<String>,
+    /// The OPAC's patron sign-in panel.
+    pub opac_sign_in: Vec<String>,
+    /// The staff sign-in page.
+    pub staff_sign_in: Vec<String>,
+}
+
+/// What the library shows of itself on every page
+/// (docs/specs/interface/appearance.md, item 2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Brand {
+    /// The library's name, if set.
+    pub name: Option<String>,
+    /// The logo's address, if set.
+    pub logo: Option<String>,
+    /// The OPAC's accent, as `data-accent` names it.
+    pub accent: &'static str,
+}
+
+impl Default for Brand {
+    fn default() -> Self {
+        Self {
+            name: None,
+            logo: None,
+            accent: "teal",
+        }
+    }
 }
 
 /// The message files could not be loaded.
@@ -227,7 +236,66 @@ impl I18n {
         bundle
             .add_resource(resource)
             .map_err(|errors| error(format!("{errors:?}")))?;
-        Ok(Self { lang, bundle })
+        Ok(Self {
+            lang,
+            bundle,
+            brand: RwLock::new(Brand::default()),
+            site_blocks: RwLock::new(SiteBlocks::default()),
+            repository: AtomicBool::new(false),
+        })
+    }
+
+    /// The library's brand as the pages show it now.
+    #[must_use]
+    pub fn brand(&self) -> Brand {
+        // A writer that panicked left a whole value behind: `set_brand` replaces it at once.
+        self.brand
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Shows `brand` on every page from now on (appearance.md, item 7).
+    pub fn set_brand(&self, brand: Brand) {
+        *self
+            .brand
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = brand;
+    }
+
+    /// The blocks every reader sees, as the pages show them now.
+    #[must_use]
+    pub fn site_blocks(&self) -> SiteBlocks {
+        // A writer that panicked left a whole value behind: the next change replaces it.
+        self.site_blocks
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Shows `blocks` on every page from now on.
+    pub fn set_site_blocks(&self, blocks: SiteBlocks) {
+        *self
+            .site_blocks
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = blocks;
+    }
+
+    /// Whether the OPAC bar offers the Repository scope.
+    #[must_use]
+    pub fn repository(&self) -> bool {
+        self.repository.load(Ordering::Relaxed)
+    }
+
+    /// Offers the Repository scope in the OPAC bar from now on, or stops offering it.
+    pub fn set_repository(&self, enabled: bool) {
+        self.repository.store(enabled, Ordering::Relaxed);
+    }
+
+    /// The name in the browser tab and the bars: the library's, or Elzevir's.
+    #[must_use]
+    pub fn site_name(&self) -> String {
+        self.brand().name.unwrap_or_else(|| self.get("app-name"))
     }
 
     /// The language tag, for `<html lang>`.
@@ -292,8 +360,6 @@ impl I18n {
 #[derive(Template)]
 #[template(path = "opac_home.html")]
 pub struct OpacHome<'a> {
-    /// Whether repository discovery is available.
-    pub repository: bool,
     /// Interface texts.
     pub t: &'a I18n,
     /// The Instances catalogued last, newest first.
@@ -304,6 +370,8 @@ pub struct OpacHome<'a> {
     pub news: Vec<NewsCard>,
     /// The pages the reader may see, under the board.
     pub pages: Vec<PageLink>,
+    /// The home's blocks, as safe HTML, in display order (appearance.md, item 11).
+    pub blocks: Vec<String>,
     /// The "Patron account" panel.
     pub panel: PatronPanel,
 }
@@ -357,6 +425,9 @@ pub struct ResultLine {
     pub material: Vec<Badge>,
     /// Call number of the first Item.
     pub call_number: Option<String>,
+    /// The "Digital" badge, with the format of its primary file, when the Instance has a
+    /// published deposit (docs/specs/repository/deposit.md, stage 5, item 7).
+    pub digital: Option<Badge>,
     /// Items of the Instance.
     pub items: u32,
     /// Items available.
@@ -429,6 +500,25 @@ pub struct OpacResults<'a> {
     pub has_next: bool,
     /// The results of this page.
     pub rows: Vec<ResultLine>,
+    /// Whether this is the Repository scope.
+    pub repository: bool,
+    /// This search's address without a page, for the page links.
+    pub page_base: String,
+    /// The digital collection kept, with the address that drops it.
+    pub collection: Option<FacetLink>,
+    /// The "Digital collection" facet's values, each with the address that keeps it.
+    pub collections: Vec<FacetLink>,
+}
+
+/// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FacetLink {
+    /// What the value is called.
+    pub label: String,
+    /// Families of the results that have it.
+    pub families: usize,
+    /// Where choosing it, or dropping it when chosen, leads.
+    pub url: String,
 }
 
 impl OpacResults<'_> {
@@ -439,12 +529,6 @@ impl OpacResults<'_> {
             "opac-results-count",
             &[("count", u64::try_from(self.total).unwrap_or(u64::MAX))],
         )
-    }
-
-    /// The query, encoded for a URL.
-    #[must_use]
-    pub fn query_url(&self) -> String {
-        url_encode(self.query)
     }
 }
 
@@ -515,8 +599,11 @@ pub struct OpacRecord<'a> {
     pub t: &'a I18n,
     /// The Instance, for the links that save the record.
     pub id: i64,
-    /// The page of the Instance's published digital deposit, when it has one.
+    /// The stable page of the Instance's published digital deposit, when it has one.
     pub deposit_url: Option<String>,
+    /// The deposit's current public files, read for each request: a deposit changes
+    /// without changing the record (docs/specs/repository/deposit.md, stage 5, item 9).
+    pub files: Vec<DigitalFile>,
     /// Title, for `<title>`.
     pub title: &'a str,
     /// The record's Work, whose canvas block shows `work_fields`.
@@ -539,6 +626,24 @@ impl OpacRecord<'_> {
     pub fn search_url(&self, heading: &str) -> String {
         format!("/search?q={}", url_encode(heading))
     }
+}
+
+/// One file of the "Digital files" block of a record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DigitalFile {
+    /// Its label.
+    pub label: String,
+    /// Message key of its role.
+    pub role_key: &'static str,
+    /// Its format, with an icon.
+    pub format: Badge,
+    /// Its size, as shown.
+    pub size: String,
+    /// Where its current version is downloaded.
+    pub download_url: String,
+    /// Where it is shown in the browser, for PDF and images only
+    /// (docs/specs/repository/deposit.md, stage 5, item 13).
+    pub view_url: Option<String>,
 }
 
 /// The page for a record that does not exist.
@@ -596,6 +701,8 @@ pub struct StaffHome<'a> {
     pub news: Vec<NewsCard>,
     /// The staff pages, under the board.
     pub pages: Vec<PageLink>,
+    /// The home's blocks, as safe HTML, in display order (appearance.md, item 11).
+    pub blocks: Vec<String>,
     /// Whether the board is connected, so notes can be written.
     pub board: bool,
     /// Pending work shown on the module cards; only counts above zero.
@@ -622,9 +729,7 @@ mod tests {
         let templates = [
             include_str!("../templates/base.html"),
             include_str!("../templates/opac_home.html"),
-            include_str!("../templates/repository.html"),
             include_str!("../templates/staff_repository.html"),
-            include_str!("../templates/repository_search.html"),
             include_str!("../templates/opac_results.html"),
             include_str!("../templates/opac_results_list.html"),
             include_str!("../templates/opac_record.html"),

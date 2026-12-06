@@ -6,7 +6,6 @@
   <div class="record-toolbar" role="toolbar" aria-label="{{ t.get("record-toolbar") }}">
     <h1 class="record-crumb">{{ title }}</h1>
     <span class="record-tools">
-      {% if let Some(url) = deposit_url %}<a class="tool-btn" href="{{ url }}">{{ t.get("repository-title") }}</a>{% endif %}
       <details class="record-export tool-menu">
         <summary class="tool-btn">{{ t.get("opac-save-record") }}</summary>
         <ul>
@@ -21,4 +20,34 @@
   </div>
   {% if let Some(family) = family %}{% include "opac_canvas.html" %}{% else %}{% include "opac_canvas_alone.html" %}{% endif %}
 </article>
+{% if let Some(url) = deposit_url %}<section class="record-items record-files">
+  <div class="record-items-head">
+  <h2>{{ t.get("opac-record-files") }}</h2>
+  <a href="{{ url }}">{{ t.get("opac-record-files-link") }}</a>
+  </div>
+  {% if files.is_empty() %}
+  <p class="muted">{{ t.get("opac-record-no-files") }}</p>
+  {% else %}
+  <table class="items">
+    <thead><tr>
+      <th>{{ t.get("opac-record-file-label") }}</th>
+      <th>{{ t.get("opac-record-file-role") }}</th>
+      <th>{{ t.get("opac-record-file-format") }}</th>
+      <th>{{ t.get("opac-record-file-size") }}</th>
+      <th><span class="visually-hidden">{{ t.get("opac-record-file-actions") }}</span></th>
+    </tr></thead>
+    <tbody>
+      {% for file in files %}
+      <tr>
+        <td>{{ file.label }}</td>
+        <td>{{ t.get(file.role_key) }}</td>
+        <td><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ file.format.icon }}"></use></svg>{{ t.get(file.format.label_key) }}</td>
+        <td>{{ file.size }}</td>
+        <td class="file-actions">{% if let Some(url) = file.view_url %}<a href="{{ url }}" target="_blank" rel="noopener">{{ t.get("opac-record-file-view") }}</a>{% endif %}<a href="{{ file.download_url }}" download>{{ t.get("opac-record-file-download") }}</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</section>{% endif %}
 {% endblock %}

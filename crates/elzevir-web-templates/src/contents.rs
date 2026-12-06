@@ -13,7 +13,7 @@ pub struct ContentRow {
     pub url: String,
     /// Its title.
     pub title: String,
-    /// Fluent key of its audience.
+    /// Fluent key of its audience, or of a block's place.
     pub audience_key: &'static str,
     /// Its branch's name, or `None` for every branch.
     pub branch: Option<String>,
@@ -25,7 +25,7 @@ pub struct ContentRow {
     pub status: Option<(&'static str, &'static str)>,
 }
 
-/// `GET /equipe/conteudo`: the news and the pages.
+/// `GET /equipe/conteudo`: the news, the pages and the home page blocks.
 #[derive(Template)]
 #[template(path = "staff_contents.html")]
 pub struct StaffContents<'a> {
@@ -35,6 +35,8 @@ pub struct StaffContents<'a> {
     pub news: Vec<ContentRow>,
     /// The pages, in display order.
     pub pages: Vec<ContentRow>,
+    /// The home page blocks, in display order.
+    pub blocks: Vec<ContentRow>,
     /// What the last change did, as shown.
     pub notice: Option<String>,
 }
@@ -58,7 +60,7 @@ pub struct StaffContentForm<'a> {
     pub t: &'a I18n,
     /// Anti-forgery token of the session.
     pub csrf: &'a str,
-    /// `news` or `page`.
+    /// `news`, `page` or `block`.
     pub kind: &'static str,
     /// Fluent key of the page's title.
     pub heading_key: &'static str,
@@ -72,8 +74,10 @@ pub struct StaffContentForm<'a> {
     pub title: String,
     /// The Markdown text, as stored or typed.
     pub text: String,
-    /// The audiences, one chosen.
+    /// The audiences, one chosen; for news and pages.
     pub audiences: Vec<ContentChoice>,
+    /// The places, one chosen; for blocks.
+    pub places: Vec<ContentChoice>,
     /// Every branch, then each branch; one chosen.
     pub branches: Vec<ContentChoice>,
     /// The position, as stored or typed.

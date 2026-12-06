@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Koha's news and pages through the real store (docs/specs/interface/news-and-pages.md,
-//! items 20 to 24), with fictional contents.
+//! Koha's news, pages and blocks through the real store
+//! (docs/specs/interface/news-and-pages.md, items 20 to 24; appearance.md, item 13), with
+//! fictional contents.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -10,10 +11,10 @@
 use base64::Engine as _;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::contents::{
-    ContentCommand, ContentKind, ContentLibrary, ContentOutput, ContentReader, ContentRefusal,
-    MAX_CONTENTS, Position,
+    BlockPlace, ContentCommand, ContentKind, ContentLibrary, ContentOutput, ContentReader,
+    ContentRefusal, MAX_CONTENTS, Position,
 };
-use elzevir_app::koha_migration::{KohaContentsMigrated, KohaPlan, plan};
+use elzevir_app::koha_migration::{ContentLeftover, KohaContentsMigrated, KohaPlan, plan};
 use elzevir_app::patrons::PatronCommand;
 use elzevir_domain::patron::PatronId;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
@@ -100,7 +101,15 @@ fn migrate(
     store: &ElzevirStore,
     plan: &KohaPlan,
 ) -> Result<KohaContentsMigrated, CommandFailed<WriteRefusal>> {
-    let (batch, _) = plan.contents_batch("pt-BR");
+    migrate_on(store, plan, date(2026, 12, 6))
+}
+
+fn migrate_on(
+    store: &ElzevirStore,
+    plan: &KohaPlan,
+    day: jiff::civil::Date,
+) -> Result<KohaContentsMigrated, CommandFailed<WriteRefusal>> {
+    let (batch, _) = plan.contents_batch("pt-BR", day);
     let answer = store
         .submit(WriteCommand::Content(ContentCommand::MigrateKoha {
             batch: Box::new(batch),
@@ -125,6 +134,7 @@ fn news_and_pages_arrive_with_their_images_kept_once() {
         KohaContentsMigrated {
             news: 1,
             pages: 1,
+            blocks: 0,
             replaced: 0,
             images_added: 2,
             images_known: 1,
@@ -269,4 +279,135 @@ fn the_news_show_in_the_order_koha_shows_them_on_the_same_day() {
         recorded(fixture, "opac MAIN")
     );
     assert_eq!(shown(ContentReader::Staff), recorded(fixture, "staff"));
+}
+
+/// The blocks Koha showed on the oracle for `location` and `reader`, from the fixture's
+/// comments, by Koha id.
+fn recorded_blocks(fixture: &str, location: &str) -> Vec<u64> {
+    let line = fixture
+        .lines()
+        .find_map(|line| line.strip_prefix(&format!("-- {location}:")))
+        .unwrap();
+    // The fixture's blocks a to o are Koha ids 207 to 221.
+    line.split(',')
+        .map(str::trim)
+        .filter(|letter| !letter.is_empty())
+        .map(|letter| 207 + u64::from(letter.bytes().next().unwrap() - b'a'))
+        .collect()
+}
+
+/// The Koha id the content `id` came from.
+fn koha_key(db: &rusqlite::Connection, id: i64) -> u64 {
+    db.query_row(
+        "SELECT koha_key FROM koha_keys WHERE kind = 7 AND local_id = ?1",
+        [id],
+        |row| row.get::<_, String>(0),
+    )
+    .unwrap()
+    .parse()
+    .unwrap()
+}
+
+/// The fixture's patron of MAIN.
+fn fixture_patron(db: &rusqlite::Connection) -> i64 {
+    db.query_row(
+        "SELECT id FROM patrons WHERE cardnumber = 'F0001'",
+        [],
+        |row| row.get(0),
+    )
+    .unwrap()
+}
+
+#[test]
+fn the_blocks_show_where_and_in_the_order_koha_shows_them_on_the_same_day() {
+    let fixture = include_str!("data/koha-blocks-oracle.sql");
+    let day = date(2026, 12, 6);
+    let plan = plan(
+        fixture.as_bytes(),
+        day,
+        &TimeZone::get("America/Sao_Paulo").unwrap(),
+    )
+    .unwrap();
+    let (_, read) = plan.contents_batch("pt-BR", day);
+    let left = |location: &str, why| {
+        read.left
+            .get(&("html_customizations".to_owned(), location.to_owned(), why))
+            .copied()
+    };
+    // d is for tomorrow and g expired yesterday; n has no place; i is a branch's footer.
+    assert_eq!(
+        left("OpacMainUserBlock", ContentLeftover::NotShownToday),
+        Some(1)
+    );
+    assert_eq!(
+        left("OpacNavBottom", ContentLeftover::NotShownToday),
+        Some(1)
+    );
+    assert_eq!(left("opacheader", ContentLeftover::NoPlace), Some(1));
+    assert_eq!(left("opaccredits", ContentLeftover::BranchBlock), Some(1));
+    let (dir, store) = store();
+    people(&store, &plan);
+    let done = migrate_on(&store, &plan, day).unwrap();
+    assert_eq!(done.blocks, 11);
+    let db = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    let koha_id = |id: i64| koha_key(&db, id);
+    let patron = fixture_patron(&db);
+    let location_of = |koha: u64| -> &str {
+        &plan
+            .contents
+            .iter()
+            .find(|row| row.id == koha)
+            .unwrap()
+            .location
+    };
+    // Each of Koha's locations is a part of an Elzevir place, in Koha's order.
+    let shown = |place, patron: Option<i64>, location: &str| -> Vec<u64> {
+        store
+            .blocks(place, patron.map(PatronId))
+            .unwrap()
+            .iter()
+            .map(|block| koha_id(block.id.0))
+            .filter(|koha| location_of(*koha) == location)
+            .collect()
+    };
+    for location in [
+        "OpacMainUserBlock",
+        "OpacNav",
+        "OpacNavBottom",
+        "OpacNavRight",
+    ] {
+        assert_eq!(
+            shown(BlockPlace::OpacHome, None, location),
+            recorded_blocks(fixture, location),
+            "{location}"
+        );
+        assert_eq!(
+            shown(BlockPlace::OpacHome, Some(patron), location),
+            recorded_blocks(fixture, &format!("{location} MAIN")),
+            "{location} MAIN"
+        );
+    }
+    for (place, location) in [
+        (BlockPlace::OpacFooter, "opaccredits"),
+        (BlockPlace::OpacSignIn, "OpacLoginInstructions"),
+        (BlockPlace::StaffSignIn, "StaffLoginInstructions"),
+    ] {
+        assert_eq!(
+            shown(place, Some(patron), location),
+            recorded_blocks(fixture, location),
+            "{location}"
+        );
+    }
+    // The staff home shows every branch's blocks, as Koha does for a librarian of MAIN.
+    assert_eq!(
+        shown(BlockPlace::StaffHome, None, "IntranetmainUserblock"),
+        recorded_blocks(fixture, "IntranetmainUserblock MAIN")
+    );
+    // Blocks are never news or pages.
+    assert!(
+        store
+            .visible(ContentReader::Opac { patron: None }, day)
+            .unwrap()
+            .is_empty()
+    );
 }

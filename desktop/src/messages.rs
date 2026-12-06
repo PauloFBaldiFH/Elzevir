@@ -65,6 +65,16 @@ pub(crate) struct Labels {
     pub(crate) print: String,
     /// Closes a separate window.
     pub(crate) close: String,
+    /// Question when the window closes while a server answers.
+    pub(crate) close_question: String,
+    /// Closes and leaves the server running.
+    pub(crate) close_keep: String,
+    /// Stops the server, then closes.
+    pub(crate) close_stop: String,
+    /// Keeps the window open.
+    pub(crate) close_cancel: String,
+    /// Notice while the server stops.
+    pub(crate) stopping: String,
 }
 
 /// Formatted messages of one language.
@@ -116,6 +126,31 @@ impl Messages {
             page: self.format("menu-page", &[]),
             print: self.format("menu-print", &[]),
             close: self.format("menu-close", &[]),
+            close_question: self.format("close-question", &[]),
+            close_keep: self.format("close-keep", &[]),
+            close_stop: self.format("close-stop", &[]),
+            close_cancel: self.format("close-cancel", &[]),
+            stopping: self.format("close-stopping", &[]),
+        }
+    }
+
+    /// The server did not stop.
+    pub(crate) fn stop_error(&self, error: &crate::sidecar::StopError) -> String {
+        match error {
+            crate::sidecar::StopError::Timeout => self.format("error-stop-timeout", &[]),
+            other => self.format("error-stop", &[("reason", other.to_string())]),
+        }
+    }
+
+    /// The clipboard could not be used.
+    pub(crate) fn clipboard_error(&self, error: &crate::clipboard::ClipboardError) -> String {
+        match error {
+            crate::clipboard::ClipboardError::TooLarge(bytes) => {
+                self.format("error-input-too-large", &[("bytes", bytes.to_string())])
+            }
+            crate::clipboard::ClipboardError::System(reason) => {
+                self.format("error-clipboard", &[("reason", reason.clone())])
+            }
         }
     }
 
@@ -169,7 +204,15 @@ impl Messages {
 mod tests {
     use super::*;
 
-    const KEYS: [&str; 21] = [
+    const KEYS: [&str; 29] = [
+        "error-stop-timeout",
+        "close-question",
+        "close-keep",
+        "close-stop",
+        "close-cancel",
+        "close-stopping",
+        "error-stop",
+        "error-clipboard",
         "gear-show-panel",
         "gear-show-catalog",
         "server-stopped",
@@ -240,6 +283,6 @@ mod tests {
         assert_eq!(text, "O tamanho do terminal 1001x24 está fora do limite.");
         let labels = Messages::new(Language::English).unwrap().labels();
         assert_eq!(labels.show_panel, "Show the panel");
-        assert_eq!(labels.show_catalog, "Show the catalog");
+        assert_eq!(labels.show_catalog, "Show the catalog (F12)");
     }
 }

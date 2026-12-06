@@ -193,6 +193,41 @@
   color-scheme: dark;
 }
 
+/* Accents (docs/specs/interface/appearance.md, item 3): the OPAC's color, picked by the
+   library from this list; teal repeats the tokens above. Each accent sets the same five tokens
+   in the light theme, in the dark theme the system asks for, and in the dark theme the
+   reader picks, on the page's root or on an element such as a sample in the staff form.
+   A test reads them here and checks their contrast. */
+[data-accent="teal"] { --elzevir-color-primary: #115e59; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #0f766e; --elzevir-tone-catalog-soft: #f0fdfa; --elzevir-tone-catalog-border: #99f6e4; }
+[data-accent="blue"] { --elzevir-color-primary: #1d4ed8; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #1d4ed8; --elzevir-tone-catalog-soft: #eff6ff; --elzevir-tone-catalog-border: #bfdbfe; }
+[data-accent="indigo"] { --elzevir-color-primary: #4338ca; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #4338ca; --elzevir-tone-catalog-soft: #eef2ff; --elzevir-tone-catalog-border: #c7d2fe; }
+[data-accent="violet"] { --elzevir-color-primary: #6d28d9; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #6d28d9; --elzevir-tone-catalog-soft: #f5f3ff; --elzevir-tone-catalog-border: #ddd6fe; }
+[data-accent="rose"] { --elzevir-color-primary: #be123c; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #be123c; --elzevir-tone-catalog-soft: #fff1f2; --elzevir-tone-catalog-border: #fecdd3; }
+[data-accent="orange"] { --elzevir-color-primary: #c2410c; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #c2410c; --elzevir-tone-catalog-soft: #fff7ed; --elzevir-tone-catalog-border: #fed7aa; }
+[data-accent="amber"] { --elzevir-color-primary: #92400e; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #92400e; --elzevir-tone-catalog-soft: #fffbeb; --elzevir-tone-catalog-border: #fde68a; }
+[data-accent="green"] { --elzevir-color-primary: #15803d; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #15803d; --elzevir-tone-catalog-soft: #f0fdf4; --elzevir-tone-catalog-border: #bbf7d0; }
+[data-accent="graphite"] { --elzevir-color-primary: #334155; --elzevir-color-primary-text: #ffffff; --elzevir-tone-catalog: #334155; --elzevir-tone-catalog-soft: #f1f5f9; --elzevir-tone-catalog-border: #cbd5e1; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) [data-accent="teal"], :root[data-accent="teal"]:not([data-theme="light"]) { --elzevir-color-primary: #5eead4; --elzevir-color-primary-text: #042f2e; --elzevir-tone-catalog: #36d3c0; --elzevir-tone-catalog-soft: rgba(45, 212, 191, 0.13); --elzevir-tone-catalog-border: rgba(45, 212, 191, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="blue"], :root[data-accent="blue"]:not([data-theme="light"]) { --elzevir-color-primary: #93c5fd; --elzevir-color-primary-text: #172554; --elzevir-tone-catalog: #60a5fa; --elzevir-tone-catalog-soft: rgba(96, 165, 250, 0.13); --elzevir-tone-catalog-border: rgba(96, 165, 250, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="indigo"], :root[data-accent="indigo"]:not([data-theme="light"]) { --elzevir-color-primary: #a5b4fc; --elzevir-color-primary-text: #1e1b4b; --elzevir-tone-catalog: #818cf8; --elzevir-tone-catalog-soft: rgba(129, 140, 248, 0.13); --elzevir-tone-catalog-border: rgba(129, 140, 248, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="violet"], :root[data-accent="violet"]:not([data-theme="light"]) { --elzevir-color-primary: #c4b5fd; --elzevir-color-primary-text: #2e1065; --elzevir-tone-catalog: #a78bfa; --elzevir-tone-catalog-soft: rgba(167, 139, 250, 0.13); --elzevir-tone-catalog-border: rgba(167, 139, 250, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="rose"], :root[data-accent="rose"]:not([data-theme="light"]) { --elzevir-color-primary: #fda4af; --elzevir-color-primary-text: #4c0519; --elzevir-tone-catalog: #fb7185; --elzevir-tone-catalog-soft: rgba(251, 113, 133, 0.13); --elzevir-tone-catalog-border: rgba(251, 113, 133, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="orange"], :root[data-accent="orange"]:not([data-theme="light"]) { --elzevir-color-primary: #fdba74; --elzevir-color-primary-text: #431407; --elzevir-tone-catalog: #fb923c; --elzevir-tone-catalog-soft: rgba(251, 146, 60, 0.13); --elzevir-tone-catalog-border: rgba(251, 146, 60, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="amber"], :root[data-accent="amber"]:not([data-theme="light"]) { --elzevir-color-primary: #fcd34d; --elzevir-color-primary-text: #451a03; --elzevir-tone-catalog: #fbbf24; --elzevir-tone-catalog-soft: rgba(251, 191, 36, 0.13); --elzevir-tone-catalog-border: rgba(251, 191, 36, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="green"], :root[data-accent="green"]:not([data-theme="light"]) { --elzevir-color-primary: #86efac; --elzevir-color-primary-text: #052e16; --elzevir-tone-catalog: #4ade80; --elzevir-tone-catalog-soft: rgba(74, 222, 128, 0.13); --elzevir-tone-catalog-border: rgba(74, 222, 128, 0.35); }
+  :root:not([data-theme="light"]) [data-accent="graphite"], :root[data-accent="graphite"]:not([data-theme="light"]) { --elzevir-color-primary: #cbd5e1; --elzevir-color-primary-text: #0f172a; --elzevir-tone-catalog: #94a3b8; --elzevir-tone-catalog-soft: rgba(148, 163, 184, 0.13); --elzevir-tone-catalog-border: rgba(148, 163, 184, 0.35); }
+}
+:root[data-theme="dark"] [data-accent="teal"], :root[data-theme="dark"][data-accent="teal"] { --elzevir-color-primary: #5eead4; --elzevir-color-primary-text: #042f2e; --elzevir-tone-catalog: #36d3c0; --elzevir-tone-catalog-soft: rgba(45, 212, 191, 0.13); --elzevir-tone-catalog-border: rgba(45, 212, 191, 0.35); }
+:root[data-theme="dark"] [data-accent="blue"], :root[data-theme="dark"][data-accent="blue"] { --elzevir-color-primary: #93c5fd; --elzevir-color-primary-text: #172554; --elzevir-tone-catalog: #60a5fa; --elzevir-tone-catalog-soft: rgba(96, 165, 250, 0.13); --elzevir-tone-catalog-border: rgba(96, 165, 250, 0.35); }
+:root[data-theme="dark"] [data-accent="indigo"], :root[data-theme="dark"][data-accent="indigo"] { --elzevir-color-primary: #a5b4fc; --elzevir-color-primary-text: #1e1b4b; --elzevir-tone-catalog: #818cf8; --elzevir-tone-catalog-soft: rgba(129, 140, 248, 0.13); --elzevir-tone-catalog-border: rgba(129, 140, 248, 0.35); }
+:root[data-theme="dark"] [data-accent="violet"], :root[data-theme="dark"][data-accent="violet"] { --elzevir-color-primary: #c4b5fd; --elzevir-color-primary-text: #2e1065; --elzevir-tone-catalog: #a78bfa; --elzevir-tone-catalog-soft: rgba(167, 139, 250, 0.13); --elzevir-tone-catalog-border: rgba(167, 139, 250, 0.35); }
+:root[data-theme="dark"] [data-accent="rose"], :root[data-theme="dark"][data-accent="rose"] { --elzevir-color-primary: #fda4af; --elzevir-color-primary-text: #4c0519; --elzevir-tone-catalog: #fb7185; --elzevir-tone-catalog-soft: rgba(251, 113, 133, 0.13); --elzevir-tone-catalog-border: rgba(251, 113, 133, 0.35); }
+:root[data-theme="dark"] [data-accent="orange"], :root[data-theme="dark"][data-accent="orange"] { --elzevir-color-primary: #fdba74; --elzevir-color-primary-text: #431407; --elzevir-tone-catalog: #fb923c; --elzevir-tone-catalog-soft: rgba(251, 146, 60, 0.13); --elzevir-tone-catalog-border: rgba(251, 146, 60, 0.35); }
+:root[data-theme="dark"] [data-accent="amber"], :root[data-theme="dark"][data-accent="amber"] { --elzevir-color-primary: #fcd34d; --elzevir-color-primary-text: #451a03; --elzevir-tone-catalog: #fbbf24; --elzevir-tone-catalog-soft: rgba(251, 191, 36, 0.13); --elzevir-tone-catalog-border: rgba(251, 191, 36, 0.35); }
+:root[data-theme="dark"] [data-accent="green"], :root[data-theme="dark"][data-accent="green"] { --elzevir-color-primary: #86efac; --elzevir-color-primary-text: #052e16; --elzevir-tone-catalog: #4ade80; --elzevir-tone-catalog-soft: rgba(74, 222, 128, 0.13); --elzevir-tone-catalog-border: rgba(74, 222, 128, 0.35); }
+:root[data-theme="dark"] [data-accent="graphite"], :root[data-theme="dark"][data-accent="graphite"] { --elzevir-color-primary: #cbd5e1; --elzevir-color-primary-text: #0f172a; --elzevir-tone-catalog: #94a3b8; --elzevir-tone-catalog-soft: rgba(148, 163, 184, 0.13); --elzevir-tone-catalog-border: rgba(148, 163, 184, 0.35); }
+
 * { box-sizing: border-box; }
 body {
   margin: 0;
@@ -218,6 +253,13 @@ body {
 .tool-link:hover { border-color: var(--elzevir-color-border-strong); color: var(--elzevir-color-text); }
 .brand, .staff-brand { display: inline-flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 760; letter-spacing: -0.7px; text-decoration: none; color: inherit; }
 .brand-crab { width: 33px; height: 33px; flex: none; }
+/* The library's logo and name (appearance.md, item 2): the logo at most 40 by 200 pixels,
+   a long name cut with an ellipsis rather than pushing the bar's tools away. */
+.brand, .staff-brand { min-width: 0; }
+.brand-logo { display: block; flex: none; width: auto; height: auto; max-width: 200px; max-height: 40px; object-fit: contain; }
+.brand-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The OPAC's two buttons keep their size; the name gives way to them on a phone. */
+.opac-bar .top-tools { flex: none; }
 .product-label { padding: 2px 7px; border: 1px solid var(--elzevir-color-border); border-radius: 6px; background: var(--elzevir-color-soft); color: var(--elzevir-color-muted); font-size: 11px; white-space: nowrap; }
 .product-label.tone-catalog { border-color: var(--tone-border); background: var(--tone-soft); color: var(--tone); font-weight: 650; }
 .ico { width: 18px; height: 18px; flex: none; }
@@ -453,20 +495,59 @@ main:has(.wide) { max-width: none; padding: 0; }
 .advanced-form fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .advanced-form legend { padding: 0; font-weight: 650; font-size: 0.82rem; color: var(--text-muted); }
 .advanced-rows { display: grid; gap: 6px; }
-.advanced-row { display: grid; grid-template-columns: 5.5rem 12rem 10rem minmax(0, 1fr); gap: 6px; align-items: center; }
+.advanced-row { display: grid; grid-template-columns: 5.5rem 12rem 10rem minmax(0, 1fr) 2rem; gap: 6px; align-items: center; }
+.advanced-remove-row { width: 2rem; padding: 4px 0; background: none; border: 1px solid var(--elzevir-color-border); border-radius: 8px; color: var(--text-muted); cursor: pointer; }
+.advanced-remove-row:hover { color: var(--text-main); }
+.advanced-add-row { justify-self: start; padding: 4px 10px; background: none; border: 1px dashed var(--elzevir-color-border); border-radius: 8px; color: var(--text-muted); cursor: pointer; }
+.advanced-preview { margin: 4px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--elzevir-color-surface-alt, rgba(127, 127, 127, 0.08)); font-family: var(--font-mono, monospace); font-size: 0.82rem; overflow-wrap: anywhere; }
+.facet-chips { display: contents; }
+.facet-chips button.chip-filter, .facet-chips button.facet-clear { font: inherit; cursor: pointer; }
+.facet-chips button.facet-clear { padding: 0; border: 0; background: none; }
+.advanced-stale { display: inline-flex; gap: 8px; align-items: center; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--warning, #c9a227); font-size: 0.82rem; }
+.advanced-stale[hidden] { display: none; }
 .advanced-row input[type=search] { width: 100%; min-width: 0; }
 .advanced-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 10px; margin: 12px 0; }
-.advanced-group { padding: 8px 10px !important; border: 1px solid var(--elzevir-color-border) !important; border-radius: 10px; }
+.advanced-group { padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; }
+.advanced-group > summary { font-weight: 650; font-size: 0.82rem; color: var(--text-muted); cursor: pointer; }
+.advanced-group > fieldset { display: grid; gap: 2px; margin-top: 4px; }
+.advanced-more { margin-top: 2px; }
+.advanced-more > summary { font-size: 0.82rem; color: var(--work-accent); cursor: pointer; }
+.advanced-filter { width: 100%; margin: 4px 0; }
+.advanced-more-list { display: grid; gap: 2px; max-height: 12rem; overflow-y: auto; }
+.advanced-more-list label[hidden] { display: none; }
+.advanced-chosen { display: inline-block; min-width: 1.2rem; padding: 0 5px; border-radius: 999px; background: var(--work-pill); color: var(--work-accent); font-size: 0.75rem; text-align: center; }
+.advanced-chosen[hidden] { display: none; }
+.advanced-submit-phone { display: none; }
+.bar-field { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--elzevir-color-border); color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
+.bar-field[hidden] { display: none; }
 .advanced-group label { display: flex; gap: 6px; align-items: center; font-size: 0.86rem; }
 .advanced-group .facet-count { margin-left: auto; }
 .advanced-years input { width: 6rem; }
 .advanced-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; }
 .advanced-actions label { margin-right: auto; }
 .advanced-submit { padding: 6px 16px; }
+/* On a phone the panel is a full-screen sheet: each row stacks field, mode and text under
+   its operator, groups fold with the number chosen, and the button shows the count
+   (advanced-search.md, item 18). */
 @media (max-width: 700px) {
-  .advanced-row { grid-template-columns: 1fr; }
+  /* While the sheet is open nothing else is laid out, so nothing wider than the phone
+     widens the page under it. */
+  body:has(#advanced-panel:not([hidden])) #staff-bar,
+  .catalog:has(> #advanced-panel:not([hidden])) > :not(#advanced-panel) { display: none; }
+  .advanced-panel { position: fixed; inset: 0; z-index: 60; margin: 0; padding: 14px 14px 88px; border: 0; border-radius: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .advanced-row { grid-template-columns: minmax(0, 1fr) 2.5rem; grid-template-areas: "op remove" "field field" "mode mode" "text text"; }
+  .advanced-row + .advanced-row { padding-top: 6px; border-top: 1px solid var(--elzevir-color-border); }
+  .advanced-row > .advanced-op { grid-area: op; justify-self: start; }
+  .advanced-row > span.advanced-op { display: none; }
+  .advanced-row > select[name^=in] { grid-area: field; }
+  .advanced-row > select[name^=m] { grid-area: mode; }
+  .advanced-row > input[type=search] { grid-area: text; }
+  .advanced-row > .advanced-remove-row { grid-area: remove; width: 2.5rem; }
+  .advanced-groups { grid-template-columns: 1fr; }
   .advanced-actions { justify-content: stretch; }
-  .advanced-submit { flex: 1 0 100%; }
+  .advanced-submit { position: fixed; left: 12px; bottom: 12px; z-index: 61; width: calc(100% - 24px); padding: 12px 16px; font-weight: 700; }
+  .advanced-submit-wide { display: none; }
+  .advanced-submit-phone { display: inline; }
 }
 .facet-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; font-size: 0.82rem; }
 .work-lists { display: inline-flex; border: 1px solid var(--elzevir-color-border); border-radius: 8px; overflow: hidden; }
@@ -485,6 +566,9 @@ main:has(.wide) { max-width: none; padding: 0; }
 .facet-count { color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .chip.chip-filter { margin: 0; padding: 2px 10px; border-radius: 999px; border-color: var(--work-border); background: var(--work-bg); color: var(--work-accent); text-decoration: none; }
 .facet-clear { color: var(--text-muted); }
+/* The OPAC's Repository scope reuses the strip outside the staff catalog, whose palette it
+   takes from the page (deposit.md, stage 5, item 6). */
+#results > .facet-strip { --card-bg: var(--elzevir-color-surface); --text-muted: var(--elzevir-color-muted); --work-border: var(--elzevir-color-border-strong); margin: 0 0 12px; }
 .families { list-style: none; padding: 0; margin: 0; }
 .family { content-visibility: auto; contain-intrinsic-size: auto 3.5rem; }
 /* The compact card (listing.md, item 27; catalog review sketch): the summary of the
@@ -1730,6 +1814,13 @@ main:has(.content-form) { max-width: 52rem; }
 .note-title { margin: 0 0 6px; font-size: 1.02rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
 .postit-news .note-text { white-space: normal; }
 .postit-news .postit-meta { align-items: center; }
+/* Home page blocks (appearance.md, items 10 and 11): plain text in its place, no card. */
+.site-block > :first-child { margin-top: 0; }
+.site-block > :last-child { margin-bottom: 0; }
+.home-block { margin-top: 18px; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+.sign-in-block { margin: 8px 0 12px; font-size: .92rem; }
+.site-footer { max-width: var(--elzevir-measure); margin: 32px auto 0; padding: 18px var(--elzevir-space) 28px; border-top: 1px solid var(--elzevir-color-border); color: var(--elzevir-color-muted); font-size: .9rem; display: grid; gap: 10px; }
+main:has(.wide) + .site-footer { max-width: none; padding-left: 24px; padding-right: 24px; }
 .home-pages { margin-top: 22px; }
 .home-pages .eyebrow { margin: 0 0 8px; }
 .home-pages ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
@@ -1753,6 +1844,27 @@ main:has(.content-reading) { max-width: 46rem; }
 .content-image-status { flex-basis: 100%; margin: 0; font-size: 0.88rem; }
 .content-image-status:empty { display: none; }
 .content-image-status.is-error { color: var(--elzevir-color-error); }
+
+/* The appearance page (docs/specs/interface/appearance.md, item 6). */
+.appearance-preview { margin: 14px 0 8px; }
+.appearance-preview .eyebrow { margin: 0 0 6px; }
+.appearance-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); }
+.appearance-bar .brand { max-width: 100%; }
+.appearance-sample-link { color: var(--elzevir-color-primary); font-weight: 600; text-decoration: underline; }
+.appearance-sample-button { padding: 5px 12px; border-radius: 9px; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); font-weight: 700; font-size: 0.9rem; }
+.accent-choices { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 8px; margin: 10px 0 0; padding: 0; border: 0; }
+.accent-choices legend { margin-bottom: 6px; padding: 0; font-weight: 600; }
+.accent-choice { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 9px; background: var(--elzevir-color-surface); cursor: pointer; font-size: 0.92rem; }
+.accent-choice:has(input:checked) { border-color: var(--elzevir-color-text); box-shadow: 0 0 0 1px var(--elzevir-color-text); }
+.accent-swatch { width: 22px; height: 22px; flex: none; border-radius: 50%; background: var(--elzevir-tone-catalog); box-shadow: inset 0 0 0 4px var(--elzevir-tone-catalog-soft); border: 1px solid var(--elzevir-tone-catalog-border); }
+.appearance-logo { margin-top: 26px; padding-top: 16px; border-top: 1px solid var(--elzevir-color-border); }
+.appearance-logo h2 { font-size: 1.1rem; margin: 0 0 8px; }
+.appearance-logo-now { margin: 0 0 10px; }
+.appearance-logo .appearance-logo-send { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.appearance-logo .quiet { padding: 7px 14px; border-radius: 9px; font: inherit; cursor: pointer; }
+.appearance-logo .danger { margin-top: 10px; padding: 7px 14px; border-radius: 9px; background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); font: inherit; font-weight: 700; cursor: pointer; }
+.appearance-admin .form-hint { margin: 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.appearance-logo-send input[type=file] { min-width: 0; max-width: 100%; }
 
 /* Catalog card and reference (catalog-card.md, items 1 to 3, 14 and 17): the card at its
    printed proportions, 12.5 by 7.5 cm, growing when the text needs it. */
@@ -1784,4 +1896,16 @@ main:has(.content-reading) { max-width: 46rem; }
 @media (max-width: 40rem) {
   .card-dialog { inset: auto auto 12px 12px; margin: 0; width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 16px; }
   .catalog-card { --card-margin: 3.2rem; --card-indent: 0.9rem; font-size: 0.85rem; padding: 0.7rem; }
+}
+/* The "Digital files" block of an OPAC record (deposit.md, stage 5, item 9): on a phone
+   each file is a card-like row, so the download link never leaves the screen. */
+.record-files td:nth-child(3), .record-files td:nth-child(4) { white-space: nowrap; }
+.record-files .file-actions { white-space: nowrap; text-align: right; }
+.record-files .file-actions a + a { margin-left: 14px; }
+@media (max-width: 40rem) {
+  .record-files thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .record-files tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--elzevir-color-border); }
+  .record-files td { display: block; padding: 0; border: 0; }
+  .record-files td:first-child { flex-basis: 100%; font-weight: 650; }
+  .record-files td:last-child { margin-left: auto; }
 }

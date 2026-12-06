@@ -1,6 +1,6 @@
 # Textos da própria janela. O painel e a interface web têm traduções próprias.
 gear-show-panel = Mostrar o painel
-gear-show-catalog = Mostrar o catálogo
+gear-show-catalog = Mostrar o catálogo (F12)
 error-missing-program = O programa elzevir não foi encontrado. Defina ELZEVIR_BIN ou coloque-o ao lado deste programa.
 error-already-open = O painel já está aberto.
 error-not-open = O painel não está aberto.
@@ -20,3 +20,11 @@ menu-print = Imprimir
 menu-close = Fechar
 error-open = O sistema não conseguiu abrir: { $reason }
 error-forgotten = Este arquivo não está mais na lista. Procure-o na pasta de downloads.
+close-question = O servidor mantém o catálogo e a área da equipe no ar para todos. Deixá-lo rodando?
+close-keep = Manter e fechar
+close-stop = Parar e fechar
+close-cancel = Cancelar
+close-stopping = Parando o servidor…
+error-stop = O servidor não parou: { $reason }
+error-clipboard = A área de transferência não está disponível: { $reason }
+error-stop-timeout = O servidor não respondeu em um minuto. Ele ainda pode estar parando; confira no painel antes de fechar de novo.

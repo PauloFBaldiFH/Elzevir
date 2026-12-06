@@ -325,7 +325,7 @@ fn show(
             f.id.0,
             f.role,
             f.access,
-            v.map(|v| v.seq),
+            v.map(|v| v.version.seq),
             f.label
         );
     }

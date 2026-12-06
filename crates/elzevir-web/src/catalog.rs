@@ -70,7 +70,7 @@ pub struct StaffPorts {
 }
 
 /// Query string of `/equipe/acervo`.
-struct CatalogParams {
+pub(crate) struct CatalogParams {
     q: String,
     /// Browsing: the family the page starts after.
     after: Option<String>,
@@ -94,7 +94,7 @@ struct CatalogParams {
 
 impl CatalogParams {
     /// Reads the parameters, the last of each name winning, and every filter.
-    fn from_pairs(pairs: &[(String, String)]) -> Self {
+    pub(crate) fn from_pairs(pairs: &[(String, String)]) -> Self {
         let last = |name: &str| {
             pairs
                 .iter()
@@ -124,7 +124,7 @@ impl CatalogParams {
 
     /// What the index is asked: the box's text, or the rows joined when they are more
     /// than the box, with the filters and the range.
-    fn asked(&self) -> SearchQuery<'_> {
+    pub(crate) fn asked(&self) -> SearchQuery<'_> {
         SearchQuery {
             text: if self.advanced.is_some() { "" } else { &self.q },
             rows: self.advanced.as_ref(),
@@ -135,7 +135,7 @@ impl CatalogParams {
     }
 
     /// What the strip and the next page's link carry.
-    fn listing(&self) -> facets::Asked<'_> {
+    pub(crate) fn listing(&self) -> facets::Asked<'_> {
         facets::Asked {
             query: &self.rows.first.text,
             rows: &self.rows,

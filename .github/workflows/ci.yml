@@ -90,9 +90,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Playwright and Chromium
+      - name: Install Playwright, Chromium and Firefox
         working-directory: e2e
-        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+        run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium firefox
+      - name: Check repository files shown in the browser in Chromium and Firefox
+        working-directory: e2e
+        run: npm run repository-view -- ../target/debug/elzevir chromium firefox
       - name: Start Elzevir with a test account
         env:
           ELZEVIR_STAFF_PASSWORD: e2e-password-123
