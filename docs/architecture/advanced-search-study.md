@@ -1,6 +1,6 @@
 # Advanced search: study and proposal
 
-> Status: study for Paulo's approval (2026-12-06). No code follows until Paulo approves it and its tasks are written into [doc 03](03-reconstruction-strategy.md). Search is an area with room for improvement (CLAUDE.md, "Koha parity"), so Koha is the reference for scope and the oracle for result sets, not for the screen.
+> Status: approved by Paulo on 2026-12-06 (PR #494), with the four recommendations of §7. The work is task 9.10 in [doc 03](03-reconstruction-strategy.md); each part starts with its specification in `docs/specs/catalog/advanced-search.md`. Search is an area with room for improvement (CLAUDE.md, "Koha parity"), so Koha is the reference for scope and the oracle for result sets, not for the screen.
 
 ## 1. Goal
 
