@@ -913,6 +913,7 @@ const MIGRATIONS: &[&str] = &[
     // statements of the Instance (complete-bibframe.md, item 29, part 10.2a); the records
     // already stored get them from their source record after this step.
     "SELECT 1;",
+    include_str!("authority_merge.sql"),
 ];
 
 /// The migration that creates `match_keys`.

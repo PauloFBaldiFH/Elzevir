@@ -213,11 +213,13 @@ impl TantivyIndex {
         let texts = [
             (f.other_title, &source.other_titles),
             (f.contributor, &source.contributors),
+            (f.contributor, &source.contributor_variants),
             (f.series, &source.series),
             (f.person, &source.persons),
             (f.organization, &source.organizations),
             (f.meeting, &source.meetings),
             (f.subject, &source.subjects),
+            (f.subject, &source.subject_variants),
             (f.note, &source.notes),
             (f.identifier, &source.identifiers),
             (f.barcode, &source.barcodes),
@@ -792,6 +794,8 @@ mod tests {
             organizations: Vec::new(),
             meetings: Vec::new(),
             subjects: vec!["Estatística".to_owned()],
+            contributor_variants: Vec::new(),
+            subject_variants: Vec::new(),
             publisher: None,
             place: None,
             summary: None,
@@ -922,6 +926,37 @@ mod tests {
         assert_eq!(
             found_by_rows(&index, &[("q", "janeiro"), ("in", "place")]),
             [1]
+        );
+    }
+
+    /// A merged authority's former heading finds the record in its field, but is not a
+    /// facet value (docs/specs/catalog/authority-merge.md, item 9).
+    #[test]
+    fn variant_forms_are_searched_in_their_field_and_are_not_facet_values() {
+        let index = indexed(vec![SearchDocument {
+            contributors: vec!["Ribeiro, Lia, 1950-".to_owned()],
+            contributor_variants: vec!["Ribeyro, Lia".to_owned()],
+            subject_variants: vec!["Estatistica aplicada".to_owned()],
+            ..document(1, 1, None, &["por"], &["1"])
+        }]);
+        assert_eq!(
+            found_by_rows(&index, &[("q", "ribeyro"), ("in", "author")]),
+            [1]
+        );
+        assert_eq!(
+            found_by_rows(&index, &[("q", "aplicada"), ("in", "subject")]),
+            [1]
+        );
+        assert_eq!(
+            found_by_rows(&index, &[("q", "ribeyro"), ("in", "subject")]),
+            Vec::<i64>::new()
+        );
+        let counts = index
+            .facets(&SearchQuery::words(""), SearchScope::Staff)
+            .unwrap();
+        assert_eq!(
+            values(&counts, Facet::Subject),
+            [("Estatística".to_owned(), 1)]
         );
     }
 

@@ -64,6 +64,8 @@ fn agents(c: &Connection, prefix: &str, limit: usize) -> Result<Vec<AgentSuggest
            SELECT id, heading, kind, identity FROM agents WHERE heading LIKE ?1 ESCAPE '\\'
            OR id IN (SELECT n.agent_id FROM authority_variants v JOIN authority_nodes n ON n.id=v.node_id
                      WHERE v.heading LIKE ?1 ESCAPE '\\' AND n.agent_id IS NOT NULL)
+           -- A merge's variant forms find the agent kept (authority-merge.md, item 9).
+           OR id IN (SELECT agent_id FROM agent_variants WHERE heading LIKE ?1 ESCAPE '\\')
            ORDER BY heading COLLATE NOCASE, kind LIMIT ?2)
          SELECT id, heading, kind, identity,
                 (SELECT count(DISTINCT work_id) FROM contributions WHERE agent_id = found.id) AS works
@@ -107,7 +109,9 @@ fn subjects(
            LEFT JOIN terms ON terms.id = subjects.thesaurus
            WHERE (subjects.heading LIKE ?1 ESCAPE '\\'
              OR subjects.id IN (SELECT n.subject_id FROM authority_variants v JOIN authority_nodes n ON n.id=v.node_id
-                                WHERE v.heading LIKE ?1 ESCAPE '\\'))
+                                WHERE v.heading LIKE ?1 ESCAPE '\\')
+             OR subjects.id IN (SELECT subject_id FROM subject_variants
+                                WHERE heading LIKE ?1 ESCAPE '\\'))
              -- An uncontrolled term is no heading to choose (local-subjects.md, item 13).
              AND subjects.uncontrolled = 0
            ORDER BY subjects.heading COLLATE NOCASE, subjects.kind LIMIT ?2)
