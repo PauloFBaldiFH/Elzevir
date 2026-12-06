@@ -3,6 +3,7 @@
 
 use askama::Template;
 
+use crate::advanced_panel::AdvancedPanel;
 use crate::{Badge, GridOption, I18n};
 
 /// The listing page, or only its rows for the next page.
@@ -81,6 +82,9 @@ pub struct FacetStrip {
     pub saved: Vec<SavedListLink>,
     /// The saved list shown, which a cataloguer may delete (lote.md, item 20).
     pub deletable: Option<i64>,
+    /// The advanced search panel, over a search or browse page
+    /// (docs/specs/catalog/advanced-search.md, item 14).
+    pub panel: Option<AdvancedPanel>,
 }
 
 /// One saved list in the strip's menu.

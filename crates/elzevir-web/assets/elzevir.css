@@ -271,6 +271,8 @@ body {
 .ai-btn { border-color: var(--elzevir-tone-catalog-border); background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
 .icon-btn:disabled, .tool-btn:disabled, .search-filter:disabled { cursor: not-allowed; opacity: 0.55; }
 .search-filter { display: grid; place-items: center; width: 33px; height: 32px; padding: 0; border: 0; border-radius: 7px; background: transparent; color: var(--elzevir-color-muted); }
+.search-filter[hidden] { display: none; }
+a.search-filter:hover, a.search-filter:focus-visible { background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }
 .scope-btn:has(input:disabled) { cursor: not-allowed; opacity: 0.5; }
 .dropdown .is-soon, .drawer-list .is-soon { white-space: nowrap; display: flex; align-items: center; gap: 10px; padding: 10px; color: var(--elzevir-color-muted); cursor: default; }
 .dropdown .is-soon small, .drawer-list .is-soon small { margin-left: auto; }
@@ -390,6 +392,28 @@ main:has(.wide) { max-width: none; padding: 0; }
 .catalog-search button { border-radius: 10px; font-weight: 700; }
 .count { margin: 14px 0 0; font-size: 0.85rem; }
 /* Facets strip (spec de UI §20 item 8): menus with counts and removable chips, one line. */
+/* Advanced search panel (advanced-search.md, item 14): it pushes the list down rather than
+   covering it, and its groups wrap in a grid. */
+.advanced-panel { margin: 12px 0 0; padding: 14px 16px; border: 1px solid var(--work-border); border-radius: 12px; background: var(--card-bg); }
+.advanced-title { margin: 0 0 8px; font-size: 1rem; }
+.advanced-form fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.advanced-form legend { padding: 0; font-weight: 650; font-size: 0.82rem; color: var(--text-muted); }
+.advanced-rows { display: grid; gap: 6px; }
+.advanced-row { display: grid; grid-template-columns: 5.5rem 12rem 10rem minmax(0, 1fr); gap: 6px; align-items: center; }
+.advanced-row input[type=search] { width: 100%; min-width: 0; }
+.advanced-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 10px; margin: 12px 0; }
+.advanced-group { padding: 8px 10px !important; border: 1px solid var(--elzevir-color-border) !important; border-radius: 10px; }
+.advanced-group label { display: flex; gap: 6px; align-items: center; font-size: 0.86rem; }
+.advanced-group .facet-count { margin-left: auto; }
+.advanced-years input { width: 6rem; }
+.advanced-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: flex-end; }
+.advanced-actions label { margin-right: auto; }
+.advanced-submit { padding: 6px 16px; }
+@media (max-width: 700px) {
+  .advanced-row { grid-template-columns: 1fr; }
+  .advanced-actions { justify-content: stretch; }
+  .advanced-submit { flex: 1 0 100%; }
+}
 .facet-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; font-size: 0.82rem; }
 .work-lists { display: inline-flex; border: 1px solid var(--elzevir-color-border); border-radius: 8px; overflow: hidden; }
 .work-lists a { padding: 3px 10px; color: inherit; text-decoration: none; background: var(--card-bg); }

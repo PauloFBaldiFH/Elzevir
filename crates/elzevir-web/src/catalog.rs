@@ -86,6 +86,8 @@ struct CatalogParams {
     advanced: Option<FieldQuery>,
     /// The order asked for (advanced-search.md, item 10).
     sort: Option<Sort>,
+    /// Whether the advanced search panel opens shown (advanced-search.md, item 13).
+    advanced_open: bool,
     /// The work list asked for, which text and filters override (facetas.md, item 14).
     list: Option<WorkList>,
 }
@@ -113,6 +115,7 @@ impl CatalogParams {
             sort: last(facets::SORT_PARAM)
                 .as_deref()
                 .and_then(Sort::from_name),
+            advanced_open: last("advanced").as_deref() == Some("1"),
             list: last(facets::LIST_PARAM)
                 .as_deref()
                 .and_then(WorkList::from_name),
@@ -293,7 +296,13 @@ fn facet_strip(
         (Page::List(list, name), _) if !rows_only => {
             Some(facets::list_strip(*name, list.rows.is_empty()))
         }
-        (_, Some(counts)) => Some(facets::strip(params.listing(), counts, t, codes)),
+        (_, Some(counts)) => Some(facets::strip(
+            params.listing(),
+            counts,
+            params.advanced_open,
+            t,
+            codes,
+        )),
         _ => None,
     }
 }

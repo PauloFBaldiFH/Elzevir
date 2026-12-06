@@ -524,8 +524,9 @@ mod tests {
 
     #[test]
     fn scope_keys_and_shortcuts_are_unique_and_not_reserved() {
-        // N opens "New"; I and L stay reserved for the AI and Lists tools of the draft.
-        let reserved = ['i', 'l', 'n'];
+        // N opens "New" and K the advanced search; I and L stay reserved for the AI and
+        // Lists tools of the draft.
+        let reserved = ['i', 'k', 'l', 'n'];
         for (index, entry) in SCOPES.iter().enumerate() {
             assert!(!reserved.contains(&entry.shortcut), "{}", entry.key);
             for other in &SCOPES[index + 1..] {
