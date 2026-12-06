@@ -538,7 +538,7 @@ fn retention_drops_old_history_and_anonymizes_long_expired_patrons_once_a_day() 
             history: 2,
             anonymized: 1,
             kept: 2,
-            waiting: 0,
+            ..RetentionApplied::default()
         })
     );
     let kept: String = read(
@@ -563,7 +563,7 @@ fn retention_drops_old_history_and_anonymizes_long_expired_patrons_once_a_day() 
             history: 0,
             anonymized: 0,
             kept: 2,
-            waiting: 0,
+            ..RetentionApplied::default()
         })
     );
 }

@@ -68,6 +68,9 @@ pub(crate) fn anonymize(
         // Item 3: the reading history and the ended holds stay, without the patron.
         "UPDATE returned_loans SET patron_id = NULL WHERE patron_id = ?1",
         "UPDATE ended_holds SET patron_id = NULL WHERE patron_id = ?1",
+        // A purchase suggestion stays for the library's history, without the reader and the
+        // note in the reader's words (docs/specs/acquisitions/suggestions.md, item 27).
+        "UPDATE suggestions SET patron_id = NULL, note = NULL WHERE patron_id = ?1",
         // Item 4: a notice keeps what it was about, not where it went.
         "UPDATE notices SET to_address = NULL WHERE patron_id = ?1",
         // The values of the additional fields go with the rest of the record

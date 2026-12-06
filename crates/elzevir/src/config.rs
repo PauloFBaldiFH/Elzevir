@@ -871,6 +871,10 @@ pub(crate) fn from_text(
     let retention = elzevir_app::patrons::Retention {
         reading_history_days: config.privacy.reading_history_days,
         anonymize_expired_days: config.privacy.anonymize_expired_days,
+        suggestions_days: config
+            .suggestions
+            .keep_days()
+            .map_err(|e| format!("{}: {e}", path.display()))?,
         ..elzevir_app::patrons::Retention::default()
     };
     let (mail, numbers, phone) = config.notices.settings(path)?;

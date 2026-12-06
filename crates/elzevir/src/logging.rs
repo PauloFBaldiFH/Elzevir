@@ -58,6 +58,8 @@ pub(crate) enum Event {
         history: u64,
         anonymized: u64,
         kept: u64,
+        /// Purchase suggestions deleted (docs/specs/acquisitions/suggestions.md, item 28).
+        suggestions: u64,
     },
     RetentionFailed,
     /// Images of news and pages no text mentions, removed by the hourly run.
@@ -147,6 +149,12 @@ fn images_forgotten(instance: &str, removed: Option<u64>) {
     }
 }
 
+/// The retention run's counts: history entries, patrons anonymized and kept, purchase
+/// suggestions deleted.
+fn retention_applied(instance: &str, [history, anonymized, kept, suggestions]: [u64; 4]) {
+    tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, anonymized, kept, suggestions, "retention periods applied");
+}
+
 pub(crate) fn emit(instance: &str, event: Event) {
     match event {
         Event::ServerStarted => {
@@ -216,9 +224,8 @@ pub(crate) fn emit(instance: &str, event: Event) {
             history,
             anonymized,
             kept,
-        } => {
-            tracing::info!(target: TARGET, institution = "local", instance, event = "patrons.retention_applied", history, anonymized, kept, "retention periods applied");
-        }
+            suggestions,
+        } => retention_applied(instance, [history, anonymized, kept, suggestions]),
         Event::RetentionFailed => {
             tracing::warn!(target: TARGET, institution = "local", instance, event = "patrons.retention_failed", "retention run failed; retried next hour");
         }
