@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The terminal panel in a pseudo-terminal: the existing `elzevir panel`,
+//! The terminal panel in a pseudo-terminal: the existing `elzevir start`,
 //! unchanged, with xterm.js in the bar webview as its terminal (ADR 0010).
 
 use std::io::{Read, Write};
@@ -9,8 +9,10 @@ use std::thread;
 
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_system};
 
-/// The spike opens the demonstration, which never opens institution data.
-const ARGUMENTS: [&str; 2] = ["panel", "--demo"];
+/// The same entry as `elzevir` with no command in a terminal: first use creates
+/// the institution, then the panel starts the server. Updates belong to the
+/// package that ships the window (ADR 0010, item 5).
+const ARGUMENTS: [&str; 2] = ["--no-self-update", "start"];
 
 /// Bytes read from the pseudo-terminal at a time.
 const READ_BUFFER: usize = 16 * 1024;
@@ -50,12 +52,6 @@ pub(crate) enum PanelError {
     /// Writing to the panel or starting a thread failed.
     #[error("panel: {0}")]
     Io(#[from] std::io::Error),
-}
-
-impl serde::Serialize for PanelError {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        serializer.serialize_str(&self.to_string())
-    }
 }
 
 /// `portable-pty` reports `anyhow` errors; the window only shows their text.
@@ -105,7 +101,7 @@ impl Panel {
         self.session.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// Starts `program panel --demo` in a new pseudo-terminal. `output`
+    /// Starts `program --no-self-update start` in a new pseudo-terminal. `output`
     /// receives what the panel draws; `closed` runs once after it exits.
     pub(crate) fn open(
         &self,

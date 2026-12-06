@@ -4,7 +4,7 @@
 
 /// Commands of the bar webview; see `capabilities/bar.json`.
 const COMMANDS: &[&str] = &[
-    "view_state",
+    "bar_open",
     "show_panel",
     "show_web",
     "panel_start",
