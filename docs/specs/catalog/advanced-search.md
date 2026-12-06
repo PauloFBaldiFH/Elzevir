@@ -69,6 +69,12 @@ Evidence for step b2 (items 25 to 28):
 30. **Shelving location** (`Localização`) is the facet `location`: the number of each Item's shelving place, distinct, named by the place's registered name. **Collection** (`Coleção`) is a new facet, `collection`: the number of each Item's collection, named the same way. A name that two branches use for different places is followed by the branch's name, so the two stay apart. Koha's `mc-loc` and `mc-ccode` limits, which name Koha codes; Elzevir's places are the registered rows a Koha switch maps those codes to ([MARC21 mapping](marc21-mapping.md) §1.4).
 31. The panel shows language of the original after language, and shelving location and collection after branch; the strip shows the three after language and branch. A place or collection deleted from the registry since the Item was indexed is named by its number.
 
+### Available now (step b4)
+
+32. **Availability** (`Disponibilidade`) is a new facet, `availability`, with one value, `available`, named "Available now" (`Disponível agora`): an Instance has it while one of its Items can be lent now, the same rule the record page uses to show an Item as available (every status 0, not on loan, not in transit and not waiting on the hold shelf). An Instance without it has no value, so the filter `f=availability:available` keeps the families with an Instance on the shelf. Koha's `limit=available`.
+33. **The index follows circulation.** Triggers note, inside the command that writes them, the Instance of every Item whose loan, status, Instance, waiting hold or transfer changed; before the command commits, its handler turns each noted Instance into one reindex effect (`catalog.reindex_instance`) and empties the notes. So a checkout, a check-in, a waiting hold, a transfer, a status change or a Koha switch reindexes the Instance in the same transaction that changed it, whichever command wrote it, and a refused command leaves no note.
+34. The panel shows availability first, before content; the strip shows it first as well. Its chip and filter are those of any facet.
+
 Evidence for step b3 (items 29 to 31):
 
 - `elzevir-app` (unit): `description::original_languages` keeps the language parts named `original`, each once, and leaves out the other parts.
@@ -76,9 +82,18 @@ Evidence for step b3 (items 29 to 31):
 - `elzevir-web` (unit): a place shared by name with another branch is followed by its branch, a place alone is not, a place no longer registered is its number, and a language of the original is named as a language.
 - `elzevir-store` (`tests/advanced_fields.rs` and `tests/batch.rs`): a fictional record with `041 $a por $h eng` gives Portuguese as its language and English as its original; Items moved to a shelving place and a collection read both back, as the index's document does.
 
+Evidence for step b4 (items 32 to 34):
+
+- `elzevir-app` (unit): `search::document_of` marks an Instance available with one Item on the shelf, and not with its only Item on loan, in transit, waiting for a hold or damaged.
+- `elzevir-search` (unit): the availability facet counts only the families with an available Instance, and its filter keeps them.
+- `elzevir-web` (unit): the value is named "Available now" and "Disponível agora".
+- `elzevir-store` (`tests/availability.rs`): a checkout, a check-in and a status change each leave one `catalog.reindex_instance` effect for the Item's Instance, the notes are empty after each command, and a refused checkout leaves no effect.
+
 ## 2. Origin in Koha
 
 `catalogue/search.pl` with `advsearch.tt` (rows of `idx`, `q` and `op`), `search_indexes.inc` (the indexes), `resort_form.inc` (sort), and `C4::Search::buildQuery` or `Koha::SearchEngine::Elasticsearch::QueryBuilder::build_query_compat`, which joins the rows into one query string and the limits with `AND`, OR-ing the values of one limit field (`_join_queries`), and reads `yr,st-numeric` as a year or a range (`_fix_limit_special_cases`). The oracle runs Zebra.
+
+`limit=available` is read by `C4::Search::buildQuery` as `(not-onloan-count,st-numeric >= 1) and (lost,st-numeric=0)`: a record with an Item not on loan and an Item not lost, which need not be the same Item, and which leaves damaged, withdrawn, not-for-loan, in-transit and waiting Items in. Elzevir keeps the rule the record page shows (item 32), so a family it calls available has an Item a patron can take now; step b6 records where the two differ.
 
 ## 3. Parity
 
@@ -145,4 +160,4 @@ Evidence for step b1, names and series (items 21 to 24):
 
 ## 5. Deviations
 
-None (area with discretion).
+None (area with discretion). "Available now" is stricter than Koha's `limit=available` (§2).
