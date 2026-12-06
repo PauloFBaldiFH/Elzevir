@@ -270,6 +270,8 @@ advanced-show = { $count ->
     [one] Show one family
    *[other] Show { $count } families
 }
+advanced-more = { $count } more…
+advanced-filter = Filter
 advanced-add-row = Add row
 advanced-remove-row = Remove row
 advanced-stale = The list shows the previous search.

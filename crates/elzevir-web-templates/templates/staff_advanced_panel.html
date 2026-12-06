@@ -31,7 +31,12 @@
         <summary>{{ t.get(group.title_key) }} <span class="advanced-chosen"{% if group.chosen() == 0 %} hidden{% endif %}>{{ group.chosen() }}</span></summary>
         <fieldset>
         <legend class="visually-hidden">{{ t.get(group.title_key) }}</legend>
-        {% for option in group.options %}<label><input type="checkbox" name="f" value="{{ option.value }}" data-label="{{ t.get(group.title_key) }}: {{ option.label }}"{% if option.checked %} checked{% endif %}> {{ option.label }} <span class="facet-count">{{ option.families }}</span></label>{% endfor %}
+        {% for option in group.options %}{% include "staff_advanced_option.html" %}{% endfor %}
+        {% if !group.more.is_empty() %}<details class="advanced-more">
+          <summary>{{ t.get_numbers("advanced-more", [("count", group.more.len() as u64)]) }}</summary>
+          <input type="search" class="advanced-filter" placeholder="{{ t.get("advanced-filter") }}" aria-label="{{ t.get("advanced-filter") }}" hidden>
+          <div class="advanced-more-list">{% for option in group.more %}{% include "staff_advanced_option.html" %}{% endfor %}</div>
+        </details>{% endif %}
         </fieldset>
       </details>
       {% endif %}{% endfor %}
