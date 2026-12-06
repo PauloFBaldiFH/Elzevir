@@ -20,6 +20,7 @@ use elzevir_app::purchase_suggestions::{
     SuggestionRefusal,
 };
 use elzevir_app::staff::{Permission, StaffId};
+use elzevir_app::suggestion_record::{ManagerChoice, StaffMark, SuggestionUpdate};
 use elzevir_app::suggestion_worklist::{StaffChange, SuggestionBatch, WorklistQuery};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Enrolment, PatronId};
@@ -644,5 +645,157 @@ fn only_staff_with_the_permission_change_rows() {
             .unwrap()
             .len(),
         1
+    );
+}
+
+impl Library {
+    /// A staff account with only circulation, which may not manage suggestions.
+    fn desk(&self) -> StaffId {
+        let WriteOutput::StaffCreated(desk) = submit(
+            &self.store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: "balcao".to_owned(),
+                password_hash: String::new(),
+                permissions: [Permission::StaffInterface, Permission::Circulation].into(),
+            }),
+        ) else {
+            panic!("no staff account");
+        };
+        desk
+    }
+}
+
+#[test]
+fn staff_save_a_suggestion_with_its_note_and_manager() {
+    // Item 18: every field, the staff note and the manager, with the day and account.
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let id = library
+        .suggest(titled("Um"), date(2026, 12, 1), SuggestionLimits::default())
+        .unwrap();
+    let desk = library.desk();
+    assert_eq!(
+        library.store.managers().unwrap(),
+        [ManagerChoice {
+            id: library.staff,
+            login: "compras".to_owned(),
+        }],
+        "only who holds the permission"
+    );
+    let fields = SuggestionFields {
+        author: Some("Lima, Rosa".to_owned()),
+        branch: Some(library.branch),
+        ..titled("Um título melhor")
+    };
+    let update = |id, fields: SuggestionFields, manager| {
+        let update = SuggestionUpdate::checked(
+            id,
+            fields,
+            Some("Ver preço com a editora".to_owned()),
+            manager,
+            today,
+        )
+        .unwrap();
+        library.store.update(library.staff, update).unwrap()
+    };
+    assert_eq!(
+        update(id, fields.clone(), Some(desk)),
+        Err(SuggestionRefusal::UnknownManager)
+    );
+    assert_eq!(
+        update(SuggestionId(id.0 + 50), fields.clone(), None),
+        Err(SuggestionRefusal::UnknownSuggestion)
+    );
+    let elsewhere = SuggestionFields {
+        branch: Some(BranchId(library.branch.0 + 100)),
+        ..fields.clone()
+    };
+    assert_eq!(
+        update(id, elsewhere, None),
+        Err(SuggestionRefusal::UnknownBranch)
+    );
+    assert_eq!(update(id, fields.clone(), Some(library.staff)), Ok(()));
+    let record = library.store.record(id).unwrap().unwrap();
+    assert_eq!(record.suggestion.fields, fields);
+    assert_eq!(record.suggestion.suggested_on, date(2026, 12, 1));
+    assert_eq!(
+        record.staff_note.as_deref(),
+        Some("Ver preço com a editora")
+    );
+    assert_eq!(record.manager, Some(library.staff));
+    assert_eq!(
+        record.changed,
+        Some(StaffMark {
+            on: today,
+            by: Some("compras".to_owned()),
+        })
+    );
+    assert_eq!(record.managed, None, "an edit is not a status change");
+    assert_eq!(record.patron.unwrap().card, "100");
+    assert_eq!(library.store.record(SuggestionId(id.0 + 50)).unwrap(), None);
+}
+
+#[test]
+fn the_manager_goes_to_selected_rows_only_if_they_may_manage() {
+    // Item 19 (Koha `cud-update_manager`, `manager_not_enough_permissions`).
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let ids: Vec<SuggestionId> = ["Um", "Dois"]
+        .into_iter()
+        .map(|title| {
+            library
+                .suggest(titled(title), today, SuggestionLimits::default())
+                .unwrap()
+        })
+        .collect();
+    let desk = library.desk();
+    assert_eq!(
+        change(&library, &ids, StaffChange::Manager(Some(desk)), today),
+        Err(SuggestionRefusal::UnknownManager)
+    );
+    assert_eq!(
+        change(
+            &library,
+            &ids,
+            StaffChange::Manager(Some(library.staff)),
+            today
+        ),
+        Ok(2)
+    );
+    for id in &ids {
+        let record = library.store.record(*id).unwrap().unwrap();
+        assert_eq!(record.manager, Some(library.staff));
+        assert_eq!(record.managed, None, "Koha leaves the managed day alone");
+    }
+    let worklist = library
+        .store
+        .worklist(WorklistQuery {
+            status: SuggestionStatus::Pending,
+            branch: None,
+            archived: false,
+        })
+        .unwrap();
+    assert!(
+        worklist
+            .rows
+            .iter()
+            .all(|row| row.manager.as_deref() == Some("compras"))
+    );
+    assert_eq!(
+        change(&library, &ids, StaffChange::Manager(None), today),
+        Ok(2)
+    );
+    let first = ids.first().unwrap();
+    assert_eq!(library.store.record(*first).unwrap().unwrap().manager, None);
+    library
+        .connection()
+        .execute(
+            "INSERT INTO disabled_staff (staff_id) VALUES (?1)",
+            [library.staff.0],
+        )
+        .unwrap();
+    assert!(
+        library.store.managers().unwrap().is_empty(),
+        "a disabled account manages nothing"
     );
 }

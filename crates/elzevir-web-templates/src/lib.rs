@@ -69,10 +69,10 @@ pub use opac_account::{
 };
 pub use patron_details::{DetailInput, DetailRequestView, OpacDetails, StaffDetailRequests};
 pub use purchase_suggestions::{
-    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionForm,
-    StaffSuggestionReasons, StaffSuggestions, SuggestionChoice, SuggestionDuplicate,
-    SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine, WorklistReader,
-    WorklistTab,
+    OpacSuggestionForm, OpacSuggestions, OwnSuggestionRow, ReasonListView, StaffSuggestionEdit,
+    StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions, SuggestionChoice,
+    SuggestionDuplicate, SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine,
+    WorklistReader, WorklistTab,
 };
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};

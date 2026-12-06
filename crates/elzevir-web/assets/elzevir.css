@@ -2194,3 +2194,15 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
   .worklist-actions { padding: 12px; }
   .worklist-delete { margin-left: 0; flex-basis: 100%; }
 }
+.worklist-title a { color: inherit; text-decoration: underline; text-decoration-color: var(--elzevir-color-border-strong); text-underline-offset: 3px; }
+.worklist-title a:hover { text-decoration-color: currentColor; }
+.worklist-manager { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; padding-top: 12px; border-top: 1px solid var(--elzevir-color-border); }
+.worklist-manager label { display: grid; gap: 4px; min-width: 0; font-weight: 600; font-size: 0.9rem; }
+/* One purchase suggestion on its staff page (docs/specs/acquisitions/suggestions.md, item 18). */
+.suggestion-back { margin: 0 0 4px; }
+.suggestion-summary { margin: 8px 0 4px; padding: 12px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+.suggestion-summary p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.suggestion-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.suggestion-history { margin: 6px 0 0; padding-left: 1.1rem; color: var(--elzevir-color-muted); font-size: 0.9rem; }
+.suggestion-staff-fields { padding-top: 14px; border-top: 1px dashed var(--elzevir-color-border-strong); }
+.suggestion-field .form-hint { font-weight: 400; color: var(--elzevir-color-muted); }
