@@ -90,7 +90,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // The serial frequencies and numbering patterns are the library's settings, and its
         // subscriptions and their issues are the library's own work, which no import brings.
         // Purchase suggestions are readers' requests.
-        // The availability notes are a working table, empty once each command commits.
+        // The availability and suggestion notes are working tables, empty once each command
+        // commits.
         // The pairs marked "Not the same" are a cataloger's decisions about the list of
         // likely duplicates, not catalog data.
         // The capture confirmations record a reviewer's decisions, and the capture scope is a
@@ -113,7 +114,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'capture_confirmations', 'capture_institution',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
                             'subscriptions', 'subscription_irregular', 'serial_issues',
-                            'suggestions', 'suggestion_reasons', 'availability_changes',
+                            'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
                             'authority_distinct')
          ORDER BY name",
     )?;

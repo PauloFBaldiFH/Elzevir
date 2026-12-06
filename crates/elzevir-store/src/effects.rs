@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The effect outbox as the indexer's [`EffectLog`] (docs/specs/catalog/search.md).
 
+use elzevir_app::acquisition_search::REINDEX_SUGGESTION;
+use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::search::{Effect, EffectLog, EffectLogError, LoggedEffect, REINDEX_INSTANCE};
 use elzevir_domain::catalog::InstanceId;
 use rusqlite::params;
@@ -11,6 +13,12 @@ use crate::{CommandHandler, Store};
 #[derive(serde::Deserialize)]
 struct ReindexPayload {
     instance: i64,
+}
+
+/// Payload of [`REINDEX_SUGGESTION`].
+#[derive(serde::Deserialize)]
+struct SuggestionPayload {
+    suggestion: i64,
 }
 
 impl<H: CommandHandler> EffectLog for Store<H>
@@ -38,10 +46,16 @@ where
             .map_err(|e: rusqlite::Error| EffectLogError(e.to_string()))?;
         rows.into_iter()
             .map(|(id, kind, payload)| {
+                let unreadable =
+                    |e: serde_json::Error| EffectLogError(format!("effect {id} ({kind}): {e}"));
                 let effect = if kind == REINDEX_INSTANCE {
-                    let payload: ReindexPayload = serde_json::from_str(&payload)
-                        .map_err(|e| EffectLogError(format!("effect {id} ({kind}): {e}")))?;
+                    let payload: ReindexPayload =
+                        serde_json::from_str(&payload).map_err(unreadable)?;
                     Effect::ReindexInstance(InstanceId(payload.instance))
+                } else if kind == REINDEX_SUGGESTION {
+                    let payload: SuggestionPayload =
+                        serde_json::from_str(&payload).map_err(unreadable)?;
+                    Effect::ReindexSuggestion(SuggestionId(payload.suggestion))
                 } else {
                     Effect::Other
                 };
