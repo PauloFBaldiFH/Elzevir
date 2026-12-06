@@ -48,7 +48,7 @@ pub(crate) fn run(args: &MigrateKohaArgs) -> Result<(), String> {
     let attributes = crate::koha_attributes_cli::migrate(&data.store, &plan)?;
     let guarantors = crate::koha_guarantors_cli::migrate(&data.store, &plan)?;
     let (contents, contents_read) =
-        crate::koha_contents_cli::migrate(&data.store, &plan, language)?;
+        crate::koha_contents_cli::migrate(&data.store, &plan, language, today)?;
     let (circulation, accounts, history) = migrate_circulation(&data.store, &plan)?;
     let statuses = crate::koha_statuses_cli::migrate(&data.store, &plan)?;
     print!("{}", report(&plan, &done));

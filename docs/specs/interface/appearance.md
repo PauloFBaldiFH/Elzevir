@@ -30,15 +30,16 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 
 ### Home page blocks (part e2)
 
-10. **What a block is.** A block is a third kind of content, beside news and pages ([news and pages](news-and-pages.md), items 1 to 9): it has a title, a Markdown text with the same rules, a branch, a position and its author, and no days. In place of an audience it has a **place**:
+10. **What a block is.** A block is a third kind of content, beside news and pages ([news and pages](news-and-pages.md), items 1 to 9): it has a title, a Markdown text with the same rules, a branch, a position and its author, and no days. In place of an audience it has a **place**, which also decides the interface it belongs to:
     - **OPAC home**, shown on the OPAC home page under the noticeboard (Koha `OpacMainUserBlock`, `OpacNav`, `OpacNavBottom` and `OpacNavRight`);
     - **OPAC footer**, shown at the foot of every OPAC page (Koha `opaccredits`); Elzevir's OPAC has a footer only when it has such a block;
-    - **OPAC sign-in**, shown in the patron sign-in panel (Koha `OpacLoginInstructions`);
+    - **OPAC sign-in**, shown in the patron sign-in panel, on the home and on the sign-in page (Koha `OpacLoginInstructions`);
     - **staff home**, shown on the staff home under the noticeboard (Koha `IntranetmainUserblock`);
     - **staff sign-in**, shown on the staff sign-in page (Koha `StaffLoginInstructions`).
-11. **Shown.** Each place shows its blocks in the order of item 16 there (position, then the earliest), each with its title as a heading, except the footer and the two sign-in places, which show the text alone. A block of one branch follows item 12 there: on the OPAC, it is shown only to a signed-in patron of that branch; on the staff side, to everyone. The two sign-in places have no signed-in person, so they show only blocks for every branch.
-12. **Editor.** Blocks are written in the news and pages editor, with the same permission, preview and images: the list has a third table, "Blocks", with each block's title, place and branch, and "+ Block" opens an empty form whose place replaces the audience and dates. The 5,000-content limit counts them.
-13. **The Koha switch.** Category `html_customizations` comes as blocks when its location is one of item 10, with the conversion of item 22 there. The other locations, such as `opacheader` (Elzevir draws its own bar, item 2), `OpacCustomSearch`, `OpacMoreSearches`, `OPACResultsSidebar`, `OpacMySummaryNote`, `OpacLibraryInfo`, `OpacSuggestionInstructions`, `OpacMaintenanceNotice`, `OpacSuppressionMessage`, `ArticleRequestsDisclaimerText`, `CatalogConcernHelp`, `CatalogConcernTemplate`, `CookieConsentBar`, `CookieConsentPopup`, `ILLModuleCopyrightClearance`, `PatronSelfRegistrationAdditionalInstructions`, `RoutingListNote`, `SCOMainUserBlock`, `SelfCheckHelpMessage`, `SelfCheckInMainUserBlock` and `StaffReportsHome`, are listed in the report by location, with "no place in Elzevir yet".
+    Migration 112 rebuilds `contents` with the kind `block` and its `place`; the database refuses a block without a place, a place on a news item or page, and a block whose audience is not its place's interface.
+11. **Shown.** Each place shows its blocks in the order of item 16 there: those with a position first, by position, then the earliest written. A block shows its text alone, as Koha never shows a block's title; the title names it in the staff list. A block of one branch follows item 12 there on the OPAC home: it is shown only to a signed-in patron of that branch. The staff home shows the blocks of every branch, as it does with news. The footer and the two sign-in places are drawn the same for every reader (the footer is on every page, cached ones included, and the sign-in places have no signed-in person), so they show only blocks for every branch, and a block of one branch is refused there (edge case 12). The server keeps those three places in memory and reads them again after every change of a content.
+12. **Editor.** Blocks are written in the news and pages editor, with the same permission, preview and images: the list has a third table, "Home page blocks", with each block's title, place and branch, and "+ Block" opens an empty form whose place replaces the audience and dates. The 5,000-content limit counts them.
+13. **The Koha switch.** Category `html_customizations` comes as blocks when its location is one of item 10, with the conversion of item 22 there. Koha's blocks have a publication day and maybe an expiry day; Elzevir's have none, so a block comes only when Koha shows it on the day of the switch (published on or before it, not expired before it), and the others are listed with "a block Koha does not show today". A block of one branch for the footer or a sign-in place is listed, by item 11. Koha orders blocks by number and then by the latest publication day; with no days to keep, each block that comes without a number gets the next position of its place in that order, so the order Koha shows survives (item 11), and the report counts them. The other locations, such as `opacheader` (Elzevir draws its own bar, item 2), `OpacCustomSearch`, `OpacMoreSearches`, `OPACResultsSidebar`, `OpacMySummaryNote`, `OpacLibraryInfo`, `OpacSuggestionInstructions`, `OpacMaintenanceNotice`, `OpacSuppressionMessage`, `ArticleRequestsDisclaimerText`, `CatalogConcernHelp`, `CatalogConcernTemplate`, `CookieConsentBar`, `CookieConsentPopup`, `ILLModuleCopyrightClearance`, `PatronSelfRegistrationAdditionalInstructions`, `RoutingListNote`, `SCOMainUserBlock`, `SelfCheckHelpMessage`, `SelfCheckInMainUserBlock`, `StaffReportsHome` and the other staff module homes, are listed in the report by location, with "no place in Elzevir yet". On the oracle copy, of its 6 blocks the staff home block, one footer block and one staff sign-in block come; the two that expired in October and an OPAC sign-in block with no text are listed.
 
 ## 2. Edge cases
 
@@ -52,7 +53,9 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 8. A dump with `OPACUserCSS` and `OPACUserJS` set reports both by name and copies neither value into the report.
 9. A block for the OPAC footer appears at the foot of the home, a record page and the search results; with no footer block, the OPAC has no footer.
 10. A branch block for the OPAC home is hidden from a visitor and from a patron of another branch, and shown to a patron of its branch.
-11. A Koha `opacheader` block is listed, not brought; a Koha `OpacNavRight` block comes as an OPAC home block.
+11. A Koha `opacheader` block is listed, not brought; a Koha `OpacNavRight` block comes as an OPAC home block; a Koha block that expired yesterday or starts tomorrow is listed.
+12. A footer or sign-in block for one branch is refused in the form with the reason and the typed text kept; from Koha it is listed.
+13. A footer block with `<script>` shows that text, escaped, on every OPAC page and never on the staff pages.
 
 ## 3. Origin in Koha
 
@@ -62,7 +65,7 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 
 ## 4. Parity
 
-`livre` (interface). The appearance is an area where Elzevir improves on Koha (doc 03, §1): it is not proved against the oracle. The blocks come from Koha's rows by the switch, and the report lists every row left behind, as the 9.1 criterion asks.
+`livre` (interface). The name, logo and color are an area where Elzevir improves on Koha (doc 03, §1): they are not proved against the oracle. The blocks are proved on the oracle, recorded as in news and pages: inside a transaction undone at the end, 15 fictional HTML customizations with every case of location, branch, number and days are added, and Koha's `search_for_display` gives, for each location, the blocks shown to a visitor and to a patron of a branch on that day. A test switches that dump into Elzevir on the same day and finds, for each Koha location, the same blocks in the same order within its Elzevir place; the staff home shows what Koha shows a librarian of that branch (`crates/elzevir-store/tests/data/koha-blocks-oracle.sql`). The report lists every row left behind, as the 9.1 criterion asks.
 
 ## 5. Deviations and choices
 
@@ -70,9 +73,13 @@ Elzevir serves libraries of every size, many of them small, with one person who 
 - Koha's HTML customizations are HTML; Elzevir's blocks are Markdown, as news and pages.
 - Koha shows the blocks per language; Elzevir keeps one text per block, as news and pages ([news and pages](news-and-pages.md), item 21).
 - The staff interface keeps its domain tones whatever the accent: they mark the module, not the library.
+- Koha's blocks have days; Elzevir's have none, so the switch brings those Koha shows on its day and keeps Koha's order by positions (item 13).
+- Koha shows a branch's `opaccredits` and `OpacLoginInstructions` to a patron of that branch; Elzevir's footer and sign-in places show only blocks for every branch (item 11).
+- Koha shows `IntranetmainUserblock` by the librarian's signed-in branch; Elzevir's staff home shows every branch's blocks, as with news ([news and pages](news-and-pages.md), item 15).
+- Koha draws `OpacNav`, `OpacNavBottom` and `OpacNavRight` in side columns of its own; Elzevir's OPAC home has one place for them under the board, so they come there.
 
 ## 6. Out of this version
 
 - A free color, a font choice, or a style editor.
 - A logo per branch, and a different name for the staff interface.
-- The block locations listed in item 13.
+- The block locations listed in item 13, and blocks with days.

@@ -1,15 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! News and pages on SQLite (docs/specs/interface/news-and-pages.md).
+//! News, pages and home page blocks on SQLite (docs/specs/interface/news-and-pages.md
+//! and appearance.md, items 10 to 13).
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::content_images::{ContentImage, ImageId};
 use elzevir_app::contents::{
-    Content, ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError, ContentId,
-    ContentKind, ContentLibrary, ContentOutput, ContentReader, ContentRefusal, ContentText,
-    ContentTitle, MAX_CONTENTS, Position, display_order,
+    BlockBranches, BlockPlace, Content, ContentAudience, ContentCommand, ContentDates,
+    ContentDraft, ContentError, ContentId, ContentKind, ContentLibrary, ContentOutput,
+    ContentReader, ContentRefusal, ContentText, ContentTitle, MAX_CONTENTS, Position,
+    display_order,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::PatronId;
 use jiff::Timestamp;
 use jiff::civil::Date;
 use rusqlite::types::Type;
@@ -19,7 +22,8 @@ use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 const COLUMNS: &str = "contents.id, contents.kind, contents.title, contents.body,
      contents.audience, contents.branch_id, contents.published_on, contents.expires_on,
-     contents.position, staff_accounts.login, contents.updated_at, contents.row_version
+     contents.position, staff_accounts.login, contents.updated_at, contents.row_version,
+     contents.place
      FROM contents LEFT JOIN staff_accounts ON staff_accounts.id = contents.author_id";
 
 fn refused(refusal: ContentRefusal) -> CommandFailed<WriteRefusal> {
@@ -50,20 +54,22 @@ pub(crate) fn apply(
                 .execute(
                     "UPDATE contents SET kind = ?1, title = ?2, body = ?3, audience = ?4,
                          branch_id = ?5, published_on = ?6, expires_on = ?7, position = ?8,
-                         author_id = ?9, updated_at = ?10, row_version = row_version + 1
+                         author_id = ?9, updated_at = ?10, row_version = row_version + 1,
+                         place = ?12
                      WHERE id = ?11",
                     params![
                         draft.dates.kind().as_str(),
                         draft.title.as_str(),
                         draft.text.as_str(),
-                        draft.audience.as_str(),
+                        draft.shown_on().as_str(),
                         draft.branch.map(|branch| branch.0),
                         published,
                         expires,
                         draft.position.map(Position::get),
                         author.0,
                         at.as_second(),
-                        id.0
+                        id.0,
+                        place(draft.dates)
                     ],
                 )
                 .map_err(StoreError::from)?;
@@ -108,19 +114,20 @@ fn create(
     connection
         .execute(
             "INSERT INTO contents (kind, title, body, audience, branch_id, published_on,
-                 expires_on, position, author_id, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                 expires_on, position, author_id, updated_at, place)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
             params![
                 draft.dates.kind().as_str(),
                 draft.title.as_str(),
                 draft.text.as_str(),
-                draft.audience.as_str(),
+                draft.shown_on().as_str(),
                 draft.branch.map(|branch| branch.0),
                 published,
                 expires,
                 draft.position.map(Position::get),
                 author.0,
-                at.as_second()
+                at.as_second(),
+                place(draft.dates)
             ],
         )
         .map_err(StoreError::from)?;
@@ -136,7 +143,15 @@ pub(crate) fn days(dates: ContentDates) -> (Option<String>, Option<String>) {
             Some(published.to_string()),
             expires.map(|day| day.to_string()),
         ),
-        ContentDates::Page => (None, None),
+        ContentDates::Page | ContentDates::Block(_) => (None, None),
+    }
+}
+
+/// The stored place of a block; `None` for news and pages.
+pub(crate) fn place(dates: ContentDates) -> Option<&'static str> {
+    match dates {
+        ContentDates::Block(place) => Some(place.as_str()),
+        ContentDates::News { .. } | ContentDates::Page => None,
     }
 }
 
@@ -190,6 +205,14 @@ fn dates(row: &Row<'_>) -> rusqlite::Result<ContentDates> {
     };
     match ContentKind::from_name(&kind) {
         Some(ContentKind::Page) => Ok(ContentDates::Page),
+        Some(ContentKind::Block) => {
+            let place: Option<String> = row.get(12)?;
+            place
+                .as_deref()
+                .and_then(BlockPlace::from_name)
+                .map(ContentDates::Block)
+                .ok_or_else(|| unexpected(12, format!("unexpected block place `{place:?}`")))
+        }
         Some(ContentKind::News) => {
             let published =
                 day(6)?.ok_or_else(|| unexpected(6, "a news item without its day".to_owned()))?;
@@ -268,7 +291,7 @@ impl ContentLibrary for ElzevirStore {
             .read(|c| {
                 let mut statement = c.prepare_cached(&format!(
                     "SELECT {COLUMNS}
-                     WHERE contents.audience IN (?1, ?2)
+                     WHERE contents.kind <> 'block' AND contents.audience IN (?1, ?2)
                        AND (?3 OR contents.branch_id IS NULL
                             OR contents.branch_id = (SELECT branch_id FROM patrons WHERE id = ?4))"
                 ))?;
@@ -283,6 +306,34 @@ impl ContentLibrary for ElzevirStore {
         contents.retain(|content| content.shown(today));
         contents.sort_by(display_order);
         Ok(contents)
+    }
+
+    fn blocks(
+        &self,
+        place: BlockPlace,
+        patron: Option<PatronId>,
+    ) -> Result<Vec<Content>, ContentError> {
+        let (any, patron) = match place.branches() {
+            BlockBranches::Any => (true, None),
+            BlockBranches::Reader => (false, patron.map(|patron| patron.0)),
+            BlockBranches::Every => (false, None),
+        };
+        let mut blocks = self
+            .readers()
+            .read(|c| {
+                let mut statement = c.prepare_cached(&format!(
+                    "SELECT {COLUMNS}
+                     WHERE contents.kind = 'block' AND contents.place = ?1
+                       AND (?2 OR contents.branch_id IS NULL
+                            OR contents.branch_id = (SELECT branch_id FROM patrons WHERE id = ?3))"
+                ))?;
+                statement
+                    .query_map(params![place.as_str(), any, patron], content)?
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))?;
+        blocks.sort_by(display_order);
+        Ok(blocks)
     }
 
     fn image(&self, id: ImageId) -> Result<Option<ContentImage>, ContentError> {

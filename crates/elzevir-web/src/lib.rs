@@ -442,6 +442,7 @@ impl AppState {
         mut self,
         contents: Arc<dyn elzevir_app::contents::ContentLibrary>,
     ) -> Self {
+        contents_shown::load_site_blocks(&self.inner.i18n, &*contents);
         self.contents = Some(contents);
         self
     }

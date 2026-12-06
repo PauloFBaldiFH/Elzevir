@@ -14,6 +14,7 @@
   {% when PatronPanel::SignIn with { csrf, card, error, recovery, registration } %}
   <h2 id="login-title">{{ t.get("opac-login-title") }}</h2>
   <p class="muted">{{ t.get("opac-login-hint") }}</p>
+  {% let sign_in = t.site_blocks().opac_sign_in %}{% for html in sign_in %}<div class="content-body site-block sign-in-block">{{ html|safe }}</div>{% endfor %}
   {% if let Some(key) = error %}<p class="login-error" role="alert">{{ t.get(key) }}</p>{% endif %}
   <form class="patron-login-form" method="post" action="/conta/entrar">
     <input type="hidden" name="csrf" value="{{ csrf }}">

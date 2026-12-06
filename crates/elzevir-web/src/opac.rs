@@ -98,6 +98,7 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
         notes,
         news: shown.news,
         pages: shown.pages,
+        blocks: shown.blocks,
         recent: recent
             .into_iter()
             .map(|instance| RecentCard {
