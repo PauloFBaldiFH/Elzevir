@@ -65,7 +65,7 @@ fn add_as(
     };
     match store.change(actor, command)? {
         CoverOutput::Added(id) => Ok(id),
-        other @ (CoverOutput::Changed | CoverOutput::KohaMigrated(_)) => {
+        other => {
             panic!("a new cover answers its id, not {other:?}")
         }
     }

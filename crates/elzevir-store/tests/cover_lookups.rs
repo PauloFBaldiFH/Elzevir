@@ -1,0 +1,224 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The lookups of covers in outside sources, in the store (docs/specs/catalog/covers.md,
+//! items 20 to 22), with fictional records and images drawn here.
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::cover_lookup::{CoverCandidates, FoundCover, Looked};
+use elzevir_app::covers::{CoverCommand, CoverLibrary, CoverOutput, CoverSource, prepare};
+use elzevir_app::staff::StaffId;
+use elzevir_domain::catalog::{IdentifierKind, InstanceId};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use image::codecs::png::PngEncoder;
+use image::{DynamicImage, ImageBuffer, Rgb};
+use jiff::Timestamp;
+
+const NOVEL: InstanceId = InstanceId(10);
+const ATLAS: InstanceId = InstanceId(20);
+const POSTER: InstanceId = InstanceId(30);
+
+/// Three Instances: two with ISBNs, one without.
+fn institution() -> (tempfile::TempDir, ElzevirStore, rusqlite::Connection) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("library.db");
+    let store = ElzevirStore::open(&path, &StoreConfig::default(), ElzevirHandler).unwrap();
+    let db = rusqlite::Connection::open(path).unwrap();
+    db.execute_batch(
+        "INSERT INTO staff_accounts (id, login, password_hash) VALUES (1, 'ana', 'fixture');
+         INSERT INTO staff_permissions VALUES (1, 'staff_interface'), (1, 'cataloguing');
+         INSERT INTO works (id, title) VALUES (1, 'A fictional novel'), (2, 'A fictional atlas'),
+                                              (3, 'A fictional poster');
+         INSERT INTO instances (id, work_id, title) VALUES (10, 1, 'A fictional novel'),
+                                                          (20, 2, 'A fictional atlas'),
+                                                          (30, 3, 'A fictional poster');",
+    )
+    .unwrap();
+    let isbn = i64::from(IdentifierKind::Isbn.code());
+    db.execute(
+        "INSERT INTO instance_identifiers (instance_id, position, kind, value)
+         VALUES (10, 1, ?1, 'not an isbn'), (10, 2, ?1, '0-306-40615-2'),
+                (20, 1, ?1, '8571647593')",
+        [isbn],
+    )
+    .unwrap();
+    (dir, store, db)
+}
+
+fn png() -> Vec<u8> {
+    let mut bytes = Vec::new();
+    DynamicImage::ImageRgb8(ImageBuffer::from_pixel(100, 160, Rgb([30, 60, 90])))
+        .write_with_encoder(PngEncoder::new(&mut bytes))
+        .unwrap();
+    bytes
+}
+
+fn at(second: i64) -> Timestamp {
+    Timestamp::from_second(second).unwrap()
+}
+
+fn keep(store: &ElzevirStore, results: Vec<Looked>, when: Timestamp) -> usize {
+    let command = CoverCommand::Looked { results, at: when };
+    match store
+        .submit(WriteCommand::Cover(command))
+        .unwrap()
+        .wait()
+        .unwrap()
+    {
+        WriteOutput::Cover(CoverOutput::Looked { kept }) => kept,
+        other => panic!("the lookups answer how many they kept, not {other:?}"),
+    }
+}
+
+fn found(number: i64) -> FoundCover {
+    FoundCover {
+        cover: Box::new(prepare(&png()).unwrap()),
+        source: CoverSource::OpenLibrary {
+            cover_number: number,
+        },
+    }
+}
+
+#[test]
+fn candidates_are_instances_with_isbns_and_no_cover() {
+    let (_dir, store, _db) = institution();
+    let listed = store.candidates(None, 10).unwrap();
+    let instances: Vec<InstanceId> = listed.iter().map(|c| c.instance).collect();
+    assert_eq!(instances, [NOVEL, ATLAS]);
+    assert_eq!(listed[0].isbns, ["not an isbn", "0-306-40615-2"]);
+    assert_eq!(
+        listed[0].due(at(1_800_000_000)).as_deref(),
+        Some("0306406152")
+    );
+    assert_eq!(
+        store.candidates(Some(NOVEL), 10).unwrap()[0].instance,
+        ATLAS
+    );
+    assert_eq!(store.candidates(None, 1).unwrap().len(), 1);
+    assert!(store.candidates(Some(ATLAS), 10).unwrap().is_empty());
+    assert!(!instances.contains(&POSTER));
+}
+
+#[test]
+fn a_found_cover_is_kept_and_a_miss_is_remembered() {
+    let (_dir, store, _db) = institution();
+    let now = at(1_800_000_000);
+    let kept = keep(
+        &store,
+        vec![
+            Looked {
+                instance: NOVEL,
+                isbn: "0306406152".to_owned(),
+                found: Some(found(1_162_784)),
+            },
+            Looked {
+                instance: ATLAS,
+                isbn: "8571647593".to_owned(),
+                found: None,
+            },
+            // An Instance removed while the run looked is skipped.
+            Looked {
+                instance: InstanceId(99),
+                isbn: "8571647593".to_owned(),
+                found: None,
+            },
+        ],
+        now,
+    );
+    assert_eq!(kept, 1);
+    let covers = store.covers(NOVEL).unwrap();
+    assert_eq!(
+        covers[0].source,
+        CoverSource::OpenLibrary {
+            cover_number: 1_162_784
+        }
+    );
+    // The novel has a cover now; the atlas waits 30 days.
+    let listed = store.candidates(None, 10).unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].instance, ATLAS);
+    assert_eq!(listed[0].due(now), None);
+    assert_eq!(
+        listed[0].due(at(1_800_000_000 + 30 * 86_400)).as_deref(),
+        Some("8571647593")
+    );
+}
+
+#[test]
+fn a_cover_the_library_sent_meanwhile_wins_and_a_removed_one_never_returns() {
+    let (_dir, store, _db) = institution();
+    let own = CoverCommand::Add {
+        instance: ATLAS,
+        cover: Box::new(prepare(&png()).unwrap()),
+        source: CoverSource::Local,
+        first: false,
+        author: Some(StaffId(1)),
+        at: at(1_800_000_000),
+    };
+    store.change(StaffId(1), own).unwrap();
+    let results = |instance| {
+        vec![Looked {
+            instance,
+            isbn: if instance == NOVEL {
+                "0306406152"
+            } else {
+                "8571647593"
+            }
+            .to_owned(),
+            found: Some(found(7)),
+        }]
+    };
+    assert_eq!(keep(&store, results(ATLAS), at(1_800_000_100)), 0);
+    assert_eq!(store.covers(ATLAS).unwrap()[0].source, CoverSource::Local);
+    assert_eq!(keep(&store, results(NOVEL), at(1_800_000_100)), 1);
+    let cover = store.covers(NOVEL).unwrap()[0].id;
+    store
+        .change(
+            StaffId(1),
+            CoverCommand::Remove {
+                instance: NOVEL,
+                cover,
+            },
+        )
+        .unwrap();
+    let listed = store.candidates(None, 10).unwrap();
+    assert_eq!(listed[0].instance, NOVEL);
+    assert!(listed[0].last.as_ref().unwrap().blocked);
+    assert_eq!(listed[0].due(at(1_900_000_000)), None);
+    // Looking up again by the same ISBN keeps the block; a new ISBN lifts it.
+    keep(
+        &store,
+        vec![Looked {
+            instance: NOVEL,
+            isbn: "0306406152".to_owned(),
+            found: None,
+        }],
+        at(1_900_000_000),
+    );
+    assert!(
+        store.candidates(None, 10).unwrap()[0]
+            .last
+            .as_ref()
+            .unwrap()
+            .blocked
+    );
+    keep(
+        &store,
+        vec![Looked {
+            instance: NOVEL,
+            isbn: "9791090636071".to_owned(),
+            found: None,
+        }],
+        at(1_900_000_000),
+    );
+    assert!(
+        !store.candidates(None, 10).unwrap()[0]
+            .last
+            .as_ref()
+            .unwrap()
+            .blocked
+    );
+}

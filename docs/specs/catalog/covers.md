@@ -1,10 +1,10 @@
 # Covers
 
-> Status: v0, task 9.2 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9, gap G7, inventory item A17). Part a1: local covers, uploaded in the staff record, kept by the server and shown in the OPAC and the staff catalog. Part a2: covers in the RDF export, and the Koha switch of `cover_images`. Part b: Open Library covers, fetched by the server and kept like local ones. Criterion: **the 2 local covers arrive with the switch; records of the copy with an ISBN that Open Library knows show the same cover as Koha; an oversized or invalid image is refused with its reason**.
+> Status: v0, task 9.2 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9, gap G7, inventory item A17). Part a1: local covers, uploaded in the staff record, kept by the server and shown in the OPAC and the staff catalog. Part a2: covers in the RDF export, and the Koha switch of `cover_images`. Part b: covers found by ISBN in three outside sources, as Koha's copy shows them: Open Library, kept by the server like a local cover (b1), and Google Books and Amazon, whose address the server keeps and whose image the reader's browser loads from them (b2). Criterion: **the 2 local covers arrive with the switch; records of the copy with an ISBN that an outside source knows show the same cover as Koha; an oversized or invalid image is refused with its reason**.
 
-A cover is the first thing a reader recognises in a list of results, and many small libraries have no time to photograph their books. So Elzevir takes covers from two places: a picture the library sends, and Open Library, a free and open catalogue that holds millions of covers by ISBN. Either way the server keeps the image itself, so the reader's browser only ever talks to the library's own server, and a reader's search is never told to a third party.
+A cover is the first thing a reader recognises in a list of results, and many small libraries have no time to photograph their books. So Elzevir takes covers from a picture the library sends and, by ISBN, from three outside sources. Open Library is a free and open catalogue whose covers the server keeps, so showing them tells nobody else what a reader looks at. Open Library has few covers of Brazilian books, so Google Books and Amazon follow it (Paulo, 2026-12-06). Their terms do not let the server keep their images, so, as in Koha, the server keeps only the address and the reader's browser loads the picture from them.
 
-**What the oracle copy has** (counted on 2026-12-06, counts only): 2 rows in `cover_images`, both on the same record, with no Item: a PNG and a JPEG, each kept at 366 × 534 pixels with a 140 × 204 thumbnail. That record has no ISBN. `LocalCoverImages` and `OPACLocalCoverImages` are off, so Koha shows neither image today; `AllowMultipleCovers` is on. `OpenLibraryCovers` is on, and 9,025 of the copy's 19,079 records have an ISBN. `AmazonCoverImages`, `OPACAmazonCoverImages` and `GoogleJackets` are also on. Open Library has few covers of Brazilian books, so Google Books and Amazon join part b (Paulo, 2026-12-06): Open Library's covers are kept by the server, while for Google and Amazon the server keeps only the address and the reader's browser loads the image from them, as in Koha, since Google's terms forbid keeping copies and Amazon grants no licence for it. Part b's items are rewritten for the three sources before its code.
+**What the oracle copy has** (counted on 2026-12-06, counts only): 2 rows in `cover_images`, both on the same record, with no Item: a PNG and a JPEG, each kept at 366 × 534 pixels with a 140 × 204 thumbnail. That record has no ISBN. `LocalCoverImages` and `OPACLocalCoverImages` are off, so Koha shows neither image today; `AllowMultipleCovers` is on. `OpenLibraryCovers` is on, and 9,025 of the copy's 19,079 records have an ISBN. `AmazonCoverImages`, `OPACAmazonCoverImages` and `GoogleJackets` are also on. Open Library has few covers of Brazilian books, so Google Books and Amazon join part b (Paulo, 2026-12-06): Open Library's covers are kept by the server, while for Google and Amazon the server keeps only the address and the reader's browser loads the image from them, as in Koha, since Google's terms forbid keeping copies and Amazon grants no licence for it.
 
 ## 1. Behavior
 
@@ -32,7 +32,7 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 9. **OPAC results.** Each result shows its main cover's thumbnail on its left. A record without a cover shows the placeholder: a box of the same size with the title, as the staff catalog already draws one. The cover is decorative in the list, since the title beside it is the link, so it has an empty description.
 10. **OPAC record.** The record page is the family canvas ([OPAC search and record](../opac/search-and-record.md), item 21). The record's own Instance block shows the main cover's image beside its fields, with the description "Cover of {title}". The other covers follow as thumbnails, each a link to its image. The family's other Instances show their main cover's thumbnail, and an Instance without a cover, the record's own included, shows the placeholder, as on the staff card (item 11).
 11. **Staff catalog.** The record card and the compact list show the main cover's thumbnail where they draw the placeholder now, and the placeholder when there is none.
-12. **No outside address.** No page ever points the browser at another site for a cover, and the page security policy keeps loading images only from the server itself.
+12. **Outside addresses.** A page points the browser at another site only for a cover of Google Books or Amazon (items 25 to 27), and the page security policy allows images only from the server itself and from the hosts of the sources that are on.
 
 ### RDF (part a2)
 
@@ -45,15 +45,19 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 16. **Again.** Running the switch again removes the covers an earlier run brought (Koha's `imagenumber` is kept at the edge, in `koha_keys`, kind 8) and leaves the ones the library sent in Elzevir, which then come first; Koha's covers follow in their order. All the covers are written in one command, under the cataloguing permission, and the audit log records how many, never an image.
 17. **Koha's settings.** Covers come whatever `LocalCoverImages` and `OPACLocalCoverImages` say (Koha's default for both is off), and Elzevir shows a stored cover always (section 5). The report says when Koha had them off, so the library knows the covers will start to show.
 
-### Open Library (part b)
+### Outside sources (part b)
 
-18. **On by default.** `[covers] open_library = true` in `elzevir.toml`, as on the copy. With `false`, the server never calls Open Library; covers it already fetched stay.
-19. **Which ISBN.** An Instance is looked up by its first valid ISBN, in the order of its identifiers. The ISBN is written as Koha writes it for Open Library: as an ISBN-10 without hyphens, or as an ISBN-13 without hyphens when it starts with 979 and has no ISBN-10.
-20. **Which Instances.** An Instance is looked up when it has a valid ISBN, has no cover of any source, and was not looked up for the same ISBN in the last 30 days. An Instance whose Open Library cover the library removed is never looked up again for that ISBN, so a wrong cover does not come back.
-21. **The run.** The background server looks up covers when it starts and then every hour, with the overdue notices. It asks Open Library's Books API (`/api/books?bibkeys=ISBN:…&jscmd=data&format=json`) for up to 50 ISBNs at a time, and fetches each cover it names by its cover number at the medium size, which is the size Koha shows. Covers by number are not limited by Open Library, while covers by ISBN are, which is why the run asks the Books API first.
-22. **Politeness.** At most one request per second and 600 requests per run, so a catalogue of 9,000 ISBNs is covered in a few hours, once. Each request names the program, `Elzevir/{version}`, and the address in `[covers] contact` when the library sets one, as Open Library asks of applications. An answer of 403 or 429 stops the run until the next hour. Nothing about a reader is ever sent: only ISBNs.
-23. **What is kept.** A cover Open Library sends is prepared and refused by the same rules as a local one (items 2 and 5). A Books API answer with no cover for the ISBN is remembered for 30 days (item 20). A network failure or an answer that is not JSON stops the run and remembers nothing, so the next hour tries again. Limits: 1 MiB for a Books API answer, 5 MiB for an image, 30 seconds for a request.
-24. **Staff page.** An Open Library cover shows its source and its cover number. Removing it is item 20.
+18. **Which sources.** `[covers] sources` in `elzevir.toml` lists the outside sources in the order they are tried, from `"open_library"`, `"google"` and `"amazon"`. The default is all three in that order. An empty list turns lookups off: the server calls no outside source, and covers it already has stay. `[covers] contact` is an optional address that the requests name, as Open Library asks of applications. The Koha switch writes `sources` from Koha's `OpenLibraryCovers`, `GoogleJackets` and `OPACAmazonCoverImages`, in Elzevir's order, keeping only those that were on (item 28).
+19. **Which ISBN.** An Instance is looked up by its first valid ISBN, in the order of its identifiers, written as Koha writes it for these sources: as an ISBN-10 without hyphens, or as an ISBN-13 without hyphens when it starts with 979 and so has no ISBN-10. Amazon is asked only for an ISBN-10, since its addresses are made from one.
+20. **Which Instances.** An Instance is looked up when it has a valid ISBN, has neither a stored cover nor an outside address, and was not looked up for the same ISBN in the last 30 days. An Instance whose outside cover the library removed is never looked up again for that ISBN, so a wrong cover does not come back; a cover the library sends is still accepted.
+21. **The run.** The background server looks up covers ten minutes after it starts and then every hour, in a task of its own, so the other hourly work never waits for it and a server opened for a moment asks nobody. A run reads the catalog in Instance order and takes up to 50 Instances at a time and asks the sources in order, each for the Instances still without a cover: Open Library once for the 50 (item 22), Google Books once for the 50 (item 25), and Amazon once for each ISBN-10 (item 26). The first source that has a cover gives it; an Instance no source has a cover for is remembered for 30 days (item 20).
+22. **Open Library.** The run asks the Books API (`/api/books?bibkeys=ISBN:…&jscmd=data&format=json`) and fetches each cover it names by its cover number at the medium size, the size Koha shows. Covers by number are not limited by Open Library, while covers by ISBN are, which is why the run asks the Books API first. The image is prepared and refused by the same rules as a local one (items 2 and 5) and kept as a cover of source Open Library with its cover number.
+23. **Politeness.** At most one request per second and 600 requests per run, so a catalogue of 9,000 ISBNs is covered in a few days, once. Each request names the program, `Elzevir/{version}`, and the contact when the library sets one. An answer of 403 or 429 from a source stops the run until the next hour. A network failure, a time-out or an answer that cannot be read also stops the run and remembers nothing for the Instances of that batch, so the next hour tries again. Nothing about a reader is ever sent by the server: only ISBNs. Limits: 1 MiB for an API answer, 5 MiB for an image, 30 seconds for a request.
+24. **Staff page.** An outside cover shows its source: Open Library with its cover number, Google Books or Amazon with the address the browser loads. "Remove" removes it and blocks the ISBN as item 20 says.
+25. **Google Books.** The run asks the address Koha's script asks, `https://books.google.com/books?bibkeys=ISBN:…&jscmd=viewapi`, for the 50 ISBNs at once, and keeps the `thumbnail_url` it gives for each ISBN that has one, when it is an `https://books.google.com/books/content` address. No key is needed. The image itself is never fetched by the server.
+26. **Amazon.** The address is the one Koha's templates write, `https://images-na.ssl-images-amazon.com/images/P/{ISBN-10}.01.MZZZZZZZ.jpg`. Amazon answers a 1 × 1 GIF of 43 bytes when it has no cover, so the run fetches the address once and keeps it only when the answer is a JPEG; the image is not kept.
+27. **Showing an outside address.** A stored cover always comes before an outside address. An Instance with only an outside address shows it where it would show a stored cover (items 9 to 11): Google's `zoom=5` thumbnail in lists and the same address with `zoom=1` on the record page; Amazon's `TZZZZZZZ` size in lists and `MZZZZZZZ` on the record page. The image is loaded with `referrerpolicy="no-referrer"` and `loading="lazy"`, so the source learns which picture is asked for but not the page or the reader's search. If the image does not load, the placeholder stays. An outside address is checked again after 30 days, and dropped when the source no longer has it.
+28. **Koha's settings.** `import-koha-prefs` and `switch-from-koha` read `OpenLibraryCovers`, `GoogleJackets` and `OPACAmazonCoverImages`. With none of them on, `sources` is written empty and the report says so. `AmazonCoverImages` (the staff interface) is not read: Elzevir shows the same covers to staff and readers.
 
 ## 2. Edge cases
 
@@ -68,17 +72,21 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 9. A record with two Koha covers gets them in the order of `imagenumber`, even when they were stored in another order; running the switch again leaves two, not four; a cover the library sent before the second run stays and comes first.
 10. A Koha cover on an Item only is counted with its reason; a cover of an Item that also names its record comes as a cover of the record, as Koha shows it there.
 11. An Instance whose first ISBN is invalid and second is valid is looked up by the second.
-12. An ISBN-13 starting with 978 is looked up as its ISBN-10; one starting with 979 as itself.
-13. Open Library answers no cover: the Instance is not asked again for 30 days, and is asked again at once if its first valid ISBN changes.
-14. Open Library answers 429 in the middle of a run: the run stops; what it kept stays; the rest waits for the next hour.
-15. An Open Library cover the library removed does not come back; an uploaded cover is still accepted.
-16. With `open_library = false`, a run makes no request.
+12. An ISBN-13 starting with 978 is looked up as its ISBN-10; one starting with 979 as itself, and never at Amazon.
+13. No source has a cover: the Instance is not asked again for 30 days, and is asked again at once if its first valid ISBN changes.
+14. A source answers 429 in the middle of a run: the run stops; what it kept stays; the rest waits for the next hour.
+15. An outside cover the library removed does not come back; an uploaded cover is still accepted.
+16. With `sources = []`, a run makes no request.
+17. Open Library has no cover and Google Books has one: the Instance keeps Google's address and Amazon is not asked.
+18. Amazon answers its 43-byte GIF: no address is kept.
+19. A Google answer whose `thumbnail_url` is on another host is not kept.
+20. The library uploads a cover for an Instance that shows a Google address: the uploaded cover shows, and the address is no longer used.
 
 ## 3. Origin in Koha
 
 - `Koha::CoverImage::new` and `_scale_image` (the two sizes, 600 × 800 and 140 × 200), `Koha::CoverImages`, `Koha::Biblio::cover_images`, `Koha::Item::cover_images`.
 - `tools/upload-cover-image.pl` (permission `tools.upload_local_cover_images`, `AllowMultipleCovers` and "replace"), `opac/opac-image.pl` (the first image of a record, or a blank GIF), `catalogue/image.pl`.
-- `C4::Koha::GetNormalizedISBN` and `_isbn_cleanup` (the ISBN sent to Open Library), `koha-tmpl/opac-tmpl/bootstrap/js/openlibrary.js` (`GetCoverFromIsbn`, the Books API with `jscmd=data` and the medium cover), `includes/cover-images.inc`.
+- `C4::Koha::GetNormalizedISBN` and `_isbn_cleanup` (the ISBN sent to the three sources), `koha-tmpl/opac-tmpl/bootstrap/js/openlibrary.js` (`GetCoverFromIsbn`, the Books API with `jscmd=data` and the medium cover), `js/google-jackets.js` (`GetCoverFromIsbn`, `jscmd=viewapi` and `thumbnail_url`), the Amazon addresses in `opac-results.tt` and `opac-detail.tt` (`TZZZZZZZ` and `MZZZZZZZ`), `includes/cover-images.inc`.
 - Tests: `t/db_dependent/Koha/CoverImages.t`.
 
 ## 4. Parity
@@ -90,7 +98,10 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 - Koha scales by the width whenever the width is too large, so a thumbnail can be taller than 200 pixels (140 × 204 on the copy). Elzevir fits both limits.
 - Koha keeps the image in the type the upload form declares; Elzevir keeps JPEG as JPEG and everything else as PNG, and strips metadata.
 - Koha shows Open Library covers from the reader's browser, which tells Open Library what each reader looks at. Elzevir fetches them in the server and keeps them.
-- Koha sends only the first ISBN to Open Library, valid or not; Elzevir sends the first valid one (item 19), so a record whose first ISBN is wrong still gets a cover.
+- Koha asks Google Books from the reader's browser on every page, sending the ISBNs of what the reader looks at. Elzevir asks once from the server and keeps the address; the browser then loads only the picture, with no referrer.
+- Koha's Amazon images are written into every page whether or not Amazon has a cover, and its blank GIF is replaced in the browser. Elzevir checks once and keeps only addresses that have a cover.
+- Koha tries each source independently and can show several at once; Elzevir shows one cover, the first source in `sources` that has one.
+- Koha sends only the first ISBN to the sources, valid or not; Elzevir sends the first valid one (item 19), so a record whose first ISBN is wrong still gets a cover.
 - Koha has separate switches for local covers in the staff interface and the OPAC. Elzevir shows a stored cover everywhere: a library that does not want one removes it.
 - Koha's limit on covers per record is none; Elzevir keeps 10.
 - Uploading a cover needs the cataloguing permission rather than a permission of its own.
@@ -98,6 +109,7 @@ A cover is the first thing a reader recognises in a list of results, and many sm
 ## 6. Out of this version
 
 - Covers of Items, Works and Hubs, and Koha's zip of many covers with `idlink.txt`.
-- Covers from Syndetics, Coce and custom URLs (doc 03, out of Phase 9). Google Books and Amazon come in part b.
+- Covers from Syndetics, Coce and custom URLs (doc 03, out of Phase 9).
+- Outside addresses in the RDF export: they are not the library's resources.
 - Open Library's book search in the OPAC (`OpenLibrarySearch`).
 - Cropping or turning a cover in the browser.

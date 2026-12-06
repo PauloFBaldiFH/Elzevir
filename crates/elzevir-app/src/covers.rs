@@ -348,6 +348,14 @@ pub enum CoverCommand {
         /// The cover.
         cover: CoverId,
     },
+    /// Keeps what a batch of lookups found and when it was looked up (spec, items 20 to
+    /// 22). A cover is kept only for an Instance that still has none.
+    Looked {
+        /// The lookups.
+        results: Vec<crate::cover_lookup::Looked>,
+        /// When.
+        at: Timestamp,
+    },
     /// Replaces the covers an earlier switch brought from Koha with these
     /// (spec, item 16).
     MigrateKoha {
@@ -366,6 +374,7 @@ impl CoverCommand {
             Self::Add { .. } => "covers.add",
             Self::Remove { .. } => "covers.remove",
             Self::MakeMain { .. } => "covers.make_main",
+            Self::Looked { .. } => "covers.looked",
             Self::MigrateKoha { .. } => "covers.migrate_koha",
         }
     }
@@ -377,7 +386,7 @@ impl CoverCommand {
             Self::Add { instance, .. }
             | Self::Remove { instance, .. }
             | Self::MakeMain { instance, .. } => Some(*instance),
-            Self::MigrateKoha { .. } => None,
+            Self::Looked { .. } | Self::MigrateKoha { .. } => None,
         }
     }
 }
@@ -389,6 +398,11 @@ pub enum CoverOutput {
     Added(CoverId),
     /// The cover was removed or moved.
     Changed,
+    /// How many covers the lookups kept.
+    Looked {
+        /// Covers kept.
+        kept: usize,
+    },
     /// What the switch wrote.
     KohaMigrated(crate::koha_migration::KohaCoversMigrated),
 }
