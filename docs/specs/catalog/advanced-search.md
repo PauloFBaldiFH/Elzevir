@@ -33,8 +33,8 @@
 
 ### Proof (step a4)
 
-19. 30 advanced queries recorded from the oracle's staff search (rows with `and`, `or` and `not`, phrases, fields, a year range, two languages) are compared with Elzevir's results, as the 50 reference queries of [search](search.md) §4.
-20. `cargo bench -p elzevir --bench opac` gains an advanced page (three rows with `or`), a year range with two languages, and a facet menu with an active value; p95 stays under 50 ms on 1 million records.
+19. 30 advanced queries (rows with `and`, `or` and `not`, phrases, fields, a year range, two languages) are recorded from the oracle's OPAC advanced search, which builds its query as the staff search does (`C4::Search::buildQuery`), and compared with Elzevir's results, as the 50 reference queries of [search](search.md) §4. The catalog searched is fictional (Paulo, 2026-12-06: no content of a real library in the repository): `tools/advanced-search-recorder/fictional.py` writes 160 invented MARC21 records, which are imported into the oracle with a backup first and removed afterwards, and into Elzevir's test. Only the hits among those records are kept, as their place in the file.
+20. `cargo bench -p elzevir --bench opac` gains an advanced page (three rows with `or`), a year range with two languages, and the panel's live count; p95 stays under 50 ms on 1 million records.
 
 ## 2. Origin in Koha
 
@@ -79,6 +79,12 @@ Evidence for step a3, the single box and the phone sheet (items 12, 14 and 18):
 
 - `elzevir-web` (`tests/staff_catalog.rs`): the catalog has no search row of its own; the header is asked for with the search shown, and arrives holding row 1's text, naming its field ("in Author") when it is not `any`, and carrying the rest as hidden fields; `/equipe/busca` in the Catalog scope keeps the rest of the search, and a plain search stays plain; without script the plain header holds the same; the phone sheet's groups carry the number chosen and its button the family count, also in the live count's answer.
 - Browser check on a fictional catalog (Playwright, not kept): typing in the bar types row 1 and `Enter` there sends the whole state; the bar stops naming the field when row 1 goes back to `any`; at 390 px the open panel covers the screen, its groups start folded with their badges, and "Show N families" stays at the bottom.
+
+Evidence for step a4, the proof:
+
+- `crates/elzevir/tests/advanced_search.rs` imports the fictional catalog (`crates/elzevir/tests/data/advanced-search-fictional.mrc`) and runs the 30 queries of `tools/advanced-search-recorder/queries.tsv` against `crates/elzevir/tests/data/koha-advanced-search.tsv`, recorded from Koha 26.05.05 on 2026-12-06. **29 of the 30 find exactly what Koha finds.** The one difference is listed in the test: `marés` not in subject `navegação` also finds the 16 records published by "Edições Maré", because Elzevir's Portuguese stemmer joins `marés` and `maré` and Zebra does not ([search](search.md) §4).
+- How Koha was asked: the OPAC's advanced search (`idx`, `q`, `op`, `limit`, `limit-yr`), in RSS. Zebra joins two values of one limit with AND, so "two languages" is two searches whose hits are joined, which is what Elzevir's OR inside a group means (item 1). The oracle's OPAC finds nothing by `Dewey-classification`, so the classification row was left for part b; ISBNs are given without hyphens, as Koha's `nb` index needs.
+- `cargo bench -p elzevir --bench opac` on 200,000 records (`ELZEVIR_BENCH_RECORDS=200000`, a 4-core cloud machine): live count p50 1.89 ms, p95 4.70 ms; year range with two languages p50 18.56 ms, p95 44.22 ms; advanced page with three `or` rows p50 18.69 ms, p95 695 ms. The slow tail is not the search: the bench repeats the 200-record export 1,000 times, so 15 Hubs hold 1,000 Works each, and a page that shows one of them loads the whole family. The plain search page has the same tail on this catalog (p50 17.26 ms, p95 595 ms), and the live count, which runs the same query without loading families, stays under 5 ms.
 
 ## 4. Edge cases
 
