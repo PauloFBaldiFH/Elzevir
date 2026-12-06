@@ -4,8 +4,8 @@
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::purchase_suggestions::{
-    NewSuggestion, PurchaseSuggestions, ReaderStanding, Reason, ReasonChange, ReasonId, ReasonList,
-    Suggestion, SuggestionCommand, SuggestionFields, SuggestionId, SuggestionOutput,
+    CardHolder, NewSuggestion, PurchaseSuggestions, ReaderStanding, Reason, ReasonChange, ReasonId,
+    ReasonList, Suggestion, SuggestionCommand, SuggestionFields, SuggestionId, SuggestionOutput,
     SuggestionRefusal, SuggestionsUnavailable, checked_fields, identical,
 };
 use elzevir_app::staff::StaffId;
@@ -376,6 +376,31 @@ impl PurchaseSuggestions for ElzevirStore {
                         Ok(ReaderStanding {
                             category: PatronCategoryId(row.get(0)?),
                             branch: BranchId(row.get(1)?),
+                        })
+                    },
+                )
+                .optional()
+            })
+            .map_err(|error: rusqlite::Error| SuggestionsUnavailable(error.to_string()))
+    }
+
+    fn card_holder(&self, card: &str) -> Result<Option<CardHolder>, SuggestionsUnavailable> {
+        let card = card.trim();
+        if card.is_empty() {
+            return Ok(None);
+        }
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT id, surname, first_name, branch_id FROM patrons
+                     WHERE cardnumber = ?1 AND anonymized_at IS NULL",
+                    [card],
+                    |row| {
+                        Ok(CardHolder {
+                            patron: PatronId(row.get(0)?),
+                            surname: row.get(1)?,
+                            first_name: row.get(2)?,
+                            branch: BranchId(row.get(3)?),
                         })
                     },
                 )

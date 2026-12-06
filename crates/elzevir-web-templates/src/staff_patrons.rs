@@ -88,6 +88,9 @@ pub struct StaffPatron<'a> {
     pub expired: bool,
     /// The edit form, for who manages patrons.
     pub edit_url: Option<String>,
+    /// The staff form of a purchase suggestion for this patron, for those who may make one
+    /// (docs/specs/acquisitions/suggestions.md, item 12).
+    pub suggest_url: Option<String>,
     /// The patron's id, for the circulation form.
     pub id: i64,
     /// Anti-forgery token of the session.
