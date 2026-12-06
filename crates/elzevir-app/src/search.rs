@@ -122,6 +122,10 @@ pub struct SearchDocument {
     pub audiences: Vec<String>,
     /// The codes of the Work's supplementary contents (`msupplcont`, item 27).
     pub supplements: Vec<String>,
+    /// The codes of the languages of the Work's original (item 29).
+    pub original_languages: Vec<String>,
+    /// The collections of the Items, by number, distinct (item 30).
+    pub collections: Vec<String>,
     /// The year of publication, read from the date.
     pub year: Option<String>,
     /// Hidden from the public catalogue: only the staff finds it.
@@ -203,13 +207,8 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .map(|(kind, value)| normalized_identifier(*kind, value))
             .collect(),
         call_numbers: distinct(items.iter().filter_map(|item| item.call_number.as_deref())),
-        // The shelving place's id: stage 2.10 turns it into a facet with its name.
-        locations: items
-            .iter()
-            .filter_map(|item| item.location.map(|id| id.0.to_string()))
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect(),
+        // The shelving place's number: a facet named by its registered name (item 30).
+        locations: numbers(items.iter().filter_map(|item| item.location.map(|id| id.0))),
         barcodes: items
             .iter()
             .filter_map(|item| item.barcode.clone())
@@ -220,12 +219,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
                 .filter_map(|item| item.inventory_number.as_deref()),
         ),
         languages: instance.languages.clone(),
-        branches: items
-            .iter()
-            .map(|item| item.home_branch.0.to_string())
-            .collect::<BTreeSet<_>>()
-            .into_iter()
-            .collect(),
+        branches: numbers(items.iter().map(|item| item.home_branch.0)),
         genres: instance.genres.clone(),
         audiences: instance
             .audience
@@ -239,9 +233,23 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             )
             .collect(),
         supplements: instance.supplements.clone(),
+        original_languages: instance.original_languages.clone(),
+        collections: numbers(
+            items
+                .iter()
+                .filter_map(|item| item.collection.map(|id| id.0)),
+        ),
         year: instance.date.as_deref().and_then(year_of),
         opac_hidden: instance.opac_hidden,
     }
+}
+
+/// Row numbers as facet values, distinct, in number order.
+fn numbers(rows: impl Iterator<Item = i64>) -> Vec<String> {
+    rows.collect::<BTreeSet<_>>()
+        .into_iter()
+        .map(|number| number.to_string())
+        .collect()
 }
 
 /// The headings of the contributors, then of the subjects, whose agent is one of `kinds`,
@@ -333,6 +341,12 @@ pub enum Facet {
     Supplement,
     /// A language of the Work.
     Language,
+    /// A language of the Work's original (`041 $h`).
+    OriginalLanguage,
+    /// The shelving place of an Item, by its number.
+    Location,
+    /// The collection of an Item, by its number.
+    Collection,
     /// A subject of the Work.
     Subject,
     /// The year of publication.
@@ -353,14 +367,17 @@ impl Facet {
     pub const REPOSITORY: [Self; 2] = [Self::DigitalCollection, Self::FileFormat];
 
     /// Every facet a filter may name: the listing's, then the repository's.
-    pub const EVERY: [Self; 12] = [
+    pub const EVERY: [Self; 15] = [
         Self::Branch,
+        Self::Location,
+        Self::Collection,
         Self::Content,
         Self::Carrier,
         Self::Genre,
         Self::Audience,
         Self::Supplement,
         Self::Language,
+        Self::OriginalLanguage,
         Self::Subject,
         Self::Year,
         Self::Deposit,
@@ -369,14 +386,17 @@ impl Facet {
     ];
 
     /// Every facet of the listing, in the order it shows them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 12] = [
         Self::Branch,
+        Self::Location,
+        Self::Collection,
         Self::Content,
         Self::Carrier,
         Self::Genre,
         Self::Audience,
         Self::Supplement,
         Self::Language,
+        Self::OriginalLanguage,
         Self::Subject,
         Self::Year,
     ];
@@ -392,6 +412,9 @@ impl Facet {
             Self::Audience => "audience",
             Self::Supplement => "supplement",
             Self::Language => "language",
+            Self::OriginalLanguage => "original_language",
+            Self::Location => "location",
+            Self::Collection => "collection",
             Self::Subject => "subject",
             Self::Year => "year",
             Self::Deposit => "deposit",
@@ -1023,6 +1046,7 @@ mod tests {
                 genres: Vec::new(),
                 audience_codes: Vec::new(),
                 supplements: Vec::new(),
+                original_languages: Vec::new(),
                 contributors: Vec::new(),
                 subjects: Vec::new(),
                 identifiers: Vec::new(),

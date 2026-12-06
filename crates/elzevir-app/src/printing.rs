@@ -236,6 +236,7 @@ mod tests {
             policy: PolicyId(1),
             call_number: call_number.map(str::to_owned),
             location: None,
+            collection: None,
             status: ItemStatus::default(),
             due: None,
             movement: Movement::default(),

@@ -14,8 +14,9 @@ use elzevir_app::matching::{identifier_key, match_keys};
 use elzevir_app::material::{Material, material_of};
 use elzevir_app::search::REINDEX_INSTANCE;
 use elzevir_domain::catalog::{
-    AgentKind, BranchId, HubId, IdentifierKind, InstanceId, ItemId, NamePartKind, NoteKind,
-    PolicyId, SourceFormat, SubjectKind, SublocationId, Vocabulary, WorkId, WorkRelationKind,
+    AgentKind, BranchId, CollectionId, HubId, IdentifierKind, InstanceId, ItemId, NamePartKind,
+    NoteKind, PolicyId, SourceFormat, SubjectKind, SublocationId, Vocabulary, WorkId,
+    WorkRelationKind,
 };
 use rusqlite::{Connection, ErrorCode, OptionalExtension, params};
 
@@ -1228,7 +1229,7 @@ impl CatalogReader for ElzevirStore {
                 let mut statement = c.prepare(&format!(
                     "SELECT items.id, barcode, inventory_number, home_branch, policy_id,
                                 call_number, sublocation_id, not_for_loan, damaged, lost,
-                                withdrawn, restricted, loans.due, {MOVEMENT}
+                                withdrawn, restricted, loans.due, {MOVEMENT}, collection_id
                          FROM items LEFT JOIN loans ON loans.item_id = items.id
                          WHERE instance_id = ?1 ORDER BY items.id"
                 ))?;
@@ -1242,6 +1243,7 @@ impl CatalogReader for ElzevirStore {
                             policy: PolicyId(row.get(4)?),
                             call_number: row.get(5)?,
                             location: row.get::<_, Option<i64>>(6)?.map(SublocationId),
+                            collection: row.get::<_, Option<i64>>(14)?.map(CollectionId),
                             status: status_at(row, 7)?,
                             due: due_day(row, 12)?,
                             movement: movement_at(row, 13)?,
@@ -1557,6 +1559,7 @@ fn read_instance(c: &Connection, id: InstanceId) -> Result<Option<InstanceView>,
         genres: described.genres,
         audience_codes: described.audience_codes,
         supplements: described.supplements,
+        original_languages: described.original_languages,
         contributors,
         subjects,
         identifiers,
@@ -1583,6 +1586,8 @@ struct Described {
     audience_codes: Vec<String>,
     /// The Work's supplementary contents (advanced-search.md, item 27).
     supplements: Vec<String>,
+    /// The languages of the Work's original (advanced-search.md, item 29).
+    original_languages: Vec<String>,
 }
 
 fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described, ReadFailure> {
@@ -1607,6 +1612,7 @@ fn described_texts(c: &Connection, work: i64, instance: i64) -> Result<Described
             "supplementaryContent",
             "msupplcont",
         ),
+        original_languages: elzevir_app::description::original_languages(both[0]),
     })
 }
 

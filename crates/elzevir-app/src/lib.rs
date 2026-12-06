@@ -77,6 +77,7 @@ pub mod patrons;
 pub mod pending;
 pub mod printing;
 pub mod profiles;
+pub mod purchase_suggestions;
 pub mod rdf;
 pub mod registries;
 pub mod reports;
