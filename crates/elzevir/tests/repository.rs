@@ -529,11 +529,19 @@ fn opac_conceals_drafts_then_distinguishes_unavailable_bytes_and_withdrawal() {
     let receipt = upload(d, &deposit, &file, 1, None, b"article");
     let path = format!("/repository/{deposit}");
     let version = format!("{path}/files/{file}/versions/1");
-    let assert_status = |page, download, linked, exported: u16| {
+    let assert_status = |page, download, linked, exported: u16, listed: bool| {
         let (_server, host, agent) = start_http(d);
-        let response = agent.get(format!("{host}{path}")).call().unwrap();
+        let mut response = agent.get(format!("{host}{path}")).call().unwrap();
         assert_eq!(response.status().as_u16(), page);
         assert_eq!(response.headers()["cache-control"], "no-store");
+        assert_eq!(
+            response
+                .body_mut()
+                .read_to_string()
+                .unwrap()
+                .contains(&file),
+            listed
+        );
         assert_eq!(
             agent
                 .head(format!("{host}{version}"))
@@ -558,7 +566,7 @@ fn opac_conceals_drafts_then_distinguishes_unavailable_bytes_and_withdrawal() {
             linked
         );
     };
-    assert_status(404, 404, false, 200);
+    assert_status(404, 404, false, 200, false);
     run(d, &["publish", &deposit]);
     let hash = receipt
         .split_whitespace()
@@ -569,12 +577,14 @@ fn opac_conceals_drafts_then_distinguishes_unavailable_bytes_and_withdrawal() {
         .join(hash.get(..2).unwrap())
         .join(hash.get(2..4).unwrap())
         .join(hash);
+    assert_status(200, 200, true, 200, true);
     fs::write(&object, b"changed").unwrap();
-    assert_status(200, 503, true, 200);
+    // The page checks presence and size only; the download checks the hash (stage 5, item 12).
+    assert_status(200, 503, true, 200, true);
     fs::remove_file(object).unwrap();
-    assert_status(200, 503, true, 200);
+    assert_status(200, 503, true, 200, false);
     run(d, &["withdraw", &deposit]);
-    assert_status(410, 404, false, 200);
+    assert_status(410, 404, false, 200, false);
     let store = ElzevirStore::open(
         &d.join("elzevir.db"),
         &StoreConfig::default(),
@@ -596,7 +606,47 @@ fn opac_conceals_drafts_then_distinguishes_unavailable_bytes_and_withdrawal() {
         .unwrap();
     store.shutdown().unwrap();
     // A record the OPAC hides is not exported either.
-    assert_status(404, 404, false, 404);
+    assert_status(404, 404, false, 404, false);
+}
+
+#[test]
+fn long_downloads_hold_only_transfer_slots_and_never_block_pages() {
+    // deposit.md, stage 5, item 12: two transfers fill the institution's slots, and
+    // search, the record page and the deposit page still answer.
+    let fixture = institution();
+    let d = fixture.path();
+    let deposit = run(d, &["draft", "1"]);
+    let file = run(d, &["add-file", &deposit, "Scan", "primary", "public"]);
+    // Larger than loopback socket buffers, so an unread body keeps its slot.
+    upload(d, &deposit, &file, 1, None, &vec![7; 32 << 20]);
+    run(d, &["publish", &deposit]);
+    let (_server, host, agent) = start_http(d);
+    let version = format!("{host}/repository/{deposit}/files/{file}/versions/1");
+    let first = agent.get(&version).call().unwrap();
+    let second = agent.get(&version).call().unwrap();
+    assert_eq!(
+        (first.status().as_u16(), second.status().as_u16()),
+        (200, 200)
+    );
+    for path in [
+        format!("/repository/{deposit}"),
+        "/repository?q=thesis".to_owned(),
+        "/record/1".to_owned(),
+    ] {
+        let status = agent.get(format!("{host}{path}")).call().unwrap().status();
+        assert_eq!(status, 200, "{path}");
+    }
+    assert_eq!(agent.get(&version).call().unwrap().status(), 503);
+    drop((first, second));
+    // The server notices the closed sockets on its next write and frees both slots.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while agent.head(&version).call().unwrap().status() != 200 {
+        assert!(
+            Instant::now() < deadline,
+            "the transfer slots were not freed"
+        );
+        thread::sleep(Duration::from_millis(25));
+    }
 }
 
 #[test]

@@ -28,7 +28,12 @@ impl PublicRepository for Public {
     }
     fn page(&self, id: r::DepositId) -> r::Result<r::DepositPage> {
         let (deposit, visible) = self.store.readers().repository_snapshot(id)?;
-        deposit.public_page(visible, |obj| self.verified(obj).is_ok())
+        // A listing checks presence and size only. Hashing every file on each page view would
+        // let page requests read gigabytes; the download still checks SHA-256 before its
+        // headers (deposit.md, stage 5, item 12).
+        deposit.public_page(visible, |obj| {
+            crate::repository_fs::object_source(&self.scope, obj).is_ok()
+        })
     }
     fn download(&self, version: r::VersionRef) -> r::Result<r::Download> {
         let (deposit, visible) = self.store.readers().repository_snapshot(version.deposit)?;
