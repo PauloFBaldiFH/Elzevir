@@ -889,10 +889,12 @@ fn content_routes() -> Router<AppState> {
         )
         .route("/equipe/conteudo/{id}/remover", post(contents::remove))
         .route("/equipe/noticia/{id}", get(contents_shown::staff_news))
-        .route("/equipe/pagina/{id}", get(contents_shown::staff_page))
+        .route("/equipe/pagina/{address}", get(contents_shown::staff_page))
         .route("/news", get(contents_shown::opac_news_list))
         .route("/news/{id}", get(contents_shown::opac_news))
-        .route("/page/{id}", get(contents_shown::opac_page))
+        .route("/page/{address}", get(contents_shown::opac_page))
+        .route("/cgi-bin/koha/opac-page.pl", get(contents_shown::koha_page))
+        .route("/cgi-bin/koha/opac-main.pl", get(contents_shown::koha_news))
 }
 
 /// The records as files: MARC, BIBFRAME and the citation formats, for the staff and the

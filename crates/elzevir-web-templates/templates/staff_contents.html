@@ -1,4 +1,4 @@
-{# News, pages and home page blocks (news-and-pages.md, item 8; appearance.md, item 12). #}
+{# News, pages and home page blocks (news-and-pages.md, item 8; appearance.md, item 12; page-builder.md, item 8). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("contents-title") }}{% endblock %}
@@ -29,7 +29,7 @@
   <div class="contents-scroll"><table class="codes-table contents-table">
     <thead><tr><th scope="col">{{ t.get("contents-field-title") }}</th><th scope="col">{{ t.get("contents-field-audience") }}</th><th scope="col" class="contents-number">{{ t.get("contents-field-position") }}</th></tr></thead>
     <tbody>{% for row in pages %}<tr>
-      <th scope="row"><a href="{{ row.url }}">{{ row.title }}</a></th>
+      <th scope="row"><a href="{{ row.url }}">{{ row.title }}</a>{% if let Some(address) = row.address %}<span class="contents-address"><code>{{ address }}</code><button type="button" class="note-mini" data-copy-address="{{ address }}" data-copied="{{ t.get("contents-address-copied") }}" hidden>{{ t.get("contents-copy-address") }}<span class="visually-hidden">: {{ row.title }}</span></button><span class="contents-copied" role="status" aria-live="polite"></span></span>{% endif %}</th>
       <td>{{ t.get(row.audience_key) }}<span class="contents-branch">{% if let Some(branch) = row.branch %}{{ branch }}{% else %}{{ t.get("contents-every-branch") }}{% endif %}</span></td>
       <td class="contents-number">{% if let Some(position) = row.position %}<span class="contents-label">{{ t.get("contents-field-position") }}: </span>{{ position }}{% endif %}</td>
     </tr>{% endfor %}</tbody>

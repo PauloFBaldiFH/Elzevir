@@ -110,6 +110,7 @@ fn an_unused_image_goes_after_a_day_and_a_mentioned_one_stays() {
     };
     let create = ContentCommand::Create {
         draft,
+        slug: None,
         author: EDITOR,
         at: at(0),
     };
