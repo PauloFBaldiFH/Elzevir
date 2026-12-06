@@ -130,7 +130,7 @@ impl TermsRefusal {
 }
 
 /// A subscription's prediction part and notes that keep the rules of item 3.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Terms {
     /// The first issue's date.
     pub first_issue: Date,

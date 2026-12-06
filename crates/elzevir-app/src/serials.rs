@@ -184,6 +184,13 @@ pub enum SerialRefusal {
     /// Someone changed the row since it was read.
     #[error("the row changed meanwhile")]
     Stale,
+    /// Subscriptions use the frequency or pattern; it can be retired instead (item 1.9 of
+    /// docs/specs/serials/subscriptions.md).
+    #[error("{subscriptions} subscriptions use it")]
+    InUse {
+        /// How many subscriptions use it.
+        subscriptions: usize,
+    },
 }
 
 impl SerialRefusal {
@@ -198,6 +205,7 @@ impl SerialRefusal {
             Self::Pattern(refusal) => refusal.message_key(),
             Self::Unknown => "serial-unknown-row",
             Self::Stale => "serial-stale-row",
+            Self::InUse { .. } => "serial-row-in-use",
         }
     }
 }

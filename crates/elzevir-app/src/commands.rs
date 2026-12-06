@@ -20,6 +20,7 @@ use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, Suggestio
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
+use crate::subscriptions::{SubscriptionCommand, SubscriptionOutput, SubscriptionRefusal};
 
 /// Every write the application can make.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -66,6 +67,8 @@ pub enum WriteCommand {
     Serials(SerialCommand),
     /// Purchase suggestions and their reasons (docs/specs/acquisitions/suggestions.md).
     PurchaseSuggestions(SuggestionCommand),
+    /// Creates, edits or deletes a serial subscription (docs/specs/serials/subscriptions.md).
+    Subscriptions(SubscriptionCommand),
 }
 
 /// Staff account commands.
@@ -186,6 +189,8 @@ pub enum WriteOutput {
     Cover(CoverOutput),
     /// A serials command succeeded.
     Serials(SerialOutput),
+    /// A subscription command succeeded.
+    Subscriptions(SubscriptionOutput),
     /// A purchase suggestion command succeeded.
     PurchaseSuggestions(SuggestionOutput),
     /// The accounts whose permissions a profile change replaced.
@@ -255,6 +260,9 @@ pub enum WriteRefusal {
     /// A serials command was refused.
     #[error(transparent)]
     Serials(#[from] SerialRefusal),
+    /// A subscription command was refused.
+    #[error(transparent)]
+    Subscriptions(#[from] SubscriptionRefusal),
     /// A purchase suggestion command was refused.
     #[error(transparent)]
     PurchaseSuggestions(#[from] SuggestionRefusal),
@@ -493,6 +501,7 @@ impl WriteCommand {
             Self::Appearance(command) => command.kind(),
             Self::Cover(command) => command.kind(),
             Self::Serials(command) => command.kind(),
+            Self::Subscriptions(command) => command.kind(),
             Self::PurchaseSuggestions(command) => command.kind(),
         }
     }
@@ -541,6 +550,15 @@ impl WriteCommand {
             Self::Content(_) => Permission::NewsAndPages,
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
             Self::Serials(_) => Permission::SerialSettings,
+            // Koha: `serials.create_subscription`, `edit_subscription` and
+            // `delete_subscription` (subscriptions.md, item 19).
+            Self::Subscriptions(SubscriptionCommand::Create { .. }) => {
+                Permission::CreateSubscriptions
+            }
+            Self::Subscriptions(SubscriptionCommand::Edit { .. }) => Permission::EditSubscriptions,
+            Self::Subscriptions(SubscriptionCommand::Delete { .. }) => {
+                Permission::DeleteSubscriptions
+            }
             // Koha: the `suggestions` module; a reader's own suggestion on the OPAC comes
             // with no staff account and passes (suggestions.md, item 23).
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
