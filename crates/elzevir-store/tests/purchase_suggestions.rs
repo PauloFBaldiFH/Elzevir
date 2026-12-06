@@ -983,3 +983,98 @@ fn no_notice_without_a_reader_or_their_message() {
         (None, None)
     );
 }
+
+#[test]
+fn the_readers_export_lists_their_suggestions_and_anonymizing_keeps_them_without_the_note() {
+    // Items 26 and 27: the export has every field; anonymizing removes the reader and the
+    // note in the reader's words, and the suggestion stays.
+    use elzevir_app::patrons::PatronDesk;
+    let library = Library::open();
+    let fields = SuggestionFields {
+        author: Some("Clara Mendes".to_owned()),
+        note: Some("Para o clube de leitura".to_owned()),
+        ..titled("Rios do interior")
+    };
+    let id = library
+        .suggest(fields, date(2026, 12, 6), SuggestionLimits::default())
+        .unwrap();
+    let export = PatronDesk::export(&library.store, library.ana)
+        .unwrap()
+        .unwrap();
+    let listed = &export["suggestions"][0];
+    assert_eq!(listed["id"], id.0);
+    assert_eq!(listed["title"], "Rios do interior");
+    assert_eq!(listed["note"], "Para o clube de leitura");
+    submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::Anonymize(library.ana)),
+    );
+    let (patron, note, title): (Option<i64>, Option<String>, String) = library
+        .connection()
+        .query_row(
+            "SELECT patron_id, note, title FROM suggestions WHERE id = ?1",
+            [id.0],
+            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+        )
+        .unwrap();
+    assert_eq!(
+        (patron, note, title.as_str()),
+        (None, None, "Rios do interior")
+    );
+}
+
+#[test]
+fn retention_deletes_the_suggestions_decided_before_the_period() {
+    // Item 28 and edge case 11: with 30 days, a suggestion rejected 31 days ago goes; one
+    // accepted 30 days ago, one pending from last year and one never managed stay.
+    use elzevir_app::patrons::{Retention, RetentionApplied};
+    let library = Library::open();
+    let today = date(2027, 1, 31);
+    let suggest = |title: &str, day: Date| {
+        library
+            .suggest(titled(title), day, SuggestionLimits::default())
+            .unwrap()
+    };
+    let old_pending = suggest("Pendente antiga", date(2026, 1, 10));
+    let rejected = suggest("Recusada", date(2026, 12, 1));
+    let accepted = suggest("Aceita", date(2026, 12, 1));
+    let unmanaged = suggest("Sem data", date(2026, 12, 1));
+    let reject = status(SuggestionStatus::Rejected, None);
+    assert_eq!(
+        change(&library, &[rejected], reject, date(2026, 12, 31)),
+        Ok(1)
+    );
+    let accept = status(SuggestionStatus::Accepted, None);
+    assert_eq!(
+        change(&library, &[accepted], accept, date(2027, 1, 1)),
+        Ok(1)
+    );
+    library.set_status(unmanaged, SuggestionStatus::Checked);
+    let output = submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::ApplyRetention {
+            today,
+            retention: Retention {
+                suggestions_days: Some(30),
+                ..Retention::default()
+            },
+        }),
+    );
+    assert_eq!(
+        output,
+        WriteOutput::Patrons(PatronOutput::RetentionApplied(RetentionApplied {
+            ran: true,
+            suggestions: 1,
+            ..RetentionApplied::default()
+        }))
+    );
+    let left: Vec<i64> = library
+        .connection()
+        .prepare("SELECT id FROM suggestions ORDER BY id")
+        .unwrap()
+        .query_map([], |row| row.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(left, [old_pending.0, accepted.0, unmanaged.0]);
+}

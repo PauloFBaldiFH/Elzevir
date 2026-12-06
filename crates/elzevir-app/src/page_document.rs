@@ -4,6 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use crate::content_images::ImageId;
 use crate::contents::{ContentFieldError, ContentText, MAX_TEXT_CHARS};
 use crate::page_destination::{Destination, DestinationError, DestinationKind};
 use crate::page_hero::{Hero, PageButton};
@@ -87,6 +88,10 @@ pub struct TypedBlock {
     pub tone: String,
     /// The height's name of a Hero.
     pub height: String,
+    /// The background image's address of a Hero, `/media/{id}`, or empty.
+    pub image: String,
+    /// The image focus's name of a Hero.
+    pub focus: String,
     /// The button slots of a Hero, in order; a wholly empty slot is no button.
     pub buttons: Vec<TypedButton>,
 }
@@ -106,6 +111,9 @@ impl TypedBlock {
             crate::page_hero::HeroHeight::Compact
                 .as_str()
                 .clone_into(&mut block.height);
+            crate::page_hero::HeroFocus::Center
+                .as_str()
+                .clone_into(&mut block.focus);
         }
         block
     }
@@ -125,6 +133,8 @@ impl From<&PageBlock> for TypedBlock {
                 subtitle: hero.subtitle.clone(),
                 tone: hero.tone.as_str().to_owned(),
                 height: hero.height.as_str().to_owned(),
+                image: hero.image.map(ImageId::url).unwrap_or_default(),
+                focus: hero.focus.as_str().to_owned(),
                 buttons: hero.buttons.iter().map(TypedButton::from).collect(),
                 ..Self::default()
             },
@@ -204,6 +214,9 @@ pub enum BlockFieldError {
     /// A button's destination.
     #[error("{0}")]
     Destination(DestinationError),
+    /// An image that is no address `/media/{id}` of the server.
+    #[error("the image is not one the server keeps")]
+    Image,
 }
 
 /// `typed`, trimmed, when it fits `field`'s rule; an empty one is refused only when
@@ -336,6 +349,20 @@ impl PageDocument {
         &self.blocks
     }
 
+    /// The images its blocks show, each with its block's number from 1, in order; the
+    /// store refuses a document whose image is not kept (spec, item 13).
+    #[must_use]
+    pub fn images(&self) -> Vec<(usize, ImageId)> {
+        self.blocks
+            .iter()
+            .enumerate()
+            .filter_map(|(index, block)| match block {
+                PageBlock::Hero(hero) => hero.image.map(|image| (index + 1, image)),
+                PageBlock::Text(_) => None,
+            })
+            .collect()
+    }
+
     /// The document as stored: `{"v": 1, "blocks": [...]}`.
     #[must_use]
     pub fn to_json(&self) -> String {
@@ -416,6 +443,10 @@ enum WireBlock {
         title: String,
         #[serde(default, skip_serializing_if = "String::is_empty")]
         subtitle: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        image: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        focus: String,
         tone: String,
         height: String,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -465,6 +496,13 @@ impl From<&PageBlock> for WireBlock {
             PageBlock::Hero(hero) => Self::Hero {
                 title: hero.title.clone(),
                 subtitle: hero.subtitle.clone(),
+                image: hero.image.map(ImageId::url).unwrap_or_default(),
+                // A Hero without image has no focus to keep.
+                focus: if hero.image.is_some() {
+                    hero.focus.as_str().to_owned()
+                } else {
+                    String::new()
+                },
                 tone: hero.tone.as_str().to_owned(),
                 height: hero.height.as_str().to_owned(),
                 buttons: hero.buttons.iter().map(WireButton::from).collect(),
@@ -527,6 +565,8 @@ impl From<WireBlock> for TypedBlock {
             WireBlock::Hero {
                 title,
                 subtitle,
+                image,
+                focus,
                 tone,
                 height,
                 buttons,
@@ -534,6 +574,8 @@ impl From<WireBlock> for TypedBlock {
                 kind: BlockType::Hero.as_str().to_owned(),
                 title,
                 subtitle,
+                image,
+                focus,
                 tone,
                 height,
                 buttons: buttons.into_iter().map(TypedButton::from).collect(),
@@ -671,6 +713,14 @@ mod tests {
             )
         };
         assert!(PageDocument::from_json(&hero("")).is_ok());
+        let pictured =
+            PageDocument::from_json(&hero(r#","image":"/media/7","focus":"bottom""#)).unwrap();
+        assert_eq!(pictured.images(), [(1, ImageId(7))]);
+        assert!(
+            pictured
+                .to_json()
+                .contains(r#""image":"/media/7","focus":"bottom""#)
+        );
         for rest in [
             r#","style":"x""#,
             r#","buttons":[{"label":"a","to":{"kind":"news"},"class":"x"}]"#,
@@ -679,6 +729,8 @@ mod tests {
             r#","buttons":[{"label":"a","to":{"kind":"script"}}]"#,
             r#","buttons":[{"label":"a","to":{"kind":"news"}},{"label":"b","to":{"kind":"news"}},{"label":"c","to":{"kind":"news"}}]"#,
             r#","subtitle":"a\nb""#,
+            r#","image":"https://outro.example/a.png""#,
+            r#","image":"/media/7","focus":"left""#,
         ] {
             assert!(PageDocument::from_json(&hero(rest)).is_err(), "{rest}");
         }

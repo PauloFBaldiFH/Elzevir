@@ -18,7 +18,7 @@ use elzevir_app::contents::{
 use elzevir_app::page_address::page_number;
 use elzevir_app::page_destination::{Destination, DestinationKind};
 use elzevir_app::page_document::PageBlock;
-use elzevir_app::page_hero::PageButton;
+use elzevir_app::page_hero::{HeroFocus, PageButton};
 use elzevir_app::staff::Permission;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
@@ -232,10 +232,18 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses) -> String 
                 title: hero.title.clone(),
                 subtitle: hero.subtitle.clone(),
                 classes: format!(
-                    "pb-tone-{} pb-height-{}",
+                    "pb-tone-{} pb-height-{}{}",
                     hero.tone.as_str(),
-                    hero.height.as_str()
+                    hero.height.as_str(),
+                    if hero.image.is_some() {
+                        " pb-has-image"
+                    } else {
+                        ""
+                    }
                 ),
+                image: hero
+                    .image
+                    .map(|image| (image.url(), focus_class(hero.focus))),
                 buttons: hero
                     .buttons
                     .iter()
@@ -246,6 +254,15 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses) -> String 
         .collect();
     // Drawing escaped strings into a String cannot fail.
     PageBlocks { blocks }.render().unwrap_or_default()
+}
+
+/// The class that keeps `focus` of a Hero's image in view.
+const fn focus_class(focus: HeroFocus) -> &'static str {
+    match focus {
+        HeroFocus::Top => "pb-focus-top",
+        HeroFocus::Center => "pb-focus-center",
+        HeroFocus::Bottom => "pb-focus-bottom",
+    }
 }
 
 /// `button` as drawn; `None` for a page the reader may not see (page-builder.md, item 12).

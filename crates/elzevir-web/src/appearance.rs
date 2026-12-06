@@ -526,6 +526,41 @@ mod tests {
     }
 
     #[test]
+    // page-builder.md, edge case 11: a Hero's text over an image keeps 4.5:1 in both themes.
+    fn every_hero_tone_reads_well_over_an_image() {
+        let hero = rule(".pb-hero");
+        let dark = color(&hero["--pb-hero-dark"]);
+        let ratio = contrast(color(&hero["--pb-hero-dark-text"]), dark);
+        assert!(ratio >= MINIMUM, "dark tone is {ratio:.2}");
+        assert!(
+            (dark[3] - 1.0).abs() < f64::EPSILON,
+            "the dark layer is opaque"
+        );
+        // Over an image the text sits on a panel of the tone's own opaque color.
+        assert_eq!(rule(".pb-has-image .pb-hero-body")["background"], "inherit");
+        assert_eq!(
+            rule(".pb-has-image.pb-tone-light .pb-hero-body")["background"],
+            "var(--elzevir-color-surface)"
+        );
+        for theme in [rule(":root"), rule(":root[data-theme=\"dark\"]")] {
+            let surface = color(&theme["--elzevir-color-surface"]);
+            assert!(
+                (surface[3] - 1.0).abs() < f64::EPSILON,
+                "the surface is opaque"
+            );
+            let ratio = contrast(color(&theme["--elzevir-color-text"]), surface);
+            assert!(ratio >= MINIMUM, "light tone is {ratio:.2}");
+        }
+        // The accent tone's pair is checked for every accent above; it must be opaque too.
+        for accent in Accent::ALL {
+            let name = accent.as_str();
+            let primary =
+                rule(&format!("\n[data-accent=\"{name}\"]"))["--elzevir-color-primary"].clone();
+            assert!(color(&primary)[3] >= 1.0, "{name}");
+        }
+    }
+
+    #[test]
     fn teal_repeats_the_default_tokens() {
         let teal = rule("\n[data-accent=\"teal\"]");
         let light = rule(":root");

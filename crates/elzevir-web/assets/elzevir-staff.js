@@ -275,8 +275,14 @@
     line.textContent = text;
     line.classList.toggle("is-error", Boolean(failed));
   };
-  const insert = (box, markdown) => {
+  const insert = (box, markdown, url) => {
     const text = document.getElementById(box.dataset.target || "content-text");
+    // A block's image field takes the address alone.
+    if (text instanceof HTMLInputElement) {
+      text.value = url;
+      text.focus();
+      return;
+    }
     if (!(text instanceof HTMLTextAreaElement)) return;
     const start = text.selectionStart;
     const before = text.value.slice(0, start);
@@ -303,7 +309,7 @@
       const reply = await answer.json().catch(() => ({}));
       if (answer.ok && typeof reply.markdown === "string") {
         status(box, "", false);
-        insert(box, reply.markdown);
+        insert(box, reply.markdown, typeof reply.url === "string" ? reply.url : "");
       } else {
         status(box, typeof reply.error === "string" ? reply.error : box.dataset.failed, true);
       }

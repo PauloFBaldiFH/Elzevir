@@ -84,6 +84,11 @@ const LISTS: &[(&str, &str)] = &[
          WHERE t.notice_id IN (SELECT id FROM notices WHERE patron_id = ?1)
          ORDER BY t.notice_id, t.item_id",
     ),
+    // The reader's purchase suggestions, every field (suggestions.md, item 26).
+    (
+        "suggestions",
+        "SELECT * FROM suggestions WHERE patron_id = ?1 ORDER BY id",
+    ),
     // What a decision notice says of the reader's purchase suggestion (suggestions.md,
     // item 24).
     (

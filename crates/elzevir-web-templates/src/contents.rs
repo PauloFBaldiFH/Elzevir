@@ -209,6 +209,10 @@ pub struct BlockForm {
     pub tones: Vec<ContentChoice>,
     /// The heights a Hero offers, the typed one chosen.
     pub heights: Vec<ContentChoice>,
+    /// The background image's address of a Hero, as typed.
+    pub image: String,
+    /// The image focuses a Hero offers, the typed one chosen.
+    pub focuses: Vec<ContentChoice>,
     /// The button slots of a Hero.
     pub buttons: Vec<ButtonForm>,
 }
@@ -321,8 +325,12 @@ pub enum DrawnBlock {
         title: String,
         /// Its subtitle; empty for none.
         subtitle: String,
-        /// Its classes of tone and height, such as `pb-tone-accent pb-height-tall`.
+        /// Its classes of tone and height, such as `pb-tone-accent pb-height-tall`, and
+        /// `pb-has-image` with a background image.
         classes: String,
+        /// Its background image's address and the class of its focus, such as
+        /// `pb-focus-top`.
+        image: Option<(String, &'static str)>,
         /// The buttons a reader may follow, the main one first.
         buttons: Vec<DrawnButton>,
     },
