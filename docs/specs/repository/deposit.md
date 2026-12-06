@@ -125,6 +125,9 @@ Tantivy update. Before display, the query checks publication, visibility, and
 collection membership in SQLite. Withdrawing a deposit may temporarily
 shorten a result page.
 
+Stage 5 replaces this entry and its separate query with the catalog search in
+the Repository scope (items 2, 5 and 8). The checks in SQLite stay.
+
 ## Staff operations (Stage 4c)
 
 At `/equipe/repositorio`, the cataloger opens the deposit by Instance
@@ -143,3 +146,199 @@ the expected revision displayed in the form. A retry retains the operation key.
 While the slot is taken, the upload answers 503 after reading at most 64 KiB of
 the form (for up to 2 seconds), so that a short request receives the refusal
 instead of a reset connection.
+
+Stage 5 opens this screen from the Instance record and removes the Instance
+number field (items 16 and 19). Permissions, CSRF, audit and the upload rules
+stay.
+
+## Integration with the catalog (Stage 5, task 9.11)
+
+Approved by Paulo on 2026-12-06 after an audit of stages 1 to 4c. The
+repository is a part of the catalog, not a separate system: a deposit belongs
+to one Instance, search for deposits is the catalog search with a filter, and
+a deposit's files are shown in its Instance's record. Stages 1 to 4c stay in
+force except where an item below replaces them. The tables, the object store,
+versions, audit, backup and the publication rules do not change.
+
+### Principle
+
+1. **One search box.** Neither the OPAC nor the staff interface draws a second
+   search box for the repository. The header bar's scope selector chooses
+   between the catalog and the repository ([interface](../../UI_BIBFRAME_INTERACTION_SPEC.md)
+   §22 and §23).
+2. **One query.** Repository search is the catalog query with the
+   repository filter of item 5. It uses the same field boosts, word completion
+   ([search](../catalog/search.md), item 5a), facets, sort and result list as
+   catalog search. `SearchScope::Repository` and the `discover` function are
+   removed.
+3. **One record.** The OPAC record page and the staff Instance record show the
+   deposit. No other page describes the resource.
+
+### OPAC
+
+4. **Scopes in the bar.** The OPAC bar gains the scope buttons of the staff
+   bar, with two scopes: Catalog (`escopo=acervo`, the default) and Repository
+   (`escopo=repositorios`). The Repository scope appears only when the
+   institution has the repository enabled. Without scripts the scopes are radio buttons of the
+   same form. An unknown `escopo` value is treated as Catalog.
+5. **The repository filter.** `GET /search?escopo=repositorios&q=` keeps only
+   Instances with a published deposit, as stage 4b did. Without text, it lists
+   them all. Before display, the query still checks publication, visibility and
+   membership in SQLite (stage 4b). The page limits are the OPAC's (20 results,
+   256 characters, up to 500 pages).
+6. **Facet.** Search in the Repository scope shows a "Digital collection"
+   facet named `digital_collection`. Its value is the collection's 32-digit ID,
+   and its label is the collection's name, so two collections with the same
+   name stay apart. Counts follow the facet rules ([facets](../catalog/facets.md),
+   items 2 to 4). The facet is not offered in the Catalog scope.
+7. **Results.** A result with a published deposit carries a "Digital" badge
+   with the icon of its primary file's format, in both scopes.
+8. **Old address.** `GET /repository?q=&collection=` answers 308 with
+   `/search?escopo=repositorios&q=…&f=digital_collection:…`. An invalid
+   collection ID is dropped from the redirect. `page` is kept.
+9. **Record page.** `/record/{id}` gains a "Digital files" block after the
+   item table. It lists the current public files of a published deposit:
+   label, role (primary first, then supplements in their order), format, size,
+   and the actions "View" (item 13) and "Download". Labels and administrative
+   files never appear. Like the item table, the block is read on each request
+   and is never part of the body cached by record version
+   ([OPAC search and record](../opac/search-and-record.md), item 9), because a
+   deposit changes without changing the Instance.
+10. **Stable deposit page.** `/repository/{deposit}` remains the stable
+    address that citations and OAI-PMH give. It shows the record body of its
+    Instance with the "Digital files" block, in the OPAC layout. It keeps the
+    answers of stage 4a: 410 for a withdrawn deposit, 404 for a hidden
+    Instance, a draft or an unknown deposit.
+11. **Home page.** The separate "Institutional repository" link on the OPAC
+    home page is removed. The scope selector replaces it.
+
+### Viewing and download
+
+12. **Slots.** Search, the record page and the deposit page no longer take a
+    repository slot. Only file transfers do, with two slots per institution as
+    in stage 4a. A busy transfer slot answers 503 to a download, never to a
+    page.
+13. **Viewing in the browser.** "View" uses
+    `/repository/{deposit}/files/{file}/versions/{seq}?view=1`. Only the
+    current version of a public file can be viewed, and only when its media
+    type is `application/pdf`, `image/png`, `image/jpeg`, `image/gif` or
+    `image/webp`. The answer uses `Content-Disposition: inline` and
+    `X-Content-Type-Options: nosniff`. An image also gets
+    `Content-Security-Policy: sandbox; default-src 'none'`. A PDF gets no
+    `sandbox` directive, because a sandboxed document can stop the browser's
+    PDF viewer; the browser test of part e opens one in Chromium and Firefox.
+    Any other type is sent as an attachment, as before. Koha also opens PDF
+    files inline and sends the rest as attachments
+    (`Koha::UploadedFile::httpheaders`). Elzevir adds the image types because
+    they cannot run scripts.
+14. **Ranges.** A download or a view with one `Range` request answers 206 with
+    that range, after the same authorization and the SHA-256 check of the
+    whole object. Several ranges, or an invalid range, receive the whole file
+    (200). An unsatisfiable range answers 416.
+
+### Staff
+
+15. **Repository scope.** The staff scope `repositorios` (`Alt+P`) leads to
+    `/equipe/acervo?q=…&f=deposit:any`. It requires cataloging permission and
+    uses the catalog tone. The catalog listing gains the `deposit` filter with
+    the values `any`, `draft`, `published` and `withdrawn`, shown as segmented
+    buttons in the strip when the scope is Repository. Staff search finds
+    drafts and withdrawn deposits, and hidden Instances, as staff catalog
+    search does.
+16. **Deposit from the record.** The Instance record toolbar gains "Digital
+    files", which opens `/equipe/acervo/instancia/{id}/deposito`. Without a
+    deposit, the screen offers to create the draft. `/equipe/repositorio`
+    without an Instance answers 308 to `/equipe/acervo?f=deposit:any`, and
+    `/equipe/repositorio?instance=N` answers 308 to the Instance's deposit
+    screen. The Instance number field is removed.
+17. **"New".** The "New" menu entry "Digital deposit" opens the catalog in the
+    Repository scope with a notice to choose the Instance. The home page and
+    the menu show one Repositories module, which leads to the Repository scope.
+18. **Print Instances.** A deposit may belong to any Instance. When the
+    Instance is described as `bf:Print`, the deposit screen shows an
+    informative note that the files are a digital copy of a printed edition.
+    The note blocks nothing and asks for no other Instance (Paulo,
+    2026-12-06).
+19. **Deposit screen.** It uses the staff cards. Each file is a card with its
+    label, role, access, format, size and current version. Its versions are a
+    table, newest first, with date, operator, size and the actions "Download"
+    and "Withdraw" on each row. No action asks for a typed version number.
+    Uploading keeps the operation key and expected revision of stage 4c.
+
+### Index
+
+20. The index document of an Instance gains, for staff, the deposit state
+    (`draft`, `published` or `withdrawn`), and, for everyone, the media types
+    of the current public files of a published deposit. Version history,
+    file labels, object contents and administrative data stay outside the
+    index. The public filter of item 5 uses only published deposits.
+21. The `ReindexInstance` effect that a deposit command already commits keeps
+    the document current. The schema change rebuilds the index from the
+    outbox, as before.
+
+### Advanced search
+
+22. In the Repository scope, the filter icon opens the advanced search panel
+    ([advanced search](../catalog/advanced-search.md)) with one more group,
+    "Repository": digital collection, file format (PDF, image, audio, video,
+    text, spreadsheet, other) and, for staff only, deposit state. The OPAC
+    refuses the deposit state even when it is typed into the URL.
+
+### BIBFRAME and interchange
+
+23. **No stored statements.** The deposit is not copied into the Instance's
+    statements. Exports derive it at the boundary from the repository tables,
+    the same way they derive items and branches. Only published deposits of
+    visible Instances are exported, and only their current public files.
+24. **RDF.** Each exported deposit is a `bf:Item` with the IRI
+    `<base>/deposits/{deposit}`, `bf:itemOf` its Instance, and
+    `bf:electronicLocator` the stable page. Each primary file adds a
+    `bf:electronicLocator` to its download address and a
+    `bf:digitalCharacteristic` with `bf:FileType` (the media type) and
+    `bf:FileSize` (bytes). Public access is a `bf:usageAndAccessPolicy` with
+    `bf:AccessPolicy` "open access". A supplement is a
+    `bf:supplementaryContent` of the Instance, a `bf:SupplementaryContent`
+    with the file label and its `bf:electronicLocator`.
+25. **Digital collections.** Each digital collection keeps its own registry
+    (Paulo, 2026-12-06) and is exported as a `bf:Collection` with the IRI
+    `<base>/digital-collections/{id}`, its name in `rdfs:label`, and
+    `bf:hasPart` the deposit's `bf:Item`. Digital collections remain separate
+    from item collections.
+26. **MARC.** Export writes one `856 40` for the deposit: `$u` the stable
+    page, `$q` the primary file's media type and `$s` its size in bytes. It
+    writes no `$y`, so the record does not depend on the interface language.
+    Import of an `856` whose `$u` is the stable page of a deposit in this
+    catalog does not become a `bf:electronicLocator`, so a round trip never
+    duplicates it.
+27. **OAI-PMH and citations.** The Dublin Core of OAI-PMH gains the stable page
+    in `dc:identifier` and the primary file's media type in `dc:format`, as
+    the citation export already does for `dc:identifier`
+    ([citation and interchange](../catalog/citation-and-interchange.md), item 5).
+
+### Koha migration
+
+28. The switch reads Koha's uploaded files (`Koha::UploadedFiles`) with
+    `public = 1` whose hash a record's `856 $u` names through
+    `opac-retrieve-file.pl?id=`. Each one becomes a public primary file of a
+    published deposit of that record's Instance, with the same bytes (SHA-256
+    checked), its file name and media type, and the `856` is not kept as an
+    electronic locator. A second file for the same record becomes a
+    supplement. A missing file, a private upload, or a record without an
+    Instance is listed in the switch report with its reason.
+
+### Edge cases
+
+29. A hidden Instance, a draft, a withdrawn deposit, a restricted file or an
+    older version never reaches a visitor through search, facets, the record
+    page, viewing, RDF, MARC or OAI-PMH.
+30. Between the SQLite commit and the index update, a result may still show or
+    lack a deposit. The record page and the deposit page always read SQLite.
+31. Withdrawing a deposit removes the badge and the record block at once, and
+    the search result after the next index update.
+
+### Out of this stage
+
+- Full-text search inside files, thumbnails and an embedded viewer beyond the
+  browser's own.
+- Embargo dates, licenses per file and a self-deposit form for patrons.
+- Statistics of views and downloads.
