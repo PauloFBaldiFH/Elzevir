@@ -67,15 +67,22 @@ pub enum Permission {
     ///
     /// Koha: the `tools.edit_additional_contents` permission.
     NewsAndPages,
+    /// May suggest a purchase for a patron, keep the reason lists and work through the
+    /// suggestions (docs/specs/acquisitions/suggestions.md, item 23).
+    ///
+    /// Koha: the `suggestions` permission (`suggestions_create`, `suggestions_manage` and
+    /// `suggestions_delete`).
+    PurchaseSuggestions,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
         Self::NewsAndPages,
+        Self::PurchaseSuggestions,
         Self::Cataloguing,
         Self::Circulation,
         Self::Holds,
@@ -102,6 +109,7 @@ impl Permission {
             Self::Fines => "fines",
             Self::StaffAccounts => "staff_accounts",
             Self::NewsAndPages => "news_and_pages",
+            Self::PurchaseSuggestions => "purchase_suggestions",
         }
     }
 
@@ -121,18 +129,24 @@ impl Permission {
             "fines" => Some(Self::Fines),
             "staff_accounts" => Some(Self::StaffAccounts),
             "news_and_pages" => Some(Self::NewsAndPages),
+            "purchase_suggestions" => Some(Self::PurchaseSuggestions),
             _ => None,
         }
     }
 
-    /// The permissions split out of this one in task 8.1b (and news and pages in 9.1a),
-    /// which the command line still gives along with it, as migrations 91 and 108 did for
-    /// the accounts of their time (docs/specs/operations/staff-profiles.md, item 10).
+    /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, purchase
+    /// suggestions in 11.1a), which the command line still gives along with it, as
+    /// migrations 91, 108 and 116 did for the accounts of their time
+    /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
     pub const fn split_out(self) -> &'static [Self] {
         match self {
             Self::Circulation => &[Self::Holds, Self::Fines],
-            Self::Administration => &[Self::StaffAccounts, Self::NewsAndPages],
+            Self::Administration => &[
+                Self::StaffAccounts,
+                Self::NewsAndPages,
+                Self::PurchaseSuggestions,
+            ],
             _ => &[],
         }
     }

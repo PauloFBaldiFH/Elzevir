@@ -2389,6 +2389,7 @@ import-joint-items = Exemplares a criar
 import-joint-pending = Cabeçalhos bibliográficos com identificadores pendentes
 tool-staff-profiles = Perfis da equipe
 tool-contents = Notícias e páginas
+tool-suggestion-reasons = Motivos das sugestões de aquisição
 # Notícias e páginas (docs/specs/interface/news-and-pages.md).
 contents-title = Notícias e páginas
 contents-new-news = + Notícia
@@ -2505,6 +2506,7 @@ staff-permission-holds = Reservas para leitores
 staff-permission-fines = Multas e pagamentos
 staff-permission-staff_accounts = Perfis e contas da equipe
 staff-permission-news_and_pages = Notícias e páginas
+staff-permission-purchase_suggestions = Sugestões de aquisição
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
 staff-account-set-password = Trocar senha
@@ -2758,3 +2760,16 @@ covers-error-too-big = A imagem passa de 5 MB.
 covers-error-kind = O arquivo não é uma imagem PNG, JPEG, GIF ou WebP.
 covers-error-damaged = A imagem está danificada e não pode ser lida.
 covers-error-pixels = A imagem tem { $width } × { $height } pixels: o máximo é 10.000 de lado e 40 milhões no total.
+
+## Sugestões de aquisição (docs/specs/acquisitions/suggestions.md)
+suggestion-reasons-title = Motivos das sugestões de aquisição
+suggestion-reasons-hint = Cada lista começa vazia. A sugestão guarda o nome que o motivo tinha quando foi escolhido, então renomear ou remover um motivo não muda nenhuma sugestão.
+suggestion-reasons-reader = Motivos dos leitores
+suggestion-reasons-reader-hint = Oferecidos no formulário de sugestão do leitor.
+suggestion-reasons-staff = Motivos da equipe
+suggestion-reasons-staff-hint = Oferecidos quando a equipe aceita, recusa ou verifica uma sugestão.
+suggestion-reasons-empty = Nenhum motivo ainda.
+suggestion-reasons-saved = Salvo.
+suggestion-reason-error-name = O motivo precisa de um nome de 1 a 100 caracteres.
+suggestion-reason-error-taken = Outro motivo desta lista já tem esse nome.
+suggestion-reason-error-unknown = Este motivo não existe mais.

@@ -79,6 +79,7 @@ mod patron_sheet;
 mod patrons;
 mod pill_loans;
 mod print_notices;
+mod purchase_suggestions;
 mod record_fields;
 mod record_form;
 mod registries;
@@ -206,6 +207,7 @@ pub struct AppState {
     registration: Option<Arc<patron_registration::Registration>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
+    suggestions: Option<Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>>,
     covers: Option<Arc<dyn elzevir_app::covers::CoverLibrary>>,
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
@@ -268,6 +270,7 @@ impl AppState {
             registration: None,
             board: None,
             contents: None,
+            suggestions: None,
             covers: None,
             appearance: None,
             staff_profiles: None,
@@ -448,6 +451,17 @@ impl AppState {
     ) -> Self {
         contents_shown::load_site_blocks(&self.inner.i18n, &*contents);
         self.contents = Some(contents);
+        self
+    }
+
+    /// Connects the purchase suggestions (docs/specs/acquisitions/suggestions.md). Without
+    /// them their pages answer 404.
+    #[must_use]
+    pub fn with_suggestions(
+        mut self,
+        suggestions: Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>,
+    ) -> Self {
+        self.suggestions = Some(suggestions);
         self
     }
 
@@ -657,6 +671,7 @@ pub fn router(state: AppState) -> Router {
         .merge(block_routes())
         .merge(board_routes())
         .merge(content_routes())
+        .merge(suggestion_routes())
         .merge(appearance_routes())
         .merge(patron_routes())
         .merge(admin_routes())
@@ -793,6 +808,14 @@ fn appearance_routes() -> Router<AppState> {
             "/equipe/admin/aparencia/logo/remover",
             post(appearance::remove_logo),
         )
+}
+
+/// The pages of purchase suggestions (docs/specs/acquisitions/suggestions.md).
+fn suggestion_routes() -> Router<AppState> {
+    Router::new().route(
+        "/equipe/aquisicao/motivos",
+        get(purchase_suggestions::reasons).post(purchase_suggestions::change),
+    )
 }
 
 /// The staff pages of the news and pages (docs/specs/interface/news-and-pages.md, item 8).

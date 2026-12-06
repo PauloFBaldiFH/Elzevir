@@ -2403,6 +2403,7 @@ import-joint-items = Items to create
 import-joint-pending = Bibliographic headings with unresolved identifiers
 tool-staff-profiles = Staff profiles
 tool-contents = News and pages
+tool-suggestion-reasons = Purchase suggestion reasons
 # News and pages (docs/specs/interface/news-and-pages.md).
 contents-title = News and pages
 contents-new-news = + News
@@ -2519,6 +2520,7 @@ staff-permission-holds = Holds for patrons
 staff-permission-fines = Fines and payments
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
+staff-permission-purchase_suggestions = Purchase suggestions
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password
@@ -2772,3 +2774,16 @@ covers-error-too-big = The image is larger than 5 MB.
 covers-error-kind = The file is not a PNG, JPEG, GIF or WebP image.
 covers-error-damaged = The image is damaged and cannot be read.
 covers-error-pixels = The image has { $width } × { $height } pixels: at most 10,000 on a side and 40 million in all.
+
+## Purchase suggestions (docs/specs/acquisitions/suggestions.md)
+suggestion-reasons-title = Purchase suggestion reasons
+suggestion-reasons-hint = Each list starts empty. A suggestion keeps the name a reason had when it was chosen, so renaming or removing one changes no suggestion.
+suggestion-reasons-reader = Reasons readers give
+suggestion-reasons-reader-hint = Offered on the reader's suggestion form.
+suggestion-reasons-staff = Reasons staff give
+suggestion-reasons-staff-hint = Offered when staff accept, reject or check a suggestion.
+suggestion-reasons-empty = No reasons yet.
+suggestion-reasons-saved = Saved.
+suggestion-reason-error-name = A reason needs a name of 1 to 100 characters.
+suggestion-reason-error-taken = Another reason of this list already has this name.
+suggestion-reason-error-unknown = This reason no longer exists.

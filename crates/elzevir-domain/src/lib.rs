@@ -29,4 +29,5 @@ pub mod notice_text;
 pub mod patron;
 pub mod renewal;
 pub mod statement;
+pub mod suggestion;
 pub mod suspension;

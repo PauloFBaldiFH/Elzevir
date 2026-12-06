@@ -16,6 +16,7 @@ use crate::circulation_rules::{CirculationCommand, CirculationOutput, Circulatio
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
+use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
 
@@ -59,6 +60,8 @@ pub enum WriteCommand {
     Appearance(AppearanceCommand),
     /// Adds, removes or reorders an Instance's covers (docs/specs/catalog/covers.md).
     Cover(CoverCommand),
+    /// Purchase suggestions and their reasons (docs/specs/acquisitions/suggestions.md).
+    PurchaseSuggestions(SuggestionCommand),
 }
 
 /// Staff account commands.
@@ -133,6 +136,12 @@ enum AuditPayload<'a> {
         sha256: &'a str,
         bytes: usize,
     },
+    /// Who suggested and from which record, never what was typed: the note is the
+    /// reader's own words (suggestions.md, item 3).
+    Suggestion {
+        patron: Option<PatronId>,
+        instance: Option<elzevir_domain::catalog::InstanceId>,
+    },
     Command(&'a WriteCommand),
 }
 
@@ -171,6 +180,8 @@ pub enum WriteOutput {
     Appearance(AppearanceOutput),
     /// A cover command succeeded.
     Cover(CoverOutput),
+    /// A purchase suggestion command succeeded.
+    PurchaseSuggestions(SuggestionOutput),
     /// The accounts whose permissions a profile change replaced.
     Profile(ProfileOutput),
     /// What the switch did with Koha's staff.
@@ -235,6 +246,9 @@ pub enum WriteRefusal {
     /// A cover command was refused.
     #[error(transparent)]
     Cover(#[from] CoverRefusal),
+    /// A purchase suggestion command was refused.
+    #[error(transparent)]
+    PurchaseSuggestions(#[from] SuggestionRefusal),
     /// A staff profile command was refused.
     #[error(transparent)]
     Profile(#[from] ProfileRefusal),
@@ -315,6 +329,7 @@ impl WriteCommand {
                 sha256: image.image().sha256(),
                 bytes: image.image().bytes().len(),
             },
+            Self::PurchaseSuggestions(SuggestionCommand::Create(new)) => suggestion_audit(new),
             Self::Repository(cmd) => AuditPayload::Repository(cmd.audit_payload()),
             Self::Staff(
                 StaffCommand::Create { login, .. }
@@ -457,6 +472,7 @@ impl WriteCommand {
             Self::Content(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
             Self::Cover(command) => command.kind(),
+            Self::PurchaseSuggestions(command) => command.kind(),
         }
     }
 
@@ -502,6 +518,9 @@ impl WriteCommand {
             Self::SaveReport(_, _) => Permission::ReportStudio,
             // Koha: `tools.edit_additional_contents`.
             Self::Content(_) => Permission::NewsAndPages,
+            // Koha: the `suggestions` module; a reader's own suggestion on the OPAC comes
+            // with no staff account and passes (suggestions.md, item 23).
+            Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,
             // Koha: `permissions` and `staffaccess`.
             Self::Staff(_) => Permission::StaffAccounts,
             // Koha: `parameters.manage_circ_rules` for the rules, `tools.edit_calendar` for
@@ -535,6 +554,14 @@ impl WriteCommand {
             }
             _ => granted.contains(&self.permission()),
         }
+    }
+}
+
+/// Who suggested and from which record, never what was typed (suggestions.md, item 3).
+const fn suggestion_audit(new: &crate::purchase_suggestions::NewSuggestion) -> AuditPayload<'_> {
+    AuditPayload::Suggestion {
+        patron: new.patron,
+        instance: new.instance,
     }
 }
 

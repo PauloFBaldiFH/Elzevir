@@ -167,6 +167,9 @@ impl CommandHandler for ElzevirHandler {
             WriteCommand::Content(command) => crate::contents::apply(tx, command),
             WriteCommand::Appearance(command) => crate::appearance::apply(tx, command),
             WriteCommand::Cover(command) => crate::covers::apply(tx, command),
+            WriteCommand::PurchaseSuggestions(command) => {
+                crate::purchase_suggestions::apply(tx, command)
+            }
         }
     }
 }
