@@ -88,7 +88,19 @@ impl PanelGroup {
     /// How many of its values are chosen, for its badge on the phone (item 18).
     #[must_use]
     pub fn chosen(&self) -> usize {
-        self.options.iter().filter(|option| option.checked).count()
+        // Every deposit is the Repository scope itself, not a choice to count.
+        self.options
+            .iter()
+            .filter(|option| option.checked && option.value != ANY_DEPOSIT)
+            .count()
+    }
+
+    /// Whether one value is chosen among them, as radio buttons: the staff's deposit state
+    /// (docs/specs/repository/deposit.md, stage 5, item 22), which also has no counts and
+    /// stays when the filters are cleared, as the strip's segmented buttons do (item 15).
+    #[must_use]
+    pub fn single(&self) -> bool {
+        self.name == "deposit"
     }
 
     /// Whether the group is one checkbox rather than a menu: availability, whose one
@@ -99,6 +111,10 @@ impl PanelGroup {
     }
 }
 
+/// The deposit filter's value that keeps every deposit, the staff's Repository scope
+/// without a state (docs/specs/repository/deposit.md, stage 5, item 15).
+const ANY_DEPOSIT: &str = "deposit:any";
+
 /// A filter the panel keeps without a group, named for its chip.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct KeptFilter {
@@ -108,9 +124,6 @@ pub struct KeptFilter {
     pub value: String,
     /// The chip's text: the facet's title and the value's name.
     pub label: String,
-    /// Whether it is the Repository scope's deposit filter, which has no chip and stays
-    /// when the filters are cleared (docs/specs/repository/deposit.md, stage 5, item 15).
-    pub scope: bool,
 }
 
 /// One option of a select: its value and the message key of its label.

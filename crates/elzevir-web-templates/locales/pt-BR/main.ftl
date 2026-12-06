@@ -2061,6 +2061,7 @@ advanced-show = { $count ->
 }
 advanced-more = Mais { $count }…
 advanced-filter = Filtrar
+advanced-deposit-state = Estado do depósito
 advanced-keys = Alt+K abre e fecha · Esc fecha sem apagar · Enter busca
 advanced-filters = Filtros
 advanced-add-row = Adicionar linha

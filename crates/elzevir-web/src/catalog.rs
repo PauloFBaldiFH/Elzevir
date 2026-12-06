@@ -27,6 +27,7 @@ use elzevir_app::listing::{
     SignalCount, WorkRow,
 };
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
+use elzevir_app::repository::DiscoveryReader;
 use elzevir_app::search::{
     FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope, Sort, YearRange,
 };
@@ -292,6 +293,9 @@ struct Readers<'a> {
     index: &'a dyn SearchIndex,
     catalog: &'a dyn CatalogReader,
     work_lists: &'a dyn WorkListReader,
+    /// The repository, for the names of its digital collections (deposit.md, stage 5,
+    /// item 22).
+    repository: Option<&'a dyn DiscoveryReader>,
 }
 
 impl<'a> Readers<'a> {
@@ -301,6 +305,10 @@ impl<'a> Readers<'a> {
             index: &*state.inner.opac.index,
             catalog: &*state.inner.opac.catalog,
             work_lists: &*state.inner.staff_ports.work_lists,
+            repository: state
+                .repository
+                .as_ref()
+                .map(|access| &*access.port as &dyn DiscoveryReader),
         }
     }
 }
@@ -368,9 +376,10 @@ fn read_page(
         index,
         catalog,
         work_lists,
+        repository,
         ..
     } = *readers;
-    let codes = catalog.codes().map_err(drop)?;
+    let mut codes = catalog.codes().map_err(drop)?;
     let asked = params.asked();
     let plain = asked.is_plain();
     // The facets are counted on other cores while the page is read: over a filter that
@@ -389,6 +398,9 @@ fn read_page(
     })?;
     // A scanned code's page is that family alone.
     let counts = counts.filter(|_| !matches!(&page, Page::Search(_, Scan::Known(_))));
+    codes.digital_collections =
+        facets::digital_collection_names(repository, counts.as_ref(), &params.filters)
+            .map_err(drop)?;
     let saved = if rows_only {
         Vec::new()
     } else {
