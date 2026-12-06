@@ -191,13 +191,30 @@ async fn view(
     for version in data.versions {
         versions.entry(version.file).or_default().push(version);
     }
+    let groups: BTreeMap<r::FileId, (bool, bool)> = [
+        r::FileRole::Primary,
+        r::FileRole::Supplement,
+        r::FileRole::Administrative,
+        r::FileRole::Label,
+    ]
+    .into_iter()
+    .flat_map(|role| {
+        let group = data.deposit.of_role(role);
+        let last = group.len().saturating_sub(1);
+        group
+            .into_iter()
+            .enumerate()
+            .map(move |(at, file)| (file, (at > 0, at < last)))
+    })
+    .collect();
     let mut heads: Vec<_> = data.deposit.files.into_values().collect();
     canvas::order(&mut heads);
     let files = heads
         .into_iter()
         .map(|f| {
             let rows = versions.remove(&f.description.id).unwrap_or_default();
-            desk_file(t, zone, &key, published, f, rows)
+            let moves = groups.get(&f.description.id).copied().unwrap_or_default();
+            desk_file(t, zone, (&key, published, moves), f, rows)
         })
         .collect::<Result<_, Failure>>()?;
     let collections = data
@@ -217,6 +234,7 @@ async fn view(
         instance: Some(data.deposit.instance.0),
         title: data.title,
         opac_hidden: !data.opac_visible,
+        print: data.print,
         id: Some(key),
         state_key,
         files,
@@ -226,11 +244,13 @@ async fn view(
 }
 /// A file's card on the deposit screen, with its version history newest first (stage 5,
 /// item 19).
+///
+/// `place` is the deposit's key, whether it is published, and whether the file can move
+/// earlier and later among the files of its role.
 fn desk_file(
     t: &elzevir_web_templates::I18n,
     zone: &jiff::tz::TimeZone,
-    deposit: &str,
-    published: bool,
+    (deposit, published, (earlier, later)): (&str, bool, (bool, bool)),
     head: r::FileHead,
     versions: Vec<r::DeskVersion>,
 ) -> Result<StaffDepositFile, Failure> {
@@ -277,6 +297,8 @@ fn desk_file(
         restricted: head.description.access == r::FileAccess::Staff,
         current,
         versions,
+        earlier,
+        later,
         id,
     })
 }
@@ -348,6 +370,14 @@ impl Change {
                 .ok_or_else(bad)?)?)),
             "publish" => r::DeskEdit::Publish,
             "withdraw" => r::DeskEdit::Withdraw,
+            "earlier" | "later" => r::DeskEdit::Move(
+                r::FileId(id(self.file.as_deref().ok_or_else(bad)?)?),
+                if self.action == "earlier" {
+                    r::Step::Earlier
+                } else {
+                    r::Step::Later
+                },
+            ),
             "retire" => r::DeskEdit::Retire(
                 r::FileId(id(self.file.as_deref().ok_or_else(bad)?)?),
                 self.seq.filter(|n| *n > 0).ok_or_else(bad)?,

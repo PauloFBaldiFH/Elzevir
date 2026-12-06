@@ -189,6 +189,9 @@ fn apply(tx: &WriteTx<'_>, cmd: &Command) -> Result<Option<r::UploadReceipt>, Re
             let (mut deposit, visible) = read::snapshot(c, *id)?;
             let changed = deposit.apply(edit, visible)?;
             persist_edit(c, *id, edit, cmd.at)?;
+            if let r::Edit::Move(file, _) = edit {
+                persist_positions(c, &deposit, *file)?;
+            }
             if changed {
                 reindex(tx, deposit.instance)?;
             }
@@ -324,7 +327,8 @@ fn persist_edit(c: &Connection, id: r::DepositId, edit: &r::Edit, at: i64) -> r:
                 r::FileAccess::Public => "public",
             };
             c.execute(
-                "INSERT INTO repo_files(id,deposit_id,label,role,access) VALUES(?1,?2,?3,?4,?5)",
+                "INSERT INTO repo_files(id,deposit_id,label,role,access,position) VALUES(?1,?2,?3,?4,?5,
+                 coalesce((SELECT max(position)+1 FROM repo_files WHERE deposit_id=?2 AND role=?4),0))",
                 params![f.id.0.to_be_bytes(), key, f.label, role, access],
             )
             .map_err(|e| constraint(e, r::RepositoryError::InvalidState))?;
@@ -338,6 +342,8 @@ fn persist_edit(c: &Connection, id: r::DepositId, edit: &r::Edit, at: i64) -> r:
             .map_err(db)?;
         }
         r::Edit::Withdraw => withdraw(c, key, at)?,
+        // The positions are written from the deposit the edit numbered.
+        r::Edit::Move(..) => {}
         r::Edit::Retire(v, also_withdraw) => {
             let file = v.file.0.to_be_bytes();
             c.execute(
@@ -352,6 +358,29 @@ fn persist_edit(c: &Connection, id: r::DepositId, edit: &r::Edit, at: i64) -> r:
                 withdraw(c, key, at)?;
             }
         }
+    }
+    Ok(())
+}
+/// Writes the positions of the files that share the moved file's role, as the deposit
+/// numbered them (stage 5, item 19).
+fn persist_positions(c: &Connection, deposit: &r::Deposit, moved: r::FileId) -> r::Result<()> {
+    let role = deposit
+        .files
+        .get(&moved)
+        .ok_or(r::RepositoryError::NotVisible)?
+        .description
+        .role;
+    for head in deposit
+        .files
+        .values()
+        .filter(|f| f.description.role == role)
+    {
+        c.execute(
+            "UPDATE repo_files SET position=?1,row_version=row_version+1
+             WHERE id=?2 AND position IS NOT ?1",
+            params![head.position, head.description.id.0.to_be_bytes()],
+        )
+        .map_err(db)?;
     }
     Ok(())
 }

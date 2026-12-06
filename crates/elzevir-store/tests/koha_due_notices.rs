@@ -69,6 +69,18 @@ const SMS: Transports = Transports {
     sms: true,
 };
 
+/// Every category came with the suggestion message, and one of them is `adult`.
+fn every_category_has(store: &ElzevirStore, adult: DueNotices) {
+    let categories = store.notice_rules().unwrap().due;
+    assert_eq!(categories.len(), 3, "{categories:?}");
+    assert!(
+        categories
+            .iter()
+            .all(|(_, notices)| notices.suggestion == adult.suggestion)
+    );
+    assert!(categories.iter().any(|(_, notices)| *notices == adult));
+}
+
 #[test]
 fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
     let plan = the_plan();
@@ -90,15 +102,16 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
     )
     .unwrap();
     migrate(&store, &plan);
+    // Koha e-mails the suggestion letters to all (suggestions.md, item 24).
+    let suggestion = Some(DueNotice::email(false));
     let adult = DueNotices {
         advance: Some(AdvanceNotice::email(3, false)),
         due: Some(DueNotice::email(true)),
         renewal: None,
+        suggestion,
         ..DueNotices::default()
     };
-    let categories = store.notice_rules().unwrap().due;
-    assert_eq!(categories.len(), 2, "{categories:?}");
-    assert!(categories.iter().any(|(_, notices)| *notices == adult));
+    every_category_has(&store, adult);
     // Koha's own rows, with their transports, replace the category's.
     assert_eq!(
         patron_notices(&store, "A0001"),
@@ -117,6 +130,7 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
                 digest: false,
                 by: BOTH,
             }),
+            suggestion,
             ..DueNotices::default()
         }
     );
@@ -132,11 +146,18 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
                 digest: false,
                 by: SMS
             }),
+            suggestion,
             ..DueNotices::default()
         }
     );
-    // By phone only, or nothing Koha sends: no message, though the category has some.
-    assert_eq!(patron_notices(&store, "A0006"), DueNotices::default());
+    // By phone only, or nothing Koha sends: only the suggestion message.
+    assert_eq!(
+        patron_notices(&store, "A0006"),
+        DueNotices {
+            suggestion,
+            ..DueNotices::default()
+        }
+    );
 
     let patrons = |store: &ElzevirStore| {
         verify(&plan, &[], &store.koha_footprint().unwrap())
@@ -149,9 +170,7 @@ fn preferences_by_e_mail_and_sms_come_and_replace_the_category_copy() {
 
     // A second run leaves the patrons it already migrated as they are.
     let chosen = DueNotices {
-        advance: None,
         due: Some(DueNotice::email(false)),
-        renewal: None,
         ..DueNotices::default()
     };
     let patron = patron_id(&store, "A0006");

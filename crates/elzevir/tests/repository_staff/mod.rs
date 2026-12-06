@@ -278,6 +278,79 @@ fn staff_manage_versions_while_the_server_holds_the_institution() {
     verify_audit(fixture.path());
 }
 
+#[test]
+fn staff_order_files_and_see_that_a_print_instance_gets_a_digital_copy() {
+    // deposit.md, stage 5, items 18 and 19.
+    let fixture = institution();
+    accounts(fixture.path());
+    let db = rusqlite::Connection::open(fixture.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT OR IGNORE INTO ontology_names (name) VALUES ('Print');
+         INSERT INTO entity_classes (subject_kind, subject_id, position, class)
+             SELECT 3, 1, 0, id FROM ontology_names WHERE name = 'Print';",
+    )
+    .unwrap();
+    drop(db);
+    let (server, host, _) = start_http(fixture.path());
+    let mut browser = Browser::new(host);
+    browser.sign_in("cataloguer");
+    let (path, csrf) = start_deposit(&browser);
+    let (path, csrf) = (path.as_str(), csrf.as_str());
+    let page = browser.request(path, None);
+    assert!(page.body().contains("its files are a digital copy of it"));
+    for name in ["Data", "Appendix"] {
+        let form = format!("action=file&name={name}&role=supplement&access=public");
+        status(&browser.change(path, csrf, &form), 303);
+    }
+    // A new file goes last among its role, whatever its label.
+    assert_eq!(labels(&browser, path), ["Data", "Appendix"]);
+    let body = browser.request(path, None).into_body();
+    let appendix = body
+        .split_once("<h3>Appendix</h3>")
+        .unwrap()
+        .1
+        .split_once("name=\"file\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0;
+    status(
+        &browser.change(path, csrf, &format!("action=later&file={appendix}")),
+        409,
+    );
+    status(
+        &browser.change(path, csrf, &format!("action=earlier&file={appendix}")),
+        303,
+    );
+    assert_eq!(labels(&browser, path), ["Appendix", "Data"]);
+    drop(server);
+    let moves: i64 = open(fixture.path())
+        .readers()
+        .read(|conn| {
+            conn.query_row(
+                "SELECT count(*) FROM audit_log WHERE kind='repository.move'",
+                [],
+                |row| row.get(0),
+            )
+        })
+        .unwrap();
+    assert_eq!(moves, 1);
+}
+
+/// The file labels of the deposit screen, in order.
+fn labels(browser: &Browser, path: &str) -> Vec<String> {
+    browser
+        .request(path, None)
+        .body()
+        .split("<h3>")
+        .skip(1)
+        .filter_map(|part| part.split_once("</h3>"))
+        .map(|(label, _)| label.to_owned())
+        .filter(|label| label != "Add logical file")
+        .collect()
+}
+
 /// The file's version table on the deposit screen (deposit.md, stage 5, item 19): newest
 /// first, each row with its status, uploader and its own download, and a withdrawal only
 /// for versions still in force, asking to withdraw the deposit too on the current public

@@ -1,6 +1,6 @@
 {# The advanced search panel (docs/specs/catalog/advanced-search.md, items 14 and 17): one GET form that searches everything it holds, so it works without scripts. #}
 <section class="advanced-panel" id="advanced-panel" aria-labelledby="advanced-title"{% if !panel.open %} hidden{% endif %}>
-  <form class="advanced-form" id="advanced-form" action="/equipe/acervo" method="get" role="search" data-max-rows="{{ panel.max_rows }}" data-remove="{{ t.get("facet-remove") }}" data-word-fields="{{ panel.word_fields }}" data-start-fields="{{ panel.start_fields }}"{% for (name, text) in panel.labels %} data-label-{{ name }}="{{ text }}"{% endfor %}>
+  <form class="advanced-form" id="advanced-form" action="{{ panel.action }}" method="get" role="search" data-count-url="{{ panel.count_url }}" data-bar="{{ panel.bar }}" data-scopes="{{ panel.scopes }}" data-max-rows="{{ panel.max_rows }}" data-remove="{{ t.get("facet-remove") }}" data-word-fields="{{ panel.word_fields }}" data-start-fields="{{ panel.start_fields }}"{% for (name, text) in panel.labels %} data-label-{{ name }}="{{ text }}"{% endfor %}>
     <h2 class="advanced-title" id="advanced-title">{{ t.get("advanced-title") }}</h2>
     <fieldset class="advanced-rows">
       <legend>{{ t.get("advanced-rows") }}</legend>

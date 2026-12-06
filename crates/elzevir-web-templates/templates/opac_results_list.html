@@ -8,10 +8,11 @@
     </details>{% endif %}
     {% if let Some(chosen) = collection %}<a class="chip chip-filter" href="{{ chosen.url }}" title="{{ t.get("facet-remove") }}">{{ t.get("facet-digital-collection") }}: {{ chosen.label }} <span aria-hidden="true">×</span></a>{% endif %}
   </div>{% endif %}
-  {% if !chips.is_empty() %}<div class="facet-strip" role="group" aria-label="{{ t.get("facet-strip-label") }}">
+  {% if !chips.is_empty() || panel.is_some() %}<div class="facet-strip" role="group" aria-label="{{ t.get("facet-strip-label") }}">
     <span class="facet-chips">{% for filter in chips %}
     <a class="chip chip-filter" href="{{ filter.remove_url }}" title="{{ t.get("facet-remove") }}">{{ t.get(filter.facet_key) }}: {{ filter.label }} <span aria-hidden="true">×</span></a>{% endfor %}
     {% if let Some(url) = clear_url %}<a class="facet-clear" href="{{ url }}">{{ t.get("facet-clear") }}</a>{% endif %}</span>
+    {% if panel.is_some() %}<span class="advanced-stale" role="status" hidden>{{ t.get("advanced-stale") }} <button type="submit" form="advanced-form">{{ t.get("advanced-search") }}</button></span>{% endif %}
   </div>{% endif %}
   {% if !searched() && !repository %}
   {% else if total == 0 && query.is_empty() && repository %}

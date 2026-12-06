@@ -314,7 +314,9 @@ pub(crate) async fn form_page(
         anonymize: page.anonymize,
         mobile: state.phone.is_some(),
         due_notices: page.due_notices.map(|mut section| {
-            section.form.mobile = state.phone.is_some();
+            let boxes = crate::due_notices::Boxes::of(state);
+            section.form.mobile = boxes.mobile;
+            section.form.suggestions = boxes.suggestion;
             section
         }),
     });

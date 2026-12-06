@@ -1,6 +1,6 @@
 # Local subjects and uncontrolled index terms
 
-> Status: v0, task 9.3 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9, gap G8 of the [cutover gaps](../migration/gaps.md)). Part a: the model, MARC import and export, RDF and the staff form. Part b: the proof on the oracle copy (subject search and export). Criterion: **a subject search finds the 115 and 21 records of the copy as Koha's subject search does; each of them exports back to its original `690` or `653` byte for byte**.
+> Status: v0, task 9.3 of [doc 03](../../architecture/03-reconstruction-strategy.md) (Phase 9, gap G8 of the [cutover gaps](../migration/gaps.md)). Part a: the model, MARC import and export, RDF and the staff form. Part b: the proof against Koha, recorded on a fictional catalog and checked on the oracle copy (subject search and export). Criterion: **a subject search finds the 115 and 21 records of the copy as Koha's subject search does; each of them exports back to its original `690` or `653` byte for byte**.
 
 A library describes what a book is about with headings from a thesaurus (`650` and the other `6XX` fields), and many Brazilian libraries also add their own terms: words of a local collection, of the town, or of a course, which no thesaurus has. MARC21 has two places for them. `653` is an **uncontrolled index term**: a word or phrase taken from no list. `690` is a **local subject**, a field MARC21 leaves to each library, which Koha's default frameworks define like a `650`. Koha indexes both as subjects and shows both under "Subject(s)", so a reader who clicks one finds the other records with it. Before this task the Elzevir read neither, so a subject search missed those records and the switch dropped the terms from the Work.
 
@@ -43,8 +43,10 @@ A library describes what a book is about with headings from a thesaurus (`650` a
 
 ### Proof (part b)
 
-15. **Search.** On the oracle copy, Koha's subject search (`su:`, as the OPAC link of a subject asks, on the copy's search engine) is recorded for each distinct `690` and `653` term, and the copy imported into the Elzevir must find the same records for the same term. Only counts and biblionumbers reach the repository, never the terms (they are the library's own content).
-16. **Export.** Each of the 115 and 21 records, imported and exported, gives its `690` and `653` fields byte for byte. The check runs on the copy and reports counts only.
+15. **Search.** Koha's subject search is the proof, in two parts:
+    - **Recorded, in the repository.** A fictional catalog of 24 records (`tools/local-subjects-recorder/fictional.py`) has `690` with a final period, a subdivision and a `$2` source, `653` with every second indicator and several `$a`, and controlled headings sharing their words. It was imported into the oracle, and 19 subject searches of the Koha OPAC (`idx=su` words and `idx=su,phr` phrases) were recorded with `tools/advanced-search-recorder/record.pl` into `crates/elzevir/tests/data/koha-local-subjects.tsv`. The fictional records were then removed from the oracle. `crates/elzevir/tests/local_subjects_search.rs` imports the same file and requires the same records for each search, and all 19 match.
+    - **On the copy (2026-12-06, counts only).** The copy uses Zebra. Its 115 records with `690` and 21 with `653` have 112 distinct terms (the `690 $a` and each `653 $a`). For each term, Koha's `su,phr` search and the Elzevir's subject phrase search (SRU `dc.subject adj`) were compared on the copy imported into a scratch Elzevir on the oracle VM. For 79 terms the records are the same. For the other 33 the Elzevir finds every record Koha finds, plus 1,318 records that have the same words with another ending in a subject heading (singular and plural, such as a `650` in the plural for a `653` in the singular). Koha's phrase search does not stem and the Elzevir's does ([search](search.md), item 2), as for the other indexes. No record is found only by Koha. Every one of the 136 records is found by at least one of its own terms. The copy, the terms and the scratch catalog stayed on the VM and were removed afterwards.
+16. **Export.** Each of the 115 and 21 records, imported and exported, gives its `690` and `653` fields byte for byte. On the copy (2026-12-06) all 136 records export byte for byte, whole. The fictional catalog of item 15 exports byte for byte in `local_subjects_search.rs`, and Koha exports its subject fields unchanged.
 
 ## 2. Edge cases
 
@@ -56,6 +58,7 @@ A library describes what a book is about with headings from a thesaurus (`650` a
 6. A staff edit that adds a source to an uncontrolled term is refused, and the record is not saved.
 7. An RDF file with a `bflc:Uncontrolled` topic that also has `bf:source` reads it as uncontrolled, without the source.
 8. A Work whose subjects were edited after import keeps its edits, and the backfill only appends what is missing.
+9. A subject phrase finds headings whose words differ only by ending (`Contrato` finds `Contratos`), which Koha's subject phrase search does not. This is the stemming of every Elzevir word field ([search](search.md), item 2), kept because the extra records are relevant (item 15).
 
 ## 3. Origin in Koha
 

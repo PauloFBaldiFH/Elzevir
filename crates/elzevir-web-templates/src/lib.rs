@@ -563,6 +563,10 @@ pub struct OpacResults<'a> {
     pub chips: Vec<ActiveFilter>,
     /// The search with its words only, when chips are shown.
     pub clear_url: Option<String>,
+    /// The advanced search panel, in the Catalog scope (item 38).
+    pub panel: Option<AdvancedPanel>,
+    /// The search's parameters beyond `q`, which the bar's form carries (item 12).
+    pub kept: Vec<(String, String)>,
 }
 
 /// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).

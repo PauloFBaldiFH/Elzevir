@@ -172,6 +172,20 @@ impl<M: RepositoryRead + RepositoryWrite, O: ObjectStore, C: Clock> Repository<M
         self.metadata
             .edit(actor, self.clock.now(), id, Edit::Join(collection))
     }
+    /// Moves a file one place among the files of its role (stage 5, item 19).
+    ///
+    /// # Errors
+    /// Unknown file, or a file already first or last of its role.
+    pub fn move_file(
+        &self,
+        actor: Operator,
+        id: DepositId,
+        file: FileId,
+        step: Step,
+    ) -> Result<()> {
+        self.metadata
+            .edit(actor, self.clock.now(), id, Edit::Move(file, step))
+    }
     /// # Errors
     /// Duplicate primary or invalid access policy.
     pub fn add_file(&self, actor: Operator, id: DepositId, file: FileDescription) -> Result<()> {

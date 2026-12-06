@@ -46,6 +46,7 @@ impl RepositoryCommand {
                 Edit::Publish(_) => "repository.publish",
                 Edit::Withdraw => "repository.withdraw",
                 Edit::Retire(..) => "repository.retire",
+                Edit::Move(..) => "repository.move",
             },
         }
     }
@@ -67,6 +68,11 @@ impl RepositoryCommand {
             RepositoryAction::Edit(_, Edit::Retire(v, withdraw)) => {
                 json!({"file":format!("{:032x}",v.file.0), "seq":v.seq, "withdraw_deposit":withdraw})
             }
+            RepositoryAction::Edit(id, Edit::Move(file, step)) => json!({
+                "deposit":format!("{:032x}",id.0),
+                "file":format!("{:032x}",file.0),
+                "earlier":*step == super::Step::Earlier,
+            }),
             RepositoryAction::Edit(id, _) => json!({"deposit":format!("{:032x}",id.0)}),
             RepositoryAction::Verify(v, status) => {
                 json!({"file":format!("{:032x}",v.file.0),"seq":v.seq,"integrity":status.code()})
