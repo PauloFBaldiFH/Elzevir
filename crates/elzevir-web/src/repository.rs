@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Anonymous OPAC transport. Every request resolves the link before opening bytes.
-use crate::{AppState, render};
+use crate::AppState;
 use axum::{
     Router,
     body::Body,
@@ -119,25 +119,8 @@ async fn page(
         .await
         .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
         .map_err(status)?;
-    let files = page
-        .files
-        .into_iter()
-        .filter_map(|(file, revision)| {
-            let v = revision?;
-            Some((
-                file.label,
-                format!(
-                    "/repository/{:032x}/files/{:032x}/versions/{}",
-                    v.deposit.0, v.file.0, v.seq
-                ),
-            ))
-        })
-        .collect();
-    Ok(render(&elzevir_web_templates::RepositoryPage {
-        t: &state.inner.i18n,
-        instance: page.instance.0,
-        files,
-    }))
+    // The stable address shows the record of its Instance (stage 5, item 10).
+    Ok(crate::opac::record_page(state, page.instance, Some(page)).await)
 }
 
 async fn download(

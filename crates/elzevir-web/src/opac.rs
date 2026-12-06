@@ -10,16 +10,17 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement, ShelfSignal};
 use elzevir_app::opac::{self, CollectionValue, OpacScope, OpacSearch, RecordPage, ResultsPage};
-use elzevir_app::repository::{DigitalCollectionId, DiscoveryReader};
+use elzevir_app::repository::{DepositPage, DigitalCollectionId, DiscoveryReader, FileRole};
 use elzevir_app::search::SearchIndex;
+use elzevir_app::search::file_format;
 use elzevir_domain::catalog::{InstanceId, NoteKind};
 use elzevir_web_templates::{
-    FacetLink, I18n, IconText, ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody,
-    OpacResults, RecentCard, ResultLine, url_encode,
+    DigitalFile, FacetLink, I18n, IconText, ItemLine, OpacHome, OpacNotFound, OpacRecord,
+    OpacRecordBody, OpacResults, RecentCard, ResultLine, url_encode,
 };
 
 use crate::facets::FILTER_PARAM;
-use crate::icons::{agent_icon, material_badges, signal_icon};
+use crate::icons::{agent_icon, file_format_badge, material_badges, signal_icon};
 use crate::patrons::shown;
 use crate::{AppState, render};
 
@@ -213,6 +214,7 @@ fn results_page<'a>(state: &'a AppState, results: &'a ResultsPage) -> OpacResult
             contributor: row.hit.main_contributor.clone(),
             date: row.hit.date.clone(),
             material: material_badges(row.hit.material),
+            digital: row.digital.map(file_format_badge),
             call_number: row.hit.call_number.clone(),
             items: row.items,
             available: row.available,
@@ -257,33 +259,99 @@ pub(crate) async fn record(State(state): State<AppState>, Path(id): Path<String>
     let Ok(id) = id.parse::<i64>().map(InstanceId) else {
         return not_found(&state);
     };
+    record_page(state, id, None).await
+}
+
+/// The record page of `id` with the "Digital files" block of `deposit`, or, without one,
+/// of the Instance's published deposit read now (docs/specs/repository/deposit.md, stage
+/// 5, items 9 and 10).
+pub(crate) async fn record_page(
+    state: AppState,
+    id: InstanceId,
+    deposit: Option<DepositPage>,
+) -> Response {
     let worker_state = state.clone();
     let rendered = tokio::task::spawn_blocking(move || {
         let Some((record, items)) = rendered_record(&worker_state, id)? else {
             return Ok(None);
         };
-        let deposit = worker_state
-            .repository
-            .as_ref()
-            .and_then(|repo| repo.port.for_instance(id).ok().flatten());
+        let deposit = deposit.or_else(|| published_page(&worker_state, id));
         Ok::<_, ()>(Some((record, items, deposit)))
     })
     .await;
     match rendered {
-        Ok(Ok(Some((record, items, deposit)))) => render(&OpacRecord {
-            t: &state.inner.i18n,
-            title: &record.title,
-            body: &record.body,
-            id: id.0,
-            deposit_url: deposit.map(|d| format!("/repository/{:032x}", d.0)),
-            // The same link for everyone: the hold page asks who is signed in.
-            hold_url: (state.accounts.is_some() && state.loans.is_some() && !items.is_empty())
-                .then(|| format!("/conta/reservar/{}", id.0)),
-            items,
-        }),
+        Ok(Ok(Some((record, items, deposit)))) => {
+            let t = &state.inner.i18n;
+            render(&OpacRecord {
+                t,
+                title: &record.title,
+                body: &record.body,
+                id: id.0,
+                deposit_url: deposit
+                    .as_ref()
+                    .map(|page| format!("/repository/{:032x}", page.id.0)),
+                files: deposit
+                    .map(|page| digital_files(t, page))
+                    .unwrap_or_default(),
+                // The same link for everyone: the hold page asks who is signed in.
+                hold_url: (state.accounts.is_some() && state.loans.is_some() && !items.is_empty())
+                    .then(|| format!("/conta/reservar/{}", id.0)),
+                items,
+            })
+        }
         Ok(Ok(None)) => not_found(&state),
         _ => unavailable(),
     }
+}
+
+/// The public page of the published deposit of `id`. A deposit that cannot be read now
+/// leaves the record without its files, as the record stays readable.
+fn published_page(state: &AppState, id: InstanceId) -> Option<DepositPage> {
+    let port = &state.repository.as_ref()?.port;
+    let deposit = port.for_instance(id).ok().flatten()?;
+    port.page(deposit).ok()
+}
+
+/// The rows of the "Digital files" block: the current public files of `page`, already in
+/// order (stage 5, item 9).
+fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
+    page.files
+        .into_iter()
+        .filter_map(|(file, current)| {
+            let current = current?;
+            let version = current.version;
+            Some(DigitalFile {
+                label: file.label,
+                role_key: match file.role {
+                    FileRole::Primary => "desk-primary",
+                    FileRole::Supplement => "desk-supplement",
+                    FileRole::Administrative => "desk-administrative",
+                    FileRole::Label => "desk-label",
+                },
+                format: file_format_badge(file_format(&current.media_type)),
+                size: size_text(t, current.bytes),
+                download_url: format!(
+                    "/repository/{:032x}/files/{:032x}/versions/{}",
+                    version.deposit.0, version.file.0, version.seq
+                ),
+            })
+        })
+        .collect()
+}
+
+/// A file size in bytes, or in binary kilo-, mega- or gigabytes with one decimal.
+fn size_text(t: &I18n, bytes: u64) -> String {
+    const KILO: u64 = 1 << 10;
+    const MEGA: u64 = 1 << 20;
+    const GIGA: u64 = 1 << 30;
+    let (key, scale) = match bytes {
+        0..KILO => return t.get_numbers("file-size-bytes", &[("bytes", bytes)]),
+        KILO..MEGA => ("file-size-kilobytes", KILO),
+        MEGA..GIGA => ("file-size-megabytes", MEGA),
+        _ => ("file-size-gigabytes", GIGA),
+    };
+    let tenths = bytes.saturating_mul(10).saturating_add(scale / 2) / scale;
+    t.get_numbers(key, &[("whole", tenths / 10), ("tenth", tenths % 10)])
 }
 
 /// A record's body and its Items as shown now.
@@ -443,6 +511,19 @@ pub(crate) fn unavailable() -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sizes_are_shown_in_bytes_then_binary_units_with_one_decimal() {
+        let t = I18n::english().unwrap();
+        let shown: Vec<String> = [0, 1023, 1024, 1536, 10 << 20, (3 << 30) + (1 << 29)]
+            .into_iter()
+            .map(|bytes| size_text(&t, bytes))
+            .collect();
+        assert_eq!(
+            shown,
+            ["0 B", "1023 B", "1.0 KB", "1.5 KB", "10.0 MB", "3.5 GB"]
+        );
+    }
 
     #[test]
     fn every_status_has_a_message() {

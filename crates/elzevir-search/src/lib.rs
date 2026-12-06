@@ -1255,6 +1255,7 @@ mod tests {
                         id: DepositId(1),
                         collections: vec![(herbarium, "Herbário".to_owned())],
                         media_types: vec!["application/pdf".to_owned()],
+                        primary_media_type: Some("application/pdf".to_owned()),
                     });
                 }
                 document

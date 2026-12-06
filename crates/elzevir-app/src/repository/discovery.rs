@@ -13,6 +13,9 @@ pub struct PublishedDeposit {
     pub collections: Vec<(DigitalCollectionId, String)>,
     /// The media types of its current public files, distinct, for the format filter.
     pub media_types: Vec<String>,
+    /// The media type of its current public primary file, for the "Digital" badge
+    /// (docs/specs/repository/deposit.md, stage 5, item 7).
+    pub primary_media_type: Option<String>,
 }
 
 /// Batch projection shared by the outbox indexer and public discovery.

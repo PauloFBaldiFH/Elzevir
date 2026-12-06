@@ -117,8 +117,19 @@ pub struct DepositPage {
     pub state: DepositState,
     /// Digital collection links.
     pub collections: Vec<DigitalCollectionId>,
-    /// Authorized file descriptions with current version, when present.
-    pub files: Vec<(FileDescription, Option<VersionRef>)>,
+    /// Authorized file descriptions with current version, when present: the primary file
+    /// first, then supplements, then the rest, each group by label (stage 5, item 9).
+    pub files: Vec<(FileDescription, Option<CurrentVersion>)>,
+}
+/// What a page shows of a file's current version; never the storage path or uploader.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CurrentVersion {
+    /// The exact version.
+    pub version: VersionRef,
+    /// Its validated media type.
+    pub media_type: String,
+    /// Its size in bytes.
+    pub bytes: u64,
 }
 /// Authorized stream and presentation metadata, independent of filesystem paths.
 pub struct Download {

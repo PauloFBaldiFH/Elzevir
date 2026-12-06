@@ -557,3 +557,49 @@ fn verifies_standard_sha256_and_a_failed_staff_audit_prevents_delivery() {
         b"abc"
     );
 }
+
+#[test]
+fn a_public_page_lists_the_primary_then_supplements_by_label_without_labels() {
+    // deposit.md, stage 5, item 9.
+    let r = setup();
+    for (id, label, role) in [
+        (FileId(4), "Spine label", FileRole::Label),
+        (FileId(5), "Appendix", FileRole::Supplement),
+    ] {
+        let description = FileDescription {
+            id,
+            label: label.into(),
+            role,
+            access: FileAccess::Public,
+        };
+        r.add_file(operator(), THESIS, description).unwrap();
+    }
+    for (key, file) in [PDF, SHEET, FORM, FileId(4), FileId(5)]
+        .into_iter()
+        .enumerate()
+    {
+        let key = u128::try_from(key).unwrap() + 1;
+        send(&r, file, key, None, b"bytes").unwrap();
+    }
+    r.publish(operator(), THESIS).unwrap();
+    let page = r.page(THESIS, PUBLIC).unwrap();
+    let shown: Vec<_> = page
+        .files
+        .iter()
+        .map(|(file, current)| {
+            let current = current.as_ref().unwrap();
+            (file.id, current.media_type.as_str(), current.bytes)
+        })
+        .collect();
+    assert_eq!(
+        shown,
+        [
+            (PDF, "application/pdf", 5),
+            (FileId(5), "application/pdf", 5),
+            (SHEET, "text/csv", 5)
+        ]
+    );
+    let staff = r.page(THESIS, ReadAudience::Staff(operator())).unwrap();
+    let order: Vec<_> = staff.files.iter().map(|(file, _)| file.id).collect();
+    assert_eq!(order, [PDF, FileId(5), SHEET, FORM, FileId(4)]);
+}

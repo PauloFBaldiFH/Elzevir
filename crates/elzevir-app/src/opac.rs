@@ -13,6 +13,7 @@ use crate::catalog::{CatalogReadError, CatalogReader, InstanceView, ItemView, Re
 use crate::repository::{DigitalCollectionId, DiscoveryReader, RepositoryError};
 use crate::search::{
     Facet, FacetCounts, Filter, SearchError, SearchHit, SearchIndex, SearchQuery, SearchScope,
+    file_format,
 };
 
 /// Results per page.
@@ -102,6 +103,9 @@ pub struct ResultRow {
     pub items: u32,
     /// Items available ([`crate::catalog::ItemState::is_available`]).
     pub available: u32,
+    /// The format group of its published deposit's primary file
+    /// ([`crate::search::file_format`]), when it has one (deposit.md, stage 5, item 7).
+    pub digital: Option<&'static str>,
 }
 
 /// One page of search results.
@@ -153,8 +157,9 @@ pub enum OpacError {
 ///
 /// In the Catalog scope an empty query gives an empty page. The Repository scope keeps
 /// Instances with a published deposit, lists them all without words, confirms each hit
-/// in `repository` before showing it, and counts the "Digital collection" facet
-/// (docs/specs/repository/deposit.md, stage 5, items 5 and 6). Without `repository` it is
+/// in `repository` before showing it, and counts the "Digital collection" facet. In both
+/// scopes `repository` marks the results that have a published deposit
+/// (docs/specs/repository/deposit.md, stage 5, items 5 to 7). Without `repository` it is
 /// the Catalog scope. A page past [`MAX_PAGE`] is read as the last one.
 ///
 /// # Errors
@@ -172,15 +177,15 @@ where
 {
     let query: String = asked.text.trim().chars().take(MAX_QUERY_CHARS).collect();
     let page = asked.page.clamp(1, MAX_PAGE);
-    let repository = repository.filter(|_| asked.scope == OpacScope::Repository);
-    let collection = asked.collection.filter(|_| repository.is_some());
+    let scoped = repository.filter(|_| asked.scope == OpacScope::Repository);
+    let collection = asked.collection.filter(|_| scoped.is_some());
     let mut found = ResultsPage {
         query,
         total: 0,
         page,
         has_next: false,
         rows: Vec::new(),
-        scope: if repository.is_some() {
+        scope: if scoped.is_some() {
             OpacScope::Repository
         } else {
             OpacScope::Catalog
@@ -188,10 +193,10 @@ where
         collection: None,
         collections: Vec::new(),
     };
-    if found.query.is_empty() && repository.is_none() {
+    if found.query.is_empty() && scoped.is_none() {
         return Ok(found);
     }
-    let filters = repository_filters(repository.is_some(), collection);
+    let filters = repository_filters(scoped.is_some(), collection);
     let words = SearchQuery {
         filters: &filters,
         ..SearchQuery::words(&found.query)
@@ -199,11 +204,14 @@ where
     let offset = (page - 1).saturating_mul(PAGE_SIZE);
     let results = index.search(&words, SearchScope::Public, offset, PAGE_SIZE)?;
     let mut hits = results.hits;
-    if let Some(reader) = repository {
-        // The index may lag a withdrawal or a change of membership: SQLite decides
-        // (stage 4b).
-        let instances: Vec<InstanceId> = hits.iter().map(|hit| hit.instance).collect();
-        let live = reader.published_deposits(&instances)?;
+    // The index may lag a withdrawal or a change of membership: SQLite decides (stage
+    // 4b), and also gives the badge of each result in both scopes (stage 5, item 7).
+    let instances: Vec<InstanceId> = hits.iter().map(|hit| hit.instance).collect();
+    let live = match repository {
+        Some(reader) => reader.published_deposits(&instances)?,
+        None => BTreeMap::new(),
+    };
+    if let Some(reader) = scoped {
         hits.retain(|hit| {
             live.get(&hit.instance).is_some_and(|deposit| {
                 collection.is_none_or(|id| deposit.collections.iter().any(|(kept, _)| *kept == id))
@@ -213,6 +221,14 @@ where
         (found.collections, found.collection) = named_collections(reader, &counts, collection)?;
     }
     found.rows = with_availability(catalog, hits)?;
+    for row in &mut found.rows {
+        row.digital = live.get(&row.hit.instance).map(|deposit| {
+            deposit
+                .primary_media_type
+                .as_deref()
+                .map_or("other", file_format)
+        });
+    }
     found.total = results.total;
     found.has_next = offset.saturating_add(PAGE_SIZE) < results.total && page < MAX_PAGE;
     Ok(found)
@@ -300,6 +316,7 @@ fn with_availability<C: CatalogReader + ?Sized>(
                 hit,
                 items,
                 available,
+                digital: None,
             }
         })
         .collect())

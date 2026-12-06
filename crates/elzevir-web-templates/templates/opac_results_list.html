@@ -23,6 +23,7 @@
         {% if let Some(contributor) = row.contributor %}<span>{{ contributor }}</span>{% endif %}
         {% if let Some(date) = row.date %}<span>{{ date }}</span>{% endif %}
         {% for badge in row.material %}<span class="material-badge"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ badge.icon }}"></use></svg>{{ t.get(badge.label_key) }}</span>{% endfor %}
+        {% if let Some(digital) = row.digital %}<span class="material-badge digital-badge" title="{{ t.get(digital.label_key) }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ digital.icon }}"></use></svg>{{ t.get("opac-digital") }}<span class="visually-hidden"> · {{ t.get(digital.label_key) }}</span></span>{% endif %}
         {% if let Some(call_number) = row.call_number %}<span class="call-number">{{ call_number }}</span>{% endif %}
       </div>
       <div class="availability {{ row.availability_class() }}">{{ row.availability_text(t) }}</div>

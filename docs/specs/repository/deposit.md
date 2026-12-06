@@ -197,7 +197,12 @@ versions, audit, backup and the publication rules do not change.
    other `f` values are ignored there. A chosen collection deleted since keeps
    the facet's name as its label. The REST API keeps the Catalog scope.
 7. **Results.** A result with a published deposit carries a "Digital" badge
-   with the icon of its primary file's format, in both scopes.
+   with the icon of its primary file's format, in both scopes. The format
+   groups are those of the `file_format` filter, each shown with the icon of
+   an RDA content type: PDF and text documents as text, images as still image,
+   audio, video as moving image, spreadsheets as dataset, and other files with
+   the online carrier icon. The badge is read from SQLite with the page's
+   results, so a withdrawal removes it before the index catches up.
 8. **Old address.** `GET /repository?q=&collection=` answers 308 with
    `/search?escopo=repositorios&q=…&f=digital_collection:…`. An invalid
    collection ID is dropped from the redirect. `page` is kept.
@@ -208,7 +213,14 @@ versions, audit, backup and the publication rules do not change.
    files never appear. Like the item table, the block is read on each request
    and is never part of the body cached by record version
    ([OPAC search and record](../opac/search-and-record.md), item 9), because a
-   deposit changes without changing the Instance.
+   deposit changes without changing the Instance. Within each role, files
+   come by label until their positions can be edited (part g). Sizes are shown
+   in bytes below 1 KB, then in KB, MB or GB (powers of 1,024) with one
+   decimal. The block's heading carries the permanent link to the deposit page
+   (item 10). A published deposit with no listable file, such as one whose
+   object is missing, shows the block with "No files are currently available
+   for download." When the repository's metadata cannot be read, the record
+   is shown without the block.
 10. **Stable deposit page.** `/repository/{deposit}` remains the stable
     address that citations and OAI-PMH give. It shows the record body of its
     Instance with the "Digital files" block, in the OPAC layout. It keeps the
