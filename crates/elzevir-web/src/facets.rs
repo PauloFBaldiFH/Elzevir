@@ -4,7 +4,7 @@
 
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::material::{CarrierKind, ContentKind};
-use elzevir_app::search::{Facet, FacetCounts, Filter};
+use elzevir_app::search::{Facet, FacetCounts, Filter, YearRange};
 use elzevir_app::worklist::{SavedList, WorkList};
 use elzevir_data::vocabulary;
 use elzevir_domain::catalog::BranchId;
@@ -92,16 +92,60 @@ pub(crate) fn with_saved(
     };
 }
 
-/// The listing address for `query` and `filters`.
-pub(crate) fn listing_url(query: &str, filters: &[Filter]) -> String {
+/// The query parameters of a year range's ends (docs/specs/catalog/advanced-search.md,
+/// item 5).
+pub(crate) const YEAR_FROM_PARAM: &str = "year_from";
+/// See [`YEAR_FROM_PARAM`].
+pub(crate) const YEAR_TO_PARAM: &str = "year_to";
+
+/// The year range among a URL's parameters, the last of each end winning.
+pub(crate) fn years_of(pairs: &[(String, String)]) -> Option<YearRange> {
+    let last = |name: &str| {
+        pairs
+            .iter()
+            .rev()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    };
+    YearRange::parse(last(YEAR_FROM_PARAM), last(YEAR_TO_PARAM))
+}
+
+/// A range's ends as URL parameters, each only when set.
+fn written_years(years: Option<YearRange>) -> Vec<(&'static str, String)> {
+    let Some(years) = years else {
+        return Vec::new();
+    };
+    [(YEAR_FROM_PARAM, years.from), (YEAR_TO_PARAM, years.to)]
+        .into_iter()
+        .filter_map(|(name, year)| year.map(|year| (name, year.to_string())))
+        .collect()
+}
+
+/// The listing address for `query`, `filters` and `years`.
+pub(crate) fn listing_url(query: &str, filters: &[Filter], years: Option<YearRange>) -> String {
     let mut url = format!("/equipe/acervo?q={}", url_encode(query));
-    for filter in filters {
+    let pairs = filters
+        .iter()
+        .map(|filter| (FILTER_PARAM, written(filter)))
+        .chain(written_years(years));
+    for (name, value) in pairs {
         url.push('&');
-        url.push_str(FILTER_PARAM);
+        url.push_str(name);
         url.push('=');
-        url.push_str(&url_encode(&written(filter)));
+        url.push_str(&url_encode(&value));
     }
     url
+}
+
+/// A range as the strip's chip says it: "1950–1970", "from 1950", "until 1970".
+fn years_label(years: YearRange, t: &I18n) -> String {
+    match (years.from, years.to) {
+        (Some(from), Some(to)) if from == to => from.to_string(),
+        (Some(from), Some(to)) => format!("{from}–{to}"),
+        (Some(from), None) => t.get_with("facet-years-from", "year", &from.to_string()),
+        (None, Some(to)) => t.get_with("facet-years-until", "year", &to.to_string()),
+        (None, None) => String::new(),
+    }
 }
 
 /// A filter as its URL parameter value.
@@ -145,25 +189,33 @@ fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> String {
     named.unwrap_or_else(|| value.to_owned())
 }
 
-/// The strip for `counts` of `query` under `filters`.
+/// The strip for `counts` of `query` under `filters` and `years`.
 pub(crate) fn strip(
     query: &str,
     filters: &[Filter],
+    years: Option<YearRange>,
     counts: FacetCounts,
     t: &I18n,
     codes: &CodeLists,
 ) -> FacetStrip {
-    let active = filters
+    let mut active: Vec<ActiveFilter> = filters
         .iter()
         .map(|filter| {
             let rest: Vec<Filter> = filters.iter().filter(|f| *f != filter).cloned().collect();
             ActiveFilter {
                 facet_key: title_key(filter.facet),
                 label: label(filter.facet, &filter.value, t, codes),
-                remove_url: listing_url(query, &rest),
+                remove_url: listing_url(query, &rest, years),
             }
         })
         .collect();
+    if let Some(range) = years {
+        active.push(ActiveFilter {
+            facet_key: "facet-years",
+            label: years_label(range, t),
+            remove_url: listing_url(query, filters, None),
+        });
+    }
     let full = filters.len() >= elzevir_app::search::MAX_FILTERS;
     let menus = counts
         .facets
@@ -181,7 +233,7 @@ pub(crate) fn strip(
                     let add_url = (!full && !filters.contains(&filter)).then(|| {
                         let mut more = filters.to_vec();
                         more.push(filter.clone());
-                        listing_url(query, &more)
+                        listing_url(query, &more, years)
                     });
                     FacetOption {
                         label: label(facet, &filter.value, t, codes),
@@ -197,8 +249,12 @@ pub(crate) fn strip(
         list_empty: false,
         families: Some(counts.families),
         active,
-        kept: filters.iter().map(written).collect(),
-        clear_url: (!filters.is_empty()).then(|| listing_url(query, &[])),
+        kept: filters
+            .iter()
+            .map(|filter| (FILTER_PARAM, written(filter)))
+            .chain(written_years(years))
+            .collect(),
+        clear_url: (!filters.is_empty() || years.is_some()).then(|| listing_url(query, &[], None)),
         menus,
         ..FacetStrip::default()
     }
@@ -228,9 +284,56 @@ mod tests {
         assert_eq!(filters.len(), 2);
         assert_eq!(filters[1].value, "Brasil: história");
         assert_eq!(
-            listing_url("dom casmurro", &filters[..1]),
+            listing_url("dom casmurro", &filters[..1], None),
             "/equipe/acervo?q=dom%20casmurro&f=language%3Apor"
         );
+    }
+
+    #[test]
+    fn a_year_range_comes_from_the_url_and_becomes_one_chip() {
+        let t = I18n::english().unwrap();
+        let codes = CodeLists::default();
+        let years = years_of(&pairs(&[
+            ("year_from", "1990"),
+            ("year_to", "abcd"),
+            ("year_to", "1970"),
+        ]));
+        assert_eq!(
+            years,
+            Some(YearRange {
+                from: Some(1970),
+                to: Some(1990)
+            })
+        );
+        assert_eq!(years_of(&pairs(&[("year_from", "999")])), None);
+        let filters = filters_of(&pairs(&[("f", "language:por")]));
+        assert_eq!(
+            listing_url("x", &filters, years),
+            "/equipe/acervo?q=x&f=language%3Apor&year_from=1970&year_to=1990"
+        );
+        let ranged = strip("x", &filters, years, FacetCounts::default(), &t, &codes);
+        assert_eq!(
+            ranged.kept,
+            [
+                ("f", "language:por".to_owned()),
+                ("year_from", "1970".to_owned()),
+                ("year_to", "1990".to_owned())
+            ]
+        );
+        let range = &ranged.active[1];
+        assert_eq!(
+            (range.facet_key, range.label.as_str()),
+            ("facet-years", "1970–1990")
+        );
+        assert_eq!(range.remove_url, "/equipe/acervo?q=x&f=language%3Apor");
+        assert_eq!(
+            ranged.active[0].remove_url,
+            "/equipe/acervo?q=x&year_from=1970&year_to=1990"
+        );
+        let from = YearRange::parse(Some("1950"), None);
+        let open = strip("", &[], from, FacetCounts::default(), &t, &codes);
+        assert_eq!(open.active[0].label, "from 1950");
+        assert_eq!(open.clear_url.as_deref(), Some("/equipe/acervo?q="));
     }
 
     #[test]
@@ -254,8 +357,8 @@ mod tests {
                 ],
             )],
         };
-        let strip = strip("", &filters, counts, &t, &codes);
-        assert_eq!(strip.kept, ["language:por"]);
+        let strip = strip("", &filters, None, counts, &t, &codes);
+        assert_eq!(strip.kept, [("f", "language:por".to_owned())]);
         assert_eq!(strip.active[0].label, "Portuguese");
         assert_eq!(strip.active[0].remove_url, "/equipe/acervo?q=");
         assert_eq!(strip.clear_url.as_deref(), Some("/equipe/acervo?q="));

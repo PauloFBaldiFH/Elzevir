@@ -231,6 +231,9 @@ facet-audience = Audience
 facet-language = Language
 facet-subject = Subject
 facet-year = Year
+facet-years = Years
+facet-years-from = from { $year }
+facet-years-until = until { $year }
 staff-catalog-count = { $count ->
     [one] One record found
    *[other] { $count } records found

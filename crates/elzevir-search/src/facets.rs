@@ -225,3 +225,16 @@ pub(crate) fn counts(families: Families, filters: &[Filter]) -> FacetCounts {
         facets,
     }
 }
+
+/// `values` with every value of `facet` that `filters` choose, those no family has added
+/// with a count of 0, so a chosen value can always be seen and removed (facets.md, item 3).
+pub(crate) fn keep_chosen(values: &mut Vec<FacetValue>, facet: Facet, filters: &[Filter]) {
+    for filter in filters.iter().filter(|filter| filter.facet == facet) {
+        if !values.iter().any(|value| value.value == filter.value) {
+            values.push(FacetValue {
+                value: filter.value.clone(),
+                families: 0,
+            });
+        }
+    }
+}

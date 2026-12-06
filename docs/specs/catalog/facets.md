@@ -25,7 +25,7 @@
 
 ### Filters
 
-4. A filter is a facet and a value, matched in full. Filters on different facets are combined with AND. Two values of the same facet are also combined with AND: `language=por` and `language=eng` ask for families with an Instance in both languages. Up to 16 filters per request apply. Extra filters and values longer than 200 characters are ignored.
+4. A filter is a facet and a value, matched in full. Filters on different facets are combined with AND. Two values of the same facet are combined with OR: `language=por` and `language=eng` ask for families with an Instance in either language, and a facet's counts leave out its own filters (task 9.10, [advanced search](advanced-search.md) items 1 and 2; until then this item said AND). A publication year range (`year_from`, `year_to`) narrows like one more filter ([advanced search](advanced-search.md) item 3). Up to 16 filters per request apply. Extra filters and values longer than 200 characters are ignored.
 5. Search with text and filters uses text matching as before ([search](search.md)), with filters narrowing the results. With no text and with filters, listing comes from the index: all Instances that pass the filters, grouped by family as in search. Without text or filters, listing follows the database's alphabetical order ([listing](listing.md)).
 6. The OPAC does not use filters in this part.
 
