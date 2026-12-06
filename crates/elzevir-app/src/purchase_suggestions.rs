@@ -523,6 +523,8 @@ pub enum SuggestionCommand {
     Batch(crate::suggestion_worklist::SuggestionBatch),
     /// Saves a suggestion from its staff page (item 18).
     Update(Box<crate::suggestion_record::SuggestionUpdate>),
+    /// Brings Koha's suggestions and reasons with the switch (item 29).
+    MigrateKoha(Box<crate::koha_migration::KohaSuggestionsBatch>),
 }
 
 impl SuggestionCommand {
@@ -535,6 +537,7 @@ impl SuggestionCommand {
             Self::ChangeReason(_) => "suggestions.change_reason",
             Self::Batch(batch) => batch.change.kind(),
             Self::Update(_) => "suggestions.update",
+            Self::MigrateKoha(_) => "suggestions.migrate_koha",
         }
     }
 }
@@ -552,6 +555,8 @@ pub enum SuggestionOutput {
     Changed(usize),
     /// The suggestion was saved from its page.
     Updated(SuggestionId),
+    /// The switch brought Koha's suggestions (item 29).
+    KohaMigrated(crate::koha_migration::KohaSuggestionsMigrated),
 }
 
 /// Why a suggestion write was refused.

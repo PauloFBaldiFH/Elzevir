@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The Cards block: up to six information cards, each with an icon, a title, a short
-//! Markdown text and a link (docs/specs/interface/page-builder.md, items 12, 28 and 29).
+//! The Cards block: up to six information cards, each written on the page (an icon, a
+//! title, a short Markdown text and a link) or a branch's contact, read from the branch
+//! registry when the page is drawn (docs/specs/interface/page-builder.md, items 12, 28
+//! and 29).
+
+use elzevir_domain::catalog::BranchId;
 
 use crate::page_document::{
     BlockFieldError, DocumentProblem, ShortField, TypedBlock, TypedButton, short_text,
@@ -23,9 +27,19 @@ pub struct Cards {
     pub cards: Vec<Card>,
 }
 
+/// One card of a Cards block.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Card {
+    /// A card written on the page.
+    Written(WrittenCard),
+    /// A branch's contact, drawn from the branch registry when the page is drawn, so a
+    /// change there shows everywhere.
+    Branch(BranchId),
+}
+
 /// A card written on the page.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Card {
+pub struct WrittenCard {
     /// Its icon, if any.
     pub icon: Option<PageIcon>,
     /// Its title, 1 to 80 characters.
@@ -68,13 +82,52 @@ impl Cards {
     pub fn markdown_chars(&self) -> usize {
         self.cards
             .iter()
-            .map(|card| card.text.chars().count())
+            .map(|card| match card {
+                Card::Written(card) => card.text.chars().count(),
+                Card::Branch(_) => 0,
+            })
             .sum()
+    }
+
+    /// The branches its contact cards show, in order.
+    pub fn branches(&self) -> impl Iterator<Item = BranchId> + '_ {
+        self.cards.iter().filter_map(|card| match card {
+            Card::Branch(branch) => Some(*branch),
+            Card::Written(_) => None,
+        })
     }
 }
 
 impl Card {
     /// The card typed in a slot.
+    ///
+    /// # Errors
+    /// What is wrong with it.
+    fn typed(typed: &TypedButton) -> Result<Self, DocumentProblem> {
+        let branch = typed.branch.trim();
+        if branch.is_empty() {
+            return WrittenCard::typed(typed).map(Self::Written);
+        }
+        let id = branch
+            .parse::<i64>()
+            .ok()
+            .filter(|id| *id > 0)
+            .ok_or(DocumentProblem::UnknownChoice)?;
+        // A contact card takes everything from the branch: what was written in the slot
+        // would be lost, so it is refused rather than dropped.
+        let written = !typed.title.trim().is_empty()
+            || !typed.body.trim().is_empty()
+            || !typed.icon.is_empty()
+            || typed.has_link();
+        if written {
+            return Err(DocumentProblem::Block(BlockFieldError::BranchCardWritten));
+        }
+        Ok(Self::Branch(BranchId(id)))
+    }
+}
+
+impl WrittenCard {
+    /// The written card typed in a slot.
     ///
     /// # Errors
     /// What is wrong with it.
@@ -216,5 +269,47 @@ mod tests {
     fn card_texts_count_against_the_document() {
         let block = Cards::typed(&cards(vec![card("Um", "abc"), card("Dois", "de")])).unwrap();
         assert_eq!(block.markdown_chars(), 5);
+    }
+
+    #[test]
+    fn a_branch_card_keeps_only_its_branch() {
+        let branch = TypedButton {
+            branch: "3".to_owned(),
+            kind: "page".to_owned(),
+            ..TypedButton::default()
+        };
+        let typed = cards(vec![branch.clone(), card("Horário", "")]);
+        let document = PageDocument::typed(&[typed]).unwrap();
+        let json = document.to_json();
+        assert_eq!(
+            json,
+            r#"{"v":1,"blocks":[{"type":"cards","cards":[{"kind":"branch","branch":3},{"kind":"written","title":"Horário"}]}]}"#
+        );
+        assert_eq!(PageDocument::from_json(&json).unwrap(), document);
+        assert_eq!(document.branches(), vec![(1, BranchId(3))]);
+        assert!(
+            PageDocument::from_json(
+                r#"{"v":1,"blocks":[{"type":"cards","cards":[{"kind":"branch","branch":3,"title":"a"}]}]}"#
+            )
+            .is_err()
+        );
+        let mut written = branch.clone();
+        written.title = "Contato".to_owned();
+        assert_eq!(
+            Cards::typed(&cards(vec![written])).unwrap_err(),
+            (
+                Some(1),
+                DocumentProblem::Block(BlockFieldError::BranchCardWritten)
+            )
+        );
+        for odd in ["abc", "0", "-2"] {
+            let mut odd_branch = branch.clone();
+            odd_branch.branch = odd.to_owned();
+            assert_eq!(
+                Cards::typed(&cards(vec![odd_branch])).unwrap_err(),
+                (Some(1), DocumentProblem::UnknownChoice),
+                "{odd}"
+            );
+        }
     }
 }
