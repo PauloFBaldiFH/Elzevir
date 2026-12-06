@@ -115,7 +115,8 @@ use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
 use elzevir_app::staff::{Permission, hash_password};
-use elzevir_search::TantivyIndex;
+use elzevir_app::subscription_search::{SubscriptionIndex, index_subscriptions_until};
+use elzevir_search::{TantivyIndex, TantivySubscriptions};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig};
 use elzevir_web_templates::I18n;
@@ -435,12 +436,26 @@ fn open_index(data_dir: &Path) -> Result<(TantivyIndex, Parallelism), String> {
     Ok((index, parallelism))
 }
 
+/// Opens the subscriptions' index in `data_dir/index/subscriptions`
+/// (docs/specs/serials/subscriptions.md, item 20.1). Inside the catalog's directory it is
+/// set aside and rebuilt with it on a restore, and dropped with it when the catalog's
+/// schema changes; open it after the catalog's.
+fn open_subscription_index(data_dir: &Path) -> Result<TantivySubscriptions, String> {
+    let directory = data_dir.join("index").join("subscriptions");
+    std::fs::create_dir_all(&directory)
+        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+    TantivySubscriptions::open(&directory).map_err(|e| e.to_string())
+}
+
 /// Keeps the index up to date with the outbox, in its own thread, for as long as the
 /// process runs. A failed run is reported and tried again on the next tick: the cursor
 /// only moves with a successful commit, so nothing is lost.
 fn spawn_indexer(
     store: Arc<ElzevirStore>,
-    index: Arc<impl SearchIndex + 'static>,
+    (index, subscriptions): (
+        Arc<impl SearchIndex + 'static>,
+        Arc<impl SubscriptionIndex + 'static>,
+    ),
     options: IndexOptions,
     probe: Arc<health::Probe>,
 ) -> Result<Indexer, String> {
@@ -452,10 +467,16 @@ fn spawn_indexer(
             loop {
                 // Dropping the sender wakes an idle worker and stops an active one before
                 // it fetches another batch.
-                let result = index_pending_until(&*store, &*store, &*index, &options, || {
-                    matches!(receiver.try_recv(), Err(TryRecvError::Disconnected))
-                });
-                if let Ok(report) = result {
+                let stopped = || matches!(receiver.try_recv(), Err(TryRecvError::Disconnected));
+                let result = index_pending_until(&*store, &*store, &*index, &options, stopped);
+                let followed = index_subscriptions_until(
+                    &*store,
+                    &*store,
+                    &*subscriptions,
+                    options.batch,
+                    stopped,
+                );
+                if let (Ok(report), Ok(_)) = (result, followed) {
                     probe.indexed(true);
                     if report.effects > 0 {
                         logging::emit(
@@ -990,9 +1011,10 @@ fn serve_controlled(
         let (mut index, parallelism) = open_index(data_dir)?;
         index.complete_words(loaded.complete_words);
         let index = Arc::new(index);
+        let subscriptions = Arc::new(open_subscription_index(data_dir)?);
         let indexer = spawn_indexer(
             Arc::clone(&store),
-            Arc::clone(&index),
+            (Arc::clone(&index), Arc::clone(&subscriptions)),
             IndexOptions {
                 parallelism,
                 batch: INDEX_BATCH,
@@ -1335,7 +1357,9 @@ mod indexer_tests {
                 parallelism,
                 batch: INDEX_BATCH,
             };
-            let _worker = spawn_indexer(store, Arc::new(index), options, probe).unwrap();
+            let subscriptions = Arc::new(TantivySubscriptions::in_memory().unwrap());
+            let _worker =
+                spawn_indexer(store, (Arc::new(index), subscriptions), options, probe).unwrap();
         }
         assert!(weak.upgrade().is_none());
     }
@@ -1367,8 +1391,14 @@ mod indexer_tests {
             parallelism: Parallelism::Serial,
             batch: NonZeroUsize::MIN,
         };
-        let mut worker =
-            spawn_indexer(Arc::clone(&store), Arc::clone(&index), options, probe).unwrap();
+        let subscriptions = Arc::new(TantivySubscriptions::in_memory().unwrap());
+        let mut worker = spawn_indexer(
+            Arc::clone(&store),
+            (Arc::clone(&index), subscriptions),
+            options,
+            probe,
+        )
+        .unwrap();
 
         started.recv_timeout(Duration::from_secs(5)).unwrap();
         // Signal before letting the blocked commit complete, without waiting for join yet.

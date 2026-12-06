@@ -524,7 +524,17 @@ fn build_index(store: &ElzevirStore, data_dir: &Path) -> Result<u64, String> {
         parallelism,
         batch: crate::INDEX_BATCH,
     };
-    elzevir_app::search::index_pending(store, store, &index, &options)
+    let indexed = elzevir_app::search::index_pending(store, store, &index, &options)
         .map(|report| report.indexed)
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    let subscriptions = crate::open_subscription_index(data_dir)?;
+    elzevir_app::subscription_search::index_subscriptions_until(
+        store,
+        store,
+        &subscriptions,
+        crate::INDEX_BATCH,
+        || false,
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(indexed)
 }

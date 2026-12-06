@@ -94,6 +94,7 @@ pub mod sru;
 pub mod staff;
 pub mod staff_profiles;
 pub mod statement_rows;
+pub mod subscription_search;
 pub mod subscriptions;
 pub mod suggestion_catalog;
 pub mod suggestion_record;
