@@ -1923,6 +1923,18 @@ main:has(.content-form) { max-width: 52rem; }
 .pb-tone-accent .pb-button.pb-button-main { background: var(--elzevir-color-primary-text); border-color: var(--elzevir-color-primary-text); color: var(--elzevir-color-primary); }
 .pb-tone-dark .pb-button.pb-button-main { background: var(--pb-hero-dark-text); border-color: var(--pb-hero-dark-text); color: var(--pb-hero-dark); }
 .pb-tone-light .pb-button.pb-button-main { background: var(--elzevir-color-primary); border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+/* A Hero with an image (page-builder.md, items 13 and 15): the image is decoration under
+   the banner, and the text sits on an opaque panel of the tone, so its contrast is the
+   tone's checked pair whatever the image shows. The light tone's tint is translucent in
+   the dark theme, so its panel takes the opaque surface. */
+.pb-hero.pb-has-image { position: relative; isolation: isolate; min-height: 260px; align-items: end; }
+.pb-hero.pb-has-image.pb-height-tall { min-height: 400px; }
+.pb-hero .pb-hero-image { position: absolute; inset: 0; z-index: -1; width: 100%; max-width: none; height: 100%; object-fit: cover; }
+.pb-hero .pb-hero-image.pb-focus-top { object-position: center top; }
+.pb-hero .pb-hero-image.pb-focus-center { object-position: center center; }
+.pb-hero .pb-hero-image.pb-focus-bottom { object-position: center bottom; }
+.pb-has-image .pb-hero-body { padding: 18px 22px; border-radius: 12px; background: inherit; }
+.pb-has-image.pb-tone-light .pb-hero-body { background: var(--elzevir-color-surface); }
 .pb-link-icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; }
 @media (max-width: 699px) {
   .pb-hero { padding: 22px 18px; }
