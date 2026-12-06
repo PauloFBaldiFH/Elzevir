@@ -37,6 +37,9 @@ pub struct StaffCatalog<'a> {
     /// `compact` or `full`: in the full view every family of the page opens with its
     /// blocks, read only (interface §24.5).
     pub zoom: &'static str,
+    /// The authority sources' names, in the configured order, that a form row searches
+    /// (docs/specs/catalog/editing.md, item 51); empty without a source.
+    pub authority_sources: Vec<String>,
 }
 
 /// The rows the batch change of Items chooses from, each list in name order.

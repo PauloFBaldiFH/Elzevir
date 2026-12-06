@@ -421,6 +421,12 @@ fn contributions_field(t: &I18n, record: &NewRecord) -> FormField {
         ),
         column("primary", "staff-fields-primary", ColumnKind::Check, false),
         column("authority", "edit-column-heading", ColumnKind::Chosen, true),
+        column(
+            "identifiers",
+            "edit-column-heading",
+            ColumnKind::Approved,
+            true,
+        ),
     ];
     let stored = record
         .contributions
@@ -432,6 +438,7 @@ fn contributions_field(t: &I18n, record: &NewRecord) -> FormField {
                 contribution.role.clone().unwrap_or_default(),
                 contribution.primary.to_string(),
                 chosen(contribution.authority.map(|agent| agent.0)),
+                String::new(),
             ]
         })
         .collect();
@@ -440,6 +447,7 @@ fn contributions_field(t: &I18n, record: &NewRecord) -> FormField {
         "person".to_owned(),
         String::new(),
         "false".to_owned(),
+        String::new(),
         String::new(),
     ];
     field(
@@ -534,6 +542,12 @@ fn subjects_field(t: &I18n, subjects: &[NewSubject]) -> FormField {
         column("thesaurus", "edit-column-thesaurus", ColumnKind::Text, true),
         column("authority", "edit-column-heading", ColumnKind::Chosen, true),
         column(
+            "identifiers",
+            "edit-column-heading",
+            ColumnKind::Approved,
+            true,
+        ),
+        column(
             "subdivisions",
             "edit-column-subdivision",
             ColumnKind::Subdivisions(pieces),
@@ -549,6 +563,7 @@ fn subjects_field(t: &I18n, subjects: &[NewSubject]) -> FormField {
                 name_of(SUBJECTS, subject.kind).to_owned(),
                 subject.thesaurus.clone().unwrap_or_default(),
                 chosen(subject.authority.map(|id| id.0)),
+                String::new(),
                 FormCell::pieces_value(pieces),
             ]
         })
@@ -556,6 +571,7 @@ fn subjects_field(t: &I18n, subjects: &[NewSubject]) -> FormField {
     let blank = vec![
         String::new(),
         "topic".to_owned(),
+        String::new(),
         String::new(),
         String::new(),
         String::new(),

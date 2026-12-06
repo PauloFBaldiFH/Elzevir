@@ -311,4 +311,21 @@
   {% if rows.is_empty() %}<p class="muted">{{ t.get("staff-catalog-empty") }}</p>{% endif %}
 </section>
 </div>
+{% if !authority_sources.is_empty() %}
+{# The authority sources a form row searches (editing.md, items 51 to 53): one copy per row. #}
+<template id="row-sources">
+  <div class="row-sources" data-from="{{ t.get("authority-from") }}">
+    <button type="button" class="row-sources-close" data-action="row-sources-close" aria-label="{{ t.get("authority-sources-close") }}">×</button>
+    <p class="draft-query-error" role="alert" hidden></p>
+    <ol class="draft-sources" data-endpoint="/equipe/acervo/fontes-de-autoridade" data-waiting="{{ t.get("draft-waiting") }}" data-failed="{{ t.get("draft-failed") }}">
+      {% for source in authority_sources %}
+      <li class="draft-source" data-source="{{ loop.index0 }}">
+        <h4 class="draft-source-name">{{ source }}</h4>
+        <div class="draft-answer" aria-live="polite"></div>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+</template>
+{% endif %}
 {% endblock %}

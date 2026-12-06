@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The authority component's suggestions (docs/specs/catalog/editing.md, items 33 to 35
 //! and 41 to 44): stored agents and subjects by the start of their name, each with what
-//! tells it apart from a homonym, and the choice to create the typed one.
+//! tells it apart from a homonym, the choice to create the typed one, and the search of
+//! the typed one in the authority sources (item 51).
 
 use std::sync::Arc;
 
@@ -59,6 +60,9 @@ struct Suggestion {
     /// Whether choosing it creates the typed name (item 44).
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     create: bool,
+    /// Whether choosing it searches the typed name in the authority sources (item 51).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    sources: bool,
 }
 
 /// What a stored entry shows besides its heading, before the screen's language is applied.
@@ -164,7 +168,24 @@ async fn suggest(
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
     let t = &state.inner.i18n;
-    Json(entries(t, typed.trim(), found, create)).into_response()
+    let mut list = entries(t, typed.trim(), found, create);
+    let sources = state
+        .authority_sources
+        .as_ref()
+        .is_some_and(|sources| !sources.authority_sources().is_empty());
+    if let (true, Some((kind, _))) = (sources, create) {
+        list.push(Suggestion {
+            id: None,
+            heading: typed.trim().to_owned(),
+            kind,
+            thesaurus: None,
+            subdivisions: Vec::new(),
+            detail: t.get_texts("suggest-sources", &[("name", typed.trim())]),
+            create: false,
+            sources: true,
+        });
+    }
+    Json(list).into_response()
 }
 
 /// The list in the screen's language, with the entry that creates the typed name last
@@ -191,6 +212,7 @@ fn entries(
             thesaurus: entry.thesaurus,
             subdivisions: entry.subdivisions,
             create: false,
+            sources: false,
         })
         .collect();
     if let Some((kind, kind_key)) = creating {
@@ -205,6 +227,7 @@ fn entries(
                 &[("name", typed), ("kind", &t.get(kind_key))],
             ),
             create: true,
+            sources: false,
         });
     }
     list

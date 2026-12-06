@@ -1,18 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The authority component: suggestions that tell homonyms apart, and the chosen Agent or
-//! Subject linked as it is (docs/specs/catalog/editing.md, items 42 and 43).
+//! Subject linked as it is, and the record approved from an authority source
+//! (docs/specs/catalog/editing.md, items 42, 43 and 54).
 #![expect(
     clippy::unwrap_used,
     reason = "integration test: helper functions fail the test on error"
 )]
 
-use elzevir_app::catalog::{ClassChoice, NewContribution, NewSubject, WorkChange, WorkUpdate};
+use elzevir_app::catalog::{
+    AuthorityLink, ClassChoice, NewContribution, NewSubject, WorkChange, WorkUpdate,
+};
 use elzevir_app::creating::new_record;
 use elzevir_app::editing::{CatalogEditor, Edit};
 use elzevir_app::import::{ImportOptions, import_marc21};
 use elzevir_app::staff::StaffId;
 use elzevir_app::suggestions::{AuthoritySuggestions, link_sources};
-use elzevir_domain::catalog::{AgentId, AgentKind, SubjectId, SubjectKind, WorkId};
+use elzevir_domain::catalog::{
+    AgentId, AgentKind, AuthorityLinkKind, SubjectId, SubjectKind, WorkId,
+};
 use elzevir_marc::{Field, Record, Subfield, Tag};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -308,4 +313,73 @@ fn typed_subdivisions_of_topics_are_the_imported_subject_and_others_are_not() {
             .iter()
             .any(|subject| subject.subdivisions == [SubjectKind::Place])
     );
+}
+
+/// The control number of a record approved from an authority source.
+fn approved(value: &str) -> Vec<AuthorityLink> {
+    vec![AuthorityLink {
+        kind: AuthorityLinkKind::AuthorityRecord,
+        value: value.to_owned(),
+    }]
+}
+
+#[test]
+fn a_record_approved_twice_is_one_agent_and_one_subject() {
+    let (_dir, store) = homonyms();
+    let portinari = |links: Vec<AuthorityLink>| NewContribution {
+        identifiers: links,
+        ..silva(None, "Portinari, Candido, 1903-1962")
+    };
+    let pinturas = |links: Vec<AuthorityLink>| NewSubject {
+        heading: "Pintura brasileira".to_owned(),
+        identifiers: links,
+        ..contos(None, None)
+    };
+    let number = "(XX-Ex)n  00000003";
+    let first = create(
+        &store,
+        portinari(approved(number)),
+        pinturas(approved("sh 1")),
+    );
+    let second = create(
+        &store,
+        portinari(approved(number)),
+        pinturas(approved("sh 1")),
+    );
+    assert_eq!(agent_of(&store, first), agent_of(&store, second));
+    assert_eq!(subject_of(&store, first), subject_of(&store, second));
+    // The same name typed without approving is the local heading, another entity.
+    let typed = create(&store, portinari(Vec::new()), pinturas(Vec::new()));
+    assert_ne!(agent_of(&store, typed), agent_of(&store, first));
+    assert_ne!(subject_of(&store, typed), subject_of(&store, first));
+    // The suggestion shows the number it was approved with.
+    let found = store.agents("portinari", 10).unwrap();
+    let linked = found
+        .iter()
+        .find(|agent| agent.id.0 == agent_of(&store, first))
+        .unwrap();
+    assert_eq!(linked.links, approved(number));
+    assert_eq!(linked.works, 2);
+}
+
+#[test]
+fn a_stored_row_sent_back_without_links_keeps_them() {
+    let (_dir, store) = homonyms();
+    let lc = agent_of(&store, 1);
+    let version: i64 = store
+        .readers()
+        .read(|c| {
+            c.query_row("SELECT row_version FROM works WHERE id = 1", [], |row| {
+                row.get(0)
+            })
+        })
+        .unwrap();
+    // The form never sends the stored links back: the row is the same linked Agent.
+    let edit = Edit::Work(WorkUpdate {
+        work: WorkId(1),
+        row_version: version,
+        changes: vec![WorkChange::Contributions(vec![silva(None, "Silva, Ana")])],
+    });
+    store.apply(CATALOGUER, edit).unwrap();
+    assert_eq!(agent_of(&store, 1), lc);
 }

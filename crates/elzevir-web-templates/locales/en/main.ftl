@@ -2598,3 +2598,6 @@ edit-version-none = Full or abridged?
 edit-version-full = Full
 edit-version-abridged = Abridged
 edit-error-classification = A classification cannot be stored: check its scheme and edition.
+edit-error-authority-link = The control number of an approved authority record is empty or longer than 256 characters.
+suggest-sources = Search “{ $name }” in the authority sources
+authority-sources-close = Close the authority sources

@@ -8,9 +8,9 @@ use elzevir_domain::statement::{Description, EntityKind, check_description};
 
 use crate::batch::ItemsChange;
 use crate::catalog::{
-    AgentUpdate, CatalogOutput, CatalogRefusal, ClassChoice, InstanceChange, InstanceUpdate,
-    NewIdentifier, NewInstanceOfWork, NewRecord, NewSubject, PropertyEdit, SubjectUpdate,
-    WorkAuthority, WorkChange, WorkUpdate,
+    AgentUpdate, AuthorityLink, CatalogOutput, CatalogRefusal, ClassChoice, InstanceChange,
+    InstanceUpdate, NewIdentifier, NewInstanceOfWork, NewRecord, NewSubject, PropertyEdit,
+    SubjectUpdate, WorkAuthority, WorkChange, WorkUpdate,
 };
 use crate::items::ItemsUpdate;
 use crate::registries::RegistryChange;
@@ -139,6 +139,12 @@ pub fn validate_work_changes(changes: &mut [WorkChange]) -> Result<(), Vec<Field
                     optional(&mut contribution.role);
                 }
                 contributions.retain(|contribution| !contribution.heading.is_empty());
+                if !contributions
+                    .iter_mut()
+                    .all(|c| links_fit(&mut c.identifiers))
+                {
+                    errors.push(error("contributions", "edit-error-authority-link"));
+                }
             }
             WorkChange::Subjects(subjects) => {
                 for subject in subjects.iter_mut() {
@@ -148,6 +154,9 @@ pub fn validate_work_changes(changes: &mut [WorkChange]) -> Result<(), Vec<Field
                 subjects.retain(|subject| !subject.heading.is_empty());
                 if !subjects.iter().all(subdivisions_fit) {
                     errors.push(error("subjects", "edit-error-subdivision-kind"));
+                }
+                if !subjects.iter_mut().all(|s| links_fit(&mut s.identifiers)) {
+                    errors.push(error("subjects", "edit-error-authority-link"));
                 }
             }
             // The form's rows were read and checked by `statement_rows`; the store checks
@@ -239,6 +248,15 @@ fn normalize_classes(entity: EntityKind, classes: &mut Vec<ClassChoice>) -> bool
         },
     )
     .is_ok()
+}
+
+/// Whether the links a heading carries can be stored, trimmed: each one not empty and no
+/// longer than an approved control number (editing.md, item 54).
+fn links_fit(links: &mut [AuthorityLink]) -> bool {
+    links.iter_mut().all(|link| {
+        trim(&mut link.value);
+        !link.value.is_empty() && link.value.chars().count() <= crate::authorities::MAX_IDENTIFIER
+    })
 }
 
 /// Whether a subject's kinds of subdivisions name each of its subdivisions, with a kind a
@@ -425,6 +443,30 @@ mod tests {
             identifiers: Vec::new(),
             authority: None,
         }
+    }
+
+    #[test]
+    fn an_approved_control_number_is_trimmed_and_bounded() {
+        use elzevir_domain::catalog::AuthorityLinkKind;
+
+        let with_link = |value: &str| {
+            let mut subject = subject("Democracia", Vec::new());
+            subject.identifiers = vec![AuthorityLink {
+                kind: AuthorityLinkKind::AuthorityRecord,
+                value: value.to_owned(),
+            }];
+            vec![WorkChange::Subjects(vec![subject])]
+        };
+        let mut changes = with_link(" (DLC)sh 85037203 ");
+        assert!(validate_work_changes(&mut changes).is_ok());
+        let WorkChange::Subjects(subjects) = &changes[0] else {
+            panic!("the subjects");
+        };
+        assert_eq!(subjects[0].identifiers[0].value, "(DLC)sh 85037203");
+        let refused = Err(vec![error("subjects", "edit-error-authority-link")]);
+        assert_eq!(validate_work_changes(&mut with_link("  ")), refused);
+        let long = "1".repeat(crate::authorities::MAX_IDENTIFIER + 1);
+        assert_eq!(validate_work_changes(&mut with_link(&long)), refused);
     }
 
     #[test]

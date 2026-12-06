@@ -2584,3 +2584,6 @@ edit-version-none = Completa ou resumida?
 edit-version-full = Completa
 edit-version-abridged = Resumida
 edit-error-classification = Uma classificação não pôde ser guardada: confira o sistema e a edição.
+edit-error-authority-link = O número de controle do registro de autoridade aprovado está vazio ou tem mais de 256 caracteres.
+suggest-sources = Buscar “{ $name }” nas fontes de autoridade
+authority-sources-close = Fechar as fontes de autoridade

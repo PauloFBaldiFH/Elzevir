@@ -330,6 +330,7 @@ pub(crate) async fn catalog(
             strip,
             batch,
             zoom,
+            authority_sources: source_names(&state),
         },
         Page::Search(page, scan) => StaffCatalog {
             t: &state.inner.i18n,
@@ -349,6 +350,7 @@ pub(crate) async fn catalog(
             strip,
             batch,
             zoom,
+            authority_sources: source_names(&state),
         },
         Page::List(page, list) => StaffCatalog {
             t: &state.inner.i18n,
@@ -365,9 +367,19 @@ pub(crate) async fn catalog(
             strip,
             batch,
             zoom,
+            authority_sources: source_names(&state),
         },
     };
     respond(&page, rows_only)
+}
+
+/// The names of the authority sources a form row searches (editing.md, item 51).
+fn source_names(state: &AppState) -> Vec<String> {
+    state
+        .authority_sources
+        .as_ref()
+        .map(|sources| sources.authority_sources())
+        .unwrap_or_default()
 }
 
 /// The search form swaps the whole list and picks it from a full page; the next-page loader
