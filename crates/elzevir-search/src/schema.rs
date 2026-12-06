@@ -70,6 +70,10 @@ pub(crate) struct Fields {
     /// The `msupplcont` codes of the Work's supplementary contents (advanced-search.md,
     /// item 27).
     pub(crate) supplement: tantivy::schema::Field,
+    /// The languages of the Work's original (advanced-search.md, item 29).
+    pub(crate) original_language: tantivy::schema::Field,
+    /// The Items' collections by number (advanced-search.md, item 30).
+    pub(crate) collection: tantivy::schema::Field,
     /// Each subject heading whole, for its facet; `subject` holds its words.
     pub(crate) subject_heading: tantivy::schema::Field,
     pub(crate) year: tantivy::schema::Field,
@@ -107,6 +111,9 @@ pub(crate) const fn facet_field(facet: Facet) -> &'static str {
         Facet::Genre => "genre",
         Facet::Audience => "audience",
         Facet::Supplement => "supplement",
+        Facet::OriginalLanguage => "original_language",
+        Facet::Location => "location",
+        Facet::Collection => "collection",
         Facet::Language => "language",
         Facet::Subject => "subject_heading",
         Facet::Year => "year",
@@ -149,7 +156,8 @@ pub(crate) fn build() -> (Schema, Fields) {
         identifier: builder.add_text_field("identifier", code.clone()),
         call_number: builder.add_text_field("call_number", STORED),
         call_number_key: builder.add_text_field("call_number_key", STRING),
-        location: builder.add_text_field("location", code.clone()),
+        // A facet named by the place's registered name (advanced-search.md, item 30).
+        location: builder.add_text_field("location", facet.clone()),
         barcode: builder.add_text_field("barcode", code.clone()),
         inventory_number: builder.add_text_field("inventory_number", code.clone()),
         language: builder.add_text_field("language", code | FAST),
@@ -170,6 +178,8 @@ pub(crate) fn build() -> (Schema, Fields) {
         organization: builder.add_text_field("organization", indexed_words.clone()),
         meeting: builder.add_text_field("meeting", indexed_words.clone()),
         supplement: builder.add_text_field("supplement", facet.clone()),
+        original_language: builder.add_text_field("original_language", facet.clone()),
+        collection: builder.add_text_field("collection", facet.clone()),
         // Keep repository-only fields after the catalog query schema, the collection
         // names first: query parsers take a prefix of this schema.
         digital_collection: builder.add_text_field("digital_collection", indexed_words),

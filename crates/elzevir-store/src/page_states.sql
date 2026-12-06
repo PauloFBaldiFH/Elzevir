@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 120: a page is a draft or published, may have a window of days, and is linked from its
+-- 122: a page is a draft or published, may have a window of days, and is linked from its
 -- home's list, the OPAC footer, both or neither (docs/specs/interface/page-builder.md,
 -- items 3 to 6). SQLite cannot change a CHECK, so `contents` is rebuilt as in migration
 -- 119, keeping its ids; every page written before is published, without a window, in its

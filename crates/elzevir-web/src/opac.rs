@@ -244,6 +244,10 @@ fn results_page<'a>(
             items: row.items,
             available: row.available,
             cover: covers.get(&row.hit.instance).map(ShownCover::thumbnail_url),
+            sketch: covers
+                .get(&row.hit.instance)
+                .and_then(ShownCover::sketch)
+                .map(|sketch| sketch.as_str().to_owned()),
         })
         .collect();
     let t = &state.inner.i18n;
@@ -327,6 +331,9 @@ pub(crate) async fn record_page(
                 // The same link for everyone: the hold page asks who is signed in.
                 hold_url: (state.accounts.is_some() && state.loans.is_some() && !items.is_empty())
                     .then(|| format!("/conta/reservar/{}", id.0)),
+                // The same link for everyone too: the form asks who is signed in.
+                suggest_url: (state.accounts.is_some() && state.suggestion_settings.is_some())
+                    .then(|| format!("/conta/sugestoes/nova?registro={}", id.0)),
                 items,
                 more_works: family.as_ref().map_or(0, |(_, more)| *more),
                 family: family.map(|(line, _)| line),
@@ -352,6 +359,8 @@ fn record_covers(state: &AppState, id: InstanceId) -> Vec<CoverLink> {
         .map(|cover| CoverLink {
             image: cover.id.url(),
             thumbnail: cover.id.thumbnail_url(),
+            size: (cover.width, cover.height),
+            sketch: cover.sketch.map(String::from),
         })
         .collect();
     if !kept.is_empty() {
@@ -365,6 +374,8 @@ fn record_covers(state: &AppState, id: InstanceId) -> Vec<CoverLink> {
         .map(|link| CoverLink {
             image: link.url(),
             thumbnail: link.thumbnail_url(),
+            size: CoverLink::USUAL_SIZE,
+            sketch: link.sketch().map(|sketch| sketch.as_str().to_owned()),
         })
         .into_iter()
         .collect()
@@ -386,6 +397,7 @@ fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
         .filter_map(|(file, current)| {
             let current = current?;
             let version = current.version;
+            let shown = viewable_inline(&current.media_type);
             let url = format!(
                 "/repository/{:032x}/files/{:032x}/versions/{}",
                 version.deposit.0, version.file.0, version.seq
@@ -400,7 +412,12 @@ fn digital_files(t: &I18n, page: DepositPage) -> Vec<DigitalFile> {
                 },
                 format: file_format_badge(file_format(&current.media_type)),
                 size: size_text(t, current.bytes),
-                view_url: viewable_inline(&current.media_type).map(|_| format!("{url}?view=1")),
+                view_url: shown.map(|_| format!("{url}?view=1")),
+                viewer: if shown.is_some_and(|media_type| media_type.starts_with("image/")) {
+                    "image"
+                } else {
+                    "document"
+                },
                 download_url: url,
             })
         })

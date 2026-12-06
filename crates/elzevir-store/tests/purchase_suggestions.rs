@@ -1,0 +1,436 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! Purchase suggestions through the real store: the reader's limits, the identical
+//! suggestion, deleting and the reason lists (docs/specs/acquisitions/suggestions.md, items
+//! 9 to 13 and edge cases 1 to 3 and 6).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration test: helper functions fail the test on error"
+)]
+
+use elzevir_app::catalog::CatalogCommand;
+use elzevir_app::catalog::CatalogReader;
+use elzevir_app::codes::{CodeTable, NamedCode};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::patrons::{
+    CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
+};
+use elzevir_app::purchase_suggestions::{
+    NewSuggestion, PurchaseSuggestions, ReasonChange, ReasonList, SuggestionFields, SuggestionId,
+    SuggestionRefusal,
+};
+use elzevir_app::staff::{Permission, StaffId};
+use elzevir_domain::catalog::BranchId;
+use elzevir_domain::patron::{Enrolment, PatronId};
+use elzevir_domain::suggestion::{LimitRefusal, SuggestionLimits, SuggestionStatus};
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::{Date, date};
+use rusqlite::Connection;
+
+struct Library {
+    dir: tempfile::TempDir,
+    store: ElzevirStore,
+    branch: BranchId,
+    ana: PatronId,
+    staff: StaffId,
+}
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+fn titled(title: &str) -> SuggestionFields {
+    SuggestionFields {
+        title: title.to_owned(),
+        ..SuggestionFields::default()
+    }
+}
+
+impl Library {
+    fn open() -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        let store = ElzevirStore::open(
+            &dir.path().join("elzevir.db"),
+            &StoreConfig::default(),
+            ElzevirHandler,
+        )
+        .unwrap();
+        submit(
+            &store,
+            WriteCommand::Catalog(CatalogCommand::NameCodes(vec![NamedCode {
+                table: CodeTable::Branch,
+                code: "B1".to_owned(),
+                name: "Central".to_owned(),
+            }])),
+        );
+        let branch = store.codes().unwrap().branches.first().unwrap().id;
+        let WriteOutput::Patrons(PatronOutput::CategoryChanged(Some(category))) = submit(
+            &store,
+            WriteCommand::Patrons(PatronCommand::ChangeCategory(CategoryChange::Create {
+                name: "Adulto".to_owned(),
+                enrolment: Enrolment::Months(12),
+            })),
+        ) else {
+            panic!("no category");
+        };
+        let WriteOutput::Patrons(PatronOutput::Added(ana)) = submit(
+            &store,
+            WriteCommand::Patrons(PatronCommand::Add(Box::new(PatronFields {
+                cardnumber: "100".to_owned(),
+                surname: "Ávila".to_owned(),
+                first_name: Some("Ana".to_owned()),
+                cpf: None,
+                date_of_birth: None,
+                email: Some("ana@example.org".to_owned()),
+                phone: None,
+                mobile_number: None,
+                address: None,
+                branch,
+                category,
+                enrolled: date(2026, 1, 31),
+                expires: None,
+                staff_note: None,
+                reading_history: ReadingHistory::NotKept,
+                extra: Vec::new(),
+            }))),
+        ) else {
+            panic!("no patron");
+        };
+        let WriteOutput::StaffCreated(staff) = submit(
+            &store,
+            WriteCommand::Staff(StaffCommand::Create {
+                login: "compras".to_owned(),
+                password_hash: String::new(),
+                permissions: [Permission::StaffInterface, Permission::PurchaseSuggestions].into(),
+            }),
+        ) else {
+            panic!("no staff account");
+        };
+        Self {
+            dir,
+            store,
+            branch,
+            ana,
+            staff,
+        }
+    }
+
+    fn connection(&self) -> Connection {
+        Connection::open(self.dir.path().join("elzevir.db")).unwrap()
+    }
+
+    fn suggest(
+        &self,
+        fields: SuggestionFields,
+        today: Date,
+        limits: SuggestionLimits,
+    ) -> Result<SuggestionId, SuggestionRefusal> {
+        self.store
+            .create(
+                None,
+                NewSuggestion {
+                    patron: Some(self.ana),
+                    fields,
+                    instance: None,
+                    today,
+                    limits: Some(limits),
+                },
+            )
+            .unwrap()
+    }
+
+    fn set_status(&self, id: SuggestionId, status: SuggestionStatus) {
+        // The worklist's status command comes with task 11.1b.
+        self.connection()
+            .execute(
+                "UPDATE suggestions SET status = ?2 WHERE id = ?1",
+                rusqlite::params![id.0, status.as_str()],
+            )
+            .unwrap();
+    }
+}
+
+#[test]
+fn a_reader_suggestion_is_stored_pending_on_today() {
+    let library = Library::open();
+    let fields = SuggestionFields {
+        author: Some("  Clara Mendes ".to_owned()),
+        note: Some("Para o clube de leitura".to_owned()),
+        branch: Some(library.branch),
+        year: Some(2024),
+        ..titled("Rios do interior")
+    };
+    let id = library
+        .suggest(fields, date(2026, 12, 6), SuggestionLimits::default())
+        .unwrap();
+    let own = PurchaseSuggestions::own(&library.store, library.ana).unwrap();
+    assert_eq!(own.len(), 1);
+    let stored = own.first().unwrap();
+    assert_eq!(stored.id, id);
+    assert_eq!(stored.status, SuggestionStatus::Pending);
+    assert_eq!(stored.suggested_on, date(2026, 12, 6));
+    assert_eq!(stored.fields.author.as_deref(), Some("Clara Mendes"));
+    assert_eq!(stored.fields.branch, Some(library.branch));
+    // The audit log names the patron, never what the reader typed (item 3).
+    let payload: String = library
+        .connection()
+        .query_row(
+            "SELECT command FROM audit_log WHERE kind = 'suggestions.create'",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(!payload.contains("clube"), "{payload}");
+    assert!(payload.contains(&library.ana.0.to_string()), "{payload}");
+}
+
+#[test]
+fn the_period_limit_counts_whole_days() {
+    // Edge case 1: two today refuse a third today; tomorrow the reader may suggest again.
+    let library = Library::open();
+    let limits = SuggestionLimits {
+        max_open: None,
+        max_total: Some((2, 1)),
+    };
+    let today = date(2026, 12, 6);
+    library.suggest(titled("Um"), today, limits).unwrap();
+    library.suggest(titled("Dois"), today, limits).unwrap();
+    assert_eq!(
+        library.suggest(titled("Três"), today, limits),
+        Err(SuggestionRefusal::Limit(LimitRefusal::TooManyInPeriod {
+            limit: 2,
+            days: 1
+        }))
+    );
+    library
+        .suggest(titled("Três"), date(2026, 12, 7), limits)
+        .unwrap();
+}
+
+#[test]
+fn the_open_limit_counts_only_pending_ones() {
+    // Edge case 2.
+    let library = Library::open();
+    let limits = SuggestionLimits {
+        max_open: Some(1),
+        max_total: None,
+    };
+    let today = date(2026, 12, 6);
+    let first = library.suggest(titled("Um"), today, limits).unwrap();
+    assert_eq!(
+        library.suggest(titled("Dois"), today, limits),
+        Err(SuggestionRefusal::Limit(LimitRefusal::TooManyOpen {
+            limit: 1
+        }))
+    );
+    library.set_status(first, SuggestionStatus::Checked);
+    library.suggest(titled("Dois"), today, limits).unwrap();
+}
+
+#[test]
+fn an_identical_suggestion_is_refused_and_named() {
+    // Edge case 3: the same fields again are refused; another note makes it new.
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let fields = SuggestionFields {
+        author: Some("Clara Mendes".to_owned()),
+        ..titled("Rios do interior")
+    };
+    let first = library
+        .suggest(fields.clone(), today, SuggestionLimits::default())
+        .unwrap();
+    assert_eq!(
+        library.suggest(fields.clone(), today, SuggestionLimits::default()),
+        Err(SuggestionRefusal::Identical(first))
+    );
+    let noted = SuggestionFields {
+        note: Some("Outra edição".to_owned()),
+        ..fields
+    };
+    library
+        .suggest(noted, today, SuggestionLimits::default())
+        .unwrap();
+}
+
+#[test]
+fn staff_suggest_without_limits_and_for_the_library_itself() {
+    let library = Library::open();
+    let limits = SuggestionLimits {
+        max_open: Some(1),
+        max_total: None,
+    };
+    let today = date(2026, 12, 6);
+    library.suggest(titled("Um"), today, limits).unwrap();
+    for patron in [Some(library.ana), None] {
+        library
+            .store
+            .create(
+                Some(library.staff),
+                NewSuggestion {
+                    patron,
+                    fields: titled("Dois"),
+                    instance: None,
+                    today,
+                    limits: None,
+                },
+            )
+            .unwrap()
+            .unwrap();
+    }
+    let created_by: i64 = library
+        .connection()
+        .query_row(
+            "SELECT created_by FROM suggestions WHERE patron_id IS NULL",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert_eq!(created_by, library.staff.0);
+}
+
+#[test]
+fn unknown_references_and_bad_fields_are_refused() {
+    let library = Library::open();
+    let new = |patron, fields| NewSuggestion {
+        patron: Some(patron),
+        fields,
+        instance: None,
+        today: date(2026, 12, 6),
+        limits: None,
+    };
+    let refused = |suggestion| {
+        library
+            .store
+            .create(Some(library.staff), suggestion)
+            .unwrap()
+            .unwrap_err()
+    };
+    assert_eq!(
+        refused(new(PatronId(999), titled("Um"))),
+        SuggestionRefusal::UnknownPatron
+    );
+    let elsewhere = SuggestionFields {
+        branch: Some(BranchId(999)),
+        ..titled("Um")
+    };
+    assert_eq!(
+        refused(new(library.ana, elsewhere)),
+        SuggestionRefusal::UnknownBranch
+    );
+    let mut from_nowhere = new(library.ana, titled("Um"));
+    from_nowhere.instance = Some(elzevir_domain::catalog::InstanceId(999));
+    assert_eq!(refused(from_nowhere), SuggestionRefusal::UnknownInstance);
+    let long = "x".repeat(256);
+    assert!(matches!(
+        refused(new(library.ana, titled(&long))),
+        SuggestionRefusal::BadField(_)
+    ));
+    submit(
+        &library.store,
+        WriteCommand::Patrons(PatronCommand::Anonymize(library.ana)),
+    );
+    assert_eq!(
+        refused(new(library.ana, titled("Um"))),
+        SuggestionRefusal::UnknownPatron
+    );
+}
+
+#[test]
+fn a_reader_deletes_only_their_own_pending_suggestion() {
+    // Edge case 6, and a suggestion of another reader answers as unknown.
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let pending = library
+        .suggest(titled("Um"), today, SuggestionLimits::default())
+        .unwrap();
+    let checked = library
+        .suggest(titled("Dois"), today, SuggestionLimits::default())
+        .unwrap();
+    library.set_status(checked, SuggestionStatus::Checked);
+    let delete = |id, reader| library.store.delete(None, id, Some(reader)).unwrap();
+    assert_eq!(
+        delete(pending, PatronId(999)),
+        Err(SuggestionRefusal::UnknownSuggestion)
+    );
+    assert_eq!(
+        delete(checked, library.ana),
+        Err(SuggestionRefusal::NotDeletable)
+    );
+    assert_eq!(delete(pending, library.ana), Ok(()));
+    assert_eq!(
+        delete(pending, library.ana),
+        Err(SuggestionRefusal::UnknownSuggestion)
+    );
+    // Staff delete any but an ordered one.
+    assert_eq!(
+        library
+            .store
+            .delete(Some(library.staff), checked, None)
+            .unwrap(),
+        Ok(())
+    );
+    let ordered = library
+        .suggest(titled("Três"), today, SuggestionLimits::default())
+        .unwrap();
+    library.set_status(ordered, SuggestionStatus::Ordered);
+    assert_eq!(
+        library
+            .store
+            .delete(Some(library.staff), ordered, None)
+            .unwrap(),
+        Err(SuggestionRefusal::HasOrder)
+    );
+}
+
+#[test]
+fn each_reason_list_keeps_its_own_names() {
+    let library = Library::open();
+    let change = |change| library.store.change_reason(library.staff, change).unwrap();
+    let add = |list, name: &str| ReasonChange::Add {
+        list,
+        name: name.to_owned(),
+    };
+    assert_eq!(change(add(ReasonList::Reader, " Para pesquisa ")), Ok(()));
+    // The same name in the other list is another reason.
+    assert_eq!(change(add(ReasonList::Staff, "para pesquisa")), Ok(()));
+    assert_eq!(
+        change(add(ReasonList::Reader, "PARA PESQUISA")),
+        Err(SuggestionRefusal::ReasonTaken)
+    );
+    assert_eq!(
+        change(add(ReasonList::Staff, "  ")),
+        Err(SuggestionRefusal::BadReasonName)
+    );
+    let reasons = library.store.reasons().unwrap();
+    let names: Vec<_> = reasons
+        .iter()
+        .map(|reason| (reason.list, reason.name.as_str()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            (ReasonList::Reader, "Para pesquisa"),
+            (ReasonList::Staff, "para pesquisa")
+        ]
+    );
+    let reader = reasons.first().unwrap().id;
+    assert_eq!(
+        change(ReasonChange::Rename {
+            id: reader,
+            name: "Para o clube".to_owned()
+        }),
+        Ok(())
+    );
+    assert_eq!(change(ReasonChange::Remove { id: reader }), Ok(()));
+    assert_eq!(
+        change(ReasonChange::Remove { id: reader }),
+        Err(SuggestionRefusal::UnknownReason)
+    );
+    assert_eq!(
+        change(ReasonChange::Rename {
+            id: reader,
+            name: "Outro".to_owned()
+        }),
+        Err(SuggestionRefusal::UnknownReason)
+    );
+}

@@ -20,14 +20,17 @@ use crate::facets::{self, Asked};
 use crate::staff::current_session;
 
 /// The facets the panel has a group for, in its order (item 14).
-const GROUPS: [Facet; 7] = [
+const GROUPS: [Facet; 10] = [
     Facet::Content,
     Facet::Carrier,
     Facet::Language,
+    Facet::OriginalLanguage,
     Facet::Audience,
     Facet::Genre,
     Facet::Supplement,
     Facet::Branch,
+    Facet::Location,
+    Facet::Collection,
 ];
 
 /// Values a group shows before its "more" list (item 14).
@@ -111,6 +114,7 @@ pub(crate) fn panel(
                 t.get(facets::title_key(filter.facet)),
                 facets::label(filter.facet, &filter.value, t, codes)
             ),
+            scope: filter.facet == Facet::Deposit,
         })
         .collect();
     let year = |end: Option<u16>| end.map(|year| year.to_string()).unwrap_or_default();

@@ -99,6 +99,45 @@ fn migration_108_gives_news_and_pages_to_whoever_administers() {
 }
 
 #[test]
+fn migration_120_gives_purchase_suggestions_to_whoever_administers() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 119, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'admin', ''), (2, 'desk', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'administration'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 119, 120, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'purchase_suggestions'"),
+        [1]
+    );
+    assert_eq!(
+        granted(
+            "SELECT profile_id FROM staff_profile_permissions
+             WHERE permission = 'purchase_suggestions'"
+        ),
+        [1]
+    );
+}
+
+#[test]
 fn migrations_118_and_119_give_every_page_an_address_name() {
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
@@ -151,12 +190,12 @@ fn migrations_118_and_119_give_every_page_an_address_name() {
 }
 
 #[test]
-fn migration_120_publishes_every_page_in_its_home_list_and_keeps_its_former_names() {
+fn migration_122_publishes_every_page_in_its_home_list_and_keeps_its_former_names() {
     // A content's id, state, `on_home` and `in_footer`.
     type PageColumns = (i64, Option<String>, Option<i64>, Option<i64>);
     let mut connection = Connection::open_in_memory().unwrap();
     migrate_range(&mut connection, 0, 60, true).unwrap();
-    migrate_range(&mut connection, 60, 119, false).unwrap();
+    migrate_range(&mut connection, 60, 121, false).unwrap();
     connection
         .execute_batch(
             "INSERT INTO contents (id, kind, title, body, audience, published_on, updated_at, slug)
@@ -168,7 +207,7 @@ fn migration_120_publishes_every_page_in_its_home_list_and_keeps_its_former_name
              INSERT INTO branches (id, name) VALUES (1, 'Centro');",
         )
         .unwrap();
-    migrate_range(&mut connection, 119, 120, false).unwrap();
+    migrate_range(&mut connection, 121, 122, false).unwrap();
     let mut statement = connection
         .prepare("SELECT id, state, on_home, in_footer FROM contents ORDER BY id")
         .unwrap();

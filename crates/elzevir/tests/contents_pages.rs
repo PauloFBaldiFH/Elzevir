@@ -998,19 +998,22 @@ fn a_page_is_read_at_its_name_and_old_addresses_lead_there() {
     }
 }
 
+/// A page form sent by the editor, for the OPAC, with `fields` added.
+fn send_page(running: &Running, path: &str, fields: &[(&str, &str)]) -> String {
+    let mut all = vec![
+        ("csrf", running.token.as_str()),
+        ("kind", "page"),
+        ("audience", "opac"),
+    ];
+    all.extend_from_slice(fields);
+    post(running.address, &running.editor, path, &all)
+}
+
 #[test]
-fn a_draft_is_seen_once_published_within_its_window_and_where_it_is_linked() {
+fn a_new_page_is_a_draft_until_published() {
     let running = running();
-    let (address, editor, token) = (
-        running.address,
-        running.editor.as_str(),
-        running.token.as_str(),
-    );
-    let send = |path: &str, fields: &[(&str, &str)]| {
-        let mut all = vec![("csrf", token), ("kind", "page"), ("audience", "opac")];
-        all.extend_from_slice(fields);
-        post(address, editor, path, &all)
-    };
+    let (address, editor) = (running.address, running.editor.as_str());
+    let send = |path: &str, fields: &[(&str, &str)]| send_page(&running, path, fields);
     let read = |path: &str| request(address, "GET", path, "", "");
     // A new page is a draft: no reader sees it, at its address or in a list
     // (page-builder.md, item 3).
@@ -1060,7 +1063,18 @@ fn a_draft_is_seen_once_published_within_its_window_and_where_it_is_linked() {
         form.contains("action=\"/equipe/conteudo/1/estado\""),
         "{form}"
     );
+}
 
+#[test]
+fn a_footer_link_is_on_every_opac_page_until_its_page_returns_to_draft() {
+    let running = running();
+    let (address, editor, token) = (
+        running.address,
+        running.editor.as_str(),
+        running.token.as_str(),
+    );
+    let send = |path: &str, fields: &[(&str, &str)]| send_page(&running, path, fields);
+    let read = |path: &str| request(address, "GET", path, "", "");
     // A footer link is on every OPAC page, and not in the home's list (item 5).
     let footer = send(
         "/equipe/conteudo",
@@ -1101,6 +1115,58 @@ fn a_draft_is_seen_once_published_within_its_window_and_where_it_is_linked() {
     );
     assert!(staff.contains("value=\"Rotina do balcão\""), "{staff}");
 
+    // "Return to draft" changes only the state; an old version goes back to the form.
+    let set_state = |id: &str, row_version: &str, state: &str| {
+        post(
+            address,
+            editor,
+            &format!("/equipe/conteudo/{id}/estado"),
+            &[
+                ("csrf", token),
+                ("row_version", row_version),
+                ("state", state),
+            ],
+        )
+    };
+    let stale = set_state("1", "7", "draft");
+    assert_eq!(location(&stale), "/equipe/conteudo/1");
+    let unpublished = set_state("1", "1", "draft");
+    assert_eq!(location(&unpublished), "/equipe/conteudo?feito=rascunho");
+    assert_status(&read("/page/acessibilidade"), 404);
+    assert!(!read("/").contains("footer-links"));
+    assert!(
+        request(
+            address,
+            "GET",
+            "/equipe/conteudo?feito=rascunho",
+            editor,
+            ""
+        )
+        .contains("The page is a draft again.")
+    );
+    assert_status(&set_state("1", "2", "hidden"), 400);
+    assert_status(&set_state("99", "1", "draft"), 404);
+    let forged = post(
+        address,
+        editor,
+        "/equipe/conteudo/1/estado",
+        &[
+            ("csrf", "forged"),
+            ("row_version", "2"),
+            ("state", "published"),
+        ],
+    );
+    assert_status(&forged, 403);
+    let cat = state_as(&running, "1", "2");
+    assert_status(&cat, 403);
+}
+
+#[test]
+fn a_published_page_is_seen_only_within_its_window() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let send = |path: &str, fields: &[(&str, &str)]| send_page(&running, path, fields);
+    let read = |path: &str| request(address, "GET", path, "", "");
     // A window: before its first day and after its last, readers get 404 (item 4).
     for (title, first, last, status) in [
         ("Feira futura", "2099-01-01", "", "Scheduled"),
@@ -1136,51 +1202,6 @@ fn a_draft_is_seen_once_published_within_its_window_and_where_it_is_linked() {
         backwards.contains("The last day cannot come before the first."),
         "{backwards}"
     );
-
-    // "Return to draft" changes only the state; an old version goes back to the form.
-    let state = |id: &str, row_version: &str, state: &str| {
-        post(
-            address,
-            editor,
-            &format!("/equipe/conteudo/{id}/estado"),
-            &[
-                ("csrf", token),
-                ("row_version", row_version),
-                ("state", state),
-            ],
-        )
-    };
-    let stale = state("2", "7", "draft");
-    assert_eq!(location(&stale), "/equipe/conteudo/2");
-    let unpublished = state("2", "1", "draft");
-    assert_eq!(location(&unpublished), "/equipe/conteudo?feito=rascunho");
-    assert_status(&read("/page/acessibilidade"), 404);
-    assert!(!read("/").contains("footer-links"));
-    assert!(
-        request(
-            address,
-            "GET",
-            "/equipe/conteudo?feito=rascunho",
-            editor,
-            ""
-        )
-        .contains("The page is a draft again.")
-    );
-    assert_status(&state("2", "2", "hidden"), 400);
-    assert_status(&state("99", "1", "draft"), 404);
-    let forged = post(
-        address,
-        editor,
-        "/equipe/conteudo/2/estado",
-        &[
-            ("csrf", "forged"),
-            ("row_version", "2"),
-            ("state", "published"),
-        ],
-    );
-    assert_status(&forged, 403);
-    let cat = state_as(&running, "2", "2");
-    assert_status(&cat, 403);
 }
 
 /// "Publish" pressed by the cataloguer, who lacks the news and pages permission: the

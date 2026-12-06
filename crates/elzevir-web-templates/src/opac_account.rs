@@ -202,6 +202,9 @@ pub struct OpacAccount<'a> {
     /// The page where the patron asks to change their details, when they may
     /// (docs/specs/opac/patron-account.md, item 48).
     pub details: Option<&'static str>,
+    /// The reader's purchase suggestions, when the library takes them from this patron
+    /// (docs/specs/acquisitions/suggestions.md, item 6).
+    pub suggestions: Option<&'static str>,
 }
 
 /// A loan on the patron's account page.

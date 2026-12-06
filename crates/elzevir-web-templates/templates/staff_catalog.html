@@ -2,6 +2,7 @@
 {% block title %}{{ t.get("staff-catalog-title") }}{% endblock %}
 {% block head %}<script type="module" src="/static/elzevir-catalog.js"></script><script type="module" src="/static/elzevir-card.js"></script><script type="module" src="/static/elzevir-advanced.js"></script>{% endblock %}
 {# The header bar is the catalog's only text box: row 1 of the advanced search, carrying the rest of it (docs/specs/catalog/advanced-search.md, item 12). #}
+{% block scope %}{{ self.scope() }}{% endblock %}
 {% block bar_state %}{{ self.bar_state() }}{% endblock %}
 {% block bar_query %} value="{{ query }}"{% endblock %}
 {% block bar_kept %}{% if let Some(strip) = strip %}{% for (name, value) in strip.kept %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}{% endif %}{% endblock %}
@@ -77,6 +78,7 @@
       </ul>
     </details>
     {% if let Some(list) = strip.deletable %}<button type="button" class="saved-list-delete" data-list="{{ list }}" data-confirm="{{ t.get("saved-list-delete-confirm") }}">{{ t.get("saved-list-delete") }}</button>{% endif %}
+    {% if !strip.deposits.is_empty() %}<nav class="work-lists deposit-states" aria-label="{{ t.get("facet-deposit") }}">{% for segment in strip.deposits %}<a href="{{ segment.url }}"{% if segment.current %} aria-current="page"{% endif %}>{{ segment.label }}</a>{% endfor %}</nav>{% endif %}
     {% if let Some(text) = strip.families_text(t) %}<span class="facet-families muted">{{ text }}</span>{% endif %}
     {% for menu in strip.menus %}
     <details class="facet-menu" data-facet="{{ menu.name }}">
@@ -122,7 +124,7 @@
         <span class="compact-editions">
           {% for instance in family.compact_instances() %}
           <span class="compact-instance{% if instance.found %} found{% endif %}">
-            <span class="cover-stack compact-cover"><span class="book-cover" aria-hidden="true">{{ instance.drawn()|safe }}<span>{{ instance.title }}</span>{% if let Some(isbn) = instance.isbn %}<span class="isbn-tag">{{ isbn }}</span>{% endif %}</span>{% if let Some(src) = instance.cover_image %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</span>
+            <span class="cover-stack compact-cover{% if instance.sketched() %} has-sketch{% endif %}"><span class="book-cover" aria-hidden="true">{{ instance.drawn()|safe }}<span>{{ instance.title }}</span>{% if let Some(isbn) = instance.isbn %}<span class="isbn-tag">{{ isbn }}</span>{% endif %}</span>{% if let Some(src) = instance.cover_image %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</span>
             <span class="compact-instance-body">
               <span class="compact-instance-head"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ instance.icon }}"></use></svg><span class="entity-pill">{{ t.get("staff-badge-instance") }}</span> <strong>{{ instance.title }}</strong>{% if let Some(edition) = instance.edition %} <span class="muted">{{ edition }}</span>{% endif %}</span>
               {% if let Some(responsibility) = instance.responsibility %}<span class="compact-responsibility">{{ responsibility }}</span>{% endif %}
@@ -251,7 +253,7 @@
             </details></div>
           </div>
           <div class="instance-body">
-            <div class="cover-stack card-cover"><div class="book-cover" aria-hidden="true">{{ instance.drawn()|safe }}
+            <div class="cover-stack card-cover{% if instance.sketched() %} has-sketch{% endif %}"><div class="book-cover" aria-hidden="true">{{ instance.drawn()|safe }}
               <span>{{ instance.title }}</span>
               {% if let Some(isbn) = instance.isbn %}<span class="isbn-tag">ISBN<br>{{ isbn }}</span>{% endif %}
             </div>{% if let Some(src) = instance.cover_image %}<img class="cover-picture" src="{{ src }}" alt="" loading="lazy" referrerpolicy="no-referrer" data-cover>{% endif %}</div>

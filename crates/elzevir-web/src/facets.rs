@@ -4,14 +4,15 @@
 //! each value's name.
 
 use elzevir_app::advanced_search::{Mode, Operator, Row, RowField, Rows};
-use elzevir_app::catalog::CodeLists;
+use elzevir_app::catalog::{CodeLists, Place};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::search::{Facet, FacetCounts, Filter, Sort, YearRange};
 use elzevir_app::worklist::{SavedList, WorkList};
 use elzevir_data::vocabulary;
-use elzevir_domain::catalog::BranchId;
+use elzevir_domain::catalog::{BranchId, CollectionId, SublocationId};
 use elzevir_web_templates::{
-    ActiveFilter, FacetMenu, FacetOption, FacetStrip, I18n, SavedListLink, WorkListLink, url_encode,
+    ActiveFilter, DepositSegment, FacetMenu, FacetOption, FacetStrip, I18n, SavedListLink,
+    WorkListLink, url_encode,
 };
 
 use crate::advanced_panel;
@@ -203,6 +204,9 @@ pub(crate) const fn title_key(facet: Facet) -> &'static str {
         Facet::Genre => "facet-genre",
         Facet::Audience => "facet-audience",
         Facet::Supplement => "facet-supplement",
+        Facet::OriginalLanguage => "facet-original-language",
+        Facet::Location => "facet-location",
+        Facet::Collection => "facet-collection",
         Facet::Language => "facet-language",
         Facet::Subject => "facet-subject",
         Facet::Year => "facet-year",
@@ -226,7 +230,15 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
         Facet::Carrier => {
             CarrierKind::from_name(value).map(|kind| t.get(carrier_badge(kind).label_key))
         }
-        Facet::Language => vocabulary::scheme("languages")
+        Facet::Location => value
+            .parse()
+            .ok()
+            .and_then(|id| place_label(&codes.locations, &SublocationId(id), codes)),
+        Facet::Collection => value
+            .parse()
+            .ok()
+            .and_then(|id| place_label(&codes.collections, &CollectionId(id), codes)),
+        Facet::Language | Facet::OriginalLanguage => vocabulary::scheme("languages")
             .and_then(|scheme| scheme.concept(value))
             .map(|concept| concept.label.to_owned()),
         Facet::Deposit => match value {
@@ -246,6 +258,21 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
         Facet::FileFormat => Some(t.get(crate::icons::file_format_badge(value).label_key)),
     };
     named.unwrap_or_else(|| value.to_owned())
+}
+
+/// The registered name of a shelving place or collection, followed by its branch when
+/// another branch has a place of the same name (advanced-search.md, item 30); `None` for a
+/// row no longer registered.
+fn place_label<Id: PartialEq>(places: &[Place<Id>], id: &Id, codes: &CodeLists) -> Option<String> {
+    let place = places.iter().find(|place| &place.id == id)?;
+    let shared = places
+        .iter()
+        .any(|other| other.name == place.name && other.branch != place.branch);
+    Some(if shared {
+        format!("{} ({})", place.name, codes.branch(place.branch))
+    } else {
+        place.name.clone()
+    })
 }
 
 /// The interface's name of a concept, `prefix-code` in the messages, else the Library of
@@ -272,7 +299,13 @@ pub(crate) fn strip(
     let filters = asked.filters;
     let panel = advanced_panel::panel(asked, &counts, open, t, codes);
     let mut active = row_chips(asked, t);
-    active.extend(filters.iter().map(|filter| {
+    // The deposit filter is the Repository scope, shown by its segmented buttons rather than
+    // as a chip, and kept when the other filters are cleared (deposit.md, stage 5, item 15).
+    let (deposit, others): (Vec<Filter>, Vec<Filter>) = filters
+        .iter()
+        .cloned()
+        .partition(|filter| filter.facet == Facet::Deposit);
+    active.extend(others.iter().map(|filter| {
         let rest: Vec<Filter> = filters.iter().filter(|f| *f != filter).cloned().collect();
         ActiveFilter {
             facet_key: title_key(filter.facet),
@@ -330,21 +363,62 @@ pub(crate) fn strip(
         })
         .collect();
     let cleared = Asked {
-        filters: &[],
+        filters: &deposit,
         years: None,
         ..asked
     };
+    let deposits = deposit_segments(asked, &deposit, &others, t, codes);
     FacetStrip {
         lists: lists(None),
         list_empty: false,
         families: Some(counts.families),
         active,
         kept: asked.kept(),
-        clear_url: (!filters.is_empty() || asked.years.is_some()).then(|| cleared.url()),
+        clear_url: (!others.is_empty() || asked.years.is_some()).then(|| cleared.url()),
         menus,
         panel: Some(panel),
+        deposits,
         ..FacetStrip::default()
     }
+}
+
+/// The deposit states as segmented buttons when a deposit filter is in force: every
+/// deposit, then each state, each address keeping the other filters.
+fn deposit_segments(
+    asked: Asked<'_>,
+    deposit: &[Filter],
+    others: &[Filter],
+    t: &I18n,
+    codes: &CodeLists,
+) -> Vec<DepositSegment> {
+    let Some(current) = deposit.last() else {
+        return Vec::new();
+    };
+    [
+        elzevir_app::search::ANY_DEPOSIT,
+        "draft",
+        "published",
+        "withdrawn",
+    ]
+    .into_iter()
+    .map(|value| {
+        let filter = Filter {
+            facet: Facet::Deposit,
+            value: value.to_owned(),
+        };
+        let mut chosen = others.to_vec();
+        chosen.push(filter);
+        DepositSegment {
+            label: label(Facet::Deposit, value, t, codes),
+            url: Asked {
+                filters: &chosen,
+                ..asked
+            }
+            .url(),
+            current: current.value == value,
+        }
+    })
+    .collect()
 }
 
 /// A chip for each row the search box does not show: row 1 when its field or mode is
@@ -463,6 +537,50 @@ mod tests {
         raw.iter()
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
             .collect()
+    }
+
+    #[test]
+    fn places_are_named_with_their_branch_only_when_two_branches_share_a_name() {
+        use elzevir_app::catalog::Named;
+        let place = |id: i64, branch: i64, name: &str| Place {
+            id: SublocationId(id),
+            branch: BranchId(branch),
+            name: name.to_owned(),
+        };
+        let codes = CodeLists {
+            branches: vec![
+                Named {
+                    id: BranchId(1),
+                    name: "Central".to_owned(),
+                },
+                Named {
+                    id: BranchId(2),
+                    name: "Leste".to_owned(),
+                },
+            ],
+            locations: vec![
+                place(4, 1, "Infantil"),
+                place(5, 2, "Infantil"),
+                place(6, 1, "Referência"),
+            ],
+            collections: vec![Place {
+                id: CollectionId(7),
+                branch: BranchId(1),
+                name: "Doações".to_owned(),
+            }],
+            ..CodeLists::default()
+        };
+        let t = I18n::english().unwrap();
+        assert_eq!(
+            label(Facet::Location, "4", &t, &codes),
+            "Infantil (Central)"
+        );
+        assert_eq!(label(Facet::Location, "5", &t, &codes), "Infantil (Leste)");
+        assert_eq!(label(Facet::Location, "6", &t, &codes), "Referência");
+        assert_eq!(label(Facet::Collection, "7", &t, &codes), "Doações");
+        // A place no longer registered is named by its number.
+        assert_eq!(label(Facet::Location, "9", &t, &codes), "9");
+        assert_eq!(label(Facet::OriginalLanguage, "eng", &t, &codes), "English");
     }
 
     #[test]

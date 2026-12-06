@@ -1,0 +1,44 @@
+{# The reader's purchase suggestion (docs/specs/acquisitions/suggestions.md, items 7 to 10). #}
+{% extends "base.html" %}
+{% block title %}{{ t.get("opac-suggestion-new") }}{% endblock %}
+{% block content %}
+<div class="opac-suggestions">
+<section class="panel suggestion-form" aria-labelledby="suggestion-title">
+  <p class="eyebrow"><a href="/conta">{{ t.get("opac-account") }}</a> · <a href="/conta/sugestoes">{{ t.get("opac-suggestions-title") }}</a></p>
+  <h1 id="suggestion-title">{{ t.get("opac-suggestion-new") }}</h1>
+  <p class="muted">{{ t.get("opac-suggestion-hint") }}</p>
+  {% if let Some(notice) = notice %}<p class="login-error" role="alert">{{ notice.text }}</p>{% endif %}
+  {% if let Some(found) = duplicate %}
+  <div class="suggestion-duplicate" role="alert">
+    <p>{{ t.get("opac-suggestion-duplicate") }}</p>
+    <p><a href="{{ found.url }}">{{ found.title }}</a></p>
+  </div>
+  {% endif %}
+  <form method="post" action="/conta/sugestoes/nova">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% if let Some(id) = record %}<input type="hidden" name="registro" value="{{ id }}">{% endif %}
+    {% if duplicate.is_some() %}<input type="hidden" name="confirmar" value="1">{% endif %}
+    <div class="suggestion-fields">
+    {% for input in inputs %}
+      <label class="suggestion-field suggestion-{{ input.name }}">
+        <span>{{ input.label }}{% if input.required %} <abbr class="required-mark" title="{{ t.get("opac-suggestion-required") }}">*</abbr>{% endif %}</span>
+        {% match input.kind %}
+        {% when SuggestionInputKind::Text(max) %}<input type="text" name="{{ input.name }}" value="{{ input.value }}" maxlength="{{ max }}"{% if input.required %} required{% endif %}>
+        {% when SuggestionInputKind::Number(min, max) %}<input type="number" name="{{ input.name }}" value="{{ input.value }}" min="{{ min }}" max="{{ max }}" inputmode="numeric"{% if input.required %} required{% endif %}>
+        {% when SuggestionInputKind::Note(max) %}<textarea name="{{ input.name }}" maxlength="{{ max }}" rows="4"{% if input.required %} required{% endif %}>{{ input.value }}</textarea>
+        {% when SuggestionInputKind::Select(choices) %}<span class="select-row">{% if input.has_icons() %}<svg class="select-icon" aria-hidden="true" focusable="false"{% if input.chosen_icon().is_none() %} hidden{% endif %}><use href="/static/elzevir-icons.svg#{{ input.chosen_icon().unwrap_or_default() }}"></use></svg>{% endif %}<select name="{{ input.name }}"{% if input.required %} required{% endif %}>
+          <option value="">{{ t.get("opac-suggestion-none") }}</option>
+          {% for choice in choices %}<option value="{{ choice.value }}"{% if let Some(icon) = choice.icon %} data-icon="{{ icon }}"{% endif %}{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select></span>
+        {% endmatch %}
+      </label>
+    {% endfor %}
+    </div>
+    <div class="suggestion-actions">
+      <button type="submit">{% if duplicate.is_some() %}{{ t.get("opac-suggestion-anyway") }}{% else %}{{ t.get("opac-suggestion-send") }}{% endif %}</button>
+      <a href="/conta/sugestoes">{{ t.get("opac-suggestion-cancel") }}</a>
+    </div>
+  </form>
+</section>
+</div>
+{% endblock %}

@@ -73,15 +73,22 @@ pub enum Permission {
     /// Koha: the whole `serials` module for frequencies, any of its sub-permissions for
     /// patterns.
     SerialSettings,
+    /// May suggest a purchase for a patron, keep the reason lists and work through the
+    /// suggestions (docs/specs/acquisitions/suggestions.md, item 23).
+    ///
+    /// Koha: the `suggestions` permission (`suggestions_create`, `suggestions_manage` and
+    /// `suggestions_delete`).
+    PurchaseSuggestions,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 13] = [
+    pub const ALL: [Self; 14] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
         Self::NewsAndPages,
+        Self::PurchaseSuggestions,
         Self::Cataloguing,
         Self::Circulation,
         Self::Holds,
@@ -110,6 +117,7 @@ impl Permission {
             Self::StaffAccounts => "staff_accounts",
             Self::NewsAndPages => "news_and_pages",
             Self::SerialSettings => "serial_settings",
+            Self::PurchaseSuggestions => "purchase_suggestions",
         }
     }
 
@@ -130,13 +138,15 @@ impl Permission {
             "staff_accounts" => Some(Self::StaffAccounts),
             "news_and_pages" => Some(Self::NewsAndPages),
             "serial_settings" => Some(Self::SerialSettings),
+            "purchase_suggestions" => Some(Self::PurchaseSuggestions),
             _ => None,
         }
     }
 
-    /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial settings in 10.1),
-    /// which the command line still gives along with it, as migrations 91, 108 and the serials one did for
-    /// the accounts of their time (docs/specs/operations/staff-profiles.md, item 10).
+    /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial
+    /// settings in 10.1, purchase suggestions in 11.1a), which the command line still gives
+    /// along with it, as migrations 91, 108, 117 and 120 did for the accounts of their time
+    /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
     pub const fn split_out(self) -> &'static [Self] {
         match self {
@@ -145,6 +155,7 @@ impl Permission {
                 Self::StaffAccounts,
                 Self::NewsAndPages,
                 Self::SerialSettings,
+                Self::PurchaseSuggestions,
             ],
             _ => &[],
         }
