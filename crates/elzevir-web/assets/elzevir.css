@@ -555,6 +555,9 @@ main:has(.wide) { max-width: none; padding: 0; }
 .facet-chips { display: contents; }
 .facet-chips button.chip-filter, .facet-chips button.facet-clear { font: inherit; cursor: pointer; }
 .facet-chips button.facet-clear { padding: 0; border: 0; background: none; }
+/* While the panel is open its filter menus are the strip's, so the strip keeps only its
+   lists and chips (advanced-search.md, item 14). */
+.catalog:has(> #advanced-panel:not([hidden])) .facet-strip > details.facet-menu[data-facet] { display: none; }
 .advanced-stale { display: inline-flex; gap: 8px; align-items: center; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--warning, #c9a227); font-size: 0.82rem; }
 .advanced-stale[hidden] { display: none; }
 .bar-field { flex: none; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--elzevir-color-border); color: var(--text-muted); font-size: 0.8rem; white-space: nowrap; }
@@ -1153,6 +1156,18 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .card-unlink .badge-icon { width: 13px; height: 13px; }
 .card-unlink:hover, .card-unlink:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 .glance .card-unlink, .rail .card-unlink { display: none; }
+/* Merge into another authority, beside Unlink (authority-merge.md, items 13 and 14). */
+.merge-form .move-records .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
+.merge-decision { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; font-size: 0.85rem; }
+.merge-decision p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.merge-decision p:last-child { margin-bottom: 0; }
+.merge-swap { margin-left: 6px; font-size: 0.8rem; }
+/* A narrow authority block has three buttons beside its pill: the pill keeps only its
+   icon, which names the kind, and its text stays for screen readers. */
+@container (max-width: 15rem) {
+  .card-auth .card-top .entity-pill { font-size: 0; }
+  .card-auth .card-top .entity-pill .badge-icon { margin-right: 0; }
+}
 .unlink-form .move-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .unlink-form .move-item .badge-icon { flex: none; width: 16px; height: 16px; color: var(--auth-accent); }
 .unlink-works { display: grid; gap: 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; }
@@ -1879,6 +1894,37 @@ main:has(.content-form) { max-width: 52rem; }
 .pb-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; font-size: 0.88rem; }
 .pb-add select { padding: 4px 8px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; }
 .pb-convert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 0; }
+.pb-edit-row { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.pb-edit-row > p { display: grid; gap: 4px; flex: 1 1 14rem; margin: 0; min-width: 0; }
+.pb-edit-button { display: grid; gap: 6px; margin: 4px 0 0; padding: 8px 10px 10px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 8px; min-width: 0; }
+.pb-edit-button legend { font-size: 0.88rem; font-weight: 700; padding: 0 4px; }
+.pb-edit-button .form-hint { margin: 0; }
+.pb-edit-check { display: flex; align-items: center; gap: 6px; margin: 0; }
+.pb-unavailable { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.88rem; }
+/* Hero block (page-builder.md, item 15): the text sits on a solid layer of checked colors.
+   The dark layer is the same in both themes, so its pair is fixed here (17:1). */
+.pb-hero { --pb-hero-dark: #0f172a; --pb-hero-dark-text: #f8fafc; display: grid; align-items: center; padding: 28px 24px; border-radius: 14px; overflow: hidden; }
+.pb-hero.pb-height-tall { min-height: 320px; padding: 48px 32px; }
+.pb-hero-body { display: grid; gap: 10px; max-width: 46rem; min-width: 0; }
+.pb-hero .pb-hero-title { margin: 0; color: inherit; font-size: 1.75rem; line-height: 1.2; overflow-wrap: anywhere; }
+.pb-hero.pb-height-tall .pb-hero-title { font-size: 2.25rem; }
+.pb-hero-subtitle { margin: 0; font-size: 1.1rem; overflow-wrap: anywhere; }
+.pb-tone-accent { background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.pb-tone-dark { background: var(--pb-hero-dark); color: var(--pb-hero-dark-text); border: 1px solid rgba(248, 250, 252, 0.18); }
+.pb-tone-light { background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-color-text); border: 1px solid var(--elzevir-tone-catalog-border); }
+.pb-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 0; }
+.pb-block .pb-button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 9px 18px; border: 2px solid currentColor; border-radius: 10px; color: inherit; font-weight: 600; text-decoration: none; }
+.pb-block .pb-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pb-block .pb-button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.pb-tone-accent .pb-button.pb-button-main { background: var(--elzevir-color-primary-text); border-color: var(--elzevir-color-primary-text); color: var(--elzevir-color-primary); }
+.pb-tone-dark .pb-button.pb-button-main { background: var(--pb-hero-dark-text); border-color: var(--pb-hero-dark-text); color: var(--pb-hero-dark); }
+.pb-tone-light .pb-button.pb-button-main { background: var(--elzevir-color-primary); border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.pb-link-icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; }
+@media (max-width: 699px) {
+  .pb-hero { padding: 22px 18px; }
+  .pb-hero.pb-height-tall { min-height: 240px; padding: 32px 20px; }
+  .pb-hero .pb-hero-title, .pb-hero.pb-height-tall .pb-hero-title { font-size: 1.5rem; }
+}
 .content-reach { margin: 0 0 16px; padding: 10px 14px; border-left: 3px solid var(--elzevir-color-primary); background: var(--elzevir-color-surface); border-radius: 6px; }
 .content-reach p { margin: 0; }
 .content-reach p + p { margin-top: 4px; }

@@ -2614,6 +2614,52 @@ contents-error-no-blocks = Uma página em blocos precisa de pelo menos um bloco.
 contents-error-many-blocks = Uma página tem no máximo 40 blocos.
 contents-error-blocks-long = Os textos dos blocos juntos passam de 200.000 caracteres.
 contents-error-blocks-here = Só uma página pode ser escrita em blocos.
+contents-block-type-hero = Destaque
+contents-hero-title = Título
+contents-hero-subtitle = Subtítulo (opcional)
+contents-hero-tone = Cores
+contents-hero-height = Altura
+contents-tone-accent = Cor da biblioteca
+contents-tone-dark = Escuro
+contents-tone-light = Claro
+contents-height-compact = Compacto
+contents-height-tall = Alto
+contents-button-legend = Botão { $number }
+contents-button-label = Nome
+contents-button-destination = Leva a
+contents-button-page = Página
+contents-button-no-page = Escolha uma página
+contents-button-page-draft = { $title } (os leitores não veem agora)
+contents-button-text = Palavras da busca, caminho ou endereço
+contents-button-hint = Para uma página, escolha-a na lista. Para uma busca no acervo, digite as palavras; para um caminho deste site, comece com /; para um endereço externo, comece com https://, mailto: ou tel:. Deixe o nome vazio para não ter botão.
+contents-button-new-tab = Abrir em nova aba
+contents-destination-page = Uma página
+contents-destination-news = As notícias
+contents-destination-search = Uma busca no acervo
+contents-destination-account = A conta do leitor
+contents-destination-path = Um caminho deste site
+contents-destination-outside = Um endereço externo
+contents-destination-unavailable = Destino indisponível: os leitores não veem esta página agora, então não veem este botão.
+contents-link-new-tab = (abre em nova aba)
+contents-link-outside = (sai do site)
+contents-link-outside-new-tab = (sai do site, em nova aba)
+contents-error-in-button = Bloco { $number }, { $type }, botão { $button }: { $problem }
+contents-error-block-title-empty = Dê um título.
+contents-error-block-title-long = O título passa de 120 caracteres.
+contents-error-block-title-control = O título tem uma quebra de linha.
+contents-error-subtitle-empty = Escreva o subtítulo.
+contents-error-subtitle-long = O subtítulo passa de 240 caracteres.
+contents-error-subtitle-control = O subtítulo tem uma quebra de linha.
+contents-error-label-empty = Dê um nome ao botão.
+contents-error-label-long = O nome passa de 40 caracteres.
+contents-error-label-control = O nome tem uma quebra de linha.
+contents-error-many-buttons = Um Destaque tem no máximo 2 botões.
+contents-error-no-page = Escolha a página.
+contents-error-search-empty = Digite as palavras da busca.
+contents-error-search-long = As palavras da busca passam de 256 caracteres ou têm uma quebra de linha.
+contents-error-path = O caminho deve começar com uma só /, sem espaços.
+contents-error-unsafe = O endereço deve começar com https://, http://, mailto: ou tel:, sem espaços.
+contents-error-address-long = O endereço passa de 2.000 caracteres.
 staff-profiles-title = Perfis da equipe
 staff-profiles-hint = Um perfil é um conjunto de permissões com nome. Editar um perfil muda na hora todas as contas que o seguem.
 staff-profiles-name = Nome
@@ -2779,6 +2825,49 @@ unlink-stale = Outra pessoa alterou uma destas obras. Recarregue a página e ten
 unlink-failed = Não foi possível desvincular a autoridade. Tente de novo.
 unlink-error-not-linked = Uma obra não cita mais esta autoridade. Recarregue a página.
 unlink-error-nothing = Escolha uma obra.
+
+## Fundir duas autoridades (docs/specs/catalog/authority-merge.md)
+merge-label = Fundir esta autoridade com outra
+merge-title = Fundir autoridade
+merge-removed = Sai
+merge-kept = Fica
+merge-choose = Escolha abaixo a autoridade que fica.
+merge-none-chosen = Nenhuma escolhida ainda
+merge-find-label = Autoridade que fica
+merge-placeholder = Nome ou variante
+merge-works = { $count ->
+    [one] 1 obra
+   *[other] { $count } obras
+}
+merge-usage = { $works ->
+    [one] 1 obra
+   *[other] { $works } obras
+} · { $records ->
+    [one] 1 registro
+   *[other] { $records } registros
+}
+merge-moves = { $works ->
+    [one] 1 obra
+   *[other] { $works } obras
+} e { $records ->
+    [one] 1 registro
+   *[other] { $records } registros
+} mudam.
+merge-both = { $count ->
+    [one] 1 obra cita as duas e fica com um vínculo só.
+   *[other] { $count } obras citam as duas e ficam com um vínculo só cada.
+}
+merge-variant = “{ $removed }” vira forma variante de “{ $kept }”, e a busca por esse nome continua achando estes registros.
+merge-deleted = A autoridade que sai é apagada, e os links para ela levam à que fica.
+merge-swap = Inverter
+merge-swap-label = Manter esta e tirar a outra
+merge-confirm = Fundir
+merge-stale = Outra pessoa alterou uma destas autoridades. Recarregue a página e tente de novo.
+merge-failed = Não foi possível fundir as autoridades. Tente de novo.
+merge-not-found = Nenhuma autoridade da mesma classe começa assim.
+merge-error-itself = Escolha outra autoridade: esta é a mesma.
+merge-error-kind = Só autoridades da mesma classe se fundem: pessoa com pessoa, tópico com tópico.
+merge-error-records = As duas têm registro de autoridade. Revise os dois registros antes de fundir.
 
 ## Hub que vira série (docs/specs/catalog/series.md)
 series-warning = Títulos diferentes no mesmo idioma: podem ser volumes de uma série.

@@ -2597,7 +2597,12 @@ async function confirmMove(form) {
 // Unlinking sends the checked Works with the versions the dialog read (authorities.md,
 // item 20).
 // The series dialog sends the title and each Work's number (series.md, item 6).
+// Merging names the authority kept and both versions the dialog read (authority-merge.md,
+// item 16).
 function moveBody(form) {
+  if (form.classList.contains("merge-form")) {
+    return { into: Number(form.dataset.to), from_version: Number(form.dataset.version), into_version: Number(form.dataset.toVersion) };
+  }
   if (form.classList.contains("unlink-form")) {
     const works = [...form.querySelectorAll("[name=work]:checked")];
     return { works: works.map((input) => ({ work: Number(input.value), version: Number(input.dataset.version) })) };
@@ -2635,6 +2640,12 @@ document.addEventListener("click", (event) => {
     openMove(unlinker(unlink));
     return;
   }
+  const merge = target?.closest('[data-action="merge-authority"]');
+  if (merge) {
+    event.preventDefault();
+    openMove(merge.dataset.merge);
+    return;
+  }
   const series = target?.closest('[data-action="hub-series"]');
   if (series) {
     event.preventDefault();
@@ -2650,7 +2661,10 @@ document.addEventListener("click", (event) => {
   const form = target?.closest("form.move-form");
   if (!form) return;
   const choice = target.closest(".move-choice");
-  if (choice) openMove(form.dataset.endpoint, choice.dataset.choose, form.querySelector("[name=para]")?.value);
+  // "Swap" opens the other authority's dialog with this one chosen (item 14).
+  const swap = target.closest(".merge-swap");
+  if (swap) openMove(swap.dataset.endpoint, swap.dataset.choose);
+  else if (choice) openMove(form.dataset.endpoint, choice.dataset.choose, form.querySelector("[name=para]")?.value);
   else if (target.closest(".move-search")) openMove(form.dataset.endpoint, form.querySelector("[name=para]").value);
   else if (target.closest(".move-confirm")) confirmMove(form);
 });

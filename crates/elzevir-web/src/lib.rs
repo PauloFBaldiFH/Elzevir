@@ -11,6 +11,7 @@ mod api;
 mod appearance;
 mod assets;
 mod authorities;
+mod authority_merge;
 mod authority_station;
 mod authority_unlink;
 mod batch;
@@ -1185,6 +1186,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/assunto/{id}/desvincular",
             get(authority_unlink::subject_dialog).post(authority_unlink::unlink_subject),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/fundir",
+            get(authority_merge::agent_dialog).post(authority_merge::merge_agent),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/fundir",
+            get(authority_merge::subject_dialog).post(authority_merge::merge_subject),
         )
 }
 

@@ -9,6 +9,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::authorities::{LinkRequest, link_request, validate_agent_changes};
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::catalog::{AgentChange, AgentUpdate, AuthorityLink, SubjectUpdate};
 use elzevir_app::editing::{Edit, FieldError};
 use elzevir_app::staff::Permission;
@@ -43,7 +44,12 @@ pub(crate) async fn agent_form(
             (agent.works, agent.instances),
             &agent.identifiers,
         ),
-        Ok(Ok(None)) => (StatusCode::NOT_FOUND, "no such agent").into_response(),
+        Ok(Ok(None)) => {
+            let removed = LinkedAuthority::Agent(AgentId(id));
+            crate::authority_merge::redirect(&state, removed)
+                .await
+                .unwrap_or_else(|| (StatusCode::NOT_FOUND, "no such agent").into_response())
+        }
         Ok(Err(_)) | Err(_) => unavailable(),
     }
 }
@@ -67,7 +73,12 @@ pub(crate) async fn subject_form(
             (subject.works, subject.instances),
             &subject.identifiers,
         ),
-        Ok(Ok(None)) => (StatusCode::NOT_FOUND, "no such subject").into_response(),
+        Ok(Ok(None)) => {
+            let removed = LinkedAuthority::Subject(SubjectId(id));
+            crate::authority_merge::redirect(&state, removed)
+                .await
+                .unwrap_or_else(|| (StatusCode::NOT_FOUND, "no such subject").into_response())
+        }
         Ok(Err(_)) | Err(_) => unavailable(),
     }
 }

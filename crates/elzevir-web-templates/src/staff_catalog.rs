@@ -409,6 +409,16 @@ impl AuthorityLine {
             .and_then(|fields| fields.strip_suffix("/campos"))
             .map(|path| format!("{path}/desvincular"))
     }
+
+    /// Where its merge dialog is read: beside its block's path (authority-merge.md,
+    /// item 13).
+    #[must_use]
+    pub fn merge(&self) -> Option<String> {
+        self.fields
+            .as_deref()
+            .and_then(|fields| fields.strip_suffix("/campos"))
+            .map(|path| format!("{path}/fundir"))
+    }
 }
 
 /// A cord from a block of the row to a Work: the node it starts at and the message key

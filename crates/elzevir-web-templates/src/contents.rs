@@ -201,6 +201,38 @@ pub struct BlockForm {
     pub heading: String,
     /// The Markdown of a Text block, as typed.
     pub text: String,
+    /// The title of a Hero, as typed.
+    pub title: String,
+    /// The subtitle of a Hero, as typed.
+    pub subtitle: String,
+    /// The tones a Hero offers, the typed one chosen.
+    pub tones: Vec<ContentChoice>,
+    /// The heights a Hero offers, the typed one chosen.
+    pub heights: Vec<ContentChoice>,
+    /// The button slots of a Hero.
+    pub buttons: Vec<ButtonForm>,
+}
+
+/// One button slot of a block in the editor (page-builder.md, item 12).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ButtonForm {
+    /// Its number in the block, from 1.
+    pub number: usize,
+    /// Its legend, as shown: "Button 2".
+    pub legend: String,
+    /// Its label, as typed.
+    pub label: String,
+    /// The destination kinds, the typed one chosen.
+    pub kinds: Vec<ContentChoice>,
+    /// The pages it may go to, the typed one chosen, after a "no page" choice.
+    pub pages: Vec<ContentChoice>,
+    /// The words, path or address typed.
+    pub text: String,
+    /// Whether it opens in a new tab.
+    pub new_tab: bool,
+    /// Why readers would not see it now, for a page they cannot open: "destination
+    /// unavailable".
+    pub unavailable: Option<String>,
 }
 
 /// A page's state in its form (page-builder.md, item 3).
@@ -223,8 +255,10 @@ pub struct ContentPreview<'a> {
     pub t: &'a I18n,
     /// The title, as typed.
     pub title: String,
-    /// The text turned into safe HTML by [`crate::markdown_html`].
+    /// The text turned into safe HTML by [`crate::markdown_html`], or its blocks drawn.
     pub html: String,
+    /// Whether the text draws the first-level heading itself (page-builder.md, item 15).
+    pub own_heading: bool,
 }
 
 /// One news item on a home's board (spec, items 11 and 15).
@@ -264,6 +298,9 @@ pub struct ReadContent {
     pub day: Option<String>,
     /// Its text as safe HTML.
     pub html: String,
+    /// Whether the text draws the first-level heading itself, as a page that opens with
+    /// a Hero does (page-builder.md, item 15).
+    pub own_heading: bool,
     /// Where it is edited; `None` on the OPAC and without the permission.
     pub edit: Option<String>,
 }
@@ -276,6 +313,35 @@ pub enum DrawnBlock {
         /// The text as safe HTML.
         html: String,
     },
+    /// A banner (page-builder.md, item 15).
+    Hero {
+        /// Whether it opens the page, so its title is the page's first-level heading.
+        first: bool,
+        /// Its title.
+        title: String,
+        /// Its subtitle; empty for none.
+        subtitle: String,
+        /// Its classes of tone and height, such as `pb-tone-accent pb-height-tall`.
+        classes: String,
+        /// The buttons a reader may follow, the main one first.
+        buttons: Vec<DrawnButton>,
+    },
+}
+
+/// A button as drawn: every value is already checked and is escaped when drawn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DrawnButton {
+    /// Its label.
+    pub label: String,
+    /// Where it goes.
+    pub href: String,
+    /// Whether it opens in a new tab.
+    pub new_tab: bool,
+    /// Whether it leaves the site.
+    pub outside: bool,
+    /// What screen readers hear after the label, such as "(opens in a new tab)"; empty
+    /// for none.
+    pub note: String,
 }
 
 /// A page's blocks in order, as one piece of HTML.

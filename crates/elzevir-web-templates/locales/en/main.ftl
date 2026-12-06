@@ -2628,6 +2628,52 @@ contents-error-no-blocks = A page in blocks needs at least one block.
 contents-error-many-blocks = A page holds at most 40 blocks.
 contents-error-blocks-long = The texts of the blocks together are longer than 200,000 characters.
 contents-error-blocks-here = Only a page is written as blocks.
+contents-block-type-hero = Hero
+contents-hero-title = Title
+contents-hero-subtitle = Subtitle (optional)
+contents-hero-tone = Colors
+contents-hero-height = Height
+contents-tone-accent = Library accent
+contents-tone-dark = Dark
+contents-tone-light = Light
+contents-height-compact = Compact
+contents-height-tall = Tall
+contents-button-legend = Button { $number }
+contents-button-label = Label
+contents-button-destination = Goes to
+contents-button-page = Page
+contents-button-no-page = Choose a page
+contents-button-page-draft = { $title } (not shown to readers now)
+contents-button-text = Search words, path or address
+contents-button-hint = For a page, choose it in the list. For a catalog search, type the words; for a path of this site, start with /; for an outside address, start with https://, mailto: or tel:. Leave the label empty for no button.
+contents-button-new-tab = Open in a new tab
+contents-destination-page = A page
+contents-destination-news = The news
+contents-destination-search = A catalog search
+contents-destination-account = The patron account
+contents-destination-path = A path of this site
+contents-destination-outside = An outside address
+contents-destination-unavailable = Destination unavailable: readers do not see this page now, so they do not see this button.
+contents-link-new-tab = (opens in a new tab)
+contents-link-outside = (leaves the site)
+contents-link-outside-new-tab = (leaves the site, in a new tab)
+contents-error-in-button = Block { $number }, { $type }, button { $button }: { $problem }
+contents-error-block-title-empty = Give it a title.
+contents-error-block-title-long = The title is longer than 120 characters.
+contents-error-block-title-control = The title has a line break.
+contents-error-subtitle-empty = Write the subtitle.
+contents-error-subtitle-long = The subtitle is longer than 240 characters.
+contents-error-subtitle-control = The subtitle has a line break.
+contents-error-label-empty = Give the button a label.
+contents-error-label-long = The label is longer than 40 characters.
+contents-error-label-control = The label has a line break.
+contents-error-many-buttons = A Hero holds at most 2 buttons.
+contents-error-no-page = Choose the page.
+contents-error-search-empty = Type the search words.
+contents-error-search-long = The search words are longer than 256 characters or have a line break.
+contents-error-path = The path must start with one /, with no space.
+contents-error-unsafe = The address must start with https://, http://, mailto: or tel:, with no space.
+contents-error-address-long = The address is longer than 2,000 characters.
 staff-profiles-title = Staff profiles
 staff-profiles-hint = A profile is a named set of permissions. Editing a profile changes every account that follows it, at once.
 staff-profiles-name = Name
@@ -2793,6 +2839,49 @@ unlink-stale = Someone else changed one of these Works. Reload the page and try 
 unlink-failed = The authority could not be unlinked. Try again.
 unlink-error-not-linked = A Work no longer names this authority. Reload the page.
 unlink-error-nothing = Choose a Work.
+
+## Merging two authorities (docs/specs/catalog/authority-merge.md)
+merge-label = Merge this authority into another one
+merge-title = Merge authority
+merge-removed = Removed
+merge-kept = Kept
+merge-choose = Choose the authority to keep below.
+merge-none-chosen = None chosen yet
+merge-find-label = Authority to keep
+merge-placeholder = Heading or variant
+merge-works = { $count ->
+    [one] 1 Work
+   *[other] { $count } Works
+}
+merge-usage = { $works ->
+    [one] 1 Work
+   *[other] { $works } Works
+} · { $records ->
+    [one] 1 record
+   *[other] { $records } records
+}
+merge-moves = { $works ->
+    [one] 1 Work
+   *[other] { $works } Works
+} and { $records ->
+    [one] 1 record
+   *[other] { $records } records
+} change.
+merge-both = { $count ->
+    [one] 1 Work names both and keeps one link.
+   *[other] { $count } Works name both and keep one link each.
+}
+merge-variant = “{ $removed }” becomes a variant form of “{ $kept }”, so searches for it still find these records.
+merge-deleted = The removed authority is deleted, and links to it lead to the kept one.
+merge-swap = Swap
+merge-swap-label = Keep this one and remove the other
+merge-confirm = Merge
+merge-stale = Someone else changed one of these authorities. Reload the page and try again.
+merge-failed = The authorities could not be merged. Try again.
+merge-not-found = No authority of the same class starts with that.
+merge-error-itself = Choose another authority: this is the same one.
+merge-error-kind = Only authorities of the same class merge: a person with a person, a topic with a topic.
+merge-error-records = Both have an authority record. Review the two records before merging them.
 
 ## Turning a Hub into a series (docs/specs/catalog/series.md)
 series-warning = Different titles in one language: these may be volumes of a series.

@@ -8,6 +8,7 @@ use axum::Json;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::batch::ItemRefusal;
 use elzevir_app::catalog::{
     CatalogOutput, CatalogRefusal, InstanceChange, InstanceUpdate, PropertyEdit,
@@ -226,6 +227,15 @@ struct MovedInstance {
 struct UnlinkedAuthority {
     /// How many Works no longer name it.
     works: usize,
+}
+
+/// The answer to a merge (docs/specs/catalog/authority-merge.md, item 16).
+#[derive(Serialize)]
+struct MergedAuthorities {
+    /// How many Works now name the kept authority instead of the removed one.
+    works: usize,
+    /// Where the kept authority's block is read.
+    kept: String,
 }
 
 /// One refused cell of a batch of Items, with its message in the interface language.
@@ -547,6 +557,14 @@ fn accepted(output: CatalogOutput, new_title: Option<String>) -> Response {
         CatalogOutput::AuthorityUnlinked { works } => {
             Json(UnlinkedAuthority { works: works.len() }).into_response()
         }
+        CatalogOutput::AuthoritiesMerged { kept, works } => Json(MergedAuthorities {
+            works: works.len(),
+            kept: match kept {
+                LinkedAuthority::Agent(id) => format!("/equipe/acervo/autoridade/{}/campos", id.0),
+                LinkedAuthority::Subject(id) => format!("/equipe/acervo/assunto/{}/campos", id.0),
+            },
+        })
+        .into_response(),
         CatalogOutput::HubTurnedSeries { works, .. } => Json(SeriesMade {
             works: works.into_iter().map(|work| work.0).collect(),
         })
@@ -634,6 +652,9 @@ const fn field_refusal(refusal: &CatalogRefusal) -> Option<(&'static str, &'stat
         CatalogRefusal::AlreadyLinked(_) => ("link", "link-error-already-linked"),
         // Joining two agents is a merge, not a rename (docs/specs/catalog/authorities.md).
         CatalogRefusal::AgentHeadingTaken(_) => ("heading", "edit-error-heading-taken"),
+        CatalogRefusal::MergeIntoItself => ("para", "merge-error-itself"),
+        CatalogRefusal::MergeKindDiffers => ("para", "merge-error-kind"),
+        CatalogRefusal::MergeBothHaveRecords => ("para", "merge-error-records"),
         _ => return None,
     })
 }
