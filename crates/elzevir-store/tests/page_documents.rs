@@ -43,6 +43,7 @@ fn text(text: &str) -> TypedBlock {
     TypedBlock {
         kind: "text".to_owned(),
         text: text.to_owned(),
+        ..TypedBlock::default()
     }
 }
 
