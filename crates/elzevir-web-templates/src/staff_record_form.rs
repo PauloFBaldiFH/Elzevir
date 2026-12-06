@@ -347,6 +347,27 @@ impl FormCell {
             if options.iter().any(|option| option.icon.is_some()))
     }
 
+    /// The subdivisions of a subject row, each its kind's form name and its text, read
+    /// from the value [`FormCell::pieces_value`] wrote.
+    #[must_use]
+    pub fn pieces(&self) -> Vec<(&str, &str)> {
+        self.value
+            .split(PIECE_SEPARATOR)
+            .filter(|piece| !piece.is_empty())
+            .map(|piece| piece.split_once(KIND_SEPARATOR).unwrap_or(("topic", piece)))
+            .collect()
+    }
+
+    /// The value of a subject row's subdivisions cell: each kind's form name and text.
+    #[must_use]
+    pub fn pieces_value<'a>(pieces: impl IntoIterator<Item = (&'a str, &'a str)>) -> String {
+        pieces
+            .into_iter()
+            .map(|(kind, text)| format!("{kind}{KIND_SEPARATOR}{text}"))
+            .collect::<Vec<_>>()
+            .join(&PIECE_SEPARATOR.to_string())
+    }
+
     /// The icon of the chosen option, empty when it has none.
     #[must_use]
     pub fn icon(&self) -> &'static str {
@@ -360,6 +381,11 @@ impl FormCell {
         }
     }
 }
+
+/// Between two subdivisions in a subdivisions cell's value: a character no heading holds.
+const PIECE_SEPARATOR: char = '\u{1e}';
+/// Between a subdivision's kind and its text.
+const KIND_SEPARATOR: char = '\u{1f}';
 
 /// How a column is entered.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -382,6 +408,9 @@ pub enum ColumnKind {
     /// Free text offered the values of the page's `<datalist>` with this id, such as the
     /// LC relators (editing.md, item 45).
     Listed(&'static str),
+    /// A subject's subdivisions as typed pieces, each with one of these kinds
+    /// (editing.md, item 46).
+    Subdivisions(Vec<FormOption>),
 }
 
 /// One choice of a select.

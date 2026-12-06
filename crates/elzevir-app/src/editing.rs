@@ -3,14 +3,14 @@
 //! items 16 to 24, and docs/specs/catalog/record-creation.md): content validation before the command, and the port the store
 //! implements.
 
-use elzevir_domain::catalog::{IdentifierKind, isbn10, isbn13};
+use elzevir_domain::catalog::{IdentifierKind, SubjectKind, isbn10, isbn13};
 use elzevir_domain::statement::{Description, EntityKind, check_description};
 
 use crate::batch::ItemsChange;
 use crate::catalog::{
     AgentUpdate, CatalogOutput, CatalogRefusal, ClassChoice, InstanceChange, InstanceUpdate,
-    NewIdentifier, NewInstanceOfWork, NewRecord, PropertyEdit, SubjectUpdate, WorkAuthority,
-    WorkChange, WorkUpdate,
+    NewIdentifier, NewInstanceOfWork, NewRecord, NewSubject, PropertyEdit, SubjectUpdate,
+    WorkAuthority, WorkChange, WorkUpdate,
 };
 use crate::items::ItemsUpdate;
 use crate::registries::RegistryChange;
@@ -146,6 +146,9 @@ pub fn validate_work_changes(changes: &mut [WorkChange]) -> Result<(), Vec<Field
                     optional(&mut subject.thesaurus);
                 }
                 subjects.retain(|subject| !subject.heading.is_empty());
+                if !subjects.iter().all(subdivisions_fit) {
+                    errors.push(error("subjects", "edit-error-subdivision-kind"));
+                }
             }
             // The form's rows were read and checked by `statement_rows`; the store checks
             // the whole description again.
@@ -236,6 +239,22 @@ fn normalize_classes(entity: EntityKind, classes: &mut Vec<ClassChoice>) -> bool
         },
     )
     .is_ok()
+}
+
+/// Whether a subject's kinds of subdivisions name each of its subdivisions, with a kind a
+/// subdivision can have (docs/specs/catalog/editing.md, item 47). None says nothing.
+fn subdivisions_fit(subject: &NewSubject) -> bool {
+    subject.subdivisions.is_empty()
+        || (subject.subdivisions.len() == subject.heading.matches(" -- ").count()
+            && subject.subdivisions.iter().all(|kind| {
+                matches!(
+                    kind,
+                    SubjectKind::Topic
+                        | SubjectKind::Place
+                        | SubjectKind::Temporal
+                        | SubjectKind::GenreForm
+                )
+            }))
 }
 
 const fn error(field: &'static str, message_key: &'static str) -> FieldError {
@@ -394,6 +413,49 @@ mod tests {
             value: value.to_owned(),
             qualifier: Some("  ".to_owned()),
         }
+    }
+
+    fn subject(heading: &str, subdivisions: Vec<SubjectKind>) -> NewSubject {
+        NewSubject {
+            kind: SubjectKind::Topic,
+            heading: heading.to_owned(),
+            thesaurus: None,
+            subdivisions,
+            name_parts: Vec::new(),
+            identifiers: Vec::new(),
+            authority: None,
+        }
+    }
+
+    #[test]
+    fn subdivision_kinds_name_every_subdivision_with_a_subdivision_kind() {
+        let check = |subjects: Vec<NewSubject>| {
+            validate_work_changes(&mut [WorkChange::Subjects(subjects)])
+        };
+        let typed = vec![SubjectKind::Place, SubjectKind::Temporal];
+        assert!(
+            check(vec![subject(
+                " Contos -- Brasil -- Século XX ",
+                typed.clone()
+            )])
+            .is_ok()
+        );
+        assert!(check(vec![subject("Contos -- Crítica", Vec::new())]).is_ok());
+        let refused = Err(vec![error("subjects", "edit-error-subdivision-kind")]);
+        // One kind for two subdivisions, or two for none.
+        assert_eq!(
+            check(vec![subject(
+                "Contos -- Brasil -- Século XX",
+                vec![SubjectKind::Place]
+            )]),
+            refused
+        );
+        assert_eq!(check(vec![subject("Contos", typed)]), refused);
+        // A person is a subject, never a subdivision.
+        assert_eq!(
+            check(vec![subject("Contos -- Assis", vec![SubjectKind::Person])]),
+            refused
+        );
     }
 
     #[test]

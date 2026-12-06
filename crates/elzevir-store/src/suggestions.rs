@@ -103,14 +103,15 @@ fn subjects(
     let mut statement = c.prepare_cached(
         "WITH found AS (
            SELECT subjects.id, subjects.heading, subjects.kind, terms.code AS thesaurus,
-                  subjects.identity FROM subjects
+                  subjects.identity, subjects.subdivisions FROM subjects
            LEFT JOIN terms ON terms.id = subjects.thesaurus
            WHERE subjects.heading LIKE ?1 ESCAPE '\\'
            OR subjects.id IN (SELECT n.subject_id FROM authority_variants v JOIN authority_nodes n ON n.id=v.node_id
                               WHERE v.heading LIKE ?1 ESCAPE '\\')
            ORDER BY subjects.heading COLLATE NOCASE, subjects.kind LIMIT ?2)
          SELECT id, heading, kind, thesaurus, identity,
-                (SELECT count(DISTINCT work_id) FROM work_subjects WHERE subject_id = found.id) AS works
+                (SELECT count(DISTINCT work_id) FROM work_subjects WHERE subject_id = found.id) AS works,
+                subdivisions
          FROM found ORDER BY heading COLLATE NOCASE, works DESC, kind, id",
     )?;
     let rows = statement.query_map(params![starts_with(prefix), limit_of(limit)], |row| {
@@ -121,10 +122,11 @@ fn subjects(
             row.get::<_, Option<String>>(3)?,
             row.get::<_, String>(4)?,
             row.get::<_, i64>(5)?,
+            row.get::<_, String>(6)?,
         ))
     })?;
     rows.map(|row| {
-        let (id, heading, kind, thesaurus, identity, works) = row?;
+        let (id, heading, kind, thesaurus, identity, works, subdivisions) = row?;
         let kind = SubjectKind::from_code(kind).ok_or(ReadFailure::UnknownCode {
             what: "subject kind",
             code: kind,
@@ -134,6 +136,7 @@ fn subjects(
             heading,
             kind,
             thesaurus,
+            subdivisions: crate::catalog::subdivisions_of_column(&subdivisions)?,
             links: identity_links(&identity),
             works: u64::try_from(works).unwrap_or(0),
         })

@@ -51,6 +51,9 @@ struct Suggestion {
     kind: &'static str,
     #[serde(skip_serializing_if = "Option::is_none")]
     thesaurus: Option<String>,
+    /// The kinds of a subject's last subdivisions, by their form names (item 48).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    subdivisions: Vec<&'static str>,
     /// The line under the heading, or the whole label of the entry that creates one.
     detail: String,
     /// Whether choosing it creates the typed name (item 44).
@@ -65,6 +68,7 @@ struct Found {
     kind: &'static str,
     kind_key: &'static str,
     thesaurus: Option<String>,
+    subdivisions: Vec<&'static str>,
     links: Vec<AuthorityLink>,
     works: u64,
 }
@@ -91,6 +95,7 @@ pub(crate) async fn suggest_agents(
                     kind: agent_name(agent.kind),
                     kind_key: agent_label_key(agent.kind),
                     thesaurus: None,
+                    subdivisions: Vec::new(),
                     links: agent.links,
                     works: agent.works,
                 })
@@ -124,6 +129,11 @@ pub(crate) async fn suggest_subjects(
                         kind,
                         kind_key,
                         thesaurus: subject.thesaurus,
+                        subdivisions: subject
+                            .subdivisions
+                            .iter()
+                            .filter_map(|kind| subject_names(*kind).map(|(name, _)| name))
+                            .collect(),
                         links: subject.links,
                         works: subject.works,
                     })
@@ -179,6 +189,7 @@ fn entries(
             heading: entry.heading,
             kind: entry.kind,
             thesaurus: entry.thesaurus,
+            subdivisions: entry.subdivisions,
             create: false,
         })
         .collect();
@@ -188,6 +199,7 @@ fn entries(
             heading: typed.to_owned(),
             kind,
             thesaurus: None,
+            subdivisions: Vec::new(),
             detail: t.get_texts(
                 "authority-create",
                 &[("name", typed), ("kind", &t.get(kind_key))],

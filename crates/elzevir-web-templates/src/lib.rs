@@ -583,6 +583,8 @@ mod tests {
             include_str!("../templates/staff_draft_answer.html"),
             include_str!("../templates/staff_item_grid.html"),
             include_str!("../templates/staff_form_field.html"),
+            include_str!("../templates/staff_form_cell.html"),
+            include_str!("../templates/staff_form_piece.html"),
             include_str!("../templates/staff_registries.html"),
             include_str!("../templates/staff_inventory.html"),
             include_str!("../templates/staff_reports.html"),

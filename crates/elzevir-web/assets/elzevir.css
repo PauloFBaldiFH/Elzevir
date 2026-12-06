@@ -756,11 +756,19 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .select-icon { flex: none; width: 18px; height: 18px; align-self: center; color: var(--text-muted); }
 .record-form .row-remove, .record-form .row-add { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
 .record-form .row-add { align-self: flex-start; margin-top: 4px; }
+/* A subject's subdivisions as typed pieces, on their own line under the main term
+   (editing.md, items 46-48). */
+.record-form .form-row .cell-subdivisions { order: 1; flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-left: 1.2rem; }
+.record-form .piece { display: flex; flex: 1 1 100%; gap: 4px; align-items: center; }
+.record-form .piece-dash { color: var(--text-muted); font-weight: 600; white-space: nowrap; }
+.record-form .piece-kind { flex: 0 0 auto; max-width: 9rem; }
+.record-form .piece-text { width: 20rem; max-width: 60vw; }
+.record-form .piece-add, .record-form .piece-remove { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
 .record-form .form-section + .form-section { margin-top: 16px; }
 .record-form .form-section-heading { margin: 0 0 8px; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--pill-text); }
 .record-form .form-row .cell-label, .record-form .form-row .cell-iri { flex: 2; }
 .record-form .form-row .cell-language { flex: 0 0 5em; }
-.record-form .form-row:has(.cell-details) { flex-wrap: wrap; }
+.record-form .form-row:has(.cell-details), .record-form .form-row:has(.cell-subdivisions) { flex-wrap: wrap; }
 .record-form .form-row .cell-details { flex: 1 1 100%; font-family: ui-monospace, monospace; font-size: 0.8rem; }
 .record-form .form-actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .record-form .form-actions button[type="submit"] { font: inherit; font-weight: 700; border: 0; border-radius: 8px; padding: 7px 16px; background: var(--pill-text); color: #fff; cursor: pointer; }
@@ -789,6 +797,8 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   .record-form .form-row .cell-heading, .record-form .form-row .cell-text, .record-form .form-row .cell-value { flex: 1 1 100%; min-width: 0; }
   .record-form .form-row select.cell, .record-form .form-row .cell-role, .record-form .form-row .cell-thesaurus,
   .record-form .form-row .cell-qualifier, .record-form .form-row .cell-relator { flex: 1 1 7rem; min-width: 7rem; }
+  .record-form .piece-kind { flex: 0 0 auto; width: auto; }
+  .record-form .piece-text { flex: 1 1 auto; width: auto; min-width: 0; }
 }
 .record-form .isbn-note { flex-basis: 100%; font-size: 0.8rem; color: var(--text-muted); }
 .record-form .isbn-note.error { color: var(--elzevir-color-error); }

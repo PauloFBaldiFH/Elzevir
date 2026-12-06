@@ -2506,3 +2506,8 @@ authority-works = { $count ->
    *[other] in { $count } Works
 }
 authority-create = Create “{ $name }” as { $kind }
+edit-add-subdivision = + Subdivision
+edit-column-subdivision = Subdivision
+edit-column-subdivision-kind = Kind of subdivision
+edit-remove-subdivision = Remove subdivision
+edit-error-subdivision-kind = Each subdivision is a topic, a place, a period or a genre/form.

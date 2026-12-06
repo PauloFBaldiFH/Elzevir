@@ -735,10 +735,23 @@ document.addEventListener("htmx:afterSettle", () => {
 
 // Editing in the focused block (edicao.md, items 25 to 32). The form's field names are the
 // edit's own JSON names, so the value of each field goes into the edit as it is.
+// A subject's subdivisions (edicao.md, items 46 and 47): the heading takes the main term
+// and every piece with text, joined by " -- ", and the kind of every piece is sent.
+function pieces(cell) {
+  return [...cell.querySelectorAll(":scope > .piece")]
+    .map((piece) => ({ kind: piece.querySelector(".piece-kind").value, text: piece.querySelector(".piece-text").value.trim() }))
+    .filter((piece) => piece.text);
+}
+
 function rowObject(row) {
   const object = {};
   for (const cell of row.querySelectorAll("[data-name]")) {
-    if (cell.dataset.type === "bool") object[cell.dataset.name] = cell.checked;
+    if (cell.dataset.type === "pieces") {
+      const typed = pieces(cell);
+      const main = (object.heading ?? "").trim();
+      object.heading = main && typed.length ? [main, ...typed.map((piece) => piece.text)].join(" -- ") : object.heading;
+      object.subdivisions = main ? typed.map((piece) => piece.kind) : [];
+    } else if (cell.dataset.type === "bool") object[cell.dataset.name] = cell.checked;
     else if (cell.dataset.type === "number") object[cell.dataset.name] = cell.value.trim() ? Number(cell.value.trim()) : null;
     else object[cell.dataset.name] = cell.hasAttribute("data-optional") && !cell.value.trim() ? null : cell.value;
   }
@@ -1355,6 +1368,15 @@ document.addEventListener("click", (event) => {
       case "remove-row":
         action.closest(".form-row")?.remove();
         break;
+      case "add-piece":
+        addPieces(action.closest(".cell-subdivisions"), [{ kind: "topic", text: "" }], false)?.querySelector(".piece-text")?.focus();
+        break;
+      case "remove-piece": {
+        const cell = action.closest(".cell-subdivisions");
+        action.closest(".piece")?.remove();
+        cell?.querySelector(".piece-add")?.focus();
+        break;
+      }
       case "discard": {
         if (form.dataset.create) {
           closeNew();
@@ -1470,6 +1492,39 @@ function markNew(input, isNew) {
   }
 }
 
+// New pieces of a subject's subdivisions, from its template; before the stored ones when
+// `first`, else after them. Returns the last piece added.
+function addPieces(cell, list, first) {
+  const template = cell?.querySelector(":scope > template");
+  if (!template) return null;
+  const anchor = first ? cell.querySelector(":scope > .piece") ?? cell.querySelector(".piece-add") : cell.querySelector(".piece-add");
+  let last = null;
+  for (const { kind, text } of list) {
+    const piece = template.content.firstElementChild.cloneNode(true);
+    piece.querySelector(".piece-kind").value = kind;
+    piece.querySelector(".piece-text").value = text;
+    anchor.before(piece);
+    last = piece;
+  }
+  return last;
+}
+
+// The heading's main term, and what follows " -- " as pieces: from a suggestion with
+// the stored kinds of its last subdivisions (item 48), or typed, as topics (item 46).
+function splitHeading(row, heading, kinds, replace) {
+  const cell = row?.querySelector(".cell-subdivisions");
+  const input = row?.querySelector('.cell[data-name="heading"]');
+  if (!cell || !input) return false;
+  const parts = heading.split(" -- ");
+  if (parts.length < 2 && !replace) return false;
+  const rest = parts.slice(1).map((text) => text.trim());
+  const untyped = rest.length - kinds.length;
+  input.value = parts[0];
+  if (replace) for (const piece of cell.querySelectorAll(":scope > .piece")) piece.remove();
+  addPieces(cell, rest.map((text, at) => ({ kind: at >= untyped ? kinds[at - untyped] : "topic", text })), true);
+  return true;
+}
+
 // The stored entity the row links, kept from the chosen suggestion (edicao.md, item 43).
 function setChosen(row, id) {
   const chosen = row?.querySelector('[data-name="authority"]');
@@ -1485,6 +1540,7 @@ function pick(input, option) {
   if (thesaurus) thesaurus.value = option.dataset.thesaurus ?? "";
   // "Create … as …" keeps the typed name as a new heading (item 44).
   const creating = option.dataset.create === "true";
+  if (!creating) splitHeading(row, option.dataset.heading, JSON.parse(option.dataset.subdivisions ?? "[]"), true);
   setChosen(row, creating ? "" : option.dataset.id);
   markNew(input, creating);
   closeSuggestions(row);
@@ -1508,6 +1564,7 @@ function showSuggestions(input, found) {
     option.dataset.create = String(Boolean(entry.create));
     if (entry.id) option.dataset.id = String(entry.id);
     if (entry.thesaurus) option.dataset.thesaurus = entry.thesaurus;
+    if (entry.subdivisions) option.dataset.subdivisions = JSON.stringify(entry.subdivisions);
     if (entry.create) {
       // The server wrote the whole label, in the screen's language.
       option.className = "suggestion-create";
@@ -1580,6 +1637,14 @@ document.addEventListener("focusin", async (event) => {
   } catch {
     // The cell is still free text; the next focus asks again.
     relatorsAsked = false;
+  }
+});
+
+// " -- " typed in a subject's main term starts topic pieces when the field is left (item 46).
+document.addEventListener("change", (event) => {
+  const target = event.target;
+  if (target instanceof HTMLInputElement && target.matches('.cell[data-name="heading"]') && target.value.includes(" -- ")) {
+    splitHeading(target.closest(".form-row"), target.value, [], false);
   }
 });
 

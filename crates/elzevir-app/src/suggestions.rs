@@ -39,6 +39,8 @@ pub struct SubjectSuggestion {
     pub kind: SubjectKind,
     /// Thesaurus code, when it has one.
     pub thesaurus: Option<String>,
+    /// What its last subdivisions name, as [`crate::catalog::NewSubject::subdivisions`].
+    pub subdivisions: Vec<SubjectKind>,
     /// The links that tell it apart from a homonym; empty for a local heading.
     pub links: Vec<AuthorityLink>,
     /// How many Works it is a subject of.

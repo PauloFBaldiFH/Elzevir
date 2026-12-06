@@ -7,4 +7,5 @@
 {% when ColumnKind::Hidden %}<input type="hidden" data-name="{{ cell.column.name }}" data-optional value="{{ cell.value }}">
 {% when ColumnKind::Chosen %}<input type="hidden" data-name="{{ cell.column.name }}" data-type="number" value="{{ cell.value }}">
 {% when ColumnKind::Listed(list) %}<input type="text" class="cell cell-{{ cell.column.name }}" data-name="{{ cell.column.name }}" list="{{ list }}" autocomplete="off"{% if cell.column.optional %} data-optional{% endif %} value="{{ cell.value }}" aria-label="{{ t.get(cell.column.label_key) }}" placeholder="{{ t.get(cell.column.label_key) }}" maxlength="200">
+{% when ColumnKind::Subdivisions(options) %}<span class="cell cell-subdivisions" data-name="{{ cell.column.name }}" data-type="pieces">{% for (kind, text) in cell.pieces() %}<span class="piece">{% include "staff_form_piece.html" %}</span>{% endfor %}<button type="button" class="piece-add" data-action="add-piece">{{ t.get("edit-add-subdivision") }}</button><template><span class="piece">{% let kind = "topic" %}{% let text = "" %}{% include "staff_form_piece.html" %}</span></template></span>
 {% endmatch %}
