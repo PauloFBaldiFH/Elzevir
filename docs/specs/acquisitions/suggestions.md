@@ -17,7 +17,7 @@ A reader asks the library to buy a title it does not have; staff check the sugge
 - **11.1c**: search, LGPD, retention, and the switch with its proof on the oracle (items 25 to 31), in three parts:
   - **11.1c1**: the reader's data, anonymizing and retention (items 26 to 28);
   - **11.1c2**: search (item 25), in two parts: **c2a** the index, its triggers and its indexer (migration 134); **c2b** the worklist's search box (`busca` in its address, kept by its tabs, filters and changes);
-  - **11.1c3**: the switch, `verify-koha` and the proof on the oracle (items 29 to 31).
+  - **11.1c3**: the switch, `verify-koha` and the proof on the oracle (items 29 to 31), in three parts: **c3a** reading `suggestions` and the two reason lists from the dump; **c3b** the writer, Koha's keys, the report and `verify-koha`; **c3c** the proof on the oracle.
 
 The order line made from a suggestion and the receipt that makes it available belong to tasks 11.4 and 11.5; items 21 and 22 say what they do to the suggestion.
 
@@ -116,7 +116,12 @@ The order line made from a suggestion and the receipt that makes it available be
     - the reader's and staff reasons as text, and the `OPAC_SUG` and `SUGGEST` authorised values as the two reason lists (item 13);
     - the format through the library's translation of Koha item types ([complete BIBFRAME](../catalog/complete-bibframe.md), item 23e) when the code has one, otherwise none, counted in the report;
     - Koha's `budgetid`, `price`, `currency` and `total` wait for task 11.3, whose switch reads them again; the report counts the suggestions that carry them;
-    - text longer than item 1 allows is cut at the limit and counted.
+    - text longer than item 1 allows is cut at the limit and counted, and so is text with a control character item 1 refuses, which is taken out;
+    - Koha's `managedby` is both the account of the last status change and the manager (item 19), since Koha keeps one column for both; `lastmodificationby` and `lastmodificationdate` are the last edit. A staff number whose account the switch does not bring (no login, or not staff) comes as none, counted;
+    - the year is `publicationyear`, or `copyrightdate` when that is empty or 0; a year or quantity of 0 is none, and one outside item 1's limits comes as none, counted; `collectiontitle` is the series; `volumedesc`, which no field keeps, is counted;
+    - a suggestion without a title or without a `suggesteddate` does not come, counted by why;
+    - the reason lists take each `OPAC_SUG` and `SUGGEST` value's description, or its code when it has none, cut at 100 characters and once each ignoring case; a reason the list already has is not added again, so switching twice adds nothing;
+    - a suggestion an earlier switch brought is found by its Koha number and left as it is.
     `verify-koha` compares the suggestions by Koha number. The report names no patron.
 30. **The proof.** On the oracle's copy, backed up with `mysqldump` and restored afterward, `tools/koha-parity/suggestions-setup.sql` adds fictional patrons and suggestions in every status, and a recorder drives Koha's OPAC form over HTTP with fictional readers: for the same limits, reader and day, the Elzevir accepts and refuses the same suggestions as Koha, and for each status change Koha's `message_queue` and the Elzevir's notices name the same patron and letter. The switch then brings every suggestion of the copy with the same status and links.
 

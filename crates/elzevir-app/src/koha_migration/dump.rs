@@ -230,7 +230,48 @@ pub(super) enum Table {
     SerialFrequencies,
     /// `subscription_numberpatterns` (frequencies-and-patterns.md, item 21).
     SerialPatterns,
+    /// `suggestions`, the purchase suggestions (suggestions.md, item 29).
+    Suggestions,
 }
+
+/// The columns of `suggestions` kept (suggestions.md, item 29). `date`, Koha's timestamp
+/// of the row, says nothing `lastmodificationdate` does not.
+const SUGGESTIONS: &[&str] = &[
+    "suggestionid",
+    "suggestedby",
+    "suggesteddate",
+    "managedby",
+    "manageddate",
+    "acceptedby",
+    "accepteddate",
+    "rejectedby",
+    "rejecteddate",
+    "lastmodificationby",
+    "lastmodificationdate",
+    "status",
+    "archived",
+    "note",
+    "staff_note",
+    "author",
+    "title",
+    "copyrightdate",
+    "publishercode",
+    "volumedesc",
+    "publicationyear",
+    "place",
+    "isbn",
+    "biblionumber",
+    "reason",
+    "patronreason",
+    "budgetid",
+    "branchcode",
+    "collectiontitle",
+    "itemtype",
+    "quantity",
+    "currency",
+    "price",
+    "total",
+];
 
 /// The columns of `subscription_numberpatterns` kept: all of them, since each says how an
 /// issue is numbered (frequencies-and-patterns.md, item 23).
@@ -379,6 +420,7 @@ impl Table {
                 "issuesperunit",
             ],
             Self::SerialPatterns => SERIAL_PATTERNS,
+            Self::Suggestions => SUGGESTIONS,
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -409,6 +451,7 @@ impl Table {
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
             Self::CoverImages => "imagenumber",
+            Self::Suggestions => "suggestionid",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::Attributes
@@ -552,6 +595,7 @@ impl Target for KohaTables {
             "uploaded_files" => Some(Table::UploadedFiles),
             "subscription_frequencies" => Some(Table::SerialFrequencies),
             "subscription_numberpatterns" => Some(Table::SerialPatterns),
+            "suggestions" => Some(Table::Suggestions),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
