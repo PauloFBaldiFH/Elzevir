@@ -119,7 +119,8 @@ fn search_then_record_then_a_new_item_shows_up() {
     let (status, record) = get(&app, &uri);
     assert_eq!(status, StatusCode::OK);
     assert!(record.contains("310.62 P94"));
-    let copies = record.matches("<tr>").count();
+    let copies = record.matches("<li class=\"opac-copy ").count();
+    assert!(copies > 0, "{record}");
 
     // The edge codes of a branch and a policy: AddItem carries Items as MARC does.
     let edge = store.codes().unwrap().edge;
@@ -163,7 +164,7 @@ fn search_then_record_then_a_new_item_shows_up() {
         .wait()
         .unwrap();
     let (_, after) = get(&app, &uri);
-    assert_eq!(after.matches("<tr>").count(), copies + 1);
+    assert_eq!(after.matches("<li class=\"opac-copy ").count(), copies + 1);
     assert!(after.contains("310.62 P94 ex.9"));
     assert!(after.contains("Lost"));
 }

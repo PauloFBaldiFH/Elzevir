@@ -364,6 +364,25 @@ pub struct ResultLine {
 }
 
 impl ResultLine {
+    /// Which of the four placeholder cover colours it gets, the same as on the staff card.
+    #[must_use]
+    pub fn cover(&self) -> i64 {
+        self.instance.rem_euclid(4)
+    }
+
+    /// CSS signal class of its call number pill: available, or the "on loan" tone when
+    /// every copy is out, or none when it has no copies.
+    #[must_use]
+    pub const fn signal_class(&self) -> &'static str {
+        if self.available > 0 {
+            "signal-available"
+        } else if self.items > 0 {
+            "signal-on-loan"
+        } else {
+            ""
+        }
+    }
+
     /// CSS class of the availability line.
     #[must_use]
     pub const fn availability_class(&self) -> &'static str {
@@ -444,6 +463,8 @@ pub struct ItemLine {
     pub status: String,
     /// Symbol of its status's icon in `/static/elzevir-icons.svg`.
     pub icon: &'static str,
+    /// CSS class of its shelf signal, the colours of the staff card's item pills.
+    pub signal: &'static str,
 }
 
 /// The body of a record page. It depends only on the record, so it is rendered once per
@@ -469,8 +490,14 @@ pub struct OpacRecordBody<'a> {
     pub publication: Option<String>,
     /// Classification number.
     pub classification: Option<&'a str>,
-    /// Subject headings.
-    pub subjects: Vec<&'a str>,
+    /// Subject headings, each with the icon of its kind.
+    pub subjects: Vec<IconText<'a>>,
+    /// The series statement, as transcribed.
+    pub series: Option<&'a str>,
+    /// The first ISBN, printed on the placeholder cover.
+    pub isbn: Option<&'a str>,
+    /// Which of the four placeholder cover colours it gets, the same as on the staff card.
+    pub cover: i64,
     /// Identifiers.
     pub identifiers: Vec<&'a str>,
     /// Language codes.

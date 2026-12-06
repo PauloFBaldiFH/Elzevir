@@ -22,7 +22,8 @@ use elzevir_app::memory::{MemoryProbe, MemoryReport};
 use elzevir_app::search::SearchHit;
 use elzevir_app::staff::{StaffAccount, StaffDirectory, StaffDirectoryError};
 use elzevir_domain::catalog::{
-    AgentKind, BranchId, InstanceId, ItemId, NoteKind, PolicyId, SublocationId, WorkId,
+    AgentKind, BranchId, IdentifierKind, InstanceId, ItemId, NoteKind, PolicyId, SubjectKind,
+    SublocationId, WorkId,
 };
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig, router};
 use elzevir_web_templates::I18n;
@@ -201,6 +202,12 @@ async fn results_show_availability_and_escape_titles() {
         )
     );
     assert!(html.contains("#carrier-print"));
+    // The staff card's visual language (docs/specs/opac/search-and-record.md, item 16).
+    assert!(html.contains(r#"<li class="result opac-hit">"#));
+    assert!(html.contains(r#"<span class="authority-chip">Prefeitura</span>"#));
+    assert!(html.contains(r#"book-cover cover-1""#));
+    assert!(html.contains(r#"<span class="opac-call-pill signal-available">310.62 P94</span>"#));
+    assert!(html.contains(r#"<span class="opac-call-pill ">310.62 P94</span>"#));
 }
 
 #[tokio::test]
@@ -252,10 +259,10 @@ async fn a_record_shows_its_items_and_is_rendered_once_per_version() {
     assert!(html.contains("Available"));
     assert!(html.contains("Lost"));
     // Names in place of codes (docs/specs/catalog/items.md, item 29).
-    assert!(html.contains("<td>Main Library</td>"));
+    assert!(html.contains(r#"<span class="opac-copy-branch">Main Library</span>"#));
     assert!(html.contains("General stacks"));
     assert!(!html.contains(">1<"));
-    assert!(html.contains("<dt>Contents</dt>\n    <dd>Parte 1 -- Parte 2.</dd>"));
+    assert!(html.contains("<dt>Contents</dt>\n        <dd>Parte 1 -- Parte 2.</dd>"));
     // Audience, genre, agents and item status each carry their icon (bibframe-completo.md,
     // item 17b).
     assert!(html.contains(
@@ -266,7 +273,7 @@ async fn a_record_shows_its_items_and_is_rendered_once_per_version() {
     assert!(html.contains("elzevir-icons.svg#agent-person"));
     assert!(html.contains("elzevir-icons.svg#status-available"));
     assert!(html.contains("elzevir-icons.svg#status-unavailable"));
-    assert!(html.contains("<dt>Notes</dt>\n    <dd>Inclui índice.</dd>"));
+    assert!(html.contains("<dt>Notes</dt>\n          <dd>Inclui índice.</dd>"));
     assert!(!html.contains("<Anuário>"));
     // The four citation formats (docs/specs/catalog/citation-and-interchange.md, item 2).
     assert!(html.contains("<summary>Save record</summary>"));
@@ -279,6 +286,42 @@ async fn a_record_shows_its_items_and_is_rendered_once_per_version() {
     assert_eq!(catalog.reads.load(Ordering::SeqCst), 1);
     let (_, empty) = get(&app, "/record/2", false).await;
     assert!(empty.contains("This record has no copies."));
+}
+
+#[tokio::test]
+async fn a_record_reads_as_the_staff_card() {
+    let catalog = catalog();
+    {
+        let mut records = catalog.records.lock().unwrap();
+        let view = &mut records.get_mut(&1).unwrap().1;
+        view.place = Some("Curitiba".to_owned());
+        view.series = Some("Pesquisa ; 103".to_owned());
+        view.subjects = vec![(SubjectKind::Topic, "Democracia -- Paraná".to_owned())];
+        view.identifiers = vec![
+            (IdentifierKind::Lccn, "2005112813".to_owned()),
+            (IdentifierKind::Isbn, "8570414560".to_owned()),
+        ];
+    }
+    let app = app(Arc::new(catalog), Vec::new());
+    let (status, html) = get(&app, "/record/1", false).await;
+    assert_eq!(status, StatusCode::OK);
+    // The Work in its pane, the edition in its own with the placeholder cover
+    // (docs/specs/opac/search-and-record.md, items 17 and 18).
+    assert!(html.contains(r#"<section class="opac-work" aria-labelledby="record-title">"#));
+    assert!(html.contains(r#"<span class="opac-pane-label">The work</span>"#));
+    assert!(html.contains(r#"<section class="opac-edition" aria-label="This edition">"#));
+    assert!(html.contains(
+        r#"book-cover cover-1" aria-hidden="true"><span>Perfil &#60;Anuário&#62;</span><span class="isbn-tag">8570414560</span>"#
+    ) || html.contains(
+        r#"book-cover cover-1" aria-hidden="true"><span>Perfil &lt;Anuário&gt;</span><span class="isbn-tag">8570414560</span>"#
+    ), "{html}");
+    assert!(html.contains("<dd>Curitiba : Editora, 1995</dd>"));
+    assert!(html.contains("<dt>Series</dt><dd>Pesquisa ; 103</dd>"));
+    assert!(html.contains(
+        r#"<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#subject-topic"></use></svg>Democracia -- Paraná</span>"#
+    ), "{html}");
+    assert!(html.contains(r#"<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#agent-person"></use></svg>Silva, Ana</span>"#));
+    assert!(html.contains(r#"<li class="opac-copy signal-available">"#));
 }
 
 #[tokio::test]
@@ -324,6 +367,13 @@ async fn loans_transfers_and_holds_show_at_once_without_a_new_version() {
     assert!(after.contains("In transit") && after.contains("On hold for a reader"));
     assert!(!after.contains(">Available<"));
     assert!(after.contains("elzevir-icons.svg#status-on-loan"));
+    // Each copy pill takes the colour of its shelf signal, as on the staff card.
+    for signal in ["on-loan", "in-transit", "on-hold", "out-of-circulation"] {
+        assert!(
+            after.contains(&format!(r#"<li class="opac-copy signal-{signal}">"#)),
+            "{signal}: {after}"
+        );
+    }
     let (_, results) = get(&app, "/search?q=perfil", false).await;
     assert!(results.contains("No copies available"), "{results}");
 }

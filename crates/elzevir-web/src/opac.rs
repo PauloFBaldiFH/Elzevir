@@ -8,17 +8,17 @@ use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
-use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement, ShelfSignal};
+use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
 use elzevir_app::opac::{self, RecordPage, ResultsPage};
 use elzevir_app::search::SearchIndex;
-use elzevir_domain::catalog::{InstanceId, NoteKind};
+use elzevir_domain::catalog::{IdentifierKind, InstanceId, NoteKind};
 use elzevir_web_templates::{
     I18n, IconText, ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody, OpacResults,
     RecentCard, ResultLine,
 };
 use serde::Deserialize;
 
-use crate::icons::{agent_icon, material_badges, signal_icon};
+use crate::icons::{agent_icon, material_badges, signal_icon, subject_icon};
 use crate::patrons::shown;
 use crate::{AppState, render};
 
@@ -249,10 +249,16 @@ fn rendered_record(state: &AppState, id: InstanceId) -> Result<Option<Shown>, ()
 
 fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<'a> {
     let instance = &page.instance;
-    let publication = match (&instance.publisher, &instance.date) {
+    let publisher = match (&instance.publisher, &instance.date) {
         (Some(publisher), Some(date)) => Some(format!("{publisher}, {date}")),
         (Some(only), None) | (None, Some(only)) => Some(only.clone()),
         (None, None) => None,
+    };
+    // The imprint as the staff card writes it: "Place : Publisher, Date".
+    let publication = match (&instance.place, publisher) {
+        (Some(place), Some(rest)) => Some(format!("{place} : {rest}")),
+        (Some(place), None) => Some(place.clone()),
+        (None, rest) => rest,
     };
     OpacRecordBody {
         t: &state.inner.i18n,
@@ -271,7 +277,21 @@ fn record_body<'a>(state: &'a AppState, page: &'a RecordPage) -> OpacRecordBody<
         material: material_badges(instance.material),
         publication,
         classification: instance.classification.as_deref(),
-        subjects: instance.subjects.iter().map(|(_, term)| &**term).collect(),
+        subjects: instance
+            .subjects
+            .iter()
+            .map(|(kind, term)| IconText {
+                icon: subject_icon(*kind),
+                text: term,
+            })
+            .collect(),
+        series: instance.series.as_deref(),
+        isbn: instance
+            .identifiers
+            .iter()
+            .find(|(kind, _)| *kind == IdentifierKind::Isbn)
+            .map(|(_, value)| value.as_str()),
+        cover: instance.id.0.rem_euclid(4),
         identifiers: instance
             .identifiers
             .iter()
@@ -300,18 +320,21 @@ fn notes(notes: &[(NoteKind, String)], keep: impl Fn(NoteKind) -> bool) -> Vec<&
 /// One Item, with names in place of codes (exemplares.md, item 29).
 fn item_line(t: &I18n, item: &ItemView, codes: &CodeLists) -> ItemLine {
     let state = item.state();
-    let moving = state.status.lost == 0 && (state.on_loan || state.movement != Movement::Shelved);
+    // The staff card's signal, except that a lost Item reads as lost, as its status
+    // text does, even while on loan.
+    let shelf = if item.status.lost == 0 {
+        item.signal()
+    } else {
+        item.status.signal()
+    };
     ItemLine {
         branch: codes.branch(item.home_branch).to_owned(),
         location: item.location.map(|id| codes.location(id).to_owned()),
         call_number: item.call_number.clone(),
         available: state.is_available(),
         status: status_text(t, item),
-        icon: if moving {
-            signal_icon(ShelfSignal::OnLoan)
-        } else {
-            signal_icon(item.status.signal())
-        },
+        icon: signal_icon(shelf),
+        signal: crate::catalog::signal(shelf).0,
     }
 }
 

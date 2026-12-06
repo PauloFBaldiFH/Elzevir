@@ -14,7 +14,7 @@
     </ul>
   </details>
 </div>
-<section class="record-items">
+<section class="record-items opac-cards">
   <div class="record-items-head">
   <h2>{{ t.get("opac-record-items") }}</h2>
   {% if let Some(url) = hold_url %}<a class="button-link" href="{{ url }}">{{ t.get("opac-hold-place") }}</a>{% endif %}
@@ -22,24 +22,11 @@
   {% if items.is_empty() %}
   <p class="muted">{{ t.get("opac-record-no-items") }}</p>
   {% else %}
-  <table class="items">
-    <thead><tr>
-      <th>{{ t.get("opac-record-item-branch") }}</th>
-      <th>{{ t.get("opac-record-item-location") }}</th>
-      <th>{{ t.get("opac-record-item-call-number") }}</th>
-      <th>{{ t.get("opac-record-item-status") }}</th>
-    </tr></thead>
-    <tbody>
-      {% for item in items %}
-      <tr>
-        <td>{{ item.branch }}</td>
-        <td>{% if let Some(location) = item.location %}{{ location }}{% endif %}</td>
-        <td>{% if let Some(call_number) = item.call_number %}{{ call_number }}{% endif %}</td>
-        <td class="{% if item.available %}available{% else %}unavailable{% endif %}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ item.icon }}"></use></svg>{{ item.status }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
+  <ul class="opac-copies">
+    {% for item in items %}
+    <li class="opac-copy {{ item.signal }}"><svg class="signal-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ item.icon }}"></use></svg><span class="opac-copy-place"><span class="opac-copy-branch">{{ item.branch }}</span>{% if let Some(location) = item.location %}<span>{{ location }}</span>{% endif %}{% if let Some(call_number) = item.call_number %}<span class="mono">{{ call_number }}</span>{% endif %}</span><span class="opac-copy-status">{{ item.status }}</span></li>
+    {% endfor %}
+  </ul>
   {% endif %}
 </section>
 {% endblock %}
