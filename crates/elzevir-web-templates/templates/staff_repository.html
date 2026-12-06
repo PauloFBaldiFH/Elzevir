@@ -59,7 +59,7 @@
         {% if v.withdrawable %}<details class="desk-withdraw"><summary class="tool-btn">{{ t.get("desk-row-withdraw") }}</summary>
           <form method="post" action="/equipe/repositorio/{{ key }}">
             {% call token() %}{% endcall %}<input type="hidden" name="file" value="{{ f.id }}"><input type="hidden" name="seq" value="{{ v.seq }}">
-            {% if v.takes_deposit %}<label><input type="checkbox" name="together" value="yes"> {{ t.get("desk-together") }}</label>{% endif %}
+            {% if v.takes_deposit %}<label><input type="checkbox" name="together" value="yes" required> {{ t.get("desk-together") }}</label>{% endif %}
             <button class="desk-danger" name="action" value="retire">{{ t.get("desk-confirm-withdraw") }}</button>
           </form>
         </details>{% endif %}
