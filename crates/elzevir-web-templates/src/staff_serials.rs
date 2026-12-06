@@ -187,3 +187,63 @@ pub struct StaffSerialPatternForm<'a> {
     /// refusal is on its part instead.
     pub refused_at: &'static str,
 }
+
+/// One subscription of the list (docs/specs/serials/subscriptions.md, item 22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionRow {
+    /// Its Instance's title.
+    pub title: String,
+    /// Its Instance's ISSNs, joined.
+    pub issn: String,
+    /// The branch of new Items.
+    pub branch: String,
+    /// The call number of new Items, if any.
+    pub call_number: Option<String>,
+    /// The frequency's name.
+    pub frequency: String,
+    /// The expected issue's number and date, if any.
+    pub expected: Option<(String, String)>,
+    /// The end date, if any.
+    pub end_date: Option<String>,
+    /// The state's label.
+    pub state: String,
+    /// The state's chip class.
+    pub state_class: &'static str,
+}
+
+/// A link of the list: a state tab or a page.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionLink {
+    /// Its text.
+    pub label: String,
+    /// Where it goes.
+    pub url: String,
+    /// Whether it is the one shown.
+    pub current: bool,
+}
+
+/// `GET /equipe/periodicos/assinaturas`: the subscriptions (item 22).
+#[derive(Template)]
+#[template(path = "staff_subscriptions.html")]
+pub struct StaffSubscriptions<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+    /// The state tabs.
+    pub tabs: Vec<SubscriptionLink>,
+    /// The state of the tab shown, sent back with the search; empty for every state.
+    pub state: &'static str,
+    /// The search box's text.
+    pub search: String,
+    /// The branches of the filter, the chosen one selected.
+    pub branches: Vec<ContentChoice>,
+    /// The address without the search.
+    pub clear_url: String,
+    /// The rows of the page.
+    pub rows: Vec<SubscriptionRow>,
+    /// How many subscriptions match, in words.
+    pub total: String,
+    /// The page before, if any.
+    pub previous: Option<String>,
+    /// The page after, if any.
+    pub next: Option<String>,
+}
