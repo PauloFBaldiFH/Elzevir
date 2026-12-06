@@ -615,102 +615,6 @@ async fn the_facets_strip_adds_and_drops_filters() {
 }
 
 #[tokio::test]
-async fn a_year_range_in_the_address_becomes_one_chip_and_stays_in_every_link() {
-    let app = app();
-    let session = signed_in(&app).await;
-    // Swapped ends are read in order; the range alone searches.
-    let ranged = body(
-        send(
-            &app,
-            get(
-                "/equipe/acervo?q=&f=language%3Apor&year_from=1970&year_to=1950",
-                Some(&session),
-                None,
-            ),
-        )
-        .await,
-    )
-    .await;
-    assert!(ranged.contains("One record found"));
-    // The chip names the range, and its link drops only the range.
-    assert!(ranged.contains(
-        r#"<a class="chip chip-filter" href="/equipe/acervo?q=&#38;f=language%3Apor" title="Remove this filter">Years: 1950–1970"#
-    ));
-    // The form keeps the range for the next search.
-    assert!(ranged.contains(r#"<input type="hidden" name="year_from" value="1950">"#));
-    assert!(ranged.contains(r#"<input type="hidden" name="year_to" value="1970">"#));
-    // Another value of the same facet adds to the OR group and keeps the range.
-    assert!(ranged.contains(
-        r#"href="/equipe/acervo?q=&#38;f=language%3Apor&#38;f=language%3Aeng&#38;year_from=1950&#38;year_to=1970""#
-    ));
-    // An open end reads as "from"; a value that is not a year is ignored.
-    let open = body(
-        send(
-            &app,
-            get(
-                "/equipe/acervo?q=&year_from=1950&year_to=19x0",
-                Some(&session),
-                None,
-            ),
-        )
-        .await,
-    )
-    .await;
-    assert!(open.contains("Years: from 1950"));
-    assert!(!open.contains(r#"name="year_to""#));
-}
-
-#[tokio::test]
-async fn advanced_rows_in_the_address_search_and_show_as_chips() {
-    let app = app();
-    let session = signed_in(&app).await;
-    let page = body(
-        send(
-            &app,
-            get(
-                "/equipe/acervo?q=machado&in=author&q2=contos&op2=or&f=language%3Apor",
-                Some(&session),
-                None,
-            ),
-        )
-        .await,
-    )
-    .await;
-    assert!(page.contains("One record found"));
-    // The box shows row 1's text; the form keeps its field and the later rows.
-    assert!(page.contains(r#"<input id="q" name="q" type="search" value="machado""#));
-    assert!(page.contains(r#"<input type="hidden" name="in" value="author">"#));
-    assert!(page.contains(r#"<input type="hidden" name="op2" value="or">"#));
-    assert!(page.contains(r#"<input type="hidden" name="q2" value="contos">"#));
-    // Each row the box does not show is a chip that drops it.
-    assert!(page.contains(
-        r#"<a class="chip chip-filter" href="/equipe/acervo?q=machado&#38;in=author&#38;f=language%3Apor" title="Remove this filter">Any field: or contos"#
-    ));
-    assert!(page.contains(">Author: machado <span"));
-    // A filter link keeps the rows.
-    assert!(page.contains(
-        r#"href="/equipe/acervo?q=machado&#38;in=author&#38;in2=any&#38;m2=all&#38;op2=or&#38;q2=contos""#
-    ));
-}
-
-#[tokio::test]
-async fn a_sort_in_the_address_is_kept_by_the_form_and_the_links() {
-    let app = app();
-    let session = signed_in(&app).await;
-    let sorted = |uri: &'static str| {
-        let app = app.clone();
-        let session = session.clone();
-        async move { body(send(&app, get(uri, Some(&session), None)).await).await }
-    };
-    let page = sorted("/equipe/acervo?q=&f=language%3Apor&sort=date").await;
-    assert!(page.contains(r#"<input type="hidden" name="sort" value="date">"#));
-    assert!(page.contains(r#"href="/equipe/acervo?q=&#38;sort=date" title="Remove this filter""#));
-    // An unknown order is the default and is not carried.
-    let unknown = sorted("/equipe/acervo?q=&f=language%3Apor&sort=price").await;
-    assert!(!unknown.contains(r#"name="sort""#));
-}
-
-#[tokio::test]
 async fn the_work_lists_show_what_the_person_touched_and_imported_today() {
     let app = app();
     let session = signed_in(&app).await;
@@ -2974,8 +2878,12 @@ async fn the_authority_form_links_the_approved_identifier() {
     );
 }
 
+#[path = "staff_catalog/advanced_search.rs"]
+mod advanced_search;
 #[path = "staff_catalog/classifying.rs"]
 mod classifying;
+#[path = "staff_catalog/details.rs"]
+mod details;
 #[path = "staff_catalog/duplicates.rs"]
 mod duplicates;
 #[path = "staff_catalog/moving.rs"]

@@ -5,7 +5,7 @@
   "local": true,
   "webviews": ["bar"],
   "permissions": [
-    "allow-view-state",
+    "allow-bar-open",
     "allow-show-panel",
     "allow-show-web",
     "allow-panel-start",

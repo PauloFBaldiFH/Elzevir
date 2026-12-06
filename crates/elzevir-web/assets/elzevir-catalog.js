@@ -743,10 +743,126 @@ function pieces(cell) {
     .filter((piece) => piece.text);
 }
 
+// A nested resource's statements as named lines (editing.md, items 57 to 59): each line
+// is one statement, the lines one level further in are the statements of the resource
+// above them. The value goes as the model's JSON; an empty line is left out.
+const isLink = (text) => /^https?:\/\//.test(text);
+
+function detailStatements(cell) {
+  const root = { children: [] };
+  const open = [{ depth: -1, node: root }];
+  for (const line of cell.querySelectorAll(":scope > .detail-line")) {
+    const depth = Number(line.dataset.depth) || 0;
+    while (open.length > 1 && open.at(-1).depth >= depth) open.pop();
+    const node = { line, children: [] };
+    open.at(-1).node.children.push(node);
+    open.push({ depth, node });
+  }
+  return root.children.map(detailStatement).filter(Boolean);
+}
+
+function detailStatement(node) {
+  const line = node.line;
+  const field = line.querySelector(".detail-value");
+  const statements = node.children.map(detailStatement).filter(Boolean);
+  const property = line.dataset.property;
+  switch (field?.dataset.kind) {
+    case "literal": {
+      const text = field.value.trim();
+      const language = line.querySelector(".detail-language")?.value.trim() || null;
+      return text ? { property, value: { Literal: { text, language } } } : null;
+    }
+    case "concept": {
+      const [scheme, ...code] = field.value.split("/");
+      return field.value ? { property, value: { Concept: { scheme, code: code.join("/") } } } : null;
+    }
+    case "named": {
+      const name = field.value.trim();
+      if (!statements.length && isLink(name)) return { property, value: { Iri: name } };
+      if (!name && !statements.length) return null;
+      return { property, value: { Resource: { class: field.dataset.class, label: name || null, statements } } };
+    }
+    case "kept":
+      return { property, value: JSON.parse(field.dataset.value) };
+    default:
+      return null;
+  }
+}
+
+// The lines of `line` and the ones under it, in order.
+function withInner(line) {
+  const depth = Number(line.dataset.depth) || 0;
+  const lines = [line];
+  for (let next = line.nextElementSibling; next?.classList.contains("detail-line") && Number(next.dataset.depth) > depth; next = next.nextElementSibling) {
+    lines.push(next);
+  }
+  return lines;
+}
+
+const detailPickers = new Map();
+
+// "+ Detail" and "+" on a resource line: the properties of its class, then the new line
+// where it belongs (item 58).
+async function addDetail(button) {
+  const cell = button.closest(".cell-details");
+  if (!cell) return;
+  cell.querySelector(":scope > .detail-pick")?.remove();
+  const kind = button.dataset.class;
+  if (!detailPickers.has(kind)) {
+    detailPickers.set(kind, fetch(`/equipe/acervo/detalhes/${encodeURIComponent(kind)}`, { credentials: "same-origin" })
+      .then((response) => (response.ok ? response.text() : Promise.reject(new Error(String(response.status))))));
+  }
+  let html;
+  try {
+    html = await detailPickers.get(kind);
+  } catch {
+    detailPickers.delete(kind);
+    return;
+  }
+  const holder = document.createElement("template");
+  holder.innerHTML = html.trim();
+  const pick = holder.content.firstElementChild;
+  if (!(pick instanceof HTMLSelectElement)) return;
+  const parent = button.closest(".detail-line");
+  const after = parent ? withInner(parent).at(-1) : null;
+  if (after) after.after(pick);
+  else button.before(pick);
+  pick.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopPropagation();
+    pick.remove();
+    button.focus();
+  });
+  pick.addEventListener("change", async () => {
+    if (!pick.value) return;
+    const response = await fetch(`/equipe/acervo/detalhe/${encodeURIComponent(pick.value)}?depth=${button.dataset.depth}`, { credentials: "same-origin" });
+    if (!response.ok) return;
+    const made = document.createElement("template");
+    made.innerHTML = (await response.text()).trim();
+    const line = made.content.firstElementChild;
+    if (!line) return;
+    pick.replaceWith(line);
+    line.querySelector(".detail-value")?.focus();
+  });
+  pick.focus();
+}
+
+function removeDetail(button) {
+  const line = button.closest(".detail-line");
+  if (!line) return;
+  const cell = line.closest(".cell-details");
+  for (const gone of withInner(line)) gone.remove();
+  cell?.querySelector(":scope > .detail-add")?.focus();
+}
+
 function rowObject(row) {
   const object = {};
   for (const cell of row.querySelectorAll("[data-name]")) {
-    if (cell.dataset.type === "pieces") {
+    if (cell.dataset.type === "details") {
+      const statements = detailStatements(cell);
+      object[cell.dataset.name] = statements.length ? statements : null;
+    } else if (cell.dataset.type === "pieces") {
       const typed = pieces(cell);
       const main = (object.heading ?? "").trim();
       object.heading = main && typed.length ? [main, ...typed.map((piece) => piece.text)].join(" -- ") : object.heading;
@@ -1423,6 +1539,12 @@ document.addEventListener("click", (event) => {
         break;
       case "row-sources-close":
         closeRowSources(action.closest(".form-row"), true);
+        break;
+      case "detail-add":
+        addDetail(action);
+        break;
+      case "detail-remove":
+        removeDetail(action);
         break;
       default:
         break;
@@ -2908,4 +3030,15 @@ document.addEventListener("drop", (event) => {
   if (!card) return;
   event.preventDefault();
   openMove(dragged.mover, `${dragged.prefix}${card.dataset.node.slice(1)}`);
+});
+
+// A line's name that is an IRI shows the link that opens it (editing.md, item 57).
+document.addEventListener("input", (event) => {
+  const field = event.target;
+  if (!(field instanceof HTMLInputElement) || field.dataset.kind !== "named") return;
+  const link = field.parentElement?.querySelector(".detail-link");
+  if (!link) return;
+  const name = field.value.trim();
+  link.hidden = !isLink(name);
+  if (!link.hidden) link.href = name;
 });

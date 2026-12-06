@@ -45,6 +45,7 @@ pub struct RepositoryPage<'a> {
     /// Escaped labels and canonical version URLs.
     pub files: Vec<(String, String)>,
 }
+mod advanced_panel;
 mod staff_repository;
 pub use staff_repository::{StaffDeposit, StaffDepositFile};
 mod appearance;
@@ -60,6 +61,7 @@ mod staff_calendar;
 mod staff_card_summary;
 mod staff_catalog;
 mod staff_circulation_rules;
+mod staff_detail_lines;
 mod staff_duplicates;
 mod staff_holds_to_pull;
 mod staff_hub_series;
@@ -78,6 +80,7 @@ mod staff_registries;
 mod staff_reports;
 mod staff_transfers;
 
+pub use advanced_panel::{AdvancedPanel, PanelChoice, PanelGroup, PanelOption, PanelRow};
 pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
@@ -103,6 +106,9 @@ pub use staff_catalog::{
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
+};
+pub use staff_detail_lines::{
+    DetailCell, DetailLine, DetailLineFragment, DetailPicker, DetailValue,
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};

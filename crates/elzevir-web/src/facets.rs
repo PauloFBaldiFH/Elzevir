@@ -14,6 +14,7 @@ use elzevir_web_templates::{
     ActiveFilter, FacetMenu, FacetOption, FacetStrip, I18n, SavedListLink, WorkListLink, url_encode,
 };
 
+use crate::advanced_panel;
 use crate::icons::{carrier_badge, content_badge};
 
 /// The query parameter of a filter, written `facet:value`.
@@ -194,7 +195,7 @@ fn written(filter: &Filter) -> String {
 }
 
 /// The message key of a facet's title.
-const fn title_key(facet: Facet) -> &'static str {
+pub(crate) const fn title_key(facet: Facet) -> &'static str {
     match facet {
         Facet::Branch => "facet-branch",
         Facet::Content => "facet-content",
@@ -209,7 +210,7 @@ const fn title_key(facet: Facet) -> &'static str {
 
 /// A value as a person reads it: a branch's name, a content's or carrier's label, a
 /// language's name; the rest as indexed.
-fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> String {
+pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> String {
     let named = match facet {
         Facet::Branch => value
             .parse()
@@ -229,14 +230,17 @@ fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> String {
     named.unwrap_or_else(|| value.to_owned())
 }
 
-/// The strip for `counts` of what was `asked`.
+/// The strip for `counts` of what was `asked`, with the advanced search panel, shown when
+/// `open`.
 pub(crate) fn strip(
     asked: Asked<'_>,
     counts: FacetCounts,
+    open: bool,
     t: &I18n,
     codes: &CodeLists,
 ) -> FacetStrip {
     let filters = asked.filters;
+    let panel = advanced_panel::panel(asked, &counts, open, t, codes);
     let mut active = row_chips(asked, t);
     active.extend(filters.iter().map(|filter| {
         let rest: Vec<Filter> = filters.iter().filter(|f| *f != filter).cloned().collect();
@@ -306,6 +310,7 @@ pub(crate) fn strip(
         kept: asked.kept(),
         clear_url: (!filters.is_empty() || asked.years.is_some()).then(|| cleared.url()),
         menus,
+        panel: Some(panel),
         ..FacetStrip::default()
     }
 }
@@ -375,7 +380,7 @@ fn row_label(row: &Row, t: &I18n) -> String {
 }
 
 /// The message key of a row's field.
-const fn field_key(field: RowField) -> &'static str {
+pub(crate) const fn field_key(field: RowField) -> &'static str {
     match field {
         RowField::Any => "search-field-any",
         RowField::Title => "search-field-title",
@@ -467,6 +472,7 @@ mod tests {
         let ranged = strip(
             asked("x", &rows, &filters, years),
             FacetCounts::default(),
+            false,
             &t,
             &codes,
         );
@@ -492,6 +498,7 @@ mod tests {
         let open = strip(
             asked("", &rows, &[], from),
             FacetCounts::default(),
+            false,
             &t,
             &codes,
         );
@@ -521,7 +528,7 @@ mod tests {
             )],
         };
         let rows = Rows::default();
-        let strip = strip(asked("", &rows, &filters, None), counts, &t, &codes);
+        let strip = strip(asked("", &rows, &filters, None), counts, false, &t, &codes);
         assert_eq!(strip.kept, kept(&[("f", "language:por")]));
         assert_eq!(strip.active[0].label, "Portuguese");
         assert_eq!(strip.active[0].remove_url, "/equipe/acervo?q=");
@@ -560,6 +567,7 @@ mod tests {
         let strip = strip(
             asked("machado", &rows, &filters, None),
             FacetCounts::default(),
+            false,
             &t,
             &codes,
         );

@@ -19,9 +19,19 @@ terminal.open(area);
 
 let open = false;
 let starting = false;
+let labels = { show_panel: "", show_catalog: "" };
 
 function report(error) {
   console.error(error);
+}
+
+// The gear is named after what it does next, in the window's language.
+function markView(view) {
+  area.hidden = view !== "panel";
+  document.body.dataset.view = view;
+  const label = view === "panel" ? labels.show_catalog : labels.show_panel;
+  gear.setAttribute("aria-label", label);
+  gear.title = label;
 }
 
 function send(data) {
@@ -78,8 +88,7 @@ async function startPanel() {
 async function showPanel() {
   const grown = resized();
   await invoke("show_panel");
-  area.hidden = false;
-  gear.setAttribute("aria-pressed", "true");
+  markView("panel");
   await grown;
   fit.fit();
   terminal.focus();
@@ -87,8 +96,7 @@ async function showPanel() {
 }
 
 async function showWeb() {
-  area.hidden = true;
-  gear.setAttribute("aria-pressed", "false");
+  markView("web");
   await invoke("show_web");
 }
 
@@ -100,4 +108,11 @@ window.addEventListener("resize", () => {
   if (!area.hidden) fit.fit();
 });
 
-if ((await invoke("view_state")) === "panel") await showPanel();
+// The window switches to the catalog by itself once a first server comes up;
+// the panel keeps running behind it.
+const changes = new Channel();
+changes.onmessage = markView;
+const state = await invoke("bar_open", { changes });
+labels = state.labels;
+markView("web");
+if (state.view === "panel") await showPanel();

@@ -235,6 +235,8 @@ async fn full_sign_in_and_sign_out() {
     // The header, loaded into every staff screen, names the operator and signs out.
     let bar = body(send(&app, get("/equipe/barra", Some(&session))).await).await;
     assert!(bar.contains(r#"<span class="user-name">ana</span>"#));
+    // The filter icon is the advanced search, in the Catalog scope (advanced-search.md, item 13).
+    assert!(bar.contains(r#"<a class="search-filter" href="/equipe/acervo?advanced=1" data-advanced aria-keyshortcuts="Alt+K""#));
     let logout_csrf = hidden_csrf(&bar);
 
     let memory = send(&app, get("/equipe/admin/memory", Some(&session))).await;

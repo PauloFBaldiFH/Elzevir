@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Keyboard for the staff header (interface §22 item 6): Alt+letter picks a search scope,
-// Alt+N opens "New" and "/" goes to the search box. The header arrives by htmx after the
-// page loads, so every handler is delegated from the document.
+// Alt+N opens "New", Alt+K the advanced search, and "/" goes to the search box. The
+// header arrives by htmx after the page loads, so every handler is delegated from the
+// document.
 (() => {
   "use strict";
   const query = () => document.getElementById("bar-query");
@@ -19,15 +20,38 @@
     const name = label.querySelector("span");
     if (name) name.textContent = radio.dataset.label;
   };
+  // The advanced search button belongs to the Catalog scope (advanced-search.md, item 13).
+  const showFilter = (radio) => {
+    document.querySelector(".search-filter[data-advanced]")?.toggleAttribute("hidden", radio.value !== "acervo");
+  };
+  // On the catalog screen the button and Alt+K open and close the panel below the bar;
+  // elsewhere they lead to the catalog with the panel open.
+  const toggleAdvanced = () => {
+    const panel = document.getElementById("advanced-panel");
+    if (!panel) {
+      window.location.assign("/equipe/acervo?advanced=1");
+      return;
+    }
+    panel.hidden = !panel.hidden;
+    if (panel.hidden) query()?.focus();
+    else panel.querySelector("input[type=search]")?.focus();
+  };
   document.addEventListener("change", (event) => {
     const radio = event.target;
     if (radio instanceof HTMLInputElement && radio.name === "escopo") {
       showHint(radio);
+      showFilter(radio);
       query()?.focus();
     }
   });
   // A click outside an open menu closes it.
   document.addEventListener("click", (event) => {
+    const filter = event.target instanceof Element ? event.target.closest(".search-filter[data-advanced]") : null;
+    if (filter && document.getElementById("advanced-panel")) {
+      event.preventDefault();
+      toggleAdvanced();
+      return;
+    }
     for (const menu of document.querySelectorAll("details.menu[open]")) {
       if (!(event.target instanceof Node) || !menu.contains(event.target)) menu.open = false;
     }
@@ -36,6 +60,11 @@
     if (event.altKey && !event.ctrlKey && !event.metaKey && event.code.startsWith("Key")) {
       // The physical key, so Alt still works where it types accented letters (macOS).
       const letter = event.code.slice(3).toLowerCase();
+      if (letter === "k") {
+        event.preventDefault();
+        toggleAdvanced();
+        return;
+      }
       const menu = document.querySelector(".bar-new");
       if (letter === "n" && menu) {
         event.preventDefault();
@@ -48,6 +77,7 @@
         event.preventDefault();
         radio.checked = true;
         showHint(radio);
+        showFilter(radio);
         query()?.focus();
       }
       return;
@@ -55,6 +85,14 @@
     if (event.key === "/" && !typing(event.target) && query()) {
       event.preventDefault();
       query().focus();
+      return;
+    }
+    // Esc closes the panel and keeps what it holds (advanced-search.md, item 16).
+    const panel = document.getElementById("advanced-panel");
+    if (event.key === "Escape" && panel && !panel.hidden && event.target instanceof Node && panel.contains(event.target)) {
+      event.preventDefault();
+      panel.hidden = true;
+      query()?.focus();
       return;
     }
     const open = document.querySelector("details.menu[open]");

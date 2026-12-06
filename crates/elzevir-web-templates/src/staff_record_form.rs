@@ -4,7 +4,7 @@
 
 use askama::Template;
 
-use crate::I18n;
+use crate::{DetailCell, DetailValue, I18n};
 
 /// The form of one Work or one Instance.
 #[derive(Template)]
@@ -340,6 +340,8 @@ pub struct FormCell {
     pub column: FormColumn,
     /// Its value in this row.
     pub value: String,
+    /// For the column of a nested resource's statements, its lines (editing.md, item 57).
+    pub details: DetailCell,
 }
 
 impl FormCell {
@@ -414,7 +416,7 @@ pub enum ColumnKind {
     Check,
     /// A whole number, sent as a number (`null` when empty).
     Number,
-    /// Several lines: the statements of a nested resource.
+    /// The statements of a nested resource, as named lines (editing.md, item 57).
     Details,
     /// Not shown: what the row was drawn from, sent back as it is.
     Hidden,

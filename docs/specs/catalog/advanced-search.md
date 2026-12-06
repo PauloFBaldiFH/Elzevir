@@ -1,6 +1,6 @@
 # Advanced catalog search
 
-> Status: task 9.10, part a, in four steps: a1 (filters: OR inside a facet and a year range), a2 (rows and sort, in two PRs: rows first), a3 (the screen), a4 (oracle proof and benchmark). Based on the [study](../../architecture/advanced-search-study.md) Paulo approved on 2026-12-06 (PR #494), [doc 03](../../architecture/03-reconstruction-strategy.md) row 9.10, [search](search.md), [facets](facets.md) and [listing](listing.md). Parts b and c get their own sections when they start.
+> Status: task 9.10, part a, in four steps: a1 (filters: OR inside a facet and a year range), a2 (rows and sort, in two PRs: rows first), a3 (the screen, in two PRs: the panel that works without script, then the script that keeps one state), a4 (oracle proof and benchmark). Based on the [study](../../architecture/advanced-search-study.md) Paulo approved on 2026-12-06 (PR #494), [doc 03](../../architecture/03-reconstruction-strategy.md) row 9.10, [search](search.md), [facets](facets.md) and [listing](listing.md). Parts b and c get their own sections when they start.
 
 ## 1. Behavior (part a)
 
@@ -59,6 +59,11 @@ Evidence for step a2, sort:
 - `elzevir-app::search` (unit): each order read by name, an unknown name ignored, and the default (relevance with words or rows, title without).
 - `elzevir-search` (unit): every order on an index, with accents, case and punctuation ignored by the title key, ties in Instance order both ways, Instances without an author or a year last both ways, and a later page in the same order.
 - `elzevir-web` (`tests/staff_catalog.rs`): the order kept by the form and the links; an unknown order not carried.
+
+Evidence for step a3, the panel without script:
+
+- `elzevir-web` (`tests/staff_catalog.rs`): the panel holds the search shown (row 1 from the box, later rows with their operators, an empty third row, checked values, a filter without a group kept hidden, the range and the sort), opens with `advanced=1` and is closed otherwise; "Close" keeps the search and "Clear" empties it.
+- `elzevir-web` (`tests/staff_login.rs` and the bar's unit test): the bar's filter icon leads to the panel with `Alt+K`, and no scope takes `K`.
 
 ## 4. Edge cases
 

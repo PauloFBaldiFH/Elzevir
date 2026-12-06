@@ -14,9 +14,11 @@ use elzevir_data::bibframe::{Entity, Property, properties_of};
 use elzevir_domain::catalog::IdentifierKind;
 use elzevir_domain::statement::{Statement, Value, is_typed};
 use elzevir_web_templates::{
-    ColumnKind, FormCell, FormColumn, FormField, FormInput, FormOption, FormSection, I18n,
+    ColumnKind, DetailCell, FormCell, FormColumn, FormField, FormInput, FormOption, FormSection,
+    I18n,
 };
 
+use crate::detail_lines::detail_cell;
 use crate::icons::concept_icon;
 use crate::record_form::{instance_field, work_field};
 
@@ -386,14 +388,21 @@ fn lay_out<F: Copy>(
         if !is_typed(layout.entity, property.name)
             || layout.with_statements.contains(&property.name)
         {
-            push(section, statement_field(property, statements));
+            push(
+                section,
+                statement_field(layout.entity, property, statements),
+            );
         }
     }
     sections.into_iter().map(|(_, form)| form).collect()
 }
 
 /// The rows of the statements of `property` among `statements`.
-pub(crate) fn statement_field(property: &'static Property, statements: &[Statement]) -> FormField {
+pub(crate) fn statement_field(
+    entity: Entity,
+    property: &'static Property,
+    statements: &[Statement],
+) -> FormField {
     let stored: Vec<&Value> = statements
         .iter()
         .filter(|statement| statement.property == property.name)
@@ -402,7 +411,10 @@ pub(crate) fn statement_field(property: &'static Property, statements: &[Stateme
     let columns = columns_of(property, &stored);
     let rows = stored
         .iter()
-        .map(|value| cells(&columns, &row_of(value)))
+        .map(|value| {
+            let row = row_of(value);
+            cells(&columns, &row, &detail_cell(entity, property, &row))
+        })
         .collect();
     FormField {
         change: "Statements",
@@ -410,7 +422,11 @@ pub(crate) fn statement_field(property: &'static Property, statements: &[Stateme
         label_key: "",
         input: FormInput::Rows {
             rows,
-            blank: cells(&columns, &StatementRow::default()),
+            blank: cells(
+                &columns,
+                &StatementRow::default(),
+                &detail_cell(entity, property, &StatementRow::default()),
+            ),
         },
         property: property.name,
         ontology_label: property.label,
@@ -476,7 +492,8 @@ fn columns_of(property: &Property, stored: &[&Value]) -> Vec<FormColumn> {
     }
     columns.push(column("text", "edit-column-label", ColumnKind::Text));
     columns.push(column("iri", "edit-column-iri", ColumnKind::Text));
-    // A nested resource is a group: its own statements, one per line (item 26).
+    // A nested resource is a group: its own statements, one named line each
+    // (editing.md, item 57).
     columns.push(column(
         "details",
         "edit-column-details",
@@ -486,7 +503,7 @@ fn columns_of(property: &Property, stored: &[&Value]) -> Vec<FormColumn> {
     columns
 }
 
-fn cells(columns: &[FormColumn], row: &StatementRow) -> Vec<FormCell> {
+fn cells(columns: &[FormColumn], row: &StatementRow, details: &DetailCell) -> Vec<FormCell> {
     columns
         .iter()
         .map(|column| {
@@ -495,12 +512,16 @@ fn cells(columns: &[FormColumn], row: &StatementRow) -> Vec<FormCell> {
                 "language" => &row.language,
                 "concept" => &row.concept,
                 "iri" => &row.iri,
-                "details" => &row.details,
                 _ => &row.kept,
             };
             FormCell {
                 column: column.clone(),
                 value: value.clone().unwrap_or_default(),
+                details: if column.name == "details" {
+                    details.clone()
+                } else {
+                    DetailCell::default()
+                },
             }
         })
         .collect()
@@ -571,7 +592,7 @@ mod tests {
                 code: "txt".to_owned(),
             },
         }];
-        let field = statement_field(property, &statements);
+        let field = statement_field(Entity::Work, property, &statements);
         let FormInput::Rows { rows, blank } = field.input else {
             panic!("rows")
         };
