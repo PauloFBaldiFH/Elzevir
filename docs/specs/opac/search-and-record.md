@@ -10,7 +10,10 @@ Shows search in the header, noticeboard, the 12 newest Instances visible in OPAC
 
 ### Search: `GET /search?q=&page=`
 
-1. Trim text and truncate to **256 characters**. Ignore the rest. Empty text displays the page without a list.
+In the Catalog scope the search also reads the advanced search's rows, filters, year range and sort, and shows them as chips above the results ([advanced search](../catalog/advanced-search.md), items 35 to 37).
+
+
+1. Trim text and truncate to **256 characters**. Ignore the rest. Empty text with nothing else asked displays the page without a list.
 2. **20 results per page.** `page` ranges from 1 to **500**. Anything below 1 becomes 1, above 500 becomes 500, and nonnumeric becomes 1. The limit prevents a crafted URL from making the index skip millions of documents.
 3. Each result shows title, main author, date, content and carrier with icon, call number, and availability, laid out as in item 16. The first four are stored in the index and require no SQLite query ([search](../catalog/search.md), item 4).
 4. **Availability for the whole page comes from a single SQLite query.** `CatalogReader::item_statuses` reads the status of all items of the page's Instances. An item is available if it is neither not for loan, damaged, lost, withdrawn, nor restricted, and is neither checked out, in transit, nor on the hold shelf (`ItemState::is_available`). The row says "N of M available," "No items available," or "No items."

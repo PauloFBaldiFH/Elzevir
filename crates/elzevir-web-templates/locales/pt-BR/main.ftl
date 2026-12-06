@@ -319,6 +319,7 @@ staff-home-administration = Administração
 staff-home-logout = Sair
 opac-results-title = Resultados da busca
 opac-results-none = Nenhum resultado para “{ $query }”.
+opac-results-none-asked = Nada corresponde a esta busca.
 opac-results-pages = Páginas de resultados
 opac-results-previous = Anterior
 opac-results-next = Próxima

@@ -127,10 +127,18 @@ fn written_years(years: Option<YearRange>) -> Vec<(&'static str, String)> {
         .collect()
 }
 
+/// The staff catalog listing, where the staff's searches go.
+pub(crate) const STAFF_LISTING: &str = "/equipe/acervo";
+
+/// The OPAC's search (docs/specs/catalog/advanced-search.md, item 35).
+pub(crate) const OPAC_SEARCH: &str = "/search";
+
 /// What a listing asks: the search box's text, the advanced rows, the filters and the
 /// range (docs/specs/catalog/advanced-search.md, items 5 and 6).
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Asked<'a> {
+    /// The address of the search: [`STAFF_LISTING`] or [`OPAC_SEARCH`].
+    pub(crate) path: &'static str,
     /// The search box's text, `q` (row 1's text).
     pub(crate) query: &'a str,
     /// The rows: row 1's field and mode, and rows 2 on.
@@ -166,9 +174,9 @@ impl Asked<'_> {
             .collect()
     }
 
-    /// The listing address.
+    /// The search's address, with every parameter.
     pub(crate) fn url(&self) -> String {
-        let mut url = format!("/equipe/acervo?q={}", url_encode(self.query));
+        let mut url = format!("{}?q={}", self.path, url_encode(self.query));
         for (name, value) in self.kept() {
             url.push('&');
             url.push_str(&name);
@@ -302,36 +310,13 @@ pub(crate) fn strip(
 ) -> FacetStrip {
     let filters = asked.filters;
     let panel = advanced_panel::panel(asked, &counts, open, t, codes);
-    let mut active = row_chips(asked, t);
     // The deposit filter is the Repository scope, shown by its segmented buttons rather than
     // as a chip, and kept when the other filters are cleared (deposit.md, stage 5, item 15).
     let (deposit, others): (Vec<Filter>, Vec<Filter>) = filters
         .iter()
         .cloned()
         .partition(|filter| filter.facet == Facet::Deposit);
-    active.extend(others.iter().map(|filter| {
-        let rest: Vec<Filter> = filters.iter().filter(|f| *f != filter).cloned().collect();
-        ActiveFilter {
-            facet_key: title_key(filter.facet),
-            label: label(filter.facet, &filter.value, t, codes),
-            remove_url: Asked {
-                filters: &rest,
-                ..asked
-            }
-            .url(),
-        }
-    }));
-    if let Some(range) = asked.years {
-        active.push(ActiveFilter {
-            facet_key: "facet-years",
-            label: years_label(range, t),
-            remove_url: Asked {
-                years: None,
-                ..asked
-            }
-            .url(),
-        });
-    }
+    let active = chips(asked, &others, t, codes);
     let full = filters.len() >= elzevir_app::search::MAX_FILTERS;
     let menus = counts
         .facets
@@ -384,6 +369,46 @@ pub(crate) fn strip(
         deposits,
         ..FacetStrip::default()
     }
+}
+
+/// A chip for each row the box does not show, each filter of `shown` and the range, each
+/// with the address that drops it (advanced-search.md, items 15 and 37).
+pub(crate) fn chips(
+    asked: Asked<'_>,
+    shown: &[Filter],
+    t: &I18n,
+    codes: &CodeLists,
+) -> Vec<ActiveFilter> {
+    let mut active = row_chips(asked, t);
+    active.extend(shown.iter().map(|filter| {
+        let rest: Vec<Filter> = asked
+            .filters
+            .iter()
+            .filter(|f| *f != filter)
+            .cloned()
+            .collect();
+        ActiveFilter {
+            facet_key: title_key(filter.facet),
+            label: label(filter.facet, &filter.value, t, codes),
+            remove_url: Asked {
+                filters: &rest,
+                ..asked
+            }
+            .url(),
+        }
+    }));
+    if let Some(range) = asked.years {
+        active.push(ActiveFilter {
+            facet_key: "facet-years",
+            label: years_label(range, t),
+            remove_url: Asked {
+                years: None,
+                ..asked
+            }
+            .url(),
+        });
+    }
+    active
 }
 
 /// The deposit states as segmented buttons when a deposit filter is in force: every
@@ -525,6 +550,7 @@ mod tests {
         years: Option<YearRange>,
     ) -> Asked<'a> {
         Asked {
+            path: STAFF_LISTING,
             query,
             rows,
             filters,
@@ -638,6 +664,15 @@ mod tests {
         assert_eq!(
             asked("dom casmurro", &Rows::default(), &filters[..1], None).url(),
             "/equipe/acervo?q=dom%20casmurro&f=language%3Apor"
+        );
+        // The OPAC's search keeps the same parameters at its own address (item 35).
+        assert_eq!(
+            Asked {
+                path: OPAC_SEARCH,
+                ..asked("dom casmurro", &Rows::default(), &filters[..1], None)
+            }
+            .url(),
+            "/search?q=dom%20casmurro&f=language%3Apor"
         );
     }
 
