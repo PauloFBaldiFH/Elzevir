@@ -9,6 +9,7 @@ use elzevir_web_templates::I18n;
 use jiff::tz::TimeZone;
 
 use crate::patrons::shown;
+use crate::print_notices::{notice_kind, values_of};
 
 /// The built-in short text of a notice in the language of `t`: one line, with the branch's
 /// name first.
@@ -35,29 +36,18 @@ pub fn short_notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone)
         _ => item.title.clone(),
     };
     let items = notice.items.iter().map(item).collect::<Vec<_>>().join("; ");
-    let (kind, until) = match notice.about {
-        NoticeAbout::Overdue(level) => (NoticeTextKind::Overdue(level), None),
-        NoticeAbout::HoldWaiting(until) => (NoticeTextKind::Hold, Some(shown(t, until))),
-        NoticeAbout::Advance => (NoticeTextKind::Advance, None),
-        NoticeAbout::Due => (NoticeTextKind::Due, None),
-        NoticeAbout::AutoRenewal => (NoticeTextKind::AutoRenewal, None),
-        NoticeAbout::Checkout => (NoticeTextKind::Checkout, None),
-        NoticeAbout::Checkin => (NoticeTextKind::Checkin, None),
-    };
+    let kind = notice_kind(&notice.about);
     // The library's short text, which the queue gives in the body (item 23).
     let text = notice
         .text
         .as_ref()
         .map_or_else(|| built_in_short_text(t, kind), |text| text.body.clone());
-    fill(
-        &text,
-        &[
-            ("name", notice.name.as_str()),
-            ("library", notice.library.as_str()),
-            ("items", items.as_str()),
-            ("date", until.as_deref().unwrap_or_default()),
-        ],
-    )
+    let filled = values_of(t, notice, &items);
+    let values = filled
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect::<Vec<_>>();
+    fill(&text, &values)
 }
 
 /// The built-in short text of `kind` in the language of `t`, with its placeholders, which a
@@ -72,6 +62,16 @@ pub(crate) fn built_in_short_text(t: &I18n, kind: NoticeTextKind) -> String {
         NoticeTextKind::AutoRenewal => "notice-mobile-renewal",
         NoticeTextKind::Checkout => "notice-mobile-checkout",
         NoticeTextKind::Checkin => "notice-mobile-checkin",
+        NoticeTextKind::Suggestion(decision) => {
+            return t.get_texts(
+                &format!("notice-mobile-suggestion-{}", decision.as_str()),
+                &[
+                    ("library", "{library}"),
+                    ("title", "{title}"),
+                    ("reason", "{reason}"),
+                ],
+            );
+        }
     };
     t.get_texts(
         key,
@@ -198,6 +198,53 @@ mod tests {
         assert_eq!(
             built_in_short_text(&I18n::english().unwrap(), NoticeTextKind::Hold),
             "{library}: your hold {items} is waiting for you until {date}."
+        );
+    }
+
+    #[test]
+    fn a_decision_on_a_suggestion_names_the_title_and_the_reason() {
+        use elzevir_app::notices::SuggestionAbout;
+        use elzevir_domain::suggestion::SuggestionDecision;
+        let zone = TimeZone::get("America/Sao_Paulo").unwrap();
+        let english = I18n::english().unwrap();
+        let decided = |decision, author: Option<&str>, reason: Option<&str>| {
+            notice(
+                NoticeAbout::Suggestion(SuggestionAbout {
+                    decision,
+                    title: "Rios do interior".to_owned(),
+                    author: author.map(str::to_owned),
+                    reason: reason.map(str::to_owned),
+                }),
+                Vec::new(),
+            )
+        };
+        let rejected = decided(SuggestionDecision::Rejected, None, Some("Out of print"));
+        assert_eq!(
+            short_notice_text(&english, &rejected, &zone),
+            "Central: your suggestion Rios do interior was declined. Reason: Out of print"
+        );
+        let (subject, body) = crate::notice_text(&english, &rejected, &zone);
+        assert_eq!(subject, "Your purchase suggestion was declined");
+        assert!(body.starts_with("Dear Ana Silva,"), "{body}");
+        assert!(
+            body.contains("Rios do interior\nAuthor: not given"),
+            "{body}"
+        );
+        assert!(body.contains("Reason: Out of print"), "{body}");
+        assert!(body.ends_with("Central"), "{body}");
+        let accepted = decided(SuggestionDecision::Accepted, Some("Clara Mendes"), None);
+        let (_, body) = crate::notice_text(&english, &accepted, &zone);
+        assert!(body.contains("Author: Clara Mendes"), "{body}");
+        assert!(!body.contains("Reason"), "{body}");
+        // The library's own text uses the same placeholders.
+        let mut own = decided(SuggestionDecision::Ordered, None, None);
+        own.text = Some(NoticeText {
+            subject: String::new(),
+            body: "{library}: {title} ({reason})".to_owned(),
+        });
+        assert_eq!(
+            short_notice_text(&english, &own, &zone),
+            "Central: Rios do interior (not given)"
         );
     }
 

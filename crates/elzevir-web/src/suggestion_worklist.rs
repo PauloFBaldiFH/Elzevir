@@ -27,7 +27,7 @@ use serde::Deserialize;
 use crate::circulation::{ok, refused};
 use crate::icons::content_badge;
 use crate::opac_suggestions::refusal_text;
-use crate::patrons::{full_name, shown, today};
+use crate::patrons::{full_name, shown};
 use crate::purchase_suggestions::open;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -380,7 +380,8 @@ pub(crate) async fn change(
     }
     let filters = posted.filters;
     let t = &state.inner.i18n;
-    let batch = match SuggestionBatch::checked(posted.ids, change, today(&state)) {
+    let batch = match SuggestionBatch::checked(posted.ids, change, crate::circulation::now(&state))
+    {
         Ok(batch) => batch,
         Err(refusal) => return refused_page(&state, &session, port, filters, refusal).await,
     };

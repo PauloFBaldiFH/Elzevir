@@ -8,7 +8,8 @@ use elzevir_app::suggestion_worklist::{
     StaffChange, SuggestionBatch, Worklist, WorklistPatron, WorklistQuery, WorklistRow,
 };
 use elzevir_domain::patron::PatronId;
-use elzevir_domain::suggestion::SuggestionStatus;
+use elzevir_domain::suggestion::{SuggestionStatus, notice_for};
+use jiff::Zoned;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, params};
@@ -50,7 +51,8 @@ fn statuses(
 
 /// Sets a status on the rows not already in it, recording the day and account as managed,
 /// and as accepted or rejected for those two; the reason and note go on every row given
-/// one (item 17).
+/// one (item 17). A row that changes to a decision queues the reader's notice, with the
+/// new reason (item 24).
 ///
 /// Koha: `suggestion/suggestion.pl`, `cud-update_status`, which records the days again on
 /// a row already in the status; the Elzevir keeps them (item 17).
@@ -59,10 +61,10 @@ fn set_status(
     actor: Option<i64>,
     rows: &[(SuggestionId, SuggestionStatus)],
     change: (SuggestionStatus, Option<&str>, Option<&str>),
-    today: Date,
+    at: &Zoned,
 ) -> rusqlite::Result<()> {
     let (status, reason, note) = change;
-    let day = today.to_string();
+    let day = at.date().to_string();
     let accepted = status == SuggestionStatus::Accepted;
     let rejected = status == SuggestionStatus::Rejected;
     for (id, current) in rows {
@@ -83,6 +85,9 @@ fn set_status(
              WHERE id = ?1",
             params![id.0, reason, note],
         )?;
+        if let Some(decision) = notice_for(*current, status) {
+            crate::suggestion_decisions::queue_decision_notice(connection, *id, decision, at)?;
+        }
     }
     Ok(())
 }
@@ -107,7 +112,7 @@ pub(crate) fn apply_batch(
                 return Err(refused(SuggestionRefusal::NotSetByStaff));
             }
             let change = (*status, reason.as_deref(), note.as_deref());
-            set_status(connection, tx.actor(), &rows, change, batch.today).map_err(storage)?;
+            set_status(connection, tx.actor(), &rows, change, &batch.at).map_err(storage)?;
         }
         StaffChange::Archive(archived) => {
             for (id, _) in &rows {

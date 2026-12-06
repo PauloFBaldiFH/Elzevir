@@ -365,6 +365,34 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
     );
 }
 
+/// Suggestions, item 24: migration 132 rebuilds the notices for the decision kinds and
+/// keeps every notice with its Items.
+#[test]
+fn migration_132_keeps_the_notices_and_their_items() {
+    let library = library();
+    let ana = library.patron("1", Some("ana@example.org"), BOTH);
+    library.item("0001");
+    library.lend("0001", ana, "2026-12-01");
+    let before = library.queued();
+    let Library { dir, store, .. } = library;
+    drop(store);
+    let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
+    connection
+        .execute_batch("DROP TABLE notice_suggestions; PRAGMA user_version = 131;")
+        .unwrap();
+    drop(connection);
+    let store = ElzevirStore::open(
+        &dir.path().join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let pending = store.pending_emails(10).unwrap();
+    assert_eq!(pending.len(), 1);
+    assert_eq!(pending[0].about, NoticeAbout::Checkout);
+    assert_eq!(pending[0].items.len(), before.len());
+}
+
 #[test]
 fn without_an_address_the_days_items_fail_in_one_notice() {
     let library = library();

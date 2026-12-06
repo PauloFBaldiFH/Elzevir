@@ -5,6 +5,7 @@
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use elzevir_domain::suggestion::SuggestionStatus;
+use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
@@ -55,8 +56,9 @@ pub struct SuggestionBatch {
     pub ids: Vec<SuggestionId>,
     /// What they take.
     pub change: StaffChange,
-    /// Today in the library time zone, the day a status change records.
-    pub today: Date,
+    /// Now in the library time zone: its day is the one a status change records, and the
+    /// moment the reader's notice is queued (item 24).
+    pub at: Zoned,
 }
 
 /// Trims an optional text and refuses one longer than `max` characters.
@@ -84,7 +86,7 @@ impl SuggestionBatch {
     pub fn checked(
         mut ids: Vec<SuggestionId>,
         change: StaffChange,
-        today: Date,
+        at: Zoned,
     ) -> Result<Self, SuggestionRefusal> {
         ids.sort_unstable();
         ids.dedup();
@@ -113,7 +115,7 @@ impl SuggestionBatch {
             }
             other => other,
         };
-        Ok(Self { ids, change, today })
+        Ok(Self { ids, change, at })
     }
 }
 
@@ -188,14 +190,17 @@ mod tests {
 
     #[test]
     fn a_batch_needs_rows_and_a_status_staff_may_set() {
-        let today = date(2026, 12, 6);
+        let today = date(2026, 12, 6)
+            .at(10, 0, 0, 0)
+            .to_zoned(jiff::tz::TimeZone::UTC)
+            .unwrap();
         assert_eq!(
-            SuggestionBatch::checked(Vec::new(), StaffChange::Delete, today),
+            SuggestionBatch::checked(Vec::new(), StaffChange::Delete, today.clone()),
             Err(SuggestionRefusal::NothingSelected)
         );
         let many = (1..=501).collect::<Vec<_>>();
         assert_eq!(
-            SuggestionBatch::checked(ids(&many), StaffChange::Delete, today),
+            SuggestionBatch::checked(ids(&many), StaffChange::Delete, today.clone()),
             Err(SuggestionRefusal::TooManySelected)
         );
         for status in [SuggestionStatus::Ordered, SuggestionStatus::Available] {
@@ -205,25 +210,30 @@ mod tests {
                 note: None,
             };
             assert_eq!(
-                SuggestionBatch::checked(ids(&[1]), change, today),
+                SuggestionBatch::checked(ids(&[1]), change, today.clone()),
                 Err(SuggestionRefusal::NotSetByStaff)
             );
         }
         let batch =
-            SuggestionBatch::checked(ids(&[3, 1, 3]), StaffChange::Archive(true), today).unwrap();
+            SuggestionBatch::checked(ids(&[3, 1, 3]), StaffChange::Archive(true), today.clone())
+                .unwrap();
         assert_eq!(batch.ids, ids(&[1, 3]));
     }
 
     #[test]
     fn the_reason_and_note_are_trimmed_and_bounded() {
-        let today = date(2026, 12, 6);
+        let today = date(2026, 12, 6)
+            .at(10, 0, 0, 0)
+            .to_zoned(jiff::tz::TimeZone::UTC)
+            .unwrap();
         let change = |reason: &str, note: &str| StaffChange::Status {
             status: SuggestionStatus::Rejected,
             reason: Some(reason.to_owned()),
             note: Some(note.to_owned()),
         };
         let batch =
-            SuggestionBatch::checked(ids(&[1]), change("  Out of print ", " "), today).unwrap();
+            SuggestionBatch::checked(ids(&[1]), change("  Out of print ", " "), today.clone())
+                .unwrap();
         assert_eq!(
             batch.change,
             StaffChange::Status {
@@ -233,11 +243,11 @@ mod tests {
             }
         );
         assert_eq!(
-            SuggestionBatch::checked(ids(&[1]), change(&"x".repeat(101), ""), today),
+            SuggestionBatch::checked(ids(&[1]), change(&"x".repeat(101), ""), today.clone()),
             Err(SuggestionRefusal::BadReasonName)
         );
         assert_eq!(
-            SuggestionBatch::checked(ids(&[1]), change("", &"x".repeat(2_001)), today),
+            SuggestionBatch::checked(ids(&[1]), change("", &"x".repeat(2_001)), today.clone()),
             Err(SuggestionRefusal::BadField(SuggestionField::Note))
         );
     }

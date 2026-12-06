@@ -12,6 +12,7 @@ use elzevir_app::notices::{NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, Pen
 use elzevir_domain::auto_renewal::{AutoRenewal, AutoRenewalRefusal};
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::{NoticeText, NoticeTextKind, fill};
+use elzevir_domain::suggestion::SuggestionDecision;
 use elzevir_web_templates::{I18n, PrintedNotice, StaffPrintNotices};
 use jiff::tz::TimeZone;
 use serde::Deserialize;
@@ -35,9 +36,10 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         | NoticeAbout::Due
         | NoticeAbout::AutoRenewal
         | NoticeAbout::Checkout => "notice-due-item",
-        NoticeAbout::Overdue(_) | NoticeAbout::HoldWaiting(_) | NoticeAbout::Checkin => {
-            "notice-overdue-item"
-        }
+        NoticeAbout::Overdue(_)
+        | NoticeAbout::HoldWaiting(_)
+        | NoticeAbout::Checkin
+        | NoticeAbout::Suggestion(_) => "notice-overdue-item",
     };
     let item_line = |item: &NoticeItem| match &item.due {
         Some(due) => {
@@ -65,26 +67,65 @@ pub fn notice_text(t: &I18n, notice: &PendingNotice, time_zone: &TimeZone) -> (S
         .map(item_line)
         .collect::<Vec<_>>()
         .join("\n");
-    let (kind, until) = match notice.about {
-        NoticeAbout::Overdue(level) => (NoticeTextKind::Overdue(level), None),
-        NoticeAbout::HoldWaiting(until) => (NoticeTextKind::Hold, Some(shown(t, until))),
-        NoticeAbout::Advance => (NoticeTextKind::Advance, None),
-        NoticeAbout::Due => (NoticeTextKind::Due, None),
-        NoticeAbout::AutoRenewal => (NoticeTextKind::AutoRenewal, None),
-        NoticeAbout::Checkout => (NoticeTextKind::Checkout, None),
-        NoticeAbout::Checkin => (NoticeTextKind::Checkin, None),
-    };
     let text = notice
         .text
         .clone()
-        .unwrap_or_else(|| built_in_text(t, kind));
-    let values = [
-        ("name", notice.name.as_str()),
-        ("library", notice.library.as_str()),
-        ("items", items.as_str()),
-        ("date", until.as_deref().unwrap_or_default()),
-    ];
+        .unwrap_or_else(|| built_in_text(t, notice_kind(&notice.about)));
+    let filled = values_of(t, notice, &items);
+    let values = filled
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect::<Vec<_>>();
     (fill(&text.subject, &values), fill(&text.body, &values))
+}
+
+/// The kind of text a notice takes.
+#[must_use]
+pub(crate) const fn notice_kind(about: &NoticeAbout) -> NoticeTextKind {
+    match about {
+        NoticeAbout::Overdue(level) => NoticeTextKind::Overdue(*level),
+        NoticeAbout::HoldWaiting(_) => NoticeTextKind::Hold,
+        NoticeAbout::Advance => NoticeTextKind::Advance,
+        NoticeAbout::Due => NoticeTextKind::Due,
+        NoticeAbout::AutoRenewal => NoticeTextKind::AutoRenewal,
+        NoticeAbout::Checkout => NoticeTextKind::Checkout,
+        NoticeAbout::Checkin => NoticeTextKind::Checkin,
+        NoticeAbout::Suggestion(about) => NoticeTextKind::Suggestion(about.decision),
+    }
+}
+
+/// The value of each placeholder of a notice, with `items` already written: a hold's last
+/// day, and a suggestion's title, author and reason, the last two said as not given when
+/// empty (docs/specs/acquisitions/suggestions.md, item 24).
+pub(crate) fn values_of(
+    t: &I18n,
+    notice: &PendingNotice,
+    items: &str,
+) -> Vec<(&'static str, String)> {
+    let mut values = vec![
+        ("name", notice.name.clone()),
+        ("library", notice.library.clone()),
+        ("items", items.to_owned()),
+    ];
+    match &notice.about {
+        NoticeAbout::HoldWaiting(until) => values.push(("date", shown(t, *until))),
+        NoticeAbout::Suggestion(about) => {
+            let given = |value: &Option<String>, missing: &str| {
+                value.clone().unwrap_or_else(|| t.get(missing))
+            };
+            values.push(("title", about.title.clone()));
+            values.push((
+                "author",
+                given(&about.author, "notice-suggestion-no-author"),
+            ));
+            values.push((
+                "reason",
+                given(&about.reason, "notice-suggestion-no-reason"),
+            ));
+        }
+        _ => values.push(("date", String::new())),
+    }
+    values
 }
 
 /// The line of an Item in a result notice, and the message of a refusal's reason
@@ -145,6 +186,9 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
         NoticeTextKind::AutoRenewal => ("notice-renewal-subject", "notice-renewal-body"),
         NoticeTextKind::Checkout => ("notice-checkout-subject", "notice-checkout-body"),
         NoticeTextKind::Checkin => ("notice-checkin-subject", "notice-checkin-body"),
+        NoticeTextKind::Suggestion(decision) => {
+            return built_in_suggestion_text(t, decision);
+        }
     };
     let placeholders =
         ["name", "library", "items", "date"].map(|name| (name, format!("{{{name}}}")));
@@ -155,6 +199,38 @@ pub(crate) fn built_in_text(t: &I18n, kind: NoticeTextKind) -> NoticeText {
     NoticeText {
         subject: t.get_with(subject_key, "library", "{library}"),
         body: t.get_texts(body_key, &values),
+    }
+}
+
+/// The built-in text of a decision on a purchase suggestion: the decision's subject and
+/// paragraph between the greeting, the suggestion and the signature (suggestions.md,
+/// item 24).
+fn built_in_suggestion_text(t: &I18n, decision: SuggestionDecision) -> NoticeText {
+    let placeholders =
+        ["name", "library", "title", "author", "reason"].map(|name| (name, format!("{{{name}}}")));
+    let values: Vec<(&str, &str)> = placeholders
+        .iter()
+        .map(|(name, value)| (*name, value.as_str()))
+        .collect();
+    let decided = t.get_texts(
+        &format!("notice-suggestion-{}-body", decision.as_str()),
+        &values,
+    );
+    NoticeText {
+        subject: t.get_texts(
+            &format!("notice-suggestion-{}-subject", decision.as_str()),
+            &values,
+        ),
+        body: t.get_texts(
+            "notice-suggestion-body",
+            &[
+                ("name", "{name}"),
+                ("library", "{library}"),
+                ("title", "{title}"),
+                ("author", "{author}"),
+                ("decision", &decided),
+            ],
+        ),
     }
 }
 

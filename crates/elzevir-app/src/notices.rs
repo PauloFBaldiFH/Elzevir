@@ -4,6 +4,7 @@
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::notice::NoticeLevel;
 use elzevir_domain::notice_text::NoticeText;
+use elzevir_domain::suggestion::SuggestionDecision;
 use jiff::Zoned;
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -45,8 +46,21 @@ pub struct NoticeItem {
     pub renewal: Option<AutoRenewal>,
 }
 
+/// The suggestion a decision notice is about, as it was when queued.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SuggestionAbout {
+    /// The decision.
+    pub decision: SuggestionDecision,
+    /// The suggested title.
+    pub title: String,
+    /// Its author, when the reader gave one.
+    pub author: Option<String>,
+    /// The staff's reason, when they gave one.
+    pub reason: Option<String>,
+}
+
 /// What a notice is about.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NoticeAbout {
     /// Items overdue, at this level.
     Overdue(NoticeLevel),
@@ -62,6 +76,9 @@ pub enum NoticeAbout {
     Checkout,
     /// Items checked in.
     Checkin,
+    /// The library's decision on a purchase suggestion
+    /// (docs/specs/acquisitions/suggestions.md, item 24).
+    Suggestion(SuggestionAbout),
 }
 
 /// A notice waiting to go out, by e-mail or on paper.

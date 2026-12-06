@@ -1254,6 +1254,10 @@ notices-text-renewal = Automatic renewal notice
 notices-text-hold = Hold waiting notice
 notices-text-checkout = Checkout notice
 notices-text-checkin = Check-in notice
+notices-text-suggestion-accepted = Purchase suggestion accepted
+notices-text-suggestion-rejected = Purchase suggestion declined
+notices-text-suggestion-ordered = Purchase suggestion ordered
+notices-text-suggestion-available = Purchase suggestion available
 notices-text-own = library text
 notices-text-built-in = built-in text
 notices-text-subject = Subject
@@ -1809,6 +1813,34 @@ notice-mobile-checkout = { $library }: you borrowed { $items }. Thank you for yo
 notice-mobile-checkin = { $library }: you returned { $items }. Thank you!
 notice-mobile-item-due = { $title } (due { $date })
 notice-mobile-not-renewed = { $title } (not renewed)
+notice-suggestion-body =
+    Dear { $name },
+
+    You suggested that the library acquire:
+
+    { $title }
+    Author: { $author }
+
+    { $decision }
+
+    { $library }
+notice-suggestion-accepted-subject = Your purchase suggestion was accepted
+notice-suggestion-accepted-body = The library accepted your suggestion. It will be ordered as soon as possible, and you will hear from us again when it is ordered and when it arrives.
+notice-suggestion-rejected-subject = Your purchase suggestion was declined
+notice-suggestion-rejected-body =
+    The library decided not to acquire it this time.
+
+    Reason: { $reason }
+notice-suggestion-ordered-subject = Your purchase suggestion was ordered
+notice-suggestion-ordered-body = The library ordered it. You will hear from us again when it is ready for loan.
+notice-suggestion-available-subject = Your purchase suggestion is available
+notice-suggestion-available-body = It is now part of the collection and ready for loan.
+notice-suggestion-no-author = not given
+notice-suggestion-no-reason = not given
+notice-mobile-suggestion-accepted = { $library }: your suggestion { $title } was accepted.
+notice-mobile-suggestion-rejected = { $library }: your suggestion { $title } was declined. Reason: { $reason }
+notice-mobile-suggestion-ordered = { $library }: your suggestion { $title } was ordered.
+notice-mobile-suggestion-available = { $library }: your suggestion { $title } is available for loan.
 due-notices-title = Notices about loans
 due-notices-hint = E-mails about loans and holds: loans due soon or today, the result of automatic renewals, a hold waiting for pickup, and each checkout and check-in. "One e-mail for all" sends a single e-mail for the day instead of one per loan or hold.
 due-notices-advance = E-mail before the due date
