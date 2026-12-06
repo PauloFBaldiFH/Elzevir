@@ -1,4 +1,4 @@
--- Undo migrations 118 (its columns go with their tables), 117 (with its permissions), 116, 115, 114 and 110 (`koha_keys` is dropped below), 113, 112 (`contents` is dropped below), 111, 109, 108 (with its permissions), 107, 106, 105, 104, 102, 101, 100, 99, 98, 97, 95, 92, 91 (data only), 90, 89, 88, 87, 85, 84, 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
+-- Undo migrations 120 (its columns go with their tables), 119 and 118 (`contents` is dropped below), 117 (with its permissions), 116, 115, 114 and 110 (`koha_keys` is dropped below), 113, 112 (`contents` is dropped below), 111, 109, 108 (with its permissions), 107, 106, 105, 104, 102, 101, 100, 99, 98, 97, 95, 92, 91 (data only), 90, 89, 88, 87, 85, 84, 83, 82 and 81 (their rebuilt tables are dropped below or rebuilt again), then 73, 72, 70, 69, 68, 67, 66, 65 and 64, then 63 and 62, for fixtures that reconstruct an older catalog schema.
 DROP TABLE serial_pattern_counters;
 DROP TABLE serial_patterns;
 DROP TABLE serial_frequencies;
@@ -9,6 +9,7 @@ DROP TABLE cover_lookups;
 DROP TABLE covers;
 DROP TABLE appearance;
 DROP TABLE content_images;
+DROP TABLE page_former_slugs;
 DROP TABLE contents;
 DELETE FROM staff_permissions WHERE permission = 'news_and_pages';
 DROP TABLE patron_detail_requests;

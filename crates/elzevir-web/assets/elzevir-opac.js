@@ -34,6 +34,42 @@ document.addEventListener("change", (event) => {
   box?.focus();
 });
 
+// "View" in the record's files block (deposit.md, stage 5, item 13): the file opens in a
+// panel over the record, a PDF in a frame for the browser's own viewer and an image as an
+// image. Esc closes the panel, as every dialog does. Without this script the link opens the
+// file in a new tab.
+document.addEventListener("click", (event) => {
+  "use strict";
+  const target = event.target instanceof Element ? event.target : null;
+  const dialog = document.getElementById("file-viewer");
+  if (!target || !(dialog instanceof HTMLDialogElement)) return;
+  if (target.closest("[data-viewer-close]")) {
+    dialog.close();
+    return;
+  }
+  const link = target.closest("a[data-viewer]");
+  if (!(link instanceof HTMLAnchorElement) || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  const body = dialog.querySelector(".file-viewer-body");
+  const title = dialog.querySelector("#file-viewer-title");
+  const download = dialog.querySelector(".file-viewer-download");
+  if (!body || !title || !download) return;
+  title.textContent = link.dataset.label ?? "";
+  download.setAttribute("href", link.dataset.download ?? link.href);
+  const shown = document.createElement(link.dataset.viewer === "image" ? "img" : "iframe");
+  shown.setAttribute("src", link.getAttribute("href") ?? link.href);
+  if (shown instanceof HTMLImageElement) shown.alt = link.dataset.label ?? "";
+  else shown.title = link.dataset.label ?? "";
+  body.replaceChildren(shown);
+  dialog.showModal();
+});
+// A closed panel lets go of the file, so a long PDF stops loading.
+document.addEventListener("close", (event) => {
+  "use strict";
+  if (event.target instanceof HTMLDialogElement && event.target.id === "file-viewer") {
+    event.target.querySelector(".file-viewer-body")?.replaceChildren();
+  }
+}, true);
 // Covers (covers.md, items 27 and 29): a picture lies on the cover's sketch or on the
 // drawn cover, which is hidden once the picture has loaded, so a narrow picture shows no
 // drawing at its sides. A picture that does not load is taken away: a sketch stays, now

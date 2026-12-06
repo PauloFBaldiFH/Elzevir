@@ -97,3 +97,55 @@ fn migration_108_gives_news_and_pages_to_whoever_administers() {
         [1]
     );
 }
+
+#[test]
+fn migrations_118_and_119_give_every_page_an_address_name() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 117, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO contents (id, kind, title, body, audience, published_on, updated_at)
+             VALUES (1, 'page', 'Horário de funcionamento', 'x', 'opac', NULL, 0),
+                    (2, 'news', 'Recesso', 'x', 'opac', '2026-12-01', 0),
+                    (3, 'page', 'Horário de funcionamento', 'x', 'both', NULL, 0),
+                    (4, 'page', '2026', 'x', 'staff', NULL, 0);",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 117, 119, false).unwrap();
+    let mut statement = connection
+        .prepare("SELECT id, slug FROM contents ORDER BY id")
+        .unwrap();
+    let slugs: Vec<(i64, Option<String>)> = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(
+        slugs,
+        [
+            (1, Some("horario-de-funcionamento".to_owned())),
+            (2, None),
+            (3, Some("horario-de-funcionamento-2".to_owned())),
+            (4, Some("page-4".to_owned())),
+        ]
+    );
+    // The rebuilt table refuses a page without a name, a news item with one, a name that
+    // breaks the rules and one another page has.
+    for refused in [
+        "INSERT INTO contents (kind, title, body, audience, updated_at) VALUES ('page', 'a', 'x', 'opac', 0)",
+        "INSERT INTO contents (kind, title, body, audience, published_on, updated_at, slug) VALUES ('news', 'a', 'x', 'opac', '2026-12-01', 0, 'a')",
+        "INSERT INTO contents (kind, title, body, audience, updated_at, slug) VALUES ('page', 'a', 'x', 'opac', 0, '123')",
+        "INSERT INTO contents (kind, title, body, audience, updated_at, slug) VALUES ('page', 'a', 'x', 'opac', 0, 'Horario')",
+        "INSERT INTO contents (kind, title, body, audience, updated_at, slug) VALUES ('page', 'a', 'x', 'opac', 0, 'a--b')",
+        "INSERT INTO contents (kind, title, body, audience, updated_at, slug) VALUES ('page', 'a', 'x', 'opac', 0, 'page-4')",
+    ] {
+        assert!(connection.execute(refused, []).is_err(), "{refused}");
+    }
+    connection
+        .execute(
+            "INSERT INTO page_former_slugs (slug, page_id) VALUES ('horario', 1)",
+            [],
+        )
+        .unwrap();
+}

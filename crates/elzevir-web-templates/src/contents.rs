@@ -11,6 +11,9 @@ use crate::I18n;
 pub struct ContentRow {
     /// Where its form opens.
     pub url: String,
+    /// Where readers find a page, as a path; `None` for news and blocks
+    /// (page-builder.md, item 8).
+    pub address: Option<String>,
     /// Its title.
     pub title: String,
     /// Fluent key of its audience, or of a block's place.
@@ -74,6 +77,11 @@ pub struct StaffContentForm<'a> {
     pub title: String,
     /// The Markdown text, as stored or typed.
     pub text: String,
+    /// A page's address name, as stored or typed; empty makes it from the title
+    /// (page-builder.md, item 1).
+    pub slug: String,
+    /// Where the page's address starts: `/page/`, or `/equipe/pagina/` for a staff page.
+    pub address_prefix: &'static str,
     /// The audiences, one chosen; for news and pages.
     pub audiences: Vec<ContentChoice>,
     /// The places, one chosen; for blocks.
