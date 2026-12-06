@@ -24,6 +24,7 @@ mod markdown;
 mod opac_account;
 mod patron_details;
 mod purchase_suggestions;
+mod staff_authority_duplicates;
 mod staff_authority_merge;
 mod staff_authority_unlink;
 mod staff_bar;
@@ -75,6 +76,9 @@ pub use purchase_suggestions::{
     StaffSuggestionForm, StaffSuggestionReasons, StaffSuggestions, SuggestionChoice,
     SuggestionDuplicate, SuggestionHolder, SuggestionInput, SuggestionInputKind, WorklistLine,
     WorklistReader, WorklistTab,
+};
+pub use staff_authority_duplicates::{
+    AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};

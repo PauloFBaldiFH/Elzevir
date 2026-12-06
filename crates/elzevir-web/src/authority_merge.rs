@@ -102,7 +102,7 @@ pub(crate) fn endpoint(authority: LinkedAuthority) -> String {
 }
 
 /// What a choice sends back: `bf:Agent/12` or `bf:Subject/12`.
-fn chosen(authority: LinkedAuthority) -> String {
+pub(crate) fn chosen(authority: LinkedAuthority) -> String {
     match authority {
         LinkedAuthority::Agent(id) => format!("bf:Agent/{}", id.0),
         LinkedAuthority::Subject(id) => format!("bf:Subject/{}", id.0),

@@ -90,6 +90,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // The serial frequencies and numbering patterns are the library's settings.
         // Purchase suggestions are readers' requests.
         // The availability notes are a working table, empty once each command commits.
+        // The pairs marked "Not the same" are a cataloger's decisions about the list of
+        // likely duplicates, not catalog data.
         // The capture confirmations record a reviewer's decisions, and the capture scope is a
         // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
@@ -109,7 +111,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links', 'cover_searches',
                             'capture_confirmations', 'capture_institution',
                             'serial_frequencies', 'serial_patterns', 'serial_pattern_counters',
-                            'suggestions', 'suggestion_reasons', 'availability_changes')
+                            'suggestions', 'suggestion_reasons', 'availability_changes',
+                            'authority_distinct')
          ORDER BY name",
     )?;
     statement

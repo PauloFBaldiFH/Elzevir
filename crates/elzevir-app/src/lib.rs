@@ -5,6 +5,7 @@ pub mod accounts;
 pub mod advanced_search;
 pub mod appearance;
 pub mod authorities;
+pub mod authority_duplicates;
 pub mod authority_merge;
 pub mod authority_sources;
 pub mod authority_unlink;

@@ -2564,7 +2564,8 @@ async function openMove(endpoint, destination, typed) {
 async function confirmMove(form) {
   const confirm = form.querySelector(".move-confirm");
   const problem = form.querySelector(".move-problem");
-  const token = document.querySelector(".catalog")?.dataset.csrf ?? "";
+  // The list of likely duplicates opens the merge dialog outside the catalog screen.
+  const token = document.querySelector(".catalog, .authority-duplicates")?.dataset.csrf ?? "";
   confirm.disabled = true;
   let response;
   try {
@@ -2643,7 +2644,8 @@ document.addEventListener("click", (event) => {
   const merge = target?.closest('[data-action="merge-authority"]');
   if (merge) {
     event.preventDefault();
-    openMove(merge.dataset.merge);
+    // The list of likely duplicates opens it with the most used authority chosen.
+    openMove(merge.dataset.merge, merge.dataset.choose);
     return;
   }
   const series = target?.closest('[data-action="hub-series"]');

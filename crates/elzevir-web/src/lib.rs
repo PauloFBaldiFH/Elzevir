@@ -11,6 +11,7 @@ mod api;
 mod appearance;
 mod assets;
 mod authorities;
+mod authority_duplicates;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
@@ -1194,6 +1195,10 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/assunto/{id}/fundir",
             get(authority_merge::subject_dialog).post(authority_merge::merge_subject),
+        )
+        .route(
+            "/equipe/acervo/autoridades/duplicadas",
+            get(authority_duplicates::list).post(authority_duplicates::mark_distinct),
         )
 }
 

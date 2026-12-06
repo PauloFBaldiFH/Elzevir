@@ -161,7 +161,7 @@ fn as_before(path: &Path, edited: bool) {
              ALTER TABLE subjects DROP COLUMN uncontrolled;
              CREATE UNIQUE INDEX subjects_identity
                ON subjects(kind, heading, coalesce(thesaurus, 0), subdivisions, identity);
-             DROP TABLE authority_merges; DROP TABLE subject_variants; DROP TABLE agent_variants;
+             DROP TABLE authority_distinct; DROP TABLE authority_merges; DROP TABLE subject_variants; DROP TABLE agent_variants;
              PRAGMA user_version = 125;",
         )
         .unwrap();
