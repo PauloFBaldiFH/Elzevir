@@ -84,6 +84,8 @@ fn view(id: i64, title: &str) -> InstanceView {
         original_languages: Vec::new(),
         contributors: vec![(AgentKind::Person, "Silva, Ana".to_owned())],
         subjects: Vec::new(),
+        contributor_variants: Vec::new(),
+        subject_variants: Vec::new(),
         identifiers: Vec::new(),
         notes: vec![
             (NoteKind::General, "Inclui índice.".to_owned()),

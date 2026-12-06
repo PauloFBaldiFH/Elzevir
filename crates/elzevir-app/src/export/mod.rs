@@ -18,6 +18,11 @@ use crate::catalog::{CatalogReadError, NewRecord};
 use crate::marc_mapping::{bibframe_to_marc, marc_to_bibframe};
 use crate::rdf::HeldItem;
 
+mod deposit;
+
+pub use deposit::{Addressed, deposit_of_page};
+use deposit::{DepositLocator, locator, place};
+
 /// One stored record, as the model holds it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredRecord {
@@ -69,6 +74,13 @@ pub trait RecordSource {
     ///
     /// When storage fails.
     fn deposit(&self, instance: InstanceId) -> Result<Option<ExportedDeposit>, CatalogReadError>;
+
+    /// The server's public address, such as `https://library.example`, that the MARC
+    /// exports write a deposit's `856` with (deposit.md, stage 5, item 26); `None`, the
+    /// default, writes none. [`Addressed`] gives a source one.
+    fn public_address(&self) -> Option<&str> {
+        None
+    }
 }
 
 /// A published deposit as the exports derive it at the boundary, never stored in the
@@ -198,7 +210,10 @@ pub fn export_marc21<W: Write, S: RecordSource>(
         after = Some(last.instance);
         for stored in batch {
             bytes.clear();
-            match to_marc(&stored.record, &options.limits, &mut bytes) {
+            let located = locator(source, stored.instance)?;
+            match to_marc(&stored.record, &options.limits, &mut bytes)
+                .and_then(|()| locate(&mut bytes, located.as_ref(), &options.limits))
+            {
                 Ok(()) => {
                     out.write_all(&bytes)?;
                     report.written = report.written.saturating_add(1);
@@ -288,11 +303,12 @@ pub fn export_record<S: RecordSource + ?Sized>(
     let Some(stored) = stored_record(source, instance)? else {
         return Ok(None);
     };
+    let located = locator(source, instance)?;
     let mut bytes = Vec::new();
     let mut xml = String::new();
     write_record(
         &stored.record,
-        format,
+        (format, located.as_ref()),
         limits,
         &mut bytes,
         &mut xml,
@@ -312,17 +328,21 @@ enum Layout {
     Collection,
 }
 
-/// `record` in `format`: ISO 2709 appended to `bytes`, MARCXML to `xml`.
+/// `record` in `format`, with its deposit's `856` when `located`: ISO 2709 appended to
+/// `bytes`, MARCXML to `xml`.
 fn write_record(
     record: &NewRecord,
-    format: RecordFormat,
+    (format, located): (RecordFormat, Option<&DepositLocator>),
     limits: &Limits,
     bytes: &mut Vec<u8>,
     xml: &mut String,
     layout: Layout,
 ) -> Result<(), ExportFailure> {
     if matches!(format, RecordFormat::Unimarc | RecordFormat::UnimarcXml) {
-        let unimarc = to_unimarc(record, limits)?;
+        let mut unimarc = to_unimarc(record, limits)?;
+        if let Some(located) = located {
+            place(&mut unimarc, located, true);
+        }
         return match (format, layout) {
             (RecordFormat::Unimarc, _) => unimarc.write_iso2709(bytes),
             (_, Layout::Document) => unimarc.write_unimarc_xml_document(xml),
@@ -333,11 +353,15 @@ fn write_record(
     let mut marc21 = Vec::new();
     to_marc(record, limits, &mut marc21)?;
     if format == RecordFormat::Marc21 {
+        locate(&mut marc21, located, limits)?;
         bytes.extend_from_slice(&marc21);
         return Ok(());
     }
-    let record =
+    let mut record =
         Record::from_ref(&RecordRef::parse(&marc21, limits).map_err(ExportFailure::Source)?);
+    if let Some(located) = located {
+        place(&mut record, located, false);
+    }
     match layout {
         Layout::Document => record.write_marcxml_document(xml),
         Layout::Collection => record.write_marcxml_collection_record(xml),
@@ -393,10 +417,15 @@ pub fn marc_record<S: RecordSource + ?Sized>(
     let Some(stored) = stored_record(source, instance)? else {
         return Ok(None);
     };
+    let located = locator(source, instance)?;
     let mut marc21 = Vec::new();
     to_marc(&stored.record, limits, &mut marc21)?;
     let record = RecordRef::parse(&marc21, limits).map_err(ExportFailure::Source)?;
-    Ok(Some(Record::from_ref(&record)))
+    let mut record = Record::from_ref(&record);
+    if let Some(located) = &located {
+        place(&mut record, located, false);
+    }
+    Ok(Some(record))
 }
 
 /// A selection of records written as one file (docs/specs/catalog/batch.md, items 7
@@ -432,12 +461,13 @@ pub fn export_selection<S: RecordSource + ?Sized>(
         let Some(stored) = stored_record(source, instance)? else {
             continue;
         };
+        let located = locator(source, instance)?;
         // A record that fails leaves nothing behind: each is written apart first.
         let mut bytes = Vec::new();
         let mut one = String::new();
         match write_record(
             &stored.record,
-            format,
+            (format, located.as_ref()),
             limits,
             &mut bytes,
             &mut one,
@@ -493,6 +523,23 @@ fn to_marc(record: &NewRecord, limits: &Limits, out: &mut Vec<u8>) -> Result<(),
     bibframe_to_marc(record, Some(&original))
         .write_iso2709(out)
         .map_err(ExportFailure::Write)
+}
+
+/// Rewrites the ISO 2709 `marc21` with its deposit's `856` when `located`; leaves the bytes
+/// as they are otherwise, so a record without a deposit keeps its stored bytes.
+fn locate(
+    marc21: &mut Vec<u8>,
+    located: Option<&DepositLocator>,
+    limits: &Limits,
+) -> Result<(), ExportFailure> {
+    let Some(located) = located else {
+        return Ok(());
+    };
+    let mut record =
+        Record::from_ref(&RecordRef::parse(marc21, limits).map_err(ExportFailure::Source)?);
+    place(&mut record, located, false);
+    marc21.clear();
+    record.write_iso2709(marc21).map_err(ExportFailure::Write)
 }
 
 /// Whether the model still says what `original` maps to.

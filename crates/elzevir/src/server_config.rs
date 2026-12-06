@@ -50,6 +50,9 @@ pub(crate) struct Settings {
     pub(crate) listen: SocketAddr,
     pub(crate) insecure_cookies: bool,
     pub(crate) iri_base: Option<String>,
+    /// The address readers reach the server at, which exports write a deposit's `856` with
+    /// (docs/specs/repository/deposit.md, item 26).
+    pub(crate) public_address: Option<String>,
 }
 
 #[derive(Default, Deserialize, Serialize)]
@@ -74,6 +77,9 @@ struct Server {
     listen: SocketAddr,
     insecure_cookies: bool,
     iri_base: Option<String>,
+    /// The address readers reach the server at, such as `https://library.example`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    public_address: Option<String>,
     /// Interface language; `--lang` overrides it, the system's applies without either.
     #[serde(skip_serializing_if = "Option::is_none")]
     lang: Option<String>,
@@ -86,6 +92,7 @@ impl Default for Server {
             listen: default_listen(),
             insecure_cookies: false,
             iri_base: None,
+            public_address: None,
             lang: None,
         }
     }
@@ -116,6 +123,10 @@ pub(crate) enum ConfigError {
     InvalidName,
     #[error("language must be en or pt-BR")]
     InvalidLanguage,
+    #[error(
+        "server.public_address must be an http:// or https:// address without a query, fragment or trailing slash"
+    )]
+    InvalidPublicAddress,
     #[error("cannot serialize initialization configuration")]
     Serialize,
 }
@@ -168,6 +179,7 @@ impl ServeArgs {
             listen: self.listen.unwrap_or(server.listen),
             insecure_cookies: self.insecure_cookies.unwrap_or(server.insecure_cookies),
             iri_base: self.iri_base.or(server.iri_base),
+            public_address: server.public_address,
         })
     }
 }
@@ -226,8 +238,34 @@ impl FileConfig {
         {
             return Err(ConfigError::EmptyDataDir);
         }
+        if self
+            .server
+            .public_address
+            .as_deref()
+            .is_some_and(|address| !valid_public_address(address))
+        {
+            return Err(ConfigError::InvalidPublicAddress);
+        }
         Ok(())
     }
+}
+
+/// Whether `address` is a web address the exports can put a path after: `http://` or
+/// `https://`, a host, an optional path, and no query, fragment, space or trailing `/`.
+pub(crate) fn valid_public_address(address: &str) -> bool {
+    let Some(rest) = address
+        .strip_prefix("https://")
+        .or_else(|| address.strip_prefix("http://"))
+    else {
+        return false;
+    };
+    let host = rest.split('/').next().unwrap_or_default();
+    address.len() <= 200
+        && !host.is_empty()
+        && !rest.ends_with('/')
+        && !rest
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || matches!(c, '?' | '#' | '@' | '\\'))
 }
 
 /// Languages of the interface, as `--lang` accepts them.
@@ -262,6 +300,7 @@ pub(crate) fn render_init(
             listen,
             insecure_cookies,
             iri_base: None,
+            public_address: None,
             lang: language.map(str::to_owned),
         },
     };
@@ -286,6 +325,7 @@ pub(crate) fn snapshot(settings: &Settings) -> Result<String, ConfigError> {
             listen: settings.listen,
             insecure_cookies: settings.insecure_cookies,
             iri_base: settings.iri_base.clone(),
+            public_address: settings.public_address.clone(),
             lang: Some(settings.lang.clone()),
         },
     })
@@ -431,6 +471,39 @@ mod tests {
             .resolve()
             .unwrap();
             assert_eq!(settings.iri_base.as_deref(), Some(expected));
+        }
+    }
+
+    #[test]
+    fn the_public_address_comes_from_the_file_and_must_be_a_bare_web_address() {
+        assert!(args().resolve().unwrap().public_address.is_none());
+        let directory = tempfile::tempdir().unwrap();
+        let path = directory.path().join("server.toml");
+        let resolve = |value: &str| {
+            std::fs::write(&path, format!("[server]\npublic_address = '{value}'")).unwrap();
+            ServeArgs {
+                config: Some(path.clone()),
+                ..args()
+            }
+            .resolve()
+        };
+        for good in ["https://library.example", "http://10.0.0.2:7390/catalog"] {
+            assert_eq!(resolve(good).unwrap().public_address.as_deref(), Some(good));
+        }
+        for bad in [
+            "library.example",
+            "ftp://library.example",
+            "https://",
+            "https://library.example/",
+            "https://library.example/?a=1",
+            "https://library.example/#top",
+            "https://user@library.example",
+            "https://library .example",
+        ] {
+            assert!(
+                matches!(resolve(bad), Err(ConfigError::InvalidPublicAddress)),
+                "{bad}"
+            );
         }
     }
 }

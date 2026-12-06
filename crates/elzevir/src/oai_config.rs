@@ -4,8 +4,7 @@
 
 use std::sync::Arc;
 
-use elzevir_app::oai::OaiSettings;
-use elzevir_store::ElzevirStore;
+use elzevir_app::oai::{OaiCatalog, OaiSettings};
 use elzevir_web::{OaiEvent, OaiRepository};
 use serde::Deserialize;
 
@@ -84,15 +83,15 @@ impl OaiSection {
     }
 }
 
-/// The repository of `settings` over `store`, logging as `instance`.
+/// The repository of `settings` over `catalog`, logging as `instance`.
 pub(crate) fn repository(
     settings: &OaiSettings,
-    store: &Arc<ElzevirStore>,
+    catalog: &Arc<dyn OaiCatalog>,
     instance: &str,
 ) -> OaiRepository {
     let instance = instance.to_owned();
     OaiRepository {
-        catalog: Arc::clone(store) as _,
+        catalog: Arc::clone(catalog),
         settings: Arc::new(settings.clone()),
         log: Arc::new(move |event: OaiEvent| logging::oai_request(&instance, &event)),
     }

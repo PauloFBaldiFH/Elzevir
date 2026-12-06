@@ -6,3 +6,4 @@ data_dir = "data-local"
 listen = "127.0.0.1:8080"
 insecure_cookies = false
 # iri_base = "https://catalog.example/bibframe"
+# public_address = "https://catalog.example"
