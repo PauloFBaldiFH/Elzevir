@@ -94,7 +94,7 @@ fn news(day: i8) -> ContentDates {
 fn a_content_is_kept_whole_read_in_order_and_audited() {
     let (_dir, store, db) = institution();
     let main = branch(&store, "Biblioteca Central");
-    let mut pinned = draft("Horário", ContentDates::Page);
+    let mut pinned = draft("Horário", ContentDates::listed_page());
     pinned.position = Some(Position::new(1).unwrap());
     pinned.audience = ContentAudience::Both;
     pinned.branch = Some(main);
@@ -130,7 +130,7 @@ fn an_edit_needs_the_version_it_read_and_a_removal_too() {
     let update = |row_version, title: &str| ContentCommand::Update {
         id,
         row_version,
-        draft: draft(title, ContentDates::Page),
+        draft: draft(title, ContentDates::listed_page()),
         slug: None,
         author: EDITOR,
         at: at(60),
@@ -142,7 +142,7 @@ fn an_edit_needs_the_version_it_read_and_a_removal_too() {
     let stored = store.content(id).unwrap().unwrap();
     assert_eq!(stored.row_version, 2);
     assert_eq!(stored.draft.title.as_str(), "Horário de verão");
-    assert_eq!(stored.draft.dates, ContentDates::Page);
+    assert_eq!(stored.draft.dates, ContentDates::listed_page());
     assert_eq!(stored.updated_at, at(60));
     assert_eq!(
         store.change(EDITOR, update(1, "Outro")),
@@ -164,14 +164,14 @@ fn an_edit_needs_the_version_it_read_and_a_removal_too() {
 #[test]
 fn an_unknown_branch_is_refused_and_a_used_branch_cannot_go() {
     let (_dir, store, db) = institution();
-    let mut elsewhere = draft("Horário", ContentDates::Page);
+    let mut elsewhere = draft("Horário", ContentDates::listed_page());
     elsewhere.branch = Some(BranchId(99));
     assert_eq!(
         create(&store, elsewhere),
         Err(ContentError::Refused(ContentRefusal::UnknownBranch))
     );
     let main = branch(&store, "Biblioteca Central");
-    let mut here = draft("Horário", ContentDates::Page);
+    let mut here = draft("Horário", ContentDates::listed_page());
     here.branch = Some(main);
     create(&store, here).unwrap();
     assert!(
@@ -186,14 +186,16 @@ fn the_institution_keeps_at_most_five_thousand_contents() {
     let room = i64::try_from(MAX_CONTENTS).unwrap() - 1;
     db.execute(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
-         INSERT INTO contents (kind, title, body, audience, updated_at, slug)
-         SELECT 'page', 'Página ' || i, 'x', 'opac', 0, 'pagina-' || i FROM n",
+         INSERT INTO contents (kind, title, body, audience, updated_at, slug, state, on_home,
+                               in_footer)
+         SELECT 'page', 'Página ' || i, 'x', 'opac', 0, 'pagina-' || i, 'published', 1, 0
+         FROM n",
         [room],
     )
     .unwrap();
-    create(&store, draft("Última", ContentDates::Page)).unwrap();
+    create(&store, draft("Última", ContentDates::listed_page())).unwrap();
     assert_eq!(
-        create(&store, draft("Demais", ContentDates::Page)),
+        create(&store, draft("Demais", ContentDates::listed_page())),
         Err(ContentError::Refused(ContentRefusal::Full))
     );
 }
@@ -251,7 +253,7 @@ fn each_reader_sees_its_audience_its_branch_and_what_is_published() {
     staff.audience = ContentAudience::Staff;
     staff.branch = Some(central);
     create(&store, staff).unwrap();
-    create(&store, draft("Regras", ContentDates::Page)).unwrap();
+    create(&store, draft("Regras", ContentDates::listed_page())).unwrap();
     let ended = ContentDates::news(date(2026, 11, 1), Some(date(2026, 11, 30))).unwrap();
     create(&store, draft("Novembro", ended)).unwrap();
 

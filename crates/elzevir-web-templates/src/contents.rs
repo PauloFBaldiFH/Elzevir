@@ -22,9 +22,10 @@ pub struct ContentRow {
     pub branch: Option<String>,
     /// Its position, if any.
     pub position: Option<u16>,
-    /// When a news item is shown, as one phrase; empty for a page.
+    /// When a news item or a page with a window is shown, as one phrase; empty
+    /// otherwise.
     pub period: String,
-    /// Fluent key of its status, and the class of its pill; `None` for a page.
+    /// Fluent key of its status, and the class of its pill; `None` for a block.
     pub status: Option<(&'static str, &'static str)>,
 }
 
@@ -90,12 +91,35 @@ pub struct StaffContentForm<'a> {
     pub branches: Vec<ContentChoice>,
     /// The position, as stored or typed.
     pub position: String,
-    /// The publication day (`YYYY-MM-DD`), for news.
+    /// The publication day (`YYYY-MM-DD`) of a news item, or a page's first day; a
+    /// page's may be empty.
     pub published: String,
-    /// The expiry day (`YYYY-MM-DD`), for news; may be empty.
+    /// The expiry day (`YYYY-MM-DD`) of a news item, or a page's last day; may be empty.
     pub expires: String,
+    /// What a page's form offers for its state (page-builder.md, item 3); `None` for
+    /// news and blocks.
+    pub page_state: Option<PageStateForm>,
+    /// Whether a page is ticked for its home's list.
+    pub on_home: bool,
+    /// Whether a page is ticked for the footer links.
+    pub in_footer: bool,
+    /// How the page reaches readers, as sentences (page-builder.md, item 9); empty for
+    /// news and blocks.
+    pub reach: Vec<String>,
     /// Why the last change was refused, as shown.
     pub refused: Option<String>,
+}
+
+/// A page's state in its form (page-builder.md, item 3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PageStateForm {
+    /// A new page or a draft: "Save draft" and "Publish".
+    Draft,
+    /// A published page: "Save", and "Return to draft", which posts here.
+    Published {
+        /// Where "Return to draft" posts.
+        unpublish: String,
+    },
 }
 
 /// The text as the reader will see it, for the form's preview.

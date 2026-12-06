@@ -55,7 +55,7 @@ pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
     ContentChoice, ContentPreview, ContentRow, NewsCard, OpacContentPage, OpacNewsList, PageLink,
-    ReadContent, StaffContentForm, StaffContentPage, StaffContents,
+    PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
@@ -170,6 +170,12 @@ pub struct I18n {
 pub struct SiteBlocks {
     /// The foot of every OPAC page.
     pub opac_footer: Vec<String>,
+    /// The pages linked from the foot of every OPAC page, on [`Self::day`]
+    /// (docs/specs/interface/page-builder.md, item 5).
+    pub opac_footer_links: Vec<PageLink>,
+    /// The library's calendar day (`YYYY-MM-DD`) the footer links were chosen for, since
+    /// a page's window opens and closes with the day.
+    pub day: String,
     /// The OPAC's patron sign-in panel.
     pub opac_sign_in: Vec<String>,
     /// The staff sign-in page.
@@ -286,6 +292,17 @@ impl I18n {
         self.site_blocks
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// The day the site blocks' footer links were chosen for (`YYYY-MM-DD`), without
+    /// copying the blocks.
+    #[must_use]
+    pub fn site_day(&self) -> String {
+        self.site_blocks
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .day
             .clone()
     }
 

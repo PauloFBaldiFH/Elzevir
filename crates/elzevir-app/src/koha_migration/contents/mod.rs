@@ -351,7 +351,7 @@ fn kind(
                 .map_err(|_| ContentLeftover::NeverShown)?;
             Ok((dates, audience))
         }
-        "pages" => Ok((ContentDates::Page, audience(row)?)),
+        "pages" => Ok((ContentDates::listed_page(), audience(row)?)),
         "html_customizations" => {
             let place = BlockPlace::from_koha(&row.location).ok_or(ContentLeftover::NoPlace)?;
             if !shown_on(row, today) {

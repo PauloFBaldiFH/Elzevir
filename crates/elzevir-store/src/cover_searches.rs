@@ -64,7 +64,7 @@ pub(crate) fn keep(
         {
             continue;
         }
-        let id = add(connection, instance, cover, *source, None, at)?;
+        let id = add(connection, instance, cover, source.clone(), None, at)?;
         settle(connection, instance, &[id]).map_err(StoreError::from)?;
         kept += 1;
     }

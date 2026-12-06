@@ -12,13 +12,14 @@ use elzevir_app::catalog::Named;
 use elzevir_app::contents::{
     BlockPlace, Content, ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError,
     ContentFieldError, ContentId, ContentKind, ContentLibrary, ContentRefusal, ContentStatus,
-    ContentText, ContentTitle, Position,
+    ContentText, ContentTitle, PageLinks, PageState, Position,
 };
 use elzevir_app::page_address::PageSlug;
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
-    ContentChoice, ContentPreview, ContentRow, I18n, StaffContentForm, StaffContents, markdown_html,
+    ContentChoice, ContentPreview, ContentRow, I18n, PageStateForm, StaffContentForm,
+    StaffContents, markdown_html,
 };
 use jiff::civil::Date;
 use serde::Deserialize;
@@ -70,6 +71,7 @@ const fn place_key(place: BlockPlace) -> &'static str {
 /// The Fluent key and pill class of a status.
 const fn status_key(status: ContentStatus) -> (&'static str, &'static str) {
     match status {
+        ContentStatus::Draft => ("contents-status-draft", "status-draft"),
         ContentStatus::Scheduled => ("contents-status-scheduled", "status-scheduled"),
         ContentStatus::Published => ("contents-status-published", "status-published"),
         ContentStatus::Expired => ("contents-status-expired", "status-expired"),
@@ -86,6 +88,7 @@ const fn field_key(error: ContentFieldError) -> &'static str {
         ContentFieldError::Position => "contents-error-position",
         ContentFieldError::ExpiresBeforePublished => "contents-error-expires",
         ContentFieldError::BlockBranch => "contents-error-block-branch",
+        ContentFieldError::FooterPage => "contents-error-footer",
         ContentFieldError::SlugTooLong => "contents-error-slug-long",
         ContentFieldError::SlugCharacters => "contents-error-slug-characters",
         ContentFieldError::SlugDigits => "contents-error-slug-digits",
@@ -119,16 +122,30 @@ async fn branches(state: &AppState) -> Vec<Named<BranchId>> {
 }
 
 fn row(t: &I18n, content: &Content, branches: &[Named<BranchId>], on: Date) -> ContentRow {
+    let status = Some(status_key(content.draft.dates.status(on)));
     let (period, status) = match content.draft.dates {
-        ContentDates::News { published, expires } => (
-            period(t, published, expires),
-            Some(status_key(content.draft.dates.status(on))),
+        ContentDates::News { published, expires } => (period(t, published, expires), status),
+        ContentDates::Page {
+            first: Some(first),
+            last,
+            ..
+        } => (period(t, first, last), status),
+        ContentDates::Page {
+            first: None,
+            last: Some(last),
+            ..
+        } => (
+            t.get_with("contents-period-until", "until", &shown(t, last)),
+            status,
         ),
-        ContentDates::Page | ContentDates::Block(_) => (String::new(), None),
+        ContentDates::Page { .. } => (String::new(), status),
+        ContentDates::Block(_) => (String::new(), None),
     };
     let audience_key = match content.draft.dates {
         ContentDates::Block(place) => place_key(place),
-        ContentDates::News { .. } | ContentDates::Page => audience_key(content.draft.audience),
+        ContentDates::News { .. } | ContentDates::Page { .. } => {
+            audience_key(content.draft.audience)
+        }
     };
     ContentRow {
         url: format!("/equipe/conteudo/{}", content.id.0),
@@ -195,6 +212,8 @@ pub(crate) async fn list(
     };
     let notice = match params.feito.as_deref() {
         Some("salvo") => Some(t.get("contents-saved")),
+        Some("publicado") => Some(t.get("contents-published")),
+        Some("rascunho") => Some(t.get("contents-unpublished")),
         Some("removido") => Some(t.get("contents-removed")),
         _ => None,
     };
@@ -235,6 +254,15 @@ pub(crate) struct ContentFields {
     expires: String,
     #[serde(default)]
     slug: String,
+    /// `publish` when "Publish" was pressed (page-builder.md, item 3).
+    #[serde(default)]
+    action: String,
+    /// `1` when the page is ticked for its home's list.
+    #[serde(default)]
+    on_home: String,
+    /// `1` when the page is ticked for the footer links.
+    #[serde(default)]
+    in_footer: String,
 }
 
 /// Why the typed fields are no content: a field's rule, or a day that is no date.
@@ -264,8 +292,12 @@ fn typed_slug(kind: ContentKind, fields: &ContentFields) -> Result<Option<PageSl
     }
 }
 
-/// The draft the fields describe for a content of `kind`.
-fn draft(kind: ContentKind, fields: &ContentFields) -> Result<ContentDraft, Typed> {
+/// The draft the fields describe for a content of `kind`; a page takes `state`.
+fn draft(
+    kind: ContentKind,
+    state: PageState,
+    fields: &ContentFields,
+) -> Result<ContentDraft, Typed> {
     let title = ContentTitle::new(&fields.title).map_err(Typed::Field)?;
     let text = ContentText::new(&fields.text).map_err(Typed::Field)?;
     let dates = match kind {
@@ -273,7 +305,16 @@ fn draft(kind: ContentKind, fields: &ContentFields) -> Result<ContentDraft, Type
             let published = typed_day(&fields.published)?.ok_or(Typed::Day)?;
             ContentDates::news(published, typed_day(&fields.expires)?).map_err(Typed::Field)?
         }
-        ContentKind::Page => ContentDates::Page,
+        ContentKind::Page => ContentDates::page(
+            state,
+            typed_day(&fields.published)?,
+            typed_day(&fields.expires)?,
+            PageLinks {
+                home: !fields.on_home.is_empty(),
+                footer: !fields.in_footer.is_empty(),
+            },
+        )
+        .map_err(Typed::Field)?,
         ContentKind::Block => {
             ContentDates::Block(BlockPlace::from_name(&fields.place).ok_or(Typed::Malformed)?)
         }
@@ -281,7 +322,7 @@ fn draft(kind: ContentKind, fields: &ContentFields) -> Result<ContentDraft, Type
     let audience = match dates {
         // A block has no audience field: its place decides it.
         ContentDates::Block(place) => place.audience(),
-        ContentDates::News { .. } | ContentDates::Page => {
+        ContentDates::News { .. } | ContentDates::Page { .. } => {
             ContentAudience::from_name(&fields.audience).ok_or(Typed::Malformed)?
         }
     };
@@ -292,6 +333,10 @@ fn draft(kind: ContentKind, fields: &ContentFields) -> Result<ContentDraft, Type
     if let ContentDates::Block(place) = dates {
         place.takes(branch.is_some()).map_err(Typed::Field)?;
     }
+    dates
+        .links()
+        .takes(audience, branch)
+        .map_err(Typed::Field)?;
     let position = match fields.position.trim() {
         "" => None,
         number => Some(
@@ -311,16 +356,74 @@ fn draft(kind: ContentKind, fields: &ContentFields) -> Result<ContentDraft, Type
     })
 }
 
-/// The form showing `fields` for a content of `kind`, stored as `id` or new.
+/// What a content's form is about: its kind, its number once stored, and a page's
+/// stored state (a new page is a draft).
+#[derive(Clone, Copy)]
+struct Subject {
+    kind: ContentKind,
+    id: Option<ContentId>,
+    state: PageState,
+}
+
+impl Subject {
+    fn of(content: &Content) -> Self {
+        let state = match content.draft.dates {
+            ContentDates::Page { state, .. } => state,
+            ContentDates::News { .. } | ContentDates::Block(_) => PageState::Draft,
+        };
+        Self {
+            kind: content.draft.dates.kind(),
+            id: Some(content.id),
+            state,
+        }
+    }
+
+    const fn new(kind: ContentKind) -> Self {
+        Self {
+            kind,
+            id: None,
+            state: PageState::Draft,
+        }
+    }
+}
+
+/// How a page reaches readers, as the form's sentences (page-builder.md, item 9).
+fn reach(t: &I18n, subject: Subject, fields: &ContentFields, prefix: &str) -> Vec<String> {
+    if subject.kind != ContentKind::Page {
+        return Vec::new();
+    }
+    if subject.state == PageState::Draft {
+        return vec![t.get("contents-reach-draft")];
+    }
+    let mut sentences = Vec::new();
+    let slug = fields.slug.trim();
+    if !slug.is_empty() {
+        let address = format!("{prefix}{slug}");
+        sentences.push(t.get_with("contents-reach-address", "address", &address));
+    }
+    let (home, footer) = (!fields.on_home.is_empty(), !fields.in_footer.is_empty());
+    if home {
+        sentences.push(t.get("contents-reach-home"));
+    }
+    if footer {
+        sentences.push(t.get("contents-reach-footer"));
+    }
+    if !home && !footer {
+        sentences.push(t.get("contents-reach-standalone"));
+    }
+    sentences
+}
+
+/// The form showing `fields` for `subject`.
 async fn form(
     state: &AppState,
     session: &ActiveSession,
-    kind: ContentKind,
-    id: Option<ContentId>,
+    subject: Subject,
     fields: ContentFields,
     refused: Option<String>,
     status: StatusCode,
 ) -> Response {
+    let Subject { kind, id, .. } = subject;
     let branches = branches(state).await;
     let t = &state.inner.i18n;
     let chosen_branch = fields.branch.trim().to_owned();
@@ -341,6 +444,11 @@ async fn form(
         (ContentKind::Page, true) => "contents-edit-page-title",
         (ContentKind::Block, false) => "contents-new-block-title",
         (ContentKind::Block, true) => "contents-edit-block-title",
+    };
+    let address_prefix = if fields.audience == ContentAudience::Staff.as_str() {
+        "/equipe/pagina/"
+    } else {
+        "/page/"
     };
     let page = StaffContentForm {
         t,
@@ -370,11 +478,16 @@ async fn form(
             })
             .collect(),
         branches: branch_choices,
-        address_prefix: if fields.audience == ContentAudience::Staff.as_str() {
-            "/equipe/pagina/"
-        } else {
-            "/page/"
-        },
+        address_prefix,
+        page_state: (kind == ContentKind::Page).then(|| match (subject.state, id) {
+            (PageState::Published, Some(id)) => PageStateForm::Published {
+                unpublish: format!("/equipe/conteudo/{}/estado", id.0),
+            },
+            (PageState::Published | PageState::Draft, _) => PageStateForm::Draft,
+        }),
+        on_home: !fields.on_home.is_empty(),
+        in_footer: !fields.in_footer.is_empty(),
+        reach: reach(t, subject, &fields, address_prefix),
         title: fields.title,
         text: fields.text,
         slug: fields.slug,
@@ -406,27 +519,50 @@ pub(crate) async fn new_form(
     let Some(kind) = ContentKind::from_name(&params.kind) else {
         return (StatusCode::BAD_REQUEST, "unknown kind").into_response();
     };
+    // A news item starts today; a page starts with no window, in its home's list, as
+    // every page did before (page-builder.md, items 4 and 5).
+    let page = kind == ContentKind::Page;
     let fields = ContentFields {
         audience: ContentAudience::Opac.as_str().to_owned(),
         place: BlockPlace::OpacHome.as_str().to_owned(),
-        published: today(&state).to_string(),
+        published: if page {
+            String::new()
+        } else {
+            today(&state).to_string()
+        },
+        on_home: if page { "1".to_owned() } else { String::new() },
         ..ContentFields::default()
     };
-    form(&state, &session, kind, None, fields, None, StatusCode::OK).await
+    form(
+        &state,
+        &session,
+        Subject::new(kind),
+        fields,
+        None,
+        StatusCode::OK,
+    )
+    .await
 }
 
 /// The stored content as the form's fields.
 fn fields_of(content: &Content) -> ContentFields {
+    let day = |day: Option<Date>| day.map(|day| day.to_string()).unwrap_or_default();
     let (published, expires) = match content.draft.dates {
-        ContentDates::News { published, expires } => (
-            published.to_string(),
-            expires.map(|day| day.to_string()).unwrap_or_default(),
-        ),
-        ContentDates::Page | ContentDates::Block(_) => (String::new(), String::new()),
+        ContentDates::News { published, expires } => (published.to_string(), day(expires)),
+        ContentDates::Page { first, last, .. } => (day(first), day(last)),
+        ContentDates::Block(_) => (String::new(), String::new()),
     };
     let place = match content.draft.dates {
         ContentDates::Block(place) => place,
-        ContentDates::News { .. } | ContentDates::Page => BlockPlace::OpacHome,
+        ContentDates::News { .. } | ContentDates::Page { .. } => BlockPlace::OpacHome,
+    };
+    let links = content.draft.dates.links();
+    let ticked = |ticked: bool| {
+        if ticked {
+            "1".to_owned()
+        } else {
+            String::new()
+        }
     };
     ContentFields {
         csrf: String::new(),
@@ -453,6 +589,9 @@ fn fields_of(content: &Content) -> ContentFields {
             .as_ref()
             .map(|slug| slug.as_str().to_owned())
             .unwrap_or_default(),
+        action: String::new(),
+        on_home: ticked(links.home),
+        in_footer: ticked(links.footer),
     }
 }
 
@@ -480,13 +619,11 @@ pub(crate) async fn edit_form(
         Ok(content) => content,
         Err(response) => return *response,
     };
-    let kind = content.draft.dates.kind();
     let fields = fields_of(&content);
     form(
         &state,
         &session,
-        kind,
-        Some(content.id),
+        Subject::of(&content),
         fields,
         None,
         StatusCode::OK,
@@ -527,28 +664,38 @@ async fn save(
         return StatusCode::FORBIDDEN.into_response();
     }
     // A stored content keeps its kind, whatever the form says.
-    let (kind, was) = match id {
+    let subject = match id {
         Some(id) => match stored(&contents, id).await {
-            Ok(content) => (content.draft.dates.kind(), Some(content.id)),
+            Ok(content) => Subject::of(&content),
             Err(response) => return *response,
         },
         None => match ContentKind::from_name(&fields.kind) {
-            Some(kind) => (kind, None),
+            Some(kind) => Subject::new(kind),
             None => return (StatusCode::BAD_REQUEST, "unknown kind").into_response(),
         },
     };
+    let Subject { kind, id: was, .. } = subject;
+    // "Publish" publishes; "Save" keeps the page's state, and a new page is a draft
+    // (page-builder.md, item 3).
+    let publish = kind == ContentKind::Page && fields.action == "publish";
+    let page_state = if publish {
+        PageState::Published
+    } else {
+        subject.state
+    };
     let t = &state.inner.i18n;
-    let draft = match draft(kind, &fields).and_then(|draft| Ok((draft, typed_slug(kind, &fields)?)))
+    let draft = match draft(kind, page_state, &fields)
+        .and_then(|draft| Ok((draft, typed_slug(kind, &fields)?)))
     {
         Ok(draft) => draft,
         Err(Typed::Malformed) => return (StatusCode::BAD_REQUEST, "bad form").into_response(),
         Err(Typed::Day) => {
             let refused = Some(t.get("contents-error-date"));
-            return form(&state, &session, kind, was, fields, refused, UNPROCESSABLE).await;
+            return form(&state, &session, subject, fields, refused, UNPROCESSABLE).await;
         }
         Err(Typed::Field(error)) => {
             let refused = Some(t.get(field_key(error)));
-            return form(&state, &session, kind, was, fields, refused, UNPROCESSABLE).await;
+            return form(&state, &session, subject, fields, refused, UNPROCESSABLE).await;
         }
     };
     let author = session.identity.id;
@@ -571,6 +718,7 @@ async fn save(
         },
     };
     match apply(&state, &contents, &session, command).await {
+        Ok(()) if publish => Redirect::to("/equipe/conteudo?feito=publicado").into_response(),
         Ok(()) => Redirect::to("/equipe/conteudo?feito=salvo").into_response(),
         Err(ContentError::Refused(ContentRefusal::NotFound)) => {
             StatusCode::NOT_FOUND.into_response()
@@ -585,7 +733,7 @@ async fn save(
                 fields.row_version = content.row_version;
             }
             let refused = Some(t.get(refusal_key(refusal)));
-            form(&state, &session, kind, was, fields, refused, UNPROCESSABLE).await
+            form(&state, &session, subject, fields, refused, UNPROCESSABLE).await
         }
         Err(ContentError::Busy | ContentError::Unavailable(_)) => {
             StatusCode::SERVICE_UNAVAILABLE.into_response()
@@ -623,6 +771,58 @@ pub(crate) async fn remove(
     };
     match apply(&state, &contents, &session, command).await {
         Ok(()) => Redirect::to("/equipe/conteudo?feito=removido").into_response(),
+        Err(ContentError::Refused(ContentRefusal::NotFound)) => {
+            StatusCode::NOT_FOUND.into_response()
+        }
+        Err(ContentError::Refused(_)) => {
+            // Someone changed it meanwhile: the form shows what it says now.
+            Redirect::to(&format!("/equipe/conteudo/{id}")).into_response()
+        }
+        Err(ContentError::Busy | ContentError::Unavailable(_)) => {
+            StatusCode::SERVICE_UNAVAILABLE.into_response()
+        }
+    }
+}
+
+/// Fields of the "Return to draft" button.
+#[derive(Deserialize)]
+pub(crate) struct StateFields {
+    csrf: String,
+    #[serde(default)]
+    row_version: i64,
+    #[serde(default)]
+    state: String,
+}
+
+/// `POST /equipe/conteudo/{id}/estado`: publishes a page or returns it to draft, changing
+/// nothing else (page-builder.md, items 3 and 7).
+pub(crate) async fn set_state(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(fields): Form<StateFields>,
+) -> Response {
+    let (session, contents) = match open(&state, &headers) {
+        Ok(opened) => opened,
+        Err(response) => return *response,
+    };
+    if !tokens_match(&session.csrf, &fields.csrf) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let Some(page_state) = PageState::from_name(&fields.state) else {
+        return (StatusCode::BAD_REQUEST, "unknown state").into_response();
+    };
+    let command = ContentCommand::SetPageState {
+        id: ContentId(id),
+        row_version: fields.row_version,
+        state: page_state,
+    };
+    match apply(&state, &contents, &session, command).await {
+        Ok(()) => Redirect::to(match page_state {
+            PageState::Published => "/equipe/conteudo?feito=publicado",
+            PageState::Draft => "/equipe/conteudo?feito=rascunho",
+        })
+        .into_response(),
         Err(ContentError::Refused(ContentRefusal::NotFound)) => {
             StatusCode::NOT_FOUND.into_response()
         }
@@ -700,7 +900,9 @@ mod tests {
 
     #[test]
     fn a_news_item_needs_its_publication_day_and_a_page_has_none() {
-        let news = draft(ContentKind::News, &fields("news")).ok().unwrap();
+        let news = draft(ContentKind::News, PageState::Draft, &fields("news"))
+            .ok()
+            .unwrap();
         assert_eq!(news.title.as_str(), "Horário de fim de ano");
         assert_eq!(
             news.dates,
@@ -709,12 +911,31 @@ mod tests {
                 expires: None
             }
         );
-        let page = draft(ContentKind::Page, &fields("page")).ok().unwrap();
-        assert_eq!(page.dates, ContentDates::Page);
+        let page = draft(ContentKind::Page, PageState::Draft, &fields("page"))
+            .ok()
+            .unwrap();
+        // A page's window is optional: the publication field is its first day.
+        assert_eq!(
+            page.dates,
+            ContentDates::page(
+                PageState::Draft,
+                Some(jiff::civil::date(2026, 12, 5)),
+                None,
+                PageLinks::default()
+            )
+            .unwrap()
+        );
+        let mut open = fields("page");
+        open.published = String::new();
+        open.on_home = "1".to_owned();
+        let open = draft(ContentKind::Page, PageState::Published, &open)
+            .ok()
+            .unwrap();
+        assert_eq!(open.dates, ContentDates::listed_page());
         let mut undated = fields("news");
         undated.published = String::new();
         assert!(matches!(
-            draft(ContentKind::News, &undated),
+            draft(ContentKind::News, PageState::Draft, &undated),
             Err(Typed::Day)
         ));
     }
@@ -723,19 +944,21 @@ mod tests {
     fn a_block_takes_its_place_and_its_place_s_audience() {
         let mut fields = fields("block");
         fields.place = "staff_home".to_owned();
-        let block = draft(ContentKind::Block, &fields).ok().unwrap();
+        let block = draft(ContentKind::Block, PageState::Draft, &fields)
+            .ok()
+            .unwrap();
         assert_eq!(block.dates, ContentDates::Block(BlockPlace::StaffHome));
         assert_eq!(block.audience, ContentAudience::Staff);
         fields.place = "sidebar".to_owned();
         assert!(matches!(
-            draft(ContentKind::Block, &fields),
+            draft(ContentKind::Block, PageState::Draft, &fields),
             Err(Typed::Malformed)
         ));
         // The footer shows only blocks for every branch (appearance.md, item 11).
         fields.place = "opac_footer".to_owned();
         fields.branch = "3".to_owned();
         assert!(matches!(
-            draft(ContentKind::Block, &fields),
+            draft(ContentKind::Block, PageState::Draft, &fields),
             Err(Typed::Field(ContentFieldError::BlockBranch))
         ));
     }
@@ -745,29 +968,54 @@ mod tests {
         let mut early = fields("news");
         early.expires = "2026-12-04".to_owned();
         assert!(matches!(
-            draft(ContentKind::News, &early),
+            draft(ContentKind::News, PageState::Draft, &early),
             Err(Typed::Field(ContentFieldError::ExpiresBeforePublished))
         ));
         let mut position = fields("page");
         position.position = "0".to_owned();
         assert!(matches!(
-            draft(ContentKind::Page, &position),
+            draft(ContentKind::Page, PageState::Draft, &position),
             Err(Typed::Field(ContentFieldError::Position))
         ));
         position.position = "dez".to_owned();
         assert!(matches!(
-            draft(ContentKind::Page, &position),
+            draft(ContentKind::Page, PageState::Draft, &position),
             Err(Typed::Field(ContentFieldError::Position))
         ));
         let mut audience = fields("page");
         audience.audience = "slip".to_owned();
         assert!(matches!(
-            draft(ContentKind::Page, &audience),
+            draft(ContentKind::Page, PageState::Draft, &audience),
             Err(Typed::Malformed)
+        ));
+        let mut window = fields("page");
+        window.expires = "2026-12-04".to_owned();
+        assert!(matches!(
+            draft(ContentKind::Page, PageState::Draft, &window),
+            Err(Typed::Field(ContentFieldError::ExpiresBeforePublished))
+        ));
+        // The footer links take only an OPAC page for every branch
+        // (page-builder.md, item 5).
+        let mut footer = fields("page");
+        footer.in_footer = "1".to_owned();
+        assert!(draft(ContentKind::Page, PageState::Draft, &footer).is_ok());
+        footer.audience = "staff".to_owned();
+        assert!(matches!(
+            draft(ContentKind::Page, PageState::Draft, &footer),
+            Err(Typed::Field(ContentFieldError::FooterPage))
+        ));
+        footer.audience = "both".to_owned();
+        footer.branch = "2".to_owned();
+        assert!(matches!(
+            draft(ContentKind::Page, PageState::Draft, &footer),
+            Err(Typed::Field(ContentFieldError::FooterPage))
         ));
         let mut day = fields("news");
         day.published = "05/12/2026".to_owned();
-        assert!(matches!(draft(ContentKind::News, &day), Err(Typed::Day)));
+        assert!(matches!(
+            draft(ContentKind::News, PageState::Draft, &day),
+            Err(Typed::Day)
+        ));
     }
 
     #[test]
@@ -777,6 +1025,7 @@ mod tests {
                 assert!(lang.has(audience_key(audience)));
             }
             for status in [
+                ContentStatus::Draft,
                 ContentStatus::Scheduled,
                 ContentStatus::Published,
                 ContentStatus::Expired,
@@ -792,6 +1041,7 @@ mod tests {
                 ContentFieldError::Position,
                 ContentFieldError::ExpiresBeforePublished,
                 ContentFieldError::BlockBranch,
+                ContentFieldError::FooterPage,
             ] {
                 assert!(lang.has(field_key(error)));
             }
@@ -806,6 +1056,28 @@ mod tests {
                 "contents-edit-block-title",
                 "contents-field-place",
                 "contents-place-hint",
+                "contents-period-until",
+                "contents-field-first-day",
+                "contents-field-last-day",
+                "contents-window-hint",
+                "contents-field-links",
+                "contents-link-home",
+                "contents-link-home-hint",
+                "contents-link-footer",
+                "contents-link-footer-hint",
+                "contents-links-standalone",
+                "contents-save-draft",
+                "contents-publish",
+                "contents-unpublish",
+                "contents-unpublish-hint",
+                "contents-published",
+                "contents-unpublished",
+                "contents-reach-draft",
+                "contents-reach-address",
+                "contents-reach-home",
+                "contents-reach-footer",
+                "contents-reach-standalone",
+                "footer-links-label",
             ] {
                 assert!(lang.has(key), "{key}");
             }
