@@ -99,6 +99,7 @@ mod staff;
 mod staff_bar;
 mod staff_profiles;
 mod suggesting;
+mod suggestion_page;
 mod suggestion_worklist;
 mod transfer_limits;
 mod transfers;
@@ -950,6 +951,10 @@ fn suggestion_routes() -> Router<AppState> {
         .route(
             "/equipe/aquisicao/sugestoes/nova",
             get(purchase_suggestions::new_form).post(purchase_suggestions::create),
+        )
+        .route(
+            "/equipe/aquisicao/sugestoes/{id}",
+            get(suggestion_page::edit_form).post(suggestion_page::save),
         )
 }
 

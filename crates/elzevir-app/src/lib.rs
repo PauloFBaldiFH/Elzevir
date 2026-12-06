@@ -91,6 +91,7 @@ pub mod staff;
 pub mod staff_profiles;
 pub mod statement_rows;
 pub mod suggestion_catalog;
+pub mod suggestion_record;
 pub mod suggestion_worklist;
 pub mod suggestions;
 pub mod transfers;

@@ -1,4 +1,4 @@
-{# The staff worklist of purchase suggestions (docs/specs/acquisitions/suggestions.md, items 15 to 17 and 20). #}
+{# The staff worklist of purchase suggestions (docs/specs/acquisitions/suggestions.md, items 15 to 17, 19 and 20). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get("worklist-title") }}{% endblock %}
@@ -33,7 +33,7 @@
     <li class="worklist-row{% if row.archived %} worklist-archived-row{% endif %}">
       <label class="worklist-pick"><input type="checkbox" name="id" value="{{ row.id }}" aria-label="{{ t.get_with("worklist-pick", "title", row.title) }}"></label>
       <div class="worklist-what">
-        <span class="worklist-title">{% if let Some((icon, label)) = row.format %}<svg class="worklist-format" role="img" aria-label="{{ label }}"><title>{{ label }}</title><use href="/static/elzevir-icons.svg#{{ icon }}"></use></svg>{% endif %}{{ row.title }}</span>
+        <span class="worklist-title">{% if let Some((icon, label)) = row.format %}<svg class="worklist-format" role="img" aria-label="{{ label }}"><title>{{ label }}</title><use href="/static/elzevir-icons.svg#{{ icon }}"></use></svg>{% endif %}<a href="/equipe/aquisicao/sugestoes/{{ row.id }}">{{ row.title }}</a></span>
         <span class="muted">{% if let Some(author) = row.author %}{{ author }}{% endif %}{% if let Some(isbn) = row.isbn %}{% if row.author.is_some() %} · {% endif %}ISBN {{ isbn }}{% endif %}</span>
         {% if let Some(reason) = row.reason %}<span class="worklist-reason">{{ t.get_with("worklist-reason", "reason", reason) }}</span>{% endif %}
       </div>
@@ -58,6 +58,12 @@
       <label>{{ t.get("worklist-reason-typed") }}<input type="text" name="outro_motivo" maxlength="100"></label>
       <label class="worklist-note">{{ t.get("worklist-note") }}<input type="text" name="nota" maxlength="2000"></label>
       <button type="submit" name="acao" value="estado">{{ t.get("worklist-change-status") }}</button>
+    </div>
+    <div class="worklist-manager">
+      <label>{{ t.get("suggestion-edit-manager") }}
+        <select name="responsavel"><option value="">{{ t.get("suggestion-edit-no-manager") }}</option>{% for choice in managers %}<option value="{{ choice.value }}">{{ choice.label }}</option>{% endfor %}</select>
+      </label>
+      <button type="submit" name="acao" value="responsavel" class="tool-btn">{{ t.get("worklist-set-manager") }}</button>
     </div>
     <div class="worklist-other-actions">
       {% if archived %}<button type="submit" name="acao" value="desarquivar" class="tool-btn">{{ t.get("worklist-unarchive") }}</button>{% endif %}

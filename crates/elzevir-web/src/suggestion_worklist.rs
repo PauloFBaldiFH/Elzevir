@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The staff worklist of purchase suggestions: tabs by status, filters, and the changes
-//! of selected rows (docs/specs/acquisitions/suggestions.md, items 15 to 17 and 20).
+//! of selected rows (docs/specs/acquisitions/suggestions.md, items 15 to 17, 19 and 20).
 
 use std::sync::Arc;
 
@@ -12,6 +12,8 @@ use elzevir_app::material::ContentKind;
 use elzevir_app::purchase_suggestions::{
     PurchaseSuggestions, ReasonList, SuggestionId, SuggestionRefusal,
 };
+use elzevir_app::staff::StaffId;
+use elzevir_app::suggestion_record::ManagerChoice;
 use elzevir_app::suggestion_worklist::{
     StaffChange, SuggestionBatch, Worklist, WorklistQuery, WorklistRow,
 };
@@ -98,6 +100,7 @@ fn notice_of(t: &I18n, name: Option<&str>) -> Option<Notice> {
         "arquivadas" => "worklist-saved-archive",
         "desarquivadas" => "worklist-saved-unarchive",
         "apagadas" => "worklist-saved-delete",
+        "responsavel" => "worklist-saved-manager",
         _ => return None,
     };
     Some(ok(t.get(key)))
@@ -136,10 +139,12 @@ fn line(t: &I18n, row: WorklistRow) -> WorklistLine {
     }
 }
 
-/// What the page reads besides the rows: the branches and the staff reasons.
+/// What the page reads besides the rows: the branches, the staff reasons and the
+/// managers.
 struct Choices {
     branches: Vec<(BranchId, String)>,
     reasons: Vec<String>,
+    managers: Vec<ManagerChoice>,
 }
 
 /// Reads the worklist, the branches and the staff reasons.
@@ -164,6 +169,7 @@ async fn read(
                 .filter(|reason| reason.list == ReasonList::Staff)
                 .map(|reason| reason.name)
                 .collect(),
+            managers: port.managers().ok()?,
         };
         Some((worklist, choices))
     });
@@ -222,11 +228,37 @@ async fn page(
             })
             .collect(),
         reasons: choices.reasons,
+        managers: manager_choices(&choices.managers, None),
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
     }
     response
+}
+
+/// The managers as a select offers them, `chosen` selected (item 19).
+pub(crate) fn manager_choices(
+    managers: &[ManagerChoice],
+    chosen: Option<StaffId>,
+) -> Vec<SuggestionChoice> {
+    managers
+        .iter()
+        .map(|manager| SuggestionChoice {
+            value: manager.id.0.to_string(),
+            label: manager.login.clone(),
+            icon: None,
+            selected: chosen == Some(manager.id),
+        })
+        .collect()
+}
+
+/// A manager as a form posts it: empty for none, `Err` when not a number.
+pub(crate) fn posted_manager(text: &str) -> Result<Option<StaffId>, ()> {
+    let text = text.trim();
+    if text.is_empty() {
+        return Ok(None);
+    }
+    text.parse().map(|id| Some(StaffId(id))).map_err(|_| ())
 }
 
 /// `GET /equipe/aquisicao/sugestoes` (items 15 and 16).
@@ -259,6 +291,7 @@ struct Posted {
     reason: String,
     typed_reason: String,
     note: String,
+    manager: String,
     filters: Filters,
 }
 
@@ -284,6 +317,7 @@ impl Posted {
                 "motivo" => posted.reason = value,
                 "outro_motivo" => posted.typed_reason = value,
                 "nota" => posted.note = value,
+                "responsavel" => posted.manager = value,
                 "estado" => tab = Some(value),
                 "biblioteca" => branch = Some(value),
                 "arquivadas" => archived = Some(value),
@@ -315,12 +349,16 @@ impl Posted {
             "arquivar" => (StaffChange::Archive(true), "arquivadas"),
             "desarquivar" => (StaffChange::Archive(false), "desarquivadas"),
             "apagar" => (StaffChange::Delete, "apagadas"),
+            "responsavel" => (
+                StaffChange::Manager(posted_manager(&self.manager).ok()?),
+                "responsavel",
+            ),
             _ => return None,
         })
     }
 }
 
-/// `POST /equipe/aquisicao/sugestoes` (items 17 and 20).
+/// `POST /equipe/aquisicao/sugestoes` (items 17, 19 and 20).
 pub(crate) async fn change(
     State(state): State<AppState>,
     headers: HeaderMap,

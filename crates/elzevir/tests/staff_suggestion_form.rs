@@ -456,3 +456,106 @@ fn the_staff_change_status_archive_and_delete_selected_rows() {
     let list = get(address, "/conta/sugestoes", &reader(address, "000123"));
     assert!(!list.contains("Livro um"), "{list}");
 }
+
+/// The value of the `responsavel` option labelled `login` on `page`.
+fn manager_id(page: &str, login: &str) -> String {
+    let before = page.split_once(&format!("\">{login}</option>")).unwrap().0;
+    before.rsplit_once("value=\"").unwrap().1.to_owned()
+}
+
+#[test]
+fn the_staff_edit_a_suggestion_and_choose_its_manager() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let buyer = staff(address, "buyer");
+    let token = csrf(&get(address, FORM_PATH, &buyer)).to_owned();
+    let body = format!("csrf={token}&cartao=000123&title=Livro+um&confirmar=1");
+    assert_status(&post(address, FORM_PATH, &buyer, &body), 303);
+    let worklist = get(address, WORKLIST, &buyer);
+    let id = row_ids(&worklist).first().unwrap().clone();
+    let path = format!("{WORKLIST}/{id}");
+    assert!(worklist.contains(&format!("href=\"{path}\"")), "{worklist}");
+
+    assert_status(&get(address, &path, &staff(address, "desk")), 403);
+    assert_status(&get(address, &format!("{WORKLIST}/999"), &buyer), 404);
+    let page = get(address, &path, &buyer);
+    assert_status(&page, 200);
+    assert!(
+        page.contains("Souza, Ana") && page.contains("by buyer."),
+        "{page}"
+    );
+    let buyer_id = manager_id(&page, "buyer");
+    assert!(!page.contains(">desk</option>"), "only who may manage");
+
+    assert_status(&post(address, &path, &buyer, "csrf=x&title=Livro+um"), 403);
+    let empty = post(
+        address,
+        &path,
+        &buyer,
+        &format!("csrf={token}&title=&nota_equipe=Pedir+or%C3%A7amento"),
+    );
+    assert_status(&empty, 422);
+    assert!(empty.contains(">Pedir orçamento</textarea>"), "{empty}");
+    let stranger = post(
+        address,
+        &path,
+        &buyer,
+        &format!("csrf={token}&title=Livro+um&responsavel=999"),
+    );
+    assert_status(&stranger, 422);
+    assert!(
+        stranger.contains("cannot manage purchase suggestions"),
+        "{stranger}"
+    );
+    assert_status(
+        &post(
+            address,
+            &path,
+            &buyer,
+            &format!("csrf={token}&title=T&responsavel=x"),
+        ),
+        400,
+    );
+
+    let saved = post(
+        address,
+        &path,
+        &buyer,
+        &format!(
+            "csrf={token}&title=Livro+um%2C+2%C2%AA+edi%C3%A7%C3%A3o&author=Lima%2C+Rosa\
+             &responsavel={buyer_id}&nota_equipe=Pedir+or%C3%A7amento"
+        ),
+    );
+    assert_eq!(location(&saved), format!("{path}?aviso=salva"));
+    let page = get(address, location(&saved), &buyer);
+    assert!(
+        page.contains("Suggestion saved.")
+            && page.contains("<h1>Livro um, 2ª edição</h1>")
+            && page.contains(">Pedir orçamento</textarea>")
+            && page.contains("Last edited on"),
+        "{page}"
+    );
+    assert!(
+        page.contains(&format!("value=\"{buyer_id}\" selected>buyer")),
+        "{page}"
+    );
+    let worklist = get(address, WORKLIST, &buyer);
+    assert!(worklist.contains("Managed by buyer"), "{worklist}");
+
+    let cleared = post(
+        address,
+        WORKLIST,
+        &buyer,
+        &format!("csrf={token}&id={id}&acao=responsavel&responsavel="),
+    );
+    assert_eq!(
+        location(&cleared),
+        format!("{WORKLIST}?estado=pending&aviso=responsavel")
+    );
+    let worklist = get(address, location(&cleared), &buyer);
+    assert!(
+        worklist.contains("Manager changed.") && !worklist.contains("Managed by buyer"),
+        "{worklist}"
+    );
+}

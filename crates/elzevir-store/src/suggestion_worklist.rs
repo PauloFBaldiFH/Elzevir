@@ -87,7 +87,10 @@ fn set_status(
     Ok(())
 }
 
-/// Applies a change of selected rows (items 17 and 20).
+/// Applies a change of selected rows (items 17, 19 and 20).
+///
+/// Koha: `suggestion/suggestion.pl`, `cud-update_status`, `cud-update_manager`,
+/// `cud-archive`, `cud-unarchive` and `cud-delete`.
 pub(crate) fn apply_batch(
     tx: &WriteTx<'_>,
     batch: &SuggestionBatch,
@@ -112,6 +115,17 @@ pub(crate) fn apply_batch(
                     .execute(
                         "UPDATE suggestions SET archived = ?2 WHERE id = ?1",
                         params![id.0, archived],
+                    )
+                    .map_err(storage)?;
+            }
+        }
+        StaffChange::Manager(manager) => {
+            crate::suggestion_record::check_manager(connection, *manager)?;
+            for (id, _) in &rows {
+                connection
+                    .execute(
+                        "UPDATE suggestions SET manager_id = ?2 WHERE id = ?1",
+                        params![id.0, manager.map(|manager| manager.0)],
                     )
                     .map_err(storage)?;
             }
