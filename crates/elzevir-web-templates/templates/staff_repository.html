@@ -13,6 +13,7 @@
     <span class="desk-state desk-state-{{ state_key }}">{{ t.get(state_key) }}</span>
   </div>
   {% if opac_hidden %}<p class="form-hint">{{ t.get("desk-hidden") }}</p>{% endif %}
+  {% if print %}<p class="desk-note">{{ t.get("desk-print-note") }}</p>{% endif %}
   <div class="desk-actions">
     {% if state_key == "desk-published" && !opac_hidden %}<a class="tool-btn" href="/repository/{{ key }}">{{ t.get("desk-public-page") }}</a>{% endif %}
     <form method="post" action="/equipe/repositorio/{{ key }}">
@@ -26,7 +27,14 @@
 {% for f in files %}
 <article class="desk-card desk-file" id="file-{{ f.id }}">
   <header class="desk-file-head">
+    <div class="desk-file-title">
     <h3>{{ f.label }}</h3>
+    {% if f.earlier || f.later %}<form class="desk-move" method="post" action="/equipe/repositorio/{{ key }}">
+      {% call token() %}{% endcall %}<input type="hidden" name="file" value="{{ f.id }}">
+      <button class="tool-btn" name="action" value="earlier" title="{{ t.get("desk-move-earlier") }}" aria-label="{{ t.get("desk-move-earlier") }}: {{ f.label }}"{% if !f.earlier %} disabled{% endif %}><svg class="badge-icon desk-up" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-chevron"></use></svg></button>
+      <button class="tool-btn" name="action" value="later" title="{{ t.get("desk-move-later") }}" aria-label="{{ t.get("desk-move-later") }}: {{ f.label }}"{% if !f.later %} disabled{% endif %}><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#bar-chevron"></use></svg></button>
+    </form>{% endif %}
+    </div>
     <p class="desk-file-facts">
       <span class="desk-pill">{{ t.get(f.role) }}</span>
       <span class="desk-pill{% if f.restricted %} desk-pill-staff{% endif %}">{% if f.restricted %}{{ t.get("desk-staff") }}{% else %}{{ t.get("desk-public") }}{% endif %}</span>

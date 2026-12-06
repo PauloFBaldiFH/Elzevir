@@ -22,6 +22,9 @@ pub struct DeskView {
     pub title: String,
     /// Current visibility of the instance in the public catalogue.
     pub opac_visible: bool,
+    /// Whether the Instance is described as `bf:Print`, so its files are a digital copy of a
+    /// printed edition (stage 5, item 18).
+    pub print: bool,
     /// Linked collections and matching choices for association.
     pub collections: Vec<(DigitalCollectionId, String)>,
     /// Every version of every file, by file and then newest first, withdrawn ones
@@ -65,6 +68,8 @@ pub enum DeskEdit {
     Withdraw,
     /// Withdraw an exact version, optionally with its deposit.
     Retire(FileId, u64, bool),
+    /// Move a file one place among the files of its role.
+    Move(FileId, super::Step),
 }
 
 /// Operations available to authenticated cataloguers.
