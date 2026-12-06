@@ -2025,6 +2025,8 @@ advanced-show = { $count ->
 }
 advanced-more = Mais { $count }…
 advanced-filter = Filtrar
+advanced-keys = Alt+K abre e fecha · Esc fecha sem apagar · Enter busca
+advanced-no-values = nenhum nesta busca
 advanced-add-row = Adicionar linha
 advanced-remove-row = Remover linha
 advanced-stale = A lista mostra a busca anterior.

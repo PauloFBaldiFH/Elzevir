@@ -133,16 +133,19 @@ async fn the_advanced_panel_holds_the_search_shown_and_opens_when_asked() {
     assert!(open.contains(
         r#"<input type="checkbox" name="f" value="genre:Novels" data-label="Form and genre: Novels" checked> Novels"#
     ));
+    // Subject is a group too, and its chosen value shows checked.
     assert!(open.contains(
-        r#"<input type="hidden" name="f" value="subject:Contos" data-label="Subject: Contos">"#
+        r#"<input type="checkbox" name="f" value="subject:Contos" data-label="Subject: Contos" checked> Contos"#
     ));
     assert!(
         open.contains(r#"name="year_from" min="1000" max="2999" inputmode="numeric" value="1950""#)
     );
     assert!(open.contains(r#"<option value="date" selected>Newest first</option>"#));
     // Close keeps the search; Clear empties the panel and keeps it open.
-    assert!(open.contains(r#"<a class="advanced-close" href="/equipe/acervo?q=machado&#38;in=author&#38;in2=any&#38;m2=all&#38;op2=or&#38;q2=contos&#38;f=language%3Apor&#38;f=genre%3ANovels&#38;f=subject%3AContos&#38;year_from=1950&#38;sort=date">"#));
-    assert!(open.contains(r#"<a class="advanced-clear" href="/equipe/acervo?q=&#38;advanced=1">"#));
+    assert!(open.contains(r#"<a class="advanced-close advanced-button" href="/equipe/acervo?q=machado&#38;in=author&#38;in2=any&#38;m2=all&#38;op2=or&#38;q2=contos&#38;f=language%3Apor&#38;f=genre%3ANovels&#38;f=subject%3AContos&#38;year_from=1950&#38;sort=date">"#));
+    assert!(open.contains(
+        r#"<a class="advanced-clear advanced-button" href="/equipe/acervo?q=&#38;advanced=1">"#
+    ));
     // Without `advanced=1` the panel is there, closed.
     let closed = page("/equipe/acervo?q=machado").await;
     assert!(closed.contains(r#"aria-labelledby="advanced-title" hidden>"#));
@@ -300,6 +303,13 @@ async fn the_phone_sheet_folds_groups_with_their_count_and_shows_the_total() {
     )
     .await;
     assert!(page.contains(r#"<summary>Language <span class="advanced-chosen">1</span></summary>"#));
-    assert!(page.contains(r#"<summary>Years <span class="advanced-chosen">1</span></summary>"#));
+    assert!(page.contains(r#"<legend>Years <span class="advanced-chosen">1</span></legend>"#));
+    // A group without values in this search still names itself, folded shut.
+    assert!(
+        page.contains(r#"<details class="advanced-group advanced-empty" data-facet="collection">"#)
+    );
+    assert!(page.contains(
+        r#"<summary>Collection <span class="advanced-chosen" hidden>0</span> <span class="advanced-none">none in this search</span></summary>"#
+    ));
     assert!(page.contains(r#"<span class="advanced-submit-phone">Show one family</span>"#));
 }
