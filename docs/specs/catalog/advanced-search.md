@@ -65,10 +65,15 @@ Evidence for step a3, the panel without script:
 - `elzevir-web` (`tests/staff_catalog.rs`): the panel holds the search shown (row 1 from the box, later rows with their operators, an empty third row, checked values, a filter without a group kept hidden, the range and the sort), opens with `advanced=1` and is closed otherwise; "Close" keeps the search and "Clear" empties it.
 - `elzevir-web` (`tests/staff_login.rs` and the bar's unit test): the bar's filter icon leads to the panel with `Alt+K`, and no scope takes `K`.
 
-Evidence for step a3, the panel's one state (items 14 to 16; the single box of item 12 and the phone sheet of item 18 follow):
+Evidence for step a3, the panel's one state (items 14 to 16):
 
 - `elzevir-web` (`tests/staff_catalog.rs`): `GET /equipe/acervo/contagem` answers the family total, its text and the value counts of the parameters given, and refuses without a session; the panel carries what its script needs (the row limit, the fields of each kind, the chips' messages, a later row's template, "+ Add row" and the preview hidden without script) and the strip carries the note that the list is from the previous search, with a button that sends the panel.
 - Browser check on a fictional catalog (Playwright, not kept): a checked value adds its chip at once and the counts follow from the server; "+ Add row" up to 8; the preview reads `((A or B) and C) not D`; a later row's chip removes it and numbers the rows below again; the range's chip empties both years; `Esc` keeps the state and the strip says the list is old; `Enter` in the box sends the whole state, without empty fields in the address.
+
+Evidence for step a3, the single box and the phone sheet (items 12, 14 and 18):
+
+- `elzevir-web` (`tests/staff_catalog.rs`): the catalog has no search row of its own; the header is asked for with the search shown, and arrives holding row 1's text, naming its field ("in Author") when it is not `any`, and carrying the rest as hidden fields; `/equipe/busca` in the Catalog scope keeps the rest of the search, and a plain search stays plain; without script the plain header holds the same; the phone sheet's groups carry the number chosen and its button the family count, also in the live count's answer.
+- Browser check on a fictional catalog (Playwright, not kept): typing in the bar types row 1 and `Enter` there sends the whole state; the bar stops naming the field when row 1 goes back to `any`; at 390 px the open panel covers the screen, its groups start folded with their badges, and "Show N families" stays at the bottom.
 
 ## 4. Edge cases
 

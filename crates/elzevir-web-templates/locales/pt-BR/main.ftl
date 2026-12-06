@@ -18,6 +18,7 @@ bar-hint-checkin = Bipe ou digite o código de barras do exemplar…
 bar-hint-renewal = Bipe ou digite o código de barras para renovar…
 bar-soon = em breve
 bar-advanced = Pesquisa avançada
+bar-field = em { $field }
 bar-new = Novo
 bar-new-record = Novo registro
 bar-new-patron = Novo usuário
@@ -1844,9 +1845,6 @@ carrier-print = Impresso
 carrier-online = On-line
 carrier-disc = Disco
 staff-catalog-title = Acervo
-staff-catalog-search-label = Buscar no catálogo
-staff-catalog-search-placeholder = Título, autor, assunto, ISBN, número de chamada, código de barras
-staff-catalog-search-button = Buscar
 staff-catalog-next = Mais registros
 staff-catalog-empty = Nada para mostrar.
 facet-strip-label = Filtrar a listagem
@@ -1935,6 +1933,10 @@ advanced-sort = Ordenar
 advanced-clear = Limpar
 advanced-close = Fechar
 advanced-search = Buscar
+advanced-show = { $count ->
+    [one] Mostrar uma família
+   *[other] Mostrar { $count } famílias
+}
 advanced-add-row = Adicionar linha
 advanced-remove-row = Remover linha
 advanced-stale = A lista mostra a busca anterior.

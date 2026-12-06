@@ -67,8 +67,10 @@ async fn advanced_rows_in_the_address_search_and_show_as_chips() {
     )
     .await;
     assert!(page.contains("One record found"));
-    // The box shows row 1's text; the form keeps its field and the later rows.
-    assert!(page.contains(r#"<input id="q" name="q" type="search" value="machado""#));
+    // The header bar is the only box: it shows row 1's text and keeps its field and the
+    // later rows, and the catalog has no search row of its own.
+    assert!(page.contains(r#"name="q" maxlength="200" value="machado" aria-label"#));
+    assert!(!page.contains(r#"class="search catalog-search""#));
     assert!(page.contains(r#"<input type="hidden" name="in" value="author">"#));
     assert!(page.contains(r#"<input type="hidden" name="op2" value="or">"#));
     assert!(page.contains(r#"<input type="hidden" name="q2" value="contos">"#));
@@ -198,6 +200,100 @@ async fn the_live_count_answers_the_panels_state_for_staff_only() {
     let answer: serde_json::Value = serde_json::from_str(&body(response).await).unwrap();
     assert_eq!(answer["families"], 1);
     assert_eq!(answer["families_text"], "One family");
+    assert_eq!(answer["show_text"], "Show one family");
     assert_eq!(answer["facets"]["language"]["por"], 1);
     assert_eq!(answer["facets"]["language"]["eng"], 1);
+}
+
+#[tokio::test]
+async fn the_header_bar_is_row_one_and_carries_the_rest_of_the_search() {
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?q=machado&in=author&q2=contos&op2=or&f=language%3Apor",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    // The header is asked for with the search shown.
+    assert!(page.contains(
+        r#"hx-get="/equipe/barra?escopo=acervo&#38;q=machado&#38;in=author&#38;in2=any&#38;m2=all&#38;op2=or&#38;q2=contos&#38;f=language%3Apor""#
+    ));
+    let bar = body(
+        send(
+            &app,
+            get(
+                "/equipe/barra?escopo=acervo&q=machado&in=author&q2=contos&op2=or&f=language%3Apor",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(bar.contains(r#"<span class="bar-field">in Author</span>"#));
+    assert!(bar.contains(r#"id="bar-query" value="machado""#));
+    assert!(bar.contains(r#"<input type="hidden" name="q2" value="contos">"#));
+    assert!(bar.contains(r#"<input type="hidden" name="f" value="language:por">"#));
+    // Row 1 in "any" is not named.
+    let plain = body(
+        send(
+            &app,
+            get(
+                "/equipe/barra?escopo=acervo&q=machado",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(plain.contains(r#"<span class="bar-field" hidden></span>"#));
+    // A search from the bar keeps the rest of the search; a plain one stays plain.
+    let kept = send(
+        &app,
+        get(
+            "/equipe/busca?escopo=acervo&q=assis&in=author&q2=contos&op2=or&f=language%3Apor",
+            Some(&session),
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(
+        kept.headers()[header::LOCATION],
+        "/equipe/acervo?q=assis&in=author&in2=any&m2=all&op2=or&q2=contos&f=language%3Apor"
+    );
+    let plain = send(
+        &app,
+        get("/equipe/busca?escopo=acervo&q=assis", Some(&session), None),
+    )
+    .await;
+    assert_eq!(plain.headers()[header::LOCATION], "/equipe/acervo?q=assis");
+}
+
+#[tokio::test]
+async fn the_phone_sheet_folds_groups_with_their_count_and_shows_the_total() {
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = body(
+        send(
+            &app,
+            get(
+                "/equipe/acervo?q=&f=language%3Apor&year_from=1950",
+                Some(&session),
+                None,
+            ),
+        )
+        .await,
+    )
+    .await;
+    assert!(page.contains(r#"<summary>Language <span class="advanced-chosen">1</span></summary>"#));
+    assert!(page.contains(r#"<summary>Years <span class="advanced-chosen">1</span></summary>"#));
+    assert!(page.contains(r#"<span class="advanced-submit-phone">Show one family</span>"#));
 }
