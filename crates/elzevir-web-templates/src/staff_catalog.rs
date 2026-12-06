@@ -85,6 +85,20 @@ pub struct FacetStrip {
     /// The advanced search panel, over a search or browse page
     /// (docs/specs/catalog/advanced-search.md, item 14).
     pub panel: Option<AdvancedPanel>,
+    /// The deposit states as segmented buttons, in the Repository scope only
+    /// (docs/specs/repository/deposit.md, stage 5, item 15).
+    pub deposits: Vec<DepositSegment>,
+}
+
+/// One deposit state of the Repository scope's segmented buttons.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DepositSegment {
+    /// Its name, as the interface says it.
+    pub label: String,
+    /// The listing with it as the deposit filter.
+    pub url: String,
+    /// Whether it is the deposit filter in force.
+    pub current: bool,
 }
 
 /// One saved list in the strip's menu.
@@ -183,6 +197,21 @@ impl StaffCatalog<'_> {
             state.push_str(&crate::url_encode(value));
         }
         state
+    }
+
+    /// The bar's scope for this listing: the Repository scope when a deposit filter is in
+    /// force (docs/specs/repository/deposit.md, stage 5, item 15), else the catalog's.
+    #[must_use]
+    pub fn scope(&self) -> &'static str {
+        if self
+            .strip
+            .as_ref()
+            .is_some_and(|strip| !strip.deposits.is_empty())
+        {
+            "repositorios"
+        } else {
+            "acervo"
+        }
     }
 
     /// Whether the page is a work list with nothing in it.
