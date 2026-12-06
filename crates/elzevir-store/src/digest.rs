@@ -86,6 +86,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // the calendars, the loans and the transfers are not catalog content: a new table of theirs must not move the digest of an import.
         // The OAI-PMH datestamps follow the clock, not the records; the Koha keys are patrons'.
         // Report definitions, revisions and branch grants, and staff profiles, are staff configuration.
+        // Covers are pictures kept beside the records, which no import brings.
         // The capture confirmations record a reviewer's decisions, and the capture scope is a
         // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
@@ -102,7 +103,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'patron_password_recovery', 'patron_registration_requests', 'patron_former_cards', 'patron_detail_requests',
                             'board_notes', 'contents', 'content_images', 'appearance',
                             'item_status_names', 'hold_cancellation_reasons',
-                            'instance_datestamps', 'koha_keys',
+                            'instance_datestamps', 'koha_keys', 'covers',
                             'capture_confirmations', 'capture_institution')
          ORDER BY name",
     )?;

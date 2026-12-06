@@ -25,6 +25,7 @@ mod citation;
 mod content_media;
 mod contents;
 mod contents_shown;
+mod covers;
 mod creating;
 mod credit_receipt;
 mod delivery;
@@ -205,6 +206,7 @@ pub struct AppState {
     registration: Option<Arc<patron_registration::Registration>>,
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
+    covers: Option<Arc<dyn elzevir_app::covers::CoverLibrary>>,
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
@@ -266,6 +268,7 @@ impl AppState {
             registration: None,
             board: None,
             contents: None,
+            covers: None,
             appearance: None,
             staff_profiles: None,
             pending: None,
@@ -445,6 +448,14 @@ impl AppState {
     ) -> Self {
         contents_shown::load_site_blocks(&self.inner.i18n, &*contents);
         self.contents = Some(contents);
+        self
+    }
+
+    /// Connects the covers of Instances (docs/specs/catalog/covers.md). Without them the
+    /// pages show the placeholder and the covers page answers 404.
+    #[must_use]
+    pub fn with_covers(mut self, covers: Arc<dyn elzevir_app::covers::CoverLibrary>) -> Self {
+        self.covers = Some(covers);
         self
     }
 
@@ -800,6 +811,24 @@ fn content_routes() -> Router<AppState> {
             )),
         )
         .route("/media/{id}", get(content_media::media))
+        .route("/capa/{id}", get(covers::image))
+        .route("/capa/{id}/miniatura", get(covers::thumbnail))
+        .route(
+            "/equipe/acervo/instancia/{id}/capas",
+            get(covers::list)
+                .post(covers::upload)
+                .layer(axum::extract::DefaultBodyLimit::max(
+                    covers::MAX_COVER_UPLOAD,
+                )),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/capas/{cover}/remover",
+            post(covers::remove),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/capas/{cover}/principal",
+            post(covers::make_main),
+        )
         .route(
             "/equipe/conteudo/{id}",
             get(contents::edit_form).post(contents::update),

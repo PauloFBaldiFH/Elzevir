@@ -14,6 +14,7 @@ use crate::board::{BoardCommand, BoardOutput, BoardRefusal};
 use crate::catalog::{CatalogCommand, CatalogOutput, CatalogRefusal};
 use crate::circulation_rules::{CirculationCommand, CirculationOutput, CirculationRefusal};
 use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
+use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
@@ -56,6 +57,8 @@ pub enum WriteCommand {
     Content(ContentCommand),
     /// Changes the library's name, logo and accent (docs/specs/interface/appearance.md).
     Appearance(AppearanceCommand),
+    /// Adds, removes or reorders an Instance's covers (docs/specs/catalog/covers.md).
+    Cover(CoverCommand),
 }
 
 /// Staff account commands.
@@ -124,6 +127,12 @@ enum AuditPayload<'a> {
         sha256: &'a str,
         bytes: usize,
     },
+    /// A new cover's Instance, hash and size, never its bytes (covers.md, item 7).
+    Cover {
+        instance: elzevir_domain::catalog::InstanceId,
+        sha256: &'a str,
+        bytes: usize,
+    },
     Command(&'a WriteCommand),
 }
 
@@ -160,6 +169,8 @@ pub enum WriteOutput {
     Content(ContentOutput),
     /// An appearance command succeeded.
     Appearance(AppearanceOutput),
+    /// A cover command succeeded.
+    Cover(CoverOutput),
     /// The accounts whose permissions a profile change replaced.
     Profile(ProfileOutput),
     /// What the switch did with Koha's staff.
@@ -221,6 +232,9 @@ pub enum WriteRefusal {
     /// An appearance command was refused.
     #[error(transparent)]
     Appearance(#[from] AppearanceRefusal),
+    /// A cover command was refused.
+    #[error(transparent)]
+    Cover(#[from] CoverRefusal),
     /// A staff profile command was refused.
     #[error(transparent)]
     Profile(#[from] ProfileRefusal),
@@ -281,6 +295,13 @@ impl WriteCommand {
             Self::Content(ContentCommand::AddImage { image, .. }) => AuditPayload::Image {
                 sha256: image.sha256(),
                 bytes: image.bytes().len(),
+            },
+            Self::Cover(CoverCommand::Add {
+                instance, cover, ..
+            }) => AuditPayload::Cover {
+                instance: *instance,
+                sha256: cover.sha256(),
+                bytes: cover.image().bytes.len(),
             },
             Self::Appearance(AppearanceCommand::SetLogo { image, .. }) => AuditPayload::Image {
                 sha256: image.image().sha256(),
@@ -427,6 +448,7 @@ impl WriteCommand {
             Self::Board(BoardCommand::Remove { .. }) => "board.remove",
             Self::Content(command) => command.kind(),
             Self::Appearance(command) => command.kind(),
+            Self::Cover(command) => command.kind(),
         }
     }
 
@@ -480,7 +502,10 @@ impl WriteCommand {
             Self::Circulation(_) | Self::Board(_) | Self::Appearance(_) => {
                 Permission::Administration
             }
+            // Koha: `tools.upload_local_cover_images`; here editing the record is enough
+            // (covers.md, section 5).
             Self::Catalog(_)
+            | Self::Cover(_)
             | Self::ConfirmCapture(_)
             | Self::Repository(_)
             | Self::ImportAuthorities(_)

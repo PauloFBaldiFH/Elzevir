@@ -18,7 +18,7 @@ use crate::security::tokens_match;
 pub(crate) const MAX_IMAGE_UPLOAD: usize = MAX_IMAGE_BYTES + 64 * 1024;
 
 /// Most bytes of the form token field.
-const MAX_TOKEN_FIELD: usize = 1024;
+pub(crate) const MAX_TOKEN_FIELD: usize = 1024;
 
 /// An image never changes: a new upload is a new image (item 18).
 const CACHE_A_YEAR: &str = "public, max-age=31536000, immutable";
@@ -31,7 +31,7 @@ pub(crate) enum Sent {
 }
 
 /// The bytes of `field`, or `None` past `limit` or on a broken body.
-async fn bytes(mut field: Field<'_>, limit: usize) -> Option<Vec<u8>> {
+pub(crate) async fn bytes(mut field: Field<'_>, limit: usize) -> Option<Vec<u8>> {
     let mut bytes = Vec::new();
     loop {
         match field.chunk().await {
