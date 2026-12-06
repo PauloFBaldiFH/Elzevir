@@ -65,6 +65,11 @@ Evidence for step a3, the panel without script:
 - `elzevir-web` (`tests/staff_catalog.rs`): the panel holds the search shown (row 1 from the box, later rows with their operators, an empty third row, checked values, a filter without a group kept hidden, the range and the sort), opens with `advanced=1` and is closed otherwise; "Close" keeps the search and "Clear" empties it.
 - `elzevir-web` (`tests/staff_login.rs` and the bar's unit test): the bar's filter icon leads to the panel with `Alt+K`, and no scope takes `K`.
 
+Evidence for step a3, the panel's one state (items 14 to 16; the single box of item 12 and the phone sheet of item 18 follow):
+
+- `elzevir-web` (`tests/staff_catalog.rs`): `GET /equipe/acervo/contagem` answers the family total, its text and the value counts of the parameters given, and refuses without a session; the panel carries what its script needs (the row limit, the fields of each kind, the chips' messages, a later row's template, "+ Add row" and the preview hidden without script) and the strip carries the note that the list is from the previous search, with a button that sends the panel.
+- Browser check on a fictional catalog (Playwright, not kept): a checked value adds its chip at once and the counts follow from the server; "+ Add row" up to 8; the preview reads `((A or B) and C) not D`; a later row's chip removes it and numbers the rows below again; the range's chip empties both years; `Esc` keeps the state and the strip says the list is old; `Enter` in the box sends the whole state, without empty fields in the address.
+
 ## 4. Edge cases
 
 1. A facet with every one of its values chosen equals no filter on it, except for families with no value for that facet, which it leaves out.

@@ -2,12 +2,22 @@
 //! The advanced search panel filled from the search shown
 //! (docs/specs/catalog/advanced-search.md, items 13, 14 and 17).
 
+use axum::Json;
+use axum::extract::{Query, State};
+use axum::http::{HeaderMap, StatusCode};
+use axum::response::{IntoResponse, Response};
 use elzevir_app::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField};
 use elzevir_app::catalog::CodeLists;
-use elzevir_app::search::{Facet, FacetCounts, Sort};
-use elzevir_web_templates::{AdvancedPanel, I18n, PanelChoice, PanelGroup, PanelOption, PanelRow};
+use elzevir_app::search::{Facet, FacetCounts, SearchScope, Sort};
+use elzevir_web_templates::{
+    AdvancedPanel, I18n, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow,
+};
+use serde_json::{Map, Value, json};
 
+use crate::AppState;
+use crate::catalog::CatalogParams;
 use crate::facets::{self, Asked};
+use crate::staff::current_session;
 
 /// The facets the panel has a group for, in its order (item 14).
 const GROUPS: [Facet; 4] = [
@@ -55,11 +65,14 @@ pub(crate) fn panel(
         .filters
         .iter()
         .filter(|filter| !GROUPS.contains(&filter.facet))
-        .map(|filter| {
-            (
-                facets::FILTER_PARAM.to_owned(),
-                format!("{}:{}", filter.facet.name(), filter.value),
-            )
+        .map(|filter| KeptFilter {
+            name: facets::FILTER_PARAM.to_owned(),
+            value: format!("{}:{}", filter.facet.name(), filter.value),
+            label: format!(
+                "{}: {}",
+                t.get(facets::title_key(filter.facet)),
+                facets::label(filter.facet, &filter.value, t, codes)
+            ),
         })
         .collect();
     let year = |end: Option<u16>| end.map(|year| year.to_string()).unwrap_or_default();
@@ -87,6 +100,10 @@ pub(crate) fn panel(
             .collect(),
         groups,
         hidden,
+        max_rows: MAX_ROWS,
+        word_fields: field_names(RowField::is_words),
+        start_fields: field_names(RowField::has_start),
+        labels: script_labels(t),
         year_from: year(asked.years.and_then(|years| years.from)),
         year_to: year(asked.years.and_then(|years| years.to)),
         sorts: std::iter::once(choice("", "sort-auto"))
@@ -130,6 +147,33 @@ fn rows(asked: Asked<'_>) -> Vec<PanelRow> {
         .collect()
 }
 
+/// The names of the fields `chosen` picks, space separated.
+fn field_names(chosen: fn(RowField) -> bool) -> String {
+    RowField::ALL
+        .into_iter()
+        .filter(|field| chosen(*field))
+        .map(RowField::name)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The messages the script fills in to draw chips, as the strip's server side draws them.
+fn script_labels(t: &I18n) -> Vec<(&'static str, String)> {
+    let text = |key| t.get_with(key, "text", "{text}");
+    let year = |key| t.get_with(key, "year", "{year}");
+    vec![
+        ("row-phrase", text("search-row-phrase")),
+        ("row-any", text("search-row-any")),
+        ("row-start", text("search-row-start")),
+        ("row-or", text("search-row-or")),
+        ("row-not", text("search-row-not")),
+        ("years", t.get("facet-years")),
+        ("clear", t.get("facet-clear")),
+        ("years-from", year("facet-years-from")),
+        ("years-until", year("facet-years-until")),
+    ]
+}
+
 const fn choice(value: &'static str, label_key: &'static str) -> PanelChoice {
     PanelChoice { value, label_key }
 }
@@ -161,4 +205,48 @@ const fn sort_key(sort: Sort) -> &'static str {
         Sort::Date => "sort-date",
         Sort::DateAsc => "sort-date-asc",
     }
+}
+
+/// `GET /equipe/acervo/contagem?…`: the family total and the value counts of the search
+/// the panel holds, with the same parameters as the listing, for the panel's live count
+/// (item 15). JSON: `{"families": 8, "families_text": "8 families", "facets":
+/// {"language": {"por": 6}}}`.
+pub(crate) async fn count(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Query(pairs): Query<Vec<(String, String)>>,
+) -> Response {
+    if current_session(&state, &headers).is_none() {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let index = std::sync::Arc::clone(&state.inner.opac.index);
+    let counted = tokio::task::spawn_blocking(move || {
+        let params = CatalogParams::from_pairs(&pairs);
+        index.facets(&params.asked(), SearchScope::Staff)
+    })
+    .await;
+    let Ok(Ok(counts)) = counted else {
+        return (StatusCode::SERVICE_UNAVAILABLE, "index unavailable").into_response();
+    };
+    let facets: Map<String, Value> = counts
+        .facets
+        .iter()
+        .map(|(facet, values)| {
+            let values: Map<String, Value> = values
+                .iter()
+                .map(|value| (value.value.clone(), json!(value.families)))
+                .collect();
+            (facet.name().to_owned(), Value::Object(values))
+        })
+        .collect();
+    let families_text = state.inner.i18n.get_numbers(
+        "facet-families",
+        &[("count", u64::try_from(counts.families).unwrap_or(u64::MAX))],
+    );
+    Json(json!({
+        "families": counts.families,
+        "families_text": families_text,
+        "facets": facets,
+    }))
+    .into_response()
 }

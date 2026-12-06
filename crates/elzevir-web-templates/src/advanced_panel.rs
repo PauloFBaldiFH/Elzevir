@@ -21,7 +21,16 @@ pub struct AdvancedPanel {
     /// The filter groups with their values and counts.
     pub groups: Vec<PanelGroup>,
     /// Filters of facets the panel has no group for, kept as hidden fields.
-    pub hidden: Vec<(String, String)>,
+    pub hidden: Vec<KeptFilter>,
+    /// The most rows a search has, for the script's "+ Add row".
+    pub max_rows: usize,
+    /// The fields searched by words, space separated, for the script's chip labels.
+    pub word_fields: String,
+    /// The fields offering "Starts with", space separated.
+    pub start_fields: String,
+    /// The script's message templates as `data-` attribute names and texts, with
+    /// `{text}` or `{year}` where the value goes (item 15).
+    pub labels: Vec<(&'static str, String)>,
     /// The range's start as typed back, empty when open.
     pub year_from: String,
     /// The range's end as typed back, empty when open.
@@ -49,6 +58,17 @@ impl AdvancedPanel {
             )
         })
     }
+}
+
+/// A filter the panel keeps without a group, named for its chip.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct KeptFilter {
+    /// The parameter name.
+    pub name: String,
+    /// The parameter value, `facet:value`.
+    pub value: String,
+    /// The chip's text: the facet's title and the value's name.
+    pub label: String,
 }
 
 /// One option of a select: its value and the message key of its label.

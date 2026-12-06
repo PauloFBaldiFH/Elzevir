@@ -399,7 +399,16 @@ main:has(.wide) { max-width: none; padding: 0; }
 .advanced-form fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
 .advanced-form legend { padding: 0; font-weight: 650; font-size: 0.82rem; color: var(--text-muted); }
 .advanced-rows { display: grid; gap: 6px; }
-.advanced-row { display: grid; grid-template-columns: 5.5rem 12rem 10rem minmax(0, 1fr); gap: 6px; align-items: center; }
+.advanced-row { display: grid; grid-template-columns: 5.5rem 12rem 10rem minmax(0, 1fr) 2rem; gap: 6px; align-items: center; }
+.advanced-remove-row { width: 2rem; padding: 4px 0; background: none; border: 1px solid var(--elzevir-color-border); border-radius: 8px; color: var(--text-muted); cursor: pointer; }
+.advanced-remove-row:hover { color: var(--text-main); }
+.advanced-add-row { justify-self: start; padding: 4px 10px; background: none; border: 1px dashed var(--elzevir-color-border); border-radius: 8px; color: var(--text-muted); cursor: pointer; }
+.advanced-preview { margin: 4px 0 0; padding: 6px 10px; border-radius: 8px; background: var(--elzevir-color-surface-alt, rgba(127, 127, 127, 0.08)); font-family: var(--font-mono, monospace); font-size: 0.82rem; overflow-wrap: anywhere; }
+.facet-chips { display: contents; }
+.facet-chips button.chip-filter, .facet-chips button.facet-clear { font: inherit; cursor: pointer; }
+.facet-chips button.facet-clear { padding: 0; border: 0; background: none; }
+.advanced-stale { display: inline-flex; gap: 8px; align-items: center; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--warning, #c9a227); font-size: 0.82rem; }
+.advanced-stale[hidden] { display: none; }
 .advanced-row input[type=search] { width: 100%; min-width: 0; }
 .advanced-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 10px; margin: 12px 0; }
 .advanced-group { padding: 8px 10px !important; border: 1px solid var(--elzevir-color-border) !important; border-radius: 10px; }
