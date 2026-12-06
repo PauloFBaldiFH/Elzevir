@@ -197,21 +197,7 @@ impl TantivyIndex {
                 .map_or(id(source.work.0), |hub| id(hub.0) | HUB_FAMILY),
         );
         document.add_u64(f.opac_hidden, u64::from(source.opac_hidden));
-        if let Some(state) = source.deposit {
-            document.add_text(f.deposit, ANY_DEPOSIT);
-            document.add_text(f.deposit, deposit_state(state));
-        }
-        if let Some(deposit) = &source.repository {
-            for (collection, name) in &deposit.collections {
-                document.add_text(f.digital_collection_id, format!("{:032x}", collection.0));
-                document.add_text(f.digital_collection, name);
-            }
-            let formats: std::collections::BTreeSet<_> =
-                deposit.media_types.iter().map(|t| file_format(t)).collect();
-            for format in formats {
-                document.add_text(f.file_format, format);
-            }
-        }
+        self.add_repository(&mut document, source);
         document.add_text(f.title, &source.title);
         document.add_text(f.work_title, &source.work_title);
         document.add_text(f.title_start, fields::start_key(&source.title));
@@ -275,6 +261,9 @@ impl TantivyIndex {
         {
             document.add_u64(f.year_number, year);
         }
+        if source.available {
+            document.add_text(f.availability, elzevir_app::search::AVAILABLE);
+        }
         if let Some(content) = source.material.content {
             document.add_text(f.content, content.name());
         }
@@ -282,6 +271,26 @@ impl TantivyIndex {
             document.add_text(f.carrier, carrier.name());
         }
         document
+    }
+
+    /// Adds the deposit's state, digital collections and file formats, if it has one.
+    fn add_repository(&self, document: &mut TantivyDocument, source: &SearchDocument) {
+        let f = &self.fields;
+        if let Some(state) = source.deposit {
+            document.add_text(f.deposit, ANY_DEPOSIT);
+            document.add_text(f.deposit, deposit_state(state));
+        }
+        if let Some(deposit) = &source.repository {
+            for (collection, name) in &deposit.collections {
+                document.add_text(f.digital_collection_id, format!("{:032x}", collection.0));
+                document.add_text(f.digital_collection, name);
+            }
+            let formats: std::collections::BTreeSet<_> =
+                deposit.media_types.iter().map(|t| file_format(t)).collect();
+            for format in formats {
+                document.add_text(f.file_format, format);
+            }
+        }
     }
 
     /// The query for what a person typed: words over the descriptive fields, plus exact
@@ -436,6 +445,7 @@ impl TantivyIndex {
             Facet::OriginalLanguage => f.original_language,
             Facet::Location => f.location,
             Facet::Collection => f.collection,
+            Facet::Availability => f.availability,
             Facet::Language => f.language,
             Facet::Subject => f.subject_heading,
             Facet::Year => f.year,
@@ -796,6 +806,7 @@ mod tests {
             supplements: Vec::new(),
             original_languages: Vec::new(),
             collections: Vec::new(),
+            available: false,
             year: Some("1998".to_owned()),
             opac_hidden: false,
         }
@@ -1023,6 +1034,46 @@ mod tests {
                 .unwrap()
                 .total,
             1
+        );
+    }
+
+    #[test]
+    fn availability_counts_and_keeps_families_with_an_instance_on_the_shelf() {
+        // Family 1 has one Instance available and one not; family 2 has none.
+        let index = indexed(vec![
+            SearchDocument {
+                available: true,
+                ..document(1, 1, None, &["por"], &["1"])
+            },
+            document(2, 1, None, &["por"], &["1"]),
+            document(3, 2, None, &["por"], &["1"]),
+        ]);
+        let all = SearchQuery {
+            text: "",
+            rows: None,
+            filters: &[],
+            years: None,
+            sort: None,
+        };
+        let counts = index.facets(&all, SearchScope::Staff).unwrap();
+        assert_eq!(
+            values(&counts, Facet::Availability),
+            [(elzevir_app::search::AVAILABLE.to_owned(), 1)]
+        );
+        let available = Filter::parse([("availability", "available")]);
+        let asked = SearchQuery {
+            filters: &available,
+            ..all
+        };
+        let found = index.search(&asked, SearchScope::Staff, 0, 10).unwrap();
+        assert_eq!(found.total, 1);
+        assert_eq!(
+            found
+                .hits
+                .iter()
+                .map(|hit| hit.instance.0)
+                .collect::<Vec<_>>(),
+            [1]
         );
     }
 

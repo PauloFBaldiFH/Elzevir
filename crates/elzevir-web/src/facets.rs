@@ -206,6 +206,7 @@ pub(crate) const fn title_key(facet: Facet) -> &'static str {
         Facet::OriginalLanguage => "facet-original-language",
         Facet::Location => "facet-location",
         Facet::Collection => "facet-collection",
+        Facet::Availability => "facet-availability",
         Facet::Language => "facet-language",
         Facet::Subject => "facet-subject",
         Facet::Year => "facet-year",
@@ -253,6 +254,9 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
             .strip_prefix(elzevir_app::search::CODED_AUDIENCE)
             .map(|code| concept_label(t, "audience-code", "maudience", code)),
         Facet::Supplement => Some(concept_label(t, "supplement", "msupplcont", value)),
+        Facet::Availability => {
+            (value == elzevir_app::search::AVAILABLE).then(|| t.get("facet-available-now"))
+        }
         Facet::Genre | Facet::Subject | Facet::Year | Facet::DigitalCollection => None,
         Facet::FileFormat => Some(t.get(crate::icons::file_format_badge(value).label_key)),
     };
@@ -553,6 +557,23 @@ mod tests {
         assert_eq!(label(Facet::Supplement, "index", &pt, &codes), "Índice");
         // A code without a message takes the Library of Congress label, else the code.
         assert_eq!(label(Facet::Supplement, "unknown", &en, &codes), "unknown");
+    }
+
+    #[test]
+    fn the_availability_value_is_named_available_now() {
+        let codes = CodeLists::default();
+        let en = I18n::english().unwrap();
+        let pt = I18n::portuguese().unwrap();
+        assert_eq!(
+            label(Facet::Availability, "available", &en, &codes),
+            "Available now"
+        );
+        assert_eq!(
+            label(Facet::Availability, "available", &pt, &codes),
+            "Disponível agora"
+        );
+        // A value the index never writes stays as it is.
+        assert_eq!(label(Facet::Availability, "other", &en, &codes), "other");
     }
 
     #[test]
