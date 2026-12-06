@@ -11,7 +11,7 @@ bundle="$(cd "$(dirname "$0")/.." && pwd)/target/release/bundle"
 mkdir -p "$out"
 shopt -s nullglob
 
-for file in "$bundle"/deb/*.deb "$bundle"/appimage/*.AppImage "$bundle"/appimage/*.AppImage.sig \
+for file in "$bundle"/deb/*.deb "$bundle"/deb/*.deb.sig "$bundle"/appimage/*.AppImage "$bundle"/appimage/*.AppImage.sig \
   "$bundle"/nsis/*-setup.exe "$bundle"/nsis/*-setup.exe.sig "$bundle"/dmg/*.dmg; do
   cp "$file" "$out/"
 done

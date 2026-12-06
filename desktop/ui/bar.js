@@ -26,6 +26,8 @@ let labels = { show_panel: "", show_catalog: "" };
 let running = false;
 // A notice the operator must answer or dismiss; it hides the server notice.
 let pending = false;
+// The notice of an update waiting to install, until the operator answers it.
+let update = null;
 
 const notice = document.getElementById("notice");
 const actions = document.getElementById("actions");
@@ -167,9 +169,11 @@ function say(text, buttons = []) {
   actions.hidden = !pending;
 }
 
-// Back to the server notice, which shows only while no server answers.
+// Back to a waiting update, or to the server notice, which shows only while
+// no server answers.
 function idle() {
-  say(running ? "" : labels.server_stopped);
+  if (update) offerUpdate(update);
+  else say(running ? "" : labels.server_stopped);
 }
 
 function savedFile(id, text) {
@@ -178,6 +182,19 @@ function savedFile(id, text) {
     [labels.open, () => invoke("download_open", { id })],
     [labels.folder, () => invoke("download_folder", { id })],
     [labels.dismiss, idle],
+  ]);
+}
+
+function offerUpdate(text) {
+  say(text, [
+    [labels.update_install, () => {
+      update = null;
+      return invoke("update_install");
+    }],
+    [labels.update_later, () => {
+      update = null;
+      idle();
+    }],
   ]);
 }
 
@@ -190,8 +207,8 @@ function askOnClose() {
 }
 
 // What the window does by itself: it switches to the catalog once a first
-// server comes up (the panel keeps running behind it), follows the server
-// and finishes downloads.
+// server comes up (the panel keeps running behind it), follows the server,
+// finishes downloads and offers updates.
 const changes = new Channel();
 changes.onmessage = (event) => {
   switch (event.kind) {
@@ -216,13 +233,24 @@ changes.onmessage = (event) => {
       pending = true;
       break;
     case "stop_failed":
+    case "update_failed":
       say(event.text, [[labels.dismiss, idle]]);
+      break;
+    case "update":
+      // A notice the operator is answering stays; the update waits for idle().
+      update = event.text;
+      if (!pending) idle();
+      break;
+    case "updating":
+      say(event.text);
+      pending = true;
       break;
   }
 };
 const state = await invoke("bar_open", { changes });
 labels = state.labels;
 running = state.running;
+update = state.update;
 idle();
 markView("web");
 if (state.view === "panel") await showPanel();

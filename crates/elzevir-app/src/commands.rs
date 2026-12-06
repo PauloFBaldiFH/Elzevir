@@ -296,6 +296,14 @@ impl WriteCommand {
                 sha256: image.sha256(),
                 bytes: image.bytes().len(),
             },
+            // The images are the library's own: only how many (covers.md, item 16).
+            Self::Cover(CoverCommand::MigrateKoha { batch, .. }) => AuditPayload::Registration {
+                rows: batch.covers.len(),
+            },
+            // Only how many: the covers come from the outside sources (covers.md, item 21).
+            Self::Cover(CoverCommand::Looked { results, .. }) => AuditPayload::Registration {
+                rows: results.len(),
+            },
             Self::Cover(CoverCommand::Add {
                 instance, cover, ..
             }) => AuditPayload::Cover {

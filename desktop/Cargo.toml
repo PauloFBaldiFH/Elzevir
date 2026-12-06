@@ -37,6 +37,9 @@ open = "5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
+# The window's own updates: signed manifest check, download and install
+# (desktop-app.md, item 9). Pinned with tauri; MIT or Apache-2.0.
+tauri-plugin-updater = "=2.14.1"
 
 [lints.rust]
 unsafe_code = "forbid"

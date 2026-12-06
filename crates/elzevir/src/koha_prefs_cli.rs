@@ -63,6 +63,12 @@ pub(crate) fn report(report: &PrefsReport) -> String {
                 .to_owned(),
         );
     }
+    if report.cover_sources == Some(0) {
+        lines.push(
+            "Koha had no outside cover source on: [covers] sources = [] asks none; list them to look covers up"
+                .to_owned(),
+        );
+    }
     if report.opac_codes {
         lines.push(
             "the dump has no categories or branches table: [opac] names Koha's codes; write the names the Elzevir shows"

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! Covers through the running server (docs/specs/catalog/covers.md, items 4 to 12): the
-//! staff page that sends, orders and removes them, their addresses, and how the OPAC and
-//! the staff catalog show them.
+//! Covers through the running server (docs/specs/catalog/covers.md, items 4 to 12 and 24
+//! to 27): the staff page that sends, orders and removes them, their addresses, and how
+//! the OPAC and the staff catalog show them and the outside addresses.
 #![expect(
     clippy::unwrap_used,
     reason = "integration helpers fail the test on error"
@@ -422,5 +422,86 @@ fn only_a_cataloguer_changes_covers_and_a_hidden_record_s_cover_is_staff_only() 
         staff
             .to_ascii_lowercase()
             .contains("cache-control: private")
+    );
+}
+
+#[test]
+fn an_outside_address_loads_from_its_source_until_the_library_removes_it() {
+    let running = running();
+    let address = running.address;
+    // What a lookup at Amazon keeps for the atlas (items 26 and 27), written as the run
+    // writes it, with a new version for the OPAC's cache.
+    let db = rusqlite::Connection::open(running.data.path().join("elzevir.db")).unwrap();
+    db.execute_batch(
+        "INSERT INTO cover_lookups (instance_id, isbn, looked_at, blocked)
+             VALUES (2, '8571647593', 1800000000, 0);
+         INSERT INTO cover_links (instance_id, source, address, found_at)
+             VALUES (2, 'amazon',
+                     'https://images-na.ssl-images-amazon.com/images/P/8571647593.01.MZZZZZZZ.jpg',
+                     1800000000);
+         UPDATE instances SET row_version = row_version + 1 WHERE id = 2;",
+    )
+    .unwrap();
+    let small = "https://images-na.ssl-images-amazon.com/images/P/8571647593.01.TZZZZZZZ.jpg";
+    let medium = "https://images-na.ssl-images-amazon.com/images/P/8571647593.01.MZZZZZZZ.jpg";
+    let results = get(address, "/search?q=atlas", "");
+    assert!(
+        results.contains(&format!(
+            "src=\"{small}\" alt=\"\" loading=\"lazy\" referrerpolicy=\"no-referrer\" data-cover>"
+        )),
+        "{results}"
+    );
+    // The placeholder waits, hidden, for a picture that does not load.
+    assert!(
+        results.contains("aria-hidden=\"true\" hidden>"),
+        "{results}"
+    );
+    // Item 12: the page lets in images from the sources that are on, and nothing else.
+    let policy = results
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with("content-security-policy:")
+        })
+        .unwrap();
+    assert!(
+        policy.contains(
+            "img-src 'self' https://books.google.com https://images-na.ssl-images-amazon.com;"
+        ),
+        "{policy}"
+    );
+    assert!(policy.contains("default-src 'self';"), "{policy}");
+    let record = get(address, "/record/2", "");
+    assert!(record.contains(&format!("src=\"{medium}\"")), "{record}");
+    // Item 24: the staff page names the source and the address, and removes it.
+    let page = get(address, "/equipe/acervo/instancia/2/capas", &running.cat);
+    assert!(
+        page.contains("Amazon: the reader&#x27;s browser loads this address")
+            || page.contains("Amazon: the reader&#39;s browser loads this address"),
+        "{page}"
+    );
+    assert!(page.contains(medium), "{page}");
+    assert_status(
+        &post(
+            &running,
+            "/equipe/acervo/instancia/2/capas/endereco/remover",
+        ),
+        303,
+    );
+    assert!(!get(address, "/search?q=atlas", "").contains(small));
+    let blocked: bool = db
+        .query_row(
+            "SELECT blocked FROM cover_lookups WHERE instance_id = 2",
+            [],
+            |row| row.get(0),
+        )
+        .unwrap();
+    assert!(blocked, "the ISBN is not looked up again");
+    assert_status(
+        &post(
+            &running,
+            "/equipe/acervo/instancia/2/capas/endereco/remover",
+        ),
+        404,
     );
 }

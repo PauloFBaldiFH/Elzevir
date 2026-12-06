@@ -46,7 +46,9 @@ jobs:
           # glibc 2.35, so the window also runs on Ubuntu 22.04; the sidecar is static.
           - { name: linux-x86_64, os: ubuntu-22.04, sidecar: x86_64-unknown-linux-musl, config: linux, bundles: "deb,appimage" }
           - { name: windows-x86_64, os: windows-2025, sidecar: x86_64-pc-windows-msvc, config: windows, bundles: nsis }
-          - { name: macos-aarch64, os: macos-15, sidecar: aarch64-apple-darwin, config: macos, bundles: dmg }
+          # "app" too: asked for the DMG alone, Tauri deletes the application it built,
+          # which the check below and the update archive need.
+          - { name: macos-aarch64, os: macos-15, sidecar: aarch64-apple-darwin, config: macos, bundles: "app,dmg" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -98,6 +100,13 @@ jobs:
             # Without the key, a release still ships installers; installed
             # windows just never see it as an update.
             if [[ -n $TAURI_SIGNING_PRIVATE_KEY ]]; then
+              # Installed windows verify with the public key they carry; an
+              # update signed while it is missing could never install.
+              pubkey="$(node -p "require('./tauri.conf.json').plugins.updater.pubkey")"
+              if [[ -z $pubkey ]]; then
+                echo '::error::plugins.updater.pubkey in tauri.conf.json is empty.'
+                exit 1
+              fi
               configs+=(--config bundle/updates.json)
             else
               echo '::warning::TAURI_SIGNING_PRIVATE_KEY is not set: no update files for this release.'

@@ -477,7 +477,10 @@ fn public_http_exposes_only_the_current_authorized_version() {
     let mut record = agent.get(format!("{host}/record/1")).call().unwrap();
     let record = record.body_mut().read_to_string().unwrap();
     for shown in [&html, &record] {
-        assert!(shown.contains("<h1>Digital thesis</h1>") && shown.contains("Digital files"));
+        assert!(
+            shown.contains("<h1 class=\"record-crumb\">Digital thesis</h1>")
+                && shown.contains("Digital files")
+        );
         assert!(shown.contains(&format!("{pdf}/versions/2")));
         assert!(!shown.contains(&format!("{pdf}/versions/1")));
         assert!(shown.contains("12 B"));

@@ -1,40 +1,88 @@
-<article class="record">
-  <h1>{{ title }}</h1>
-  {% if let Some(work_title) = work_title %}<p class="muted">{{ work_title }}</p>{% endif %}
-  <dl class="record-fields">
-    {% if !other_titles.is_empty() %}
-    <dt>{{ t.get("opac-record-other-titles") }}</dt>
-    {% for other in other_titles %}<dd>{{ other }}</dd>{% endfor %}
-    {% endif %}
-    {% if !contributors.is_empty() %}
-    <dt>{{ t.get("opac-record-contributors") }}</dt>
-    <dd>{% for contributor in contributors %}<span class="chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ contributor.icon }}"></use></svg>{{ contributor.text }}</span>{% endfor %}</dd>
-    {% endif %}
-    {% if !material.is_empty() %}<dt>{{ t.get("opac-record-material") }}</dt><dd>{% for badge in material %}<span class="material-badge"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ badge.icon }}"></use></svg>{{ t.get(badge.label_key) }}</span>{% endfor %}</dd>{% endif %}
-    {% if let Some(publication) = publication %}<dt>{{ t.get("opac-record-publication") }}</dt><dd>{{ publication }}</dd>{% endif %}
-    {% if let Some(classification) = classification %}<dt>{{ t.get("opac-record-classification") }}</dt><dd>{{ classification }}</dd>{% endif %}
-    {% if !subjects.is_empty() %}
-    <dt>{{ t.get("opac-record-subjects") }}</dt>
-    <dd>{% for subject in subjects %}<span class="chip">{{ subject }}</span>{% endfor %}</dd>
-    {% endif %}
-    {% if !identifiers.is_empty() %}
-    <dt>{{ t.get("opac-record-identifiers") }}</dt>
-    <dd>{% for identifier in identifiers %}<span class="chip">{{ identifier }}</span>{% endfor %}</dd>
-    {% endif %}
-    {% if !languages.is_empty() %}<dt>{{ t.get("opac-record-languages") }}</dt><dd>{{ languages.join(", ") }}</dd>{% endif %}
-    {% if let Some(summary) = summary %}<dt>{{ t.get("opac-record-summary") }}</dt><dd>{{ summary }}</dd>{% endif %}
-    {% if !genres.is_empty() %}
-    <dt>{{ t.get("opac-record-genres") }}</dt>
-    <dd>{% for genre in genres %}<span class="chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#genre"></use></svg>{{ genre }}</span>{% endfor %}</dd>
-    {% endif %}
-    {% if let Some(audience) = audience %}<dt>{{ t.get("opac-record-audience") }}</dt><dd><span class="chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#audience"></use></svg>{{ audience }}</span></dd>{% endif %}
-    {% if !contents.is_empty() %}
-    <dt>{{ t.get("opac-record-contents") }}</dt>
-    {% for note in contents %}<dd>{{ note }}</dd>{% endfor %}
-    {% endif %}
-    {% if !notes.is_empty() %}
-    <dt>{{ t.get("opac-record-notes") }}</dt>
-    {% for note in notes %}<dd>{{ note }}</dd>{% endfor %}
-    {% endif %}
-  </dl>
-</article>
+{% block work %}
+{% if !contributors.is_empty() %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-contributors") }}</span>
+  <span class="field-value chips">{% for contributor in contributors %}<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ contributor.icon }}"></use></svg>{{ contributor.text }}</span>{% endfor %}</span>
+</div>
+{% endif %}
+{% if let Some(classification) = classification %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-classification") }}</span>
+  <span class="field-value call-number">{{ classification }}</span>
+</div>
+{% endif %}
+{% if !subjects.is_empty() %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-subjects") }}</span>
+  <span class="field-value chips">{% for subject in subjects %}<span class="chip authority-chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ subject.icon }}"></use></svg>{{ subject.text }}</span>{% endfor %}</span>
+</div>
+{% endif %}
+{% if !genres.is_empty() %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-genres") }}</span>
+  <span class="field-value chips">{% for genre in genres %}<span class="chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#genre"></use></svg>{{ genre }}</span>{% endfor %}</span>
+</div>
+{% endif %}
+{% if let Some(audience) = audience %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-audience") }}</span>
+  <span class="field-value chips"><span class="chip"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#audience"></use></svg>{{ audience }}</span></span>
+</div>
+{% endif %}
+{% if !languages.is_empty() %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-languages") }}</span>
+  <span class="field-value">{{ languages.join(", ") }}</span>
+</div>
+{% endif %}
+{% if let Some(summary) = summary %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-summary") }}</span>
+  <span class="field-value">{{ summary }}</span>
+</div>
+{% endif %}
+{% if !contents.is_empty() %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-contents") }}</span>
+  {% for note in contents %}<span class="field-value">{{ note }}</span>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}
+{% block edition %}
+{% if !other_titles.is_empty() %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-other-titles") }}</span>
+  {% for other in other_titles %}<span class="field-value">{{ other }}</span>{% endfor %}
+</div>
+{% endif %}
+{% if let Some(publication) = publication %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-publication") }}</span>
+  <span class="field-value">{{ publication }}</span>
+</div>
+{% endif %}
+{% if !material.is_empty() %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-material") }}</span>
+  <span class="field-value">{% for badge in material %}<span class="material-badge"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ badge.icon }}"></use></svg>{{ t.get(badge.label_key) }}</span>{% endfor %}</span>
+</div>
+{% endif %}
+{% if let Some(series) = series %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-series") }}</span>
+  <span class="field-value">{{ series }}</span>
+</div>
+{% endif %}
+{% if !identifiers.is_empty() %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-identifiers") }}</span>
+  <span class="field-value chips">{% for identifier in identifiers %}<span class="chip mono">{{ identifier }}</span>{% endfor %}</span>
+</div>
+{% endif %}
+{% if !notes.is_empty() %}
+<div class="field-row">
+  <span class="field-label">{{ t.get("opac-record-notes") }}</span>
+  {% for note in notes %}<span class="field-value">{{ note }}</span>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

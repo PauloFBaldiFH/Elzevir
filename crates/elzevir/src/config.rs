@@ -70,6 +70,9 @@ pub(crate) struct Config {
     /// (docs/specs/opac/patron-account.md, item 28).
     #[serde(default)]
     opac: crate::opac_config::OpacSection,
+    /// The outside sources of covers (docs/specs/catalog/covers.md, item 18).
+    #[serde(default)]
+    covers: crate::covers_config::CoversSection,
     /// Koha preferences left for review by `import-koha-prefs`; accepted and never read
     /// (docs/specs/migration/koha-preferences.md, item 6).
     #[serde(rename = "koha_legacy")]
@@ -794,6 +797,34 @@ pub(crate) struct Loaded {
     pub(crate) sru: Option<elzevir_app::sru::SruSettings>,
     /// The Z39.50 server, when `[z3950]` is set.
     pub(crate) z3950: Option<crate::z3950_server::Z3950Settings>,
+    /// The outside sources of covers.
+    pub(crate) covers: crate::covers_config::CoverSettings,
+}
+
+/// The OAI-PMH, SRU and Z39.50 servers of the public catalog, as `config` sets them.
+type PublicServers = (
+    Option<elzevir_app::oai::OaiSettings>,
+    Option<elzevir_app::sru::SruSettings>,
+    Option<crate::z3950_server::Z3950Settings>,
+);
+
+/// The servers `config` turns on, or what is wrong with them.
+fn servers(config: &Config, path: &Path) -> Result<PublicServers, String> {
+    let oai = config
+        .oai
+        .settings()
+        .map_err(|e| format!("{}: oai: {e}", path.display()))?;
+    let sru = config
+        .sru
+        .settings()
+        .map_err(|e| format!("{}: sru: {e}", path.display()))?;
+    let z3950 = config
+        .z3950
+        .as_ref()
+        .map(crate::z3950_server::Z3950Section::settings)
+        .transpose()
+        .map_err(|e| format!("{}: z3950: {e}", path.display()))?;
+    Ok((oai, sru, z3950))
 }
 
 /// Reads `data_dir/elzevir.toml` and what it points to; no file is no configuration.
@@ -856,20 +887,11 @@ pub(crate) fn from_text(
         .map(crate::sip2_server::Sip2Section::settings)
         .transpose()
         .map_err(|e| format!("{}: sip2: {e}", path.display()))?;
-    let oai = config
-        .oai
+    let (oai, sru, z3950) = servers(&config, path)?;
+    let covers = config
+        .covers
         .settings()
-        .map_err(|e| format!("{}: oai: {e}", path.display()))?;
-    let sru = config
-        .sru
-        .settings()
-        .map_err(|e| format!("{}: sru: {e}", path.display()))?;
-    let z3950 = config
-        .z3950
-        .as_ref()
-        .map(crate::z3950_server::Z3950Section::settings)
-        .transpose()
-        .map_err(|e| format!("{}: z3950: {e}", path.display()))?;
+        .map_err(|e| format!("{}: covers: {e}", path.display()))?;
     let (author_table, table_report) = match config.call_number.author_table {
         Some(table) => {
             let (table, report) = author_table(&data_dir.join(table))?;
@@ -908,6 +930,7 @@ pub(crate) fn from_text(
         draft_sources,
         authority_sources,
         sip2,
+        covers,
         oai,
         sru,
         z3950,

@@ -8,7 +8,7 @@
 
 use elzevir_app::covers::{
     CoverCommand, CoverError, CoverFormat, CoverId, CoverLibrary, CoverOutput, CoverRefusal,
-    CoverSize, CoverSource, MAX_COVERS, prepare,
+    CoverSize, CoverSource, MAX_COVERS, ShownCover, prepare,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::InstanceId;
@@ -65,7 +65,9 @@ fn add_as(
     };
     match store.change(actor, command)? {
         CoverOutput::Added(id) => Ok(id),
-        other @ CoverOutput::Changed => panic!("a new cover answers its id, not {other:?}"),
+        other => {
+            panic!("a new cover answers its id, not {other:?}")
+        }
     }
 }
 
@@ -120,12 +122,17 @@ fn covers_keep_their_order_and_the_first_is_the_main_one() {
         )
         .unwrap();
     assert_eq!(order(&store, NOVEL), [second, first]);
+    // Item 13: the RDF export reads the same order.
+    assert_eq!(
+        elzevir_app::export::RecordSource::cover_ids(&store, NOVEL).unwrap(),
+        [second, first]
+    );
     // Item 7: every change raises the version the OPAC's cache is keyed by.
     assert_eq!(version(&db, NOVEL), before + 5);
     let atlas = add(&store, ATLAS, false);
     let mains = store.main_covers(&[NOVEL, ATLAS, InstanceId(99)]).unwrap();
-    assert_eq!(mains.get(&NOVEL), Some(&second));
-    assert_eq!(mains.get(&ATLAS), Some(&atlas));
+    assert_eq!(mains.get(&NOVEL), Some(&ShownCover::Kept(second)));
+    assert_eq!(mains.get(&ATLAS), Some(&ShownCover::Kept(atlas)));
     assert_eq!(mains.len(), 2);
     let summary = &store.covers(NOVEL).unwrap()[0];
     assert_eq!((summary.width, summary.height), (366, 534));

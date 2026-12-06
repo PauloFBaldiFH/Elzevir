@@ -166,6 +166,9 @@ pub struct WebConfig {
     /// The country and area code a typed mobile number is completed with
     /// (docs/specs/circulation/message-preferences.md, item 14).
     pub numbers: elzevir_domain::mobile_number::NumberDefaults,
+    /// The hosts the reader's browser may load covers from: those of the outside cover
+    /// sources that are on (docs/specs/catalog/covers.md, item 12).
+    pub cover_hosts: Vec<&'static str>,
 }
 
 impl Default for WebConfig {
@@ -184,6 +187,7 @@ impl Default for WebConfig {
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
             numbers: elzevir_domain::mobile_number::NumberDefaults::default(),
+            cover_hosts: Vec::new(),
         }
     }
 }
@@ -207,6 +211,9 @@ pub struct AppState {
     board: Option<Arc<dyn elzevir_app::board::NoticeBoard>>,
     contents: Option<Arc<dyn elzevir_app::contents::ContentLibrary>>,
     covers: Option<Arc<dyn elzevir_app::covers::CoverLibrary>>,
+    /// The page security policy: images only from the server and from the hosts of the
+    /// outside cover sources that are on (covers.md, item 12).
+    policy: axum::http::HeaderValue,
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
@@ -269,6 +276,7 @@ impl AppState {
             board: None,
             contents: None,
             covers: None,
+            policy: security::policy(&config.cover_hosts),
             appearance: None,
             staff_profiles: None,
             pending: None,
@@ -664,7 +672,10 @@ pub fn router(state: AppState) -> Router {
         .merge(importing::routes())
         .merge(circulation::routes())
         .merge(api::routes())
-        .layer(axum::middleware::map_response(security::headers))
+        .layer(axum::middleware::map_response_with_state(
+            state.clone(),
+            security::page_headers,
+        ))
         .with_state(state)
 }
 
@@ -822,6 +833,10 @@ fn content_routes() -> Router<AppState> {
                 )),
         )
         .route(
+            "/equipe/acervo/instancia/{id}/capas/endereco/remover",
+            post(covers::remove_link),
+        )
+        .route(
             "/equipe/acervo/instancia/{id}/capas/{cover}/remover",
             post(covers::remove),
         )
@@ -909,6 +924,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir.css", get(assets::stylesheet))
         .route("/static/htmx.min.js", get(assets::htmx))
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
+        .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))

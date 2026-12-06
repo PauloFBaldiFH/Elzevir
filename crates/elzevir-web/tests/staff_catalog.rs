@@ -96,6 +96,7 @@ fn family(n: i64, title: &str, lost: bool) -> Family {
                 heading: "Ficção".to_owned(),
             }],
             instances: vec![FamilyInstance {
+                opac_hidden: false,
                 id: InstanceId(n * 10),
                 version: 1,
                 title: title.to_owned(),
@@ -497,7 +498,15 @@ async fn the_first_page_shows_families_with_pills_and_a_loader_for_the_next() {
     assert!(body(icons).await.contains(r#"<symbol id="content-serial""#));
     let script = send(&app, get("/static/elzevir-catalog.js", None, None)).await;
     assert_eq!(script.status(), StatusCode::OK);
-    assert!(body(script).await.contains("ResizeObserver"));
+    assert!(
+        body(script)
+            .await
+            .contains(r#"from "/static/elzevir-cords.js""#)
+    );
+    // The cords, shared with the OPAC record (search-and-record.md, item 21).
+    let cords = send(&app, get("/static/elzevir-cords.js", None, None)).await;
+    assert_eq!(cords.status(), StatusCode::OK);
+    assert!(body(cords).await.contains("ResizeObserver"));
 
     // The loader gets the rows alone: the last five families, and no further loader.
     let next = send(
@@ -1033,6 +1042,10 @@ async fn one_record_is_exported_as_bibframe_turtle_or_rdf_xml() {
     let turtle = body(turtle).await;
     assert!(turtle.contains("<http://biblioteca.example/bibframe/instances/10>"));
     assert!(turtle.contains(r#"bf:mainTitle "Dom Casmurro""#));
+    // The cover is named under the base, with the address of its image (covers.md,
+    // item 13).
+    assert!(turtle.contains("bf:coverArt <http://biblioteca.example/bibframe/covers/100>"));
+    assert!(turtle.contains("bf:electronicLocator <http://biblioteca.example/capa/100>"));
 
     let mut request = get(
         "/equipe/acervo/instancia/10/bibframe?format=rdfxml",

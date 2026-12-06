@@ -66,6 +66,18 @@ pub(crate) async fn report_script() -> impl IntoResponse {
     )
 }
 
+/// The canvas cords, shared by the staff listing and the OPAC record
+/// (docs/specs/opac/search-and-record.md, item 21).
+pub(crate) async fn cords_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        include_str!("../assets/elzevir-cords.js"),
+    )
+}
+
 /// The catalog card dialog (docs/specs/catalog/catalog-card.md, items 1 to 3).
 pub(crate) async fn card_script() -> impl IntoResponse {
     (

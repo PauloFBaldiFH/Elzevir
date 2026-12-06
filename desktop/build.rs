@@ -17,6 +17,7 @@ const COMMANDS: &[&str] = &[
     "panel_start",
     "panel_write",
     "panel_resize",
+    "update_install",
 ];
 
 fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {

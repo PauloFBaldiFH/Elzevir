@@ -1,53 +1,25 @@
 {% extends "base.html" %}
 {% block title %}{{ title }}{% endblock %}
+{% block head %}<script type="module" src="/static/elzevir-cords.js"></script>{% endblock %}
 {% block content %}
-{% if let Some((main, others)) = covers.split_first() %}<div class="record-with-cover">
-<figure class="record-cover">
-  <img src="{{ main.image }}" alt="{{ t.get_with("covers-alt", "title", title) }}">
-  {% if !others.is_empty() %}<ul class="record-other-covers">{% for cover in others %}<li><a href="{{ cover.image }}"><img src="{{ cover.thumbnail }}" alt="{{ t.get_with("covers-alt", "title", title) }}" loading="lazy"></a></li>{% endfor %}</ul>{% endif %}
-</figure>
-{{ body|safe }}
-</div>{% else %}
-{{ body|safe }}{% endif %}
-<div class="record-actions">
-  <details class="record-export">
-    <summary>{{ t.get("opac-save-record") }}</summary>
-    <ul>
-      <li><a href="/record/{{ id }}/export?format=ris" download>RIS</a></li>
-      <li><a href="/record/{{ id }}/export?format=bibtex" download>BibTeX</a></li>
-      <li><a href="/record/{{ id }}/export?format=mods" download>MODS</a></li>
-      <li><a href="/record/{{ id }}/export?format=dc" download>Dublin Core</a></li>
-    </ul>
-  </details>
-</div>
-<section class="record-items">
-  <div class="record-items-head">
-  <h2>{{ t.get("opac-record-items") }}</h2>
-  {% if let Some(url) = hold_url %}<a class="button-link" href="{{ url }}">{{ t.get("opac-hold-place") }}</a>{% endif %}
+<article class="record opac-canvas opac-cards">
+  <div class="record-toolbar" role="toolbar" aria-label="{{ t.get("record-toolbar") }}">
+    <h1 class="record-crumb">{{ title }}</h1>
+    <span class="record-tools">
+      <details class="record-export tool-menu">
+        <summary class="tool-btn">{{ t.get("opac-save-record") }}</summary>
+        <ul>
+          <li><a href="/record/{{ id }}/export?format=ris" download>RIS</a></li>
+          <li><a href="/record/{{ id }}/export?format=bibtex" download>BibTeX</a></li>
+          <li><a href="/record/{{ id }}/export?format=mods" download>MODS</a></li>
+          <li><a href="/record/{{ id }}/export?format=dc" download>Dublin Core</a></li>
+        </ul>
+      </details>
+      {% if let Some(url) = hold_url %}<a class="tool-btn tool-hold" href="{{ url }}">{{ t.get("opac-hold-place") }}</a>{% endif %}
+    </span>
   </div>
-  {% if items.is_empty() %}
-  <p class="muted">{{ t.get("opac-record-no-items") }}</p>
-  {% else %}
-  <table class="items">
-    <thead><tr>
-      <th>{{ t.get("opac-record-item-branch") }}</th>
-      <th>{{ t.get("opac-record-item-location") }}</th>
-      <th>{{ t.get("opac-record-item-call-number") }}</th>
-      <th>{{ t.get("opac-record-item-status") }}</th>
-    </tr></thead>
-    <tbody>
-      {% for item in items %}
-      <tr>
-        <td>{{ item.branch }}</td>
-        <td>{% if let Some(location) = item.location %}{{ location }}{% endif %}</td>
-        <td>{% if let Some(call_number) = item.call_number %}{{ call_number }}{% endif %}</td>
-        <td class="{% if item.available %}available{% else %}unavailable{% endif %}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ item.icon }}"></use></svg>{{ item.status }}</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% endif %}
-</section>
+  {% if let Some(family) = family %}{% include "opac_canvas.html" %}{% else %}{% include "opac_canvas_alone.html" %}{% endif %}
+</article>
 {% if let Some(url) = deposit_url %}<section class="record-items record-files">
   <div class="record-items-head">
   <h2>{{ t.get("opac-record-files") }}</h2>

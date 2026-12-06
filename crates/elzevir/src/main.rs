@@ -19,6 +19,8 @@ mod cloud;
 mod cloud_cli;
 mod cloud_plans;
 mod config;
+mod cover_run;
+mod covers_config;
 mod desk_day_cli;
 mod desktop;
 mod diagnostic_logs;
@@ -40,6 +42,7 @@ mod koha_appearance_cli;
 mod koha_attributes_cli;
 mod koha_codes;
 mod koha_contents_cli;
+mod koha_covers_cli;
 mod koha_guarantors_cli;
 mod koha_migration_cli;
 mod koha_prefs_cli;
@@ -581,6 +584,12 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         enrolment_renewal_base: loaded.enrolment_renewal_base,
         patron_details: loaded.patron_details,
         numbers: loaded.numbers.clone(),
+        cover_hosts: loaded
+            .covers
+            .sources
+            .iter()
+            .filter_map(|source| source.image_host())
+            .collect(),
         ..WebConfig::default()
     }
 }
@@ -763,6 +772,8 @@ struct Background {
     /// The waiting category of self-registration, by name, and its days
     /// (docs/specs/opac/patron-account.md, item 45).
     waiting: Option<(String, u32)>,
+    /// The outside sources of covers (docs/specs/catalog/covers.md, item 18).
+    covers: covers_config::CoverSettings,
 }
 
 impl From<&config::Loaded> for Background {
@@ -790,6 +801,7 @@ impl From<&config::Loaded> for Background {
                     .waiting_days
                     .map(|days| (names.category.clone(), days))
             }),
+            covers: loaded.covers.clone(),
         }
     }
 }
@@ -826,6 +838,12 @@ impl Background {
             instance.to_owned(),
             control.receiver(),
         ))];
+        runs.push(runtime.spawn(cover_run::run(
+            Arc::clone(store),
+            self.covers,
+            instance.to_owned(),
+            control.receiver(),
+        )));
         let t = Arc::new(language_bundle(language)?);
         if let Some(mail) = self.mail {
             runs.push(runtime.spawn(notice_mail::run(

@@ -1,0 +1,214 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! The hourly lookup of covers in the outside sources while the server is up
+//! (docs/specs/catalog/covers.md, items 20 to 27). The first run waits ten minutes after
+//! the server starts, so a server opened for a moment, as in a test, asks nobody.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use elzevir_app::commands::{WriteCommand, WriteOutput};
+use elzevir_app::cover_lookup::{
+    Answer, CoverCandidates, Fetch, LOOKUP_BATCH, OutsideSource, REQUESTS_PER_RUN, RunStop, look_up,
+};
+use elzevir_app::covers::{CoverCommand, CoverOutput};
+use elzevir_domain::catalog::InstanceId;
+use elzevir_store::ElzevirStore;
+
+use crate::covers_config::CoverSettings;
+
+/// How long after the start the first run waits.
+const FIRST: Duration = Duration::from_mins(10);
+/// How long between runs.
+const EVERY: Duration = Duration::from_hours(1);
+/// The least time between two requests (item 23).
+const PACE: Duration = Duration::from_secs(1);
+/// How long one request may take (item 23).
+const TIMEOUT: Duration = Duration::from_secs(30);
+/// Instances read from the store at a time while looking for due ones.
+const PAGE: usize = 500;
+
+/// The network for the run: one request a second, at most [`REQUESTS_PER_RUN`].
+struct Network {
+    agent: ureq::Agent,
+    user_agent: String,
+    last: Option<Instant>,
+    made: usize,
+}
+
+impl Fetch for Network {
+    fn get(&mut self, url: &str, limit: usize) -> Result<Answer, RunStop> {
+        if self.made >= REQUESTS_PER_RUN {
+            return Err(RunStop::Spent);
+        }
+        if let Some(wait) = self.last.and_then(|last| PACE.checked_sub(last.elapsed())) {
+            std::thread::sleep(wait);
+        }
+        self.made += 1;
+        self.last = Some(Instant::now());
+        let mut answer = self
+            .agent
+            .get(url)
+            .header("User-Agent", &self.user_agent)
+            .call()
+            .map_err(|_| RunStop::Unreachable)?;
+        let status = answer.status().as_u16();
+        let body = answer
+            .body_mut()
+            .with_config()
+            .limit(u64::try_from(limit).unwrap_or(u64::MAX))
+            .read_to_vec()
+            .map_err(|_| RunStop::Unreachable)?;
+        Ok(Answer { status, body })
+    }
+}
+
+/// `Elzevir/{version}`, with the contact when the library set one (item 23).
+fn user_agent(contact: Option<&str>) -> String {
+    let version = env!("CARGO_PKG_VERSION");
+    match contact {
+        Some(contact) => format!("Elzevir/{version} ({contact})"),
+        None => format!("Elzevir/{version}"),
+    }
+}
+
+/// What one run did.
+struct Ran {
+    looked: usize,
+    kept: usize,
+    stop: Option<RunStop>,
+}
+
+/// One run: the due Instances in Instance order, 50 at a time, until the catalog ends or
+/// the run stops (items 20 to 27), asking `sources` in their order.
+fn run_once(store: &ElzevirStore, network: &mut Network, sources: &[OutsideSource]) -> Ran {
+    let mut ran = Ran {
+        looked: 0,
+        kept: 0,
+        stop: None,
+    };
+    let mut after: Option<InstanceId> = None;
+    let mut batch: Vec<(InstanceId, String)> = Vec::with_capacity(LOOKUP_BATCH);
+    loop {
+        let Ok(page) = store.candidates(after, PAGE) else {
+            ran.stop = Some(RunStop::Unreadable);
+            return ran;
+        };
+        let last_page = page.len() < PAGE;
+        after = page.last().map(|candidate| candidate.instance).or(after);
+        let now = jiff::Timestamp::now();
+        batch.extend(
+            page.iter()
+                .filter_map(|candidate| Some((candidate.instance, candidate.due(now)?))),
+        );
+        while batch.len() >= LOOKUP_BATCH || (last_page && !batch.is_empty()) {
+            let take = batch.len().min(LOOKUP_BATCH);
+            let chunk: Vec<_> = batch.drain(..take).collect();
+            match look(store, network, sources, &chunk) {
+                Ok(kept) => {
+                    ran.looked += chunk.len();
+                    ran.kept += kept;
+                }
+                Err(stop) => {
+                    ran.stop = Some(stop);
+                    return ran;
+                }
+            }
+        }
+        if last_page {
+            return ran;
+        }
+    }
+}
+
+/// Looks one batch up and keeps what it found; the number of covers kept.
+fn look(
+    store: &ElzevirStore,
+    network: &mut Network,
+    sources: &[OutsideSource],
+    batch: &[(InstanceId, String)],
+) -> Result<usize, RunStop> {
+    let results = look_up(network, sources, batch)?;
+    let command = CoverCommand::Looked {
+        results,
+        at: jiff::Timestamp::now(),
+    };
+    match store
+        .submit(WriteCommand::Cover(command))
+        .map(elzevir_store::Pending::wait)
+    {
+        Ok(Ok(WriteOutput::Cover(CoverOutput::Looked { kept }))) => Ok(kept),
+        _ => Err(RunStop::Unreadable),
+    }
+}
+
+const fn stop_name(stop: Option<RunStop>) -> &'static str {
+    match stop {
+        None => "done",
+        Some(RunStop::Spent) => "spent",
+        Some(RunStop::Refused) => "refused",
+        Some(RunStop::Unreachable) => "unreachable",
+        Some(RunStop::Unreadable) => "unreadable",
+    }
+}
+
+/// Runs the lookups every hour until shutdown; nothing when no source is on (edge case 16).
+pub(crate) async fn run(
+    store: Arc<ElzevirStore>,
+    settings: CoverSettings,
+    instance: String,
+    mut shutdown: tokio::sync::watch::Receiver<bool>,
+) {
+    if settings.sources.is_empty() {
+        return;
+    }
+    let Ok(agent) = crate::http_client::secure_agent(5, TIMEOUT) else {
+        crate::logging::covers_looked(&instance, 0, 0, "unreachable");
+        return;
+    };
+    let user_agent = user_agent(settings.contact.as_deref());
+    let mut wait = FIRST;
+    loop {
+        tokio::select! {
+            () = tokio::time::sleep(wait) => {}
+            changed = shutdown.changed() => {
+                if changed.is_err() || *shutdown.borrow() {
+                    return;
+                }
+            }
+        }
+        wait = EVERY;
+        let store = Arc::clone(&store);
+        let mut network = Network {
+            agent: agent.clone(),
+            user_agent: user_agent.clone(),
+            last: None,
+            made: 0,
+        };
+        let sources = settings.sources.clone();
+        let ran =
+            tokio::task::spawn_blocking(move || run_once(&store, &mut network, &sources)).await;
+        if let Ok(ran) = ran {
+            crate::logging::covers_looked(
+                &instance,
+                u64::try_from(ran.looked).unwrap_or(u64::MAX),
+                u64::try_from(ran.kept).unwrap_or(u64::MAX),
+                stop_name(ran.stop),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requests_name_the_program_and_the_contact() {
+        let version = env!("CARGO_PKG_VERSION");
+        assert_eq!(user_agent(None), format!("Elzevir/{version}"));
+        assert_eq!(
+            user_agent(Some("bib@example.org")),
+            format!("Elzevir/{version} (bib@example.org)")
+        );
+    }
+}

@@ -158,6 +158,12 @@ pub(crate) fn run(args: &SwitchFromKohaArgs) -> Result<(), String> {
     report.push(crate::koha_statuses_cli::report(&read.plan, &statuses));
 
     let started = Instant::now();
+    let (covers, covers_read) =
+        crate::koha_covers_cli::migrate(store, &read.plan).map_err(|e| format!("covers: {e}"))?;
+    report.push(step("covers", started.elapsed()));
+    report.push(crate::koha_covers_cli::report(&covers, &covers_read));
+
+    let started = Instant::now();
     let indexed = build_index(store, &args.data_dir).map_err(|e| format!("index: {e}"))?;
     report.push(step("search index", started.elapsed()));
     report.push(format!("search index: {indexed} documents\n"));

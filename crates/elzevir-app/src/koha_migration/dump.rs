@@ -18,6 +18,11 @@ const MAX_SMALL_ROWS: usize = 100_000;
 const MAX_CONTENT_HTML_BYTES: usize = 16 * 1024 * 1024;
 /// Most bytes of news and page texts read from one dump, all together.
 const MAX_CONTENTS_HTML_BYTES: usize = 256 * 1024 * 1024;
+/// Most bytes of one cover image: `cover_images.imagefile` is a `mediumblob`
+/// (covers.md, item 14).
+const MAX_COVER_IMAGE_BYTES: usize = 16 * 1024 * 1024;
+/// Most bytes of cover images read from one dump, all together.
+const MAX_COVER_IMAGES_BYTES: usize = 512 * 1024 * 1024;
 
 /// The columns kept of `reserves`.
 const RESERVES: &[&str] = &[
@@ -206,6 +211,8 @@ pub(super) enum Table {
     Contents,
     /// `additional_contents_localizations`, their titles and texts.
     ContentTexts,
+    /// `cover_images`, the local covers (covers.md, item 14).
+    CoverImages,
 }
 
 /// The columns of `branchtransfers` kept (transfers.md, item 17).
@@ -230,6 +237,8 @@ pub(super) const READ_PREFERENCES: &[&str] = &[
     "borrowerRelationship",
     "NoIssuesChargeGuarantees",
     "NoIssuesChargeGuarantorsWithGuarantees",
+    "LocalCoverImages",
+    "OPACLocalCoverImages",
 ];
 
 impl Table {
@@ -314,6 +323,7 @@ impl Table {
                 "borrowernumber",
             ],
             Self::ContentTexts => &["id", "additional_content_id", "title", "content", "lang"],
+            Self::CoverImages => &["imagenumber", "biblionumber", "itemnumber", "imagefile"],
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -343,6 +353,7 @@ impl Table {
             Self::AttributeTypeBranches => "bat_code",
             Self::Currencies => "currency",
             Self::MessageAttributes => "message_attribute_id",
+            Self::CoverImages => "imagenumber",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::Attributes
@@ -447,6 +458,8 @@ pub(super) struct KohaTables {
     declares_patrons: bool,
     /// Bytes of news and page texts kept so far.
     contents_html: usize,
+    /// Bytes of cover images kept so far.
+    cover_images: usize,
 }
 
 impl Target for KohaTables {
@@ -477,6 +490,7 @@ impl Target for KohaTables {
             "borrower_relationships" => Some(Table::Relationships),
             "additional_contents" => Some(Table::Contents),
             "additional_contents_localizations" => Some(Table::ContentTexts),
+            "cover_images" => Some(Table::CoverImages),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
@@ -507,11 +521,12 @@ impl Target for KohaTables {
     }
 
     fn max_value_bytes(&self, column: &'static str) -> usize {
-        // Of the kept columns, only `additional_contents_localizations` has `content`.
-        if column == "content" {
-            MAX_CONTENT_HTML_BYTES
-        } else {
-            MAX_SQL_VALUE_BYTES
+        // Of the kept columns, only `additional_contents_localizations` has `content` and
+        // only `cover_images` has `imagefile`.
+        match column {
+            "content" => MAX_CONTENT_HTML_BYTES,
+            "imagefile" => MAX_COVER_IMAGE_BYTES,
+            _ => MAX_SQL_VALUE_BYTES,
         }
     }
 
@@ -561,6 +576,20 @@ impl Target for KohaTables {
                 });
             }
         }
+        if table == Table::CoverImages {
+            let bytes = cells
+                .iter()
+                .find(|(column, _)| *column == "imagefile")
+                .and_then(|(_, value)| value.as_ref().map(Vec::len))
+                .unwrap_or(0);
+            self.cover_images = self.cover_images.saturating_add(bytes);
+            if self.cover_images > MAX_COVER_IMAGES_BYTES {
+                return Err(DumpError {
+                    offset,
+                    problem: DumpProblem::Limit("bytes of cover images"),
+                });
+            }
+        }
         let rows = self.rows.entry(table).or_default();
         let most = if matches!(
             table,
@@ -576,6 +605,7 @@ impl Target for KohaTables {
                 | Table::Preferences
                 | Table::Contents
                 | Table::ContentTexts
+                | Table::CoverImages
         ) {
             MAX_SMALL_ROWS
         } else {

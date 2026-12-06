@@ -83,6 +83,27 @@ the index or the configuration itself.
    [administration channel](administration-channel.md)), or cancel. While the
    server stops the bar says so; if `elzevir stop` fails, the window stays
    open and shows why.
+9. **Updates.** Thirty seconds after the window opens, and then once a day,
+   it runs `elzevir update --check` ([distribution](distribution.md)), so it
+   offers the release `elzevir update` would pick: pre-releases only to a
+   pre-release. When that release is newer, `tauri-plugin-updater` reads the
+   release's `desktop-update.json` (see [Packages](#packages)) and the bar says
+   which version is available, with "Update" and "Later". A failed check says
+   nothing; the next one tries again.
+   - "Update" first downloads the package for this system and verifies its
+     signature against the public key in `tauri.conf.json`, and that the
+     signature names the announced version (`requireSignedVersion`, so an old
+     signed package cannot be served as a new one). A failure stops here, with
+     the server untouched.
+   - Then the window ends the panel and runs `elzevir update
+     --prepare-package`, which stops the server and makes an authenticated
+     backup, and installs the package: the NSIS installer in passive mode on
+     Windows (it closes the window itself), the AppImage file in place, the deb
+     with `pkexec` (the system asks for an administrator password), or the
+     macOS application in place. The window then starts again in the new
+     version, on the panel, where the server starts with the new `elzevir`.
+   - If the package does not install after the server stopped, the bar says so
+     and asks to start the server again from the panel.
 
 ## Limits
 
@@ -93,6 +114,11 @@ the index or the configuration itself.
   1,000 cells on each side.
 - Text copied to or pasted from the clipboard is limited to 64 KiB.
 - `elzevir stop` gets 60 seconds before the window reports it as failed.
+- `update --check` gets a minute and `update --prepare-package` 30 minutes
+  (the backup of a large catalog); their reports are read up to 4 KiB.
+- Release tags are used only when they are `v`, a digit, then letters, digits,
+  dots and hyphens, up to 40 characters, so the manifest address stays under
+  the release's downloads.
 
 ## Packages
 
@@ -130,13 +156,14 @@ runs it and attaches them to the release, listed in `SHA256SUMS`
 - For a release, the window's version in `tauri.conf.json` and
   `desktop/Cargo.toml` must equal the tag. With the `TAURI_SIGNING_PRIVATE_KEY`
   secret (and its password) set, the build also signs the update files of
-  `tauri-plugin-updater`: the NSIS installer, the AppImage and an
+  `tauri-plugin-updater`: the NSIS installer, the AppImage, the deb and an
   `.app.tar.gz` of the macOS application, each with a `.sig`. The release then
-  carries `desktop-update.json`, the manifest the window reads, written by
-  `tools/desktop-update-manifest.py`. It lists all three systems or the release
+  carries `desktop-update.json`, the manifest the window reads (item 9),
+  written by `tools/desktop-update-manifest.py`. It lists all four or the release
   fails; without the secret the release has installers but no manifest, so
-  installed windows do not see it. The deb has no update file: the updater
-  cannot install one.
+  installed windows do not see it. The deb is signed as well and listed as
+  `linux-x86_64-deb`, which a deb installation looks for before the plain
+  `linux-x86_64` entry of the AppImage.
 - WebView2 comes from the system; the installer downloads Microsoft's
   bootstrapper only when it is missing. Linux packages depend on WebKitGTK 4.1.
 - The packages are not signed yet (Paulo, 2026-12-06). Windows SmartScreen
@@ -148,7 +175,6 @@ runs it and attaches them to the release, listed in `SHA256SUMS`
 
 ## Out of scope for now
 
-The window's own check for updates (next change of step 8 of the study).
 Signing the installers themselves. MSI on Windows, which refuses the
 pre-release version numbers Elzevir uses, and rpm and Flathub on Linux.
 
@@ -163,4 +189,8 @@ close decision, the transitions between server states, the limits, the
 language choice and the presence of every message in both languages. The
 window itself is checked by hand on each system. The packages workflow checks
 that the deb and the macOS application contain the sidecar, the deb its marker,
-and both the license text.
+and both the license text. Unit tests also cover the release offered by
+`update --check`, the manifest address and the `--prepare-package` report. The
+whole update was checked by hand on Linux with two AppImages (offer, download,
+preparation, replacement and restart) and with a tampered package (refused
+before the server is touched).

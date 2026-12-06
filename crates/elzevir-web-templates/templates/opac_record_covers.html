@@ -1,0 +1,4 @@
+{% if let Some((main, others)) = covers.split_first() %}<figure class="record-cover" data-cover-box>
+  <img src="{{ main.image }}" alt="{{ t.get_with("covers-alt", "title", title) }}" referrerpolicy="no-referrer" data-cover>
+  {% if !others.is_empty() %}<ul class="record-other-covers">{% for cover in others %}<li><a href="{{ cover.image }}"><img src="{{ cover.thumbnail }}" alt="{{ t.get_with("covers-alt", "title", title) }}" loading="lazy"></a></li>{% endfor %}</ul>{% endif %}
+</figure>{% endif %}

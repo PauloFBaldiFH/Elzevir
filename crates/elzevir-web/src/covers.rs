@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The covers of Instances: the staff page that sends, orders and removes them, and their
-//! addresses (docs/specs/catalog/covers.md, items 4 to 8).
+//! addresses (docs/specs/catalog/covers.md, items 4 to 8 and 24).
 
 use std::sync::Arc;
 
@@ -10,13 +10,14 @@ use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::content_images::MAX_IMAGE_BYTES;
+use elzevir_app::cover_lookup::{CoverLink, LinkSource};
 use elzevir_app::covers::{
     CoverCommand, CoverError, CoverId, CoverImageError, CoverLibrary, CoverRefusal, CoverSize,
     CoverSource, CoverSummary, MAX_COVERS, prepare,
 };
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::InstanceId;
-use elzevir_web_templates::{CoverRow, I18n, StaffCovers};
+use elzevir_web_templates::{CoverRow, I18n, LinkRow, StaffCovers};
 use serde::Deserialize;
 
 use crate::content_media::{MAX_TOKEN_FIELD, bytes};
@@ -78,6 +79,19 @@ fn row(t: &I18n, cover: &CoverSummary, main: bool) -> CoverRow {
     }
 }
 
+/// The outside address's line on the page (item 24).
+fn link_row(t: &I18n, link: &CoverLink) -> LinkRow {
+    let source = match link.source() {
+        LinkSource::Google => t.get("covers-source-google"),
+        LinkSource::Amazon => t.get("covers-source-amazon"),
+    };
+    LinkRow {
+        thumbnail: link.thumbnail_url(),
+        image: link.url(),
+        source,
+    }
+}
+
 /// The message of a refused picture.
 fn refusal_text(t: &I18n, error: CoverImageError) -> String {
     match error {
@@ -104,12 +118,13 @@ async fn page(
     let read = tokio::task::spawn_blocking(move || {
         let view = catalog.instance(instance).map_err(drop)?;
         let kept = covers.covers(instance).map_err(drop)?;
-        Ok::<_, ()>((view, kept))
+        let link = covers.link(instance).map_err(drop)?;
+        Ok::<_, ()>((view, kept, link))
     })
     .await;
-    let (view, kept) = match read {
-        Ok(Ok((Some(view), kept))) => (view, kept),
-        Ok(Ok((None, _))) => return StatusCode::NOT_FOUND.into_response(),
+    let (view, kept, link) = match read {
+        Ok(Ok((Some(view), kept, link))) => (view, kept, link),
+        Ok(Ok((None, _, _))) => return StatusCode::NOT_FOUND.into_response(),
         Ok(Err(())) | Err(_) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
     let t = &state.inner.i18n;
@@ -127,6 +142,10 @@ async fn page(
             .zip(&kept)
             .map(|(position, cover)| row(t, cover, position == 0))
             .collect(),
+        // A kept cover always comes first (item 27).
+        link: link
+            .filter(|_| kept.is_empty())
+            .map(|link| link_row(t, &link)),
         notice,
         refused,
     });
@@ -295,6 +314,7 @@ async fn button(
     state: &AppState,
     headers: &HeaderMap,
     csrf: &str,
+    instance: InstanceId,
     command: CoverCommand,
     done: &str,
 ) -> Response {
@@ -305,7 +325,6 @@ async fn button(
     if !tokens_match(&session.csrf, csrf) {
         return StatusCode::FORBIDDEN.into_response();
     }
-    let instance = command.instance();
     match apply(covers, &session, command).await {
         Ok(()) => Redirect::to(&format!("{}?feito={done}", page_url(instance))).into_response(),
         Err(error) => refused_answer(&error),
@@ -319,11 +338,41 @@ pub(crate) async fn remove(
     Path((id, cover)): Path<(i64, i64)>,
     Form(fields): Form<ButtonFields>,
 ) -> Response {
+    let instance = InstanceId(id);
     let command = CoverCommand::Remove {
-        instance: InstanceId(id),
+        instance,
         cover: CoverId(cover),
     };
-    button(&state, &headers, &fields.csrf, command, "removida").await
+    button(
+        &state,
+        &headers,
+        &fields.csrf,
+        instance,
+        command,
+        "removida",
+    )
+    .await
+}
+
+/// `POST /equipe/acervo/instancia/{id}/capas/endereco/remover`: removes the outside
+/// address and blocks its ISBN (item 24).
+pub(crate) async fn remove_link(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<i64>,
+    Form(fields): Form<ButtonFields>,
+) -> Response {
+    let instance = InstanceId(id);
+    let command = CoverCommand::RemoveLink { instance };
+    button(
+        &state,
+        &headers,
+        &fields.csrf,
+        instance,
+        command,
+        "removida",
+    )
+    .await
 }
 
 /// `POST /equipe/acervo/instancia/{id}/capas/{cover}/principal` (item 6).
@@ -333,11 +382,20 @@ pub(crate) async fn make_main(
     Path((id, cover)): Path<(i64, i64)>,
     Form(fields): Form<ButtonFields>,
 ) -> Response {
+    let instance = InstanceId(id);
     let command = CoverCommand::MakeMain {
-        instance: InstanceId(id),
+        instance,
         cover: CoverId(cover),
     };
-    button(&state, &headers, &fields.csrf, command, "principal").await
+    button(
+        &state,
+        &headers,
+        &fields.csrf,
+        instance,
+        command,
+        "principal",
+    )
+    .await
 }
 
 /// One size of a cover; the cover of an Instance hidden from the OPAC only for a staff

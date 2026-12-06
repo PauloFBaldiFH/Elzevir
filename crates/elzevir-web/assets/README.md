@@ -8,5 +8,6 @@
 | `elzevir-theme.js` | Elzevir: light/dark switch (interface §22) | GPL-3.0-or-later |
 | `elzevir-staff.js` | Elzevir: staff header keyboard (interface §22) | GPL-3.0-or-later |
 | `elzevir-opac.js` | Elzevir: OPAC home strip buttons (interface §23) | GPL-3.0-or-later |
+| `elzevir-cords.js` | Elzevir: canvas cords, shared by the staff listing and the OPAC record | GPL-3.0-or-later |
 
 Assets are compiled into the binary (`include_bytes!`); there is no CDN dependency.

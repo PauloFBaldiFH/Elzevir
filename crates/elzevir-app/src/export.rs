@@ -50,6 +50,17 @@ pub trait RecordSource {
     ///
     /// When storage fails or holds a value this build does not understand.
     fn held_items(&self, instance: InstanceId) -> Result<Vec<HeldItem>, CatalogReadError>;
+
+    /// The covers of `instance`, main cover first, for the RDF export (covers.md,
+    /// item 13).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn cover_ids(
+        &self,
+        instance: InstanceId,
+    ) -> Result<Vec<crate::covers::CoverId>, CatalogReadError>;
 }
 
 /// Settings of one export.

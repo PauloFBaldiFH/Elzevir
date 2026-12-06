@@ -112,6 +112,16 @@ pub(crate) fn oai_request(instance: &str, event: &elzevir_web::OaiEvent) {
     }
 }
 
+/// Records a run of cover lookups (docs/specs/catalog/covers.md, item 23): how many
+/// Instances were looked up and covers kept, and why it stopped; never an ISBN.
+pub(crate) fn covers_looked(instance: &str, looked: u64, kept: u64, stop: &'static str) {
+    if stop == "done" || stop == "spent" {
+        tracing::info!(target: TARGET, institution = "local", instance, event = "covers.looked", looked, kept, stop, "cover lookups ran");
+    } else {
+        tracing::warn!(target: TARGET, institution = "local", instance, event = "covers.looked", looked, kept, stop, "cover lookups stopped early; retried next hour");
+    }
+}
+
 /// Records a known event with the identity generated for this execution.
 fn registration_mail_failed(instance: &str) {
     tracing::error!(target: TARGET, institution = "local", instance, event = "patrons.registration_mail_failed", "self-registration mail not sent; the request was taken back");

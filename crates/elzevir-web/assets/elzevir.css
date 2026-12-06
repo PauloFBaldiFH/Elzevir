@@ -377,23 +377,78 @@ button {
 .items { width: 100%; border-collapse: collapse; }
 .items th, .items td { text-align: left; padding: 0.25rem 0.5rem; border-bottom: 1px solid var(--elzevir-color-border); }
 @media (max-width: 30rem) { .record-fields { grid-template-columns: 1fr; } }
+/* OPAC cards (search-and-record.md, items 16-19): the visual language of the staff
+   compact card. A placeholder cover, purple authority chips, the Work in blue, the edition
+   in green, and copies as pills in the colours of their shelf signal. */
+main:has(.opac-cards) { max-width: 64rem; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.opac-cards .authority-chip {
+  display: inline-flex; align-items: center; margin: 0; padding: 2px 9px;
+  border: 1px solid var(--auth-border); border-radius: 14px;
+  background: var(--auth-bg); color: var(--auth-accent); font-size: 0.82rem; font-weight: 500; line-height: 1.35;
+}
+.opac-cards .authority-chip .badge-icon { width: 13px; height: 13px; margin-right: 5px; color: var(--auth-accent); }
+.opac-chips { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
+.opac-hit {
+  display: grid; grid-template-columns: 48px minmax(0, 1fr) minmax(10rem, 16rem); gap: 14px; align-items: start;
+  margin: 10px 0; padding: 12px 14px;
+  border: 1.5px solid var(--work-border); border-radius: 10px;
+  background: var(--card-bg); color: var(--text-main); box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+}
+.opac-hit:hover { border-color: var(--work-accent); }
+.opac-hit-cover { width: 48px; min-width: 48px; height: 68px; font-size: 0.45rem; }
+img.opac-hit-cover { height: auto; max-height: 68px; object-fit: contain; object-position: top; border-radius: 4px; }
+.opac-hit-body { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.opac-hit .result-title { font-size: 1rem; font-weight: 700; color: var(--text-main); text-decoration: none; }
+.opac-hit .result-title:hover { text-decoration: underline; }
+.opac-hit .result-meta { gap: 2px 14px; color: var(--text-muted); font-size: 0.82rem; }
+.opac-hit .result-meta strong { color: var(--text-main); font-weight: 600; }
+.opac-hit-copies { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 0.82rem; font-weight: 600; }
+.opac-call-pill {
+  display: flex; align-items: center; gap: 6px; min-width: 0; padding: 5px 9px;
+  border: 1.5px solid var(--signal-border, var(--hub-border)); border-radius: 8px;
+  background: var(--signal-bg, var(--card-bg)); color: var(--signal-text, var(--text-main));
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; font-weight: 600;
+}
+.opac-call-pill { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; display: block; }
+/* The record page (items 17 to 21): the staff record toolbar, then the family canvas, wider
+   than the page's measure as the staff canvas is, so its five columns and cords have room. */
+.opac-canvas { width: min(calc(100vw - 2rem), 100rem); margin: 0 0 0 calc(50% - min(50vw - 1rem, 50rem)); }
+.opac-canvas .record-toolbar { margin: 0 0 4px; }
+.opac-canvas h1.record-crumb { margin: 0; font-size: 1.05rem; line-height: 1.3; }
+.record-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; align-items: center; }
+.record-tools .record-export > ul { right: 0; left: auto; }
+.tool-btn.tool-hold { border-color: var(--elzevir-color-primary); background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
+.canvas-here { margin-left: auto; padding: 1px 8px; border-radius: 999px; background: var(--elzevir-color-found); color: var(--text-main); font-size: 0.68rem; font-weight: 800; white-space: nowrap; }
+.card .chip.authority-chip { padding: 2px 8px; border-color: var(--auth-border); background: var(--auth-bg); color: var(--auth-accent); }
+.card .chip.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.opac-canvas .card .chip:not(.authority-chip) { border-color: var(--hub-border); background: var(--hub-bg); color: var(--text-main); }
+.card .field-row + .field-row { margin-top: 2px; }
+.item-pill .pill-status { flex: none; margin-left: auto; padding-left: 8px; font-weight: 600; }
+@media (max-width: 46rem) {
+  .opac-hit { grid-template-columns: 48px minmax(0, 1fr); }
+  .opac-hit-copies { grid-column: 1 / -1; }
+}
 
 /* Staff catalog listing (docs/specs/catalog/listing.md, sketch v9): one five-track grid
    per family (authorities, hub, work, instance, items); cords are drawn over it by
    elzevir-catalog.js. Sizes and colours follow the sketch. */
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 main:has(.wide) { max-width: none; padding: 0; }
-.catalog {
-  /* Wider than the sketch's 20px so the cords and their labels have room. */
-  --catalog-gap: 56px;
+/* The entity colours, shared by the staff canvas and the OPAC cards. */
+.catalog, .opac-cards {
   --auth-accent: #7e22ce; --auth-bg: #faf5ff; --auth-border: #d8b4fe; --auth-pill: #f3e8ff;
   --hub-accent: #475569; --hub-bg: #f1f5f9; --hub-border: #94a3b8; --hub-pill: #e2e8f0;
   --work-accent: #2563eb; --work-bg: #eff6ff; --work-border: #93c5fd; --work-pill: #dbeafe;
   --inst-accent: #16a34a; --inst-bg: #f0fdf4; --inst-border: #86efac; --inst-pill: #dcfce7;
   --card-bg: #ffffff; --text-main: #0f172a; --text-muted: #475569;
+  /* Wider than the sketch's 20px so the cords and their labels have room. */
+  --catalog-gap: 56px;
   --cord: #94a3b8; --cord-primary: #475569; --cord-auth: #a855f7;
   --cord-label-bg: #ffffff; --cord-label-border: #cbd5e1; --cord-label-text: #334155;
   --shadow-card: 0 4px 14px -2px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.05);
+}
+.catalog {
   min-height: 100vh;
   padding: 0 22px 22px;
   color: var(--text-main);
@@ -402,7 +457,7 @@ main:has(.wide) { max-width: none; padding: 0; }
   background-size: 22px 22px;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .catalog {
+  :root:not([data-theme="light"]) .catalog, :root:not([data-theme="light"]) .opac-cards {
     --auth-accent: #d8b4fe; --auth-bg: #2a1a3d; --auth-border: #7e22ce; --auth-pill: #3b2157;
     --hub-accent: #cbd5e1; --hub-bg: #1e2533; --hub-border: #64748b; --hub-pill: #334155;
     --work-accent: #93c5fd; --work-bg: #172338; --work-border: #2563eb; --work-pill: #1e3a8a;
@@ -412,7 +467,7 @@ main:has(.wide) { max-width: none; padding: 0; }
     --cord-label-bg: #151b26; --cord-label-border: #334155; --cord-label-text: #cbd5e1;
   }
 }
-:root[data-theme="dark"] .catalog {
+:root[data-theme="dark"] .catalog, :root[data-theme="dark"] .opac-cards {
   --auth-accent: #d8b4fe; --auth-bg: #2a1a3d; --auth-border: #7e22ce; --auth-pill: #3b2157;
   --hub-accent: #cbd5e1; --hub-bg: #1e2533; --hub-border: #64748b; --hub-pill: #334155;
   --work-accent: #93c5fd; --work-bg: #172338; --work-border: #2563eb; --work-pill: #1e3a8a;
@@ -708,6 +763,8 @@ a.field-value:hover { text-decoration: underline; }
 }
 .book-cover > span:first-child { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .book-cover .isbn-tag { font-size: 0.48rem; font-weight: 400; opacity: 0.85; overflow-wrap: anywhere; }
+/* The placeholder waits behind a cover and shows when its picture does not load (covers.md, item 27). */
+.book-cover[hidden] { display: none; }
 .cover-0 { background: linear-gradient(135deg, #991b1b 0%, #450a0a 100%); }
 .cover-1 { background: linear-gradient(135deg, #1e3a8a 0%, #172554 100%); }
 .cover-2 { background: linear-gradient(135deg, #166534 0%, #052e16 100%); }
@@ -1866,16 +1923,15 @@ main:has(.content-reading) { max-width: 46rem; }
 @media (max-width: 40rem) { .file-viewer { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; } }
 
 /* Covers (docs/specs/catalog/covers.md, items 9 to 11). */
-.result { display: flex; gap: 0.75rem; align-items: flex-start; }
-.result-body { min-width: 0; flex: 1; }
-.result-cover { width: 54px; min-width: 54px; height: 80px; object-fit: contain; object-position: top; border-radius: 4px; }
 img.result-cover { background: var(--elzevir-color-border); }
-.record-with-cover { display: flex; flex-wrap: wrap; gap: var(--elzevir-space); align-items: flex-start; }
-.record-with-cover > .record { flex: 1 1 20rem; min-width: 0; }
 .record-cover { flex: 0 0 auto; margin: 0; }
 .record-cover > img { display: block; width: 12rem; max-width: 100%; height: auto; border-radius: 6px; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.22); }
 .record-other-covers { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0.5rem 0 0; }
 .record-other-covers img { display: block; width: 3.5rem; height: auto; border-radius: 4px; }
+/* In the canvas the found Instance's cover takes the placeholder's place, a little larger. */
+.opac-canvas .record-cover > img { width: 7rem; }
+.opac-canvas .record-other-covers { gap: 0.35rem; max-width: 7rem; }
+.opac-canvas .record-other-covers img { width: 2.1rem; }
 .book-cover-image { width: 54px; min-width: 54px; height: auto; max-height: 80px; object-fit: contain; object-position: top; border-radius: 6px; }
 img.compact-cover { height: auto; max-height: 68px; object-fit: contain; object-position: top; border-radius: 4px; }
 .covers-record { font-weight: 600; }

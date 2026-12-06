@@ -15,7 +15,7 @@ use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::Rows;
 use elzevir_app::catalog::{CatalogReader, CodeLists, ShelfSignal, StatementReader};
-use elzevir_app::covers::CoverId;
+use elzevir_app::covers::ShownCover;
 use elzevir_app::editing::CatalogEditor;
 use elzevir_app::export::{
     ExportOptions, RecordExportError, RecordFormat, RecordSource, export_record,
@@ -180,7 +180,7 @@ impl Page {
 
 /// The main cover of each Instance of `page`, read for all at once. Without covers, or
 /// when they cannot be read, the page shows the placeholders (covers.md, item 11).
-fn main_covers(state: &AppState, page: &Page) -> BTreeMap<InstanceId, CoverId> {
+fn main_covers(state: &AppState, page: &Page) -> BTreeMap<InstanceId, ShownCover> {
     let Some(covers) = &state.covers else {
         return BTreeMap::new();
     };
@@ -194,8 +194,26 @@ fn main_covers(state: &AppState, page: &Page) -> BTreeMap<InstanceId, CoverId> {
     covers.main_covers(&instances).unwrap_or_default()
 }
 
+/// `line` with the main cover of each of its Instances, read for all at once: the OPAC
+/// canvas draws them as the staff card does (search-and-record.md, item 21). Covers that
+/// cannot be read leave the placeholders.
+pub(crate) fn with_main_covers(state: &AppState, line: FamilyLine) -> FamilyLine {
+    let Some(covers) = &state.covers else {
+        return line;
+    };
+    let instances: Vec<InstanceId> = line
+        .works
+        .iter()
+        .flat_map(|work| work.instances.iter())
+        .map(|instance| InstanceId(instance.id))
+        .collect();
+    // Unreadable covers leave the placeholders, as on the staff page (covers.md, item 11).
+    let found = covers.main_covers(&instances).unwrap_or_default();
+    with_covers(line, &found)
+}
+
 /// Puts each Instance's main cover on its line (covers.md, item 11).
-fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, CoverId>) -> FamilyLine {
+fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, ShownCover>) -> FamilyLine {
     for instance in line
         .works
         .iter_mut()
@@ -203,7 +221,7 @@ fn with_covers(mut line: FamilyLine, covers: &BTreeMap<InstanceId, CoverId>) -> 
     {
         instance.cover_image = covers
             .get(&InstanceId(instance.id))
-            .map(|cover| cover.thumbnail_url());
+            .map(ShownCover::thumbnail_url);
     }
     line
 }
@@ -461,7 +479,7 @@ async fn read_with_covers(
     params: CatalogParams,
     list: Option<(WorkList, WorkListQuery)>,
     rows_only: bool,
-) -> Option<(Read, BTreeMap<InstanceId, CoverId>)> {
+) -> Option<(Read, BTreeMap<InstanceId, ShownCover>)> {
     let reading = state.clone();
     tokio::task::spawn_blocking(move || {
         let read = read_page(&Readers::of(&reading), params, list, rows_only).ok()?;
@@ -694,13 +712,20 @@ pub(crate) async fn export_bibframe(
     }
 }
 
-/// The configured base of the BIBFRAME IRIs, else the requested host's `/bibframe`. A host
-/// with characters no host name has is refused, so it never reaches an IRI.
+/// The configured base of the BIBFRAME IRIs, else the requested host's `/bibframe`, with
+/// the requested host as the server's address for the covers' images (covers.md, item 13).
+/// A host with characters no host name has is refused, so it never reaches an IRI.
 fn iri_base(state: &AppState, headers: &HeaderMap) -> Option<IriBase> {
-    if let Some(base) = &state.inner.config.iri_base {
-        return Some(IriBase::new(base));
-    }
-    request_origin(state, headers).map(|origin| IriBase::new(&format!("{origin}/bibframe")))
+    let origin = request_origin(state, headers);
+    let base = match (&state.inner.config.iri_base, &origin) {
+        (Some(base), _) => IriBase::new(base),
+        (None, Some(origin)) => IriBase::new(&format!("{origin}/bibframe")),
+        (None, None) => return None,
+    };
+    Some(match origin {
+        Some(origin) => base.with_server(&origin),
+        None => base,
+    })
 }
 
 /// `https://` (or `http://` without secure cookies) and the requested host. A host with
@@ -797,7 +822,7 @@ fn authority_cords(work: &WorkRow, column: &mut Vec<AuthorityLine>) -> Vec<Cord>
     cords
 }
 
-fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
+pub(crate) fn family_line(row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
     let hub = match (row.cursor.head, &row.hub_title) {
         (FamilyHead::Hub(id), Some(title)) => Some(HubLine {
             id: id.0,
