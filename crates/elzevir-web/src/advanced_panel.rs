@@ -27,6 +27,9 @@ const GROUPS: [Facet; 4] = [
     Facet::Branch,
 ];
 
+/// Values a group shows before its "more" list (item 14).
+const SHOWN_VALUES: usize = 5;
+
 /// Rows shown at least, so a panel without script can add two (item 17).
 const SHOWN_ROWS: usize = 3;
 
@@ -41,10 +44,8 @@ pub(crate) fn panel(
 ) -> AdvancedPanel {
     let groups = GROUPS
         .into_iter()
-        .map(|facet| PanelGroup {
-            name: facet.name(),
-            title_key: facets::title_key(facet),
-            options: counts
+        .map(|facet| {
+            let options: Vec<PanelOption> = counts
                 .facets
                 .iter()
                 .filter(|(counted, _)| *counted == facet)
@@ -58,7 +59,22 @@ pub(crate) fn panel(
                         .iter()
                         .any(|filter| filter.facet == facet && filter.value == value.value),
                 })
-                .collect(),
+                .collect();
+            // The values with most families and the chosen ones show; the rest wait in a
+            // list with a filter box (item 14).
+            let (options, more) =
+                options
+                    .into_iter()
+                    .enumerate()
+                    .partition::<Vec<_>, _>(|(position, option)| {
+                        *position < SHOWN_VALUES || option.checked
+                    });
+            PanelGroup {
+                name: facet.name(),
+                title_key: facets::title_key(facet),
+                options: options.into_iter().map(|(_, option)| option).collect(),
+                more: more.into_iter().map(|(_, option)| option).collect(),
+            }
         })
         .collect();
     let hidden = asked
@@ -251,4 +267,68 @@ pub(crate) async fn count(
         "facets": facets,
     }))
     .into_response()
+}
+
+#[cfg(test)]
+mod tests {
+    use elzevir_app::advanced_search::Rows;
+    use elzevir_app::search::{FacetValue, Filter};
+
+    use super::*;
+
+    #[test]
+    fn a_long_group_shows_its_top_values_and_the_chosen_ones_and_lists_the_rest() {
+        let t = I18n::english().unwrap();
+        let codes = CodeLists::default();
+        let languages = ["por", "eng", "spa", "fre", "ger", "ita", "lat", "jpn"];
+        let counts = FacetCounts {
+            families: 40,
+            facets: vec![(
+                Facet::Language,
+                languages
+                    .iter()
+                    .zip((1..=8).rev())
+                    .map(|(value, families)| FacetValue {
+                        value: (*value).to_owned(),
+                        families,
+                    })
+                    .collect(),
+            )],
+        };
+        let rows = Rows::default();
+        let filters = [Filter {
+            facet: Facet::Language,
+            value: "jpn".to_owned(),
+        }];
+        let asked = Asked {
+            query: "",
+            rows: &rows,
+            filters: &filters,
+            years: None,
+            sort: None,
+        };
+        let shown = panel(asked, &counts, true, &t, &codes);
+        let group = shown
+            .groups
+            .iter()
+            .find(|group| group.name == "language")
+            .unwrap();
+        let values = |options: &[PanelOption]| -> Vec<String> {
+            options.iter().map(|option| option.value.clone()).collect()
+        };
+        // The five with most families, then the chosen one wherever it ranks.
+        assert_eq!(
+            values(&group.options),
+            [
+                "language:por",
+                "language:eng",
+                "language:spa",
+                "language:fre",
+                "language:ger",
+                "language:jpn"
+            ]
+        );
+        assert_eq!(values(&group.more), ["language:ita", "language:lat"]);
+        assert_eq!(group.chosen(), 1);
+    }
 }

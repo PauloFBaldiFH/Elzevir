@@ -456,6 +456,11 @@ main:has(.wide) { max-width: none; padding: 0; }
 .advanced-group { padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; }
 .advanced-group > summary { font-weight: 650; font-size: 0.82rem; color: var(--text-muted); cursor: pointer; }
 .advanced-group > fieldset { display: grid; gap: 2px; margin-top: 4px; }
+.advanced-more { margin-top: 2px; }
+.advanced-more > summary { font-size: 0.82rem; color: var(--work-accent); cursor: pointer; }
+.advanced-filter { width: 100%; margin: 4px 0; }
+.advanced-more-list { display: grid; gap: 2px; max-height: 12rem; overflow-y: auto; }
+.advanced-more-list label[hidden] { display: none; }
 .advanced-chosen { display: inline-block; min-width: 1.2rem; padding: 0 5px; border-radius: 999px; background: var(--work-pill); color: var(--work-accent); font-size: 0.75rem; text-align: center; }
 .advanced-chosen[hidden] { display: none; }
 .advanced-submit-phone { display: none; }

@@ -1937,6 +1937,8 @@ advanced-show = { $count ->
     [one] Mostrar uma família
    *[other] Mostrar { $count } famílias
 }
+advanced-more = Mais { $count }…
+advanced-filter = Filtrar
 advanced-add-row = Adicionar linha
 advanced-remove-row = Remover linha
 advanced-stale = A lista mostra a busca anterior.

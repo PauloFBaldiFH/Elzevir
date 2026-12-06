@@ -131,8 +131,10 @@ pub struct PanelGroup {
     pub name: &'static str,
     /// The message key of its title.
     pub title_key: &'static str,
-    /// Its values.
+    /// The values shown: those with most families and the chosen ones.
     pub options: Vec<PanelOption>,
+    /// The other values counted, in a list with a filter box.
+    pub more: Vec<PanelOption>,
 }
 
 /// One value of a group.

@@ -288,6 +288,17 @@ function changed() {
   timer = window.setTimeout(count, COUNT_DELAY);
 }
 
+// A group's longer list is narrowed by its filter box, ignoring case and accents (item 14).
+const folded = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+function filterValues(input) {
+  const wanted = folded(input.value.trim());
+  const list = input.closest(".advanced-more")?.querySelector(".advanced-more-list");
+  for (const label of list?.querySelectorAll("label") ?? []) {
+    label.hidden = wanted !== "" && !folded(label.textContent ?? "").includes(wanted);
+  }
+}
+
 // The phone sheet starts with its groups folded (item 18).
 const PHONE = "(max-width: 700px)";
 
@@ -300,7 +311,26 @@ function start() {
   }
   renumber();
   shownSearch = parameters().toString();
+  for (const input of form.querySelectorAll(".advanced-filter")) {
+    if (input instanceof HTMLElement) input.hidden = false;
+  }
+  form.addEventListener("toggle", (event) => {
+    const more = event.target;
+    if (more instanceof HTMLDetailsElement && more.matches(".advanced-more") && more.open) {
+      more.querySelector(".advanced-filter")?.focus();
+    }
+  }, true);
+  form.addEventListener("keydown", (event) => {
+    // Enter in a filter box narrows the list; it does not send the search.
+    if (event.key === "Enter" && event.target instanceof Element && event.target.matches(".advanced-filter")) {
+      event.preventDefault();
+    }
+  });
   form.addEventListener("input", (event) => {
+    if (event.target instanceof HTMLInputElement && event.target.matches(".advanced-filter")) {
+      filterValues(event.target);
+      return;
+    }
     const first = rows()[0];
     const mirrored = box();
     if (first && mirrored && event.target === control(first, "q")) mirrored.value = event.target.value;
