@@ -18,7 +18,7 @@
 7. **Order.** Rows are read top to bottom and each operator joins its row with everything above: A, `or` B, `and` C is (A or B) and C. `not` keeps what is above and leaves out what the row finds. A first row with nothing above takes `not` as "everything but".
 8. **Fields** (part a): `any` (the box's search: words and codes, [search](search.md) item 5), `title`, `author` (every contributor), `subject`, `publisher`, `place`, `note` (summary and notes), `identifier` (ISBN, ISSN and others, normalized), `classification` (exact, or a prefix with `*`), `call-number`; staff only: `barcode`, `inventory`, `record` (Instance number). They are the `SearchField`s the SRU and Z39.50 servers already use, with `Place`, `Classification` and `InventoryNumber` added.
 9. **Modes:** `all` (every word, each completed at the end when `[search] complete_words` is on, as the box), `phrase` (the words together, in order), `any` (at least one word), `start` (the title or the main author starts with the text, compared without accents, case or punctuation; offered only for `title` and `author`). Code fields compare the whole value and ignore the mode. For `start` the index keeps the Instance's and the Work's titles and the main contributor whole and folded, and the text is folded the same way and compared as their start.
-10. **Sort** (`sort=`): `relevance` (default with text), `title` and `title-desc` (default without text, by the family's sort key, [listing](listing.md) item 7), `author` and `author-desc` (main contributor, folded), `date` and `date-asc` (year of publication, newest or oldest first; Instances without a year last). Ties keep the Instance order. Families keep the order of their first hit, so a family sorts by its best Instance.
+10. **Sort** (`sort=`): `relevance` (default with text), `title` and `title-desc` (default without text, by the Work's title with the sort key of [listing](listing.md) item 7), `author` and `author-desc` (main contributor, folded), `date` and `date-asc` (year of publication, newest or oldest first; Instances without a year last). Ties keep the Instance order. Families keep the order of their first hit, so a family sorts by its best Instance.
 11. **One query, one place.** A pure function in `elzevir-app` turns the parameters into rows, filters, range and sort, and those into a `FieldQuery` with the filters, the range and the scope. The listing, the count and the facets all run the same query.
 
 ### Screen (step a3)
@@ -54,6 +54,12 @@ Evidence for step a2, rows:
 - `elzevir-search` (unit): author, subject, title, place and classification rows against an index, with `or`, `not`, a leading `not`, and "starts with" over accents, case and punctuation.
 - `elzevir-web` (unit and `tests/staff_catalog.rs`): each row the box does not show is a chip that drops its row; the form and every filter link keep the rows; the box shows row 1's text.
 
+Evidence for step a2, sort:
+
+- `elzevir-app::search` (unit): each order read by name, an unknown name ignored, and the default (relevance with words or rows, title without).
+- `elzevir-search` (unit): every order on an index, with accents, case and punctuation ignored by the title key, ties in Instance order both ways, Instances without an author or a year last both ways, and a later page in the same order.
+- `elzevir-web` (`tests/staff_catalog.rs`): the order kept by the form and the links; an unknown order not carried.
+
 ## 4. Edge cases
 
 1. A facet with every one of its values chosen equals no filter on it, except for families with no value for that facet, which it leaves out.
@@ -62,6 +68,7 @@ Evidence for step a2, rows:
 4. Rows that are only the search box (row 1, `any`, `all`) run as the box, with its code scanning ([barcode scanning](barcode-scan.md)); any other rows search without scanning, as filters do.
 5. Removing row 1's chip empties the box and keeps the later rows; removing a later row numbers the rows below it again.
 6. Outside the staff (part b), a staff-only field reads as `any`.
+7. `relevance` without words or rows gives every hit the same score, so it lists in Instance order.
 
 ## 5. Deviations
 

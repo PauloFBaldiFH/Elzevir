@@ -1227,6 +1227,7 @@ mod tests {
                 rows: None,
                 filters: &[],
                 years: None,
+                sort: None,
             },
             0,
         )
@@ -1261,7 +1262,8 @@ mod tests {
                     text: " ",
                     rows: None,
                     filters: &[],
-                    years: None
+                    years: None,
+                    sort: None,
                 },
                 0
             )
@@ -1278,6 +1280,7 @@ mod tests {
                 rows: None,
                 filters: &filters,
                 years: None,
+                sort: None,
             },
             0,
         )
@@ -1298,6 +1301,7 @@ mod tests {
                 rows: None,
                 filters: &[],
                 years: None,
+                sort: None,
             },
             0,
         )
@@ -1312,6 +1316,7 @@ mod tests {
                 rows: None,
                 filters: &[],
                 years: None,
+                sort: None,
             },
             30,
         )

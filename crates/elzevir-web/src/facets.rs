@@ -6,7 +6,7 @@
 use elzevir_app::advanced_search::{Mode, Operator, Row, RowField, Rows};
 use elzevir_app::catalog::CodeLists;
 use elzevir_app::material::{CarrierKind, ContentKind};
-use elzevir_app::search::{Facet, FacetCounts, Filter, YearRange};
+use elzevir_app::search::{Facet, FacetCounts, Filter, Sort, YearRange};
 use elzevir_app::worklist::{SavedList, WorkList};
 use elzevir_data::vocabulary;
 use elzevir_domain::catalog::BranchId;
@@ -99,6 +99,8 @@ pub(crate) fn with_saved(
 pub(crate) const YEAR_FROM_PARAM: &str = "year_from";
 /// See [`YEAR_FROM_PARAM`].
 pub(crate) const YEAR_TO_PARAM: &str = "year_to";
+/// The query parameter of the order (docs/specs/catalog/advanced-search.md, item 10).
+pub(crate) const SORT_PARAM: &str = "sort";
 
 /// The year range among a URL's parameters, the last of each end winning.
 pub(crate) fn years_of(pairs: &[(String, String)]) -> Option<YearRange> {
@@ -135,6 +137,8 @@ pub(crate) struct Asked<'a> {
     pub(crate) filters: &'a [Filter],
     /// The year range.
     pub(crate) years: Option<YearRange>,
+    /// The order asked for.
+    pub(crate) sort: Option<Sort>,
 }
 
 impl Asked<'_> {
@@ -152,6 +156,10 @@ impl Asked<'_> {
                 written_years(self.years)
                     .into_iter()
                     .map(|(name, value)| (name.to_owned(), value)),
+            )
+            .chain(
+                self.sort
+                    .map(|sort| (SORT_PARAM.to_owned(), sort.name().to_owned())),
             )
             .collect()
     }
@@ -402,6 +410,7 @@ mod tests {
             rows,
             filters,
             years,
+            sort: None,
         }
     }
 

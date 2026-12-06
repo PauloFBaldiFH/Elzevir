@@ -25,7 +25,9 @@ use elzevir_app::listing::{
     SignalCount, WorkRow,
 };
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
-use elzevir_app::search::{FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope, YearRange};
+use elzevir_app::search::{
+    FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope, Sort, YearRange,
+};
 use elzevir_app::staff::Permission;
 use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListReader};
@@ -82,6 +84,8 @@ struct CatalogParams {
     rows: Rows,
     /// The rows joined, unless they are the plain search box (advanced-search.md, item 11).
     advanced: Option<FieldQuery>,
+    /// The order asked for (advanced-search.md, item 10).
+    sort: Option<Sort>,
     /// The work list asked for, which text and filters override (facetas.md, item 14).
     list: Option<WorkList>,
 }
@@ -106,6 +110,9 @@ impl CatalogParams {
             years: facets::years_of(pairs),
             rows,
             advanced,
+            sort: last(facets::SORT_PARAM)
+                .as_deref()
+                .and_then(Sort::from_name),
             list: last(facets::LIST_PARAM)
                 .as_deref()
                 .and_then(WorkList::from_name),
@@ -120,6 +127,7 @@ impl CatalogParams {
             rows: self.advanced.as_ref(),
             filters: &self.filters,
             years: self.years,
+            sort: self.sort,
         }
     }
 
@@ -130,6 +138,7 @@ impl CatalogParams {
             rows: &self.rows,
             filters: &self.filters,
             years: self.years,
+            sort: self.sort,
         }
     }
 }

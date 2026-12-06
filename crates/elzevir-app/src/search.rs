@@ -404,6 +404,59 @@ impl YearRange {
     }
 }
 
+/// The order of a search's hits (docs/specs/catalog/advanced-search.md, item 10). Ties
+/// keep the Instance order; Instances without the key come last either way.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Sort {
+    /// Best match first.
+    Relevance,
+    /// By the Work's title sort key, A to Z.
+    Title,
+    /// By the Work's title sort key, Z to A.
+    TitleDesc,
+    /// By the main contributor, A to Z.
+    Author,
+    /// By the main contributor, Z to A.
+    AuthorDesc,
+    /// By year of publication, newest first.
+    Date,
+    /// By year of publication, oldest first.
+    DateAsc,
+}
+
+impl Sort {
+    /// Every order, as the panel lists them.
+    pub const ALL: [Self; 7] = [
+        Self::Relevance,
+        Self::Title,
+        Self::TitleDesc,
+        Self::Author,
+        Self::AuthorDesc,
+        Self::Date,
+        Self::DateAsc,
+    ];
+
+    /// The name in the address (`sort=title-desc`).
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Relevance => "relevance",
+            Self::Title => "title",
+            Self::TitleDesc => "title-desc",
+            Self::Author => "author",
+            Self::AuthorDesc => "author-desc",
+            Self::Date => "date",
+            Self::DateAsc => "date-asc",
+        }
+    }
+
+    /// The order named `name`, if any.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|sort| sort.name() == name)
+    }
+}
+
 /// What to look for: words typed, advanced rows, filters and a range of years; with no
 /// words or rows, everything that passes the filters and the range.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -418,6 +471,8 @@ pub struct SearchQuery<'a> {
     pub filters: &'a [Filter],
     /// The years of publication kept, if limited.
     pub years: Option<YearRange>,
+    /// The order asked for; `None` is relevance with words or rows and title without.
+    pub sort: Option<Sort>,
 }
 
 impl<'a> SearchQuery<'a> {
@@ -429,7 +484,25 @@ impl<'a> SearchQuery<'a> {
             rows: None,
             filters: &[],
             years: None,
+            sort: None,
         }
+    }
+
+    /// The order the hits come in: the one asked for, or relevance with words or rows and
+    /// title without (docs/specs/catalog/advanced-search.md, item 10).
+    #[must_use]
+    pub fn order(&self) -> Sort {
+        self.sort.unwrap_or(if self.has_words() {
+            Sort::Relevance
+        } else {
+            Sort::Title
+        })
+    }
+
+    /// Whether the query has words or rows to rank by.
+    #[must_use]
+    pub fn has_words(&self) -> bool {
+        !self.text.trim().is_empty() || self.rows.is_some()
     }
 
     /// Whether the query asks for nothing: no words, no rows, no filter and no range.
@@ -693,6 +766,21 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
+
+    #[test]
+    fn a_sort_is_read_by_name_and_defaults_to_relevance_only_with_words() {
+        for sort in Sort::ALL {
+            assert_eq!(Sort::from_name(sort.name()), Some(sort));
+        }
+        assert_eq!(Sort::from_name("price"), None);
+        assert_eq!(SearchQuery::words("dom").order(), Sort::Relevance);
+        assert_eq!(SearchQuery::words(" ").order(), Sort::Title);
+        let asked = SearchQuery {
+            sort: Some(Sort::Date),
+            ..SearchQuery::words("dom")
+        };
+        assert_eq!(asked.order(), Sort::Date);
+    }
 
     #[test]
     fn a_year_range_reads_open_ends_swapped_ends_and_ignores_what_is_not_a_year() {
