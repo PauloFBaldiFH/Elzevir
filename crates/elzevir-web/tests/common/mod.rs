@@ -361,6 +361,12 @@ impl elzevir_app::export::RecordSource for Records {
     ) -> Result<Vec<elzevir_app::covers::CoverId>, CatalogReadError> {
         Ok(vec![elzevir_app::covers::CoverId(instance.0 * 10)])
     }
+    fn deposit(
+        &self,
+        _instance: InstanceId,
+    ) -> Result<Option<elzevir_app::export::ExportedDeposit>, CatalogReadError> {
+        Ok(None)
+    }
 }
 
 /// Records edits from the screen. An edit read at version 1 is accepted and moves to 2;

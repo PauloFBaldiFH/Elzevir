@@ -365,10 +365,10 @@ fn a_visit_gives_one_notice_of_each_kind_until_the_sender_runs() {
     );
 }
 
-/// Suggestions, item 24: migration 129 rebuilds the notices for the decision kinds and
+/// Suggestions, item 24: migration 130 rebuilds the notices for the decision kinds and
 /// keeps every notice with its Items.
 #[test]
-fn migration_129_keeps_the_notices_and_their_items() {
+fn migration_130_keeps_the_notices_and_their_items() {
     let library = library();
     let ana = library.patron("1", Some("ana@example.org"), BOTH);
     library.item("0001");
@@ -378,7 +378,7 @@ fn migration_129_keeps_the_notices_and_their_items() {
     drop(store);
     let connection = rusqlite::Connection::open(dir.path().join("elzevir.db")).unwrap();
     connection
-        .execute_batch("DROP TABLE notice_suggestions; PRAGMA user_version = 128;")
+        .execute_batch("DROP TABLE notice_suggestions; PRAGMA user_version = 129;")
         .unwrap();
     drop(connection);
     let store = ElzevirStore::open(

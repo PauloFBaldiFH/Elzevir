@@ -275,8 +275,8 @@
     line.textContent = text;
     line.classList.toggle("is-error", Boolean(failed));
   };
-  const insert = (markdown) => {
-    const text = document.getElementById("content-text");
+  const insert = (box, markdown) => {
+    const text = document.getElementById(box.dataset.target || "content-text");
     if (!(text instanceof HTMLTextAreaElement)) return;
     const start = text.selectionStart;
     const before = text.value.slice(0, start);
@@ -303,7 +303,7 @@
       const reply = await answer.json().catch(() => ({}));
       if (answer.ok && typeof reply.markdown === "string") {
         status(box, "", false);
-        insert(reply.markdown);
+        insert(box, reply.markdown);
       } else {
         status(box, typeof reply.error === "string" ? reply.error : box.dataset.failed, true);
       }

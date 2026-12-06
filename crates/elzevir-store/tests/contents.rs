@@ -10,9 +10,9 @@
 use elzevir_app::catalog::{CatalogCommand, CatalogOutput};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::contents::{
-    BlockPlace, ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError,
-    ContentId, ContentLibrary, ContentOutput, ContentReader, ContentRefusal, ContentText,
-    ContentTitle, MAX_CONTENTS, Position,
+    BlockPlace, ContentAudience, ContentBody, ContentCommand, ContentDates, ContentDraft,
+    ContentError, ContentId, ContentLibrary, ContentOutput, ContentReader, ContentRefusal,
+    ContentText, ContentTitle, MAX_CONTENTS, Position,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_domain::catalog::BranchId;
@@ -62,7 +62,7 @@ fn draft(title: &str, dates: ContentDates) -> ContentDraft {
     ContentDraft {
         dates,
         title: ContentTitle::new(title).unwrap(),
-        text: ContentText::new("Fechados de **24 a 26**.").unwrap(),
+        body: ContentBody::Markdown(ContentText::new("Fechados de **24 a 26**.").unwrap()),
         audience: ContentAudience::Opac,
         branch: None,
         position: None,

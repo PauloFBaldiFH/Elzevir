@@ -9,21 +9,24 @@ use elzevir_domain::catalog::{
 };
 use elzevir_domain::statement::{Description, EntityKind, EntityRef, Statement, Value};
 
+use super::deposit::deposit_nodes;
 use super::items::{HeldItem, item_node};
 use super::mads::{describe_subject, name_elements};
 use super::{BF, BFLC, IriBase, MADSRDF, Node, Object, RDF};
 use crate::catalog::{AuthorityLink, HubLink, NewContribution, NewInstance, NewRecord, NewSubject};
 use crate::covers::CoverId;
-use crate::export::StoredRecord;
+use crate::export::{ExportedDeposit, StoredRecord};
 
 /// The Work, the Instance and the Items of `stored`, in that order. The Items are `items`,
 /// read by name (item 28b), not the edge-coded ones of `stored`; the Instance's covers are
-/// `covers`, main cover first (covers.md, item 13).
+/// `covers`, main cover first (covers.md, item 13); a published `deposit` adds its
+/// `bf:Item` and digital collections after the Items (deposit.md, stage 5, items 23 to 25).
 #[must_use]
 pub fn record_graph(
     stored: &StoredRecord,
     items: &[HeldItem],
     covers: &[CoverId],
+    deposit: Option<&ExportedDeposit>,
     base: &IriBase,
 ) -> Vec<Node> {
     let work_iri = base.entity(entity(EntityKind::Work, stored.work.0));
@@ -45,9 +48,13 @@ pub fn record_graph(
             instance.add("hasItem", Object::Iri(iri.clone()));
         }
     }
+    let deposit = deposit
+        .map(|deposit| deposit_nodes(deposit, &mut instance, &instance_iri, base))
+        .unwrap_or_default();
     instance.iri = Some(instance_iri);
     let mut nodes = vec![work, instance];
     nodes.extend(items);
+    nodes.extend(deposit);
     nodes
 }
 
@@ -586,12 +593,73 @@ pub(super) mod tests {
         }
     }
 
+    /// A published deposit with a primary PDF, one supplement and two digital collections.
+    pub(in crate::rdf) fn deposit() -> ExportedDeposit {
+        use crate::export::ExportedFile;
+        use crate::repository::{DepositId, DigitalCollectionId, FileId};
+        ExportedDeposit {
+            id: DepositId(0xab),
+            primary: Some(ExportedFile {
+                file: FileId(1),
+                seq: 2,
+                label: "Full text".to_owned(),
+                media_type: "application/pdf".to_owned(),
+                bytes: 52_431,
+            }),
+            supplements: vec![ExportedFile {
+                file: FileId(2),
+                seq: 1,
+                label: "Data tables".to_owned(),
+                media_type: "text/csv".to_owned(),
+                bytes: 812,
+            }],
+            collections: vec![
+                (DigitalCollectionId(7), "Local history".to_owned()),
+                (DigitalCollectionId(9), "Theses".to_owned()),
+            ],
+        }
+    }
+
+    #[test]
+    fn a_deposit_is_an_item_of_the_instance_in_its_digital_collections() {
+        // deposit.md, stage 5, items 24 and 25.
+        let graph = record_graph(
+            &record(),
+            &[],
+            &[],
+            Some(&deposit()),
+            &IriBase::new("https://biblioteca.example/bf/")
+                .with_server("https://biblioteca.example"),
+        );
+        assert_eq!(foreign_terms(&graph), Vec::<String>::new());
+        insta::assert_snapshot!(write_turtle(&graph));
+    }
+
+    #[test]
+    fn without_the_server_s_address_a_deposit_keeps_its_iri_but_no_locators() {
+        let graph = record_graph(
+            &record(),
+            &[],
+            &[],
+            Some(&deposit()),
+            &IriBase::new("https://biblioteca.example/bf/"),
+        );
+        let text = write_turtle(&graph);
+        assert!(
+            text.contains(
+                "<https://biblioteca.example/bf/deposits/000000000000000000000000000000ab>"
+            )
+        );
+        assert!(!text.contains("electronicLocator"), "{text}");
+    }
+
     #[test]
     fn a_record_uses_only_the_ontology_s_classes_and_properties() {
         let graph = record_graph(
             &record(),
             &items(),
             &[CoverId(4), CoverId(2)],
+            None,
             &IriBase::new("https://biblioteca.example/bf/")
                 .with_server("https://biblioteca.example"),
         );
@@ -604,6 +672,7 @@ pub(super) mod tests {
             &record(),
             &items(),
             &[CoverId(4), CoverId(2)],
+            None,
             &IriBase::new("https://biblioteca.example/bf/")
                 .with_server("https://biblioteca.example"),
         );
@@ -616,6 +685,7 @@ pub(super) mod tests {
             &record(),
             &items(),
             &[CoverId(4), CoverId(2)],
+            None,
             &IriBase::new("https://biblioteca.example/bf/")
                 .with_server("https://biblioteca.example"),
         );

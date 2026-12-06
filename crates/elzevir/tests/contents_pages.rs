@@ -1457,3 +1457,210 @@ fn a_duplicate_is_a_new_draft_with_its_own_address() {
     assert!(news.contains("href=\"/equipe/conteudo/4\""), "{news}");
     assert_status(&duplicate(editor, &running.token, "4"), 404);
 }
+
+/// The fields of a page in blocks with `texts`, one Text block each.
+fn block_fields(texts: &[&str]) -> Vec<(String, String)> {
+    let mut fields = vec![
+        ("title".to_owned(), "Horário".to_owned()),
+        ("format".to_owned(), "blocks".to_owned()),
+    ];
+    for (index, text) in texts.iter().enumerate() {
+        let number = index + 1;
+        fields.push((format!("block-{number}-type"), "text".to_owned()));
+        fields.push((format!("block-{number}-text"), (*text).to_owned()));
+    }
+    fields
+}
+
+fn send_blocks(running: &Running, path: &str, texts: &[&str], more: &[(&str, &str)]) -> String {
+    let owned = block_fields(texts);
+    let mut fields: Vec<(&str, &str)> = owned
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    fields.extend_from_slice(more);
+    send_page(running, path, &fields)
+}
+
+#[test]
+fn a_markdown_page_converts_to_blocks_and_the_buttons_save_nothing() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let read = |path: &str| request(address, "GET", path, "", "");
+    let saved = send_page(
+        &running,
+        "/equipe/conteudo",
+        &[
+            ("title", "Horário"),
+            ("text", "## Semana\n\nSegunda a sexta."),
+            ("action", "publish"),
+        ],
+    );
+    assert_status(&saved, 303);
+    let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
+    assert!(form.contains("name=\"op\" value=\"convert\""), "{form}");
+    // "Convert to blocks" puts the whole text in one Text block, and saves nothing
+    // (page-builder.md, items 17 and 18).
+    let converted = send_page(
+        &running,
+        "/equipe/conteudo/1",
+        &[
+            ("row_version", "1"),
+            ("title", "Horário"),
+            ("text", "## Semana\n\nSegunda a sexta."),
+            ("op", "convert"),
+        ],
+    );
+    assert_status(&converted, 200);
+    assert!(
+        converted.contains("name=\"format\" value=\"blocks\""),
+        "{converted}"
+    );
+    assert!(
+        converted
+            .contains("name=\"block-1-text\" rows=\"8\">## Semana\n\nSegunda a sexta.</textarea>"),
+        "{converted}"
+    );
+    assert!(!converted.contains("value=\"convert\""), "{converted}");
+    assert!(!read("/page/horario").contains("pb-text"));
+    // Add, move and a move past the end, each drawn again without saving.
+    let added = send_blocks(
+        &running,
+        "/equipe/conteudo/1",
+        &["Um"],
+        &[("row_version", "1"), ("op", "add-1")],
+    );
+    assert_status(&added, 200);
+    assert!(
+        added.contains("name=\"block-2-text\" rows=\"8\"></textarea>"),
+        "{added}"
+    );
+    let moved = send_blocks(
+        &running,
+        "/equipe/conteudo/1",
+        &["Um", "Dois"],
+        &[("row_version", "1"), ("op", "down-1")],
+    );
+    assert!(
+        moved.find(">Dois</textarea>").unwrap() < moved.find(">Um</textarea>").unwrap(),
+        "{moved}"
+    );
+    let still = send_blocks(
+        &running,
+        "/equipe/conteudo/1",
+        &["Um", "Dois"],
+        &[("row_version", "1"), ("op", "up-1")],
+    );
+    assert!(still.find(">Um</textarea>").unwrap() < still.find(">Dois</textarea>").unwrap());
+    // An empty block is refused by its number and type, keeping what was typed.
+    let refused = send_blocks(
+        &running,
+        "/equipe/conteudo/1",
+        &["## Semana", " "],
+        &[("row_version", "1")],
+    );
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Block 2, Text: Write the text."),
+        "{refused}"
+    );
+    assert!(refused.contains(">## Semana</textarea>"), "{refused}");
+    // "Save" keeps the blocks, and readers see them in order.
+    let kept = send_blocks(
+        &running,
+        "/equipe/conteudo/1",
+        &["## Semana", "Segunda a **sexta**."],
+        &[("row_version", "1"), ("action", "save")],
+    );
+    assert_status(&kept, 303);
+    let page = read("/page/horario");
+    assert!(
+        page.contains("<section class=\"pb-block pb-text\"><h3>Semana</h3>\n</section><section class=\"pb-block pb-text\"><p>Segunda a <strong>sexta</strong>.</p>\n</section>"),
+        "{page}"
+    );
+    assert!(!body(&page).contains(" style="), "{page}");
+    let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
+    assert!(form.contains(">Segunda a **sexta**.</textarea>"), "{form}");
+    assert!(!form.contains("value=\"convert\""), "{form}");
+}
+
+#[test]
+fn a_hand_made_document_past_its_rules_is_refused() {
+    let running = running();
+    let path = "/equipe/conteudo";
+    // A field no block has, or a block type no page has: no form sends them.
+    assert_status(
+        &send_blocks(&running, path, &["x"], &[("block-1-style", "red")]),
+        400,
+    );
+    let slider = send_page(
+        &running,
+        path,
+        &[
+            ("title", "x"),
+            ("format", "blocks"),
+            ("block-1-type", "slider"),
+            ("block-1-text", "x"),
+        ],
+    );
+    assert_status(&slider, 400);
+    assert_status(
+        &send_blocks(&running, path, &["x"], &[("op", "jump-1")]),
+        400,
+    );
+    let many = vec!["x"; 41];
+    let refused = send_blocks(&running, path, &many, &[]);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("A page holds at most 40 blocks."),
+        "{refused}"
+    );
+    let full = vec!["x"; 40];
+    let duplicated = send_blocks(&running, path, &full, &[("op", "duplicate-1")]);
+    assert_status(&duplicated, 200);
+    assert!(
+        duplicated.contains("A page holds at most 40 blocks."),
+        "{duplicated}"
+    );
+    assert!(!duplicated.contains("block-41-text"), "{duplicated}");
+    // News are never blocks (page-builder.md, item 17).
+    let news = post(
+        running.address,
+        &running.editor,
+        path,
+        &[
+            ("csrf", running.token.as_str()),
+            ("kind", "news"),
+            ("title", "Recesso"),
+            ("audience", "opac"),
+            ("published", "2026-12-01"),
+            ("format", "blocks"),
+            ("block-1-type", "text"),
+            ("block-1-text", "x"),
+        ],
+    );
+    assert_status(&news, 422);
+    assert!(news.contains("Only a page is written as blocks."), "{news}");
+    assert_status(&send_blocks(&running, path, &[], &[]), 422);
+    // The preview draws a document as readers will see it.
+    let preview = send_blocks(
+        &running,
+        "/equipe/conteudo/previa",
+        &["**Um**", "Dois"],
+        &[],
+    );
+    assert_status(&preview, 200);
+    assert!(
+        preview.contains("<section class=\"pb-block pb-text\"><p><strong>Um</strong></p>"),
+        "{preview}"
+    );
+    // Past the limit of fields.
+    let crowded: Vec<(String, String)> = (0..4_001)
+        .map(|n| (format!("x{n}"), String::new()))
+        .collect();
+    let crowded: Vec<(&str, &str)> = crowded
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    assert_status(&send_page(&running, path, &crowded), 413);
+}
