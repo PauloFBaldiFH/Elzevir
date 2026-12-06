@@ -1648,6 +1648,18 @@ document.addEventListener("change", (event) => {
   }
 });
 
+// A scheme chosen from the list is its code; "Other…" asks for the code (item 49).
+document.addEventListener("change", (event) => {
+  const select = event.target;
+  if (!(select instanceof HTMLSelectElement) || !select.matches(".coded-choice")) return;
+  const code = select.nextElementSibling;
+  if (!(code instanceof HTMLInputElement)) return;
+  const other = select.value === "*";
+  code.hidden = !other;
+  code.value = other ? "" : select.value;
+  if (other) code.focus();
+});
+
 document.addEventListener("focusout", (event) => {
   const input = suggestInput(event.target);
   if (input) setTimeout(() => closeSuggestions(input.closest(".form-row")), 150);

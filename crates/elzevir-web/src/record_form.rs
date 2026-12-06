@@ -270,7 +270,7 @@ pub(crate) fn work_field(t: &I18n, record: &NewRecord, part: WorkField) -> FormF
             "staff-fields-work-classes",
         ),
         WorkField::Contributions => contributions_field(t, record),
-        WorkField::Classification => classification_field(record),
+        WorkField::Classification => classification_field(t, record),
         WorkField::Languages => field(
             "Languages",
             "languages",
@@ -449,10 +449,23 @@ fn contributions_field(t: &I18n, record: &NewRecord) -> FormField {
     )
 }
 
-fn classification_field(record: &NewRecord) -> FormField {
+/// The classification schemes offered by name, after none (editing.md, item 49).
+const SCHEMES: &[((), &str, &str)] = &[
+    ((), "", "edit-scheme-none"),
+    ((), "ddc", "edit-scheme-ddc"),
+    ((), "udc", "edit-scheme-udc"),
+    ((), "lcc", "edit-scheme-lcc"),
+];
+
+fn classification_field(t: &I18n, record: &NewRecord) -> FormField {
     let columns = [
         column("number", "edit-column-number", ColumnKind::Text, true),
-        column("scheme", "edit-column-scheme", ColumnKind::Text, true),
+        column(
+            "scheme",
+            "edit-column-scheme",
+            ColumnKind::Coded(options(t, SCHEMES)),
+            true,
+        ),
     ];
     let values = vec![
         record.classification.clone().unwrap_or_default(),
@@ -801,5 +814,40 @@ mod tests {
         // The kinds a piece offers are the subdivisions', not the subjects'.
         let pieces = html.split("piece-kind").nth(1).unwrap();
         assert!(!pieces.split("</select>").next().unwrap().contains("person"));
+    }
+
+    #[test]
+    fn the_classification_scheme_is_chosen_or_typed_as_another_code() {
+        use askama::Template;
+
+        let t = I18n::english().unwrap();
+        let render = |scheme: Option<&str>| {
+            let mut record = crate::new_record::blank();
+            record.classification = Some("340.08".to_owned());
+            record.classification_scheme = scheme.map(str::to_owned);
+            RecordForm {
+                t: &t,
+                endpoint: String::new(),
+                version: 1,
+                sections: vec![elzevir_web_templates::FormSection {
+                    heading_key: None,
+                    fields: vec![classification_field(&t, &record)],
+                }],
+                history: None,
+                authority: None,
+            }
+            .render()
+            .unwrap()
+        };
+        let ddc = render(Some("ddc"));
+        assert!(ddc.contains(r#"<option value="ddc" selected>"#));
+        assert!(ddc.contains(r#"data-name="scheme" data-optional value="ddc""#));
+        assert!(ddc.contains(r#"maxlength="100" hidden>"#));
+        let other = render(Some("cddir"));
+        assert!(other.contains(r#"<option value="*" selected>Other…</option>"#));
+        assert!(other.contains(r#"value="cddir""#));
+        assert!(!other.contains(r#"maxlength="100" hidden>"#));
+        let none = render(None);
+        assert!(none.contains(r#"<option value="" selected>No scheme</option>"#));
     }
 }

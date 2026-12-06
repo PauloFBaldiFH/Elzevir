@@ -756,6 +756,12 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .select-icon { flex: none; width: 18px; height: 18px; align-self: center; color: var(--text-muted); }
 .record-form .row-remove, .record-form .row-add { font: inherit; font-size: 0.8rem; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text-muted); border-radius: 6px; cursor: pointer; padding: 3px 9px; }
 .record-form .row-add { align-self: flex-start; margin-top: 4px; }
+/* A scheme from the list, or "Other…" with its code beside it (editing.md, item 49). */
+.record-form .form-row .cell-coded { display: flex; flex: 0 1 auto; gap: 6px; align-items: center; }
+.record-form .cell-coded select { flex: 0 0 auto; width: auto; }
+.record-form .form-row:has(.cell-coded) .cell-number { flex: 0 0 14rem; }
+.record-form .coded-code { flex: 0 0 10rem; width: 10rem; min-width: 0; }
+.record-form .coded-code[hidden] { display: none; }
 /* A subject's subdivisions as typed pieces, on their own line under the main term
    (editing.md, items 46-48). */
 .record-form .form-row .cell-subdivisions { order: 1; flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-left: 1.2rem; }
@@ -799,6 +805,8 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
   .record-form .form-row .cell-qualifier, .record-form .form-row .cell-relator { flex: 1 1 7rem; min-width: 7rem; }
   .record-form .piece-kind { flex: 0 0 auto; width: auto; }
   .record-form .piece-text { flex: 1 1 auto; width: auto; min-width: 0; }
+  .record-form .form-row:has(.cell-coded) .cell-number, .record-form .form-row .cell-coded { flex: 1 1 100%; }
+  .record-form .coded-code { flex: 1 1 auto; width: auto; min-width: 0; }
 }
 .record-form .isbn-note { flex-basis: 100%; font-size: 0.8rem; color: var(--text-muted); }
 .record-form .isbn-note.error { color: var(--elzevir-color-error); }

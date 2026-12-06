@@ -368,6 +368,19 @@ impl FormCell {
             .join(&PIECE_SEPARATOR.to_string())
     }
 
+    /// The option a coded cell shows: its value when the list has it, else `*` ("Other…").
+    #[must_use]
+    pub fn coded_choice(&self) -> &str {
+        match &self.column.kind {
+            ColumnKind::Coded(options)
+                if !options.iter().any(|option| option.value == self.value) =>
+            {
+                "*"
+            }
+            _ => &self.value,
+        }
+    }
+
     /// The icon of the chosen option, empty when it has none.
     #[must_use]
     pub fn icon(&self) -> &'static str {
@@ -411,6 +424,9 @@ pub enum ColumnKind {
     /// A subject's subdivisions as typed pieces, each with one of these kinds
     /// (editing.md, item 46).
     Subdivisions(Vec<FormOption>),
+    /// One of `options`, or "Other…" with a code typed, such as the source code of a
+    /// classification scheme (editing.md, item 49). The value sent is the code.
+    Coded(Vec<FormOption>),
 }
 
 /// One choice of a select.
