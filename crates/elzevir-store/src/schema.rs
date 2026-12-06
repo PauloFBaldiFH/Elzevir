@@ -906,6 +906,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("page_states.sql"),
     include_str!("availability.sql"),
     include_str!("local_subjects.sql"),
+    include_str!("koha_serial_keys.sql"),
     include_str!("suggestion_notices.sql"),
 ];
 

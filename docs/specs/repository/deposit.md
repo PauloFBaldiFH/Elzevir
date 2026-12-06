@@ -214,7 +214,8 @@ versions, audit, backup and the publication rules do not change.
    and is never part of the body cached by record version
    ([OPAC search and record](../opac/search-and-record.md), item 9), because a
    deposit changes without changing the Instance. Within each role, files
-   come by label until their positions can be edited (part g). Sizes are shown
+   come in their position (item 19), and files that share a position by label.
+   Sizes are shown
    in bytes below 1 KB, then in KB, MB or GB (powers of 1,024) with one
    decimal. The block's heading carries the permanent link to the deposit page
    (item 10). A published deposit with no listable file, such as one whose
@@ -318,12 +319,33 @@ versions, audit, backup and the publication rules do not change.
     Instance is described as `bf:Print`, the deposit screen shows an
     informative note that the files are a digital copy of a printed edition.
     The note blocks nothing and asks for no other Instance (Paulo,
-    2026-12-06).
-19. **Deposit screen.** It uses the staff cards. Each file is a card with its
-    label, role, access, format, size and current version. Its versions are a
-    table, newest first, with date, operator, size and the actions "Download"
-    and "Withdraw" on each row. No action asks for a typed version number.
-    Uploading keeps the operation key and expected revision of stage 4c.
+    2026-12-06). The class is read with the deposit screen, so a change of
+    class shows the next time the screen opens.
+19. **Deposit screen.** It uses the staff cards. A head card carries the
+    Instance's title, the deposit's state, the hidden-Instance note, the link
+    to the public page of a published deposit, and "Publish" or "Withdraw
+    deposit". Each file is a card with its label, role, access, and the
+    format, size and number of its current version, in the order of item 9.
+    Its versions are a table, newest first, with number, upload date and time
+    in the library's time zone, the operator's login, file name, size and
+    status (current, older or withdrawn), and the actions "Download" and
+    "Withdraw" on each row. Every version can be downloaded, withdrawn ones
+    included (stage 4c). "Withdraw" opens a confirmation in the row and is
+    absent from withdrawn versions; on the current public primary file of a
+    published deposit the confirmation also requires ticking that the deposit
+    is withdrawn too, as stage 4c requires. A file without versions says so. On a narrow
+    screen each row becomes a block with its column names. No action asks for
+    a typed version number. Uploading keeps the operation key and expected
+    revision of stage 4c, and adding files and collections keep their forms.
+    Each file card has "Move up" and "Move down", which move the file one
+    place among the files of its role (the primary file is alone in its
+    role); the first and the last of a role cannot move past the end, and a
+    request that tries is refused. A move numbers that role's files from 0
+    in their listed order, so files added before positions existed, which
+    share position 0 and list by label, keep their order. A new file goes
+    last in its role. The order is the one the canvas card and the OPAC use
+    (item 9). Moving is audited as `repository.move` and changes neither the
+    index nor any cached page.
 
 ### Index
 

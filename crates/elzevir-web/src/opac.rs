@@ -8,23 +8,27 @@ use askama::Template;
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
+use elzevir_app::advanced_search::Rows;
 use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
 use elzevir_app::covers::ShownCover;
+use elzevir_app::field_search::FieldQuery;
 use elzevir_app::listing::FamilyHead;
-use elzevir_app::opac::{self, CollectionValue, OpacScope, OpacSearch, RecordPage, ResultsPage};
+use elzevir_app::opac::{
+    self, CollectionValue, OpacScope, OpacSearch, RecordPage, Refined, ResultsPage,
+};
 use elzevir_app::repository::{
     DepositPage, DigitalCollectionId, DiscoveryReader, FileRole, viewable_inline,
 };
-use elzevir_app::search::SearchIndex;
-use elzevir_app::search::file_format;
+use elzevir_app::search::{Facet, Filter, SearchIndex, Sort, YearRange, file_format};
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_web_templates::{
-    CoverLink, DigitalFile, FacetLink, FamilyLine, I18n, IconText, ItemLine, OpacHome,
-    OpacNotFound, OpacRecord, OpacRecordBody, OpacResults, RecentCard, ResultLine, url_encode,
+    ActiveFilter, CoverLink, DigitalFile, FacetLink, FamilyLine, I18n, IconText, ItemLine,
+    OpacHome, OpacNotFound, OpacRecord, OpacRecordBody, OpacResults, RecentCard, ResultLine,
+    url_encode,
 };
 
 use crate::catalog::family_line;
-use crate::facets::FILTER_PARAM;
+use crate::facets::{self, FILTER_PARAM};
 use crate::icons::{agent_icon, file_format_badge, material_badges, signal_icon, subject_icon};
 use crate::patrons::shown;
 use crate::{AppState, render};
@@ -127,13 +131,21 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
     crate::patron_login::with_panel_cookie(&state, page, csrf.as_deref())
 }
 
-/// The query string of `/search`: `q`, `page`, `escopo` and `f`, the last of each name
-/// winning.
+/// The query string of `/search`: `q`, `page` and `escopo`, the last of each name winning,
+/// with the advanced search's rows, filters, range and sort.
 struct SearchParams {
     q: String,
     page: usize,
     scope: OpacScope,
     collection: Option<DigitalCollectionId>,
+    /// The rows, read as outside the staff: a staff-only field is `any`
+    /// (advanced-search.md, item 35).
+    rows: Rows,
+    /// The rows joined, unless they are the plain search box.
+    advanced: Option<FieldQuery>,
+    filters: Vec<Filter>,
+    years: Option<YearRange>,
+    sort: Option<Sort>,
 }
 
 impl SearchParams {
@@ -145,8 +157,8 @@ impl SearchParams {
                 .find(|(key, _)| key == name)
                 .map(|(_, value)| value.as_str())
         };
-        // Only the digital collection is a filter of the OPAC (deposit.md, stage 5, item 6);
-        // a value that is not a collection ID is ignored.
+        // The digital collection is the Repository scope's filter (deposit.md, stage 5,
+        // item 6); a value that is not a collection ID is ignored.
         let collection = pairs
             .iter()
             .rev()
@@ -154,6 +166,8 @@ impl SearchParams {
             .find_map(|(_, value)| value.strip_prefix("digital_collection:"))
             .and_then(|id| crate::repository::id(id).ok())
             .map(DigitalCollectionId);
+        let rows = Rows::from_pairs(pairs, false);
+        let advanced = if rows.is_box() { None } else { rows.query() };
         Self {
             q: last("q").unwrap_or_default().to_owned(),
             // A page that is not a number is read as the first one.
@@ -162,6 +176,37 @@ impl SearchParams {
                 .unwrap_or(1),
             scope: last("escopo").map(OpacScope::from_key).unwrap_or_default(),
             collection,
+            rows,
+            advanced,
+            // Only the listing's facets filter the catalog (advanced-search.md, item 35).
+            filters: facets::filters_of(pairs)
+                .into_iter()
+                .filter(|filter| Facet::ALL.contains(&filter.facet))
+                .collect(),
+            years: facets::years_of(pairs),
+            sort: last(facets::SORT_PARAM).and_then(Sort::from_name),
+        }
+    }
+
+    /// What the index is asked beyond the words.
+    fn refined(&self) -> Refined<'_> {
+        Refined {
+            rows: self.advanced.as_ref(),
+            filters: &self.filters,
+            years: self.years,
+            sort: self.sort,
+        }
+    }
+
+    /// The search as its chips and links carry it.
+    fn asked(&self) -> facets::Asked<'_> {
+        facets::Asked {
+            path: facets::OPAC_SEARCH,
+            query: &self.rows.first.text,
+            rows: &self.rows,
+            filters: &self.filters,
+            years: self.years,
+            sort: self.sort,
         }
     }
 }
@@ -189,20 +234,32 @@ pub(crate) async fn search(
             scope: params.scope,
             collection: params.collection,
             page: params.page,
+            refined: params.refined(),
         };
         let results = opac::search(&*ports.index, &*ports.catalog, reader, &asked)?;
+        // The names of places and collections, for the chips of their filters.
+        let codes = if params.filters.is_empty() {
+            CodeLists::default()
+        } else {
+            ports.catalog.codes()?
+        };
         // Covers that cannot be read leave the placeholders (covers.md, item 9).
         let instances: Vec<InstanceId> = results.rows.iter().map(|row| row.hit.instance).collect();
         let covers = covers
             .and_then(|covers| covers.main_covers(&instances).ok())
             .unwrap_or_default();
-        Ok::<_, opac::OpacError>((results, covers))
+        Ok::<_, opac::OpacError>((results, covers, codes, params))
     })
     .await;
-    let Ok(Ok((results, covers))) = found else {
+    let Ok(Ok((results, covers, codes, params))) = found else {
         return unavailable();
     };
-    let page = results_page(&state, &results, &covers);
+    let page = results_page(
+        &state,
+        &results,
+        &covers,
+        &refinement(&state, &params, &codes),
+    );
     if headers.contains_key("hx-request") {
         match page.as_results().render() {
             Ok(html) => Html(html).into_response(),
@@ -225,10 +282,47 @@ fn search_url(query: &str, scope: OpacScope, collection: Option<DigitalCollectio
     format!("/search?q={}{scope}{collection}", url_encode(query))
 }
 
+/// The chips of an OPAC search, the address that keeps only its words, and the address
+/// of the whole search for the page links (advanced-search.md, item 37).
+struct Refinement {
+    chips: Vec<ActiveFilter>,
+    clear_url: Option<String>,
+    url: String,
+}
+
+fn refinement(state: &AppState, params: &SearchParams, codes: &CodeLists) -> Refinement {
+    let asked = params.asked();
+    let chips = facets::chips(asked, asked.filters, &state.inner.i18n, codes);
+    let words = Rows {
+        first: elzevir_app::advanced_search::Row {
+            text: params.q.clone(),
+            ..elzevir_app::advanced_search::Row::default()
+        },
+        later: Vec::new(),
+    };
+    let clear_url = (!chips.is_empty()).then(|| {
+        facets::Asked {
+            path: facets::OPAC_SEARCH,
+            query: &params.q,
+            rows: &words,
+            filters: &[],
+            years: None,
+            sort: params.sort,
+        }
+        .url()
+    });
+    Refinement {
+        chips,
+        clear_url,
+        url: asked.url(),
+    }
+}
+
 fn results_page<'a>(
     state: &'a AppState,
     results: &'a ResultsPage,
     covers: &BTreeMap<InstanceId, ShownCover>,
+    refinement: &Refinement,
 ) -> OpacResults<'a> {
     let rows = results
         .rows
@@ -270,7 +364,18 @@ fn results_page<'a>(
         has_next: results.has_next,
         rows,
         repository: scope == OpacScope::Repository,
-        page_base: search_url(&results.query, scope, chosen),
+        page_base: match scope {
+            OpacScope::Catalog => refinement.url.clone(),
+            OpacScope::Repository => search_url(&results.query, scope, chosen),
+        },
+        chips: match scope {
+            OpacScope::Catalog => refinement.chips.clone(),
+            OpacScope::Repository => Vec::new(),
+        },
+        clear_url: refinement
+            .clear_url
+            .clone()
+            .filter(|_| scope == OpacScope::Catalog),
         collection: results
             .collection
             .as_ref()

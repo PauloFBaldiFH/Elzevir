@@ -120,6 +120,7 @@ pub(crate) fn panel(
         .collect();
     let year = |end: Option<u16>| end.map(|year| year.to_string()).unwrap_or_default();
     let emptied = Asked {
+        path: asked.path,
         query: "",
         rows: &elzevir_app::advanced_search::Rows::default(),
         filters: &[],
@@ -328,6 +329,7 @@ mod tests {
             value: "jpn".to_owned(),
         }];
         let asked = Asked {
+            path: facets::STAFF_LISTING,
             query: "",
             rows: &rows,
             filters: &filters,

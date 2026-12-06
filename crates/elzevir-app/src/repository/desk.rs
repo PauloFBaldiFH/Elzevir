@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Staff operations. Filesystem handles and SQLite transactions stay behind this port.
 use super::{
-    Deposit, DepositId, DigitalCollectionId, Download, FileDescription, InstanceId, Operator,
-    Result, Upload, UploadReceipt, VersionRef,
+    Deposit, DepositId, DigitalCollectionId, Download, FileDescription, FileId, InstanceId,
+    Operator, Result, Upload, UploadReceipt, VersionRef,
 };
 use std::io::Read;
 
@@ -22,8 +22,36 @@ pub struct DeskView {
     pub title: String,
     /// Current visibility of the instance in the public catalogue.
     pub opac_visible: bool,
+    /// Whether the Instance is described as `bf:Print`, so its files are a digital copy of a
+    /// printed edition (stage 5, item 18).
+    pub print: bool,
     /// Linked collections and matching choices for association.
     pub collections: Vec<(DigitalCollectionId, String)>,
+    /// Every version of every file, by file and then newest first, withdrawn ones
+    /// included, for the deposit screen's history tables (stage 5, item 19).
+    pub versions: Vec<DeskVersion>,
+}
+
+/// One row of a file's version history on the deposit screen.
+pub struct DeskVersion {
+    /// The file it belongs to.
+    pub file: FileId,
+    /// Its sequence number within the file.
+    pub seq: u64,
+    /// The file name it was uploaded with.
+    pub display_name: String,
+    /// Its media type.
+    pub media_type: String,
+    /// Its size in bytes.
+    pub bytes: u64,
+    /// When it was uploaded, in seconds since the Unix epoch.
+    pub at: i64,
+    /// Who uploaded it; `StaffId(0)` is the offline command line.
+    pub actor: crate::staff::StaffId,
+    /// The uploader's login, while the account exists.
+    pub login: Option<String>,
+    /// Whether it was withdrawn.
+    pub withdrawn: bool,
 }
 
 /// Editor intent. Publication resolves and verifies the current primary server-side.
@@ -39,7 +67,9 @@ pub enum DeskEdit {
     /// Withdraw the whole deposit.
     Withdraw,
     /// Withdraw an exact version, optionally with its deposit.
-    Retire(super::FileId, u64, bool),
+    Retire(FileId, u64, bool),
+    /// Move a file one place among the files of its role.
+    Move(FileId, super::Step),
 }
 
 /// Operations available to authenticated cataloguers.

@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 127: the message "purchase suggestion" (docs/specs/acquisitions/suggestions.md, item 24).
+-- 128: the message "purchase suggestion" (docs/specs/acquisitions/suggestions.md, item 24).
 -- The preferences take the kind `SUGGESTION`, so the table is rebuilt. Koha sends the
 -- suggestion letters by e-mail to every reader without asking, so every patron and every
 -- category starts with that message by e-mail; a patron may turn it off.

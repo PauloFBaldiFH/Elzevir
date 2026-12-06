@@ -50,6 +50,7 @@ impl r::RepositoryDesk for ServerDesk {
                 },
                 together,
             ),
+            r::DeskEdit::Move(file, step) => self.0.move_file(actor, id, file, step),
         }
     }
     fn upload(

@@ -9,7 +9,7 @@ use axum::middleware::Next;
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::contents::{
     BOARD_NEWS, BlockPlace, Content, ContentDates, ContentId, ContentKind, ContentLibrary,
-    ContentReader, EXCERPT_CHARS,
+    ContentReader, ContentStatus, EXCERPT_CHARS,
 };
 use elzevir_app::page_address::page_number;
 use elzevir_app::staff::Permission;
@@ -38,15 +38,35 @@ pub(crate) struct HomeContents {
 /// Where readers find a page: on the OPAC, or on the staff interface for a page only the
 /// staff sees (page-builder.md, item 8); `None` for news and blocks.
 pub(crate) fn page_address(content: &Content) -> Option<String> {
-    if content.draft.dates.kind() != ContentKind::Page {
-        return None;
-    }
+    (content.draft.dates.kind() == ContentKind::Page).then(|| reader_url(content))
+}
+
+/// Where a reader opens a news item or a page: on the OPAC when it is shown there,
+/// otherwise on the staff interface.
+pub(crate) fn reader_url(content: &Content) -> String {
     let side = if content.draft.audience.on_opac() {
         Side::Opac
     } else {
         Side::Staff
     };
-    Some(side.url(content))
+    side.url(content)
+}
+
+/// An editor's preview of a news item or page, whatever its state: the staff reading page
+/// with a note on why readers do not see it, when they do not (page-builder.md, item 8).
+pub(crate) fn preview(state: &AppState, content: &Content) -> Response {
+    let t = &state.inner.i18n;
+    let note = match content.draft.dates.status(today(state)) {
+        ContentStatus::Draft => Some("contents-preview-draft"),
+        ContentStatus::Scheduled => Some("contents-preview-scheduled"),
+        ContentStatus::Expired => Some("contents-preview-expired"),
+        ContentStatus::Published => None,
+    };
+    render(&StaffContentPage {
+        t,
+        content: read(t, content, Side::Staff, true),
+        preview: note.map(|key| t.get(key)),
+    })
 }
 
 /// Where a reader opens a content: the OPAC or the staff interface.
@@ -484,6 +504,7 @@ pub(crate) async fn staff_news(
         Some(content) => render(&StaffContentPage {
             t,
             content: read(t, content, Side::Staff, editor),
+            preview: None,
         }),
         None => StatusCode::NOT_FOUND.into_response(),
     }
@@ -506,6 +527,7 @@ pub(crate) async fn staff_page(
         Addressed::Page(page) => render(&StaffContentPage {
             t,
             content: read(t, page, Side::Staff, editor),
+            preview: None,
         }),
         Addressed::Moved(url) => moved(&url),
         Addressed::Missing => StatusCode::NOT_FOUND.into_response(),

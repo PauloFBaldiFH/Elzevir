@@ -576,7 +576,7 @@ fn migration_93_turns_the_category_hold_notice_into_preferences() {
             [library.category.0],
         )
         .unwrap();
-    // The suggestion message came after migration 93 (migration 127).
+    // The suggestion message came after migration 93 (migration 128).
     connection
         .execute(
             "DELETE FROM due_notice_preferences WHERE kind = 'SUGGESTION'",
@@ -600,10 +600,10 @@ fn migration_93_turns_the_category_hold_notice_into_preferences() {
     assert_eq!(read(DueNoticeOwner::Category(library.category)).hold, hold);
 }
 
-/// Suggestions, item 24: migration 127 gives every category and every patron the
+/// Suggestions, item 24: migration 128 gives every category and every patron the
 /// suggestion message by e-mail, keeping the others; a new category starts with it.
 #[test]
-fn migration_127_gives_everyone_the_suggestion_message() {
+fn migration_128_gives_everyone_the_suggestion_message() {
     let library = library();
     let ana = library.patron("1", Some("ana@example.org"));
     let read = |owner| library.store.due_notices(owner).unwrap();

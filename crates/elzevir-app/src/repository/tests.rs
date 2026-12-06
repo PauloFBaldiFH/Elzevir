@@ -559,8 +559,8 @@ fn verifies_standard_sha256_and_a_failed_staff_audit_prevents_delivery() {
 }
 
 #[test]
-fn a_public_page_lists_the_primary_then_supplements_by_label_without_labels() {
-    // deposit.md, stage 5, item 9.
+fn a_public_page_lists_the_primary_then_supplements_in_their_order_without_labels() {
+    // deposit.md, stage 5, items 9 and 19: a new file goes last among its role.
     let r = setup();
     for (id, label, role) in [
         (FileId(4), "Spine label", FileRole::Label),
@@ -595,13 +595,82 @@ fn a_public_page_lists_the_primary_then_supplements_by_label_without_labels() {
         shown,
         [
             (PDF, "application/pdf", 5),
-            (FileId(5), "application/pdf", 5),
-            (SHEET, "text/csv", 5)
+            (SHEET, "text/csv", 5),
+            (FileId(5), "application/pdf", 5)
         ]
     );
     let staff = r.page(THESIS, ReadAudience::Staff(operator())).unwrap();
     let order: Vec<_> = staff.files.iter().map(|(file, _)| file.id).collect();
-    assert_eq!(order, [PDF, FileId(5), SHEET, FORM, FileId(4)]);
+    assert_eq!(order, [PDF, SHEET, FileId(5), FORM, FileId(4)]);
+    // Moving the appendix up puts it before the data, on the public page too.
+    r.move_file(operator(), THESIS, FileId(5), Step::Earlier)
+        .unwrap();
+    let page = r.page(THESIS, PUBLIC).unwrap();
+    let order: Vec<_> = page.files.iter().map(|(file, _)| file.id).collect();
+    assert_eq!(order, [PDF, FileId(5), SHEET]);
+}
+
+#[test]
+fn a_file_moves_only_among_its_role_and_never_past_either_end() {
+    // deposit.md, stage 5, item 19.
+    let r = setup();
+    let moved = |file, step| r.move_file(operator(), THESIS, file, step);
+    assert_eq!(
+        moved(PDF, Step::Earlier),
+        Err(RepositoryError::InvalidState)
+    );
+    assert_eq!(
+        moved(SHEET, Step::Later),
+        Err(RepositoryError::InvalidState)
+    );
+    assert_eq!(
+        moved(FileId(99), Step::Later),
+        Err(RepositoryError::NotVisible)
+    );
+}
+
+#[test]
+fn files_that_share_a_position_keep_their_label_order_when_one_moves() {
+    // Files added before positions could be edited all hold 0 (deposit.md, stage 5,
+    // item 9): they list by label, and a move numbers the whole role from 0.
+    let mut deposit = Deposit::draft(THESIS, INSTANCE);
+    for (id, label) in [
+        (FileId(1), "Charlie"),
+        (FileId(2), "Alpha"),
+        (FileId(3), "Bravo"),
+    ] {
+        deposit.files.insert(
+            id,
+            FileHead {
+                description: FileDescription {
+                    id,
+                    label: label.into(),
+                    role: FileRole::Supplement,
+                    access: FileAccess::Public,
+                },
+                last_seq: 0,
+                current: None,
+                position: 0,
+            },
+        );
+    }
+    assert_eq!(
+        deposit.of_role(FileRole::Supplement),
+        [FileId(2), FileId(3), FileId(1)]
+    );
+    assert_eq!(
+        deposit.apply(&Edit::Move(FileId(1), Step::Earlier), true),
+        Ok(false)
+    );
+    assert_eq!(
+        deposit.of_role(FileRole::Supplement),
+        [FileId(2), FileId(1), FileId(3)]
+    );
+    let positions: Vec<_> = [FileId(2), FileId(1), FileId(3)]
+        .iter()
+        .map(|id| deposit.files[id].position)
+        .collect();
+    assert_eq!(positions, [0, 1, 2]);
 }
 
 #[test]

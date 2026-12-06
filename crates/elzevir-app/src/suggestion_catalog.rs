@@ -60,7 +60,7 @@ pub fn prefill(instance: &InstanceView) -> SuggestionFields {
 
 /// `text` lowercased, without accents and with every run of other characters than letters
 /// and digits as one space, as the catalog's word rules compare words.
-fn folded(text: &str) -> String {
+pub(crate) fn folded(text: &str) -> String {
     let plain: String = text
         .nfd()
         .filter(|c| !is_combining_mark(*c))
@@ -128,6 +128,7 @@ where
         scope: OpacScope::Catalog,
         collection: None,
         page: 1,
+        refined: opac::Refined::default(),
     };
     let found = opac::search(index, catalog, None, &asked)?;
     for row in found.rows {
