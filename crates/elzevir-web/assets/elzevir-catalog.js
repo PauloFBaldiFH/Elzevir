@@ -532,7 +532,7 @@ function itemsButton(header) {
 // The Instance a "+" in a column header starts from: the Instance in focus, the first
 // Instance of the Work in focus, or the one the button names, the family's first
 // (listing.md, item 45h).
-function focusedInstance(button) {
+export function focusedInstance(button) {
   const family = button.closest(".family-focus");
   const card = family?.querySelector(".card.focused");
   if (card?.dataset.level === "instance") return card.dataset.node.slice(1);
