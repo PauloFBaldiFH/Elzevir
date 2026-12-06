@@ -102,6 +102,8 @@ staff-login-title = Staff sign in
 staff-login-user = Username
 staff-login-password = Password
 staff-login-submit = Sign in
+staff-login-welcome = Welcome to the staff area
+staff-login-welcome-lead = Sign in to catalog, lend and look after the collection.
 staff-login-invalid = Invalid username or password.
 staff-login-not-staff = This account cannot use the staff interface.
 staff-login-unavailable = Sign in is temporarily unavailable. Try again shortly.
@@ -142,6 +144,10 @@ opac-record-contents = Contents
 opac-record-notes = Notes
 opac-record-series = Series
 opac-canvas-here = You are here
+opac-canvas-more-works = { $count ->
+    [one] One more work in this family
+   *[other] { $count } more works in this family
+}
 opac-record-items = Copies
 opac-record-no-items = This record has no copies.
 opac-record-files = Digital files
@@ -251,8 +257,32 @@ batch-items-failed = The items were not changed:
 facet-branch = Branch
 facet-content = Content
 facet-carrier = Carrier
-facet-genre = Genre
+facet-genre = Form and genre
 facet-audience = Audience
+facet-supplement = Supplementary content
+audience-code-pre = Preschool
+audience-code-pri = Primary
+audience-code-pad = Pre-adolescent
+audience-code-ado = Adolescent
+audience-code-adu = Adult
+audience-code-spe = Specialized
+audience-code-gen = General
+audience-code-juv = Juvenile
+supplement-bibliography = Bibliography
+supplement-creatorbio = Biography of the creator
+supplement-discography = Discography
+supplement-ethnologicinfo = Ethnologic information
+supplement-film = Filmography
+supplement-historicalinfo = Historical information
+supplement-index = Index
+supplement-instructmaterial = Instructional materials
+supplement-libretto = Libretto or text
+supplement-music = Music
+supplement-noindex = No index
+supplement-performerhistory = History of the performer or ensemble
+supplement-techinstruments = Technical or historical information on instruments
+supplement-techmusic = Technical information on music
+supplement-thematicindex = Thematic index
 facet-language = Language
 facet-subject = Subject
 facet-year = Year
@@ -266,7 +296,11 @@ facet-years-until = until { $year }
 search-field-any = Any field
 search-field-title = Title
 search-field-author = Author
+search-field-person = Person or family
+search-field-organization = Organization
+search-field-meeting = Event
 search-field-subject = Subject
+search-field-series = Series
 search-field-publisher = Publisher
 search-field-place = Place of publication
 search-field-note = Notes
@@ -2519,6 +2553,7 @@ staff-permission-holds = Holds for patrons
 staff-permission-fines = Fines and payments
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
+staff-permission-serial_settings = Serial frequencies and patterns
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password
@@ -2774,3 +2809,88 @@ covers-error-too-big = The image is larger than 5 MB.
 covers-error-kind = The file is not a PNG, JPEG, GIF or WebP image.
 covers-error-damaged = The image is damaged and cannot be read.
 covers-error-pixels = The image has { $width } × { $height } pixels: at most 10,000 on a side and 40 million in all.
+
+## Serial frequencies (docs/specs/serials/frequencies-and-patterns.md).
+tool-serial-frequencies = Serial frequencies
+serial-frequencies-title = Serial frequencies
+serial-frequencies-intro = How often each serial comes out. A subscription picks one, and its next issues are predicted from it. A retired frequency keeps working for the subscriptions that use it and is not offered for new ones.
+serial-frequencies-none = No frequency yet.
+serial-frequencies-back = Back to the frequencies
+serial-frequency-new = New frequency
+serial-frequency-edit = Edit frequency
+serial-frequency-saved = Frequency saved.
+serial-frequency-deleted = Frequency deleted.
+serial-frequency-retired = Frequency retired. Subscriptions that use it keep it.
+serial-frequency-restored = Frequency back in use.
+serial-field-name = Name
+serial-field-rule = Rule
+serial-field-state = State
+serial-field-actions = Actions
+serial-state-in-use = In use
+serial-state-retired = Retired
+serial-move-up = Move { $name } up
+serial-move-up-short = Move up
+serial-move-down = Move { $name } down
+serial-move-down-short = Move down
+serial-retire = Retire
+serial-restore = Bring back
+serial-name-factory-hint = Leave empty to keep the standard name, which follows the interface language: { $name }.
+serial-rule-choice-irregular = Irregular: no date can be predicted
+serial-rule-choice-per-unit = Several issues in each unit of time
+serial-rule-choice-every = One issue every so many units of time
+serial-field-per-unit = Issues per unit
+serial-per-unit-hint = 2 to 99.
+serial-field-every = Units between issues
+serial-every-hint = 1 to 99.
+serial-field-unit = Unit of time
+serial-unit-day = Day
+serial-unit-week = Week
+serial-unit-month = Month
+serial-unit-year = Year
+serial-save = Save
+serial-cancel = Cancel
+serial-delete = Delete this frequency
+serial-delete-warning = Deleting cannot be undone. To stop offering it while keeping it for the subscriptions that use it, retire it instead.
+serial-delete-confirm = Delete for good
+serial-rule-irregular = No predictable dates
+serial-rule-per-day = { $count } issues per day
+serial-rule-per-week = { $count } issues per week
+serial-rule-per-month = { $count } issues per month
+serial-rule-per-year = { $count } issues per year
+serial-rule-every-day = { $count ->
+    [one] 1 issue per day
+   *[other] 1 issue every { $count } days
+}
+serial-rule-every-week = { $count ->
+    [one] 1 issue per week
+   *[other] 1 issue every { $count } weeks
+}
+serial-rule-every-month = { $count ->
+    [one] 1 issue per month
+   *[other] 1 issue every { $count } months
+}
+serial-rule-every-year = { $count ->
+    [one] 1 issue per year
+   *[other] 1 issue every { $count } years
+}
+serial-frequency-twice-per-day = 2 per day
+serial-frequency-daily = 1 per day
+serial-frequency-thrice-per-week = 3 per week
+serial-frequency-weekly = 1 per week
+serial-frequency-every-two-weeks = 1 every 2 weeks
+serial-frequency-every-three-weeks = 1 every 3 weeks
+serial-frequency-monthly = 1 per month
+serial-frequency-every-two-months = 1 every 2 months
+serial-frequency-every-three-months = 1 every 3 months
+serial-frequency-twice-per-year = 2 per year
+serial-frequency-yearly = 1 per year
+serial-frequency-every-two-years = 1 every 2 years
+serial-frequency-irregular = Irregular
+serial-bad-name = A name needs 1 to 100 characters.
+serial-name-taken = Another row already has this name.
+serial-bad-description = A description has at most 500 characters.
+serial-unknown-row = This row no longer exists.
+serial-stale-row = Someone changed this row meanwhile. Open it again to see the change.
+serial-frequency-bad-count = Issues per unit must be 2 to 99, and units between issues 1 to 99.
+serial-frequency-both-above-one = A frequency cannot have several issues per unit and several units per issue.
+serial-frequency-unknown-unit = Choose a day, week, month or year.

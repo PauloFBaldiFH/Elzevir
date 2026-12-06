@@ -70,9 +70,16 @@ document.addEventListener("close", (event) => {
     event.target.querySelector(".file-viewer-body")?.replaceChildren();
   }
 }, true);
-// Covers (covers.md, item 27): an outside cover that does not load leaves the placeholder
-// drawn after it, so the page looks as if the record had no cover. Without this script the
-// browser shows its own sign of a missing picture.
+// Covers (covers.md, items 27 and 29): a picture lies on the drawn cover, which is hidden
+// once the picture has loaded, so a narrow picture shows no drawing at its sides. A picture
+// that does not load is taken away and leaves the drawn cover; on the record page it puts
+// back the placeholder drawn after it. Without this script the drawn cover stays under
+// the picture.
+function coverLoaded(img) {
+  "use strict";
+  const stack = img.closest(".cover-stack");
+  if (stack) stack.classList.add("is-loaded");
+}
 function coverFailed(img) {
   "use strict";
   const shown = img.closest("[data-cover-box]") || img;
@@ -80,12 +87,19 @@ function coverFailed(img) {
   if (placeholder && placeholder.classList.contains("book-cover")) placeholder.hidden = false;
   shown.remove();
 }
+document.addEventListener("load", (event) => {
+  "use strict";
+  const img = event.target;
+  if (img instanceof HTMLImageElement && img.hasAttribute("data-cover")) coverLoaded(img);
+}, true);
 document.addEventListener("error", (event) => {
   "use strict";
   const img = event.target;
   if (img instanceof HTMLImageElement && img.hasAttribute("data-cover")) coverFailed(img);
 }, true);
-// A picture that failed before this script ran.
+// Pictures that finished before this script ran.
 for (const img of document.querySelectorAll("img[data-cover]")) {
-  if (img.complete && img.naturalWidth === 0) coverFailed(img);
+  if (!img.complete) continue;
+  if (img.naturalWidth === 0) coverFailed(img);
+  else coverLoaded(img);
 }

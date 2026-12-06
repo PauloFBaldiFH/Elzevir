@@ -12,6 +12,8 @@ mod board;
 mod contents;
 mod covers;
 pub use covers::{CoverRow, LinkRow, StaffCovers};
+mod drawn_cover;
+pub use drawn_cover::drawn_cover;
 mod due_notices;
 mod markdown;
 mod opac_account;
@@ -40,6 +42,7 @@ mod staff_record_fields;
 mod staff_record_form;
 mod staff_registries;
 mod staff_reports;
+mod staff_serials;
 mod staff_transfers;
 
 pub use advanced_panel::{
@@ -121,6 +124,7 @@ pub use staff_reports::{
     CsvOptions, DailyReturns, OpenLoans, ReportChart, ReportHistory, ReportStudio, ReportTable,
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
+pub use staff_serials::{SerialRowLine, StaffSerialFrequencies, StaffSerialFrequencyForm};
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 
 use std::sync::RwLock;
@@ -440,10 +444,10 @@ pub struct ResultLine {
 }
 
 impl ResultLine {
-    /// Which of the cover colours its placeholder gets, so neighbours differ.
+    /// Its drawn cover (docs/specs/catalog/covers.md, item 29).
     #[must_use]
-    pub const fn placeholder(&self) -> i64 {
-        self.instance.rem_euclid(4)
+    pub fn drawn(&self) -> String {
+        drawn_cover(&self.title)
     }
 
     /// CSS signal class of its call number pill: available, or the "on loan" tone when
@@ -623,6 +627,8 @@ pub struct OpacRecord<'a> {
     pub hold_url: Option<String>,
     /// The record's family as the canvas draws it (search-and-record.md, item 21).
     pub family: Option<FamilyLine>,
+    /// Public Works of the family the canvas leaves out.
+    pub more_works: usize,
     /// Its covers, main cover first, read for each request like the Items
     /// (docs/specs/catalog/covers.md, item 10).
     pub covers: Vec<CoverLink>,
@@ -633,6 +639,17 @@ impl OpacRecord<'_> {
     #[must_use]
     pub fn search_url(&self, heading: &str) -> String {
         format!("/search?q={}", url_encode(heading))
+    }
+
+    /// "N more works in this family", when the canvas leaves some out.
+    #[must_use]
+    pub fn more_works_text(&self) -> Option<String> {
+        (self.more_works > 0).then(|| {
+            self.t.get_numbers(
+                "opac-canvas-more-works",
+                &[("count", u64::try_from(self.more_works).unwrap_or(u64::MAX))],
+            )
+        })
     }
 }
 

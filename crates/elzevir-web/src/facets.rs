@@ -202,6 +202,7 @@ pub(crate) const fn title_key(facet: Facet) -> &'static str {
         Facet::Carrier => "facet-carrier",
         Facet::Genre => "facet-genre",
         Facet::Audience => "facet-audience",
+        Facet::Supplement => "facet-supplement",
         Facet::Language => "facet-language",
         Facet::Subject => "facet-subject",
         Facet::Year => "facet-year",
@@ -235,14 +236,28 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
             elzevir_app::search::ANY_DEPOSIT => Some(t.get("facet-deposit-any")),
             _ => None,
         },
-        Facet::Genre
-        | Facet::Audience
-        | Facet::Subject
-        | Facet::Year
-        | Facet::DigitalCollection => None,
+        // A coded audience and a supplementary content are named by the interface
+        // (advanced-search.md, items 25 and 27); a written audience stays as written.
+        Facet::Audience => value
+            .strip_prefix(elzevir_app::search::CODED_AUDIENCE)
+            .map(|code| concept_label(t, "audience-code", "maudience", code)),
+        Facet::Supplement => Some(concept_label(t, "supplement", "msupplcont", value)),
+        Facet::Genre | Facet::Subject | Facet::Year | Facet::DigitalCollection => None,
         Facet::FileFormat => Some(t.get(crate::icons::file_format_badge(value).label_key)),
     };
     named.unwrap_or_else(|| value.to_owned())
+}
+
+/// The interface's name of a concept, `prefix-code` in the messages, else the Library of
+/// Congress label, else the code.
+fn concept_label(t: &I18n, prefix: &str, scheme: &str, code: &str) -> String {
+    let key = format!("{prefix}-{code}");
+    if t.has(&key) {
+        return t.get(&key);
+    }
+    vocabulary::scheme(scheme)
+        .and_then(|scheme| scheme.concept(code))
+        .map_or_else(|| code.to_owned(), |concept| concept.label.to_owned())
 }
 
 /// The strip for `counts` of what was `asked`, with the advanced search panel, shown when
@@ -402,7 +417,11 @@ pub(crate) const fn field_key(field: RowField) -> &'static str {
         RowField::Any => "search-field-any",
         RowField::Title => "search-field-title",
         RowField::Author => "search-field-author",
+        RowField::Person => "search-field-person",
+        RowField::Organization => "search-field-organization",
+        RowField::Meeting => "search-field-meeting",
         RowField::Subject => "search-field-subject",
+        RowField::Series => "search-field-series",
         RowField::Publisher => "search-field-publisher",
         RowField::Place => "search-field-place",
         RowField::Note => "search-field-note",
@@ -444,6 +463,26 @@ mod tests {
         raw.iter()
             .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
             .collect()
+    }
+
+    #[test]
+    fn coded_audiences_and_supplements_are_named_by_the_interface() {
+        let codes = CodeLists::default();
+        let en = I18n::english().unwrap();
+        let pt = I18n::portuguese().unwrap();
+        assert_eq!(
+            label(Facet::Audience, "maudience:juv", &en, &codes),
+            "Juvenile"
+        );
+        assert_eq!(
+            label(Facet::Audience, "maudience:juv", &pt, &codes),
+            "Infantojuvenil"
+        );
+        // A written audience stays as written, even one that looks like a code.
+        assert_eq!(label(Facet::Audience, "juv", &pt, &codes), "juv");
+        assert_eq!(label(Facet::Supplement, "index", &pt, &codes), "Índice");
+        // A code without a message takes the Library of Congress label, else the code.
+        assert_eq!(label(Facet::Supplement, "unknown", &en, &codes), "unknown");
     }
 
     #[test]

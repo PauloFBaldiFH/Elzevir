@@ -1,0 +1,43 @@
+{# A new or a stored serial frequency (docs/specs/serials/frequencies-and-patterns.md, items 1 to 5, 14 and 17). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get(heading_key) }}{% endblock %}
+{% block content %}
+<div class="contents-admin content-form serial-admin">
+<p class="contents-back"><a href="/equipe/periodicos/frequencias">{{ t.get("serial-frequencies-back") }}</a></p>
+<h1>{{ t.get(heading_key) }}</h1>
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert" id="serial-refused">{{ message }}</p>{% endif %}
+<form method="post" action="{{ action }}" id="serial-frequency-form">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <label for="serial-name">{{ t.get("serial-field-name") }}</label>
+  <input id="serial-name" name="name" type="text" maxlength="100" value="{{ name }}"{% if let Some(hint) = name_hint %} placeholder="{{ hint }}" aria-describedby="serial-name-hint"{% else %} required{% endif %}>
+  {% if let Some(hint) = name_hint %}<p class="form-hint" id="serial-name-hint">{{ t.get_with("serial-name-factory-hint", "name", hint) }}</p>{% endif %}
+  <fieldset class="serial-rule">
+    <legend>{{ t.get("serial-field-rule") }}</legend>
+    <label class="serial-rule-choice"><input type="radio" name="rule" value="irregular"{% if rule == "irregular" %} checked{% endif %}> {{ t.get("serial-rule-choice-irregular") }}</label>
+    <label class="serial-rule-choice"><input type="radio" name="rule" value="per-unit"{% if rule == "per-unit" %} checked{% endif %}> {{ t.get("serial-rule-choice-per-unit") }}</label>
+    <label class="serial-rule-choice"><input type="radio" name="rule" value="every"{% if rule == "every" %} checked{% endif %}> {{ t.get("serial-rule-choice-every") }}</label>
+    <div class="content-fields">
+      <label class="serial-per-unit">{{ t.get("serial-field-per-unit") }}<input type="number" name="per_unit" value="{{ per_unit }}" aria-describedby="serial-per-unit-hint"><span class="form-hint" id="serial-per-unit-hint">{{ t.get("serial-per-unit-hint") }}</span></label>
+      <label class="serial-every">{{ t.get("serial-field-every") }}<input type="number" name="every" value="{{ every }}" aria-describedby="serial-every-hint"><span class="form-hint" id="serial-every-hint">{{ t.get("serial-every-hint") }}</span></label>
+      <label class="serial-unit">{{ t.get("serial-field-unit") }}<select name="unit">{% for unit in units %}<option value="{{ unit.value }}"{% if unit.selected %} selected{% endif %}>{{ unit.label }}</option>{% endfor %}</select></label>
+    </div>
+  </fieldset>
+  <div class="form-actions">
+    <button type="submit">{{ t.get("serial-save") }}</button>
+    <a href="/equipe/periodicos/frequencias">{{ t.get("serial-cancel") }}</a>
+  </div>
+</form>
+{% if let Some(url) = delete %}
+<details class="content-remove">
+  <summary>{{ t.get("serial-delete") }}</summary>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <p>{{ t.get("serial-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("serial-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
+</div>
+{% endblock %}
