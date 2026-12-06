@@ -591,6 +591,10 @@ notices-text-renewal = Aviso de renovação automática
 notices-text-hold = Aviso de reserva disponível
 notices-text-checkout = Aviso de empréstimo
 notices-text-checkin = Aviso de devolução
+notices-text-suggestion-accepted = Sugestão de aquisição aceita
+notices-text-suggestion-rejected = Sugestão de aquisição recusada
+notices-text-suggestion-ordered = Sugestão de aquisição encomendada
+notices-text-suggestion-available = Sugestão de aquisição disponível
 notices-text-own = texto da biblioteca
 notices-text-built-in = texto padrão
 notices-text-subject = Assunto
@@ -1149,6 +1153,34 @@ notice-mobile-checkout = { $library }: você levou { $items }. Obrigado pela vis
 notice-mobile-checkin = { $library }: você devolveu { $items }. Obrigado!
 notice-mobile-item-due = { $title } (vence em { $date })
 notice-mobile-not-renewed = { $title } (não renovado)
+notice-suggestion-body =
+    Olá, { $name }.
+
+    Você sugeriu que a biblioteca adquirisse:
+
+    { $title }
+    Autor: { $author }
+
+    { $decision }
+
+    { $library }
+notice-suggestion-accepted-subject = Sua sugestão de aquisição foi aceita
+notice-suggestion-accepted-body = A biblioteca aceitou sua sugestão. Ela será encomendada assim que possível, e avisaremos de novo quando for encomendada e quando chegar.
+notice-suggestion-rejected-subject = Sua sugestão de aquisição foi recusada
+notice-suggestion-rejected-body =
+    A biblioteca decidiu não adquiri-la desta vez.
+
+    Motivo: { $reason }
+notice-suggestion-ordered-subject = Sua sugestão de aquisição foi encomendada
+notice-suggestion-ordered-body = A biblioteca fez a encomenda. Avisaremos de novo quando estiver disponível para empréstimo.
+notice-suggestion-available-subject = Sua sugestão de aquisição está disponível
+notice-suggestion-available-body = Agora ela faz parte do acervo e está disponível para empréstimo.
+notice-suggestion-no-author = não informado
+notice-suggestion-no-reason = não informado
+notice-mobile-suggestion-accepted = { $library }: sua sugestão { $title } foi aceita.
+notice-mobile-suggestion-rejected = { $library }: sua sugestão { $title } foi recusada. Motivo: { $reason }
+notice-mobile-suggestion-ordered = { $library }: sua sugestão { $title } foi encomendada.
+notice-mobile-suggestion-available = { $library }: sua sugestão { $title } está disponível para empréstimo.
 due-notices-title = Avisos sobre empréstimos
 due-notices-hint = E-mails sobre empréstimos e reservas: empréstimos perto de vencer ou que vencem hoje, o resultado das renovações automáticas, a reserva que aguarda retirada e cada empréstimo e devolução. "Um e-mail para todos" manda um só e-mail do dia, em vez de um por empréstimo ou reserva.
 due-notices-advance = E-mail antes do vencimento
@@ -1909,8 +1941,9 @@ facet-remove = Remover este filtro
 facet-clear = Limpar filtros
 list-label = Listas de obras
 list-all = Acervo completo
-list-recent = Meus recentes
-list-imported-today = Importados hoje
+list-newest = Catalogados por último
+list-published = Publicação mais recente
+list-relevant = Mais relevantes
 list-empty = Não há registros nesta lista.
 saved-list-menu = Listas salvas
 saved-list-none = Ainda não há listas salvas.
@@ -2049,8 +2082,9 @@ sort-title = Título (A–Z)
 sort-title-desc = Título (Z–A)
 sort-author = Autor (A–Z)
 sort-author-desc = Autor (Z–A)
-sort-date = Mais recentes
-sort-date-asc = Mais antigos
+sort-date = Publicação mais recente
+sort-date-asc = Publicação mais antiga
+sort-newest = Catalogados por último
 staff-catalog-count = { $count ->
     [one] Um registro encontrado
    *[other] { $count } registros encontrados

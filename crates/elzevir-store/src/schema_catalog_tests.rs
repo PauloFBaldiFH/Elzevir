@@ -182,7 +182,15 @@ fn migration_130_reads_a_serials_numbering_and_former_frequency_from_the_source_
         )
         .unwrap();
     rewind(&connection, NUMBERING_VERSION - 1);
-    migrate(&mut connection).unwrap();
+    // Up to this step only: the rewind leaves the circulation tables of an older schema,
+    // which a later migration that rebuilds the notices does not find.
+    migrate_range(
+        &mut connection,
+        NUMBERING_VERSION - 1,
+        NUMBERING_VERSION,
+        false,
+    )
+    .unwrap();
     let instance = read_description(
         &connection,
         EntityRef {

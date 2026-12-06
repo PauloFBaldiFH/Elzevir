@@ -95,21 +95,59 @@ impl SuggestionStatus {
     }
 }
 
+/// A decision the reader hears about: the statuses whose change sends a notice (item 24).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SuggestionDecision {
+    /// The library will buy it. Koha: letter `ACCEPTED`.
+    Accepted,
+    /// The library will not buy it. Koha: letter `REJECTED`.
+    Rejected,
+    /// It was ordered. Koha: letter `ORDERED`.
+    Ordered,
+    /// It arrived. Koha: letter `AVAILABLE`.
+    Available,
+}
+
+impl SuggestionDecision {
+    /// Every decision, in the order of the work.
+    pub const ALL: [Self; 4] = [
+        Self::Accepted,
+        Self::Rejected,
+        Self::Ordered,
+        Self::Available,
+    ];
+
+    /// The status it is.
+    #[must_use]
+    pub const fn status(self) -> SuggestionStatus {
+        match self {
+            Self::Accepted => SuggestionStatus::Accepted,
+            Self::Rejected => SuggestionStatus::Rejected,
+            Self::Ordered => SuggestionStatus::Ordered,
+            Self::Available => SuggestionStatus::Available,
+        }
+    }
+
+    /// The name of the status.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        self.status().as_str()
+    }
+}
+
 /// The notice a change of status sends the reader (item 24).
 ///
 /// Koha: `C4::Suggestions::ModSuggestion`, letters of the `suggestions` module named after
 /// the new status; Koha has no letter for `CHECKED`, so nothing goes then.
 #[must_use]
-pub fn notice_for(from: SuggestionStatus, to: SuggestionStatus) -> Option<SuggestionStatus> {
-    (from != to
-        && matches!(
-            to,
-            SuggestionStatus::Accepted
-                | SuggestionStatus::Rejected
-                | SuggestionStatus::Ordered
-                | SuggestionStatus::Available
-        ))
-    .then_some(to)
+pub fn notice_for(from: SuggestionStatus, to: SuggestionStatus) -> Option<SuggestionDecision> {
+    if from == to {
+        return None;
+    }
+    SuggestionDecision::ALL
+        .into_iter()
+        .find(|decision| decision.status() == to)
 }
 
 /// The reader's limits, from `[suggestions]` in `elzevir.toml` (item 4).
@@ -238,9 +276,24 @@ mod tests {
 
     #[test]
     fn a_notice_goes_only_on_a_change_to_a_decision() {
-        use SuggestionStatus::{Accepted, Checked, Pending, Rejected};
-        assert_eq!(notice_for(Pending, Accepted), Some(Accepted));
-        assert_eq!(notice_for(Accepted, Rejected), Some(Rejected));
+        use SuggestionStatus::{Accepted, Available, Checked, Ordered, Pending, Rejected};
+        assert_eq!(
+            notice_for(Pending, Accepted),
+            Some(SuggestionDecision::Accepted)
+        );
+        assert_eq!(
+            notice_for(Accepted, Rejected),
+            Some(SuggestionDecision::Rejected)
+        );
+        assert_eq!(
+            notice_for(Accepted, Ordered),
+            Some(SuggestionDecision::Ordered)
+        );
+        assert_eq!(
+            notice_for(Ordered, Available),
+            Some(SuggestionDecision::Available)
+        );
+        assert_eq!(notice_for(Available, Available), None);
         assert_eq!(notice_for(Accepted, Accepted), None);
         assert_eq!(notice_for(Pending, Checked), None);
         assert_eq!(notice_for(Checked, Pending), None);

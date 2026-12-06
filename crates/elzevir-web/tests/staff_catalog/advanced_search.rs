@@ -144,6 +144,8 @@ async fn the_advanced_panel_holds_the_search_shown_and_opens_when_asked() {
     assert!(open.contains(
         r#"<section class="advanced-panel" id="advanced-panel" aria-labelledby="advanced-title">"#
     ));
+    // The panel comes before the catalog's own buttons.
+    assert!(open.find(r#"id="advanced-panel""#) < open.find(r#"class="catalog-bar""#));
     // Row 1 holds the box's text and field; row 2 its operator; row 3 is empty.
     assert!(open.contains(r#"<option value="author" selected>Author</option>"#));
     assert!(open.contains(r#"<option value="or" selected>or</option>"#));
@@ -166,7 +168,7 @@ async fn the_advanced_panel_holds_the_search_shown_and_opens_when_asked() {
     assert!(
         open.contains(r#"name="year_from" min="1000" max="2999" inputmode="numeric" value="1950""#)
     );
-    assert!(open.contains(r#"<option value="date" selected>Newest first</option>"#));
+    assert!(open.contains(r#"<option value="date" selected>Newest published</option>"#));
     // Close keeps the search; Clear empties the panel and keeps it open.
     assert!(open.contains(r#"<a class="advanced-close advanced-button" href="/equipe/acervo?q=machado&#38;in=author&#38;in2=any&#38;m2=all&#38;op2=or&#38;q2=contos&#38;f=language%3Apor&#38;f=genre%3ANovels&#38;f=subject%3AContos&#38;year_from=1950&#38;sort=date">"#));
     assert!(open.contains(

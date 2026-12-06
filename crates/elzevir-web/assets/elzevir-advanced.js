@@ -416,7 +416,34 @@ function start() {
   document.addEventListener("change", (event) => {
     if (event.target instanceof HTMLInputElement && event.target.name === "escopo") draw();
   });
+  // While the panel is open the staff list's strip (views, saved lists, chips) sits at
+  // its foot, and goes back above the list when it closes (item 14).
+  const panel = document.getElementById("advanced-panel");
+  if (panel) {
+    new MutationObserver(placeStrip).observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+    document.addEventListener("htmx:afterSettle", placeStrip);
+  }
+  placeStrip();
   draw();
+}
+
+function placeStrip() {
+  const panel = document.getElementById("advanced-panel");
+  const slot = form.querySelector(".advanced-strip");
+  const families = document.getElementById("families");
+  if (!panel || !slot || !families) return;
+  const listed = families.querySelector(":scope > .facet-strip");
+  const moved = slot.querySelector(":scope > .facet-strip");
+  if (!panel.hidden) {
+    // A page swapped in brings a fresh strip: it replaces the one moved before.
+    if (listed) {
+      moved?.remove();
+      slot.append(listed);
+    }
+  } else if (moved) {
+    if (listed) moved.remove();
+    else families.prepend(moved);
+  }
 }
 
 if (form) start();

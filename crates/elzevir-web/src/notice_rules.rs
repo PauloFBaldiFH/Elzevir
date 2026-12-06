@@ -371,8 +371,14 @@ async fn page(
                 )
             })
             .collect(),
+        // The decisions on purchase suggestions only while the library takes them
+        // (suggestions.md, item 24).
         texts: NoticeTextKind::ALL
             .iter()
+            .filter(|kind| {
+                state.suggestion_settings.is_some()
+                    || !matches!(kind, NoticeTextKind::Suggestion(_))
+            })
             .map(|kind| {
                 let typed = (shown.typed_text.as_ref(), shown.typed_short.as_ref());
                 text_form(t, &stored, typed, *kind)
@@ -442,7 +448,7 @@ fn text_form(
         kind: kind.as_str(),
         title: t.get(&format!(
             "notices-text-{}",
-            kind.as_str().to_ascii_lowercase()
+            kind.as_str().to_ascii_lowercase().replace('_', "-")
         )),
         subject: text.subject,
         body: text.body,
