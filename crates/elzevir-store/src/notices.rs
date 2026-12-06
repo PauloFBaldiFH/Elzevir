@@ -9,6 +9,7 @@ use elzevir_app::circulation_rules::{CirculationOutput, NoticeRules, OverdueNoti
 use elzevir_app::commands::{WriteOutput, WriteRefusal};
 use elzevir_app::notices::{
     NoticeAbout, NoticeId, NoticeItem, NoticeOutcome, NoticeQueue, NoticeQueueError, PendingNotice,
+    SuggestionAbout,
 };
 use elzevir_domain::auto_renewal::AutoRenewal;
 use elzevir_domain::calendar::Calendar;
@@ -448,10 +449,12 @@ fn pending(
     let mut statement = connection.prepare_cached(
         "SELECT n.id, n.to_address, p.first_name, p.surname, b.name, b.email, n.level,
                 n.hold_until, p.address, coalesce(t.subject, ''), coalesce(t.body, s.body),
-                n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id
+                n.kind, t.kind IS NOT NULL OR s.kind IS NOT NULL, l.chat_id, g.title, g.author,
+                g.reason
          FROM notices n
          JOIN patrons p ON p.id = n.patron_id
          JOIN branches b ON b.id = n.branch_id
+         LEFT JOIN notice_suggestions g ON g.notice_id = n.id
          LEFT JOIN notice_texts t
              ON n.transport <> 'mobile'
             AND t.kind = CASE n.kind WHEN 'OVERDUE' THEN 'OVERDUE' || n.level ELSE n.kind END
@@ -470,7 +473,12 @@ fn pending(
             let first: Option<String> = row.get(2)?;
             let surname: String = row.get(3)?;
             let kind: String = row.get(11)?;
-            let about = about(&kind, row.get(6)?, row.get(7)?).ok_or_else(|| {
+            let suggested = Suggested {
+                title: row.get(14)?,
+                author: row.get(15)?,
+                reason: row.get(16)?,
+            };
+            let about = about(&kind, row.get(6)?, row.get(7)?, suggested).ok_or_else(|| {
                 rusqlite::Error::FromSqlConversionFailure(6, Type::Integer, "no such notice".into())
             })?;
             Ok(PendingNotice {
@@ -508,9 +516,29 @@ fn pending(
         .collect()
 }
 
-/// What a stored notice is about: an overdue level, the last day of a waiting hold, or
-/// loans due soon or today.
-fn about(kind: &str, level: Option<i64>, hold_until: Option<String>) -> Option<NoticeAbout> {
+/// What a decision notice keeps of its suggestion; all `None` for other notices.
+struct Suggested {
+    title: Option<String>,
+    author: Option<String>,
+    reason: Option<String>,
+}
+
+/// What a stored notice is about: an overdue level, the last day of a waiting hold, loans
+/// due soon or today, or a decision on a purchase suggestion.
+fn about(
+    kind: &str,
+    level: Option<i64>,
+    hold_until: Option<String>,
+    suggested: Suggested,
+) -> Option<NoticeAbout> {
+    if let Some(NoticeTextKind::Suggestion(decision)) = NoticeTextKind::from_name(kind) {
+        return Some(NoticeAbout::Suggestion(SuggestionAbout {
+            decision,
+            title: suggested.title?,
+            author: suggested.author,
+            reason: suggested.reason,
+        }));
+    }
     match (kind, level, hold_until) {
         ("OVERDUE", Some(level), None) => NoticeLevel::from_number(level).map(NoticeAbout::Overdue),
         ("HOLD", None, Some(until)) => until.parse().ok().map(NoticeAbout::HoldWaiting),

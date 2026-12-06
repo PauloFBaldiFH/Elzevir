@@ -908,6 +908,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("local_subjects.sql"),
     include_str!("koha_serial_keys.sql"),
     include_str!("suggestion_notices.sql"),
+    include_str!("suggestion_decision_notices.sql"),
 ];
 
 /// The migration that creates `match_keys`.
@@ -1040,8 +1041,22 @@ fn migrate(connection: &mut Connection) -> Result<(), StoreError> {
     if current < 60 {
         migrate_range(connection, current, 60, current < POLICIES_VERSION)?;
     }
-    migrate_range(connection, current.max(60), supported, current < 61)
+    // Migration 129 rebuilds `notices`, which the notices' Items point at, so it runs
+    // with foreign keys off, as SQLite's steps for changing a table ask.
+    if current < NOTICE_KINDS_VERSION {
+        let before = (NOTICE_KINDS_VERSION - 1).min(supported);
+        migrate_range(connection, current.max(60), before, current < 61)?;
+    }
+    migrate_range(
+        connection,
+        current.max(60).max(NOTICE_KINDS_VERSION - 1),
+        supported,
+        current < NOTICE_KINDS_VERSION,
+    )
 }
+
+/// The migration that rebuilds the notices for the decisions on purchase suggestions.
+const NOTICE_KINDS_VERSION: i64 = 129;
 
 fn migrate_range(
     connection: &mut Connection,

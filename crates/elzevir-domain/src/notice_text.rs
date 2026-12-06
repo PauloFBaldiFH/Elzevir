@@ -6,6 +6,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::notice::NoticeLevel;
+use crate::suggestion::SuggestionDecision;
 
 /// Most characters of a subject.
 pub const MAX_SUBJECT: usize = 200;
@@ -34,11 +35,15 @@ pub enum NoticeTextKind {
     Checkout,
     /// Items checked in (Koha: `CHECKIN`).
     Checkin,
+    /// The library's decision on a purchase suggestion (Koha: `ACCEPTED`, `REJECTED`,
+    /// `ORDERED`, `AVAILABLE` of the `suggestions` module;
+    /// docs/specs/acquisitions/suggestions.md, item 24).
+    Suggestion(SuggestionDecision),
 }
 
 impl NoticeTextKind {
     /// Every kind, in the order the screen shows them.
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 13] = [
         Self::Checkout,
         Self::Checkin,
         Self::Advance,
@@ -48,6 +53,10 @@ impl NoticeTextKind {
         Self::Overdue(NoticeLevel::Second),
         Self::Overdue(NoticeLevel::Third),
         Self::Hold,
+        Self::Suggestion(SuggestionDecision::Accepted),
+        Self::Suggestion(SuggestionDecision::Rejected),
+        Self::Suggestion(SuggestionDecision::Ordered),
+        Self::Suggestion(SuggestionDecision::Available),
     ];
 
     /// The name stored and sent by forms.
@@ -63,6 +72,10 @@ impl NoticeTextKind {
             Self::AutoRenewal => "RENEWAL",
             Self::Checkout => "CHECKOUT",
             Self::Checkin => "CHECKIN",
+            Self::Suggestion(SuggestionDecision::Accepted) => "SUGGESTION_ACCEPTED",
+            Self::Suggestion(SuggestionDecision::Rejected) => "SUGGESTION_REJECTED",
+            Self::Suggestion(SuggestionDecision::Ordered) => "SUGGESTION_ORDERED",
+            Self::Suggestion(SuggestionDecision::Available) => "SUGGESTION_AVAILABLE",
         }
     }
 
@@ -83,6 +96,7 @@ impl NoticeTextKind {
             | Self::Checkout
             | Self::Checkin => &["name", "library", "items"],
             Self::Hold => &["name", "library", "items", "date"],
+            Self::Suggestion(_) => &["name", "library", "title", "author", "reason"],
         }
     }
 }
@@ -274,6 +288,12 @@ mod tests {
             Err(NoticeTextError::UnknownPlaceholder("{date}".to_owned()))
         );
         assert!(checked_text(NoticeTextKind::Hold, &text("Waiting", "until {date}")).is_ok());
+        let rejected = NoticeTextKind::Suggestion(SuggestionDecision::Rejected);
+        assert!(checked_text(rejected, &text("{title}", "{author}: {reason}")).is_ok());
+        assert_eq!(
+            checked_text(rejected, &text("No", "{items}")),
+            Err(NoticeTextError::UnknownPlaceholder("{items}".to_owned()))
+        );
         assert_eq!(
             checked_text(overdue, &text("Late", "Dear {Name}")),
             Err(NoticeTextError::UnknownPlaceholder("{Name}".to_owned()))

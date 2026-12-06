@@ -12,6 +12,7 @@ use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::catalog::CatalogReader;
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::notices::{NoticeAbout, NoticeQueue, SuggestionAbout};
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
 };
@@ -24,7 +25,9 @@ use elzevir_app::suggestion_record::{ManagerChoice, StaffMark, SuggestionUpdate}
 use elzevir_app::suggestion_worklist::{StaffChange, SuggestionBatch, WorklistQuery};
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::{Enrolment, PatronId};
-use elzevir_domain::suggestion::{LimitRefusal, SuggestionLimits, SuggestionStatus};
+use elzevir_domain::suggestion::{
+    LimitRefusal, SuggestionDecision, SuggestionLimits, SuggestionStatus,
+};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use jiff::civil::{Date, date};
 use rusqlite::Connection;
@@ -443,7 +446,11 @@ fn change(
     change: StaffChange,
     today: Date,
 ) -> Result<usize, SuggestionRefusal> {
-    let batch = SuggestionBatch::checked(ids.to_vec(), change, today)?;
+    let at = today
+        .at(10, 0, 0, 0)
+        .to_zoned(jiff::tz::TimeZone::UTC)
+        .unwrap();
+    let batch = SuggestionBatch::checked(ids.to_vec(), change, at)?;
     library.store.change_many(library.staff, batch).unwrap()
 }
 
@@ -638,7 +645,11 @@ fn only_staff_with_the_permission_change_rows() {
     ) else {
         panic!("no staff account");
     };
-    let batch = SuggestionBatch::checked(vec![id], StaffChange::Delete, today).unwrap();
+    let at = today
+        .at(10, 0, 0, 0)
+        .to_zoned(jiff::tz::TimeZone::UTC)
+        .unwrap();
+    let batch = SuggestionBatch::checked(vec![id], StaffChange::Delete, at).unwrap();
     assert!(library.store.change_many(desk, batch).is_err());
     assert_eq!(
         PurchaseSuggestions::own(&library.store, library.ana)
@@ -797,5 +808,178 @@ fn the_manager_goes_to_selected_rows_only_if_they_may_manage() {
     assert!(
         library.store.managers().unwrap().is_empty(),
         "a disabled account manages nothing"
+    );
+}
+
+/// The decision notices queued for Ana: kind, transport, address, status, and what each
+/// keeps of the suggestion.
+fn decision_notices(library: &Library) -> Vec<NoticeRow> {
+    let connection = library.connection();
+    let mut statement = connection
+        .prepare(
+            "SELECT n.kind, n.transport, n.to_address, n.status, n.branch_id, g.title, g.author,
+                    g.reason
+             FROM notices n JOIN notice_suggestions g ON g.notice_id = n.id
+             ORDER BY n.id",
+        )
+        .unwrap();
+    statement
+        .query_map([], |row| {
+            Ok(NoticeRow {
+                kind: row.get(0)?,
+                transport: row.get(1)?,
+                to: row.get(2)?,
+                status: row.get(3)?,
+                branch: row.get(4)?,
+                title: row.get(5)?,
+                author: row.get(6)?,
+                reason: row.get(7)?,
+            })
+        })
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct NoticeRow {
+    kind: String,
+    transport: String,
+    to: Option<String>,
+    status: String,
+    branch: i64,
+    title: String,
+    author: Option<String>,
+    reason: Option<String>,
+}
+
+#[test]
+fn a_decision_queues_the_readers_notice_once() {
+    // Item 24: accepted and rejected queue a notice by the reader's message, with the title,
+    // author and the new reason; checked, the same status again and pending send nothing.
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let fields = SuggestionFields {
+        author: Some("Clara Mendes".to_owned()),
+        ..titled("Rios do interior")
+    };
+    let id = library
+        .suggest(fields, today, SuggestionLimits::default())
+        .unwrap();
+    let ids = [id];
+    assert_eq!(
+        change(
+            &library,
+            &ids,
+            status(SuggestionStatus::Checked, None),
+            today
+        ),
+        Ok(1)
+    );
+    assert!(decision_notices(&library).is_empty());
+    let accepted = status(SuggestionStatus::Accepted, Some("Para o acervo"));
+    assert_eq!(change(&library, &ids, accepted.clone(), today), Ok(1));
+    assert_eq!(change(&library, &ids, accepted, today), Ok(1));
+    let rejected = status(SuggestionStatus::Rejected, Some("Fora de catálogo"));
+    assert_eq!(change(&library, &ids, rejected, today), Ok(1));
+    let row = |kind: &str, reason: &str| NoticeRow {
+        kind: kind.to_owned(),
+        transport: "email".to_owned(),
+        to: Some("ana@example.org".to_owned()),
+        status: "pending".to_owned(),
+        branch: library.branch.0,
+        title: "Rios do interior".to_owned(),
+        author: Some("Clara Mendes".to_owned()),
+        reason: Some(reason.to_owned()),
+    };
+    assert_eq!(
+        decision_notices(&library),
+        vec![
+            row("SUGGESTION_ACCEPTED", "Para o acervo"),
+            row("SUGGESTION_REJECTED", "Fora de catálogo"),
+        ]
+    );
+    assert_eq!(
+        change(
+            &library,
+            &ids,
+            status(SuggestionStatus::Pending, None),
+            today
+        ),
+        Ok(1)
+    );
+    assert_eq!(decision_notices(&library).len(), 2);
+    // The sender reads what the notice kept.
+    let pending = library.store.pending_emails(10).unwrap();
+    assert_eq!(
+        pending.first().unwrap().about,
+        NoticeAbout::Suggestion(SuggestionAbout {
+            decision: SuggestionDecision::Accepted,
+            title: "Rios do interior".to_owned(),
+            author: Some("Clara Mendes".to_owned()),
+            reason: Some("Para o acervo".to_owned()),
+        })
+    );
+    assert_eq!(pending.first().unwrap().library, "Central");
+}
+
+#[test]
+fn no_notice_without_a_reader_or_their_message() {
+    // Item 24: a suggestion staff made without a reader sends nothing, nor does one whose
+    // reader turned the message off; a reader without an address gets it as failed.
+    let library = Library::open();
+    let today = date(2026, 12, 6);
+    let without_reader = library
+        .store
+        .create(
+            Some(library.staff),
+            NewSuggestion {
+                patron: None,
+                fields: titled("Sem leitor"),
+                instance: None,
+                today,
+                limits: None,
+            },
+        )
+        .unwrap()
+        .unwrap();
+    let accepted = || status(SuggestionStatus::Accepted, None);
+    assert_eq!(
+        change(&library, &[without_reader], accepted(), today),
+        Ok(1)
+    );
+    assert!(decision_notices(&library).is_empty());
+
+    let connection = library.connection();
+    connection
+        .execute("UPDATE patrons SET email = '  '", [])
+        .unwrap();
+    let no_address = library
+        .suggest(titled("Sem e-mail"), today, SuggestionLimits::default())
+        .unwrap();
+    let rejected = status(SuggestionStatus::Rejected, None);
+    assert_eq!(change(&library, &[no_address], rejected, today), Ok(1));
+    let notices = decision_notices(&library);
+    assert_eq!(notices.len(), 1);
+    let failed = notices.first().unwrap();
+    assert_eq!(
+        (failed.to.as_deref(), failed.status.as_str()),
+        (None, "failed")
+    );
+    // A message turned off has no row.
+    connection
+        .execute(
+            "DELETE FROM due_notice_preferences WHERE kind = 'SUGGESTION'",
+            [],
+        )
+        .unwrap();
+    let turned_off = library
+        .suggest(titled("Desligado"), today, SuggestionLimits::default())
+        .unwrap();
+    assert_eq!(change(&library, &[turned_off], accepted(), today), Ok(1));
+    assert_eq!(decision_notices(&library).len(), 1);
+    assert_eq!(
+        (failed.author.as_deref(), failed.reason.as_deref()),
+        (None, None)
     );
 }
