@@ -14,7 +14,10 @@ use std::borrow::Cow;
 
 use super::instance::{IDENTIFIER_TAGS, NOTE_TAGS, identifier_of, note_of};
 use super::items::{defaults, item_of};
-use super::work::{CONTRIBUTION_TAGS, SUBJECT_TAGS, contribution_of, name_part_code, subject_of};
+use super::work::{
+    ALL_SUBJECT_TAGS, CONTRIBUTION_TAGS, LOCAL_SOURCE, contribution_of, name_part_code,
+    subjects_in, uncontrolled_indicator,
+};
 use super::{DataField, Marc, marc_to_bibframe, responsibility};
 use crate::catalog::{
     AuthorityLink, HubLink, ItemData, NamePart, NewContribution, NewIdentifier, NewNote, NewRecord,
@@ -542,8 +545,8 @@ fn write_lists(out: &mut Record, model: &NewRecord, before: Option<&NewRecord>) 
         );
     }
     if before.is_none_or(|b| b.subjects != model.subjects) {
-        let current = mapped(out, &SUBJECT_TAGS, subject_of);
-        rebuild(out, &current, &model.subjects, subject_field, |_, _| None);
+        let current = mapped_many(out, &ALL_SUBJECT_TAGS, subjects_in);
+        rebuild_many(out, &current, &model.subjects, subject_field);
     }
     if before.is_none_or(|b| b.instance.identifiers != model.instance.identifiers) {
         let current = mapped(out, &IDENTIFIER_TAGS, |tag, field| {
@@ -698,8 +701,15 @@ fn rebuild<T: PartialEq>(
             }
         })
         .collect();
-    let insert_at = current.first().map(|(index, _, _)| *index);
-    for (index, _, _) in current.iter().rev() {
+    let indexes: Vec<usize> = current.iter().map(|(index, _, _)| *index).collect();
+    replace_fields(out, &indexes, fields);
+}
+
+/// Removes the fields at `indexes`, in ascending order, and puts `fields` where the first
+/// of them was, or in tag order when there was none.
+fn replace_fields(out: &mut Record, indexes: &[usize], fields: Vec<Field>) {
+    let insert_at = indexes.first().copied();
+    for index in indexes.iter().rev() {
         if *index < out.fields.len() {
             out.fields.remove(*index);
         }
@@ -710,6 +720,49 @@ fn rebuild<T: PartialEq>(
         }
         _ => insert_in_tag_order(out, fields),
     }
+}
+
+/// The fields of `tags` with the values each maps to, for a list where one field can give
+/// several values (a `653` gives one subject per `$a`); a field that gives none is left
+/// alone.
+fn mapped_many<T>(
+    out: &Record,
+    tags: &[&[u8; 3]],
+    mut map: impl FnMut([u8; 3], DataField<'_>) -> Vec<T>,
+) -> Vec<(usize, Vec<T>, Field)> {
+    mapped(out, tags, |tag, field| {
+        let values = map(tag, field);
+        (!values.is_empty()).then_some(values)
+    })
+}
+
+/// [`rebuild`] for [`mapped_many`]: an original field is reused when the wanted values
+/// that follow are exactly those it gives, in order; any other value gets a new field.
+fn rebuild_many<T: PartialEq>(
+    out: &mut Record,
+    current: &[(usize, Vec<T>, Field)],
+    wanted: &[T],
+    new: impl Fn(&T) -> Field,
+) {
+    let mut used = vec![false; current.len()];
+    let mut fields = Vec::new();
+    let mut rest = wanted;
+    while let Some(value) = rest.first() {
+        let reusable = current
+            .iter()
+            .zip(used.iter_mut())
+            .find(|((_, values, _), used)| !**used && rest.starts_with(values));
+        if let Some(((_, values, field), used)) = reusable {
+            *used = true;
+            fields.push(field.clone());
+            rest = rest.get(values.len()..).unwrap_or_default();
+        } else {
+            fields.push(new(value));
+            rest = rest.get(1..).unwrap_or_default();
+        }
+    }
+    let indexes: Vec<usize> = current.iter().map(|(index, _, _)| *index).collect();
+    replace_fields(out, &indexes, fields);
 }
 
 fn contribution_field(contribution: &NewContribution) -> Field {
@@ -789,6 +842,12 @@ fn link_subfield(link: &AuthorityLink) -> (u8, &str) {
 }
 
 fn subject_field(subject: &NewSubject) -> Field {
+    if subject.uncontrolled {
+        return uncontrolled_field(subject);
+    }
+    if subject.kind == SubjectKind::Topic && subject.thesaurus.as_deref() == Some(LOCAL_SOURCE) {
+        return local_field(subject);
+    }
     let (tag, first_indicator) = match subject.kind {
         SubjectKind::Person => (*b"600", b'1'),
         SubjectKind::Family => (*b"600", b'3'),
@@ -811,6 +870,14 @@ fn subject_field(subject: &NewSubject) -> Field {
         Some(other) => (b'7', Some(other)),
     };
     // The name cut into its parts, the subdivisions, the links, then the thesaurus.
+    let mut subfields = heading_subfields(subject);
+    subfields.extend(subject.identifiers.iter().map(link_subfield));
+    subfields.extend(source.map(|source| (b'2', source)));
+    data_field(tag, [first_indicator, second_indicator], &subfields)
+}
+
+/// A subject's heading as subfields: the name cut into its parts, then the subdivisions.
+fn heading_subfields(subject: &NewSubject) -> Vec<(u8, &str)> {
     let mut subfields: Vec<(u8, &str)> = Vec::new();
     for (kind, part) in subject_parts(subject) {
         match (kind, subject.kind.agent()) {
@@ -821,9 +888,27 @@ fn subject_field(subject: &NewSubject) -> Field {
             (None, None) => subfields.push((b'a', part)),
         }
     }
+    subfields
+}
+
+/// A local topic as `690`, both indicators blank, read back with the source `local`
+/// (local-subjects.md, item 9).
+fn local_field(subject: &NewSubject) -> Field {
+    let mut subfields = heading_subfields(subject);
     subfields.extend(subject.identifiers.iter().map(link_subfield));
-    subfields.extend(source.map(|source| (b'2', source)));
-    data_field(tag, [first_indicator, second_indicator], &subfields)
+    data_field(*b"690", *b"  ", &subfields)
+}
+
+/// An uncontrolled term as `653`: no level, the second indicator by its kind, the term in
+/// `$a` (local-subjects.md, item 9).
+fn uncontrolled_field(subject: &NewSubject) -> Field {
+    let mut subfields = vec![(b'a', subject.heading.as_str())];
+    subfields.extend(subject.identifiers.iter().map(link_subfield));
+    data_field(
+        *b"653",
+        [b' ', uncontrolled_indicator(subject.kind)],
+        &subfields,
+    )
 }
 
 /// The main heading (`None`) and each subdivision with its kind. The typed subdivisions are

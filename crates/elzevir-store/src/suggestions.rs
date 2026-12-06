@@ -105,9 +105,11 @@ fn subjects(
            SELECT subjects.id, subjects.heading, subjects.kind, terms.code AS thesaurus,
                   subjects.identity, subjects.subdivisions FROM subjects
            LEFT JOIN terms ON terms.id = subjects.thesaurus
-           WHERE subjects.heading LIKE ?1 ESCAPE '\\'
-           OR subjects.id IN (SELECT n.subject_id FROM authority_variants v JOIN authority_nodes n ON n.id=v.node_id
-                              WHERE v.heading LIKE ?1 ESCAPE '\\')
+           WHERE (subjects.heading LIKE ?1 ESCAPE '\\'
+             OR subjects.id IN (SELECT n.subject_id FROM authority_variants v JOIN authority_nodes n ON n.id=v.node_id
+                                WHERE v.heading LIKE ?1 ESCAPE '\\'))
+             -- An uncontrolled term is no heading to choose (local-subjects.md, item 13).
+             AND subjects.uncontrolled = 0
            ORDER BY subjects.heading COLLATE NOCASE, subjects.kind LIMIT ?2)
          SELECT id, heading, kind, thesaurus, identity,
                 (SELECT count(DISTINCT work_id) FROM work_subjects WHERE subject_id = found.id) AS works,

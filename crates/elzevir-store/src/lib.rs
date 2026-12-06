@@ -87,6 +87,7 @@ mod koha_verify;
 mod listing;
 mod loan_desk;
 mod loans;
+mod local_subjects;
 mod long_overdue;
 mod lost_found;
 mod matching;

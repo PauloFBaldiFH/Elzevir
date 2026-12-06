@@ -258,6 +258,7 @@ fn with_authorities(title: &str) -> NewRecord {
         kind: SubjectKind::Topic,
         heading: "Ficção americana".to_owned(),
         thesaurus: None,
+        uncontrolled: false,
         subdivisions: Vec::new(),
         name_parts: Vec::new(),
         identifiers: Vec::new(),
