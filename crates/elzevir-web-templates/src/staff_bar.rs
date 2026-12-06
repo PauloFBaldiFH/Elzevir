@@ -50,7 +50,10 @@ impl StaffBar<'_> {
     /// (docs/specs/catalog/advanced-search.md, item 13).
     #[must_use]
     pub fn catalog_selected(&self) -> bool {
-        self.selected().is_some_and(|scope| scope.key == "acervo")
+        // The Repository scope is the catalog listing with a deposit filter
+        // (docs/specs/repository/deposit.md, stage 5, item 15).
+        self.selected()
+            .is_some_and(|scope| scope.key == "acervo" || scope.key == "repositorios")
     }
 
     /// The hint key of the selected scope, for the search box placeholder.

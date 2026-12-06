@@ -20,9 +20,11 @@
     const name = label.querySelector("span");
     if (name) name.textContent = radio.dataset.label;
   };
-  // The advanced search button belongs to the Catalog scope (advanced-search.md, item 13).
+  // The advanced search button belongs to the Catalog scope (advanced-search.md, item 13)
+  // and to the Repository scope, the same listing (deposit.md, stage 5, item 15).
   const showFilter = (radio) => {
-    document.querySelector(".search-filter[data-advanced]")?.toggleAttribute("hidden", radio.value !== "acervo");
+    const catalog = radio.value === "acervo" || radio.value === "repositorios";
+    document.querySelector(".search-filter[data-advanced]")?.toggleAttribute("hidden", !catalog);
   };
   // On the catalog screen the button and Alt+K open and close the panel below the bar;
   // elsewhere they lead to the catalog with the panel open.

@@ -327,6 +327,9 @@ pub(crate) async fn record_page(
                 // The same link for everyone: the hold page asks who is signed in.
                 hold_url: (state.accounts.is_some() && state.loans.is_some() && !items.is_empty())
                     .then(|| format!("/conta/reservar/{}", id.0)),
+                // The same link for everyone too: the form asks who is signed in.
+                suggest_url: (state.accounts.is_some() && state.suggestion_settings.is_some())
+                    .then(|| format!("/conta/sugestoes/nova?registro={}", id.0)),
                 items,
                 more_works: family.as_ref().map_or(0, |(_, more)| *more),
                 family: family.map(|(line, _)| line),

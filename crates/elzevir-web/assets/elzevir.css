@@ -2027,3 +2027,35 @@ main:has(.suggestion-reasons) { max-width: 68rem; }
   .reason-row, .reason-rename { gap: 6px; }
   .reason-list button { padding: 7px 9px; }
 }
+/* The reader's purchase suggestions (docs/specs/acquisitions/suggestions.md, items 6 to 11). */
+.opac-suggestions { max-width: 46rem; margin: 32px auto; }
+.opac-suggestions h1 { margin: 4px 0 6px; font-size: 1.5rem; }
+.suggestions-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.suggestions-head .suggestion-new { text-decoration: none; }
+.own-suggestions { list-style: none; margin: 16px 0 0; padding: 0; border-top: 1px solid var(--elzevir-color-border); }
+.own-suggestions li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--elzevir-color-border); }
+.own-suggestion-text { display: grid; gap: 2px; flex: 1 1 16rem; min-width: 0; }
+.own-suggestion-title { font-weight: 700; overflow-wrap: anywhere; }
+.own-suggestion-reason { font-size: 0.9rem; }
+.own-suggestions form { margin: 0; }
+.own-suggestions button.tool-btn { cursor: pointer; }
+.suggestion-status { display: inline-block; padding: 2px 10px; border-radius: 999px; font-size: 0.8rem; font-weight: 700; white-space: nowrap; }
+.suggestion-status.status-published { background: var(--elzevir-color-available-bg); color: var(--elzevir-color-available-text); }
+.suggestion-status.status-scheduled { background: var(--elzevir-color-in-transit-bg); color: var(--elzevir-color-in-transit-text); }
+.suggestion-status.status-expired { background: var(--elzevir-color-out-bg); color: var(--elzevir-color-out-text); }
+.suggestion-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr)); gap: 12px 14px; margin-top: 14px; }
+.suggestion-field { display: grid; gap: 4px; align-content: start; font-weight: 600; font-size: 0.92rem; }
+.suggestion-field.suggestion-title, .suggestion-field.suggestion-note { grid-column: 1 / -1; }
+.suggestion-field input, .suggestion-field select, .suggestion-field textarea { width: 100%; box-sizing: border-box; min-height: 42px; padding: 8px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-weight: 400; }
+.suggestion-field textarea { resize: vertical; }
+.suggestion-field .select-row { display: flex; align-items: center; gap: 8px; }
+.suggestion-field .select-icon { flex: none; width: 20px; height: 20px; color: var(--elzevir-color-muted); }
+.suggestion-field .select-icon[hidden] { display: none; }
+.suggestion-field .select-row select { flex: 1 1 auto; min-width: 0; }
+.required-mark { color: var(--elzevir-color-error); text-decoration: none; }
+.suggestion-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 18px; }
+.suggestion-actions button { min-height: 42px; padding: 8px 18px; border: 0; border-radius: 9px; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); font: inherit; font-weight: 700; cursor: pointer; }
+.suggestion-duplicate { margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--elzevir-color-warning-text); border-radius: 9px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); }
+.suggestion-duplicate p { margin: 0; }
+.suggestion-duplicate p + p { margin-top: 4px; font-weight: 700; }
+.suggestion-duplicate a { color: inherit; }

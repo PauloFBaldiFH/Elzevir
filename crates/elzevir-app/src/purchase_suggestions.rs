@@ -356,6 +356,25 @@ pub struct SuggestionSettings {
     pub excluded_categories: BTreeSet<PatronCategoryId>,
 }
 
+impl SuggestionSettings {
+    /// Whether a patron in `category` may suggest (item 5).
+    ///
+    /// Koha: `Koha::Patron::Category::can_make_suggestions`.
+    #[must_use]
+    pub fn admits(&self, category: PatronCategoryId) -> bool {
+        !self.excluded_categories.contains(&category)
+    }
+}
+
+/// What the reader's pages need to know of the signed-in patron (items 5 and 7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ReaderStanding {
+    /// The patron's category.
+    pub category: PatronCategoryId,
+    /// The patron's branch, the form's default.
+    pub branch: BranchId,
+}
+
 /// Which of the two reason lists (item 13).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum ReasonList {
@@ -612,6 +631,13 @@ pub trait PurchaseSuggestions: Send + Sync {
     /// # Errors
     /// [`SuggestionsUnavailable`] when storage fails.
     fn own(&self, patron: PatronId) -> Result<Vec<Suggestion>, SuggestionsUnavailable>;
+
+    /// The patron's category and branch; `None` for an unknown or anonymized patron
+    /// (item 5).
+    ///
+    /// # Errors
+    /// [`SuggestionsUnavailable`] when storage fails.
+    fn standing(&self, patron: PatronId) -> Result<Option<ReaderStanding>, SuggestionsUnavailable>;
 
     /// Stores a suggestion; the reader acts when `staff` is `None`.
     ///

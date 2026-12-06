@@ -73,6 +73,9 @@ pub(crate) struct Config {
     /// The outside sources of covers (docs/specs/catalog/covers.md, item 18).
     #[serde(default)]
     covers: crate::covers_config::CoversSection,
+    /// Purchase suggestions (docs/specs/acquisitions/suggestions.md, item 4).
+    #[serde(default)]
+    suggestions: crate::suggestions_config::SuggestionsSection,
     /// Koha preferences left for review by `import-koha-prefs`; accepted and never read
     /// (docs/specs/migration/koha-preferences.md, item 6).
     #[serde(rename = "koha_legacy")]
@@ -799,6 +802,8 @@ pub(crate) struct Loaded {
     pub(crate) z3950: Option<crate::z3950_server::Z3950Settings>,
     /// The outside sources of covers.
     pub(crate) covers: crate::covers_config::CoverSettings,
+    /// Purchase suggestions when readers make them, with category names still to find.
+    pub(crate) suggestions: Option<crate::suggestions_config::SuggestionNames>,
 }
 
 /// The OAI-PMH, SRU and Z39.50 servers of the public catalog, as `config` sets them.
@@ -892,6 +897,10 @@ pub(crate) fn from_text(
         .covers
         .settings()
         .map_err(|e| format!("{}: covers: {e}", path.display()))?;
+    let suggestions = config
+        .suggestions
+        .settings()
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     let (author_table, table_report) = match config.call_number.author_table {
         Some(table) => {
             let (table, report) = author_table(&data_dir.join(table))?;
@@ -931,6 +940,7 @@ pub(crate) fn from_text(
         authority_sources,
         sip2,
         covers,
+        suggestions,
         oai,
         sru,
         z3950,

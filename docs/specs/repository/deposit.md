@@ -271,20 +271,45 @@ versions, audit, backup and the publication rules do not change.
 
 15. **Repository scope.** The staff scope `repositorios` (`Alt+P`) leads to
     `/equipe/acervo?q=…&f=deposit:any`. It requires cataloging permission and
-    uses the catalog tone. The catalog listing gains the `deposit` filter with
-    the values `any`, `draft`, `published` and `withdrawn`, shown as segmented
-    buttons in the strip when the scope is Repository. Staff search finds
+    an enabled repository, and uses the catalog tone. The catalog listing
+    gains the `deposit` filter with the values `any`, `draft`, `published`
+    and `withdrawn`, shown as segmented buttons in the strip when the scope is
+    Repository. A listing with a `deposit` filter is in the Repository scope:
+    the bar arrives with that scope chosen. A search sent in the Repository
+    scope keeps its `deposit` value, or gains `any` when it has none. A search
+    sent in the Catalog scope drops the `deposit` filter. Staff search finds
     drafts and withdrawn deposits, and hidden Instances, as staff catalog
     search does.
-16. **Deposit from the record.** The Instance record toolbar gains "Digital
-    files", which opens `/equipe/acervo/instancia/{id}/deposito`. Without a
-    deposit, the screen offers to create the draft. `/equipe/repositorio`
-    without an Instance answers 308 to `/equipe/acervo?f=deposit:any`, and
-    `/equipe/repositorio?instance=N` answers 308 to the Instance's deposit
-    screen. The Instance number field is removed.
+16. **Digital files card (Paulo, 2026-12-06).** In the cataloging canvas
+    ([interface](../../UI_BIBFRAME_INTERACTION_SPEC.md), §5.1), each Instance
+    of a focused family has a "Digital files" card in the Items column, under
+    its item pills, joined to the Instance by a connecting line labelled
+    "digital copy". It is drawn only for an operator with cataloging
+    permission and only when the repository is enabled.
+    - The card shows the deposit's state and the current version of each
+      file: label, role, format icon and size. A file only staff may read is
+      marked. A file without a current version shows as having none.
+    - "View", for PDF and the images of item 13, opens the file inside the
+      card: the card grows to the width of the Items column and the height of
+      the window, like the item grid, and shows the PDF in a frame or the
+      image. `Esc` closes the viewer, and a second `Esc` leaves the focus.
+      The file comes from the staff download route with `view=1`, under the
+      headers of item 13, staff files included. Every other type is only
+      downloaded.
+    - "Manage" opens the deposit screen at
+      `/equipe/acervo/instancia/{id}/deposito`.
+    - Without a deposit, the card says so and offers "+ Digital files", which
+      creates the draft and opens the deposit screen.
+    - `/equipe/repositorio` without an Instance answers 308 to
+      `/equipe/acervo?f=deposit:any`, and `/equipe/repositorio?instance=N`
+      answers 308 to the Instance's deposit screen. The Instance number field
+      is removed.
+    The card carries no patron data and nothing from the deposit's audit.
 17. **"New".** The "New" menu entry "Digital deposit" opens the catalog in the
-    Repository scope with a notice to choose the Instance. The home page and
-    the menu show one Repositories module, which leads to the Repository scope.
+    Catalog scope, since a new deposit belongs to an Instance that has none
+    yet, with a notice to focus the Instance and use "+ Digital files" in its
+    card. The home page and the menu show one Repositories module, which leads
+    to the Repository scope.
 18. **Print Instances.** A deposit may belong to any Instance. When the
     Instance is described as `bf:Print`, the deposit screen shows an
     informative note that the files are a digital copy of a printed edition.

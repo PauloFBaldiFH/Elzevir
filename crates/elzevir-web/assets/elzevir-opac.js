@@ -103,3 +103,14 @@ for (const img of document.querySelectorAll("img[data-cover]")) {
   if (img.naturalWidth === 0) coverFailed(img);
   else coverLoaded(img);
 }
+// A select whose options have icons shows the chosen one's icon beside it, as in the
+// catalog (complete-bibframe.md, item 14; suggestions.md, item 7).
+document.addEventListener("change", (event) => {
+  "use strict";
+  const select = event.target instanceof HTMLSelectElement ? event.target : null;
+  const icon = select?.previousElementSibling;
+  if (!icon?.classList.contains("select-icon")) return;
+  const symbol = select.selectedOptions[0]?.dataset.icon ?? "";
+  icon.hidden = !symbol;
+  icon.querySelector("use")?.setAttribute("href", `/static/elzevir-icons.svg#${symbol}`);
+});
