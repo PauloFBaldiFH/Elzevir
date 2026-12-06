@@ -239,8 +239,8 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
         | Facet::Audience
         | Facet::Subject
         | Facet::Year
-        | Facet::DigitalCollection
-        | Facet::FileFormat => None,
+        | Facet::DigitalCollection => None,
+        Facet::FileFormat => Some(t.get(crate::icons::file_format_badge(value).label_key)),
     };
     named.unwrap_or_else(|| value.to_owned())
 }

@@ -61,6 +61,21 @@ pub(crate) fn concept_icon(value: &str) -> Option<&'static str> {
     }
 }
 
+/// The badge of a file format group ([`elzevir_app::search::file_format`]), with the icon
+/// of the RDA content type it carries (docs/specs/repository/deposit.md, stage 5, item 7).
+pub(crate) fn file_format_badge(format: &str) -> Badge {
+    let (icon, label_key) = match format {
+        "pdf" => ("content-text", "file-format-pdf"),
+        "image" => ("content-still-image", "file-format-image"),
+        "audio" => ("content-audio", "file-format-audio"),
+        "video" => ("content-moving-image", "file-format-video"),
+        "spreadsheet" => ("content-dataset", "file-format-spreadsheet"),
+        "text" => ("content-text", "file-format-text"),
+        _ => ("carrier-online", "file-format-other"),
+    };
+    Badge { icon, label_key }
+}
+
 /// The badges of a record's content and carrier, in that order.
 pub(crate) fn material_badges(material: Material) -> Vec<Badge> {
     material

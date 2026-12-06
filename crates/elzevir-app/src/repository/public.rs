@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Public views shared by the offline pilot and the OPAC.
 use super::{
-    Deposit, DepositId, DepositPage, DepositState, Download, FileAccess, FileId, InstanceId,
-    ObjectInfo, RepositoryError, Result, UploadReceipt, VersionRef,
+    CurrentVersion, Deposit, DepositId, DepositPage, DepositState, Download, FileAccess, FileId,
+    FileRole, InstanceId, ObjectInfo, RepositoryError, Result, UploadReceipt, VersionRef,
 };
 use std::io::Read;
 
@@ -46,24 +46,41 @@ impl Deposit {
         healthy: impl Fn(ObjectInfo) -> bool,
     ) -> Result<DepositPage> {
         self.public_visibility(visible, true)?;
+        // Labels and administrative files are never listed (stage 5, item 9).
         self.files.retain(|_, head| {
             head.description.access == FileAccess::Public
+                && matches!(
+                    head.description.role,
+                    FileRole::Primary | FileRole::Supplement
+                )
                 && head.current.as_ref().is_some_and(|r| healthy(r.object))
         });
         Ok(self.into_page())
     }
 
     pub(super) fn into_page(self) -> DepositPage {
+        let mut files: Vec<_> = self
+            .files
+            .into_values()
+            .map(|f| {
+                let current = f.current.map(|receipt| CurrentVersion {
+                    version: receipt.version,
+                    media_type: receipt.upload.media_type,
+                    bytes: receipt.object.bytes,
+                });
+                (f.description, current)
+            })
+            .collect();
+        // File positions cannot be edited yet, so the label orders each group.
+        files.sort_by(|(a, _), (b, _)| {
+            (role_rank(a.role), &a.label, a.id).cmp(&(role_rank(b.role), &b.label, b.id))
+        });
         DepositPage {
             id: self.id,
             instance: self.instance,
             state: self.state,
             collections: self.collections.into_iter().collect(),
-            files: self
-                .files
-                .into_values()
-                .map(|f| (f.description, f.current.map(|r| r.version)))
-                .collect(),
+            files,
         }
     }
 
@@ -98,5 +115,15 @@ impl Download {
             bytes: receipt.object.bytes,
             reader,
         }
+    }
+}
+
+/// The place of a role on a page: primary, supplements, then the rest.
+const fn role_rank(role: FileRole) -> u8 {
+    match role {
+        FileRole::Primary => 0,
+        FileRole::Supplement => 1,
+        FileRole::Administrative => 2,
+        FileRole::Label => 3,
     }
 }

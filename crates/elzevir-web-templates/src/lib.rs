@@ -4,17 +4,6 @@
 //! Templates never contain interface text: every string comes from Fluent through [`I18n`]
 //! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
-/// Public digital deposit and its authorized file links.
-#[derive(askama::Template)]
-#[template(path = "repository.html")]
-pub struct RepositoryPage<'a> {
-    /// Localized interface text.
-    pub t: &'a I18n,
-    /// Bibliographic record identifier.
-    pub instance: i64,
-    /// Escaped labels and canonical version URLs.
-    pub files: Vec<(String, String)>,
-}
 mod advanced_panel;
 mod staff_repository;
 pub use staff_repository::{StaffDeposit, StaffDepositFile};
@@ -400,6 +389,9 @@ pub struct ResultLine {
     pub material: Vec<Badge>,
     /// Call number of the first Item.
     pub call_number: Option<String>,
+    /// The "Digital" badge, with the format of its primary file, when the Instance has a
+    /// published deposit (docs/specs/repository/deposit.md, stage 5, item 7).
+    pub digital: Option<Badge>,
     /// Items of the Instance.
     pub items: u32,
     /// Items available.
@@ -549,8 +541,11 @@ pub struct OpacRecord<'a> {
     pub t: &'a I18n,
     /// The Instance, for the links that save the record.
     pub id: i64,
-    /// The page of the Instance's published digital deposit, when it has one.
+    /// The stable page of the Instance's published digital deposit, when it has one.
     pub deposit_url: Option<String>,
+    /// The deposit's current public files, read for each request: a deposit changes
+    /// without changing the record (docs/specs/repository/deposit.md, stage 5, item 9).
+    pub files: Vec<DigitalFile>,
     /// Title, for `<title>`.
     pub title: &'a str,
     /// The rendered [`OpacRecordBody`].
@@ -559,6 +554,21 @@ pub struct OpacRecord<'a> {
     pub items: Vec<ItemLine>,
     /// Where a patron places a hold on the record, when holds are open on the OPAC.
     pub hold_url: Option<String>,
+}
+
+/// One file of the "Digital files" block of a record.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DigitalFile {
+    /// Its label.
+    pub label: String,
+    /// Message key of its role.
+    pub role_key: &'static str,
+    /// Its format, with an icon.
+    pub format: Badge,
+    /// Its size, as shown.
+    pub size: String,
+    /// Where its current version is downloaded.
+    pub download_url: String,
 }
 
 /// The page for a record that does not exist.
@@ -642,7 +652,6 @@ mod tests {
         let templates = [
             include_str!("../templates/base.html"),
             include_str!("../templates/opac_home.html"),
-            include_str!("../templates/repository.html"),
             include_str!("../templates/staff_repository.html"),
             include_str!("../templates/opac_results.html"),
             include_str!("../templates/opac_results_list.html"),

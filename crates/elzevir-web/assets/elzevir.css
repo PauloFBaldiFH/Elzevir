@@ -1836,3 +1836,13 @@ main:has(.content-reading) { max-width: 46rem; }
   .card-dialog { inset: auto auto 12px 12px; margin: 0; width: calc(100vw - 24px); max-height: calc(100dvh - 24px); padding: 16px; }
   .catalog-card { --card-margin: 3.2rem; --card-indent: 0.9rem; font-size: 0.85rem; padding: 0.7rem; }
 }
+/* The "Digital files" block of an OPAC record (deposit.md, stage 5, item 9): on a phone
+   each file is a card-like row, so the download link never leaves the screen. */
+.record-files td:nth-child(3), .record-files td:nth-child(4) { white-space: nowrap; }
+@media (max-width: 40rem) {
+  .record-files thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .record-files tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 10px 0; border-bottom: 1px solid var(--elzevir-color-border); }
+  .record-files td { display: block; padding: 0; border: 0; }
+  .record-files td:first-child { flex-basis: 100%; font-weight: 650; }
+  .record-files td:last-child { margin-left: auto; }
+}

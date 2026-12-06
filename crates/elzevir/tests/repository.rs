@@ -452,6 +452,16 @@ fn public_http_exposes_only_the_current_authorized_version() {
     let html = page.body_mut().read_to_string().unwrap();
     assert!(html.contains("Public thesis") && html.contains(&pdf));
     assert!(!html.contains("Consent") && !html.contains(&consent));
+    // The stable page shows the record with its files, as the record page does; only the
+    // current version is offered (deposit.md, stage 5, items 9 and 10).
+    let mut record = agent.get(format!("{host}/record/1")).call().unwrap();
+    let record = record.body_mut().read_to_string().unwrap();
+    for shown in [&html, &record] {
+        assert!(shown.contains("<h1>Digital thesis</h1>") && shown.contains("Digital files"));
+        assert!(shown.contains(&format!("{pdf}/versions/2")));
+        assert!(!shown.contains(&format!("{pdf}/versions/1")));
+        assert!(shown.contains("12 B"));
+    }
     let current = format!("{url}/files/{pdf}/versions/2");
     let mut download = agent.get(&current).call().unwrap();
     assert_eq!(download.status(), 200);
@@ -696,6 +706,10 @@ fn repository_scope_of_the_opac_search_keeps_published_deposits_only() {
     assert!(search("&q=thesis").contains(thesis));
     assert!(!search("&q=atlas").contains(atlas));
     assert!(!search("&q=Privateconsent").contains(thesis));
+    // Both scopes mark a result with a published deposit (item 7).
+    assert!(all.contains("digital-badge"));
+    assert!(get("/search?q=thesis").contains("digital-badge"));
+    assert!(!get("/search?q=atlas").contains("digital-badge"));
     let kept = search(&format!("&q=thesis&f=digital_collection:{collection}"));
     assert!(kept.contains(thesis) && kept.contains("chip-filter"));
     assert!(!search(&format!("&f=digital_collection:{other}")).contains(thesis));
