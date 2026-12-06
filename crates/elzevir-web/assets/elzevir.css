@@ -531,6 +531,10 @@ main:has(.wide) { max-width: none; padding: 0; }
 .advanced-toggle .facet-count { font-size: 0.75rem; }
 .advanced-chosen { display: inline-block; min-width: 1rem; padding: 0 4px; border-radius: 999px; background: var(--work-accent); color: var(--card-bg); font-size: 0.7rem; font-weight: 700; text-align: center; }
 .advanced-chosen[hidden] { display: none; }
+.advanced-strip:empty { display: none; }
+.advanced-strip { margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--elzevir-color-border); }
+.advanced-strip .facet-strip { margin: 0; padding: 0; border: 0; background: none; }
+.advanced-strip .facet-families { display: none; }
 .advanced-actions { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 10px 0 0; padding: 10px 0 0; border-top: 1px solid var(--elzevir-color-border); font-size: 0.82rem; }
 .advanced-sort { display: inline-flex; gap: 6px; align-items: center; color: var(--text-muted); }
 .advanced-years { display: inline-flex; gap: 4px; align-items: center; margin: 0; padding: 0; border: 0; background: none; }

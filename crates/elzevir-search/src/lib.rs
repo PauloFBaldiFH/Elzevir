@@ -562,6 +562,17 @@ impl TantivyIndex {
                     .map_err(error)?;
                 (unscored(found), total)
             }
+            Sort::Newest => {
+                // Instance numbers grow as records are catalogued or imported.
+                let newest = (
+                    SortByStaticFastValue::<u64>::for_field("instance"),
+                    Order::Desc,
+                );
+                let (found, total) = searcher
+                    .search(query, &(top.order_by(newest), Count))
+                    .map_err(error)?;
+                (unscored(found), total)
+            }
             Sort::Date | Sort::DateAsc => {
                 let direction = if order == Sort::Date {
                     Order::Desc
@@ -1331,6 +1342,7 @@ mod tests {
         assert_eq!(sorted(Some(Sort::Date)), [2, 1, 4, 3]);
         assert_eq!(sorted(Some(Sort::DateAsc)), [4, 1, 2, 3]);
         assert_eq!(sorted(Some(Sort::Relevance)), [1, 2, 3, 4]);
+        assert_eq!(sorted(Some(Sort::Newest)), [4, 3, 2, 1]);
         // A later page goes on in the same order.
         let asked = SearchQuery {
             text: "",

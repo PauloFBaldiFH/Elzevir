@@ -36,7 +36,7 @@ pub enum WorkList {
 }
 
 impl WorkList {
-    /// The lists every listing offers, in the order of the strip.
+    /// The fixed lists, each reached by its address (facets.md, item 14).
     pub const ALL: [Self; 2] = [Self::Recent, Self::ImportedToday];
 
     /// The stable name the URL carries: `s` and the number for a saved list.
