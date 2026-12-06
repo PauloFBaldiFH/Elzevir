@@ -1,6 +1,6 @@
 {# The advanced search panel (docs/specs/catalog/advanced-search.md, items 14 and 17): one GET form that searches everything it holds, so it works without scripts. #}
 <section class="advanced-panel" id="advanced-panel" aria-labelledby="advanced-title"{% if !panel.open %} hidden{% endif %}>
-  <form class="advanced-form" action="/equipe/acervo" method="get" role="search">
+  <form class="advanced-form" id="advanced-form" action="/equipe/acervo" method="get" role="search" data-max-rows="{{ panel.max_rows }}" data-remove="{{ t.get("facet-remove") }}" data-word-fields="{{ panel.word_fields }}" data-start-fields="{{ panel.start_fields }}"{% for (name, text) in panel.labels %} data-label-{{ name }}="{{ text }}"{% endfor %}>
     <h2 class="advanced-title" id="advanced-title">{{ t.get("advanced-title") }}</h2>
     <fieldset class="advanced-rows">
       <legend>{{ t.get("advanced-rows") }}</legend>
@@ -10,14 +10,26 @@
         <select name="in{{ row.suffix }}" aria-label="{{ t.get("advanced-field") }}">{% for choice in panel.fields %}<option value="{{ choice.value }}"{% if choice.value == row.field %} selected{% endif %}>{{ t.get(choice.label_key) }}</option>{% endfor %}</select>
         <select name="m{{ row.suffix }}" aria-label="{{ t.get("advanced-mode") }}">{% for choice in panel.modes %}<option value="{{ choice.value }}"{% if choice.value == row.mode %} selected{% endif %}>{{ t.get(choice.label_key) }}</option>{% endfor %}</select>
         <input type="search" name="q{{ row.suffix }}" value="{{ row.text }}" maxlength="256" enterkeyhint="search" aria-label="{{ t.get("advanced-text") }}">
+        {% if !row.is_first() %}<button type="button" class="advanced-remove-row" aria-label="{{ t.get("advanced-remove-row") }}" title="{{ t.get("advanced-remove-row") }}" hidden>×</button>{% endif %}
       </div>
       {% endfor %}
+      <template class="advanced-row-template">
+      <div class="advanced-row">
+        <select class="advanced-op" name="op" aria-label="{{ t.get("advanced-operator") }}">{% for choice in panel.operators %}<option value="{{ choice.value }}">{{ t.get(choice.label_key) }}</option>{% endfor %}</select>
+        <select name="in" aria-label="{{ t.get("advanced-field") }}">{% for choice in panel.fields %}<option value="{{ choice.value }}">{{ t.get(choice.label_key) }}</option>{% endfor %}</select>
+        <select name="m" aria-label="{{ t.get("advanced-mode") }}">{% for choice in panel.modes %}<option value="{{ choice.value }}">{{ t.get(choice.label_key) }}</option>{% endfor %}</select>
+        <input type="search" name="q" maxlength="256" enterkeyhint="search" aria-label="{{ t.get("advanced-text") }}">
+        <button type="button" class="advanced-remove-row" aria-label="{{ t.get("advanced-remove-row") }}" title="{{ t.get("advanced-remove-row") }}">×</button>
+      </div>
+      </template>
+      <button type="button" class="advanced-add-row" hidden>+ {{ t.get("advanced-add-row") }}</button>
+      <p class="advanced-preview" aria-live="polite" hidden></p>
     </fieldset>
     <div class="advanced-groups">
       {% for group in panel.groups %}{% if !group.options.is_empty() %}
       <fieldset class="advanced-group" data-facet="{{ group.name }}">
         <legend>{{ t.get(group.title_key) }}</legend>
-        {% for option in group.options %}<label><input type="checkbox" name="f" value="{{ option.value }}"{% if option.checked %} checked{% endif %}> {{ option.label }} <span class="facet-count">{{ option.families }}</span></label>{% endfor %}
+        {% for option in group.options %}<label><input type="checkbox" name="f" value="{{ option.value }}" data-label="{{ t.get(group.title_key) }}: {{ option.label }}"{% if option.checked %} checked{% endif %}> {{ option.label }} <span class="facet-count">{{ option.families }}</span></label>{% endfor %}
       </fieldset>
       {% endif %}{% endfor %}
       <fieldset class="advanced-group advanced-years">
@@ -26,10 +38,10 @@
         <label>{{ t.get("advanced-year-to") }} <input type="number" name="year_to" min="1000" max="2999" inputmode="numeric" value="{{ panel.year_to }}"></label>
       </fieldset>
     </div>
-    {% for (name, value) in panel.hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    {% for kept in panel.hidden %}<input type="hidden" name="{{ kept.name }}" value="{{ kept.value }}" data-label="{{ kept.label }}">{% endfor %}
     <div class="advanced-actions">
       <label>{{ t.get("advanced-sort") }} <select name="sort">{% for choice in panel.sorts %}<option value="{{ choice.value }}"{% if choice.value == panel.sort %} selected{% endif %}>{{ t.get(choice.label_key) }}</option>{% endfor %}</select></label>
-      {% if let Some(text) = panel.families_text(t) %}<span class="advanced-families muted" role="status">{{ text }}</span>{% endif %}
+      <span class="advanced-families muted" role="status">{% if let Some(text) = panel.families_text(t) %}{{ text }}{% endif %}</span>
       <a class="advanced-clear" href="{{ panel.clear_url }}">{{ t.get("advanced-clear") }}</a>
       <a class="advanced-close" href="{{ panel.close_url }}">{{ t.get("advanced-close") }} <kbd>Esc</kbd></a>
       <button type="submit" class="advanced-submit">{{ t.get("advanced-search") }}</button>

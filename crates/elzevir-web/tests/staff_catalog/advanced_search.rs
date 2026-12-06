@@ -125,10 +125,12 @@ async fn the_advanced_panel_holds_the_search_shown_and_opens_when_asked() {
     // Its groups check the filters shown; a facet without a group stays hidden.
     assert!(
         open.contains(
-            r#"<input type="checkbox" name="f" value="language:por" checked> Portuguese"#
+            r#"<input type="checkbox" name="f" value="language:por" data-label="Language: Portuguese" checked> Portuguese"#
         )
     );
-    assert!(open.contains(r#"<input type="hidden" name="f" value="genre:Novels">"#));
+    assert!(open.contains(
+        r#"<input type="hidden" name="f" value="genre:Novels" data-label="Genre: Novels">"#
+    ));
     assert!(
         open.contains(r#"name="year_from" min="1000" max="2999" inputmode="numeric" value="1950""#)
     );
@@ -139,4 +141,63 @@ async fn the_advanced_panel_holds_the_search_shown_and_opens_when_asked() {
     // Without `advanced=1` the panel is there, closed.
     let closed = page("/equipe/acervo?q=machado").await;
     assert!(closed.contains(r#"aria-labelledby="advanced-title" hidden>"#));
+}
+
+#[tokio::test]
+async fn the_panel_carries_what_its_script_draws_chips_and_rows_from() {
+    let app = app();
+    let session = signed_in(&app).await;
+    let page = body(send(&app, get("/equipe/acervo?q=machado", Some(&session), None)).await).await;
+    assert!(page.contains(r#"<script type="module" src="/static/elzevir-advanced.js"></script>"#));
+    // The form names the limit, the fields of each kind and the chips' messages.
+    assert!(page.contains(r#"id="advanced-form""#));
+    assert!(page.contains(r#"data-max-rows="8""#));
+    assert!(page.contains(r#"data-start-fields="title author""#));
+    assert!(page.contains(r#"data-label-row-or="or {text}""#));
+    assert!(page.contains(r#"data-label-years-from="from {year}""#));
+    // A later row's template, the add button and the preview start hidden for the script.
+    assert!(page.contains(r#"<template class="advanced-row-template">"#));
+    assert!(
+        page.contains(
+            r#"<button type="button" class="advanced-add-row" hidden>+ Add row</button>"#
+        )
+    );
+    assert!(page.contains(r#"<p class="advanced-preview" aria-live="polite" hidden></p>"#));
+    // The strip's note that the list is from the previous search sends the panel's form.
+    assert!(page.contains(
+        r#"<span class="advanced-stale" role="status" hidden>The list shows the previous search. <button type="submit" form="advanced-form">Search</button></span>"#
+    ));
+    let script = body(send(&app, get("/static/elzevir-advanced.js", None, None)).await).await;
+    assert!(script.contains("/equipe/acervo/contagem"));
+}
+
+#[tokio::test]
+async fn the_live_count_answers_the_panels_state_for_staff_only() {
+    let app = app();
+    let refused = send(
+        &app,
+        get(
+            "/equipe/acervo/contagem?q=machado&f=language%3Apor",
+            None,
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(refused.status(), StatusCode::UNAUTHORIZED);
+    let session = signed_in(&app).await;
+    let response = send(
+        &app,
+        get(
+            "/equipe/acervo/contagem?q=machado&in=author&f=language%3Apor&year_from=1950",
+            Some(&session),
+            None,
+        ),
+    )
+    .await;
+    assert_eq!(response.status(), StatusCode::OK);
+    let answer: serde_json::Value = serde_json::from_str(&body(response).await).unwrap();
+    assert_eq!(answer["families"], 1);
+    assert_eq!(answer["families_text"], "One family");
+    assert_eq!(answer["facets"]["language"]["por"], 1);
+    assert_eq!(answer["facets"]["language"]["eng"], 1);
 }

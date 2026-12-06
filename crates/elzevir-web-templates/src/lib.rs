@@ -81,7 +81,9 @@ mod staff_registries;
 mod staff_reports;
 mod staff_transfers;
 
-pub use advanced_panel::{AdvancedPanel, PanelChoice, PanelGroup, PanelOption, PanelRow};
+pub use advanced_panel::{
+    AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow,
+};
 pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
