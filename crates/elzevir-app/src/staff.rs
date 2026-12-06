@@ -67,11 +67,17 @@ pub enum Permission {
     ///
     /// Koha: the `tools.edit_additional_contents` permission.
     NewsAndPages,
+    /// May edit the serial frequencies and numbering patterns
+    /// (docs/specs/serials/frequencies-and-patterns.md, item 19).
+    ///
+    /// Koha: the whole `serials` module for frequencies, any of its sub-permissions for
+    /// patterns.
+    SerialSettings,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
@@ -84,6 +90,7 @@ impl Permission {
         Self::ReportStudio,
         Self::ReportSql,
         Self::ReportExport,
+        Self::SerialSettings,
     ];
 
     /// Stable name used in storage.
@@ -102,6 +109,7 @@ impl Permission {
             Self::Fines => "fines",
             Self::StaffAccounts => "staff_accounts",
             Self::NewsAndPages => "news_and_pages",
+            Self::SerialSettings => "serial_settings",
         }
     }
 
@@ -121,18 +129,23 @@ impl Permission {
             "fines" => Some(Self::Fines),
             "staff_accounts" => Some(Self::StaffAccounts),
             "news_and_pages" => Some(Self::NewsAndPages),
+            "serial_settings" => Some(Self::SerialSettings),
             _ => None,
         }
     }
 
-    /// The permissions split out of this one in task 8.1b (and news and pages in 9.1a),
-    /// which the command line still gives along with it, as migrations 91 and 108 did for
+    /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial settings in 10.1),
+    /// which the command line still gives along with it, as migrations 91, 108 and the serials one did for
     /// the accounts of their time (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
     pub const fn split_out(self) -> &'static [Self] {
         match self {
             Self::Circulation => &[Self::Holds, Self::Fines],
-            Self::Administration => &[Self::StaffAccounts, Self::NewsAndPages],
+            Self::Administration => &[
+                Self::StaffAccounts,
+                Self::NewsAndPages,
+                Self::SerialSettings,
+            ],
             _ => &[],
         }
     }

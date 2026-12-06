@@ -87,6 +87,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
         // The OAI-PMH datestamps follow the clock, not the records; the Koha keys are patrons'.
         // Report definitions, revisions and branch grants, and staff profiles, are staff configuration.
         // Covers are pictures kept beside the records, which no import brings.
+        // The serial frequencies and numbering patterns are the library's settings.
         // The capture confirmations record a reviewer's decisions, and the capture scope is a
         // random per-database value, so either would make two equal imports differ.
         "SELECT name FROM sqlite_master
@@ -104,7 +105,8 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'board_notes', 'contents', 'content_images', 'appearance',
                             'item_status_names', 'hold_cancellation_reasons',
                             'instance_datestamps', 'koha_keys', 'covers', 'cover_lookups', 'cover_links',
-                            'capture_confirmations', 'capture_institution')
+                            'capture_confirmations', 'capture_institution',
+                            'serial_frequencies', 'serial_patterns', 'serial_pattern_counters')
          ORDER BY name",
     )?;
     statement

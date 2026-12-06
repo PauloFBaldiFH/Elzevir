@@ -2519,6 +2519,7 @@ staff-permission-holds = Holds for patrons
 staff-permission-fines = Fines and payments
 staff-permission-staff_accounts = Staff profiles and accounts
 staff-permission-news_and_pages = News and pages
+staff-permission-serial_settings = Serial frequencies and patterns
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password

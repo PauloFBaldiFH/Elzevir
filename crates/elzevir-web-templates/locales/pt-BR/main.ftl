@@ -2505,6 +2505,7 @@ staff-permission-holds = Reservas para leitores
 staff-permission-fines = Multas e pagamentos
 staff-permission-staff_accounts = Perfis e contas da equipe
 staff-permission-news_and_pages = Notícias e páginas
+staff-permission-serial_settings = Frequências e padrões de periódicos
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
 staff-account-set-password = Trocar senha
