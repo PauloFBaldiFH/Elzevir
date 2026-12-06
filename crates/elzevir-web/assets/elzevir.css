@@ -1825,6 +1825,18 @@ main:has(.content-form) { max-width: 52rem; }
 .contents-row-actions form { display: inline; margin: 0 0 0 4px; }
 .contents-row-actions .note-mini { border-color: var(--elzevir-color-border); background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font-size: 0.78rem; cursor: pointer; }
 .content-preview-note { margin: 0 0 12px; }
+.pb-block + .pb-block { margin-top: 1.25rem; }
+.pb-editor { margin: 6px 0 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 10px; min-width: 0; }
+.pb-editor legend { font-weight: 700; padding: 0 4px; }
+.pb-editor > .form-hint { margin: 0; }
+.pb-edit-block { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); }
+.pb-edit-block .pb-edit-title { margin: 0; font-size: 0.95rem; }
+.pb-edit-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pb-edit-actions .note-mini, .pb-add .quiet { cursor: pointer; }
+.pb-edit-actions .note-mini { border-color: var(--elzevir-color-border); background: var(--elzevir-color-bg); color: var(--elzevir-color-text); font-size: 0.78rem; }
+.pb-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; font-size: 0.88rem; }
+.pb-add select { padding: 4px 8px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; }
+.pb-convert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 0; }
 .content-reach { margin: 0 0 16px; padding: 10px 14px; border-left: 3px solid var(--elzevir-color-primary); background: var(--elzevir-color-surface); border-radius: 6px; }
 .content-reach p { margin: 0; }
 .content-reach p + p { margin-top: 4px; }

@@ -8,9 +8,9 @@
 )]
 
 use elzevir_app::contents::{
-    ContentAudience, ContentCommand, ContentDates, ContentDraft, ContentError, ContentId,
-    ContentLibrary, ContentOutput, ContentReader, ContentRefusal, ContentText, ContentTitle,
-    PageLinks, PageState,
+    ContentAudience, ContentBody, ContentCommand, ContentDates, ContentDraft, ContentError,
+    ContentId, ContentLibrary, ContentOutput, ContentReader, ContentRefusal, ContentText,
+    ContentTitle, PageLinks, PageState,
 };
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
@@ -44,7 +44,7 @@ fn page(state: PageState, first: Option<Date>, last: Option<Date>) -> ContentDra
     ContentDraft {
         dates: ContentDates::page(state, first, last, PageLinks::default()).unwrap(),
         title: ContentTitle::new("Clube de leitura").unwrap(),
-        text: ContentText::new("Encontros na última quinta-feira.").unwrap(),
+        body: ContentBody::Markdown(ContentText::new("Encontros na última quinta-feira.").unwrap()),
         audience: ContentAudience::Opac,
         branch: None,
         position: None,

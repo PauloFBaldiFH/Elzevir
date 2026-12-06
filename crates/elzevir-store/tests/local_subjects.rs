@@ -151,7 +151,8 @@ fn as_before(path: &Path, edited: bool) {
     let connection = rusqlite::Connection::open(path.join("elzevir.db")).unwrap();
     connection
         .execute_batch(
-            "DELETE FROM work_subjects WHERE subject_id IN (
+            "ALTER TABLE contents DROP COLUMN format;
+             DELETE FROM work_subjects WHERE subject_id IN (
                SELECT s.id FROM subjects s LEFT JOIN terms t ON t.id = s.thesaurus
                WHERE s.uncontrolled = 1 OR t.code = 'local');
              DROP INDEX subjects_identity;

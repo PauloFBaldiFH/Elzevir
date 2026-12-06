@@ -149,7 +149,7 @@ fn news_and_pages_arrive_with_their_images_kept_once() {
         .find(|c| c.draft.title.as_str() == "Reforma")
         .unwrap();
     assert_eq!(
-        news.draft.text.as_str(),
+        news.draft.body.stored(),
         "Nova fachada: ![Fachada](/media/1)"
     );
     assert_eq!(news.author.as_deref(), Some("ana"));
@@ -160,7 +160,7 @@ fn news_and_pages_arrive_with_their_images_kept_once() {
         .find(|c| c.draft.title.as_str() == "Regras")
         .unwrap();
     assert_eq!(
-        page.draft.text.as_str(),
+        page.draft.body.stored(),
         "![](/media/1)![](/media/2)\n\n# Prazos"
     );
     assert_eq!(page.author, None);

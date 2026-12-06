@@ -13,20 +13,42 @@
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <input type="hidden" name="kind" value="{{ kind }}">
   <input type="hidden" name="row_version" value="{{ row_version }}">
+  {# Enter in a field saves: the first submit button of a form is the one Enter presses, and the block buttons come before "Save". #}
+  <button type="submit" name="action" value="save" class="visually-hidden" tabindex="-1" aria-hidden="true">{{ t.get("contents-save") }}</button>
   <label for="content-title">{{ t.get("contents-field-title") }}</label>
   <input id="content-title" name="title" type="text" maxlength="250" required value="{{ title }}">
   {% if kind == "page" %}<label for="content-slug">{{ t.get("contents-field-address") }}</label>
   <div class="content-address"><span class="content-address-prefix">{{ address_prefix }}</span><input id="content-slug" name="slug" type="text" maxlength="80" value="{{ slug }}" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="content-slug-hint"></div>
   <p class="form-hint" id="content-slug-hint">{{ t.get("contents-address-hint") }}</p>{% endif %}
-  <label for="content-text">{{ t.get("contents-field-text") }}</label>
+  <input type="hidden" name="format" value="{{ format }}">
+  {% if format == "blocks" %}<fieldset class="pb-editor" aria-describedby="pb-editor-hint">
+    <legend>{{ t.get("contents-blocks-legend") }}</legend>
+    <p class="form-hint" id="pb-editor-hint">{{ t.get("contents-blocks-hint") }}</p>
+    <div class="pb-add"><label for="add-type-0" class="visually-hidden">{{ t.get("contents-block-add-type") }}</label><select id="add-type-0" name="add-type-0">{% for kind in block_types %}<option value="{{ kind.value }}"{% if kind.selected %} selected{% endif %}>{{ kind.label }}</option>{% endfor %}</select> <button type="submit" name="op" value="add-0" class="quiet" formnovalidate>{{ t.get("contents-block-add") }}</button></div>
+    {% for block in blocks %}<section class="pb-edit-block" aria-labelledby="block-{{ block.number }}-title">
+      <h2 class="pb-edit-title" id="block-{{ block.number }}-title">{{ block.heading }}</h2>
+      <input type="hidden" name="block-{{ block.number }}-type" value="{{ block.kind }}">
+      <label for="block-{{ block.number }}-text">{{ t.get("contents-field-text") }}</label>
+      <textarea id="block-{{ block.number }}-text" name="block-{{ block.number }}-text" rows="8">{{ block.text }}</textarea>
+      <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-target="block-{{ block.number }}-text" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
+        <label class="tool-btn" for="block-{{ block.number }}-image">{{ t.get("contents-add-image") }}</label>
+        <input type="file" id="block-{{ block.number }}-image" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp">
+        <p class="content-image-status" role="status" aria-live="polite"></p>
+      </div>
+      <div class="pb-edit-actions"><button type="submit" name="op" value="up-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-up") }}<span class="visually-hidden">: {{ block.heading }}</span></button><button type="submit" name="op" value="down-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-down") }}<span class="visually-hidden">: {{ block.heading }}</span></button><button type="submit" name="op" value="duplicate-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-duplicate") }}<span class="visually-hidden">: {{ block.heading }}</span></button><button type="submit" name="op" value="remove-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-remove") }}<span class="visually-hidden">: {{ block.heading }}</span></button></div>
+    </section>
+    <div class="pb-add"><label for="add-type-{{ block.number }}" class="visually-hidden">{{ t.get("contents-block-add-type") }}</label><select id="add-type-{{ block.number }}" name="add-type-{{ block.number }}">{% for kind in block_types %}<option value="{{ kind.value }}"{% if kind.selected %} selected{% endif %}>{{ kind.label }}</option>{% endfor %}</select> <button type="submit" name="op" value="add-{{ block.number }}" class="quiet" formnovalidate>{{ t.get("contents-block-add") }}</button></div>
+    {% endfor %}
+  </fieldset>{% else %}<label for="content-text">{{ t.get("contents-field-text") }}</label>
   <textarea id="content-text" name="text" rows="16" required aria-describedby="content-text-hint">{{ text }}</textarea>
   <p class="form-hint" id="content-text-hint">{{ t.get("contents-text-hint") }}</p>
-  <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
+  <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-target="content-text" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
     <label class="tool-btn" for="content-image">{{ t.get("contents-add-image") }}</label>
     <input type="file" id="content-image" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp" aria-describedby="content-image-hint">
     <span class="form-hint" id="content-image-hint">{{ t.get("contents-image-hint") }}</span>
     <p class="content-image-status" role="status" aria-live="polite"></p>
   </div>
+  {% if can_convert %}<p class="pb-convert"><button type="submit" name="op" value="convert" class="quiet" formnovalidate aria-describedby="pb-convert-hint">{{ t.get("contents-convert") }}</button> <span class="form-hint" id="pb-convert-hint">{{ t.get("contents-convert-hint") }}</span></p>{% endif %}{% endif %}
   <div class="content-fields">
     {% if kind == "news" %}<label>{{ t.get("contents-field-published") }} <input name="published" type="date" required value="{{ published }}"></label>
     <label>{{ t.get("contents-field-expires") }} <input name="expires" type="date" value="{{ expires }}" aria-describedby="content-expires-hint"><span class="form-hint" id="content-expires-hint">{{ t.get("contents-expires-hint") }}</span></label>{% endif %}

@@ -1,0 +1,2 @@
+{# A page's blocks, drawn the same on the OPAC, the staff pages and the preview (page-builder.md, item 16). #}
+{% for block in blocks %}{% match block %}{% when DrawnBlock::Text { html } %}<section class="pb-block pb-text">{{ html|safe }}</section>{% endmatch %}{% endfor %}

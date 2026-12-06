@@ -22,6 +22,7 @@ mod checkout_slip;
 mod circulation;
 mod circulation_rules;
 mod citation;
+mod content_blocks;
 mod content_media;
 mod contents;
 mod contents_shown;
