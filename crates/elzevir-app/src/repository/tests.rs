@@ -603,3 +603,22 @@ fn a_public_page_lists_the_primary_then_supplements_by_label_without_labels() {
     let order: Vec<_> = staff.files.iter().map(|(file, _)| file.id).collect();
     assert_eq!(order, [PDF, FileId(5), SHEET, FORM, FileId(4)]);
 }
+
+#[test]
+fn only_pdf_and_raster_images_are_shown_inline() {
+    // deposit.md, stage 5, item 13.
+    for (media_type, shown) in [
+        ("application/pdf", Some("application/pdf")),
+        ("Application/PDF; charset=binary", Some("application/pdf")),
+        ("image/png", Some("image/png")),
+        ("image/jpeg", Some("image/jpeg")),
+        ("image/gif", Some("image/gif")),
+        ("image/webp", Some("image/webp")),
+        ("image/svg+xml", None),
+        ("text/html", None),
+        ("text/csv", None),
+        ("application/octet-stream", None),
+    ] {
+        assert_eq!(viewable_inline(media_type), shown, "{media_type}");
+    }
+}

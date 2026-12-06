@@ -245,8 +245,9 @@ versions, audit, backup and the publication rules do not change.
     type is `application/pdf`, `image/png`, `image/jpeg`, `image/gif` or
     `image/webp`. The answer uses `Content-Disposition: inline` and
     `X-Content-Type-Options: nosniff`. An image also gets
-    `Content-Security-Policy: sandbox; default-src 'none'`. A PDF gets no
-    `sandbox` directive, because a sandboxed document can stop the browser's
+    `Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'`,
+    which replaces the policy every page carries. A PDF keeps that policy and
+    gets no `sandbox` directive, because a sandboxed document can stop the browser's
     PDF viewer; the browser test of part e opens one in Chromium and Firefox.
     Any other type is sent as an attachment, as before. Koha also opens PDF
     files inline and sends the rest as attachments

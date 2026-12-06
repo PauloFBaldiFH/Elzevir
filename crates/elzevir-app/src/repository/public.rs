@@ -127,3 +127,26 @@ const fn role_rank(role: FileRole) -> u8 {
         FileRole::Label => 3,
     }
 }
+
+/// The media type a browser may show inline for a file of `media_type`, or `None` when the
+/// file is only offered as an attachment: PDF and raster images, which cannot run scripts
+/// (docs/specs/repository/deposit.md, stage 5, item 13).
+///
+/// Koha: `Koha::UploadedFile::httpheaders` (PDF inline, the rest attached).
+#[must_use]
+pub fn viewable_inline(media_type: &str) -> Option<&'static str> {
+    let essence = media_type
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    match essence.as_str() {
+        "application/pdf" => Some("application/pdf"),
+        "image/png" => Some("image/png"),
+        "image/jpeg" => Some("image/jpeg"),
+        "image/gif" => Some("image/gif"),
+        "image/webp" => Some("image/webp"),
+        _ => None,
+    }
+}
