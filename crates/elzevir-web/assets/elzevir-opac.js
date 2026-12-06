@@ -34,9 +34,52 @@ document.addEventListener("change", (event) => {
   box?.focus();
 });
 
-// Covers (covers.md, item 27): an outside cover that does not load leaves the placeholder
-// drawn after it, so the page looks as if the record had no cover. Without this script the
-// browser shows its own sign of a missing picture.
+// "View" in the record's files block (deposit.md, stage 5, item 13): the file opens in a
+// panel over the record, a PDF in a frame for the browser's own viewer and an image as an
+// image. Esc closes the panel, as every dialog does. Without this script the link opens the
+// file in a new tab.
+document.addEventListener("click", (event) => {
+  "use strict";
+  const target = event.target instanceof Element ? event.target : null;
+  const dialog = document.getElementById("file-viewer");
+  if (!target || !(dialog instanceof HTMLDialogElement)) return;
+  if (target.closest("[data-viewer-close]")) {
+    dialog.close();
+    return;
+  }
+  const link = target.closest("a[data-viewer]");
+  if (!(link instanceof HTMLAnchorElement) || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  const body = dialog.querySelector(".file-viewer-body");
+  const title = dialog.querySelector("#file-viewer-title");
+  const download = dialog.querySelector(".file-viewer-download");
+  if (!body || !title || !download) return;
+  title.textContent = link.dataset.label ?? "";
+  download.setAttribute("href", link.dataset.download ?? link.href);
+  const shown = document.createElement(link.dataset.viewer === "image" ? "img" : "iframe");
+  shown.setAttribute("src", link.getAttribute("href") ?? link.href);
+  if (shown instanceof HTMLImageElement) shown.alt = link.dataset.label ?? "";
+  else shown.title = link.dataset.label ?? "";
+  body.replaceChildren(shown);
+  dialog.showModal();
+});
+// A closed panel lets go of the file, so a long PDF stops loading.
+document.addEventListener("close", (event) => {
+  "use strict";
+  if (event.target instanceof HTMLDialogElement && event.target.id === "file-viewer") {
+    event.target.querySelector(".file-viewer-body")?.replaceChildren();
+  }
+}, true);
+// Covers (covers.md, items 27 and 29): a picture lies on the drawn cover, which is hidden
+// once the picture has loaded, so a narrow picture shows no drawing at its sides. A picture
+// that does not load is taken away and leaves the drawn cover; on the record page it puts
+// back the placeholder drawn after it. Without this script the drawn cover stays under
+// the picture.
+function coverLoaded(img) {
+  "use strict";
+  const stack = img.closest(".cover-stack");
+  if (stack) stack.classList.add("is-loaded");
+}
 function coverFailed(img) {
   "use strict";
   const shown = img.closest("[data-cover-box]") || img;
@@ -44,14 +87,21 @@ function coverFailed(img) {
   if (placeholder && placeholder.classList.contains("book-cover")) placeholder.hidden = false;
   shown.remove();
 }
+document.addEventListener("load", (event) => {
+  "use strict";
+  const img = event.target;
+  if (img instanceof HTMLImageElement && img.hasAttribute("data-cover")) coverLoaded(img);
+}, true);
 document.addEventListener("error", (event) => {
   "use strict";
   const img = event.target;
   if (img instanceof HTMLImageElement && img.hasAttribute("data-cover")) coverFailed(img);
 }, true);
-// A picture that failed before this script ran.
+// Pictures that finished before this script ran.
 for (const img of document.querySelectorAll("img[data-cover]")) {
-  if (img.complete && img.naturalWidth === 0) coverFailed(img);
+  if (!img.complete) continue;
+  if (img.naturalWidth === 0) coverFailed(img);
+  else coverLoaded(img);
 }
 // A select whose options have icons shows the chosen one's icon beside it, as in the
 // catalog (complete-bibframe.md, item 14; suggestions.md, item 7).

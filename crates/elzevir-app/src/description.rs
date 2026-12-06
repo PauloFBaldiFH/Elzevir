@@ -113,6 +113,23 @@ fn resource_title(resource: &elzevir_domain::statement::Resource) -> Option<Stri
     Some(whole)
 }
 
+/// The codes of the concepts of `scheme` that `work` gives as `property`, in order, each
+/// once (docs/specs/catalog/advanced-search.md, items 25 and 27).
+#[must_use]
+pub fn concept_codes(work: &Description, property: &str, scheme: &str) -> Vec<String> {
+    let mut codes: Vec<String> = Vec::new();
+    for statement in &work.statements {
+        if let Value::Concept { scheme: of, code } = &statement.value
+            && statement.property == property
+            && of == scheme
+            && !codes.contains(code)
+        {
+            codes.push(code.clone());
+        }
+    }
+    codes
+}
+
 /// The texts of the typed notes of `descriptions`, in order, for search and display
 /// (bibframe-completo.md, item 29, part 5b).
 #[must_use]
@@ -220,6 +237,28 @@ fn notes_of<'a>(instance: &'a Description, kind: &'a str) -> impl Iterator<Item 
 mod tests {
     use super::*;
     use elzevir_domain::statement::{EntityKind, check_description};
+
+    #[test]
+    fn concept_codes_keep_one_scheme_and_property_each_once() {
+        let work = Description {
+            classes: vec!["Text".to_owned()],
+            statements: vec![
+                concept("intendedAudience", "maudience", "juv"),
+                concept("supplementaryContent", "msupplcont", "index"),
+                concept("intendedAudience", "maudience", "juv"),
+                concept("intendedAudience", "other", "adu"),
+                concept("intendedAudience", "maudience", "adu"),
+            ],
+        };
+        assert_eq!(
+            concept_codes(&work, "intendedAudience", "maudience"),
+            ["juv", "adu"]
+        );
+        assert_eq!(
+            concept_codes(&work, "supplementaryContent", "msupplcont"),
+            ["index"]
+        );
+    }
 
     #[test]
     fn series_titles_come_from_series_relations_only() {

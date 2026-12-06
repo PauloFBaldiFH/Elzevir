@@ -1,4 +1,4 @@
-{# A news item, page or block (news-and-pages.md, items 2, 3, 8 and 9; appearance.md, item 12). #}
+{# A news item, page or block (news-and-pages.md, items 2, 3, 8 and 9; appearance.md, item 12; page-builder.md, item 1). #}
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get(heading_key) }}{% endblock %}
@@ -13,6 +13,9 @@
   <input type="hidden" name="row_version" value="{{ row_version }}">
   <label for="content-title">{{ t.get("contents-field-title") }}</label>
   <input id="content-title" name="title" type="text" maxlength="250" required value="{{ title }}">
+  {% if kind == "page" %}<label for="content-slug">{{ t.get("contents-field-address") }}</label>
+  <div class="content-address"><span class="content-address-prefix">{{ address_prefix }}</span><input id="content-slug" name="slug" type="text" maxlength="80" value="{{ slug }}" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="content-slug-hint"></div>
+  <p class="form-hint" id="content-slug-hint">{{ t.get("contents-address-hint") }}</p>{% endif %}
   <label for="content-text">{{ t.get("contents-field-text") }}</label>
   <textarea id="content-text" name="text" rows="16" required aria-describedby="content-text-hint">{{ text }}</textarea>
   <p class="form-hint" id="content-text-hint">{{ t.get("contents-text-hint") }}</p>

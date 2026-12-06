@@ -897,6 +897,8 @@ const MIGRATIONS: &[&str] = &[
     include_str!("cover_lookups.sql"),
     include_str!("cover_links.sql"),
     include_str!("serial_settings.sql"),
+    include_str!("page_slugs.sql"),
+    include_str!("page_addresses.sql"),
     include_str!("purchase_suggestions.sql"),
 ];
 
@@ -973,6 +975,9 @@ const SUBJECT_VERSION: i64 = 40;
 const WORK_LISTS_VERSION: i64 = 41;
 /// Migration that lets an Instance be hidden from the OPAC.
 const OPAC_HIDDEN_VERSION: i64 = 38;
+/// Migration that adds the address name of a page, filled from the titles
+/// (docs/specs/interface/page-builder.md, item 6).
+const PAGE_SLUGS_VERSION: i64 = 118;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.
@@ -1134,6 +1139,9 @@ fn apply_migrations(
             }
             if version == 61 {
                 crate::catalog::backfill_item_issues(&tx)?;
+            }
+            if version == PAGE_SLUGS_VERSION {
+                crate::contents::backfill_slugs(&tx)?;
             }
             if version == NO_CODES_VERSION || version == POLICIES_VERSION || version == 61 {
                 check_foreign_keys(&tx, version)?;

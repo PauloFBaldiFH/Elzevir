@@ -76,6 +76,7 @@ fn at(second: i64) -> Timestamp {
 fn create(store: &ElzevirStore, draft: ContentDraft) -> Result<ContentId, ContentError> {
     let command = ContentCommand::Create {
         draft,
+        slug: None,
         author: EDITOR,
         at: at(0),
     };
@@ -130,6 +131,7 @@ fn an_edit_needs_the_version_it_read_and_a_removal_too() {
         id,
         row_version,
         draft: draft(title, ContentDates::Page),
+        slug: None,
         author: EDITOR,
         at: at(60),
     };
@@ -184,8 +186,8 @@ fn the_institution_keeps_at_most_five_thousand_contents() {
     let room = i64::try_from(MAX_CONTENTS).unwrap() - 1;
     db.execute(
         "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ?1)
-         INSERT INTO contents (kind, title, body, audience, updated_at)
-         SELECT 'page', 'Página ' || i, 'x', 'opac', 0 FROM n",
+         INSERT INTO contents (kind, title, body, audience, updated_at, slug)
+         SELECT 'page', 'Página ' || i, 'x', 'opac', 0, 'pagina-' || i FROM n",
         [room],
     )
     .unwrap();

@@ -10,6 +10,7 @@ use elzevir_app::contents::{
     ContentReader, ContentRefusal, ContentText, ContentTitle, MAX_CONTENTS, Position,
     display_order,
 };
+use elzevir_app::page_address::PageSlug;
 use elzevir_app::staff::StaffId;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
@@ -23,7 +24,7 @@ use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 const COLUMNS: &str = "contents.id, contents.kind, contents.title, contents.body,
      contents.audience, contents.branch_id, contents.published_on, contents.expires_on,
      contents.position, staff_accounts.login, contents.updated_at, contents.row_version,
-     contents.place
+     contents.place, contents.slug
      FROM contents LEFT JOIN staff_accounts ON staff_accounts.id = contents.author_id";
 
 fn refused(refusal: ContentRefusal) -> CommandFailed<WriteRefusal> {
@@ -37,11 +38,17 @@ pub(crate) fn apply(
 ) -> Result<WriteOutput, CommandFailed<WriteRefusal>> {
     let connection = tx.connection();
     let output = match command {
-        ContentCommand::Create { draft, author, at } => create(connection, draft, *author, *at)?,
+        ContentCommand::Create {
+            draft,
+            slug,
+            author,
+            at,
+        } => create(connection, draft, slug.as_ref(), *author, *at)?,
         ContentCommand::Update {
             id,
             row_version,
             draft,
+            slug,
             author,
             at,
         } => {
@@ -49,13 +56,23 @@ pub(crate) fn apply(
                 return Err(refused(ContentRefusal::Stale));
             }
             check_branch(connection, draft.branch)?;
+            let slug = match draft.dates.kind() {
+                ContentKind::Page => Some(page_slug(
+                    connection,
+                    Some(*id),
+                    draft.title.as_str(),
+                    slug.as_ref(),
+                )?),
+                ContentKind::News | ContentKind::Block => None,
+            };
+            rename(connection, *id, slug.as_ref())?;
             let (published, expires) = days(draft.dates);
             connection
                 .execute(
                     "UPDATE contents SET kind = ?1, title = ?2, body = ?3, audience = ?4,
                          branch_id = ?5, published_on = ?6, expires_on = ?7, position = ?8,
                          author_id = ?9, updated_at = ?10, row_version = row_version + 1,
-                         place = ?12
+                         place = ?12, slug = ?13
                      WHERE id = ?11",
                     params![
                         draft.dates.kind().as_str(),
@@ -69,7 +86,8 @@ pub(crate) fn apply(
                         author.0,
                         at.as_second(),
                         id.0,
-                        place(draft.dates)
+                        place(draft.dates),
+                        slug.as_ref().map(PageSlug::as_str)
                     ],
                 )
                 .map_err(StoreError::from)?;
@@ -100,6 +118,7 @@ pub(crate) fn apply(
 fn create(
     connection: &Connection,
     draft: &ContentDraft,
+    slug: Option<&PageSlug>,
     author: StaffId,
     at: Timestamp,
 ) -> Result<ContentOutput, CommandFailed<WriteRefusal>> {
@@ -110,12 +129,20 @@ fn create(
         return Err(refused(ContentRefusal::Full));
     }
     check_branch(connection, draft.branch)?;
+    let slug = match draft.dates.kind() {
+        ContentKind::Page => {
+            let slug = page_slug(connection, None, draft.title.as_str(), slug)?;
+            take_former(connection, &slug)?;
+            Some(slug)
+        }
+        ContentKind::News | ContentKind::Block => None,
+    };
     let (published, expires) = days(draft.dates);
     connection
         .execute(
             "INSERT INTO contents (kind, title, body, audience, branch_id, published_on,
-                 expires_on, position, author_id, updated_at, place)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                 expires_on, position, author_id, updated_at, place, slug)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 draft.dates.kind().as_str(),
                 draft.title.as_str(),
@@ -127,13 +154,154 @@ fn create(
                 draft.position.map(Position::get),
                 author.0,
                 at.as_second(),
-                place(draft.dates)
+                place(draft.dates),
+                slug.as_ref().map(PageSlug::as_str)
             ],
         )
         .map_err(StoreError::from)?;
     Ok(ContentOutput::Created(ContentId(
         connection.last_insert_rowid(),
     )))
+}
+
+/// The address name a page gets (page-builder.md, item 1): the one typed, refused when
+/// another page has it; else the one `page` has; else one made from the title, or
+/// `page-{id}`, followed by `-2`, `-3` and so on until no page has it now or had it before.
+pub(crate) fn page_slug(
+    connection: &Connection,
+    page: Option<ContentId>,
+    title: &str,
+    typed: Option<&PageSlug>,
+) -> Result<PageSlug, CommandFailed<WriteRefusal>> {
+    let other_has = |slug: &PageSlug| -> Result<bool, StoreError> {
+        Ok(connection
+            .query_row(
+                "SELECT 1 FROM contents WHERE slug = ?1 AND id IS NOT ?2",
+                params![slug.as_str(), page.map(|page| page.0)],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
+    };
+    if let Some(typed) = typed {
+        return if other_has(typed)? {
+            Err(refused(ContentRefusal::SlugTaken))
+        } else {
+            Ok(typed.clone())
+        };
+    }
+    if let Some(page) = page {
+        let current: Option<String> = connection
+            .query_row(
+                "SELECT slug FROM contents WHERE id = ?1",
+                params![page.0],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(StoreError::from)?
+            .flatten();
+        if let Some(current) = current.and_then(|current| PageSlug::new(&current).ok()) {
+            return Ok(current);
+        }
+    }
+    let base = match PageSlug::from_title(title) {
+        Some(base) => base,
+        // A new row takes the next id, as the writer is the only one adding rows.
+        None => PageSlug::numbered(match page {
+            Some(page) => page,
+            None => ContentId(
+                connection
+                    .query_row("SELECT coalesce(max(id), 0) + 1 FROM contents", [], |row| {
+                        row.get(0)
+                    })
+                    .map_err(StoreError::from)?,
+            ),
+        }),
+    };
+    let was_taken = |slug: &PageSlug| -> Result<bool, StoreError> {
+        Ok(connection
+            .query_row(
+                "SELECT 1 FROM page_former_slugs WHERE slug = ?1",
+                params![slug.as_str()],
+                |_| Ok(()),
+            )
+            .optional()?
+            .is_some())
+    };
+    Ok(first_free(&base, |slug| {
+        Ok(other_has(slug)? || was_taken(slug)?)
+    })?)
+}
+
+/// `base`, or the first of `base-2`, `base-3`… for which `taken` is false. The search
+/// stops after twice [`MAX_CONTENTS`] names; the unique index then refuses the last one
+/// tried, so a name is never given twice.
+fn first_free(
+    base: &PageSlug,
+    mut taken: impl FnMut(&PageSlug) -> Result<bool, StoreError>,
+) -> Result<PageSlug, StoreError> {
+    if !taken(base)? {
+        return Ok(base.clone());
+    }
+    let mut candidate = base.clone();
+    for number in 2..=MAX_CONTENTS.saturating_mul(2) {
+        candidate = base.with_suffix(number);
+        if !taken(&candidate)? {
+            return Ok(candidate);
+        }
+    }
+    Ok(candidate)
+}
+
+/// A former name typed for another page now belongs to it (page-builder.md, item 2).
+fn take_former(connection: &Connection, slug: &PageSlug) -> Result<(), StoreError> {
+    connection.execute(
+        "DELETE FROM page_former_slugs WHERE slug = ?1",
+        params![slug.as_str()],
+    )?;
+    Ok(())
+}
+
+/// Keeps the name `page` had as a former name when it changes (page-builder.md, item 2).
+fn rename(
+    connection: &Connection,
+    page: ContentId,
+    slug: Option<&PageSlug>,
+) -> Result<(), StoreError> {
+    let Some(slug) = slug else {
+        return Ok(());
+    };
+    take_former(connection, slug)?;
+    connection.execute(
+        "INSERT OR REPLACE INTO page_former_slugs (slug, page_id)
+             SELECT slug, id FROM contents WHERE id = ?1 AND slug IS NOT NULL AND slug <> ?2",
+        params![page.0, slug.as_str()],
+    )?;
+    Ok(())
+}
+
+/// Migration 118: gives every page a name from its title, in the order of their numbers
+/// (page-builder.md, item 6).
+pub(crate) fn backfill_slugs(tx: &rusqlite::Transaction<'_>) -> Result<(), StoreError> {
+    let pages: Vec<(i64, String)> = {
+        let mut statement =
+            tx.prepare("SELECT id, title FROM contents WHERE kind = 'page' ORDER BY id")?;
+        statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
+            .collect::<Result<_, _>>()?
+    };
+    let mut given = std::collections::HashSet::new();
+    for (id, title) in pages {
+        let base =
+            PageSlug::from_title(&title).unwrap_or_else(|| PageSlug::numbered(ContentId(id)));
+        let slug = first_free(&base, |slug| Ok(given.contains(slug.as_str())))?;
+        tx.execute(
+            "UPDATE contents SET slug = ?1 WHERE id = ?2",
+            params![slug.as_str(), id],
+        )?;
+        given.insert(slug.as_str().to_owned());
+    }
+    Ok(())
 }
 
 /// The stored publication and expiry days, as civil dates.
@@ -242,6 +410,10 @@ fn content(row: &Row<'_>) -> rusqlite::Result<Content> {
                 .transpose()
                 .map_err(|error| unexpected(8, error.to_string()))?,
         },
+        slug: row
+            .get::<_, Option<String>>(13)?
+            .map(|slug| PageSlug::new(&slug).map_err(|error| unexpected(13, error.to_string())))
+            .transpose()?,
         author: row.get(9)?,
         updated_at: Timestamp::from_second(updated_at)
             .map_err(|error| unexpected(10, error.to_string()))?,
@@ -334,6 +506,25 @@ impl ContentLibrary for ElzevirStore {
             .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))?;
         blocks.sort_by(display_order);
         Ok(blocks)
+    }
+
+    fn former_page(&self, name: &str) -> Result<Option<ContentId>, ContentError> {
+        self.readers()
+            .read(|c| {
+                c.query_row(
+                    "SELECT page_id FROM page_former_slugs WHERE slug = ?1",
+                    params![name],
+                    |row| row.get(0).map(ContentId),
+                )
+                .optional()
+            })
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
+    }
+
+    fn koha_content(&self, koha_id: i64) -> Result<Option<ContentId>, ContentError> {
+        self.readers()
+            .read(|c| crate::koha_contents::local_id(c, koha_id))
+            .map_err(|error: rusqlite::Error| ContentError::Unavailable(error.to_string()))
     }
 
     fn image(&self, id: ImageId) -> Result<Option<ContentImage>, ContentError> {

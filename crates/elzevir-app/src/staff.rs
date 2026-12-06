@@ -145,7 +145,7 @@ impl Permission {
 
     /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial
     /// settings in 10.1, purchase suggestions in 11.1a), which the command line still gives
-    /// along with it, as migrations 91, 108, 117 and 118 did for the accounts of their time
+    /// along with it, as migrations 91, 108, 117 and 120 did for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
     pub const fn split_out(self) -> &'static [Self] {
