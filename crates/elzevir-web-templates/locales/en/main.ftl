@@ -2963,6 +2963,27 @@ merge-error-itself = Choose another authority: this is the same one.
 merge-error-kind = Only authorities of the same class merge: a person with a person, a topic with a topic.
 merge-error-records = Both have an authority record. Review the two records before merging them.
 
+## Likely duplicate authorities (docs/specs/catalog/authority-merge.md, items 17 and 18)
+tool-authority-duplicates = Duplicate authorities
+authority-duplicates-title = Likely duplicate authorities
+authority-duplicates-hint = Authorities of one class whose headings match once case, accents and final punctuation are ignored, or that carry the same identifier. Merge them into the most used one, or mark the ones that are not the same.
+authority-duplicates-none = No likely duplicates.
+authority-duplicates-total = { $count ->
+    [one] { $count } group
+   *[other] { $count } groups
+}
+authority-duplicates-same-heading = Same heading
+authority-duplicates-same-identifier = Same identifier { $value }
+authority-duplicates-merge = Merge into the most used
+authority-duplicates-most-used = Most used
+authority-duplicates-distinct = Not the same
+authority-duplicates-distinct-label = Keep this authority apart from the others of the group
+authority-duplicates-pages = Pages of groups
+authority-duplicates-previous = Previous page
+authority-duplicates-next = Next page
+authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
+authority-duplicates-error = Only authorities of one class can be marked as not the same.
+
 ## Turning a Hub into a series (docs/specs/catalog/series.md)
 series-warning = Different titles in one language: these may be volumes of a series.
 series-button = It is a series…

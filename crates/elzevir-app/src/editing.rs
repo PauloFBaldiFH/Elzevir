@@ -60,6 +60,9 @@ pub enum Edit {
     /// Two authorities merged into one (docs/specs/catalog/authority-merge.md, items 1
     /// to 16).
     Merge(Box<crate::authority_merge::AuthorityMerge>),
+    /// Authorities marked as not the same (docs/specs/catalog/authority-merge.md, item
+    /// 18).
+    Distinct(Box<crate::authority_duplicates::DistinctAuthorities>),
     /// A Hub turned into a series (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
     /// A subject, and so every record that names it (docs/specs/catalog/authorities.md).

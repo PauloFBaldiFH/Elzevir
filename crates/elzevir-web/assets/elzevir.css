@@ -436,7 +436,7 @@ main:has(.opac-cards) { max-width: 64rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 main:has(.wide) { max-width: none; padding: 0; }
 /* The entity colours, shared by the staff canvas and the OPAC cards. */
-.catalog, .opac-cards {
+.catalog, .opac-cards, .authority-duplicates {
   --auth-accent: #7e22ce; --auth-bg: #faf5ff; --auth-border: #d8b4fe; --auth-pill: #f3e8ff;
   --hub-accent: #475569; --hub-bg: #f1f5f9; --hub-border: #94a3b8; --hub-pill: #e2e8f0;
   --work-accent: #2563eb; --work-bg: #eff6ff; --work-border: #93c5fd; --work-pill: #dbeafe;
@@ -457,7 +457,7 @@ main:has(.wide) { max-width: none; padding: 0; }
   background-size: 22px 22px;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .catalog, :root:not([data-theme="light"]) .opac-cards {
+  :root:not([data-theme="light"]) .catalog, :root:not([data-theme="light"]) .opac-cards, :root:not([data-theme="light"]) .authority-duplicates {
     --auth-accent: #d8b4fe; --auth-bg: #2a1a3d; --auth-border: #7e22ce; --auth-pill: #3b2157;
     --hub-accent: #cbd5e1; --hub-bg: #1e2533; --hub-border: #64748b; --hub-pill: #334155;
     --work-accent: #93c5fd; --work-bg: #172338; --work-border: #2563eb; --work-pill: #1e3a8a;
@@ -467,7 +467,7 @@ main:has(.wide) { max-width: none; padding: 0; }
     --cord-label-bg: #151b26; --cord-label-border: #334155; --cord-label-text: #cbd5e1;
   }
 }
-:root[data-theme="dark"] .catalog, :root[data-theme="dark"] .opac-cards {
+:root[data-theme="dark"] .catalog, :root[data-theme="dark"] .opac-cards, :root[data-theme="dark"] .authority-duplicates {
   --auth-accent: #d8b4fe; --auth-bg: #2a1a3d; --auth-border: #7e22ce; --auth-pill: #3b2157;
   --hub-accent: #cbd5e1; --hub-bg: #1e2533; --hub-border: #64748b; --hub-pill: #334155;
   --work-accent: #93c5fd; --work-bg: #172338; --work-border: #2563eb; --work-pill: #1e3a8a;
@@ -1167,6 +1167,20 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .merge-decision p { margin: 0 0 6px; overflow-wrap: anywhere; }
 .merge-decision p:last-child { margin-bottom: 0; }
 .merge-swap { margin-left: 6px; font-size: 0.8rem; }
+/* The list of likely duplicate authorities (authority-merge.md, items 17 and 18). */
+.duplicate-groups { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+.duplicate-group { padding: 10px 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--card-bg); }
+.duplicate-why { margin: 0 0 6px; font-size: 0.8rem; color: var(--text-muted); overflow-wrap: anywhere; }
+.duplicate-members { list-style: none; margin: 0; padding: 0; }
+.duplicate-member { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
+.duplicate-member:first-child { border-top: 0; }
+.duplicate-name { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; }
+.duplicate-name .badge-icon { width: 16px; height: 16px; vertical-align: -3px; color: var(--auth-accent); }
+.duplicate-actions { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; }
+.duplicate-actions button { min-height: 0; padding: 4px 10px; font-size: 0.85rem; }
+.duplicate-actions .chip { font-size: 0.8rem; color: var(--text-muted); }
+.duplicate-actions form { margin: 0; }
+.duplicate-pages { display: flex; gap: 16px; }
 /* A narrow authority block has three buttons beside its pill: the pill keeps only its
    icon, which names the kind, and its text stays for screen readers. */
 @container (max-width: 15rem) {
