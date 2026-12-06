@@ -1,6 +1,6 @@
 # Advanced catalog search
 
-> Status: task 9.10, part a, in four steps: a1 (filters: OR inside a facet and a year range), a2 (rows and sort, in two PRs: rows first), a3 (the screen, in two PRs: the panel that works without script, then the script that keeps one state), a4 (oracle proof and benchmark); part b in six: b1 (name and series fields), b2 (audience, literary form and supplementary content), b3 (language of the original, location and collection), b4 ("available now"), b5 (the OPAC panel), b6 (oracle proof and benchmark). Based on the [study](../../architecture/advanced-search-study.md) Paulo approved on 2026-12-06 (PR #494), [doc 03](../../architecture/03-reconstruction-strategy.md) row 9.10, [search](search.md), [facets](facets.md) and [listing](listing.md). Part c gets its own section when it starts.
+> Status: task 9.10, part a, in four steps: a1 (filters: OR inside a facet and a year range), a2 (rows and sort, in two PRs: rows first), a3 (the screen, in two PRs: the panel that works without script, then the script that keeps one state), a4 (oracle proof and benchmark); part b in six: b1 (name and series fields), b2 (audience, literary form and supplementary content), b3 (language of the original, location and collection), b4 ("available now"), b5 (the OPAC: its search, then its panel), b6 (oracle proof and benchmark). Based on the [study](../../architecture/advanced-search-study.md) Paulo approved on 2026-12-06 (PR #494), [doc 03](../../architecture/03-reconstruction-strategy.md) row 9.10, [search](search.md), [facets](facets.md) and [listing](listing.md). Part c gets its own section when it starts.
 
 ## 1. Behavior
 
@@ -75,6 +75,13 @@ Evidence for step b2 (items 25 to 28):
 33. **The index follows circulation.** Triggers note, inside the command that writes them, the Instance of every Item whose loan, status, Instance, waiting hold or transfer changed; before the command commits, its handler turns each noted Instance into one reindex effect (`catalog.reindex_instance`) and empties the notes. So a checkout, a check-in, a waiting hold, a transfer, a status change or a Koha switch reindexes the Instance in the same transaction that changed it, whichever command wrote it, and a refused command leaves no note.
 34. The panel shows availability first, before content; the strip shows it first as well. Its chip and filter are those of any facet.
 
+### The OPAC (step b5, in two PRs: the search, then the panel)
+
+35. **The OPAC's search reads the advanced search.** In the Catalog scope, `/search` reads the same parameters as the staff listing, with the same limits: the rows (item 6), the filters (`f=facet:value`, items 1 and 4), the year range (item 3) and `sort` (item 10). It keeps its own page number ([OPAC](../opac/search-and-record.md) item 2). One function reads the rows for both (item 11), told it is not the staff: a staff-only field (`barcode`, `inventory`, `record`) reads as `any`, so `in=record` typed into the address never finds an Instance by its number. Only the listing's facets filter the catalog (item 32 and [facets](facets.md) item 1). A deposit, digital collection or file format filter in the address is dropped there, because those are the Repository scope's, which keeps its text and its digital collection as before ([deposit](../repository/deposit.md), stage 5, item 6). Instances hidden from the OPAC are never found.
+36. **A search without words lists.** Rows, filters or a range without text list the public Instances that pass them, sorted by title unless `sort` says otherwise, 20 a page. With nothing asked, the page shows no list, as before.
+37. **Chips above the results.** The OPAC has no facet strip, so above the results each row the box does not show, each filter and the range is a chip, named as the staff strip names it, whose link drops it and keeps the rest; "Clear" keeps only the box's text. "Previous" and "Next" carry the whole search. With nothing found, the page says that nothing matches the search.
+38. **The panel** (second PR) is the staff panel (items 13 to 18) under the OPAC's header, in the OPAC's palette: the bar's filter icon, today disabled, opens it in the Catalog scope (`Alt+K`); elsewhere it leads to `/search?advanced=1`. The panel offers only the public fields and the groups of item 34 (availability, content, carrier, language, language of the original, audience, form and genre, supplementary content, branch, shelving location, collection) with the year range and the sort. Its live count is `GET /search/contagem`, the staff count's twin in the public scope, which needs no sign-in. In the Repository scope the icon stays disabled.
+
 Evidence for step b3 (items 29 to 31):
 
 - `elzevir-app` (unit): `description::original_languages` keeps the language parts named `original`, each once, and leaves out the other parts.
@@ -88,6 +95,11 @@ Evidence for step b4 (items 32 to 34):
 - `elzevir-search` (unit): the availability facet counts only the families with an available Instance, and its filter keeps them.
 - `elzevir-web` (unit): the value is named "Available now" and "Disponível agora".
 - `elzevir-store` (`tests/availability.rs`): a checkout, a check-in and a status change each leave one `catalog.reindex_instance` effect for the Item's Instance, the notes are empty after each command, and a refused checkout leaves no effect.
+
+Evidence for step b5, the search (items 35 to 37):
+
+- `elzevir-web` (unit, `facets`): a search's address starts at the staff listing or at the OPAC's search.
+- `crates/elzevir/tests/opac_advanced.rs` over the fictional catalog of step a4: a title row, a language filter and a year range find what the staff's index search finds; rows and filters without words list; nothing asked lists nothing; a deposit filter typed into the address does not narrow the catalog; each chip drops itself and keeps the rest; the next page keeps the search; `in=record` reads as words and shows no chip of a staff field.
 
 ## 2. Origin in Koha
 

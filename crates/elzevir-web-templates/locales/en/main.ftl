@@ -121,6 +121,7 @@ opac-results-count = { $count ->
    *[other] { $count } results
 }
 opac-results-none = Nothing found for “{ $query }”.
+opac-results-none-asked = Nothing matches this search.
 opac-results-pages = Result pages
 opac-results-previous = Previous
 opac-results-next = Next

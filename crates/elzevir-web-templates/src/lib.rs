@@ -558,6 +558,11 @@ pub struct OpacResults<'a> {
     pub collection: Option<FacetLink>,
     /// The "Digital collection" facet's values, each with the address that keeps it.
     pub collections: Vec<FacetLink>,
+    /// The advanced search's rows, filters and range in force, in the Catalog scope
+    /// (docs/specs/catalog/advanced-search.md, item 37).
+    pub chips: Vec<ActiveFilter>,
+    /// The search with its words only, when chips are shown.
+    pub clear_url: Option<String>,
 }
 
 /// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).
@@ -572,6 +577,12 @@ pub struct FacetLink {
 }
 
 impl OpacResults<'_> {
+    /// Whether anything was asked: words, or the advanced search's rows and filters.
+    #[must_use]
+    pub fn searched(&self) -> bool {
+        !self.query.is_empty() || !self.chips.is_empty()
+    }
+
     /// How many records matched, as a sentence.
     #[must_use]
     pub fn count_text(&self) -> String {
