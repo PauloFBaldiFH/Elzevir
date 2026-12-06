@@ -901,6 +901,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("page_addresses.sql"),
     include_str!("purchase_suggestions.sql"),
     include_str!("cover_sketches.sql"),
+    include_str!("cover_searches.sql"),
 ];
 
 /// The migration that creates `match_keys`.
