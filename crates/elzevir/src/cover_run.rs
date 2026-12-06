@@ -24,24 +24,59 @@ const EVERY: Duration = Duration::from_hours(1);
 /// The least time between two requests (item 23).
 const PACE: Duration = Duration::from_secs(1);
 /// How long one request may take (item 23).
-const TIMEOUT: Duration = Duration::from_secs(30);
+pub(crate) const TIMEOUT: Duration = Duration::from_secs(30);
+/// The most requests of one look of a staff member: the Works, two of their editions,
+/// the Archive, and the chosen picture (item 33).
+const REQUESTS_PER_LOOK: usize = 6;
 /// Instances read from the store at a time while looking for due ones.
 const PAGE: usize = 500;
 
-/// The network for the run: one request a second, at most [`REQUESTS_PER_RUN`].
-struct Network {
+/// The network for the run: one request a second, at most [`REQUESTS_PER_RUN`]; for a
+/// staff member's look, no wait and at most [`REQUESTS_PER_LOOK`].
+pub(crate) struct Network {
     agent: ureq::Agent,
     user_agent: String,
+    pace: Duration,
+    budget: usize,
     last: Option<Instant>,
     made: usize,
 }
 
+impl Network {
+    /// The network for one run of the hourly lookups.
+    fn for_run(agent: ureq::Agent, user_agent: String) -> Self {
+        Self {
+            agent,
+            user_agent,
+            pace: PACE,
+            budget: REQUESTS_PER_RUN,
+            last: None,
+            made: 0,
+        }
+    }
+
+    /// The network for one look or one choice of a staff member (item 33).
+    pub(crate) fn for_look(agent: ureq::Agent, user_agent: String) -> Self {
+        Self {
+            agent,
+            user_agent,
+            pace: Duration::ZERO,
+            budget: REQUESTS_PER_LOOK,
+            last: None,
+            made: 0,
+        }
+    }
+}
+
 impl Fetch for Network {
     fn get(&mut self, url: &str, limit: usize) -> Result<Answer, RunStop> {
-        if self.made >= REQUESTS_PER_RUN {
+        if self.made >= self.budget {
             return Err(RunStop::Spent);
         }
-        if let Some(wait) = self.last.and_then(|last| PACE.checked_sub(last.elapsed())) {
+        if let Some(wait) = self
+            .last
+            .and_then(|last| self.pace.checked_sub(last.elapsed()))
+        {
             std::thread::sleep(wait);
         }
         self.made += 1;
@@ -64,7 +99,7 @@ impl Fetch for Network {
 }
 
 /// `Elzevir/{version}`, with the contact when the library set one (item 23).
-fn user_agent(contact: Option<&str>) -> String {
+pub(crate) fn user_agent(contact: Option<&str>) -> String {
     let version = env!("CARGO_PKG_VERSION");
     match contact {
         Some(contact) => format!("Elzevir/{version} ({contact})"),
@@ -253,12 +288,7 @@ pub(crate) async fn run(
         }
         wait = EVERY;
         let store = Arc::clone(&store);
-        let mut network = Network {
-            agent: agent.clone(),
-            user_agent: user_agent.clone(),
-            last: None,
-            made: 0,
-        };
+        let mut network = Network::for_run(agent.clone(), user_agent.clone());
         let sources = settings.sources.clone();
         let ran =
             tokio::task::spawn_blocking(move || run_once(&store, &mut network, &sources)).await;

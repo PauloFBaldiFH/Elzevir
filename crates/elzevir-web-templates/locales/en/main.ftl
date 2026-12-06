@@ -2848,6 +2848,16 @@ covers-error-too-big = The image is larger than 5 MB.
 covers-error-kind = The file is not a PNG, JPEG, GIF or WebP image.
 covers-error-damaged = The image is damaged and cannot be read.
 covers-error-pixels = The image has { $width } × { $height } pixels: at most 10,000 on a side and 40 million in all.
+covers-look = Look for covers
+covers-look-title = Look for covers
+covers-look-back = Back to the covers
+covers-look-hint = Pictures found at Open Library and the Internet Archive by title and author, those of the same publisher and year first. Choose the one of this edition.
+covers-look-none = No picture was found for this title and author.
+covers-look-failed = The sources could not be reached. Try again later.
+covers-look-choose = Use this cover
+covers-look-gone = The chosen picture could not be fetched or is not a usable image.
+covers-look-from-open-library = Open Library
+covers-look-from-internet-archive = Internet Archive
 
 ## Serial frequencies (docs/specs/serials/frequencies-and-patterns.md).
 tool-serial-frequencies = Serial frequencies

@@ -595,6 +595,16 @@ pub trait CoverLibrary: Send + Sync {
         instance: InstanceId,
     ) -> Result<Option<crate::cover_lookup::CoverLink>, CoverError>;
 
+    /// What "Look for covers" searches `instance` by; `None` for an unknown Instance
+    /// (spec, item 33).
+    ///
+    /// # Errors
+    /// [`CoverError::Unavailable`] when storage fails.
+    fn choice_record(
+        &self,
+        instance: InstanceId,
+    ) -> Result<Option<crate::cover_lookup::search::choices::ChoiceRecord>, CoverError>;
+
     /// What each of `instances` that has a cover shows: its main cover, or else its
     /// outside address, read for all at once (spec, item 27).
     ///
