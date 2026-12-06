@@ -1769,6 +1769,12 @@ main:has(.content-form) { max-width: 52rem; }
 .contents-table thead th { font-size: 0.78rem; font-weight: 700; color: var(--elzevir-color-muted); white-space: nowrap; }
 .contents-table tbody tr:last-child > * { border-bottom: 0; }
 .contents-table tbody th { font-weight: 600; min-width: 11rem; }
+.contents-address { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; font-weight: 400; font-size: 0.82rem; color: var(--elzevir-color-muted); }
+.contents-address code { overflow-wrap: anywhere; }
+.contents-copied { color: var(--elzevir-color-available-text); }
+.content-address { display: flex; align-items: stretch; min-width: 0; }
+.content-address-prefix { display: flex; align-items: center; padding: 0 8px; border: 1px solid var(--elzevir-color-border-strong); border-right: 0; border-radius: 9px 0 0 9px; background: var(--elzevir-color-bg); color: var(--elzevir-color-muted); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.85rem; white-space: nowrap; }
+.content-form .content-address input { flex: 1 1 auto; border-radius: 0 9px 9px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .contents-table .contents-day { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .contents-table .contents-number { text-align: right; font-variant-numeric: tabular-nums; }
 .contents-table .contents-branch { display: block; font-size: 0.82rem; color: var(--elzevir-color-muted); }

@@ -5,6 +5,7 @@
 use elzevir_app::commands::WriteRefusal;
 use elzevir_app::contents::{ContentDates, ContentRefusal, MAX_CONTENTS, Position};
 use elzevir_app::koha_migration::{KohaContent, KohaContentsBatch, KohaContentsMigrated};
+use elzevir_app::page_address::PageSlug;
 use elzevir_app::staff::StaffId;
 use jiff::Timestamp;
 use rusqlite::{Connection, OptionalExtension, params};
@@ -118,11 +119,22 @@ fn write(
         None => None,
     };
     let (published, expires) = crate::contents::days(content.dates);
+    // A page gets its address name from its title, in the order the switch writes them
+    // (page-builder.md, item 36).
+    let slug = match content.dates {
+        ContentDates::Page => Some(crate::contents::page_slug(
+            connection,
+            None,
+            content.title.as_str(),
+            None,
+        )?),
+        ContentDates::News { .. } | ContentDates::Block(_) => None,
+    };
     connection
         .execute(
             "INSERT INTO contents (kind, title, body, audience, branch_id, published_on,
-                 expires_on, position, author_id, updated_at, place)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                 expires_on, position, author_id, updated_at, place, slug)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 content.dates.kind().as_str(),
                 content.title.as_str(),
@@ -134,7 +146,8 @@ fn write(
                 content.position.map(Position::get),
                 author.map(|author| author.0),
                 at.as_second(),
-                crate::contents::place(content.dates)
+                crate::contents::place(content.dates),
+                slug.as_ref().map(PageSlug::as_str)
             ],
         )
         .map_err(StoreError::from)?;
@@ -149,4 +162,19 @@ fn write(
         )
         .map_err(StoreError::from)?;
     Ok(())
+}
+
+/// The content that came from Koha's `additional_contents.id` `koha_id`, if the switch
+/// brought it (page-builder.md, item 37).
+pub(crate) fn local_id(
+    connection: &Connection,
+    koha_id: i64,
+) -> rusqlite::Result<Option<elzevir_app::contents::ContentId>> {
+    connection
+        .query_row(
+            "SELECT local_id FROM koha_keys WHERE kind = ?1 AND koha_key = ?2",
+            params![CONTENT_KEY, koha_id.to_string()],
+            |row| row.get(0).map(elzevir_app::contents::ContentId),
+        )
+        .optional()
 }

@@ -151,6 +151,18 @@ fn sign_in(address: SocketAddr, login: &str) -> String {
     format!("Cookie: {}\r\n", cookie(&signed, "elzevir_session"))
 }
 
+/// The `Location` of a redirect.
+fn location(response: &str) -> &str {
+    response
+        .lines()
+        .find_map(|line| {
+            line.split_once(": ")
+                .filter(|(name, _)| name.eq_ignore_ascii_case("location"))
+                .map(|(_, value)| value.trim())
+        })
+        .unwrap_or_default()
+}
+
 fn encoded(fields: &[(&str, &str)]) -> String {
     let mut body = String::new();
     for (name, value) in fields {
@@ -178,7 +190,7 @@ fn post(address: SocketAddr, session: &str, path: &str, fields: &[(&str, &str)])
 /// A running server with its data folder, the editor's and the
 /// cataloguer's sessions, and a form token of the editor.
 struct Running {
-    _data: tempfile::TempDir,
+    data: tempfile::TempDir,
     _server: Server,
     address: SocketAddr,
     editor: String,
@@ -202,7 +214,7 @@ fn running() -> Running {
     assert_status(&form, 200);
     let token = csrf(&form);
     Running {
-        _data: data,
+        data,
         _server: server,
         address,
         editor,
@@ -549,7 +561,7 @@ fn the_opac_board_shows_its_published_news_and_the_home_its_pages() {
     );
     assert!(home.contains("href=\"/news\""), "{home}");
     assert!(
-        home.contains("href=\"/page/1\">Horário de funcionamento<"),
+        home.contains("href=\"/page/horario-de-funcionamento\">Horário de funcionamento<"),
         "{home}"
     );
     assert!(!home.contains("Procedimentos"), "{home}");
@@ -571,9 +583,13 @@ fn the_opac_board_shows_its_published_news_and_the_home_its_pages() {
         one.contains("<h1 class=\"content-title\">Notícia 1</h1>"),
         "{one}"
     );
-    let page = request(address, "GET", "/page/1", "", "");
+    let page = request(address, "GET", "/page/horario-de-funcionamento", "", "");
     assert_status(&page, 200);
     assert!(page.contains("<table>"), "{page}");
+    // The page's number leads to its name (page-builder.md, item 2).
+    let numbered = request(address, "GET", "/page/1", "", "");
+    assert_status(&numbered, 301);
+    assert_eq!(location(&numbered), "/page/horario-de-funcionamento");
     // What the home would not show gives 404 (spec, items 13 and 14).
     for path in [
         "/news/10", "/news/11", "/news/12", "/news/1", "/page/2", "/page/3", "/news/99",
@@ -610,7 +626,7 @@ fn the_staff_home_shows_staff_news_and_pages_and_edits_for_editors() {
         "{editor_home}"
     );
     assert!(
-        editor_home.contains("href=\"/equipe/pagina/3\""),
+        editor_home.contains("href=\"/equipe/pagina/procedimentos-do-balcao\""),
         "{editor_home}"
     );
     let cat_home = request(address, "GET", "/equipe", &running.cat, "");
@@ -625,10 +641,11 @@ fn the_staff_home_shows_staff_news_and_pages_and_edits_for_editors() {
     );
     let edited = request(address, "GET", "/equipe/noticia/1", &running.editor, "");
     assert!(edited.contains("href=\"/equipe/conteudo/1\""), "{edited}");
-    assert_status(
-        &request(address, "GET", "/equipe/pagina/3", &running.cat, ""),
-        200,
-    );
+    let staff_page = "/equipe/pagina/procedimentos-do-balcao";
+    assert_status(&request(address, "GET", staff_page, &running.cat, ""), 200);
+    let numbered = request(address, "GET", "/equipe/pagina/3", &running.cat, "");
+    assert_status(&numbered, 301);
+    assert_eq!(location(&numbered), staff_page);
     assert_status(
         &request(address, "GET", "/equipe/noticia/2", &running.cat, ""),
         404,
@@ -863,4 +880,106 @@ fn a_branch_block_where_every_reader_sees_the_same_is_refused() {
         ],
     );
     assert_status(&unknown, 400);
+}
+
+#[test]
+fn a_page_is_read_at_its_name_and_old_addresses_lead_there() {
+    let running = running();
+    let (address, editor, token) = (
+        running.address,
+        running.editor.as_str(),
+        running.token.as_str(),
+    );
+    let page = |slug: &str, title: &str| {
+        vec![
+            ("csrf", token.to_owned()),
+            ("kind", "page".to_owned()),
+            ("title", title.to_owned()),
+            ("text", "Empréstimo de 14 dias.".to_owned()),
+            ("audience", "opac".to_owned()),
+            ("slug", slug.to_owned()),
+        ]
+    };
+    let send = |path: &str, fields: &[(&str, String)]| {
+        let fields: Vec<(&str, &str)> = fields
+            .iter()
+            .map(|(name, value)| (*name, value.as_str()))
+            .collect();
+        post(address, editor, path, &fields)
+    };
+    // A name that breaks the rules is refused with the reason and what was typed kept
+    // (page-builder.md, edge case 2).
+    for (typed, reason) in [
+        ("Regras", "only lowercase letters"),
+        ("123", "cannot be digits only"),
+        ("a--b", "only lowercase letters"),
+    ] {
+        let refused = send("/equipe/conteudo", &page(typed, "Regras"));
+        assert_status(&refused, 422);
+        assert!(refused.contains(reason), "{typed}: {refused}");
+        assert!(refused.contains(&format!("value=\"{typed}\"")), "{refused}");
+    }
+    assert_status(
+        &send("/equipe/conteudo", &page("", "Regras de empréstimo")),
+        303,
+    );
+    let duplicate = send("/equipe/conteudo", &page("regras-de-emprestimo", "Outras"));
+    assert_status(&duplicate, 422);
+    assert!(
+        duplicate.contains("Another page has this address"),
+        "{duplicate}"
+    );
+    assert_status(
+        &request(address, "GET", "/page/regras-de-emprestimo", "", ""),
+        200,
+    );
+
+    // The staff list shows the address with its copy button (item 8).
+    let list = request(address, "GET", "/equipe/conteudo", editor, "");
+    assert!(
+        list.contains("<code>/page/regras-de-emprestimo</code>"),
+        "{list}"
+    );
+    assert!(
+        list.contains("data-copy-address=\"/page/regras-de-emprestimo\""),
+        "{list}"
+    );
+
+    // Renamed, the old name leads to the new one (item 2, edge case 3).
+    let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
+    assert!(form.contains("value=\"regras-de-emprestimo\""), "{form}");
+    let mut renamed = page("regras", "Regras de empréstimo");
+    renamed.push(("row_version", "1".to_owned()));
+    assert_status(&send("/equipe/conteudo/1", &renamed), 303);
+    let old = request(address, "GET", "/page/regras-de-emprestimo", "", "");
+    assert_status(&old, 301);
+    assert_eq!(location(&old), "/page/regras");
+    assert_status(&request(address, "GET", "/page/regras", "", ""), 200);
+
+    // Koha's old address of the page leads to it; an unknown or malformed one does not
+    // (item 37, edge case 20).
+    let db = rusqlite::Connection::open(running.data.path().join("elzevir.db")).unwrap();
+    db.execute(
+        "INSERT INTO koha_keys (kind, koha_key, local_id) VALUES (7, '5', 1)",
+        [],
+    )
+    .unwrap();
+    let koha = request(
+        address,
+        "GET",
+        "/cgi-bin/koha/opac-page.pl?page_id=5",
+        "",
+        "",
+    );
+    assert_status(&koha, 301);
+    assert_eq!(location(&koha), "/page/regras");
+    for path in [
+        "/cgi-bin/koha/opac-page.pl?page_id=6",
+        "/cgi-bin/koha/opac-page.pl?page_id=abc",
+        "/cgi-bin/koha/opac-page.pl",
+        "/cgi-bin/koha/opac-main.pl?news_id=5",
+        "/page/nao-existe",
+    ] {
+        assert_status(&request(address, "GET", path, "", ""), 404);
+    }
 }

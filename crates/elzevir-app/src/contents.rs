@@ -11,6 +11,7 @@ use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
 
 use crate::content_images::{ContentImage, ImageBytes, ImageId};
+use crate::page_address::PageSlug;
 use crate::staff::StaffId;
 
 /// Most contents an institution keeps (spec, item 5).
@@ -319,6 +320,19 @@ pub enum ContentFieldError {
     /// A block of one branch at a place that shows only blocks for every branch.
     #[error("this place shows only blocks for every branch")]
     BlockBranch,
+    /// The address name is longer than [`crate::page_address::MAX_SLUG_CHARS`].
+    #[error(
+        "the address is longer than {} characters",
+        crate::page_address::MAX_SLUG_CHARS
+    )]
+    SlugTooLong,
+    /// The address name has a character other than `a` to `z`, `0` to `9` and `-`, or a
+    /// `-` at an end or twice in a row.
+    #[error("the address has a character that is not allowed")]
+    SlugCharacters,
+    /// The address name is digits only, which is a page number.
+    #[error("the address is digits only")]
+    SlugDigits,
 }
 
 /// A title: trimmed, 1 to [`MAX_TITLE_CHARS`] characters, no control characters.
@@ -439,6 +453,9 @@ pub enum ContentCommand {
     Create {
         /// What it says.
         draft: ContentDraft,
+        /// The address name typed for a page; `None` makes it from the title
+        /// (page-builder.md, item 1). Ignored for news and blocks.
+        slug: Option<PageSlug>,
         /// Who wrote it.
         author: StaffId,
         /// When.
@@ -452,6 +469,9 @@ pub enum ContentCommand {
         row_version: i64,
         /// What it says now.
         draft: ContentDraft,
+        /// The address name typed for a page; `None` keeps the one it has. Ignored for
+        /// news and blocks.
+        slug: Option<PageSlug>,
         /// Who changed it.
         author: StaffId,
         /// When.
@@ -539,6 +559,9 @@ pub enum ContentRefusal {
         crate::content_images::MAX_IMAGES
     )]
     ImagesFull,
+    /// Another page has the address name (page-builder.md, item 1).
+    #[error("another page has this address")]
+    SlugTaken,
 }
 
 /// A stored content.
@@ -548,6 +571,8 @@ pub struct Content {
     pub id: ContentId,
     /// What it says.
     pub draft: ContentDraft,
+    /// A page's address name; news and blocks have none (page-builder.md, item 1).
+    pub slug: Option<PageSlug>,
     /// The login of who changed it last, if that account still exists.
     pub author: Option<String>,
     /// When it changed last.
@@ -681,6 +706,20 @@ pub trait ContentLibrary: Send + Sync {
         patron: Option<PatronId>,
     ) -> Result<Vec<Content>, ContentError>;
 
+    /// The page that had the address name `name` before it was renamed
+    /// (page-builder.md, item 2).
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn former_page(&self, name: &str) -> Result<Option<ContentId>, ContentError>;
+
+    /// The news item or page that came from Koha's `additional_contents.id` `koha_id`
+    /// (page-builder.md, item 37).
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn koha_content(&self, koha_id: i64) -> Result<Option<ContentId>, ContentError>;
+
     /// One image, to serve (spec, item 18).
     ///
     /// # Errors
@@ -777,6 +816,7 @@ mod tests {
                 branch: None,
                 position: position.map(|number| Position::new(number).unwrap()),
             },
+            slug: None,
             author: None,
             updated_at: Timestamp::UNIX_EPOCH,
             row_version: 1,
