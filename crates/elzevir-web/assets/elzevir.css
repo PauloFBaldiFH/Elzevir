@@ -1046,6 +1046,8 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .form-reach { margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--card-border); background: var(--card-tint); color: var(--text-main); }
 .record-form .form-discard button { font: inherit; border-radius: 6px; padding: 3px 10px; cursor: pointer; border: 1px solid currentColor; background: transparent; color: inherit; }
 .record-form .field-error { margin: 2px 0 0; font-size: 0.8rem; color: var(--elzevir-color-out-text); }
+/* "Merge with it…" after a rename refused for another authority's heading (authority-merge.md, item 15). */
+.record-form .field-error .merge-offer { padding: 0; border: 0; background: none; color: var(--elzevir-color-primary); font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
 .record-form .form-field.invalid input, .record-form .form-field.invalid textarea { border-color: var(--elzevir-color-signal-out); }
 .record-form .form-row { position: relative; }
 .record-form .suggestions { position: absolute; top: 100%; left: 0; z-index: 8; margin: 2px 0 0; padding: 4px; list-style: none; min-width: 18rem; max-width: 100%; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; box-shadow: var(--shadow-card); }

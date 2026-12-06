@@ -779,9 +779,29 @@ async function submitForm(form) {
   if (response.status === 409) return showAlert(form, form.dataset.stale);
   if (response.status === 422) {
     const answer = await response.json().catch(() => null);
-    if (answer?.errors) return showFieldErrors(form, answer);
+    if (answer?.errors) {
+      showFieldErrors(form, answer);
+      if (answer.merge) offerMerge(form, answer.merge);
+      return;
+    }
   }
   showAlert(form, form.dataset.failed);
+}
+
+// A rename to another authority's heading offers "Merge with it…": the merge dialog of
+// this authority with the other one chosen (authority-merge.md, item 15). The click goes
+// through the same handler as the block's merge button.
+function offerMerge(form, merge) {
+  const line = form.querySelector('.form-field[data-error="heading"] .field-error');
+  if (!line) return;
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "merge-offer";
+  button.dataset.action = "merge-authority";
+  button.dataset.merge = merge.endpoint;
+  button.dataset.choose = merge.choose;
+  button.textContent = merge.label;
+  line.append(" ", button);
 }
 
 // Creating (criacao.md, items 13 to 20). The blank form comes from the server, with what

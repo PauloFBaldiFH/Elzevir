@@ -388,6 +388,9 @@ impl elzevir_app::editing::CatalogEditor for Editor {
     ) -> Result<elzevir_app::catalog::CatalogOutput, elzevir_app::editing::EditFailed> {
         use elzevir_app::catalog::CatalogRefusal;
         use elzevir_app::editing::{Edit, EditFailed};
+        if let Some(refusal) = heading_taken(&edit) {
+            return Err(EditFailed::Refused(refusal));
+        }
         let read = match &edit {
             Edit::Work(update) => update.row_version,
             Edit::Instance(update) => update.row_version,
@@ -420,14 +423,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
             }
             Edit::HubToSeries(change) => change.version,
             Edit::Statements(edit) => edit.row_version,
-            Edit::Agent(update) => {
-                if renamed_to_taken(&update.changes) {
-                    return Err(EditFailed::Refused(CatalogRefusal::AgentHeadingTaken(
-                        "Taken".to_owned(),
-                    )));
-                }
-                update.row_version
-            }
+            Edit::Agent(update) => update.row_version,
             Edit::NewInstance(new) if new.work.0 == 404 => {
                 return Err(EditFailed::Refused(CatalogRefusal::UnknownWork(new.work)));
             }
@@ -440,14 +436,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 1
             }
-            Edit::Subject(update) => {
-                if renamed_to_taken(&update.changes) {
-                    return Err(EditFailed::Refused(CatalogRefusal::SubjectHeadingTaken(
-                        "Taken".to_owned(),
-                    )));
-                }
-                update.row_version
-            }
+            Edit::Subject(update) => update.row_version,
             Edit::Link(link) => {
                 use elzevir_app::catalog::AuthorityRole as Role;
                 let (Role::Contribution { heading, .. }
@@ -487,6 +476,30 @@ impl elzevir_app::editing::CatalogEditor for Editor {
         let output = output_of(&edit);
         self.0.lock().unwrap().push((actor, edit));
         Ok(output)
+    }
+}
+
+/// A rename to `Taken`, the heading of agent 2 and subject 2.
+fn heading_taken(
+    edit: &elzevir_app::editing::Edit,
+) -> Option<elzevir_app::catalog::CatalogRefusal> {
+    use elzevir_app::catalog::CatalogRefusal;
+    use elzevir_app::editing::Edit;
+    let heading = "Taken".to_owned();
+    match edit {
+        Edit::Agent(update) if renamed_to_taken(&update.changes) => {
+            Some(CatalogRefusal::AgentHeadingTaken {
+                heading,
+                other: elzevir_domain::catalog::AgentId(2),
+            })
+        }
+        Edit::Subject(update) if renamed_to_taken(&update.changes) => {
+            Some(CatalogRefusal::SubjectHeadingTaken {
+                heading,
+                other: elzevir_domain::catalog::SubjectId(2),
+            })
+        }
+        _ => None,
     }
 }
 

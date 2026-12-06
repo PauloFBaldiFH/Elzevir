@@ -2963,6 +2963,7 @@ merge-not-found = Nenhuma autoridade da mesma classe começa assim.
 merge-error-itself = Escolha outra autoridade: esta é a mesma.
 merge-error-kind = Só autoridades da mesma classe se fundem: pessoa com pessoa, tópico com tópico.
 merge-error-records = As duas têm registro de autoridade. Revise os dois registros antes de fundir.
+merge-with-it = Fundir com ela…
 
 ## Autoridades provavelmente duplicadas (docs/specs/catalog/authority-merge.md, itens 17 e 18)
 tool-authority-duplicates = Autoridades duplicadas
