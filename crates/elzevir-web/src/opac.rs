@@ -214,7 +214,10 @@ impl SearchParams {
             filters,
             searched,
             years: facets::years_of(pairs),
-            sort: last(facets::SORT_PARAM).and_then(Sort::from_name),
+            // A staff order is not the OPAC's: its default stays (item 50).
+            sort: last(facets::SORT_PARAM)
+                .and_then(Sort::from_name)
+                .filter(|sort| !sort.is_staff_only()),
             advanced_open: last("advanced") == Some("1"),
         }
     }

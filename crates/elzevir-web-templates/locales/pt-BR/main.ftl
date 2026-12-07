@@ -2098,6 +2098,10 @@ sort-author-desc = Autor (Z–A)
 sort-date = Publicação mais recente
 sort-date-asc = Publicação mais antiga
 sort-newest = Catalogados por último
+sort-call-number = Número de chamada (ordem da estante)
+sort-call-number-desc = Número de chamada (inversa)
+sort-acquired = Aquisição mais antiga
+sort-acquired-desc = Aquisição mais recente
 staff-catalog-count = { $count ->
     [one] Um registro encontrado
    *[other] { $count } registros encontrados

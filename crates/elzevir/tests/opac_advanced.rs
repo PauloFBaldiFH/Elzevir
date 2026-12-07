@@ -260,6 +260,16 @@ fn staff_fields_and_repository_filters_do_not_reach_the_public_catalog() {
     );
     assert!(!staff.contains("acquired_from"));
     assert!(!get(&app, "/search?advanced=1").contains(r#"data-facet="item_status""#));
+    // A staff order keeps the OPAC's default and is offered nowhere (items 49 and 50).
+    let ordered = get(
+        &app,
+        &format!("{}&sort=call-number", address(query("title"))),
+    );
+    assert_eq!(listed(&ordered), plain);
+    // (`call-number` is also a row field's name, so the order is checked by its label.)
+    assert!(!ordered.contains("sort=call-number"));
+    assert!(!ordered.contains("Call number (shelf order)"));
+    assert!(!get(&app, "/search?advanced=1").contains(r#"value="acquired""#));
 }
 
 #[test]

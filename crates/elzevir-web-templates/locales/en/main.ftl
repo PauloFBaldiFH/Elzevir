@@ -380,6 +380,10 @@ sort-author-desc = Author (Z–A)
 sort-date = Newest published
 sort-date-asc = Oldest published
 sort-newest = Catalogued last
+sort-call-number = Call number (shelf order)
+sort-call-number-desc = Call number (reverse)
+sort-acquired = Oldest acquisition
+sort-acquired-desc = Newest acquisition
 staff-catalog-count = { $count ->
     [one] One record found
    *[other] { $count } records found

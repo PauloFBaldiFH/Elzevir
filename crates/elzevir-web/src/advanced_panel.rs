@@ -193,8 +193,10 @@ pub(crate) fn panel(
         }),
         sorts: std::iter::once(choice("", "sort-auto"))
             .chain(
+                // The OPAC never offers a staff order (item 50).
                 Sort::ALL
                     .into_iter()
+                    .filter(|sort| staff || !sort.is_staff_only())
                     .map(|sort| choice(sort.name(), sort_key(sort))),
             )
             .collect(),
@@ -358,6 +360,10 @@ const fn sort_key(sort: Sort) -> &'static str {
         Sort::Date => "sort-date",
         Sort::DateAsc => "sort-date-asc",
         Sort::Newest => "sort-newest",
+        Sort::CallNumber => "sort-call-number",
+        Sort::CallNumberDesc => "sort-call-number-desc",
+        Sort::Acquired => "sort-acquired",
+        Sort::AcquiredDesc => "sort-acquired-desc",
     }
 }
 

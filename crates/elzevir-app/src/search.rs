@@ -122,6 +122,9 @@ pub struct SearchDocument {
     pub identifiers: Vec<String>,
     /// Call numbers of the Items, distinct, in Item order.
     pub call_numbers: Vec<String>,
+    /// The shelf key of the first Item's call number, for the call number order
+    /// (docs/specs/catalog/advanced-search.md, item 49).
+    pub shelf_key: Option<String>,
     /// Shelving locations of the Items, distinct, in Item order.
     pub locations: Vec<String>,
     /// Barcodes of the Items.
@@ -279,6 +282,7 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
             .map(|(kind, value)| normalized_identifier(*kind, value))
             .collect(),
         call_numbers: distinct(items.iter().filter_map(|item| item.call_number.as_deref())),
+        shelf_key: shelf_key(items),
         // The shelving place's number: a facet named by its registered name (item 30).
         locations: numbers(items.iter().filter_map(|item| item.location.map(|id| id.0))),
         barcodes: items
@@ -317,6 +321,15 @@ pub fn document_of(instance: &InstanceView, items: &[ItemView]) -> SearchDocumen
         year: instance.date.as_deref().and_then(year_of),
         opac_hidden: instance.opac_hidden,
     }
+}
+
+/// The shelf key of the first Item with a call number (item 49).
+fn shelf_key(items: &[ItemView]) -> Option<String> {
+    items
+        .iter()
+        .find_map(|item| item.call_number.as_deref())
+        .filter(|call_number| !call_number.trim().is_empty())
+        .map(elzevir_domain::inventory::shelf_key)
 }
 
 /// The Items' acquisition days that read as dates, each once, in order.
@@ -755,11 +768,20 @@ pub enum Sort {
     Newest,
     /// By year of publication, oldest first.
     DateAsc,
+    /// By the shelf key of the first Item's call number, as on the shelf; staff only
+    /// (item 49).
+    CallNumber,
+    /// By the shelf key, from the end of the shelf; staff only.
+    CallNumberDesc,
+    /// By the oldest Item's acquisition date, oldest first; staff only (item 49).
+    Acquired,
+    /// By the newest Item's acquisition date, newest first; staff only.
+    AcquiredDesc,
 }
 
 impl Sort {
     /// Every order, as the panel lists them.
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 12] = [
         Self::Relevance,
         Self::Title,
         Self::TitleDesc,
@@ -768,7 +790,21 @@ impl Sort {
         Self::Date,
         Self::DateAsc,
         Self::Newest,
+        Self::CallNumber,
+        Self::CallNumberDesc,
+        Self::Acquired,
+        Self::AcquiredDesc,
     ];
+
+    /// Whether only the staff may ask for this order: the OPAC keeps its default
+    /// (docs/specs/catalog/advanced-search.md, item 50).
+    #[must_use]
+    pub const fn is_staff_only(self) -> bool {
+        matches!(
+            self,
+            Self::CallNumber | Self::CallNumberDesc | Self::Acquired | Self::AcquiredDesc
+        )
+    }
 
     /// The name in the address (`sort=title-desc`).
     #[must_use]
@@ -782,6 +818,10 @@ impl Sort {
             Self::Date => "date",
             Self::DateAsc => "date-asc",
             Self::Newest => "newest",
+            Self::CallNumber => "call-number",
+            Self::CallNumberDesc => "call-number-desc",
+            Self::Acquired => "acquired",
+            Self::AcquiredDesc => "acquired-desc",
         }
     }
 
@@ -1498,7 +1538,7 @@ mod tests {
             ..waiting
         };
         assert_eq!(lent_damaged.statuses(), ["on_loan", "damaged"]);
-        let document = document_of(&view, &[lost, in_transit, lent_damaged, shelved]);
+        let document = document_of(&view, &[lost, in_transit, lent_damaged, shelved.clone()]);
         assert_eq!(
             document.item_statuses,
             [
@@ -1511,6 +1551,24 @@ mod tests {
             ]
         );
         assert_eq!(document.acquired, [20_250_324]);
+        assert_eq!(document.shelf_key, None);
+        // The call number order reads the first Item that has a call number (item 49).
+        let shelved_at = |call_number: &str| ItemView {
+            call_number: Some(call_number.to_owned()),
+            ..shelved.clone()
+        };
+        let document = document_of(
+            &view,
+            &[
+                shelved.clone(),
+                shelved_at("869.3 A848d"),
+                shelved_at("82 L732c"),
+            ],
+        );
+        assert_eq!(
+            document.shelf_key,
+            Some(elzevir_domain::inventory::shelf_key("869.3 A848d"))
+        );
     }
 
     #[test]
