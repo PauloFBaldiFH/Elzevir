@@ -6,7 +6,7 @@
 
 mod advanced_panel;
 mod browse_headings;
-pub use browse_headings::{HeadingLine, HeadingsView};
+pub use browse_headings::{HeadingLine, HeadingsView, Suggestion};
 mod staff_repository;
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
@@ -588,6 +588,8 @@ pub struct OpacResults<'a> {
     pub kept: Vec<(String, String)>,
     /// A page of headings in place of the results, when row 1 browses (item 58).
     pub headings: Option<HeadingsView>,
+    /// A corrected search, when this one found nothing (item 60).
+    pub suggestion: Option<Suggestion>,
 }
 
 /// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).

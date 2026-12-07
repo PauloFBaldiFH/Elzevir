@@ -215,6 +215,7 @@ staff-catalog-next = More records
 staff-catalog-empty = Nothing to show.
 facet-strip-label = Narrow the listing
 facet-families = { $count ->
+    [0] No families
     [one] One family
    *[other] { $count } families
 }
@@ -394,6 +395,7 @@ browse-none = No heading from here on.
 browse-pages = Pages of headings
 browse-previous = Previous
 browse-next = Next
+did-you-mean = Did you mean:
 search-op-and = and
 search-op-or = or
 search-op-not = not
@@ -411,6 +413,7 @@ sort-call-number-desc = Call number (reverse)
 sort-acquired = Oldest acquisition
 sort-acquired-desc = Newest acquisition
 staff-catalog-count = { $count ->
+    [0] No records found
     [one] One record found
    *[other] { $count } records found
 }

@@ -14,6 +14,7 @@ mod facets;
 mod fields;
 mod merge;
 mod schema;
+mod spelling;
 mod subscriptions;
 
 pub use acquisitions::AcquisitionsIndex;
@@ -194,6 +195,21 @@ impl TantivyIndex {
         Ok(documents)
     }
 
+    /// The whole values, headings and spellings of a document, as terms
+    /// (docs/specs/catalog/advanced-search.md, items 42, 59 and 60).
+    fn add_keys(&self, document: &mut TantivyDocument, source: &SearchDocument) {
+        let f = &self.fields;
+        for key in fields::exact_keys(source) {
+            document.add_text(f.exact_key, key);
+        }
+        for term in fields::browse_terms(source) {
+            document.add_text(f.browse_key, term);
+        }
+        for term in spelling::terms(source) {
+            document.add_text(f.spelling, term);
+        }
+    }
+
     fn document(&self, source: &SearchDocument) -> TantivyDocument {
         let f = &self.fields;
         let mut document = TantivyDocument::default();
@@ -254,12 +270,7 @@ impl TantivyIndex {
                 document.add_text(field, value);
             }
         }
-        for key in fields::exact_keys(source) {
-            document.add_text(f.exact_key, key);
-        }
-        for term in fields::browse_terms(source) {
-            document.add_text(f.browse_key, term);
-        }
+        self.add_keys(&mut document, source);
         for call_number in &source.call_numbers {
             document.add_text(f.call_number, call_number);
             document.add_text(f.call_number_key, call_number.to_lowercase());
@@ -733,6 +744,14 @@ impl SearchIndex for TantivyIndex {
         scope: SearchScope,
     ) -> Result<elzevir_app::browse::BrowsePage, SearchError> {
         self.browse_page(field, from, scope)
+    }
+
+    fn nearest_word(
+        &self,
+        field: elzevir_app::field_search::SearchField,
+        word: &str,
+    ) -> Result<Option<String>, SearchError> {
+        TantivyIndex::nearest_word(self, field, word)
     }
 
     fn facets(
