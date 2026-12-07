@@ -8,8 +8,9 @@
 )]
 
 use elzevir_app::contents::{
-    ContentAudience, ContentBody, ContentCommand, ContentDates, ContentDraft, ContentFormat,
-    ContentId, ContentLibrary, ContentOutput, ContentText, ContentTitle, PageLinks, PageState,
+    BlockPlace, ContentAudience, ContentBody, ContentCommand, ContentDates, ContentDraft,
+    ContentFormat, ContentId, ContentLibrary, ContentOutput, ContentText, ContentTitle, PageLinks,
+    PageState,
 };
 use elzevir_app::page_document::{PageDocument, TypedBlock};
 use elzevir_app::staff::{Permission, StaffId};
@@ -164,4 +165,30 @@ fn the_database_takes_blocks_only_for_a_page_and_only_as_json() {
         store.content(page).unwrap().unwrap().draft.body,
         ContentBody::Blocks(_)
     ));
+}
+
+#[test]
+fn the_database_takes_blocks_in_the_home_areas_and_the_footer_only() {
+    // docs/specs/interface/page-builder.md, item 32 (migration 145).
+    let (_dir, store, db) = institution();
+    let blocks = r#"{"v":1,"blocks":[{"type":"text","text":"x"}]}"#;
+    for (place, takes) in [
+        (BlockPlace::OpacHome, true),
+        (BlockPlace::StaffHome, true),
+        (BlockPlace::OpacFooter, true),
+        (BlockPlace::OpacSignIn, false),
+        (BlockPlace::StaffSignIn, false),
+    ] {
+        let mut entry = draft(
+            ContentDates::Block(place),
+            ContentBody::Markdown(ContentText::new("x").unwrap()),
+        );
+        entry.audience = place.audience();
+        let id = create(&store, entry);
+        let changed = db.execute(
+            "UPDATE contents SET format = 'blocks', body = ?2 WHERE id = ?1",
+            rusqlite::params![id.0, blocks],
+        );
+        assert_eq!(changed.is_ok(), takes, "{place:?}");
+    }
 }

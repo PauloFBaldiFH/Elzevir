@@ -14,7 +14,10 @@ use elzevir_domain::statement::{Resource, Statement, Value};
 /// The `bf:relationship` of a host entry, from the LC relationship list.
 pub const PART_OF: &str = "partof";
 
-/// The LC vocabulary of [`PART_OF`].
+/// The `bf:relationship` of a part that a host names (`774`), "contains".
+pub const HAS_PART: &str = "part";
+
+/// The LC vocabulary of [`PART_OF`] and [`HAS_PART`].
 pub const RELATIONSHIP_SCHEME: &str = "relationship";
 
 /// Most host entries of one Instance (item 3).
@@ -117,18 +120,29 @@ impl ControlNumber {
 /// The described host of `statement` when it is a host entry (item 2).
 #[must_use]
 pub fn described_host(statement: &Statement) -> Option<&Resource> {
+    described(statement, PART_OF)
+}
+
+/// The described part of `statement` when it is a part a host names (item 12).
+#[must_use]
+pub fn described_part(statement: &Statement) -> Option<&Resource> {
+    described(statement, HAS_PART)
+}
+
+/// The `bf:Instance` a relation of `relationship` describes.
+fn described<'a>(statement: &'a Statement, relationship: &str) -> Option<&'a Resource> {
     let Value::Resource(relation) = &statement.value else {
         return None;
     };
     if statement.property != "relation" || relation.class != "Relation" {
         return None;
     }
-    let part_of = relation.statements.iter().any(|s| {
+    let wanted = relation.statements.iter().any(|s| {
         s.property == "relationship"
             && matches!(&s.value, Value::Concept { scheme, code }
-                if scheme == RELATIONSHIP_SCHEME && code == PART_OF)
+                if scheme == RELATIONSHIP_SCHEME && code == relationship)
     });
-    if !part_of {
+    if !wanted {
         return None;
     }
     relation.statements.iter().find_map(|s| match &s.value {
@@ -146,15 +160,31 @@ pub fn host_keys(statements: &[Statement]) -> Vec<Vec<ControlNumber>> {
     statements
         .iter()
         .filter_map(described_host)
-        .map(|host| {
-            host.statements
-                .iter()
-                .filter(|s| s.property == "identifiedBy")
-                .filter_map(|s| match &s.value {
-                    Value::Resource(local) => ControlNumber::of_local(local),
-                    _ => None,
-                })
-                .collect()
+        .map(keys_of)
+        .collect()
+}
+
+/// The control numbers each part a host names (`774`) gives, one list per part, in the
+/// order of its statements (item 12).
+#[must_use]
+pub fn part_keys(statements: &[Statement]) -> Vec<Vec<ControlNumber>> {
+    statements
+        .iter()
+        .filter_map(described_part)
+        .map(keys_of)
+        .collect()
+}
+
+/// The control numbers that identify a described Instance.
+#[must_use]
+pub fn keys_of(described: &Resource) -> Vec<ControlNumber> {
+    described
+        .statements
+        .iter()
+        .filter(|s| s.property == "identifiedBy")
+        .filter_map(|s| match &s.value {
+            Value::Resource(local) => ControlNumber::of_local(local),
+            _ => None,
         })
         .collect()
 }

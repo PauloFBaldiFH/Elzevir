@@ -45,8 +45,11 @@ pub(crate) struct HomeContents {
     pub(crate) news: Vec<NewsCard>,
     /// The pages under the board.
     pub(crate) pages: Vec<PageLink>,
-    /// The home's blocks, as safe HTML.
+    /// The home's Markdown blocks, as safe HTML, under the board.
     pub(crate) blocks: Vec<String>,
+    /// The home's entries in blocks, as safe HTML, across the top of the home
+    /// (page-builder.md, item 32).
+    pub(crate) wide: Vec<String>,
 }
 
 /// Where readers find a page: on the OPAC, or on the staff interface for a page only the
@@ -71,7 +74,7 @@ pub(crate) fn reader_url(content: &Content) -> String {
 pub(crate) async fn preview(state: &AppState, content: &Content) -> Response {
     let pages = PageAddresses::for_preview(state, content.draft.audience)
         .await
-        .with_branches(state, &content.draft.body)
+        .with_branches(state, [&content.draft.body])
         .await;
     let t = &state.inner.i18n;
     let note = match content.draft.dates.status(today(state)) {
@@ -144,14 +147,20 @@ fn publication(t: &I18n, content: &Content) -> Option<String> {
     }
 }
 
-/// The board's news and the pages of `contents`, which are in display order.
+/// The board's news and the pages of `contents`, which are in display order, with the
+/// area's `blocks`, whose buttons lead to `pages`.
 fn home(
     t: &I18n,
     contents: &[Content],
     blocks: &[Content],
+    pages_shown: &PageAddresses,
     side: Side,
     editor: bool,
 ) -> HomeContents {
+    // Blocks need the home's width; Markdown entries keep their place under the board.
+    let (wide, narrow): (Vec<&Content>, Vec<&Content>) = blocks
+        .iter()
+        .partition(|block| matches!(block.draft.body, ContentBody::Blocks(_)));
     let (news, pages): (Vec<&Content>, Vec<&Content>) = contents
         .iter()
         .partition(|content| content.draft.dates.kind() == ContentKind::News);
@@ -178,7 +187,8 @@ fn home(
                 url: side.url(content),
             })
             .collect(),
-        blocks: html(t, blocks),
+        blocks: html(t, narrow, pages_shown),
+        wide: html(t, wide, pages_shown),
     }
 }
 
@@ -206,14 +216,18 @@ impl PageAddresses {
         }
     }
 
-    /// These addresses with the branches `body`'s contact cards show, read from the
-    /// branch registry now, so a change there shows on the next view (page-builder.md,
-    /// item 28).
-    pub(crate) async fn with_branches(mut self, state: &AppState, body: &ContentBody) -> Self {
-        let ContentBody::Blocks(document) = body else {
-            return self;
-        };
-        if document.branches().is_empty() {
+    /// These addresses with the branches the contact cards of `bodies` show, read from
+    /// the branch registry now, so a change there shows on the next view
+    /// (page-builder.md, item 28).
+    pub(crate) async fn with_branches<'a>(
+        mut self,
+        state: &AppState,
+        bodies: impl IntoIterator<Item = &'a ContentBody>,
+    ) -> Self {
+        let has_card = bodies.into_iter().any(
+            |body| matches!(body, ContentBody::Blocks(document) if !document.branches().is_empty()),
+        );
+        if !has_card {
             return self;
         }
         let catalog = Arc::clone(&state.inner.opac.catalog);
@@ -260,11 +274,25 @@ pub(crate) fn own_heading(body: &ContentBody) -> bool {
 
 /// A content's text as safe HTML: its Markdown, or its blocks in order
 /// (page-builder.md, item 16).
-pub(crate) fn body_html(t: &I18n, body: &ContentBody, pages: &PageAddresses) -> String {
+pub(crate) fn body_html(
+    t: &I18n,
+    body: &ContentBody,
+    pages: &PageAddresses,
+    drawn: Drawn,
+) -> String {
     match body {
         ContentBody::Markdown(text) => markdown_html(t, text.as_str()),
-        ContentBody::Blocks(document) => blocks_html(t, document.blocks(), pages),
+        ContentBody::Blocks(document) => blocks_html(t, document.blocks(), pages, drawn),
     }
+}
+
+/// Where a content is drawn.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Drawn {
+    /// On its own page, whose heading an opening Hero gives (page-builder.md, item 15).
+    OwnPage,
+    /// In an area of a page that has its own heading (page-builder.md, item 32).
+    InArea,
 }
 
 /// A Columns block: its cells left first, which is also the order they stack in on a
@@ -294,7 +322,7 @@ fn drawn_columns(t: &I18n, columns: &Columns) -> DrawnBlock {
 }
 
 /// `blocks` drawn in order; a Hero that opens them draws the page's first-level heading.
-fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses) -> String {
+fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses, drawn: Drawn) -> String {
     let blocks = blocks
         .iter()
         .enumerate()
@@ -306,7 +334,7 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses) -> String 
             PageBlock::Cards(cards) => drawn_cards(t, cards, pages),
             PageBlock::Columns(columns) => Some(drawn_columns(t, columns)),
             PageBlock::Hero(hero) => Some(DrawnBlock::Hero {
-                first: index == 0,
+                first: index == 0 && drawn == Drawn::OwnPage,
                 title: hero.title.clone(),
                 subtitle: hero.subtitle.clone(),
                 classes: format!(
@@ -460,12 +488,16 @@ fn drawn_button(t: &I18n, button: &PageButton, pages: &PageAddresses) -> Option<
     })
 }
 
-/// The texts of `blocks` as safe HTML, in their order. Area entries have no buttons to
-/// pages before part f, so none is resolved.
-fn html(t: &I18n, blocks: &[Content]) -> Vec<String> {
+/// The texts of area entries `blocks` as safe HTML, in their order, their buttons
+/// leading to `pages` (page-builder.md, item 32).
+fn html<'a>(
+    t: &I18n,
+    blocks: impl IntoIterator<Item = &'a Content>,
+    pages: &PageAddresses,
+) -> Vec<String> {
     blocks
-        .iter()
-        .map(|block| body_html(t, &block.draft.body, &PageAddresses::default()))
+        .into_iter()
+        .map(|block| body_html(t, &block.draft.body, pages, Drawn::InArea))
         .collect()
 }
 
@@ -489,14 +521,11 @@ async fn blocks(state: &AppState, place: BlockPlace, patron: Option<PatronId>) -
         .unwrap_or_default()
 }
 
-/// The pages linked from the OPAC footer on `today`: published, within their window,
-/// for every branch, in display order (page-builder.md, item 5).
-fn footer_links(library: &dyn ContentLibrary, today: Date) -> Vec<PageLink> {
-    // A reader with no branch sees only the contents for every branch, which is what the
-    // footer may show. The error is the store's to log; the footer goes without links.
-    library
-        .visible(ContentReader::Opac { patron: None }, today)
-        .unwrap_or_default()
+/// The pages linked from the OPAC footer among `shown`, what every OPAC reader sees
+/// today: published, within their window, for every branch, in display order
+/// (page-builder.md, item 5).
+fn footer_links(shown: &[Content]) -> Vec<PageLink> {
+    shown
         .iter()
         .filter(|content| content.draft.dates.links().footer)
         .map(|content| PageLink {
@@ -508,10 +537,17 @@ fn footer_links(library: &dyn ContentLibrary, today: Date) -> Vec<PageLink> {
 
 /// The blocks and footer links every reader sees on `today`, read now.
 fn site_blocks(t: &I18n, library: &dyn ContentLibrary, today: Date) -> SiteBlocks {
-    let place = |place| html(t, &blocks_of(library, place, None));
+    // A reader with no branch sees only the contents for every branch, which is what the
+    // footer may show and its buttons may lead to (page-builder.md, items 5 and 32). The
+    // error is the store's to log; the footer goes without links.
+    let shown = library
+        .visible(ContentReader::Opac { patron: None }, today)
+        .unwrap_or_default();
+    let pages = PageAddresses::of(&shown, Side::Opac);
+    let place = |place| html(t, &blocks_of(library, place, None), &pages);
     SiteBlocks {
         opac_footer: place(BlockPlace::OpacFooter),
-        opac_footer_links: footer_links(library, today),
+        opac_footer_links: footer_links(&shown),
         day: today.to_string(),
         opac_sign_in: place(BlockPlace::OpacSignIn),
         staff_sign_in: place(BlockPlace::StaffSignIn),
@@ -568,14 +604,34 @@ pub(crate) async fn opac_home(state: &AppState, headers: &HeaderMap) -> HomeCont
         ContentReader::Staff => None,
     };
     let blocks = blocks(state, BlockPlace::OpacHome, patron).await;
-    home(&state.inner.i18n, &contents, &blocks, Side::Opac, false)
+    let pages = PageAddresses::of(&contents, Side::Opac)
+        .with_branches(state, blocks.iter().map(|block| &block.draft.body))
+        .await;
+    home(
+        &state.inner.i18n,
+        &contents,
+        &blocks,
+        &pages,
+        Side::Opac,
+        false,
+    )
 }
 
 /// What the staff home shows of the news and pages (spec, item 15).
 pub(crate) async fn staff_home(state: &AppState, editor: bool) -> HomeContents {
     let contents = visible(state, ContentReader::Staff).await;
     let blocks = blocks(state, BlockPlace::StaffHome, None).await;
-    home(&state.inner.i18n, &contents, &blocks, Side::Staff, editor)
+    let pages = PageAddresses::of(&contents, Side::Staff)
+        .with_branches(state, blocks.iter().map(|block| &block.draft.body))
+        .await;
+    home(
+        &state.inner.i18n,
+        &contents,
+        &blocks,
+        &pages,
+        Side::Staff,
+        editor,
+    )
 }
 
 /// `content` read on `side`, its buttons leading to the pages it may reach.
@@ -590,7 +646,7 @@ fn read(
         title: content.draft.title.as_str().to_owned(),
         url: side.url(content),
         day: publication(t, content),
-        html: body_html(t, &content.draft.body, pages),
+        html: body_html(t, &content.draft.body, pages, Drawn::OwnPage),
         own_heading: own_heading(&content.draft.body),
         edit: editor.then(|| format!("/equipe/conteudo/{}", content.id.0)),
     }
@@ -715,7 +771,7 @@ pub(crate) async fn opac_page(
     match addressed(&state, &contents, Side::Opac, &address).await {
         Addressed::Page(page) => {
             let pages = PageAddresses::of(&contents, Side::Opac)
-                .with_branches(&state, &page.draft.body)
+                .with_branches(&state, [&page.draft.body])
                 .await;
             let content = read(t, page, Side::Opac, false, &pages);
             opac_answer(&state, &headers, render(&OpacContentPage { t, content }))
@@ -849,7 +905,7 @@ pub(crate) async fn staff_page(
     match addressed(&state, &contents, Side::Staff, &address).await {
         Addressed::Page(page) => {
             let pages = PageAddresses::of(&contents, Side::Staff)
-                .with_branches(&state, &page.draft.body)
+                .with_branches(&state, [&page.draft.body])
                 .await;
             render(&StaffContentPage {
                 t,
@@ -903,7 +959,14 @@ mod tests {
         .unwrap();
         contents.push(content(9, standalone, "Sozinha"));
         let t = I18n::portuguese().unwrap();
-        let opac = home(&t, &contents, &[], Side::Opac, false);
+        let opac = home(
+            &t,
+            &contents,
+            &[],
+            &PageAddresses::default(),
+            Side::Opac,
+            false,
+        );
         assert_eq!(opac.news.len(), BOARD_NEWS);
         assert_eq!(opac.news[0].read, "/news/1");
         assert_eq!(opac.news[0].excerpt, "Fechados.");
@@ -913,7 +976,14 @@ mod tests {
         assert_eq!(opac.pages[0].url, "/page/8");
         // A page not ticked for the home's list is left out of it.
         assert_eq!(opac.pages.len(), 1);
-        let staff = home(&t, &contents, &[], Side::Staff, true);
+        let staff = home(
+            &t,
+            &contents,
+            &[],
+            &PageAddresses::default(),
+            Side::Staff,
+            true,
+        );
         assert_eq!(staff.news[0].read, "/equipe/noticia/1");
         assert_eq!(staff.news[0].edit.as_deref(), Some("/equipe/conteudo/1"));
         assert_eq!(staff.pages[0].url, "/equipe/pagina/8");

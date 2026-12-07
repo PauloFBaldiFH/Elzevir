@@ -75,12 +75,33 @@ pub trait RecordSource {
     /// When storage fails.
     fn deposit(&self, instance: InstanceId) -> Result<Option<ExportedDeposit>, CatalogReadError>;
 
+    /// The Instances of this catalog `instance` is linked to as a part or as a host, for the
+    /// RDF export (parts-and-host.md, item 18). The default, for sources without them,
+    /// links none.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn instance_links(&self, _instance: InstanceId) -> Result<InstanceLinks, CatalogReadError> {
+        Ok(InstanceLinks::default())
+    }
+
     /// The server's public address, such as `https://library.example`, that the MARC
     /// exports write a deposit's `856` with (deposit.md, stage 5, item 26); `None`, the
     /// default, writes none. [`Addressed`] gives a source one.
     fn public_address(&self) -> Option<&str> {
         None
     }
+}
+
+/// The Instances of this catalog an Instance is linked to, derived from the index of parts
+/// and hosts when a record is exported (parts-and-host.md, items 5, 12 and 18).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct InstanceLinks {
+    /// The Instances it is part of, by its host entries or by their named parts.
+    pub hosts: Vec<InstanceId>,
+    /// The Instances that are part of it, by their host entries or by its named parts.
+    pub parts: Vec<InstanceId>,
 }
 
 /// A published deposit as the exports derive it at the boundary, never stored in the
