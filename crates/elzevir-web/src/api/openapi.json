@@ -34,7 +34,7 @@
     "/api/v1/search": {
       "get": {
         "operationId": "search",
-        "summary": "Search the public catalog, 20 results a page.",
+        "summary": "Search the public catalog, 20 results a page, with the OPAC's advanced search.",
         "tags": [
           "catalog"
         ],
@@ -43,9 +43,557 @@
             "name": "q",
             "in": "query",
             "required": false,
-            "description": "Words to look for; cut at 256 characters. Empty gives no results.",
+            "description": "Row 1's words, the search box's; cut at 256 characters. A search without words, rows or filters gives no results.",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "in",
+            "in": "query",
+            "required": false,
+            "description": "Row 1's field; anything else, or a field only the staff search, is read as `any`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "title",
+                "author",
+                "person",
+                "organization",
+                "meeting",
+                "subject",
+                "series",
+                "publisher",
+                "place",
+                "note",
+                "identifier",
+                "classification",
+                "call-number"
+              ]
+            }
+          },
+          {
+            "name": "m",
+            "in": "query",
+            "required": false,
+            "description": "Row 1's match mode; anything else is read as `all`. `browse` is the OPAC page's and reads as `all` here.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "phrase",
+                "any",
+                "start",
+                "approximate",
+                "exact"
+              ]
+            }
+          },
+          {
+            "name": "q2",
+            "in": "query",
+            "required": false,
+            "description": "Row 2's words; a row without a letter or a digit is left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "in2",
+            "in": "query",
+            "required": false,
+            "description": "Row 2's field, as `in`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "title",
+                "author",
+                "person",
+                "organization",
+                "meeting",
+                "subject",
+                "series",
+                "publisher",
+                "place",
+                "note",
+                "identifier",
+                "classification",
+                "call-number"
+              ]
+            }
+          },
+          {
+            "name": "m2",
+            "in": "query",
+            "required": false,
+            "description": "Row 2's match mode, as `m`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "phrase",
+                "any",
+                "start",
+                "approximate",
+                "exact"
+              ]
+            }
+          },
+          {
+            "name": "op2",
+            "in": "query",
+            "required": false,
+            "description": "How row 2 joins everything above it; anything else is read as `and`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "and",
+                "or",
+                "not"
+              ]
+            }
+          },
+          {
+            "name": "q3",
+            "in": "query",
+            "required": false,
+            "description": "Row 3's words; a row without a letter or a digit is left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "in3",
+            "in": "query",
+            "required": false,
+            "description": "Row 3's field, as `in`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "title",
+                "author",
+                "person",
+                "organization",
+                "meeting",
+                "subject",
+                "series",
+                "publisher",
+                "place",
+                "note",
+                "identifier",
+                "classification",
+                "call-number"
+              ]
+            }
+          },
+          {
+            "name": "m3",
+            "in": "query",
+            "required": false,
+            "description": "Row 3's match mode, as `m`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "phrase",
+                "any",
+                "start",
+                "approximate",
+                "exact"
+              ]
+            }
+          },
+          {
+            "name": "op3",
+            "in": "query",
+            "required": false,
+            "description": "How row 3 joins everything above it; anything else is read as `and`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "and",
+                "or",
+                "not"
+              ]
+            }
+          },
+          {
+            "name": "q4",
+            "in": "query",
+            "required": false,
+            "description": "Row 4's words; a row without a letter or a digit is left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "in4",
+            "in": "query",
+            "required": false,
+            "description": "Row 4's field, as `in`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "title",
+                "author",
+                "person",
+                "organization",
+                "meeting",
+                "subject",
+                "series",
+                "publisher",
+                "place",
+                "note",
+                "identifier",
+                "classification",
+                "call-number"
+              ]
+            }
+          },
+          {
+            "name": "m4",
+            "in": "query",
+            "required": false,
+            "description": "Row 4's match mode, as `m`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "phrase",
+                "any",
+                "start",
+                "approximate",
+                "exact"
+              ]
+            }
+          },
+          {
+            "name": "op4",
+            "in": "query",
+            "required": false,
+            "description": "How row 4 joins everything above it; anything else is read as `and`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "and",
+                "or",
+                "not"
+              ]
+            }
+          },
+          {
+            "name": "q5",
+            "in": "query",
+            "required": false,
+            "description": "Row 5's words; a row without a letter or a digit is left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "in5",
+            "in": "query",
+            "required": false,
+            "description": "Row 5's field, as `in`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "title",
+                "author",
+                "person",
+                "organization",
+                "meeting",
+                "subject",
+                "series",
+                "publisher",
+                "place",
+                "note",
+                "identifier",
+                "classification",
+                "call-number"
+              ]
+            }
+          },
+          {
+            "name": "m5",
+            "in": "query",
+            "required": false,
+            "description": "Row 5's match mode, as `m`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "phrase",
+                "any",
+                "start",
+                "approximate",
+                "exact"
+              ]
+            }
+          },
+          {
+            "name": "op5",
+            "in": "query",
+            "required": false,
+            "description": "How row 5 joins everything above it; anything else is read as `and`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "and",
+                "or",
+                "not"
+              ]
+            }
+          },
+          {
+            "name": "q6",
+            "in": "query",
+            "required": false,
+            "description": "Row 6's words; a row without a letter or a digit is left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "in6",
+            "in": "query",
+            "required": false,
+            "description": "Row 6's field, as `in`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "title",
+                "author",
+                "person",
+                "organization",
+                "meeting",
+                "subject",
+                "series",
+                "publisher",
+                "place",
+                "note",
+                "identifier",
+                "classification",
+                "call-number"
+              ]
+            }
+          },
+          {
+            "name": "m6",
+            "in": "query",
+            "required": false,
+            "description": "Row 6's match mode, as `m`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "phrase",
+                "any",
+                "start",
+                "approximate",
+                "exact"
+              ]
+            }
+          },
+          {
+            "name": "op6",
+            "in": "query",
+            "required": false,
+            "description": "How row 6 joins everything above it; anything else is read as `and`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "and",
+                "or",
+                "not"
+              ]
+            }
+          },
+          {
+            "name": "q7",
+            "in": "query",
+            "required": false,
+            "description": "Row 7's words; a row without a letter or a digit is left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "in7",
+            "in": "query",
+            "required": false,
+            "description": "Row 7's field, as `in`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "title",
+                "author",
+                "person",
+                "organization",
+                "meeting",
+                "subject",
+                "series",
+                "publisher",
+                "place",
+                "note",
+                "identifier",
+                "classification",
+                "call-number"
+              ]
+            }
+          },
+          {
+            "name": "m7",
+            "in": "query",
+            "required": false,
+            "description": "Row 7's match mode, as `m`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "phrase",
+                "any",
+                "start",
+                "approximate",
+                "exact"
+              ]
+            }
+          },
+          {
+            "name": "op7",
+            "in": "query",
+            "required": false,
+            "description": "How row 7 joins everything above it; anything else is read as `and`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "and",
+                "or",
+                "not"
+              ]
+            }
+          },
+          {
+            "name": "q8",
+            "in": "query",
+            "required": false,
+            "description": "Row 8's words; a row without a letter or a digit is left out.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "in8",
+            "in": "query",
+            "required": false,
+            "description": "Row 8's field, as `in`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "any",
+                "title",
+                "author",
+                "person",
+                "organization",
+                "meeting",
+                "subject",
+                "series",
+                "publisher",
+                "place",
+                "note",
+                "identifier",
+                "classification",
+                "call-number"
+              ]
+            }
+          },
+          {
+            "name": "m8",
+            "in": "query",
+            "required": false,
+            "description": "Row 8's match mode, as `m`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "phrase",
+                "any",
+                "start",
+                "approximate",
+                "exact"
+              ]
+            }
+          },
+          {
+            "name": "op8",
+            "in": "query",
+            "required": false,
+            "description": "How row 8 joins everything above it; anything else is read as `and`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "and",
+                "or",
+                "not"
+              ]
+            }
+          },
+          {
+            "name": "f",
+            "in": "query",
+            "required": false,
+            "description": "A filter `facet:value`, repeatable; values of one facet are joined by OR, facets by AND. The facets: availability, branch, location, collection, content, carrier, genre, audience, supplement, language, original_language, subject, author, series, year. Any other facet, the staff's among them, is ignored.",
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "style": "form",
+            "explode": true
+          },
+          {
+            "name": "year_from",
+            "in": "query",
+            "required": false,
+            "description": "First year of publication kept, four digits; ends in the wrong order are swapped, anything else ignored.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "year_to",
+            "in": "query",
+            "required": false,
+            "description": "Last year of publication kept, as `year_from`.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "description": "The order; anything else, the staff's orders among them, keeps relevance with words and title without.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "relevance",
+                "title",
+                "title-desc",
+                "author",
+                "author-desc",
+                "date",
+                "date-asc",
+                "newest"
+              ]
             }
           },
           {
