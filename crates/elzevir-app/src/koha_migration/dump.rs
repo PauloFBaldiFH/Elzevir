@@ -303,7 +303,46 @@ pub(super) enum Table {
     Suggestions,
     /// `search_filters`, the saved search filters (advanced-search.md, item 57).
     SearchFilters,
+    /// `aqbudgetperiods`, the budgets (budgets.md, item 22).
+    Budgets,
+    /// `aqbudgets`, the funds.
+    Funds,
+    /// `aqbudgetborrowers`, the users of each fund.
+    FundUsers,
+    /// `aqbudgets_planning`, only counted.
+    FundPlanning,
 }
+
+/// The columns of `aqbudgetperiods` kept: all of them (budgets.md, item 22).
+const BUDGETS: &[&str] = &[
+    "budget_period_id",
+    "budget_period_startdate",
+    "budget_period_enddate",
+    "budget_period_active",
+    "budget_period_description",
+    "budget_period_total",
+    "budget_period_locked",
+    "sort1_authcat",
+    "sort2_authcat",
+];
+
+/// The columns of `aqbudgets` kept: all but `timestamp` (budgets.md, item 22).
+const FUNDS: &[&str] = &[
+    "budget_id",
+    "budget_parent_id",
+    "budget_code",
+    "budget_name",
+    "budget_branchcode",
+    "budget_amount",
+    "budget_encumb",
+    "budget_expend",
+    "budget_notes",
+    "budget_period_id",
+    "sort1_authcat",
+    "sort2_authcat",
+    "budget_owner_id",
+    "budget_permission",
+];
 
 /// The columns of `currency` kept: all but `timestamp` (budgets.md, item 7).
 const CURRENCY: &[&str] = &[
@@ -499,6 +538,10 @@ impl Table {
             Self::Subscriptions => SUBSCRIPTIONS,
             Self::Suggestions => SUGGESTIONS,
             Self::SearchFilters => SEARCH_FILTERS,
+            Self::Budgets => BUDGETS,
+            Self::Funds => FUNDS,
+            Self::FundUsers => &["budget_id", "borrowernumber"],
+            Self::FundPlanning => &["plan_id"],
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -532,6 +575,8 @@ impl Table {
                 | Self::SerialPatterns
                 | Self::Subscriptions
                 | Self::SearchFilters
+                | Self::Budgets
+                | Self::Funds
         )
     }
 
@@ -557,6 +602,9 @@ impl Table {
             Self::Suggestions => "suggestionid",
             Self::Subscriptions => "subscriptionid",
             Self::SearchFilters => "search_filter_id",
+            Self::Budgets => "budget_period_id",
+            Self::Funds | Self::FundUsers => "budget_id",
+            Self::FundPlanning => "plan_id",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::Attributes
@@ -703,6 +751,10 @@ impl Target for KohaTables {
             "subscription" => Some(Table::Subscriptions),
             "suggestions" => Some(Table::Suggestions),
             "search_filters" => Some(Table::SearchFilters),
+            "aqbudgetperiods" => Some(Table::Budgets),
+            "aqbudgets" => Some(Table::Funds),
+            "aqbudgetborrowers" => Some(Table::FundUsers),
+            "aqbudgets_planning" => Some(Table::FundPlanning),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
