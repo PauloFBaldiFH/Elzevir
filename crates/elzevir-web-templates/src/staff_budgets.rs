@@ -57,8 +57,9 @@ pub struct StaffBudgets<'a> {
     pub notices: Vec<Notice>,
     /// The budgets: active ones first, then the latest first.
     pub rows: Vec<BudgetRow>,
-    /// The add or edit form.
-    pub form: BudgetForm,
+    /// The add or edit form; `None` when the reader may only see budgets, and then the
+    /// rows offer no change either.
+    pub form: Option<BudgetForm>,
     /// How to type the total, with an example in the page's language.
     pub total_hint: String,
 }

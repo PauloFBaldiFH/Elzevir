@@ -2580,6 +2580,23 @@ main:has(.currencies) { max-width: 60rem; }
 .budget-checks { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: baseline; margin-top: 12px; }
 .budget-checks .currency-check { padding-bottom: 0; }
 .budget-checks .form-hint { margin: 0; }
+.budget-name:is(a) { color: inherit; text-decoration: underline; text-decoration-color: var(--elzevir-color-border-strong); text-underline-offset: 3px; }
+.budget-back { margin: 0 0 4px; }
+.budget-summary { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 12px 0 0; }
+.budget-summary > div { display: grid; gap: 2px; }
+.budget-summary dt { font-size: 0.82rem; font-weight: 600; color: var(--elzevir-color-muted); }
+.budget-summary dd { margin: 0; font-variant-numeric: tabular-nums; }
+.fund-heading { margin: 22px 0 0; font-size: 1.15rem; }
+.fund-name { margin-left: 4px; }
+.fund-table .currency-code { white-space: nowrap; }
+.fund-phone-label { display: none; }
+.fund-table .fund-depth-1 { padding-left: 34px; }
+.fund-table .fund-depth-2 { padding-left: 56px; }
+.fund-table .fund-depth-3 { padding-left: 78px; }
+.fund-table .fund-depth-4 { padding-left: 100px; }
+.fund-table .fund-depth-5 { padding-left: 122px; }
+.fund-name-field { grid-column: span 2; }
+.currency-field textarea { padding: 7px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-weight: 400; min-width: 0; resize: vertical; }
 @media (max-width: 36rem) {
   .currency-table thead { display: none; }
   .currency-table, .currency-table tbody, .currency-table tr { display: block; }
@@ -2593,6 +2610,15 @@ main:has(.currencies) { max-width: 60rem; }
   .currency-form { padding: 14px 12px; }
   .budget-checks { grid-template-columns: minmax(0, 1fr); }
   .budget-table .budget-days { white-space: normal; }
+  .fund-name-field { grid-column: auto; }
+  .fund-table .fund-none { display: none; }
+  .fund-table .fund-free { grid-column: 1 / -1; color: var(--elzevir-color-muted); font-size: 0.9rem; }
+  .fund-phone-label { display: inline; }
+  .fund-table .fund-depth-1 { padding-left: 14px; }
+  .fund-table .fund-depth-2 { padding-left: 28px; }
+  .fund-table .fund-depth-3 { padding-left: 42px; }
+  .fund-table .fund-depth-4 { padding-left: 56px; }
+  .fund-table .fund-depth-5 { padding-left: 70px; }
   .budget-checks .form-hint { margin: 0 0 6px 26px; }
 }
 /* The reader's purchase suggestions (docs/specs/acquisitions/suggestions.md, items 6 to 11). */

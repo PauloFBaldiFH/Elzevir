@@ -412,16 +412,22 @@ fn forged_forms_and_other_permissions_are_refused() {
         &[("csrf", "forged"), ("id", "1")],
     );
     assert_status(&forged_delete, 403);
-    // Keeping funds is not keeping budgets.
-    for session in [&cat, &keeper] {
-        assert_status(&request(address, "GET", PAGE, session, ""), 403);
-        let posted = row_action(address, session, "apagar", &[("csrf", "x"), ("id", "1")]);
+    // Keeping funds shows the budgets but does not change them.
+    let seen = request(address, "GET", PAGE, &keeper, "");
+    assert_status(&seen, 200);
+    assert!(!seen.contains("/travar"), "{seen}");
+    assert_status(&request(address, "GET", PAGE, &cat, ""), 403);
+    let tree = request(address, "GET", &format!("{PAGE}/1"), &keeper, "");
+    let keeper_token = csrf(&tree);
+    for (session, token) in [(&cat, "x"), (&keeper, keeper_token.as_str())] {
+        let posted = row_action(address, session, "apagar", &[("csrf", token), ("id", "1")]);
         assert_status(&posted, 403);
     }
     assert_status(&request(address, "GET", PAGE, "", ""), 303);
 
-    // Only the buyer's drawer offers the page.
+    // The drawer offers the page to whoever sees it.
     let bar = |session: &str| request(address, "GET", "/equipe/barra?escopo=acervo", session, "");
     assert!(bar(&buyer).contains(PAGE));
+    assert!(bar(&keeper).contains(PAGE));
     assert!(!bar(&cat).contains(PAGE));
 }
