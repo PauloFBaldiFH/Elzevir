@@ -8,6 +8,7 @@
 //! documents and the cursor can never disagree after a crash.
 
 mod acquisitions;
+mod authorities;
 mod facets;
 mod fields;
 mod merge;
@@ -15,6 +16,7 @@ mod schema;
 mod subscriptions;
 
 pub use acquisitions::AcquisitionsIndex;
+pub use authorities::TantivyAuthorities;
 
 use std::collections::HashSet;
 use std::ops::Bound;
