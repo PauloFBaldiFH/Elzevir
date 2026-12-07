@@ -127,6 +127,9 @@ pub enum CatalogCommand {
     /// Deletes agents and subjects that no Work names and no authority record keeps, all
     /// or nothing (docs/specs/catalog/authority-merge.md, items 25 and 26).
     DeleteAuthorities(Box<crate::authority_unused::AuthorityDeletion>),
+    /// Merges catalog headings into the authorities that independent authority records
+    /// name, all or nothing (docs/specs/catalog/authority-merge.md, items 31 and 32).
+    LinkToRecords(Box<crate::authority_linking::RecordLinking>),
     /// Turns a Hub whose Works are volumes of a series into a `bf:Series` they relate
     /// to, deleting the Hub (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
@@ -1041,6 +1044,13 @@ pub enum CatalogOutput {
         /// How many.
         count: usize,
     },
+    /// Catalog headings were merged into the authorities records name.
+    HeadingsLinked {
+        /// How many headings.
+        links: usize,
+        /// The Works whose links changed, each once.
+        works: Vec<WorkId>,
+    },
     /// A Hub became a series: its Works, which have new versions, left it.
     HubTurnedSeries {
         /// The deleted Hub.
@@ -1285,6 +1295,10 @@ pub enum CatalogRefusal {
     /// An authority record keeps an authority sent to be deleted, by its heading.
     #[error("`{0}` has an authority record")]
     AuthorityHasRecord(String),
+    /// A heading to link gained an authority record, or the authority it goes into lost
+    /// its own, since the plan was read; by the heading.
+    #[error("`{0}` changed since the plan was read")]
+    LinkTargetChanged(String),
     /// The Works sent are not the Hub's Works any more.
     #[error("the works of hub {} changed; reload", .0.0)]
     HubWorksChanged(HubId),

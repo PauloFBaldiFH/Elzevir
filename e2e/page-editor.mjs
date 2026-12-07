@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The page editor's blocks in a real Chromium (docs/specs/interface/page-builder.md, items
-// 19 to 21, 24 and 25). Expects a running server at ELZEVIR_URL with a staff account
+// 19 to 22, 24 and 25). Expects a running server at ELZEVIR_URL with a staff account
 // ELZEVIR_LOGIN / ELZEVIR_PASSWORD that may edit pages. The script saves a page of three
 // Text blocks, then opens them one at a time, moves one with Alt+↓, drags another by its
-// handle, removes one and takes it back with "Undo", removes another, and saves: the form
+// handle, removes one and takes it back with "Undo", removes another, adds one from the
+// "Add block" menu, and saves: the form
 // must post the blocks in the order shown, numbered again. The live preview beside the
 // blocks follows what is typed, and its theme changes without the staff page's.
 import { chromium } from "playwright";
@@ -114,6 +115,18 @@ try {
   await block(3).locator("button[name=op][value='remove-3']").click();
   assert.equal(await announced().then(() => page.locator(".pb-undo span").textContent()), "Text removed.");
 
+  // "Add block" after the first block opens a menu of the four types; a Text block comes
+  // in second, open, with the focus in its text.
+  const gap = page.locator(".pb-editor > .pb-add").nth(1);
+  await gap.locator("summary").click();
+  assert.equal(await gap.locator("[data-pb-add]").count(), 4);
+  await gap.locator("[data-pb-add=text]").click();
+  assert.equal(await block(2).locator(".pb-edit-toggle").textContent(), "Block 2: Text");
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("name")), "block-2-text");
+  await page.keyboard.type("Added");
+  assert.deepEqual(await texts(), ["block-1-text=Three", "block-2-text=Added", "block-3-text=Two"]);
+  await page.waitForFunction(() => document.querySelector("#pb-announce")?.textContent === "Text added at position 2 of 3.");
+
   // Leaving with changes not saved asks first.
   const asks = await page.evaluate(() => {
     const event = new Event("beforeunload", { cancelable: true });
@@ -126,7 +139,7 @@ try {
   await Promise.all([page.waitForURL(/\/equipe\/conteudo\?/), page.locator(".form-actions button[name=action][value=save]").click()]);
   await page.goto(editUrl);
   await page.waitForSelector(".pb-editor.is-scripted");
-  assert.deepEqual(await texts(), ["block-1-text=Three", "block-2-text=Two"]);
+  assert.deepEqual(await texts(), ["block-1-text=Three", "block-2-text=Added", "block-3-text=Two"]);
 
   assert.deepEqual(errors, [], "no console errors (CSP, missing assets)");
   console.log("e2e: page editor blocks passed");

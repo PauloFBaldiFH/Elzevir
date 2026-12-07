@@ -1,0 +1,30 @@
+# The part c queries of task 9.10c8 (docs/specs/catalog/advanced-search.md, item 62), over
+# the fictional catalog of fictional_c.py. Columns: name, kind, Koha parameters, Elzevir
+# catalog parameters. Kinds: `set` and `order` are Koha OPAC searches (their hits, and
+# for `order` their order); `items` is Koha's item search (`C4::Items::SearchItems`, as
+# `catalogue/itemsearch.pl` calls it) over the branch `FICB`, its column the `items` fields
+# set to 1 or, for `onloan`, not null; `address` is a Koha OPAC search whose Elzevir side is
+# the search its address leads to (step c3), so the fourth column stays empty. ` | ` joins
+# the hits of several Koha searches.
+acquired from	set	limit=branch:FICB&limit=acqdate,ge,st-date-normalized:2010-01-01	q=&acquired_from=2010-01-01
+acquired until	set	limit=branch:FICB&limit=acqdate,le,st-date-normalized:2000-12-31	q=&acquired_to=2000-12-31
+acquired between	set	limit=branch:FICB&limit=acqdate,ge,st-date-normalized:1995-03-10&limit=acqdate,le,st-date-normalized:2005-07-31	q=&acquired_from=1995-03-10&acquired_to=2005-07-31
+acquired on one day	set	limit=branch:FICB&limit=acqdate,ge,st-date-normalized:2005-01-01&limit=acqdate,le,st-date-normalized:2005-01-01	q=&acquired_from=2005-01-01&acquired_to=2005-01-01
+acquired and words	set	q=farol&limit=branch:FICB&limit=acqdate,ge,st-date-normalized:2005-01-01	q=farol&acquired_from=2005-01-01
+acquired order	order	limit=branch:FICB&sort_by=acqdate_asc	q=&sort=acquired
+acquired order descending	order	limit=branch:FICB&sort_by=acqdate_dsc	q=&sort=acquired-desc
+acquired range in order	order	limit=branch:FICB&limit=acqdate,ge,st-date-normalized:2010-01-01&sort_by=acqdate_dsc	q=&acquired_from=2010-01-01&sort=acquired-desc
+call number order	order	limit=branch:FICB&sort_by=call_number_asc	q=&sort=call-number
+call number order descending	order	limit=branch:FICB&sort_by=call_number_dsc	q=&sort=call-number-desc
+on loan	items	onloan	q=&f=item_status:on_loan
+lost	items	itemlost	q=&f=item_status:lost
+damaged	items	damaged	q=&f=item_status:damaged
+withdrawn	items	withdrawn	q=&f=item_status:withdrawn
+not for loan	items	notforloan	q=&f=item_status:not_for_loan
+restricted	items	restricted	q=&f=item_status:restricted
+on loan or lost	items	onloan | itemlost	q=&f=item_status:on_loan&f=item_status:lost
+address title	address	idx=ti&q=farol&sort_by=title_az	
+address author and branch	address	idx=au&q=prado&limit=branch:FICB	
+address phrase and years	address	idx=ti,phr&q=do norte&limit-yr=1960-2010	
+address subject and item type	address	idx=su&q=geografia&limit=mc-itype,phr:FICL&sort_by=pubdate_dsc	
+address two rows	address	idx=kw&q=serra&op=or&idx=kw&q=ilha&limit=branch:FICB	

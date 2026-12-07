@@ -477,6 +477,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::MergeAuthorities(_)) => "catalog.merge_authorities",
             Self::Catalog(CatalogCommand::MarkDistinct(_)) => "catalog.mark_distinct_authorities",
             Self::Catalog(CatalogCommand::DeleteAuthorities(_)) => "catalog.delete_authorities",
+            Self::Catalog(CatalogCommand::LinkToRecords(_)) => "catalog.link_to_authority_records",
             Self::Catalog(CatalogCommand::HubToSeries(_)) => "catalog.hub_to_series",
             Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
             Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",

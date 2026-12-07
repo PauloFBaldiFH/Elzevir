@@ -81,6 +81,19 @@ fn get(address: SocketAddr, path: &str, session: &str) -> String {
     request(address, "GET", path, session, "")
 }
 
+/// The results of `/search?q={query}` once the background indexer has `title`: the server
+/// indexes the records written before it started while it already answers.
+fn searched(address: SocketAddr, query: &str, title: &str) -> String {
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let results = get(address, &format!("/search?q={query}"), "");
+        if results.contains(title) || Instant::now() >= deadline {
+            return results;
+        }
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
 /// A cataloguer, a desk clerk without the cataloguing permission, and two fictional
 /// records: Instance 1, "A fictional novel", and Instance 2, "A fictional atlas".
 fn library(data: &Path) {
@@ -294,7 +307,7 @@ fn a_cover_sent_by_the_library_shows_in_the_opac_and_the_staff_catalog() {
     assert_status(&get(address, "/capa/1/miniatura", ""), 200);
     assert_status(&get(address, "/capa/99", ""), 404);
     // Items 9 and 10: the results show the thumbnail, the record the image.
-    let results = get(address, "/search?q=fictional", "");
+    let results = searched(address, "fictional", "A fictional atlas");
     assert!(images(&results).contains(&"/capa/1/miniatura"), "{results}");
     // Every result draws its cover: the atlas from its title, the novel as the sketch of
     // its own picture, one colour (10, 90, 140 is 1, 5, 8 in four bits), on which the
@@ -471,7 +484,7 @@ fn an_outside_address_loads_from_its_source_until_the_library_removes_it() {
     .unwrap();
     let small = "https://images-na.ssl-images-amazon.com/images/P/8571647593.01.TZZZZZZZ.jpg";
     let medium = "https://images-na.ssl-images-amazon.com/images/P/8571647593.01.MZZZZZZZ.jpg";
-    let results = get(address, "/search?q=atlas", "");
+    let results = searched(address, "atlas", "A fictional atlas");
     assert!(
         results.contains(&format!(
             "src=\"{small}\" alt=\"\" loading=\"lazy\" referrerpolicy=\"no-referrer\" data-cover>"

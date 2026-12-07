@@ -188,6 +188,11 @@ pub struct StaffContentForm<'a> {
     pub blocks: Vec<BlockForm>,
     /// The types "Add block" offers.
     pub block_types: Vec<ContentChoice>,
+    /// The types the editor's "Add block" menu offers, each with what it is for
+    /// (page-builder.md, item 22).
+    pub block_kinds: Vec<BlockKind>,
+    /// One empty block of each type, numbered 0, which the editor's script copies.
+    pub new_blocks: Vec<BlockForm>,
     /// Whether "Convert to blocks" is offered: a page in Markdown (page-builder.md,
     /// item 17).
     pub can_convert: bool,
@@ -272,10 +277,24 @@ pub struct EditorTexts {
     pub removed: String,
     /// A drag handle's name: "Drag {block}".
     pub drag: String,
+    /// An addition announced: "{type} added at position {position} of {count}."
+    pub added: String,
     /// Most blocks of a document.
     pub max: usize,
     /// The block open when the form is drawn, from 1.
     pub open: usize,
+}
+
+/// A block type in the editor's "Add block" menu: its name, which also names its icon
+/// `block-{value}`, and one line on what it is for (page-builder.md, item 22).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BlockKind {
+    /// The type's name in the form, such as `hero`.
+    pub value: &'static str,
+    /// The type's name for people.
+    pub label: String,
+    /// What the type is for, in one line.
+    pub about: String,
 }
 
 /// A page's state in its form (page-builder.md, item 3).

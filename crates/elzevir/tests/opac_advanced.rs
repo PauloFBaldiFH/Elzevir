@@ -449,3 +449,83 @@ fn total_or_zero(page: &str) -> usize {
         0
     }
 }
+
+/// The Instances the API finds for `parameters`, every page read.
+fn api_found(app: &Router, parameters: &str) -> BTreeSet<i64> {
+    let search = address(parameters).replacen("/search?", "/api/v1/search?", 1);
+    let mut found = BTreeSet::new();
+    for page in 1.. {
+        let body: serde_json::Value =
+            serde_json::from_str(&get(app, &format!("{search}&page={page}"))).unwrap();
+        found.extend(
+            body.get("results")
+                .and_then(serde_json::Value::as_array)
+                .unwrap()
+                .iter()
+                .map(|result| result.get("instance").unwrap().as_i64().unwrap()),
+        );
+        if body.get("has_next") != Some(&serde_json::Value::Bool(true)) {
+            break;
+        }
+    }
+    found
+}
+
+#[test]
+fn the_api_reads_the_advanced_parameters_as_the_opac_does() {
+    let (_dir, app) = opac();
+    // Rows, modes, operators, filters, years: the same Instances as Koha.
+    for name in [
+        "title or title",
+        "three rows",
+        "author and language",
+        "keyword and years",
+        "title years language",
+        "years alone",
+        "two languages",
+        "two words",
+    ] {
+        assert_eq!(api_found(&app, query(name)), recorded(name), "{name}");
+    }
+    // The order is the OPAC's: title order lists the same first page in the same order.
+    let ordered = format!("{}&sort=title", query("two languages"));
+    let api: serde_json::Value = serde_json::from_str(&get(
+        &app,
+        &address(&ordered).replacen("/search?", "/api/v1/search?", 1),
+    ))
+    .unwrap();
+    let titles: Vec<&str> = api
+        .get("results")
+        .and_then(serde_json::Value::as_array)
+        .unwrap()
+        .iter()
+        .map(|result| result.get("title").unwrap().as_str().unwrap())
+        .collect();
+    let page = get(&app, &address(&ordered));
+    let shown: Vec<&str> = page
+        .split("class=\"result-title\" href=\"/record/")
+        .skip(1)
+        .map(|rest| {
+            rest.split_once("\">")
+                .unwrap()
+                .1
+                .split("</a>")
+                .next()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(titles.len(), 20);
+    assert_eq!(titles, shown);
+    // Staff-only filters, fields and orders are ignored, as on the OPAC.
+    let plain = api_found(&app, query("title"));
+    assert_eq!(plain, recorded("title"));
+    for staff in [
+        "&f=item_status%3Alost",
+        "&acquired_from=2030-01-01",
+        "&sort=call-number",
+    ] {
+        let parameters = format!("{}{staff}", query("title"));
+        assert_eq!(api_found(&app, &parameters), plain, "{staff}");
+    }
+    assert!(!api_found(&app, "q=5&in=record").contains(&5));
+}
