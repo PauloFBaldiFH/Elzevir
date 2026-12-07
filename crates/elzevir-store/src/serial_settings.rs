@@ -454,14 +454,7 @@ fn read_patterns(connection: &Connection) -> rusqlite::Result<Vec<Pattern>> {
             |(id, factory, name, description, row_state, formula, row_version)| {
                 let factory = factory.as_deref().and_then(FactoryPattern::from_key);
                 let own_formula = formula.is_some();
-                let formula = formula
-                    .or_else(|| factory.map(|factory| factory.formula().to_owned()))
-                    .ok_or_else(|| invalid(5, "serial_patterns"))?;
-                // A stored pattern was checked when it was saved, or repaired by the switch;
-                // reading it back keeps an unknown word in braces as text (spec, item 24).
-                let counters = counters(connection, id)?;
-                let pattern = NumberingPattern::new(&formula, counters.clone())
-                    .unwrap_or_else(|_| stored_pattern(&formula, counters));
+                let pattern = pattern_of(connection, id, factory, formula)?;
                 Ok(Pattern {
                     id: PatternId(id),
                     factory,
@@ -475,6 +468,42 @@ fn read_patterns(connection: &Connection) -> rusqlite::Result<Vec<Pattern>> {
             },
         )
         .collect()
+}
+
+/// The numbering pattern of row `id`, from its own formula or its factory's.
+fn pattern_of(
+    connection: &Connection,
+    id: i64,
+    factory: Option<FactoryPattern>,
+    formula: Option<String>,
+) -> rusqlite::Result<NumberingPattern> {
+    let formula = formula
+        .or_else(|| factory.map(|factory| factory.formula().to_owned()))
+        .ok_or_else(|| invalid(5, "serial_patterns"))?;
+    // A stored pattern was checked when it was saved, or repaired by the switch; reading
+    // it back keeps an unknown word in braces as text (spec, item 24).
+    let counters = counters(connection, id)?;
+    Ok(NumberingPattern::new(&formula, counters.clone())
+        .unwrap_or_else(|_| stored_pattern(&formula, counters)))
+}
+
+/// The numbering pattern `id`, if it exists.
+pub(crate) fn numbering_pattern(
+    connection: &Connection,
+    id: PatternId,
+) -> rusqlite::Result<Option<NumberingPattern>> {
+    let row: Option<(Option<String>, Option<String>)> = connection
+        .query_row(
+            "SELECT factory, formula FROM serial_patterns WHERE id = ?1",
+            [id.0],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()?;
+    row.map(|(factory, formula)| {
+        let factory = factory.as_deref().and_then(FactoryPattern::from_key);
+        pattern_of(connection, id.0, factory, formula)
+    })
+    .transpose()
 }
 
 /// A stored pattern that item 10 would refuse, kept as the switch repaired it.

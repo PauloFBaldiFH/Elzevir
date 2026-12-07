@@ -17,6 +17,7 @@ use crate::contents::{ContentCommand, ContentOutput, ContentRefusal};
 use crate::covers::{CoverCommand, CoverOutput, CoverRefusal};
 use crate::patrons::{CategoryChange, PatronCommand, PatronOutput, PatronRefusal};
 use crate::purchase_suggestions::{SuggestionCommand, SuggestionOutput, SuggestionRefusal};
+use crate::serial_issues::{IssueCommand, IssueOutput, IssueRefusal};
 use crate::serials::{SerialCommand, SerialOutput, SerialRefusal};
 use crate::staff::{Permission, StaffId};
 use crate::staff_profiles::{ProfileCommand, ProfileOutput, ProfileRefusal};
@@ -72,6 +73,9 @@ pub enum WriteCommand {
     PurchaseSuggestions(SuggestionCommand),
     /// Creates, edits or deletes a serial subscription (docs/specs/serials/subscriptions.md).
     Subscriptions(SubscriptionCommand),
+    /// Changes, adds, deletes or generates a subscription's issues
+    /// (docs/specs/serials/receiving.md).
+    Issues(IssueCommand),
     /// Adds, edits or deletes a currency (docs/specs/acquisitions/budgets.md).
     Currencies(crate::currencies::CurrencyCommand),
     /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
@@ -204,6 +208,8 @@ pub enum WriteOutput {
     Budgets(crate::budgets::BudgetOutput),
     /// A subscription command succeeded.
     Subscriptions(SubscriptionOutput),
+    /// An issue command succeeded.
+    Issues(IssueOutput),
     /// A purchase suggestion command succeeded.
     PurchaseSuggestions(SuggestionOutput),
     /// The accounts whose permissions a profile change replaced.
@@ -282,6 +288,9 @@ pub enum WriteRefusal {
     /// A subscription command was refused.
     #[error(transparent)]
     Subscriptions(#[from] SubscriptionRefusal),
+    /// An issue command was refused.
+    #[error(transparent)]
+    Issues(#[from] IssueRefusal),
     /// A purchase suggestion command was refused.
     #[error(transparent)]
     PurchaseSuggestions(#[from] SuggestionRefusal),
@@ -297,6 +306,15 @@ const fn category_kind(change: &CategoryChange) -> &'static str {
         CategoryChange::Update { .. } => "patrons.update_category",
         CategoryChange::Delete(_) => "patrons.delete_category",
         CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
+    }
+}
+
+/// The audit name of a change of additional patron fields.
+const fn field_kind(change: &crate::patron_fields::FieldChange) -> &'static str {
+    match change {
+        crate::patron_fields::FieldChange::Create(_) => "patrons.create_field",
+        crate::patron_fields::FieldChange::Update { .. } => "patrons.update_field",
+        crate::patron_fields::FieldChange::Delete(_) => "patrons.delete_field",
     }
 }
 
@@ -500,11 +518,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
             Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",
             Self::Patrons(PatronCommand::ChangeCategory(change)) => category_kind(change),
-            Self::Patrons(PatronCommand::ChangeField(change)) => match **change {
-                crate::patron_fields::FieldChange::Create(_) => "patrons.create_field",
-                crate::patron_fields::FieldChange::Update { .. } => "patrons.update_field",
-                crate::patron_fields::FieldChange::Delete(_) => "patrons.delete_field",
-            },
+            Self::Patrons(PatronCommand::ChangeField(change)) => field_kind(change),
             Self::Patrons(PatronCommand::Add(_)) => "patrons.add",
             Self::Patrons(PatronCommand::Update(_)) => "patrons.update",
             Self::Patrons(PatronCommand::View(_)) => "patrons.view",
@@ -549,6 +563,7 @@ impl WriteCommand {
             Self::Currencies(command) => command.kind(),
             Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
+            Self::Issues(command) => command.kind(),
             Self::PurchaseSuggestions(command) => command.kind(),
         }
     }
@@ -613,6 +628,8 @@ impl WriteCommand {
             Self::Subscriptions(SubscriptionCommand::Delete { .. }) => {
                 Permission::DeleteSubscriptions
             }
+            // Koha: `serials.receive_serials` (receiving.md, item 21).
+            Self::Issues(_) => Permission::ReceiveIssues,
             // Koha: the `suggestions` module; a reader's own suggestion on the OPAC comes
             // with no staff account and passes (suggestions.md, item 23).
             Self::PurchaseSuggestions(_) => Permission::PurchaseSuggestions,

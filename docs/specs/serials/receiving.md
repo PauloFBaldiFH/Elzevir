@@ -2,7 +2,7 @@
 
 > Status: task 10.3 ([doc 03](../../architecture/03-reconstruction-strategy.md), Phase 10), approved by Paulo on 2026-12-06 (PR #536). Koha 26.05.05: `C4::Serials::ModSerialStatus`, `_handle_seqno`, `NewIssue`, `DelIssue`, `AddItem2Serial`, `GetPreviousSerialid`, `GetNextExpected`, `serials/serials-edit.pl` (with its template's status list and Item prefill), `serials/serials-collection.pl` (`cud-gennext`, `cud-delete_confirmed`), `t/Serials/ModSerialStatus.t`, `t/db_dependent/Serials.t`, and the `serial`, `serialitems` and `subscriptionhistory` tables.
 >
-> Delivered in parts: 10.3a the rules (items 1 to 21, in `elzevir-domain`), 10.3b storage and the commands, 10.3c the staff screens, 10.3d the Items an arrived issue adds, and 10.3e the Koha switch of issues, their Items and the received and missing lists, with the oracle proof of a year of receiving.
+> Delivered in parts: 10.3a the rules (items 1 to 21, in `elzevir-domain`), 10.3b storage and the commands (b1 changing and adding issues, b2 deleting and generating them), 10.3c the staff screens, 10.3d the Items an arrived issue adds, and 10.3e the Koha switch of issues, their Items and the received and missing lists, with the oracle proof of a year of receiving.
 
 A subscription's issues are the numbers it expects, receives or misses. Each subscription has at most one **expected** issue ([subscriptions](subscriptions.md), item 13); receiving changes the state of issues, and when the expected one leaves that state, the next one is predicted ([prediction](prediction.md), item 12). Issues belong to the subscription, a record of the library, as Koha's `serial` rows do; an issue that adds Items gives them its numbering as `bf:enumerationAndChronology` (10.3d), which is how the catalog describes it.
 
@@ -38,17 +38,18 @@ A subscription's issues are the numbers it expects, receives or misses. Each sub
    1. the number is empty or longer than 255 characters;
    2. the "published on" text is longer than 255 characters, or the note longer than 2,000;
    3. the expected issue leaves that state without a published date while the frequency predicts dates: the next date is counted from it (item 8);
-   4. the issue changed meanwhile (its version, as every edit in Elzevir).
+   4. the issue changed meanwhile (its version, as every edit in Elzevir);
+   5. an issue would become expected while another one is, counting the next expected issue an earlier issue of the same change creates (item 8): a subscription has at most one expected issue ([subscriptions](subscriptions.md), item 13).
 
-   Koha checks none of these; empty numbers and dates are stored and the next issue is then predicted without a date. Elzevir refuses them so that prediction cannot stop silently.
+   The change is also refused when it lists no issue, lists one twice, names an issue of another subscription, or skips more than 99 issues. Koha checks none of these; empty numbers and dates are stored and the next issue is then predicted without a date, and a second expected issue is kept. Elzevir refuses them so that prediction cannot stop silently. Nothing of a refused change is written.
 6. The issues of one change are applied in the order staff listed them, as Koha's form posts them, so that a change that receives the expected issue and also edits the issue it creates behaves as two changes in a row.
 
 ## 3. What a change does
 
-7. A change to any state other than delete writes the issue's number, dates, "published on" text, state and note, and then updates the received and missing lists (items 9 and 11).
+7. A change to any state other than delete writes the issue's number as typed, dates, "published on" text, state and note, and then updates the received and missing lists (items 9 and 11). The lists are kept from the first change on; a subscription without them reads them as empty.
 8. When the issue was the expected one, leaves that state and no other issue is expected, the next expected issue is created (Koha: the end of `ModSerialStatus`):
    1. its **date** is the next date after the issue's *new* published date, which issue of its unit it is moving too ([prediction](prediction.md), items 8 to 10); an irregular frequency gives none;
-   2. its **number** moves the subscription's counters from where they stand, not from the number staff typed: one step, plus one for each irregular position skipped ([prediction](prediction.md), items 11 and 12), plus the skipped issues of item 10; the subscription keeps the counters' new values;
+   2. its **number** moves the subscription's counters from where they stand, not from the number staff typed: one step, plus one for each irregular position skipped ([prediction](prediction.md), items 11 and 12), plus the skipped issues of item 10; the subscription keeps the counters' new values, and its version moves, so that a subscription form read before cannot put the old values back;
    3. its planned date is its published date;
    4. its note is the changed issue's note when the library carries notes over (Koha: `PreserveSerialNotes`, item 20), and empty otherwise;
    5. its "published on" text is filled as item 18 says.
@@ -84,7 +85,7 @@ A subscription's issues are the numbers it expects, receives or misses. Each sub
 ## 8. Settings
 
 20. Two settings of the library's serials (`[serials]` in `elzevir.toml`, from Koha's preferences by the switch): `carry_notes` (Koha: `PreserveSerialNotes`, on by default, as Koha's default) and `previous_issue_loanable` (Koha: `makePreviousSerialAvailable`, off by default, item 23).
-21. A new permission, **receive issues** (Koha: `serials.receive_serials`), allows every change of items 4 to 17; staff with the subscription permissions alone may only see the issues. Every change goes through the writer and the audit log, which names the subscription and the issues, never patron data.
+21. A new permission, **receive issues** (Koha: `serials.receive_serials`), allows every change of items 4 to 17; staff with the subscription permissions alone may only see the issues. The migration that adds it gives it to the staff accounts and profiles that may edit subscriptions, and the Koha switch gives it to holders of `receive_serials`. Every change goes through the writer and the audit log, which names the subscription and the issues, never patron data.
 
 ## 9. Items of arrived issues (10.3d)
 

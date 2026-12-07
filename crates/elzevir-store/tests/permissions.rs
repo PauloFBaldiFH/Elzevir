@@ -21,6 +21,7 @@ use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::holds::HoldCancellation;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
+use elzevir_app::serial_issues::IssueCommand;
 use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
@@ -31,6 +32,7 @@ use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
+use elzevir_domain::serial::receiving::{IssueEdit, IssueState};
 use elzevir_domain::serial::subscription::Terms;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
 
@@ -147,6 +149,7 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
                 row_version: 1,
             })
         }
+        Permission::ReceiveIssues => issue_command(),
         Permission::PurchaseSuggestions => {
             WriteCommand::PurchaseSuggestions(SuggestionCommand::Delete {
                 id: SuggestionId(1),
@@ -167,6 +170,21 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
             panic!("these permissions guard reads, tested with the report studio")
         }
     }
+}
+
+/// An issue that the store refuses for its unknown subscription, after the permission.
+fn issue_command() -> WriteCommand {
+    WriteCommand::Issues(IssueCommand::Add {
+        subscription: SubscriptionId(1),
+        edit: IssueEdit {
+            number: "1".to_owned(),
+            planned: None,
+            published: None,
+            published_on: None,
+            note: None,
+            state: IssueState::Arrived,
+        },
+    })
 }
 
 /// A subscription that the store refuses for its unknown title, after the permission.
@@ -224,6 +242,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::CreateSubscriptions,
         Permission::EditSubscriptions,
         Permission::DeleteSubscriptions,
+        Permission::ReceiveIssues,
         Permission::PurchaseSuggestions,
         Permission::Currencies,
         Permission::Budgets,
