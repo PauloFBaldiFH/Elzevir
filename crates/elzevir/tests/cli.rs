@@ -377,9 +377,14 @@ fn koha_preferences_become_an_elzevir_toml() {
 
 /// A record of the synthetic catalog, as `biblio_metadata.metadata` keeps it.
 fn marcxml(biblionumber: u32, title: &str) -> String {
+    marcxml_with(biblionumber, title, "")
+}
+
+/// A record with `fields` before its title.
+fn marcxml_with(biblionumber: u32, title: &str, fields: &str) -> String {
     format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\\n<record xmlns=\"http://www.loc.gov/MARC21/slim\">\
-         <leader>00000nam a2200000 a 4500</leader>\
+         <leader>00000nam a2200000 a 4500</leader>{fields}\
          <datafield tag=\"245\" ind1=\"0\" ind2=\"0\"><subfield code=\"a\">{title}</subfield></datafield>\
          <datafield tag=\"999\" ind1=\" \" ind2=\" \"><subfield code=\"c\">{biblionumber}</subfield>\
          <subfield code=\"d\">{biblionumber}</subfield></datafield></record>"
@@ -420,6 +425,10 @@ const SEARCH_FILTERS: &str = "CREATE TABLE `search_filters` (`search_filter_id` 
 const AUTHORITY_ONE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nz  a2200000n  4500</leader>\
     <controlfield tag=\"001\">1</controlfield><datafield tag=\"100\" ind1=\"1\" ind2=\" \">\
     <subfield code=\"a\">Ferraz, Clara</subfield></datafield></record>";
+/// The headings of a record of the dump that name authority records by `$9`.
+const LINKED_HEADINGS: &str = "<datafield tag=\"100\" ind1=\"1\" ind2=\" \"><subfield code=\"a\">Ferraz, Clara,</subfield>\
+    <subfield code=\"9\">1</subfield></datafield><datafield tag=\"700\" ind1=\"1\" ind2=\" \">\
+    <subfield code=\"a\">Lobo, Inês</subfield><subfield code=\"e\">ilustradora</subfield><subfield code=\"9\">77</subfield></datafield>";
 /// A second one, whose `500` names the first by `$9` (item 38).
 const AUTHORITY_THREE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nz  a2200000n  4500</leader>\
     <controlfield tag=\"001\">3</controlfield><datafield tag=\"100\" ind1=\"1\" ind2=\" \">\
@@ -503,7 +512,9 @@ fn switch_dump() -> (String, String) {
                  (4,'CTR',31,4,2026,0,'Nunca','');\n\
                  {SEARCH_FILTERS}\
                  -- Dump completed",
-                marcxml(10, "Memórias de um sargento de milícias"),
+                // Its author names authority 1 by `$9`, and its illustrator a record that
+                // did not come (authority-merge.md, items 39 and 40).
+                marcxml_with(10, "Memórias de um sargento de milícias", LINKED_HEADINGS),
                 marcxml(11, "O cortiço"),
                 marcxml(12, "Dom Casmurro"),
                 a1 = AUTHORITY_ONE,
@@ -638,6 +649,34 @@ fn saved_search_after_the_switch(dir: &Path) {
     drop(store);
 }
 
+/// The author is the authority record's agent, its heading the record's; the
+/// illustrator stays a typed heading (authority-merge.md, items 39 to 41).
+fn linked_headings_after_the_switch(data: &str) {
+    let database = rusqlite::Connection::open(Path::new(data).join("elzevir.db")).unwrap();
+    let linked: (i64, i64) = database
+        .query_row(
+            "SELECT count(*) FILTER (WHERE n.id IS NOT NULL AND a.heading='Ferraz, Clara'), \
+             count(*) FILTER (WHERE n.id IS NULL AND a.heading='Lobo, Inês') \
+             FROM contributions c JOIN agents a ON a.id=c.agent_id \
+             LEFT JOIN authority_nodes n ON n.agent_id=a.id",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(linked, (1, 1));
+    // The source keeps the field as Koha had it: `$9` and no `$0`.
+    let kept: (i64, i64) = database
+        .query_row(
+            "SELECT count(*) FILTER (WHERE instr(record, X'1F39311E')), \
+             count(*) FILTER (WHERE instr(record, CAST('(Koha)1' AS BLOB))) FROM source_records",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .unwrap();
+    assert_eq!(kept, (1, 0));
+    drop(database);
+}
+
 #[test]
 fn a_koha_dump_switches_to_elzevir_in_one_command() {
     // docs/specs/migration/koha-cutover.md.
@@ -665,6 +704,9 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         "Items: 4 stored, 0 refused",
         "authority records: 2 brought, 1 left out, 1 see-also links, 0 see-also fields without a record, 0 identifiers already claimed",
         "  authid 2: no MARCXML",
+        "authority links by $9: 1 fields in 1 records, 0 written otherwise in the record; not followed: \
+         1 naming no authority record, 0 of another class or kind, 0 with other subdivisions, \
+         0 naming a name-title, 0 with two $9",
         "loans: 2 migrated, 4 left out",
         "loans and holds already migrated: 0",
         "search index: 2 documents",
@@ -684,6 +726,7 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
             "{step} not in\n{report}"
         );
     }
+    linked_headings_after_the_switch(&data);
     for private in ["Silva", "A0001", "Acácias", "ana@example.org", "alert(1)"] {
         assert!(!report.contains(private), "{private} in the report");
     }

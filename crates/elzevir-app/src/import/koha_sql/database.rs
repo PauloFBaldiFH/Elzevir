@@ -8,6 +8,7 @@ use std::io::BufRead;
 use elzevir_marc::{Field, Tag};
 
 use crate::import::authority::koha::{self, KohaAuthorityRow};
+use crate::import::authority::koha_headings::{Followed, KohaHeadings};
 use crate::import::independent::source_digest;
 
 use super::{
@@ -79,6 +80,21 @@ impl DatabaseCatalog {
             }
         }
         codes
+    }
+
+    /// What following `$9` to the authority records `headings` would do to the readable
+    /// records' fields, and in how many records it links one (authority-merge.md, item 44).
+    #[must_use]
+    pub fn follow_headings(&self, headings: &KohaHeadings) -> (Followed, usize) {
+        let mut total = Followed::default();
+        let mut records = 0;
+        for record in &self.records {
+            let mut copy = record.record.clone();
+            let followed = headings.follow(&mut copy);
+            records += usize::from(followed.linked > 0);
+            total.add(&followed);
+        }
+        (total, records)
     }
 
     /// SQL keys of the readable records in writer order, for the cutover receipt.

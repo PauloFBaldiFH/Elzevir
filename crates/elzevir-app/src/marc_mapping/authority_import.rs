@@ -38,6 +38,24 @@ fn form(tag: [u8; 3], field: DataField<'_>) -> Result<NewSubject, &'static str> 
     subject_of([b'6', tag[1], tag[2]], field).ok_or("empty authority form")
 }
 
+/// The heading a bibliographic `1XX`, `6XX` or `7XX` field names, as the subject its tag's
+/// last two digits make (`100` as `600`), to compare it with an authority record's
+/// authorized form (authority-merge.md, item 40).
+pub(crate) fn heading_form(
+    tag: [u8; 3],
+    indicators: [u8; 2],
+    subfields: &[elzevir_marc::Subfield],
+) -> Option<NewSubject> {
+    form(
+        tag,
+        DataField {
+            indicators,
+            subfields,
+        },
+    )
+    .ok()
+}
+
 fn reference(heading: NewSubject, position: usize, needs_review: bool) -> Reference {
     let target = match heading.identifiers.as_slice() {
         [id] if id.kind == AuthorityLinkKind::AuthorityRecord => id

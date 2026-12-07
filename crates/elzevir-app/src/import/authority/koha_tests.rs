@@ -170,3 +170,15 @@ fn an_identifier_names_one_record() {
     assert_eq!(plan.identifiers_left, 1);
     assert_eq!(plan.keys().keys().copied().collect::<Vec<_>>(), [1, 2]);
 }
+
+#[test]
+fn a_leader_koha_left_without_lengths_is_read() {
+    // As Koha's AddAuthority writes a record without a leader, and the copy's one row has.
+    let stored = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<record\n    xmlns=\"http://www.loc.gov/MARC21/slim\">\n\
+        <leader>     nz  a22     o  4500</leader>\n  <controlfield tag=\"001\">4</controlfield>\n\
+        <datafield tag=\"100\" ind1=\"1\" ind2=\" \"><subfield code=\"a\">Valente, Ana,</subfield></datafield>\n</record>\n";
+    let plan = koha_authorities(&[row(4, stored.as_bytes().to_vec())], None);
+    assert!(plan.left.is_empty(), "{:?}", plan.left);
+    // The evidence keeps the row as Koha stored it.
+    assert_eq!(plan.units[0].original, stored.as_bytes());
+}
