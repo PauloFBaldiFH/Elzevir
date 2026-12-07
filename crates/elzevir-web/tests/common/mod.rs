@@ -247,11 +247,18 @@ impl SearchIndex for Index {
 
     fn search(
         &self,
-        _: &elzevir_app::search::SearchQuery<'_>,
+        asked: &elzevir_app::search::SearchQuery<'_>,
         _: SearchScope,
         offset: usize,
         limit: usize,
     ) -> Result<SearchResults, SearchError> {
+        // A misspelt word finds nothing; its spelling suggestion is below.
+        if asked.text.contains("vemto") {
+            return Ok(SearchResults {
+                total: 0,
+                hits: Vec::new(),
+            });
+        }
         Ok(SearchResults {
             total: self.0.len(),
             hits: self.0.iter().skip(offset).take(limit).cloned().collect(),
@@ -279,6 +286,14 @@ impl SearchIndex for Index {
             previous: Some("machado de assis".to_owned()),
             next: Some("maciel".to_owned()),
         })
+    }
+
+    fn nearest_word(
+        &self,
+        _: elzevir_app::field_search::SearchField,
+        word: &str,
+    ) -> Result<Option<String>, SearchError> {
+        Ok((word == "vemto").then(|| "vento".to_owned()))
     }
 
     fn facets(

@@ -224,6 +224,16 @@ Evidence for step c5 (items 58 and 59):
 
 60. When a search with words finds no family, the list says "Did you mean …?" with a corrected search. Each word that the index does not hold is replaced by the index word within the approximate mode's distance (item 42) that most Instances carry. The suggestion shows only when the corrected search finds something. This works in the staff listing and the OPAC, and in each row's field. Koha's `OPACdidyoumean` suggests authorities, not spellings, so this is new (search is a room-for-improvement area).
 
+The index keeps each word of each searched field folded, as the exact mode folds it, with the lower-case form records write it in, so the suggestion keeps accents ("educasao" becomes "educação"). A word the field holds in any case or accent is kept, as are words of three letters or fewer, words with digits, and the rows in the approximate, exact or browse mode or on a field of codes. Of the words within reach, the one most records hold wins, then the first in alphabetical order. The suggestion keeps the filters, ranges and order in force.
+
+Evidence for step c6 (item 60):
+
+- `elzevir-search` (unit, `spelling`): a word the field does not hold becomes the nearest one most records hold, in its written form; a held word in any case or accent stays; each field has its own words and the search box all of them; short words, words with digits, code fields and words out of reach stay.
+- `elzevir-app` (unit, `spelling`): each row's unknown words are replaced in its own field; nothing is offered when no word changed or the corrected search finds nothing; approximate, exact, browse and code rows keep their text.
+- `elzevir-web` (`tests/staff_catalog.rs`): the staff listing offers the corrected search, filters kept, and offers nothing when the search finds something. A search that finds nothing says so: the Portuguese plural rule puts 0 with 1, so the count and the strip's families had read "Um registro encontrado" and "Uma família" for none.
+- Screenshots (fictional catalog, pt-BR, desktop light and dark and a phone): `elzevir-advanced-search/c6/` in the project files.
+- `elzevir` (`tests/opac_advanced.rs`, fictional catalog of step a4): a typing error in the box and one in an author row are corrected, each corrected search finds records, and a search with nothing near or with results offers nothing.
+
 #### The API (step c7)
 
 61. `GET /api/v1/search` accepts the OPAC's advanced parameters (rows, modes, operators, filters, years, order), with the same limits and the same answer, and the OpenAPI contract in [api](../opac/api.md) names them. The API never accepts a staff-only field, filter or order.

@@ -2597,3 +2597,7 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .browse-count { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .9rem; }
 .browse-pages { display: flex; justify-content: space-between; padding: var(--elzevir-space) 0; }
 .browse-pages a[rel="next"] { margin-left: auto; }
+
+/* "Did you mean …?" under a search that found nothing (advanced-search.md, item 60). */
+.did-you-mean { margin: .5rem 0 var(--elzevir-space); }
+.did-you-mean a { font-weight: 600; }

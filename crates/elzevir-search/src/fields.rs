@@ -286,7 +286,7 @@ impl TantivyIndex {
 }
 
 /// `word` lower-cased and without accents, as the index keeps its words before the stem.
-fn fold(word: &str) -> String {
+pub(crate) fn fold(word: &str) -> String {
     let mut analyzer = TextAnalyzer::builder(SimpleTokenizer::default())
         .filter(LowerCaser)
         .filter(AsciiFoldingFilter)
@@ -302,7 +302,7 @@ fn fold(word: &str) -> String {
 /// How many typing errors a word of the "Approximate" mode allows (item 43): none up to
 /// three letters, one up to seven, two from eight, so a short word does not match every
 /// other short word.
-fn typing_errors(word: &str) -> u8 {
+pub(crate) fn typing_errors(word: &str) -> u8 {
     match word.chars().count() {
         0..=3 => 0,
         4..=7 => 1,
@@ -312,7 +312,7 @@ fn typing_errors(word: &str) -> u8 {
 
 /// The name a row field's whole values carry in the exact key, if the field has them
 /// (docs/specs/catalog/advanced-search.md, item 42).
-const fn exact_name(field: SearchField) -> Option<&'static str> {
+pub(crate) const fn exact_name(field: SearchField) -> Option<&'static str> {
     match field {
         SearchField::Title => Some("title"),
         SearchField::Contributor => Some("author"),
@@ -370,7 +370,7 @@ pub(crate) const BROWSE_SEPARATOR: char = '\u{1f}';
 
 /// Each title, name, subject, series, publisher and place of a document with the name its
 /// field carries in the exact keys.
-fn named_values(source: &SearchDocument) -> Vec<(&'static str, &String)> {
+pub(crate) fn named_values(source: &SearchDocument) -> Vec<(&'static str, &String)> {
     let mut named: Vec<(&'static str, &String)> =
         vec![("title", &source.title), ("title", &source.work_title)];
     let lists: [(&'static str, &Vec<String>); 8] = [

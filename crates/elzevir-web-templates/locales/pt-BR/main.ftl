@@ -1934,6 +1934,7 @@ staff-catalog-next = Mais registros
 staff-catalog-empty = Nada para mostrar.
 facet-strip-label = Filtrar a listagem
 facet-families = { $count ->
+    [0] Nenhuma família
     [one] Uma família
    *[other] { $count } famílias
 }
@@ -2112,6 +2113,7 @@ browse-none = Nenhum cabeçalho daqui em diante.
 browse-pages = Páginas de cabeçalhos
 browse-previous = Anteriores
 browse-next = Próximos
+did-you-mean = Você quis dizer:
 search-op-and = e
 search-op-or = ou
 search-op-not = exceto
@@ -2129,6 +2131,7 @@ sort-call-number-desc = Número de chamada (inversa)
 sort-acquired = Aquisição mais antiga
 sort-acquired-desc = Aquisição mais recente
 staff-catalog-count = { $count ->
+    [0] Nenhum registro encontrado
     [one] Um registro encontrado
    *[other] { $count } registros encontrados
 }
