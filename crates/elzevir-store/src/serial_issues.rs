@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::serial_issues::{
-    Issue, IssueChange, IssueCommand, IssueId, IssueOutput, IssueReasons, IssueRefusal,
-    IssuesError, SerialIssues,
+    Issue, IssueAction, IssueChange, IssueCommand, IssueId, IssueOutput, IssueRead, IssueReasons,
+    IssueRefusal, IssuesError, SerialIssues,
 };
 use elzevir_app::staff::StaffId;
 use elzevir_app::subscriptions::SubscriptionId;
@@ -15,8 +15,10 @@ use elzevir_domain::serial::frequency::{Count, FrequencyRule};
 use elzevir_domain::serial::numbering::NumberingPattern;
 use elzevir_domain::serial::prediction::Schedule;
 use elzevir_domain::serial::receiving::{
-    HistoryLists, IssueEdit, IssueState, MAX_SKIPPED, Standing, makes_next, next_expected,
+    ChangeRefusal, HistoryLists, IssueEdit, IssueState, MAX_SKIPPED, Standing, makes_next,
+    next_expected,
 };
+use elzevir_domain::serial::subscription::MAX_NOTE_CHARS;
 use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
@@ -59,6 +61,38 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
                 id: receiving.add(edit)?,
             }
         }
+        IssueCommand::Delete {
+            subscription,
+            issues,
+            numbering,
+        } => {
+            let receiving = Receiving::open(connection, *subscription)?;
+            IssueOutput::Deleted {
+                next: receiving.delete(issues, numbering)?,
+            }
+        }
+        IssueCommand::Generate {
+            subscription,
+            generate,
+            skipped,
+            carry_notes,
+            today,
+            planned_today,
+            numbering,
+        } => {
+            let receiving = Receiving::open(connection, *subscription)?;
+            let run = GenerateRun {
+                generate: *generate,
+                skipped: *skipped,
+                carry_notes: *carry_notes,
+                today: *today,
+                planned_today: *planned_today,
+                numbering,
+            };
+            IssueOutput::Generated {
+                next: receiving.generate(&run)?,
+            }
+        }
     };
     Ok(WriteOutput::Issues(output))
 }
@@ -69,6 +103,7 @@ struct Receiving<'c> {
     id: SubscriptionId,
     schedule: Schedule,
     pattern: NumberingPattern,
+    end_date: Option<Date>,
 }
 
 /// An issue's state and version as stored.
@@ -99,6 +134,7 @@ impl<'c> Receiving<'c> {
             id,
             schedule: draft.terms.schedule(rule),
             pattern,
+            end_date: subscription.end_date,
         })
     }
 
@@ -140,37 +176,30 @@ impl<'c> Receiving<'c> {
     /// is the subscription's, unchanged and listed once, one issue at most is expected,
     /// and every edit the domain refuses is reported at once.
     fn check(&self, changes: &[IssueChange], skipped: u8) -> Result<Vec<Current>, Failed> {
-        if changes.is_empty() {
-            return Err(refused(IssueRefusal::Empty));
-        }
         if skipped > MAX_SKIPPED {
             return Err(refused(IssueRefusal::TooManySkipped));
         }
-        let mut seen = BTreeSet::new();
-        let mut currents = Vec::with_capacity(changes.len());
-        for change in changes {
-            if !seen.insert(change.issue) {
-                return Err(refused(IssueRefusal::Repeated(change.issue)));
-            }
-            let current = self.current(change.issue)?;
-            if current.row_version != change.row_version {
-                return Err(refused(IssueRefusal::Stale(change.issue)));
-            }
-            currents.push(current);
-        }
+        let read = changes.iter().map(|change| IssueRead {
+            issue: change.issue,
+            row_version: change.row_version,
+        });
+        let currents = self.currents(read)?;
         // An expected issue that leaves that state is always replaced by the next one,
         // so once one exists, another issue may not become expected later in the change.
         let mut expected = self.expected_exists()?;
         let mut invalid = Vec::new();
         for (change, current) in changes.iter().zip(&currents) {
-            let becomes_expected = change.edit.state == IssueState::Expected;
+            let becomes_expected = matches!(
+                &change.action,
+                IssueAction::Edit(edit) if edit.state == IssueState::Expected
+            );
             if current.state != IssueState::Expected && becomes_expected {
                 if expected {
                     return Err(refused(IssueRefusal::AnotherExpected(Some(change.issue))));
                 }
                 expected = true;
             }
-            let reasons = change.edit.refusals(current.state, self.dated());
+            let reasons = self.refusals(&change.action, current.state);
             if !reasons.is_empty() {
                 invalid.push(IssueReasons {
                     issue: Some(change.issue),
@@ -182,6 +211,52 @@ impl<'c> Receiving<'c> {
             Ok(currents)
         } else {
             Err(refused(IssueRefusal::Invalid(invalid)))
+        }
+    }
+
+    /// The issues listed, refused when one is not the subscription's, changed since it
+    /// was read or listed twice, or when none is listed.
+    fn currents(&self, read: impl Iterator<Item = IssueRead>) -> Result<Vec<Current>, Failed> {
+        let mut seen = BTreeSet::new();
+        let mut currents = Vec::new();
+        for IssueRead { issue, row_version } in read {
+            if !seen.insert(issue) {
+                return Err(refused(IssueRefusal::Repeated(issue)));
+            }
+            let current = self.current(issue)?;
+            if current.row_version != row_version {
+                return Err(refused(IssueRefusal::Stale(issue)));
+            }
+            currents.push(current);
+        }
+        if currents.is_empty() {
+            return Err(refused(IssueRefusal::Empty));
+        }
+        Ok(currents)
+    }
+
+    /// Why the domain refuses `action` on an issue now in `current` (item 5): a deleted
+    /// expected issue needs its published date as much as a changed one, and a note it
+    /// hands on keeps the note's limit.
+    fn refusals(&self, action: &IssueAction, current: IssueState) -> Vec<ChangeRefusal> {
+        match action {
+            IssueAction::Edit(edit) => edit.refusals(current, self.dated()),
+            IssueAction::Delete {
+                published, note, ..
+            } => {
+                let long = note
+                    .as_deref()
+                    .is_some_and(|note| note.chars().count() > MAX_NOTE_CHARS);
+                let undated =
+                    self.dated() && current == IssueState::Expected && published.is_none();
+                [
+                    long.then_some(ChangeRefusal::NoteTooLong),
+                    undated.then_some(ChangeRefusal::NoPublishedDate),
+                ]
+                .into_iter()
+                .flatten()
+                .collect()
+            }
         }
     }
 
@@ -199,18 +274,32 @@ impl<'c> Receiving<'c> {
         let mut lists = self.lists()?;
         let mut next = None;
         for (change, current) in changes.iter().zip(currents) {
-            let edit = &change.edit;
-            self.write_issue(change.issue, edit)?;
-            lists = lists.after_change(&edit.number, current.state, edit.state);
-            // The expected issue is the only one (the unique index), so no other is.
-            if makes_next(current.state, edit.state, false) {
-                let note = if carry_notes {
-                    edit.note.as_deref()
-                } else {
-                    None
-                };
-                next = Some(self.add_next(edit.published, skipped, note)?);
-            }
+            let (published, note) = match &change.action {
+                IssueAction::Edit(edit) => {
+                    self.write_issue(change.issue, edit)?;
+                    lists = lists.after_change(&edit.number, current.state, edit.state);
+                    // The expected issue is the only one (the unique index), so no
+                    // other is.
+                    if !makes_next(current.state, edit.state, false) {
+                        continue;
+                    }
+                    (edit.published, edit.note.as_deref())
+                }
+                IssueAction::Delete {
+                    number,
+                    published,
+                    note,
+                } => {
+                    self.remove(change.issue)?;
+                    lists = lists.after_delete(number);
+                    if current.state != IssueState::Expected {
+                        continue;
+                    }
+                    (*published, note.as_deref())
+                }
+            };
+            let note = note.filter(|_| carry_notes);
+            next = Some(self.add_next(published, skipped, note)?);
         }
         self.write_lists(&lists)?;
         Ok(next)
@@ -316,6 +405,17 @@ impl<'c> Receiving<'c> {
             ..self.standing()?
         };
         let next = next_expected(&self.schedule, &self.pattern, standing, skipped);
+        self.add_expected(next, next.published, note)
+    }
+
+    /// Makes `next` the expected issue, planned on `planned`, and moves the subscription's
+    /// counters and version to it.
+    fn add_expected(
+        &self,
+        next: Standing,
+        planned: Option<Date>,
+        note: Option<&str>,
+    ) -> Result<IssueId, Failed> {
         let [value_x, value_y, value_z] = next.values;
         let [inner_x, inner_y, inner_z] = next.inner;
         let in_unit = next.in_unit.get();
@@ -330,19 +430,30 @@ impl<'c> Receiving<'c> {
                 ],
             )
             .map_err(storage)?;
-        let date = next.published.map(|date| date.to_string());
+        let published = next.published.map(|date| date.to_string());
+        let planned = planned.map(|date| date.to_string());
         let id = self
             .connection
             .query_row(
                 "INSERT INTO serial_issues (subscription_id, status, planned, published,
                      in_unit, value_x, value_y, value_z, note)
-                 VALUES (?1, 'expected', ?2, ?2, ?3, ?4, ?5, ?6, ?7)
+                 VALUES (?1, 'expected', ?2, ?3, ?4, ?5, ?6, ?7, ?8)
                  RETURNING id",
-                params![self.id.0, date, in_unit, value_x, value_y, value_z, note],
+                params![
+                    self.id.0, planned, published, in_unit, value_x, value_y, value_z, note
+                ],
                 |row| row.get(0),
             )
             .map_err(storage)?;
         Ok(IssueId(id))
+    }
+
+    /// Deletes `issue`.
+    fn remove(&self, issue: IssueId) -> Result<(), Failed> {
+        self.connection
+            .execute("DELETE FROM serial_issues WHERE id = ?1", [issue.0])
+            .map_err(storage)?;
+        Ok(())
     }
 
     fn lists(&self) -> Result<HistoryLists, Failed> {
@@ -362,6 +473,11 @@ impl<'c> Receiving<'c> {
         Ok(())
     }
 }
+
+#[path = "serial_issue_runs.rs"]
+mod runs;
+
+use runs::GenerateRun;
 
 /// The received and missing lists of `subscription`, empty when none was kept.
 fn read_lists(
@@ -389,6 +505,11 @@ fn optional_date(row: &Row<'_>, column: usize) -> rusqlite::Result<Option<Date>>
         .transpose()
 }
 
+/// The columns [`issue`] reads.
+const ISSUE_COLUMNS: &str = "SELECT id, status, planned, published, in_unit, value_x, value_y,
+         value_z, number, published_on, note, row_version
+     FROM serial_issues";
+
 fn issue(row: &Row<'_>) -> rusqlite::Result<Issue> {
     Ok(Issue {
         id: IssueId(row.get(0)?),
@@ -409,13 +530,11 @@ fn read_issues(
     connection: &Connection,
     subscription: SubscriptionId,
 ) -> rusqlite::Result<Vec<Issue>> {
-    let mut statement = connection.prepare_cached(
-        "SELECT id, status, planned, published, in_unit, value_x, value_y, value_z, number,
-                published_on, note, row_version
-         FROM serial_issues WHERE subscription_id = ?1
+    let mut statement = connection.prepare_cached(&format!(
+        "{ISSUE_COLUMNS} WHERE subscription_id = ?1
          ORDER BY coalesce(published, planned) IS NOT NULL, coalesce(published, planned) DESC,
-                  id DESC",
-    )?;
+                  id DESC"
+    ))?;
     statement.query_map([subscription.0], issue)?.collect()
 }
 

@@ -2,6 +2,7 @@
 //! Receiving a subscription's issues (docs/specs/serials/receiving.md, items 4 to 17).
 
 use elzevir_domain::serial::frequency::Count;
+use elzevir_domain::serial::names::Numbering;
 use elzevir_domain::serial::receiving::{ChangeRefusal, HistoryLists, IssueEdit, IssueState};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
@@ -37,6 +38,22 @@ pub struct Issue {
     pub row_version: i64,
 }
 
+/// What a change does to one issue (items 4 and 13).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum IssueAction {
+    /// The issue becomes what staff sent.
+    Edit(IssueEdit),
+    /// The issue is deleted (Koha's state 6), with what the form showed of it.
+    Delete {
+        /// Its number, as the form showed it, which leaves the lists.
+        number: String,
+        /// Its published date, which the next expected issue is dated from.
+        published: Option<Date>,
+        /// Its note, which the next expected issue may take (item 20).
+        note: Option<String>,
+    },
+}
+
 /// One issue of a change (item 4).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct IssueChange {
@@ -44,8 +61,26 @@ pub struct IssueChange {
     pub issue: IssueId,
     /// The version the person read.
     pub row_version: i64,
-    /// What it becomes.
-    pub edit: IssueEdit,
+    /// What happens to it.
+    pub action: IssueAction,
+}
+
+/// An issue and the version the person read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IssueRead {
+    /// The issue.
+    pub issue: IssueId,
+    /// The version the person read.
+    pub row_version: i64,
+}
+
+/// What "generate next" does to the expected issue (item 15).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Generate {
+    /// Marks the expected issue late and creates the next (Koha: no `nbissues`).
+    Late,
+    /// Marks that many expected issues arrived, one after the other, 1 to 99.
+    Arrived(u8),
 }
 
 /// A change to a subscription's issues.
@@ -70,6 +105,33 @@ pub enum IssueCommand {
         /// The issue.
         edit: IssueEdit,
     },
+    /// Deletes issues from the list of issues, in the order listed (item 13).
+    Delete {
+        /// The subscription the issues belong to.
+        subscription: SubscriptionId,
+        /// The issues.
+        issues: Vec<IssueRead>,
+        /// How numbers staff did not type read, for the lists.
+        numbering: Box<Numbering>,
+    },
+    /// "Generate next" from the list of issues (items 15 and 16).
+    Generate {
+        /// The subscription.
+        subscription: SubscriptionId,
+        /// What happens to the expected issue.
+        generate: Generate,
+        /// Issues each new expected one skips (item 10), 0 to 99.
+        skipped: u8,
+        /// Whether a new expected issue takes the note of the one before (item 20).
+        carry_notes: bool,
+        /// Today in the library's time zone, for an issue without a date.
+        today: Date,
+        /// Whether the planned date of each issue it marks, or creates when none is
+        /// expected, is today (Koha: `date_received_today`).
+        planned_today: bool,
+        /// How numbers staff did not type read, for the lists.
+        numbering: Box<Numbering>,
+    },
 }
 
 impl IssueCommand {
@@ -79,6 +141,8 @@ impl IssueCommand {
         match self {
             Self::Change { .. } => "serial_issues.change",
             Self::Add { .. } => "serial_issues.add",
+            Self::Delete { .. } => "serial_issues.delete",
+            Self::Generate { .. } => "serial_issues.generate",
         }
     }
 }
@@ -95,6 +159,16 @@ pub enum IssueOutput {
     Added {
         /// Which issue.
         id: IssueId,
+    },
+    /// The issues were deleted; `next` is the expected issue that replaced a deleted one.
+    Deleted {
+        /// The new expected issue.
+        next: Option<IssueId>,
+    },
+    /// "Generate next" ran; `next` is the expected issue now.
+    Generated {
+        /// The expected issue.
+        next: IssueId,
     },
 }
 
@@ -131,6 +205,10 @@ pub enum IssueRefusal {
     /// More skipped issues than [`elzevir_domain::serial::receiving::MAX_SKIPPED`].
     #[error("too many skipped issues")]
     TooManySkipped,
+    /// "Generate next" asked for no issue or more than
+    /// [`elzevir_domain::serial::receiving::MAX_SKIPPED`].
+    #[error("generate 1 to 99 issues")]
+    BadCount,
     /// An issue would become expected while another is (item 5.5); `issue` is none for an
     /// added one.
     #[error("another issue is expected")]
@@ -152,6 +230,7 @@ impl IssueRefusal {
             Self::Repeated(_) => "issue-repeated",
             Self::Empty => "issue-none-listed",
             Self::TooManySkipped => "issue-too-many-skipped",
+            Self::BadCount => "issue-bad-count",
             Self::AnotherExpected(_) => "issue-another-expected",
             Self::Invalid(_) => "issue-invalid",
         }

@@ -32,6 +32,7 @@ pub(crate) async fn home(State(state): State<AppState>, headers: HeaderMap) -> R
         news: shown.news,
         pages: shown.pages,
         blocks: shown.blocks,
+        wide: shown.wide,
         board: state.board.is_some(),
         pending,
     })

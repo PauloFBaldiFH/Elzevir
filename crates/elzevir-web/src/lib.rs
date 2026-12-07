@@ -47,6 +47,7 @@ mod duplicates;
 mod editing;
 mod facets;
 mod form_sections;
+mod funds;
 mod history;
 mod hold_history;
 mod hold_reasons;
@@ -1046,6 +1047,14 @@ fn suggestion_routes() -> Router<AppState> {
         )
         .route("/equipe/aquisicao/orcamentos/travar", post(budgets::lock))
         .route("/equipe/aquisicao/orcamentos/apagar", post(budgets::delete))
+        .route(
+            "/equipe/aquisicao/orcamentos/{id}",
+            get(funds::show).post(funds::save),
+        )
+        .route(
+            "/equipe/aquisicao/orcamentos/{id}/apagar",
+            post(funds::delete),
+        )
         .route(
             "/equipe/aquisicao/motivos",
             get(purchase_suggestions::reasons).post(purchase_suggestions::change),

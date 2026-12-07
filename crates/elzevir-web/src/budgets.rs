@@ -24,11 +24,13 @@ use crate::session::ActiveSession;
 use crate::staff::current_session;
 use crate::{AppState, render};
 
-/// The signed-in operator with the budgets permission and the store, or the answer that
-/// ends the request (item 15).
+/// The signed-in operator who may see budgets (any of `budgets`, `funds` and
+/// `all_funds`) and the store, or the answer that ends the request (item 15). `changes`
+/// asks for the budgets permission, which adds, edits, locks and deletes budgets.
 fn open(
     state: &AppState,
     headers: &HeaderMap,
+    changes: bool,
 ) -> Result<(ActiveSession, Arc<dyn Budgets>), Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
@@ -36,15 +38,20 @@ fn open(
     let Some(budgets) = state.budgets.clone() else {
         return Err(Box::new(StatusCode::NOT_FOUND.into_response()));
     };
-    if !session.identity.can(Permission::Budgets) {
+    let allowed = if changes {
+        session.identity.can(Permission::Budgets)
+    } else {
+        crate::funds::sees_budgets(&session)
+    };
+    if !allowed {
         return Err(Box::new(StatusCode::FORBIDDEN.into_response()));
     }
     Ok((session, budgets))
 }
 
-/// Whether the operator may keep the budgets, for the drawer.
+/// Whether the operator may see the budgets, for the drawer.
 pub(crate) fn keeps_budgets(state: &AppState, session: &ActiveSession) -> bool {
-    state.budgets.is_some() && session.identity.can(Permission::Budgets)
+    state.budgets.is_some() && crate::funds::sees_budgets(session)
 }
 
 /// The decimal mark of the page's language (spec item 10).
@@ -93,7 +100,7 @@ pub(crate) fn amount_field(t: &I18n, amount: Amount) -> String {
 }
 
 /// The amount the total's hint writes in the page's language: 1234.50.
-const EXAMPLE: Amount = match Amount::from_millionths(1_234_500_000) {
+pub(crate) const EXAMPLE: Amount = match Amount::from_millionths(1_234_500_000) {
     Ok(amount) => amount,
     Err(_) => Amount::ZERO,
 };
@@ -273,7 +280,10 @@ async fn page(
         csrf: &session.csrf,
         notices,
         rows: rows(t, &stored),
-        form: form(&fields),
+        form: session
+            .identity
+            .can(Permission::Budgets)
+            .then(|| form(&fields)),
         total_hint: t.get_with("budgets-total-hint", "example", &amount_field(t, EXAMPLE)),
     });
     if refusal && response.status() == StatusCode::OK {
@@ -294,7 +304,7 @@ pub(crate) async fn list(
     headers: HeaderMap,
     Query(params): Query<PageParams>,
 ) -> Response {
-    match open(&state, &headers) {
+    match open(&state, &headers, false) {
         Ok((session, budgets)) => {
             page(&state, &session, budgets, Vec::new(), None, params.editar).await
         }
@@ -329,7 +339,7 @@ pub(crate) async fn save(
     headers: HeaderMap,
     Form(fields): Form<BudgetFields>,
 ) -> Response {
-    let (session, budgets) = match open(&state, &headers) {
+    let (session, budgets) = match open(&state, &headers, true) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -368,7 +378,7 @@ pub(crate) async fn lock(
     headers: HeaderMap,
     Form(form): Form<RowForm>,
 ) -> Response {
-    let (session, budgets) = match open(&state, &headers) {
+    let (session, budgets) = match open(&state, &headers, true) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
@@ -402,7 +412,7 @@ pub(crate) async fn delete(
     headers: HeaderMap,
     Form(form): Form<RowForm>,
 ) -> Response {
-    let (session, budgets) = match open(&state, &headers) {
+    let (session, budgets) = match open(&state, &headers, true) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };

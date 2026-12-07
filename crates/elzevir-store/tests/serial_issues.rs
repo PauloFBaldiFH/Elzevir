@@ -11,8 +11,8 @@ use std::collections::BTreeSet;
 use std::num::NonZeroU16;
 
 use elzevir_app::serial_issues::{
-    Issue, IssueChange, IssueCommand, IssueId, IssueOutput, IssueReasons, IssueRefusal,
-    IssuesError, SerialIssues,
+    Generate, Issue, IssueAction, IssueChange, IssueCommand, IssueId, IssueOutput, IssueRead,
+    IssueReasons, IssueRefusal, IssuesError, SerialIssues,
 };
 use elzevir_app::serials::{FrequencyId, PatternId};
 use elzevir_app::staff::StaffId;
@@ -20,6 +20,8 @@ use elzevir_app::subscriptions::{
     SubscriptionCommand, SubscriptionDraft, SubscriptionId, SubscriptionOutput, Subscriptions,
 };
 use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::serial::names::{NameTable, Numbering};
+use elzevir_domain::serial::numbering::CalendarNames;
 use elzevir_domain::serial::prediction::Length;
 use elzevir_domain::serial::receiving::{ChangeRefusal, IssueEdit, IssueState, Missing};
 use elzevir_domain::serial::subscription::Terms;
@@ -141,14 +143,14 @@ fn change_one(
         changes: vec![IssueChange {
             issue: target.id,
             row_version: target.row_version,
-            edit,
+            action: IssueAction::Edit(edit),
         }],
         skipped,
         carry_notes: true,
     };
     match send(library, command)? {
         IssueOutput::Changed { next } => Ok(next),
-        other @ IssueOutput::Added { .. } => panic!("expected a change, got {other:?}"),
+        other => panic!("expected a change, got {other:?}"),
     }
 }
 
@@ -219,7 +221,7 @@ fn notes_stay_behind_unless_carried_and_skipped_issues_move_only_the_numbers() {
         changes: vec![IssueChange {
             issue: first.id,
             row_version: first.row_version,
-            edit: arrived,
+            action: IssueAction::Edit(arrived),
         }],
         skipped: 2,
         carry_notes: false,
@@ -274,12 +276,12 @@ fn issues_of_one_change_are_applied_in_the_order_listed() {
             IssueChange {
                 issue: second.id,
                 row_version: second.row_version,
-                edit: edit("No. 2", second.planned, IssueState::Arrived),
+                action: IssueAction::Edit(edit("No. 2", second.planned, IssueState::Arrived)),
             },
             IssueChange {
                 issue: first.id,
                 row_version: first.row_version,
-                edit: edit("No. 1", first.planned, IssueState::Bound),
+                action: IssueAction::Edit(edit("No. 1", first.planned, IssueState::Bound)),
             },
         ],
         skipped: 0,
@@ -330,12 +332,12 @@ fn a_change_is_refused_whole_with_every_reason() {
             IssueChange {
                 issue: arrived.id,
                 row_version: arrived.row_version,
-                edit: long,
+                action: IssueAction::Edit(long),
             },
             IssueChange {
                 issue: current.id,
                 row_version: current.row_version,
-                edit: bad,
+                action: IssueAction::Edit(bad),
             },
         ],
         skipped: 0,
@@ -379,7 +381,7 @@ fn unknown_stale_repeated_and_second_expected_issues_are_refused() {
     let one = |target: &Issue, row_version: i64, state: IssueState| IssueChange {
         issue: target.id,
         row_version,
-        edit: edit("No. 9", Some(date(2026, 3, 1)), state),
+        action: IssueAction::Edit(edit("No. 9", Some(date(2026, 3, 1)), state)),
     };
     let run = |changes: Vec<IssueChange>, skipped: u8| {
         send(
@@ -556,4 +558,281 @@ fn the_migration_keeps_the_issues_and_lets_subscription_editors_receive() {
         .collect::<Result<_, _>>()
         .unwrap();
     assert_eq!(receivers, [1]);
+}
+
+/// Names that show which list they came from, with Koha's English formula translated.
+struct Plain;
+
+impl CalendarNames for Plain {
+    fn weekday(&self, index: u8, _short: bool) -> String {
+        format!("d{index}")
+    }
+
+    fn month(&self, index: u8, _short: bool) -> String {
+        format!("m{index}")
+    }
+
+    fn season(&self, index: u8, _short: bool) -> String {
+        format!("s{index}")
+    }
+}
+
+fn numbering() -> Box<Numbering> {
+    Box::new(Numbering {
+        names: NameTable::from_names(&Plain),
+        factory_formula: Some("Nº {X}".to_owned()),
+    })
+}
+
+fn generate(
+    library: &Library,
+    id: SubscriptionId,
+    generate: Generate,
+    planned_today: bool,
+) -> Result<IssueId, IssueRefusal> {
+    let command = IssueCommand::Generate {
+        subscription: id,
+        generate,
+        skipped: 0,
+        carry_notes: true,
+        today: date(2026, 6, 1),
+        planned_today,
+        numbering: numbering(),
+    };
+    match send(library, command)? {
+        IssueOutput::Generated { next } => Ok(next),
+        other => panic!("expected a generated issue, got {other:?}"),
+    }
+}
+
+fn delete(
+    library: &Library,
+    id: SubscriptionId,
+    targets: &[&Issue],
+) -> Result<Option<IssueId>, IssueRefusal> {
+    let issues = targets
+        .iter()
+        .map(|issue| IssueRead {
+            issue: issue.id,
+            row_version: issue.row_version,
+        })
+        .collect();
+    let command = IssueCommand::Delete {
+        subscription: id,
+        issues,
+        numbering: numbering(),
+    };
+    match send(library, command)? {
+        IssueOutput::Deleted { next } => Ok(next),
+        other => panic!("expected deleted issues, got {other:?}"),
+    }
+}
+
+fn in_state(library: &Library, id: SubscriptionId, state: IssueState) -> Vec<Issue> {
+    let mut found: Vec<_> = issues(library, id)
+        .into_iter()
+        .filter(|issue| issue.state == state)
+        .collect();
+    found.sort_by_key(|issue| issue.id);
+    found
+}
+
+#[test]
+fn deleting_in_a_change_takes_the_number_off_the_lists_and_predicts_from_the_form() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    receive(&library, id, "No. 1");
+    receive(&library, id, "No. 2");
+    let first = in_state(&library, id, IssueState::Arrived).remove(0);
+    let current = expected(&library, id);
+    let command = IssueCommand::Change {
+        subscription: id,
+        changes: vec![
+            IssueChange {
+                issue: first.id,
+                row_version: first.row_version,
+                action: IssueAction::Delete {
+                    number: "No. 1".to_owned(),
+                    published: first.published,
+                    note: None,
+                },
+            },
+            IssueChange {
+                issue: current.id,
+                row_version: current.row_version,
+                action: IssueAction::Delete {
+                    number: "No. 3".to_owned(),
+                    published: Some(date(2026, 3, 20)),
+                    note: Some("Não veio".to_owned()),
+                },
+            },
+        ],
+        skipped: 0,
+        carry_notes: true,
+    };
+    let IssueOutput::Changed { next: Some(next) } = send(&library, command).unwrap() else {
+        panic!("expected a new expected issue");
+    };
+    // Koha's `DelIssue` leaves the separators (item 13).
+    assert_eq!(lists(&library, id).0, "; No. 2");
+    let following = expected(&library, id);
+    assert_eq!(following.id, next);
+    assert_eq!(following.planned, Some(date(2026, 4, 20)));
+    assert_eq!(following.values, [4, 0, 0]);
+    assert_eq!(following.note.as_deref(), Some("Não veio"));
+    assert_eq!(issues(&library, id).len(), 2);
+}
+
+#[test]
+fn a_deleted_expected_issue_needs_its_published_date_in_a_dated_change() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    let current = expected(&library, id);
+    let command = IssueCommand::Change {
+        subscription: id,
+        changes: vec![IssueChange {
+            issue: current.id,
+            row_version: current.row_version,
+            action: IssueAction::Delete {
+                number: "No. 1".to_owned(),
+                published: None,
+                note: Some("n".repeat(2001)),
+            },
+        }],
+        skipped: 0,
+        carry_notes: true,
+    };
+    assert_eq!(
+        send(&library, command),
+        Err(IssueRefusal::Invalid(vec![IssueReasons {
+            issue: Some(current.id),
+            reasons: vec![ChangeRefusal::NoteTooLong, ChangeRefusal::NoPublishedDate],
+        }]))
+    );
+    assert_eq!(expected(&library, id), current);
+}
+
+#[test]
+fn generate_next_writes_numbers_as_the_subscription_reads_them() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    let next = generate(&library, id, Generate::Arrived(2), false).unwrap();
+    // The factory pattern reads through its translated formula (names.rs).
+    assert_eq!(
+        lists(&library, id),
+        ("Nº 1; Nº 2".to_owned(), String::new())
+    );
+    let following = expected(&library, id);
+    assert_eq!(following.id, next);
+    assert_eq!(following.planned, Some(date(2026, 3, 15)));
+    assert_eq!(following.values, [3, 0, 0]);
+    let arrived = in_state(&library, id, IssueState::Arrived);
+    assert_eq!(arrived.len(), 2);
+    assert!(arrived.iter().all(|issue| issue.number.is_none()));
+
+    generate(&library, id, Generate::Late, true).unwrap();
+    let late = in_state(&library, id, IssueState::Late);
+    assert_eq!(late.len(), 1);
+    // The marked issue is planned today; the new one keeps its predicted date.
+    assert_eq!(
+        late.first().and_then(|issue| issue.planned),
+        Some(date(2026, 6, 1))
+    );
+    assert_eq!(expected(&library, id).planned, Some(date(2026, 4, 15)));
+    assert_eq!(lists(&library, id).0, "Nº 1; Nº 2");
+}
+
+#[test]
+fn generating_many_stops_once_the_subscription_has_expired() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    let end = library
+        .store
+        .subscription(id)
+        .unwrap()
+        .unwrap()
+        .end_date
+        .unwrap();
+    generate(&library, id, Generate::Arrived(99), false).unwrap();
+    let arrived = in_state(&library, id, IssueState::Arrived);
+    let following = expected(&library, id);
+    // It stops as soon as the latest planned date reaches the end date.
+    assert!(following.planned.unwrap() >= end);
+    assert!(arrived.iter().all(|issue| issue.planned.unwrap() < end));
+    assert!(arrived.len() < 99);
+}
+
+#[test]
+fn without_an_expected_issue_generate_next_follows_the_latest_one() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    receive(&library, id, "No. 1");
+    library
+        .db
+        .execute("DELETE FROM serial_issues WHERE status = 'expected'", [])
+        .unwrap();
+    let before = issues(&library, id);
+    generate(&library, id, Generate::Late, true).unwrap();
+    // No issue changed; the new one follows the latest, planned today (item 16).
+    let after = issues(&library, id);
+    assert_eq!(after.len(), 2);
+    assert!(before.iter().all(|issue| after.contains(issue)));
+    let following = expected(&library, id);
+    assert_eq!(following.planned, Some(date(2026, 6, 1)));
+    assert_eq!(following.published, Some(date(2026, 2, 15)));
+    assert_eq!(following.values, [3, 0, 0]);
+
+    library.db.execute("DELETE FROM serial_issues", []).unwrap();
+    generate(&library, id, Generate::Late, false).unwrap();
+    // With no issue at all, the first expected issue, where the counters stand.
+    let first = expected(&library, id);
+    assert_eq!(first.planned, Some(date(2026, 1, 15)));
+    assert_eq!(first.values, [3, 0, 0]);
+}
+
+#[test]
+fn deleting_from_the_list_uses_the_stored_issue_and_replaces_the_expected_one() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    generate(&library, id, Generate::Arrived(2), false).unwrap();
+    let arrived = in_state(&library, id, IssueState::Arrived);
+    let current = expected(&library, id);
+    assert_eq!(delete(&library, id, &[]), Err(IssueRefusal::Empty));
+    let stale = Issue {
+        row_version: current.row_version + 1,
+        ..current.clone()
+    };
+    assert_eq!(
+        delete(&library, id, &[&stale]),
+        Err(IssueRefusal::Stale(current.id))
+    );
+    let first = arrived.first().unwrap();
+    let next = delete(&library, id, &[first, &current]).unwrap().unwrap();
+    assert_eq!(lists(&library, id).0, "; Nº 2");
+    let following = expected(&library, id);
+    assert_eq!(following.id, next);
+    assert_eq!(following.planned, Some(date(2026, 4, 15)));
+    assert_eq!(following.note, None);
+    assert_eq!(issues(&library, id).len(), 2);
+}
+
+#[test]
+fn generate_next_refuses_bad_counts_and_closed_subscriptions() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    for count in [0, 100] {
+        assert_eq!(
+            generate(&library, id, Generate::Arrived(count), false),
+            Err(IssueRefusal::BadCount)
+        );
+    }
+    library
+        .db
+        .execute("UPDATE subscriptions SET closed = 1 WHERE id = ?1", [id.0])
+        .unwrap();
+    assert_eq!(
+        generate(&library, id, Generate::Late, false),
+        Err(IssueRefusal::Closed)
+    );
+    assert_eq!(issues(&library, id).len(), 1);
 }

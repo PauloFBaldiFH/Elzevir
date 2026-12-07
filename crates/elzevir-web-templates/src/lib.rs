@@ -33,6 +33,7 @@ mod staff_authority_unlink;
 mod staff_authority_unused;
 mod staff_authority_works;
 mod staff_bar;
+mod staff_budget_funds;
 mod staff_budgets;
 mod staff_calendar;
 mod staff_card_dialog;
@@ -95,6 +96,7 @@ pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};
 pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
+pub use staff_budget_funds::{BudgetHead, FundChoice, FundForm, FundRow, StaffBudgetFunds};
 pub use staff_budgets::{BudgetForm, BudgetRow, StaffBudgets};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_dialog::{CardDialog, CardView};
@@ -435,8 +437,12 @@ pub struct OpacHome<'a> {
     pub news: Vec<NewsCard>,
     /// The pages the reader may see, under the board.
     pub pages: Vec<PageLink>,
-    /// The home's blocks, as safe HTML, in display order (appearance.md, item 11).
+    /// The home's Markdown blocks, as safe HTML, in display order (appearance.md, item
+    /// 11), under the board.
     pub blocks: Vec<String>,
+    /// The home's entries written in blocks, as safe HTML, in display order, across the
+    /// top of the home (page-builder.md, item 32).
+    pub wide: Vec<String>,
     /// The "Patron account" panel.
     pub panel: PatronPanel,
 }
@@ -843,8 +849,12 @@ pub struct StaffHome<'a> {
     pub news: Vec<NewsCard>,
     /// The staff pages, under the board.
     pub pages: Vec<PageLink>,
-    /// The home's blocks, as safe HTML, in display order (appearance.md, item 11).
+    /// The home's Markdown blocks, as safe HTML, in display order (appearance.md, item
+    /// 11), under the board.
     pub blocks: Vec<String>,
+    /// The home's entries written in blocks, as safe HTML, in display order, across the
+    /// top of the home (page-builder.md, item 32).
+    pub wide: Vec<String>,
     /// Whether the board is connected, so notes can be written.
     pub board: bool,
     /// Pending work shown on the module cards; only counts above zero.

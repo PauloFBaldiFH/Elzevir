@@ -413,7 +413,7 @@ fn the_parts_migration_rebuilds_the_host_index_of_the_step_before() {
         .execute_batch(
             "DELETE FROM instance_hosts;
              DROP TABLE instance_parts; DROP TABLE part_keys;
-             PRAGMA user_version = 144;",
+             PRAGMA user_version = 145;",
         )
         .unwrap();
     drop(open(dir.path()));

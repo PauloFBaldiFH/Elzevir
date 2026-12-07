@@ -1,0 +1,119 @@
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ budget.description }} · {{ t.get("budgets-title") }}{% endblock %}
+{% block content %}
+<div class="currencies budgets budget-funds">
+<p class="budget-back"><a class="currency-link" href="/equipe/aquisicao/orcamentos">{{ t.get("budgets-title") }}</a></p>
+<h1>{{ budget.description }}</h1>
+<dl class="budget-summary">
+  <div><dt>{{ t.get("budgets-period") }}</dt><dd>{{ budget.days }}</dd></div>
+  <div><dt>{{ t.get("budgets-total") }}</dt><dd>{% match budget.total %}{% when Some(total) %}{{ total }}{% when None %}{{ t.get("budgets-no-total") }}{% endmatch %}</dd></div>
+  <div><dt>{{ t.get("funds-given") }}</dt><dd>{{ budget.given }}</dd></div>
+  {% match budget.free %}{% when Some(free) %}<div><dt>{{ t.get("funds-free") }}</dt><dd>{{ free }}</dd></div>{% when None %}{% endmatch %}
+  <div><dt>{{ t.get("budgets-state") }}</dt><dd>
+    {% if budget.active %}<span class="currency-state state-active">{{ t.get("budgets-active") }}</span>{% else %}<span class="currency-state state-archived">{{ t.get("budgets-inactive") }}</span>{% endif %}
+    {% if budget.locked %}<span class="currency-state budget-locked">{{ t.get("budgets-locked") }}</span>{% endif %}
+  </dd></div>
+</dl>
+{% if budget.locked %}<p class="form-hint">{{ t.get("funds-locked-hint") }}</p>{% endif %}
+{% for notice in notices %}<p class="codes-alert{% if notice.refused %} codes-refused{% endif %}" role="{% if notice.refused %}alert{% else %}status{% endif %}">{{ notice.text }}</p>{% endfor %}
+<h2 class="fund-heading">{{ t.get("funds-title") }}</h2>
+{% if rows.is_empty() %}
+<p class="currency-empty">{{ t.get("funds-empty") }}</p>
+{% else %}
+<table class="currency-table fund-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("funds-fund") }}</th>
+    <th scope="col">{{ t.get("funds-branch") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("funds-allocated") }}</th>
+    <th scope="col" class="currency-rate">{{ t.get("funds-free-below") }}</th>
+    {% if form.is_some() %}<th scope="col"><span class="visually-hidden">{{ t.get("budgets-actions") }}</span></th>{% endif %}
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+  <tr>
+    <th scope="row" class="fund-depth-{{ row.depth }}"><span class="currency-code">{{ row.code }}</span> <span class="fund-name">{{ row.name }}</span></th>
+    <td>{% match row.branch %}{% when Some(branch) %}{{ branch }}{% when None %}<span class="currency-name">{{ t.get("funds-any-branch") }}</span>{% endmatch %}</td>
+    <td class="currency-rate">{{ row.allocated }}</td>
+    {% match row.free %}
+    {% when Some(free) %}<td class="currency-rate fund-free"><span class="fund-phone-label">{{ t.get("funds-free-below") }}: </span>{{ free }}</td>
+    {% when None %}<td class="currency-rate fund-none"><span class="currency-name">–</span></td>
+    {% endmatch %}
+    {% if form.is_some() %}
+    <td class="currency-actions"><div>
+      <a class="currency-link" href="/equipe/aquisicao/orcamentos/{{ budget.id }}?editar={{ row.id }}#currency-form" aria-label="{{ t.get("budgets-edit") }}: {{ row.code }}">{{ t.get("budgets-edit") }}</a>
+      <a class="currency-link" href="/equipe/aquisicao/orcamentos/{{ budget.id }}?sob={{ row.id }}#currency-form" aria-label="{{ t.get("funds-add-under") }}: {{ row.code }}">{{ t.get("funds-add-under") }}</a>
+      {% if !row.parent %}
+      <form method="post" action="/equipe/aquisicao/orcamentos/{{ budget.id }}/apagar">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="id" value="{{ row.id }}">
+        <button type="submit" class="quiet danger" aria-label="{{ t.get("budgets-delete") }}: {{ row.code }}">{{ t.get("budgets-delete") }}</button>
+      </form>
+      {% endif %}
+    </div></td>
+    {% endif %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+{% match form %}
+{% when Some(form) %}
+<section class="currency-form" id="currency-form" aria-labelledby="fund-form-title">
+  {% match form.editing %}
+  {% when Some((_, code)) %}<h2 id="fund-form-title">{{ t.get("budgets-editing") }} {{ code }}</h2>
+  {% when None %}<h2 id="fund-form-title">{{ t.get("funds-add") }}</h2>
+  {% endmatch %}
+  <form method="post" action="/equipe/aquisicao/orcamentos/{{ budget.id }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    {% match form.editing %}{% when Some((id, _)) %}<input type="hidden" name="editing" value="{{ id }}">{% when None %}{% endmatch %}
+    <div class="currency-fields">
+      <label class="currency-field">
+        <span>{{ t.get("funds-code") }}</span>
+        <input type="text" name="code" value="{{ form.code }}" maxlength="30" required>
+      </label>
+      <label class="currency-field fund-name-field">
+        <span>{{ t.get("funds-name") }}</span>
+        <input type="text" name="name" value="{{ form.name }}" maxlength="80" required>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("funds-parent") }}</span>
+        <select name="parent">
+          {% for choice in form.parents %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("funds-branch") }}</span>
+        <select name="branch">
+          {% for choice in form.branches %}<option value="{{ choice.value }}"{% if choice.selected %} selected{% endif %}>{{ choice.label }}</option>{% endfor %}
+        </select>
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("funds-allocated") }}</span>
+        <input type="text" name="allocated" value="{{ form.allocated }}" inputmode="decimal" maxlength="30" required aria-describedby="fund-amount-hint">
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("funds-warn-percent") }}</span>
+        <input type="text" name="warn_percent" value="{{ form.warn_percent }}" inputmode="decimal" maxlength="10" aria-describedby="fund-warn-hint">
+      </label>
+      <label class="currency-field">
+        <span>{{ t.get("funds-warn-amount") }}</span>
+        <input type="text" name="warn_amount" value="{{ form.warn_amount }}" inputmode="decimal" maxlength="30" aria-describedby="fund-warn-hint">
+      </label>
+      <label class="currency-field currency-code-field">
+        <span>{{ t.get("funds-notes") }}</span>
+        <textarea name="notes" rows="2" maxlength="10000">{{ form.notes }}</textarea>
+      </label>
+    </div>
+    <p class="form-hint" id="fund-amount-hint">{{ amount_hint }}</p>
+    <p class="form-hint" id="fund-warn-hint">{{ t.get("funds-warn-hint") }}</p>
+    <div class="currency-buttons">
+      <button type="submit">{{ t.get("registries-save") }}</button>
+      {% if form.editing.is_some() %}<a class="currency-link" href="/equipe/aquisicao/orcamentos/{{ budget.id }}">{{ t.get("budgets-cancel") }}</a>{% endif %}
+    </div>
+  </form>
+</section>
+{% when None %}
+{% endmatch %}
+</div>
+{% endblock %}

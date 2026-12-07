@@ -33,6 +33,7 @@ use jiff::tz::TimeZone;
 use serde::Deserialize;
 
 use crate::content_blocks::{self, Edit, PageChoice};
+use crate::contents_shown::Drawn;
 use crate::patrons::{shown, today};
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -102,6 +103,7 @@ const fn field_key(error: ContentFieldError) -> &'static str {
         ContentFieldError::SlugCharacters => "contents-error-slug-characters",
         ContentFieldError::SlugDigits => "contents-error-slug-digits",
         ContentFieldError::BlocksNotHere => "contents-error-blocks-here",
+        ContentFieldError::FooterBlocks => "contents-error-footer-blocks",
     }
 }
 
@@ -134,7 +136,6 @@ async fn read<T: Send + 'static>(
     tokio::task::spawn_blocking(work).await.ok()?.ok()
 }
 
-/// The branches, by name; an unreadable catalog leaves only "every branch".
 /// The pages a button may go to, for the editor of a content for `audience`: each marked
 /// shown when it is published today and on the same interface (page-builder.md, item 12).
 async fn page_choices(state: &AppState, audience: &str) -> Vec<PageChoice> {
@@ -168,6 +169,7 @@ async fn page_choices(state: &AppState, audience: &str) -> Vec<PageChoice> {
         .collect()
 }
 
+/// The branches, by name; an unreadable catalog leaves only "every branch".
 async fn branches(state: &AppState) -> Vec<Named<BranchId>> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     match tokio::task::spawn_blocking(move || catalog.codes()).await {
@@ -524,7 +526,6 @@ fn draft(
 ) -> Result<ContentDraft, Typed> {
     let title = ContentTitle::new(&fields.title).map_err(Typed::Field)?;
     let body = typed_body(fields)?;
-    body.takes(kind).map_err(Typed::Field)?;
     let dates = match kind {
         ContentKind::News => {
             let published = typed_day(&fields.published)?.ok_or(Typed::Day)?;
@@ -544,6 +545,7 @@ fn draft(
             ContentDates::Block(BlockPlace::from_name(&fields.place).ok_or(Typed::Malformed)?)
         }
     };
+    body.takes(&dates).map_err(Typed::Field)?;
     let audience = match dates {
         // A block has no audience field: its place decides it.
         ContentDates::Block(place) => place.audience(),
@@ -680,8 +682,9 @@ async fn form(
     };
     let in_blocks = fields.in_blocks();
     let blocks = fields.blocks.clone();
+    let taken = taken_types(kind, &fields.place);
     let pages = if in_blocks {
-        page_choices(state, &fields.audience).await
+        page_choices(state, &links_audience(kind, &fields)).await
     } else {
         Vec::new()
     };
@@ -720,8 +723,10 @@ async fn form(
                 selected: audience.as_str() == fields.audience,
             })
             .collect(),
+        // An entry in blocks may move only where blocks go (page-builder.md, item 32).
         places: BlockPlace::ALL
             .into_iter()
+            .filter(|place| !in_blocks || place.takes_blocks())
             .map(|place| ContentChoice {
                 value: place.as_str().to_owned(),
                 label: t.get(place_key(place)),
@@ -754,16 +759,35 @@ async fn form(
         },
         blocks: content_blocks::block_forms(t, &blocks, &pages, &branches),
         editor: content_blocks::editor_texts(t, fields.open),
-        block_types: content_blocks::block_types(t),
-        block_kinds: content_blocks::block_kinds(t),
+        block_types: content_blocks::block_types(t, taken),
+        block_kinds: content_blocks::block_kinds(t, taken),
         new_blocks: if in_blocks {
-            content_blocks::new_blocks(t, &pages, &branches)
+            content_blocks::new_blocks(t, taken, &pages, &branches)
         } else {
             Vec::new()
         },
-        can_convert: kind == ContentKind::Page && !in_blocks,
+        can_convert: !in_blocks && !taken.is_empty(),
     };
     (status, render(&page)).into_response()
+}
+
+/// The block types a content of `kind` may be written in; an area entry's are its
+/// place's (page-builder.md, item 32), and news takes none.
+fn taken_types(kind: ContentKind, place: &str) -> &'static [BlockType] {
+    match kind {
+        ContentKind::Page => &BlockType::ALL,
+        ContentKind::Block => BlockPlace::from_name(place).map_or(&[], BlockPlace::block_types),
+        ContentKind::News => &[],
+    }
+}
+
+/// Whose pages a content's buttons may lead to: a page's audience, or an area entry's
+/// place's.
+fn links_audience(kind: ContentKind, fields: &ContentFields) -> String {
+    match (kind, BlockPlace::from_name(&fields.place)) {
+        (ContentKind::Block, Some(place)) => place.audience().as_str().to_owned(),
+        _ => fields.audience.clone(),
+    }
 }
 
 /// Query string of a new form.
@@ -967,8 +991,10 @@ async fn edited(
         Err(status) => return Err(status.into_response()),
     };
     let said = match edit {
-        // Only a page in Markdown has the button.
-        Edit::Convert if subject.kind == ContentKind::Page && !fields.in_blocks() => {
+        // Only Markdown that may become blocks has the button.
+        Edit::Convert
+            if !fields.in_blocks() && !taken_types(subject.kind, &fields.place).is_empty() =>
+        {
             fields.blocks = vec![TypedBlock {
                 kind: BlockType::Text.as_str().to_owned(),
                 text: std::mem::take(&mut fields.text),
@@ -978,6 +1004,11 @@ async fn edited(
                 .as_str()
                 .clone_into(&mut fields.format);
             Said::Nothing
+        }
+        // An area entry whose place was just changed to a sign-in page, which stays in
+        // Markdown (page-builder.md, item 32).
+        Edit::Convert if subject.kind == ContentKind::Block && !fields.in_blocks() => {
+            Said::Refused(state.inner.i18n.get("contents-error-blocks-here"))
         }
         Edit::Convert => return Err(StatusCode::BAD_REQUEST.into_response()),
         Edit::Move(_) if !fields.in_blocks() => return Err(StatusCode::BAD_REQUEST.into_response()),
@@ -1358,16 +1389,25 @@ pub(crate) async fn preview(
             return (StatusCode::UNPROCESSABLE_ENTITY, refused).into_response();
         }
     };
-    let audience = ContentAudience::from_name(&fields.audience).unwrap_or(ContentAudience::Opac);
+    let kind = ContentKind::from_name(&fields.kind).unwrap_or(ContentKind::Page);
+    let audience =
+        ContentAudience::from_name(&links_audience(kind, &fields)).unwrap_or(ContentAudience::Opac);
     let pages = crate::contents_shown::PageAddresses::for_preview(&state, audience)
         .await
-        .with_branches(&state, &body)
+        .with_branches(&state, [&body])
         .await;
+    // An area entry shows no title where it is drawn, and its Hero no first-level
+    // heading (page-builder.md, item 32).
+    let (drawn, own_heading) = if kind == ContentKind::Block {
+        (Drawn::InArea, true)
+    } else {
+        (Drawn::OwnPage, crate::contents_shown::own_heading(&body))
+    };
     render(&ContentPreview {
         t,
         title: fields.title.trim().to_owned(),
-        html: crate::contents_shown::body_html(t, &body, &pages),
-        own_heading: crate::contents_shown::own_heading(&body),
+        html: crate::contents_shown::body_html(t, &body, &pages, drawn),
+        own_heading,
     })
     .into_response()
 }
@@ -1617,6 +1657,7 @@ mod tests {
                 ContentFieldError::BlockBranch,
                 ContentFieldError::FooterPage,
                 ContentFieldError::BlocksNotHere,
+                ContentFieldError::FooterBlocks,
             ] {
                 assert!(lang.has(field_key(error)));
             }
