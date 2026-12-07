@@ -46,6 +46,12 @@ pub struct FundRow {
     pub free: Option<String>,
     /// Whether it has funds under it, which keeps it from being deleted.
     pub parent: bool,
+    /// Who may use it, in short.
+    pub rule: String,
+    /// Its owner, as shown; `None` without one.
+    pub owner: Option<String>,
+    /// How many staff members it names as users, as shown; `None` without any.
+    pub users: Option<String>,
 }
 
 /// A choice of a select of the form.
@@ -80,6 +86,14 @@ pub struct FundForm {
     pub warn_amount: String,
     /// The notes as typed.
     pub notes: String,
+    /// The staff members who may own it, the first choice being none.
+    pub owners: Vec<FundChoice>,
+    /// The four rules of who may use it.
+    pub access: Vec<FundChoice>,
+    /// The staff members who may be named as its users, ticked when named.
+    pub users: Vec<FundChoice>,
+    /// The branch the staff member works at, sent along with the form.
+    pub desk: String,
 }
 
 /// The page of one budget (item 14).
@@ -101,4 +115,9 @@ pub struct StaffBudgetFunds<'a> {
     pub form: Option<FundForm>,
     /// How to type amounts, with an example in the page's language.
     pub amount_hint: String,
+    /// The branches the staff member may say they work at, the first being none; empty
+    /// when it does not matter to them (item 12).
+    pub desks: Vec<FundChoice>,
+    /// The branch chosen, sent along with each change.
+    pub desk: String,
 }
