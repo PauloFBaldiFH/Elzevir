@@ -2942,6 +2942,8 @@ mod moving;
 mod duplicate_authorities;
 #[path = "staff_catalog/merging.rs"]
 mod merging;
+#[path = "staff_catalog/saved_searches.rs"]
+mod saved_searches;
 #[path = "staff_catalog/series.rs"]
 mod series;
 #[path = "staff_catalog/suggesting.rs"]

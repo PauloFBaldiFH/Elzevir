@@ -68,15 +68,25 @@ impl WorkListReader for ElzevirStore {
             .read(saved_lists)
             .map_err(|e| CatalogReadError(e.to_string()))
     }
+
+    fn saved_searches(
+        &self,
+    ) -> Result<Vec<elzevir_app::saved_searches::SavedSearch>, CatalogReadError> {
+        self.readers()
+            .read(crate::saved_searches::saved_searches)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
 }
 
+/// Every saved list, in name order with case and accents aside, as the saved searches are
+/// (docs/specs/catalog/advanced-search.md, item 55).
 fn saved_lists(c: &Connection) -> Result<Vec<SavedList>, rusqlite::Error> {
     let mut statement = c.prepare_cached(
         "SELECT l.id, l.name, count(f.head) FROM saved_lists l
          LEFT JOIN saved_list_families f ON f.list_id = l.id
-         GROUP BY l.id ORDER BY l.name COLLATE NOCASE, l.id",
+         GROUP BY l.id",
     )?;
-    statement
+    let mut lists = statement
         .query_map([], |row| {
             Ok(SavedList {
                 id: SavedListId(row.get(0)?),
@@ -84,7 +94,9 @@ fn saved_lists(c: &Connection) -> Result<Vec<SavedList>, rusqlite::Error> {
                 families: usize::try_from(row.get::<_, i64>(2)?).unwrap_or(usize::MAX),
             })
         })?
-        .collect()
+        .collect::<Result<Vec<_>, _>>()?;
+    lists.sort_by_cached_key(|list| (elzevir_app::listing::sort_key(&list.name), list.id));
+    Ok(lists)
 }
 
 /// A saved list's heads, the last added first.

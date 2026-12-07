@@ -60,6 +60,33 @@ pub struct AdvancedPanel {
     pub clear_url: String,
     /// The search shown, with the panel closed.
     pub close_url: String,
+    /// "Save search" for a cataloguer on the staff listing; `None` elsewhere
+    /// (docs/specs/catalog/advanced-search.md, items 54 and 55).
+    pub saving: Option<PanelSaving>,
+}
+
+/// The panel's "Save search" menu and its form.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct PanelSaving {
+    /// Where the form posts.
+    pub action: &'static str,
+    /// The page's anti-forgery token.
+    pub csrf: String,
+    /// The search shown as address parameters, which the form saves.
+    pub address: String,
+    /// The saved search the page was opened from, which the form can update, rename or
+    /// delete.
+    pub current: Option<(i64, String)>,
+    /// Why the last change was refused, as a Fluent key.
+    pub error_key: Option<&'static str>,
+}
+
+impl PanelSaving {
+    /// The name the box starts with: the open saved search's.
+    #[must_use]
+    pub fn name(&self) -> &str {
+        self.current.as_ref().map_or("", |(_, name)| name.as_str())
+    }
 }
 
 impl AdvancedPanel {

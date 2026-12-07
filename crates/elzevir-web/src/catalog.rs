@@ -41,12 +41,12 @@ use elzevir_web_templates::{
 };
 use serde::Deserialize;
 
-use crate::facets;
 use crate::icons::{
     NO_CONTENT, agent_icon, content_badge, item_icon, material_badges, signal_icon, subject_icon,
 };
 use crate::staff::current_session;
 use crate::{AppState, render};
+use crate::{facets, saved_searches};
 
 /// What the staff listing reads.
 #[derive(Clone)]
@@ -160,9 +160,16 @@ struct Read {
     page: Page,
     codes: CodeLists,
     counts: Option<FacetCounts>,
-    /// The saved lists, for the strip and the selection bar; empty for rows alone.
-    saved: Vec<SavedList>,
+    /// The saved lists and searches; empty for rows alone.
+    saved: Saved,
     params: CatalogParams,
+}
+
+/// What the team saved, for the strip and the selection bar.
+#[derive(Default)]
+struct Saved {
+    lists: Vec<SavedList>,
+    searches: Vec<elzevir_app::saved_searches::SavedSearch>,
 }
 
 /// One page, as read.
@@ -407,9 +414,12 @@ fn read_page(
         facets::digital_collection_names(repository, counts.as_ref(), &params.filters)
             .map_err(drop)?;
     let saved = if rows_only {
-        Vec::new()
+        Saved::default()
     } else {
-        work_lists.saved_lists().map_err(drop)?
+        Saved {
+            lists: work_lists.saved_lists().map_err(drop)?,
+            searches: work_lists.saved_searches().map_err(drop)?,
+        }
     };
     Ok(Read {
         page,
@@ -454,13 +464,11 @@ pub(crate) async fn catalog(
         return Redirect::to("/equipe/login").into_response();
     };
     let params = CatalogParams::from_pairs(&pairs);
-    let list = params
-        .list
-        .map(|list| list_query(list, session.identity.id, &state.inner.config.time_zone));
-    if list.as_ref().is_some_and(Option::is_none) {
+    let Some(list) = params.list.map_or(Some(None), |list| {
+        list_query(list, session.identity.id, &state.inner.config.time_zone).map(Some)
+    }) else {
         return (StatusCode::SERVICE_UNAVAILABLE, "clock unavailable").into_response();
-    }
-    let list = list.flatten();
+    };
     let rows_only = rows_only(&headers);
     let can_catalogue = session.identity.can(Permission::Cataloguing);
     let Some((
@@ -480,7 +488,10 @@ pub(crate) async fn catalog(
     let strip = facet_strip(&page, counts, &params, rows_only, t, &codes);
     let notice_key = new_notice(&state, can_catalogue, &pairs);
     let can_circulate = state.loans.is_some() && session.identity.can(Permission::Circulation);
-    let (strip, batch) = with_saved(strip, &page, &saved, &codes, can_catalogue, rows_only);
+    let (mut strip, batch) =
+        with_saved(strip, &page, &saved.lists, &codes, can_catalogue, rows_only);
+    let csrf = (can_catalogue && !rows_only).then_some(session.csrf.as_str());
+    saved_searches::with_searches(&mut strip, &saved.searches, &pairs, &params.listing(), csrf);
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
     let lines = |rows: &[FamilyRow]| -> Vec<FamilyLine> {
         rows.iter().map(|row| decor.line(row, &codes, t)).collect()

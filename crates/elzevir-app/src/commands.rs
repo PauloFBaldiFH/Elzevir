@@ -446,6 +446,7 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::MoveInstance(_)) => "catalog.move_instance",
             Self::Catalog(CatalogCommand::ChangeItems(_)) => "catalog.change_items",
             Self::Catalog(CatalogCommand::ChangeSavedList(_)) => "catalog.change_saved_list",
+            Self::Catalog(CatalogCommand::ChangeSavedSearch(_)) => "catalog.change_saved_search",
             Self::Catalog(CatalogCommand::NameCodes(_)) => "catalog.name_codes",
             Self::Catalog(CatalogCommand::ChangeRegistry(_)) => "catalog.change_registry",
             Self::Catalog(CatalogCommand::SetTypeTranslations(_)) => {

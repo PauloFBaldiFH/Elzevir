@@ -51,10 +51,16 @@
         <span aria-hidden="true">–</span>
         <input type="date" name="acquired_to" value="{{ to }}" aria-label="{{ t.get("advanced-acquired-to") }}">
       </fieldset>{% endif %}
+      {% if let Some(saving) = panel.saving %}{% include "staff_advanced_saving.html" %}{% endif %}
       <span class="advanced-families" role="status">{% if let Some(text) = panel.families_text(t) %}{{ text }}{% endif %}</span>
       <a class="advanced-clear advanced-button" href="{{ panel.clear_url }}">{{ t.get("advanced-clear") }}</a>
       <a class="advanced-close advanced-button" href="{{ panel.close_url }}">{{ t.get("advanced-close") }} <kbd>Esc</kbd></a>
       <button type="submit" class="advanced-submit"><span class="advanced-submit-wide">{{ t.get("advanced-search") }}</span><span class="advanced-submit-phone">{% if let Some(text) = panel.show_text(t) %}{{ text }}{% else %}{{ t.get("advanced-search") }}{% endif %}</span></button>
     </div>
   </form>
+  {% if let Some(saving) = panel.saving %}<form id="saved-search-form" method="post" action="{{ saving.action }}" hidden>
+    <input type="hidden" name="csrf" value="{{ saving.csrf }}">
+    <input type="hidden" name="address" value="{{ saving.address }}">
+    {% if let Some((id, _)) = saving.current %}<input type="hidden" name="saved" value="{{ id }}">{% endif %}
+  </form>{% endif %}
 </section>

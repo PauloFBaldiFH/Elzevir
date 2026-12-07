@@ -204,6 +204,8 @@ pub(crate) fn panel(
         families: Some(counts.families),
         clear_url: format!("{}&advanced=1", emptied.url()),
         close_url: asked.url(),
+        // Filled for a cataloguer by the listing, which knows the saved searches.
+        saving: None,
     }
 }
 

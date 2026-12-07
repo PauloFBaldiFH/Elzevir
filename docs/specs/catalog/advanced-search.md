@@ -188,10 +188,17 @@ Evidence for step c3 (items 51 to 53):
 
 #### Saved searches (step c4)
 
-54. **Save search** (`Salvar busca`) in the panel's footer saves the search shown under a name, up to 100 characters and unique without regard to case. The saved form is the search's address parameters (rows, filters, years, acquisition dates, order), up to 2,000 characters. Saved searches belong to the library, like saved lists ([batch](batch.md) item 18). A staff member with cataloguing permission saves, renames and deletes them; every staff member uses them.
-55. The "Saved lists" menu of the strip gains a "Saved searches" part. Choosing one opens the listing with its parameters, and the panel shows them, so it can be changed and saved again under the same name or a new one.
+54. **Save search** (`Salvar busca`) is a menu in the panel's footer. It saves the search shown, as the address has it, under a name: up to 100 characters, unique without regard to case. The saved form is the search's address parameters (rows, filters, years, acquisition dates, order), printable ASCII as the listing writes them, up to 2,000 characters. Saved searches belong to the library, like saved lists ([batch](batch.md) item 18). A staff member with cataloguing permission saves, updates, renames and deletes them; every staff member uses them. Deleting asks first. A refused change returns to the search shown with the menu open and the reason under the name.
+55. The strip's saved menu (`Salvos`) has two parts, Lists and Searches, each in name order with case and accents aside. Choosing a search opens the listing with its parameters and the panel open, marked as opened from it (`saved=N`, which the panel keeps while it searches again). The menu is then titled by its name, and the panel's menu offers to update it with the search shown, rename it, delete it, or save the search shown as a new one.
 56. Persistence: a migration with the table `saved_searches`, written only through the command `catalog.change_saved_search` (create, rename, replace, delete), recorded in `audit_log`. It does not count as touching a record.
 57. Koha switch: each row of Koha's `search_filters` with `staff_client` becomes a saved search, its `query` and `limits` read by item 53's translation. The oracle copy has none (`SavedSearchFilters` is off), so the switch is proven with fictional rows. Rows that are only for the OPAC are reported and skipped: the OPAC has no saved searches.
+
+Evidence for step c4, the saved searches (items 54 to 56):
+
+- `elzevir-app` (unit, `saved_searches`): names are trimmed and refused empty, past 100 characters or with a control character; parameters are refused empty, past 2,000 characters or outside printable ASCII.
+- `elzevir-store` (`tests/saved_searches.rs`): a search is created, updated, renamed (to its own name in other letters too) and deleted, listed in name order with accents aside, each change in `audit_log` and none in `audit_entities`; a name taken in other letters, a bad name or parameters, and an unknown search are refused.
+- `elzevir-web` (`tests/staff_catalog.rs`): the strip's menu links each saved search with the panel open; opened from one, the menu is titled by it and a cataloguer's panel offers update, rename, delete and save as new; someone who only reads opens saved searches but cannot save; a save returns to the listing opened from the new search, a refusal to the search shown with the reason; a missing or wrong token, a reader, a signed-out request, an unknown action or an update without the saved search are refused.
+- Screenshots (fictional catalog, pt-BR, desktop light and dark and a phone): `elzevir-advanced-search/c4/` in the project files.
 
 #### Browse headings (step c5)
 

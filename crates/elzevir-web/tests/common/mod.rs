@@ -461,6 +461,12 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 1
             }
+            Edit::SavedSearch(change) => {
+                if let Some(refusal) = saved_search_refusal(change) {
+                    return Err(EditFailed::Refused(CatalogRefusal::SavedSearch(refusal)));
+                }
+                1
+            }
             Edit::NewRecord(_)
             | Edit::NewInstance(_)
             | Edit::NewExpression(_)
@@ -900,7 +906,8 @@ impl elzevir_app::history::HistoryReader for History {
 }
 
 /// The staff account `n` last touched Work `n`, and before it Works 35 down to 1; nothing
-/// was imported today. Saved list 3, "Doações", holds Works 2 and 1.
+/// was imported today. Saved list 3, "Doações", holds Works 2 and 1; saved search 5,
+/// "Poesia do sul", is the genre filter Poesia.
 pub(crate) struct WorkLists;
 
 impl elzevir_app::worklist::WorkListReader for WorkLists {
@@ -929,6 +936,17 @@ impl elzevir_app::worklist::WorkListReader for WorkLists {
             .collect())
     }
 
+    fn saved_searches(
+        &self,
+    ) -> Result<Vec<elzevir_app::saved_searches::SavedSearch>, CatalogReadError> {
+        use elzevir_app::saved_searches::{SavedSearch, SavedSearchId};
+        Ok(vec![SavedSearch {
+            id: SavedSearchId(5),
+            name: "Poesia do sul".to_owned(),
+            address: "q=&f=genre%3APoesia".to_owned(),
+        }])
+    }
+
     fn saved_lists(&self) -> Result<Vec<elzevir_app::worklist::SavedList>, CatalogReadError> {
         use elzevir_app::worklist::{SavedList, SavedListId};
         Ok(vec![SavedList {
@@ -954,6 +972,22 @@ fn saved_list_refusal(
             if list.0 == 404 =>
         {
             Some(SavedListRefusal::Unknown)
+        }
+        _ => None,
+    }
+}
+
+/// A new saved search named `Taken` repeats a name; search 404 does not exist.
+fn saved_search_refusal(
+    change: &elzevir_app::saved_searches::SavedSearchChange,
+) -> Option<elzevir_app::saved_searches::SavedSearchRefusal> {
+    use elzevir_app::saved_searches::{SavedSearchChange, SavedSearchRefusal};
+    match change {
+        SavedSearchChange::Create { name, .. } if name == "Taken" => {
+            Some(SavedSearchRefusal::NameTaken)
+        }
+        _ if change.search().is_some_and(|search| search.0 == 404) => {
+            Some(SavedSearchRefusal::Unknown)
         }
         _ => None,
     }
@@ -990,6 +1024,17 @@ fn merged(
     }
 }
 
+/// A new saved search is number 7; a change of another names it.
+fn saved_search_output(
+    change: &elzevir_app::saved_searches::SavedSearchChange,
+) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::SavedSearchChanged(
+        change
+            .search()
+            .unwrap_or(elzevir_app::saved_searches::SavedSearchId(7)),
+    )
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
@@ -1003,6 +1048,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
                 | SavedListChange::Delete { list } => *list,
             })
         }
+        Edit::SavedSearch(change) => saved_search_output(change),
         Edit::Work(update) => CatalogOutput::WorkUpdated {
             work: update.work,
             row_version: 2,

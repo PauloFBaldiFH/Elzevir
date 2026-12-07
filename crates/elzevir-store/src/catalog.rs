@@ -88,6 +88,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::ChangeSavedList(change) => {
             crate::saved_lists::change_saved_list(tx, change)?
         }
+        CatalogCommand::ChangeSavedSearch(change) => {
+            crate::saved_searches::change_saved_search(tx, change)?
+        }
         CatalogCommand::NameCodes(codes) => crate::codes::name_codes(tx, codes)?,
         CatalogCommand::ChangeRegistry(change) => crate::registries::change_registry(tx, change)?,
         CatalogCommand::SetTypeTranslations(translations) => {
