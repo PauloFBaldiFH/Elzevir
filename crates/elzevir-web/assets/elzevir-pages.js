@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The page editor's blocks (docs/specs/interface/page-builder.md, items 19 to 21, 24
+// The page editor's blocks (docs/specs/interface/page-builder.md, items 19 to 22, 24
 // and 25).
 // Without this script the form works alone: every button posts and the server moves the
 // blocks. With it, a block is a row that opens one at a time; "Move up", "Move down",
 // "Duplicate" and "Remove" act at once, `Alt+↑` and `Alt+↓` move the focused block, and
-// a block is dragged by its handle with the mouse or by touch (Pointer Events). After each
+// a block is dragged by its handle with the mouse or by touch (Pointer Events). "Add block"
+// opens a menu of the types and copies an empty block the server drew, numbered 0. After each
 // change the fields are numbered again in page order, so what the form posts is what the
 // reader sees, and the server's buttons (such as "Add block") keep working.
 // The live preview is a frame with the reader's styles; 400 ms after the last change the
@@ -182,6 +183,49 @@ function start(editor) {
     announceMove(copy);
   }
 
+  // Each "Add block" gap gets the menu of types; its no-script controls are hidden by CSS.
+  const menuTemplate = document.getElementById("pb-add-menu");
+  function addMenu(gap) {
+    if (gap.querySelector(".pb-add-menu") || !(menuTemplate instanceof HTMLTemplateElement)) return;
+    gap.append(menuTemplate.content.cloneNode(true));
+  }
+
+  // Puts an empty block of `kind` after `gap`, with a gap of its own, opens it and puts
+  // the focus in its first field (item 22).
+  function add(gap, kind) {
+    const list = blocks();
+    if (list.length >= max) {
+      announce(editor.dataset.full ?? "");
+      return;
+    }
+    const source = editor.querySelector(`template.pb-new[data-kind="${CSS.escape(kind)}"]`);
+    const block = source instanceof HTMLTemplateElement ? source.content.firstElementChild?.cloneNode(true) : null;
+    if (!(block instanceof HTMLElement)) return;
+    const newGap = gap.cloneNode(true);
+    newGap.querySelector("details")?.removeAttribute("open");
+    gap.after(block, newGap);
+    block.querySelectorAll("[data-image-upload][hidden]").forEach((box) => {
+      box.hidden = false;
+    });
+    // The copy's heading becomes its button first, so numbering names it by its place.
+    prepare(block);
+    renumber();
+    open(block);
+    changed();
+    const placed = blocks();
+    announce(
+      fill(editor.dataset.added, {
+        type: block.dataset.typeName,
+        position: placed.indexOf(block) + 1,
+        count: placed.length,
+      }),
+    );
+    const field = block.querySelector(
+      ".pb-edit-body input:not([type=hidden]):not([type=file]):not([type=checkbox]), .pb-edit-body textarea, .pb-edit-body select",
+    );
+    if (field instanceof HTMLElement) field.focus();
+  }
+
   // Takes the block away at once and offers "Undo" for ten seconds in its place.
   function remove(block) {
     const gap = gapAfter(block);
@@ -276,6 +320,13 @@ function start(editor) {
       else setOpen(block, false);
       return;
     }
+    const choice = target?.closest("[data-pb-add]");
+    const gap = choice?.closest(".pb-add");
+    if (choice instanceof HTMLElement && gap instanceof HTMLElement) {
+      gap.querySelector("details")?.removeAttribute("open");
+      add(gap, choice.dataset.pbAdd ?? "");
+      return;
+    }
     const button = target?.closest("button[name=op]");
     if (!(button instanceof HTMLButtonElement) || !block) return;
     const [operation] = button.value.split("-");
@@ -311,7 +362,7 @@ function start(editor) {
     if (event.key !== "Escape") return;
     // Esc closes an open menu first, then the open block (item 25); the staff pages'
     // own Esc does not run.
-    const menu = editor.querySelector("details.pb-more[open]");
+    const menu = editor.querySelector("details.pb-more[open], details.pb-add-menu[open]");
     if (menu) {
       menu.removeAttribute("open");
       menu.querySelector("summary")?.focus();
@@ -325,11 +376,11 @@ function start(editor) {
     event.stopPropagation();
   });
 
-  // One "More" menu is open at a time.
+  // One menu ("More" or "Add block") is open at a time.
   editor.addEventListener("toggle", (event) => {
     const menu = event.target;
     if (!(menu instanceof HTMLDetailsElement) || !menu.open) return;
-    editor.querySelectorAll("details.pb-more[open]").forEach((other) => {
+    editor.querySelectorAll("details.pb-more[open], details.pb-add-menu[open]").forEach((other) => {
       if (other !== menu) other.removeAttribute("open");
     });
   }, true);
@@ -352,6 +403,7 @@ function start(editor) {
     event.returnValue = "";
   });
 
+  editor.querySelectorAll(":scope > .pb-add").forEach(addMenu);
   for (const block of blocks()) prepare(block);
   const first = Number(editor.dataset.open ?? "1");
   open(blocks()[first - 1] ?? blocks()[0]);

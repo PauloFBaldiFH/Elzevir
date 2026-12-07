@@ -649,6 +649,21 @@ enum Said {
     Done(String),
 }
 
+/// The branch choice of the form: every branch, then each branch, with `chosen` ticked.
+fn branch_choices(t: &I18n, branches: &[Named<BranchId>], chosen: &str) -> Vec<ContentChoice> {
+    let mut choices = vec![ContentChoice {
+        value: String::new(),
+        label: t.get("contents-every-branch"),
+        selected: chosen.is_empty(),
+    }];
+    choices.extend(branches.iter().map(|branch| ContentChoice {
+        selected: chosen == branch.id.0.to_string(),
+        value: branch.id.0.to_string(),
+        label: branch.name.clone(),
+    }));
+    choices
+}
+
 async fn form(
     state: &AppState,
     session: &ActiveSession,
@@ -672,17 +687,7 @@ async fn form(
     };
     let branches = branches(state).await;
     let t = &state.inner.i18n;
-    let chosen_branch = fields.branch.trim().to_owned();
-    let mut branch_choices = vec![ContentChoice {
-        value: String::new(),
-        label: t.get("contents-every-branch"),
-        selected: chosen_branch.is_empty(),
-    }];
-    branch_choices.extend(branches.iter().map(|branch| ContentChoice {
-        selected: chosen_branch == branch.id.0.to_string(),
-        value: branch.id.0.to_string(),
-        label: branch.name.clone(),
-    }));
+    let branch_choices = branch_choices(t, &branches, fields.branch.trim());
     let heading_key = match (kind, id.is_some()) {
         (ContentKind::News, false) => "contents-new-news-title",
         (ContentKind::News, true) => "contents-edit-news-title",
@@ -750,6 +755,12 @@ async fn form(
         blocks: content_blocks::block_forms(t, &blocks, &pages, &branches),
         editor: content_blocks::editor_texts(t, fields.open),
         block_types: content_blocks::block_types(t),
+        block_kinds: content_blocks::block_kinds(t),
+        new_blocks: if in_blocks {
+            content_blocks::new_blocks(t, &pages, &branches)
+        } else {
+            Vec::new()
+        },
         can_convert: kind == ContentKind::Page && !in_blocks,
     };
     (status, render(&page)).into_response()
