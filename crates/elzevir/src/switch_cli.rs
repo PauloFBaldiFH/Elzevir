@@ -228,6 +228,9 @@ fn migrate_files(
         &currencies,
         &currencies_read,
     ));
+    let (budgets, budgets_read) = crate::koha_budgets_cli::migrate(store, plan)
+        .map_err(|e| format!("budgets and funds: {e}"))?;
+    report.push(crate::koha_budgets_cli::report(&budgets, &budgets_read));
 
     let (suggestions, suggestions_read) = crate::koha_suggestions_cli::migrate(store, plan)
         .map_err(|e| format!("purchase suggestions: {e}"))?;

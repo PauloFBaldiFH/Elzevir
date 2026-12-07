@@ -53,6 +53,7 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
             let editor = Editor::read(connection, tx.actor(), *desk)?;
             funds::delete(connection, editor.as_ref(), *id)?
         }
+        BudgetCommand::MigrateKoha(koha) => crate::koha_budgets::migrate(tx, koha)?,
     };
     Ok(WriteOutput::Budgets(output))
 }
