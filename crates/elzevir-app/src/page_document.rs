@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::content_images::ImageId;
 use crate::contents::{ContentFieldError, ContentText, MAX_TEXT_CHARS};
 use crate::page_cards::{Card, Cards, WrittenCard};
+use crate::page_columns::{Cell, CellKind, ColumnRatio, Columns, TypedCell};
 use crate::page_destination::{Destination, DestinationError, DestinationKind};
 use crate::page_hero::{Hero, PageButton};
 use crate::page_links::{LinkItem, Links};
@@ -29,11 +30,19 @@ pub enum BlockType {
     Links,
     /// Information cards (spec, item 28).
     Cards,
+    /// Two cells side by side (spec, item 30).
+    Columns,
 }
 
 impl BlockType {
     /// Every type, in the order "Add block" offers them.
-    pub const ALL: [Self; 4] = [Self::Text, Self::Hero, Self::Links, Self::Cards];
+    pub const ALL: [Self; 5] = [
+        Self::Text,
+        Self::Hero,
+        Self::Links,
+        Self::Cards,
+        Self::Columns,
+    ];
 
     /// Its name in the document and in the form.
     #[must_use]
@@ -43,6 +52,7 @@ impl BlockType {
             Self::Hero => "hero",
             Self::Links => "links",
             Self::Cards => "cards",
+            Self::Columns => "columns",
         }
     }
 
@@ -64,6 +74,8 @@ pub enum PageBlock {
     Links(Links),
     /// Cards.
     Cards(Cards),
+    /// Two cells side by side.
+    Columns(Columns),
 }
 
 impl PageBlock {
@@ -75,6 +87,7 @@ impl PageBlock {
             Self::Hero(_) => BlockType::Hero,
             Self::Links(_) => BlockType::Links,
             Self::Cards(_) => BlockType::Cards,
+            Self::Columns(_) => BlockType::Columns,
         }
     }
 
@@ -83,6 +96,7 @@ impl PageBlock {
         match self {
             Self::Text(text) => text.as_str().chars().count(),
             Self::Cards(cards) => cards.markdown_chars(),
+            Self::Columns(columns) => columns.markdown_chars(),
             Self::Hero(_) | Self::Links(_) => 0,
         }
     }
@@ -115,6 +129,10 @@ pub struct TypedBlock {
     /// The button slots of a Hero, the item slots of a Links block, or the card slots of
     /// a Cards block, in order; a wholly empty slot is no button, item or card.
     pub buttons: Vec<TypedButton>,
+    /// The ratio's name of a Columns block.
+    pub ratio: String,
+    /// The cells of a Columns block, left first.
+    pub cells: Vec<TypedCell>,
 }
 
 impl TypedBlock {
@@ -140,6 +158,14 @@ impl TypedBlock {
             crate::page_links::LinkStyle::Buttons
                 .as_str()
                 .clone_into(&mut block.style);
+        }
+        if kind == BlockType::Columns {
+            ColumnRatio::Even.as_str().clone_into(&mut block.ratio);
+            let cell = TypedCell {
+                kind: CellKind::Text.as_str().to_owned(),
+                ..TypedCell::default()
+            };
+            block.cells = vec![cell.clone(), cell];
         }
         block
     }
@@ -175,6 +201,12 @@ impl From<&PageBlock> for TypedBlock {
                 kind: BlockType::Cards.as_str().to_owned(),
                 heading: cards.heading.clone(),
                 buttons: cards.cards.iter().map(TypedButton::from).collect(),
+                ..Self::default()
+            },
+            PageBlock::Columns(columns) => Self {
+                kind: BlockType::Columns.as_str().to_owned(),
+                ratio: columns.ratio.as_str().to_owned(),
+                cells: columns.cells.iter().map(TypedCell::from).collect(),
                 ..Self::default()
             },
         }
@@ -282,6 +314,10 @@ pub enum ShortField {
     Description,
     /// A card's title.
     CardTitle,
+    /// An image's description, its text alternative.
+    ImageDescription,
+    /// An image's caption.
+    Caption,
 }
 
 impl ShortField {
@@ -295,6 +331,7 @@ impl ShortField {
             Self::ItemLabel => 60,
             Self::Description => 160,
             Self::CardTitle => 80,
+            Self::ImageDescription | Self::Caption => 250,
         }
     }
 }
@@ -343,6 +380,18 @@ pub enum BlockFieldError {
     /// An image that is no address `/media/{id}` of the server.
     #[error("the image is not one the server keeps")]
     Image,
+    /// A Columns block without exactly two cells.
+    #[error("a Columns block has two cells")]
+    Cells,
+    /// A text cell with nothing written.
+    #[error("the cell's text is empty")]
+    CellTextEmpty,
+    /// A text cell past its limit.
+    #[error("the cell's text is too long")]
+    CellTextTooLong,
+    /// An image cell without an image.
+    #[error("the cell has no image")]
+    NoImage,
 }
 
 /// `typed`, trimmed, when it fits `field`'s rule; an empty one is refused only when
@@ -482,9 +531,13 @@ impl PageDocument {
         self.blocks
             .iter()
             .enumerate()
-            .filter_map(|(index, block)| match block {
-                PageBlock::Hero(hero) => hero.image.map(|image| (index + 1, image)),
-                PageBlock::Text(_) | PageBlock::Links(_) | PageBlock::Cards(_) => None,
+            .flat_map(|(index, block)| {
+                let images: Vec<ImageId> = match block {
+                    PageBlock::Hero(hero) => hero.image.into_iter().collect(),
+                    PageBlock::Columns(columns) => columns.images().collect(),
+                    PageBlock::Text(_) | PageBlock::Links(_) | PageBlock::Cards(_) => Vec::new(),
+                };
+                images.into_iter().map(move |image| (index + 1, image))
             })
             .collect()
     }
@@ -499,7 +552,10 @@ impl PageDocument {
             .flat_map(|(index, block)| {
                 let branches: Vec<BranchId> = match block {
                     PageBlock::Cards(cards) => cards.branches().collect(),
-                    PageBlock::Text(_) | PageBlock::Hero(_) | PageBlock::Links(_) => Vec::new(),
+                    PageBlock::Text(_)
+                    | PageBlock::Hero(_)
+                    | PageBlock::Links(_)
+                    | PageBlock::Columns(_) => Vec::new(),
                 };
                 branches.into_iter().map(move |branch| (index + 1, branch))
             })
@@ -570,6 +626,9 @@ fn checked(number: usize, typed: &TypedBlock) -> Result<PageBlock, DocumentRefus
         BlockType::Cards => Cards::typed(typed)
             .map(PageBlock::Cards)
             .map_err(|(item, problem)| refused(item, problem)),
+        BlockType::Columns => Columns::typed(typed)
+            .map(PageBlock::Columns)
+            .map_err(|(item, problem)| refused(item, problem)),
     }
 }
 
@@ -612,6 +671,61 @@ enum WireBlock {
         heading: String,
         cards: Vec<WireCard>,
     },
+    Columns {
+        ratio: String,
+        cells: Vec<WireCell>,
+    },
+}
+
+/// The stored shape of a Columns cell, named by its `kind`.
+#[derive(Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+enum WireCell {
+    Text {
+        text: String,
+    },
+    Image {
+        image: String,
+        description: String,
+        #[serde(default, skip_serializing_if = "String::is_empty")]
+        caption: String,
+    },
+}
+
+impl From<&Cell> for WireCell {
+    fn from(cell: &Cell) -> Self {
+        match cell {
+            Cell::Text(text) => Self::Text { text: text.clone() },
+            Cell::Image(image) => Self::Image {
+                image: image.image.url(),
+                description: image.description.clone(),
+                caption: image.caption.clone(),
+            },
+        }
+    }
+}
+
+impl From<WireCell> for TypedCell {
+    fn from(cell: WireCell) -> Self {
+        match cell {
+            WireCell::Text { text } => Self {
+                kind: CellKind::Text.as_str().to_owned(),
+                text,
+                ..Self::default()
+            },
+            WireCell::Image {
+                image,
+                description,
+                caption,
+            } => Self {
+                kind: CellKind::Image.as_str().to_owned(),
+                image,
+                description,
+                caption,
+                ..Self::default()
+            },
+        }
+    }
 }
 
 /// The stored shape of a card, named by its `kind`.
@@ -786,6 +900,10 @@ impl From<&PageBlock> for WireBlock {
                 heading: cards.heading.clone(),
                 cards: cards.cards.iter().map(WireCard::from).collect(),
             },
+            PageBlock::Columns(columns) => Self::Columns {
+                ratio: columns.ratio.as_str().to_owned(),
+                cells: columns.cells.iter().map(WireCell::from).collect(),
+            },
         }
     }
 }
@@ -876,6 +994,12 @@ impl From<WireBlock> for TypedBlock {
                 kind: BlockType::Cards.as_str().to_owned(),
                 heading,
                 buttons: cards.into_iter().map(TypedButton::from).collect(),
+                ..Self::default()
+            },
+            WireBlock::Columns { ratio, cells } => Self {
+                kind: BlockType::Columns.as_str().to_owned(),
+                ratio,
+                cells: cells.into_iter().map(TypedCell::from).collect(),
                 ..Self::default()
             },
         }

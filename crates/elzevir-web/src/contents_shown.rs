@@ -18,6 +18,7 @@ use elzevir_app::contents::{
 };
 use elzevir_app::page_address::page_number;
 use elzevir_app::page_cards::{Card, Cards};
+use elzevir_app::page_columns::{Cell, ColumnRatio, Columns};
 use elzevir_app::page_destination::{Destination, DestinationKind};
 use elzevir_app::page_document::PageBlock;
 use elzevir_app::page_hero::{HeroFocus, PageButton};
@@ -27,9 +28,9 @@ use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_domain::patron::PatronId;
 use elzevir_web_templates::{
-    DrawnBlock, DrawnButton, DrawnCard, DrawnLink, I18n, NewsCard, OpacContentPage, OpacNewsList,
-    PageBlocks, PageLink, ReadContent, SiteBlocks, StaffContentPage, markdown_excerpt,
-    markdown_html, note_color,
+    DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnLink, I18n, NewsCard, OpacContentPage,
+    OpacNewsList, PageBlocks, PageLink, ReadContent, SiteBlocks, StaffContentPage,
+    markdown_excerpt, markdown_html, note_color,
 };
 use jiff::civil::Date;
 
@@ -266,6 +267,32 @@ pub(crate) fn body_html(t: &I18n, body: &ContentBody, pages: &PageAddresses) -> 
     }
 }
 
+/// A Columns block: its cells left first, which is also the order they stack in on a
+/// narrow screen (page-builder.md, item 30).
+fn drawn_columns(t: &I18n, columns: &Columns) -> DrawnBlock {
+    DrawnBlock::Columns {
+        ratio: match columns.ratio {
+            ColumnRatio::Even => "pb-ratio-even",
+            ColumnRatio::WideLeft => "pb-ratio-wide-left",
+            ColumnRatio::WideRight => "pb-ratio-wide-right",
+        },
+        cells: columns
+            .cells
+            .iter()
+            .map(|cell| match cell {
+                Cell::Text(text) => DrawnCell::Text {
+                    html: markdown_html(t, text),
+                },
+                Cell::Image(image) => DrawnCell::Image {
+                    src: image.image.url(),
+                    alt: image.description.clone(),
+                    caption: image.caption.clone(),
+                },
+            })
+            .collect(),
+    }
+}
+
 /// `blocks` drawn in order; a Hero that opens them draws the page's first-level heading.
 fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses) -> String {
     let blocks = blocks
@@ -277,6 +304,7 @@ fn blocks_html(t: &I18n, blocks: &[PageBlock], pages: &PageAddresses) -> String 
             }),
             PageBlock::Links(links) => drawn_links(t, links, pages),
             PageBlock::Cards(cards) => drawn_cards(t, cards, pages),
+            PageBlock::Columns(columns) => Some(drawn_columns(t, columns)),
             PageBlock::Hero(hero) => Some(DrawnBlock::Hero {
                 first: index == 0,
                 title: hero.title.clone(),

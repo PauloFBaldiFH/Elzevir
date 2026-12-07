@@ -96,17 +96,34 @@ pub enum Permission {
     ///
     /// Koha: the `acquisition.currencies_manage` permission.
     Currencies,
+    /// May add, edit, lock and delete budgets and close the year
+    /// (docs/specs/acquisitions/budgets.md, item 15).
+    ///
+    /// Koha: the `acquisition.period_manage` permission.
+    Budgets,
+    /// May add, edit and delete the funds one may use (items 12 and 15).
+    ///
+    /// Koha: the `acquisition.budget_manage`, `budget_add_del` and `budget_modify`
+    /// permissions.
+    Funds,
+    /// May use and edit every fund, whoever it names (item 12).
+    ///
+    /// Koha: the `acquisition.budget_manage_all` permission.
+    AllFunds,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 18] = [
+    pub const ALL: [Self; 21] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
         Self::NewsAndPages,
         Self::PurchaseSuggestions,
         Self::Currencies,
+        Self::Budgets,
+        Self::Funds,
+        Self::AllFunds,
         Self::Cataloguing,
         Self::Circulation,
         Self::Holds,
@@ -143,6 +160,9 @@ impl Permission {
             Self::DeleteSubscriptions => "delete_subscriptions",
             Self::PurchaseSuggestions => "purchase_suggestions",
             Self::Currencies => "currencies",
+            Self::Budgets => "budgets",
+            Self::Funds => "funds",
+            Self::AllFunds => "all_funds",
         }
     }
 
@@ -168,15 +188,17 @@ impl Permission {
             "delete_subscriptions" => Some(Self::DeleteSubscriptions),
             "purchase_suggestions" => Some(Self::PurchaseSuggestions),
             "currencies" => Some(Self::Currencies),
+            "budgets" => Some(Self::Budgets),
+            "funds" => Some(Self::Funds),
+            "all_funds" => Some(Self::AllFunds),
             _ => None,
         }
     }
 
     /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial
     /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c, currencies in
-    /// 11.3a), which the command line still gives along with it, as migrations 91, 108, 117,
-    /// 120, 133 and 139 did
-    /// for the accounts of their time
+    /// 11.3a, budgets and funds in 11.3b), which the command line still gives along with it,
+    /// as migrations 91, 108, 117, 120, 133, 139 and 142 did for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
     pub const fn split_out(self) -> &'static [Self] {
@@ -191,6 +213,9 @@ impl Permission {
                 Self::EditSubscriptions,
                 Self::DeleteSubscriptions,
                 Self::Currencies,
+                Self::Budgets,
+                Self::Funds,
+                Self::AllFunds,
             ],
             _ => &[],
         }

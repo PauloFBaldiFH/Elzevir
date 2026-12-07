@@ -52,7 +52,7 @@ pub(crate) fn refresh(
     Ok(())
 }
 
-/// Builds the whole index from the stored statements (migration 142).
+/// Builds the whole index from the stored statements (migration 143).
 pub(crate) fn backfill(connection: &Connection) -> Result<(), StoreError> {
     let instances: Vec<i64> = connection
         .prepare("SELECT id FROM instances ORDER BY id")?

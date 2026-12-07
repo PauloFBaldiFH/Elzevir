@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 142: parts and host (docs/specs/catalog/parts-and-host.md). A host entry is a statement
+-- 143: parts and host (docs/specs/catalog/parts-and-host.md). A host entry is a statement
 -- of the part's Instance; these tables only index it, and the writer rebuilds them from
 -- the statements each time an Instance's statements are written.
 --

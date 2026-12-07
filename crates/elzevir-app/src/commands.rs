@@ -74,6 +74,8 @@ pub enum WriteCommand {
     Subscriptions(SubscriptionCommand),
     /// Adds, edits or deletes a currency (docs/specs/acquisitions/budgets.md).
     Currencies(crate::currencies::CurrencyCommand),
+    /// Adds, edits or deletes a budget or a fund (docs/specs/acquisitions/budgets.md).
+    Budgets(crate::budgets::BudgetCommand),
 }
 
 /// Staff account commands.
@@ -198,6 +200,8 @@ pub enum WriteOutput {
     Serials(SerialOutput),
     /// A currency command succeeded.
     Currencies(crate::currencies::CurrencyOutput),
+    /// A budget or fund command succeeded.
+    Budgets(crate::budgets::BudgetOutput),
     /// A subscription command succeeded.
     Subscriptions(SubscriptionOutput),
     /// A purchase suggestion command succeeded.
@@ -272,6 +276,9 @@ pub enum WriteRefusal {
     /// A currency command was refused.
     #[error(transparent)]
     Currencies(#[from] crate::currencies::CurrencyChangeRefusal),
+    /// A budget or fund command was refused.
+    #[error(transparent)]
+    Budgets(#[from] crate::budgets::BudgetChangeRefusal),
     /// A subscription command was refused.
     #[error(transparent)]
     Subscriptions(#[from] SubscriptionRefusal),
@@ -540,6 +547,7 @@ impl WriteCommand {
             Self::Cover(command) => command.kind(),
             Self::Serials(command) => command.kind(),
             Self::Currencies(command) => command.kind(),
+            Self::Budgets(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
             Self::PurchaseSuggestions(command) => command.kind(),
         }
@@ -591,6 +599,10 @@ impl WriteCommand {
             Self::Serials(_) => Permission::SerialSettings,
             // Koha: `acquisition.currencies_manage` (budgets.md, item 6).
             Self::Currencies(_) => Permission::Currencies,
+            // Koha: `acquisition.budget_manage` and `budget_manage_all` (budgets.md, item 15).
+            Self::Budgets(command) if command.changes_a_fund() => Permission::Funds,
+            // Koha: `acquisition.period_manage` (budgets.md, item 15).
+            Self::Budgets(_) => Permission::Budgets,
             // Koha: `serials.create_subscription`, `edit_subscription` and
             // `delete_subscription` (subscriptions.md, item 19).
             // The switch runs with no staff member, as the rest of the switch does.
@@ -635,6 +647,11 @@ impl WriteCommand {
         match self {
             Self::Patrons(PatronCommand::View(_) | PatronCommand::RevealCpf(_)) => {
                 granted.contains(&Permission::Circulation) || granted.contains(&Permission::Patrons)
+            }
+            // Koha: `budget_manage_all` passes where `budget_modify` is missing (budgets.md,
+            // item 15); the writer then checks the fund itself.
+            Self::Budgets(command) if command.changes_a_fund() => {
+                granted.contains(&Permission::Funds) || granted.contains(&Permission::AllFunds)
             }
             _ => granted.contains(&self.permission()),
         }

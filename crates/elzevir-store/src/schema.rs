@@ -924,6 +924,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("currencies.sql"),
     include_str!("koha_currencies.sql"),
     include_str!("koha_subscription_keys.sql"),
+    include_str!("budgets.sql"),
     include_str!("host_links.sql"),
 ];
 
@@ -1010,7 +1011,7 @@ const LOCAL_SUBJECTS_VERSION: i64 = 126;
 const NUMBERING_VERSION: i64 = 130;
 /// Migration that indexes the host entries and control numbers, after reading the host
 /// item entries (`773`) from the stored source records (parts-and-host.md, item 13).
-pub(crate) const HOSTS_VERSION: i64 = 142;
+pub(crate) const HOSTS_VERSION: i64 = 143;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

@@ -119,6 +119,7 @@ fn tables(connection: &Connection) -> Result<Vec<String>, rusqlite::Error> {
                             'subscriptions', 'subscription_irregular', 'serial_issues',
                             'suggestions', 'suggestion_reasons', 'availability_changes', 'suggestion_changes',
                             'authority_distinct', 'currencies', 'koha_currencies',
+                            'budgets', 'funds', 'fund_users',
                             'control_numbers', 'host_keys', 'instance_hosts')
          ORDER BY name",
     )?;

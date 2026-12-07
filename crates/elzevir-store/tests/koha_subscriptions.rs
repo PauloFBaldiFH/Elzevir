@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Koha's serial subscriptions written by the switch (docs/specs/serials/subscriptions.md,
-//! items 25 to 27), with fictional rows.
+//! items 25 to 28), with fictional rows and those recorded on the oracle in
+//! `data/koha-subscriptions-oracle.sql`.
 #![expect(
     clippy::unwrap_used,
     clippy::panic,
@@ -12,18 +13,20 @@ use std::num::NonZeroU16;
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::koha_migration::{KohaPlan, plan};
 use elzevir_app::patrons::PatronCommand;
-use elzevir_app::serials::SerialCommand;
+use elzevir_app::serials::{SerialCommand, SerialSettings};
 use elzevir_app::subscriptions::{
-    SubscriptionCommand, SubscriptionLanguage, SubscriptionOutput, SubscriptionRefusal,
-    Subscriptions, SwitchMissing,
+    SubscriptionCommand, SubscriptionId, SubscriptionLanguage, SubscriptionOutput,
+    SubscriptionRefusal, Subscriptions, SwitchMissing,
 };
 use elzevir_domain::catalog::MatchRule;
+use elzevir_domain::serial::numbering::CalendarNames;
 use elzevir_domain::serial::prediction::Length;
 use elzevir_store::{CommandFailed, ElzevirHandler, ElzevirStore, StoreConfig};
-use jiff::civil::date;
+use jiff::civil::{Date, date};
 use jiff::tz::TimeZone;
 use rusqlite::Connection;
 
+const ORACLE: &str = include_str!("data/koha-subscriptions-oracle.sql");
 const PATRONS: &str = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
 
 /// A monthly frequency and a numbering pattern; subscription 1 receives record 501 at
@@ -303,4 +306,135 @@ fn the_audit_entry_keeps_no_koha_number() {
         .unwrap();
     assert!(!payload.contains("501"), "{payload}");
     assert!(!payload.contains("hemeroteca"), "{payload}");
+}
+
+/// Koha's English names, as `C4::Serials::_numeration` prints them; the recording uses
+/// no weekday or month names.
+struct KohaNames;
+
+impl CalendarNames for KohaNames {
+    fn weekday(&self, index: u8, _short: bool) -> String {
+        format!("weekday {index}")
+    }
+
+    fn month(&self, index: u8, _short: bool) -> String {
+        format!("month {index}")
+    }
+
+    fn season(&self, index: u8, short: bool) -> String {
+        let names = if short {
+            ["Spr", "Sum", "Fal", "Win"]
+        } else {
+            ["Spring", "Summer", "Fall", "Winter"]
+        };
+        names
+            .get(usize::from(index))
+            .copied()
+            .unwrap_or_default()
+            .to_owned()
+    }
+}
+
+/// The issues Elzevir predicts for a switched subscription: its first expected issue,
+/// then each next one as receiving makes it, `count` in all.
+fn predicted(
+    store: &ElzevirStore,
+    id: SubscriptionId,
+    count: usize,
+) -> (Vec<String>, Option<Date>) {
+    let subscription = store.subscription(id).unwrap().unwrap();
+    let draft = &subscription.draft;
+    let rule = store
+        .frequencies()
+        .unwrap()
+        .into_iter()
+        .find(|frequency| frequency.id == draft.frequency)
+        .unwrap()
+        .rule;
+    let pattern = store
+        .patterns()
+        .unwrap()
+        .into_iter()
+        .find(|pattern| pattern.id == draft.pattern)
+        .unwrap()
+        .pattern;
+    let schedule = draft.terms.schedule(rule);
+    let mut issue = draft.terms.first_expected();
+    let mut issues = Vec::with_capacity(count);
+    for _ in 0..count {
+        let published = issue.date.published;
+        issues.push(format!(
+            "{published} {}",
+            pattern.render(issue.values, published, &KohaNames)
+        ));
+        match schedule.next_issue(&pattern, issue) {
+            Some(next) => issue = next,
+            None => break,
+        }
+    }
+    (issues, subscription.end_date)
+}
+
+#[test]
+fn the_switch_predicts_the_issues_koha_predicted() {
+    // Item 28: for each fictional subscription recorded on the oracle, the end date Koha
+    // stored and the 24 issues Koha expected, one after the other as each arrived.
+    let plan = plan(ORACLE.as_bytes(), date(2026, 12, 7), &TimeZone::UTC).unwrap();
+    let (_dir, store, db) = institution(&plan);
+    for (instance, biblionumber) in (1..=5).zip(990_101..) {
+        db.execute(
+            "INSERT INTO works (id, title) VALUES (?1, 'Ficticia')",
+            [instance + 1],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO instances (id, work_id, title) VALUES (?1, ?2, 'Ficticia')",
+            [instance + 100, instance + 1],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO match_keys (rule, key, instance_id) VALUES (?1, ?2, ?3)",
+            rusqlite::params![
+                MatchRule::KohaBiblionumber.code(),
+                biblionumber.to_string(),
+                instance + 100
+            ],
+        )
+        .unwrap();
+    }
+    let outcomes = switch(&store, &plan);
+    assert!(
+        outcomes.len() == 5 && outcomes.iter().all(|(_, outcome)| outcome.is_ok()),
+        "{outcomes:?}"
+    );
+    let stored = koha_end_dates();
+    let recorded: Vec<&str> = ORACLE
+        .lines()
+        .filter_map(|line| line.strip_prefix("-- subscription "))
+        .collect();
+    assert_eq!(recorded.len(), 5, "every Koha subscription is recorded");
+    for line in recorded {
+        let (koha_id, issues) = line.split_once(" issues: ").unwrap();
+        let expected: Vec<&str> = issues.split(" | ").collect();
+        let id = SubscriptionId(one(
+            &db,
+            &format!("SELECT local_id FROM koha_keys WHERE kind = 12 AND koha_key = '{koha_id}'"),
+        ));
+        let (issues, end) = predicted(&store, id, expected.len());
+        assert_eq!(issues, expected, "Koha subscription {koha_id}");
+        assert_eq!(
+            end,
+            stored.get(koha_id).copied(),
+            "Koha subscription {koha_id}'s end date"
+        );
+    }
+}
+
+/// The end date Koha stored for each subscription of the recording, by Koha number.
+fn koha_end_dates() -> std::collections::BTreeMap<String, Date> {
+    let plan = plan(ORACLE.as_bytes(), date(2026, 12, 7), &TimeZone::UTC).unwrap();
+    plan.subscriptions
+        .iter()
+        .filter_map(|row| row.end.map(|end| (row.id.to_string(), end)))
+        .collect()
 }

@@ -1,0 +1,102 @@
+# Receiving issues
+
+> Status: task 10.3 ([doc 03](../../architecture/03-reconstruction-strategy.md), Phase 10), approved by Paulo on 2026-12-06 (PR #536). Koha 26.05.05: `C4::Serials::ModSerialStatus`, `_handle_seqno`, `NewIssue`, `DelIssue`, `AddItem2Serial`, `GetPreviousSerialid`, `GetNextExpected`, `serials/serials-edit.pl` (with its template's status list and Item prefill), `serials/serials-collection.pl` (`cud-gennext`, `cud-delete_confirmed`), `t/Serials/ModSerialStatus.t`, `t/db_dependent/Serials.t`, and the `serial`, `serialitems` and `subscriptionhistory` tables.
+>
+> Delivered in parts: 10.3a the rules (items 1 to 21, in `elzevir-domain`), 10.3b storage and the commands, 10.3c the staff screens, 10.3d the Items an arrived issue adds, and 10.3e the Koha switch of issues, their Items and the received and missing lists, with the oracle proof of a year of receiving.
+
+A subscription's issues are the numbers it expects, receives or misses. Each subscription has at most one **expected** issue ([subscriptions](subscriptions.md), item 13); receiving changes the state of issues, and when the expected one leaves that state, the next one is predicted ([prediction](prediction.md), item 12). Issues belong to the subscription, a record of the library, as Koha's `serial` rows do; an issue that adds Items gives them its numbering as `bf:enumerationAndChronology` (10.3d), which is how the catalog describes it.
+
+## 1. Issues and their states
+
+1. An issue holds its **state**, its **planned date** (Koha: `planneddate`) and **published date** (`publisheddate`), both optional, a **"published on" text** (`publisheddatetext`, item 18), a **note** (`notes`, up to 2,000 characters), which issue of its unit it is, the counters' values that number it, and its **number** as staff typed it when they changed it (Koha: `serialseq`); without one, the number is the pattern's for those values ([frequencies and patterns](frequencies-and-patterns.md), item 18).
+2. The states are Koha's, with its codes kept at the edge:
+
+   | State | Koha | Counts as |
+   |---|---|---|
+   | expected | 1 | expected |
+   | arrived | 2 | received |
+   | circulating | 21 | (none) |
+   | out for binding | 22 | (none) |
+   | bound | 23 | (none) |
+   | late | 3 | (none) |
+   | missing | 4 | missing |
+   | missing, never received | 41 | missing |
+   | missing, sold out | 42 | missing |
+   | missing, damaged | 43 | missing |
+   | missing, lost | 44 | missing |
+   | not issued | 5 | (item 9.4) |
+   | claimed | 7 | (none) |
+   | stopped | 8 | (none) |
+
+   Koha's state 6 is "delete": choosing it removes the issue (item 13). Claims (state 7) are made in task 10.4 and stopping (state 8) in task 10.6; receiving can still choose them, as Koha's form offers them.
+3. Circulating, out for binding and bound are offered only for an issue that is not the expected one, as in Koha's form.
+
+## 2. Changing issues
+
+4. Staff change one or several issues of a subscription at once. For each, they may change the number, the planned and published dates, the "published on" text, the note and the state; one setting, **skip issues** (0 to 99, Koha: `skip_issues`), applies to the whole change (item 10).
+5. A change is refused, with every reason at once, when:
+   1. the number is empty or longer than 255 characters;
+   2. the "published on" text is longer than 255 characters, or the note longer than 2,000;
+   3. the expected issue leaves that state without a published date while the frequency predicts dates: the next date is counted from it (item 8);
+   4. the issue changed meanwhile (its version, as every edit in Elzevir).
+
+   Koha checks none of these; empty numbers and dates are stored and the next issue is then predicted without a date. Elzevir refuses them so that prediction cannot stop silently.
+6. The issues of one change are applied in the order staff listed them, as Koha's form posts them, so that a change that receives the expected issue and also edits the issue it creates behaves as two changes in a row.
+
+## 3. What a change does
+
+7. A change to any state other than delete writes the issue's number, dates, "published on" text, state and note, and then updates the received and missing lists (items 9 and 11).
+8. When the issue was the expected one, leaves that state and no other issue is expected, the next expected issue is created (Koha: the end of `ModSerialStatus`):
+   1. its **date** is the next date after the issue's *new* published date, which issue of its unit it is moving too ([prediction](prediction.md), items 8 to 10); an irregular frequency gives none;
+   2. its **number** moves the subscription's counters from where they stand, not from the number staff typed: one step, plus one for each irregular position skipped ([prediction](prediction.md), items 11 and 12), plus the skipped issues of item 10; the subscription keeps the counters' new values;
+   3. its planned date is its published date;
+   4. its note is the changed issue's note when the library carries notes over (Koha: `PreserveSerialNotes`, item 20), and empty otherwise;
+   5. its "published on" text is filled as item 18 says.
+9. The **received and missing lists** are texts of issue numbers separated by `; ` (Koha: `subscriptionhistory.recievedlist` and `missinglist`). A change updates them as Koha's `_handle_seqno` does:
+   1. when the new state is arrived, or the old one was arrived and the new one is not, the number is **added** to the received list when it is not already an entry; so an issue moved from arrived to another state stays on the received list, as in Koha;
+   2. when the new state is expected, arrived, late or claimed, every entry of the number is **removed** from the missing list, with or without `not issued ` before it;
+   3. when the new state is one of the missing states, the number is added to the missing list when not already an entry;
+   4. when the new state is not issued and the number is not already an entry, `not issued ` and the number are added; Koha's check does not see an earlier `not issued` entry, so marking the same issue not issued twice adds it twice, as in Koha;
+   5. a leading `; ` is removed from each list.
+10. **Skipping issues** moves the counters of the next expected issue that many more steps, for issues that came out but that the library will never receive; the date moves one step only, as in Koha. It applies only when the change creates the next expected issue.
+11. An entry is a part of the list between separators, spaces at its start ignored, compared whole with the number. Koha compares with a regular expression in which only parentheses and braces are escaped, so a number with a dot or other pattern character can also match a different entry (`No. 1` matches `No: 1`); Elzevir compares exactly. The oracle proof's numbers contain no such character.
+
+## 4. Adding an unexpected issue
+
+12. Staff may add an issue the subscription did not expect, with its number (required), dates, "published on" text, note and state, as Koha's "new issue" line. It takes the counters' values where the subscription stands, as Koha's `NewIssue` does, and the received and missing lists are updated as `NewIssue` does: an arrived number is added to the received list, and a missing one to the missing list, unless the number appears in the list *after its first character* (Koha tests `index > 0`), so a number at the very start of the list is added again, as in Koha. Adding an issue never creates another expected issue.
+
+## 5. Deleting issues
+
+13. Deleting an issue (Koha's state 6, from the change or from the list of issues) removes it, and removes the first occurrence of its number, as a whole word, from each list (Koha's `DelIssue`, which leaves the separators: `1; 2; 3` becomes `1; ; 3`). When it was the expected issue and no other is expected, the next expected issue is created as item 8 says, from its published date.
+14. Deleting from the list of issues may also delete their Items; an Item that cannot be deleted (on loan, for example, as the catalog refuses) stays, and staff are told which (Koha: `safe_delete`, `error_delitem`).
+
+## 6. Generating the next issue
+
+15. From the list of issues, **generate next** (Koha: `cud-gennext`) marks the expected issue late and creates the next expected issue as item 8 says; with a count N (1 to 99), it marks N expected issues arrived one after the other instead, stopping early when the subscription has expired ([prediction](prediction.md), item 14). Staff may ask for the planned date of the issues it creates to be today (Koha: `date_received_today`). The skipped issues of item 10 apply to each step.
+16. When the subscription has no expected issue, generate next creates one after the issue with the latest published date, from where the counters stand, without changing any issue, as Koha does; without any issue at all it creates the first expected issue ([subscriptions](subscriptions.md), item 13).
+17. Receiving and generating are refused on a closed subscription (task 10.6 closes it), as Koha's list of issues hides its receiving actions for a closed subscription (`serials-collection.tt`).
+
+## 7. The "published on" text
+
+18. A subscription may have a **"published on" text** (up to 255 characters) that fills each new issue's own "published on" text when the issue is created: the numbering pattern's placeholders (`{X}`, `{Y}`, `{Z}` and the date placeholders of [frequencies and patterns](frequencies-and-patterns.md), item 7) are replaced as the issue's number replaces them, in the subscription's language. Koha's `published_on_template` is Template Toolkit code, which Elzevir does not run (doc 03, Phase 10, known differences); the switch converts a template that uses only the issue's number and dates and lists the rest (10.3e).
+19. Staff edit the text in the subscription form and never see a formula: the form builds it from the same parts as a numbering pattern ([frequencies and patterns](frequencies-and-patterns.md), item 18), and shows the first issue's text.
+
+## 8. Settings
+
+20. Two settings of the library's serials (`[serials]` in `elzevir.toml`, from Koha's preferences by the switch): `carry_notes` (Koha: `PreserveSerialNotes`, on by default, as Koha's default) and `previous_issue_loanable` (Koha: `makePreviousSerialAvailable`, off by default, item 23).
+21. A new permission, **receive issues** (Koha: `serials.receive_serials`), allows every change of items 4 to 17; staff with the subscription permissions alone may only see the issues. Every change goes through the writer and the audit log, which names the subscription and the issues, never patron data.
+
+## 9. Items of arrived issues (10.3d)
+
+22. When the subscription adds Items, the change offers, for each issue that becomes arrived (and each unexpected arrived one), an Item form prefilled with the subscription's branch, shelving place, collection and call number, and the issue's number as the Item's enumeration and chronology (Koha prefills `items.enumchron` with the number), and a number of copies (1 to 1,000). Each copy becomes an Item of the subscription's Instance, linked to the issue (Koha: `serialitems`); a barcode already in use refuses that copy and is reported with the issue's number, and the others are made. When the library numbers barcodes automatically, an empty barcode takes the next one; the rule is the catalog's, decided in 10.3d.
+23. When `previous_issue_loanable` is on, each change makes the first Item of the subscription's second most recent arrived issue loanable and, when the subscription names one, gives it the circulation policy for previous issues (Koha: `previousitemtype`, `GetPreviousSerialid`).
+
+## 10. Koha switch and proof (10.3e)
+
+24. The switch brings `serial` (each issue with its state, dates, texts, note and counters, by its Koha number in `koha_keys`), `serialitems` (the link from an issue to its Items, by `itemnumber`) and the received and missing lists of `subscriptionhistory`. A subscription's expected issue comes with it, so the switched subscription predicts from where Koha stood. Routing notes come with task 10.7.
+25. A recorded oracle scenario of a year of receiving (arrived, late, missing with each reason, not issued, skipped, unexpected and deleted issues) leaves the same issues, numbers, dates and received and missing lists as Koha, and each arrived issue's Items carry its numbering and export to `952 $h` as Koha's do.
+
+## 11. Out of scope
+
+- Late marking, claims and the vendor (task 10.4); the history screen, the manual history (Koha: `manualhistory`) and the issues shown in the OPAC (task 10.5); renewal, closing and stopping (task 10.6); routing lists and routing notes (task 10.7).
+- Koha's alert to subscribed patrons when an issue arrives (`letter`), which the 10.0 count found unused.

@@ -276,7 +276,7 @@ fn the_migration_reads_the_hosts_of_records_stored_before_it() {
             "DELETE FROM statements WHERE subject_kind = 3 AND parent IS NULL
                AND property = (SELECT id FROM ontology_names WHERE name = 'relation');
              DROP TABLE instance_hosts; DROP TABLE host_keys; DROP TABLE control_numbers;
-             PRAGMA user_version = 141;",
+             PRAGMA user_version = 142;",
         )
         .unwrap();
     let store = open(dir.path());
