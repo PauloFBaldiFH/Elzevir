@@ -177,6 +177,9 @@ pub struct WebConfig {
     /// Whether the desk lends Items to be used inside the library, due the same day
     /// (docs/specs/circulation/checkout.md, item 19; Koha: `OnSiteCheckouts`).
     pub on_site_checkouts: bool,
+    /// Whether a new expected issue takes the note of the issue received before it
+    /// (docs/specs/serials/receiving.md, item 20; Koha: `PreserveSerialNotes`).
+    pub carry_notes: bool,
     /// Whether a check-in of an Item not on loan records an in-house use
     /// (docs/specs/circulation/check-in.md, item 10; Koha: `RecordLocalUseOnReturn`).
     pub record_local_use: bool,
@@ -208,6 +211,7 @@ impl Default for WebConfig {
             renewal_base: elzevir_domain::circulation::RenewalBase::DueDate,
             patrons_control_auto_renewal: false,
             on_site_checkouts: false,
+            carry_notes: true,
             record_local_use: false,
             enrolment_renewal_base: elzevir_domain::patron::EnrolmentRenewalBase::Now,
             patron_details: None,
@@ -987,13 +991,17 @@ fn appearance_routes() -> Router<AppState> {
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
     use serials::{
-        frequencies, issues, patterns, subscription_form, subscription_page, subscriptions,
+        frequencies, issues, patterns, receive, subscription_form, subscription_page, subscriptions,
     };
     Router::new()
         .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
         .route(
             "/equipe/periodicos/assinaturas/{id}/fasciculos",
             get(issues::page),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/receber",
+            get(receive::form).post(receive::save),
         )
         .route(
             "/equipe/periodicos/assinaturas/nova",

@@ -9,7 +9,9 @@
   <h1>{{ t.get_with("subscription-issues-title", "title", title) }}</h1>
   <p class="subscription-head-tags"><span>{{ count }}</span>{% if closed %}<span class="contents-status status-draft">{{ t.get("subscriptions-state-closed") }}</span>{% endif %}</p>
 </header>
+{% if let Some(done) = done %}<p class="codes-alert" role="status">{{ done }}</p>{% endif %}
 {% if closed %}<p class="codes-alert" role="status">{{ t.get("subscription-issues-closed") }}</p>{% endif %}
+{% if let Some(url) = receive_url %}<p class="subscription-actions"><a class="tool-btn tool-primary" href="{{ url }}">{{ t.get("issue-receive") }}</a></p>{% endif %}
 <section class="issue-history" aria-label="{{ t.get("subscription-issues-history") }}">
   <dl class="account-facts subscription-facts">
     <dt>{{ t.get("subscription-issues-received") }}</dt><dd>{{ received }}</dd>

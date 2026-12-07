@@ -708,6 +708,7 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
         patrons_control_auto_renewal: loaded.automatic_renewal.patrons_control,
         renewal_base: loaded.renewal_base,
         on_site_checkouts: loaded.on_site_checkouts,
+        carry_notes: loaded.carry_notes,
         record_local_use: loaded.record_local_use,
         enrolment_renewal_base: loaded.enrolment_renewal_base,
         patron_details: loaded.patron_details,

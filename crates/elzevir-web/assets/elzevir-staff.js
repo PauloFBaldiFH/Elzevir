@@ -520,3 +520,18 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
+
+// The receiving form (docs/specs/serials/receiving.md, item 29): as Koha's form does,
+// choosing "arrived" or "claimed" puts today in the issue's planned date, and any other
+// state puts back the date it had.
+(() => {
+  const RECEIPTS = new Set(["arrived", "claimed"]);
+  document.addEventListener("change", (event) => {
+    const select = event.target;
+    if (!(select instanceof HTMLSelectElement) || !select.matches("[data-receive-state]")) return;
+    const form = select.closest("form[data-receive-today]");
+    const planned = select.closest("[data-receive-block]")?.querySelector("input[data-receive-planned]");
+    if (!(form instanceof HTMLFormElement) || !(planned instanceof HTMLInputElement)) return;
+    planned.value = RECEIPTS.has(select.value) ? form.dataset.receiveToday ?? "" : planned.dataset.receivePlanned ?? "";
+  });
+})();

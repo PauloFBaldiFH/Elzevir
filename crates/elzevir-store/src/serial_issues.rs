@@ -50,10 +50,13 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &IssueCommand) -> Result<WriteOut
             changes,
             skipped,
             carry_notes,
+            added,
         } => {
             let receiving = Receiving::open(connection, *subscription)?;
-            let next = receiving.change(changes, *skipped, *carry_notes)?;
-            IssueOutput::Changed { next }
+            let next = receiving.change(changes, *skipped, *carry_notes, added.as_ref())?;
+            // Koha's form creates its new issue after the listed ones (`serials-edit.pl`).
+            let added = added.as_ref().map(|edit| receiving.add(edit)).transpose()?;
+            IssueOutput::Changed { next, added }
         }
         IssueCommand::Add { subscription, edit } => {
             let receiving = Receiving::open(connection, *subscription)?;
@@ -175,7 +178,12 @@ impl<'c> Receiving<'c> {
     /// Checks the whole change before any of it is written (items 5 and 6): every issue
     /// is the subscription's, unchanged and listed once, one issue at most is expected,
     /// and every edit the domain refuses is reported at once.
-    fn check(&self, changes: &[IssueChange], skipped: u8) -> Result<Vec<Current>, Failed> {
+    fn check(
+        &self,
+        changes: &[IssueChange],
+        skipped: u8,
+        added: Option<&IssueEdit>,
+    ) -> Result<Vec<Current>, Failed> {
         if skipped > MAX_SKIPPED {
             return Err(refused(IssueRefusal::TooManySkipped));
         }
@@ -183,7 +191,11 @@ impl<'c> Receiving<'c> {
             issue: change.issue,
             row_version: change.row_version,
         });
-        let currents = self.currents(read)?;
+        let currents = if changes.is_empty() && added.is_some() {
+            Vec::new()
+        } else {
+            self.currents(read)?
+        };
         // An expected issue that leaves that state is always replaced by the next one,
         // so once one exists, another issue may not become expected later in the change.
         let mut expected = self.expected_exists()?;
@@ -206,6 +218,16 @@ impl<'c> Receiving<'c> {
                     reasons,
                 });
             }
+        }
+        // The added issue's own reasons join the others, so that the form shows them all
+        // at once; whether another issue is expected is known once the changes are made.
+        if let Some(reasons) = added.map(|edit| self.added_refusals(edit))
+            && !reasons.is_empty()
+        {
+            invalid.push(IssueReasons {
+                issue: None,
+                reasons,
+            });
         }
         if invalid.is_empty() {
             Ok(currents)
@@ -269,8 +291,9 @@ impl<'c> Receiving<'c> {
         changes: &[IssueChange],
         skipped: u8,
         carry_notes: bool,
+        added: Option<&IssueEdit>,
     ) -> Result<Option<IssueId>, Failed> {
-        let currents = self.check(changes, skipped)?;
+        let currents = self.check(changes, skipped, added)?;
         let mut lists = self.lists()?;
         let mut next = None;
         for (change, current) in changes.iter().zip(currents) {
@@ -313,9 +336,7 @@ impl<'c> Receiving<'c> {
         if edit.state == IssueState::Expected && self.expected_exists()? {
             return Err(refused(IssueRefusal::AnotherExpected(None)));
         }
-        // A new issue is not the expected one: every state is offered and no published
-        // date is needed to predict from it.
-        let reasons = edit.refusals(IssueState::Arrived, self.dated());
+        let reasons = self.added_refusals(edit);
         if !reasons.is_empty() {
             return Err(refused(IssueRefusal::Invalid(vec![IssueReasons {
                 issue: None,
@@ -349,6 +370,12 @@ impl<'c> Receiving<'c> {
         let lists = self.lists()?.after_new_issue(&edit.number, edit.state);
         self.write_lists(&lists)?;
         Ok(IssueId(id))
+    }
+
+    /// Why the domain refuses an added issue (item 12): it is not the expected one, so
+    /// every state is offered and no published date is needed to predict from it.
+    fn added_refusals(&self, edit: &IssueEdit) -> Vec<ChangeRefusal> {
+        edit.refusals(IssueState::Arrived, self.dated())
     }
 
     /// Writes what staff sent for `issue` (item 7), its number as typed.

@@ -2754,7 +2754,9 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .subscription-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 16px; }
 .subscription-head h1 { flex: 1 1 18rem; }
 .subscription-head .subscription-head-tags { flex-basis: 100%; }
-.subscription-actions { margin: 6px 0 0; }
+.subscription-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 0; }
+.subscription-actions a.tool-btn { text-decoration: none; color: var(--elzevir-color-text); }
+.subscription-actions a.tool-btn.tool-primary, .tool-btn.tool-primary { border-color: var(--elzevir-color-primary); background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); }
 .subscription-form-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
 .subscription-form form { display: grid; gap: 14px; }
 .subscription-step { margin: 0; padding: 12px 16px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); display: grid; gap: 12px; min-width: 0; }
@@ -2830,4 +2832,37 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
   .issue-table th, .issue-table td { padding: 2px 0; border-bottom: 0; }
   .issue-table td[data-label]::before { content: attr(data-label) ": "; color: var(--elzevir-color-muted); font-size: 0.82rem; }
   .issue-table td.issue-note:empty, .issue-table td.issue-note:empty::before { display: none; }
+}
+
+.issue-list > .subscription-actions { margin: 4px 0 14px; }
+
+/* The receiving form (docs/specs/serials/receiving.md, item 29). */
+.receive-form { display: grid; gap: 14px; max-width: 64rem; }
+.receive-form > .muted { margin: 0; }
+.receive-issue { margin: 0; padding: 14px 16px 16px; border: 1px solid var(--elzevir-color-border); border-left: 4px solid var(--elzevir-color-primary); border-radius: 12px; background: var(--elzevir-color-surface); min-width: 0; }
+.receive-issue legend { padding: 0 6px; font-weight: 700; font-size: 1.05rem; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.receive-issue.receive-refused { border-color: var(--elzevir-color-signal-out); }
+.receive-hint { margin: 0 0 10px; }
+.receive-errors { margin: 0 0 10px; padding-left: 1.2rem; }
+.receive-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 14px; }
+.receive-fields label { display: grid; gap: 4px; align-content: start; font-size: 0.85rem; font-weight: 600; color: var(--elzevir-color-muted); }
+.receive-fields input, .receive-fields select, .receive-fields textarea { width: 100%; box-sizing: border-box; min-height: 2.6rem; padding: 0.5rem 0.75rem; border: 1px solid var(--elzevir-color-border); border-radius: var(--elzevir-radius); background-color: var(--elzevir-color-surface); font: inherit; font-size: 0.95rem; color: var(--elzevir-color-text); }
+.receive-fields select { appearance: none; padding-right: 2rem; background-image: linear-gradient(45deg, transparent 50%, var(--elzevir-color-muted) 50%), linear-gradient(135deg, var(--elzevir-color-muted) 50%, transparent 50%); background-position: calc(100% - 1.05rem) 52%, calc(100% - 0.75rem) 52%; background-size: 5px 5px; background-repeat: no-repeat; cursor: pointer; }
+.receive-fields textarea { resize: vertical; }
+.receive-fields .receive-note { grid-column: span 3; }
+.receive-issue [aria-invalid="true"] { border-color: var(--elzevir-color-out-text); }
+.receive-errors { color: var(--elzevir-color-out-text); font-weight: 600; font-size: 0.9rem; }
+.receive-skip { display: grid; gap: 4px; max-width: 32rem; }
+.receive-skip label { font-weight: 600; }
+.receive-skip input { width: 6rem; font: inherit; }
+.receive-skip .muted { margin: 0; font-size: 0.85rem; }
+.receive-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; }
+.receive-actions a.tool-btn { text-decoration: none; color: var(--elzevir-color-text); }
+@media (max-width: 900px) {
+  .receive-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .receive-fields .receive-note { grid-column: 1 / -1; }
+}
+@media (max-width: 560px) {
+  .receive-issue { padding: 12px; }
+  .receive-fields { grid-template-columns: 1fr; }
 }
