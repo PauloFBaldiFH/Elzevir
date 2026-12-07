@@ -3070,6 +3070,35 @@ authority-duplicates-previous = Página anterior
 authority-duplicates-next = Próxima página
 authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
 authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
+tool-authority-unused = Autoridades sem uso
+unused-authorities-title = Autoridades que nenhuma obra cita
+unused-authorities-hint = Agentes e assuntos que ficaram sem obras, por desvinculação ou edição das obras. Excluir um deles não altera nenhum registro.
+unused-authorities-none = Nenhuma autoridade sem uso.
+unused-authorities-total = { $count ->
+    [one] Uma autoridade sem uso
+   *[other] { $count } autoridades sem uso
+}
+unused-authorities-records = { $count ->
+    [one] Mais uma tem registro de autoridade próprio e aguarda vinculação, por isso não aparece.
+   *[other] Mais { $count } têm registro de autoridade próprio e aguardam vinculação, por isso não aparecem.
+}
+unused-authorities-variants = { $count ->
+    [one] 1 forma variante
+   *[other] { $count } formas variantes
+}
+unused-authorities-select = Selecionar { $heading }
+unused-authorities-delete = Excluir
+unused-authorities-delete-label = Excluir esta autoridade
+unused-authorities-delete-selected = Excluir selecionadas
+unused-authorities-pages = Páginas de autoridades sem uso
+unused-authorities-deleted = { $count ->
+    [one] Uma autoridade excluída.
+   *[other] { $count } autoridades excluídas.
+}
+unused-authorities-in-use = Uma obra agora cita “{ $heading }”. Nada foi excluído.
+unused-authorities-has-record = “{ $heading }” tem registro de autoridade próprio. Nada foi excluído.
+unused-authorities-outdated = A lista estava desatualizada. Nada foi excluído; ela foi recarregada.
+unused-authorities-nothing = Selecione ao menos uma autoridade para excluir.
 
 ## Hub que vira série (docs/specs/catalog/series.md)
 series-warning = Títulos diferentes no mesmo idioma: podem ser volumes de uma série.

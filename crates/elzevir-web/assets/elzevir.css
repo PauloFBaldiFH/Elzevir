@@ -1226,6 +1226,13 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .duplicate-actions .chip { font-size: 0.8rem; color: var(--text-muted); }
 .duplicate-actions form { margin: 0; }
 .duplicate-pages { display: flex; gap: 16px; }
+.unused-authorities { list-style: none; margin: 12px 0; padding: 0 12px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--card-bg); }
+.unused-authority { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 0; border-top: 1px solid var(--elzevir-color-border); }
+.unused-authority:first-child { border-top: 0; }
+.unused-name { flex: 1 1 16rem; min-width: 0; overflow-wrap: anywhere; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; cursor: pointer; }
+.unused-name .badge-icon { width: 16px; height: 16px; flex: none; align-self: center; color: var(--auth-accent); }
+.unused-authority form { margin: 0 0 0 auto; }
+.unused-authority form button { min-height: 0; padding: 4px 10px; font-size: 0.85rem; }
 /* A narrow authority block has three buttons beside its pill: the pill keeps only its
    icon, which names the kind, and its text stays for screen readers. */
 @container (max-width: 15rem) {

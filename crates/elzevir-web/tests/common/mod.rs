@@ -459,6 +459,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 1
             }
+            Edit::DeleteUnused(deletion) => unused_read(deletion)?,
             Edit::HubToSeries(change) => change.version,
             Edit::Statements(edit) => edit.row_version,
             Edit::Agent(update) => update.row_version,
@@ -713,6 +714,34 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
         _pair: elzevir_app::authority_merge::MergedPair,
     ) -> Result<usize, CatalogReadError> {
         Ok(1)
+    }
+
+    /// Agents 5 and 7 and subject 4 are unused; one more is kept by an authority record.
+    fn unused(&self) -> Result<elzevir_app::authority_unused::UnusedAuthorities, CatalogReadError> {
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        use elzevir_app::authority_unused::{UnusedAuthorities, UnusedAuthority};
+        use elzevir_domain::catalog::{AgentId, SubjectId};
+        let row = |authority, heading: &str, source: Option<&str>, variants| UnusedAuthority {
+            authority,
+            kind: 0,
+            heading: heading.to_owned(),
+            version: 1,
+            source: source.map(str::to_owned),
+            variants,
+        };
+        Ok(UnusedAuthorities {
+            rows: vec![
+                row(
+                    LinkedAuthority::Subject(SubjectId(4)),
+                    "Pomares",
+                    Some("lcsh"),
+                    0,
+                ),
+                row(LinkedAuthority::Agent(AgentId(7)), "Cardoso, Rui", None, 0),
+                row(LinkedAuthority::Agent(AgentId(5)), "Botelho, Ana", None, 2),
+            ],
+            with_records: 1,
+        })
     }
 
     /// Agents 1 and 2 are one heading spelled two ways, agent 3 another kind of the same
@@ -1099,6 +1128,36 @@ fn merged(
     }
 }
 
+/// Agent 7 stands for one a Work named since the list was read, a version of 0 for one
+/// renamed since; the version read is the lowest sent.
+fn unused_read(
+    deletion: &elzevir_app::authority_unused::AuthorityDeletion,
+) -> Result<i64, elzevir_app::editing::EditFailed> {
+    use elzevir_app::authority_unlink::LinkedAuthority;
+    use elzevir_app::catalog::CatalogRefusal;
+    if deletion.authorities.iter().any(|deleted| {
+        deleted.authority == LinkedAuthority::Agent(elzevir_domain::catalog::AgentId(7))
+    }) {
+        return Err(elzevir_app::editing::EditFailed::Refused(
+            CatalogRefusal::AuthorityInUse("Cardoso, Rui".to_owned()),
+        ));
+    }
+    Ok(deletion
+        .authorities
+        .iter()
+        .map(|deleted| deleted.version)
+        .min()
+        .unwrap_or(1))
+}
+
+fn deleted_output(
+    deletion: &elzevir_app::authority_unused::AuthorityDeletion,
+) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::AuthoritiesDeleted {
+        count: deletion.authorities.len(),
+    }
+}
+
 /// A new saved search is number 7; a change of another names it.
 fn saved_search_output(
     change: &elzevir_app::saved_searches::SavedSearchChange,
@@ -1108,6 +1167,20 @@ fn saved_search_output(
             .search()
             .unwrap_or(elzevir_app::saved_searches::SavedSearchId(7)),
     )
+}
+
+/// What moving an Instance deletes with it, as its emptied Work asks.
+const fn removed_by(
+    emptied: elzevir_app::instance_move::EmptiedWork,
+) -> elzevir_app::instance_move::Removed {
+    match emptied {
+        elzevir_app::instance_move::EmptiedWork::Remove => {
+            elzevir_app::instance_move::Removed::Work
+        }
+        elzevir_app::instance_move::EmptiedWork::Keep => {
+            elzevir_app::instance_move::Removed::Nothing
+        }
+    }
 }
 
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
@@ -1159,20 +1232,14 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
             instance: movement.instance,
             from: WorkId(2),
             to: movement.to,
-            removed: match movement.emptied {
-                elzevir_app::instance_move::EmptiedWork::Remove => {
-                    elzevir_app::instance_move::Removed::Work
-                }
-                elzevir_app::instance_move::EmptiedWork::Keep => {
-                    elzevir_app::instance_move::Removed::Nothing
-                }
-            },
+            removed: removed_by(movement.emptied),
         },
         Edit::Unlink(unlink) => CatalogOutput::AuthorityUnlinked {
             works: unlink.works.iter().map(|w| w.work).collect(),
         },
         Edit::Merge(merge) => merged(merge),
         Edit::Distinct(_) => CatalogOutput::MarkedDistinct,
+        Edit::DeleteUnused(deletion) => deleted_output(deletion),
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {
             instances: change.instances.clone(),
             items: change.instances.len() * 2,

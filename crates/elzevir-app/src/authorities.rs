@@ -128,6 +128,14 @@ pub trait AuthorityReader: Send + Sync {
     fn duplicate_input(
         &self,
     ) -> Result<crate::authority_duplicates::DuplicateInput, CatalogReadError>;
+
+    /// The agents and subjects that no Work names, in no order, and how many an authority
+    /// record keeps (authority-merge.md, items 23 and 24).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn unused(&self) -> Result<crate::authority_unused::UnusedAuthorities, CatalogReadError>;
 }
 
 /// Validates and normalizes the changes of an agent edit; every error at once.

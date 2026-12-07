@@ -3084,6 +3084,35 @@ authority-duplicates-previous = Previous page
 authority-duplicates-next = Next page
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
+tool-authority-unused = Unused authorities
+unused-authorities-title = Authorities no Work names
+unused-authorities-hint = Agents and subjects left without Works, by unlinking or by editing Works. Deleting one changes no record.
+unused-authorities-none = No unused authorities.
+unused-authorities-total = { $count ->
+    [one] One unused authority
+   *[other] { $count } unused authorities
+}
+unused-authorities-records = { $count ->
+    [one] One more has its own authority record and waits to be linked, so it is not listed.
+   *[other] { $count } more have their own authority record and wait to be linked, so they are not listed.
+}
+unused-authorities-variants = { $count ->
+    [one] 1 variant form
+   *[other] { $count } variant forms
+}
+unused-authorities-select = Select { $heading }
+unused-authorities-delete = Delete
+unused-authorities-delete-label = Delete this authority
+unused-authorities-delete-selected = Delete selected
+unused-authorities-pages = Pages of unused authorities
+unused-authorities-deleted = { $count ->
+    [one] One authority deleted.
+   *[other] { $count } authorities deleted.
+}
+unused-authorities-in-use = A Work now names “{ $heading }”. Nothing was deleted.
+unused-authorities-has-record = “{ $heading }” has its own authority record. Nothing was deleted.
+unused-authorities-outdated = The list was out of date. Nothing was deleted; here it is again.
+unused-authorities-nothing = Select at least one authority to delete.
 
 ## Turning a Hub into a series (docs/specs/catalog/series.md)
 series-warning = Different titles in one language: these may be volumes of a series.

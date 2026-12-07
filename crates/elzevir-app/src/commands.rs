@@ -271,6 +271,16 @@ pub enum WriteRefusal {
     Profile(#[from] ProfileRefusal),
 }
 
+/// The audit name of a change of patron categories.
+const fn category_kind(change: &CategoryChange) -> &'static str {
+    match change {
+        CategoryChange::Create { .. } => "patrons.create_category",
+        CategoryChange::Update { .. } => "patrons.update_category",
+        CategoryChange::Delete(_) => "patrons.delete_category",
+        CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
+    }
+}
+
 /// The audit name of a noticeboard command.
 const fn board_kind(command: &BoardCommand) -> &'static str {
     match command {
@@ -459,15 +469,11 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::UnlinkAuthority(_)) => "catalog.unlink_authority",
             Self::Catalog(CatalogCommand::MergeAuthorities(_)) => "catalog.merge_authorities",
             Self::Catalog(CatalogCommand::MarkDistinct(_)) => "catalog.mark_distinct_authorities",
+            Self::Catalog(CatalogCommand::DeleteAuthorities(_)) => "catalog.delete_authorities",
             Self::Catalog(CatalogCommand::HubToSeries(_)) => "catalog.hub_to_series",
             Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
             Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",
-            Self::Patrons(PatronCommand::ChangeCategory(change)) => match change {
-                CategoryChange::Create { .. } => "patrons.create_category",
-                CategoryChange::Update { .. } => "patrons.update_category",
-                CategoryChange::Delete(_) => "patrons.delete_category",
-                CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
-            },
+            Self::Patrons(PatronCommand::ChangeCategory(change)) => category_kind(change),
             Self::Patrons(PatronCommand::ChangeField(change)) => match **change {
                 crate::patron_fields::FieldChange::Create(_) => "patrons.create_field",
                 crate::patron_fields::FieldChange::Update { .. } => "patrons.update_field",
