@@ -273,6 +273,15 @@ pub fn source_hosts(source: &[u8]) -> Option<(Vec<Statement>, Vec<Statement>)> {
     Some((Vec::new(), hosts::of_tag(&Marc(&record), *b"773")))
 }
 
+/// The host entry that links `host`, a record of this catalog as the export writes it, with
+/// `place` as its place: the `773` Koha's `generate_marc_host_field` writes, read back as
+/// an entry (docs/specs/catalog/parts-and-host.md, item 16). `None` when the host has
+/// neither a title nor a control number.
+#[must_use]
+pub fn linked_host_entry(host: &Record, place: Option<&str>) -> Option<Statement> {
+    hosts::linked_entry(&Marc(host), place)
+}
+
 /// The named parts (`774`) of a stored source record, for records stored before the model
 /// had them (docs/specs/catalog/parts-and-host.md, item 12). The Work gets none.
 #[must_use]

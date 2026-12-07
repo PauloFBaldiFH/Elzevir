@@ -75,7 +75,12 @@ pub(crate) fn update_instance(tx: &WriteTx<'_>, update: &InstanceUpdate) -> Edit
         });
     }
     for change in &update.changes {
-        apply_instance_change(connection, instance, change)?;
+        match change {
+            InstanceChange::Hosts(choices) => {
+                crate::host_editing::set_hosts(tx, instance, choices)?;
+            }
+            other => apply_instance_change(connection, instance, other)?,
+        }
     }
     record_changed(tx, instance)?;
     let row_version = version(
@@ -416,6 +421,12 @@ fn apply_instance_change(
         InstanceChange::Statements {
             property,
             statements,
+        } if property == "relation" => {
+            return crate::host_editing::set_other_relations(connection, instance, statements);
+        }
+        InstanceChange::Statements {
+            property,
+            statements,
         } => {
             return replace_property(
                 connection,
@@ -427,6 +438,8 @@ fn apply_instance_change(
                 statements,
             );
         }
+        // Applied by `update_instance`, which has the transaction it needs.
+        InstanceChange::Hosts(_) => return Ok(()),
     };
     Ok(set(connection, sql, id, value)?)
 }

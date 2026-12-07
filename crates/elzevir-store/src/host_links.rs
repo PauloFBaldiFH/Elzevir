@@ -322,6 +322,15 @@ fn find(
     Ok(found)
 }
 
+/// Whether linking `part` to `host` would make an Instance part of itself (item 4).
+pub(crate) fn would_close_circle(
+    connection: &Connection,
+    part: i64,
+    host: i64,
+) -> Result<bool, StoreError> {
+    Side::Hosts.closes_circle(connection, part, host)
+}
+
 /// Whether `part` is among `host` and the hosts above it, by either kind of link.
 fn reaches(connection: &Connection, host: i64, part: i64) -> Result<bool, StoreError> {
     Ok(connection

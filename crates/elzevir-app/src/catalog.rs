@@ -384,6 +384,9 @@ pub enum InstanceChange {
         /// Its statements, in order.
         statements: Vec<Statement>,
     },
+    /// The host entries, replaced whole, in order; the Instance's other relations stay
+    /// (docs/specs/catalog/parts-and-host.md, items 21 and 22).
+    Hosts(Vec<crate::host_editing::HostChoice>),
 }
 
 /// A record to import with a matching rule.
@@ -1161,6 +1164,10 @@ pub enum CatalogOutput {
 /// Why a catalog command was refused.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum CatalogRefusal {
+    /// Host entries that cannot be stored, all of them (docs/specs/catalog/
+    /// parts-and-host.md, item 4).
+    #[error("{} host entries were refused", .0.len())]
+    Hosts(Vec<crate::host_editing::HostRefusal>),
     /// The reviewed target is ambiguous, inconsistent or has changed.
     #[error("import requires review: {0}")]
     ImportConflict(String),
