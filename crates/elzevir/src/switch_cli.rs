@@ -199,6 +199,13 @@ fn migrate_files(
     let (serials, serials_read) = crate::koha_serials_cli::migrate(store, plan)
         .map_err(|e| format!("serial frequencies and patterns: {e}"))?;
     report.push(crate::koha_serials_cli::report(&serials, &serials_read));
+    let (subscriptions, subscriptions_read) =
+        crate::koha_serials_cli::migrate_subscriptions(store, plan)
+            .map_err(|e| format!("serial subscriptions: {e}"))?;
+    report.push(crate::koha_serials_cli::subscriptions_report(
+        &subscriptions,
+        &subscriptions_read,
+    ));
 
     // Checked before the first write by `run`.
     let names = crate::koha_currencies_cli::names(&args.currencies)?;

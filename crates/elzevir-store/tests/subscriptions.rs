@@ -116,7 +116,7 @@ fn create(
             assert_eq!(row_version, 1);
             Ok(id)
         }
-        SubscriptionOutput::Deleted => panic!("expected a subscription, got a deletion"),
+        other => panic!("expected a saved subscription, got {other:?}"),
     }
 }
 
@@ -137,7 +137,7 @@ fn edit(
         },
     )? {
         SubscriptionOutput::Saved { row_version, .. } => Ok(row_version),
-        SubscriptionOutput::Deleted => panic!("expected a subscription, got a deletion"),
+        other => panic!("expected a saved subscription, got {other:?}"),
     }
 }
 

@@ -57,6 +57,7 @@ mod guarantors;
 mod koha_contents;
 mod koha_covers;
 mod koha_serials;
+mod koha_subscriptions;
 mod koha_suggestions;
 pub use elzevir::can_review_mixed_import;
 mod error;

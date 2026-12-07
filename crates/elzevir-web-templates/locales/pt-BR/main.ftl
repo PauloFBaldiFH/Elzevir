@@ -3537,6 +3537,7 @@ subscription-has-issues = { $issues ->
     [one] Um fascículo desta assinatura já foi tratado, então ela não pode ser apagada. Encerre-a.
    *[other] { $issues } fascículos desta assinatura já foram tratados, então ela não pode ser apagada. Encerre-a.
 }
+subscription-not-switched = O registro, a biblioteca, a frequência ou a numeração desta assinatura do Koha não chegou.
 subscription-no-first-issue = Digite a data do primeiro fascículo.
 subscription-no-start = Digite a data de início.
 subscription-no-length-or-end = Informe uma duração ou digite uma data de término.

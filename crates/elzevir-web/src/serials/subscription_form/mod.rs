@@ -375,7 +375,8 @@ const fn stored_field(refusal: SubscriptionRefusal) -> &'static str {
         SubscriptionRefusal::Unknown
         | SubscriptionRefusal::Stale
         | SubscriptionRefusal::UnknownInstance
-        | SubscriptionRefusal::HasIssues { .. } => "form",
+        | SubscriptionRefusal::HasIssues { .. }
+        | SubscriptionRefusal::NotSwitched(_) => "form",
     }
 }
 
@@ -1019,11 +1020,13 @@ async fn apply(
         Ok(Err(SubscriptionsError::Busy)) => Err(Err(Box::new(
             (StatusCode::SERVICE_UNAVAILABLE, "busy").into_response(),
         ))),
-        Ok(Ok(SubscriptionOutput::Deleted) | Err(SubscriptionsError::Unavailable(_))) | Err(_) => {
-            Err(Err(Box::new(
-                StatusCode::SERVICE_UNAVAILABLE.into_response(),
-            )))
-        }
+        Ok(
+            Ok(SubscriptionOutput::Deleted | SubscriptionOutput::Switched { .. })
+            | Err(SubscriptionsError::Unavailable(_)),
+        )
+        | Err(_) => Err(Err(Box::new(
+            StatusCode::SERVICE_UNAVAILABLE.into_response(),
+        ))),
     }
 }
 

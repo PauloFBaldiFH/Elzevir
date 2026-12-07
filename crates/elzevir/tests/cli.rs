@@ -1054,6 +1054,57 @@ fn the_switch_reports_serial_frequencies_and_patterns() {
     );
 }
 
+#[test]
+fn the_switch_reports_serial_subscriptions_by_koha_number() {
+    // subscriptions.md, items 25 to 27, with fictional rows; `migrate-koha` brings no
+    // records, so subscription 1 waits for its record.
+    let patrons = include_str!("../../elzevir-app/tests/data/koha-patrons.sql");
+    let serials = "
+CREATE TABLE `subscription_frequencies` (`id` int, `description` mediumtext,
+  `displayorder` int, `unit` enum('day','week','month','year'), `unitsperissue` int,
+  `issuesperunit` int);
+INSERT INTO `subscription_frequencies` VALUES (7,'1/month',7,'month',1,1);
+CREATE TABLE `subscription_numberpatterns` (`id` int, `label` varchar(255),
+  `displayorder` int, `description` mediumtext, `numberingmethod` varchar(255),
+  `label1` varchar(255), `add1` int, `every1` int, `whenmorethan1` int, `setto1` int);
+INSERT INTO `subscription_numberpatterns` VALUES (1,'Number',1,'','No. {X}','Number',1,1,
+  99999,1);
+CREATE TABLE `subscription` (`subscriptionid` int, `biblionumber` int,
+  `branchcode` varchar(10), `periodicity` int, `numberpattern` int, `locale` varchar(80),
+  `lastvalue1` int, `countissuesperunit` int, `firstacquidate` date, `startdate` date,
+  `numberlength` int, `enddate` date, `irregularity` mediumtext, `cost` int,
+  `aqbooksellerid` int, `notes` longtext);
+INSERT INTO `subscription` VALUES
+  (1,501,'CTR',7,1,'fr-FR',1,1,'2026-01-15','2026-01-15',12,'2027-01-15','3;x',120,4,
+   'Na hemeroteca.'),
+  (2,501,'CTR',NULL,1,'en',1,1,'2026-01-15','2026-01-15',12,'2027-01-15','',0,NULL,NULL);
+";
+    let dir = tempfile::tempdir().unwrap();
+    let dump = dir.path().join("serials.sql");
+    std::fs::write(&dump, format!("{patrons}\n{serials}")).unwrap();
+    let data = path(dir.path(), "data");
+    let switched = elzevir(&["migrate-koha", "--data-dir", &data, dump.to_str().unwrap()]);
+    assert!(switched.status.success(), "{}", text(&switched.stderr));
+    let report = text(&switched.stdout);
+    for line in [
+        "serial subscriptions: 0 written, 0 found again from an earlier switch, 2 left out",
+        "serial subscription 2 left out: it has no frequency the switch brings",
+        "serial subscription 1 left out: its record did not arrive",
+        "serial subscription 1: not kept, bring by hand if needed: aqbooksellerid, cost",
+        "serial subscription 1: irregular issues that are not positions, dropped: x",
+        "serial subscription 1: locale \"fr-FR\" became the library's language",
+    ] {
+        assert!(
+            report.lines().any(|found| found == line),
+            "{line} not in\n{report}"
+        );
+    }
+    assert!(
+        !report.contains("hemeroteca"),
+        "notes stay out of the report"
+    );
+}
+
 const PDF: &str = "0123456789abcdef0123456789abcdef";
 const PNG: &str = "11111111111111111111111111111111";
 const PRIVATE: &str = "22222222222222222222222222222222";

@@ -52,19 +52,22 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SubscriptionCommand) -> Applied 
             reindex(tx, *id)?;
             SubscriptionOutput::Deleted
         }
+        SubscriptionCommand::MigrateKoha { subscription } => {
+            crate::koha_subscriptions::migrate(tx, subscription)?
+        }
     };
     Ok(WriteOutput::Subscriptions(output))
 }
 
 /// What a draft refers to, checked (item 4).
-struct Checked {
-    work: WorkId,
-    end_date: Option<Date>,
+pub(crate) struct Checked {
+    pub(crate) work: WorkId,
+    pub(crate) end_date: Option<Date>,
 }
 
 /// Checks that the draft's records exist and agree; a retired frequency or pattern is
 /// refused unless the subscription already had it (`kept`).
-fn check(
+pub(crate) fn check(
     connection: &Connection,
     draft: &SubscriptionDraft,
     kept: Option<(FrequencyId, PatternId)>,
@@ -162,7 +165,7 @@ const fn length_columns(length: Option<Length>) -> (Option<&'static str>, Option
 }
 
 /// Writes the draft's columns into subscription `id`, which exists.
-fn write_columns(
+pub(crate) fn write_columns(
     connection: &Connection,
     id: i64,
     draft: &SubscriptionDraft,
@@ -269,7 +272,10 @@ fn set_expected(
 
 /// Gives the Work the `bf:Serial` class when it lacks it (item 17); its Instances get new
 /// versions, so the OPAC shows them again.
-fn mark_serial(tx: &WriteTx<'_>, work: WorkId) -> Result<(), CommandFailed<WriteRefusal>> {
+pub(crate) fn mark_serial(
+    tx: &WriteTx<'_>,
+    work: WorkId,
+) -> Result<(), CommandFailed<WriteRefusal>> {
     let subject = EntityRef {
         entity: EntityKind::Work,
         id: work.0,
@@ -289,7 +295,10 @@ fn mark_serial(tx: &WriteTx<'_>, work: WorkId) -> Result<(), CommandFailed<Write
 }
 
 /// Asks the subscriptions' index for the document of `id` again (item 20.1).
-fn reindex(tx: &WriteTx<'_>, id: SubscriptionId) -> Result<(), CommandFailed<WriteRefusal>> {
+pub(crate) fn reindex(
+    tx: &WriteTx<'_>,
+    id: SubscriptionId,
+) -> Result<(), CommandFailed<WriteRefusal>> {
     tx.emit_effect(
         REINDEX_SUBSCRIPTION,
         &serde_json::json!({ "subscription": id.0 }),

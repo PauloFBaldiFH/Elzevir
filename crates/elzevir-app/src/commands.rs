@@ -311,6 +311,8 @@ impl WriteCommand {
             Self::Serials(SerialCommand::MigrateKoha { batch }) => {
                 Some(batch.frequencies.len() + batch.patterns.len())
             }
+            // Koha's numbers stay at the edge (subscriptions.md, item 25).
+            Self::Subscriptions(SubscriptionCommand::MigrateKoha { .. }) => Some(1),
             // Readers' numbers and texts stay out of the audit log (suggestions.md, item 29).
             Self::PurchaseSuggestions(SuggestionCommand::MigrateKoha(batch)) => {
                 Some(batch.suggestions.len())
@@ -582,9 +584,10 @@ impl WriteCommand {
             Self::Currencies(_) => Permission::Currencies,
             // Koha: `serials.create_subscription`, `edit_subscription` and
             // `delete_subscription` (subscriptions.md, item 19).
-            Self::Subscriptions(SubscriptionCommand::Create { .. }) => {
-                Permission::CreateSubscriptions
-            }
+            // The switch runs with no staff member, as the rest of the switch does.
+            Self::Subscriptions(
+                SubscriptionCommand::Create { .. } | SubscriptionCommand::MigrateKoha { .. },
+            ) => Permission::CreateSubscriptions,
             Self::Subscriptions(SubscriptionCommand::Edit { .. }) => Permission::EditSubscriptions,
             Self::Subscriptions(SubscriptionCommand::Delete { .. }) => {
                 Permission::DeleteSubscriptions

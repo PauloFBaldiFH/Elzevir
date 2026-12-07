@@ -3551,6 +3551,7 @@ subscription-has-issues = { $issues ->
     [one] An issue of this subscription was already handled, so it cannot be deleted. Close it instead.
    *[other] { $issues } issues of this subscription were already handled, so it cannot be deleted. Close it instead.
 }
+subscription-not-switched = The record, library, frequency or numbering of this Koha subscription did not arrive.
 subscription-no-first-issue = Type the date of the first issue.
 subscription-no-start = Type the start date.
 subscription-no-length-or-end = Give a length or type an end date.

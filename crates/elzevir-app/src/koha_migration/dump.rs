@@ -181,7 +181,6 @@ const SERIAL_FREQUENCIES: &[&str] = &[
 const SUBSCRIPTIONS: &[&str] = &[
     "subscriptionid",
     "biblionumber",
-    "librarian",
     "branchcode",
     "location",
     "ccode",

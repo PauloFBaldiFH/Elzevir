@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The serial frequencies and numbering patterns of `migrate-koha` and `switch-from-koha`
-//! (docs/specs/serials/frequencies-and-patterns.md, items 21 to 25).
+//! The serial frequencies, numbering patterns and subscriptions of `migrate-koha` and
+//! `switch-from-koha` (docs/specs/serials/frequencies-and-patterns.md, items 21 to 25;
+//! subscriptions.md, items 25 to 27).
 
 use std::fmt::Write as _;
 
-use elzevir_app::commands::{WriteCommand, WriteOutput};
-use elzevir_app::koha_migration::{KohaPlan, KohaSerialsMigrated, NamedRow, SerialsRead};
+use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
+use elzevir_app::koha_migration::{
+    KohaPlan, KohaSerialsMigrated, NamedRow, SerialsRead, SubscriptionLeftOut, SubscriptionsRead,
+};
 use elzevir_app::serials::{SerialCommand, SerialOutput};
+use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionOutput};
 use elzevir_domain::serial::frequency::RuleRefusal;
 use elzevir_domain::serial::numbering::{PatternRepair, Slot};
+use elzevir_store::CommandFailed;
 use elzevir_store::ElzevirStore;
 
 /// The frequencies and patterns, written in one command.
@@ -138,6 +143,137 @@ pub(crate) fn report(done: &KohaSerialsMigrated, read: &SerialsRead) -> String {
         writeln!(
             text,
             "numbering patterns: {} with a description or counter label cut to fit",
+            read.shortened
+        )
+        .unwrap_or_default();
+    }
+    text
+}
+
+/// What the writer did with Koha's subscriptions.
+#[derive(Debug, Default)]
+pub(crate) struct SubscriptionsMigrated {
+    /// Subscriptions written.
+    written: usize,
+    /// Subscriptions an earlier switch brought, left as they are.
+    again: usize,
+    /// Subscriptions the writer refused, by Koha number, with why.
+    refused: Vec<(u64, String)>,
+}
+
+/// The subscriptions, one command each, after the frequencies and patterns they use.
+pub(crate) fn migrate_subscriptions(
+    store: &ElzevirStore,
+    plan: &KohaPlan,
+) -> Result<(SubscriptionsMigrated, SubscriptionsRead), String> {
+    let (batch, read) = plan.subscriptions_batch();
+    let mut done = SubscriptionsMigrated::default();
+    for subscription in batch {
+        let koha_id = subscription.koha_id;
+        let answer = store
+            .submit(WriteCommand::Subscriptions(
+                SubscriptionCommand::MigrateKoha {
+                    subscription: Box::new(subscription),
+                },
+            ))
+            .map_err(|e| e.to_string())?
+            .wait();
+        match answer {
+            Ok(WriteOutput::Subscriptions(SubscriptionOutput::Switched { again, .. })) => {
+                if again {
+                    done.again += 1;
+                } else {
+                    done.written += 1;
+                }
+            }
+            Err(CommandFailed::Rejected(WriteRefusal::Subscriptions(why))) => {
+                done.refused.push((koha_id, why.to_string()));
+            }
+            Ok(_) => return Err("unexpected answer from the store".to_owned()),
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+    Ok((done, read))
+}
+
+/// Why a Koha subscription does not come, as the report says it (item 25.3).
+fn left_out(why: &SubscriptionLeftOut) -> String {
+    match why {
+        SubscriptionLeftOut::NoRecord => "it has no record".to_owned(),
+        SubscriptionLeftOut::NoFrequency => "it has no frequency the switch brings".to_owned(),
+        SubscriptionLeftOut::NoPattern => {
+            "it has no numbering pattern the switch brings".to_owned()
+        }
+        SubscriptionLeftOut::BadIssueOfUnit(count) => {
+            format!("countissuesperunit {count} is outside 1 to 99")
+        }
+        SubscriptionLeftOut::Rules(rules) => rules
+            .iter()
+            .map(ToString::to_string)
+            .collect::<Vec<_>>()
+            .join("; "),
+    }
+}
+
+/// The report on subscriptions: Koha numbers, column names and counts, never notes or
+/// patron data (items 25 to 27).
+pub(crate) fn subscriptions_report(
+    done: &SubscriptionsMigrated,
+    read: &SubscriptionsRead,
+) -> String {
+    let mut text = format!(
+        "serial subscriptions: {} written, {} found again from an earlier switch, {} left out\n",
+        done.written,
+        done.again,
+        read.refused.len() + done.refused.len(),
+    );
+    // Writing to a String cannot fail.
+    for (koha_id, why) in &read.refused {
+        writeln!(
+            text,
+            "serial subscription {koha_id} left out: {}",
+            left_out(why)
+        )
+        .unwrap_or_default();
+    }
+    for (koha_id, why) in &done.refused {
+        writeln!(text, "serial subscription {koha_id} left out: {why}").unwrap_or_default();
+    }
+    for (koha_id, columns) in &read.left_out {
+        writeln!(
+            text,
+            "serial subscription {koha_id}: not kept, bring by hand if needed: {}",
+            columns.join(", ")
+        )
+        .unwrap_or_default();
+    }
+    for (koha_id, parts) in &read.odd_irregularity {
+        writeln!(
+            text,
+            "serial subscription {koha_id}: irregular issues that are not positions, dropped: {}",
+            parts.join(", ")
+        )
+        .unwrap_or_default();
+    }
+    for (koha_id, locale) in &read.other_locales {
+        writeln!(
+            text,
+            "serial subscription {koha_id}: locale \"{locale}\" became the library's language"
+        )
+        .unwrap_or_default();
+    }
+    if read.typed_ends > 0 {
+        writeln!(
+            text,
+            "serial subscriptions: {} keep Koha's end date as typed",
+            read.typed_ends
+        )
+        .unwrap_or_default();
+    }
+    if read.shortened > 0 {
+        writeln!(
+            text,
+            "serial subscriptions: {} with a note or call number cut to fit",
             read.shortened
         )
         .unwrap_or_default();

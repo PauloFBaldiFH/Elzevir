@@ -144,6 +144,11 @@ pub enum SubscriptionCommand {
         /// The version the person read.
         row_version: i64,
     },
+    /// A Koha subscription from the switch, without an expected issue (item 25).
+    MigrateKoha {
+        /// What it becomes, with Koha's numbers and codes.
+        subscription: Box<crate::koha_migration::KohaSubscription>,
+    },
 }
 
 impl SubscriptionCommand {
@@ -154,6 +159,7 @@ impl SubscriptionCommand {
             Self::Create { .. } => "subscriptions.create",
             Self::Edit { .. } => "subscriptions.edit",
             Self::Delete { .. } => "subscriptions.delete",
+            Self::MigrateKoha { .. } => "subscriptions.migrate_koha",
         }
     }
 }
@@ -170,6 +176,39 @@ pub enum SubscriptionOutput {
     },
     /// The subscription was deleted.
     Deleted,
+    /// The Koha subscription is here (item 25).
+    Switched {
+        /// Which subscription.
+        id: SubscriptionId,
+        /// Whether an earlier switch brought it, so it was left as it is.
+        again: bool,
+    },
+}
+
+/// What a Koha subscription needs that did not arrive (item 25.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SwitchMissing {
+    /// The record, by `biblionumber`.
+    Record,
+    /// The branch, by `branchcode`, or none.
+    Branch,
+    /// The frequency, by Koha `id`.
+    Frequency,
+    /// The numbering pattern, by Koha `id`.
+    Pattern,
+}
+
+impl SwitchMissing {
+    /// What the report says.
+    #[must_use]
+    pub const fn describe(self) -> &'static str {
+        match self {
+            Self::Record => "its record did not arrive",
+            Self::Branch => "its library did not arrive",
+            Self::Frequency => "its frequency did not arrive",
+            Self::Pattern => "its numbering pattern did not arrive",
+        }
+    }
 }
 
 /// Why a subscription command was refused (items 4, 14 and 16).
@@ -214,6 +253,9 @@ pub enum SubscriptionRefusal {
         /// How many.
         issues: usize,
     },
+    /// A Koha subscription refers to something the switch did not bring (item 25.3).
+    #[error("{}", .0.describe())]
+    NotSwitched(SwitchMissing),
 }
 
 impl SubscriptionRefusal {
@@ -233,6 +275,7 @@ impl SubscriptionRefusal {
             Self::RetiredPattern => "subscription-retired-pattern",
             Self::IrregularNeedsIssues => "subscription-irregular-needs-issues",
             Self::HasIssues { .. } => "subscription-has-issues",
+            Self::NotSwitched(_) => "subscription-not-switched",
         }
     }
 }

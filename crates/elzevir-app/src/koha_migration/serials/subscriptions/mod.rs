@@ -42,8 +42,6 @@ pub struct KohaSubscriptionRow {
     pub id: u64,
     /// `biblionumber`.
     pub biblionumber: Option<u64>,
-    /// `librarian`, the login of who created or last changed it.
-    pub librarian: Option<String>,
     /// `branchcode`.
     pub branch: Option<String>,
     /// `location`, a `LOC` code.
@@ -97,8 +95,6 @@ pub struct KohaSubscription {
     pub koha_id: u64,
     /// The record whose Instance it receives.
     pub biblionumber: u64,
-    /// The Koha login of the staff member the audit entry names, if any.
-    pub librarian: Option<String>,
     /// Koha's branch code; the writer finds the switched branch.
     pub branch: Option<String>,
     /// Koha's shelving location code, found among the branch's places.
@@ -174,7 +170,6 @@ pub(in crate::koha_migration) fn read(tables: &BTreeMap<Table, Vec<Row>>, plan: 
         plan.subscriptions.push(KohaSubscriptionRow {
             id,
             biblionumber: number(text(row, "biblionumber").as_deref()),
-            librarian: text(row, "librarian"),
             branch: text(row, "branchcode"),
             location: text(row, "location"),
             collection: text(row, "ccode"),
@@ -363,7 +358,6 @@ fn subscription(
     Ok(KohaSubscription {
         koha_id: row.id,
         biblionumber,
-        librarian: row.librarian.clone(),
         branch: row.branch.clone(),
         location: row.location.clone(),
         collection: row.collection.clone(),
