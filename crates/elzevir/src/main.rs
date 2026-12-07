@@ -50,6 +50,7 @@ mod koha_prefs_cli;
 mod koha_serials_cli;
 mod koha_staff_cli;
 mod koha_statuses_cli;
+mod koha_suggestions_cli;
 mod koha_uploads_cli;
 mod listen_port;
 mod local_artifacts;
@@ -721,9 +722,10 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
 fn web_app(
     lock: Arc<InstitutionLock>,
     store: &Arc<ElzevirStore>,
-    (index, acquisitions, authorities): (
+    (index, acquisitions, subscriptions, authorities): (
         Arc<TantivyIndex>,
         Arc<AcquisitionsIndex>,
+        Arc<TantivySubscriptions>,
         Arc<TantivyAuthorities>,
     ),
     data_dir: &Path,
@@ -804,6 +806,7 @@ fn web_app(
     .with_covers(Arc::clone(store) as _)
     .with_appearance(Arc::clone(store) as _)
     .with_serial_settings(Arc::clone(store) as _)
+    .with_subscriptions(Arc::clone(store) as _, subscriptions)
     .with_staff_profiles(Arc::clone(store) as _)
     .with_pending(Arc::clone(store) as _)
     .with_patron_accounts(Arc::clone(store) as _)
@@ -1083,7 +1086,7 @@ fn serve_controlled(
             (
                 Arc::clone(&index),
                 Arc::clone(&acquisitions),
-                subscriptions,
+                Arc::clone(&subscriptions),
                 Arc::clone(&authority_index),
             ),
             IndexOptions {
@@ -1101,7 +1104,7 @@ fn serve_controlled(
         let app = web_app(
             Arc::clone(&lock),
             &store,
-            (index, acquisitions, authority_index),
+            (index, acquisitions, subscriptions, authority_index),
             data_dir,
             (
                 web_config(settings, &loaded),

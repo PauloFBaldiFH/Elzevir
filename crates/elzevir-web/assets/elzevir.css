@@ -1987,6 +1987,10 @@ main:has(.content-form) { max-width: 52rem; }
 .pb-card-text > :last-child { margin-bottom: 0; }
 .content-body .pb-card-link { margin: auto 0 0; padding-top: 4px; }
 .pb-card-link a { display: inline-flex; align-items: center; gap: 6px; color: var(--elzevir-color-primary); font-weight: 650; }
+.pb-card-contact { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; font-size: 0.95rem; }
+.pb-card-contact li { display: flex; align-items: flex-start; gap: 10px; overflow-wrap: anywhere; white-space: pre-line; }
+.pb-contact-icon { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--elzevir-tone-catalog); fill: none; stroke: currentColor; }
+.pb-card-contact a { color: var(--elzevir-color-primary); }
 .pb-link-icon { width: 1em; height: 1em; flex: none; fill: none; stroke: currentColor; }
 @media (max-width: 699px) {
   .pb-hero { padding: 22px 18px; }
@@ -2343,6 +2347,10 @@ main:has(.deposit-desk) { max-width: 64rem; }
 .serial-sample-box .form-hint { margin: 4px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
 .content-form .form-actions button[type=submit].quiet { border: 1px solid var(--elzevir-color-border-strong); background: transparent; color: var(--elzevir-color-text); font-weight: 600; }
 .serial-table td.serial-sample { white-space: nowrap; }
+/* Serial subscriptions list (docs/specs/serials/subscriptions.md, item 22). */
+.subscription-total { margin: 14px 0 8px; }
+.subscription-number { display: block; font-weight: 600; }
+.subscription-pages { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 /* Purchase suggestion reasons (docs/specs/acquisitions/suggestions.md, item 13). */
 main:has(.suggestion-reasons) { max-width: 68rem; }
 .suggestion-reasons { max-width: 64rem; margin: 0 auto; }

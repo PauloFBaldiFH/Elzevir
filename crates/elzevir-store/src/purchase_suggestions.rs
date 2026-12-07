@@ -111,6 +111,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &SuggestionCommand) -> Applied {
             crate::suggestion_record::update(connection, tx.actor(), update)?;
             SuggestionOutput::Updated(update.id)
         }
+        SuggestionCommand::MigrateKoha(batch) => {
+            SuggestionOutput::KohaMigrated(crate::koha_suggestions::migrate(connection, batch)?)
+        }
     };
     Ok(WriteOutput::PurchaseSuggestions(output))
 }

@@ -32,7 +32,7 @@ const UNITS: [TimeUnit; 4] = [
 
 /// The name shown for `frequency`: the library's, or the factory one in the reader's
 /// language (item 5).
-fn frequency_name(t: &I18n, frequency: &Frequency) -> String {
+pub(crate) fn frequency_name(t: &I18n, frequency: &Frequency) -> String {
     frequency.name.clone().unwrap_or_else(|| {
         frequency.factory.map_or_else(String::new, |factory| {
             t.get(&format!("serial-frequency-{}", factory.key()))

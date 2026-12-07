@@ -2037,3 +2037,101 @@ fn cards_show_a_title_a_short_text_and_a_link() {
         "{refused}"
     );
 }
+
+#[test]
+fn a_contact_card_shows_the_branch_as_the_registry_has_it_now() {
+    let running = running();
+    let (address, editor, cat) = (
+        running.address,
+        running.editor.as_str(),
+        running.cat.as_str(),
+    );
+    let read = |path: &str| request(address, "GET", path, "", "");
+    let registries = request(address, "GET", "/equipe/admin/cadastros", cat, "");
+    assert_status(&registries, 200);
+    let cat_token = csrf(&registries);
+    let registry = |fields: &[(&str, &str)]| {
+        let mut all = vec![("csrf", cat_token.as_str()), ("list", "branches")];
+        all.extend_from_slice(fields);
+        assert_status(&post(address, cat, "/equipe/admin/cadastros", &all), 303);
+    };
+    registry(&[("action", "create"), ("name", "Biblioteca Vila Aurora")]);
+    registry(&[("action", "create"), ("name", "Sala do Bairro")]);
+    registry(&[
+        ("action", "contact"),
+        ("id", "1"),
+        ("address", "Rua das Acácias, 100"),
+        ("phone", "+55 (44) 3000-0000"),
+        ("email", "contato@biblioteca.example"),
+        ("url", "https://biblioteca.example/"),
+    ]);
+    registry(&[("action", "contact"), ("id", "2"), ("phone", "ramal 12")]);
+    let cards = [
+        ("title", "Contato"),
+        ("format", "blocks"),
+        ("action", "publish"),
+        ("block-1-type", "cards"),
+        ("block-1-button-1-branch", "1"),
+        ("block-1-button-1-kind", "page"),
+        ("block-1-button-2-branch", "2"),
+        ("block-1-button-2-kind", "page"),
+    ];
+    assert_status(&send_page(&running, "/equipe/conteudo", &cards), 303);
+    // The card reads the branch registry; only safe text becomes a link, and a field the
+    // branch lacks is left out (page-builder.md, item 28; edge case 17).
+    let page = read("/page/contato");
+    assert!(
+        page.contains("<h2 class=\"pb-card-title\">Biblioteca Vila Aurora</h2>"),
+        "{page}"
+    );
+    assert!(page.contains("<span>Rua das Acácias, 100</span>"), "{page}");
+    assert!(page.contains("<a href=\"tel:+554430000000\">"), "{page}");
+    assert!(
+        page.contains("<a href=\"mailto:contato@biblioteca.example\">"),
+        "{page}"
+    );
+    assert!(
+        page.contains("<a href=\"https://biblioteca.example/\" rel=\"noopener noreferrer\">"),
+        "{page}"
+    );
+    assert!(page.contains("<span>ramal 12</span>"), "{page}");
+    assert_eq!(page.matches("pb-contact-icon").count(), 5, "{page}");
+    assert!(!body(&page).contains(" style="), "{page}");
+    registry(&[
+        ("action", "contact"),
+        ("id", "1"),
+        ("address", "Praça Central, 1"),
+    ]);
+    let changed = read("/page/contato");
+    assert!(
+        changed.contains("<span>Praça Central, 1</span>"),
+        "{changed}"
+    );
+    assert!(!changed.contains("tel:+554430000000"), "{changed}");
+    // The editor offers each branch's contact; a branch that does not exist, or a contact
+    // card with something written in it, is refused.
+    let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
+    assert!(
+        form.contains("<option value=\"1\" selected>Contact of Biblioteca Vila Aurora</option>"),
+        "{form}"
+    );
+    let mut missing = cards.to_vec();
+    missing.push(("row_version", "1"));
+    missing.push(("block-1-button-3-branch", "99"));
+    missing.push(("block-1-button-3-kind", "page"));
+    let refused = send_page(&running, "/equipe/conteudo/1", &missing);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Block 1: a card shows a branch that no longer exists"),
+        "{refused}"
+    );
+    let mut written = cards.to_vec();
+    written.push(("row_version", "1"));
+    written.push(("block-1-button-1-title", "Fale conosco"));
+    let refused = send_page(&running, "/equipe/conteudo/1", &written);
+    assert_status(&refused, 422);
+    assert!(
+        refused.contains("Block 1, Cards, card 1: A contact card takes its data from the branch"),
+        "{refused}"
+    );
+}

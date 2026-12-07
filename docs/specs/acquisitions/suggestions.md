@@ -17,7 +17,7 @@ A reader asks the library to buy a title it does not have; staff check the sugge
 - **11.1c**: search, LGPD, retention, and the switch with its proof on the oracle (items 25 to 31), in three parts:
   - **11.1c1**: the reader's data, anonymizing and retention (items 26 to 28);
   - **11.1c2**: search (item 25), in two parts: **c2a** the index, its triggers and its indexer (migration 134); **c2b** the worklist's search box (`busca` in its address, kept by its tabs, filters and changes);
-  - **11.1c3**: the switch, `verify-koha` and the proof on the oracle (items 29 to 31), in three parts: **c3a** reading `suggestions` and the two reason lists from the dump; **c3b** the writer, Koha's keys, the report and `verify-koha`; **c3c** the proof on the oracle.
+  - **11.1c3**: the switch, `verify-koha` and the proof on the oracle (items 29 to 31), in three parts: **c3a** reading `suggestions` and the two reason lists from the dump; **c3b** the writer, Koha's keys, the report and `verify-koha`; **c3c** the proof on the oracle, in two parts: **c3c1** the switch and the letters of each change of status, recorded in a transaction that is undone; **c3c2** the reader's limits through Koha's OPAC form over HTTP, on a backed-up copy.
 
 The order line made from a suggestion and the receipt that makes it available belong to tasks 11.4 and 11.5; items 21 and 22 say what they do to the suggestion.
 
@@ -121,9 +121,11 @@ The order line made from a suggestion and the receipt that makes it available be
     - the year is `publicationyear`, or `copyrightdate` when that is empty or 0; a year or quantity of 0 is none, and one outside item 1's limits comes as none, counted; `collectiontitle` is the series; `volumedesc`, which no field keeps, is counted;
     - a suggestion without a title or without a `suggesteddate` does not come, counted by why;
     - the reason lists take each `OPAC_SUG` and `SUGGEST` value's description, or its code when it has none, cut at 100 characters and once each ignoring case; a reason the list already has is not added again, so switching twice adds nothing;
-    - a suggestion an earlier switch brought is found by its Koha number and left as it is.
-    `verify-koha` compares the suggestions by Koha number. The report names no patron.
+    - a suggestion an earlier switch brought is found by its Koha number (`koha_keys` kind 11) and left as it is; one deleted since then comes again.
+    `verify-koha` compares the suggestions by Koha number: status, title and patron, where a patron that did not come or was anonymized since is expected to be gone; a row left out is explained by its reason, and a suggestion under a Koha number the dump lacks is a difference. The report gives counts only and names no patron or title.
 30. **The proof.** On the oracle's copy, backed up with `mysqldump` and restored afterward, `tools/koha-parity/suggestions-setup.sql` adds fictional patrons and suggestions in every status, and a recorder drives Koha's OPAC form over HTTP with fictional readers: for the same limits, reader and day, the Elzevir accepts and refuses the same suggestions as Koha, and for each status change Koha's `message_queue` and the Elzevir's notices name the same patron and letter. The switch then brings every suggestion of the copy with the same status and links.
+    - **c3c1** (done): `tools/koha-parity/suggestions_switch.pl` with `suggestions-switch-setup.sql` runs inside one transaction it undoes, so no backup is needed. Koha's own code makes four fictional suggestions (`Koha::Suggestion->store`) and changes their status as the staff page's "update status" does (`suggestion.pl`, `cud-update_status`, then `ModSuggestion`). The recording `crates/elzevir-store/tests/data/koha-suggestions-oracle.sql` keeps the letters Koha queued for each change and the rows in the shape of a dump. The switch brings them with the same status, reader, branch, record and staff marks, `verify-koha` finds no difference, and for each change item 24's rule names the letter Koha queued, or none: checked and back to pending have no letter, a change to the same status and a suggestion without a reader queue nothing. Koha queues the letter by e-mail even for a reader without an address, as item 24 does with a failed notice. Koha keeps a rejection's day, staff member and reason after a later acceptance, and so does the switch.
+    - **c3c2**: the reader's limits, through the OPAC form over HTTP, on a copy backed up with `mysqldump` and restored afterward.
 
 ## 2. Edge cases
 

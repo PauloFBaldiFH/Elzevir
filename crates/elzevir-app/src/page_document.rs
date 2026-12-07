@@ -2,11 +2,12 @@
 //! A page written as blocks: an ordered list of typed blocks kept as one JSON document
 //! (docs/specs/interface/page-builder.md, items 10 to 12, 14, 15 and 18; ADR 0011).
 
+use elzevir_domain::catalog::BranchId;
 use serde::{Deserialize, Serialize};
 
 use crate::content_images::ImageId;
 use crate::contents::{ContentFieldError, ContentText, MAX_TEXT_CHARS};
-use crate::page_cards::{Card, Cards};
+use crate::page_cards::{Card, Cards, WrittenCard};
 use crate::page_destination::{Destination, DestinationError, DestinationKind};
 use crate::page_hero::{Hero, PageButton};
 use crate::page_links::{LinkItem, Links};
@@ -195,6 +196,18 @@ impl From<&LinkItem> for TypedButton {
 
 impl From<&Card> for TypedButton {
     fn from(card: &Card) -> Self {
+        match card {
+            Card::Written(card) => Self::from(card),
+            Card::Branch(branch) => Self {
+                branch: branch.0.to_string(),
+                ..Self::default()
+            },
+        }
+    }
+}
+
+impl From<&WrittenCard> for TypedButton {
+    fn from(card: &WrittenCard) -> Self {
         let link = card.link.as_ref().map(Self::from).unwrap_or_default();
         Self {
             title: card.title.clone(),
@@ -230,6 +243,8 @@ pub struct TypedButton {
     pub title: String,
     /// The Markdown text of a card.
     pub body: String,
+    /// The branch's number of a contact card; empty for a written card.
+    pub branch: String,
 }
 
 impl TypedButton {
@@ -238,6 +253,7 @@ impl TypedButton {
     pub fn is_empty(&self) -> bool {
         self.title.trim().is_empty()
             && self.body.trim().is_empty()
+            && self.branch.trim().is_empty()
             && self.description.trim().is_empty()
             && !self.has_link()
     }
@@ -321,6 +337,9 @@ pub enum BlockFieldError {
     /// A card's text passes its limit.
     #[error("the card's text is too long")]
     CardTextTooLong,
+    /// A branch's contact card with a title, text, icon or link typed in it.
+    #[error("a branch's contact card takes nothing written")]
+    BranchCardWritten,
     /// An image that is no address `/media/{id}` of the server.
     #[error("the image is not one the server keeps")]
     Image,
@@ -470,6 +489,23 @@ impl PageDocument {
             .collect()
     }
 
+    /// The branches its contact cards show, each with its block's number from 1, in
+    /// order; the store refuses a document whose branch does not exist (spec, item 28).
+    #[must_use]
+    pub fn branches(&self) -> Vec<(usize, BranchId)> {
+        self.blocks
+            .iter()
+            .enumerate()
+            .flat_map(|(index, block)| {
+                let branches: Vec<BranchId> = match block {
+                    PageBlock::Cards(cards) => cards.branches().collect(),
+                    PageBlock::Text(_) | PageBlock::Hero(_) | PageBlock::Links(_) => Vec::new(),
+                };
+                branches.into_iter().map(move |branch| (index + 1, branch))
+            })
+            .collect()
+    }
+
     /// The document as stored: `{"v": 1, "blocks": [...]}`.
     #[must_use]
     pub fn to_json(&self) -> String {
@@ -578,7 +614,7 @@ enum WireBlock {
     },
 }
 
-/// The stored shape of a card, named by its `kind`: only `written` cards so far.
+/// The stored shape of a card, named by its `kind`.
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 enum WireCard {
@@ -591,10 +627,22 @@ enum WireCard {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         link: Option<WireButton>,
     },
+    Branch {
+        branch: i64,
+    },
 }
 
 impl From<&Card> for WireCard {
     fn from(card: &Card) -> Self {
+        match card {
+            Card::Written(card) => Self::from(card),
+            Card::Branch(branch) => Self::Branch { branch: branch.0 },
+        }
+    }
+}
+
+impl From<&WrittenCard> for WireCard {
+    fn from(card: &WrittenCard) -> Self {
         Self::Written {
             icon: card
                 .icon
@@ -609,17 +657,22 @@ impl From<&Card> for WireCard {
 
 impl From<WireCard> for TypedButton {
     fn from(card: WireCard) -> Self {
-        let WireCard::Written {
-            icon,
-            title,
-            text,
-            link,
-        } = card;
-        Self {
-            icon,
-            title,
-            body: text,
-            ..link.map(Self::from).unwrap_or_default()
+        match card {
+            WireCard::Written {
+                icon,
+                title,
+                text,
+                link,
+            } => Self {
+                icon,
+                title,
+                body: text,
+                ..link.map(Self::from).unwrap_or_default()
+            },
+            WireCard::Branch { branch } => Self {
+                branch: branch.to_string(),
+                ..Self::default()
+            },
         }
     }
 }

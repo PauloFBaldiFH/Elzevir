@@ -66,6 +66,7 @@ mod opac;
 mod opac_account;
 mod opac_holds;
 mod opac_suggestions;
+mod page_contact;
 mod patron_account;
 mod patron_card;
 mod patron_cards;
@@ -237,6 +238,9 @@ pub struct AppState {
     policy: axum::http::HeaderValue,
     appearance: Option<Arc<dyn elzevir_app::appearance::AppearanceSettings>>,
     serials: Option<Arc<dyn elzevir_app::serials::SerialSettings>>,
+    subscriptions: Option<Arc<dyn elzevir_app::subscriptions::Subscriptions>>,
+    /// The subscriptions' search index, for their list (subscriptions.md, item 20).
+    subscription_index: Option<Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>>,
     staff_profiles: Option<Arc<dyn elzevir_app::staff_profiles::StaffProfiles>>,
     pending: Option<Arc<dyn elzevir_app::pending::PendingReader>>,
     accounts: Option<Arc<dyn elzevir_app::patron_account::PatronAccounts>>,
@@ -305,6 +309,8 @@ impl AppState {
             policy: security::policy(&config.cover_hosts),
             appearance: None,
             serials: None,
+            subscriptions: None,
+            subscription_index: None,
             staff_profiles: None,
             pending: None,
             accounts: None,
@@ -561,6 +567,19 @@ impl AppState {
         serials: Arc<dyn elzevir_app::serials::SerialSettings>,
     ) -> Self {
         self.serials = Some(serials);
+        self
+    }
+
+    /// Connects the serial subscriptions and their search index
+    /// (docs/specs/serials/subscriptions.md). Without them their pages answer 404.
+    #[must_use]
+    pub fn with_subscriptions(
+        mut self,
+        subscriptions: Arc<dyn elzevir_app::subscriptions::Subscriptions>,
+        index: Arc<dyn elzevir_app::subscription_search::SubscriptionIndex>,
+    ) -> Self {
+        self.subscriptions = Some(subscriptions);
+        self.subscription_index = Some(index);
         self
     }
 
@@ -920,8 +939,9 @@ fn appearance_routes() -> Router<AppState> {
 
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
-    use serials::{frequencies, patterns};
+    use serials::{frequencies, patterns, subscriptions};
     Router::new()
+        .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
         .route(
             "/equipe/periodicos/frequencias",
             get(serials::frequency_list).post(frequencies::create),

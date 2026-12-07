@@ -89,7 +89,7 @@ fn factory_formula(t: &I18n, pattern: &Pattern) -> Option<String> {
 }
 
 /// The pattern as the reader sees it: with the factory formula in their language.
-fn shown_pattern(t: &I18n, pattern: &Pattern) -> NumberingPattern {
+pub(crate) fn shown_pattern(t: &I18n, pattern: &Pattern) -> NumberingPattern {
     factory_formula(t, pattern)
         .and_then(|formula| {
             NumberingPattern::new(&formula, pattern.pattern.counters().clone()).ok()

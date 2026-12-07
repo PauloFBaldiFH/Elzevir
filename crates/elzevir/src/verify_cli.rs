@@ -67,6 +67,7 @@ const fn names(table: Table) -> (&'static str, &'static str) {
         Table::AttributeTypes => ("patron attribute types", "code"),
         Table::StatusNames => ("item status names", "category and number"),
         Table::StatusDates => ("item status dates", "itemnumber"),
+        Table::Suggestions => ("purchase suggestions", "suggestionid"),
     }
 }
 
@@ -91,6 +92,10 @@ fn cause(cause: &Cause) -> String {
             crate::koha_attributes_cli::leftover(*why)
         ),
         Cause::StatusNameTaken => "another number of the kind has the name".to_owned(),
+        Cause::Suggestion(why) => format!(
+            "a suggestion {}",
+            crate::koha_suggestions_cli::leftover(*why)
+        ),
     }
 }
 

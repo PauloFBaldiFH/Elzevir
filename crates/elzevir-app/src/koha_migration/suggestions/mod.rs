@@ -348,6 +348,14 @@ impl KohaPlan {
     }
 }
 
+impl KohaSuggestionRow {
+    /// The suggestion this row becomes, or why it is left out, as
+    /// [`KohaPlan::suggestions_batch`] decides.
+    pub(crate) fn suggestion(&self) -> Result<KohaSuggestion, SuggestionLeftover> {
+        suggestion(self, &mut SuggestionsRead::default())
+    }
+}
+
 fn suggestion(
     row: &KohaSuggestionRow,
     read: &mut SuggestionsRead,

@@ -56,7 +56,8 @@
       {% endif %}
       {% for button in block.buttons %}{% let field = format!("block-{}-button-{}", block.number, button.number) %}<fieldset class="pb-edit-button">
         <legend>{{ button.legend }}</legend>
-        {% if block.kind == "cards" %}<div class="pb-edit-row">
+        {% if block.kind == "cards" %}<p class="pb-edit-row-single"><label for="{{ field }}-branch">{{ t.get("contents-card-shows") }}</label><select id="{{ field }}-branch" name="{{ field }}-branch">{% for branch in button.branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select></p>
+        <div class="pb-edit-row">
           <p><label for="{{ field }}-title">{{ t.get("contents-card-title") }}</label><input id="{{ field }}-title" name="{{ field }}-title" type="text" maxlength="80" value="{{ button.title }}"></p>
           <p><label for="{{ field }}-icon">{{ t.get("contents-card-icon") }}</label><select id="{{ field }}-icon" name="{{ field }}-icon">{% for icon in button.icons %}<option value="{{ icon.value }}"{% if icon.selected %} selected{% endif %}>{{ icon.label }}</option>{% endfor %}</select></p>
         </div>

@@ -238,8 +238,9 @@ async fn measure_listing(app: &Router, session: &str, records: usize) {
     measure_advanced(app, session, &queries).await;
 }
 
-/// The advanced search (docs/specs/catalog/advanced-search.md, item 20): three rows joined
-/// with `or`, a year range with two languages, and the panel's live count.
+/// The advanced search (docs/specs/catalog/advanced-search.md, items 20 and 44): three rows
+/// joined with `or`, a year range with two languages, the panel's live count, the
+/// approximate and exact modes, and a name row available now.
 async fn measure_advanced(app: &Router, session: &str, queries: &[&str]) {
     let word = |n: usize| {
         let query = queries.get(n % queries.len()).unwrap();
@@ -276,6 +277,43 @@ async fn measure_advanced(app: &Router, session: &str, queries: &[&str]) {
         counted.push(time_as(app, &uri, session).await);
     }
     report("advanced panel, live count", counted);
+    let mut modes = Vec::with_capacity(REQUESTS);
+    for n in 0..REQUESTS {
+        let title = queries.get(n % queries.len()).unwrap();
+        let uri = format!(
+            "/equipe/acervo?q={}&in=title&m=approximate&op2=or&q2={}&in2=title&m2=exact",
+            word(n),
+            url_encode(title)
+        );
+        modes.push(time_as(app, &uri, session).await);
+    }
+    report("staff listing, approximate and exact rows (item 44)", modes);
+    let mut counted_modes = Vec::with_capacity(REQUESTS);
+    for n in 0..REQUESTS {
+        let title = queries.get(n % queries.len()).unwrap();
+        let uri = format!(
+            "/equipe/acervo/contagem?q={}&in=title&m=approximate&op2=or&q2={}&in2=title&m2=exact",
+            word(n),
+            url_encode(title)
+        );
+        counted_modes.push(time_as(app, &uri, session).await);
+    }
+    report(
+        "advanced panel, live count of approximate and exact rows (item 44)",
+        counted_modes,
+    );
+    let mut available = Vec::with_capacity(REQUESTS);
+    for n in 0..REQUESTS {
+        let uri = format!(
+            "/equipe/acervo/contagem?q={}&in=person&f=availability%3Aavailable",
+            word(n)
+        );
+        available.push(time_as(app, &uri, session).await);
+    }
+    report(
+        "advanced panel, live count of a name row available now (item 44)",
+        available,
+    );
 }
 
 /// The Work titles (`245 $a`) of the export.

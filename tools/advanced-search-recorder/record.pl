@@ -9,7 +9,8 @@
 #
 # The fictional records are imported with bulkmarcimport.pl into an empty stretch of
 # biblionumbers, FIRST to FIRST + COUNT - 1 (COUNT is 160 when left out), in file order.
-# Task 9.3b reuses it for tools/local-subjects-recorder (24 records). Only hits in that stretch are kept,
+# Task 9.3b reuses it for tools/local-subjects-recorder (24 records), task 9.10b6 for
+# queries-b.tsv over fictional_b.py (120 records). Only hits in that stretch are kept,
 # as their position in the file from 1, so the output says nothing about the rest of the
 # Koha catalogue. Only the public OPAC is used: no login, no patron data. Output is TSV:
 # name, positions (comma-separated).
