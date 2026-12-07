@@ -2478,6 +2478,51 @@ main:has(.suggestion-reasons) { max-width: 68rem; }
   .reason-row, .reason-rename { gap: 6px; }
   .reason-list button { padding: 7px 9px; }
 }
+/* Currencies (docs/specs/acquisitions/budgets.md, items 1 to 6). */
+main:has(.currencies) { max-width: 60rem; }
+.currencies { max-width: 56rem; margin: 0 auto; }
+.currencies > .form-hint { max-width: 46rem; }
+.currencies .codes-alert { margin: 12px 0 0; }
+.currency-empty { margin: 16px 0 0; padding: 10px 12px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 9px; color: var(--elzevir-color-muted); }
+.currency-table { width: 100%; margin-top: 16px; border-collapse: collapse; background: var(--elzevir-color-surface); border: 1px solid var(--elzevir-color-border); border-radius: 12px; overflow: hidden; }
+.currency-table th, .currency-table td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--elzevir-color-border); vertical-align: middle; }
+.currency-table thead th { font-size: 0.82rem; font-weight: 600; color: var(--elzevir-color-muted); }
+.currency-table tbody tr:last-child > * { border-bottom: 0; }
+.currency-table tbody th { font-weight: 400; }
+.currency-table .currency-rate { text-align: right; font-variant-numeric: tabular-nums; }
+.currency-code { font-weight: 700; letter-spacing: 0.03em; }
+.currency-name { color: var(--elzevir-color-muted); font-size: 0.88rem; }
+.currency-state { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 0.82rem; border: 1px solid var(--elzevir-color-border-strong); white-space: nowrap; }
+.currency-state.state-active { border-color: var(--elzevir-color-primary); color: var(--elzevir-color-primary); font-weight: 600; }
+.currency-state.state-archived { color: var(--elzevir-color-muted); border-style: dashed; }
+.currency-actions > div { display: flex; align-items: center; justify-content: flex-end; gap: 8px; white-space: nowrap; }
+.currency-actions form { margin: 0; }
+.currency-actions button { padding: 5px 10px; border-radius: 9px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.currency-actions button.danger { background: transparent; border: 1px solid var(--elzevir-color-error); color: var(--elzevir-color-error); }
+.currency-link { color: var(--elzevir-color-link, var(--elzevir-color-primary)); font-size: 0.9rem; }
+.currency-form { margin-top: 20px; padding: 16px 18px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); scroll-margin-top: 80px; }
+.currency-form h2 { margin: 0 0 12px; font-size: 1.1rem; }
+.currency-form form { margin: 0; }
+.currency-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr)); gap: 12px 14px; align-items: end; }
+.currency-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 0.9rem; font-weight: 600; }
+.currency-code-field { grid-column: 1 / -1; }
+.currency-field input, .currency-field select { padding: 7px 10px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; font-weight: 400; min-width: 0; }
+.currency-check { display: flex; align-items: center; gap: 8px; padding-bottom: 8px; font-size: 0.9rem; }
+.currency-form .form-hint { margin: 10px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
+.currency-buttons { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
+.currency-buttons button { padding: 8px 16px; border: 0; border-radius: 9px; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); font: inherit; font-weight: 700; cursor: pointer; }
+@media (max-width: 36rem) {
+  .currency-table thead { display: none; }
+  .currency-table, .currency-table tbody, .currency-table tr { display: block; }
+  .currency-table tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 10px 12px; border-bottom: 1px solid var(--elzevir-color-border); }
+  .currency-table tbody tr:last-child { border-bottom: 0; }
+  .currency-table th, .currency-table td { display: block; padding: 0; border: 0; }
+  .currency-table tbody th { grid-column: 1 / -1; }
+  .currency-table .currency-rate { text-align: left; }
+  .currency-actions { grid-column: 1 / -1; }
+  .currency-actions > div { justify-content: flex-start; }
+  .currency-form { padding: 14px 12px; }
+}
 /* The reader's purchase suggestions (docs/specs/acquisitions/suggestions.md, items 6 to 11). */
 .opac-suggestions { max-width: 46rem; margin: 32px auto; }
 .opac-suggestions h1 { margin: 4px 0 6px; font-size: 1.5rem; }
