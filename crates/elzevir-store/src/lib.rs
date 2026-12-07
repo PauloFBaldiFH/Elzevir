@@ -84,6 +84,7 @@ mod koha_accounts;
 mod koha_addresses;
 mod koha_attributes;
 mod koha_auto_renewals;
+mod koha_budgets;
 mod koha_calendar;
 mod koha_circulation;
 mod koha_ended_holds;

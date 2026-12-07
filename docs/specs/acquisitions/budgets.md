@@ -62,7 +62,8 @@ Order lines, invoices and their adjustments arrive with tasks 11.4 and 11.5; unt
     - amounts given beyond what the parent fund or the budget's total has free, which Koha only warns about (item 10), come as Koha had them and are counted, so the next change to such a fund or budget has to bring it within the rule;
     - amounts with fractions of a cent are kept in millionths (Koha's `decimal(28,6)`);
     - `sort1_authcat` and `sort2_authcat` of budgets and funds, and `aqbudgets_planning`, are counted in the report, not brought (section 5);
-    - Koha's ids stay in `koha_keys` so tasks 11.4 to 11.6 map lines, invoices and suggestions to funds; `verify-koha` compares budgets and funds by Koha number.
+    - Koha's ids stay in `koha_keys` (kind 13 for a budget, 14 for a fund) so tasks 11.4 to 11.6 map lines, invoices and suggestions to funds; `verify-koha` compares budgets and funds by Koha number.
+    - Each budget comes in one write with its funds, after the branches and staff accounts and before the suggestions; a fund whose branch did not come comes without one, and an owner or user whose staff account is not there is left off; both counted. A budget an earlier switch brought, still there, is left as it is, so switching again adds nothing.
     The switch re-reads `suggestions.budgetid`, `price`, `currency` and `total` for the suggestions it brought (item 21).
 23. **Search.** Budgets and funds are few and listed in full; they are not in the search index. A line's fund is searched with the lines (task 11.4).
 

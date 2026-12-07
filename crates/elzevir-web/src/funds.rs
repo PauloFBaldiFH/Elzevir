@@ -418,9 +418,15 @@ async fn submit(
         Ok(Ok(BudgetOutput::FundDeleted(_))) => Some(Ok(ok(t.get("funds-deleted")))),
         Ok(Err(BudgetsError::Refused(refusal))) => Some(Err(refused(refusal_text(t, &refusal)))),
         // This page sends no budget command, so a budget answer means a mix-up.
-        Ok(Ok(BudgetOutput::BudgetSaved(_) | BudgetOutput::BudgetDeleted(_)) | Err(_)) | Err(_) => {
-            None
-        }
+        Ok(
+            Ok(
+                BudgetOutput::BudgetSaved(_)
+                | BudgetOutput::BudgetDeleted(_)
+                | BudgetOutput::Switched { .. },
+            )
+            | Err(_),
+        )
+        | Err(_) => None,
     }
 }
 
