@@ -30,6 +30,7 @@ impl CatalogEditor for ElzevirStore {
             Edit::Unlink(unlink) => CatalogCommand::UnlinkAuthority(unlink),
             Edit::Merge(merge) => CatalogCommand::MergeAuthorities(merge),
             Edit::Distinct(marked) => CatalogCommand::MarkDistinct(marked),
+            Edit::DeleteUnused(deletion) => CatalogCommand::DeleteAuthorities(deletion),
             Edit::HubToSeries(change) => CatalogCommand::HubToSeries(change),
             Edit::Subject(update) => CatalogCommand::UpdateSubject(update),
             Edit::Inventory(scan) => CatalogCommand::Inventory(scan),

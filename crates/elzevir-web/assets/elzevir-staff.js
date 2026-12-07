@@ -189,6 +189,14 @@
       }
     }
   });
+  // Enter on a checkbox of a form marked data-no-enter sends nothing: those forms delete,
+  // and only their button may send them (authority-merge.md, item 23).
+  document.addEventListener("keydown", (event) => {
+    const box = event.target;
+    if (event.key === "Enter" && box instanceof HTMLInputElement && box.type === "checkbox" && box.form?.hasAttribute("data-no-enter")) {
+      event.preventDefault();
+    }
+  });
   document.addEventListener("keydown", (event) => {
     if (event.altKey && !event.ctrlKey && !event.metaKey && event.code === "KeyZ" && root()) {
       event.preventDefault();

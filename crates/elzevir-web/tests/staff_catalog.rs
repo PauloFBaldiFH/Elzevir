@@ -2955,3 +2955,5 @@ mod series;
 mod suggesting;
 #[path = "staff_catalog/unlinking.rs"]
 mod unlinking;
+#[path = "staff_catalog/unused_authorities.rs"]
+mod unused_authorities;

@@ -542,6 +542,12 @@ impl AuthorityReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn unused(&self) -> Result<elzevir_app::authority_unused::UnusedAuthorities, CatalogReadError> {
+        self.readers()
+            .read(crate::authority_unused::unused)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn named_by_both(
         &self,
         pair: elzevir_app::authority_merge::MergedPair,

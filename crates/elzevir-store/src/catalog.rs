@@ -104,6 +104,9 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
             crate::authority_merge::merge_authorities(tx, merge)?
         }
         CatalogCommand::MarkDistinct(marked) => crate::authority_merge::mark_distinct(tx, marked)?,
+        CatalogCommand::DeleteAuthorities(deletion) => {
+            crate::authority_unused::delete_authorities(tx, deletion)?
+        }
         CatalogCommand::HubToSeries(change) => crate::hub_series::hub_to_series(tx, change)?,
         CatalogCommand::UpdateSubject(update) => crate::authorities::update_subject(tx, update)?,
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,

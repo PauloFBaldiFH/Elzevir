@@ -20,6 +20,7 @@ mod authority_import;
 mod authority_index;
 mod authority_merge;
 mod authority_unlink;
+mod authority_unused;
 mod authority_works;
 mod availability;
 mod joint_catalog;

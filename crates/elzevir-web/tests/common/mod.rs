@@ -421,6 +421,7 @@ impl elzevir_app::editing::CatalogEditor for Editor {
                 }
                 1
             }
+            Edit::DeleteUnused(deletion) => unused_read(deletion)?,
             Edit::HubToSeries(change) => change.version,
             Edit::Statements(edit) => edit.row_version,
             Edit::Agent(update) => update.row_version,
@@ -669,6 +670,34 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
         _pair: elzevir_app::authority_merge::MergedPair,
     ) -> Result<usize, CatalogReadError> {
         Ok(1)
+    }
+
+    /// Agents 5 and 7 and subject 4 are unused; one more is kept by an authority record.
+    fn unused(&self) -> Result<elzevir_app::authority_unused::UnusedAuthorities, CatalogReadError> {
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        use elzevir_app::authority_unused::{UnusedAuthorities, UnusedAuthority};
+        use elzevir_domain::catalog::{AgentId, SubjectId};
+        let row = |authority, heading: &str, source: Option<&str>, variants| UnusedAuthority {
+            authority,
+            kind: 0,
+            heading: heading.to_owned(),
+            version: 1,
+            source: source.map(str::to_owned),
+            variants,
+        };
+        Ok(UnusedAuthorities {
+            rows: vec![
+                row(
+                    LinkedAuthority::Subject(SubjectId(4)),
+                    "Pomares",
+                    Some("lcsh"),
+                    0,
+                ),
+                row(LinkedAuthority::Agent(AgentId(7)), "Cardoso, Rui", None, 0),
+                row(LinkedAuthority::Agent(AgentId(5)), "Botelho, Ana", None, 2),
+            ],
+            with_records: 1,
+        })
     }
 
     /// Agents 1 and 2 are one heading spelled two ways, agent 3 another kind of the same
@@ -1027,6 +1056,36 @@ fn merged(
     }
 }
 
+/// Agent 7 stands for one a Work named since the list was read, a version of 0 for one
+/// renamed since; the version read is the lowest sent.
+fn unused_read(
+    deletion: &elzevir_app::authority_unused::AuthorityDeletion,
+) -> Result<i64, elzevir_app::editing::EditFailed> {
+    use elzevir_app::authority_unlink::LinkedAuthority;
+    use elzevir_app::catalog::CatalogRefusal;
+    if deletion.authorities.iter().any(|deleted| {
+        deleted.authority == LinkedAuthority::Agent(elzevir_domain::catalog::AgentId(7))
+    }) {
+        return Err(elzevir_app::editing::EditFailed::Refused(
+            CatalogRefusal::AuthorityInUse("Cardoso, Rui".to_owned()),
+        ));
+    }
+    Ok(deletion
+        .authorities
+        .iter()
+        .map(|deleted| deleted.version)
+        .min()
+        .unwrap_or(1))
+}
+
+fn deleted_output(
+    deletion: &elzevir_app::authority_unused::AuthorityDeletion,
+) -> elzevir_app::catalog::CatalogOutput {
+    elzevir_app::catalog::CatalogOutput::AuthoritiesDeleted {
+        count: deletion.authorities.len(),
+    }
+}
+
 fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::CatalogOutput {
     use elzevir_app::catalog::CatalogOutput;
     use elzevir_app::editing::Edit;
@@ -1089,6 +1148,7 @@ fn output_of(edit: &elzevir_app::editing::Edit) -> elzevir_app::catalog::Catalog
         },
         Edit::Merge(merge) => merged(merge),
         Edit::Distinct(_) => CatalogOutput::MarkedDistinct,
+        Edit::DeleteUnused(deletion) => deleted_output(deletion),
         Edit::BatchItems(change) => CatalogOutput::ItemsChanged {
             instances: change.instances.clone(),
             items: change.instances.len() * 2,
