@@ -3114,6 +3114,43 @@ unused-authorities-in-use = A Work now names “{ $heading }”. Nothing was del
 unused-authorities-has-record = “{ $heading }” has its own authority record. Nothing was deleted.
 unused-authorities-outdated = The list was out of date. Nothing was deleted; here it is again.
 unused-authorities-nothing = Select at least one authority to delete.
+tool-authority-linking = Link headings to authority records
+authority-linking-title = Link headings to authority records
+authority-linking-hint = Catalog headings that repeat the authorized form or a variant of exactly one authority record go into that record's authority: their Works move to it and the old heading stays as a variant form. Nothing is written until you confirm.
+authority-linking-summary = { $records ->
+    [0] No record authority compared
+    [one] One record authority compared
+   *[other] { $records } record authorities compared
+} · { $links ->
+    [0] no heading to link
+    [one] 1 heading to link
+   *[other] { $links } headings to link
+} · { $ambiguous ->
+    [0] none ambiguous
+    [one] 1 ambiguous
+   *[other] { $ambiguous } ambiguous
+} · { $unmatched ->
+    [0] every record found something
+    [one] 1 record found nothing
+   *[other] { $unmatched } records found nothing
+}
+authority-linking-none = No heading to link.
+authority-linking-links = Headings to link
+authority-linking-hidden = { $count ->
+    [one] One more heading to link.
+   *[other] { $count } more headings to link.
+}
+authority-linking-confirm = { $count ->
+    [one] Link 1 heading
+   *[other] Link { $count } headings
+}
+authority-linking-ambiguous = Ambiguous headings
+authority-linking-ambiguous-hint = These headings repeat forms of two or more records, so they stay as they are. Merge each one by hand into the right authority.
+authority-linking-done = { $count ->
+    [one] One heading linked.
+   *[other] { $count } headings linked.
+}
+authority-linking-changed = The catalog changed since this plan was shown. Nothing was linked; here is the new plan.
 
 ## Turning a Hub into a series (docs/specs/catalog/series.md)
 series-warning = Different titles in one language: these may be volumes of a series.

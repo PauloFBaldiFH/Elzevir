@@ -3100,6 +3100,43 @@ unused-authorities-in-use = Uma obra agora cita “{ $heading }”. Nada foi exc
 unused-authorities-has-record = “{ $heading }” tem registro de autoridade próprio. Nada foi excluído.
 unused-authorities-outdated = A lista estava desatualizada. Nada foi excluído; ela foi recarregada.
 unused-authorities-nothing = Selecione ao menos uma autoridade para excluir.
+tool-authority-linking = Ligar títulos a registros de autoridade
+authority-linking-title = Ligar títulos a registros de autoridade
+authority-linking-hint = Títulos do acervo que repetem a forma autorizada ou uma variante de um único registro de autoridade passam para a autoridade desse registro: as obras vão junto e o nome antigo fica como forma variante. Nada é gravado até você confirmar.
+authority-linking-summary = { $records ->
+    [0] Nenhuma autoridade de registro comparada
+    [one] Uma autoridade de registro comparada
+   *[other] { $records } autoridades de registro comparadas
+} · { $links ->
+    [0] nenhum título a ligar
+    [one] 1 título a ligar
+   *[other] { $links } títulos a ligar
+} · { $ambiguous ->
+    [0] nenhum ambíguo
+    [one] 1 ambíguo
+   *[other] { $ambiguous } ambíguos
+} · { $unmatched ->
+    [0] todos os registros encontraram algo
+    [one] 1 registro não encontrou nada
+   *[other] { $unmatched } registros não encontraram nada
+}
+authority-linking-none = Nenhum título a ligar.
+authority-linking-links = Títulos a ligar
+authority-linking-hidden = { $count ->
+    [one] Mais um título a ligar.
+   *[other] Mais { $count } títulos a ligar.
+}
+authority-linking-confirm = { $count ->
+    [one] Ligar 1 título
+   *[other] Ligar { $count } títulos
+}
+authority-linking-ambiguous = Títulos ambíguos
+authority-linking-ambiguous-hint = Estes títulos repetem formas de dois ou mais registros, por isso ficam como estão. Funda cada um à mão na autoridade certa.
+authority-linking-done = { $count ->
+    [one] Um título ligado.
+   *[other] { $count } títulos ligados.
+}
+authority-linking-changed = O acervo mudou desde que este plano foi mostrado. Nada foi ligado; este é o plano novo.
 
 ## Hub que vira série (docs/specs/catalog/series.md)
 series-warning = Títulos diferentes no mesmo idioma: podem ser volumes de uma série.

@@ -27,6 +27,7 @@ mod opac_account;
 mod patron_details;
 mod purchase_suggestions;
 mod staff_authority_duplicates;
+mod staff_authority_linking;
 mod staff_authority_merge;
 mod staff_authority_unlink;
 mod staff_authority_unused;
@@ -86,6 +87,7 @@ pub use purchase_suggestions::{
 pub use staff_authority_duplicates::{
     AuthorityDuplicatesPage, DuplicateGroupView, DuplicateMemberView,
 };
+pub use staff_authority_linking::{AmbiguousView, AuthorityLinkingPage, LinkView};
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
 pub use staff_authority_unused::{UnusedAuthoritiesPage, UnusedAuthorityView, UnusedNotice};

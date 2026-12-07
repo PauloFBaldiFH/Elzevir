@@ -2945,6 +2945,8 @@ mod looking_for_covers;
 #[path = "staff_catalog/moving.rs"]
 mod moving;
 
+#[path = "staff_catalog/authority_linking.rs"]
+mod authority_linking;
 #[path = "staff_catalog/duplicate_authorities.rs"]
 mod duplicate_authorities;
 #[path = "staff_catalog/merging.rs"]
