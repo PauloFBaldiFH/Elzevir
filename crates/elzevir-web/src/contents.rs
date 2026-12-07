@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use axum::Form;
 use axum::body::Bytes;
 use axum::extract::{Path, Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::catalog::Named;
 use elzevir_app::contents::{
@@ -25,8 +25,8 @@ use elzevir_app::page_document::{
 use elzevir_app::staff::Permission;
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
-    ContentChoice, ContentPreview, ContentRow, ContentTab, I18n, PageStateForm, StaffContentForm,
-    StaffContents,
+    ContentChoice, ContentPreview, ContentPreviewFrame, ContentRow, ContentTab, I18n,
+    PageStateForm, StaffContentForm, StaffContents,
 };
 use jiff::civil::Date;
 use jiff::tz::TimeZone;
@@ -1359,6 +1359,33 @@ pub(crate) async fn preview(
         own_heading: crate::contents_shown::own_heading(&body),
     })
     .into_response()
+}
+
+/// The page policy of the live preview's frame: the editor's own pages may frame it and
+/// nothing else may (page-builder.md, item 24).
+const FRAME_POLICY: &str = "default-src 'self'; frame-ancestors 'self'; form-action 'self'";
+
+/// `GET /equipe/conteudo/previa/quadro`: the empty page of the live preview, with the
+/// reader's styles and the library's accent, which the editor's script fills from
+/// [`preview`] and draws light or dark without changing the staff page's theme.
+pub(crate) async fn preview_frame(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if let Err(response) = open(&state, &headers) {
+        return *response;
+    }
+    let mut response = render(&ContentPreviewFrame {
+        t: &state.inner.i18n,
+    })
+    .into_response();
+    let framed = response.headers_mut();
+    framed.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static(FRAME_POLICY),
+    );
+    framed.insert(
+        header::X_FRAME_OPTIONS,
+        HeaderValue::from_static("SAMEORIGIN"),
+    );
+    response
 }
 
 async fn apply(

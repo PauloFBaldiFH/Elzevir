@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The page editor's blocks (docs/specs/interface/page-builder.md, items 20, 21 and 25).
+// The page editor's blocks (docs/specs/interface/page-builder.md, items 19 to 21, 24
+// and 25).
 // Without this script the form works alone: every button posts and the server moves the
 // blocks. With it, a block is a row that opens one at a time; "Move up", "Move down",
 // "Duplicate" and "Remove" act at once, `Alt+↑` and `Alt+↓` move the focused block, and
 // a block is dragged by its handle with the mouse or by touch (Pointer Events). After each
 // change the fields are numbered again in page order, so what the form posts is what the
 // reader sees, and the server's buttons (such as "Add block") keep working.
-// No inline script or style: the CSP forbids them.
+// The live preview is a frame with the reader's styles; 400 ms after the last change the
+// form is posted to the server's preview and its answer fills the frame, so the frame
+// keeps its scroll position. No inline script or style: the CSP forbids them.
 const UNDO_TIME = 10_000;
+const PREVIEW_DELAY = 400;
 const EDGE = 64;
 const SUMMARY_LENGTH = 60;
 
@@ -20,6 +24,7 @@ function start(editor) {
   const max = Number(editor.dataset.max ?? "40");
   let dirty = false;
   let sending = false;
+  const refresh = livePreview(form);
 
   const fill = (template, values) =>
     Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, String(value)), template ?? "");
@@ -35,6 +40,7 @@ function start(editor) {
   };
   const changed = () => {
     dirty = true;
+    refresh();
   };
 
   // A block's heading becomes the button that opens it.
@@ -200,6 +206,7 @@ function start(editor) {
       note.after(...(gap ? [block, gap] : [block]));
       note.remove();
       renumber();
+      changed();
       open(block);
       block.querySelector(".pb-edit-toggle")?.focus();
       announceMove(block);
@@ -349,4 +356,113 @@ function start(editor) {
   const first = Number(editor.dataset.open ?? "1");
   open(blocks()[first - 1] ?? blocks()[0]);
   editor.classList.add("is-scripted");
+}
+
+// The live preview (item 24): returns the function that asks for a new drawing.
+function livePreview(form) {
+  const pane = document.getElementById("pb-preview");
+  const frame = pane?.querySelector("iframe.pb-preview-frame");
+  const page = form?.closest(".content-form");
+  if (!(form instanceof HTMLFormElement) || !pane || !(frame instanceof HTMLIFrameElement) || !page) return () => {};
+  const status = pane.querySelector(".pb-preview-status");
+  const url = frame.dataset.previewUrl ?? "";
+  const stale = pane.dataset.stale ?? "";
+  const root = document.documentElement;
+  // The preview starts in the staff page's theme, and changing it changes only the frame.
+  let theme = root.dataset.theme ||
+    (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  let timer = 0;
+  let asked = 0;
+  let controller = null;
+
+  const body = () => frame.contentDocument?.getElementById("pb-preview-body") ?? null;
+  const press = (selector, pressed) => {
+    pane.querySelectorAll(selector).forEach((button) => {
+      button.setAttribute("aria-pressed", String(pressed(button)));
+    });
+  };
+  const paintTheme = () => {
+    const frameRoot = frame.contentDocument?.documentElement;
+    if (frameRoot) frameRoot.dataset.theme = theme;
+    press("[data-pb-theme]", (button) => button.dataset.pbTheme === theme);
+  };
+
+  async function draw() {
+    const target = body();
+    if (!target) return; // The frame draws once it has loaded.
+    controller?.abort();
+    controller = new AbortController();
+    const number = ++asked;
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        body: new URLSearchParams(new FormData(form)),
+        signal: controller.signal,
+      });
+      const text = await response.text();
+      if (number !== asked) return;
+      if (response.ok) {
+        target.innerHTML = text;
+        if (status) status.textContent = "";
+      } else if (status) {
+        // A refusal says why; the frame keeps the last page it could draw.
+        status.textContent = response.status === 422 ? `${text} ${stale}` : stale;
+      }
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
+      if (status) status.textContent = stale;
+    }
+  }
+
+  const schedule = () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(draw, PREVIEW_DELAY);
+  };
+
+  const loaded = () => {
+    const frameDocument = frame.contentDocument;
+    if (!frameDocument || !body()) return;
+    paintTheme();
+    // A link in the preview stays put: the reader's pages may not be framed.
+    frameDocument.addEventListener("click", (event) => {
+      if (event.target instanceof Element && event.target.closest("a")) event.preventDefault();
+    });
+    draw();
+  };
+  frame.addEventListener("load", loaded);
+  if (frame.contentDocument?.readyState === "complete") loaded();
+
+  pane.addEventListener("click", (event) => {
+    const button = event.target instanceof Element ? event.target.closest("button") : null;
+    if (!button) return;
+    if (button.dataset.pbWidth) {
+      pane.classList.toggle("is-phone", button.dataset.pbWidth === "phone");
+      press("[data-pb-width]", (other) => other === button);
+    } else if (button.dataset.pbTheme) {
+      theme = button.dataset.pbTheme;
+      paintTheme();
+    }
+  });
+
+  // On a phone the form and the preview take turns.
+  const switcher = page.querySelector(".pb-switch");
+  if (switcher instanceof HTMLElement) {
+    switcher.hidden = false;
+    switcher.addEventListener("click", (event) => {
+      const button = event.target instanceof Element ? event.target.closest("[data-pb-show]") : null;
+      if (!(button instanceof HTMLElement)) return;
+      const previewing = button.dataset.pbShow === "preview";
+      page.classList.toggle("is-previewing", previewing);
+      switcher.querySelectorAll("[data-pb-show]").forEach((other) => {
+        other.setAttribute("aria-pressed", String(other === button));
+      });
+      if (previewing) draw();
+    });
+  }
+
+  pane.hidden = false;
+  page.classList.add("is-live");
+  form.addEventListener("input", schedule);
+  form.addEventListener("change", schedule);
+  return schedule;
 }
