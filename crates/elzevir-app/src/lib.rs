@@ -13,6 +13,7 @@ pub mod authority_sources;
 pub mod authority_unlink;
 pub mod batch;
 pub mod board;
+pub mod browse;
 pub mod calendar;
 pub mod call_number;
 pub mod capture_confirmation;

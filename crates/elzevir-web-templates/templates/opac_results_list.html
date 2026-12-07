@@ -14,7 +14,9 @@
     {% if let Some(url) = clear_url %}<a class="facet-clear" href="{{ url }}">{{ t.get("facet-clear") }}</a>{% endif %}</span>
     {% if panel.is_some() %}<span class="advanced-stale" role="status" hidden>{{ t.get("advanced-stale") }} <button type="submit" form="advanced-form">{{ t.get("advanced-search") }}</button></span>{% endif %}
   </div>{% endif %}
-  {% if !searched() && !repository %}
+  {% if let Some(browse) = headings %}
+  {% include "browse_headings.html" %}
+  {% else if !searched() && !repository %}
   {% else if total == 0 && query.is_empty() && repository %}
   <p class="muted">{{ t.get("opac-repository-none") }}</p>
   {% else if total == 0 && query.is_empty() %}

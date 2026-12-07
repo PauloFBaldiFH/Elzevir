@@ -180,6 +180,7 @@ pub(crate) fn panel(
         word_fields: field_names(RowField::is_words),
         start_fields: field_names(RowField::has_start),
         exact_fields: field_names(RowField::has_exact),
+        browse_fields: field_names(RowField::has_browse),
         labels: script_labels(t),
         year_from: year(asked.years.and_then(|years| years.from)),
         year_to: year(asked.years.and_then(|years| years.to)),
@@ -318,6 +319,7 @@ fn script_labels(t: &I18n) -> Vec<(&'static str, String)> {
         ("row-start", text("search-row-start")),
         ("row-approximate", text("search-row-approximate")),
         ("row-exact", text("search-row-exact")),
+        ("row-browse", text("search-row-browse")),
         ("row-or", text("search-row-or")),
         ("row-not", text("search-row-not")),
         ("years", t.get("facet-years")),
@@ -341,6 +343,7 @@ const fn mode_key(mode: Mode) -> &'static str {
         Mode::Start => "search-mode-start",
         Mode::Approximate => "search-mode-approximate",
         Mode::Exact => "search-mode-exact",
+        Mode::Browse => "search-mode-browse",
     }
 }
 

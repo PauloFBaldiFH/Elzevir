@@ -106,6 +106,7 @@
     {% if strip.panel.is_some() %}<span class="advanced-stale" role="status" hidden>{{ t.get("advanced-stale") }} <button type="submit" form="advanced-form">{{ t.get("advanced-search") }}</button></span>{% endif %}
   </div>
   {% endif %}
+  {% if let Some(browse) = headings %}{% include "browse_headings.html" %}{% endif %}
   {% if list_empty() %}<p class="muted count">{{ t.get("list-empty") }}</p>{% endif %}
   {% if let Some(text) = count_text() %}<p class="muted count">{{ text }}</p>{% endif %}
   <ol class="families">
@@ -325,7 +326,7 @@
   {% endif %}
   {% endblock %}
   </ol>
-  {% if rows.is_empty() %}<p class="muted">{{ t.get("staff-catalog-empty") }}</p>{% endif %}
+  {% if rows.is_empty() && headings.is_none() %}<p class="muted">{{ t.get("staff-catalog-empty") }}</p>{% endif %}
 </section>
 </div>
 {% if !authority_sources.is_empty() %}

@@ -258,6 +258,29 @@ impl SearchIndex for Index {
         })
     }
 
+    fn browse(
+        &self,
+        _: elzevir_app::browse::BrowseField,
+        _: &elzevir_app::browse::BrowseFrom,
+        _: SearchScope,
+    ) -> Result<elzevir_app::browse::BrowsePage, SearchError> {
+        use elzevir_app::browse::{BrowsePage, Heading};
+        // Two headings, with a page on each side.
+        let heading = |text: &str, key: &str, instances| Heading {
+            text: text.to_owned(),
+            key: key.to_owned(),
+            instances,
+        };
+        Ok(BrowsePage {
+            headings: vec![
+                heading("Machado de Assis", "machado de assis", 3),
+                heading("Machado, Ana Maria", "machado ana maria", 1),
+            ],
+            previous: Some("machado de assis".to_owned()),
+            next: Some("maciel".to_owned()),
+        })
+    }
+
     fn facets(
         &self,
         _: &elzevir_app::search::SearchQuery<'_>,

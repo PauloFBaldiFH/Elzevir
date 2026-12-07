@@ -2071,6 +2071,7 @@ search-row-any = qualquer de { $text }
 search-row-start = começa com { $text }
 search-row-approximate = ≈ { $text }
 search-row-exact = exatamente “{ $text }”
+search-row-browse = cabeçalhos a partir de “{ $text }”
 advanced-title = Pesquisa avançada
 advanced-rows = Buscar por
 advanced-operator = Operador
@@ -2101,6 +2102,16 @@ search-mode-any = Qualquer palavra
 search-mode-start = Começa com
 search-mode-approximate = Aproximada
 search-mode-exact = Campo exato
+search-mode-browse = Navegar cabeçalhos
+browse-title = Cabeçalhos: { $field }
+browse-records = { $count ->
+    [one] 1 registro
+   *[other] { $count } registros
+}
+browse-none = Nenhum cabeçalho daqui em diante.
+browse-pages = Páginas de cabeçalhos
+browse-previous = Anteriores
+browse-next = Próximos
 search-op-and = e
 search-op-or = ou
 search-op-not = exceto

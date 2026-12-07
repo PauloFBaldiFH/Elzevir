@@ -112,6 +112,11 @@ pub(crate) struct Fields {
     pub(crate) acquired_first: tantivy::schema::Field,
     /// The newest Item's acquisition day, for the descending order.
     pub(crate) acquired_last: tantivy::schema::Field,
+    /// Each heading of a browsed field as `{field}\u{1f}{key}\u{1f}{form}`: its field's
+    /// name, its folded key and the form a record gives, so the terms walk the headings
+    /// in key order (docs/specs/catalog/advanced-search.md, item 59). Never read by a
+    /// query parser.
+    pub(crate) browse_key: tantivy::schema::Field,
 }
 
 /// Set in [`Fields::family`] for a Hub, so a Hub and a Work with the same number are
@@ -229,6 +234,7 @@ pub(crate) fn build() -> (Schema, Fields) {
         shelf_sort: builder.add_text_field(SHELF_SORT, STRING | FAST),
         acquired_first: builder.add_u64_field(ACQUIRED_FIRST, FAST),
         acquired_last: builder.add_u64_field(ACQUIRED_LAST, FAST),
+        browse_key: builder.add_text_field("browse_key", STRING),
     };
     (builder.build(), fields)
 }

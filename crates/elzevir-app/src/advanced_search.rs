@@ -115,6 +115,13 @@ impl RowField {
         matches!(self, Self::Title | Self::Author)
     }
 
+    /// Whether the "Browse" mode is offered: the fields whose headings can be browsed
+    /// (item 58).
+    #[must_use]
+    pub const fn has_browse(self) -> bool {
+        crate::browse::BrowseField::of(self).is_some()
+    }
+
     /// Whether the "Exact field" mode is offered: the fields whose values are names or
     /// titles, kept whole (item 42).
     #[must_use]
@@ -178,17 +185,20 @@ pub enum Mode {
     Approximate,
     /// One value of the field is the text, whole (item 42).
     Exact,
+    /// Row 1 only: the field's headings from the text on, instead of a search (item 58).
+    Browse,
 }
 
 impl Mode {
     /// Every mode, in the order the panel lists them.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::All,
         Self::Phrase,
         Self::Any,
         Self::Approximate,
         Self::Start,
         Self::Exact,
+        Self::Browse,
     ];
 
     /// The name in the address (`m=phrase`).
@@ -201,6 +211,7 @@ impl Mode {
             Self::Start => "start",
             Self::Approximate => "approximate",
             Self::Exact => "exact",
+            Self::Browse => "browse",
         }
     }
 

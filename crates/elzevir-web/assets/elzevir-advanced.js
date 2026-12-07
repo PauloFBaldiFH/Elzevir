@@ -46,7 +46,9 @@ function readRow(row, index) {
 function parameters(entries = null) {
   const skipped = new Set();
   rows().forEach((row, index) => {
-    if (!hasText(control(row, "q")?.value ?? "")) {
+    // Row 1 browses from the first heading when it has no text (item 58).
+    const browsing = index === 0 && control(row, "m")?.value === "browse";
+    if (!browsing && !hasText(control(row, "q")?.value ?? "")) {
       for (const name of ROW_NAMES) skipped.add(name + suffix(index));
     }
   });
@@ -93,7 +95,8 @@ function rowLabel(read) {
   const words = (form.dataset.wordFields ?? "").split(" ").includes(read.field.value);
   const start = (form.dataset.startFields ?? "").split(" ").includes(read.field.value);
   const exact = (form.dataset.exactFields ?? "").split(" ").includes(read.field.value);
-  const key = { phrase: words, any: words, approximate: words, start, exact }[read.mode.value] ? `labelRow${read.mode.value[0].toUpperCase()}${read.mode.value.slice(1)}` : "";
+  const browse = read.index === 0 && (form.dataset.browseFields ?? "").split(" ").includes(read.field.value);
+  const key = { phrase: words, any: words, approximate: words, start, exact, browse }[read.mode.value] ? `labelRow${read.mode.value[0].toUpperCase()}${read.mode.value.slice(1)}` : "";
   return key ? fill(form.dataset[key], "text", read.text) : read.text;
 }
 

@@ -317,3 +317,91 @@ fn the_live_count_answers_without_a_sign_in() {
     assert!(answer["facets"]["language"]["por"].as_u64().unwrap() > 0);
     assert_eq!(answer["families_text"], format!("{families} families"));
 }
+
+/// The headings of a browse page: each one's text, link (unescaped) and records.
+fn headings(page: &str) -> Vec<(String, String, usize)> {
+    let (_, list) = page.split_once("class=\"browse-list\"").unwrap();
+    let (list, _) = list.split_once("</ol>").unwrap();
+    list.split("<li><a href=\"")
+        .skip(1)
+        .map(|rest| {
+            let (href, rest) = rest.split_once("\">").unwrap();
+            let (text, rest) = rest.split_once("</a>").unwrap();
+            let (_, count) = rest.split_once("muted\">").unwrap();
+            let records = count.split(' ').next().unwrap().parse().unwrap();
+            let href = href.replace("&amp;", "&").replace("&#38;", "&");
+            (text.to_owned(), href, records)
+        })
+        .collect()
+}
+
+/// The records a results page says it found.
+fn total(page: &str) -> usize {
+    page.split("<p class=\"muted\">")
+        .skip(1)
+        .find_map(|rest| {
+            let (number, words) = rest.split_once(' ')?;
+            words
+                .starts_with("result")
+                .then(|| number.parse().ok())
+                .flatten()
+        })
+        .unwrap()
+}
+
+/// The page's "Previous" link, unescaped.
+fn previous(page: &str) -> Option<String> {
+    let (before, _) = page.split_once("\" rel=\"prev\"")?;
+    let (_, href) = before.rsplit_once("href=\"")?;
+    Some(href.replace("&amp;", "&").replace("&#38;", "&"))
+}
+
+#[test]
+fn browsing_lists_each_subject_with_what_its_exact_search_finds() {
+    let (_dir, app) = opac();
+    let page = get(&app, "/search?q=&in=subject&m=browse");
+    let found = headings(&page);
+    let texts: Vec<&str> = found.iter().map(|(text, _, _)| text.as_str()).collect();
+    assert_eq!(
+        texts,
+        [
+            "Astronomia",
+            "Botânica",
+            "Educação",
+            "Ficção brasileira",
+            "Geografia",
+            "Música popular",
+            "Navegação",
+            "Poesia brasileira"
+        ]
+    );
+    for (text, href, records) in &found {
+        assert!(href.contains("in=subject&m=exact"), "{href}");
+        assert_eq!(total(&get(&app, href)), *records, "{text}");
+    }
+    assert!(previous(&page).is_none() && next(&page).is_none());
+}
+
+#[test]
+fn browsing_titles_pages_forward_and_back_from_the_typed_text() {
+    let (_dir, app) = opac();
+    let first = get(&app, "/search?q=&in=title&m=browse");
+    let shown = headings(&first);
+    assert_eq!(shown.len(), 20);
+    assert!(previous(&first).is_none());
+    let second = get(&app, &next(&first).unwrap());
+    let after = headings(&second);
+    assert!(
+        after[0].0 > shown[19].0,
+        "{} after {}",
+        after[0].0,
+        shown[19].0
+    );
+    assert_eq!(headings(&get(&app, &previous(&second).unwrap())), shown);
+    // The typed text starts the page; a heading's records are what its search finds.
+    let typed = get(&app, "/search?q=Ponte&in=title&m=browse");
+    let (text, href, records) = headings(&typed).into_iter().next().unwrap();
+    assert!(text.starts_with("Ponte"), "{text}");
+    assert_eq!(total(&get(&app, &href)), records);
+    assert!(previous(&typed).is_some());
+}
