@@ -927,6 +927,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("koha_subscription_keys.sql"),
     include_str!("budgets.sql"),
     include_str!("host_links.sql"),
+    include_str!("serial_receiving.sql"),
     include_str!("part_links.sql"),
 ];
 
@@ -1016,7 +1017,7 @@ const NUMBERING_VERSION: i64 = 130;
 pub(crate) const HOSTS_VERSION: i64 = 143;
 /// The migration that indexes named parts (`774`) and rebuilds the whole index of parts
 /// and hosts.
-pub(crate) const PARTS_VERSION: i64 = 144;
+pub(crate) const PARTS_VERSION: i64 = 145;
 /// Migration that drops `extra`.
 const DROP_EXTRA_VERSION: i64 = 13;
 /// Migration that adds the classes, and fills them with content, media, carrier and issuance.

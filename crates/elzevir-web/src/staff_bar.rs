@@ -254,7 +254,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 23] = [
+const TOOLS: [LinkEntry; 24] = [
     link(
         "import-authority-review",
         "mod-import",
@@ -408,6 +408,13 @@ const TOOLS: [LinkEntry; 23] = [
         "circulation",
         Some("/equipe/aquisicao/moedas"),
         crate::currencies::keeps_currencies,
+    ),
+    link(
+        "tool-budgets",
+        "mod-acquisitions",
+        "circulation",
+        Some("/equipe/aquisicao/orcamentos"),
+        crate::budgets::keeps_budgets,
     ),
     link(
         "tool-staff-profiles",

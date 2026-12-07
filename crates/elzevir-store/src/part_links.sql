@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- 144: the parts a host names (`774`, docs/specs/catalog/parts-and-host.md, item 12). As
+-- 145: the parts a host names (`774`, docs/specs/catalog/parts-and-host.md, item 12). As
 -- for host entries (migration 143), the description is a statement of the host's Instance
 -- and these tables only index it. The records stored before this step get the parts of
 -- their source records' `774` first.

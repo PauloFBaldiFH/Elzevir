@@ -172,7 +172,7 @@ pub(crate) fn refresh(
     Ok(())
 }
 
-/// Builds the whole index from the stored statements (migration 144, which also rebuilds
+/// Builds the whole index from the stored statements (migration 145, which also rebuilds
 /// what migration 143 built for host entries alone).
 pub(crate) fn backfill(connection: &Connection) -> Result<(), StoreError> {
     let instances: Vec<i64> = connection

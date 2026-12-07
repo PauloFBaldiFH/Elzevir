@@ -122,6 +122,7 @@ mod patron_merge;
 mod patron_sheet;
 mod purchase_suggestions;
 mod self_registration;
+mod serial_issues;
 mod serial_settings;
 mod suggestion_decisions;
 mod suggestion_index;

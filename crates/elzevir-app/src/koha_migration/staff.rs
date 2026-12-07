@@ -112,6 +112,7 @@ pub fn koha_permissions(flags: u64, granted: &BTreeSet<(u32, String)>) -> BTreeS
             Permission::CreateSubscriptions => sub(SERIALS, "create_subscription"),
             Permission::EditSubscriptions => sub(SERIALS, "edit_subscription"),
             Permission::DeleteSubscriptions => sub(SERIALS, "delete_subscription"),
+            Permission::ReceiveIssues => sub(SERIALS, "receive_serials"),
         })
         .collect()
 }

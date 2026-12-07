@@ -21,6 +21,7 @@ mod authority_works;
 mod batch;
 mod board;
 mod browse_view;
+mod budgets;
 mod calendar;
 mod card_summary;
 mod catalog;
@@ -235,6 +236,8 @@ pub struct AppState {
     suggestions: Option<Arc<dyn elzevir_app::purchase_suggestions::PurchaseSuggestions>>,
     /// The library's currencies (docs/specs/acquisitions/budgets.md).
     currencies: Option<Arc<dyn elzevir_app::currencies::Currencies>>,
+    /// The library's budgets and funds (docs/specs/acquisitions/budgets.md).
+    budgets: Option<Arc<dyn elzevir_app::budgets::Budgets>>,
     /// `[suggestions]` when readers suggest purchases on the OPAC.
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
@@ -312,6 +315,7 @@ impl AppState {
             contents: None,
             suggestions: None,
             currencies: None,
+            budgets: None,
             suggestion_settings: None,
             acquisitions: None,
             covers: None,
@@ -521,6 +525,14 @@ impl AppState {
         currencies: Arc<dyn elzevir_app::currencies::Currencies>,
     ) -> Self {
         self.currencies = Some(currencies);
+        self
+    }
+
+    /// Connects the library's budgets and funds (docs/specs/acquisitions/budgets.md).
+    /// Without them their pages answer 404.
+    #[must_use]
+    pub fn with_budgets(mut self, budgets: Arc<dyn elzevir_app::budgets::Budgets>) -> Self {
+        self.budgets = Some(budgets);
         self
     }
 
@@ -1028,6 +1040,12 @@ fn suggestion_routes() -> Router<AppState> {
             get(currencies::list).post(currencies::save),
         )
         .route("/equipe/aquisicao/moedas/apagar", post(currencies::delete))
+        .route(
+            "/equipe/aquisicao/orcamentos",
+            get(budgets::list).post(budgets::save),
+        )
+        .route("/equipe/aquisicao/orcamentos/travar", post(budgets::lock))
+        .route("/equipe/aquisicao/orcamentos/apagar", post(budgets::delete))
         .route(
             "/equipe/aquisicao/motivos",
             get(purchase_suggestions::reasons).post(purchase_suggestions::change),

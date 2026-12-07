@@ -2572,6 +2572,14 @@ main:has(.currencies) { max-width: 60rem; }
 .currency-form .form-hint { margin: 10px 0 0; font-size: 0.85rem; color: var(--elzevir-color-muted); }
 .currency-buttons { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 .currency-buttons button { padding: 8px 16px; border: 0; border-radius: 9px; background: var(--elzevir-color-primary); color: var(--elzevir-color-primary-text); font: inherit; font-weight: 700; cursor: pointer; }
+.budget-name { display: block; font-weight: 600; }
+.budget-table .budget-days { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.budget-table tr.budget-inactive .budget-name { color: var(--elzevir-color-muted); }
+.budget-states { white-space: nowrap; }
+.budget-states .budget-locked { margin-left: 4px; border-style: dashed; }
+.budget-checks { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 12px; align-items: baseline; margin-top: 12px; }
+.budget-checks .currency-check { padding-bottom: 0; }
+.budget-checks .form-hint { margin: 0; }
 @media (max-width: 36rem) {
   .currency-table thead { display: none; }
   .currency-table, .currency-table tbody, .currency-table tr { display: block; }
@@ -2583,6 +2591,9 @@ main:has(.currencies) { max-width: 60rem; }
   .currency-actions { grid-column: 1 / -1; }
   .currency-actions > div { justify-content: flex-start; }
   .currency-form { padding: 14px 12px; }
+  .budget-checks { grid-template-columns: minmax(0, 1fr); }
+  .budget-table .budget-days { white-space: normal; }
+  .budget-checks .form-hint { margin: 0 0 6px 26px; }
 }
 /* The reader's purchase suggestions (docs/specs/acquisitions/suggestions.md, items 6 to 11). */
 .opac-suggestions { max-width: 46rem; margin: 32px auto; }
