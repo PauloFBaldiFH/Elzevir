@@ -78,6 +78,7 @@ pub mod oai;
 pub mod opac;
 pub mod page_address;
 pub mod page_cards;
+pub mod page_columns;
 pub mod page_destination;
 pub mod page_document;
 pub mod page_hero;

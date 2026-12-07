@@ -2399,3 +2399,99 @@ fn a_markdown_notice_is_a_box_with_its_label() {
     assert!(home.contains("Fechados de 24 a 26 de dezembro."), "{home}");
     assert!(!home.contains("[!WARNING]"), "{home}");
 }
+
+#[test]
+fn columns_hold_a_text_and_an_image_side_by_side() {
+    let running = running();
+    assert_status(
+        &upload(running.address, &running.editor, &running.token, PNG),
+        200,
+    );
+    let columns = |image: &str, description: &str| {
+        send_page(
+            &running,
+            "/equipe/conteudo",
+            &[
+                ("title", "Espaços"),
+                ("format", "blocks"),
+                ("action", "publish"),
+                ("block-1-type", "columns"),
+                ("block-1-ratio", "wide-right"),
+                ("block-1-cell-1-kind", "text"),
+                (
+                    "block-1-cell-1-text",
+                    "## Sala de estudo\n\nAberta às **8h**. <b>x</b>",
+                ),
+                ("block-1-cell-2-kind", "image"),
+                ("block-1-cell-2-image", image),
+                ("block-1-cell-2-description", description),
+                ("block-1-cell-2-caption", "Primeiro andar"),
+            ],
+        )
+    };
+    // The image must be kept and described (page-builder.md, items 13 and 30).
+    let undescribed = columns("/media/1", " ");
+    assert_status(&undescribed, 422);
+    assert!(
+        undescribed.contains(
+            "Block 1, Columns, cell 2: Describe the image for readers who cannot see it."
+        ),
+        "{undescribed}"
+    );
+    let missing = columns("/media/99", "Mesas");
+    assert_status(&missing, 422);
+    assert!(
+        missing.contains("Block 1: the image is no longer kept; add it again."),
+        "{missing}"
+    );
+    assert_status(&columns("/media/1", "Mesas junto à janela"), 303);
+    let shown = request(running.address, "GET", "/page/espacos", "", "");
+    assert_status(&shown, 200);
+    assert!(
+        shown.contains("<section class=\"pb-block pb-columns pb-ratio-wide-right\"><div class=\"pb-cell pb-cell-text\"><h3>Sala de estudo</h3>\n<p>Aberta às <strong>8h</strong>. &lt;b&gt;x&lt;/b&gt;</p>\n</div><figure class=\"pb-cell pb-cell-image\"><img src=\"/media/1\" alt=\"Mesas junto à janela\" loading=\"lazy\"><figcaption>Primeiro andar</figcaption></figure></section>"),
+        "{shown}"
+    );
+    assert!(!body(&shown).contains(" style="), "{shown}");
+    // The editor draws both cells, each with its fields, and the image's upload.
+    let form = request(
+        running.address,
+        "GET",
+        "/equipe/conteudo/1",
+        &running.editor,
+        "",
+    );
+    assert!(
+        form.contains("<option value=\"wide-right\" selected>Wider right</option>"),
+        "{form}"
+    );
+    assert!(
+        form.contains(
+            "<fieldset class=\"pb-edit-cell is-image\">\n        <legend>Right cell</legend>"
+        ),
+        "{form}"
+    );
+    assert!(
+        form.contains("name=\"block-1-cell-2-description\" type=\"text\" maxlength=\"250\" value=\"Mesas junto à janela\""),
+        "{form}"
+    );
+    assert!(
+        form.contains("data-target=\"block-1-cell-2-image\""),
+        "{form}"
+    );
+    assert!(form.contains("data-pb-add=\"columns\""), "{form}");
+    // A hand-made form with a third cell is refused.
+    let one = send_page(
+        &running,
+        "/equipe/conteudo",
+        &[
+            ("title", "Uma"),
+            ("format", "blocks"),
+            ("block-1-type", "columns"),
+            ("block-1-cell-1-text", "Uma"),
+            ("block-1-cell-2-text", "Duas"),
+            ("block-1-cell-3-text", "Três"),
+        ],
+    );
+    assert_status(&one, 422);
+    assert!(one.contains("A Columns block has two cells."), "{one}");
+}

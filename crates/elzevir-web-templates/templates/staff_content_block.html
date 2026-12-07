@@ -34,6 +34,31 @@
       {% else if block.kind == "cards" %}<label for="block-{{ block.number }}-heading-text">{{ t.get("contents-cards-heading") }}</label>
       <input id="block-{{ block.number }}-heading-text" name="block-{{ block.number }}-heading" type="text" maxlength="120" value="{{ block.links_heading }}">
       <p class="form-hint">{{ t.get("contents-cards-hint") }}</p>
+      {% else if block.kind == "columns" %}<p class="pb-edit-row-single"><label for="block-{{ block.number }}-ratio">{{ t.get("contents-columns-ratio") }}</label><select id="block-{{ block.number }}-ratio" name="block-{{ block.number }}-ratio">{% for ratio in block.ratios %}<option value="{{ ratio.value }}"{% if ratio.selected %} selected{% endif %}>{{ ratio.label }}</option>{% endfor %}</select></p>
+      {% for cell in block.cells %}{% let field = format!("block-{}-cell-{}", block.number, cell.number) %}<fieldset class="pb-edit-cell{% if cell.is_image %} is-image{% endif %}">
+        <legend>{{ cell.legend }}</legend>
+        <p class="pb-edit-row-single"><label for="{{ field }}-kind">{{ t.get("contents-cell-holds") }}</label><select id="{{ field }}-kind" name="{{ field }}-kind" class="pb-cell-kind">{% for kind in cell.kinds %}<option value="{{ kind.value }}"{% if kind.selected %} selected{% endif %}>{{ kind.label }}</option>{% endfor %}</select></p>
+        <div class="pb-cell-fields pb-cell-text-fields">
+        <label for="{{ field }}-text">{{ t.get("contents-field-text") }}</label>
+        {% let md_image = false %}{% include "markdown_bar.html" %}
+        <textarea id="{{ field }}-text" name="{{ field }}-text" rows="6" maxlength="20000">{{ cell.text }}</textarea>
+        </div>
+        <div class="pb-cell-fields pb-cell-image-fields">
+        <label for="{{ field }}-image">{{ t.get("contents-cell-image-address") }}</label>
+        <input id="{{ field }}-image" name="{{ field }}-image" type="text" maxlength="40" value="{{ cell.image }}" aria-describedby="{{ field }}-image-hint">
+        <p class="form-hint" id="{{ field }}-image-hint">{{ t.get("contents-cell-image-hint") }}</p>
+        <div class="content-image" data-image-upload="/equipe/conteudo/imagem" data-target="{{ field }}-image" data-csrf="{{ csrf }}" data-sending="{{ t.get("contents-image-sending") }}" data-failed="{{ t.get("contents-image-failed") }}" hidden>
+          <label class="tool-btn" for="{{ field }}-image-file">{{ t.get("contents-add-image") }}</label>
+          <input type="file" id="{{ field }}-image-file" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp">
+          <p class="content-image-status" role="status" aria-live="polite"></p>
+        </div>
+        <label for="{{ field }}-description">{{ t.get("contents-cell-description") }}</label>
+        <input id="{{ field }}-description" name="{{ field }}-description" type="text" maxlength="250" value="{{ cell.description }}" aria-describedby="{{ field }}-description-hint">
+        <p class="form-hint" id="{{ field }}-description-hint">{{ t.get("contents-cell-description-hint") }}</p>
+        <label for="{{ field }}-caption">{{ t.get("contents-cell-caption") }}</label>
+        <input id="{{ field }}-caption" name="{{ field }}-caption" type="text" maxlength="250" value="{{ cell.caption }}">
+        </div>
+      </fieldset>{% endfor %}
       {% endif %}
       {% for button in block.buttons %}{% let field = format!("block-{}-button-{}", block.number, button.number) %}<fieldset class="pb-edit-button">
         <legend>{{ button.legend }}</legend>

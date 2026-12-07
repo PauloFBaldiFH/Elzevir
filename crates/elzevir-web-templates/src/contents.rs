@@ -231,6 +231,31 @@ pub struct BlockForm {
     pub styles: Vec<ContentChoice>,
     /// The button slots of a Hero.
     pub buttons: Vec<ButtonForm>,
+    /// The ratios a Columns block offers, the typed one chosen.
+    pub ratios: Vec<ContentChoice>,
+    /// The two cells of a Columns block.
+    pub cells: Vec<CellForm>,
+}
+
+/// One cell of a Columns block in the editor (page-builder.md, item 30).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CellForm {
+    /// Its number in the block: 1 left, 2 right.
+    pub number: usize,
+    /// Its legend, as shown: "Left cell".
+    pub legend: String,
+    /// What it holds, text or image, the typed one chosen.
+    pub kinds: Vec<ContentChoice>,
+    /// Whether it holds an image, so the form shows the image's fields first.
+    pub is_image: bool,
+    /// The Markdown text, as typed.
+    pub text: String,
+    /// The image's address, as typed.
+    pub image: String,
+    /// The image's description, as typed.
+    pub description: String,
+    /// The image's caption, as typed.
+    pub caption: String,
 }
 
 /// One button slot of a block in the editor (page-builder.md, item 12).
@@ -402,6 +427,13 @@ pub enum DrawnBlock {
         /// The cards.
         cards: Vec<DrawnCard>,
     },
+    /// Two cells side by side (page-builder.md, item 30).
+    Columns {
+        /// Its ratio's class, such as `pb-ratio-wide-left`.
+        ratio: &'static str,
+        /// The left and right cells.
+        cells: Vec<DrawnCell>,
+    },
     /// A banner (page-builder.md, item 15).
     Hero {
         /// Whether it opens the page, so its title is the page's first-level heading.
@@ -418,6 +450,25 @@ pub enum DrawnBlock {
         image: Option<(String, &'static str)>,
         /// The buttons a reader may follow, the main one first.
         buttons: Vec<DrawnButton>,
+    },
+}
+
+/// A cell of a Columns block as drawn.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DrawnCell {
+    /// A Markdown text, as safe HTML.
+    Text {
+        /// The text as safe HTML.
+        html: String,
+    },
+    /// An image with its text alternative and caption.
+    Image {
+        /// Its address on the server.
+        src: String,
+        /// Its description.
+        alt: String,
+        /// Its caption; empty for none.
+        caption: String,
     },
 }
 

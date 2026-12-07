@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use axum::http::StatusCode;
 use elzevir_app::catalog::Named;
 use elzevir_app::page_cards::MAX_CARDS;
+use elzevir_app::page_columns::{COLUMN_CELLS, CellKind, ColumnRatio, TypedCell};
 use elzevir_app::page_destination::{DestinationError, DestinationKind};
 use elzevir_app::page_document::{
     BlockFieldError, BlockMove, BlockType, DocumentProblem, DocumentRefusal, MAX_BLOCKS,
@@ -15,7 +16,9 @@ use elzevir_app::page_document::{
 use elzevir_app::page_hero::{HeroFocus, HeroHeight, HeroTone, MAX_HERO_BUTTONS};
 use elzevir_app::page_links::{LinkStyle, MAX_LINK_ITEMS, PageIcon};
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{BlockForm, BlockKind, ButtonForm, ContentChoice, EditorTexts, I18n};
+use elzevir_web_templates::{
+    BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, EditorTexts, I18n,
+};
 use serde::de::DeserializeOwned;
 
 /// Most bytes of a content form (spec, item 11).
@@ -32,8 +35,9 @@ pub(crate) struct Posted<T> {
     pub(crate) adding: BTreeMap<usize, String>,
 }
 
-/// Reads a posted content form, whose blocks are fields named `block-{n}-{field}`, and
-/// their buttons `block-{n}-button-{k}-{field}` (spec, item 18).
+/// Reads a posted content form, whose blocks are fields named `block-{n}-{field}`, their
+/// buttons `block-{n}-button-{k}-{field}` and their cells `block-{n}-cell-{k}-{field}`
+/// (spec, items 18 and 30).
 ///
 /// # Errors
 /// 413 past the limits of size or fields, 400 for a form no page sends.
@@ -47,17 +51,20 @@ pub(crate) fn posted<T: DeserializeOwned>(body: &[u8]) -> Result<Posted<T>, Stat
         return Err(StatusCode::PAYLOAD_TOO_LARGE);
     }
     let fields = serde_urlencoded::from_bytes(body).map_err(|_| StatusCode::BAD_REQUEST)?;
-    let mut blocks: BTreeMap<usize, (TypedBlock, BTreeMap<usize, TypedButton>)> = BTreeMap::new();
+    let mut blocks: BTreeMap<usize, Slots> = BTreeMap::new();
     let mut adding = BTreeMap::new();
     for (name, value) in pairs {
         if let Some(gap) = name.strip_prefix("add-type-") {
             adding.insert(number(gap)?, value);
         } else if let Some(rest) = name.strip_prefix("block-") {
             let (number_part, field) = rest.split_once('-').ok_or(StatusCode::BAD_REQUEST)?;
-            let (block, buttons) = blocks.entry(number(number_part)?).or_default();
+            let (block, buttons, cells) = blocks.entry(number(number_part)?).or_default();
             if let Some(button) = field.strip_prefix("button-") {
                 let (slot, field) = button.split_once('-').ok_or(StatusCode::BAD_REQUEST)?;
                 button_field(buttons.entry(number(slot)?).or_default(), field, value)?;
+            } else if let Some(cell) = field.strip_prefix("cell-") {
+                let (slot, field) = cell.split_once('-').ok_or(StatusCode::BAD_REQUEST)?;
+                cell_field(cells.entry(number(slot)?).or_default(), field, value)?;
             } else {
                 block_field(block, field, value)?;
             }
@@ -65,8 +72,9 @@ pub(crate) fn posted<T: DeserializeOwned>(body: &[u8]) -> Result<Posted<T>, Stat
     }
     let blocks = blocks
         .into_values()
-        .map(|(mut block, buttons)| {
+        .map(|(mut block, buttons, cells)| {
             block.buttons = buttons.into_values().collect();
+            block.cells = cells.into_values().collect();
             block
         })
         .collect();
@@ -75,6 +83,27 @@ pub(crate) fn posted<T: DeserializeOwned>(body: &[u8]) -> Result<Posted<T>, Stat
         blocks,
         adding,
     })
+}
+
+/// A block as posted, with its button and cell slots by number.
+type Slots = (
+    TypedBlock,
+    BTreeMap<usize, TypedButton>,
+    BTreeMap<usize, TypedCell>,
+);
+
+/// Puts the value of a cell's `field` in `cell`.
+fn cell_field(cell: &mut TypedCell, field: &str, value: String) -> Result<(), StatusCode> {
+    let slot = match field {
+        "kind" => &mut cell.kind,
+        "text" => &mut cell.text,
+        "image" => &mut cell.image,
+        "description" => &mut cell.description,
+        "caption" => &mut cell.caption,
+        _ => return Err(StatusCode::BAD_REQUEST),
+    };
+    *slot = value;
+    Ok(())
 }
 
 /// Puts the value of a block's `field` in `block`.
@@ -90,6 +119,7 @@ fn block_field(block: &mut TypedBlock, field: &str, value: String) -> Result<(),
         "heading" => &mut block.heading,
         "style" => &mut block.style,
         "focus" => &mut block.focus,
+        "ratio" => &mut block.ratio,
         _ => return Err(StatusCode::BAD_REQUEST),
     };
     *slot = value;
@@ -169,6 +199,7 @@ pub(crate) const fn type_key(kind: BlockType) -> &'static str {
         BlockType::Hero => "contents-block-type-hero",
         BlockType::Links => "contents-block-type-links",
         BlockType::Cards => "contents-block-type-cards",
+        BlockType::Columns => "contents-block-type-columns",
     }
 }
 
@@ -227,7 +258,7 @@ pub(crate) fn block_forms(
             // A Links or Cards block offers one empty slot past its items or cards, and at
             // least three or two, so one is added without scripts (spec, item 18).
             let (slots, legend) = match kind {
-                BlockType::Text => (0, "contents-button-legend"),
+                BlockType::Text | BlockType::Columns => (0, "contents-button-legend"),
                 BlockType::Hero => (
                     MAX_HERO_BUTTONS.max(block.buttons.len()),
                     "contents-button-legend",
@@ -280,6 +311,16 @@ pub(crate) fn block_forms(
                     &block.focus,
                     t,
                 ),
+                ratios: choices(
+                    ColumnRatio::ALL.map(|ratio| (ratio.as_str(), ratio_key(ratio))),
+                    &block.ratio,
+                    t,
+                ),
+                cells: if kind == BlockType::Columns {
+                    cell_forms(t, &block.cells)
+                } else {
+                    Vec::new()
+                },
                 buttons: (0..slots)
                     .map(|slot| {
                         let mut form = button_form(
@@ -296,6 +337,55 @@ pub(crate) fn block_forms(
             }
         })
         .collect()
+}
+
+/// The two cells of a Columns block as the form draws them; a cell missing from a
+/// hand-made form is drawn empty.
+fn cell_forms(t: &I18n, cells: &[TypedCell]) -> Vec<CellForm> {
+    let empty = TypedCell::default();
+    (0..COLUMN_CELLS)
+        .map(|index| {
+            let cell = cells.get(index).unwrap_or(&empty);
+            let kind = if cell.kind.is_empty() {
+                CellKind::Text.as_str()
+            } else {
+                cell.kind.as_str()
+            };
+            CellForm {
+                number: index + 1,
+                legend: t.get(if index == 0 {
+                    "contents-cell-left"
+                } else {
+                    "contents-cell-right"
+                }),
+                kinds: choices(
+                    CellKind::ALL.map(|kind| (kind.as_str(), cell_kind_key(kind))),
+                    kind,
+                    t,
+                ),
+                is_image: kind == CellKind::Image.as_str(),
+                text: cell.text.clone(),
+                image: cell.image.clone(),
+                description: cell.description.clone(),
+                caption: cell.caption.clone(),
+            }
+        })
+        .collect()
+}
+
+const fn ratio_key(ratio: ColumnRatio) -> &'static str {
+    match ratio {
+        ColumnRatio::Even => "contents-ratio-even",
+        ColumnRatio::WideLeft => "contents-ratio-wide-left",
+        ColumnRatio::WideRight => "contents-ratio-wide-right",
+    }
+}
+
+const fn cell_kind_key(kind: CellKind) -> &'static str {
+    match kind {
+        CellKind::Text => "contents-cell-text",
+        CellKind::Image => "contents-cell-image",
+    }
 }
 
 const fn style_key(style: LinkStyle) -> &'static str {
@@ -480,7 +570,6 @@ pub(crate) const fn opened(moved: BlockMove, count: usize) -> Option<usize> {
     Some(number)
 }
 
-/// The types "Add block" offers.
 /// The types of the editor's "Add block" menu, each with what it is for (spec, item 22).
 pub(crate) fn block_kinds(t: &I18n) -> Vec<BlockKind> {
     BlockType::ALL
@@ -500,6 +589,7 @@ const fn about_key(kind: BlockType) -> &'static str {
         BlockType::Hero => "contents-block-about-hero",
         BlockType::Links => "contents-block-about-links",
         BlockType::Cards => "contents-block-about-cards",
+        BlockType::Columns => "contents-block-about-columns",
     }
 }
 
@@ -551,6 +641,7 @@ pub(crate) fn refusal_text(
     let in_item = match refusal.block {
         Some((_, BlockType::Links)) => "contents-error-in-item",
         Some((_, BlockType::Cards)) => "contents-error-in-card",
+        Some((_, BlockType::Columns)) => "contents-error-in-cell",
         _ => "contents-error-in-button",
     };
     Some(match refusal.item {
@@ -596,6 +687,19 @@ const fn block_error_key(error: BlockFieldError) -> &'static str {
             (ShortField::CardTitle, ShortProblem::Empty) => "contents-error-card-title-empty",
             (ShortField::CardTitle, ShortProblem::TooLong) => "contents-error-card-title-long",
             (ShortField::CardTitle, ShortProblem::Control) => "contents-error-card-title-control",
+            (ShortField::ImageDescription, ShortProblem::Empty) => {
+                "contents-error-image-description-empty"
+            }
+            (ShortField::ImageDescription, ShortProblem::TooLong) => {
+                "contents-error-image-description-long"
+            }
+            (ShortField::ImageDescription | ShortField::Caption, ShortProblem::Control) => {
+                "contents-error-image-text-control"
+            }
+            // A caption is never required, so it is never refused as empty.
+            (ShortField::Caption, ShortProblem::Empty | ShortProblem::TooLong) => {
+                "contents-error-caption-long"
+            }
         },
         BlockFieldError::TooManyButtons => "contents-error-many-buttons",
         BlockFieldError::TooManyItems => "contents-error-many-items",
@@ -605,6 +709,10 @@ const fn block_error_key(error: BlockFieldError) -> &'static str {
         BlockFieldError::CardTextTooLong => "contents-error-card-text-long",
         BlockFieldError::BranchCardWritten => "contents-error-branch-card-written",
         BlockFieldError::Image => "contents-error-hero-image",
+        BlockFieldError::Cells => "contents-error-cells",
+        BlockFieldError::CellTextEmpty => "contents-error-cell-text-empty",
+        BlockFieldError::CellTextTooLong => "contents-error-cell-text-long",
+        BlockFieldError::NoImage => "contents-error-cell-no-image",
         BlockFieldError::Destination(error) => match error {
             // No form sends an unknown kind; it is refused before it is named.
             DestinationError::UnknownKind | DestinationError::NoPage => "contents-error-no-page",

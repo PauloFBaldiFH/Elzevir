@@ -6,7 +6,8 @@
 // handle, removes one and takes it back with "Undo", removes another, adds one from the
 // "Add block" menu, formats its text with the Markdown bar, and saves: the form
 // must post the blocks in the order shown, numbered again. The live preview beside the
-// blocks follows what is typed, and its theme changes without the staff page's.
+// blocks follows what is typed, and its theme changes without the staff page's. Last, a
+// Columns block is added, filled and saved.
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 
@@ -119,7 +120,7 @@ try {
   // in second, open, with the focus in its text.
   const gap = page.locator(".pb-editor > .pb-add").nth(1);
   await gap.locator("summary").click();
-  assert.equal(await gap.locator("[data-pb-add]").count(), 4);
+  assert.equal(await gap.locator("[data-pb-add]").count(), 5);
   await gap.locator("[data-pb-add=text]").click();
   assert.equal(await block(2).locator(".pb-edit-toggle").textContent(), "Block 2: Text");
   assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("name")), "block-2-text");
@@ -171,6 +172,29 @@ try {
   await page.goto(editUrl);
   await page.waitForSelector(".pb-editor.is-scripted");
   assert.deepEqual(await texts(), ["block-1-text=Three", "block-2-text=Added", "block-3-text=Two"]);
+
+  // A Columns block (item 30) added after the last block: each cell shows only its kind's
+  // fields, the preview draws the cells side by side, and saving keeps them.
+  const last = page.locator(".pb-editor > .pb-add").last();
+  await last.locator("summary").click();
+  await last.locator("[data-pb-add=columns]").click();
+  const columns = block(4);
+  assert.equal(await columns.locator(".pb-edit-toggle").textContent(), "Block 4: Columns");
+  await columns.locator("textarea[name='block-4-cell-1-text']").fill("Left cell");
+  await columns.locator("select[name='block-4-cell-2-kind']").selectOption("image");
+  assert.equal(await columns.locator("textarea[name='block-4-cell-2-text']").isVisible(), false);
+  assert.equal(await columns.locator("input[name='block-4-cell-2-description']").isVisible(), true);
+  await columns.locator("select[name='block-4-cell-2-kind']").selectOption("text");
+  await columns.locator("textarea[name='block-4-cell-2-text']").fill("Right cell");
+  await page.waitForFunction(() => {
+    const body = document.querySelector("iframe.pb-preview-frame")?.contentDocument?.getElementById("pb-preview-body");
+    const cells = [...(body?.querySelectorAll(".pb-columns .pb-cell") ?? [])].map((cell) => cell.textContent.trim());
+    return JSON.stringify(cells) === JSON.stringify(["Left cell", "Right cell"]);
+  });
+  await Promise.all([page.waitForURL(/\/equipe\/conteudo\?/), page.locator(".form-actions button[name=action][value=save]").click()]);
+  await page.goto(editUrl);
+  await page.waitForSelector(".pb-editor.is-scripted");
+  assert.equal(await page.inputValue("textarea[name='block-4-cell-2-text']"), "Right cell");
 
   assert.deepEqual(errors, [], "no console errors (CSP, missing assets)");
   console.log("e2e: page editor blocks passed");
