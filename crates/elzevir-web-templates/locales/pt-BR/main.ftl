@@ -2860,6 +2860,7 @@ staff-permission-create_subscriptions = Criar assinaturas de periódicos
 staff-permission-edit_subscriptions = Editar assinaturas de periódicos
 staff-permission-delete_subscriptions = Apagar assinaturas de periódicos
 staff-permission-purchase_suggestions = Sugestões de aquisição
+staff-permission-currencies = Moedas e taxas de câmbio
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
 staff-account-set-password = Trocar senha

@@ -34,6 +34,7 @@ pub mod cover_lookup;
 pub mod cover_sketch;
 pub mod covers;
 pub mod creating;
+pub mod currencies;
 pub mod description;
 pub mod desk_day;
 pub mod drafts;

@@ -258,3 +258,62 @@ fn migration_124_publishes_every_page_in_its_home_list_and_keeps_its_former_name
         )
         .unwrap();
 }
+
+#[test]
+fn migration_139_gives_currencies_to_whoever_administers_and_keeps_one_active() {
+    let mut connection = Connection::open_in_memory().unwrap();
+    migrate_range(&mut connection, 0, 60, true).unwrap();
+    migrate_range(&mut connection, 60, 138, false).unwrap();
+    connection
+        .execute_batch(
+            "INSERT INTO staff_accounts (id, login, password_hash) VALUES
+                 (1, 'admin', ''), (2, 'desk', '');
+             INSERT INTO staff_permissions (staff_id, permission) VALUES
+                 (1, 'staff_interface'), (1, 'administration'),
+                 (2, 'staff_interface'), (2, 'circulation');
+             INSERT INTO staff_profiles (id, name) VALUES (1, 'Direção'), (2, 'Balcão');
+             INSERT INTO staff_profile_permissions (profile_id, permission) VALUES
+                 (1, 'administration'), (2, 'circulation');",
+        )
+        .unwrap();
+    migrate_range(&mut connection, 138, 139, false).unwrap();
+    let granted = |sql: &str| -> Vec<i64> {
+        let mut statement = connection.prepare(sql).unwrap();
+        statement
+            .query_map([], |row| row.get(0))
+            .unwrap()
+            .collect::<Result<_, _>>()
+            .unwrap()
+    };
+    assert_eq!(
+        granted("SELECT staff_id FROM staff_permissions WHERE permission = 'currencies'"),
+        [1]
+    );
+    assert_eq!(
+        granted("SELECT profile_id FROM staff_profile_permissions WHERE permission = 'currencies'"),
+        [1]
+    );
+    let insert = |code: &str, rate: i64, state: &str| {
+        connection.execute(
+            "INSERT INTO currencies (code, symbol, symbol_first, symbol_space, rate, state)
+             VALUES (?1, '$', 1, 0, ?2, ?3)",
+            rusqlite::params![code, rate, state],
+        )
+    };
+    insert("BRL", 100_000, "active").unwrap();
+    insert("USD", 543_000, "offered").unwrap();
+    assert!(
+        insert("EUR", 100_000, "active").is_err(),
+        "a second active currency"
+    );
+    assert!(
+        insert("EUR", 610_000, "active").is_err(),
+        "an active rate other than 1"
+    );
+    assert!(
+        insert("eur", 610_000, "offered").is_err(),
+        "lower-case code"
+    );
+    assert!(insert("EUR", 0, "offered").is_err(), "rate zero");
+    assert!(insert("USD", 1, "archived").is_err(), "a code twice");
+}
