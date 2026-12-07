@@ -159,9 +159,10 @@ pub use staff_reports::{
     ReportTemplates, SourceCounts, StaffReports, StudioResult, StudioScope,
 };
 pub use staff_serials::{
-    CounterFields, PartBody, PatternPart, SerialListKeys, SerialRowLine, StaffSerialFrequencyForm,
-    StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptions,
-    SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
+    CounterFields, IssueRow, PartBody, PatternPart, SerialListKeys, SerialRowLine,
+    StaffSerialFrequencyForm, StaffSerialPatternForm, StaffSerialRows, StaffSubscription,
+    StaffSubscriptionIssues, StaffSubscriptions, SubscriptionFact, SubscriptionIssue,
+    SubscriptionLink, SubscriptionRow,
 };
 pub use staff_subscription_form::{
     ChoiceGroup, PreviewRow, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,

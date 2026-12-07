@@ -1,0 +1,17 @@
+{# A subscription's issues as a table that becomes cards on a phone (docs/specs/serials/receiving.md, items 27 and 28); `rows` names the issues. #}
+<div class="contents-scroll"><table class="issue-table">
+  <thead><tr>
+    <th scope="col">{{ t.get("subscription-issues-number") }}</th>
+    <th scope="col">{{ t.get("subscription-issues-state") }}</th>
+    <th scope="col">{{ t.get("subscription-issues-planned") }}</th>
+    <th scope="col">{{ t.get("subscription-issues-published") }}</th>
+    <th scope="col">{{ t.get("subscription-issues-note") }}</th>
+  </tr></thead>
+  <tbody>{% for issue in rows %}<tr class="{{ issue.state_class }}">
+    <th scope="row">{{ issue.number }}{% if !issue.published_on.is_empty() %}<span class="issue-printed">{{ issue.published_on }}</span>{% endif %}</th>
+    <td data-label="{{ t.get("subscription-issues-state") }}"><span class="contents-status issue-state {{ issue.state_class }}">{{ issue.state }}</span></td>
+    <td class="subscription-day" data-label="{{ t.get("subscription-issues-planned") }}">{{ issue.planned }}</td>
+    <td class="subscription-day" data-label="{{ t.get("subscription-issues-published") }}">{{ issue.published }}</td>
+    <td class="issue-note" data-label="{{ t.get("subscription-issues-note") }}">{{ issue.note }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div>

@@ -16,11 +16,13 @@ use elzevir_app::subscriptions::{
     Subscription, SubscriptionCommand, SubscriptionId, SubscriptionLanguage, SubscriptionLine,
     SubscriptionRefusal, SubscriptionsError,
 };
-use elzevir_domain::serial::prediction::Length;
-use elzevir_domain::serial::subscription::{PreviewIssue, Terms};
+use elzevir_domain::serial::prediction::{ExpectedIssue, IssueDate, Length};
+use elzevir_domain::serial::receiving::IssueState;
+use elzevir_domain::serial::subscription::{PreviewIssue, PreviewStart, Terms};
 use elzevir_web_templates::{I18n, StaffSubscription, SubscriptionFact, SubscriptionIssue};
 
 use super::frequencies::{frequency_name, rule_text};
+use super::issues;
 use super::patterns::{pattern_name, today};
 use super::subscriptions::{DELETED, LIST, Ports, expected_issue, number_of, open, state_chip};
 use crate::patrons::shown;
@@ -32,16 +34,24 @@ use serde::Deserialize;
 /// Issues of the preview the page shows (item 24.3).
 const PREVIEW_ROWS: usize = 12;
 
+/// Latest issues the page shows (receiving.md, item 27; Koha's
+/// `StaffSerialIssueDisplayCount` default).
+const LATEST_ISSUES: usize = 3;
+
 /// What the page reads.
-struct Read {
-    line: SubscriptionLine,
+pub(super) struct Read {
+    pub(super) line: SubscriptionLine,
     codes: CodeLists,
     frequency: Option<Frequency>,
-    pattern: Option<Pattern>,
+    pub(super) pattern: Option<Pattern>,
 }
 
 /// The subscription `id` with the names it needs; `Ok(None)` when it does not exist.
-async fn read(state: &AppState, ports: Ports, id: SubscriptionId) -> Result<Option<Read>, ()> {
+pub(super) async fn read(
+    state: &AppState,
+    ports: Ports,
+    id: SubscriptionId,
+) -> Result<Option<Read>, ()> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
     let read = tokio::task::spawn_blocking(move || {
         let Some(line) = ports
@@ -236,13 +246,37 @@ fn notes(t: &I18n, terms: &Terms) -> Vec<SubscriptionFact> {
     .collect()
 }
 
-/// The preview's first issues, and how many more there are (item 24.3).
-fn preview(t: &I18n, read: &Read) -> (Vec<SubscriptionIssue>, Option<String>) {
-    let (Some(frequency), Some(pattern)) = (&read.frequency, &read.pattern) else {
+/// The preview's first issues from the expected issue on, and how many more there are
+/// (item 24.3); `passed` counts the subscription's issues other than the expected one.
+fn preview(t: &I18n, read: &Read, passed: usize) -> (Vec<SubscriptionIssue>, Option<String>) {
+    let subscription = &read.line.subscription;
+    let (Some(frequency), Some(pattern), Some(expected)) =
+        (&read.frequency, &read.pattern, subscription.expected)
+    else {
         return (Vec::new(), None);
     };
-    let draft = &read.line.subscription.draft;
-    let issues = draft.terms.preview(frequency.rule, &pattern.pattern);
+    let draft = &subscription.draft;
+    let terms = &draft.terms;
+    let from = ExpectedIssue {
+        date: IssueDate {
+            published: expected.planned.unwrap_or(terms.first_issue),
+            in_unit: expected.in_unit,
+        },
+        values: expected.values,
+        inner: terms.inner,
+    };
+    // An undated expected issue has no position of its own: it follows the ones passed.
+    let after_passed = i64::try_from(passed).unwrap_or(i64::MAX).saturating_add(1);
+    let start = match expected.planned {
+        Some(planned) => PreviewStart::Dated(
+            terms
+                .schedule(frequency.rule)
+                .position(planned, expected.in_unit)
+                .unwrap_or(after_passed),
+        ),
+        None => PreviewStart::Undated(after_passed),
+    };
+    let issues = terms.preview_from(frequency.rule, &pattern.pattern, from, start);
     let more = issues.len().saturating_sub(PREVIEW_ROWS);
     let shown_issues = issues
         .into_iter()
@@ -295,15 +329,25 @@ async fn shown_page(
     id: SubscriptionId,
     refused: Option<String>,
 ) -> Response {
+    let issues_port = Arc::clone(&ports.issues);
     let found = match read(state, ports, id).await {
         Ok(Some(found)) => found,
         Ok(None) => return StatusCode::NOT_FOUND.into_response(),
         Err(()) => return StatusCode::SERVICE_UNAVAILABLE.into_response(),
     };
+    let Ok((all_issues, lists)) = issues::read_issues(&issues_port, id).await else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
     let t = &state.inner.i18n;
+    let latest = all_issues.get(..LATEST_ISSUES).unwrap_or(&all_issues);
+    let issue_count = u64::try_from(all_issues.len()).unwrap_or(u64::MAX);
     let subscription = &found.line.subscription;
     let status = SubscriptionState::of(subscription.closed, subscription.end_date, today(state));
-    let (issues, more) = preview(t, &found);
+    let passed = all_issues
+        .iter()
+        .filter(|issue| issue.state != IssueState::Expected)
+        .count();
+    let (issues, more) = preview(t, &found, passed);
     let code = if refused.is_some() {
         StatusCode::UNPROCESSABLE_ENTITY
     } else {
@@ -338,6 +382,11 @@ async fn shown_page(
         notes: notes(t, &subscription.draft.terms),
         issues,
         more,
+        latest: issues::rows(t, &found, latest),
+        issues_url: issues::issues_url(id),
+        all_issues: t.get_numbers("subscription-page-all-issues", &count(issue_count)),
+        received: issues::list_text(t, &lists.received),
+        missing: issues::list_text(t, &lists.missing),
     });
     (code, body).into_response()
 }

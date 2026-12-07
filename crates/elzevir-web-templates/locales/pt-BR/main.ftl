@@ -3459,11 +3459,50 @@ subscription-page-notes = Notas
 subscription-page-note = Nota no catálogo público
 subscription-page-staff-note = Nota interna
 subscription-page-preview = Previsão dos fascículos
-subscription-page-preview-intro = Do primeiro fascículo em diante, como a assinatura os prevê.
+subscription-page-preview-intro = Do fascículo esperado em diante, como a assinatura os prevê.
+subscription-page-preview-none = Nenhum fascículo esperado.
 subscription-page-position = Ordem
 subscription-page-number = Numeração
 subscription-page-date = Data
 subscription-page-irregular-mark = Não sai
+issue-state-expected = Previsto
+issue-state-arrived = Recebido
+issue-state-circulating = Circulando
+issue-state-out_for_binding = Na encadernação
+issue-state-bound = Encadernado
+issue-state-late = Atrasado
+issue-state-missing = Faltando
+issue-state-missing_never_received = Faltando: nunca recebido
+issue-state-missing_sold_out = Faltando: esgotado
+issue-state-missing_damaged = Faltando: danificado
+issue-state-missing_lost = Faltando: perdido
+issue-state-not_issued = Não publicado
+issue-state-claimed = Reclamado
+issue-state-stopped = Interrompido
+subscription-page-issues = Últimos fascículos
+subscription-page-all-issues = { $count ->
+    [one] Ver { $count } fascículo
+   *[other] Ver todos os { $count } fascículos
+}
+subscription-issues-title = Fascículos de { $title }
+subscription-issues-back = Voltar à assinatura
+subscription-issues-count = { $count ->
+    [one] { $count } fascículo
+   *[other] { $count } fascículos
+}
+subscription-issues-closed = Esta assinatura está encerrada: os fascículos continuam aqui, mas nenhum outro é recebido.
+subscription-issues-history = Recebidos e faltando
+subscription-issues-received = Recebidos
+subscription-issues-missing = Faltando
+subscription-issues-none-listed = Nenhum ainda
+subscription-issues-not-issued = Não publicado: { $number }
+subscription-issues-all = Todos os fascículos, do mais novo ao mais antigo
+subscription-issues-empty = Nenhum fascículo ainda.
+subscription-issues-number = Numeração
+subscription-issues-state = Situação
+subscription-issues-planned = Previsto para
+subscription-issues-published = Publicado em
+subscription-issues-note = Nota
 subscription-page-more = { $count ->
     [one] E mais { $count } fascículo.
    *[other] E mais { $count } fascículos.
