@@ -2148,6 +2148,18 @@ main:has(.content-form.is-live) { max-width: 100rem; }
 .content-body table { border-collapse: collapse; display: block; overflow-x: auto; }
 .content-body th, .content-body td { border: 1px solid var(--elzevir-color-border); padding: 4px 8px; }
 .content-body blockquote { margin: 10px 0; padding: 2px 14px; border-left: 3px solid var(--elzevir-color-border-strong); color: var(--elzevir-color-muted); }
+/* Notices of Markdown (page-builder.md, item 31): the kind is told by the label, the
+   colour only repeats it. The label stays in the text colour for contrast. */
+.md-notice { --md-notice: var(--elzevir-color-signal-on-hold); margin: 12px 0; padding: 8px 14px; border: 1px solid var(--elzevir-color-border); border-left: 4px solid var(--md-notice); border-radius: 0 8px 8px 0; background: color-mix(in srgb, var(--md-notice) 8%, var(--elzevir-color-surface)); }
+.md-notice-tip { --md-notice: var(--elzevir-color-signal-available); }
+.md-notice-important { --md-notice: var(--elzevir-tone-catalog); }
+.md-notice-warning { --md-notice: var(--elzevir-color-signal-on-loan); }
+.md-notice-caution { --md-notice: var(--elzevir-color-signal-out); }
+.md-notice > :first-child { margin-top: 0; }
+.md-notice > :last-child { margin-bottom: 0; }
+.md-notice-label + * { margin-top: 0; }
+p.md-notice-label { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-weight: 750; }
+.md-notice-label::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--md-notice); }
 .content-body pre { overflow-x: auto; padding: 8px 10px; border-radius: 8px; background: var(--elzevir-color-soft); }
 
 /* News on the boards and pages under them (docs/specs/interface/news-and-pages.md, items 11 to 15). */

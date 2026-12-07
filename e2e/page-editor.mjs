@@ -145,6 +145,14 @@ try {
   assert.equal(await added.inputValue(), "## Added");
   await page.keyboard.press("Control+Z");
   assert.equal(await added.inputValue(), "Added");
+  // A notice (item 31) turns the selection into its text and the preview draws the box.
+  await added.selectText();
+  await block(2).locator(".md-bar [data-md=notice]").click();
+  assert.equal(await added.inputValue(), "> [!NOTE]\n> Added");
+  await page.waitForFunction(() =>
+    document.querySelector("iframe.pb-preview-frame")?.contentDocument?.querySelector("#pb-preview-body .md-notice-note .md-notice-label")?.textContent === "Note");
+  await page.keyboard.press("Control+Z");
+  assert.equal(await added.inputValue(), "Added");
   // The bar is one tab stop; the arrow keys move inside it.
   await block(2).locator(".md-bar [data-md=bold]").focus();
   await page.keyboard.press("ArrowRight");

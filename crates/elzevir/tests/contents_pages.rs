@@ -2354,10 +2354,48 @@ fn each_markdown_field_has_a_bar_the_script_shows() {
     let script = request(address, "GET", "/static/elzevir-markdown.js", "", "");
     assert!(script.contains("execCommand(\"insertText\""), "{script}");
     let icons = request(address, "GET", "/static/elzevir-icons.svg", "", "");
-    for icon in ["list", "numbered", "link", "quote", "table", "image"] {
+    for icon in [
+        "list", "numbered", "link", "quote", "notice", "table", "image",
+    ] {
         assert!(
             icons.contains(&format!("<symbol id=\"md-{icon}\"")),
             "{icon}"
         );
     }
+}
+
+#[test]
+fn a_markdown_notice_is_a_box_with_its_label() {
+    let running = running();
+    let address = running.address;
+    write(
+        &running,
+        &[
+            ("kind", "news"),
+            ("title", "Recesso"),
+            (
+                "text",
+                "> [!WARNING]\n> Fechados de **24 a 26** de dezembro.\n\n> Uma citação.",
+            ),
+            ("audience", "opac"),
+            ("published", "2000-01-01"),
+            ("expires", ""),
+        ],
+    );
+    // The notice is a box with its kind and label in the interface language (pt-BR in
+    // the unit test of markdown.rs; page-builder.md, item 31); any other quote stays a quote.
+    let english = request(address, "GET", "/news/1", "", "");
+    assert_status(&english, 200);
+    assert!(
+        english.contains("<div class=\"md-notice md-notice-warning\" role=\"note\">\n<p class=\"md-notice-label\">Warning</p>\n<p>Fechados de <strong>24 a 26</strong> de dezembro.</p>\n</div>"),
+        "{english}"
+    );
+    assert!(
+        english.contains("<blockquote>\n<p>Uma citação.</p>"),
+        "{english}"
+    );
+    // The board's excerpt keeps the words without the marker.
+    let home = request(address, "GET", "/", "", "");
+    assert!(home.contains("Fechados de 24 a 26 de dezembro."), "{home}");
+    assert!(!home.contains("[!WARNING]"), "{home}");
 }

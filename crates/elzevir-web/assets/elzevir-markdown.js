@@ -82,7 +82,7 @@ const block = (field, text, pick, pickEnd) => {
   const after = value.slice(to);
   const breaks = (before.match(/\n*$/)?.[0].length ?? 0);
   const gap = before ? "\n".repeat(Math.max(0, 2 - breaks)) : "";
-  const trail = "\n".repeat(Math.max(0, 2 - (after.match(/^\n*/)?.[0].length ?? 0)));
+  const trail = after ? "\n".repeat(Math.max(0, 2 - (after.match(/^\n*/)?.[0].length ?? 0))) : "";
   write(field, from, to, `${gap}${text}${trail}`, gap.length + pick, gap.length + pickEnd);
 };
 
@@ -110,6 +110,17 @@ const actions = {
     const column = bar.dataset.sampleColumn ?? "Column";
     const text = `| ${column} | ${column} |\n| --- | --- |\n|  |  |`;
     block(field, text, 2, 2 + column.length);
+  },
+  notice: (field, bar) => {
+    // A GFM notice (item 31): "Note" is the kind written; the person may change the word to
+    // TIP, IMPORTANT, WARNING or CAUTION. A selection becomes the notice's text.
+    const { selectionStart: from, selectionEnd: to, value } = field;
+    const chosen = value.slice(from, to).trim();
+    const words = chosen || bar.dataset.sampleText || "text";
+    const head = "> [!NOTE]\n> ";
+    const text = `> [!NOTE]\n${words.split("\n").map((line) => (line ? `> ${line}` : ">")).join("\n")}`;
+    if (chosen) block(field, text, text.length, text.length);
+    else block(field, text, head.length, head.length + words.length);
   },
   image: (field) => {
     const box = document.querySelector(`[data-image-upload][data-target="${CSS.escape(field.id)}"]`);

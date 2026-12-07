@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! The Markdown of news and pages turned into HTML that can carry no script, no style
-//! and no outside image (docs/specs/interface/news-and-pages.md, item 9).
+//! and no outside image (docs/specs/interface/news-and-pages.md, item 9), with the
+//! notices of GitHub Flavored Markdown (page-builder.md, item 31).
 
-use pulldown_cmark::{CowStr, Event, HeadingLevel, Options, Parser, Tag, TagEnd, html};
+use crate::I18n;
+use pulldown_cmark::{
+    BlockQuoteKind, CowStr, Event, HeadingLevel, Options, Parser, Tag, TagEnd, html,
+};
+
+/// The Markdown read in news and pages: `CommonMark` with tables, strikethrough and the
+/// GFM notices (`> [!NOTE]` and the like).
+const READ: Options = Options::ENABLE_TABLES
+    .union(Options::ENABLE_STRIKETHROUGH)
+    .union(Options::ENABLE_GFM);
 
 /// What became of an image of the text.
 #[derive(Clone, Copy)]
@@ -17,10 +27,11 @@ enum ImageAs {
 
 /// `text` as HTML, under the rules of item 9 of the specification: HTML written in the
 /// text is text, a link keeps only a safe address, an image shows only from the server,
-/// and headings start at the second level.
+/// and headings start at the second level. A GFM notice is a box with its kind's label
+/// in the interface language of `t`.
 #[must_use]
-pub fn markdown_html(text: &str) -> String {
-    let parser = Parser::new_ext(text, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH);
+pub fn markdown_html(t: &I18n, text: &str) -> String {
+    let parser = Parser::new_ext(text, READ);
     // Whether each open link kept its address; links do not nest, images neither.
     let mut links: Vec<bool> = Vec::new();
     let mut images: Vec<ImageAs> = Vec::new();
@@ -91,6 +102,10 @@ pub fn markdown_html(text: &str) -> String {
             Some(ImageAs::Link) => Some(Event::End(TagEnd::Link)),
             Some(ImageAs::Text) | None => None,
         },
+        Event::Start(Tag::BlockQuote(Some(kind))) => {
+            Some(Event::Html(CowStr::from(notice_start(t, kind))))
+        }
+        Event::End(TagEnd::BlockQuote(Some(_))) => Some(Event::Html(CowStr::from("</div>\n"))),
         Event::InlineMath(math) | Event::DisplayMath(math) => {
             Some(Event::Text(CowStr::from(math.into_string())))
         }
@@ -98,6 +113,37 @@ pub fn markdown_html(text: &str) -> String {
     });
     let mut out = String::with_capacity(text.len().saturating_mul(2));
     html::push_html(&mut out, events);
+    out
+}
+
+/// The opening of a notice box: its kind as a class and its label, which a reader
+/// sees and hears before the text (the kind is not told by colour alone).
+fn notice_start(t: &I18n, kind: BlockQuoteKind) -> String {
+    let name = match kind {
+        BlockQuoteKind::Note => "note",
+        BlockQuoteKind::Tip => "tip",
+        BlockQuoteKind::Important => "important",
+        BlockQuoteKind::Warning => "warning",
+        BlockQuoteKind::Caution => "caution",
+    };
+    let label = escaped(&t.get(&format!("markdown-notice-{name}")));
+    format!(
+        "<div class=\"md-notice md-notice-{name}\" role=\"note\">\n<p class=\"md-notice-label\">{label}</p>\n"
+    )
+}
+
+/// `text` safe inside an element.
+fn escaped(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            other => out.push(other),
+        }
+    }
     out
 }
 
@@ -142,7 +188,7 @@ fn safe_link(url: &str) -> bool {
 #[must_use]
 pub fn markdown_excerpt(text: &str, max_chars: usize) -> String {
     let mut plain = String::new();
-    for event in Parser::new_ext(text, Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH) {
+    for event in Parser::new_ext(text, READ) {
         match event {
             Event::Text(words)
             | Event::Code(words)
@@ -198,21 +244,63 @@ pub fn markdown_excerpt(text: &str, max_chars: usize) -> String {
 mod tests {
     use super::*;
 
+    fn md(text: &str) -> String {
+        markdown_html(&I18n::english().unwrap(), text)
+    }
+
+    #[test]
+    fn a_gfm_notice_is_a_box_with_its_label() {
+        for (marker, name, label) in [
+            ("NOTE", "note", "Note"),
+            ("TIP", "tip", "Tip"),
+            ("IMPORTANT", "important", "Important"),
+            ("WARNING", "warning", "Warning"),
+            ("CAUTION", "caution", "Caution"),
+        ] {
+            assert_eq!(
+                md(&format!("> [!{marker}]\n> Closed on **Monday**.")),
+                format!(
+                    "<div class=\"md-notice md-notice-{name}\" role=\"note\">\n\
+                     <p class=\"md-notice-label\">{label}</p>\n\
+                     <p>Closed on <strong>Monday</strong>.</p>\n</div>\n"
+                )
+            );
+        }
+        // Any other quote stays a quote, and HTML inside a notice is still text.
+        assert_eq!(
+            md("> [!OTHER]\n> x"),
+            "<blockquote>\n<p>[!OTHER]\nx</p>\n</blockquote>\n"
+        );
+        assert_eq!(md("> plain"), "<blockquote>\n<p>plain</p>\n</blockquote>\n");
+        assert!(md("> [!NOTE]\n> <script>x</script>").contains("&lt;script&gt;"));
+        // The label speaks the reader's language.
+        let portuguese = I18n::portuguese().unwrap();
+        assert!(
+            markdown_html(&portuguese, "> [!WARNING]\n> x")
+                .contains("<p class=\"md-notice-label\">Aviso</p>")
+        );
+        // The board's excerpt keeps the words, not the marker.
+        assert_eq!(
+            markdown_excerpt("> [!TIP]\n> Bring a bag.", 80),
+            "Bring a bag."
+        );
+    }
+
     #[test]
     fn markdown_becomes_html_with_headings_one_level_down() {
         assert_eq!(
-            markdown_html("# Horário\n\nDe **segunda** a *sexta*.\n\n- um\n- dois"),
+            md("# Horário\n\nDe **segunda** a *sexta*.\n\n- um\n- dois"),
             "<h2>Horário</h2>\n<p>De <strong>segunda</strong> a <em>sexta</em>.</p>\n\
              <ul>\n<li>um</li>\n<li>dois</li>\n</ul>\n"
         );
-        assert!(markdown_html("###### six").starts_with("<h6>"));
-        assert!(markdown_html("| a | b |\n|---|---|\n| 1 | 2 |").contains("<table>"));
-        assert!(markdown_html("~~old~~").contains("<del>old</del>"));
+        assert!(md("###### six").starts_with("<h6>"));
+        assert!(md("| a | b |\n|---|---|\n| 1 | 2 |").contains("<table>"));
+        assert!(md("~~old~~").contains("<del>old</del>"));
     }
 
     #[test]
     fn html_in_the_text_is_text() {
-        let shown = markdown_html("<script>alert(1)</script>\n\nok <b onclick=\"x\">b</b>");
+        let shown = md("<script>alert(1)</script>\n\nok <b onclick=\"x\">b</b>");
         assert!(!shown.contains("<script"), "{shown}");
         assert!(!shown.contains("<b "), "{shown}");
         assert!(
@@ -228,11 +316,11 @@ mod tests {
     #[test]
     fn only_safe_links_keep_their_address() {
         assert_eq!(
-            markdown_html("[site](https://example.org/a?b=1&c=2)"),
+            md("[site](https://example.org/a?b=1&c=2)"),
             "<p><a href=\"https://example.org/a?b=1&amp;c=2\">site</a></p>\n"
         );
-        assert!(markdown_html("[mail](mailto:a@b.org)").contains("href=\"mailto:a@b.org\""));
-        assert!(markdown_html("[rules](/page/3)").contains("href=\"/page/3\""));
+        assert!(md("[mail](mailto:a@b.org)").contains("href=\"mailto:a@b.org\""));
+        assert!(md("[rules](/page/3)").contains("href=\"/page/3\""));
         for unsafe_link in [
             "[x](javascript:alert(1))",
             "[x](JaVaScRiPt:alert(1))",
@@ -243,26 +331,23 @@ mod tests {
             "[x](relative.html)",
             "<javascript:alert(1)>",
         ] {
-            let shown = markdown_html(unsafe_link);
+            let shown = md(unsafe_link);
             assert!(!shown.contains("<a"), "{unsafe_link}: {shown}");
         }
-        assert_eq!(markdown_html("[x](javascript:alert(1))"), "<p>x</p>\n");
+        assert_eq!(md("[x](javascript:alert(1))"), "<p>x</p>\n");
     }
 
     #[test]
     fn images_show_only_from_the_server() {
         assert_eq!(
-            markdown_html("![Fachada](/media/7)"),
+            md("![Fachada](/media/7)"),
             "<p><img src=\"/media/7\" alt=\"Fachada\" /></p>\n"
         );
         assert_eq!(
-            markdown_html("![Logo](https://example.org/logo.png)"),
+            md("![Logo](https://example.org/logo.png)"),
             "<p><a href=\"https://example.org/logo.png\">Logo</a></p>\n"
         );
-        assert_eq!(
-            markdown_html("![Pixel](data:image/png;base64,AAAA)"),
-            "<p>Pixel</p>\n"
-        );
+        assert_eq!(md("![Pixel](data:image/png;base64,AAAA)"), "<p>Pixel</p>\n");
     }
 
     #[test]
