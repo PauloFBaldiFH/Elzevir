@@ -80,6 +80,9 @@ impl CommandHandler for ElzevirHandler {
         // And a purchase suggestion that changed is reindexed in the acquisitions' index
         // (docs/specs/acquisitions/suggestions.md, item 25).
         crate::suggestion_index::announce(tx)?;
+        // And an agent or subject whose heading, variant forms or usage changed is
+        // reindexed in the authorities' index (docs/specs/catalog/editing.md, item 63).
+        crate::authority_index::announce(tx)?;
         Ok(output)
     }
 }

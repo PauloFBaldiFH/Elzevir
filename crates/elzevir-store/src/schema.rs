@@ -919,6 +919,7 @@ const MIGRATIONS: &[&str] = &[
     include_str!("suggestion_index.sql"),
     include_str!("authority_distinct.sql"),
     include_str!("koha_suggestion_keys.sql"),
+    include_str!("authority_index.sql"),
 ];
 
 /// The migration that creates `match_keys`.

@@ -27,6 +27,7 @@ mod purchase_suggestions;
 mod staff_authority_duplicates;
 mod staff_authority_merge;
 mod staff_authority_unlink;
+mod staff_authority_works;
 mod staff_bar;
 mod staff_calendar;
 mod staff_card_dialog;
@@ -61,9 +62,9 @@ pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
     BlockForm, ButtonForm, ContentChoice, ContentPreview, ContentRow, ContentTab, DrawnBlock,
-    DrawnButton, DrawnCard, DrawnContact, DrawnLink, NewsCard, OpacContentPage, OpacNewsList,
-    PageBlocks, PageLink, PageStateForm, ReadContent, StaffContentForm, StaffContentPage,
-    StaffContents,
+    DrawnButton, DrawnCard, DrawnContact, DrawnLink, EditorTexts, NewsCard, OpacContentPage,
+    OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent, StaffContentForm,
+    StaffContentPage, StaffContents,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
@@ -84,6 +85,7 @@ pub use staff_authority_duplicates::{
 };
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
+pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_dialog::{CardDialog, CardView};

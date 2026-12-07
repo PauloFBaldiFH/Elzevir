@@ -302,6 +302,18 @@ facet-file-format = File format
 facet-years = Years
 facet-years-from = from { $year }
 facet-years-until = until { $year }
+facet-item-status = Item status
+facet-item-status-on-loan = On loan
+facet-item-status-in-transit = In transit
+facet-item-status-on-hold-shelf = On the hold shelf
+facet-item-status-lost = Lost
+facet-item-status-withdrawn = Withdrawn
+facet-item-status-damaged = Damaged
+facet-item-status-restricted = Restricted
+facet-item-status-not-for-loan = Not for loan
+facet-acquired = Acquired
+advanced-acquired-from = Acquired from
+advanced-acquired-to = Acquired until
 search-field-any = Any field
 search-field-title = Title
 search-field-author = Author
@@ -368,6 +380,10 @@ sort-author-desc = Author (Z–A)
 sort-date = Newest published
 sort-date-asc = Oldest published
 sort-newest = Catalogued last
+sort-call-number = Call number (shelf order)
+sort-call-number-desc = Call number (reverse)
+sort-acquired = Oldest acquisition
+sort-acquired-desc = Newest acquisition
 staff-catalog-count = { $count ->
     [one] One record found
    *[other] { $count } records found
@@ -2654,6 +2670,12 @@ contents-block-up = Move up
 contents-block-down = Move down
 contents-block-duplicate = Duplicate
 contents-block-remove = Remove
+contents-block-more = More
+contents-block-drag = Drag { $block }
+contents-block-drag-hint = Drag to move, or press Alt+↑ and Alt+↓
+contents-block-moved = { $type } moved to position { $position } of { $count }.
+contents-block-removed = { $type } removed.
+contents-block-undo = Undo
 contents-block-add = Add block
 contents-block-add-type = Type of the new block
 contents-convert = Convert to blocks
@@ -2924,6 +2946,19 @@ move-choices = Found
 move-choose = Choose one of those found below.
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
+works-dialog = Works
+works-dialog-label = See the Works that name this authority
+works-dialog-title = Works of the authority
+works-dialog-total = { $count ->
+    [0] named by no Work
+    [one] named by one Work
+   *[other] named by { $count } Works
+}
+works-dialog-none = No Work names it.
+works-dialog-more = The first 50 by title are listed; the catalog search shows them all.
+works-dialog-search = Search the catalog for it
+works-dialog-close = Close
+
 unlink-button = Unlink…
 unlink-label = Unlink this authority from Works of this family
 unlink-title = Unlink authority

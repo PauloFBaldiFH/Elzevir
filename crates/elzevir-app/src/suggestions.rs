@@ -47,6 +47,25 @@ pub struct SubjectSuggestion {
     pub works: u64,
 }
 
+/// Port: the suggestions of authorities known by id, in any order, without those that no
+/// longer exist (editing.md, item 62).
+pub trait SuggestionsById: Send + Sync {
+    /// The agents among `ids` still stored.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn agents_by_id(&self, ids: &[AgentId]) -> Result<Vec<AgentSuggestion>, CatalogReadError>;
+
+    /// The controlled subjects among `ids` still stored.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn subjects_by_id(&self, ids: &[SubjectId])
+    -> Result<Vec<SubjectSuggestion>, CatalogReadError>;
+}
+
 /// Where an authority's links come from, for telling homonyms apart (editing.md,
 /// item 42): LCNAF, LCSH, VIAF and Wikidata by their addresses, another address by its
 /// host, and a control number by the organization code in its parentheses (`(DLC)` is LC).

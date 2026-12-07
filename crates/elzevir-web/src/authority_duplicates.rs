@@ -134,6 +134,7 @@ fn view(t: &I18n, group: DuplicateGroup) -> DuplicateGroupView {
                     .chain([t.get_numbers("merge-works", &[("count", member.works)])])
                     .collect::<Vec<_>>()
                     .join(" · "),
+                works: crate::authority_works::works_endpoint(member.authority),
                 merge: top
                     .filter(|top| *top != member.authority)
                     .map(|top| (endpoint(member.authority), chosen(top))),

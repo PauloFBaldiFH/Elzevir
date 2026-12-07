@@ -541,6 +541,7 @@ main:has(.wide) { max-width: none; padding: 0; }
 .advanced-years { display: inline-flex; gap: 4px; align-items: center; margin: 0; padding: 0; border: 0; background: none; }
 .advanced-years legend { float: left; margin-right: 6px; padding: 0; color: var(--text-muted); }
 .advanced-years input { width: 4.8rem; }
+.advanced-acquired input { width: 9.6rem; }
 .advanced-families { margin-left: auto; color: var(--text-muted); }
 .advanced-button { color: var(--work-accent); text-decoration: none; font-weight: 600; }
 .advanced-button:hover { text-decoration: underline; }
@@ -592,6 +593,9 @@ main:has(.wide) { max-width: none; padding: 0; }
   .advanced-submit { position: fixed; left: 12px; bottom: 12px; z-index: 61; width: calc(100% - 24px); height: auto; padding: 12px 16px; font-weight: 700; }
   .advanced-submit-wide { display: none; }
   .advanced-submit-phone { display: inline; }
+  /* Two dates side by side fit a phone only a little narrower. */
+  .advanced-acquired { flex-wrap: wrap; min-inline-size: 0; }
+  .advanced-acquired input { width: 8.4rem; }
 }
 .facet-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; font-size: 0.82rem; }
 .work-lists { display: inline-flex; border: 1px solid var(--elzevir-color-border); border-radius: 8px; overflow: hidden; }
@@ -622,6 +626,9 @@ main > #advanced-panel { --card-bg: var(--elzevir-color-surface); --text-muted: 
 }
 .families { list-style: none; padding: 0; margin: 0; }
 .family { content-visibility: auto; contain-intrinsic-size: auto 3.5rem; }
+/* An open family paints in full: `content-visibility: auto` clips what overflows it, such
+   as the list of authorities suggested under a name typed at the end of the record. */
+.family:has(> .family-focus[open]) { content-visibility: visible; }
 /* The compact card (listing.md, item 27; catalog review sketch): the summary of the
    family's <details>. The Work on the left, its Instances and Items on the right, in the
    order and colours of the canvas. Inside <summary> only phrasing elements are allowed,
@@ -1055,6 +1062,10 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .suggestions li:hover, .record-form .suggestions li.active { background: color-mix(in srgb, var(--pill-text) 12%, transparent); }
 .record-form .suggestion-heading { display: block; }
 .record-form .suggestion-detail { display: block; font-size: 0.75rem; color: var(--text-muted); }
+.record-form .suggestions li:has(.suggestion-works) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+.record-form .suggestions li:has(.suggestion-works) > span { grid-column: 1; }
+.record-form .suggestion-works { grid-column: 2; grid-row: 1 / span 2; padding: 2px 8px; border: 1px solid var(--card-border); border-radius: 999px; background: var(--card-bg); color: var(--text-muted); font: inherit; font-size: 0.75rem; cursor: pointer; }
+.record-form .suggestion-works:hover, .record-form .suggestion-works:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 /* "Create … as …" closes the list, apart from the stored entities (edicao.md, item 44). */
 .record-form .suggestions li.suggestion-create { margin-top: 4px; border-top: 1px solid var(--card-border); border-radius: 0 0 6px 6px; padding-top: 7px; font-weight: 600; color: var(--pill-text); }
 .record-form .suggestions li.suggestion-create:first-child { margin-top: 0; border-top: 0; border-radius: 6px; padding-top: 5px; }
@@ -1163,6 +1174,25 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .card-unlink .badge-icon { width: 13px; height: 13px; }
 .card-unlink:hover, .card-unlink:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 .glance .card-unlink, .rail .card-unlink { display: none; }
+/* "Works" under an authority's heading opens the Works that name it (authorities.md,
+   item 28). */
+.card-works {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 2px 8px;
+  border: 1px solid var(--elzevir-color-border); border-radius: 999px; background: var(--card-bg);
+  color: var(--text-muted); font: inherit; font-size: 0.8rem; cursor: pointer;
+}
+.card-works .badge-icon { width: 12px; height: 12px; }
+.card-works:hover, .card-works:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
+.glance .card-works, .rail .card-works { display: none; }
+.card-works { width: fit-content; justify-self: start; align-self: flex-start; }
+.works-form .move-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.works-form .move-item .badge-icon { flex: none; width: 16px; height: 16px; color: var(--auth-accent); }
+.works-form .authority-works { list-style: none; margin: 0 0 12px; padding: 0; max-height: 50vh; overflow-y: auto; font-size: 0.9rem; }
+.works-form .authority-works li { padding: 6px 0; border-bottom: 1px solid var(--elzevir-color-border); }
+.works-form .authority-works li:last-child { border-bottom: 0; }
+.works-form .authority-works a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.works-form .move-actions { align-items: center; }
+.works-form .move-actions a { margin-right: auto; color: var(--pill-text, var(--elzevir-color-primary)); font-weight: 600; }
 /* Merge into another authority, beside Unlink (authority-merge.md, items 13 and 14). */
 .merge-form .move-records .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
 .merge-decision { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; font-size: 0.85rem; }
@@ -1904,14 +1934,40 @@ main:has(.content-form) { max-width: 52rem; }
 .contents-row-actions .note-mini { border-color: var(--elzevir-color-border); background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font-size: 0.78rem; cursor: pointer; }
 .content-preview-note { margin: 0 0 12px; }
 .pb-block + .pb-block { margin-top: 1.25rem; }
-.pb-editor { margin: 6px 0 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 10px; min-width: 0; }
+.pb-editor { margin: 6px 0 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
 .pb-editor legend { font-weight: 700; padding: 0 4px; }
 .pb-editor > .form-hint { margin: 0; }
-.pb-edit-block { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); }
+.pb-edit-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); }
 .pb-edit-block .pb-edit-title { margin: 0; font-size: 0.95rem; }
+/* The editor with scripts (page-builder.md, items 20 and 21): each block is a row with its
+   handle, its heading as the button that opens it, the start of its text and its moves;
+   one block is open at a time. */
+.pb-edit-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.pb-edit-head .pb-edit-title { flex: 0 1 auto; }
+.pb-edit-head .pb-edit-actions { margin-left: auto; }
+.pb-edit-body { display: grid; gap: 6px; }
+.pb-edit-block.is-closed .pb-edit-body { display: none; }
+.pb-edit-summary { flex: 1 1 8rem; min-width: 0; overflow: hidden; color: var(--elzevir-color-muted); font-size: 0.85rem; text-overflow: ellipsis; white-space: nowrap; }
+.pb-edit-block:not(.is-closed) .pb-edit-summary { display: none; }
+.pb-edit-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.pb-edit-toggle::after { content: ""; width: 0.45em; height: 0.45em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+.pb-edit-block.is-closed .pb-edit-toggle::after { transform: rotate(-45deg); }
+.pb-edit-toggle:focus-visible, .pb-handle:focus-visible { outline: 2px solid var(--elzevir-color-primary); outline-offset: 2px; }
+.pb-handle { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--elzevir-color-border); border-radius: 6px; background: var(--elzevir-color-bg); color: var(--elzevir-color-muted); cursor: grab; touch-action: none; }
+.pb-handle[hidden] { display: none; }
+.pb-edit-block.is-dragging { opacity: 0.55; }
+.pb-edit-block.is-dragging .pb-handle { cursor: grabbing; }
+.pb-drop-line { height: 0; border-top: 3px solid var(--elzevir-color-primary); border-radius: 2px; }
+.pb-editor.is-scripted > .pb-add { margin: -2px 0; }
+.pb-more { position: relative; }
+.pb-more > summary { list-style: none; cursor: pointer; }
+.pb-more > summary::-webkit-details-marker { display: none; }
+.pb-more-menu { position: absolute; right: 0; z-index: 5; display: grid; gap: 4px; min-width: 9rem; margin-top: 4px; padding: 6px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; background: var(--elzevir-color-surface); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14); }
+.pb-more-menu .note-mini { justify-content: flex-start; width: 100%; text-align: left; }
+.pb-undo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 8px 12px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 9px; color: var(--elzevir-color-muted); font-size: 0.9rem; }
 .pb-edit-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.pb-edit-actions .note-mini, .pb-add .quiet { cursor: pointer; }
-.pb-edit-actions .note-mini { border-color: var(--elzevir-color-border); background: var(--elzevir-color-bg); color: var(--elzevir-color-text); font-size: 0.78rem; }
+.pb-edit-actions .note-mini, .pb-add .quiet, .pb-undo .note-mini { cursor: pointer; }
+.pb-edit-actions .note-mini, .pb-undo .note-mini { border-color: var(--elzevir-color-border); background: var(--elzevir-color-bg); color: var(--elzevir-color-text); font-size: 0.78rem; }
 .pb-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; font-size: 0.88rem; }
 .pb-add select { padding: 4px 8px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; }
 .pb-convert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 0; }

@@ -2,11 +2,13 @@
 //! The effect outbox as the indexer's [`EffectLog`] (docs/specs/catalog/search.md).
 
 use elzevir_app::acquisition_search::REINDEX_SUGGESTION;
+use elzevir_app::authority_search::REINDEX_AUTHORITY;
+use elzevir_app::authority_unlink::LinkedAuthority;
 use elzevir_app::purchase_suggestions::SuggestionId;
 use elzevir_app::search::{Effect, EffectLog, EffectLogError, LoggedEffect, REINDEX_INSTANCE};
 use elzevir_app::subscription_search::REINDEX_SUBSCRIPTION;
 use elzevir_app::subscriptions::SubscriptionId;
-use elzevir_domain::catalog::InstanceId;
+use elzevir_domain::catalog::{AgentId, InstanceId, SubjectId};
 use rusqlite::params;
 
 use crate::{CommandHandler, Store};
@@ -27,6 +29,14 @@ struct SuggestionPayload {
 #[derive(serde::Deserialize)]
 struct SubscriptionPayload {
     subscription: i64,
+}
+
+/// Payload of [`REINDEX_AUTHORITY`]: `{"agent": id}` or `{"subject": id}`.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum AuthorityPayload {
+    Agent(i64),
+    Subject(i64),
 }
 
 impl<H: CommandHandler> EffectLog for Store<H>
@@ -68,6 +78,13 @@ where
                     let payload: SubscriptionPayload =
                         serde_json::from_str(&payload).map_err(unreadable)?;
                     Effect::ReindexSubscription(SubscriptionId(payload.subscription))
+                } else if kind == REINDEX_AUTHORITY {
+                    let payload: AuthorityPayload =
+                        serde_json::from_str(&payload).map_err(unreadable)?;
+                    Effect::ReindexAuthority(match payload {
+                        AuthorityPayload::Agent(id) => LinkedAuthority::Agent(AgentId(id)),
+                        AuthorityPayload::Subject(id) => LinkedAuthority::Subject(SubjectId(id)),
+                    })
                 } else {
                     Effect::Other
                 };

@@ -19,7 +19,7 @@ use elzevir_app::circulation_rules::{CirculationCommand, RuleChange};
 use elzevir_app::codes::{CodeTable, NamedCode};
 use elzevir_app::commands::{WriteCommand, WriteOutput};
 use elzevir_app::import::{ImportOptions, import_marc21};
-use elzevir_app::loans::CheckoutRequest;
+use elzevir_app::loans::{CheckinRequest, CheckoutRequest};
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::patrons::{
     CategoryChange, PatronCommand, PatronFields, PatronOutput, ReadingHistory,
@@ -269,6 +269,7 @@ fn found(index: &TantivyIndex, parameters: &str) -> BTreeSet<i64> {
         filters: &filters,
         years: YearRange::parse(last(&pairs, "year_from"), last(&pairs, "year_to")),
         sort: None,
+        acquired: None,
     };
     index
         .search(&query, SearchScope::Staff, 0, 200)
@@ -326,4 +327,52 @@ fn part_b_queries_find_what_koha_finds() {
         }
     }
     assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+#[test]
+fn the_item_status_filter_follows_circulation() {
+    // docs/specs/catalog/advanced-search.md, items 45 and 46.
+    let (_dir, store) = catalog();
+    let index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
+    let options = IndexOptions {
+        parallelism: Parallelism::Serial,
+        batch: NonZeroUsize::new(1024).unwrap(),
+    };
+    index_pending(&store, &store, &index, &options).unwrap();
+    let barcodes = lent(FICTIONAL);
+    let holder =
+        |barcode: &str| -> BTreeSet<i64> { found(&index, &format!("q={barcode}&in=barcode")) };
+    let lent_instances: BTreeSet<i64> = barcodes.iter().flat_map(|code| holder(code)).collect();
+    assert!(!lent_instances.is_empty());
+    assert_eq!(found(&index, "q=&f=item_status:on_loan"), lent_instances);
+    // Two statuses are alternatives (item 1).
+    let either = found(&index, "q=&f=item_status:on_loan&f=item_status:lost");
+    assert!(either.is_superset(&lent_instances));
+    // A check-in reaches the index through the next batch, as availability does: an
+    // Instance with one Item lent leaves the filter when it comes back.
+    let alone = |code: &String| -> Option<(String, i64)> {
+        let instance = *holder(code).first()?;
+        let lent_too = barcodes
+            .iter()
+            .filter(|other| *other != code)
+            .any(|other| holder(other).contains(&instance));
+        (!lent_too).then(|| (code.clone(), instance))
+    };
+    let (barcode, instance) = barcodes.iter().find_map(alone).unwrap();
+    let branch = BranchId(coded(&store, "branches", 1, "FICB"));
+    submit(
+        &store,
+        WriteCommand::Circulation(CirculationCommand::Checkin(CheckinRequest {
+            barcode,
+            desk: branch,
+            at: "2026-12-01T10:00:00-03:00[America/Sao_Paulo]"
+                .parse()
+                .unwrap(),
+            record_local_use: false,
+        })),
+    );
+    index_pending(&store, &store, &index, &options).unwrap();
+    let after = found(&index, "q=&f=item_status:on_loan");
+    assert!(!after.contains(&instance));
+    assert_eq!(after.len(), lent_instances.len() - 1);
 }

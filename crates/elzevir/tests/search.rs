@@ -33,9 +33,24 @@ fn threads(n: usize) -> Parallelism {
 fn indexed(store: &ElzevirStore, parallelism: Parallelism, batch: usize) -> TantivyIndex {
     let index = TantivyIndex::in_memory(parallelism).unwrap();
     let report = index_pending(store, store, &index, &options(parallelism, batch)).unwrap();
+    // The outbox also holds the authorities' own index effects (editing.md
+    // item 63); the catalog index reads past them and indexes one document
+    // per imported record.
+    let (all, catalog): (i64, i64) = store
+        .readers()
+        .read(|c| {
+            c.query_row(
+                "SELECT count(*), count(*) FILTER (WHERE kind = 'catalog.reindex_instance')
+                 FROM effect_outbox",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+        })
+        .unwrap();
+    assert_eq!(catalog, 200);
     assert_eq!(
         (report.effects, report.indexed, report.removed),
-        (200, 200, 0)
+        (u64::try_from(all).unwrap(), 200, 0)
     );
     index
 }
@@ -355,6 +370,7 @@ fn facets_count_the_families_the_database_has() {
         filters: &filters,
         years: None,
         sort: None,
+        acquired: None,
     };
     let narrowed = index.facets(&asked, SearchScope::Staff).unwrap();
     assert_eq!(narrowed.families, portuguese.families);

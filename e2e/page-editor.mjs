@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// The page editor's blocks in a real Chromium (docs/specs/interface/page-builder.md, items
+// 19 to 21 and 25). Expects a running server at ELZEVIR_URL with a staff account
+// ELZEVIR_LOGIN / ELZEVIR_PASSWORD that may edit pages. The script saves a page of three
+// Text blocks, then opens them one at a time, moves one with Alt+↓, drags another by its
+// handle, removes one and takes it back with "Undo", removes another, and saves: the form
+// must post the blocks in the order shown, numbered again.
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+
+const base = process.env.ELZEVIR_URL ?? "http://127.0.0.1:8080";
+const login = process.env.ELZEVIR_LOGIN ?? "admin";
+const password = process.env.ELZEVIR_PASSWORD;
+assert.ok(password, "ELZEVIR_PASSWORD is required");
+const title = "Opening hours e2e";
+
+const browser = await chromium.launch();
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = [];
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto(`${base}/equipe/login`);
+  await page.fill("#login", login);
+  await page.fill("#password", password);
+  await page.click("form.login button[type=submit]");
+  await page.waitForURL(`${base}/equipe`);
+
+  // A page of three Text blocks, saved as a draft by the form the server draws.
+  await page.goto(`${base}/equipe/conteudo/nova?kind=page`);
+  const csrf = await page.inputValue("input[name=csrf]");
+  const saved = await page.request.post(`${base}/equipe/conteudo`, {
+    form: {
+      csrf,
+      kind: "page",
+      audience: "opac",
+      title,
+      format: "blocks",
+      action: "save",
+      "block-1-type": "text",
+      "block-1-text": "One",
+      "block-2-type": "text",
+      "block-2-text": "Two",
+      "block-3-type": "text",
+      "block-3-text": "Three",
+    },
+    maxRedirects: 0,
+  });
+  assert.equal(saved.status(), 303, await saved.text());
+
+  await page.goto(`${base}/equipe/conteudo?tab=pages`);
+  await page.getByRole("link", { name: title, exact: true }).first().click();
+  await page.waitForSelector(".pb-editor.is-scripted");
+  const editUrl = page.url();
+  const block = (number) => page.locator(`.pb-edit-block[data-number="${number}"]`);
+  const texts = () => page.locator(".pb-edit-block textarea").evaluateAll((fields) => fields.map((f) => `${f.name}=${f.value}`));
+  const announced = () => page.locator("#pb-announce").textContent();
+
+  // One block open at a time; a closed block shows the start of its text.
+  assert.equal(await page.locator(".pb-edit-block:not(.is-closed)").count(), 1);
+  assert.equal(await block(1).locator(".pb-edit-toggle").getAttribute("aria-expanded"), "true");
+  assert.equal(await block(2).locator(".pb-edit-summary").textContent(), "Two");
+  await block(2).locator(".pb-edit-toggle").click();
+  assert.equal(await block(1).getAttribute("class"), "pb-edit-block is-closed");
+  assert.equal(await block(2).locator(".pb-edit-toggle").getAttribute("aria-expanded"), "true");
+
+  // Alt+↓ on the first block's heading moves it below the second, and says so.
+  await block(1).locator(".pb-edit-toggle").focus();
+  await page.keyboard.press("Alt+ArrowDown");
+  assert.deepEqual(await texts(), ["block-1-text=Two", "block-2-text=One", "block-3-text=Three"]);
+  await page.waitForFunction(() => document.querySelector("#pb-announce")?.textContent !== "");
+  assert.equal(await announced(), "Text moved to position 2 of 3.");
+  assert.equal(await block(2).locator(".pb-edit-toggle").textContent(), "Block 2: Text");
+
+  // The last block dragged by its handle above the first.
+  const handle = block(3).locator(".pb-handle");
+  const from = await handle.boundingBox();
+  const to = await block(1).boundingBox();
+  assert.ok(from && to);
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 40, to.y + 4, { steps: 12 });
+  await page.mouse.up();
+  assert.deepEqual(await texts(), ["block-1-text=Three", "block-2-text=Two", "block-3-text=One"]);
+
+  // "Remove" in the "More" menu takes the block away at once; "Undo" brings it back.
+  await block(2).locator("details.pb-more summary").click();
+  await block(2).locator("button[name=op][value='remove-2']").click();
+  assert.deepEqual(await texts(), ["block-1-text=Three", "block-2-text=One"]);
+  await page.locator(".pb-undo button").click();
+  assert.deepEqual(await texts(), ["block-1-text=Three", "block-2-text=Two", "block-3-text=One"]);
+  await block(3).locator("details.pb-more summary").click();
+  await block(3).locator("button[name=op][value='remove-3']").click();
+  assert.equal(await announced().then(() => page.locator(".pb-undo span").textContent()), "Text removed.");
+
+  // Leaving with changes not saved asks first.
+  const asks = await page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  assert.equal(asks, true, "a changed form asks before the page is left");
+
+  // "Save" posts the blocks in the order shown, and asks nothing.
+  await Promise.all([page.waitForURL(/\/equipe\/conteudo\?/), page.locator(".form-actions button[name=action][value=save]").click()]);
+  await page.goto(editUrl);
+  await page.waitForSelector(".pb-editor.is-scripted");
+  assert.deepEqual(await texts(), ["block-1-text=Three", "block-2-text=Two"]);
+
+  assert.deepEqual(errors, [], "no console errors (CSP, missing assets)");
+  console.log("e2e: page editor blocks passed");
+} finally {
+  await browser.close();
+}

@@ -2020,6 +2020,18 @@ facet-file-format = Formato do arquivo
 facet-years = Anos
 facet-years-from = a partir de { $year }
 facet-years-until = até { $year }
+facet-item-status = Situação do exemplar
+facet-item-status-on-loan = Emprestado
+facet-item-status-in-transit = Em trânsito
+facet-item-status-on-hold-shelf = Na estante de reservas
+facet-item-status-lost = Perdido
+facet-item-status-withdrawn = Retirado
+facet-item-status-damaged = Danificado
+facet-item-status-restricted = Restrito
+facet-item-status-not-for-loan = Não circula
+facet-acquired = Aquisição
+advanced-acquired-from = Adquirido a partir de
+advanced-acquired-to = Adquirido até
 search-field-any = Qualquer campo
 search-field-title = Título
 search-field-author = Autor
@@ -2086,6 +2098,10 @@ sort-author-desc = Autor (Z–A)
 sort-date = Publicação mais recente
 sort-date-asc = Publicação mais antiga
 sort-newest = Catalogados por último
+sort-call-number = Número de chamada (ordem da estante)
+sort-call-number-desc = Número de chamada (inversa)
+sort-acquired = Aquisição mais antiga
+sort-acquired-desc = Aquisição mais recente
 staff-catalog-count = { $count ->
     [one] Um registro encontrado
    *[other] { $count } registros encontrados
@@ -2640,6 +2656,12 @@ contents-block-up = Subir
 contents-block-down = Descer
 contents-block-duplicate = Duplicar
 contents-block-remove = Remover
+contents-block-more = Mais
+contents-block-drag = Arrastar { $block }
+contents-block-drag-hint = Arraste para mover, ou use Alt+↑ e Alt+↓
+contents-block-moved = { $type } foi para a posição { $position } de { $count }.
+contents-block-removed = { $type } removido.
+contents-block-undo = Desfazer
 contents-block-add = Adicionar bloco
 contents-block-add-type = Tipo do novo bloco
 contents-convert = Converter em blocos
@@ -2910,6 +2932,19 @@ move-choices = Encontrados
 move-choose = Escolha um dos encontrados abaixo.
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
+works-dialog = Obras
+works-dialog-label = Ver as obras que citam esta autoridade
+works-dialog-title = Obras da autoridade
+works-dialog-total = { $count ->
+    [0] em nenhuma obra
+    [one] em uma obra
+   *[other] em { $count } obras
+}
+works-dialog-none = Nenhuma obra cita esta autoridade.
+works-dialog-more = Aqui estão as 50 primeiras por título; a busca no catálogo mostra todas.
+works-dialog-search = Buscar no catálogo
+works-dialog-close = Fechar
+
 unlink-button = Desvincular…
 unlink-label = Desvincular esta autoridade de obras desta família
 unlink-title = Desvincular autoridade

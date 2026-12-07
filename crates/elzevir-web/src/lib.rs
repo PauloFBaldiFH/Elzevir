@@ -15,6 +15,7 @@ mod authority_duplicates;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_works;
 mod batch;
 mod board;
 mod calendar;
@@ -1143,6 +1144,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
+        .route("/static/elzevir-pages.js", get(assets::pages_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
@@ -1226,6 +1228,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridade/{id}/campos",
             get(authorities::agent_form),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/obras",
+            get(authority_works::agent_dialog),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/obras",
+            get(authority_works::subject_dialog),
         )
         .route(
             "/equipe/acervo/autoridade/{id}/desvincular",

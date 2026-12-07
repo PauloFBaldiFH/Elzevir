@@ -7,6 +7,7 @@ use axum::response::IntoResponse;
 const STYLESHEET: &str = include_str!("../assets/elzevir.css");
 const CATALOG_SCRIPT: &str = include_str!("../assets/elzevir-catalog.js");
 const ADVANCED_SCRIPT: &str = include_str!("../assets/elzevir-advanced.js");
+const PAGES_SCRIPT: &str = include_str!("../assets/elzevir-pages.js");
 const IMPORT_SCRIPT: &str = include_str!("../assets/elzevir-import.js");
 const ICONS: &str = include_str!("../assets/elzevir-icons.svg");
 const MARK: &str = include_str!("../assets/elzevir-mark.svg");
@@ -54,6 +55,17 @@ pub(crate) async fn advanced_script() -> impl IntoResponse {
             (header::CACHE_CONTROL, CACHE),
         ],
         ADVANCED_SCRIPT,
+    )
+}
+
+/// The page editor's script (page-builder.md, item 26).
+pub(crate) async fn pages_script() -> impl IntoResponse {
+    (
+        [
+            (header::CONTENT_TYPE, "text/javascript; charset=utf-8"),
+            (header::CACHE_CONTROL, CACHE),
+        ],
+        PAGES_SCRIPT,
     )
 }
 

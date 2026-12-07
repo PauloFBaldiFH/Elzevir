@@ -100,6 +100,18 @@ pub(crate) struct Fields {
     pub(crate) title_sort: tantivy::schema::Field,
     /// The main contributor's sort key, for sorting by author.
     pub(crate) author_sort: tantivy::schema::Field,
+    /// The statuses the Items have now, for the staff's facet (advanced-search.md,
+    /// item 45); after the query schemas, so no typed text reaches it.
+    pub(crate) item_status: tantivy::schema::Field,
+    /// The Items' acquisition days as `yyyymmdd`, for a range (item 48); after the query
+    /// schemas too.
+    pub(crate) acquired: tantivy::schema::Field,
+    /// The shelf key of the first Item's call number, for its order (item 49).
+    pub(crate) shelf_sort: tantivy::schema::Field,
+    /// The oldest Item's acquisition day, for the ascending order (item 49).
+    pub(crate) acquired_first: tantivy::schema::Field,
+    /// The newest Item's acquisition day, for the descending order.
+    pub(crate) acquired_last: tantivy::schema::Field,
 }
 
 /// Set in [`Fields::family`] for a Hub, so a Hub and a Work with the same number are
@@ -112,6 +124,12 @@ pub(crate) const TITLE_SORT: &str = "title_sort";
 pub(crate) const AUTHOR_SORT: &str = "author_sort";
 /// The fast field hits are sorted by year on.
 pub(crate) const YEAR_SORT: &str = "year_number";
+/// The fast field hits are sorted by call number on.
+pub(crate) const SHELF_SORT: &str = "shelf_sort";
+/// The fast field hits are sorted by the oldest acquisition on.
+pub(crate) const ACQUIRED_FIRST: &str = "acquired_first";
+/// The fast field hits are sorted by the newest acquisition on.
+pub(crate) const ACQUIRED_LAST: &str = "acquired_last";
 
 /// The fast field each facet is counted on (docs/specs/catalog/facets.md, item 1).
 pub(crate) const fn facet_field(facet: Facet) -> &'static str {
@@ -134,6 +152,7 @@ pub(crate) const fn facet_field(facet: Facet) -> &'static str {
         Facet::Deposit => "deposit",
         Facet::DigitalCollection => "digital_collection_id",
         Facet::FileFormat => "file_format",
+        Facet::ItemStatus => "item_status",
     }
 }
 
@@ -203,7 +222,13 @@ pub(crate) fn build() -> (Schema, Fields) {
         digital_collection: builder.add_text_field("digital_collection", indexed_words),
         deposit: builder.add_text_field("deposit", STRING),
         digital_collection_id: builder.add_text_field("digital_collection_id", facet.clone()),
-        file_format: builder.add_text_field("file_format", facet),
+        file_format: builder.add_text_field("file_format", facet.clone()),
+        // Staff-only fields last: no query parser's prefix reaches them.
+        item_status: builder.add_text_field("item_status", facet),
+        acquired: builder.add_u64_field("acquired", INDEXED),
+        shelf_sort: builder.add_text_field(SHELF_SORT, STRING | FAST),
+        acquired_first: builder.add_u64_field(ACQUIRED_FIRST, FAST),
+        acquired_last: builder.add_u64_field(ACQUIRED_LAST, FAST),
     };
     (builder.build(), fields)
 }

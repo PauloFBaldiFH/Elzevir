@@ -55,13 +55,26 @@ An agent or a subject linked to the wrong Work is unlinked from it on the canvas
 
 Out of scope (6c): linking by dragging an authority block onto a Work, and moving a link by dragging a cord's end onto another Work (the "+ Authority" panel links today); deleting authorities that no Work names; unlinking a place of publication (it is edited in the Instance form).
 
+### The Works of an authority (task 9.4c2)
+
+Paulo, 2026-12-06: "a way to click somewhere and see the other Works the authority has".
+
+28. An agent or subject block that has a stored authority shows **"Works"** under its heading, for every staff member who can open the catalog. It opens the authority's Works dialog: `GET /equipe/acervo/autoridade/{id}/obras` for an agent, `GET /equipe/acervo/assunto/{id}/obras` for a subject. No session: sign-in page. Unknown authority, or one a merge removed: 404. The dialog only reads, so it needs no permission beyond the staff session.
+29. **The dialog** (`<dialog>`, as the unlink dialog, item 18) names the authority (icon, class and heading) and says how many Works name it. It lists up to 50 of them by title, as the listing sorts titles. Each row shows the title as a link to its family on the catalog screen, the publication date of its first Instance that has one, how it names the authority (as in item 18), and how many records it has. "Close" or `Esc` closes it.
+30. Under the list, **"Search the catalog for it"** opens the catalog filtered by the Author facet (agents) or the Subject facet (subjects) with the heading. That filter is by heading, so it also finds a homonym with the same heading. When more than 50 Works name the authority, the dialog says that the search shows them all.
+31. The same dialog opens from:
+    - each suggestion while a name is typed (editing.md, item 33), through a small "Works" button on the suggestion. The button does not choose the suggestion, and closing the dialog returns to the field with the typed name kept;
+    - the count of Works on each row of the list of likely duplicates ([authority merge](authority-merge.md), item 17).
+32. An authority no Work names opens the dialog with "No Work names it" and still offers the search.
+
 ## 2. Origin in Koha
 
 - `C4::AuthoritiesMarc::merge` propagates an authority change to bibliographic records linked by `$9`, in batches (`AuthorityMergeLimit`, above which it uses the `merge_authorities.pl` cron job). Here the agent is the row that records reference. Renaming changes one row, and only version updates and reindexing propagate.
+- Koha's authority page says how many records use the authority and links to a catalog search for them ("Used in N record(s)", `authorities/detail.tt`, a search `q=an:{authid}`). Here the dialog lists the Works and the catalog search filters by heading.
 - Koha unlinks by deleting the heading field (or its `$9`) in the bibliographic editor, one record at a time; the authority record stays (`C4::AuthoritiesMarc::DelAuthority` is a separate action). Unlinking here removes the Work's edge to the shared authority, which every Instance of the Work exports.
 
 ## 3. Parity
 
 `livre`: interface and model. LCGFT labels (2.9e) are in the complete BIBFRAME spec, item 12. A dedicated place registry (the Instance's place is currently text) is deferred until after Phase 2.
 
-Tests: `crates/elzevir-app/src/authorities.rs` (rename and role validation), `crates/elzevir/tests/opac.rs` (renaming an agent and a subject and linking in the real store: versions, position, rejections, OPAC page, search, and exported MARC), and `crates/elzevir-web/tests/staff_catalog.rs` (routes, permissions, scope, form, and rejections).
+Tests: `crates/elzevir-app/src/authorities.rs` (rename and role validation), `crates/elzevir-store/tests/authority_works.rs` (the Works of an authority), `crates/elzevir/tests/opac.rs` (renaming an agent and a subject and linking in the real store: versions, position, rejections, OPAC page, search, and exported MARC), and `crates/elzevir-web/tests/staff_catalog.rs` (routes, permissions, scope, form, and rejections).

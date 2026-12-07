@@ -143,15 +143,31 @@ Part c comes in eight steps, one PR each: c1 (item status and acquisition date),
 
 #### Item status and acquisition date (step c1)
 
-45. **Item status** (`Situação do exemplar`) is a new staff facet, `item_status`. Its values are the OPAC's item statuses ([search and record](../opac/search-and-record.md) item 7), without `available`, which is item 32's: `on_loan`, `in_transit`, `on_hold_shelf`, `lost`, `withdrawn`, `damaged`, `restricted` and `not_for_loan`. An Instance has a value while one of its Items has that status, so one Instance can have several. The facet is staff only, like the deposit facet: the OPAC ignores it in the address and never counts it. Koha: `catalogue/itemsearch.pl` (`onloan`, `itemlost`, `withdrawn`, `damaged`, `notforloan`), a separate page there and a panel group here.
+45. **Item status** (`Situação do exemplar`) is a new staff facet, `item_status`. Its values are the OPAC's item statuses ([search and record](../opac/search-and-record.md) item 7), without `available`, which is item 32's: `on_loan`, `in_transit`, `on_hold_shelf`, `lost`, `withdrawn`, `damaged`, `restricted` and `not_for_loan`. An Instance has a value while one of its Items has that status, so one Instance can have several. Each status counts on its own, as Koha's item search filters each one: a damaged Item on loan is both `on_loan` and `damaged`, though the OPAC shows it only as on loan. The panel shows the group after the catalog's groups, in the order above, and the strip has no menu for it. The facet is staff only, like the deposit facet: the OPAC ignores it in the address and never counts it. Koha: `catalogue/itemsearch.pl` (`onloan`, `itemlost`, `withdrawn`, `damaged`, `notforloan`), a separate page there and a panel group here.
 46. The index follows the statuses as it follows availability (item 33): the same triggers note the Instance, and the same reindex effect rewrites it.
 47. **Acquisition date** (`acquired_from`, `acquired_to`, `YYYY-MM-DD`) keeps the families with an Item acquired in the range, ends included. One end alone means "from" or "until". An Item's date is its acquisition date (`952 $d` at the boundary) when it reads as a calendar date. A date that does not read, such as free text from an older system, takes part in no range. A start after the end swaps the two. Staff only, beside the years in the panel's footer, with its own chip and badge. Koha: the `acqdate` index (`952 $d`, `Date-of-acquisition`).
 48. The index keeps each Item's date as a number (`20250324`) in a multi-valued field, so a range is one query.
 
+Evidence for step c1 (items 45 to 48):
+
+- `elzevir-app` (unit): `ItemView::statuses` gives each status of an Item, a damaged Item on loan both; `search::document_of` keeps every status of the Items once, in the panel's order, and the acquisition days that read; `acquisition_day` reads only calendar dates written `YYYY-MM-DD` (not 29 February 2025, a month 13 or free text); `DayRange::parse` swaps the ends and ignores an end that does not read.
+- `elzevir-search` (unit): the staff count the status facet and the OPAC does not; two statuses are alternatives; the OPAC ignores the status filter and the acquisition range; a range keeps an Instance with any Item in it, ends included, either end alone.
+- `elzevir-store` (`tests/advanced_fields.rs`): an imported Item damaged and withdrawn, another lost, give `lost`, `withdrawn` and `damaged`; the free-text acquisition date reads as none.
+- `elzevir-web` (`tests/staff_catalog.rs`): the status filter's chip names the status, the range's chip reads its ends in order, the panel checks the chosen status and holds the dates, the search form keeps the range, and an impossible date is left out.
+- `elzevir` (`tests/advanced_filters.rs`): on the part b catalog, `item_status:on_loan` finds exactly the Instances with an Item lent, and a check-in takes an Instance out after the next index batch; (`tests/opac_advanced.rs`): the OPAC lists the same with or without a status filter and an acquisition range, shows no chip for them, and has no status group.
+- Browser check on a fictional catalog with Items (Playwright, not kept): the staff panel on the desktop, light and dark, with the status menu open, and at 390 px with the dates wrapping, no horizontal scroll and no script error; the range's chip writes the days as the language does (`01/01/2021–31/12/2024` in Portuguese); screenshots in `/mnt/project-files/elzevir-advanced-search/c1/`.
+
 #### Call number and acquisition sorts (step c2)
 
-49. Four more orders, staff only: `call-number` and `call-number-desc` (the shelf key of the first Item's call number, as the inventory reads call numbers, with Dewey numbers in numeric order), and `acquired` and `acquired-desc` (by the oldest Item's acquisition date ascending, by the newest one descending). Instances without the value come last both ways. Ties keep the Instance order (item 10). Koha: `call_number_asc` and `call_number_dsc` (`1=8007`, `cn-sort`) and `acqdate_asc` and `acqdate_dsc` (`1=32`) in `resort_form.inc` and `C4::Search::getRecords`.
-50. The OPAC ignores the four in its address and keeps its default order.
+49. Four more orders, staff only: `call-number` and `call-number-desc` (the shelf key of the call number of the first Item that has one, as the inventory reads call numbers, with Dewey numbers in numeric order), and `acquired` and `acquired-desc` (by the oldest Item's acquisition date ascending, by the newest one descending). Instances without the value come last both ways. Ties keep the Instance order (item 10). Koha: `call_number_asc` and `call_number_dsc` (`1=8007`, `cn-sort`) and `acqdate_asc` and `acqdate_dsc` (`1=32`) in `resort_form.inc` and `C4::Search::getRecords`.
+50. The OPAC ignores the four in its address and keeps its default order. Its panel does not offer them, and the index answers a public search that names one in the default order.
+
+Evidence for step c2 (items 49 and 50):
+
+- `elzevir-app` (unit): `search::document_of` keeps the shelf key of the first Item with a call number, and none without one.
+- `elzevir-search` (unit): Dewey call numbers come in shelf order (`82` before `869.1` before `869.3`) and reversed, by the oldest acquisition ascending and the newest one descending, ties in Instance order and Instances without the value last both ways; a public search that names one of the four keeps its default order.
+- `elzevir-web` (`tests/staff_catalog.rs`): the staff panel offers the four orders and keeps the one chosen.
+- `elzevir` (`tests/opac_advanced.rs`): the OPAC lists the same with `sort=call-number`, keeps no such order in its links and does not offer it in its panel.
 
 #### Koha's search and record addresses (step c3)
 

@@ -9,13 +9,13 @@ use elzevir_app::catalog::Named;
 use elzevir_app::page_cards::MAX_CARDS;
 use elzevir_app::page_destination::{DestinationError, DestinationKind};
 use elzevir_app::page_document::{
-    BlockFieldError, BlockMove, BlockType, DocumentProblem, DocumentRefusal, ShortField,
-    ShortProblem, TypedBlock, TypedButton,
+    BlockFieldError, BlockMove, BlockType, DocumentProblem, DocumentRefusal, MAX_BLOCKS,
+    ShortField, ShortProblem, TypedBlock, TypedButton,
 };
 use elzevir_app::page_hero::{HeroFocus, HeroHeight, HeroTone, MAX_HERO_BUTTONS};
 use elzevir_app::page_links::{LinkStyle, MAX_LINK_ITEMS, PageIcon};
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{BlockForm, ButtonForm, ContentChoice, I18n};
+use elzevir_web_templates::{BlockForm, ButtonForm, ContentChoice, EditorTexts, I18n};
 use serde::de::DeserializeOwned;
 
 /// Most bytes of a content form (spec, item 11).
@@ -242,16 +242,19 @@ pub(crate) fn block_forms(
                 ),
             };
             let empty = TypedButton::default();
+            let heading = t.get_texts(
+                "contents-block-number",
+                &[
+                    ("number", &number.to_string()),
+                    ("type", &t.get(type_key(kind))),
+                ],
+            );
             BlockForm {
                 number,
                 kind: kind.as_str(),
-                heading: t.get_texts(
-                    "contents-block-number",
-                    &[
-                        ("number", &number.to_string()),
-                        ("type", &t.get(type_key(kind))),
-                    ],
-                ),
+                type_name: t.get(type_key(kind)),
+                drag_label: t.get_with("contents-block-drag", "block", &heading),
+                heading,
                 text: block.text.clone(),
                 title: block.title.clone(),
                 subtitle: block.subtitle.clone(),
@@ -425,6 +428,48 @@ fn button_form(
         new_tab: button.new_tab,
         unavailable: unavailable.then(|| t.get("contents-destination-unavailable")),
     }
+}
+
+/// The texts the editor's script fills in (page-builder.md, items 20 and 21).
+pub(crate) fn editor_texts(t: &I18n, open: Option<usize>) -> EditorTexts {
+    EditorTexts {
+        open: open.unwrap_or(1),
+        label: t.get_texts(
+            "contents-block-number",
+            &[("number", "{number}"), ("type", "{type}")],
+        ),
+        moved: t.get_texts(
+            "contents-block-moved",
+            &[
+                ("type", "{type}"),
+                ("position", "{position}"),
+                ("count", "{count}"),
+            ],
+        ),
+        removed: t.get_with("contents-block-removed", "type", "{type}"),
+        drag: t.get_with("contents-block-drag", "block", "{block}"),
+        max: MAX_BLOCKS,
+    }
+}
+
+/// The block to open after `moved` changed the blocks, now `count` of them: the block
+/// moved, copied or added; none after a removal (page-builder.md, item 20).
+pub(crate) const fn opened(moved: BlockMove, count: usize) -> Option<usize> {
+    let number = match moved {
+        BlockMove::Up(number) => number.saturating_sub(1),
+        BlockMove::Down(number) | BlockMove::Duplicate(number) | BlockMove::Add(number, _) => {
+            number + 1
+        }
+        BlockMove::Remove(_) => return None,
+    };
+    if number == 0 || number > count {
+        // A move past an end changed nothing: the block stays where it was.
+        return match moved {
+            BlockMove::Up(number) | BlockMove::Down(number) if number <= count => Some(number),
+            _ => None,
+        };
+    }
+    Some(number)
 }
 
 /// The types "Add block" offers.
@@ -713,6 +758,12 @@ mod tests {
                 "contents-block-down",
                 "contents-block-duplicate",
                 "contents-block-remove",
+                "contents-block-more",
+                "contents-block-drag",
+                "contents-block-drag-hint",
+                "contents-block-moved",
+                "contents-block-removed",
+                "contents-block-undo",
                 "contents-block-add",
                 "contents-block-add-type",
                 "contents-convert",
