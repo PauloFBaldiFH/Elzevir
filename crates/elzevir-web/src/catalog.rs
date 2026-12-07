@@ -29,7 +29,7 @@ use elzevir_app::listing::{
 use elzevir_app::rdf::{IriBase, RdfFormat, export_rdf};
 use elzevir_app::repository::DiscoveryReader;
 use elzevir_app::search::{
-    FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope, Sort, YearRange,
+    DayRange, FacetCounts, Filter, SearchIndex, SearchQuery, SearchScope, Sort, YearRange,
 };
 use elzevir_app::staff::Permission;
 use elzevir_app::suggestions::AuthoritySuggestions;
@@ -83,6 +83,8 @@ pub(crate) struct CatalogParams {
     filters: Vec<Filter>,
     /// The years of publication kept (advanced-search.md, item 3).
     years: Option<YearRange>,
+    /// The acquisition range (advanced-search.md, item 47).
+    acquired: Option<DayRange>,
     /// The advanced rows (advanced-search.md, item 6).
     rows: Rows,
     /// The rows joined, unless they are the plain search box (advanced-search.md, item 11).
@@ -113,6 +115,7 @@ impl CatalogParams {
             from: last("from"),
             filters: facets::filters_of(pairs),
             years: facets::years_of(pairs),
+            acquired: facets::acquired_of(pairs),
             rows,
             advanced,
             sort: last(facets::SORT_PARAM)
@@ -134,6 +137,7 @@ impl CatalogParams {
             filters: &self.filters,
             years: self.years,
             sort: self.sort,
+            acquired: self.acquired,
         }
     }
 
@@ -145,6 +149,7 @@ impl CatalogParams {
             rows: &self.rows,
             filters: &self.filters,
             years: self.years,
+            acquired: self.acquired,
             sort: self.sort,
         }
     }

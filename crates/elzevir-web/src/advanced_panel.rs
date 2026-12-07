@@ -8,7 +8,7 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use elzevir_app::advanced_search::{MAX_ROWS, Mode, Operator, Row, RowField};
 use elzevir_app::catalog::CodeLists;
-use elzevir_app::search::{Facet, FacetCounts, FacetValue, Filter, SearchScope, Sort};
+use elzevir_app::search::{DayRange, Facet, FacetCounts, FacetValue, Filter, SearchScope, Sort};
 use elzevir_web_templates::{
     AdvancedPanel, I18n, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow,
 };
@@ -40,6 +40,9 @@ const GROUPS: [Facet; 14] = [
 /// The Repository's groups after its deposit state, counted only in the Repository scope
 /// (docs/specs/repository/deposit.md, stage 5, items 20 and 22).
 const REPOSITORY_GROUPS: [Facet; 2] = [Facet::DigitalCollection, Facet::FileFormat];
+
+/// The staff's own groups, after the catalog's (item 45).
+const STAFF_GROUPS: [Facet; 1] = [Facet::ItemStatus];
 
 /// Where the staff panel's script counts (item 15).
 const STAFF_COUNT: &str = "/equipe/acervo/contagem";
@@ -115,6 +118,7 @@ pub(crate) fn panel(
     let staff = asked.path == facets::STAFF_LISTING;
     let catalog = GROUPS
         .into_iter()
+        .chain(STAFF_GROUPS.into_iter().filter(|_| staff))
         .map(|facet| group(facet, asked, counts, t, codes));
     let repository = REPOSITORY_GROUPS
         .into_iter()
@@ -139,6 +143,7 @@ pub(crate) fn panel(
         filters: &deposit,
         years: None,
         sort: None,
+        acquired: None,
     };
     AdvancedPanel {
         open,
@@ -178,6 +183,14 @@ pub(crate) fn panel(
         labels: script_labels(t),
         year_from: year(asked.years.and_then(|years| years.from)),
         year_to: year(asked.years.and_then(|years| years.to)),
+        acquired: staff.then(|| {
+            let day = |end: Option<u32>| end.map(DayRange::written).unwrap_or_default();
+            let days = asked.acquired;
+            (
+                day(days.and_then(|days| days.from)),
+                day(days.and_then(|days| days.to)),
+            )
+        }),
         sorts: std::iter::once(choice("", "sort-auto"))
             .chain(
                 Sort::ALL
@@ -212,6 +225,7 @@ fn hidden_fields(asked: Asked<'_>, t: &I18n, codes: &CodeLists) -> (&'static str
         .filter(|filter| {
             !GROUPS.contains(&filter.facet)
                 && !REPOSITORY_GROUPS.contains(&filter.facet)
+                && !STAFF_GROUPS.contains(&filter.facet)
                 && filter.facet != Facet::Deposit
         })
         .map(|filter| KeptFilter {
@@ -303,6 +317,7 @@ fn script_labels(t: &I18n) -> Vec<(&'static str, String)> {
         ("row-or", text("search-row-or")),
         ("row-not", text("search-row-not")),
         ("years", t.get("facet-years")),
+        ("acquired", t.get("facet-acquired")),
         ("clear", t.get("facet-clear")),
         ("bar-field", t.get_with("bar-field", "field", "{field}")),
         ("years-from", year("facet-years-from")),
@@ -434,6 +449,7 @@ mod tests {
             filters: &filters,
             years: None,
             sort: None,
+            acquired: None,
         };
         let shown = panel(asked, &counts, true, &t, &codes);
         let group = shown
@@ -487,6 +503,7 @@ mod tests {
             filters: &filters,
             years: None,
             sort: None,
+            acquired: None,
         };
         let staff = panel(asked(facets::STAFF_LISTING), &counts, true, &t, &codes);
         let names: Vec<&str> = staff
@@ -496,7 +513,7 @@ mod tests {
             .map(|group| group.name)
             .collect();
         assert_eq!(names, ["deposit", "file_format"]);
-        let state = &staff.groups[GROUPS.len()];
+        let state = &staff.groups[GROUPS.len() + STAFF_GROUPS.len()];
         assert!(state.single());
         assert_eq!(state.chosen(), 1);
         assert!(staff.hidden.is_empty());

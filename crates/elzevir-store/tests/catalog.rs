@@ -274,6 +274,7 @@ fn items_are_added_and_listed_in_creation_order() {
         status: ItemStatus::default(),
         due: None,
         movement: elzevir_app::catalog::Movement::Shelved,
+        acquired_on: None,
     };
     assert_eq!(items, [expected(first, "0001"), expected(second, "0002")]);
     assert!(store.items(InstanceId(instance.0 + 1)).unwrap().is_empty());

@@ -243,6 +243,23 @@ fn staff_fields_and_repository_filters_do_not_reach_the_public_catalog() {
     ));
     assert_eq!(plain, recorded("title"));
     assert_eq!(typed, plain);
+    // The staff's item status and acquisition range are not read either
+    // (docs/specs/catalog/advanced-search.md, items 45 and 47).
+    let staff = get(
+        &app,
+        &format!(
+            "{}&f=item_status%3Alost&acquired_from=2030-01-01",
+            address(query("title"))
+        ),
+    );
+    assert_eq!(listed(&staff), plain);
+    let shown = get(&app, &address(query("title")));
+    assert_eq!(
+        links(&staff, "chip chip-filter").len(),
+        links(&shown, "chip chip-filter").len()
+    );
+    assert!(!staff.contains("acquired_from"));
+    assert!(!get(&app, "/search?advanced=1").contains(r#"data-facet="item_status""#));
 }
 
 #[test]

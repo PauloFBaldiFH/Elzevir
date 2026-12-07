@@ -45,6 +45,12 @@
         <span aria-hidden="true">–</span>
         <input type="number" name="year_to" min="1000" max="2999" inputmode="numeric" value="{{ panel.year_to }}" placeholder="{{ t.get("advanced-year-to") }}" aria-label="{{ t.get("advanced-year-to") }}">
       </fieldset>
+      {% if let Some((from, to)) = panel.acquired %}<fieldset class="advanced-group advanced-years advanced-acquired">
+        <legend>{{ t.get("facet-acquired") }} <span class="advanced-chosen"{% if from.is_empty() && to.is_empty() %} hidden{% endif %}>1</span></legend>
+        <input type="date" name="acquired_from" value="{{ from }}" aria-label="{{ t.get("advanced-acquired-from") }}">
+        <span aria-hidden="true">–</span>
+        <input type="date" name="acquired_to" value="{{ to }}" aria-label="{{ t.get("advanced-acquired-to") }}">
+      </fieldset>{% endif %}
       <span class="advanced-families" role="status">{% if let Some(text) = panel.families_text(t) %}{{ text }}{% endif %}</span>
       <a class="advanced-clear advanced-button" href="{{ panel.clear_url }}">{{ t.get("advanced-clear") }}</a>
       <a class="advanced-close advanced-button" href="{{ panel.close_url }}">{{ t.get("advanced-close") }} <kbd>Esc</kbd></a>

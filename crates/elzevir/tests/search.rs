@@ -355,6 +355,7 @@ fn facets_count_the_families_the_database_has() {
         filters: &filters,
         years: None,
         sort: None,
+        acquired: None,
     };
     let narrowed = index.facets(&asked, SearchScope::Staff).unwrap();
     assert_eq!(narrowed.families, portuguese.families);

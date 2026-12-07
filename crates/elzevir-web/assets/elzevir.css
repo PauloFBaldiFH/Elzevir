@@ -541,6 +541,7 @@ main:has(.wide) { max-width: none; padding: 0; }
 .advanced-years { display: inline-flex; gap: 4px; align-items: center; margin: 0; padding: 0; border: 0; background: none; }
 .advanced-years legend { float: left; margin-right: 6px; padding: 0; color: var(--text-muted); }
 .advanced-years input { width: 4.8rem; }
+.advanced-acquired input { width: 9.6rem; }
 .advanced-families { margin-left: auto; color: var(--text-muted); }
 .advanced-button { color: var(--work-accent); text-decoration: none; font-weight: 600; }
 .advanced-button:hover { text-decoration: underline; }
@@ -592,6 +593,9 @@ main:has(.wide) { max-width: none; padding: 0; }
   .advanced-submit { position: fixed; left: 12px; bottom: 12px; z-index: 61; width: calc(100% - 24px); height: auto; padding: 12px 16px; font-weight: 700; }
   .advanced-submit-wide { display: none; }
   .advanced-submit-phone { display: inline; }
+  /* Two dates side by side fit a phone only a little narrower. */
+  .advanced-acquired { flex-wrap: wrap; min-inline-size: 0; }
+  .advanced-acquired input { width: 8.4rem; }
 }
 .facet-strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 0; font-size: 0.82rem; }
 .work-lists { display: inline-flex; border: 1px solid var(--elzevir-color-border); border-radius: 8px; overflow: hidden; }

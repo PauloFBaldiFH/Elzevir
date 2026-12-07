@@ -238,6 +238,7 @@ impl SearchParams {
             filters: &self.searched,
             years: refined.years,
             sort: refined.sort,
+            acquired: None,
         }
     }
 
@@ -253,6 +254,7 @@ impl SearchParams {
             filters: &self.filters,
             years: self.years,
             sort: self.sort,
+            acquired: None,
         }
     }
 }
@@ -381,6 +383,7 @@ fn refinement(
             filters: &[],
             years: None,
             sort: params.sort,
+            acquired: None,
         }
         .url()
     });

@@ -9,7 +9,7 @@ use elzevir_app::advanced_search::{Mode, Operator, Row, RowField, Rows};
 use elzevir_app::catalog::{CodeLists, Place};
 use elzevir_app::material::{CarrierKind, ContentKind};
 use elzevir_app::repository::{DigitalCollectionId, DiscoveryReader, RepositoryError};
-use elzevir_app::search::{Facet, FacetCounts, Filter, Sort, YearRange};
+use elzevir_app::search::{DayRange, Facet, FacetCounts, Filter, Sort, YearRange};
 use elzevir_app::worklist::{SavedList, WorkList};
 use elzevir_data::vocabulary;
 use elzevir_domain::catalog::{BranchId, CollectionId, SublocationId};
@@ -113,6 +113,11 @@ pub(crate) fn with_saved(
 pub(crate) const YEAR_FROM_PARAM: &str = "year_from";
 /// See [`YEAR_FROM_PARAM`].
 pub(crate) const YEAR_TO_PARAM: &str = "year_to";
+/// The query parameters of an acquisition range's ends, staff only
+/// (docs/specs/catalog/advanced-search.md, item 47).
+pub(crate) const ACQUIRED_FROM_PARAM: &str = "acquired_from";
+/// See [`ACQUIRED_FROM_PARAM`].
+pub(crate) const ACQUIRED_TO_PARAM: &str = "acquired_to";
 /// The query parameter of the order (docs/specs/catalog/advanced-search.md, item 10).
 pub(crate) const SORT_PARAM: &str = "sort";
 
@@ -126,6 +131,32 @@ pub(crate) fn years_of(pairs: &[(String, String)]) -> Option<YearRange> {
             .map(|(_, value)| value.as_str())
     };
     YearRange::parse(last(YEAR_FROM_PARAM), last(YEAR_TO_PARAM))
+}
+
+/// The acquisition range among a URL's parameters, the last of each end winning.
+pub(crate) fn acquired_of(pairs: &[(String, String)]) -> Option<DayRange> {
+    let last = |name: &str| {
+        pairs
+            .iter()
+            .rev()
+            .find(|(key, _)| key == name)
+            .map(|(_, value)| value.as_str())
+    };
+    DayRange::parse(last(ACQUIRED_FROM_PARAM), last(ACQUIRED_TO_PARAM))
+}
+
+/// An acquisition range's ends as URL parameters, each only when set.
+fn written_days(days: Option<DayRange>) -> Vec<(&'static str, String)> {
+    let Some(days) = days else {
+        return Vec::new();
+    };
+    [
+        (ACQUIRED_FROM_PARAM, days.from),
+        (ACQUIRED_TO_PARAM, days.to),
+    ]
+    .into_iter()
+    .filter_map(|(name, day)| day.map(|day| (name, DayRange::written(day))))
+    .collect()
 }
 
 /// A range's ends as URL parameters, each only when set.
@@ -164,6 +195,8 @@ pub(crate) struct Asked<'a> {
     pub(crate) filters: &'a [Filter],
     /// The year range.
     pub(crate) years: Option<YearRange>,
+    /// The acquisition range; always `None` in the OPAC.
+    pub(crate) acquired: Option<DayRange>,
     /// The order asked for.
     pub(crate) sort: Option<Sort>,
 }
@@ -182,6 +215,7 @@ impl Asked<'_> {
             .chain(
                 written_years(self.years)
                     .into_iter()
+                    .chain(written_days(self.acquired))
                     .map(|(name, value)| (name.to_owned(), value)),
             )
             .chain(
@@ -217,6 +251,24 @@ fn years_label(years: YearRange, t: &I18n) -> String {
     }
 }
 
+/// An acquisition range as its chip says it, each day as the language writes it:
+/// "01/03/2025–31/03/2025", "a partir de 01/03/2025", "até 31/03/2025".
+fn days_label(days: DayRange, t: &I18n) -> String {
+    let day = |day: u32| {
+        jiff::civil::Date::strptime("%Y-%m-%d", DayRange::written(day)).map_or_else(
+            |_| DayRange::written(day),
+            |date| crate::patrons::shown(t, date),
+        )
+    };
+    match (days.from, days.to) {
+        (Some(from), Some(to)) if from == to => day(from),
+        (Some(from), Some(to)) => format!("{}–{}", day(from), day(to)),
+        (Some(from), None) => t.get_with("facet-years-from", "year", &day(from)),
+        (None, Some(to)) => t.get_with("facet-years-until", "year", &day(to)),
+        (None, None) => String::new(),
+    }
+}
+
 /// A filter as its URL parameter value.
 fn written(filter: &Filter) -> String {
     format!("{}:{}", filter.facet.name(), filter.value)
@@ -243,6 +295,7 @@ pub(crate) const fn title_key(facet: Facet) -> &'static str {
         Facet::Deposit => "facet-deposit",
         Facet::DigitalCollection => "facet-digital-collection",
         Facet::FileFormat => "facet-file-format",
+        Facet::ItemStatus => "facet-item-status",
     }
 }
 
@@ -295,6 +348,10 @@ pub(crate) fn label(facet: Facet, value: &str, t: &I18n, codes: &CodeLists) -> S
             .cloned(),
         Facet::Genre | Facet::Subject | Facet::Author | Facet::Series | Facet::Year => None,
         Facet::FileFormat => Some(t.get(crate::icons::file_format_badge(value).label_key)),
+        Facet::ItemStatus => {
+            let key = format!("facet-item-status-{}", value.replace('_', "-"));
+            t.has(&key).then(|| t.get(&key))
+        }
     };
     named.unwrap_or_else(|| value.to_owned())
 }
@@ -414,6 +471,7 @@ pub(crate) fn strip(
     let cleared = Asked {
         filters: &deposit,
         years: None,
+        acquired: None,
         ..asked
     };
     let deposits = deposit_segments(asked, &deposit, &others, t, codes);
@@ -423,7 +481,8 @@ pub(crate) fn strip(
         families: Some(counts.families),
         active,
         kept: asked.kept(),
-        clear_url: (!others.is_empty() || asked.years.is_some()).then(|| cleared.url()),
+        clear_url: (!others.is_empty() || asked.years.is_some() || asked.acquired.is_some())
+            .then(|| cleared.url()),
         menus,
         panel: Some(panel),
         deposits,
@@ -463,6 +522,17 @@ pub(crate) fn chips(
             label: years_label(range, t),
             remove_url: Asked {
                 years: None,
+                ..asked
+            }
+            .url(),
+        });
+    }
+    if let Some(days) = asked.acquired {
+        active.push(ActiveFilter {
+            facet_key: "facet-acquired",
+            label: days_label(days, t),
+            remove_url: Asked {
+                acquired: None,
                 ..asked
             }
             .url(),
@@ -622,6 +692,7 @@ mod tests {
             filters,
             years,
             sort: None,
+            acquired: None,
         }
     }
 
