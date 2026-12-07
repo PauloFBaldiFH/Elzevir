@@ -79,9 +79,9 @@ pub enum CurrencyLeftover {
 pub struct CurrenciesRead {
     /// Currencies left out, by reason.
     pub left: BTreeMap<CurrencyLeftover, usize>,
-    /// Koha names left out for want of a code, for the report to name: a currency's
-    /// name is the library's setting, not personal data.
-    pub without_code: Vec<String>,
+    /// Each Koha name left out and why, for the report and `verify-koha` to name: a
+    /// currency's name is the library's setting, not personal data.
+    pub left_names: BTreeMap<String, CurrencyLeftover>,
     /// Currencies whose code came from `--currency`.
     pub named: usize,
     /// Currencies without a symbol, given their code as symbol.
@@ -150,16 +150,16 @@ impl KohaPlan {
                         .any(|kept| kept.currency.code == currency.code) =>
                 {
                     *read.left.entry(CurrencyLeftover::CodeTwice).or_default() += 1;
+                    read.left_names
+                        .insert(row.name.clone(), CurrencyLeftover::CodeTwice);
                 }
                 Ok(currency) => batch.currencies.push(KohaCurrency {
                     koha_name: row.name.clone(),
                     currency,
                 }),
                 Err(why) => {
-                    if why == CurrencyLeftover::NoCode {
-                        read.without_code.push(row.name.clone());
-                    }
                     *read.left.entry(why).or_default() += 1;
+                    read.left_names.insert(row.name.clone(), why);
                 }
             }
         }
@@ -170,7 +170,10 @@ impl KohaPlan {
                 .any(|kept| kept.currency.state == CurrencyState::Active)
         {
             *read.left.entry(CurrencyLeftover::NoActive).or_default() += batch.currencies.len();
-            batch.currencies.clear();
+            for kept in batch.currencies.drain(..) {
+                read.left_names
+                    .insert(kept.koha_name, CurrencyLeftover::NoActive);
+            }
         }
         (batch, read)
     }
@@ -281,7 +284,9 @@ mod tests {
         // Edge case 6: without `--currency`, REAL has no code and nothing can come.
         let (batch, read) = plan.currencies_batch(&BTreeMap::new());
         assert!(batch.currencies.is_empty());
-        assert_eq!(read.without_code, ["REAL", "Peso"]);
+        assert_eq!(read.left_names["REAL"], CurrencyLeftover::NoCode);
+        assert_eq!(read.left_names["Peso"], CurrencyLeftover::NoCode);
+        assert_eq!(read.left_names["USD"], CurrencyLeftover::NoActive);
         assert_eq!(read.left[&CurrencyLeftover::NoActive], 2);
         assert_eq!(read.left[&CurrencyLeftover::NoCode], 2);
         let names = BTreeMap::from([
@@ -299,7 +304,10 @@ mod tests {
         );
         assert_eq!(read.named, 1);
         assert_eq!(read.unused_names, ["Nada"]);
-        assert_eq!(read.without_code, ["Peso"]);
+        assert_eq!(
+            read.left_names,
+            BTreeMap::from([("Peso".to_owned(), CurrencyLeftover::NoCode)])
+        );
     }
 
     #[test]
@@ -330,6 +338,8 @@ mod tests {
         assert_eq!(read.active_rate, 1, "the active BRL had rate 3");
         assert_eq!(read.left[&CurrencyLeftover::NoRate], 1);
         assert_eq!(read.left[&CurrencyLeftover::CodeTwice], 1);
+        assert_eq!(read.left_names["Dollar"], CurrencyLeftover::CodeTwice);
+        assert_eq!(read.left_names["USD"], CurrencyLeftover::NoRate);
         assert_eq!((read.symbol_cut, read.no_symbol), (1, 1));
         assert_eq!(batch.currencies[2].currency.symbol, "Pound");
         assert_eq!(batch.currencies[3].currency.symbol, "CHF");

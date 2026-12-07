@@ -238,3 +238,67 @@ fn the_audit_log_names_the_change() {
         .unwrap();
     assert_eq!(kind, "acquisitions.add_currency");
 }
+
+/// The stores of `tools/koha-parity/currencies_switch.pl` the Elzevir accepts, by Koha
+/// name: the code it stands for, its rate and whether the script made it active. PESO
+/// (no code), DOLAR (USD's code again) and LIBRA (no rate) are refused here; Koha left
+/// them inactive, so the active currency does not depend on them.
+const REPLAYED: [(&str, &str, &str, bool); 6] = [
+    ("REAL", "BRL", "1", true),
+    ("USD", "USD", "5.4321", false),
+    ("EURO", "EUR", "6.12", false),
+    ("JPY", "JPY", "0.03621", false),
+    ("FRANCO", "CHF", "1", true),
+    ("REAL", "BRL", "1", true),
+];
+
+#[test]
+fn the_active_currency_follows_koha_store_by_store() {
+    // Item 3 against the oracle: the comments of the recording say which currency Koha
+    // had active after each store.
+    let recording = include_str!("data/koha-currencies-oracle.sql");
+    let recorded: Vec<(&str, &str)> = recording
+        .lines()
+        .filter_map(|line| line.strip_prefix("-- stored: "))
+        .map(|line| line.split_once("; active: ").unwrap())
+        .filter(|(name, _)| !matches!(*name, "PESO" | "DOLAR" | "LIBRA"))
+        .collect();
+    assert_eq!(recorded.len(), REPLAYED.len());
+    let code_of = |name: &str| {
+        REPLAYED
+            .iter()
+            .find(|(koha, ..)| *koha == name)
+            .map(|(_, code, ..)| *code)
+            .unwrap()
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let (store, staff) = open(&dir);
+    for ((name, active), (koha, text, rate, makes_active)) in recorded.into_iter().zip(REPLAYED) {
+        assert_eq!(name, koha);
+        let state = if makes_active {
+            CurrencyState::Active
+        } else {
+            CurrencyState::Offered
+        };
+        let stored = currency(text, "$", rate, state);
+        let known = store
+            .currencies()
+            .unwrap()
+            .iter()
+            .any(|c| c.code == stored.code);
+        let command = if known {
+            CurrencyCommand::Edit(stored)
+        } else {
+            CurrencyCommand::Add(stored)
+        };
+        store.change(staff, command).unwrap();
+        let now_active: Vec<String> = store
+            .currencies()
+            .unwrap()
+            .into_iter()
+            .filter(|c| c.state == CurrencyState::Active)
+            .map(|c| c.code.to_string())
+            .collect();
+        assert_eq!(now_active, [code_of(active)], "after storing {name}");
+    }
+}

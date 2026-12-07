@@ -28,7 +28,8 @@ Order lines, invoices and their adjustments arrive with tasks 11.4 and 11.5; unt
    - the rate, symbol, position, space, active and archived flags come as they are (a missing symbol becomes the code, a longer one is cut to 5 characters, both counted); a code the Elzevir already has stays as it is, so running the switch again adds nothing, and an active Koha currency that is new takes the place of the Elzevir's active one; a rate with more than 5 decimal places cannot occur (Koha's column has 5); a rate of 0 or empty is listed and the row is left out, except the active one, which gets 1;
    - two Koha rows that give the same code are listed and the second is left out; Koha's name stays beside the code (table `koha_currencies`) so later tasks map vendors, lines and suggestions to the currency; `--currency` wins over `isocode` and the name, since the person running the switch typed it;
    - a dump with no active currency, or whose active one is left out, is reported, and the switch asks for `--currency`;
-   - `verify-koha` compares the currencies by Koha name: code, rate and flags.
+   - `verify-koha` compares the currencies by Koha name: code, rate, symbol and flags; it takes the same `--currency` names as the switch, and a currency it would leave out but finds in the Elzevir is a difference without a cause.
+   - Proof: `tools/koha-parity/currencies_switch.pl` stored fictional currencies with Koha's own code on the oracle, inside a transaction undone afterward, and recorded them in `crates/elzevir-store/tests/data/koha-currencies-oracle.sql`. Koha accepted a second currency with USD's ISO code, one without a rate and one without a symbol, and storing an active currency took the flag from the other each time. The store replays the stores and keeps the same active currency after each one, and the CLI test runs `migrate-koha` and `verify-koha` on the recording.
 
 ### Budgets and funds (11.3b)
 

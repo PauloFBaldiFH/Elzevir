@@ -222,6 +222,19 @@ pub(crate) fn read_currencies(connection: &Connection) -> Result<Vec<Currency>, 
         .collect::<Result<_, _>>()
 }
 
+/// The currencies the switch brought, by Koha's name (item 7), for `verify-koha`.
+pub(crate) fn koha_currencies(
+    connection: &Connection,
+) -> Result<std::collections::BTreeMap<String, Currency>, rusqlite::Error> {
+    let mut statement = connection.prepare(
+        "SELECT c.code, c.symbol, c.symbol_first, c.symbol_space, c.rate, c.state, k.koha_name
+         FROM koha_currencies k JOIN currencies c ON c.code = k.code",
+    )?;
+    statement
+        .query_map([], |row| Ok((row.get(6)?, currency_row(row)?)))?
+        .collect()
+}
+
 fn currency_row(row: &Row<'_>) -> Result<Currency, rusqlite::Error> {
     let bad = |column: usize, error: String| {
         rusqlite::Error::FromSqlConversionFailure(column, Type::Text, error.into())

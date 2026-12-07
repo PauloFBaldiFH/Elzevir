@@ -101,11 +101,17 @@ pub(crate) fn report(done: &KohaCurrenciesMigrated, read: &CurrenciesRead) -> St
     for (why, count) in &read.left {
         writeln!(text, "currencies left out {}: {count}", leftover(*why)).unwrap_or_default();
     }
-    if !read.without_code.is_empty() {
+    let without_code: Vec<&str> = read
+        .left_names
+        .iter()
+        .filter(|(_, why)| **why == CurrencyLeftover::NoCode)
+        .map(|(name, _)| name.as_str())
+        .collect();
+    if !without_code.is_empty() {
         writeln!(
             text,
             "currencies without a code: {}",
-            read.without_code.join(", ")
+            without_code.join(", ")
         )
         .unwrap_or_default();
     }
@@ -144,7 +150,7 @@ mod tests {
         };
         let read = CurrenciesRead {
             left: [(CurrencyLeftover::NoCode, 1)].into(),
-            without_code: vec!["PESO".to_owned()],
+            left_names: [("PESO".to_owned(), CurrencyLeftover::NoCode)].into(),
             named: 1,
             ..CurrenciesRead::default()
         };
