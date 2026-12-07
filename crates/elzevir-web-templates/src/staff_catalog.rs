@@ -549,6 +549,25 @@ pub struct InstanceLine {
     /// Its digital deposit in the canvas (docs/specs/repository/deposit.md, stage 5,
     /// item 16).
     pub digital: DigitalFiles,
+    /// Its "In:" lines (docs/specs/catalog/parts-and-host.md, item 19).
+    pub hosts: Vec<HostLine>,
+    /// How many records are its parts (parts-and-host.md, item 20).
+    pub parts: usize,
+}
+
+/// One "In:" line of an Instance block (docs/specs/catalog/parts-and-host.md, item 19).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct HostLine {
+    /// The entry's relationship text, shown in place of "In".
+    pub relationship: Option<String>,
+    /// The host's title, else its control numbers.
+    pub title: String,
+    /// The host's family on the catalog screen, when the host is a record of the catalog.
+    pub href: Option<String>,
+    /// The author and publication of a described host.
+    pub detail: Option<String>,
+    /// The place in the host.
+    pub place: Option<String>,
 }
 
 /// What the canvas draws of an Instance's digital deposit (docs/specs/repository/deposit.md,
@@ -568,6 +587,15 @@ pub enum DigitalFiles {
 }
 
 impl InstanceLine {
+    /// "Parts (3)", the label of its parts button (parts-and-host.md, item 20).
+    #[must_use]
+    pub fn parts_text(&self, t: &I18n) -> String {
+        t.get_numbers(
+            "staff-host-parts",
+            &[("count", u64::try_from(self.parts).unwrap_or(u64::MAX))],
+        )
+    }
+
     /// The message key of its deposit's state, when the canvas draws its "Digital files"
     /// card (docs/specs/repository/deposit.md, stage 5, item 16).
     #[must_use]
@@ -758,6 +786,8 @@ mod tests {
             pills: (1..=5).map(pill).collect(),
             more_items: 2,
             digital: DigitalFiles::Hidden,
+            hosts: Vec::new(),
+            parts: 0,
         };
         let shown: Vec<i64> = line.compact_pills().iter().map(|pill| pill.item).collect();
         assert_eq!(shown, [1, 2, 3]);

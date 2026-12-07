@@ -446,3 +446,58 @@ fn the_rdf_of_a_linked_instance_names_its_hosts_and_parts() {
     }
     assert!(turtle(4).contains("bf:partOf <https://biblioteca.example/bf/instances/3>"));
 }
+
+#[test]
+fn the_screens_read_each_instance_s_hosts_and_a_host_s_parts_by_title() {
+    use elzevir_app::host_view::{HostReader, ShownHost};
+    use elzevir_domain::catalog::InstanceId;
+
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(dir.path());
+    let mut records = catalog();
+    records.extend(collection());
+    import(&store, &records);
+    let ids: Vec<InstanceId> = (1..=9).map(InstanceId).collect();
+    let hosts = store.hosts_of(&ids).unwrap();
+    // "Artigo um" (2) is in the journal (1) at "v. 1, p. 1-9".
+    let one = &hosts[&InstanceId(2)];
+    assert_eq!(one.entries.len(), 1);
+    assert!(
+        matches!(&one.entries[0].host, ShownHost::Linked(host) if host.title == "Revista inventada")
+    );
+    assert_eq!(one.entries[0].place.as_deref(), Some("v. 1, p. 1-9"));
+    // "Artigo quatro" (5) names a host outside the catalog: its numbers are shown.
+    let four = &hosts[&InstanceId(5)];
+    assert!(matches!(&four.entries[0].host, ShownHost::Described(host)
+        if host.title.is_none() && host.numbers == ["(XX-Outro)123"]));
+    // "Artigo cinco" (6) describes the journal by title only.
+    assert!(
+        matches!(&hosts[&InstanceId(6)].entries[0].host, ShownHost::Described(host)
+        if host.title.as_deref() == Some("Revista inventada"))
+    );
+    // The journal has three parts; the collection (7) has two, and each story shows it
+    // as its host through the collection's `774`.
+    assert_eq!(hosts[&InstanceId(1)].parts, 3);
+    assert_eq!(hosts[&InstanceId(7)].parts, 2);
+    let first_story = &hosts[&InstanceId(8)];
+    assert!(
+        matches!(&first_story.entries[0].host, ShownHost::Linked(host) if host.title == "Coletânea inventada")
+    );
+
+    let parts = store.parts_of(InstanceId(1)).unwrap().unwrap();
+    assert_eq!(parts.total, 3);
+    let listed: Vec<(&str, Option<&str>)> = parts
+        .parts
+        .iter()
+        .map(|part| (part.part.title.as_str(), part.place.as_deref()))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("Artigo dois", Some("v. 1, p. 10-19")),
+            ("Artigo três", Some("v. 2")),
+            ("Artigo um", Some("v. 1, p. 1-9")),
+        ]
+    );
+    assert!(store.parts_of(InstanceId(99)).unwrap().is_none());
+}

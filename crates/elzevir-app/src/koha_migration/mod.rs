@@ -24,6 +24,7 @@ use crate::patrons::{
 
 mod accounts;
 mod attributes;
+mod budgets;
 mod calendar;
 mod circulation;
 mod contents;
@@ -56,6 +57,10 @@ pub use attributes::{
     SETTINGS_NOT_KEPT, VALUES_PER_COMMAND, ValueLeftover,
 };
 
+pub use budgets::{
+    BudgetLeftOut, BudgetsRead, FundLeftOut, KohaBudget, KohaBudgetRow, KohaBudgetsBatch, KohaFund,
+    KohaFundRow,
+};
 pub use calendar::{
     HOLIDAYS_PER_COMMAND, HolidayLeftover, HolidayTable, KohaCalendarBatch, KohaCalendarMigrated,
     KohaHoliday, UNTITLED, holiday_name,
@@ -485,6 +490,12 @@ pub struct KohaPlan {
     pub suggestions: Vec<KohaSuggestionRow>,
     /// The rows of `currency` (budgets.md, item 7).
     pub currencies: Vec<KohaCurrencyRow>,
+    /// The rows of `aqbudgetperiods`, by Koha number (budgets.md, item 22).
+    pub budgets: Vec<KohaBudgetRow>,
+    /// The rows of `aqbudgets`, by Koha number.
+    pub funds: Vec<KohaFundRow>,
+    /// The rows of `aqbudgets_planning`, only counted.
+    pub fund_planning: usize,
     /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
     pub suggestion_reader_reasons: Vec<String>,
     /// The `SUGGEST` authorised values, the staff reasons.
@@ -597,6 +608,7 @@ pub fn plan_with(
     serials::subscriptions::read(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
     currencies::read(&tables.rows, &mut plan);
+    budgets::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
