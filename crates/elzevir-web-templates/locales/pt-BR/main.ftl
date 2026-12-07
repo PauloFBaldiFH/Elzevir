@@ -2601,6 +2601,18 @@ contents-position-hint = Opcional, de 1 a 9.999. Quem tem posição vem primeiro
 contents-save = Salvar
 contents-preview = Pré-visualizar
 contents-preview-empty = Use Pré-visualizar para ver o texto como os leitores verão.
+contents-preview-pane = Prévia
+contents-preview-loading = Desenhando a prévia…
+contents-preview-frame = A página como os leitores vão vê-la
+contents-preview-width = Largura da prévia
+contents-preview-phone = Celular
+contents-preview-full = Largura total
+contents-preview-theme = Cores da prévia
+contents-preview-light = Claro
+contents-preview-dark = Escuro
+contents-editor-view = Mostrar
+contents-editor-edit = Editar
+contents-preview-stale = A prévia mostra a última versão que pôde ser desenhada.
 contents-cancel = Cancelar
 contents-remove = Remover…
 contents-remove-warning = Os leitores deixarão de ver. Não é possível desfazer.
@@ -2851,6 +2863,7 @@ staff-permission-create_subscriptions = Criar assinaturas de periódicos
 staff-permission-edit_subscriptions = Editar assinaturas de periódicos
 staff-permission-delete_subscriptions = Apagar assinaturas de periódicos
 staff-permission-purchase_suggestions = Sugestões de aquisição
+staff-permission-currencies = Moedas e taxas de câmbio
 staff-login-disabled = Esta conta está desativada. Fale com quem cuida das contas da equipe.
 staff-account-password = Senha
 staff-account-set-password = Trocar senha
@@ -3058,6 +3071,35 @@ authority-duplicates-previous = Página anterior
 authority-duplicates-next = Próxima página
 authority-duplicates-gone = Uma destas autoridades não existe mais. Recarregue a lista.
 authority-duplicates-error = Só autoridades da mesma classe podem ser marcadas como diferentes.
+tool-authority-unused = Autoridades sem uso
+unused-authorities-title = Autoridades que nenhuma obra cita
+unused-authorities-hint = Agentes e assuntos que ficaram sem obras, por desvinculação ou edição das obras. Excluir um deles não altera nenhum registro.
+unused-authorities-none = Nenhuma autoridade sem uso.
+unused-authorities-total = { $count ->
+    [one] Uma autoridade sem uso
+   *[other] { $count } autoridades sem uso
+}
+unused-authorities-records = { $count ->
+    [one] Mais uma tem registro de autoridade próprio e aguarda vinculação, por isso não aparece.
+   *[other] Mais { $count } têm registro de autoridade próprio e aguardam vinculação, por isso não aparecem.
+}
+unused-authorities-variants = { $count ->
+    [one] 1 forma variante
+   *[other] { $count } formas variantes
+}
+unused-authorities-select = Selecionar { $heading }
+unused-authorities-delete = Excluir
+unused-authorities-delete-label = Excluir esta autoridade
+unused-authorities-delete-selected = Excluir selecionadas
+unused-authorities-pages = Páginas de autoridades sem uso
+unused-authorities-deleted = { $count ->
+    [one] Uma autoridade excluída.
+   *[other] { $count } autoridades excluídas.
+}
+unused-authorities-in-use = Uma obra agora cita “{ $heading }”. Nada foi excluído.
+unused-authorities-has-record = “{ $heading }” tem registro de autoridade próprio. Nada foi excluído.
+unused-authorities-outdated = A lista estava desatualizada. Nada foi excluído; ela foi recarregada.
+unused-authorities-nothing = Selecione ao menos uma autoridade para excluir.
 
 ## Hub que vira série (docs/specs/catalog/series.md)
 series-warning = Títulos diferentes no mesmo idioma: podem ser volumes de uma série.
@@ -3263,6 +3305,14 @@ subscription-form-end-hint = Opcional com uma duração; vazia, a duração a ca
 subscription-form-grace-hint = Dias de espera antes de um fascículo esperado ficar atrasado.
 subscription-form-save = Salvar assinatura
 subscription-form-cancel = Cancelar
+subscription-preview-title = Fascículos que vai receber
+subscription-preview-hint = Marque o fascículo que não vai sair. A lista acompanha cada mudança acima.
+subscription-preview-refresh = Mostrar os fascículos de novo
+subscription-preview-skip-numbers = Fascículos que não saem pulam o número
+subscription-preview-weekdays = Dias em que não sai
+subscription-preview-comes-out = Não sai
+subscription-preview-skip-issue = { $number } não sai
+subscription-preview-incomplete = Os fascículos aparecem aqui quando a previsão estiver preenchida.
 subscription-page-back = Todas as assinaturas
 subscription-page-expected = Próximo fascículo
 subscription-page-none-expected = Nenhum fascículo previsto.

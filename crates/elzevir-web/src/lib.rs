@@ -15,6 +15,7 @@ mod authority_duplicates;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_unused;
 mod authority_works;
 mod batch;
 mod board;
@@ -1030,6 +1031,10 @@ fn content_routes() -> Router<AppState> {
         .route("/equipe/conteudo/nova", get(contents::new_form))
         .route("/equipe/conteudo/previa", post(contents::preview))
         .route(
+            "/equipe/conteudo/previa/quadro",
+            get(contents::preview_frame),
+        )
+        .route(
             "/equipe/conteudo/imagem",
             post(content_media::upload).layer(axum::extract::DefaultBodyLimit::max(
                 content_media::MAX_IMAGE_UPLOAD,
@@ -1261,6 +1266,10 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridades/duplicadas",
             get(authority_duplicates::list).post(authority_duplicates::mark_distinct),
+        )
+        .route(
+            "/equipe/acervo/autoridades/sem-uso",
+            get(authority_unused::list).post(authority_unused::delete),
         )
 }
 

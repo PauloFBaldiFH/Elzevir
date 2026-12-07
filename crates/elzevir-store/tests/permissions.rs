@@ -16,6 +16,7 @@ use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::contents::{ContentCommand, ContentId};
+use elzevir_app::currencies::CurrencyCommand;
 use elzevir_app::holds::HoldCancellation;
 use elzevir_app::patrons::PatronCommand;
 use elzevir_app::purchase_suggestions::{SuggestionCommand, SuggestionId};
@@ -23,6 +24,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
 use elzevir_app::transfers::TransferId;
+use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
@@ -148,6 +150,9 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
                 reader: None,
             })
         }
+        Permission::Currencies => {
+            WriteCommand::Currencies(CurrencyCommand::Delete(CurrencyCode::parse("USD").unwrap()))
+        }
         Permission::ReportSql | Permission::ReportExport => {
             panic!("these permissions guard reads, tested with the report studio")
         }
@@ -210,6 +215,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::EditSubscriptions,
         Permission::DeleteSubscriptions,
         Permission::PurchaseSuggestions,
+        Permission::Currencies,
     ];
     for permission in commanded {
         let all_but: BTreeSet<_> = Permission::ALL

@@ -4,7 +4,9 @@
 {% block title %}{{ t.get(heading_key) }}{% endblock %}
 {% block head %}{% if format == "blocks" %}<script type="module" src="/static/elzevir-pages.js"></script>{% endif %}{% endblock %}
 {% block content %}
-<div class="contents-admin content-form">
+<div class="contents-admin content-form{% if format == "blocks" %} has-preview{% endif %}">
+{% if format == "blocks" %}<div class="pb-switch" role="group" aria-label="{{ t.get("contents-editor-view") }}" hidden><button type="button" class="note-mini" data-pb-show="edit" aria-pressed="true">{{ t.get("contents-editor-edit") }}</button><button type="button" class="note-mini" data-pb-show="preview" aria-pressed="false">{{ t.get("contents-preview-pane") }}</button></div>{% endif %}
+<div class="content-form-main">
 <p class="contents-back"><a href="/equipe/conteudo">{{ t.get("contents-back") }}</a></p>
 <h1>{{ t.get(heading_key) }}</h1>
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
@@ -130,14 +132,14 @@
     {% if page_state == Some(PageStateForm::Draft) %}<button type="submit" name="action" value="save" class="quiet">{{ t.get("contents-save-draft") }}</button>
     <button type="submit" name="action" value="publish">{{ t.get("contents-publish") }}</button>
     {% else %}<button type="submit">{{ t.get("contents-save") }}</button>{% endif %}
-    <button type="button" class="quiet" hx-post="/equipe/conteudo/previa" hx-include="#content-form" hx-target="#content-preview" hx-swap="innerHTML">{{ t.get("contents-preview") }}</button>
+    {% if format != "blocks" %}<button type="button" class="quiet" hx-post="/equipe/conteudo/previa" hx-include="#content-form" hx-target="#content-preview" hx-swap="innerHTML">{{ t.get("contents-preview") }}</button>{% endif %}
     <a href="/equipe/conteudo">{{ t.get("contents-cancel") }}</a>
   </div>
 </form>
-<section class="content-preview" aria-labelledby="content-preview-title">
+{% if format != "blocks" %}<section class="content-preview" aria-labelledby="content-preview-title">
   <h2 id="content-preview-title" class="eyebrow">{{ t.get("contents-preview") }}</h2>
   <div id="content-preview" aria-live="polite"><p class="muted">{{ t.get("contents-preview-empty") }}</p></div>
-</section>
+</section>{% endif %}
 {% if let Some(PageStateForm::Published { unpublish }) = page_state %}
 <form method="post" action="{{ unpublish }}" class="content-unpublish">
   <input type="hidden" name="csrf" value="{{ csrf }}">
@@ -158,5 +160,15 @@
   </form>
 </details>
 {% endif %}
+</div>
+{% if format == "blocks" %}<section class="pb-preview" id="pb-preview" aria-labelledby="pb-preview-title" data-stale="{{ t.get("contents-preview-stale") }}" hidden>
+  <div class="pb-preview-bar">
+    <h2 id="pb-preview-title" class="eyebrow">{{ t.get("contents-preview-pane") }}</h2>
+    <div class="pb-preview-choice" role="group" aria-label="{{ t.get("contents-preview-width") }}"><button type="button" class="note-mini" data-pb-width="phone" aria-pressed="false">{{ t.get("contents-preview-phone") }}</button><button type="button" class="note-mini" data-pb-width="full" aria-pressed="true">{{ t.get("contents-preview-full") }}</button></div>
+    <div class="pb-preview-choice" role="group" aria-label="{{ t.get("contents-preview-theme") }}"><button type="button" class="note-mini" data-pb-theme="light" aria-pressed="false">{{ t.get("contents-preview-light") }}</button><button type="button" class="note-mini" data-pb-theme="dark" aria-pressed="false">{{ t.get("contents-preview-dark") }}</button></div>
+  </div>
+  <p class="pb-preview-status" role="status" aria-live="polite"></p>
+  <div class="pb-preview-stage"><iframe class="pb-preview-frame" src="/equipe/conteudo/previa/quadro" title="{{ t.get("contents-preview-frame") }}" data-preview-url="/equipe/conteudo/previa"></iframe></div>
+</section>{% endif %}
 </div>
 {% endblock %}

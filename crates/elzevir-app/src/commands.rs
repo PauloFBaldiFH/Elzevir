@@ -69,6 +69,8 @@ pub enum WriteCommand {
     PurchaseSuggestions(SuggestionCommand),
     /// Creates, edits or deletes a serial subscription (docs/specs/serials/subscriptions.md).
     Subscriptions(SubscriptionCommand),
+    /// Adds, edits or deletes a currency (docs/specs/acquisitions/budgets.md).
+    Currencies(crate::currencies::CurrencyCommand),
 }
 
 /// Staff account commands.
@@ -189,6 +191,8 @@ pub enum WriteOutput {
     Cover(CoverOutput),
     /// A serials command succeeded.
     Serials(SerialOutput),
+    /// A currency command succeeded.
+    Currencies(crate::currencies::CurrencyOutput),
     /// A subscription command succeeded.
     Subscriptions(SubscriptionOutput),
     /// A purchase suggestion command succeeded.
@@ -260,6 +264,9 @@ pub enum WriteRefusal {
     /// A serials command was refused.
     #[error(transparent)]
     Serials(#[from] SerialRefusal),
+    /// A currency command was refused.
+    #[error(transparent)]
+    Currencies(#[from] crate::currencies::CurrencyChangeRefusal),
     /// A subscription command was refused.
     #[error(transparent)]
     Subscriptions(#[from] SubscriptionRefusal),
@@ -269,6 +276,16 @@ pub enum WriteRefusal {
     /// A staff profile command was refused.
     #[error(transparent)]
     Profile(#[from] ProfileRefusal),
+}
+
+/// The audit name of a change of patron categories.
+const fn category_kind(change: &CategoryChange) -> &'static str {
+    match change {
+        CategoryChange::Create { .. } => "patrons.create_category",
+        CategoryChange::Update { .. } => "patrons.update_category",
+        CategoryChange::Delete(_) => "patrons.delete_category",
+        CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
+    }
 }
 
 /// The audit name of a noticeboard command.
@@ -459,15 +476,11 @@ impl WriteCommand {
             Self::Catalog(CatalogCommand::UnlinkAuthority(_)) => "catalog.unlink_authority",
             Self::Catalog(CatalogCommand::MergeAuthorities(_)) => "catalog.merge_authorities",
             Self::Catalog(CatalogCommand::MarkDistinct(_)) => "catalog.mark_distinct_authorities",
+            Self::Catalog(CatalogCommand::DeleteAuthorities(_)) => "catalog.delete_authorities",
             Self::Catalog(CatalogCommand::HubToSeries(_)) => "catalog.hub_to_series",
             Self::Catalog(CatalogCommand::UpdateSubject(_)) => "catalog.update_subject",
             Self::Catalog(CatalogCommand::Inventory(_)) => "catalog.inventory",
-            Self::Patrons(PatronCommand::ChangeCategory(change)) => match change {
-                CategoryChange::Create { .. } => "patrons.create_category",
-                CategoryChange::Update { .. } => "patrons.update_category",
-                CategoryChange::Delete(_) => "patrons.delete_category",
-                CategoryChange::SetGuarantee { .. } => "patrons.set_category_guarantee",
-            },
+            Self::Patrons(PatronCommand::ChangeCategory(change)) => category_kind(change),
             Self::Patrons(PatronCommand::ChangeField(change)) => match **change {
                 crate::patron_fields::FieldChange::Create(_) => "patrons.create_field",
                 crate::patron_fields::FieldChange::Update { .. } => "patrons.update_field",
@@ -514,6 +527,7 @@ impl WriteCommand {
             Self::Appearance(command) => command.kind(),
             Self::Cover(command) => command.kind(),
             Self::Serials(command) => command.kind(),
+            Self::Currencies(command) => command.kind(),
             Self::Subscriptions(command) => command.kind(),
             Self::PurchaseSuggestions(command) => command.kind(),
         }
@@ -563,6 +577,8 @@ impl WriteCommand {
             Self::Content(_) => Permission::NewsAndPages,
             // Koha: the `serials` module (frequencies-and-patterns.md, item 19).
             Self::Serials(_) => Permission::SerialSettings,
+            // Koha: `acquisition.currencies_manage` (budgets.md, item 6).
+            Self::Currencies(_) => Permission::Currencies,
             // Koha: `serials.create_subscription`, `edit_subscription` and
             // `delete_subscription` (subscriptions.md, item 19).
             Self::Subscriptions(SubscriptionCommand::Create { .. }) => {

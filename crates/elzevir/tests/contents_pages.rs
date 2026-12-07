@@ -2185,3 +2185,55 @@ fn the_editor_opens_the_block_a_move_lands_on_or_a_refusal_names() {
     assert_status(&script, 200);
     assert!(script.contains("function start(editor)"), "{script}");
 }
+
+#[test]
+fn the_live_preview_is_a_frame_only_the_editor_may_show() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    // The frame is the editor's: a reader is sent to sign in, a cataloguer is refused.
+    let path = "/equipe/conteudo/previa/quadro";
+    assert_status(&request(address, "GET", path, "", ""), 303);
+    assert_status(&request(address, "GET", path, &running.cat, ""), 403);
+    // Only the editor's own pages may frame it, and it has the reader's styles and accent
+    // with no script of its own (page-builder.md, item 24).
+    let frame = request(address, "GET", path, editor, "");
+    assert_status(&frame, 200);
+    let lower = frame.to_ascii_lowercase();
+    assert!(
+        lower.contains("content-security-policy: default-src 'self'; frame-ancestors 'self'"),
+        "{frame}"
+    );
+    assert!(lower.contains("x-frame-options: sameorigin"), "{frame}");
+    assert!(frame.contains("data-accent=\""), "{frame}");
+    assert!(frame.contains("id=\"pb-preview-body\""), "{frame}");
+    assert!(!body(&frame).contains("<script"), "{frame}");
+    // Every other page still refuses to be framed.
+    let list = request(address, "GET", "/equipe/conteudo", editor, "");
+    assert!(list.to_ascii_lowercase().contains("x-frame-options: deny"));
+    // The block form carries the preview pane, hidden until the script shows it; a
+    // Markdown form keeps its "Preview" button.
+    let saved = send_blocks(&running, "/equipe/conteudo", &["Um"], &[("action", "save")]);
+    assert_status(&saved, 303);
+    let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
+    assert!(
+        form.contains("<iframe class=\"pb-preview-frame\" src=\"/equipe/conteudo/previa/quadro\""),
+        "{form}"
+    );
+    assert!(form.contains("id=\"pb-preview\" aria-labelledby=\"pb-preview-title\""));
+    assert!(
+        !form.contains("hx-post=\"/equipe/conteudo/previa\""),
+        "{form}"
+    );
+    let news = request(
+        address,
+        "GET",
+        "/equipe/conteudo/nova?kind=news",
+        editor,
+        "",
+    );
+    assert!(
+        news.contains("hx-post=\"/equipe/conteudo/previa\""),
+        "{news}"
+    );
+    assert!(!news.contains("pb-preview"), "{news}");
+}

@@ -2615,6 +2615,18 @@ contents-position-hint = Optional, 1 to 9,999. Contents with a position come fir
 contents-save = Save
 contents-preview = Preview
 contents-preview-empty = Press Preview to see the text as readers will.
+contents-preview-pane = Preview
+contents-preview-loading = Drawing the preview…
+contents-preview-frame = The page as readers will see it
+contents-preview-width = Preview width
+contents-preview-phone = Phone
+contents-preview-full = Full width
+contents-preview-theme = Preview colors
+contents-preview-light = Light
+contents-preview-dark = Dark
+contents-editor-view = Show
+contents-editor-edit = Edit
+contents-preview-stale = The preview shows the last version that could be drawn.
 contents-cancel = Cancel
 contents-remove = Remove…
 contents-remove-warning = Readers will no longer see it. This cannot be undone.
@@ -2865,6 +2877,7 @@ staff-permission-create_subscriptions = Create serial subscriptions
 staff-permission-edit_subscriptions = Edit serial subscriptions
 staff-permission-delete_subscriptions = Delete serial subscriptions
 staff-permission-purchase_suggestions = Purchase suggestions
+staff-permission-currencies = Currencies and exchange rates
 staff-login-disabled = This account is disabled. Ask whoever manages staff accounts.
 staff-account-password = Password
 staff-account-set-password = Set password
@@ -3072,6 +3085,35 @@ authority-duplicates-previous = Previous page
 authority-duplicates-next = Next page
 authority-duplicates-gone = One of these authorities no longer exists. Reload the list.
 authority-duplicates-error = Only authorities of one class can be marked as not the same.
+tool-authority-unused = Unused authorities
+unused-authorities-title = Authorities no Work names
+unused-authorities-hint = Agents and subjects left without Works, by unlinking or by editing Works. Deleting one changes no record.
+unused-authorities-none = No unused authorities.
+unused-authorities-total = { $count ->
+    [one] One unused authority
+   *[other] { $count } unused authorities
+}
+unused-authorities-records = { $count ->
+    [one] One more has its own authority record and waits to be linked, so it is not listed.
+   *[other] { $count } more have their own authority record and wait to be linked, so they are not listed.
+}
+unused-authorities-variants = { $count ->
+    [one] 1 variant form
+   *[other] { $count } variant forms
+}
+unused-authorities-select = Select { $heading }
+unused-authorities-delete = Delete
+unused-authorities-delete-label = Delete this authority
+unused-authorities-delete-selected = Delete selected
+unused-authorities-pages = Pages of unused authorities
+unused-authorities-deleted = { $count ->
+    [one] One authority deleted.
+   *[other] { $count } authorities deleted.
+}
+unused-authorities-in-use = A Work now names “{ $heading }”. Nothing was deleted.
+unused-authorities-has-record = “{ $heading }” has its own authority record. Nothing was deleted.
+unused-authorities-outdated = The list was out of date. Nothing was deleted; here it is again.
+unused-authorities-nothing = Select at least one authority to delete.
 
 ## Turning a Hub into a series (docs/specs/catalog/series.md)
 series-warning = Different titles in one language: these may be volumes of a series.
@@ -3277,6 +3319,14 @@ subscription-form-end-hint = Optional with a length; when empty, the length give
 subscription-form-grace-hint = Days to wait before an expected issue is late.
 subscription-form-save = Save subscription
 subscription-form-cancel = Cancel
+subscription-preview-title = Issues it will receive
+subscription-preview-hint = Tick an issue that will not come out. The list follows every change above.
+subscription-preview-refresh = Show the issues again
+subscription-preview-skip-numbers = Issues that do not come out skip their numbers
+subscription-preview-weekdays = Days it does not come out
+subscription-preview-comes-out = Does not come out
+subscription-preview-skip-issue = { $number } does not come out
+subscription-preview-incomplete = The issues show here once the prediction is filled in.
 subscription-page-back = All subscriptions
 subscription-page-expected = Next expected issue
 subscription-page-none-expected = No issue is expected.

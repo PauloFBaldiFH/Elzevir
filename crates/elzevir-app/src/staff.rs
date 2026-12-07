@@ -91,16 +91,22 @@ pub enum Permission {
     /// Koha: the `suggestions` permission (`suggestions_create`, `suggestions_manage` and
     /// `suggestions_delete`).
     PurchaseSuggestions,
+    /// May add, edit and delete the library's currencies and choose its own
+    /// (docs/specs/acquisitions/budgets.md, item 6).
+    ///
+    /// Koha: the `acquisition.currencies_manage` permission.
+    Currencies,
 }
 
 impl Permission {
     /// Every permission, in the order the staff interface lists them.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 18] = [
         Self::StaffInterface,
         Self::Administration,
         Self::StaffAccounts,
         Self::NewsAndPages,
         Self::PurchaseSuggestions,
+        Self::Currencies,
         Self::Cataloguing,
         Self::Circulation,
         Self::Holds,
@@ -136,6 +142,7 @@ impl Permission {
             Self::EditSubscriptions => "edit_subscriptions",
             Self::DeleteSubscriptions => "delete_subscriptions",
             Self::PurchaseSuggestions => "purchase_suggestions",
+            Self::Currencies => "currencies",
         }
     }
 
@@ -160,13 +167,15 @@ impl Permission {
             "edit_subscriptions" => Some(Self::EditSubscriptions),
             "delete_subscriptions" => Some(Self::DeleteSubscriptions),
             "purchase_suggestions" => Some(Self::PurchaseSuggestions),
+            "currencies" => Some(Self::Currencies),
             _ => None,
         }
     }
 
     /// The permissions split out of this one in task 8.1b (news and pages in 9.1a, serial
-    /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c), which the
-    /// command line still gives along with it, as migrations 91, 108, 117, 120 and 133 did
+    /// settings in 10.1, purchase suggestions in 11.1a, subscriptions in 10.2c, currencies in
+    /// 11.3a), which the command line still gives along with it, as migrations 91, 108, 117,
+    /// 120, 133 and 139 did
     /// for the accounts of their time
     /// (docs/specs/operations/staff-profiles.md, item 10).
     #[must_use]
@@ -181,6 +190,7 @@ impl Permission {
                 Self::CreateSubscriptions,
                 Self::EditSubscriptions,
                 Self::DeleteSubscriptions,
+                Self::Currencies,
             ],
             _ => &[],
         }

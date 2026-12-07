@@ -124,6 +124,9 @@ pub enum CatalogCommand {
     /// Marks authorities as not the same as one of their class, so the list of likely
     /// duplicates leaves them apart (docs/specs/catalog/authority-merge.md, item 18).
     MarkDistinct(Box<crate::authority_duplicates::DistinctAuthorities>),
+    /// Deletes agents and subjects that no Work names and no authority record keeps, all
+    /// or nothing (docs/specs/catalog/authority-merge.md, items 25 and 26).
+    DeleteAuthorities(Box<crate::authority_unused::AuthorityDeletion>),
     /// Turns a Hub whose Works are volumes of a series into a `bf:Series` they relate
     /// to, deleting the Hub (docs/specs/catalog/series.md).
     HubToSeries(Box<crate::hub_series::HubToSeries>),
@@ -1033,6 +1036,11 @@ pub enum CatalogOutput {
     },
     /// Authorities were marked as not the same; nothing else changed.
     MarkedDistinct,
+    /// Unused authorities were deleted; no Work changed.
+    AuthoritiesDeleted {
+        /// How many.
+        count: usize,
+    },
     /// A Hub became a series: its Works, which have new versions, left it.
     HubTurnedSeries {
         /// The deleted Hub.
@@ -1271,6 +1279,12 @@ pub enum CatalogRefusal {
     /// Both authorities of a merge have an independent authority record.
     #[error("both authorities have an authority record")]
     MergeBothHaveRecords,
+    /// A Work names an authority sent to be deleted, by its heading.
+    #[error("`{0}` is in use by a work")]
+    AuthorityInUse(String),
+    /// An authority record keeps an authority sent to be deleted, by its heading.
+    #[error("`{0}` has an authority record")]
+    AuthorityHasRecord(String),
     /// The Works sent are not the Hub's Works any more.
     #[error("the works of hub {} changed; reload", .0.0)]
     HubWorksChanged(HubId),

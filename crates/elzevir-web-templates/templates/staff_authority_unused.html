@@ -1,0 +1,35 @@
+{% extends "staff_base.html" %}
+{% block scope %}acervo{% endblock %}
+{% block title %}{{ t.get("unused-authorities-title") }}{% endblock %}
+{% block content %}
+<div class="patrons authority-unused">
+<h1>{{ t.get("unused-authorities-title") }}</h1>
+<p class="form-hint">{{ t.get("unused-authorities-hint") }}</p>
+{% if let Some(notice) = notice %}{% match notice %}{% when UnusedNotice::Done(text) %}<p class="codes-alert codes-saved" role="status">{{ text }}</p>{% when UnusedNotice::Refused(text) %}<p class="form-error" role="alert">{{ text }}</p>{% endmatch %}{% endif %}
+{% if let Some(text) = self.records_text() %}<p class="muted">{{ text }}</p>{% endif %}
+{% if rows.is_empty() %}
+<p class="muted">{{ t.get("unused-authorities-none") }}</p>
+{% else %}
+<p class="muted">{{ self.total_text() }}</p>
+<ul class="unused-authorities">
+  {% for row in rows %}
+  <li class="unused-authority">
+    <label class="unused-name"><input type="checkbox" name="key" value="{{ row.key }}" form="unused-selected" aria-label="{{ self.select_label(row) }}"> <svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ row.icon }}"></use></svg> <span class="move-title">{{ row.heading }}</span> <span class="muted">· {{ row.detail }}</span></label>
+    <form method="post" action="/equipe/acervo/autoridades/sem-uso">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="pagina" value="{{ page }}">
+      <button type="submit" class="quiet" name="one" value="{{ row.key }}" title="{{ t.get("unused-authorities-delete-label") }}">{{ t.get("unused-authorities-delete") }}</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{# The checkboxes belong to this form; Enter on one does not send it (elzevir-staff.js). #}
+<form id="unused-selected" method="post" action="/equipe/acervo/autoridades/sem-uso" class="form-actions" data-no-enter>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="pagina" value="{{ page }}">
+  <button type="submit">{{ t.get("unused-authorities-delete-selected") }}</button>
+</form>
+<nav class="duplicate-pages" aria-label="{{ t.get("unused-authorities-pages") }}">{% if let Some(previous) = self.previous() %}<a href="/equipe/acervo/autoridades/sem-uso?pagina={{ previous }}">{{ t.get("authority-duplicates-previous") }}</a>{% endif %}{% if more %}<a href="/equipe/acervo/autoridades/sem-uso?pagina={{ page + 1 }}">{{ t.get("authority-duplicates-next") }}</a>{% endif %}</nav>
+{% endif %}
+</div>
+{% endblock %}
