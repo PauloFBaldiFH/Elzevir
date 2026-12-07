@@ -50,6 +50,7 @@ pub mod history;
 pub mod hold_reasons;
 pub mod holds;
 pub mod holds_to_pull;
+pub mod hosts;
 pub mod hub_series;
 pub mod import;
 pub mod import_detection;

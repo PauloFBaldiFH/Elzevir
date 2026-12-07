@@ -70,6 +70,7 @@ pub(crate) fn set_statements(tx: &WriteTx<'_>, update: &StatementsUpdate) -> Set
         )
         .map_err(StoreError::from)?;
     insert_level(connection, Owner::Subject(subject), &update.statements)?;
+    indexed(connection, subject, &update.statements)?;
     let row_version = changed(tx, subject)?;
     Ok(CatalogOutput::StatementsSet {
         subject,
@@ -126,6 +127,7 @@ pub(crate) fn store_description(
         .map_err(StoreError::from)?;
     insert_classes(connection, subject, &description.classes)?;
     insert_level(connection, Owner::Subject(subject), &description.statements)?;
+    indexed(connection, subject, &description.statements)?;
     Ok(())
 }
 
@@ -170,6 +172,20 @@ pub(crate) fn replace_property(
         )
         .map_err(StoreError::from)?;
     insert_level(connection, Owner::Subject(subject), &statements)?;
+    indexed(connection, subject, &statements)?;
+    Ok(())
+}
+
+/// Keeps the index of parts and hosts in step with an Instance's statements just written
+/// (docs/specs/catalog/parts-and-host.md, item 11).
+fn indexed(
+    connection: &Connection,
+    subject: EntityRef,
+    statements: &[Statement],
+) -> Result<(), StoreError> {
+    if subject.entity == EntityKind::Instance {
+        crate::host_links::refresh(connection, subject.id, statements)?;
+    }
     Ok(())
 }
 
