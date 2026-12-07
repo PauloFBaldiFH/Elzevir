@@ -37,6 +37,7 @@ mod history;
 mod item_statuses;
 mod local_uses;
 mod rules;
+mod search_filters;
 mod serials;
 mod staff;
 mod suggestions;
@@ -89,6 +90,9 @@ pub use item_statuses::{
 pub use local_uses::KohaLocalUse;
 pub use rules::{
     KohaRule, KohaRulesBatch, KohaRulesMigrated, RuleLeftover, checked as checked_rule,
+};
+pub use search_filters::{
+    KohaSearchFilter, PlannedSearch, SearchFilterLeftover, SearchFiltersPlan,
 };
 pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
@@ -475,6 +479,8 @@ pub struct KohaPlan {
     pub suggestion_staff_reasons: Vec<String>,
     /// The uploaded files (deposit.md, item 28).
     pub uploads: Vec<KohaUpload>,
+    /// The search filters (advanced-search.md, item 57).
+    pub search_filters: Vec<KohaSearchFilter>,
 }
 
 /// A patron field, ordered for the report.
@@ -577,6 +583,7 @@ pub fn plan_with(
     uploads::read(&tables.rows, &mut plan);
     serials::read(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
+    search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
     calendar::read(&tables.rows, &mut plan);
     attributes::read(&tables.rows, &mut plan);
