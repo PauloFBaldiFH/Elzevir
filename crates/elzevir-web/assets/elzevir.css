@@ -1904,14 +1904,40 @@ main:has(.content-form) { max-width: 52rem; }
 .contents-row-actions .note-mini { border-color: var(--elzevir-color-border); background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font-size: 0.78rem; cursor: pointer; }
 .content-preview-note { margin: 0 0 12px; }
 .pb-block + .pb-block { margin-top: 1.25rem; }
-.pb-editor { margin: 6px 0 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; gap: 10px; min-width: 0; }
+.pb-editor { margin: 6px 0 0; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
 .pb-editor legend { font-weight: 700; padding: 0 4px; }
 .pb-editor > .form-hint { margin: 0; }
-.pb-edit-block { display: grid; gap: 6px; padding: 12px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); }
+.pb-edit-block { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 12px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 9px; background: var(--elzevir-color-surface); }
 .pb-edit-block .pb-edit-title { margin: 0; font-size: 0.95rem; }
+/* The editor with scripts (page-builder.md, items 20 and 21): each block is a row with its
+   handle, its heading as the button that opens it, the start of its text and its moves;
+   one block is open at a time. */
+.pb-edit-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.pb-edit-head .pb-edit-title { flex: 0 1 auto; }
+.pb-edit-head .pb-edit-actions { margin-left: auto; }
+.pb-edit-body { display: grid; gap: 6px; }
+.pb-edit-block.is-closed .pb-edit-body { display: none; }
+.pb-edit-summary { flex: 1 1 8rem; min-width: 0; overflow: hidden; color: var(--elzevir-color-muted); font-size: 0.85rem; text-overflow: ellipsis; white-space: nowrap; }
+.pb-edit-block:not(.is-closed) .pb-edit-summary { display: none; }
+.pb-edit-toggle { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; font-weight: 700; cursor: pointer; }
+.pb-edit-toggle::after { content: ""; width: 0.45em; height: 0.45em; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-2px); }
+.pb-edit-block.is-closed .pb-edit-toggle::after { transform: rotate(-45deg); }
+.pb-edit-toggle:focus-visible, .pb-handle:focus-visible { outline: 2px solid var(--elzevir-color-primary); outline-offset: 2px; }
+.pb-handle { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 1px solid var(--elzevir-color-border); border-radius: 6px; background: var(--elzevir-color-bg); color: var(--elzevir-color-muted); cursor: grab; touch-action: none; }
+.pb-handle[hidden] { display: none; }
+.pb-edit-block.is-dragging { opacity: 0.55; }
+.pb-edit-block.is-dragging .pb-handle { cursor: grabbing; }
+.pb-drop-line { height: 0; border-top: 3px solid var(--elzevir-color-primary); border-radius: 2px; }
+.pb-editor.is-scripted > .pb-add { margin: -2px 0; }
+.pb-more { position: relative; }
+.pb-more > summary { list-style: none; cursor: pointer; }
+.pb-more > summary::-webkit-details-marker { display: none; }
+.pb-more-menu { position: absolute; right: 0; z-index: 5; display: grid; gap: 4px; min-width: 9rem; margin-top: 4px; padding: 6px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; background: var(--elzevir-color-surface); box-shadow: 0 8px 20px rgba(15, 23, 42, 0.14); }
+.pb-more-menu .note-mini { justify-content: flex-start; width: 100%; text-align: left; }
+.pb-undo { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 8px 12px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 9px; color: var(--elzevir-color-muted); font-size: 0.9rem; }
 .pb-edit-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.pb-edit-actions .note-mini, .pb-add .quiet { cursor: pointer; }
-.pb-edit-actions .note-mini { border-color: var(--elzevir-color-border); background: var(--elzevir-color-bg); color: var(--elzevir-color-text); font-size: 0.78rem; }
+.pb-edit-actions .note-mini, .pb-add .quiet, .pb-undo .note-mini { cursor: pointer; }
+.pb-edit-actions .note-mini, .pb-undo .note-mini { border-color: var(--elzevir-color-border); background: var(--elzevir-color-bg); color: var(--elzevir-color-text); font-size: 0.78rem; }
 .pb-add { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: center; font-size: 0.88rem; }
 .pb-add select { padding: 4px 8px; border: 1px solid var(--elzevir-color-border-strong); border-radius: 8px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); font: inherit; }
 .pb-convert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 4px 0 0; }

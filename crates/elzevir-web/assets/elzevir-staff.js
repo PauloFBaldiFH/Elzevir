@@ -319,11 +319,17 @@
       input.value = "";
     }
   };
+  // One listener for every box, so a box the page editor copies with its block uploads
+  // too (page-builder.md, item 20).
   const start = () => {
     document.querySelectorAll("[data-image-upload]").forEach((box) => {
       box.hidden = false;
-      const input = box.querySelector("input[type=file]");
-      if (input instanceof HTMLInputElement) input.addEventListener("change", () => send(box, input));
+    });
+    document.addEventListener("change", (event) => {
+      const input = event.target;
+      if (!(input instanceof HTMLInputElement) || input.type !== "file") return;
+      const box = input.closest("[data-image-upload]");
+      if (box) send(box, input);
     });
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);

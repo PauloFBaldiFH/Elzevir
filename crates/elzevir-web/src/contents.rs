@@ -429,9 +429,21 @@ pub(crate) struct ContentFields {
     /// The type picked beside each "Add block".
     #[serde(skip)]
     adding: BTreeMap<usize, String>,
+    /// The block the editor opens when the form is drawn again: the one a button moved or
+    /// added, or the one a refusal names (page-builder.md, item 20).
+    #[serde(skip)]
+    open: Option<usize>,
 }
 
 impl ContentFields {
+    /// The fields with the editor opening `block`, when there is one to open.
+    fn opening(mut self, block: Option<usize>) -> Self {
+        if block.is_some() {
+            self.open = block;
+        }
+        self
+    }
+
     /// Reads a posted form, with its blocks.
     fn posted(body: &[u8]) -> Result<Self, StatusCode> {
         let posted = content_blocks::posted::<Self>(body)?;
@@ -736,6 +748,7 @@ async fn form(
             ContentFormat::Markdown.as_str()
         },
         blocks: content_blocks::block_forms(t, &blocks, &pages, &branches),
+        editor: content_blocks::editor_texts(t, fields.open),
         block_types: content_blocks::block_types(t),
         can_convert: kind == ContentKind::Page && !in_blocks,
     };
@@ -849,6 +862,7 @@ fn fields_of(content: &Content) -> ContentFields {
             ContentBody::Markdown(_) => Vec::new(),
         },
         adding: BTreeMap::new(),
+        open: None,
     }
 }
 
@@ -957,7 +971,10 @@ async fn edited(
         Edit::Convert => return Err(StatusCode::BAD_REQUEST.into_response()),
         Edit::Move(_) if !fields.in_blocks() => return Err(StatusCode::BAD_REQUEST.into_response()),
         Edit::Move(moved) => match moved.apply(&mut fields.blocks) {
-            Ok(()) => Said::Nothing,
+            Ok(()) => {
+                fields.open = content_blocks::opened(moved, fields.blocks.len());
+                Said::Nothing
+            }
             Err(problem) => {
                 let refusal = DocumentRefusal {
                     block: None,
@@ -971,6 +988,27 @@ async fn edited(
         },
     };
     Err(form(state, session, subject, fields, said, StatusCode::OK).await)
+}
+
+/// The block a typed refusal names, which the editor opens when it redraws the form.
+fn typed_block(typed: &Typed) -> Option<usize> {
+    match typed {
+        Typed::Document(DocumentRefusal {
+            block: Some((number, _)),
+            ..
+        }) => Some(*number),
+        _ => None,
+    }
+}
+
+/// The block a store refusal names, which the editor opens when it redraws the form.
+fn refused_block(refusal: &ContentRefusal) -> Option<usize> {
+    match refusal {
+        ContentRefusal::MissingImage { block } | ContentRefusal::MissingBranch { block } => {
+            Some(*block)
+        }
+        _ => None,
+    }
 }
 
 async fn save(
@@ -1016,6 +1054,7 @@ async fn save(
     {
         Ok(draft) => draft,
         Err(typed) => {
+            let fields = fields.opening(typed_block(&typed));
             let Some(refused) = typed_refusal(t, typed) else {
                 return (StatusCode::BAD_REQUEST, "bad form").into_response();
             };
@@ -1057,6 +1096,7 @@ async fn save(
                 // The form now carries the stored version, so saving again replaces it.
                 fields.row_version = content.row_version;
             }
+            let fields = fields.opening(refused_block(&refusal));
             let refused = refusal_text(t, refusal);
             form(
                 &state,

@@ -1131,6 +1131,7 @@ fn static_routes() -> Router<AppState> {
         .route("/static/elzevir-catalog.js", get(assets::catalog_script))
         .route("/static/elzevir-cords.js", get(assets::cords_script))
         .route("/static/elzevir-advanced.js", get(assets::advanced_script))
+        .route("/static/elzevir-pages.js", get(assets::pages_script))
         .route("/static/elzevir-reports.js", get(assets::report_script))
         .route("/static/elzevir-import.js", get(assets::import_script))
         .route("/static/elzevir-card.js", get(assets::card_script))
