@@ -2011,6 +2011,14 @@ main:has(.content-form) { max-width: 52rem; }
 .pb-edit-button { display: grid; gap: 6px; margin: 4px 0 0; padding: 8px 10px 10px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 8px; min-width: 0; }
 .pb-edit-button legend { font-size: 0.88rem; font-weight: 700; padding: 0 4px; }
 .pb-edit-button .form-hint { margin: 0; }
+/* A Columns cell in the editor: its kind's fields alone, where :has() is known; without
+   it both sets show and the kind chosen decides (page-builder.md, item 30). */
+.pb-edit-cell { display: grid; gap: 6px; margin: 4px 0 0; padding: 8px 10px 10px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 8px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.pb-edit-cell legend { font-size: 0.88rem; font-weight: 700; padding: 0 4px; }
+.pb-edit-cell .form-hint { margin: 0; }
+.pb-cell-fields { display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+.pb-edit-cell:has(.pb-cell-kind option[value="text"]:checked) .pb-cell-image-fields,
+.pb-edit-cell:has(.pb-cell-kind option[value="image"]:checked) .pb-cell-text-fields { display: none; }
 .pb-edit-row-single { display: grid; gap: 4px; margin: 0; max-width: 20rem; }
 .pb-edit-check { display: flex; align-items: center; gap: 6px; margin: 0; }
 .pb-unavailable { margin: 0; padding: 6px 10px; border-radius: 8px; background: var(--elzevir-color-warning-bg); color: var(--elzevir-color-warning-text); font-size: 0.88rem; }
@@ -2066,6 +2074,19 @@ main:has(.content-form) { max-width: 52rem; }
 /* Cards block (page-builder.md, item 28): a grid of information cards in the style of the
    staff home's modules, each with its icon, title, short text and link. */
 .content-body .pb-cards-heading { margin: 0 0 12px; font-size: 1.25rem; }
+/* Columns (page-builder.md, item 30): side by side from 700 pixels, else one under the
+   other, left first. */
+.pb-columns { display: grid; gap: clamp(14px, 2vw, 28px); align-items: start; }
+@media (min-width: 700px) {
+  .pb-ratio-even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pb-ratio-wide-left { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+  .pb-ratio-wide-right { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+}
+.pb-cell { min-width: 0; }
+.pb-cell-text > :first-child { margin-top: 0; }
+.pb-cell-image { margin: 0; }
+.pb-cell-image img { display: block; width: 100%; height: auto; border-radius: 12px; }
+.pb-cell-image figcaption { margin-top: 6px; color: var(--elzevir-color-muted); font-size: 0.9rem; }
 .pb-cards-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: clamp(11px, 1vw, 18px); margin: 0; padding: 0; list-style: none; }
 .pb-card { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border: 1.5px solid var(--elzevir-tone-catalog-border); border-radius: 14px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); }
 .pb-card-icon { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--elzevir-tone-catalog-border); border-radius: 12px; background: var(--elzevir-tone-catalog-soft); color: var(--elzevir-tone-catalog); }

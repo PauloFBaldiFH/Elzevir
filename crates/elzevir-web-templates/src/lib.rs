@@ -66,8 +66,8 @@ pub use advanced_panel::{
 pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
-    BlockForm, BlockKind, ButtonForm, ContentChoice, ContentPreview, ContentPreviewFrame,
-    ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnContact, DrawnLink,
+    BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
+    ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
     EditorTexts, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm,
     ReadContent, StaffContentForm, StaffContentPage, StaffContents,
 };
