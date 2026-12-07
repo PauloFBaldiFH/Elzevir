@@ -806,6 +806,7 @@ fn web_app(
     .with_contents(Arc::clone(store) as _)
     .with_suggestions(Arc::clone(store) as _)
     .with_currencies(Arc::clone(store) as _)
+    .with_budgets(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
     .with_covers(Arc::clone(store) as _)
     .with_appearance(Arc::clone(store) as _)

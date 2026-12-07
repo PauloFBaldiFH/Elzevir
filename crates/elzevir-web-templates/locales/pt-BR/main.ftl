@@ -3880,3 +3880,46 @@ currencies-error-taken = Esta moeda já está na lista.
 currencies-error-unknown = Esta moeda não está mais na lista.
 currencies-error-no-active = A biblioteca precisa da sua moeda: a primeira cadastrada é a ativa, e a ativa continua assim até outra ser marcada como ativa.
 currencies-error-active-deleted = A moeda ativa não pode ser apagada. Marque outra como ativa antes.
+tool-budgets = Orçamentos
+budgets-title = Orçamentos
+budgets-hint = Um orçamento é o dinheiro de um período, em geral um ano, dividido em fundos. Os fundos dos orçamentos ativos aparecem nos novos pedidos; os fundos de um orçamento travado não podem ser alterados.
+budgets-empty = Nenhum orçamento ainda. Cadastre o primeiro abaixo.
+budgets-description = Descrição
+budgets-period = Período
+budgets-days = { $first } a { $last }
+budgets-total = Total
+budgets-no-total = Sem total
+budgets-state = Situação
+budgets-actions = Ações
+budgets-funds-count = { $count ->
+    [0] nenhum fundo
+    [one] { $count } fundo
+   *[other] { $count } fundos
+}
+budgets-active = Ativo
+budgets-inactive = Inativo
+budgets-locked = Travado
+budgets-edit = Editar
+budgets-lock = Travar
+budgets-unlock = Destravar
+budgets-delete = Apagar
+budgets-add = Cadastrar orçamento
+budgets-editing = Editar
+budgets-first-day = Primeiro dia
+budgets-last-day = Último dia
+budgets-total-hint = O dinheiro de todo o orçamento na moeda da biblioteca, como { $example }. Vazio, o orçamento não tem total e seus fundos podem somar qualquer valor.
+budgets-active-box = Ativo
+budgets-active-hint = Seus fundos aparecem nos novos pedidos.
+budgets-locked-box = Travado
+budgets-locked-hint = Seus fundos e os valores deles não podem ser alterados.
+budgets-cancel = Cancelar
+budgets-saved = Salvo.
+budgets-deleted = Orçamento apagado.
+budgets-error-day = Escolha o primeiro e o último dia.
+budgets-error-total = Digite o total como um valor, por exemplo 1234,50.
+budgets-error-total-large = O total é grande demais.
+budgets-error-description = A descrição tem de 1 a 200 caracteres.
+budgets-error-days = O último dia não pode vir antes do primeiro.
+budgets-error-below-funds = O total não pode ficar abaixo dos { $given } já distribuídos aos fundos.
+budgets-error-has-funds = Um orçamento com fundos não pode ser apagado. Apague os fundos antes.
+budgets-error-unknown = Este orçamento não está mais na lista.
