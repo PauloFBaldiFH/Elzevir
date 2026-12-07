@@ -3974,3 +3974,27 @@ funds-error-has-children = A fund with funds under it cannot be deleted. Delete 
 funds-error-code-taken = The code { $code } is already used in this budget.
 funds-error-not-yours = You may not change this fund.
 funds-error-branch = This branch is no longer on the list.
+funds-who = Who may use it
+funds-rule = Rule
+funds-owner = Owner
+funds-no-owner = No owner
+funds-owner-named = owner: { $login }
+funds-users = Users
+funds-users-count = { $count ->
+    [one] { $count } user
+   *[other] { $count } users
+}
+funds-people-hint = Who may order from the fund and change it. Staff with the permission "Every fund, whoever it names" always may.
+funds-access-anyone = Anyone who orders
+funds-access-owner = Only its owner (anyone while it has none)
+funds-access-owner_users_branch = Its owner, its users and staff at its branch
+funds-access-owner_users = Only its owner and its users
+funds-access-anyone-short = Anyone
+funds-access-owner-short = Owner only
+funds-access-owner_users_branch-short = Owner, users and branch
+funds-access-owner_users-short = Owner and users
+funds-desk = I work at
+funds-desk-none = Not chosen
+funds-desk-apply = Apply
+funds-desk-hint = Funds open to the staff of their branch take the branch you work at.
+funds-error-staff = This staff member is no longer on the list.

@@ -3960,3 +3960,27 @@ funds-error-has-children = Um fundo com fundos abaixo dele não pode ser apagado
 funds-error-code-taken = O código { $code } já é usado neste orçamento.
 funds-error-not-yours = Você não pode alterar este fundo.
 funds-error-branch = Esta unidade não está mais na lista.
+funds-who = Quem pode usar
+funds-rule = Regra
+funds-owner = Dono
+funds-no-owner = Sem dono
+funds-owner-named = dono: { $login }
+funds-users = Usuários
+funds-users-count = { $count ->
+    [one] { $count } usuário
+   *[other] { $count } usuários
+}
+funds-people-hint = Quem pode fazer pedidos com o fundo e alterá-lo. Quem tem a permissão "Todos os fundos, de qualquer responsável" sempre pode.
+funds-access-anyone = Qualquer pessoa que faz pedidos
+funds-access-owner = Só o dono (qualquer pessoa enquanto não houver dono)
+funds-access-owner_users_branch = O dono, os usuários e a equipe da unidade do fundo
+funds-access-owner_users = Só o dono e os usuários
+funds-access-anyone-short = Qualquer pessoa
+funds-access-owner-short = Só o dono
+funds-access-owner_users_branch-short = Dono, usuários e unidade
+funds-access-owner_users-short = Dono e usuários
+funds-desk = Trabalho na unidade
+funds-desk-none = Não escolhida
+funds-desk-apply = Aplicar
+funds-desk-hint = Os fundos abertos à equipe da unidade deles levam em conta a unidade onde você trabalha.
+funds-error-staff = Esta pessoa da equipe não está mais na lista.

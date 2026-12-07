@@ -10,24 +10,20 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Redirect, Response};
 use elzevir_app::budgets::{
-    BudgetChangeRefusal, BudgetCommand, BudgetLine, BudgetOutput, Budgets, BudgetsError, FundDraft,
-    FundLine,
+    BudgetChangeRefusal, BudgetCommand, BudgetLine, BudgetOutput, Budgets, BudgetsError, FundLine,
 };
 use elzevir_app::catalog::Named;
 use elzevir_app::staff::Permission;
-use elzevir_domain::acquisitions::amount::{Amount, DecimalMark, NumberRefusal};
+use elzevir_domain::acquisitions::amount::Amount;
 use elzevir_domain::acquisitions::budget::{BudgetId, BudgetRefusal};
-use elzevir_domain::acquisitions::fund::{
-    Fund, FundAccess, FundCode, FundId, FundNode, FundRefusal, FundTree, Percent,
-};
+use elzevir_domain::acquisitions::fund::{FundId, FundNode, FundRefusal, FundTree};
 use elzevir_domain::catalog::BranchId;
-use elzevir_web_templates::{
-    BudgetHead, FundChoice, FundForm, FundRow, I18n, Notice, StaffBudgetFunds,
-};
+use elzevir_web_templates::{BudgetHead, FundChoice, FundRow, I18n, Notice, StaffBudgetFunds};
 use serde::Deserialize;
 
 use crate::budgets::{amount_field, amount_text, decimal_mark};
 use crate::circulation::{ok, refused};
+use crate::fund_form::{FieldProblem, FundFields, Offered, StaffName, chosen, form, problem_text};
 use crate::patrons::shown;
 use crate::security::tokens_match;
 use crate::session::ActiveSession;
@@ -68,157 +64,6 @@ fn open(
     Ok((session, budgets))
 }
 
-/// A percentage as its field shows it: `90`, `12.5`.
-fn percent_field(t: &I18n, percent: Percent) -> String {
-    let mark = match decimal_mark(t) {
-        DecimalMark::Comma => ',',
-        DecimalMark::Point => '.',
-    };
-    let hundredths = percent.hundredths();
-    let fraction = format!("{:02}", hundredths % 100);
-    match fraction.trim_end_matches('0') {
-        "" => (hundredths / 100).to_string(),
-        kept => format!("{}{mark}{kept}", hundredths / 100),
-    }
-}
-
-/// The form's fields as posted, also used to fill the form again after a refusal.
-#[derive(Debug, Clone, Default, Deserialize)]
-pub(crate) struct FundFields {
-    csrf: String,
-    #[serde(default)]
-    editing: Option<i64>,
-    #[serde(default)]
-    code: String,
-    #[serde(default)]
-    name: String,
-    #[serde(default)]
-    parent: String,
-    #[serde(default)]
-    branch: String,
-    #[serde(default)]
-    allocated: String,
-    #[serde(default)]
-    warn_percent: String,
-    #[serde(default)]
-    warn_amount: String,
-    #[serde(default)]
-    notes: String,
-}
-
-/// Why the form could not become a fund, before the writer saw it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum FieldProblem {
-    /// A select sent a value the page never offers.
-    Choice,
-    Code,
-    Allocated(NumberRefusal),
-    WarnPercent(NumberRefusal),
-    WarnAmount(NumberRefusal),
-}
-
-/// An optional number chosen in a select: empty is none.
-fn chosen(text: &str) -> Result<Option<i64>, FieldProblem> {
-    if text.is_empty() {
-        return Ok(None);
-    }
-    text.parse().map(Some).map_err(|_| FieldProblem::Choice)
-}
-
-impl FundFields {
-    /// The fields of a stored fund, for its edit form.
-    fn of(t: &I18n, line: &FundLine) -> Self {
-        let fund = &line.draft.fund;
-        Self {
-            csrf: String::new(),
-            editing: Some(line.id.0),
-            code: fund.code.as_str().to_owned(),
-            name: fund.name.clone(),
-            parent: fund.parent.map(|id| id.0.to_string()).unwrap_or_default(),
-            branch: fund.branch.map(|id| id.0.to_string()).unwrap_or_default(),
-            allocated: amount_field(t, fund.allocated),
-            warn_percent: fund
-                .warn_percent
-                .map(|percent| percent_field(t, percent))
-                .unwrap_or_default(),
-            warn_amount: fund
-                .warn_amount
-                .map(|amount| amount_field(t, amount))
-                .unwrap_or_default(),
-            notes: fund.notes.clone(),
-        }
-    }
-
-    /// An empty form for a fund under `parent`.
-    fn under(parent: Option<i64>) -> Self {
-        Self {
-            parent: parent.map(|id| id.to_string()).unwrap_or_default(),
-            ..Self::default()
-        }
-    }
-
-    /// The command the form asks for, or the field that is wrong. Editing keeps who may
-    /// use the fund as stored.
-    fn command(
-        &self,
-        mark: DecimalMark,
-        budget: BudgetId,
-        stored: &[FundLine],
-    ) -> Result<BudgetCommand, FieldProblem> {
-        let code = FundCode::parse(&self.code).map_err(|_| FieldProblem::Code)?;
-        let warn_amount = if self.warn_amount.trim().is_empty() {
-            None
-        } else {
-            Some(Amount::parse(&self.warn_amount, mark).map_err(FieldProblem::WarnAmount)?)
-        };
-        let kept = self
-            .editing
-            .and_then(|id| stored.iter().find(|line| line.id.0 == id));
-        let fund = Fund {
-            code,
-            name: self.name.clone(),
-            parent: chosen(&self.parent)?.map(FundId),
-            branch: chosen(&self.branch)?.map(BranchId),
-            allocated: Amount::parse(&self.allocated, mark).map_err(FieldProblem::Allocated)?,
-            warn_percent: Percent::parse(&self.warn_percent, mark)
-                .map_err(FieldProblem::WarnPercent)?,
-            warn_amount,
-            notes: self.notes.clone(),
-            access: kept.map_or(FundAccess::Anyone, |line| line.draft.fund.access),
-        };
-        let draft = FundDraft {
-            fund,
-            owner: kept.and_then(|line| line.draft.owner),
-            users: kept.map_or_else(BTreeSet::new, |line| line.draft.users.clone()),
-        };
-        Ok(match self.editing {
-            Some(id) => BudgetCommand::EditFund {
-                id: FundId(id),
-                draft,
-                desk: None,
-            },
-            None => BudgetCommand::AddFund {
-                budget,
-                draft,
-                desk: None,
-            },
-        })
-    }
-}
-
-/// The text of a field problem.
-fn problem_text(t: &I18n, problem: FieldProblem) -> String {
-    match problem {
-        FieldProblem::Choice => t.get("funds-error-unknown"),
-        FieldProblem::Code => t.get("funds-error-code"),
-        FieldProblem::Allocated(NumberRefusal::Malformed { .. })
-        | FieldProblem::WarnAmount(NumberRefusal::Malformed { .. }) => t.get("funds-error-amount"),
-        FieldProblem::Allocated(NumberRefusal::TooLarge)
-        | FieldProblem::WarnAmount(NumberRefusal::TooLarge) => t.get("budgets-error-total-large"),
-        FieldProblem::WarnPercent(_) => t.get("funds-error-percent"),
-    }
-}
-
 /// The text of a writer's refusal.
 fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
     match refusal {
@@ -244,9 +89,9 @@ fn refusal_text(t: &I18n, refusal: &BudgetChangeRefusal) -> String {
         BudgetChangeRefusal::NotYours => t.get("funds-error-not-yours"),
         BudgetChangeRefusal::UnknownBranch(_) => t.get("funds-error-branch"),
         BudgetChangeRefusal::UnknownBudget(_) => t.get("budgets-error-unknown"),
-        // This page sends no budget change, and owners and users come from the stored fund.
+        BudgetChangeRefusal::UnknownStaff(_) => t.get("funds-error-staff"),
+        // This page sends no budget change.
         BudgetChangeRefusal::UnknownFund(_)
-        | BudgetChangeRefusal::UnknownStaff(_)
         | BudgetChangeRefusal::Budget(
             BudgetRefusal::DescriptionLength { .. }
             | BudgetRefusal::LastBeforeFirst
@@ -318,11 +163,26 @@ fn head(t: &I18n, line: &BudgetLine, tree: &FundTree) -> BudgetHead {
     }
 }
 
+/// Who may use a fund, as its row says it: the rule and the owner's login.
+fn who(t: &I18n, line: &FundLine, staff: &[StaffName]) -> (String, Option<String>) {
+    let rule = t.get(&format!(
+        "funds-access-{}-short",
+        line.draft.fund.access.as_str()
+    ));
+    let owner = line.draft.owner.map(|id| {
+        staff
+            .iter()
+            .find(|(staff_id, _)| *staff_id == id)
+            .map_or_else(|| id.0.to_string(), |(_, login)| login.clone())
+    });
+    (rule, owner)
+}
+
 fn rows(
     t: &I18n,
     ordered: &[(&FundLine, usize)],
     tree: &FundTree,
-    branches: &[Named<BranchId>],
+    stored: &Stored,
 ) -> Vec<FundRow> {
     ordered
         .iter()
@@ -331,13 +191,15 @@ fn rows(
             let parent = tree.has_children(line.id);
             let free =
                 i128::from(fund.allocated.millionths()) - tree.given_under(Some(line.id), None);
+            let (rule, owner) = who(t, line, &stored.every_staff);
             FundRow {
                 id: line.id.0,
                 code: fund.code.as_str().to_owned(),
                 name: fund.name.clone(),
                 depth: (*depth).min(MAX_DRAWN_DEPTH),
                 branch: fund.branch.map(|id| {
-                    branches
+                    stored
+                        .branches
                         .iter()
                         .find(|branch| branch.id == id)
                         .map_or_else(|| id.0.to_string(), |branch| branch.name.clone())
@@ -345,74 +207,15 @@ fn rows(
                 allocated: amount_text(t, fund.allocated),
                 free: parent.then(|| amount_text(t, Amount::clamped(free))),
                 parent,
+                rule,
+                owner: owner.map(|login| t.get_with("funds-owner-named", "login", &login)),
+                users: (!line.draft.users.is_empty()).then(|| {
+                    let count = u64::try_from(line.draft.users.len()).unwrap_or(u64::MAX);
+                    t.get_numbers("funds-users-count", &[("count", count)])
+                }),
             }
         })
         .collect()
-}
-
-/// The form, its selects filled: a fund cannot go under itself or its own funds.
-fn form(
-    t: &I18n,
-    fields: &FundFields,
-    ordered: &[(&FundLine, usize)],
-    branches: &[Named<BranchId>],
-) -> FundForm {
-    let editing = fields
-        .editing
-        .and_then(|id| ordered.iter().find(|(line, _)| line.id.0 == id));
-    let mut below = BTreeSet::new();
-    if let Some((fund, fund_depth)) = editing {
-        // In tree order, a fund's own funds follow it until the depth returns to its own.
-        let mut inside = false;
-        for (line, depth) in ordered {
-            if line.id == fund.id {
-                inside = true;
-            } else if inside && *depth <= *fund_depth {
-                break;
-            }
-            if inside {
-                below.insert(line.id.0);
-            }
-        }
-    }
-    let none = |label: String, selected: bool| FundChoice {
-        value: String::new(),
-        label,
-        selected,
-    };
-    let mut parents = vec![none(t.get("funds-no-parent"), fields.parent.is_empty())];
-    parents.extend(
-        ordered
-            .iter()
-            .filter(|(line, _)| !below.contains(&line.id.0))
-            .map(|(line, depth)| FundChoice {
-                value: line.id.0.to_string(),
-                label: format!(
-                    "{}{} – {}",
-                    "\u{a0}\u{a0}".repeat(*depth),
-                    line.draft.fund.code.as_str(),
-                    line.draft.fund.name
-                ),
-                selected: fields.parent == line.id.0.to_string(),
-            }),
-    );
-    let mut branch_choices = vec![none(t.get("funds-any-branch"), fields.branch.is_empty())];
-    branch_choices.extend(branches.iter().map(|branch| FundChoice {
-        value: branch.id.0.to_string(),
-        label: branch.name.clone(),
-        selected: fields.branch == branch.id.0.to_string(),
-    }));
-    FundForm {
-        editing: editing.map(|(line, _)| (line.id.0, line.draft.fund.code.as_str().to_owned())),
-        code: fields.code.clone(),
-        name: fields.name.clone(),
-        parents,
-        branches: branch_choices,
-        allocated: fields.allocated.clone(),
-        warn_percent: fields.warn_percent.clone(),
-        warn_amount: fields.warn_amount.clone(),
-        notes: fields.notes.clone(),
-    }
 }
 
 /// What the page reads before drawing.
@@ -420,29 +223,53 @@ struct Stored {
     budget: BudgetLine,
     funds: Vec<FundLine>,
     branches: Vec<Named<BranchId>>,
+    /// Every staff account, to name owners.
+    every_staff: Vec<StaffName>,
+    /// The active ones, which the form offers.
+    active_staff: Vec<StaffName>,
 }
 
-/// Reads the budget, its funds and the branches; `Err` ends the request.
+/// Reads the budget, its funds, the branches and the staff; `Err` ends the request.
 async fn stored(state: &AppState, budgets: Arc<dyn Budgets>, id: i64) -> Result<Stored, Response> {
     let catalog = Arc::clone(&state.inner.opac.catalog);
+    let profiles = state.staff_profiles.clone();
     let read = tokio::task::spawn_blocking(move || {
         let budget = budgets.budgets()?.into_iter().find(|line| line.id.0 == id);
         let funds = match &budget {
             Some(line) => budgets.funds(line.id)?,
             None => Vec::new(),
         };
-        Ok::<_, BudgetsError>((budget, funds, catalog.codes()))
+        // Without the staff directory the form offers nobody to name.
+        let members = profiles.map(|profiles| profiles.members());
+        Ok::<_, BudgetsError>((budget, funds, catalog.codes(), members))
     })
     .await;
-    match read {
-        Ok(Ok((Some(budget), funds, Ok(codes)))) => Ok(Stored {
-            budget,
-            funds,
-            branches: codes.branches,
-        }),
-        Ok(Ok((None, ..))) => Err(StatusCode::NOT_FOUND.into_response()),
-        _ => Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
-    }
+    let (budget, funds, codes, members) = match read {
+        Ok(Ok((Some(budget), funds, Ok(codes), members))) => (budget, funds, codes, members),
+        Ok(Ok((None, ..))) => return Err(StatusCode::NOT_FOUND.into_response()),
+        _ => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    };
+    let members = match members {
+        Some(Ok(members)) => members,
+        None => Vec::new(),
+        Some(Err(_)) => return Err(StatusCode::SERVICE_UNAVAILABLE.into_response()),
+    };
+    let mut every_staff: Vec<(StaffName, bool)> = members
+        .into_iter()
+        .map(|member| ((member.id, member.login), member.active))
+        .collect();
+    every_staff.sort_by(|left, right| left.0.1.cmp(&right.0.1));
+    Ok(Stored {
+        budget,
+        funds,
+        branches: codes.branches,
+        active_staff: every_staff
+            .iter()
+            .filter(|(_, active)| *active)
+            .map(|(name, _)| name.clone())
+            .collect(),
+        every_staff: every_staff.into_iter().map(|(name, _)| name).collect(),
+    })
 }
 
 /// What the page shows besides the stored rows.
@@ -450,6 +277,28 @@ struct Shown {
     notices: Vec<Notice>,
     fields: Option<FundFields>,
     params: PageParams,
+}
+
+/// The desk select above the tree, for staff whom a fund's branch rule may concern:
+/// those who change funds without `all_funds`.
+fn desks(session: &ActiveSession, branches: &[Named<BranchId>], desk: &str) -> Vec<FundChoice> {
+    if session.identity.can(Permission::AllFunds) || !changes_funds(session) {
+        return Vec::new();
+    }
+    let mut choices = vec![FundChoice {
+        value: String::new(),
+        label: String::new(),
+        selected: desk.is_empty(),
+    }];
+    choices.extend(branches.iter().map(|branch| FundChoice {
+        value: branch.id.0.to_string(),
+        label: branch.name.clone(),
+        selected: desk == branch.id.0.to_string(),
+    }));
+    if choices.len() == 1 {
+        choices.clear();
+    }
+    choices
 }
 
 /// The page.
@@ -467,30 +316,45 @@ async fn page(
     let t = &state.inner.i18n;
     let ordered = tree_order(&stored.funds);
     let tree = tree_of(&stored.funds);
+    let desk = shown
+        .params
+        .unidade
+        .map(|desk| desk.to_string())
+        .unwrap_or_default();
     let fields = shown.fields.unwrap_or_else(|| {
         shown
             .params
             .editar
             .and_then(|fund| stored.funds.iter().find(|line| line.id.0 == fund))
             .map_or_else(
-                || FundFields::under(shown.params.sob),
-                |line| FundFields::of(t, line),
+                || FundFields::under(shown.params.sob, &desk),
+                |line| FundFields::of(t, line, &desk),
             )
     });
+    let mut desks = desks(session, &stored.branches, &fields.desk);
+    if let Some(first) = desks.first_mut() {
+        first.label = t.get("funds-desk-none");
+    }
     let editable = changes_funds(session) && !stored.budget.budget.locked;
+    let offered = Offered {
+        branches: &stored.branches,
+        staff: &stored.active_staff,
+    };
     let refusal = shown.notices.iter().any(|notice| notice.refused);
     let mut response = render(&StaffBudgetFunds {
         t,
         csrf: &session.csrf,
         notices: shown.notices,
         budget: head(t, &stored.budget, &tree),
-        rows: rows(t, &ordered, &tree, &stored.branches),
-        form: editable.then(|| form(t, &fields, &ordered, &stored.branches)),
+        rows: rows(t, &ordered, &tree, &stored),
+        form: editable.then(|| form(t, &fields, &ordered, &offered)),
         amount_hint: t.get_with(
             "funds-amount-hint",
             "example",
             &amount_field(t, crate::budgets::EXAMPLE),
         ),
+        desks: if editable { desks } else { Vec::new() },
+        desk: fields.desk.clone(),
     });
     if refusal && response.status() == StatusCode::OK {
         *response.status_mut() = StatusCode::UNPROCESSABLE_ENTITY;
@@ -498,11 +362,23 @@ async fn page(
     response
 }
 
-/// Query string of the page: the fund whose form opens, or the parent of a new one.
+/// Query string of the page: the fund whose form opens, the parent of a new one, and the
+/// branch the staff member works at.
 #[derive(Debug, Default, Deserialize)]
 pub(crate) struct PageParams {
     editar: Option<i64>,
     sob: Option<i64>,
+    unidade: Option<i64>,
+}
+
+impl PageParams {
+    /// The page after a change, at the same desk.
+    fn at(desk: &str) -> Self {
+        Self {
+            unidade: desk.parse().ok(),
+            ..Self::default()
+        }
+    }
 }
 
 /// `GET /equipe/aquisicao/orcamentos/{id}`.
@@ -566,24 +442,22 @@ pub(crate) async fn save(
     State(state): State<AppState>,
     headers: HeaderMap,
     Path(id): Path<i64>,
-    Form(fields): Form<FundFields>,
+    Form(pairs): Form<Vec<(String, String)>>,
 ) -> Response {
+    let Some(fields) = FundFields::posted(pairs) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     let (session, budgets) = match open_for_change(&state, &headers, &fields.csrf) {
         Ok(opened) => opened,
         Err(response) => return *response,
     };
-    let reader = Arc::clone(&budgets);
-    let Ok(Ok(funds)) = tokio::task::spawn_blocking(move || reader.funds(BudgetId(id))).await
-    else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
     let t = &state.inner.i18n;
     let refused_with = |notice: Notice, fields: FundFields| Shown {
         notices: vec![notice],
+        params: PageParams::at(&fields.desk),
         fields: Some(fields),
-        params: PageParams::default(),
     };
-    let command = match fields.command(decimal_mark(t), BudgetId(id), &funds) {
+    let command = match fields.command(decimal_mark(t), BudgetId(id)) {
         Ok(command) => command,
         Err(FieldProblem::Choice) => return StatusCode::BAD_REQUEST.into_response(),
         Err(problem) => {
@@ -597,7 +471,7 @@ pub(crate) async fn save(
             let shown = Shown {
                 notices: vec![notice],
                 fields: None,
-                params: PageParams::default(),
+                params: PageParams::at(&fields.desk),
             };
             page(&state, &session, budgets, id, shown).await
         }
@@ -612,6 +486,8 @@ pub(crate) async fn save(
 pub(crate) struct DeleteForm {
     csrf: String,
     id: i64,
+    #[serde(default)]
+    desk: String,
 }
 
 /// `POST /equipe/aquisicao/orcamentos/{id}/apagar`: deletes a fund without funds under it
@@ -626,9 +502,12 @@ pub(crate) async fn delete(
         Ok(opened) => opened,
         Err(response) => return *response,
     };
+    let Ok(desk) = chosen(&form.desk) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
     let command = BudgetCommand::DeleteFund {
         id: FundId(form.id),
-        desk: None,
+        desk: desk.map(BranchId),
     };
     match submit(&state, &session, &budgets, command).await {
         None => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -636,7 +515,7 @@ pub(crate) async fn delete(
             let shown = Shown {
                 notices: vec![notice],
                 fields: None,
-                params: PageParams::default(),
+                params: PageParams::at(&form.desk),
             };
             page(&state, &session, budgets, id, shown).await
         }
@@ -646,6 +525,8 @@ pub(crate) async fn delete(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use elzevir_app::budgets::FundDraft;
+    use elzevir_domain::acquisitions::fund::{Fund, FundAccess, FundCode};
 
     fn line(id: i64, code: &str, parent: Option<i64>) -> FundLine {
         FundLine {
@@ -670,7 +551,7 @@ mod tests {
 
     #[test]
     fn the_tree_reads_each_parent_before_its_funds() {
-        // Stored by code: A, A1, A2, B, B1.
+        // Stored by code: A, A1, A2, B, B1, B1a.
         let lines = [
             line(1, "A", None),
             line(4, "A1", Some(1)),
@@ -691,63 +572,15 @@ mod tests {
             ..FundFields::default()
         };
         let t = I18n::english().unwrap();
-        let offered: Vec<String> = form(&t, &fields, &ordered, &[])
+        let offered = Offered {
+            branches: &[],
+            staff: &[],
+        };
+        let parents: Vec<String> = form(&t, &fields, &ordered, &offered)
             .parents
             .into_iter()
             .map(|choice| choice.value)
             .collect();
-        assert_eq!(offered, ["", "1", "4", "5"]);
-    }
-
-    #[test]
-    fn editing_keeps_who_may_use_the_fund() {
-        let mut stored = line(7, "LIV", None);
-        stored.draft.owner = Some(elzevir_app::staff::StaffId(3));
-        let fields = FundFields {
-            editing: Some(7),
-            code: " LIV ".to_owned(),
-            name: "Livros".to_owned(),
-            allocated: "1.000,5".to_owned(),
-            warn_percent: "90".to_owned(),
-            ..FundFields::default()
-        };
-        let Ok(BudgetCommand::EditFund { id, draft, desk }) =
-            fields.command(DecimalMark::Comma, BudgetId(1), &[stored])
-        else {
-            panic!("expected an edit")
-        };
-        assert_eq!((id, desk), (FundId(7), None));
-        assert_eq!(draft.fund.access, FundAccess::Owner);
-        assert_eq!(draft.owner, Some(elzevir_app::staff::StaffId(3)));
-        assert_eq!(draft.fund.allocated.millionths(), 1_000_500_000);
-        assert_eq!(
-            draft.fund.warn_percent.map(Percent::hundredths),
-            Some(9_000)
-        );
-        let bad = FundFields {
-            parent: "x".to_owned(),
-            ..fields.clone()
-        };
-        assert_eq!(
-            bad.command(DecimalMark::Comma, BudgetId(1), &[]),
-            Err(FieldProblem::Choice)
-        );
-        let code = FundFields {
-            code: " ".to_owned(),
-            ..fields
-        };
-        assert_eq!(
-            code.command(DecimalMark::Comma, BudgetId(1), &[]),
-            Err(FieldProblem::Code)
-        );
-    }
-
-    #[test]
-    fn percentages_show_as_typed() {
-        let t = I18n::portuguese().unwrap();
-        let shown = |hundredths| percent_field(&t, Percent::from_hundredths(hundredths).unwrap());
-        assert_eq!(shown(9_000), "90");
-        assert_eq!(shown(1_250), "12,5");
-        assert_eq!(shown(5), "0,05");
+        assert_eq!(parents, ["", "1", "4", "5"]);
     }
 }
