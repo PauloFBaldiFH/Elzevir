@@ -72,10 +72,16 @@
     <details class="facet-menu saved-lists">
       <summary>{% if let Some(name) = strip.saved_current() %}{{ name }}{% else %}{{ t.get("saved-list-menu") }}{% endif %}</summary>
       <ul class="facet-options">
+        <li class="facet-options-head">{{ t.get("saved-list-part") }}</li>
         {% for list in strip.saved %}
         <li>{% if list.current %}<strong>{{ list.name }}</strong>{% else %}<a href="{{ list.url }}">{{ list.name }}</a>{% endif %} <span class="facet-count">{{ list.families }}</span></li>
         {% endfor %}
         {% if strip.saved.is_empty() %}<li class="muted">{{ t.get("saved-list-none") }}</li>{% endif %}
+        <li class="facet-options-head">{{ t.get("saved-search-part") }}</li>
+        {% for search in strip.searches %}
+        <li class="saved-search">{% if search.current %}<strong>{{ search.name }}</strong>{% else %}<a href="{{ search.url }}">{{ search.name }}</a>{% endif %}</li>
+        {% endfor %}
+        {% if strip.searches.is_empty() %}<li class="muted">{{ t.get("saved-search-none") }}</li>{% endif %}
       </ul>
     </details>
     {% if let Some(list) = strip.deletable %}<button type="button" class="saved-list-delete" data-list="{{ list }}" data-confirm="{{ t.get("saved-list-delete-confirm") }}">{{ t.get("saved-list-delete") }}</button>{% endif %}

@@ -55,7 +55,7 @@ mod staff_serials;
 mod staff_transfers;
 
 pub use advanced_panel::{
-    AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow,
+    AdvancedPanel, KeptFilter, PanelChoice, PanelGroup, PanelOption, PanelRow, PanelSaving,
 };
 pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
@@ -92,7 +92,8 @@ pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
     FacetMenu, FacetOption, FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine,
-    SavedListLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill, WorkLine, WorkListLink,
+    SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill,
+    WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,

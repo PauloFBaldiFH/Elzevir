@@ -93,6 +93,7 @@ pub mod rdf;
 pub mod registries;
 pub mod reports;
 pub mod repository;
+pub mod saved_searches;
 pub mod search;
 pub mod self_check;
 pub mod self_registration;

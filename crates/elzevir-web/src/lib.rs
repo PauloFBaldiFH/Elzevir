@@ -96,6 +96,7 @@ mod report_studio;
 mod reports;
 mod repository;
 mod repository_staff;
+mod saved_searches;
 mod security;
 mod serials;
 mod session;
@@ -714,6 +715,7 @@ pub fn router(state: AppState) -> Router {
         )
         .route("/equipe/acervo/lote/exemplares", post(batch::change_items))
         .route("/equipe/acervo/listas", post(batch::change_list))
+        .route(saved_searches::SAVED_SEARCHES, post(saved_searches::change))
         .merge(suggesting::routes())
         .merge(detail_lines::routes())
         .route("/equipe/acervo/isbn", get(editing::check_isbn_field))

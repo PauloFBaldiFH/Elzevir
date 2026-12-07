@@ -101,7 +101,9 @@ pub(crate) fn with_saved(
         })
         .collect();
     strip.deletable = match current {
-        Some(WorkList::Saved(list)) if can_catalogue && strip.saved_current().is_some() => {
+        Some(WorkList::Saved(list))
+            if can_catalogue && strip.saved.iter().any(|list| list.current) =>
+        {
             Some(list.0)
         }
         _ => None,

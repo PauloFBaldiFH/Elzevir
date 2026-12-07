@@ -138,6 +138,7 @@ pub mod repository;
 mod restrictions;
 mod returns;
 mod saved_lists;
+mod saved_searches;
 mod schema;
 mod self_check;
 mod staff_accounts;

@@ -157,7 +157,7 @@ fn as_before(path: &Path, edited: bool) {
                WHERE s.uncontrolled = 1 OR t.code = 'local');
              DROP INDEX subjects_identity;
              DELETE FROM subjects WHERE uncontrolled = 1;
-             DROP TABLE notice_suggestions;
+             DROP TABLE notice_suggestions; DROP TABLE saved_searches;
              DROP TABLE serial_issues; DROP TABLE subscription_irregular;
              DROP TABLE subscriptions;
              ALTER TABLE subjects DROP COLUMN uncontrolled;
