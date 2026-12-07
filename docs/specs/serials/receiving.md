@@ -2,7 +2,7 @@
 
 > Status: task 10.3 ([doc 03](../../architecture/03-reconstruction-strategy.md), Phase 10), approved by Paulo on 2026-12-06 (PR #536). Koha 26.05.05: `C4::Serials::ModSerialStatus`, `_handle_seqno`, `NewIssue`, `DelIssue`, `AddItem2Serial`, `GetPreviousSerialid`, `GetNextExpected`, `serials/serials-edit.pl` (with its template's status list and Item prefill), `serials/serials-collection.pl` (`cud-gennext`, `cud-delete_confirmed`), `t/Serials/ModSerialStatus.t`, `t/db_dependent/Serials.t`, and the `serial`, `serialitems` and `subscriptionhistory` tables.
 >
-> Delivered in parts: 10.3a the rules (items 1 to 21, in `elzevir-domain`), 10.3b storage and the commands (b1 changing and adding issues, b2 deleting and generating them), 10.3c the staff screens, 10.3d the Items an arrived issue adds, and 10.3e the Koha switch of issues, their Items and the received and missing lists, with the oracle proof of a year of receiving.
+> Delivered in parts: 10.3a the rules (items 1 to 21, in `elzevir-domain`), 10.3b storage and the commands (b1 changing and adding issues, b2 deleting and generating them), 10.3c the staff screens (items 26 to 30), 10.3d the Items an arrived issue adds, and 10.3e the Koha switch of issues, their Items and the received and missing lists, with the oracle proof of a year of receiving.
 
 A subscription's issues are the numbers it expects, receives or misses. Each subscription has at most one **expected** issue ([subscriptions](subscriptions.md), item 13); receiving changes the state of issues, and when the expected one leaves that state, the next one is predicted ([prediction](prediction.md), item 12). Issues belong to the subscription, a record of the library, as Koha's `serial` rows do; an issue that adds Items gives them its numbering as `bf:enumerationAndChronology` (10.3d), which is how the catalog describes it.
 
@@ -99,7 +99,15 @@ A subscription's issues are the numbers it expects, receives or misses. Each sub
 24. The switch brings `serial` (each issue with its state, dates, texts, note and counters, by its Koha number in `koha_keys`), `serialitems` (the link from an issue to its Items, by `itemnumber`) and the received and missing lists of `subscriptionhistory`. A subscription's expected issue comes with it, so the switched subscription predicts from where Koha stood. Routing notes come with task 10.7.
 25. A recorded oracle scenario of a year of receiving (arrived, late, missing with each reason, not issued, skipped, unexpected and deleted issues) leaves the same issues, numbers, dates and received and missing lists as Koha, and each arrived issue's Items carry its numbering and export to `952 $h` as Koha's do.
 
-## 11. Out of scope
+## 11. Screens (10.3c)
+
+26. Staff who may see subscriptions see their issues; the receive issues permission alone also lets staff see them, as Koha's `receive_serials` opens the serials module.
+27. A subscription's page shows its **latest issues** (three, as Koha's `StaffSerialIssueDisplayCount` default), the received and missing lists, and a link to the **list of issues**; for staff who may receive, a "Receive" button opens the receiving form on the expected and late issues (Koha: `serials-edit.pl?serstatus=1,3`).
+28. The list of issues (`/equipe/periodicos/assinaturas/{id}/fasciculos`, Koha: `serials-collection.pl`) shows every issue, newest first (by published date, then planned date, an issue without either first), with its number as item 16 reads it, its planned and published dates, its "published on" text, its state and its note, and the two lists in full. Each state reads in the interface's language with its own colour, so that expected, arrived, late and missing issues stand apart at a glance. For staff who may receive, and unless the subscription is closed (item 17), each issue has a tick box, and the list offers "Receive or change the ticked issues", "Delete the ticked issues" (with a confirmation that names them) and "Generate next" (late, or a count of arrived issues, with the skipped issues and "planned today" of item 15).
+29. The receiving form (`/equipe/periodicos/assinaturas/{id}/receber`) shows one block per issue, in the order of the list, each with its number (prefilled as item 16 reads it, so that it is stored as shown), planned and published dates, "published on" text, note and state (only the states item 3 offers), and one line for an issue the subscription did not expect, left out when its number is empty. One field, skip issues, applies to the whole change. A refused change shows every reason at its issue and keeps what staff typed; nothing is written (item 5).
+30. Changes, deletions and "generate next" return to the list of issues with a line that says what happened (how many issues changed, deleted or generated).
+
+## 12. Out of scope
 
 - Late marking, claims and the vendor (task 10.4); the history screen, the manual history (Koha: `manualhistory`) and the issues shown in the OPAC (task 10.5); renewal, closing and stopping (task 10.6); routing lists and routing notes (task 10.7).
 - Koha's alert to subscribed patrons when an issue arrives (`letter`), which the 10.0 count found unused.

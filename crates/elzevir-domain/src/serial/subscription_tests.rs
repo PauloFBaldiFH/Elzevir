@@ -296,6 +296,55 @@ fn an_irregular_frequency_previews_numbers_without_dates() {
     );
 }
 
+#[test]
+fn a_preview_from_the_expected_issue_continues_the_first_one() {
+    let number = FactoryPattern::Number.pattern();
+    let mut typed = form(Some((LengthUnit::Issues, 5)));
+    typed.irregular = [4].into();
+    let terms = typed.check(monthly()).unwrap();
+    let whole = terms.preview(monthly(), &number);
+    let third = ExpectedIssue {
+        date: IssueDate {
+            published: date(2027, 3, 15),
+            in_unit: Count::ONE,
+        },
+        values: [3, 0, 0],
+        inner: [0, 0, 0],
+    };
+    let rest = terms.preview_from(monthly(), &number, third, PreviewStart::Dated(3));
+    assert_eq!(rest, whole[2..], "positions, numbers and marks carry on");
+    assert_eq!(
+        terms.preview_from(
+            monthly(),
+            &number,
+            terms.first_expected(),
+            PreviewStart::Dated(1)
+        ),
+        whole
+    );
+    let past = ExpectedIssue {
+        date: IssueDate {
+            published: date(2027, 6, 15),
+            in_unit: Count::ONE,
+        },
+        values: [6, 0, 0],
+        inner: [0, 0, 0],
+    };
+    assert!(
+        terms
+            .preview_from(monthly(), &number, past, PreviewStart::Dated(6))
+            .is_empty(),
+        "a length in issues counts the issues passed"
+    );
+    let irregular = FrequencyRule::Irregular;
+    let undated = form(Some((LengthUnit::Issues, 4)))
+        .check(irregular)
+        .unwrap();
+    let rest = undated.preview_from(irregular, &number, third, PreviewStart::Undated(3));
+    assert_eq!(dates(&rest), ["-", "-"]);
+    assert_eq!(rest.iter().map(|p| p.values[0]).collect::<Vec<_>>(), [3, 4]);
+}
+
 /// The recording of `tools/koha-parity/serials_preview.py`.
 const ORACLE: &str = include_str!("../../tests/data/koha-preview-oracle.tsv");
 

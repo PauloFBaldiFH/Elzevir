@@ -158,6 +158,16 @@ pub struct Terms {
     pub staff_note: Option<String>,
 }
 
+/// Where a preview starts: the position of its first issue, and whether that issue is
+/// dated (an irregular frequency's later issues are not).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PreviewStart {
+    /// A dated issue at this position, 1 for the first.
+    Dated(i64),
+    /// An undated issue at this position.
+    Undated(i64),
+}
+
 /// One issue of a preview (item 8).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PreviewIssue {
@@ -341,17 +351,39 @@ impl Terms {
     /// Koha: `serials/showpredictionpattern.pl`
     #[must_use]
     pub fn preview(&self, rule: FrequencyRule, pattern: &NumberingPattern) -> Vec<PreviewIssue> {
+        self.preview_from(rule, pattern, self.first_expected(), PreviewStart::Dated(1))
+    }
+
+    /// The issues still to come from `from`, the expected issue, on (item 24.3 of the
+    /// subscriptions spec): the preview of [`Terms::preview`] continued from where the
+    /// counters stand, with the same marks and ends. A length in issues counts the issues
+    /// already passed.
+    #[must_use]
+    pub fn preview_from(
+        &self,
+        rule: FrequencyRule,
+        pattern: &NumberingPattern,
+        from: ExpectedIssue,
+        start: PreviewStart,
+    ) -> Vec<PreviewIssue> {
         // Koha's preview predicts as if no position were irregular, and marks them.
         let plain = Schedule {
             irregular: BTreeSet::new(),
             skip_numbers: false,
             ..self.schedule(rule)
         };
-        let limit = self.preview_limit();
-        let mut issue = self.first_expected();
-        let mut published = Some(issue.date.published);
-        let mut previews = vec![self.preview_issue(1, published, issue.values)];
-        for position in 2.. {
+        let (first, dated) = match start {
+            PreviewStart::Dated(position) => (position, true),
+            PreviewStart::Undated(position) => (position, false),
+        };
+        let limit = self.preview_limit(first);
+        let mut issue = from;
+        let mut published = dated.then_some(issue.date.published);
+        if limit == 0 || (first > 1 && published.is_some_and(|date| self.preview_ends(date))) {
+            return Vec::new();
+        }
+        let mut previews = vec![self.preview_issue(first, published, issue.values)];
+        for position in first.saturating_add(1).. {
             if previews.len() >= limit {
                 break;
             }
@@ -375,10 +407,13 @@ impl Terms {
         previews
     }
 
-    /// How many issues a preview shows at most (item 10).
-    fn preview_limit(&self) -> usize {
+    /// How many issues a preview starting at position `first` shows at most (item 10).
+    fn preview_limit(&self, first: i64) -> usize {
         match (self.length, self.typed_end) {
-            (Some(Length::Issues(issues)), _) => usize::from(issues.get()).min(MAX_PREVIEW),
+            (Some(Length::Issues(issues)), _) => {
+                let left = i64::from(issues.get()).saturating_sub(first.saturating_sub(1));
+                usize::try_from(left).unwrap_or(0).min(MAX_PREVIEW)
+            }
             (None, None) => DEFAULT_PREVIEW,
             _ => MAX_PREVIEW,
         }

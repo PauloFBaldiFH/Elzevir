@@ -1,0 +1,364 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//! A subscription's issues on its page and on the list of issues, through the running
+//! server (docs/specs/serials/receiving.md, items 26 to 28).
+#![expect(
+    clippy::unwrap_used,
+    clippy::panic,
+    reason = "integration helpers fail the test on error"
+)]
+
+use std::collections::BTreeSet;
+use std::io::{Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::num::NonZeroU16;
+use std::path::Path;
+use std::process::{Child, Command};
+use std::time::{Duration, Instant};
+
+use elzevir_app::catalog::{CatalogCommand, CatalogOutput, WorkChange};
+use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::creating::new_record;
+use elzevir_app::serial_issues::{IssueAction, IssueChange, IssueCommand, SerialIssues};
+use elzevir_app::serials::{FrequencyId, PatternId};
+use elzevir_app::staff::{Permission, StaffId, hash_password};
+use elzevir_app::subscriptions::{
+    SubscriptionCommand, SubscriptionDraft, SubscriptionId, Subscriptions,
+};
+use elzevir_domain::catalog::{BranchId, InstanceId};
+use elzevir_domain::serial::prediction::Length;
+use elzevir_domain::serial::receiving::{IssueEdit, IssueState, Missing};
+use elzevir_domain::serial::subscription::Terms;
+use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
+use jiff::civil::date;
+
+struct Server(Child);
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        drop(self.0.kill());
+        drop(self.0.wait());
+    }
+}
+
+fn start(data: &Path) -> (Server, SocketAddr) {
+    let path = data.join("output.log");
+    let output = std::fs::File::create(&path).unwrap();
+    let mut server = Server(
+        Command::new(env!("CARGO_BIN_EXE_elzevir"))
+            .args(["serve", "--data-dir"])
+            .arg(data)
+            .args(["--listen", "127.0.0.1:0"])
+            .stdout(output.try_clone().unwrap())
+            .stderr(output)
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        let output = std::fs::read_to_string(&path).unwrap();
+        if let Some(address) = output
+            .lines()
+            .find_map(|line| line.strip_prefix("elzevir: listening on http://"))
+        {
+            return (server, address.parse().unwrap());
+        }
+        assert!(server.0.try_wait().unwrap().is_none(), "{output}");
+        assert!(Instant::now() < deadline, "{output}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+fn request(address: SocketAddr, method: &str, path: &str, headers: &str, body: &str) -> String {
+    let mut stream = TcpStream::connect_timeout(&address, Duration::from_secs(5)).unwrap();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    write!(
+        stream,
+        "{method} {path} HTTP/1.0\r\nHost: localhost\r\n{headers}Content-Length: {}\r\n\r\n{body}",
+        body.len(),
+    )
+    .unwrap();
+    let mut response = String::new();
+    stream.read_to_string(&mut response).unwrap();
+    response
+}
+
+fn csrf(page: &str) -> String {
+    page.split_once("name=\"csrf\" value=\"")
+        .unwrap()
+        .1
+        .split_once('"')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn cookie(response: &str, name: &str) -> String {
+    let line = response
+        .lines()
+        .find(|line| {
+            line.to_ascii_lowercase()
+                .starts_with(&format!("set-cookie: {name}="))
+        })
+        .unwrap();
+    line.split_once(": ")
+        .unwrap()
+        .1
+        .split_once(';')
+        .unwrap()
+        .0
+        .to_owned()
+}
+
+fn assert_status(response: &str, expected: u16) {
+    assert!(
+        response.starts_with(&format!("HTTP/1.0 {expected} ")),
+        "{response}"
+    );
+}
+
+/// Signs in and returns the `Cookie:` header line of the session.
+fn sign_in(address: SocketAddr, login: &str) -> String {
+    let page = request(address, "GET", "/equipe/login", "", "");
+    let login_cookie = cookie(&page, "elzevir_login_csrf");
+    let headers =
+        format!("Cookie: {login_cookie}\r\nContent-Type: application/x-www-form-urlencoded\r\n");
+    let signed = request(
+        address,
+        "POST",
+        "/equipe/login",
+        &headers,
+        &format!(
+            "login={login}&password=synthetic-password&csrf={}",
+            csrf(&page)
+        ),
+    );
+    assert_status(&signed, 303);
+    format!("Cookie: {}\r\n", cookie(&signed, "elzevir_session"))
+}
+
+fn get(address: SocketAddr, session: &str, path: &str) -> String {
+    request(address, "GET", path, session, "")
+}
+
+fn submit(store: &ElzevirStore, command: WriteCommand) -> WriteOutput {
+    store.submit(command).unwrap().wait().unwrap()
+}
+
+fn staff(store: &ElzevirStore, login: &str, permission: Permission) -> StaffId {
+    let created = submit(
+        store,
+        WriteCommand::Staff(StaffCommand::Create {
+            login: login.to_owned(),
+            password_hash: hash_password("synthetic-password").unwrap(),
+            permissions: [Permission::StaffInterface, permission].into(),
+        }),
+    );
+    let WriteOutput::StaffCreated(id) = created else {
+        panic!("expected a staff account, got {created:?}")
+    };
+    id
+}
+
+/// A monthly subscription of a fictional journal, numbered from 7.
+fn subscribe(store: &ElzevirStore, actor: StaffId) -> SubscriptionId {
+    let record = new_record(
+        vec![WorkChange::Title("Revista Fictícia de Letras".to_owned())],
+        Vec::new(),
+    )
+    .unwrap();
+    let instance: InstanceId = match submit(
+        store,
+        WriteCommand::Catalog(CatalogCommand::AddRecord(Box::new(record))),
+    ) {
+        WriteOutput::Catalog(CatalogOutput::Record { instance, .. }) => instance,
+        other => panic!("a new record answers with its Instance, got {other:?}"),
+    };
+    let first = date(2026, 1, 15);
+    let draft = SubscriptionDraft {
+        instance,
+        branch: BranchId(1),
+        sublocation: None,
+        collection: None,
+        adds_items: false,
+        frequency: FrequencyId(7),
+        pattern: PatternId(1),
+        language: None,
+        terms: Terms {
+            first_issue: first,
+            start: first,
+            length: Some(Length::Issues(NonZeroU16::new(12).unwrap())),
+            typed_end: None,
+            grace_days: 0,
+            irregular: BTreeSet::new(),
+            skip_numbers: false,
+            values: [7, 0, 0],
+            inner: [0, 0, 0],
+            call_number: None,
+            note: None,
+            staff_note: None,
+        },
+    };
+    let command = SubscriptionCommand::Create {
+        draft: Box::new(draft),
+    };
+    match Subscriptions::change(store, actor, command).unwrap() {
+        elzevir_app::subscriptions::SubscriptionOutput::Saved { id, .. } => id,
+        other => panic!("expected a saved subscription, got {other:?}"),
+    }
+}
+
+/// Gives the expected issue `state`, numbered `number`, published on its planned date.
+fn settle(
+    store: &ElzevirStore,
+    actor: StaffId,
+    id: SubscriptionId,
+    number: &str,
+    state: IssueState,
+) {
+    let expected = store
+        .issues(id)
+        .unwrap()
+        .into_iter()
+        .find(|issue| issue.state == IssueState::Expected)
+        .unwrap();
+    let mut edit = IssueEdit {
+        number: number.to_owned(),
+        planned: expected.planned,
+        published: expected.planned,
+        published_on: None,
+        note: None,
+        state,
+    };
+    if state == IssueState::Arrived && number == "No. 9" {
+        edit.note = Some("Capa rasgada".to_owned());
+        edit.published_on = Some("março de 2026".to_owned());
+    }
+    let command = IssueCommand::Change {
+        subscription: id,
+        changes: vec![IssueChange {
+            issue: expected.id,
+            row_version: expected.row_version,
+            action: IssueAction::Edit(edit),
+        }],
+        skipped: 0,
+        carry_notes: false,
+    };
+    SerialIssues::change(store, actor, command).unwrap();
+}
+
+/// Staff who receive issues only, staff who only edit subscriptions, desk staff, and one
+/// subscription with three arrived issues, one missing and one expected.
+fn library(data: &Path) -> SubscriptionId {
+    let store = ElzevirStore::open(
+        &data.join("elzevir.db"),
+        &StoreConfig::default(),
+        ElzevirHandler,
+    )
+    .unwrap();
+    let receiver = staff(&store, "recebe", Permission::ReceiveIssues);
+    let editor = staff(&store, "editor", Permission::CreateSubscriptions);
+    staff(&store, "balcao", Permission::Circulation);
+    rusqlite::Connection::open(data.join("elzevir.db"))
+        .unwrap()
+        .execute(
+            "INSERT INTO branches (id, name) VALUES (1, 'Central') ON CONFLICT (id) DO NOTHING",
+            [],
+        )
+        .unwrap();
+    let id = subscribe(&store, editor);
+    settle(&store, receiver, id, "No. 7", IssueState::Arrived);
+    settle(
+        &store,
+        receiver,
+        id,
+        "No. 8",
+        IssueState::Missing(Missing::Lost),
+    );
+    settle(&store, receiver, id, "No. 9", IssueState::Arrived);
+    settle(&store, receiver, id, "No. 10", IssueState::Arrived);
+    store.shutdown().unwrap();
+    id
+}
+
+#[test]
+fn the_subscription_page_shows_the_latest_issues_and_links_to_all_of_them() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "recebe");
+    let page = get(
+        address,
+        &session,
+        &format!("/equipe/periodicos/assinaturas/{}", id.0),
+    );
+    assert_status(&page, 200);
+    let latest = page.split_once("Latest issues").unwrap().1;
+    let table = latest.split_once("</table>").unwrap().0;
+    // Newest first: the expected issue (No. 11, as the pattern reads it), then 10 and 9.
+    let order: Vec<_> = ["No. 11", "No. 10", "No. 9", "No. 8"]
+        .iter()
+        .map(|number| table.find(&format!(">{number}<")))
+        .collect();
+    assert!(order[0].unwrap() < order[1].unwrap() && order[1].unwrap() < order[2].unwrap());
+    assert_eq!(order[3], None, "only three issues: {table}");
+    assert!(latest.contains("No. 7; No. 9; No. 10"), "{latest}");
+    assert!(latest.contains("<dd>No. 8</dd>"), "{latest}");
+    assert!(latest.contains("See all 5 issues"), "{latest}");
+    assert!(latest.contains(&format!(
+        "href=\"/equipe/periodicos/assinaturas/{}/fasciculos\"",
+        id.0
+    )));
+    // The preview carries on from the expected issue: position 5, No. 11, and the eight
+    // issues the twelve-issue length leaves.
+    let preview = page.split_once("Issue preview").unwrap().1;
+    let preview = preview.split_once("</table>").unwrap().0;
+    assert!(preview.contains("From the expected issue on"), "{preview}");
+    let first_row = preview.split_once("<tbody>").unwrap().1;
+    let first_row = first_row.split_once("</tr>").unwrap().0;
+    assert!(first_row.contains("<td>5</td>"), "{first_row}");
+    assert!(first_row.contains("No. 11"), "{first_row}");
+    assert!(!preview.contains(">No. 7<"), "{preview}");
+    assert_eq!(preview.matches("<tr").count(), 1 + 8, "{preview}");
+}
+
+#[test]
+fn the_list_of_issues_shows_every_issue_with_its_state() {
+    let data = tempfile::tempdir().unwrap();
+    let id = library(data.path());
+    let (_server, address) = start(data.path());
+    let path = format!("/equipe/periodicos/assinaturas/{}/fasciculos", id.0);
+    let session = sign_in(address, "editor");
+    let page = get(address, &session, &path);
+    assert_status(&page, 200);
+    assert!(
+        page.contains("Issues of Revista Fictícia de Letras"),
+        "{page}"
+    );
+    assert!(page.contains("5 issues"), "{page}");
+    for (number, state) in [
+        ("No. 11", "Expected"),
+        ("No. 10", "Arrived"),
+        ("No. 8", "Missing: lost"),
+        ("No. 7", "Arrived"),
+    ] {
+        let table = page.split_once("Every issue, newest first").unwrap().1;
+        let row = table.split_once(&format!(">{number}<")).unwrap().1;
+        let row = row.split_once("</tr>").unwrap().0;
+        assert!(row.contains(state), "{number}: {row}");
+    }
+    assert!(page.contains("Capa rasgada"), "{page}");
+    assert!(page.contains("março de 2026"), "{page}");
+    assert!(!page.contains("no more are received"), "{page}");
+    let desk = sign_in(address, "balcao");
+    assert_status(&get(address, &desk, &path), 403);
+    assert_status(
+        &get(
+            address,
+            &session,
+            "/equipe/periodicos/assinaturas/99/fasciculos",
+        ),
+        404,
+    );
+}

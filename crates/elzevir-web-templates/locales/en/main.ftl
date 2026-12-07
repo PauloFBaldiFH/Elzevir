@@ -3474,11 +3474,50 @@ subscription-page-notes = Notes
 subscription-page-note = Note in the public catalog
 subscription-page-staff-note = Staff note
 subscription-page-preview = Issue preview
-subscription-page-preview-intro = From the first issue on, as the subscription predicts them.
+subscription-page-preview-intro = From the expected issue on, as the subscription predicts them.
+subscription-page-preview-none = No issue is expected.
 subscription-page-position = Position
 subscription-page-number = Number
 subscription-page-date = Date
 subscription-page-irregular-mark = Does not come out
+issue-state-expected = Expected
+issue-state-arrived = Arrived
+issue-state-circulating = Circulating
+issue-state-out_for_binding = Out for binding
+issue-state-bound = Bound
+issue-state-late = Late
+issue-state-missing = Missing
+issue-state-missing_never_received = Missing: never received
+issue-state-missing_sold_out = Missing: sold out
+issue-state-missing_damaged = Missing: damaged
+issue-state-missing_lost = Missing: lost
+issue-state-not_issued = Not issued
+issue-state-claimed = Claimed
+issue-state-stopped = Stopped
+subscription-page-issues = Latest issues
+subscription-page-all-issues = { $count ->
+    [one] See the { $count } issue
+   *[other] See all { $count } issues
+}
+subscription-issues-title = Issues of { $title }
+subscription-issues-back = Back to the subscription
+subscription-issues-count = { $count ->
+    [one] { $count } issue
+   *[other] { $count } issues
+}
+subscription-issues-closed = This subscription is closed: its issues are kept, but no more are received.
+subscription-issues-history = Received and missing
+subscription-issues-received = Received
+subscription-issues-missing = Missing
+subscription-issues-none-listed = None yet
+subscription-issues-not-issued = Not issued: { $number }
+subscription-issues-all = Every issue, newest first
+subscription-issues-empty = No issues yet.
+subscription-issues-number = Number
+subscription-issues-state = State
+subscription-issues-planned = Planned for
+subscription-issues-published = Published on
+subscription-issues-note = Note
 subscription-page-more = { $count ->
     [one] And { $count } more issue.
    *[other] And { $count } more issues.

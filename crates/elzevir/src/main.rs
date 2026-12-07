@@ -811,7 +811,7 @@ fn web_app(
     .with_covers(Arc::clone(store) as _)
     .with_appearance(Arc::clone(store) as _)
     .with_serial_settings(Arc::clone(store) as _)
-    .with_subscriptions(Arc::clone(store) as _, subscriptions)
+    .with_subscriptions(Arc::clone(store), subscriptions)
     .with_staff_profiles(Arc::clone(store) as _)
     .with_pending(Arc::clone(store) as _)
     .with_patron_accounts(Arc::clone(store) as _)

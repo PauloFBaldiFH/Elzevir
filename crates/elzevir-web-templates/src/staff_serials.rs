@@ -312,4 +312,57 @@ pub struct StaffSubscription<'a> {
     pub issues: Vec<SubscriptionIssue>,
     /// How many more issues the preview has, in words, if any.
     pub more: Option<String>,
+    /// The latest issues (receiving.md, item 27).
+    pub latest: Vec<IssueRow>,
+    /// The list of issues' address.
+    pub issues_url: String,
+    /// The link to the list of issues, with how many there are.
+    pub all_issues: String,
+    /// The received list, or the words for none.
+    pub received: String,
+    /// The missing list, or the words for none.
+    pub missing: String,
+}
+
+/// An issue of a subscription (receiving.md, item 28).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IssueRow {
+    /// Which issue.
+    pub id: i64,
+    /// Its number, as typed or as the pattern reads it.
+    pub number: String,
+    /// Its planned date, or the words for none.
+    pub planned: String,
+    /// Its published date, or the words for none.
+    pub published: String,
+    /// Its "published on" text, empty for none.
+    pub published_on: String,
+    /// Its state, in words.
+    pub state: String,
+    /// The state's chip class.
+    pub state_class: &'static str,
+    /// Its note, empty for none.
+    pub note: String,
+}
+
+/// A subscription's list of issues (receiving.md, item 28).
+#[derive(Template)]
+#[template(path = "staff_subscription_issues.html")]
+pub struct StaffSubscriptionIssues<'a> {
+    /// Interface text.
+    pub t: &'a I18n,
+    /// Its Instance's title.
+    pub title: String,
+    /// The subscription's page.
+    pub subscription_url: String,
+    /// How many issues there are, in words.
+    pub count: String,
+    /// Whether the subscription is closed (item 17).
+    pub closed: bool,
+    /// The received list, or the words for none.
+    pub received: String,
+    /// The missing list, or the words for none.
+    pub missing: String,
+    /// Every issue, newest first.
+    pub rows: Vec<IssueRow>,
 }
