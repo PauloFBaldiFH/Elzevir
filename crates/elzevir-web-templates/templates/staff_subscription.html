@@ -7,6 +7,7 @@
 <p class="contents-back"><a href="/equipe/periodicos/assinaturas">{{ t.get("subscription-page-back") }}</a></p>
 <header class="subscription-head">
   <h1>{{ title }}</h1>
+  {% if let Some(url) = edit_url %}<p class="subscription-actions"><a class="tool-btn" href="{{ url }}">{{ t.get("subscription-page-edit") }}</a></p>{% endif %}
   <p class="subscription-head-tags">{% if !issn.is_empty() %}<span>ISSN {{ issn }}</span>{% endif %}<span class="contents-status {{ state_class }}">{{ state }}</span></p>
 </header>
 <section class="subscription-expected" aria-labelledby="subscription-expected-title">

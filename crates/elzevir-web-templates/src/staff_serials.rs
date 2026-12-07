@@ -230,6 +230,8 @@ pub struct SubscriptionLink {
 pub struct StaffSubscriptions<'a> {
     /// Interface texts.
     pub t: &'a I18n,
+    /// The address of a new subscription, for staff who may create one.
+    pub new_url: Option<String>,
     /// The state tabs.
     pub tabs: Vec<SubscriptionLink>,
     /// The state of the tab shown, sent back with the search; empty for every state.
@@ -278,6 +280,8 @@ pub struct SubscriptionIssue {
 pub struct StaffSubscription<'a> {
     /// Interface text.
     pub t: &'a I18n,
+    /// The edit form's address, for staff who may edit.
+    pub edit_url: Option<String>,
     /// Its Instance's title.
     pub title: String,
     /// Its Instance's ISSNs, joined.

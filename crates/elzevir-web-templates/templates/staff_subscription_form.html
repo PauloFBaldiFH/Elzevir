@@ -1,0 +1,129 @@
+{# A new or a stored serial subscription (docs/specs/serials/subscriptions.md, item 23). #}
+{% extends "staff_base.html" %}
+{% block scope %}{% endblock %}
+{% block title %}{{ t.get(heading_key) }}{% endblock %}
+{% block content %}
+<div class="contents-admin content-form subscription-form">
+<p class="contents-back"><a href="{{ cancel }}">{{ t.get("subscription-form-back") }}</a></p>
+<h1>{{ t.get(heading_key) }}</h1>
+<p class="subscription-form-title"><strong>{{ instance.title }}</strong>{% if !instance.issn.is_empty() %} <span class="muted">ISSN {{ instance.issn }}</span>{% endif %}{% if let Some(url) = change_instance %} <a href="{{ url }}">{{ t.get("subscription-form-change-title") }}</a>{% endif %}</p>
+{% for message in refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endfor %}
+<form method="post" action="{{ action }}" id="subscription-form" novalidate>
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  <input type="hidden" name="row_version" value="{{ row_version }}">
+  <input type="hidden" name="instance" value="{{ instance.id }}">
+  <input type="hidden" name="counters_for" value="{{ counters_for }}">
+  {% for position in irregular %}<input type="hidden" name="irregular" value="{{ position }}">{% endfor %}
+  {% if skip_numbers %}<input type="hidden" name="skip_numbers" value="1">{% endif %}
+  <fieldset class="subscription-step">
+    <legend>{{ t.get("subscription-form-step-delivery") }}</legend>
+    <div class="subscription-fields">
+      <div class="subscription-field">
+        <label for="sub-branch">{{ t.get("subscription-page-branch") }}</label>
+        <select id="sub-branch" name="branch" required{% if errors.contains_key("branch") %} aria-invalid="true" aria-describedby="sub-branch-error"{% endif %}><option value="">{{ t.get("subscription-form-choose") }}</option>{% for branch in branches %}<option value="{{ branch.value }}"{% if branch.selected %} selected{% endif %}>{{ branch.label }}</option>{% endfor %}</select>
+        {% if let Some(message) = errors.get("branch") %}<p class="field-error" id="sub-branch-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-sublocation">{{ t.get("subscription-page-sublocation") }}</label>
+        <select id="sub-sublocation" name="sublocation"{% if errors.contains_key("sublocation") %} aria-invalid="true" aria-describedby="sub-sublocation-error"{% endif %}><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in sublocations %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+        {% if let Some(message) = errors.get("sublocation") %}<p class="field-error" id="sub-sublocation-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-collection">{{ t.get("subscription-page-collection") }}</label>
+        <select id="sub-collection" name="collection"{% if errors.contains_key("collection") %} aria-invalid="true" aria-describedby="sub-collection-error"{% endif %}><option value="">{{ t.get("subscription-page-none") }}</option>{% for group in collections %}<optgroup label="{{ group.label }}">{% for place in group.choices %}<option value="{{ place.value }}"{% if place.selected %} selected{% endif %}>{{ place.label }}</option>{% endfor %}</optgroup>{% endfor %}</select>
+        {% if let Some(message) = errors.get("collection") %}<p class="field-error" id="sub-collection-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-call-number">{{ t.get("subscription-page-call-number") }}</label>
+        <input id="sub-call-number" name="call_number" type="text" maxlength="255" value="{{ call_number }}"{% if errors.contains_key("call_number") %} aria-invalid="true" aria-describedby="sub-call-number-error"{% endif %}>
+        {% if let Some(message) = errors.get("call_number") %}<p class="field-error" id="sub-call-number-error">{{ message }}</p>{% endif %}
+      </div>
+    </div>
+    <label class="subscription-check"><input type="checkbox" name="adds_items" value="1"{% if adds_items %} checked{% endif %}> {{ t.get("subscription-form-adds-items") }}</label>
+    <div class="subscription-fields subscription-notes-fields">
+      <div class="subscription-field">
+        <label for="sub-note">{{ t.get("subscription-page-note") }}</label>
+        <textarea id="sub-note" name="note" rows="2" maxlength="2000"{% if errors.contains_key("note") %} aria-invalid="true" aria-describedby="sub-note-error"{% endif %}>{{ note }}</textarea>
+        {% if let Some(message) = errors.get("note") %}<p class="field-error" id="sub-note-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-staff-note">{{ t.get("subscription-page-staff-note") }}</label>
+        <textarea id="sub-staff-note" name="staff_note" rows="2" maxlength="2000"{% if errors.contains_key("staff_note") %} aria-invalid="true" aria-describedby="sub-staff-note-error"{% endif %}>{{ staff_note }}</textarea>
+        {% if let Some(message) = errors.get("staff_note") %}<p class="field-error" id="sub-staff-note-error">{{ message }}</p>{% endif %}
+      </div>
+    </div>
+  </fieldset>
+  <fieldset class="subscription-step">
+    <legend>{{ t.get("subscription-form-step-prediction") }}</legend>
+    <div class="subscription-fields">
+      <div class="subscription-field">
+        <label for="sub-frequency">{{ t.get("subscription-page-frequency") }}</label>
+        <select id="sub-frequency" name="frequency" required{% if errors.contains_key("frequency") %} aria-invalid="true" aria-describedby="sub-frequency-error"{% endif %}><option value="">{{ t.get("subscription-form-choose") }}</option>{% for frequency in frequencies %}<option value="{{ frequency.value }}"{% if frequency.selected %} selected{% endif %}>{{ frequency.label }}</option>{% endfor %}</select>
+        {% if let Some(message) = errors.get("frequency") %}<p class="field-error" id="sub-frequency-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-pattern">{{ t.get("subscription-page-pattern") }}</label>
+        <select id="sub-pattern" name="pattern" required aria-describedby="sub-pattern-hint{% if errors.contains_key("pattern") %} sub-pattern-error{% endif %}"{% if errors.contains_key("pattern") %} aria-invalid="true"{% endif %}><option value="">{{ t.get("subscription-form-choose") }}</option>{% for pattern in patterns %}<option value="{{ pattern.value }}"{% if pattern.selected %} selected{% endif %}>{{ pattern.label }}</option>{% endfor %}</select>
+        <p class="form-hint" id="sub-pattern-hint">{{ t.get("subscription-form-pattern-hint") }}</p>
+        {% if let Some(message) = errors.get("pattern") %}<p class="field-error" id="sub-pattern-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-language">{{ t.get("subscription-page-language") }}</label>
+        <select id="sub-language" name="language">{% for language in languages %}<option value="{{ language.value }}"{% if language.selected %} selected{% endif %}>{{ language.label }}</option>{% endfor %}</select>
+      </div>
+    </div>
+    {% if !counters.is_empty() %}<div class="subscription-counters" role="group" aria-labelledby="sub-counters-title"{% if errors.contains_key("counters") %} aria-describedby="sub-counters-error"{% endif %}>
+      <p class="subscription-counters-title" id="sub-counters-title">{{ t.get("subscription-form-counters") }}</p>
+      <div class="subscription-fields">
+      {% for counter in counters %}<div class="subscription-field">
+        <label for="sub-value-{{ counter.slot }}">{{ counter.label }}</label>
+        <input id="sub-value-{{ counter.slot }}" name="value_{{ counter.slot }}" type="number" inputmode="numeric" value="{{ counter.value }}">
+        {% if let Some((inner_label, inner)) = counter.inner %}<label class="subscription-inner" for="sub-inner-{{ counter.slot }}">{{ inner_label }}</label>
+        <input id="sub-inner-{{ counter.slot }}" name="inner_{{ counter.slot }}" type="number" min="0" inputmode="numeric" value="{{ inner }}">{% endif %}
+      </div>{% endfor %}
+      </div>
+      {% if let Some(message) = errors.get("counters") %}<p class="field-error" id="sub-counters-error">{{ message }}</p>{% endif %}
+    </div>{% endif %}
+    <div class="subscription-fields">
+      <div class="subscription-field">
+        <label for="sub-first-issue">{{ t.get("subscription-page-first-issue") }}</label>
+        <input id="sub-first-issue" name="first_issue" type="date" required value="{{ first_issue }}"{% if errors.contains_key("first_issue") %} aria-invalid="true" aria-describedby="sub-first-issue-error"{% endif %}>
+        {% if let Some(message) = errors.get("first_issue") %}<p class="field-error" id="sub-first-issue-error">{{ message }}</p>{% endif %}
+      </div>
+      {% if let Some(expected) = expected_on %}<div class="subscription-field">
+        <label for="sub-expected-on">{{ t.get("subscription-form-expected-on") }}</label>
+        <input id="sub-expected-on" name="expected_on" type="date" value="{{ expected }}" aria-describedby="sub-expected-on-hint">
+        <p class="form-hint" id="sub-expected-on-hint">{{ t.get("subscription-form-expected-on-hint") }}</p>
+      </div>{% endif %}
+      <div class="subscription-field">
+        <label for="sub-start">{{ t.get("subscription-page-start") }}</label>
+        <input id="sub-start" name="start" type="date" required value="{{ start }}"{% if errors.contains_key("start") %} aria-invalid="true" aria-describedby="sub-start-error"{% endif %}>
+        {% if let Some(message) = errors.get("start") %}<p class="field-error" id="sub-start-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-length">{{ t.get("subscription-page-length") }}</label>
+        <span class="subscription-length"><input id="sub-length" name="length" type="number" min="1" max="9999" inputmode="numeric" value="{{ length }}"{% if errors.contains_key("length") %} aria-invalid="true" aria-describedby="sub-length-error"{% endif %}>
+        <select name="length_unit" aria-label="{{ t.get("subscription-form-length-unit") }}">{% for unit in length_units %}<option value="{{ unit.value }}"{% if unit.selected %} selected{% endif %}>{{ unit.label }}</option>{% endfor %}</select></span>
+        {% if let Some(message) = errors.get("length") %}<p class="field-error" id="sub-length-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-end">{{ t.get("subscription-form-end") }}</label>
+        <input id="sub-end" name="end" type="date" value="{{ end }}" aria-describedby="sub-end-hint{% if errors.contains_key("end") %} sub-end-error{% endif %}"{% if errors.contains_key("end") %} aria-invalid="true"{% endif %}>
+        <p class="form-hint" id="sub-end-hint">{{ t.get("subscription-form-end-hint") }}</p>
+        {% if let Some(message) = errors.get("end") %}<p class="field-error" id="sub-end-error">{{ message }}</p>{% endif %}
+      </div>
+      <div class="subscription-field">
+        <label for="sub-grace">{{ t.get("subscription-page-grace") }}</label>
+        <input id="sub-grace" name="grace_days" type="number" min="0" max="365" inputmode="numeric" value="{{ grace_days }}" aria-describedby="sub-grace-hint{% if errors.contains_key("grace_days") %} sub-grace-error{% endif %}"{% if errors.contains_key("grace_days") %} aria-invalid="true"{% endif %}>
+        <p class="form-hint" id="sub-grace-hint">{{ t.get("subscription-form-grace-hint") }}</p>
+        {% if let Some(message) = errors.get("grace_days") %}<p class="field-error" id="sub-grace-error">{{ message }}</p>{% endif %}
+      </div>
+    </div>
+  </fieldset>
+  <div class="form-actions">
+    <button type="submit">{{ t.get("subscription-form-save") }}</button>
+    <a href="{{ cancel }}">{{ t.get("subscription-form-cancel") }}</a>
+  </div>
+</form>
+</div>
+{% endblock %}

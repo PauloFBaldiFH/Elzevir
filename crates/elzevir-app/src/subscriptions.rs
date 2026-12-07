@@ -109,6 +109,15 @@ pub struct SubscriptionLine {
     pub issns: Vec<String>,
 }
 
+/// What the subscription form shows of the Instance it receives (item 23).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstanceHeading {
+    /// Its title.
+    pub title: String,
+    /// Its ISSNs, as written.
+    pub issns: Vec<String>,
+}
+
 /// A change to the subscriptions.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubscriptionCommand {
@@ -265,6 +274,12 @@ pub trait Subscriptions: Send + Sync {
     /// # Errors
     /// [`SubscriptionsError::Unavailable`] when storage fails.
     fn lines(&self, ids: &[SubscriptionId]) -> Result<Vec<SubscriptionLine>, SubscriptionsError>;
+
+    /// The title and ISSNs of `instance`, or `None` when it does not exist (item 23).
+    ///
+    /// # Errors
+    /// [`SubscriptionsError::Unavailable`] when storage fails.
+    fn heading(&self, instance: InstanceId) -> Result<Option<InstanceHeading>, SubscriptionsError>;
 
     /// Applies `command` as `actor`, waiting for the writer.
     ///

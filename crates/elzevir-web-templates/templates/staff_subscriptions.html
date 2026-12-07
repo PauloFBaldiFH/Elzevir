@@ -6,6 +6,7 @@
 <div class="contents-admin subscription-list">
 <header class="contents-head">
   <h1>{{ t.get("subscriptions-title") }}</h1>
+  {% if let Some(url) = new_url %}<p class="contents-new"><a class="tool-btn" href="{{ url }}">{{ t.get("subscription-new") }}</a></p>{% endif %}
 </header>
 <p class="muted">{{ t.get("subscriptions-intro") }}</p>
 <nav class="contents-tabs" aria-label="{{ t.get("subscriptions-states") }}">
