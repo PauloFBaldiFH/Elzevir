@@ -177,6 +177,54 @@ const SERIAL_FREQUENCIES: &[&str] = &[
 ];
 
 /// The columns kept of `search_filters` (advanced-search.md, item 57).
+/// The columns of `subscription` read (subscriptions.md, items 25 and 26).
+const SUBSCRIPTIONS: &[&str] = &[
+    "subscriptionid",
+    "biblionumber",
+    "librarian",
+    "branchcode",
+    "location",
+    "ccode",
+    "serialsadditems",
+    "callnumber",
+    "notes",
+    "internalnotes",
+    "periodicity",
+    "numberpattern",
+    "locale",
+    "lastvalue1",
+    "lastvalue2",
+    "lastvalue3",
+    "innerloop1",
+    "innerloop2",
+    "innerloop3",
+    "countissuesperunit",
+    "firstacquidate",
+    "startdate",
+    "numberlength",
+    "weeklength",
+    "monthlength",
+    "enddate",
+    "graceperiod",
+    "irregularity",
+    "skip_serialseq",
+    "closed",
+    "aqbooksellerid",
+    "cost",
+    "aqbudgetid",
+    "letter",
+    "distributedto",
+    "manualhistory",
+    "staffdisplaycount",
+    "opacdisplaycount",
+    "itemtype",
+    "previousitemtype",
+    "published_on_template",
+    "preselect_issues_in_collections_table",
+    "reneweddate",
+    "mana_id",
+];
+
 const SEARCH_FILTERS: &[&str] = &[
     "search_filter_id",
     "name",
@@ -250,6 +298,8 @@ pub(super) enum Table {
     SerialFrequencies,
     /// `subscription_numberpatterns` (frequencies-and-patterns.md, item 21).
     SerialPatterns,
+    /// `subscription`, the serial subscriptions (subscriptions.md, item 25).
+    Subscriptions,
     /// `suggestions`, the purchase suggestions (suggestions.md, item 29).
     Suggestions,
     /// `search_filters`, the saved search filters (advanced-search.md, item 57).
@@ -435,6 +485,7 @@ impl Table {
             Self::UploadedFiles => UPLOADED_FILES,
             Self::SerialFrequencies => SERIAL_FREQUENCIES,
             Self::SerialPatterns => SERIAL_PATTERNS,
+            Self::Subscriptions => SUBSCRIPTIONS,
             Self::Suggestions => SUGGESTIONS,
             Self::SearchFilters => SEARCH_FILTERS,
             Self::AccountOffsets => &[
@@ -446,6 +497,31 @@ impl Table {
                 "created_on",
             ],
         }
+    }
+
+    /// Whether the table is one of the small ones, which read fewer rows at most.
+    const fn is_small(self) -> bool {
+        matches!(
+            self,
+            Self::Branches
+                | Self::Categories
+                | Self::Rules
+                | Self::RepeatableHolidays
+                | Self::AttributeTypes
+                | Self::AttributeTypeBranches
+                | Self::AuthorisedValues
+                | Self::Currencies
+                | Self::MessageAttributes
+                | Self::Preferences
+                | Self::Contents
+                | Self::ContentTexts
+                | Self::CoverImages
+                | Self::UploadedFiles
+                | Self::SerialFrequencies
+                | Self::SerialPatterns
+                | Self::Subscriptions
+                | Self::SearchFilters
+        )
     }
 
     /// The column a row cannot do without.
@@ -468,6 +544,7 @@ impl Table {
             Self::MessageAttributes => "message_attribute_id",
             Self::CoverImages => "imagenumber",
             Self::Suggestions => "suggestionid",
+            Self::Subscriptions => "subscriptionid",
             Self::SearchFilters => "search_filter_id",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
@@ -612,6 +689,7 @@ impl Target for KohaTables {
             "uploaded_files" => Some(Table::UploadedFiles),
             "subscription_frequencies" => Some(Table::SerialFrequencies),
             "subscription_numberpatterns" => Some(Table::SerialPatterns),
+            "subscription" => Some(Table::Subscriptions),
             "suggestions" => Some(Table::Suggestions),
             "search_filters" => Some(Table::SearchFilters),
             "circulation_rules" => Some(Table::Rules),
@@ -714,26 +792,7 @@ impl Target for KohaTables {
             }
         }
         let rows = self.rows.entry(table).or_default();
-        let most = if matches!(
-            table,
-            Table::Branches
-                | Table::Categories
-                | Table::Rules
-                | Table::RepeatableHolidays
-                | Table::AttributeTypes
-                | Table::AttributeTypeBranches
-                | Table::AuthorisedValues
-                | Table::Currencies
-                | Table::MessageAttributes
-                | Table::Preferences
-                | Table::Contents
-                | Table::ContentTexts
-                | Table::CoverImages
-                | Table::UploadedFiles
-                | Table::SerialFrequencies
-                | Table::SerialPatterns
-                | Table::SearchFilters
-        ) {
+        let most = if table.is_small() {
             MAX_SMALL_ROWS
         } else {
             MAX_KOHA_ROWS

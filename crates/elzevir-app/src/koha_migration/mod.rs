@@ -94,6 +94,9 @@ pub use rules::{
 pub use search_filters::{
     KohaSearchFilter, PlannedSearch, SearchFilterLeftover, SearchFiltersPlan,
 };
+pub use serials::subscriptions::{
+    KohaSubscription, KohaSubscriptionRow, SubscriptionLeftOut, SubscriptionsRead,
+};
 pub use serials::{
     FrequencyTarget, KohaFrequency, KohaFrequencyRow, KohaPattern, KohaPatternRow,
     KohaSerialsBatch, KohaSerialsMigrated, NamedRow, PatternTarget, SerialsRead,
@@ -471,6 +474,8 @@ pub struct KohaPlan {
     pub serial_frequencies: Vec<KohaFrequencyRow>,
     /// The numbering patterns (frequencies-and-patterns.md, item 21).
     pub serial_patterns: Vec<KohaPatternRow>,
+    /// The serial subscriptions (subscriptions.md, item 25).
+    pub subscriptions: Vec<KohaSubscriptionRow>,
     /// The purchase suggestions, by `suggestionid` (suggestions.md, item 29).
     pub suggestions: Vec<KohaSuggestionRow>,
     /// The `OPAC_SUG` authorised values, the reader reasons (suggestions.md, item 13).
@@ -582,6 +587,7 @@ pub fn plan_with(
     covers::read(&tables.rows, &mut plan);
     uploads::read(&tables.rows, &mut plan);
     serials::read(&tables.rows, &mut plan);
+    serials::subscriptions::read(&tables.rows, &mut plan);
     suggestions::read(&tables.rows, &mut plan);
     search_filters::read(&tables.rows, &mut plan);
     transfers::read(&tables.rows, zone, &mut plan);
