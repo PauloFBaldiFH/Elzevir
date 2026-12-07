@@ -662,6 +662,16 @@ impl ContentBody {
         }
     }
 
+    /// The texts readers see, one per line, for the pages' search index
+    /// (page-builder.md, item 34): the Markdown as written, or the texts of the blocks.
+    #[must_use]
+    pub fn search_text(&self) -> String {
+        match self {
+            Self::Markdown(text) => text.as_str().to_owned(),
+            Self::Blocks(document) => document.words().join("\n"),
+        }
+    }
+
     /// The Markdown text; `None` for blocks.
     #[must_use]
     pub const fn markdown(&self) -> Option<&ContentText> {

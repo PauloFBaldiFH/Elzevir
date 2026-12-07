@@ -562,6 +562,50 @@ impl PageDocument {
             .collect()
     }
 
+    /// The texts readers see in its blocks, in order, for the pages' search index
+    /// (spec, item 34): Markdown as written, headings, labels, descriptions and captions;
+    /// never an address, an icon or an image's description, which readers do not see.
+    #[must_use]
+    pub fn words(&self) -> Vec<&str> {
+        let mut words = Vec::new();
+        for block in &self.blocks {
+            match block {
+                PageBlock::Text(text) => words.push(text.as_str()),
+                PageBlock::Hero(hero) => {
+                    words.extend([hero.title.as_str(), hero.subtitle.as_str()]);
+                    words.extend(hero.buttons.iter().map(|button| button.label.as_str()));
+                }
+                PageBlock::Links(links) => {
+                    words.push(links.heading.as_str());
+                    for item in &links.items {
+                        words.extend([item.button.label.as_str(), item.description.as_str()]);
+                    }
+                }
+                PageBlock::Cards(cards) => {
+                    words.push(cards.heading.as_str());
+                    for card in &cards.cards {
+                        if let Card::Written(card) = card {
+                            words.extend([card.title.as_str(), card.text.as_str()]);
+                            words.extend(card.link.iter().map(|link| link.label.as_str()));
+                        }
+                    }
+                }
+                PageBlock::Columns(columns) => {
+                    for cell in &columns.cells {
+                        match cell {
+                            Cell::Text(text) => words.push(text.as_str()),
+                            Cell::Image(image) => {
+                                words.push(image.caption.as_str());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        words.retain(|word| !word.is_empty());
+        words
+    }
+
     /// The document as stored: `{"v": 1, "blocks": [...]}`.
     #[must_use]
     pub fn to_json(&self) -> String {

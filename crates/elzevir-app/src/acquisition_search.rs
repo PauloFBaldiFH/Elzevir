@@ -147,6 +147,7 @@ where
                 Effect::ReindexInstance(_)
                 | Effect::ReindexSubscription(_)
                 | Effect::ReindexAuthority(_)
+                | Effect::ReindexPages
                 | Effect::Other => None,
             })
             .filter(|id| seen.insert(*id))
