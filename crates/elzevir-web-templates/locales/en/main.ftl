@@ -115,6 +115,7 @@ staff-home-administration = Administration
 staff-home-logout = Sign out
 
 ## OPAC results
+opac-library-pages = Library pages
 opac-results-title = Search results
 opac-results-count = { $count ->
     [one] 1 result

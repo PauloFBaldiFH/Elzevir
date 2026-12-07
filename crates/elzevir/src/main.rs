@@ -504,6 +504,31 @@ type SharedIndexes<C> = (
     Arc<PagesIndex>,
 );
 
+/// Opens the indexes beside the catalog's `index` in `data_dir`.
+fn open_indexes(
+    data_dir: &Path,
+    index: TantivyIndex,
+) -> Result<SharedIndexes<TantivyIndex>, String> {
+    Ok((
+        Arc::new(index),
+        Arc::new(open_acquisitions_index(data_dir)?),
+        Arc::new(open_subscription_index(data_dir)?),
+        Arc::new(open_authority_index(data_dir)?),
+        Arc::new(open_page_index(data_dir)?),
+    ))
+}
+
+/// Another handle on each of `indexes`.
+fn shared<C>(indexes: &SharedIndexes<C>) -> SharedIndexes<C> {
+    (
+        Arc::clone(&indexes.0),
+        Arc::clone(&indexes.1),
+        Arc::clone(&indexes.2),
+        Arc::clone(&indexes.3),
+        Arc::clone(&indexes.4),
+    )
+}
+
 /// Runs the indexers once over the effects not yet indexed, the catalog's first, and
 /// counts the effects read. Each keeps its own cursor, so a failure in one loses
 /// nothing in the others. All read the same outbox, so the count is the largest of
@@ -751,15 +776,31 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
     }
 }
 
+/// The institution's repository desk, with its files in `data_dir`.
+fn repository_desk(
+    store: &Arc<ElzevirStore>,
+    data_dir: &Path,
+    lock: Arc<InstitutionLock>,
+) -> Result<Arc<dyn elzevir_app::repository::RepositoryDesk>, String> {
+    Ok(Arc::new(institution_repository::ServerDesk(
+        institution_repository::InstitutionRepository {
+            metadata: elzevir_store::repository::MetadataStore::shared(Arc::clone(store)),
+            objects: repository_fs::FsObjectStore::new(
+                data_dir,
+                lock,
+                repository_fs::MAX_BYTES,
+                repository_fs::MIN_FREE,
+            )
+            .map_err(|e| e.to_string())?,
+            clock: institution_repository::WallClock,
+        },
+    )))
+}
+
 fn web_app(
     lock: Arc<InstitutionLock>,
     store: &Arc<ElzevirStore>,
-    (index, acquisitions, subscriptions, authorities): (
-        Arc<TantivyIndex>,
-        Arc<AcquisitionsIndex>,
-        Arc<TantivySubscriptions>,
-        Arc<TantivyAuthorities>,
-    ),
+    (index, acquisitions, subscriptions, authorities, pages): SharedIndexes<TantivyIndex>,
     data_dir: &Path,
     (config, history_days): (WebConfig, Option<u32>),
     (language, extras): (&str, OpacExtras),
@@ -808,19 +849,7 @@ fn web_app(
         history_days,
     }))
     .map_err(|error| error.to_string())?
-    .with_repository_desk(Arc::new(institution_repository::ServerDesk(
-        institution_repository::InstitutionRepository {
-            metadata: elzevir_store::repository::MetadataStore::shared(Arc::clone(store)),
-            objects: repository_fs::FsObjectStore::new(
-                data_dir,
-                lock,
-                repository_fs::MAX_BYTES,
-                repository_fs::MIN_FREE,
-            )
-            .map_err(|e| e.to_string())?,
-            clock: institution_repository::WallClock,
-        },
-    )))
+    .with_repository_desk(repository_desk(store, data_dir, lock)?)
     .with_repository(Arc::new(repository_public::Public::new(
         Arc::clone(store),
         data_dir,
@@ -837,6 +866,7 @@ fn web_app(
     .with_currencies(Arc::clone(store) as _)
     .with_budgets(Arc::clone(store) as _)
     .with_acquisitions_index(acquisitions)
+    .with_page_index(pages)
     .with_covers(Arc::clone(store) as _)
     .with_appearance(Arc::clone(store) as _)
     .with_serial_settings(Arc::clone(store) as _)
@@ -1111,20 +1141,11 @@ fn serve_controlled(
     let result = (|| {
         let (mut index, parallelism) = open_index(data_dir)?;
         index.complete_words(loaded.complete_words);
-        let index = Arc::new(index);
-        let acquisitions = Arc::new(open_acquisitions_index(data_dir)?);
-        let subscriptions = Arc::new(open_subscription_index(data_dir)?);
-        let authority_index = Arc::new(open_authority_index(data_dir)?);
-        let page_index = Arc::new(open_page_index(data_dir)?);
+        let all_indexes = open_indexes(data_dir, index)?;
+        let index = Arc::clone(&all_indexes.0);
         let indexer = spawn_indexer(
             Arc::clone(&store),
-            (
-                Arc::clone(&index),
-                Arc::clone(&acquisitions),
-                Arc::clone(&subscriptions),
-                Arc::clone(&authority_index),
-                page_index,
-            ),
+            shared(&all_indexes),
             IndexOptions {
                 parallelism,
                 batch: INDEX_BATCH,
@@ -1140,7 +1161,7 @@ fn serve_controlled(
         let app = web_app(
             Arc::clone(&lock),
             &store,
-            (index, acquisitions, subscriptions, authority_index),
+            all_indexes,
             data_dir,
             (
                 web_config(settings, &loaded),

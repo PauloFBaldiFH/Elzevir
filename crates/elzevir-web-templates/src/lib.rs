@@ -70,8 +70,8 @@ pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
     BlockForm, BlockKind, ButtonForm, CellForm, ContentChoice, ContentPreview, ContentPreviewFrame,
     ContentRow, ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnCell, DrawnContact, DrawnLink,
-    EditorTexts, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm,
-    ReadContent, StaffContentForm, StaffContentPage, StaffContents,
+    EditorTexts, FoundPage, NewsCard, OpacContentPage, OpacNewsList, PageBlocks, PageLink,
+    PageStateForm, ReadContent, StaffContentForm, StaffContentPage, StaffContents,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
@@ -605,6 +605,9 @@ pub struct OpacResults<'a> {
     pub headings: Option<HeadingsView>,
     /// A corrected search, when this one found nothing (item 60).
     pub suggestion: Option<Suggestion>,
+    /// The library's pages with the search's words, above the results
+    /// (docs/specs/interface/page-builder.md, item 34).
+    pub library_pages: Vec<FoundPage>,
 }
 
 /// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).

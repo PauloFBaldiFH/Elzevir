@@ -362,8 +362,17 @@ pub(crate) async fn search(
     let refined = panel
         .as_ref()
         .map(|(counts, codes)| refinement(&state, &params, counts, codes));
+    // The library's pages with the words, on the first page of a catalog search
+    // (page-builder.md, item 34).
+    let pages_asked = params.scope == OpacScope::Catalog && headings.is_none() && params.page <= 1;
+    let library_pages = if pages_asked {
+        crate::contents_shown::library_pages(&state, &headers, &params.q).await
+    } else {
+        Vec::new()
+    };
     let mut page = results_page(&state, &results, &covers, refined, headings);
     page.suggestion = suggestion;
+    page.library_pages = library_pages;
     if headers.contains_key("hx-request") {
         match page.as_results().render() {
             Ok(html) => Html(html).into_response(),
@@ -532,6 +541,7 @@ fn results_page<'a>(
             .map(|refined| refined.kept.clone())
             .unwrap_or_default(),
         panel: refinement.map(|refined| refined.panel),
+        library_pages: Vec::new(),
         headings,
         suggestion: None,
     }

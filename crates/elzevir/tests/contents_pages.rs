@@ -2647,3 +2647,51 @@ fn area_entries_in_blocks_span_the_homes_and_fill_the_footer() {
         "{footer}"
     );
 }
+
+#[test]
+fn the_opac_search_offers_the_library_pages_with_its_words() {
+    // docs/specs/interface/page-builder.md, item 34.
+    let running = running();
+    let address = running.address;
+    let publish = |title: &str, text: &str, audience: &str, action: &str| {
+        let mut fields = vec![
+            ("csrf", running.token.as_str()),
+            ("kind", "page"),
+            ("title", title),
+            ("text", text),
+            ("audience", audience),
+        ];
+        if !action.is_empty() {
+            fields.push(("action", action));
+        }
+        let saved = post(address, &running.editor, "/equipe/conteudo", &fields);
+        assert_status(&saved, 303);
+    };
+    publish(
+        "Horário de funcionamento",
+        "Aberta de **segunda** a sexta, das 8h às 20h.",
+        "opac",
+        "publish",
+    );
+    publish("Plantão", "Escala de segunda.", "staff", "publish");
+    publish("Rascunho", "Reforma na segunda.", "opac", "");
+    // The indexer runs in the background: wait for it to read the pages.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let found = loop {
+        let found = request(address, "GET", "/search?q=SEGUNDA", "", "");
+        if found.contains("library-pages") || Instant::now() > deadline {
+            break found;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    };
+    assert_status(&found, 200);
+    assert!(
+        found.contains("<li><a class=\"library-page-title\" href=\"/page/horario-de-funcionamento\">Horário de funcionamento</a><p class=\"library-page-excerpt\">Aberta de segunda a sexta, das 8h às 20h.</p></li>"),
+        "{found}"
+    );
+    // A staff page and a draft are not offered; nor is a search without the words.
+    assert!(!found.contains("Plantão"), "{found}");
+    assert!(!found.contains("Rascunho"), "{found}");
+    let other = request(address, "GET", "/search?q=biblioteca", "", "");
+    assert!(!other.contains("library-pages"), "{other}");
+}

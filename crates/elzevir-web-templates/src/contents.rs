@@ -384,6 +384,18 @@ pub struct PageLink {
     pub url: String,
 }
 
+/// A page the OPAC search found, in the "Library pages" box above the results
+/// (docs/specs/interface/page-builder.md, item 34).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FoundPage {
+    /// The page's title.
+    pub title: String,
+    /// Where it is read.
+    pub url: String,
+    /// The start of what readers see in it, as plain text.
+    pub excerpt: String,
+}
+
 /// A news item or a page, read whole.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReadContent {

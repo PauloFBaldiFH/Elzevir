@@ -244,6 +244,9 @@ pub struct AppState {
     suggestion_settings: Option<Arc<elzevir_app::purchase_suggestions::SuggestionSettings>>,
     /// The acquisitions' search index, for the suggestion worklist's search box.
     acquisitions: Option<Arc<dyn elzevir_app::acquisition_search::AcquisitionIndex>>,
+    /// The pages' search index, for the OPAC search's "Library pages" box
+    /// (docs/specs/interface/page-builder.md, item 34).
+    pages: Option<Arc<dyn elzevir_app::page_search::PageIndex>>,
     covers: Option<Arc<dyn elzevir_app::covers::CoverLibrary>>,
     /// The network for "Look for covers" (covers.md, item 33).
     cover_finder: Option<Arc<dyn elzevir_app::cover_lookup::search::choices::CoverFinder>>,
@@ -322,6 +325,7 @@ impl AppState {
             budgets: None,
             suggestion_settings: None,
             acquisitions: None,
+            pages: None,
             covers: None,
             cover_finder: None,
             policy: security::policy(&config.cover_hosts),
@@ -538,6 +542,14 @@ impl AppState {
     #[must_use]
     pub fn with_budgets(mut self, budgets: Arc<dyn elzevir_app::budgets::Budgets>) -> Self {
         self.budgets = Some(budgets);
+        self
+    }
+
+    /// Connects the pages' search index (docs/specs/interface/page-builder.md, item 34).
+    /// Without it the OPAC search shows no "Library pages" box.
+    #[must_use]
+    pub fn with_page_index(mut self, index: Arc<dyn elzevir_app::page_search::PageIndex>) -> Self {
+        self.pages = Some(index);
         self
     }
 
