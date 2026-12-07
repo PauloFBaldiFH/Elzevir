@@ -5,6 +5,8 @@
 //! (English first, then Brazilian Portuguese; docs/architecture/04-decisions.md, §1 item 7).
 
 mod advanced_panel;
+mod browse_headings;
+pub use browse_headings::{HeadingLine, HeadingsView};
 mod staff_repository;
 pub use staff_repository::{
     DepositCardFile, DepositCardVersion, DepositCardView, DeskFileFormat, DeskVersionRow,
@@ -61,10 +63,10 @@ pub use advanced_panel::{
 pub use appearance::StaffAppearance;
 pub use board::{BoardCard, KindChoice, StaffBoardNote, note_color};
 pub use contents::{
-    BlockForm, ButtonForm, ContentChoice, ContentPreview, ContentRow, ContentTab, DrawnBlock,
-    DrawnButton, DrawnCard, DrawnContact, DrawnLink, EditorTexts, NewsCard, OpacContentPage,
-    OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent, StaffContentForm,
-    StaffContentPage, StaffContents,
+    BlockForm, ButtonForm, ContentChoice, ContentPreview, ContentPreviewFrame, ContentRow,
+    ContentTab, DrawnBlock, DrawnButton, DrawnCard, DrawnContact, DrawnLink, EditorTexts, NewsCard,
+    OpacContentPage, OpacNewsList, PageBlocks, PageLink, PageStateForm, ReadContent,
+    StaffContentForm, StaffContentPage, StaffContents,
 };
 pub use due_notices::{DueNoticeChoice, DueNoticesForm, DueNoticesSection};
 pub use markdown::{markdown_excerpt, markdown_html};
@@ -584,6 +586,8 @@ pub struct OpacResults<'a> {
     pub panel: Option<AdvancedPanel>,
     /// The search's parameters beyond `q`, which the bar's form carries (item 12).
     pub kept: Vec<(String, String)>,
+    /// A page of headings in place of the results, when row 1 browses (item 58).
+    pub headings: Option<HeadingsView>,
 }
 
 /// A facet value of the OPAC results (docs/specs/repository/deposit.md, stage 5, item 6).

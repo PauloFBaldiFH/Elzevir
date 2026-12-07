@@ -18,6 +18,7 @@ mod authority_unlink;
 mod authority_works;
 mod batch;
 mod board;
+mod browse_view;
 mod calendar;
 mod card_summary;
 mod catalog;
@@ -1028,6 +1029,10 @@ fn content_routes() -> Router<AppState> {
         )
         .route("/equipe/conteudo/nova", get(contents::new_form))
         .route("/equipe/conteudo/previa", post(contents::preview))
+        .route(
+            "/equipe/conteudo/previa/quadro",
+            get(contents::preview_frame),
+        )
         .route(
             "/equipe/conteudo/imagem",
             post(content_media::upload).layer(axum::extract::DefaultBodyLimit::max(

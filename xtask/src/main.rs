@@ -21,6 +21,7 @@
 mod bibframe;
 mod charsets;
 mod codegen;
+mod currencies;
 mod deviations;
 mod file_size;
 mod i18n;

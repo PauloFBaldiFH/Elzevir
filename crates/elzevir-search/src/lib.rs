@@ -9,6 +9,7 @@
 
 mod acquisitions;
 mod authorities;
+mod browse;
 mod facets;
 mod fields;
 mod merge;
@@ -255,6 +256,9 @@ impl TantivyIndex {
         }
         for key in fields::exact_keys(source) {
             document.add_text(f.exact_key, key);
+        }
+        for term in fields::browse_terms(source) {
+            document.add_text(f.browse_key, term);
         }
         for call_number in &source.call_numbers {
             document.add_text(f.call_number, call_number);
@@ -722,6 +726,15 @@ impl SearchIndex for TantivyIndex {
         self.run(&*query, order, offset, limit)
     }
 
+    fn browse(
+        &self,
+        field: elzevir_app::browse::BrowseField,
+        from: &elzevir_app::browse::BrowseFrom,
+        scope: SearchScope,
+    ) -> Result<elzevir_app::browse::BrowsePage, SearchError> {
+        self.browse_page(field, from, scope)
+    }
+
     fn facets(
         &self,
         asked: &SearchQuery<'_>,
@@ -857,7 +870,7 @@ mod tests {
     }
 
     /// An Instance of `work` (in `hub`) in `languages`, with Items at `branches`.
-    fn document(
+    pub(crate) fn document(
         instance: i64,
         work: i64,
         hub: Option<i64>,
@@ -912,7 +925,7 @@ mod tests {
         }
     }
 
-    fn indexed(documents: Vec<SearchDocument>) -> TantivyIndex {
+    pub(crate) fn indexed(documents: Vec<SearchDocument>) -> TantivyIndex {
         let index = TantivyIndex::in_memory(Parallelism::Serial).unwrap();
         index
             .apply(IndexBatch {

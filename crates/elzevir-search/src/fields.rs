@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Search by field over the same index (docs/specs/opac/sru.md, items 9 and 10).
 
+use elzevir_app::browse::BrowseField;
 use elzevir_app::field_search::{
     FieldQuery, FieldSearch, FieldTerm, SearchField, Truncation, WordMatch,
 };
@@ -330,9 +331,49 @@ const fn exact_name(field: SearchField) -> Option<&'static str> {
 /// whole and folded, after its field's name (item 42). The series count among the titles,
 /// as the title field searches them.
 pub(crate) fn exact_keys(source: &SearchDocument) -> Vec<String> {
-    let mut named: Vec<(&str, &String)> =
+    let mut keys: Vec<String> = named_values(source)
+        .into_iter()
+        .filter_map(|(name, value)| {
+            let key = start_key(value);
+            (!key.is_empty()).then(|| format!("{name}:{key}"))
+        })
+        .collect();
+    keys.sort_unstable();
+    keys.dedup();
+    keys
+}
+
+/// The browse terms of a document: each heading of a browsed field, after its field's
+/// name and folded key, with the form the record gives, its spaces collapsed
+/// (docs/specs/catalog/advanced-search.md, item 59). The keys are the exact keys, so a
+/// heading's count is what its exact search finds.
+pub(crate) fn browse_terms(source: &SearchDocument) -> Vec<String> {
+    let browsed = BrowseField::ALL.map(BrowseField::name);
+    let mut terms: Vec<String> = named_values(source)
+        .into_iter()
+        .filter(|(name, _)| browsed.contains(name))
+        .filter_map(|(name, value)| {
+            let key = start_key(value);
+            let form = value.split_whitespace().collect::<Vec<_>>().join(" ");
+            (!key.is_empty())
+                .then(|| format!("{name}{BROWSE_SEPARATOR}{key}{BROWSE_SEPARATOR}{form}"))
+        })
+        .collect();
+    terms.sort_unstable();
+    terms.dedup();
+    terms
+}
+
+/// What separates a browse term's field, key and form: below every character a key or a
+/// form holds, so a key sorts before every longer key it starts.
+pub(crate) const BROWSE_SEPARATOR: char = '\u{1f}';
+
+/// Each title, name, subject, series, publisher and place of a document with the name its
+/// field carries in the exact keys.
+fn named_values(source: &SearchDocument) -> Vec<(&'static str, &String)> {
+    let mut named: Vec<(&'static str, &String)> =
         vec![("title", &source.title), ("title", &source.work_title)];
-    let lists: [(&str, &Vec<String>); 8] = [
+    let lists: [(&'static str, &Vec<String>); 8] = [
         ("title", &source.other_titles),
         ("author", &source.contributors),
         ("person", &source.persons),
@@ -348,16 +389,7 @@ pub(crate) fn exact_keys(source: &SearchDocument) -> Vec<String> {
     for (name, value) in [("publisher", &source.publisher), ("place", &source.place)] {
         named.extend(value.iter().map(|value| (name, value)));
     }
-    let mut keys: Vec<String> = named
-        .into_iter()
-        .filter_map(|(name, value)| {
-            let key = start_key(value);
-            (!key.is_empty()).then(|| format!("{name}:{key}"))
-        })
-        .collect();
-    keys.sort_unstable();
-    keys.dedup();
-    keys
+    named
 }
 
 /// `text` as its "starts with" key: its words lower-cased and without accents, joined by

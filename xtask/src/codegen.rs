@@ -57,6 +57,7 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
     let marc8 = read_json(&root.join(MARC8_JSON))?;
     let bibframe = read_json(&root.join(BIBFRAME_JSON))?;
     let vocabularies = read_json(&root.join(VOCABULARIES_JSON))?;
+    let currencies = read_json(&root.join(crate::currencies::JSON))?;
 
     let mut files = vec![
         Generated {
@@ -102,6 +103,10 @@ fn all_files(root: &Path) -> Result<Vec<Generated>, String> {
         Generated {
             name: "bibframe.rs".to_owned(),
             source: crate::bibframe::generate(&bibframe, BIBFRAME_JSON, &header(BIBFRAME_JSON))?,
+        },
+        Generated {
+            name: "iso4217.rs".to_owned(),
+            source: crate::currencies::generate(&currencies, &header(crate::currencies::JSON))?,
         },
     ];
     files.extend(
@@ -200,10 +205,11 @@ fn header(from: &str) -> String {
 fn module_index() -> String {
     let mut out = header("xtask/src/codegen.rs");
     out.push_str(
-        "//! Tables generated from the pinned Koha reference and from Library of Congress sources.\n\n\
+        "//! Tables generated from the pinned Koha reference, Library of Congress sources and ISO 4217.\n\n\
          pub(crate) mod bibframe;\n\
          #[expect(clippy::too_many_lines, reason = \"one match arm per Koha rule kind\")]\n\
          pub(crate) mod circulation_rule_kinds;\n\
+         pub(crate) mod iso4217;\n\
          pub(crate) mod iso5426;\n\
          pub(crate) mod koha_sysprefs;\n\
          pub(crate) mod koha_version;\n\

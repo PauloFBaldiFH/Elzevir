@@ -987,6 +987,22 @@ pub trait SearchIndex: Send + Sync {
         query: &SearchQuery<'_>,
         scope: SearchScope,
     ) -> Result<FacetCounts, SearchError>;
+
+    /// One page of `field`'s headings from `from`, each with the Instances `scope` sees
+    /// that carry it (docs/specs/catalog/advanced-search.md, item 58); none where the
+    /// index keeps no headings.
+    ///
+    /// # Errors
+    ///
+    /// When the index cannot be read.
+    fn browse(
+        &self,
+        _field: crate::browse::BrowseField,
+        _from: &crate::browse::BrowseFrom,
+        _scope: SearchScope,
+    ) -> Result<crate::browse::BrowsePage, SearchError> {
+        Ok(crate::browse::BrowsePage::default())
+    }
 }
 
 /// The index failed.

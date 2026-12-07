@@ -304,6 +304,16 @@ pub struct ContentPreview<'a> {
     pub own_heading: bool,
 }
 
+/// The live preview's own page, drawn in a frame beside the block editor with the
+/// reader's styles and the library's accent (page-builder.md, item 24). The editor's
+/// script fills it with [`ContentPreview`] and sets its theme.
+#[derive(Template)]
+#[template(path = "content_preview_frame.html")]
+pub struct ContentPreviewFrame<'a> {
+    /// Interface texts.
+    pub t: &'a I18n,
+}
+
 /// One news item on a home's board (spec, items 11 and 15).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewsCard {
