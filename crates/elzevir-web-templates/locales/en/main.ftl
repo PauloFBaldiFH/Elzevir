@@ -4037,3 +4037,20 @@ funds-desk-none = Not chosen
 funds-desk-apply = Apply
 funds-desk-hint = Funds open to the staff of their branch take the branch you work at.
 funds-error-staff = This staff member is no longer on the list.
+
+## Parts and host (docs/specs/catalog/parts-and-host.md, items 19 and 20)
+staff-field-in = In
+staff-host-parts = Parts ({ $count })
+staff-host-parts-label = See the parts of this record
+parts-dialog-title = Parts of the record
+parts-dialog-total = { $count ->
+    [0] no parts
+    [one] one part
+   *[other] { $count } parts
+}
+parts-dialog-none = No record is part of this one any more. Reload the page.
+parts-dialog-more = { $count ->
+    [one] One more part is not listed: the first 300 by title are shown.
+   *[other] { $count } more parts are not listed: the first 300 by title are shown.
+}
+parts-dialog-close = Close

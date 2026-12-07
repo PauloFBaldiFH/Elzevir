@@ -272,6 +272,18 @@
                 <span class="field-label">{{ t.get("staff-field-title") }}</span>
                 <a class="field-value title-main" href="/record/{{ instance.id }}">{{ instance.title }}</a>
               </div>
+              {% for host in instance.hosts %}
+              <div class="field-row host-entry">
+                <span class="field-label">{% if let Some(relationship) = host.relationship %}{{ relationship }}{% else %}{{ t.get("staff-field-in") }}{% endif %}</span>
+                <span class="field-value">{% if let Some(href) = host.href %}<a href="{{ href }}">{{ host.title }}</a>{% else %}{{ host.title }}{% endif %}{% if let Some(detail) = host.detail %} <span class="muted">· {{ detail }}</span>{% endif %}{% if let Some(place) = host.place %} <span class="host-place">· {{ place }}</span>{% endif %}</span>
+              </div>
+              {% endfor %}
+              {% if instance.parts > 0 %}
+              <div class="field-row host-parts-row">
+                <span class="field-label"></span>
+                <span class="field-value"><button type="button" class="card-works" data-action="host-parts" data-parts="/equipe/acervo/instancia/{{ instance.id }}/partes" title="{{ t.get("staff-host-parts-label") }}"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg>{{ instance.parts_text(t) }}</button></span>
+              </div>
+              {% endif %}
               <div class="card-summary">
               {% if let Some(imprint) = instance.imprint %}
               <div class="field-row">

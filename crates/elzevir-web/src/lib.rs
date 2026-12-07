@@ -53,6 +53,7 @@ mod history;
 mod hold_history;
 mod hold_reasons;
 mod holds_to_pull;
+mod host_parts;
 mod hub_series;
 mod icons;
 mod import_cells;
@@ -245,6 +246,9 @@ pub struct AppState {
     /// The acquisitions' search index, for the suggestion worklist's search box.
     acquisitions: Option<Arc<dyn elzevir_app::acquisition_search::AcquisitionIndex>>,
     covers: Option<Arc<dyn elzevir_app::covers::CoverLibrary>>,
+    /// The hosts and parts of Instances (docs/specs/catalog/parts-and-host.md, items 19
+    /// and 20).
+    hosts: Option<Arc<dyn elzevir_app::host_view::HostReader>>,
     /// The network for "Look for covers" (covers.md, item 33).
     cover_finder: Option<Arc<dyn elzevir_app::cover_lookup::search::choices::CoverFinder>>,
     /// The page security policy: images only from the server and from the hosts of the
@@ -323,6 +327,7 @@ impl AppState {
             suggestion_settings: None,
             acquisitions: None,
             covers: None,
+            hosts: None,
             cover_finder: None,
             policy: security::policy(&config.cover_hosts),
             appearance: None,
@@ -570,6 +575,14 @@ impl AppState {
     #[must_use]
     pub fn with_covers(mut self, covers: Arc<dyn elzevir_app::covers::CoverLibrary>) -> Self {
         self.covers = Some(covers);
+        self
+    }
+
+    /// Connects the hosts and parts of Instances (docs/specs/catalog/parts-and-host.md,
+    /// items 19 and 20). Without them the canvas shows no "In:" and no parts.
+    #[must_use]
+    pub fn with_hosts(mut self, hosts: Arc<dyn elzevir_app::host_view::HostReader>) -> Self {
+        self.hosts = Some(hosts);
         self
     }
 
@@ -1188,6 +1201,10 @@ fn block_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/instancia/{id}/campos",
             get(record_fields::record_fields),
+        )
+        .route(
+            "/equipe/acervo/instancia/{id}/partes",
+            get(host_parts::dialog),
         )
         .route(
             "/equipe/acervo/instancia/{id}/resumo",

@@ -51,6 +51,7 @@ pub mod history;
 pub mod hold_reasons;
 pub mod holds;
 pub mod holds_to_pull;
+pub mod host_view;
 pub mod hosts;
 pub mod hub_series;
 pub mod import;

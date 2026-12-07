@@ -751,6 +751,14 @@ fn web_config(settings: &server_config::Settings, loaded: &config::Loaded) -> We
     }
 }
 
+/// The covers, the hosts and parts, and the appearance, which the catalog's pages draw.
+fn with_catalog_extras(state: AppState, store: &Arc<ElzevirStore>) -> AppState {
+    state
+        .with_covers(Arc::clone(store) as _)
+        .with_hosts(Arc::clone(store) as _)
+        .with_appearance(Arc::clone(store) as _)
+}
+
 fn web_app(
     lock: Arc<InstitutionLock>,
     store: &Arc<ElzevirStore>,
@@ -836,17 +844,16 @@ fn web_app(
     .with_suggestions(Arc::clone(store) as _)
     .with_currencies(Arc::clone(store) as _)
     .with_budgets(Arc::clone(store) as _)
-    .with_acquisitions_index(acquisitions)
-    .with_covers(Arc::clone(store) as _)
-    .with_appearance(Arc::clone(store) as _)
-    .with_serial_settings(Arc::clone(store) as _)
-    .with_subscriptions(Arc::clone(store), subscriptions)
-    .with_staff_profiles(Arc::clone(store) as _)
-    .with_pending(Arc::clone(store) as _)
-    .with_patron_accounts(Arc::clone(store) as _)
-    .with_detail_requests(Arc::clone(store) as _)
-    .with_printer(Arc::new(printer))
-    .with_reports(Arc::clone(store) as _);
+    .with_acquisitions_index(acquisitions);
+    let state = with_catalog_extras(state, store)
+        .with_serial_settings(Arc::clone(store) as _)
+        .with_subscriptions(Arc::clone(store), subscriptions)
+        .with_staff_profiles(Arc::clone(store) as _)
+        .with_pending(Arc::clone(store) as _)
+        .with_patron_accounts(Arc::clone(store) as _)
+        .with_detail_requests(Arc::clone(store) as _)
+        .with_printer(Arc::new(printer))
+        .with_reports(Arc::clone(store) as _);
     // The screens show the mobile number and boxes only when a channel sends to the phone
     // (docs/specs/circulation/message-preferences.md, item 22).
     let state = if phone.is_empty() {

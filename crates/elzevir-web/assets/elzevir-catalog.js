@@ -2699,6 +2699,13 @@ document.addEventListener("click", (event) => {
     openMove(works.dataset.works);
     return;
   }
+  const parts = target?.closest('[data-action="host-parts"]');
+  if (parts) {
+    event.preventDefault();
+    event.stopPropagation();
+    openMove(parts.dataset.parts);
+    return;
+  }
   const series = target?.closest('[data-action="hub-series"]');
   if (series) {
     event.preventDefault();
