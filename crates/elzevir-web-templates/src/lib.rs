@@ -52,6 +52,7 @@ mod staff_record_form;
 mod staff_registries;
 mod staff_reports;
 mod staff_serials;
+mod staff_subscription_form;
 mod staff_transfers;
 
 pub use advanced_panel::{
@@ -151,6 +152,10 @@ pub use staff_serials::{
     CounterFields, PartBody, PatternPart, SerialListKeys, SerialRowLine, StaffSerialFrequencyForm,
     StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptions,
     SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
+};
+pub use staff_subscription_form::{
+    ChoiceGroup, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
+    SubscriptionCounter, SubscriptionInstance,
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 
