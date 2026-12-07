@@ -926,7 +926,7 @@ All 915 Koha system preferences and their destinations in Elzevir. Preferences w
 |---|---|---|
 | `DisplayPublishedDate` | `1` | Outside v1: Serials are outside v1. |
 | `OPACSerialIssueDisplayCount` | `3` | Outside v1: Serials are outside v1. |
-| `PreserveSerialNotes` | `1` | Outside v1: Serials are outside v1. |
+| `PreserveSerialNotes` | `1` | **`[serials] carry_notes`**. See docs/specs/serials/receiving.md, item 20. |
 | `RenewSerialAddsSuggestion` | `0` | Outside v1: Serials are outside v1. |
 | `RoutingListAddReserves` | `0` | Outside v1: Serials are outside v1. |
 | `RoutingSerials` | `1` | Outside v1: Serials are outside v1. |

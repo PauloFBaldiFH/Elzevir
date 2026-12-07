@@ -1,0 +1,22 @@
+{# One issue of the receiving form, or its line for an unexpected issue (receiving.md, item 29). #}
+<fieldset class="receive-issue{% if !entry.errors.is_empty() %} receive-refused{% endif %}" data-receive-block>
+  {% if entry.key == "new" %}<legend>{{ t.get("receive-new") }}</legend>
+  <p class="muted receive-hint">{{ t.get("receive-new-hint") }}</p>{% else %}<legend>{{ entry.heading }}{% if let Some((state, class)) = entry.current %} <span class="contents-status issue-state {{ class }}">{{ state }}</span>{% endif %}</legend>
+  <input type="hidden" name="issue" value="{{ entry.key }}">
+  <input type="hidden" name="version-{{ entry.key }}" value="{{ entry.version }}">{% endif %}
+  {% if !entry.errors.is_empty() %}<ul class="field-error receive-errors" id="receive-errors-{{ entry.key }}" role="alert">{% for message in entry.errors %}<li>{{ message }}</li>{% endfor %}</ul>{% endif %}
+  <div class="receive-fields">
+    <label>{{ t.get("subscription-issues-number") }}
+      <input name="number-{{ entry.key }}" type="text" maxlength="255" value="{{ entry.number }}"{% if entry.key != "new" %} required{% endif %}{% if !entry.errors.is_empty() %} aria-describedby="receive-errors-{{ entry.key }}"{% endif %}></label>
+    <label>{{ t.get("subscription-issues-state") }}
+      <select name="state-{{ entry.key }}" data-receive-state>{% for state in entry.states %}<option value="{{ state.value }}"{% if state.selected %} selected{% endif %}>{{ state.label }}</option>{% endfor %}</select></label>
+    <label>{{ t.get("subscription-issues-planned") }}
+      <input name="planned-{{ entry.key }}" type="date" value="{{ entry.planned }}" data-receive-planned="{{ entry.planned_was }}"></label>
+    <label>{{ t.get("subscription-issues-published") }}
+      <input name="published-{{ entry.key }}" type="date" value="{{ entry.published }}"></label>
+    <label>{{ t.get("receive-published-on") }}
+      <input name="published_on-{{ entry.key }}" type="text" maxlength="255" value="{{ entry.published_on }}"></label>
+    <label class="receive-note">{{ t.get("subscription-issues-note") }}
+      <textarea name="note-{{ entry.key }}" rows="2" maxlength="2000">{{ entry.note }}</textarea></label>
+  </div>
+</fieldset>

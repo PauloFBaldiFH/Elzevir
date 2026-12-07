@@ -22,7 +22,7 @@
     <dt>{{ t.get("subscription-issues-received") }}</dt><dd>{{ received }}</dd>
     <dt>{{ t.get("subscription-issues-missing") }}</dt><dd>{{ missing }}</dd>
   </dl>
-  <p class="subscription-actions"><a class="tool-btn" href="{{ issues_url }}">{{ all_issues }}</a></p>
+  <p class="subscription-actions">{% if let Some(url) = receive_url %}<a class="tool-btn tool-primary" href="{{ url }}">{{ t.get("issue-receive") }}</a> {% endif %}<a class="tool-btn" href="{{ issues_url }}">{{ all_issues }}</a></p>
 </section>
 <div class="subscription-groups">
 <section aria-labelledby="subscription-delivery-title">

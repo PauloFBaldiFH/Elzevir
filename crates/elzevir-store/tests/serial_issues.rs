@@ -147,9 +147,10 @@ fn change_one(
         }],
         skipped,
         carry_notes: true,
+        added: None,
     };
     match send(library, command)? {
-        IssueOutput::Changed { next } => Ok(next),
+        IssueOutput::Changed { next, .. } => Ok(next),
         other => panic!("expected a change, got {other:?}"),
     }
 }
@@ -225,6 +226,7 @@ fn notes_stay_behind_unless_carried_and_skipped_issues_move_only_the_numbers() {
         }],
         skipped: 2,
         carry_notes: false,
+        added: None,
     };
     send(&library, command).unwrap();
     let following = expected(&library, id);
@@ -286,6 +288,7 @@ fn issues_of_one_change_are_applied_in_the_order_listed() {
         ],
         skipped: 0,
         carry_notes: true,
+        added: None,
     };
     send(&library, command).unwrap();
     // Leaving "arrived" keeps the number on the received list, as Koha does (item 9.1).
@@ -342,6 +345,7 @@ fn a_change_is_refused_whole_with_every_reason() {
         ],
         skipped: 0,
         carry_notes: true,
+        added: None,
     };
     assert_eq!(
         send(&library, command),
@@ -391,6 +395,7 @@ fn unknown_stale_repeated_and_second_expected_issues_are_refused() {
                 changes,
                 skipped,
                 carry_notes: true,
+                added: None,
             },
         )
     };
@@ -669,8 +674,12 @@ fn deleting_in_a_change_takes_the_number_off_the_lists_and_predicts_from_the_for
         ],
         skipped: 0,
         carry_notes: true,
+        added: None,
     };
-    let IssueOutput::Changed { next: Some(next) } = send(&library, command).unwrap() else {
+    let IssueOutput::Changed {
+        next: Some(next), ..
+    } = send(&library, command).unwrap()
+    else {
         panic!("expected a new expected issue");
     };
     // Koha's `DelIssue` leaves the separators (item 13).
@@ -701,6 +710,7 @@ fn a_deleted_expected_issue_needs_its_published_date_in_a_dated_change() {
         }],
         skipped: 0,
         carry_notes: true,
+        added: None,
     };
     assert_eq!(
         send(&library, command),
@@ -835,4 +845,76 @@ fn generate_next_refuses_bad_counts_and_closed_subscriptions() {
         Err(IssueRefusal::Closed)
     );
     assert_eq!(issues(&library, id).len(), 1);
+}
+
+#[test]
+fn a_change_adds_its_unexpected_issue_after_the_others_or_writes_nothing() {
+    let library = library();
+    let id = subscribe(&library, MONTHLY);
+    let current = expected(&library, id);
+    let change = |added: IssueEdit, number: &str| IssueCommand::Change {
+        subscription: id,
+        changes: vec![IssueChange {
+            issue: current.id,
+            row_version: current.row_version,
+            action: IssueAction::Edit(edit(number, current.planned, IssueState::Arrived)),
+        }],
+        skipped: 0,
+        carry_notes: false,
+        added: Some(added),
+    };
+    // Every reason at once, the changed issue's and the added one's, and nothing written.
+    let mut long = edit("", None, IssueState::Arrived);
+    long.note = Some("x".repeat(2_001));
+    assert_eq!(
+        send(&library, change(long, "")),
+        Err(IssueRefusal::Invalid(vec![
+            IssueReasons {
+                issue: Some(current.id),
+                reasons: vec![ChangeRefusal::BadNumber],
+            },
+            IssueReasons {
+                issue: None,
+                reasons: vec![ChangeRefusal::BadNumber, ChangeRefusal::NoteTooLong],
+            },
+        ]))
+    );
+    assert_eq!(issues(&library, id), vec![current.clone()]);
+    // The next expected issue exists once the change is made: an added expected one is
+    // refused then, and the change with it.
+    assert_eq!(
+        send(
+            &library,
+            change(edit("Extra", None, IssueState::Expected), "No. 1")
+        ),
+        Err(IssueRefusal::AnotherExpected(None))
+    );
+    assert_eq!(issues(&library, id), vec![current.clone()]);
+    let extra = edit("Suplemento", Some(date(2026, 1, 30)), IssueState::Arrived);
+    let IssueOutput::Changed {
+        next: Some(next),
+        added: Some(added),
+    } = send(&library, change(extra, "No. 1")).unwrap()
+    else {
+        panic!("expected a change that adds an issue");
+    };
+    assert_eq!(issue(&library, id, added).values, [2, 0, 0]);
+    assert_eq!(issue(&library, id, next).state, IssueState::Expected);
+    assert_eq!(lists(&library, id).0, "No. 1; Suplemento");
+    // Alone, the added line is a change too.
+    let only = IssueCommand::Change {
+        subscription: id,
+        changes: Vec::new(),
+        skipped: 0,
+        carry_notes: false,
+        added: Some(edit("Especial", None, IssueState::Missing(Missing::Lost))),
+    };
+    let IssueOutput::Changed {
+        next: None,
+        added: Some(_),
+    } = send(&library, only).unwrap()
+    else {
+        panic!("expected an added issue");
+    };
+    assert_eq!(lists(&library, id).1, "Especial");
 }
