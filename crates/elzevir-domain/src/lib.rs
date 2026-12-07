@@ -4,6 +4,7 @@
 #![forbid(unsafe_code)]
 
 pub mod account;
+pub mod acquisitions;
 pub mod auto_renewal;
 pub mod calendar;
 pub mod call_number;
