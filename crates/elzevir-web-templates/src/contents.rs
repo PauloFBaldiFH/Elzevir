@@ -196,6 +196,24 @@ pub struct StaffContentForm<'a> {
     /// Whether "Convert to blocks" is offered: a page in Markdown (page-builder.md,
     /// item 17).
     pub can_convert: bool,
+    /// A stored page's earlier versions, newest first (page-builder.md, item 35); empty
+    /// for news, blocks and a new page.
+    pub history: Vec<VersionLine>,
+    /// The history's heading, with how many versions it holds.
+    pub history_title: String,
+}
+
+/// One earlier version of a page, as its form lists it (page-builder.md, item 35).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VersionLine {
+    /// When it was saved, as shown: day and time in the library's time zone.
+    pub saved: String,
+    /// The login of who wrote it, if that account still exists.
+    pub author: Option<String>,
+    /// Where it is viewed as readers would see it.
+    pub view: String,
+    /// Where the form opens with it, to be saved as usual.
+    pub restore: String,
 }
 
 /// One block in the editor without scripts (page-builder.md, item 18).

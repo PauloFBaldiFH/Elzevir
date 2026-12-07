@@ -83,6 +83,20 @@
   <span class="form-hint">{{ t.get("contents-unpublish-hint") }}</span>
 </form>
 {% endif %}
+{% if !history.is_empty() %}
+<details class="content-history">
+  <summary>{{ history_title }}</summary>
+  <p class="form-hint">{{ t.get("contents-history-hint") }}</p>
+  <ol class="content-history-list">
+    {% for line in history %}<li>
+      <span class="content-history-when">{{ line.saved }}</span>
+      {% if let Some(author) = line.author %}<span class="muted">{{ author }}</span>{% endif %}
+      <a href="{{ line.view }}">{{ t.get("contents-history-view") }}</a>
+      <a href="{{ line.restore }}">{{ t.get("contents-history-restore") }}</a>
+    </li>{% endfor %}
+  </ol>
+</details>
+{% endif %}
 {% if let Some(url) = remove %}
 <details class="content-remove">
   <summary>{{ t.get("contents-remove") }}</summary>

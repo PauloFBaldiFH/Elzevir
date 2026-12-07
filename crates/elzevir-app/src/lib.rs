@@ -84,6 +84,7 @@ pub mod page_columns;
 pub mod page_destination;
 pub mod page_document;
 pub mod page_hero;
+pub mod page_history;
 pub mod page_links;
 pub mod page_search;
 pub mod parallelism;

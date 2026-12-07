@@ -1089,6 +1089,25 @@ pub trait ContentLibrary: Send + Sync {
     /// [`ContentError::Unavailable`] when storage fails.
     fn image(&self, id: ImageId) -> Result<Option<ContentImage>, ContentError>;
 
+    /// The versions kept of `page`, newest first (page-builder.md, item 35).
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn versions(
+        &self,
+        page: ContentId,
+    ) -> Result<Vec<crate::page_history::VersionLine>, ContentError>;
+
+    /// One kept version of `page`; `None` when `page` has no such version.
+    ///
+    /// # Errors
+    /// [`ContentError::Unavailable`] when storage fails.
+    fn version(
+        &self,
+        page: ContentId,
+        version: crate::page_history::VersionId,
+    ) -> Result<Option<crate::page_history::PageVersion>, ContentError>;
+
     /// Applies `command` as `actor`, waiting for the writer.
     ///
     /// # Errors

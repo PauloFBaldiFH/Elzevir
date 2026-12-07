@@ -42,6 +42,7 @@ mod circulation_rules;
 mod codes;
 mod config;
 mod content_images;
+mod content_versions;
 mod contents;
 mod cover_lookups;
 mod cover_searches;
