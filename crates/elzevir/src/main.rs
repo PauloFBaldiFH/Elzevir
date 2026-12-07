@@ -118,11 +118,14 @@ use clap::{Parser, Subcommand};
 use elzevir_app::acquisition_search::index_acquisitions_until;
 use elzevir_app::authority_search::{IndexedSuggestions, index_authorities_until};
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput};
+use elzevir_app::page_search::index_pages_until;
 use elzevir_app::parallelism::Parallelism;
 use elzevir_app::search::{IndexOptions, SearchIndex, index_pending_until};
 use elzevir_app::staff::{Permission, hash_password};
 use elzevir_app::subscription_search::index_subscriptions_until;
-use elzevir_search::{AcquisitionsIndex, TantivyAuthorities, TantivyIndex, TantivySubscriptions};
+use elzevir_search::{
+    AcquisitionsIndex, PagesIndex, TantivyAuthorities, TantivyIndex, TantivySubscriptions,
+};
 use elzevir_store::{ElzevirHandler, ElzevirStore, StoreConfig};
 use elzevir_web::{AppState, OpacPorts, StaffPorts, WebConfig};
 use elzevir_web_templates::I18n;
@@ -472,12 +475,33 @@ fn open_authority_index(data_dir: &Path) -> Result<TantivyAuthorities, String> {
     TantivyAuthorities::open(&directory).map_err(|e| e.to_string())
 }
 
-/// The catalog's, the acquisitions', the subscriptions' and the authorities' indexes.
+/// Opens the pages' index in `data_dir/index/pages`
+/// (docs/specs/interface/page-builder.md, item 34), inside the catalog's directory as
+/// the acquisitions' index is; a fresh or dropped index is filled from storage.
+fn open_page_index(data_dir: &Path) -> Result<PagesIndex, String> {
+    let directory = data_dir.join("index").join("pages");
+    std::fs::create_dir_all(&directory)
+        .map_err(|e| format!("cannot create {}: {e}", directory.display()))?;
+    PagesIndex::open(&directory).map_err(|e| e.to_string())
+}
+
+/// The catalog's, the acquisitions', the subscriptions', the authorities' and the pages'
+/// indexes.
 type Indexes<'a, C> = (
     &'a C,
     &'a AcquisitionsIndex,
     &'a TantivySubscriptions,
     &'a TantivyAuthorities,
+    &'a PagesIndex,
+);
+
+/// [`Indexes`] shared with the indexer's thread.
+type SharedIndexes<C> = (
+    Arc<C>,
+    Arc<AcquisitionsIndex>,
+    Arc<TantivySubscriptions>,
+    Arc<TantivyAuthorities>,
+    Arc<PagesIndex>,
 );
 
 /// Runs the indexers once over the effects not yet indexed, the catalog's first, and
@@ -490,20 +514,24 @@ fn index_once<C: SearchIndex>(
     options: &IndexOptions,
     mut should_stop: impl FnMut() -> bool,
 ) -> Result<u64, ()> {
-    let (catalog, acquisitions, subscriptions, authorities) = indexes;
+    let (catalog, acquisitions, subscriptions, authorities, pages) = indexes;
     let catalog = index_pending_until(store, store, catalog, options, &mut should_stop);
     let acquisitions =
         index_acquisitions_until(store, store, acquisitions, options.batch, &mut should_stop);
     let subscriptions =
         index_subscriptions_until(store, store, subscriptions, options.batch, &mut should_stop);
     let authorities =
-        index_authorities_until(store, store, authorities, options.batch, should_stop);
-    match (catalog, acquisitions, subscriptions, authorities) {
-        (Ok(catalog), Ok(acquisitions), Ok(subscriptions), Ok(authorities)) => Ok(catalog
-            .effects
-            .max(acquisitions.effects)
-            .max(subscriptions)
-            .max(authorities.effects)),
+        index_authorities_until(store, store, authorities, options.batch, &mut should_stop);
+    let pages = index_pages_until(store, store, pages, options.batch, should_stop);
+    match (catalog, acquisitions, subscriptions, authorities, pages) {
+        (Ok(catalog), Ok(acquisitions), Ok(subscriptions), Ok(authorities), Ok(pages)) => {
+            Ok(catalog
+                .effects
+                .max(acquisitions.effects)
+                .max(subscriptions)
+                .max(authorities.effects)
+                .max(pages.effects))
+        }
         // The errors carry no personal data, but the log only records that a run failed.
         _ => Err(()),
     }
@@ -512,18 +540,13 @@ fn index_once<C: SearchIndex>(
 /// Keeps the index up to date with the outbox, in its own thread, for as long as the
 /// process runs. A failed run is reported and tried again on the next tick: the cursor
 /// only moves with a successful commit, so nothing is lost.
-fn spawn_indexer(
+fn spawn_indexer<C: SearchIndex + 'static>(
     store: Arc<ElzevirStore>,
-    indexes: (
-        Arc<impl SearchIndex + 'static>,
-        Arc<AcquisitionsIndex>,
-        Arc<TantivySubscriptions>,
-        Arc<TantivyAuthorities>,
-    ),
+    indexes: SharedIndexes<C>,
     options: IndexOptions,
     probe: Arc<health::Probe>,
 ) -> Result<Indexer, String> {
-    let (index, acquisitions, subscriptions, authorities) = indexes;
+    let (index, acquisitions, subscriptions, authorities, pages) = indexes;
     let (stop, receiver) = mpsc::channel();
     let instance = probe.instance().to_owned();
     let task = std::thread::Builder::new()
@@ -532,7 +555,13 @@ fn spawn_indexer(
             loop {
                 // Dropping the sender wakes an idle worker and stops an active one before
                 // it fetches another batch.
-                let indexes = (&*index, &*acquisitions, &*subscriptions, &*authorities);
+                let indexes = (
+                    &*index,
+                    &*acquisitions,
+                    &*subscriptions,
+                    &*authorities,
+                    &*pages,
+                );
                 let result = index_once(&store, indexes, &options, || {
                     matches!(receiver.try_recv(), Err(TryRecvError::Disconnected))
                 });
@@ -1086,6 +1115,7 @@ fn serve_controlled(
         let acquisitions = Arc::new(open_acquisitions_index(data_dir)?);
         let subscriptions = Arc::new(open_subscription_index(data_dir)?);
         let authority_index = Arc::new(open_authority_index(data_dir)?);
+        let page_index = Arc::new(open_page_index(data_dir)?);
         let indexer = spawn_indexer(
             Arc::clone(&store),
             (
@@ -1093,6 +1123,7 @@ fn serve_controlled(
                 Arc::clone(&acquisitions),
                 Arc::clone(&subscriptions),
                 Arc::clone(&authority_index),
+                page_index,
             ),
             IndexOptions {
                 parallelism,
@@ -1439,7 +1470,14 @@ mod indexer_tests {
             let acquisitions = Arc::new(open_acquisitions_index(root.path()).unwrap());
             let subscriptions = Arc::new(open_subscription_index(root.path()).unwrap());
             let authorities = Arc::new(open_authority_index(root.path()).unwrap());
-            let indexes = (Arc::new(index), acquisitions, subscriptions, authorities);
+            let pages = Arc::new(open_page_index(root.path()).unwrap());
+            let indexes = (
+                Arc::new(index),
+                acquisitions,
+                subscriptions,
+                authorities,
+                pages,
+            );
             let _worker = spawn_indexer(store, indexes, options, probe).unwrap();
         }
         assert!(weak.upgrade().is_none());
@@ -1475,7 +1513,14 @@ mod indexer_tests {
         let acquisitions = Arc::new(AcquisitionsIndex::in_memory().unwrap());
         let subscriptions = Arc::new(TantivySubscriptions::in_memory().unwrap());
         let authorities = Arc::new(TantivyAuthorities::in_memory().unwrap());
-        let indexes = (Arc::clone(&index), acquisitions, subscriptions, authorities);
+        let pages = Arc::new(PagesIndex::in_memory().unwrap());
+        let indexes = (
+            Arc::clone(&index),
+            acquisitions,
+            subscriptions,
+            authorities,
+            pages,
+        );
         let mut worker = spawn_indexer(Arc::clone(&store), indexes, options, probe).unwrap();
 
         started.recv_timeout(Duration::from_secs(5)).unwrap();

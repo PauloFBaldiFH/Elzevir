@@ -33,6 +33,9 @@ pub enum Effect {
     /// Rebuild (or remove) this agent's or subject's document in the authorities' index
     /// (docs/specs/catalog/editing.md, item 63); the catalog skips it.
     ReindexAuthority(crate::authority_unlink::LinkedAuthority),
+    /// Rebuild the pages' index from the stored pages
+    /// (docs/specs/interface/page-builder.md, item 34); the catalog skips it.
+    ReindexPages,
     /// An effect for another worker (notices, caches); the indexer skips it.
     Other,
 }
@@ -1129,6 +1132,7 @@ where
                 Effect::ReindexSubscription(_)
                 | Effect::ReindexSuggestion(_)
                 | Effect::ReindexAuthority(_)
+                | Effect::ReindexPages
                 | Effect::Other => None,
             })
             .filter(|instance| seen.insert(*instance))
