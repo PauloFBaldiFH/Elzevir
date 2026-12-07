@@ -237,7 +237,7 @@ impl Head {
     }
 }
 
-fn records_after(
+pub(crate) fn records_after(
     c: &Connection,
     after: Option<InstanceId>,
     limit: NonZeroUsize,

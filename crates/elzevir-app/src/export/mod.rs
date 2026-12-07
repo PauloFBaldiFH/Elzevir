@@ -439,14 +439,24 @@ pub fn marc_record<S: RecordSource + ?Sized>(
         return Ok(None);
     };
     let located = locator(source, instance)?;
-    let mut marc21 = Vec::new();
-    to_marc(&stored.record, limits, &mut marc21)?;
-    let record = RecordRef::parse(&marc21, limits).map_err(ExportFailure::Source)?;
-    let mut record = Record::from_ref(&record);
+    let mut record = written_record(&stored.record, limits)?;
     if let Some(located) = &located {
         place(&mut record, located, false);
     }
     Ok(Some(record))
+}
+
+/// `record` as the MARC21 export writes it, read back (docs/specs/catalog/
+/// parts-and-host.md, item 16, which describes a host from it).
+///
+/// # Errors
+///
+/// When the record cannot be written.
+pub fn written_record(record: &NewRecord, limits: &Limits) -> Result<Record, ExportFailure> {
+    let mut marc21 = Vec::new();
+    to_marc(record, limits, &mut marc21)?;
+    let parsed = RecordRef::parse(&marc21, limits).map_err(ExportFailure::Source)?;
+    Ok(Record::from_ref(&parsed))
 }
 
 /// A selection of records written as one file (docs/specs/catalog/batch.md, items 7

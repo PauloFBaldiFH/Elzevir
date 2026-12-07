@@ -154,6 +154,9 @@ fn fold_instance(changes: Vec<InstanceChange>) -> (Option<String>, NewInstance) 
                 property,
                 statements,
             } => replace(&mut instance.description, &property, statements),
+            // The creation form has no "Contained in" field: a new part gets its hosts
+            // from "New part" (parts-and-host.md, item 23, part c3).
+            InstanceChange::Hosts(_) => {}
         }
     }
     (title.filter(|title| !title.is_empty()), instance)
