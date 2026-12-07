@@ -1379,6 +1379,18 @@ impl CatalogReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn koha_instance(&self, biblionumber: u64) -> Result<Option<InstanceId>, CatalogReadError> {
+        self.readers()
+            .read(|c| crate::koha_addresses::instance(c, biblionumber))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
+    fn koha_places(&self) -> Result<elzevir_app::koha_addresses::KohaPlaces, CatalogReadError> {
+        self.readers()
+            .read(crate::koha_addresses::places)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn recent_instances(&self, limit: usize) -> Result<Vec<RecentInstance>, CatalogReadError> {
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
         self.readers()

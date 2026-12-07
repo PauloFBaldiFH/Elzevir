@@ -54,6 +54,7 @@ pub mod inventory;
 pub mod item_move;
 pub mod item_status;
 pub mod items;
+pub mod koha_addresses;
 pub mod koha_auto_renewals;
 pub mod koha_due_notices;
 pub mod koha_migration;
