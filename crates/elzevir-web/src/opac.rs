@@ -9,6 +9,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{Html, IntoResponse, Response};
 use elzevir_app::advanced_search::Rows;
+use elzevir_app::browse::{BrowseField, BrowseFrom};
 use elzevir_app::catalog::{CatalogReader, CodeLists, ItemStatus, ItemView, Movement};
 use elzevir_app::covers::ShownCover;
 use elzevir_app::field_search::FieldQuery;
@@ -24,9 +25,9 @@ use elzevir_app::search::{
 };
 use elzevir_domain::catalog::{InstanceId, NoteKind, WorkId};
 use elzevir_web_templates::{
-    ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, I18n, IconText,
-    ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody, OpacResults, RecentCard,
-    ResultLine, url_encode,
+    ActiveFilter, AdvancedPanel, CoverLink, DigitalFile, FacetLink, FamilyLine, HeadingsView, I18n,
+    IconText, ItemLine, OpacHome, OpacNotFound, OpacRecord, OpacRecordBody, OpacResults,
+    RecentCard, ResultLine, url_encode,
 };
 
 use crate::catalog::family_line;
@@ -153,6 +154,9 @@ struct SearchParams {
     sort: Option<Sort>,
     /// Whether the advanced search panel opens shown (`advanced=1`, item 38).
     advanced_open: bool,
+    /// The field row 1 browses and where its page starts, in the Catalog scope
+    /// (advanced-search.md, item 58).
+    browse: Option<(BrowseField, BrowseFrom)>,
 }
 
 impl SearchParams {
@@ -182,6 +186,9 @@ impl SearchParams {
             .filter(|scope| repository || *scope == OpacScope::Catalog)
             .unwrap_or_default();
         let shelf = scope == OpacScope::Repository;
+        let browse = (!shelf)
+            .then(|| elzevir_app::browse::browsed(&rows, pairs))
+            .flatten();
         // Only the listing's facets filter the catalog (advanced-search.md, item 35); the
         // Repository scope adds its own, never the deposit state (deposit.md, stage 5,
         // item 22).
@@ -219,11 +226,21 @@ impl SearchParams {
                 .and_then(Sort::from_name)
                 .filter(|sort| !sort.is_staff_only()),
             advanced_open: last("advanced") == Some("1"),
+            browse,
         }
     }
 
     /// What the index is asked beyond the words.
     fn refined(&self) -> Refined<'_> {
+        // Browsing searches nothing: the page lists headings instead.
+        if self.browse.is_some() {
+            return Refined {
+                rows: None,
+                filters: &[],
+                years: None,
+                sort: None,
+            };
+        }
         Refined {
             rows: self.advanced.as_ref(),
             filters: &self.filters,
@@ -234,6 +251,10 @@ impl SearchParams {
 
     /// What the index is asked, as the OPAC's search asks it (item 35), for the counts.
     fn query(&self) -> SearchQuery<'_> {
+        // The panel counts the whole catalog while browsing.
+        if self.browse.is_some() {
+            return SearchQuery::words("");
+        }
         let refined = self.refined();
         SearchQuery {
             text: if refined.rows.is_some() { "" } else { &self.q },
@@ -280,8 +301,18 @@ pub(crate) async fn search(
         let reader = repository
             .as_deref()
             .map(|port| port as &dyn DiscoveryReader);
+        let headings = params
+            .browse
+            .as_ref()
+            .map(|(field, from)| {
+                ports
+                    .index
+                    .browse(*field, from, SearchScope::Public)
+                    .map(|page| crate::browse_view::view(&page, *field, params.asked()))
+            })
+            .transpose()?;
         let asked = OpacSearch {
-            text: &params.q,
+            text: if headings.is_some() { "" } else { &params.q },
             scope: params.scope,
             collection: params.collection,
             page: params.page,
@@ -300,16 +331,16 @@ pub(crate) async fn search(
         let covers = covers
             .and_then(|covers| covers.main_covers(&instances).ok())
             .unwrap_or_default();
-        Ok::<_, opac::OpacError>((results, covers, panel, params))
+        Ok::<_, opac::OpacError>((results, covers, panel, params, headings))
     })
     .await;
-    let Ok(Ok((results, covers, panel, params))) = found else {
+    let Ok(Ok((results, covers, panel, params, headings))) = found else {
         return unavailable();
     };
     let refined = panel
         .as_ref()
         .map(|(counts, codes)| refinement(&state, &params, counts, codes));
-    let page = results_page(&state, &results, &covers, refined);
+    let page = results_page(&state, &results, &covers, refined, headings);
     if headers.contains_key("hx-request") {
         match page.as_results().render() {
             Ok(html) => Html(html).into_response(),
@@ -410,6 +441,7 @@ fn results_page<'a>(
     results: &'a ResultsPage,
     covers: &BTreeMap<InstanceId, ShownCover>,
     refinement: Option<Refinement>,
+    headings: Option<HeadingsView>,
 ) -> OpacResults<'a> {
     let rows = results
         .rows
@@ -477,6 +509,7 @@ fn results_page<'a>(
             .map(|refined| refined.kept.clone())
             .unwrap_or_default(),
         panel: refinement.map(|refined| refined.panel),
+        headings,
     }
 }
 

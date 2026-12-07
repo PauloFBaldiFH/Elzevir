@@ -18,6 +18,7 @@ mod authority_unlink;
 mod authority_works;
 mod batch;
 mod board;
+mod browse_view;
 mod calendar;
 mod card_summary;
 mod catalog;

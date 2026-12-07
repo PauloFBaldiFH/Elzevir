@@ -14,6 +14,7 @@ use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use elzevir_app::advanced_search::Rows;
+use elzevir_app::browse::{BrowseField, BrowseFrom, BrowsePage};
 use elzevir_app::catalog::{CatalogReader, CodeLists, ShelfSignal, StatementReader};
 use elzevir_app::covers::ShownCover;
 use elzevir_app::editing::CatalogEditor;
@@ -36,8 +37,8 @@ use elzevir_app::suggestions::AuthoritySuggestions;
 use elzevir_app::worklist::{self, SavedList, WorkList, WorkListQuery, WorkListReader};
 use elzevir_domain::catalog::{AgentKind, InstanceId};
 use elzevir_web_templates::{
-    AuthorityLine, BatchChoices, CompactMeta, Cord, FacetStrip, FamilyLine, HubLine, I18n,
-    InstanceLine, PillLine, ScanLine, SignalCountLine, StaffCatalog, WorkLine, url_encode,
+    AuthorityLine, BatchChoices, CompactMeta, Cord, FacetStrip, FamilyLine, HeadingsView, HubLine,
+    I18n, InstanceLine, PillLine, ScanLine, SignalCountLine, StaffCatalog, WorkLine, url_encode,
 };
 use serde::Deserialize;
 
@@ -95,6 +96,8 @@ pub(crate) struct CatalogParams {
     advanced_open: bool,
     /// The work list asked for, which text and filters override (facetas.md, item 14).
     list: Option<WorkList>,
+    /// The field row 1 browses and where its page starts (advanced-search.md, item 58).
+    browse: Option<(BrowseField, BrowseFrom)>,
 }
 
 impl CatalogParams {
@@ -109,7 +112,9 @@ impl CatalogParams {
         };
         let rows = Rows::from_pairs(pairs, true);
         let advanced = if rows.is_box() { None } else { rows.query() };
+        let browse = elzevir_app::browse::browsed(&rows, pairs);
         Self {
+            browse,
             q: last("q").unwrap_or_default(),
             after: last("after"),
             from: last("from"),
@@ -131,6 +136,10 @@ impl CatalogParams {
     /// What the index is asked: the box's text, or the rows joined when they are more
     /// than the box, with the filters and the range.
     pub(crate) fn asked(&self) -> SearchQuery<'_> {
+        // Browsing lists the whole catalog's headings; the panel counts the whole catalog.
+        if self.browse.is_some() {
+            return SearchQuery::words("");
+        }
         SearchQuery {
             text: if self.advanced.is_some() { "" } else { &self.q },
             rows: self.advanced.as_ref(),
@@ -179,6 +188,8 @@ enum Page {
     Search(listing::SearchPage, Scan),
     /// A work list.
     List(worklist::ListPage, WorkList),
+    /// A page of a field's headings (advanced-search.md, item 58).
+    Headings(BrowsePage, BrowseField),
 }
 
 impl Page {
@@ -188,6 +199,7 @@ impl Page {
             Self::Browse(page) => &page.rows,
             Self::Search(page, _) => &page.rows,
             Self::List(page, _) => &page.rows,
+            Self::Headings(..) => &[],
         }
     }
 }
@@ -339,7 +351,13 @@ fn read_rows(
         ..
     } = *readers;
     let filters = &params.filters;
-    if let Some((list, query)) = list.filter(|_| plain) {
+    if let Some((field, from)) = &params.browse {
+        readers
+            .index
+            .browse(*field, from, SearchScope::Staff)
+            .map(|page| Page::Headings(page, *field))
+            .map_err(drop)
+    } else if let Some((list, query)) = list.filter(|_| plain) {
         // A malformed offset is read as the first page.
         let from = params.from.as_deref().and_then(|from| from.parse().ok());
         worklist::page(work_lists, listing, query, from.unwrap_or(0))
@@ -493,15 +511,41 @@ pub(crate) async fn catalog(
     let csrf = (can_catalogue && !rows_only).then_some(session.csrf.as_str());
     saved_searches::with_searches(&mut strip, &saved.searches, &pairs, &params.listing(), csrf);
     let zoom = crate::patron_card::zoom(&headers, crate::patron_card::ZoomScreen::Catalog);
-    let lines = |rows: &[FamilyRow]| -> Vec<FamilyLine> {
-        rows.iter().map(|row| decor.line(row, &codes, t)).collect()
+    let shown = shown(&page, &params, &decor, &codes, t, can_catalogue);
+    let page = StaffCatalog {
+        t: &state.inner.i18n,
+        csrf: &session.csrf,
+        can_catalogue,
+        can_circulate,
+        query: shown.query,
+        total: shown.total,
+        scan: shown.scan,
+        rows: shown.rows,
+        next_url: shown.next_url,
+        strip,
+        batch,
+        zoom,
+        authority_sources: source_names(&state),
+        notice_key,
+        headings: shown.headings,
     };
-    let page = match &page {
-        Page::Browse(page) => StaffCatalog {
-            t: &state.inner.i18n,
-            csrf: &session.csrf,
-            can_catalogue,
-            can_circulate,
+    respond(&page, rows_only)
+}
+
+/// What the listing shows of the page read.
+fn shown<'a>(
+    page: &'a Page,
+    params: &'a CatalogParams,
+    decor: &Decor,
+    codes: &CodeLists,
+    t: &I18n,
+    can_catalogue: bool,
+) -> Shown<'a> {
+    let lines = |rows: &[FamilyRow]| -> Vec<FamilyLine> {
+        rows.iter().map(|row| decor.line(row, codes, t)).collect()
+    };
+    match page {
+        Page::Browse(page) => Shown {
             query: "",
             total: None,
             scan: None,
@@ -510,17 +554,9 @@ pub(crate) async fn catalog(
                 .next
                 .as_ref()
                 .map(|next| format!("/equipe/acervo?after={}", url_encode(&next.token()))),
-            strip,
-            batch,
-            zoom,
-            authority_sources: source_names(&state),
-            notice_key,
+            headings: None,
         },
-        Page::Search(page, scan) => StaffCatalog {
-            t: &state.inner.i18n,
-            csrf: &session.csrf,
-            can_catalogue,
-            can_circulate,
+        Page::Search(page, scan) => Shown {
             // An advanced search's box shows row 1's text.
             query: if params.advanced.is_some() {
                 &params.rows.first.text
@@ -533,17 +569,9 @@ pub(crate) async fn catalog(
             next_url: page
                 .next
                 .map(|from| format!("{}&from={from}", params.listing().url())),
-            strip,
-            batch,
-            zoom,
-            authority_sources: source_names(&state),
-            notice_key,
+            headings: None,
         },
-        Page::List(page, list) => StaffCatalog {
-            t: &state.inner.i18n,
-            csrf: &session.csrf,
-            can_catalogue,
-            can_circulate,
+        Page::List(page, list) => Shown {
             query: "",
             total: None,
             scan: None,
@@ -551,14 +579,27 @@ pub(crate) async fn catalog(
             next_url: page
                 .next
                 .map(|from| format!("{}&from={from}", facets::list_url(*list))),
-            strip,
-            batch,
-            zoom,
-            authority_sources: source_names(&state),
-            notice_key,
+            headings: None,
         },
-    };
-    respond(&page, rows_only)
+        Page::Headings(page, field) => Shown {
+            query: &params.rows.first.text,
+            total: None,
+            scan: None,
+            rows: Vec::new(),
+            next_url: None,
+            headings: Some(crate::browse_view::view(page, *field, params.listing())),
+        },
+    }
+}
+
+/// What a listing page shows of what it read.
+struct Shown<'a> {
+    query: &'a str,
+    total: Option<usize>,
+    scan: Option<ScanLine>,
+    rows: Vec<FamilyLine>,
+    next_url: Option<String>,
+    headings: Option<HeadingsView>,
 }
 
 /// The page, and the main cover of each of its Instances, read off the async runtime.

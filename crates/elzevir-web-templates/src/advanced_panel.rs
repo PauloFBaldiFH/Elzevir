@@ -39,6 +39,8 @@ pub struct AdvancedPanel {
     pub start_fields: String,
     /// The fields offering "Exact field", space separated (item 42).
     pub exact_fields: String,
+    /// The fields whose headings row 1 can browse, space separated (item 58).
+    pub browse_fields: String,
     /// The script's message templates as `data-` attribute names and texts, with
     /// `{text}` or `{year}` where the value goes (item 15).
     pub labels: Vec<(&'static str, String)>,

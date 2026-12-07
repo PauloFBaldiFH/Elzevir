@@ -353,6 +353,7 @@ search-row-any = any of { $text }
 search-row-start = starts with { $text }
 search-row-approximate = ≈ { $text }
 search-row-exact = exactly “{ $text }”
+search-row-browse = headings from “{ $text }”
 advanced-title = Advanced search
 advanced-rows = Search for
 advanced-operator = Operator
@@ -383,6 +384,16 @@ search-mode-any = Any word
 search-mode-start = Starts with
 search-mode-approximate = Approximate
 search-mode-exact = Exact field
+search-mode-browse = Browse headings
+browse-title = Headings: { $field }
+browse-records = { $count ->
+    [one] 1 record
+   *[other] { $count } records
+}
+browse-none = No heading from here on.
+browse-pages = Pages of headings
+browse-previous = Previous
+browse-next = Next
 search-op-and = and
 search-op-or = or
 search-op-not = not

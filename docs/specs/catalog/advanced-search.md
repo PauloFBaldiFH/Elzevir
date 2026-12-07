@@ -210,6 +210,16 @@ Evidence for step c4, the switch (item 57):
 58. **Browse** (`Navegar`) is a mode of row 1 for `title`, `author`, `subject` and `series`. Instead of searching, it lists the field's headings in alphabetical order from the typed text, 20 per page, each with how many Instances carry it. "Previous" and "Next" move along the list. Choosing a heading searches that field in the exact mode (item 42). Headings compare without accents, case or punctuation, as the exact mode does, and show in the form most Instances use. Koha: `scan=1` in `catalogue/search.pl` and `C4::Search::getRecords` (Zebra scan with each term's occurrences).
 59. The index keeps each heading in a term field after its field's name, so a page is a walk along the sorted terms from the typed key.
 
+Browsing lists the headings of the whole catalog the viewer may see: the OPAC skips the headings only hidden records carry, and filters do not narrow the list. The filters, years and order in force go with the search that a heading opens, so they apply there. "Previous" near the start shows the first page whole. Without text, browsing starts at the first heading. The mode is offered on row 1 only, in the staff listing and in the OPAC's Catalog scope; elsewhere a browse row searches its words.
+
+Evidence for step c5 (items 58 and 59):
+
+- `elzevir-app` (unit, `browse`): only row 1 browses, only on the four fields, from its text or from the key a "Next" or "Previous" link carries; a key past 1,024 bytes is ignored.
+- `elzevir-search` (unit, `browse`): headings fold accents, case and spacing into one key, show in the form most Instances use, and count their Instances; pages of 20 go forward and back by key; the field's headings stay apart from another field's; a removed Instance leaves no heading and a hidden one shows to the staff only.
+- `elzevir-web` (`tests/staff_catalog.rs`): the staff page lists the headings, each opening the exact search with the filters in force; "Previous" and "Next" keep the browse and carry the key; only row 1 offers the mode.
+- `elzevir` (`tests/opac_advanced.rs`, fictional catalog of step a4): each subject heading counts exactly what its exact search finds; title pages go forward and back, and the typed text starts the page.
+- Screenshots (fictional catalog, pt-BR, desktop light and dark and a phone): `elzevir-advanced-search/c5/` in the project files.
+
 #### Spelling suggestion (step c6)
 
 60. When a search with words finds no family, the list says "Did you mean …?" with a corrected search. Each word that the index does not hold is replaced by the index word within the approximate mode's distance (item 42) that most Instances carry. The suggestion shows only when the corrected search finds something. This works in the staff listing and the OPAC, and in each row's field. Koha's `OPACdidyoumean` suggests authorities, not spellings, so this is new (search is a room-for-improvement area).

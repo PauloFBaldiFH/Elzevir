@@ -2616,3 +2616,13 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .subscription-choices a { display: grid; gap: 2px; padding: 10px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); text-decoration: none; }
 .subscription-choices a:hover, .subscription-choices a:focus-visible { border-color: var(--elzevir-color-primary); }
 .subscription-counters .subscription-fields { grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); }
+
+/* A page of a field's headings (advanced-search.md, item 58): one line each, its records on the right. */
+.browse-headings { margin: var(--elzevir-space) 0; max-width: 48rem; }
+.browse-title { font-size: 1.05rem; margin: 0 0 .5rem; }
+.browse-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--elzevir-color-border); }
+.browse-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; padding: .4rem .25rem; border-bottom: 1px solid var(--elzevir-color-border); }
+.browse-list a { overflow-wrap: anywhere; }
+.browse-count { white-space: nowrap; font-variant-numeric: tabular-nums; font-size: .9rem; }
+.browse-pages { display: flex; justify-content: space-between; padding: var(--elzevir-space) 0; }
+.browse-pages a[rel="next"] { margin-left: auto; }
