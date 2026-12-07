@@ -2831,3 +2831,10 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
   .issue-table td[data-label]::before { content: attr(data-label) ": "; color: var(--elzevir-color-muted); font-size: 0.82rem; }
   .issue-table td.issue-note:empty, .issue-table td.issue-note:empty::before { display: none; }
 }
+
+/* The library's pages a search found, above the results (page-builder.md, item 34). */
+.library-pages { margin: 0 0 var(--elzevir-space); padding: 12px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+.library-pages .eyebrow { margin: 0 0 6px; }
+.library-pages-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.library-page-title { font-weight: 600; }
+.library-page-excerpt { margin: 2px 0 0; color: var(--elzevir-color-muted); font-size: .92rem; overflow-wrap: anywhere; }

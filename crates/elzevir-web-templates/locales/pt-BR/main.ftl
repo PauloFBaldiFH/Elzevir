@@ -317,6 +317,7 @@ staff-home-title = Área da equipe
 staff-home-signed-in-as = Sessão de
 staff-home-administration = Administração
 staff-home-logout = Sair
+opac-library-pages = Páginas da biblioteca
 opac-results-title = Resultados da busca
 opac-results-none = Nenhum resultado para “{ $query }”.
 opac-results-none-asked = Nada corresponde a esta busca.
@@ -4023,3 +4024,20 @@ funds-desk-none = Não escolhida
 funds-desk-apply = Aplicar
 funds-desk-hint = Os fundos abertos à equipe da unidade deles levam em conta a unidade onde você trabalha.
 funds-error-staff = Esta pessoa da equipe não está mais na lista.
+
+## Partes e obra principal (docs/specs/catalog/parts-and-host.md, itens 19 e 20)
+staff-field-in = Em
+staff-host-parts = Partes ({ $count })
+staff-host-parts-label = Ver as partes deste registro
+parts-dialog-title = Partes do registro
+parts-dialog-total = { $count ->
+    [0] nenhuma parte
+    [one] uma parte
+   *[other] { $count } partes
+}
+parts-dialog-none = Nenhum registro faz mais parte deste. Recarregue a página.
+parts-dialog-more = { $count ->
+    [one] Mais uma parte não aparece: estão as 300 primeiras por título.
+   *[other] Mais { $count } partes não aparecem: estão as 300 primeiras por título.
+}
+parts-dialog-close = Fechar

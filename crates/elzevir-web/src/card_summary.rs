@@ -354,6 +354,12 @@ fn statement_rows(t: &I18n, description: &Description, placed: &[Placed]) -> Vec
         .iter()
         .filter(|statement| !is_other_title(statement) && !is_typed_note(statement))
         .filter(|statement| !LEFT_OUT.contains(&statement.property.as_str()))
+        // Host entries and named parts have their "In:" lines and the parts dialog
+        // (parts-and-host.md, items 19 and 20).
+        .filter(|statement| {
+            elzevir_app::hosts::described_host(statement).is_none()
+                && elzevir_app::hosts::described_part(statement).is_none()
+        })
         // The publication has its own fields; production, distribution and manufacture
         // are statements.
         .filter(|statement| {
@@ -483,5 +489,48 @@ mod tests {
             ],
         });
         assert_eq!(value_text(&value).as_deref(), Some("Lisboa, 1901"));
+    }
+
+    #[test]
+    fn host_entries_leave_the_summary_to_their_in_lines() {
+        use elzevir_app::hosts::{PART_OF, RELATIONSHIP_SCHEME};
+        use elzevir_domain::statement::{Description, Resource};
+
+        let relation = |code: &str| Statement {
+            property: "relation".to_owned(),
+            value: Value::Resource(Resource {
+                class: "Relation".to_owned(),
+                label: None,
+                statements: vec![
+                    Statement {
+                        property: "relationship".to_owned(),
+                        value: Value::Concept {
+                            scheme: RELATIONSHIP_SCHEME.to_owned(),
+                            code: code.to_owned(),
+                        },
+                    },
+                    Statement {
+                        property: "associatedResource".to_owned(),
+                        value: Value::Resource(Resource {
+                            class: "Instance".to_owned(),
+                            label: Some("Revista".to_owned()),
+                            statements: Vec::new(),
+                        }),
+                    },
+                ],
+            }),
+        };
+        let t = I18n::english().unwrap();
+        let host = Description {
+            classes: Vec::new(),
+            statements: vec![relation(PART_OF)],
+        };
+        assert!(statement_rows(&t, &host, &[]).is_empty());
+        // Any other relation of the Instance keeps its row.
+        let other = Description {
+            classes: Vec::new(),
+            statements: vec![relation("reproductionof")],
+        };
+        assert_eq!(statement_rows(&t, &other, &[]).len(), 1);
     }
 }

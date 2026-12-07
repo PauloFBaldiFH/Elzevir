@@ -73,6 +73,7 @@ mod hold_suspension;
 mod holds;
 mod holds_to_pull;
 mod host_links;
+mod host_view;
 mod hub_series;
 mod import;
 mod instance_move;

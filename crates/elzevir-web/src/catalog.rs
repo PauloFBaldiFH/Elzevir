@@ -269,12 +269,15 @@ struct Decor {
     covers: BTreeMap<InstanceId, ShownCover>,
     /// Each Instance's deposit, when the canvas draws digital files.
     deposits: Option<DepositStates>,
+    /// Each Instance's hosts and part count (parts-and-host.md, items 19 and 20).
+    hosts: crate::host_parts::PageHosts,
 }
 
 impl Decor {
     /// A row as the listing draws it.
     fn line(&self, row: &FamilyRow, codes: &CodeLists, t: &I18n) -> FamilyLine {
         let line = with_covers(family_line(row, codes, t), &self.covers);
+        let line = crate::host_parts::with_hosts(line, &self.hosts);
         with_deposits(line, self.deposits.as_ref())
     }
 }
@@ -637,7 +640,15 @@ async fn read_with_covers(
         let covers = main_covers(&reading, &read.page);
         let instances = page_instances(&read.page);
         let deposits = crate::repository_staff::deposit_states(&reading, catalogues, &instances);
-        Some((read, Decor { covers, deposits }))
+        let hosts = crate::host_parts::page_hosts(&reading, &instances);
+        Some((
+            read,
+            Decor {
+                covers,
+                deposits,
+                hosts,
+            },
+        ))
     })
     .await
     .ok()
@@ -1139,6 +1150,8 @@ fn instance_line(instance: &InstanceRow, codes: &CodeLists, t: &I18n) -> Instanc
             .collect(),
         more_items: instance.more_items,
         digital: elzevir_web_templates::DigitalFiles::Hidden,
+        hosts: Vec::new(),
+        parts: 0,
     }
 }
 
