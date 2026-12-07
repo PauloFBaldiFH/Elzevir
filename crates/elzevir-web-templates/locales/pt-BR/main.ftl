@@ -3960,3 +3960,20 @@ funds-error-has-children = Um fundo com fundos abaixo dele não pode ser apagado
 funds-error-code-taken = O código { $code } já é usado neste orçamento.
 funds-error-not-yours = Você não pode alterar este fundo.
 funds-error-branch = Esta unidade não está mais na lista.
+
+## Partes e obra principal (docs/specs/catalog/parts-and-host.md, itens 19 e 20)
+staff-field-in = Em
+staff-host-parts = Partes ({ $count })
+staff-host-parts-label = Ver as partes deste registro
+parts-dialog-title = Partes do registro
+parts-dialog-total = { $count ->
+    [0] nenhuma parte
+    [one] uma parte
+   *[other] { $count } partes
+}
+parts-dialog-none = Nenhum registro faz mais parte deste. Recarregue a página.
+parts-dialog-more = { $count ->
+    [one] Mais uma parte não aparece: estão as 300 primeiras por título.
+   *[other] Mais { $count } partes não aparecem: estão as 300 primeiras por título.
+}
+parts-dialog-close = Fechar

@@ -2951,6 +2951,8 @@ mod authority_linking;
 mod duplicate_authorities;
 #[path = "staff_catalog/merging.rs"]
 mod merging;
+#[path = "staff_catalog/parts_and_host.rs"]
+mod parts_and_host;
 #[path = "staff_catalog/saved_searches.rs"]
 mod saved_searches;
 #[path = "staff_catalog/series.rs"]

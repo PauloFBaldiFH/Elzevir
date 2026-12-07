@@ -44,6 +44,7 @@ mod staff_currencies;
 mod staff_detail_lines;
 mod staff_duplicates;
 mod staff_holds_to_pull;
+mod staff_host_parts;
 mod staff_hub_series;
 mod staff_import;
 mod staff_instance_move;
@@ -103,9 +104,9 @@ pub use staff_card_dialog::{CardDialog, CardView};
 pub use staff_card_summary::{CardSummary, SummaryRow, SummaryShape};
 pub use staff_catalog::{
     ActiveFilter, AuthorityLine, BatchChoices, CompactMeta, Cord, DepositSegment, DigitalFiles,
-    FacetMenu, FacetOption, FacetStrip, FamilyLine, HubLine, InstanceLine, PillInstance, PillLine,
-    SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog, StaffItemPill,
-    WorkLine, WorkListLink,
+    FacetMenu, FacetOption, FacetStrip, FamilyLine, HostLine, HubLine, InstanceLine, PillInstance,
+    PillLine, SavedListLink, SavedSearchLink, ScanLine, SignalCountLine, StaffCatalog,
+    StaffItemPill, WorkLine, WorkListLink,
 };
 pub use staff_circulation_rules::{
     Choice, RuleGroupPart, RuleRow, ScopeLine, StaffCirculationRules,
@@ -116,6 +117,7 @@ pub use staff_detail_lines::{
 };
 pub use staff_duplicates::{DuplicateView, DuplicatesPanel};
 pub use staff_holds_to_pull::{PullItemView, PullRowView, StaffHoldsToPull};
+pub use staff_host_parts::{HostPartView, HostPartsDialog};
 pub use staff_hub_series::{HubSeriesDialog, SeriesWorkView};
 pub use staff_import::{
     BiblivreForm, ImportBatchLink, ImportChoice, ImportColumn, ImportColumns, ImportDetail,

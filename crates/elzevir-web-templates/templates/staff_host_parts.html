@@ -1,0 +1,17 @@
+<form method="dialog" class="move-form works-form">
+  <h2 id="move-title">{{ t.get("parts-dialog-title") }}</h2>
+  <p class="move-item"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#tool-lists"></use></svg> <span class="move-title">{{ title }}</span> <span class="muted">· {{ self.total_text() }}</span></p>
+  {% if parts.is_empty() %}
+  <p class="muted">{{ t.get("parts-dialog-none") }}</p>
+  {% else %}
+  <ul class="authority-works host-parts">
+    {% for part in parts %}
+    <li><a href="{{ part.family }}" class="move-title">{{ part.title }}</a>{% if let Some(place) = part.place %} <span class="muted">· {{ place }}</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endif %}
+  {% if self.more() > 0 %}<p class="muted">{{ self.more_text() }}</p>{% endif %}
+  <div class="move-actions">
+    <button type="submit" value="cancel" autofocus formnovalidate>{{ t.get("parts-dialog-close") }}</button>
+  </div>
+</form>
