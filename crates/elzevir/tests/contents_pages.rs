@@ -2135,3 +2135,53 @@ fn a_contact_card_shows_the_branch_as_the_registry_has_it_now() {
         "{refused}"
     );
 }
+
+#[test]
+fn the_editor_opens_the_block_a_move_lands_on_or_a_refusal_names() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let path = "/equipe/conteudo";
+    let saved = send_blocks(&running, path, &["Um"], &[("action", "save")]);
+    assert_status(&saved, 303);
+    // The script that moves blocks in place comes only with the block editor, and each
+    // block names its type and its drag handle (page-builder.md, items 19 and 20).
+    let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
+    assert!(form.contains("src=\"/static/elzevir-pages.js\""), "{form}");
+    assert!(form.contains("data-open=\"1\""), "{form}");
+    assert!(form.contains("data-type-name=\"Text\""), "{form}");
+    assert!(form.contains("aria-label=\"Drag Block 1: Text\""), "{form}");
+    assert!(form.contains("data-max=\"40\""), "{form}");
+    let news = request(
+        address,
+        "GET",
+        "/equipe/conteudo/nova?kind=news",
+        editor,
+        "",
+    );
+    assert!(!news.contains("elzevir-pages.js"), "{news}");
+    // Without the script, the server opens the block a move or an add lands on.
+    let edit = |texts: &[&str], op: &str| {
+        send_blocks(
+            &running,
+            "/equipe/conteudo/1",
+            texts,
+            &[("row_version", "1"), ("op", op)],
+        )
+    };
+    assert!(edit(&["Um", "Dois"], "down-1").contains("data-open=\"2\""));
+    assert!(edit(&["Um", "Dois", "Três"], "up-3").contains("data-open=\"2\""));
+    assert!(edit(&["Um"], "add-1").contains("data-open=\"2\""));
+    assert!(edit(&["Um", "Dois"], "remove-2").contains("data-open=\"1\""));
+    // A refusal opens the block it names.
+    let refused = send_blocks(
+        &running,
+        "/equipe/conteudo/1",
+        &["Um", "Dois", " "],
+        &[("row_version", "1"), ("action", "save")],
+    );
+    assert_status(&refused, 422);
+    assert!(refused.contains("data-open=\"3\""), "{refused}");
+    let script = request(address, "GET", "/static/elzevir-pages.js", "", "");
+    assert_status(&script, 200);
+    assert!(script.contains("function start(editor)"), "{script}");
+}

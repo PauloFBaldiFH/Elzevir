@@ -2,6 +2,7 @@
 {% extends "staff_base.html" %}
 {% block scope %}{% endblock %}
 {% block title %}{{ t.get(heading_key) }}{% endblock %}
+{% block head %}{% if format == "blocks" %}<script type="module" src="/static/elzevir-pages.js"></script>{% endif %}{% endblock %}
 {% block content %}
 <div class="contents-admin content-form">
 <p class="contents-back"><a href="/equipe/conteudo">{{ t.get("contents-back") }}</a></p>
@@ -21,12 +22,19 @@
   <div class="content-address"><span class="content-address-prefix">{{ address_prefix }}</span><input id="content-slug" name="slug" type="text" maxlength="80" value="{{ slug }}" autocapitalize="none" autocomplete="off" spellcheck="false" aria-describedby="content-slug-hint"></div>
   <p class="form-hint" id="content-slug-hint">{{ t.get("contents-address-hint") }}</p>{% endif %}
   <input type="hidden" name="format" value="{{ format }}">
-  {% if format == "blocks" %}<fieldset class="pb-editor" aria-describedby="pb-editor-hint">
+  {% if format == "blocks" %}<fieldset class="pb-editor" aria-describedby="pb-editor-hint" data-label="{{ editor.label }}" data-moved="{{ editor.moved }}" data-removed="{{ editor.removed }}" data-undo="{{ t.get("contents-block-undo") }}" data-drag="{{ editor.drag }}" data-full="{{ t.get("contents-error-many-blocks") }}" data-max="{{ editor.max }}" data-open="{{ editor.open }}">
+    <p class="visually-hidden" role="status" aria-live="polite" id="pb-announce"></p>
     <legend>{{ t.get("contents-blocks-legend") }}</legend>
     <p class="form-hint" id="pb-editor-hint">{{ t.get("contents-blocks-hint") }}</p>
     <div class="pb-add"><label for="add-type-0" class="visually-hidden">{{ t.get("contents-block-add-type") }}</label><select id="add-type-0" name="add-type-0">{% for kind in block_types %}<option value="{{ kind.value }}"{% if kind.selected %} selected{% endif %}>{{ kind.label }}</option>{% endfor %}</select> <button type="submit" name="op" value="add-0" class="quiet" formnovalidate>{{ t.get("contents-block-add") }}</button></div>
-    {% for block in blocks %}<section class="pb-edit-block" aria-labelledby="block-{{ block.number }}-heading">
-      <h2 class="pb-edit-title" id="block-{{ block.number }}-heading">{{ block.heading }}</h2>
+    {% for block in blocks %}<section class="pb-edit-block" aria-labelledby="block-{{ block.number }}-heading" data-number="{{ block.number }}" data-type-name="{{ block.type_name }}">
+      <div class="pb-edit-head">
+        <button type="button" class="pb-handle" hidden aria-label="{{ block.drag_label }}" title="{{ t.get("contents-block-drag-hint") }}"><svg class="ico" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#page-grip"></use></svg></button>
+        <h2 class="pb-edit-title" id="block-{{ block.number }}-heading">{{ block.heading }}</h2>
+        <span class="pb-edit-summary" hidden></span>
+        <div class="pb-edit-actions"><button type="submit" name="op" value="up-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-up") }}<span class="visually-hidden">: {{ block.heading }}</span></button><button type="submit" name="op" value="down-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-down") }}<span class="visually-hidden">: {{ block.heading }}</span></button><details class="pb-more"><summary class="note-mini">{{ t.get("contents-block-more") }}<span class="visually-hidden">: {{ block.heading }}</span></summary><div class="pb-more-menu"><button type="submit" name="op" value="duplicate-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-duplicate") }}<span class="visually-hidden">: {{ block.heading }}</span></button><button type="submit" name="op" value="remove-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-remove") }}<span class="visually-hidden">: {{ block.heading }}</span></button></div></details></div>
+      </div>
+      <div class="pb-edit-body" id="block-{{ block.number }}-body">
       <input type="hidden" name="block-{{ block.number }}-type" value="{{ block.kind }}">
       {% if block.kind == "hero" %}<label for="block-{{ block.number }}-title">{{ t.get("contents-hero-title") }}</label>
       <input id="block-{{ block.number }}-title" name="block-{{ block.number }}-title" type="text" maxlength="120" value="{{ block.title }}">
@@ -86,7 +94,7 @@
         <input type="file" id="block-{{ block.number }}-image" class="visually-hidden" accept="image/png,image/jpeg,image/gif,image/webp">
         <p class="content-image-status" role="status" aria-live="polite"></p>
       </div>{% endif %}
-      <div class="pb-edit-actions"><button type="submit" name="op" value="up-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-up") }}<span class="visually-hidden">: {{ block.heading }}</span></button><button type="submit" name="op" value="down-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-down") }}<span class="visually-hidden">: {{ block.heading }}</span></button><button type="submit" name="op" value="duplicate-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-duplicate") }}<span class="visually-hidden">: {{ block.heading }}</span></button><button type="submit" name="op" value="remove-{{ block.number }}" class="note-mini" formnovalidate>{{ t.get("contents-block-remove") }}<span class="visually-hidden">: {{ block.heading }}</span></button></div>
+      </div>
     </section>
     <div class="pb-add"><label for="add-type-{{ block.number }}" class="visually-hidden">{{ t.get("contents-block-add-type") }}</label><select id="add-type-{{ block.number }}" name="add-type-{{ block.number }}">{% for kind in block_types %}<option value="{{ kind.value }}"{% if kind.selected %} selected{% endif %}>{{ kind.label }}</option>{% endfor %}</select> <button type="submit" name="op" value="add-{{ block.number }}" class="quiet" formnovalidate>{{ t.get("contents-block-add") }}</button></div>
     {% endfor %}
