@@ -5,6 +5,7 @@ use crate::marc_mapping::authority_import;
 use elzevir_marc::Record;
 use serde::Serialize;
 mod document;
+pub mod koha;
 mod table;
 mod unimarc;
 pub use document::{Command, Document, Plan, digest, document};

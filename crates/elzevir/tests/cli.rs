@@ -416,6 +416,16 @@ const SEARCH_FILTERS: &str = "CREATE TABLE `search_filters` (`search_filter_id` 
      (3,'ROMANCES DO CENTRO','{\"operands\":[\"y\"]}','{\"limits\":[]}',1,1),\
      (4,'Quebrado','{nada','{\"limits\":[]}',0,1);\n";
 
+/// A fictional authority record of the switch's dump (authority-merge.md, item 36).
+const AUTHORITY_ONE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nz  a2200000n  4500</leader>\
+    <controlfield tag=\"001\">1</controlfield><datafield tag=\"100\" ind1=\"1\" ind2=\" \">\
+    <subfield code=\"a\">Ferraz, Clara</subfield></datafield></record>";
+/// A second one, whose `500` names the first by `$9` (item 38).
+const AUTHORITY_THREE: &str = "<record xmlns=\"http://www.loc.gov/MARC21/slim\"><leader>00000nz  a2200000n  4500</leader>\
+    <controlfield tag=\"001\">3</controlfield><datafield tag=\"100\" ind1=\"1\" ind2=\" \">\
+    <subfield code=\"a\">Ferraz, C.</subfield></datafield><datafield tag=\"500\" ind1=\"1\" ind2=\" \">\
+    <subfield code=\"a\">Ferraz, Clara</subfield><subfield code=\"9\">1</subfield></datafield></record>";
+
 fn switch_dump() -> (String, String) {
     let patrons = std::fs::read_to_string(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -447,8 +457,8 @@ fn switch_dump() -> (String, String) {
             &format!(
                 "CREATE TABLE `itemtypes` (`itemtype` varchar(10) NOT NULL, `description` longtext);\n\
                  INSERT INTO `itemtypes` VALUES ('LIV','Livros'),('REV','Revistas');\n\
-                 INSERT INTO `auth_header` (`id`, `marcxml`) VALUES (1,'private heading'),(2,NULL);\n\
-                 INSERT INTO `AUTH_HEADER` (`id`, `marcxml`) VALUES (3,'private third');\n\
+                 INSERT INTO `auth_header` (`authid`, `marcxml`) VALUES (1,'{a1}'),(2,NULL);\n\
+                 INSERT INTO `AUTH_HEADER` (`authid`, `marcxml`) VALUES (3,'{a3}');\n\
                  CREATE TABLE `biblio_metadata` (`id` int(11) NOT NULL, `biblionumber` int(11) NOT NULL, \
                  `format` varchar(16) NOT NULL, `schema` varchar(16) NOT NULL, `metadata` longtext NOT NULL);\n\
                  INSERT INTO `biblio_metadata` VALUES (1,10,'marcxml','MARC21','{}'),(2,11,'marcxml','MARC21','{}'),\
@@ -495,7 +505,9 @@ fn switch_dump() -> (String, String) {
                  -- Dump completed",
                 marcxml(10, "Memórias de um sargento de milícias"),
                 marcxml(11, "O cortiço"),
-                marcxml(12, "Dom Casmurro")
+                marcxml(12, "Dom Casmurro"),
+                a1 = AUTHORITY_ONE,
+                a3 = AUTHORITY_THREE,
             ),
         )
         // Koha 26.05's `cover_images`, in place of the older one the patrons' dump has.
@@ -651,7 +663,8 @@ fn a_koha_dump_switches_to_elzevir_in_one_command() {
         "records: 3 read, 2 stored, 1 refused",
         "  biblionumber 12: unknown branch `LUA`",
         "Items: 4 stored, 0 refused",
-        "standalone authorities: 3 auth_header rows outside the Koha cutover",
+        "authority records: 2 brought, 1 left out, 1 see-also links, 0 see-also fields without a record, 0 identifiers already claimed",
+        "  authid 2: no MARCXML",
         "loans: 2 migrated, 4 left out",
         "loans and holds already migrated: 0",
         "search index: 2 documents",
@@ -966,7 +979,7 @@ fn verify_after_the_switch(dir: &Path, data: &str, sql: &str) {
         "  branchcode not in branches: 1 (borrowernumber 4)",
         "records: 3 in the dump, 2 in the Elzevir, 1 left out with a cause, 0 differences without a cause",
         "  a branch the Elzevir lacks (LUA): 1 (biblionumber 12)",
-        "standalone authorities: 3 auth_header rows outside the Koha cutover",
+        "standalone authorities: 3 auth_header rows, brought as authority records",
         "Items: 5 in the dump, 4 in the Elzevir, 1 left out with a cause, 0 differences without a cause",
         "  its record did not come: 1 (itemnumber 130)",
         "loans: 6 in the dump, 2 in the Elzevir, 4 left out with a cause, 0 differences without a cause",

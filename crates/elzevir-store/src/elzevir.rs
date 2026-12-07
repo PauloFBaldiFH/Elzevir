@@ -136,6 +136,7 @@ fn dispatch(
             Ok(WriteOutput::RegistrationsImported)
         }
         WriteCommand::ImportAuthorities(cmd) => crate::authority_import::apply(tx, cmd),
+        WriteCommand::MigrateKohaAuthorities(batch) => crate::koha_authorities::apply(tx, batch),
         WriteCommand::ImportPatrons(cmd) => crate::patron_import::apply(tx, cmd),
         WriteCommand::ConfirmCapture(c) => crate::capture_confirmation::apply(tx, c),
         WriteCommand::Repository(cmd) => crate::repository::dispatch(tx, cmd),

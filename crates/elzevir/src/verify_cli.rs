@@ -33,7 +33,7 @@ pub(crate) fn run(args: &VerifyKohaArgs) -> Result<(), String> {
         |e: elzevir_app::import::koha_sql::DumpError| format!("{}: {e}", args.dump.display());
     let plan = plan_with(open(&args.dump)?, today, &zone, &loaded.numbers).map_err(dumped)?;
     let dump = read_database_catalog(open(&args.dump)?).map_err(dumped)?;
-    let authority_notice = crate::switch_cli::authority_notice(dump.skipped_authorities);
+    let authority_notice = crate::switch_cli::authority_notice(dump.authorities.len());
     let catalog = dump.koha_records();
     drop(dump);
     let found = data.store.koha_footprint().map_err(|e| e.to_string())?;

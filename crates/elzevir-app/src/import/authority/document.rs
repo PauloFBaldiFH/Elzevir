@@ -160,31 +160,37 @@ pub fn document(mut bytes: Vec<u8>, plan: Plan) -> Result<Document, String> {
         Reader::Iso => super::read(bytes.as_slice(), Transport::Iso)?,
     };
     for (position, unit) in prepared.units.iter().enumerate() {
-        let forms = std::iter::once(&unit.authorized)
-            .chain(&unit.variants)
-            .chain(unit.relations.iter().filter_map(|r| r.form.as_ref()));
-        for form in forms {
-            if form.heading.trim().is_empty()
-                || form.heading.chars().count() > crate::authorities::MAX_HEADING
-                || form.heading.chars().any(char::is_control)
-                || form.identifiers.iter().any(|link| {
-                    link.value.trim().is_empty()
-                        || link.value.chars().any(char::is_control)
-                        || link.kind == elzevir_domain::catalog::AuthorityLinkKind::RealWorldObject
-                            && oxrdf::NamedNode::new(&*link.value).is_err()
-                })
-            {
-                return Err(format!(
-                    "record {}: invalid native authority form or identifier",
-                    position + 1
-                ));
-            }
+        if !forms_valid(unit) {
+            return Err(format!(
+                "record {}: invalid native authority form or identifier",
+                position + 1
+            ));
         }
     }
     Ok(Document {
         plan,
         original: bytes.into(),
         prepared,
+    })
+}
+
+/// Whether every form of `unit` has a usable heading and identifiers: not empty, within
+/// [`crate::authorities::MAX_HEADING`], without control characters, and a real-world
+/// object link that is an IRI.
+pub(super) fn forms_valid(unit: &super::Unit) -> bool {
+    let forms = std::iter::once(&unit.authorized)
+        .chain(&unit.variants)
+        .chain(unit.relations.iter().filter_map(|r| r.form.as_ref()));
+    forms.into_iter().all(|form| {
+        !(form.heading.trim().is_empty()
+            || form.heading.chars().count() > crate::authorities::MAX_HEADING
+            || form.heading.chars().any(char::is_control)
+            || form.identifiers.iter().any(|link| {
+                link.value.trim().is_empty()
+                    || link.value.chars().any(char::is_control)
+                    || link.kind == elzevir_domain::catalog::AuthorityLinkKind::RealWorldObject
+                        && oxrdf::NamedNode::new(&*link.value).is_err()
+            }))
     })
 }
 
