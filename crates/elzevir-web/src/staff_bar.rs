@@ -254,7 +254,7 @@ const MODULES: [LinkEntry; 9] = [
 
 /// Screens that exist today, listed in the drawer under the modules until each module page
 /// gathers its own.
-const TOOLS: [LinkEntry; 22] = [
+const TOOLS: [LinkEntry; 23] = [
     link(
         "import-authority-review",
         "mod-import",
