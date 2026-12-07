@@ -2297,3 +2297,67 @@ fn add_block_offers_each_type_with_its_icon_and_what_it_is_for() {
         );
     }
 }
+
+#[test]
+fn each_markdown_field_has_a_bar_the_script_shows() {
+    let running = running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let saved = send_blocks(&running, "/equipe/conteudo", &["Um"], &[("action", "save")]);
+    assert_status(&saved, 303);
+    let form = request(address, "GET", "/equipe/conteudo/1", editor, "");
+    // The bar sits right before its textarea and stays hidden without the script
+    // (page-builder.md, item 23).
+    let bar = "<div class=\"md-bar\" role=\"toolbar\" aria-label=\"Text formatting\" hidden";
+    assert!(form.contains(bar), "{form}");
+    assert!(
+        form.contains("data-md=\"image\" title=\"Add image\" aria-label=\"Add image\"><svg class=\"ico\" aria-hidden=\"true\" focusable=\"false\"><use href=\"/static/elzevir-icons.svg#md-image\"></use></svg></button></div>\n      <textarea id=\"block-1-text\""),
+        "{form}"
+    );
+    for action in [
+        "bold",
+        "italic",
+        "heading",
+        "subheading",
+        "list",
+        "numbered",
+        "link",
+        "quote",
+        "table",
+    ] {
+        assert!(form.contains(&format!("data-md=\"{action}\"")), "{action}");
+    }
+    assert!(form.contains("aria-keyshortcuts=\"Control+B\""), "{form}");
+    assert!(
+        form.contains("<script type=\"module\" src=\"/static/elzevir-markdown.js\"></script>"),
+        "{form}"
+    );
+    // A card's text has the bar without "Add image": cards hold no pictures.
+    let card = form
+        .split("<template class=\"pb-new\" data-kind=\"cards\">")
+        .nth(1)
+        .and_then(|rest| rest.split("</template>").next())
+        .unwrap_or_default();
+    assert!(card.contains(bar), "{card}");
+    assert!(!card.contains("data-md=\"image\""), "{card}");
+    // News and Markdown pages get the bar over their single text field.
+    let news = request(
+        address,
+        "GET",
+        "/equipe/conteudo/nova?kind=news",
+        editor,
+        "",
+    );
+    assert!(
+        news.contains("#md-image\"></use></svg></button></div>\n  <textarea id=\"content-text\""),
+        "{news}"
+    );
+    let script = request(address, "GET", "/static/elzevir-markdown.js", "", "");
+    assert!(script.contains("execCommand(\"insertText\""), "{script}");
+    let icons = request(address, "GET", "/static/elzevir-icons.svg", "", "");
+    for icon in ["list", "numbered", "link", "quote", "table", "image"] {
+        assert!(
+            icons.contains(&format!("<symbol id=\"md-{icon}\"")),
+            "{icon}"
+        );
+    }
+}

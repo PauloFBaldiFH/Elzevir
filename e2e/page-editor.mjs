@@ -4,7 +4,7 @@
 // ELZEVIR_LOGIN / ELZEVIR_PASSWORD that may edit pages. The script saves a page of three
 // Text blocks, then opens them one at a time, moves one with Alt+↓, drags another by its
 // handle, removes one and takes it back with "Undo", removes another, adds one from the
-// "Add block" menu, and saves: the form
+// "Add block" menu, formats its text with the Markdown bar, and saves: the form
 // must post the blocks in the order shown, numbered again. The live preview beside the
 // blocks follows what is typed, and its theme changes without the staff page's.
 import { chromium } from "playwright";
@@ -126,6 +126,29 @@ try {
   await page.keyboard.type("Added");
   assert.deepEqual(await texts(), ["block-1-text=Three", "block-2-text=Added", "block-3-text=Two"]);
   await page.waitForFunction(() => document.querySelector("#pb-announce")?.textContent === "Text added at position 2 of 3.");
+
+  // The Markdown bar writes at the selection and the preview follows; Ctrl+Z takes a
+  // button back like typing, and Ctrl+B does what the button does (item 23).
+  const added = block(2).locator("textarea");
+  await added.selectText();
+  await block(2).locator(".md-bar [data-md=bold]").click();
+  assert.equal(await added.inputValue(), "**Added**");
+  await page.waitForFunction(() =>
+    document.querySelector("iframe.pb-preview-frame")?.contentDocument?.querySelector("#pb-preview-body strong")?.textContent === "Added");
+  await page.keyboard.press("Control+Z");
+  assert.equal(await added.inputValue(), "Added");
+  await added.selectText();
+  await page.keyboard.press("Control+B");
+  assert.equal(await added.inputValue(), "**Added**");
+  await page.keyboard.press("Control+Z");
+  await block(2).locator(".md-bar [data-md=heading]").click();
+  assert.equal(await added.inputValue(), "## Added");
+  await page.keyboard.press("Control+Z");
+  assert.equal(await added.inputValue(), "Added");
+  // The bar is one tab stop; the arrow keys move inside it.
+  await block(2).locator(".md-bar [data-md=bold]").focus();
+  await page.keyboard.press("ArrowRight");
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute("data-md")), "italic");
 
   // Leaving with changes not saved asks first.
   const asks = await page.evaluate(() => {
