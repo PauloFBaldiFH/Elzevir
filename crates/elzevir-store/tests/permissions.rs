@@ -27,6 +27,7 @@ use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, Subscri
 use elzevir_app::transfers::TransferId;
 use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
+use elzevir_domain::acquisitions::fund::FundId;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::HoldId;
 use elzevir_domain::patron::PatronId;
@@ -157,7 +158,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         }
         Permission::Budgets => WriteCommand::Budgets(BudgetCommand::DeleteBudget(BudgetId(1))),
         Permission::Funds | Permission::AllFunds => {
-            panic!("these permissions guard fund commands, which arrive with task 11.3b1b2")
+            WriteCommand::Budgets(BudgetCommand::DeleteFund {
+                id: FundId(1),
+                desk: None,
+            })
         }
         Permission::ReportSql | Permission::ReportExport => {
             panic!("these permissions guard reads, tested with the report studio")
@@ -249,6 +253,33 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
             .unwrap()
             .wait();
         assert!(!not_permitted(&passed), "{permission:?}: {passed:?}");
+    }
+}
+
+#[test]
+fn fund_commands_need_funds_or_all_funds() {
+    // budgets.md, item 15: Koha's `budget_manage_all` passes without `budget_modify`.
+    let dir = tempfile::tempdir().unwrap();
+    let store = open(&dir);
+    for (login, permission, allowed) in [
+        ("orcamentos", Permission::Budgets, false),
+        ("fundos", Permission::Funds, true),
+        ("todos", Permission::AllFunds, true),
+    ] {
+        let staff = account(
+            &store,
+            login,
+            [Permission::StaffInterface, permission].into(),
+        );
+        let result = store
+            .submit_as(staff.0, command_for(Permission::Funds, staff))
+            .unwrap()
+            .wait();
+        assert_eq!(
+            !not_permitted(&result),
+            allowed,
+            "{permission:?}: {result:?}"
+        );
     }
 }
 

@@ -6,7 +6,7 @@
 //! command's transaction, so two staff members cannot both win.
 
 use elzevir_app::budgets::{
-    BudgetChangeRefusal, BudgetCommand, BudgetLine, BudgetOutput, Budgets, BudgetsError,
+    BudgetChangeRefusal, BudgetCommand, BudgetLine, BudgetOutput, Budgets, BudgetsError, FundLine,
 };
 use elzevir_app::commands::{WriteCommand, WriteOutput, WriteRefusal};
 use elzevir_app::staff::StaffId;
@@ -16,6 +16,7 @@ use jiff::civil::Date;
 use rusqlite::types::Type;
 use rusqlite::{Connection, OptionalExtension, Row, params};
 
+use crate::funds::{self, Editor};
 use crate::{CommandFailed, ElzevirStore, StoreError, SubmitError, WriteTx};
 
 type Applied = Result<WriteOutput, CommandFailed<WriteRefusal>>;
@@ -36,6 +37,22 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &BudgetCommand) -> Applied {
         BudgetCommand::AddBudget(budget) => add_budget(connection, budget)?,
         BudgetCommand::EditBudget { id, budget } => edit_budget(connection, *id, budget)?,
         BudgetCommand::DeleteBudget(id) => delete_budget(connection, *id)?,
+        BudgetCommand::AddFund {
+            budget,
+            draft,
+            desk,
+        } => {
+            let editor = Editor::read(connection, tx.actor(), *desk)?;
+            funds::add(connection, editor.as_ref(), *budget, draft)?
+        }
+        BudgetCommand::EditFund { id, draft, desk } => {
+            let editor = Editor::read(connection, tx.actor(), *desk)?;
+            funds::edit(connection, editor.as_ref(), *id, draft)?
+        }
+        BudgetCommand::DeleteFund { id, desk } => {
+            let editor = Editor::read(connection, tx.actor(), *desk)?;
+            funds::delete(connection, editor.as_ref(), *id)?
+        }
     };
     Ok(WriteOutput::Budgets(output))
 }
@@ -174,6 +191,12 @@ impl Budgets for ElzevirStore {
     fn budgets(&self) -> Result<Vec<BudgetLine>, BudgetsError> {
         self.readers()
             .read(read_budgets)
+            .map_err(|error: rusqlite::Error| unavailable(&error))
+    }
+
+    fn funds(&self, budget: BudgetId) -> Result<Vec<FundLine>, BudgetsError> {
+        self.readers()
+            .read(|connection| funds::read_funds(connection, budget))
             .map_err(|error: rusqlite::Error| unavailable(&error))
     }
 
