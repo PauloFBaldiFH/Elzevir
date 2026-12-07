@@ -191,6 +191,8 @@ pub struct StaffSerialPatternForm<'a> {
 /// One subscription of the list (docs/specs/serials/subscriptions.md, item 22).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SubscriptionRow {
+    /// Its page.
+    pub url: String,
     /// Its Instance's title.
     pub title: String,
     /// Its Instance's ISSNs, joined.
@@ -246,4 +248,54 @@ pub struct StaffSubscriptions<'a> {
     pub previous: Option<String>,
     /// The page after, if any.
     pub next: Option<String>,
+}
+
+/// A labelled fact of a subscription's page (item 24.2).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionFact {
+    /// Its label.
+    pub label: String,
+    /// Its value, as shown.
+    pub value: String,
+}
+
+/// An issue of a subscription's preview (item 24.3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubscriptionIssue {
+    /// Its position, 1 for the first issue.
+    pub position: i64,
+    /// Its number.
+    pub number: String,
+    /// Its date, or the words for none.
+    pub date: String,
+    /// Whether it will not come out (item 9).
+    pub irregular: bool,
+}
+
+/// A subscription's page (docs/specs/serials/subscriptions.md, item 24).
+#[derive(Template)]
+#[template(path = "staff_subscription.html")]
+pub struct StaffSubscription<'a> {
+    /// Interface text.
+    pub t: &'a I18n,
+    /// Its Instance's title.
+    pub title: String,
+    /// Its Instance's ISSNs, joined.
+    pub issn: String,
+    /// The state's label.
+    pub state: String,
+    /// The state's chip class.
+    pub state_class: &'static str,
+    /// The expected issue's number and date, if any.
+    pub expected: Option<(String, String)>,
+    /// Where issues go.
+    pub delivery: Vec<SubscriptionFact>,
+    /// How issues are predicted.
+    pub prediction: Vec<SubscriptionFact>,
+    /// The notes written, each with its label.
+    pub notes: Vec<SubscriptionFact>,
+    /// The first issues of the preview.
+    pub issues: Vec<SubscriptionIssue>,
+    /// How many more issues the preview has, in words, if any.
+    pub more: Option<String>,
 }

@@ -311,3 +311,74 @@ fn staff_list_search_and_filter_subscriptions() {
     // Without a session the list sends to the sign-in page.
     assert_status(&get(address, "", "/equipe/periodicos/assinaturas"), 303);
 }
+
+#[test]
+fn a_subscription_page_shows_its_terms_and_preview() {
+    let data = tempfile::tempdir().unwrap();
+    library(data.path());
+    let (_server, address) = start(data.path());
+    let session = sign_in(address, "assinaturas");
+    // The list leads to each subscription's page once the indexer caught up.
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let list = loop {
+        let page = get(
+            address,
+            &session,
+            "/equipe/periodicos/assinaturas?situacao=all",
+        );
+        if page.contains("Boletim Imaginário") || Instant::now() > deadline {
+            break page;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert!(
+        list.contains(
+            "<a href=\"/equipe/periodicos/assinaturas/1\">Revista Fictícia de Letras</a>"
+        ),
+        "{list}"
+    );
+
+    let review = get(address, &session, "/equipe/periodicos/assinaturas/1");
+    assert_status(&review, 200);
+    for shown in [
+        "Revista Fictícia de Letras",
+        "ISSN 0034-7280",
+        "Central",
+        "050 R454",
+        "Adds no item",
+        "120 issues",
+        "(from the length)",
+        "The library&#39;s",
+        "1 per month</dd>",
+    ] {
+        assert!(review.contains(shown), "{shown}: {review}");
+    }
+    // The preview starts at the first issue with the starting value, a month apart.
+    assert!(review.contains("<td>1</td>"), "{review}");
+    assert!(review.contains("<td>12</td>"), "{review}");
+    assert!(!review.contains("<td>13</td>"), "{review}");
+    assert!(review.contains("And 108 more issues."), "{review}");
+    // No note was written, so there is no notes group.
+    assert!(!review.contains("subscription-notes"), "{review}");
+
+    // The bulletin's end was typed: it is shown as is, and the preview stops there.
+    let bulletin = get(address, &session, "/equipe/periodicos/assinaturas/2");
+    assert_status(&bulletin, 200);
+    assert!(!bulletin.contains("(from the length)"), "{bulletin}");
+    assert!(bulletin.contains("<td>2</td>"), "{bulletin}");
+    assert!(!bulletin.contains("<td>3</td>"), "{bulletin}");
+    assert!(!bulletin.contains("more issue"), "{bulletin}");
+
+    for missing in [
+        "/equipe/periodicos/assinaturas/99",
+        "/equipe/periodicos/assinaturas/x",
+    ] {
+        assert_status(&get(address, &session, missing), 404);
+    }
+    let desk = sign_in(address, "balcao");
+    assert_status(
+        &get(address, &desk, "/equipe/periodicos/assinaturas/1"),
+        403,
+    );
+    assert_status(&get(address, "", "/equipe/periodicos/assinaturas/1"), 303);
+}

@@ -3183,6 +3183,64 @@ subscriptions-state-closed = Closed
 subscriptions-pages = Pages of subscriptions
 subscriptions-previous = Previous page
 subscriptions-next = Next page
+subscription-page-back = All subscriptions
+subscription-page-expected = Next expected issue
+subscription-page-none-expected = No issue is expected.
+subscription-page-delivery = Where issues go
+subscription-page-branch = Library
+subscription-page-sublocation = Shelving location
+subscription-page-collection = Collection
+subscription-page-none = None
+subscription-page-adds-items = On receiving
+subscription-page-adds-items-yes = Adds an item for the issue
+subscription-page-adds-items-no = Adds no item
+subscription-page-call-number = Call number
+subscription-page-prediction = Prediction
+subscription-page-frequency = Frequency
+subscription-page-pattern = Numbering
+subscription-page-language = Language of names
+subscription-page-language-library = The library's
+subscription-page-language-en = English
+subscription-page-language-pt-BR = Portuguese
+subscription-page-first-issue = First issue
+subscription-page-start = Starts
+subscription-page-length = Length
+subscription-page-length-issues = { $count ->
+    [one] { $count } issue
+   *[other] { $count } issues
+}
+subscription-page-length-weeks = { $count ->
+    [one] { $count } week
+   *[other] { $count } weeks
+}
+subscription-page-length-months = { $count ->
+    [one] { $count } month
+   *[other] { $count } months
+}
+subscription-page-length-none = Until the end date
+subscription-page-end = Ends
+subscription-page-end-computed = { $date } (from the length)
+subscription-page-grace = Grace period before late
+subscription-page-grace-days = { $count ->
+    [0] None
+    [one] { $count } day
+   *[other] { $count } days
+}
+subscription-page-irregular = Issues that do not come out
+subscription-page-irregular-skip = { $positions } (their numbers are skipped too)
+subscription-page-notes = Notes
+subscription-page-note = Note in the public catalog
+subscription-page-staff-note = Staff note
+subscription-page-preview = Issue preview
+subscription-page-preview-intro = From the first issue on, as the subscription predicts them.
+subscription-page-position = Position
+subscription-page-number = Number
+subscription-page-date = Date
+subscription-page-irregular-mark = Does not come out
+subscription-page-more = { $count ->
+    [one] And { $count } more issue.
+   *[other] And { $count } more issues.
+}
 tool-serial-frequencies = Serial frequencies
 serial-frequencies-title = Serial frequencies
 serial-frequencies-intro = How often each serial comes out. A subscription picks one, and its next issues are predicted from it. A retired frequency keeps working for the subscriptions that use it and is not offered for new ones.

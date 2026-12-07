@@ -13,7 +13,9 @@ use elzevir_app::staff::Permission;
 use elzevir_app::subscription_search::{
     MAX_WORDS_CHARS, SubscriptionIndex, SubscriptionQuery, SubscriptionState,
 };
-use elzevir_app::subscriptions::{SubscriptionLanguage, SubscriptionLine, Subscriptions};
+use elzevir_app::subscriptions::{
+    ExpectedIssueRow, SubscriptionDraft, SubscriptionLanguage, SubscriptionLine, Subscriptions,
+};
 use elzevir_domain::catalog::BranchId;
 use elzevir_web_templates::{
     ContentChoice, I18n, StaffSubscriptions, SubscriptionLink, SubscriptionRow,
@@ -29,7 +31,7 @@ use crate::staff::current_session;
 use crate::{AppState, render};
 
 /// The list's address.
-const LIST: &str = "/equipe/periodicos/assinaturas";
+pub(super) const LIST: &str = "/equipe/periodicos/assinaturas";
 
 /// Rows a page shows (item 22.2).
 const PAGE_ROWS: usize = 50;
@@ -37,11 +39,11 @@ const PAGE_ROWS: usize = 50;
 /// The highest page the address may ask for, so the offset stays small.
 const MAX_PAGE: usize = 10_000;
 
-/// The ports the list reads.
-struct Ports {
-    subscriptions: Arc<dyn Subscriptions>,
-    index: Arc<dyn SubscriptionIndex>,
-    settings: Arc<dyn SerialSettings>,
+/// The ports the subscription pages read.
+pub(super) struct Ports {
+    pub(super) subscriptions: Arc<dyn Subscriptions>,
+    pub(super) index: Arc<dyn SubscriptionIndex>,
+    pub(super) settings: Arc<dyn SerialSettings>,
 }
 
 /// Whether the staff member may see the subscriptions: any of the three permissions
@@ -59,7 +61,7 @@ pub(crate) fn sees_subscriptions(state: &AppState, session: &ActiveSession) -> b
 
 /// The signed-in staff member who may see the subscriptions, with the ports, or the
 /// answer that ends the request.
-fn open(state: &AppState, headers: &HeaderMap) -> Result<Ports, Box<Response>> {
+pub(super) fn open(state: &AppState, headers: &HeaderMap) -> Result<Ports, Box<Response>> {
     let Some(session) = current_session(state, headers) else {
         return Err(Box::new(Redirect::to("/equipe/login").into_response()));
     };
@@ -161,7 +163,7 @@ impl Filters {
 
 /// The texts of a subscription's language, for its numbers' names (item 22.3); the
 /// library's when it has none or the pack cannot load.
-fn texts_of(library: &I18n, language: Option<SubscriptionLanguage>) -> &I18n {
+pub(super) fn texts_of(library: &I18n, language: Option<SubscriptionLanguage>) -> &I18n {
     static ENGLISH: OnceLock<Option<I18n>> = OnceLock::new();
     static PORTUGUESE: OnceLock<Option<I18n>> = OnceLock::new();
     let Some(language) = language else {
@@ -187,12 +189,42 @@ struct RowContext<'a> {
     today: Date,
 }
 
-fn state_chip(state: SubscriptionState) -> &'static str {
+pub(super) fn state_chip(state: SubscriptionState) -> &'static str {
     match state {
         SubscriptionState::Open => "status-published",
         SubscriptionState::Expired => "status-expired",
         SubscriptionState::Closed => "status-draft",
     }
+}
+
+/// The expected issue's number, drawn with `pattern` in the subscription's language, and
+/// its date (item 22.3).
+pub(super) fn expected_issue(
+    t: &I18n,
+    pattern: Option<&Pattern>,
+    draft: &SubscriptionDraft,
+    issue: ExpectedIssueRow,
+) -> (String, String) {
+    let on = issue.planned.unwrap_or(draft.terms.first_issue);
+    let day = issue
+        .planned
+        .map_or_else(|| t.get("subscriptions-no-date"), |day| shown(t, day));
+    (number_of(t, pattern, draft, issue.values, on), day)
+}
+
+/// The number `values` give on `on`, drawn with `pattern` in the subscription's language;
+/// empty when the pattern is gone.
+pub(super) fn number_of(
+    t: &I18n,
+    pattern: Option<&Pattern>,
+    draft: &SubscriptionDraft,
+    values: [i64; 3],
+    on: Date,
+) -> String {
+    let names = texts_of(t, draft.language);
+    pattern.map_or_else(String::new, |pattern| {
+        shown_pattern(names, pattern).render(values, on, &FluentCalendar(names))
+    })
 }
 
 fn row(context: &RowContext<'_>, line: SubscriptionLine) -> SubscriptionRow {
@@ -201,20 +233,11 @@ fn row(context: &RowContext<'_>, line: SubscriptionLine) -> SubscriptionRow {
     let draft = &subscription.draft;
     let state = SubscriptionState::of(subscription.closed, subscription.end_date, context.today);
     let expected = subscription.expected.map(|issue| {
-        let names = texts_of(t, draft.language);
-        let on = issue.planned.unwrap_or(draft.terms.first_issue);
-        let number = context
-            .patterns
-            .get(&draft.pattern)
-            .map_or_else(String::new, |pattern| {
-                shown_pattern(names, pattern).render(issue.values, on, &FluentCalendar(names))
-            });
-        let day = issue
-            .planned
-            .map_or_else(|| t.get("subscriptions-no-date"), |day| shown(t, day));
-        (number, day)
+        let pattern = context.patterns.get(&draft.pattern);
+        expected_issue(t, pattern, draft, issue)
     });
     SubscriptionRow {
+        url: format!("{LIST}/{}", subscription.id.0),
         title: line.title,
         issn: line.issns.join(", "),
         branch: context

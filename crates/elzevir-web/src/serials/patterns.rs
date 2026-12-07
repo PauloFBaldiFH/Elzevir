@@ -70,7 +70,7 @@ fn factory_text(t: &I18n, factory: FactoryPattern, part: &str) -> String {
 }
 
 /// The name shown: the library's, or the factory one in the reader's language (item 12).
-fn pattern_name(t: &I18n, pattern: &Pattern) -> String {
+pub(crate) fn pattern_name(t: &I18n, pattern: &Pattern) -> String {
     pattern.name.clone().unwrap_or_else(|| {
         pattern
             .factory
