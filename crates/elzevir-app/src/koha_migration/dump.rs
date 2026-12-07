@@ -166,6 +166,26 @@ const MESSAGE_PREFERENCES: &[&str] = &[
     "wants_digest",
 ];
 
+/// The columns kept of `subscription_frequencies` (frequencies-and-patterns.md, item 21).
+const SERIAL_FREQUENCIES: &[&str] = &[
+    "id",
+    "description",
+    "displayorder",
+    "unit",
+    "unitsperissue",
+    "issuesperunit",
+];
+
+/// The columns kept of `search_filters` (advanced-search.md, item 57).
+const SEARCH_FILTERS: &[&str] = &[
+    "search_filter_id",
+    "name",
+    "query",
+    "limits",
+    "opac",
+    "staff_client",
+];
+
 /// The table a kept row came from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) enum Table {
@@ -232,6 +252,8 @@ pub(super) enum Table {
     SerialPatterns,
     /// `suggestions`, the purchase suggestions (suggestions.md, item 29).
     Suggestions,
+    /// `search_filters`, the saved search filters (advanced-search.md, item 57).
+    SearchFilters,
 }
 
 /// The columns of `suggestions` kept (suggestions.md, item 29). `date`, Koha's timestamp
@@ -411,16 +433,10 @@ impl Table {
             Self::ContentTexts => &["id", "additional_content_id", "title", "content", "lang"],
             Self::CoverImages => &["imagenumber", "biblionumber", "itemnumber", "imagefile"],
             Self::UploadedFiles => UPLOADED_FILES,
-            Self::SerialFrequencies => &[
-                "id",
-                "description",
-                "displayorder",
-                "unit",
-                "unitsperissue",
-                "issuesperunit",
-            ],
+            Self::SerialFrequencies => SERIAL_FREQUENCIES,
             Self::SerialPatterns => SERIAL_PATTERNS,
             Self::Suggestions => SUGGESTIONS,
+            Self::SearchFilters => SEARCH_FILTERS,
             Self::AccountOffsets => &[
                 "id",
                 "credit_id",
@@ -452,6 +468,7 @@ impl Table {
             Self::MessageAttributes => "message_attribute_id",
             Self::CoverImages => "imagenumber",
             Self::Suggestions => "suggestionid",
+            Self::SearchFilters => "search_filter_id",
             Self::MessagePreferences | Self::MessageTransports => "borrower_message_preference_id",
             Self::AccountOffsets
             | Self::Attributes
@@ -596,6 +613,7 @@ impl Target for KohaTables {
             "subscription_frequencies" => Some(Table::SerialFrequencies),
             "subscription_numberpatterns" => Some(Table::SerialPatterns),
             "suggestions" => Some(Table::Suggestions),
+            "search_filters" => Some(Table::SearchFilters),
             "circulation_rules" => Some(Table::Rules),
             "repeatable_holidays" => Some(Table::RepeatableHolidays),
             "special_holidays" => Some(Table::SpecialHolidays),
@@ -714,6 +732,7 @@ impl Target for KohaTables {
                 | Table::UploadedFiles
                 | Table::SerialFrequencies
                 | Table::SerialPatterns
+                | Table::SearchFilters
         ) {
             MAX_SMALL_ROWS
         } else {
