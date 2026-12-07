@@ -15,6 +15,7 @@ mod authority_duplicates;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_works;
 mod batch;
 mod board;
 mod calendar;
@@ -1219,6 +1220,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridade/{id}/campos",
             get(authorities::agent_form),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/obras",
+            get(authority_works::agent_dialog),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/obras",
+            get(authority_works::subject_dialog),
         )
         .route(
             "/equipe/acervo/autoridade/{id}/desvincular",

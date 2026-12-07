@@ -2928,6 +2928,19 @@ move-choices = Encontrados
 move-choose = Escolha um dos encontrados abaixo.
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
+works-dialog = Obras
+works-dialog-label = Ver as obras que citam esta autoridade
+works-dialog-title = Obras da autoridade
+works-dialog-total = { $count ->
+    [0] em nenhuma obra
+    [one] em uma obra
+   *[other] em { $count } obras
+}
+works-dialog-none = Nenhuma obra cita esta autoridade.
+works-dialog-more = Aqui estão as 50 primeiras por título; a busca no catálogo mostra todas.
+works-dialog-search = Buscar no catálogo
+works-dialog-close = Fechar
+
 unlink-button = Desvincular…
 unlink-label = Desvincular esta autoridade de obras desta família
 unlink-title = Desvincular autoridade

@@ -2942,6 +2942,19 @@ move-choices = Found
 move-choose = Choose one of those found below.
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
+works-dialog = Works
+works-dialog-label = See the Works that name this authority
+works-dialog-title = Works of the authority
+works-dialog-total = { $count ->
+    [0] named by no Work
+    [one] named by one Work
+   *[other] named by { $count } Works
+}
+works-dialog-none = No Work names it.
+works-dialog-more = The first 50 by title are listed; the catalog search shows them all.
+works-dialog-search = Search the catalog for it
+works-dialog-close = Close
+
 unlink-button = Unlink…
 unlink-label = Unlink this authority from Works of this family
 unlink-title = Unlink authority

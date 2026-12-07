@@ -85,6 +85,17 @@ pub trait AuthorityReader: Send + Sync {
         works: &[WorkId],
     ) -> Result<Option<crate::authority_unlink::UnlinkingAuthority>, CatalogReadError>;
 
+    /// The authority and the Works that name it, for its Works dialog (authorities.md,
+    /// items 28 to 32); `None` when the authority does not exist.
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn works_of(
+        &self,
+        authority: crate::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<crate::authority_works::AuthorityWorks>, CatalogReadError>;
+
     /// How many Works name both authorities of `pair`: those that keep one link where
     /// they had two (authority-merge.md, items 4 and 14).
     ///

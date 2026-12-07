@@ -1536,6 +1536,7 @@ function showSuggestions(input, found) {
       detail.className = "suggestion-detail";
       detail.textContent = entry.detail;
       option.append(heading, detail);
+      if (entry.id && worksLabel) option.append(worksButton(input, entry.id));
     }
     option.addEventListener("mousedown", (event) => {
       event.preventDefault(); // keep the focus in the input
@@ -1544,6 +1545,27 @@ function showSuggestions(input, found) {
     list.append(option);
   }
   row.append(list);
+}
+
+// "Works" on a suggestion shows the Works that name it without choosing it
+// (authorities.md, item 31); the label comes with the page.
+const worksLabel = document.querySelector(".catalog")?.dataset.worksLabel ?? "";
+
+function worksButton(input, id) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "suggestion-works";
+  button.dataset.action = "authority-works";
+  const subject = (suggestUrl(input) ?? "").endsWith("/assuntos");
+  button.dataset.works = `/equipe/acervo/${subject ? "assunto" : "autoridade"}/${id}/obras`;
+  button.textContent = worksLabel;
+  button.title = document.querySelector(".catalog")?.dataset.worksTitle ?? "";
+  // Keep the focus in the field and the suggestion unchosen.
+  button.addEventListener("mousedown", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  return button;
 }
 
 async function lookup(input) {
@@ -2666,6 +2688,15 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     // The list of likely duplicates opens it with the most used authority chosen.
     openMove(merge.dataset.merge, merge.dataset.choose);
+    return;
+  }
+  // An authority's Works, from its block, a suggestion or the list of likely duplicates
+  // (authorities.md, items 28 to 31).
+  const works = target?.closest('[data-action="authority-works"]');
+  if (works) {
+    event.preventDefault();
+    event.stopPropagation();
+    openMove(works.dataset.works);
     return;
   }
   const series = target?.closest('[data-action="hub-series"]');
