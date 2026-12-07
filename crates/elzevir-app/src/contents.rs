@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::content_images::{ContentImage, ImageBytes, ImageId};
 use crate::page_address::PageSlug;
-use crate::page_document::PageDocument;
+use crate::page_document::{BlockType, PageDocument};
 use crate::staff::StaffId;
 
 /// Most contents an institution keeps (spec, item 5).
@@ -200,6 +200,24 @@ impl BlockPlace {
 }
 
 impl BlockPlace {
+    /// The block types an entry here may be written in; none for the sign-in places,
+    /// which stay in Markdown, and Text and Links in the footer, which is on every page
+    /// (page-builder.md, item 32).
+    #[must_use]
+    pub const fn block_types(self) -> &'static [BlockType] {
+        match self {
+            Self::OpacHome | Self::StaffHome => &BlockType::ALL,
+            Self::OpacFooter => &[BlockType::Text, BlockType::Links],
+            Self::OpacSignIn | Self::StaffSignIn => &[],
+        }
+    }
+
+    /// Whether an entry here may be written in blocks.
+    #[must_use]
+    pub const fn takes_blocks(self) -> bool {
+        !self.block_types().is_empty()
+    }
+
     /// Checks that a block would be shown here: `one_branch` when it is for one branch
     /// only.
     ///
@@ -468,9 +486,14 @@ pub enum ContentFieldError {
     /// The address name is digits only, which is a page number.
     #[error("the address is digits only")]
     SlugDigits,
-    /// Blocks in a content that is written only in Markdown (page-builder.md, item 17).
-    #[error("only a page is written as blocks")]
+    /// Blocks in a content that is written only in Markdown: a news item or a sign-in
+    /// area entry (page-builder.md, items 17 and 32).
+    #[error("this content is written in Markdown only")]
     BlocksNotHere,
+    /// A block other than Text and Links in the OPAC footer, which is on every page
+    /// (page-builder.md, item 32).
+    #[error("the footer takes Text and Links blocks only")]
+    FooterBlocks,
 }
 
 /// A title: trimmed, 1 to [`MAX_TITLE_CHARS`] characters, no control characters.
@@ -573,7 +596,8 @@ impl Position {
 pub enum ContentFormat {
     /// One Markdown text: every news item, and every content written before blocks.
     Markdown,
-    /// A document of blocks; pages only.
+    /// A document of blocks: pages, and the entries of the home areas and the OPAC
+    /// footer.
     Blocks,
 }
 
@@ -647,17 +671,33 @@ impl ContentBody {
         }
     }
 
-    /// Checks that a content of `kind` may be written this way: only a page has blocks
-    /// in this part (page-builder.md, item 17).
+    /// Checks that a content with `dates` may be written this way: a page and an entry of
+    /// a home area take every block, an entry of the OPAC footer Text and Links only, and
+    /// news and the sign-in areas Markdown alone (page-builder.md, items 17 and 32).
     ///
     /// # Errors
-    /// [`ContentFieldError::BlocksNotHere`] for blocks in a news item or area entry.
-    pub fn takes(&self, kind: ContentKind) -> Result<(), ContentFieldError> {
-        match (self, kind) {
-            (Self::Blocks(_), ContentKind::News | ContentKind::Block) => {
-                Err(ContentFieldError::BlocksNotHere)
-            }
-            (Self::Markdown(_), _) | (Self::Blocks(_), ContentKind::Page) => Ok(()),
+    /// [`ContentFieldError::BlocksNotHere`] for blocks where only Markdown goes, and
+    /// [`ContentFieldError::FooterBlocks`] for another block type in the footer.
+    pub fn takes(&self, dates: &ContentDates) -> Result<(), ContentFieldError> {
+        let Self::Blocks(document) = self else {
+            return Ok(());
+        };
+        let taken = match dates {
+            ContentDates::Page { .. } => &BlockType::ALL[..],
+            ContentDates::Block(place) => place.block_types(),
+            ContentDates::News { .. } => &[],
+        };
+        if taken.is_empty() {
+            return Err(ContentFieldError::BlocksNotHere);
+        }
+        if document
+            .blocks()
+            .iter()
+            .all(|block| taken.contains(&block.kind()))
+        {
+            Ok(())
+        } else {
+            Err(ContentFieldError::FooterBlocks)
         }
     }
 }
@@ -1054,6 +1094,36 @@ pub trait ContentLibrary: Send + Sync {
 mod tests {
     use super::*;
     use jiff::civil::date;
+
+    #[test]
+    fn home_areas_take_every_block_the_footer_text_and_links_and_sign_in_none() {
+        let body = |json: &str| ContentBody::Blocks(PageDocument::from_json(json).unwrap());
+        let text = body(r#"{"v":1,"blocks":[{"type":"text","text":"Olá"}]}"#);
+        let hero = body(
+            r#"{"v":1,"blocks":[{"type":"hero","title":"Bem-vindos","tone":"dark","height":"compact"}]}"#,
+        );
+        let markdown = ContentBody::Markdown(ContentText::new("Olá").unwrap());
+        let place = ContentDates::Block;
+        for home in [BlockPlace::OpacHome, BlockPlace::StaffHome] {
+            assert!(home.takes_blocks());
+            assert!(hero.takes(&place(home)).is_ok());
+        }
+        assert!(text.takes(&place(BlockPlace::OpacFooter)).is_ok());
+        assert_eq!(
+            hero.takes(&place(BlockPlace::OpacFooter)),
+            Err(ContentFieldError::FooterBlocks)
+        );
+        for sign_in in [BlockPlace::OpacSignIn, BlockPlace::StaffSignIn] {
+            assert!(!sign_in.takes_blocks());
+            assert_eq!(
+                text.takes(&place(sign_in)),
+                Err(ContentFieldError::BlocksNotHere)
+            );
+            assert!(markdown.takes(&place(sign_in)).is_ok());
+        }
+        let news = ContentDates::news(date(2026, 1, 1), None).unwrap();
+        assert_eq!(text.takes(&news), Err(ContentFieldError::BlocksNotHere));
+    }
 
     #[test]
     fn titles_are_trimmed_bounded_and_on_one_line() {

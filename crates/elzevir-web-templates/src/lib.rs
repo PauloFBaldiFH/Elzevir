@@ -437,8 +437,12 @@ pub struct OpacHome<'a> {
     pub news: Vec<NewsCard>,
     /// The pages the reader may see, under the board.
     pub pages: Vec<PageLink>,
-    /// The home's blocks, as safe HTML, in display order (appearance.md, item 11).
+    /// The home's Markdown blocks, as safe HTML, in display order (appearance.md, item
+    /// 11), under the board.
     pub blocks: Vec<String>,
+    /// The home's entries written in blocks, as safe HTML, in display order, across the
+    /// top of the home (page-builder.md, item 32).
+    pub wide: Vec<String>,
     /// The "Patron account" panel.
     pub panel: PatronPanel,
 }
@@ -845,8 +849,12 @@ pub struct StaffHome<'a> {
     pub news: Vec<NewsCard>,
     /// The staff pages, under the board.
     pub pages: Vec<PageLink>,
-    /// The home's blocks, as safe HTML, in display order (appearance.md, item 11).
+    /// The home's Markdown blocks, as safe HTML, in display order (appearance.md, item
+    /// 11), under the board.
     pub blocks: Vec<String>,
+    /// The home's entries written in blocks, as safe HTML, in display order, across the
+    /// top of the home (page-builder.md, item 32).
+    pub wide: Vec<String>,
     /// Whether the board is connected, so notes can be written.
     pub board: bool,
     /// Pending work shown on the module cards; only counts above zero.

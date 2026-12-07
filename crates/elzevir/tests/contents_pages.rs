@@ -1623,7 +1623,7 @@ fn a_hand_made_document_past_its_rules_is_refused() {
         "{duplicated}"
     );
     assert!(!duplicated.contains("block-41-text"), "{duplicated}");
-    // News are never blocks (page-builder.md, item 17).
+    // News are never blocks (page-builder.md, items 17 and 32).
     let news = post(
         running.address,
         &running.editor,
@@ -1640,7 +1640,10 @@ fn a_hand_made_document_past_its_rules_is_refused() {
         ],
     );
     assert_status(&news, 422);
-    assert!(news.contains("Only a page is written as blocks."), "{news}");
+    assert!(
+        news.contains("News and the sign-in areas are written in Markdown only."),
+        "{news}"
+    );
     assert_status(&send_blocks(&running, path, &[], &[]), 422);
     // The preview draws a document as readers will see it.
     let preview = send_blocks(
@@ -2494,4 +2497,153 @@ fn columns_hold_a_text_and_an_image_side_by_side() {
     );
     assert_status(&one, 422);
     assert!(one.contains("A Columns block has two cells."), "{one}");
+}
+
+/// The OPAC page "Horário", published, which area entries link to as page 1.
+fn area_running() -> Running {
+    let running = running();
+    let saved = send_page(
+        &running,
+        "/equipe/conteudo",
+        &[
+            ("title", "Horário"),
+            ("text", "Segunda a sexta."),
+            ("action", "publish"),
+        ],
+    );
+    assert_status(&saved, 303);
+    running
+}
+
+fn area_entry(running: &Running, fields: &[(&str, &str)]) -> String {
+    let mut all = vec![("csrf", running.token.as_str()), ("kind", "block")];
+    all.extend_from_slice(fields);
+    post(running.address, &running.editor, "/equipe/conteudo", &all)
+}
+
+fn hero_entry(place: &str) -> Vec<(&str, &str)> {
+    vec![
+        ("title", "Boas-vindas"),
+        ("place", place),
+        ("format", "blocks"),
+        ("block-1-type", "hero"),
+        ("block-1-title", "Bem-vindos"),
+        ("block-1-tone", "dark"),
+        ("block-1-height", "compact"),
+        ("block-1-button-1-label", "Ver horário"),
+        ("block-1-button-1-kind", "page"),
+        ("block-1-button-1-page", "1"),
+    ]
+}
+
+#[test]
+fn area_entries_take_the_blocks_their_place_allows() {
+    // docs/specs/interface/page-builder.md, item 32.
+    let running = area_running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let entry = |fields: &[(&str, &str)]| area_entry(&running, fields);
+    // A new entry starts at the OPAC home, which takes blocks; converting keeps the
+    // text and offers only the places blocks may go.
+    let form = request(
+        address,
+        "GET",
+        "/equipe/conteudo/nova?kind=block",
+        editor,
+        "",
+    );
+    assert!(form.contains("name=\"op\" value=\"convert\""), "{form}");
+    let converted = entry(&[
+        ("title", "Boas-vindas"),
+        ("place", "opac_home"),
+        ("text", "Olá."),
+        ("op", "convert"),
+    ]);
+    assert_status(&converted, 200);
+    assert!(
+        converted.contains("name=\"block-1-text\" rows=\"8\">Olá.</textarea>"),
+        "{converted}"
+    );
+    assert!(converted.contains("value=\"opac_footer\""), "{converted}");
+    assert!(!converted.contains("value=\"opac_sign_in\""), "{converted}");
+    // A sign-in entry stays in Markdown.
+    let sign_in = entry(&[
+        ("title", "Cartão"),
+        ("place", "opac_sign_in"),
+        ("text", "Use o cartão."),
+        ("op", "convert"),
+    ]);
+    assert_status(&sign_in, 200);
+    assert!(
+        sign_in.contains("News and the sign-in areas are written in Markdown only."),
+        "{sign_in}"
+    );
+    for (place, refusal) in [
+        (
+            "opac_footer",
+            "The footer is on every page, so it takes Text and Links blocks only.",
+        ),
+        (
+            "staff_sign_in",
+            "News and the sign-in areas are written in Markdown only.",
+        ),
+    ] {
+        let refused = entry(&hero_entry(place));
+        assert_status(&refused, 422);
+        assert!(refused.contains(refusal), "{refused}");
+    }
+}
+
+#[test]
+fn area_entries_in_blocks_span_the_homes_and_fill_the_footer() {
+    // docs/specs/interface/page-builder.md, item 32.
+    let running = area_running();
+    let (address, editor) = (running.address, running.editor.as_str());
+    let entry = |fields: &[(&str, &str)]| area_entry(&running, fields);
+    // On the OPAC home the Hero spans the top, under the home's own heading, its button
+    // leading to the page's address; the entry's title is not shown.
+    assert_status(&entry(&hero_entry("opac_home")), 303);
+    let home = request(address, "GET", "/", "", "");
+    let top = home.split_once("<div class=\"home-wide\">").unwrap().1;
+    assert!(
+        top.find("pb-hero").unwrap() < top.find("class=\"mural\"").unwrap(),
+        "{home}"
+    );
+    assert!(
+        home.contains("<section class=\"pb-block pb-hero pb-tone-dark pb-height-compact\"><div class=\"pb-hero-body\"><h2 class=\"pb-hero-title\">Bem-vindos</h2><p class=\"pb-buttons\"><a class=\"pb-button pb-button-main\" href=\"/page/horario\">Ver horário</a>"),
+        "{home}"
+    );
+    assert!(!home.contains("Boas-vindas"), "{home}");
+    // On the staff home a button to a page only the OPAC shows is left out.
+    assert_status(&entry(&hero_entry("staff_home")), 303);
+    let staff = request(address, "GET", "/equipe", editor, "");
+    assert!(
+        staff.contains("<h2 class=\"pb-hero-title\">Bem-vindos</h2></div></section>"),
+        "{staff}"
+    );
+    // The footer's Links show on every OPAC page.
+    assert_status(
+        &entry(&[
+            ("title", "Atalhos"),
+            ("place", "opac_footer"),
+            ("format", "blocks"),
+            ("block-1-type", "links"),
+            ("block-1-style", "list"),
+            ("block-1-button-1-label", "Horário"),
+            ("block-1-button-1-kind", "page"),
+            ("block-1-button-1-page", "1"),
+            ("block-2-type", "text"),
+            ("block-2-text", "Rua Fictícia, 100"),
+        ]),
+        303,
+    );
+    let page = request(address, "GET", "/page/horario", "", "");
+    let footer = page.split_once("<footer class=\"site-footer\">").unwrap().1;
+    assert!(
+        footer.contains("<a class=\"pb-list-link\" href=\"/page/horario\"><span class=\"pb-list-text\"><span class=\"pb-list-label\">Horário</span></span></a>"),
+        "{footer}"
+    );
+    assert!(
+        footer.contains("<section class=\"pb-block pb-text\"><p>Rua Fictícia, 100</p>"),
+        "{footer}"
+    );
 }

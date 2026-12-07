@@ -1774,7 +1774,7 @@ button.quiet { border: 1px solid var(--elzevir-color-border-strong); background:
 .auto-renew label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
 .auto-renew p { margin: 0; }
 .loan-auto-renew { font-style: italic; }
-@media (max-width: 64rem) { .opac-home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .opac-home .recent { grid-column: 1 / -1; grid-row: 1; } }
+@media (max-width: 64rem) { .opac-home { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .opac-home .recent { grid-column: 1 / -1; grid-row: 1; } .opac-home:has(> .home-wide) .recent { grid-row: 2; } }
 @media (max-width: 46rem) { .opac-home { grid-template-columns: minmax(0, 1fr); } }
 @media (prefers-reduced-motion: reduce) { .recent-card a { transition: none; } .recent-card a:hover { transform: none; } }
 /* Notice board (docs/specs/interface/noticeboard.md): the draft's colours in turn. */
@@ -2191,6 +2191,8 @@ p.md-notice-label { display: flex; align-items: center; gap: 8px; margin: 0 0 4p
 .site-block > :first-child { margin-top: 0; }
 .site-block > :last-child { margin-bottom: 0; }
 .home-block { margin-top: 18px; padding: 12px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+/* Entries written in blocks span the home above its columns (page-builder.md, item 32). */
+.home-wide { grid-column: 1 / -1; grid-row: 1; display: grid; gap: 1.25rem; }
 .sign-in-block { margin: 8px 0 12px; font-size: .92rem; }
 .site-footer { max-width: var(--elzevir-measure); margin: 32px auto 0; padding: 18px var(--elzevir-space) 28px; border-top: 1px solid var(--elzevir-color-border); color: var(--elzevir-color-muted); font-size: .9rem; display: grid; gap: 10px; }
 main:has(.wide) + .site-footer { max-width: none; padding-left: 24px; padding-right: 24px; }
