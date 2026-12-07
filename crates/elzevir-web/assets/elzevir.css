@@ -2471,3 +2471,22 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .suggestion-history { margin: 6px 0 0; padding-left: 1.1rem; color: var(--elzevir-color-muted); font-size: 0.9rem; }
 .suggestion-staff-fields { padding-top: 14px; border-top: 1px dashed var(--elzevir-color-border-strong); }
 .suggestion-field .form-hint { font-weight: 400; color: var(--elzevir-color-muted); }
+/* A serial subscription's page (docs/specs/serials/subscriptions.md, item 24). */
+.subscription-head h1 { margin-bottom: 6px; }
+.subscription-head-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; color: var(--elzevir-color-muted); font-weight: 600; }
+.subscription-expected { margin: 18px 0; padding: 14px 18px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); }
+.subscription-page .subscription-expected h2 { margin: 0 0 4px; font-size: 0.85rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--elzevir-color-muted); }
+.subscription-expected p { margin: 0; }
+.subscription-expected-number { font-size: 1.5rem; font-weight: 700; }
+.subscription-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(22rem, 100%), 1fr)); gap: 8px 32px; }
+.subscription-page section h2 { font-size: 1.1rem; margin: 18px 0 10px; }
+.subscription-preview tr.subscription-skipped th, .subscription-preview tr.subscription-skipped td { color: var(--elzevir-color-muted); }
+/* The preview stays a table on a phone: three short columns fit. */
+.subscription-preview { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+.subscription-preview th, .subscription-preview td { padding: 8px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--elzevir-color-border); }
+.subscription-preview thead th { font-size: 0.78rem; font-weight: 700; color: var(--elzevir-color-muted); white-space: nowrap; }
+.subscription-preview tbody th { font-weight: 600; }
+.subscription-preview tbody tr:last-child > * { border-bottom: 0; }
+.subscription-preview td:first-child { width: 4rem; font-variant-numeric: tabular-nums; }
+.subscription-preview .subscription-day { white-space: nowrap; font-variant-numeric: tabular-nums; }
+@media (max-width: 40rem) { .subscription-preview th, .subscription-preview td { padding: 8px; } }

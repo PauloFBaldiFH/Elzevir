@@ -3169,6 +3169,64 @@ subscriptions-state-closed = Encerrada
 subscriptions-pages = Páginas de assinaturas
 subscriptions-previous = Página anterior
 subscriptions-next = Próxima página
+subscription-page-back = Todas as assinaturas
+subscription-page-expected = Próximo fascículo
+subscription-page-none-expected = Nenhum fascículo previsto.
+subscription-page-delivery = Onde os fascículos chegam
+subscription-page-branch = Biblioteca
+subscription-page-sublocation = Localização
+subscription-page-collection = Coleção
+subscription-page-none = Nenhuma
+subscription-page-adds-items = Ao receber
+subscription-page-adds-items-yes = Cria um exemplar para o fascículo
+subscription-page-adds-items-no = Não cria exemplar
+subscription-page-call-number = Número de chamada
+subscription-page-prediction = Previsão
+subscription-page-frequency = Frequência
+subscription-page-pattern = Numeração
+subscription-page-language = Idioma dos nomes
+subscription-page-language-library = O da biblioteca
+subscription-page-language-en = Inglês
+subscription-page-language-pt-BR = Português
+subscription-page-first-issue = Primeiro fascículo
+subscription-page-start = Início
+subscription-page-length = Duração
+subscription-page-length-issues = { $count ->
+    [one] { $count } fascículo
+   *[other] { $count } fascículos
+}
+subscription-page-length-weeks = { $count ->
+    [one] { $count } semana
+   *[other] { $count } semanas
+}
+subscription-page-length-months = { $count ->
+    [one] { $count } mês
+   *[other] { $count } meses
+}
+subscription-page-length-none = Até a data de término
+subscription-page-end = Término
+subscription-page-end-computed = { $date } (pela duração)
+subscription-page-grace = Tolerância antes do atraso
+subscription-page-grace-days = { $count ->
+    [0] Nenhuma
+    [one] { $count } dia
+   *[other] { $count } dias
+}
+subscription-page-irregular = Fascículos que não saem
+subscription-page-irregular-skip = { $positions } (pulam também o número)
+subscription-page-notes = Notas
+subscription-page-note = Nota no catálogo público
+subscription-page-staff-note = Nota interna
+subscription-page-preview = Previsão dos fascículos
+subscription-page-preview-intro = Do primeiro fascículo em diante, como a assinatura os prevê.
+subscription-page-position = Ordem
+subscription-page-number = Numeração
+subscription-page-date = Data
+subscription-page-irregular-mark = Não sai
+subscription-page-more = { $count ->
+    [one] E mais { $count } fascículo.
+   *[other] E mais { $count } fascículos.
+}
 tool-serial-frequencies = Frequências de periódicos
 serial-frequencies-title = Frequências de periódicos
 serial-frequencies-intro = Com que frequência cada periódico sai. Cada assinatura escolhe uma, e os próximos fascículos são previstos a partir dela. Uma frequência aposentada continua valendo para as assinaturas que a usam e não aparece para as novas.

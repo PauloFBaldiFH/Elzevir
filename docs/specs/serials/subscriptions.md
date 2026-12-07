@@ -89,6 +89,9 @@ The screens come in parts: the list (c3a), a subscription's page (c3b), the form
     3. The expected issue's number is drawn with the subscription's pattern, its counters' values and its date, with day, month and season names in the subscription's language, or the library's when it has none. A subscription with no expected issue shows a dash.
 23. The subscription form groups the items of item 1 in two steps as Koha's form does, the order and where new Items go, then the prediction with the preview (items 8 to 12) beside it. The counters' starting values sit under each counter's name, in the words of the pattern page ([frequencies and patterns](frequencies-and-patterns.md), item 18), never as `{X}`. Every refusal of item 3 shows beside its field.
 24. A subscription's page shows what it holds, its first issue, its expected issue, its end date and its preview, with "Edit" and "Delete" by permission. Each page has its own address under `/equipe/periodicos/assinaturas`, works by keyboard, and is checked on desktop and phone, in light and dark.
+    1. The page is `/equipe/periodicos/assinaturas/{id}`, opened from the title in the list, for the staff of item 22.1; a subscription that does not exist answers 404. "Edit" arrives with the form (c3c) and "Delete" with c3d.
+    2. It shows the title, ISSNs and state of item 22, the expected issue as in item 22.3, then two groups: where issues go (branch, shelving place, collection, whether receiving adds Items, call number) and the prediction (frequency in words, numbering pattern, language of the names, first issue, start, length, end date typed or computed, grace period, irregular positions and whether they skip their numbers). The OPAC note and the staff note follow when written.
+    3. The preview of item 8 is drawn from the first issue with the names of item 22.3; the page shows its first 12 issues, irregular ones marked, and says how many more the subscription has.
 
 ## 9. Koha switch (10.2c4)
 

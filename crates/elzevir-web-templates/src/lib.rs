@@ -146,7 +146,8 @@ pub use staff_reports::{
 };
 pub use staff_serials::{
     CounterFields, PartBody, PatternPart, SerialListKeys, SerialRowLine, StaffSerialFrequencyForm,
-    StaffSerialPatternForm, StaffSerialRows, StaffSubscriptions, SubscriptionLink, SubscriptionRow,
+    StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptions,
+    SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 
