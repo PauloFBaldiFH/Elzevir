@@ -81,7 +81,9 @@ async fn readers_cannot_move_an_item() {
     let app = app();
     let bia = signed_in_as(&app, "bia").await;
     let page = body(send(&app, get("/equipe/acervo", Some(&bia), None)).await).await;
-    assert!(!page.contains("move-dialog"));
+    // The dialog's frame is there for the read-only Works dialog (authorities.md,
+    // item 28), but nothing opens a move in it.
+    assert!(!page.contains(r#"data-action="move-instance""#));
     assert!(!page.contains(r#"draggable="true""#));
     assert!(!page.contains(r#"data-action="move-item""#));
     let dialog = send(

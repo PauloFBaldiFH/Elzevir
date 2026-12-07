@@ -45,6 +45,8 @@ pub struct DuplicateMemberView {
     /// Its merge dialog, with the group's most used authority chosen; `None` for that
     /// one.
     pub merge: Option<(String, String)>,
+    /// Its Works dialog (authorities.md, item 31).
+    pub works: String,
     /// How "Not the same" names it, such as `a12`.
     pub key: String,
     /// How "Not the same" names the rest of the group, joined by commas.

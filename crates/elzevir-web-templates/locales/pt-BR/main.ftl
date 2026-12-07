@@ -2958,6 +2958,19 @@ move-choices = Encontrados
 move-choose = Escolha um dos encontrados abaixo.
 
 ## Desvincular uma autoridade de obras (docs/specs/catalog/authorities.md, itens 17 a 27)
+works-dialog = Obras
+works-dialog-label = Ver as obras que citam esta autoridade
+works-dialog-title = Obras da autoridade
+works-dialog-total = { $count ->
+    [0] em nenhuma obra
+    [one] em uma obra
+   *[other] em { $count } obras
+}
+works-dialog-none = Nenhuma obra cita esta autoridade.
+works-dialog-more = Aqui estão as 50 primeiras por título; a busca no catálogo mostra todas.
+works-dialog-search = Buscar no catálogo
+works-dialog-close = Fechar
+
 unlink-button = Desvincular…
 unlink-label = Desvincular esta autoridade de obras desta família
 unlink-title = Desvincular autoridade
@@ -3217,6 +3230,36 @@ subscriptions-state-closed = Encerrada
 subscriptions-pages = Páginas de assinaturas
 subscriptions-previous = Página anterior
 subscriptions-next = Próxima página
+subscription-page-edit = Editar
+subscription-new = Nova assinatura
+subscription-edit = Editar assinatura
+subscription-pick-intro = Qual periódico a biblioteca vai receber? Busque no catálogo pelo título, ISSN ou quaisquer palavras.
+subscription-pick-search = Título, ISSN ou palavras
+subscription-pick-none = Nenhum título corresponde a “{ $search }”. Catalogue o periódico primeiro e volte aqui.
+subscription-form-back = Voltar
+subscription-form-change-title = Escolher outro título
+subscription-form-step-delivery = 1. Onde os fascículos chegam
+subscription-form-step-prediction = 2. Previsão
+subscription-form-choose = Escolha…
+subscription-form-adds-items = Criar um exemplar para cada fascículo recebido
+subscription-form-pattern-hint = Como os fascículos são numerados. Os números abaixo seguem a numeração salva na assinatura.
+subscription-form-counters = Os números do primeiro fascículo
+subscription-form-counter = Número { $position }
+subscription-form-inner = { $every ->
+    [one] Fascículos já contados
+   *[other] Fascículos já contados (avança a cada { $every })
+}
+subscription-form-expected-on = Data do próximo fascículo
+subscription-form-expected-on-hint = Mudá-la move o fascículo esperado agora.
+subscription-form-length-unit = O que a duração conta
+subscription-form-unit-issues = fascículos
+subscription-form-unit-weeks = semanas
+subscription-form-unit-months = meses
+subscription-form-end = Data de término
+subscription-form-end-hint = Opcional com uma duração; vazia, a duração a calcula.
+subscription-form-grace-hint = Dias de espera antes de um fascículo esperado ficar atrasado.
+subscription-form-save = Salvar assinatura
+subscription-form-cancel = Cancelar
 subscription-page-back = Todas as assinaturas
 subscription-page-expected = Próximo fascículo
 subscription-page-none-expected = Nenhum fascículo previsto.

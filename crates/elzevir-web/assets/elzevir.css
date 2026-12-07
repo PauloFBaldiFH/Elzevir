@@ -1075,6 +1075,10 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .record-form .suggestions li:hover, .record-form .suggestions li.active { background: color-mix(in srgb, var(--pill-text) 12%, transparent); }
 .record-form .suggestion-heading { display: block; }
 .record-form .suggestion-detail { display: block; font-size: 0.75rem; color: var(--text-muted); }
+.record-form .suggestions li:has(.suggestion-works) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; }
+.record-form .suggestions li:has(.suggestion-works) > span { grid-column: 1; }
+.record-form .suggestion-works { grid-column: 2; grid-row: 1 / span 2; padding: 2px 8px; border: 1px solid var(--card-border); border-radius: 999px; background: var(--card-bg); color: var(--text-muted); font: inherit; font-size: 0.75rem; cursor: pointer; }
+.record-form .suggestion-works:hover, .record-form .suggestion-works:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 /* "Create … as …" closes the list, apart from the stored entities (edicao.md, item 44). */
 .record-form .suggestions li.suggestion-create { margin-top: 4px; border-top: 1px solid var(--card-border); border-radius: 0 0 6px 6px; padding-top: 7px; font-weight: 600; color: var(--pill-text); }
 .record-form .suggestions li.suggestion-create:first-child { margin-top: 0; border-top: 0; border-radius: 6px; padding-top: 5px; }
@@ -1183,6 +1187,25 @@ dl.card-summary .summary-chips .chip-qualifier { color: inherit; opacity: 0.75; 
 .card-unlink .badge-icon { width: 13px; height: 13px; }
 .card-unlink:hover, .card-unlink:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
 .glance .card-unlink, .rail .card-unlink { display: none; }
+/* "Works" under an authority's heading opens the Works that name it (authorities.md,
+   item 28). */
+.card-works {
+  display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; padding: 2px 8px;
+  border: 1px solid var(--elzevir-color-border); border-radius: 999px; background: var(--card-bg);
+  color: var(--text-muted); font: inherit; font-size: 0.8rem; cursor: pointer;
+}
+.card-works .badge-icon { width: 12px; height: 12px; }
+.card-works:hover, .card-works:focus-visible { border-color: var(--pill-text); color: var(--pill-text); }
+.glance .card-works, .rail .card-works { display: none; }
+.card-works { width: fit-content; justify-self: start; align-self: flex-start; }
+.works-form .move-item { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.works-form .move-item .badge-icon { flex: none; width: 16px; height: 16px; color: var(--auth-accent); }
+.works-form .authority-works { list-style: none; margin: 0 0 12px; padding: 0; max-height: 50vh; overflow-y: auto; font-size: 0.9rem; }
+.works-form .authority-works li { padding: 6px 0; border-bottom: 1px solid var(--elzevir-color-border); }
+.works-form .authority-works li:last-child { border-bottom: 0; }
+.works-form .authority-works a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.works-form .move-actions { align-items: center; }
+.works-form .move-actions a { margin-right: auto; color: var(--pill-text, var(--elzevir-color-primary)); font-weight: 600; }
 /* Merge into another authority, beside Unlink (authority-merge.md, items 13 and 14). */
 .merge-form .move-records .badge-icon { width: 14px; height: 14px; vertical-align: -2px; color: var(--auth-accent); }
 .merge-decision { margin: 8px 0 0; padding: 8px 10px; border: 1px solid var(--elzevir-color-border); border-radius: 8px; font-size: 0.85rem; }
@@ -2536,6 +2559,34 @@ main:has(.suggestion-worklist) { max-width: 72rem; }
 .subscription-preview td:first-child { width: 4rem; font-variant-numeric: tabular-nums; }
 .subscription-preview .subscription-day { white-space: nowrap; font-variant-numeric: tabular-nums; }
 @media (max-width: 40rem) { .subscription-preview th, .subscription-preview td { padding: 8px; } }
+/* The subscription form (docs/specs/serials/subscriptions.md, item 23). */
+.subscription-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 16px; }
+.subscription-head h1 { flex: 1 1 18rem; }
+.subscription-head .subscription-head-tags { flex-basis: 100%; }
+.subscription-actions { margin: 6px 0 0; }
+.subscription-form-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 12px; }
+.subscription-form form { display: grid; gap: 14px; }
+.subscription-step { margin: 0; padding: 12px 16px 16px; border: 1px solid var(--elzevir-color-border); border-radius: 12px; background: var(--elzevir-color-surface); display: grid; gap: 12px; min-width: 0; }
+.subscription-step legend { padding: 0 6px; font-weight: 700; }
+.subscription-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr)); gap: 12px 18px; }
+.subscription-field { display: grid; gap: 4px; align-content: start; min-width: 0; }
+.subscription-field label { font-weight: 600; }
+.subscription-field .form-hint { margin: 0; font-size: 0.82rem; color: var(--elzevir-color-muted); }
+.subscription-field .field-error { margin: 0; font-size: 0.85rem; font-weight: 600; color: var(--elzevir-color-out-text); }
+.subscription-field [aria-invalid="true"] { border-color: var(--elzevir-color-out-text); }
+.subscription-field label.subscription-inner { font-weight: 500; font-size: 0.88rem; color: var(--elzevir-color-muted); }
+.subscription-check { display: flex; align-items: center; gap: 8px; }
+.subscription-length { display: flex; gap: 8px; }
+.subscription-length input { width: 6.5rem; }
+.subscription-length select { flex: 1 1 auto; }
+.subscription-counters { padding: 10px 12px; border: 1px dashed var(--elzevir-color-border-strong); border-radius: 10px; }
+.subscription-counters-title { margin: 0 0 8px; font-weight: 700; }
+.subscription-counters .field-error { margin: 6px 0 0; font-size: 0.85rem; font-weight: 600; color: var(--elzevir-color-out-text); }
+.subscription-notes-fields textarea { font-family: inherit; }
+.subscription-choices { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 8px; }
+.subscription-choices a { display: grid; gap: 2px; padding: 10px 14px; border: 1px solid var(--elzevir-color-border); border-radius: 10px; background: var(--elzevir-color-surface); color: var(--elzevir-color-text); text-decoration: none; }
+.subscription-choices a:hover, .subscription-choices a:focus-visible { border-color: var(--elzevir-color-primary); }
+.subscription-counters .subscription-fields { grid-template-columns: repeat(auto-fill, minmax(min(15rem, 100%), 1fr)); }
 
 /* A page of a field's headings (advanced-search.md, item 58): one line each, its records on the right. */
 .browse-headings { margin: var(--elzevir-space) 0; max-width: 48rem; }

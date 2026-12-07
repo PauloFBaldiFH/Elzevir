@@ -2972,6 +2972,19 @@ move-choices = Found
 move-choose = Choose one of those found below.
 
 ## Unlinking an authority from Works (docs/specs/catalog/authorities.md, items 17 to 27)
+works-dialog = Works
+works-dialog-label = See the Works that name this authority
+works-dialog-title = Works of the authority
+works-dialog-total = { $count ->
+    [0] named by no Work
+    [one] named by one Work
+   *[other] named by { $count } Works
+}
+works-dialog-none = No Work names it.
+works-dialog-more = The first 50 by title are listed; the catalog search shows them all.
+works-dialog-search = Search the catalog for it
+works-dialog-close = Close
+
 unlink-button = Unlink…
 unlink-label = Unlink this authority from Works of this family
 unlink-title = Unlink authority
@@ -3231,6 +3244,36 @@ subscriptions-state-closed = Closed
 subscriptions-pages = Pages of subscriptions
 subscriptions-previous = Previous page
 subscriptions-next = Next page
+subscription-page-edit = Edit
+subscription-new = New subscription
+subscription-edit = Edit subscription
+subscription-pick-intro = Which serial will the library receive? Search the catalog by title, ISSN or any words.
+subscription-pick-search = Title, ISSN or words
+subscription-pick-none = No title matches “{ $search }”. Catalog the serial first, then come back.
+subscription-form-back = Back
+subscription-form-change-title = Choose another title
+subscription-form-step-delivery = 1. Where issues go
+subscription-form-step-prediction = 2. Prediction
+subscription-form-choose = Choose…
+subscription-form-adds-items = Add an item for each issue received
+subscription-form-pattern-hint = How issues are numbered. The numbers below follow the pattern saved with the subscription.
+subscription-form-counters = The first issue's numbers
+subscription-form-counter = Number { $position }
+subscription-form-inner = { $every ->
+    [one] Issues already counted
+   *[other] Issues already counted (it moves every { $every })
+}
+subscription-form-expected-on = Next issue's date
+subscription-form-expected-on-hint = Moving it moves the issue expected now.
+subscription-form-length-unit = What the length counts
+subscription-form-unit-issues = issues
+subscription-form-unit-weeks = weeks
+subscription-form-unit-months = months
+subscription-form-end = End date
+subscription-form-end-hint = Optional with a length; when empty, the length gives it.
+subscription-form-grace-hint = Days to wait before an expected issue is late.
+subscription-form-save = Save subscription
+subscription-form-cancel = Cancel
 subscription-page-back = All subscriptions
 subscription-page-expected = Next expected issue
 subscription-page-none-expected = No issue is expected.

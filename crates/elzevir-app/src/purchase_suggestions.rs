@@ -12,6 +12,8 @@ use elzevir_domain::patron::{PatronCategoryId, PatronId};
 use elzevir_domain::suggestion::{LimitRefusal, SuggestionLimits, SuggestionStatus};
 use jiff::civil::Date;
 use serde::{Deserialize, Serialize};
+use unicode_normalization::UnicodeNormalization;
+use unicode_normalization::char::is_combining_mark;
 
 use crate::material::ContentKind;
 
@@ -242,26 +244,42 @@ pub fn checked_fields(fields: SuggestionFields) -> Result<SuggestionFields, Sugg
 }
 
 /// Whether `existing` answers the same request as `new`: every field `new` has holds the
-/// same value in `existing` (item 9, check 4). Fields `new` leaves empty are not compared.
+/// same value in `existing` (item 9, check 4), text ignoring case and accents. Fields `new`
+/// leaves empty are not compared.
 ///
-/// Koha: `Koha::Suggestions->search($suggestion)` with the parameters the form sent.
+/// Koha: `Koha::Suggestions->search($suggestion)` with the parameters the form sent, which
+/// `MySQL` compares under `utf8mb4_unicode_ci` (case and accents aside). On the oracle,
+/// Koha's form missed a match whose only difference was an accent, which the collation
+/// sets aside; the Elzevir follows the collation.
 #[must_use]
 pub fn identical(new: &SuggestionFields, existing: &SuggestionFields) -> bool {
     fn same<T: PartialEq>(new: Option<&T>, existing: Option<&T>) -> bool {
         new.is_none_or(|new| existing == Some(new))
     }
-    new.title == existing.title
-        && same(new.author.as_ref(), existing.author.as_ref())
-        && same(new.publisher.as_ref(), existing.publisher.as_ref())
-        && same(new.place.as_ref(), existing.place.as_ref())
-        && same(new.series.as_ref(), existing.series.as_ref())
-        && same(new.isbn.as_ref(), existing.isbn.as_ref())
+    fn same_text(new: Option<&String>, existing: Option<&String>) -> bool {
+        new.is_none_or(|new| existing.is_some_and(|existing| plain(new) == plain(existing)))
+    }
+    same_text(Some(&new.title), Some(&existing.title))
+        && same_text(new.author.as_ref(), existing.author.as_ref())
+        && same_text(new.publisher.as_ref(), existing.publisher.as_ref())
+        && same_text(new.place.as_ref(), existing.place.as_ref())
+        && same_text(new.series.as_ref(), existing.series.as_ref())
+        && same_text(new.isbn.as_ref(), existing.isbn.as_ref())
         && same(new.year.as_ref(), existing.year.as_ref())
         && same(new.quantity.as_ref(), existing.quantity.as_ref())
         && same(new.format.as_ref(), existing.format.as_ref())
-        && same(new.reason.as_ref(), existing.reason.as_ref())
-        && same(new.note.as_ref(), existing.note.as_ref())
+        && same_text(new.reason.as_ref(), existing.reason.as_ref())
+        && same_text(new.note.as_ref(), existing.note.as_ref())
         && same(new.branch.as_ref(), existing.branch.as_ref())
+}
+
+/// `text` lowercased and without accents, punctuation and spacing kept, as a
+/// case- and accent-insensitive collation compares it.
+fn plain(text: &str) -> String {
+    text.nfd()
+        .filter(|c| !is_combining_mark(*c))
+        .flat_map(char::to_lowercase)
+        .collect()
 }
 
 /// Which fields the reader's form shows and requires (item 4).
@@ -860,6 +878,9 @@ mod tests {
         };
         assert!(!identical(&other_note, &existing));
         assert!(!identical(&titled("Angústia"), &existing));
+        // Case and accents aside, as Koha's collation; punctuation still counts.
+        assert!(identical(&titled("VIDAS SÉCAS"), &existing));
+        assert!(!identical(&titled("Vidas secas!"), &existing));
     }
 
     #[test]

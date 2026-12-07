@@ -29,6 +29,7 @@ mod purchase_suggestions;
 mod staff_authority_duplicates;
 mod staff_authority_merge;
 mod staff_authority_unlink;
+mod staff_authority_works;
 mod staff_bar;
 mod staff_calendar;
 mod staff_card_dialog;
@@ -53,6 +54,7 @@ mod staff_record_form;
 mod staff_registries;
 mod staff_reports;
 mod staff_serials;
+mod staff_subscription_form;
 mod staff_transfers;
 
 pub use advanced_panel::{
@@ -85,6 +87,7 @@ pub use staff_authority_duplicates::{
 };
 pub use staff_authority_merge::{AuthorityMergeDialog, MergeSide, MergeSwap};
 pub use staff_authority_unlink::{AuthorityUnlinkDialog, UnlinkWorkView};
+pub use staff_authority_works::{AuthorityWorkView, AuthorityWorksDialog};
 pub use staff_bar::{BarLink, BarScope, BarSearch, ScopeKind, StaffBar};
 pub use staff_calendar::{DayCell, EntryLine, StaffCalendar};
 pub use staff_card_dialog::{CardDialog, CardView};
@@ -151,6 +154,10 @@ pub use staff_serials::{
     CounterFields, PartBody, PatternPart, SerialListKeys, SerialRowLine, StaffSerialFrequencyForm,
     StaffSerialPatternForm, StaffSerialRows, StaffSubscription, StaffSubscriptions,
     SubscriptionFact, SubscriptionIssue, SubscriptionLink, SubscriptionRow,
+};
+pub use staff_subscription_form::{
+    ChoiceGroup, StaffSubscriptionForm, StaffSubscriptionPick, SubscriptionChoice,
+    SubscriptionCounter, SubscriptionInstance,
 };
 pub use staff_transfers::{IncomingRow, LimitCell, LimitRow, StaffTransferLimits, StaffTransfers};
 

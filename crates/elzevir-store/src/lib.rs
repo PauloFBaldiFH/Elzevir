@@ -20,6 +20,7 @@ mod authority_import;
 mod authority_index;
 mod authority_merge;
 mod authority_unlink;
+mod authority_works;
 mod availability;
 mod joint_catalog;
 pub use joint_catalog::{review_joint_catalog, review_joint_catalog_member};

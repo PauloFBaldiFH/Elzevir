@@ -608,6 +608,43 @@ impl elzevir_app::authorities::AuthorityReader for Authorities {
         }))
     }
 
+    /// Agent 1 names 60 Works, of which the dialog shows Works 1 (dated 1881) and 2 (in
+    /// Hub 4); subject 1 names those two only.
+    fn works_of(
+        &self,
+        authority: elzevir_app::authority_unlink::LinkedAuthority,
+    ) -> Result<Option<elzevir_app::authority_works::AuthorityWorks>, CatalogReadError> {
+        use elzevir_app::authority_unlink::LinkedAuthority;
+        use elzevir_app::authority_works::{AuthorityWork, AuthorityWorks};
+        let Some(read) = self.unlinking(authority, &[WorkId(1), WorkId(2)])? else {
+            return Ok(None);
+        };
+        let works = read
+            .works
+            .into_iter()
+            .map(|work| AuthorityWork {
+                date: (work.work.0 == 1).then(|| "1881".to_owned()),
+                hub: (work.work.0 == 2).then(|| {
+                    (
+                        elzevir_domain::catalog::HubId(4),
+                        "Obras completas".to_owned(),
+                    )
+                }),
+                work,
+            })
+            .collect();
+        Ok(Some(AuthorityWorks {
+            kind: read.kind,
+            heading: read.heading,
+            total: if matches!(authority, LinkedAuthority::Agent(_)) {
+                60
+            } else {
+                2
+            },
+            works,
+        }))
+    }
+
     /// Agent 1 is the main entry (author) of Work 1 and illustrator of Work 2; subject 1
     /// is a subject of both.
     fn unlinking(

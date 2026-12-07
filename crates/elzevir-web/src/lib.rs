@@ -15,6 +15,7 @@ mod authority_duplicates;
 mod authority_merge;
 mod authority_station;
 mod authority_unlink;
+mod authority_works;
 mod batch;
 mod board;
 mod browse_view;
@@ -944,12 +945,20 @@ fn appearance_routes() -> Router<AppState> {
 
 /// The serials settings pages (docs/specs/serials/frequencies-and-patterns.md, item 16).
 fn serial_routes() -> Router<AppState> {
-    use serials::{frequencies, patterns, subscription_page, subscriptions};
+    use serials::{frequencies, patterns, subscription_form, subscription_page, subscriptions};
     Router::new()
         .route("/equipe/periodicos/assinaturas", get(subscriptions::list))
         .route(
+            "/equipe/periodicos/assinaturas/nova",
+            get(subscription_form::new_form).post(subscription_form::create),
+        )
+        .route(
             "/equipe/periodicos/assinaturas/{id}",
             get(subscription_page::page),
+        )
+        .route(
+            "/equipe/periodicos/assinaturas/{id}/editar",
+            get(subscription_form::edit_form).post(subscription_form::update),
         )
         .route(
             "/equipe/periodicos/frequencias",
@@ -1224,6 +1233,14 @@ fn authority_routes() -> Router<AppState> {
         .route(
             "/equipe/acervo/autoridade/{id}/campos",
             get(authorities::agent_form),
+        )
+        .route(
+            "/equipe/acervo/autoridade/{id}/obras",
+            get(authority_works::agent_dialog),
+        )
+        .route(
+            "/equipe/acervo/assunto/{id}/obras",
+            get(authority_works::subject_dialog),
         )
         .route(
             "/equipe/acervo/autoridade/{id}/desvincular",

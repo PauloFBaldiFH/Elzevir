@@ -18,7 +18,7 @@
       {% for member in group.members %}
       <li class="duplicate-member">
         <span class="duplicate-name"><svg class="badge-icon" aria-hidden="true" focusable="false"><use href="/static/elzevir-icons.svg#{{ member.icon }}"></use></svg> <span class="move-title">{{ member.heading }}</span> <span class="muted">· {{ member.detail }}</span></span>
-        <span class="duplicate-actions">{% if let Some((endpoint, choose)) = member.merge %}<button type="button" data-action="merge-authority" data-merge="{{ endpoint }}" data-choose="{{ choose }}">{{ t.get("authority-duplicates-merge") }}</button>{% else %}<span class="chip">{{ t.get("authority-duplicates-most-used") }}</span>{% endif %}
+        <span class="duplicate-actions"><button type="button" class="quiet" data-action="authority-works" data-works="{{ member.works }}" title="{{ t.get("works-dialog-label") }}">{{ t.get("works-dialog") }}</button>{% if let Some((endpoint, choose)) = member.merge %}<button type="button" data-action="merge-authority" data-merge="{{ endpoint }}" data-choose="{{ choose }}">{{ t.get("authority-duplicates-merge") }}</button>{% else %}<span class="chip">{{ t.get("authority-duplicates-most-used") }}</span>{% endif %}
         <form method="post" action="/equipe/acervo/autoridades/duplicadas">
           <input type="hidden" name="csrf" value="{{ csrf }}">
           <input type="hidden" name="pagina" value="{{ page }}">
