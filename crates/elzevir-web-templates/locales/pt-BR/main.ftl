@@ -2158,6 +2158,7 @@ record-ai = Catalogar com IA
 record-import = Importar
 record-export = Exportar
 record-card = Ficha / Referências
+record-new-subscription = Assinatura
 card-dialog-title = Ficha catalográfica e referência
 card-close = Fechar
 card-card = Ficha catalográfica
@@ -3281,6 +3282,10 @@ subscriptions-pages = Páginas de assinaturas
 subscriptions-previous = Página anterior
 subscriptions-next = Próxima página
 subscription-page-edit = Editar
+subscription-delete = Apagar esta assinatura
+subscription-delete-warning = Apagar não tem volta. O fascículo esperado vai junto. Uma assinatura com fascículos já recebidos não pode ser apagada: encerre-a.
+subscription-delete-confirm = Apagar de vez
+subscription-deleted = Assinatura apagada.
 subscription-new = Nova assinatura
 subscription-edit = Editar assinatura
 subscription-pick-intro = Qual periódico a biblioteca vai receber? Busque no catálogo pelo título, ISSN ou quaisquer palavras.
@@ -3390,6 +3395,12 @@ serial-frequency-restored = Frequência de volta ao uso.
 serial-field-name = Nome
 serial-field-rule = Regra
 serial-field-state = Situação
+serial-field-uses = Assinaturas
+serial-uses-none = Nenhuma assinatura
+serial-uses = { $subscriptions ->
+    [one] { $subscriptions } assinatura
+   *[other] { $subscriptions } assinaturas
+}
 serial-field-actions = Ações
 serial-state-in-use = Em uso
 serial-state-retired = Aposentada

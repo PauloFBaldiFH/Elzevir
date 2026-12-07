@@ -95,7 +95,12 @@ pub(crate) struct ListParams {
     biblioteca: Option<String>,
     situacao: Option<String>,
     pagina: Option<String>,
+    /// What the last change did: `apagada` after a delete.
+    feito: Option<String>,
 }
+
+/// The `feito` value after a subscription is deleted.
+pub(super) const DELETED: &str = "apagada";
 
 /// What the address asks for (item 22.2).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -348,6 +353,7 @@ pub(crate) async fn list(
     let shown_to = filters.page.saturating_mul(PAGE_ROWS);
     render(&StaffSubscriptions {
         t,
+        notice: (params.feito.as_deref() == Some(DELETED)).then(|| t.get("subscription-deleted")),
         new_url: session
             .identity
             .can(Permission::CreateSubscriptions)
@@ -399,6 +405,7 @@ mod tests {
             biblioteca: get("biblioteca"),
             situacao: get("situacao"),
             pagina: get("pagina"),
+            feito: None,
         }
     }
 

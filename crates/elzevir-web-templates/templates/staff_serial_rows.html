@@ -13,10 +13,11 @@
 {% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
 {% if rows.is_empty() %}<p class="muted">{{ t.get(keys.none) }}</p>{% else %}
 <div class="contents-scroll"><table class="contents-table serial-table">
-  <thead><tr><th scope="col">{{ t.get("serial-field-name") }}</th>{% if let Some(rule) = keys.rule %}<th scope="col">{{ t.get(rule) }}</th>{% endif %}{% if has_sample %}<th scope="col">{{ t.get("serial-field-sample") }}</th>{% endif %}<th scope="col">{{ t.get("serial-field-state") }}</th><th scope="col"><span class="visually-hidden">{{ t.get("serial-field-actions") }}</span></th></tr></thead>
+  <thead><tr><th scope="col">{{ t.get("serial-field-name") }}</th>{% if let Some(rule) = keys.rule %}<th scope="col">{{ t.get(rule) }}</th>{% endif %}{% if has_sample %}<th scope="col">{{ t.get("serial-field-sample") }}</th>{% endif %}<th scope="col">{{ t.get("serial-field-uses") }}</th><th scope="col">{{ t.get("serial-field-state") }}</th><th scope="col"><span class="visually-hidden">{{ t.get("serial-field-actions") }}</span></th></tr></thead>
   <tbody>{% for row in rows %}<tr{% if row.retired %} class="serial-retired"{% endif %}>
     <th scope="row"><a href="{{ row.url }}">{{ row.name }}</a></th>
     {% if keys.rule.is_some() %}<td>{{ row.rule }}</td>{% endif %}{% if has_sample %}<td class="serial-sample">{{ row.sample }}</td>{% endif %}
+    <td class="serial-uses">{{ row.uses }}</td>
     <td>{% if row.retired %}<span class="contents-status status-expired">{{ t.get("serial-state-retired") }}</span>{% else %}<span class="contents-status status-published">{{ t.get("serial-state-in-use") }}</span>{% endif %}</td>
     <td class="serial-actions">
       <form method="post" action="{{ base }}/{{ row.id }}/acao">

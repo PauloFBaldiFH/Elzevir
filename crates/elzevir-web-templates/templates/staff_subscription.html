@@ -10,6 +10,7 @@
   {% if let Some(url) = edit_url %}<p class="subscription-actions"><a class="tool-btn" href="{{ url }}">{{ t.get("subscription-page-edit") }}</a></p>{% endif %}
   <p class="subscription-head-tags">{% if !issn.is_empty() %}<span>ISSN {{ issn }}</span>{% endif %}<span class="contents-status {{ state_class }}">{{ state }}</span></p>
 </header>
+{% if let Some(message) = refused %}<p class="codes-alert codes-refused" role="alert">{{ message }}</p>{% endif %}
 <section class="subscription-expected" aria-labelledby="subscription-expected-title">
   <h2 id="subscription-expected-title">{{ t.get("subscription-page-expected") }}</h2>
   {% if let Some((number, day)) = expected %}<p class="subscription-expected-number">{{ number }}</p><p class="muted">{{ day }}</p>{% else %}<p class="muted">{{ t.get("subscription-page-none-expected") }}</p>{% endif %}
@@ -45,5 +46,16 @@
   </table></div>
   {% if let Some(more) = more %}<p class="muted">{{ more }}</p>{% endif %}
 </section>
+{% if let Some((url, row_version)) = delete %}
+<details class="content-remove"{% if refused.is_some() %} open{% endif %}>
+  <summary>{{ t.get("subscription-delete") }}</summary>
+  <form method="post" action="{{ url }}">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="row_version" value="{{ row_version }}">
+    <p>{{ t.get("subscription-delete-warning") }}</p>
+    <button type="submit" class="danger">{{ t.get("subscription-delete-confirm") }}</button>
+  </form>
+</details>
+{% endif %}
 </div>
 {% endblock %}

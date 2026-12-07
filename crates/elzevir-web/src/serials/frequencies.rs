@@ -75,6 +75,7 @@ pub(crate) fn line(t: &I18n, frequency: &Frequency) -> SerialRowLine {
         rule: rule_text(t, frequency.rule),
         sample: String::new(),
         retired: frequency.state == RowState::Retired,
+        uses: String::new(),
         first: false,
         last: false,
     }
