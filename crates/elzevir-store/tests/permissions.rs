@@ -12,6 +12,7 @@ use std::collections::BTreeSet;
 
 use elzevir_app::accounts::{AccountLineId, VoidRequest};
 use elzevir_app::board::{Audience, BoardCommand, NoteContent, NoteKind, NoteText};
+use elzevir_app::budgets::BudgetCommand;
 use elzevir_app::catalog::CatalogCommand;
 use elzevir_app::circulation_rules::CirculationCommand;
 use elzevir_app::commands::{StaffCommand, WriteCommand, WriteOutput, WriteRefusal};
@@ -24,6 +25,7 @@ use elzevir_app::staff::{Permission, StaffId};
 use elzevir_app::staff_profiles::{ProfileCommand, ProfileName};
 use elzevir_app::subscriptions::{SubscriptionCommand, SubscriptionDraft, SubscriptionId};
 use elzevir_app::transfers::TransferId;
+use elzevir_domain::acquisitions::budget::BudgetId;
 use elzevir_domain::acquisitions::currency::CurrencyCode;
 use elzevir_domain::catalog::{BranchId, InstanceId};
 use elzevir_domain::hold::HoldId;
@@ -153,6 +155,10 @@ fn command_for(permission: Permission, author: StaffId) -> WriteCommand {
         Permission::Currencies => {
             WriteCommand::Currencies(CurrencyCommand::Delete(CurrencyCode::parse("USD").unwrap()))
         }
+        Permission::Budgets => WriteCommand::Budgets(BudgetCommand::DeleteBudget(BudgetId(1))),
+        Permission::Funds | Permission::AllFunds => {
+            panic!("these permissions guard fund commands, which arrive with task 11.3b1b2")
+        }
         Permission::ReportSql | Permission::ReportExport => {
             panic!("these permissions guard reads, tested with the report studio")
         }
@@ -216,6 +222,7 @@ fn each_permission_is_needed_for_its_commands_and_enough_for_them() {
         Permission::DeleteSubscriptions,
         Permission::PurchaseSuggestions,
         Permission::Currencies,
+        Permission::Budgets,
     ];
     for permission in commanded {
         let all_but: BTreeSet<_> = Permission::ALL

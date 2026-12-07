@@ -33,6 +33,7 @@ mod backup;
 mod batch;
 mod biblivre;
 mod board;
+mod budgets;
 mod calendar;
 mod capture_confirmation;
 mod capture_lookup;
