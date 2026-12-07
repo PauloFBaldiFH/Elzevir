@@ -7,7 +7,9 @@ use elzevir_app::catalog::{
     AuthorityLink, CatalogReadError, HubLink, ItemData, NewContribution, NewIdentifier,
     NewInstance, NewNote, NewRecord, NewSubject, NewWorkRelation,
 };
-use elzevir_app::export::{ExportedDeposit, ExportedFile, RecordSource, StoredRecord};
+use elzevir_app::export::{
+    ExportedDeposit, ExportedFile, InstanceLinks, RecordSource, StoredRecord,
+};
 use elzevir_app::rdf::HeldItem;
 use elzevir_app::repository::{DepositId, DigitalCollectionId, FileId};
 use elzevir_domain::catalog::{
@@ -53,6 +55,28 @@ impl RecordSource for ElzevirStore {
             .read(|c| exported_deposit(c, instance))
             .map_err(|e| CatalogReadError(e.to_string()))
     }
+
+    fn instance_links(&self, instance: InstanceId) -> Result<InstanceLinks, CatalogReadError> {
+        self.readers()
+            .read(|c| instance_links(c, instance))
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+}
+
+/// The hosts and parts of `instance` by either kind of entry, by record number
+/// (parts-and-host.md, items 5, 12 and 18).
+fn instance_links(c: &Connection, instance: InstanceId) -> rusqlite::Result<InstanceLinks> {
+    let ids = |sql: &str| -> rusqlite::Result<Vec<InstanceId>> {
+        c.prepare_cached(sql)?
+            .query_map([instance.0], |row| row.get(0).map(InstanceId))?
+            .collect()
+    };
+    Ok(InstanceLinks {
+        hosts: ids("SELECT host_id FROM instance_hosts WHERE part_id = ?1
+             UNION SELECT host_id FROM instance_parts WHERE part_id = ?1 ORDER BY 1")?,
+        parts: ids("SELECT part_id FROM instance_hosts WHERE host_id = ?1
+             UNION SELECT part_id FROM instance_parts WHERE host_id = ?1 ORDER BY 1")?,
+    })
 }
 
 /// The published deposit of a visible Instance with its current public primary file and

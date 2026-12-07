@@ -9,7 +9,7 @@ use std::ops::Deref;
 use elzevir_domain::catalog::InstanceId;
 use elzevir_marc::{Field, Record, Subfield, Tag};
 
-use super::{ExportedDeposit, HeldItem, RecordSource, StoredRecord};
+use super::{ExportedDeposit, HeldItem, InstanceLinks, RecordSource, StoredRecord};
 use crate::catalog::CatalogReadError;
 use crate::covers::CoverId;
 use crate::oai::{Datestamp, OaiCatalog, OaiHeader, OaiUnavailable};
@@ -56,6 +56,10 @@ where
 
     fn deposit(&self, instance: InstanceId) -> Result<Option<ExportedDeposit>, CatalogReadError> {
         self.source.deposit(instance)
+    }
+
+    fn instance_links(&self, instance: InstanceId) -> Result<InstanceLinks, CatalogReadError> {
+        self.source.instance_links(instance)
     }
 
     fn public_address(&self) -> Option<&str> {

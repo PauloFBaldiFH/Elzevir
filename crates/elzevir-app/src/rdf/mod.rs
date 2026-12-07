@@ -71,7 +71,8 @@ pub fn export_rdf<S: RecordSource + ?Sized>(
     let items = source.held_items(instance)?;
     let covers = source.cover_ids(instance)?;
     let deposit = source.deposit(instance)?;
-    let graph = record_graph(&stored, &items, &covers, deposit.as_ref(), base);
+    let links = source.instance_links(instance)?;
+    let graph = record_graph(&stored, &items, &covers, deposit.as_ref(), &links, base);
     Ok(Some(match format {
         RdfFormat::Turtle => write_turtle(&graph),
         RdfFormat::RdfXml => write_rdf_xml(&graph),
@@ -127,7 +128,8 @@ pub fn export_rdf_catalog<W: Write, S: RecordSource + ?Sized>(
             let items = source.held_items(stored.instance)?;
             let covers = source.cover_ids(stored.instance)?;
             let deposit = source.deposit(stored.instance)?;
-            let graph = record_graph(stored, &items, &covers, deposit.as_ref(), base);
+            let links = source.instance_links(stored.instance)?;
+            let graph = record_graph(stored, &items, &covers, deposit.as_ref(), &links, base);
             out.write_all(format.blocks(&graph).as_bytes())?;
             written = written.saturating_add(1);
         }

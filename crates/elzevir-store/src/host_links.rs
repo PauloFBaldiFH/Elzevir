@@ -1,58 +1,179 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-//! The index of parts and hosts (docs/specs/catalog/parts-and-host.md, items 5, 7, 8 and
-//! 11). A host entry lives in the part's statements; this module keeps three tables that
-//! only index them: each Instance's own control number, the control numbers each entry
-//! names, and the host of this catalog each entry resolves to. The writer rebuilds them
-//! whenever an Instance's statements are written, so they never disagree with the
-//! description.
+//! The index of parts and hosts (docs/specs/catalog/parts-and-host.md, items 5, 7, 8, 11
+//! and 12). A host entry (`773`) lives in the part's statements and a named part (`774`) in
+//! the host's; this module keeps tables that only index them: each Instance's own control
+//! number, the control numbers each entry names, and the Instance of this catalog each
+//! entry resolves to. The writer rebuilds them whenever an Instance's statements are
+//! written, so they never disagree with the descriptions.
 
 use std::collections::BTreeSet;
 
-use elzevir_app::hosts::{ControlNumber, host_keys, own_control_number, resolve};
+use elzevir_app::hosts::{ControlNumber, host_keys, own_control_number, part_keys, resolve};
 use elzevir_domain::statement::{EntityKind, EntityRef, Statement};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::StoreError;
-use crate::schema::HOSTS_VERSION;
+use crate::schema::PARTS_VERSION;
 use crate::statements::read_statements;
 
+/// Which kind of entry an Instance (the owner) holds: its hosts (`773`) or the parts it
+/// names (`774`). The other Instance is the target.
+#[derive(Clone, Copy)]
+enum Side {
+    Hosts,
+    Parts,
+}
+
+impl Side {
+    const BOTH: [Side; 2] = [Side::Hosts, Side::Parts];
+
+    fn keys(self, statements: &[Statement]) -> Vec<Vec<ControlNumber>> {
+        match self {
+            Side::Hosts => host_keys(statements),
+            Side::Parts => part_keys(statements),
+        }
+    }
+
+    fn delete_keys(self) -> &'static str {
+        match self {
+            Side::Hosts => "DELETE FROM host_keys WHERE part_id = ?1",
+            Side::Parts => "DELETE FROM part_keys WHERE host_id = ?1",
+        }
+    }
+
+    fn insert_key(self) -> &'static str {
+        match self {
+            Side::Hosts => {
+                "INSERT INTO host_keys (part_id, entry, rank, number, agency) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)"
+            }
+            Side::Parts => {
+                "INSERT INTO part_keys (host_id, entry, rank, number, agency) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)"
+            }
+        }
+    }
+
+    fn select_keys(self) -> &'static str {
+        match self {
+            Side::Hosts => {
+                "SELECT entry, number, agency FROM host_keys WHERE part_id = ?1 \
+                 ORDER BY entry, rank"
+            }
+            Side::Parts => {
+                "SELECT entry, number, agency FROM part_keys WHERE host_id = ?1 \
+                 ORDER BY entry, rank"
+            }
+        }
+    }
+
+    fn owners(self) -> &'static str {
+        match self {
+            Side::Hosts => "SELECT DISTINCT part_id FROM host_keys ORDER BY part_id",
+            Side::Parts => "SELECT DISTINCT host_id FROM part_keys ORDER BY host_id",
+        }
+    }
+
+    fn owners_naming(self) -> &'static str {
+        match self {
+            Side::Hosts => "SELECT part_id FROM host_keys WHERE number = ?1",
+            Side::Parts => "SELECT host_id FROM part_keys WHERE number = ?1",
+        }
+    }
+
+    fn delete_links(self) -> &'static str {
+        match self {
+            Side::Hosts => "DELETE FROM instance_hosts WHERE part_id = ?1",
+            Side::Parts => "DELETE FROM instance_parts WHERE host_id = ?1",
+        }
+    }
+
+    fn insert_link(self) -> &'static str {
+        match self {
+            Side::Hosts => {
+                "INSERT INTO instance_hosts (part_id, entry, host_id) VALUES (?1, ?2, ?3)"
+            }
+            Side::Parts => {
+                "INSERT INTO instance_parts (host_id, entry, part_id) VALUES (?1, ?2, ?3)"
+            }
+        }
+    }
+
+    fn select_links(self) -> &'static str {
+        match self {
+            Side::Hosts => {
+                "SELECT entry, host_id FROM instance_hosts WHERE part_id = ?1 ORDER BY entry"
+            }
+            Side::Parts => {
+                "SELECT entry, part_id FROM instance_parts WHERE host_id = ?1 ORDER BY entry"
+            }
+        }
+    }
+
+    fn owners_linking(self) -> &'static str {
+        match self {
+            Side::Hosts => "SELECT part_id FROM instance_hosts WHERE host_id = ?1",
+            Side::Parts => "SELECT host_id FROM instance_parts WHERE part_id = ?1",
+        }
+    }
+
+    /// Whether linking `owner` to `target` would make an Instance part of itself (item 4).
+    fn closes_circle(
+        self,
+        connection: &Connection,
+        owner: i64,
+        target: i64,
+    ) -> Result<bool, StoreError> {
+        match self {
+            Side::Hosts => reaches(connection, target, owner),
+            Side::Parts => reaches(connection, owner, target),
+        }
+    }
+}
+
 /// Rebuilds the index of `instance` from its statements as just written, then relinks the
-/// parts its control number names or named. A part whose host changes gets a new version
-/// (item 11). Migrations older than the index's own leave it alone: the index's migration
-/// builds it whole.
+/// entries its control number answers or answered. An Instance whose links change gets a
+/// new version (item 11). Migrations older than the index's last one leave it alone: that
+/// migration builds it whole.
 pub(crate) fn refresh(
     connection: &Connection,
     instance: i64,
     statements: &[Statement],
 ) -> Result<(), StoreError> {
     let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-    if version < HOSTS_VERSION {
+    if version < PARTS_VERSION {
         return Ok(());
     }
     let before = stored_number(connection, instance)?;
     let own = own_control_number(statements);
-    index(connection, instance, own.as_ref(), statements)?;
-    relink(connection, instance)?;
+    set_number(connection, instance, own.as_ref())?;
+    for side in Side::BOTH {
+        index(connection, side, instance, statements)?;
+        relink(connection, side, instance)?;
+    }
     if before == own {
         return Ok(());
     }
-    let mut parts = linked_parts(connection, instance)?;
-    for number in [&before, &own].into_iter().flatten() {
-        parts.extend(parts_naming(connection, &number.number)?);
-    }
-    parts.remove(&instance);
-    for part in parts {
-        if relink(connection, part)? {
-            connection.execute(
-                "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
-                params![part],
-            )?;
+    for side in Side::BOTH {
+        let mut owners = select_ids(connection, side.owners_linking(), instance)?;
+        for number in [&before, &own].into_iter().flatten() {
+            owners.extend(owners_naming(connection, side, &number.number)?);
+        }
+        owners.remove(&instance);
+        for owner in owners {
+            if relink(connection, side, owner)? {
+                connection.execute(
+                    "UPDATE instances SET row_version = row_version + 1 WHERE id = ?1",
+                    params![owner],
+                )?;
+            }
         }
     }
     Ok(())
 }
 
-/// Builds the whole index from the stored statements (migration 143).
+/// Builds the whole index from the stored statements (migration 146, which also rebuilds
+/// what migration 143 built for host entries alone).
 pub(crate) fn backfill(connection: &Connection) -> Result<(), StoreError> {
     let instances: Vec<i64> = connection
         .prepare("SELECT id FROM instances ORDER BY id")?
@@ -66,25 +187,32 @@ pub(crate) fn backfill(connection: &Connection) -> Result<(), StoreError> {
                 id: instance,
             },
         )?;
-        let own = own_control_number(&statements);
-        index(connection, instance, own.as_ref(), &statements)?;
+        set_number(
+            connection,
+            instance,
+            own_control_number(&statements).as_ref(),
+        )?;
+        for side in Side::BOTH {
+            index(connection, side, instance, &statements)?;
+        }
     }
-    let parts: Vec<i64> = connection
-        .prepare("SELECT DISTINCT part_id FROM host_keys ORDER BY part_id")?
-        .query_map([], |row| row.get(0))?
-        .collect::<Result<_, _>>()?;
-    for part in parts {
-        relink(connection, part)?;
+    for side in Side::BOTH {
+        let owners: Vec<i64> = connection
+            .prepare(side.owners())?
+            .query_map([], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        for owner in owners {
+            relink(connection, side, owner)?;
+        }
     }
     Ok(())
 }
 
-/// Replaces the control number and the entries' keys of `instance`.
-fn index(
+/// Replaces the control number of `instance`.
+fn set_number(
     connection: &Connection,
     instance: i64,
     own: Option<&ControlNumber>,
-    statements: &[Statement],
 ) -> Result<(), StoreError> {
     connection.execute(
         "DELETE FROM control_numbers WHERE instance_id = ?1",
@@ -100,17 +228,22 @@ fn index(
             ],
         )?;
     }
-    connection.execute(
-        "DELETE FROM host_keys WHERE part_id = ?1",
-        params![instance],
-    )?;
-    let mut insert = connection.prepare_cached(
-        "INSERT INTO host_keys (part_id, entry, rank, number, agency) VALUES (?1, ?2, ?3, ?4, ?5)",
-    )?;
-    for (entry, keys) in (0_i64..).zip(host_keys(statements)) {
+    Ok(())
+}
+
+/// Replaces the keys of the entries `owner` holds on `side`.
+fn index(
+    connection: &Connection,
+    side: Side,
+    owner: i64,
+    statements: &[Statement],
+) -> Result<(), StoreError> {
+    connection.execute(side.delete_keys(), params![owner])?;
+    let mut insert = connection.prepare_cached(side.insert_key())?;
+    for (entry, keys) in (0_i64..).zip(side.keys(statements)) {
         for (rank, key) in (0_i64..).zip(keys) {
             insert.execute(params![
-                instance,
+                owner,
                 entry,
                 rank,
                 key.number,
@@ -121,49 +254,51 @@ fn index(
     Ok(())
 }
 
-/// Resolves every entry of `part` again (item 8). An entry stays unlinked when its keys
-/// name no single record, name the part itself, name a host already linked by an earlier
-/// entry, or name a host whose own hosts lead back to the part (item 4). Returns whether
-/// any link changed.
-fn relink(connection: &Connection, part: i64) -> Result<bool, StoreError> {
-    let before = links(connection, part)?;
-    connection.execute(
-        "DELETE FROM instance_hosts WHERE part_id = ?1",
-        params![part],
-    )?;
-    let mut keys: Vec<(i64, Vec<ControlNumber>)> = Vec::new();
-    {
-        let mut rows = connection.prepare_cached(
-            "SELECT entry, number, agency FROM host_keys WHERE part_id = ?1 ORDER BY entry, rank",
-        )?;
-        let mut rows = rows.query(params![part])?;
-        while let Some(row) = rows.next()? {
-            let entry: i64 = row.get(0)?;
-            let agency: String = row.get(2)?;
-            let key = ControlNumber {
-                number: row.get(1)?,
-                agency: Some(agency).filter(|a| !a.is_empty()),
-            };
-            match keys.last_mut() {
-                Some((current, entry_keys)) if *current == entry => entry_keys.push(key),
-                _ => keys.push((entry, vec![key])),
-            }
-        }
-    }
+/// Resolves every entry `owner` holds on `side` again (item 8). An entry stays unlinked
+/// when its keys name no single record, name the owner itself, name an Instance already
+/// linked by an earlier entry, or would make an Instance part of itself (item 4). Returns
+/// whether any link changed.
+fn relink(connection: &Connection, side: Side, owner: i64) -> Result<bool, StoreError> {
+    let before = links(connection, side, owner)?;
+    connection.execute(side.delete_links(), params![owner])?;
     let mut chosen = BTreeSet::new();
-    for (entry, keys) in keys {
-        let host = resolve(&keys, |number, agency| find(connection, number, agency))?;
-        let Some(host) = host else { continue };
-        if host == part || chosen.contains(&host) || reaches(connection, host, part)? {
+    for (entry, keys) in entry_keys(connection, side, owner)? {
+        let target = resolve(&keys, |number, agency| find(connection, number, agency))?;
+        let Some(target) = target else { continue };
+        if target == owner
+            || chosen.contains(&target)
+            || side.closes_circle(connection, owner, target)?
+        {
             continue;
         }
-        chosen.insert(host);
-        connection.execute(
-            "INSERT INTO instance_hosts (part_id, entry, host_id) VALUES (?1, ?2, ?3)",
-            params![part, entry, host],
-        )?;
+        chosen.insert(target);
+        connection.execute(side.insert_link(), params![owner, entry, target])?;
     }
-    Ok(links(connection, part)? != before)
+    Ok(links(connection, side, owner)? != before)
+}
+
+/// The stored keys of each entry `owner` holds on `side`, in entry order.
+fn entry_keys(
+    connection: &Connection,
+    side: Side,
+    owner: i64,
+) -> Result<Vec<(i64, Vec<ControlNumber>)>, StoreError> {
+    let mut keys: Vec<(i64, Vec<ControlNumber>)> = Vec::new();
+    let mut rows = connection.prepare_cached(side.select_keys())?;
+    let mut rows = rows.query(params![owner])?;
+    while let Some(row) = rows.next()? {
+        let entry: i64 = row.get(0)?;
+        let agency: String = row.get(2)?;
+        let key = ControlNumber {
+            number: row.get(1)?,
+            agency: Some(agency).filter(|a| !a.is_empty()),
+        };
+        match keys.last_mut() {
+            Some((current, entry_keys)) if *current == entry => entry_keys.push(key),
+            _ => keys.push((entry, vec![key])),
+        }
+    }
+    Ok(keys)
 }
 
 /// At most two Instances with `number` and, when given, `agency`.
@@ -187,15 +322,21 @@ fn find(
     Ok(found)
 }
 
-/// Whether `part` is among `host` and the hosts above it.
+/// Whether `part` is among `host` and the hosts above it, by either kind of link.
 fn reaches(connection: &Connection, host: i64, part: i64) -> Result<bool, StoreError> {
     Ok(connection
         .prepare_cached(
-            "WITH RECURSIVE up(id) AS (
-                 SELECT ?1
-                 UNION
-                 SELECT h.host_id FROM instance_hosts h JOIN up ON h.part_id = up.id
-             )
+            "WITH RECURSIVE
+                 edges(part_id, host_id) AS (
+                     SELECT part_id, host_id FROM instance_hosts
+                     UNION ALL
+                     SELECT part_id, host_id FROM instance_parts
+                 ),
+                 up(id) AS (
+                     SELECT ?1
+                     UNION
+                     SELECT e.host_id FROM edges e JOIN up ON e.part_id = up.id
+                 )
              SELECT 1 FROM up WHERE id = ?2 LIMIT 1",
         )?
         .query_row(params![host, part], |_| Ok(()))
@@ -203,12 +344,10 @@ fn reaches(connection: &Connection, host: i64, part: i64) -> Result<bool, StoreE
         .is_some())
 }
 
-fn links(connection: &Connection, part: i64) -> Result<Vec<(i64, i64)>, StoreError> {
+fn links(connection: &Connection, side: Side, owner: i64) -> Result<Vec<(i64, i64)>, StoreError> {
     Ok(connection
-        .prepare_cached(
-            "SELECT entry, host_id FROM instance_hosts WHERE part_id = ?1 ORDER BY entry",
-        )?
-        .query_map(params![part], |row| Ok((row.get(0)?, row.get(1)?)))?
+        .prepare_cached(side.select_links())?
+        .query_map(params![owner], |row| Ok((row.get(0)?, row.get(1)?)))?
         .collect::<Result<_, _>>()?)
 }
 
@@ -228,16 +367,20 @@ fn stored_number(
         .optional()?)
 }
 
-fn linked_parts(connection: &Connection, host: i64) -> Result<BTreeSet<i64>, StoreError> {
+fn select_ids(connection: &Connection, sql: &str, id: i64) -> Result<BTreeSet<i64>, StoreError> {
     Ok(connection
-        .prepare_cached("SELECT part_id FROM instance_hosts WHERE host_id = ?1")?
-        .query_map(params![host], |row| row.get(0))?
+        .prepare_cached(sql)?
+        .query_map(params![id], |row| row.get(0))?
         .collect::<Result<_, _>>()?)
 }
 
-fn parts_naming(connection: &Connection, number: &str) -> Result<BTreeSet<i64>, StoreError> {
+fn owners_naming(
+    connection: &Connection,
+    side: Side,
+    number: &str,
+) -> Result<BTreeSet<i64>, StoreError> {
     Ok(connection
-        .prepare_cached("SELECT part_id FROM host_keys WHERE number = ?1")?
+        .prepare_cached(side.owners_naming())?
         .query_map(params![number], |row| row.get(0))?
         .collect::<Result<_, _>>()?)
 }
