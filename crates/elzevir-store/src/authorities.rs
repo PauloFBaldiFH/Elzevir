@@ -548,6 +548,12 @@ impl AuthorityReader for ElzevirStore {
             .map_err(|e| CatalogReadError(e.to_string()))
     }
 
+    fn link_input(&self) -> Result<elzevir_app::authority_linking::LinkInput, CatalogReadError> {
+        self.readers()
+            .read(crate::authority_linking::link_input)
+            .map_err(|e| CatalogReadError(e.to_string()))
+    }
+
     fn named_by_both(
         &self,
         pair: elzevir_app::authority_merge::MergedPair,

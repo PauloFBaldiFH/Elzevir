@@ -136,6 +136,14 @@ pub trait AuthorityReader: Send + Sync {
     ///
     /// When storage fails.
     fn unused(&self) -> Result<crate::authority_unused::UnusedAuthorities, CatalogReadError>;
+
+    /// The authorities independent records name, with their variant forms, and the catalog
+    /// headings no record names (authority-merge.md, item 29).
+    ///
+    /// # Errors
+    ///
+    /// When storage fails.
+    fn link_input(&self) -> Result<crate::authority_linking::LinkInput, CatalogReadError>;
 }
 
 /// Validates and normalizes the changes of an agent edit; every error at once.

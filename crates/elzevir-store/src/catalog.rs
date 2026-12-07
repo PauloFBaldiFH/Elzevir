@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //! Catalog commands and reads on SQLite (docs/specs/catalog/bibliographic-model.md).
 
+use crate::authority_linking::link_to_records;
+use crate::authority_merge::merge_authorities;
+use crate::authority_unlink::unlink_authority;
+use crate::authority_unused::delete_authorities;
 use elzevir_app::catalog::{
     AuthorityLink, CatalogCommand, CatalogOutput, CatalogReadError, CatalogReader, CatalogRefusal,
     CodeLists, HubLink, InstanceView, ItemData, ItemState, ItemStatus, ItemView, Movement,
@@ -100,16 +104,11 @@ pub(crate) fn apply(tx: &WriteTx<'_>, command: &CatalogCommand) -> Applied {
         CatalogCommand::EditStatements(edit) => crate::statements::edit_statements(tx, edit)?,
         CatalogCommand::UpdateAgent(update) => crate::authorities::update_agent(tx, update)?,
         CatalogCommand::LinkAuthority(link) => crate::authorities::link_authority(tx, link)?,
-        CatalogCommand::UnlinkAuthority(unlink) => {
-            crate::authority_unlink::unlink_authority(tx, unlink)?
-        }
-        CatalogCommand::MergeAuthorities(merge) => {
-            crate::authority_merge::merge_authorities(tx, merge)?
-        }
+        CatalogCommand::UnlinkAuthority(unlink) => unlink_authority(tx, unlink)?,
+        CatalogCommand::MergeAuthorities(merge) => merge_authorities(tx, merge)?,
         CatalogCommand::MarkDistinct(marked) => crate::authority_merge::mark_distinct(tx, marked)?,
-        CatalogCommand::DeleteAuthorities(deletion) => {
-            crate::authority_unused::delete_authorities(tx, deletion)?
-        }
+        CatalogCommand::DeleteAuthorities(deletion) => delete_authorities(tx, deletion)?,
+        CatalogCommand::LinkToRecords(linking) => link_to_records(tx, linking)?,
         CatalogCommand::HubToSeries(change) => crate::hub_series::hub_to_series(tx, change)?,
         CatalogCommand::UpdateSubject(update) => crate::authorities::update_subject(tx, update)?,
         CatalogCommand::Inventory(scan) => crate::inventory::scan(tx, scan)?,
